@@ -348,7 +348,8 @@ export function renderBookingContractHtml(
         ...(data.transit ? [
           ...by("transit_by", "Transit by", data.transit.by),
           [t(lang, "pbk.transit_country", "Transit Country"), val(data.transit.country)],
-          [t(lang, "pbk.transit_port", "Transit Port / Border"), val(data.transit.port)],
+          [t(lang, "pbk.transit_entry_port", "Transit Entry Port / Border"), val(data.transit.port)],
+          [t(lang, "pbk.transit_exit_port", "Transit Exit Port / Border"), val(data.transit.exitPort ?? "")],
           [t(lang, "pbk.transit_date", "Transit Date"), ltr(dmy(data.transit.date))],
         ] as [string, string][] : []),
       ], remarksLabel, data.remarks.loading)}

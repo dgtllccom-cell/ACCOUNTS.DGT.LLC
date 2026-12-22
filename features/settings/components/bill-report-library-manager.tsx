@@ -12,6 +12,7 @@ import { ListBar } from "@/components/ui/list-bar";
 
 const KIND_STYLE: Record<BillReportKind, string> = {
   loading: "bg-blue-600",
+  receiving: "bg-sky-600",
   payment: "bg-violet-600",
   goods: "bg-emerald-600",
   final: "bg-orange-500",
@@ -31,6 +32,7 @@ export function BillReportLibraryManager() {
 
   const kindLabel = (k: BillReportKind) =>
     k === "loading" ? s.t("kind_loading", "Loading Report")
+      : k === "receiving" ? s.t("kind_receiving", "Receiving Report")
       : k === "payment" ? s.t("kind_payment", "Payment Report")
         : k === "goods" ? s.t("kind_goods", "Goods Report")
           : s.t("kind_final", "Final Report");

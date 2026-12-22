@@ -198,6 +198,8 @@ it("a posted bill: an administrator opens a report, writes it and saves it; ever
   expect(screen.getByTestId("report-window-text")).toBeTruthy();
   expect(screen.queryByTestId("report-window-save")).toBeNull();
   rerender(view(true));
+  // opens to read; the Edit button inside turns on the writing box
+  fireEvent.click(screen.getByTestId("report-window-edit"));
   fireEvent.change(screen.getByTestId("report-window-input"), { target: { value: "Loaded at Chaman." } });
   fireEvent.click(screen.getByTestId("report-window-save"));
   expect(save).toHaveBeenCalledWith("loading", "Loaded at Chaman.");

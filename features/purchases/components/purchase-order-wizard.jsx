@@ -1,7 +1,8 @@
 "use client";
 import { BkFormPart, BkStepFooter } from "@/components/booking/booking-ui";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
-import { BookingRouteFields } from "@/features/location-master/components/booking-route-fields";
+import { BookingRouteFields, shippingModeToLegMode } from "@/features/location-master/components/booking-route-fields";
+import { LocationPicker } from "@/features/location-master/components/location-picker";
 import { A4DocumentViewer } from "@/components/ui/a4-document-viewer";
 import React, { useCallback, useMemo, useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
@@ -2085,7 +2086,8 @@ export function PurchaseOrderWizard({
       if (!draft.loadingDate) return need(pbkT("loading_date", "Loading Date"));
       if (draft.hasTransit === "yes") {
         if (!draft.transitCountry) return need(pbkT("transit_country", "Transit Country"));
-        if (!draft.transitPort) return need(pbkT("transit_port", "Transit Port / Border"));
+        if (!draft.transitPort) return need(pbkT("transit_entry_port", "Transit Entry Port / Border"));
+        if (!draft.transitExitPort) return need(pbkT("transit_exit_port", "Transit Exit Port / Border"));
       }
       if (!(draft.receivingCountry || draft.receivedCountry)) return need(pbkT("receiving_country", "Receiving Country"));
       if (!(draft.receivingPort || draft.receivedPort)) return need(pbkT("receiving_port", "Receiving Port / Border"));
@@ -5519,7 +5521,7 @@ export function PurchaseOrderWizard({
                                 onPick={(route) => setForm((prev) => {
                                   const patch = routePatch(route);
                                   return { ...prev, ...patch, shipmentType: patch.shippingMode === "By Sea" ? "By Ship" : patch.shippingMode,
-                                    ...(route.transit ? {} : { transitCountryId: "", transitCountry: "", transitLocationId: "", transitPort: "", transitDate: "" }) };
+                                    ...(route.transit ? {} : { transitCountryId: "", transitCountry: "", transitLocationId: "", transitPort: "", transitExitLocationId: "", transitExitPort: "", transitDate: "" }) };
                                 })} />
                             </div>
 
@@ -6337,7 +6339,7 @@ export function PurchaseOrderWizard({
                                   {[["yes", pbkT("yes", "Yes")], ["no", pbkT("no", "No")]].map(([v, label]) => (
                                     <button key={v} type="button" role="radio" data-testid={`pbk-transit-${v}`}
                                       aria-checked={(form.hasTransit === "yes" ? "yes" : "no") === v}
-                                      onClick={() => setForm((prev) => (v === "yes" ? { ...prev, hasTransit: "yes" } : { ...prev, hasTransit: "no", transitCountryId: "", transitCountry: "", transitLocationId: "", transitPort: "", transitDate: "" }))}
+                                      onClick={() => setForm((prev) => (v === "yes" ? { ...prev, hasTransit: "yes" } : { ...prev, hasTransit: "no", transitCountryId: "", transitCountry: "", transitLocationId: "", transitPort: "", transitExitLocationId: "", transitExitPort: "", transitDate: "" }))}
                                       className={`h-7 rounded-lg border px-3 text-[11px] font-bold ${(form.hasTransit === "yes" ? "yes" : "no") === v ? "border-blue-700 bg-blue-700 text-white" : "border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"}`}>
                                       {label}
                                     </button>
@@ -6353,7 +6355,7 @@ export function PurchaseOrderWizard({
                                     shippingMode={legMode(form, "transit")}
                                 onModeChange={(mode) => setForm((prev) => ({ ...prev, transitMode: mode }))}
                                     countryLabel={`${pbkT("transit_country", "Transit Country")} *`}
-                                    locationLabel={pbkT("transit_port", "Transit Port / Border")}
+                                    locationLabel={`${pbkT("transit_entry_port", "Transit Entry Port / Border")} *`}
                                     value={{
                                       countryId: form.transitCountryId || "",
                                       countryName: form.transitCountry || "",
@@ -6365,9 +6367,24 @@ export function PurchaseOrderWizard({
                                       transitCountryId: leg.countryId,
                                       transitCountry: leg.countryName,
                                       transitLocationId: leg.locationId,
-                                      transitPort: leg.locationName
+                                      transitPort: leg.locationName,
+                                      // a new transit country clears the exit border chosen for the old one
+                                      ...(leg.countryId !== (prev.transitCountryId || "") ? { transitExitLocationId: "", transitExitPort: "" } : {})
                                     }))}
                                   />
+                                  {/* Transit exit: the port / border where the goods leave the transit country */}
+                                  <div className="min-w-0">
+                                    <LocationPicker
+                                      testId="purchase-booking-transit-exit"
+                                      countryId={form.transitCountryId || ""}
+                                      transportMode={shippingModeToLegMode(legMode(form, "transit"))}
+                                      value={form.transitExitLocationId || ""}
+                                      valueName={form.transitExitPort || undefined}
+                                      canonicalNames
+                                      label={`${pbkT("transit_exit_port", "Transit Exit Port / Border")} *`}
+                                      onChange={(locationId, name) => setForm((prev) => ({ ...prev, transitExitLocationId: locationId.startsWith("city:") ? "" : locationId, transitExitPort: name }))}
+                                    />
+                                  </div>
                                   <div>
                                     <label htmlFor="pbk-transitDate" className={pbkLabelCls}>{pbkT("transit_date", "Transit Date")}</label>
                                     <input id="pbk-transitDate" type="date" data-testid="pbk-transit-date" value={form.transitDate || ""} onChange={(e) => setValue("transitDate", e.target.value)} className={pbkFieldCls} />

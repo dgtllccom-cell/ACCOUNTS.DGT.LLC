@@ -2,6 +2,12 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "pbk.transit_entry_port"
+  | "pbk.transit_exit_port"
+  | "pbrep.sug_transit"
+  | "pbrep.edit_report"
+  | "pbrep.view_report"
+  | "brl.kind_receiving"
   | "asr2.col_code"
   | "asr2.col_manual_no"
   | "asr2.col_location"
@@ -17556,6 +17562,12 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "pbk.transit_entry_port": "Transit Entry Port / Border",
+  "pbk.transit_exit_port": "Transit Exit Port / Border",
+  "pbrep.sug_transit": "Transit via {trCountry}: entry at {trEntry} on {trDate}, exit at {trExit}.",
+  "pbrep.edit_report": "Edit",
+  "pbrep.view_report": "View",
+  "brl.kind_receiving": "Receiving Report",
   "asr2.col_code": "Code",
   "asr2.col_manual_no": "Manual No.",
   "asr2.col_location": "Location",
@@ -49487,6 +49499,12 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "pbk.transit_entry_port": "ٹرانزٹ داخلہ پورٹ / بارڈر",
+  "pbk.transit_exit_port": "ٹرانزٹ خروج پورٹ / بارڈر",
+  "pbrep.sug_transit": "ٹرانزٹ بذریعہ {trCountry}: داخلہ {trEntry} پر {trDate} کو، خروج {trExit} سے۔",
+  "pbrep.edit_report": "ترمیم",
+  "pbrep.view_report": "دیکھیں",
+  "brl.kind_receiving": "وصولی رپورٹ",
   "asr2.col_code": "کوڈ",
   "asr2.col_manual_no": "دستی نمبر",
   "asr2.col_location": "مقام",
@@ -81385,6 +81403,12 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "pbk.transit_entry_port": "منفذ / حدود دخول العبور",
+  "pbk.transit_exit_port": "منفذ / حدود خروج العبور",
+  "pbrep.sug_transit": "عبور عبر {trCountry}: الدخول من {trEntry} بتاريخ {trDate}، والخروج من {trExit}.",
+  "pbrep.edit_report": "تعديل",
+  "pbrep.view_report": "عرض",
+  "brl.kind_receiving": "تقرير الاستلام",
   "asr2.col_code": "الرمز",
   "asr2.col_manual_no": "الرقم اليدوي",
   "asr2.col_location": "الموقع",
@@ -113284,6 +113308,12 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "pbk.transit_entry_port": "بندر / مرز ورود ترانزیت",
+  "pbk.transit_exit_port": "بندر / مرز خروج ترانزیت",
+  "pbrep.sug_transit": "ترانزیت از طریق {trCountry}: ورود از {trEntry} در {trDate}، خروج از {trExit}.",
+  "pbrep.edit_report": "ویرایش",
+  "pbrep.view_report": "مشاهده",
+  "brl.kind_receiving": "گزارش دریافت",
   "asr2.col_code": "کد",
   "asr2.col_manual_no": "شماره دستی",
   "asr2.col_location": "موقعیت",
@@ -145182,6 +145212,12 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "pbk.transit_entry_port": "د ترانزیټ د ننوتلو بندر / سرحد",
+  "pbk.transit_exit_port": "د ترانزیټ د وتلو بندر / سرحد",
+  "pbrep.sug_transit": "ترانزیټ له {trCountry} لارې: ننوتل په {trEntry} کې په {trDate}، وتل له {trExit}.",
+  "pbrep.edit_report": "سمون",
+  "pbrep.view_report": "کتل",
+  "brl.kind_receiving": "د ترلاسه کولو راپور",
   "asr2.col_code": "کوډ",
   "asr2.col_manual_no": "لاسي شمېره",
   "asr2.col_location": "ځای",

@@ -98,7 +98,7 @@ export interface BookingReportData {
   loading: { /** how this part travels, when it was asked */ by?: string; fromCountry: string; fromPort: string; date: string; shippingLine: string; vesselName: string; voyageNo: string };
   receiving: { by?: string; toCountry: string; toPort: string; date: string; finalDestination: string; shippingLine: string };
   /** the country crossed between loading and receiving; null when the bill has no transit */
-  transit?: { by?: string; country: string; port: string; date: string } | null;
+  transit?: { by?: string; country: string; port: string; /** where the goods leave the transit country */ exitPort?: string; date: string } | null;
   remarks: Record<BookingReportRemarkKind, string>;
   /** posted / transferred: amounts, accounts and remarks are read-only (see bookingRemarksEditable) */
   locked: boolean;
@@ -378,7 +378,7 @@ export function buildPurchaseBookingReport(
       voyageNo: first(form.voyageNo, form.voyageNumber, form.flightNo),
     },
     transit: form.hasTransit === "yes"
-      ? { by: first(form.transitMode), country: first(form.transitCountry), port: first(form.transitPort), date: first(form.transitDate) }
+      ? { by: first(form.transitMode), country: first(form.transitCountry), port: first(form.transitPort), exitPort: first(form.transitExitPort), date: first(form.transitDate) }
       : null,
     receiving: {
       by: first(form.receivingMode),
@@ -461,7 +461,12 @@ export function suggestedRemarks(data: BookingReportData, tr: ReportTranslator):
     crName: val(data.salesAccount.name),
   };
   return {
-    loading: fill(tr("pbrep.sug_loading", "{qty} {unit} {goods} — loading from {fromPort}, {fromCountry} on {loadDate}; receiving at {toPort}, {toCountry} on {recvDate}. Ship type: {ship}."), vars),
+    loading: fill(tr("pbrep.sug_loading", "{qty} {unit} {goods} — loading from {fromPort}, {fromCountry} on {loadDate}; receiving at {toPort}, {toCountry} on {recvDate}. Ship type: {ship}."), vars)
+      + (data.transit && (data.transit.country || data.transit.port)
+        ? " " + fill(tr("pbrep.sug_transit", "Transit via {trCountry}: entry at {trEntry} on {trDate}, exit at {trExit}."), {
+            trCountry: val(data.transit.country), trEntry: val(data.transit.port), trDate: val(data.transit.date), trExit: val(data.transit.exitPort),
+          })
+        : ""),
     payment: fill(tr("pbrep.sug_payment", "Payment type {paymentType}. Total {amount} {cur} {rate} = {final} {base}. Advance {pct}% = {adv} {base} by {advDate}; balance {bal} {base} due {finalDate}. Status: {status}."), vars),
     quantity: fill(tr("pbrep.sug_quantity", "{items} item(s), {qty} {unit}; gross {gross} MT, net {net} MT; quality: {quality}."), vars),
     journal: fill(tr("pbrep.sug_journal", "Purchase booking {no} dated {date} — Dr {drCode} {drName} / Cr {crCode} {crName}, {final} {base} ({amount} {cur} {rate})."), vars),

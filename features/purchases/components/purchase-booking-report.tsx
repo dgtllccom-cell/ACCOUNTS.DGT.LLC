@@ -494,7 +494,8 @@ export function PurchaseBookingReportBody({ data, lang, mode = "screen", onSaveR
               <div className="space-y-1 rounded-lg border-2 border-violet-300 p-2 print:p-1" data-testid="card-transit">
                 <div className="text-[10px] font-black uppercase tracking-wide text-violet-700 print:text-[7px]">{t(lang, "pbk.transit_details", "Transit (via another country)")}</div>
                 <Field label={t(lang, "pbk.transit_country", "Transit Country")} value={data.transit.country} />
-                <Field label={t(lang, "pbk.transit_port", "Transit Port / Border")} value={data.transit.port} />
+                <Field label={t(lang, "pbk.transit_entry_port", "Transit Entry Port / Border")} value={data.transit.port} />
+                <Field label={t(lang, "pbk.transit_exit_port", "Transit Exit Port / Border")} value={data.transit.exitPort ?? ""} />
                 <Field label={t(lang, "pbk.transit_date", "Transit Date")} value={data.transit.date} mono />
               </div>
             ) : null}
