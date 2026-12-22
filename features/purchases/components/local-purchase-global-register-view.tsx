@@ -38,6 +38,7 @@ import { translateHeader } from "@/lib/i18n/table-headers";
 import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
+import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { t as tUi } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import {
@@ -1571,23 +1572,19 @@ export function LocalPurchaseGlobalRegisterView({
                 </select>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{tr("Date From")}</label>
-                <input
-                  type="date"
-                  value={filterDateFrom}
-                  onChange={(e) => setFilterDateFrom(e.target.value)}
-                  className="w-full h-8 rounded-lg border border-slate-300 bg-white px-2 font-semibold text-slate-700 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{tr("Date To")}</label>
-                <input
-                  type="date"
-                  value={filterDateTo}
-                  onChange={(e) => setFilterDateTo(e.target.value)}
-                  className="w-full h-8 rounded-lg border border-slate-300 bg-white px-2 font-semibold text-slate-700 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{tr("Date From")} → {tr("Date To")}</label>
+                <ErpDatePicker
+                  mode="range"
+                  lang={lang}
+                  align="start"
+                  presets={["today", "yesterday", "this_week", "this_month", "last_month"]}
+                  triggerClassName="h-8 w-full rounded-lg text-xs font-semibold"
+                  value={{ from: filterDateFrom || null, to: filterDateTo || null }}
+                  onApply={(v) => {
+                    setFilterDateFrom(v.from ?? "");
+                    setFilterDateTo(v.to ?? "");
+                  }}
                 />
               </div>
 
