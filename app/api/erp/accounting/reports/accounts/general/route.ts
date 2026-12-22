@@ -743,36 +743,7 @@ async function buildAccountsReportViaLocalPg(session: Awaited<ReturnType<typeof 
       };
     });
 
-    // Account's own address (country / state / city) + first and last entry dates — display only.
-    // Guarded: older databases may not have the address columns yet; the report must still load.
-    try {
-      const ids = filtered.map((r) => r.accountId).filter(Boolean);
-      if (ids.length > 0) {
-        const addr = await sql`
-          select ea.id, ac.name as address_country, sp.name as address_state, ci.name as address_city, ea.full_address
-          from public.enterprise_accounts ea
-          left join public.countries ac on ac.id = ea.address_country_id
-          left join public.states_provinces sp on sp.id = ea.address_state_id
-          left join public.cities ci on ci.id = ea.address_city_id
-          where ea.id = any(${ids}::uuid[]);
-        `;
-        const byId = new Map((addr as Array<any>).map((a) => [a.id, a]));
-        for (const row of filtered as Array<any>) {
-          const a = byId.get(row.accountId);
-          row.addressCountry = a?.address_country ?? null;
-          row.addressState = a?.address_state ?? null;
-          row.addressCity = a?.address_city ?? null;
-          row.fullAddress = a?.full_address ?? null;
-        }
-      }
-    } catch {
-      /* address columns not present — leave the location empty */
-    }
-    for (const row of filtered as Array<any>) {
-      const dates = (row.recentMovements ?? []).map((m: any) => String(m.entryDate ?? "").slice(0, 10)).filter(Boolean).sort();
-      row.firstEntryDate = dates[0] ?? null;
-      row.lastEntryDate = dates[dates.length - 1] ?? null;
-    }
+    await attachAccountLocationAndDates(filtered as Array<any>);
 
     const q = normalizeSearch(effectiveQuery.q ?? "");
     // A name typed in another language still finds the account: ids whose stored translation matches.
@@ -875,6 +846,59 @@ async function buildAccountsReportViaLocalPg(session: Awaited<ReturnType<typeof 
     if (r.companyName && r.companyName !== "-") r.companyName = tpFallback(r.companyName);
   }
   return viaPg;
+}
+
+/**
+ * Display only: the account's own address (country / state / city, the place saved on the account) and its
+ * first / last entry dates. Older databases may lack the address columns: then the location stays empty.
+ * A missing city or state falls back to the account's branch city, so a row is never left without a place.
+ */
+async function attachAccountLocationAndDates(rows: Array<any>) {
+  for (const row of rows) {
+    const dates = (row.recentMovements ?? []).map((m: any) => String(m.entryDate ?? "").slice(0, 10)).filter(Boolean).sort();
+    row.firstEntryDate = dates[0] ?? null;
+    row.lastEntryDate = dates[dates.length - 1] ?? null;
+  }
+  const ids = rows.map((r) => r.accountId).filter(Boolean);
+  if (ids.length === 0) return;
+  let found: Array<{ id: string; address_country: string | null; address_state: string | null; address_city: string | null }> | null = null;
+  try {
+    found = await withLocalPg(async (sql) => (await sql`
+      select ea.id, ac.name as address_country, sp.name as address_state, ci.name as address_city
+      from public.enterprise_accounts ea
+      left join public.countries ac on ac.id = ea.address_country_id
+      left join public.states_provinces sp on sp.id = ea.address_state_id
+      left join public.cities ci on ci.id = ea.address_city_id
+      where ea.id = any(${ids}::uuid[]);
+    `) as unknown as Array<any>);
+  } catch {
+    found = null;
+  }
+  if (!found) {
+    try {
+      const sb = createSupabaseAdminClient() as any;
+      const { data } = await sb.from("enterprise_accounts").select("id, address_country_id, address_state_id, address_city_id").in("id", ids);
+      const list = (data ?? []) as Array<any>;
+      const pick = async (table: string, key: string) => {
+        const want = [...new Set(list.map((r) => r[key]).filter(Boolean))];
+        if (want.length === 0) return new Map<string, string>();
+        const { data: names } = await sb.from(table).select("id, name").in("id", want);
+        return new Map(((names ?? []) as Array<any>).map((n) => [n.id, n.name]));
+      };
+      const [cn, st, ct] = await Promise.all([pick("countries", "address_country_id"), pick("states_provinces", "address_state_id"), pick("cities", "address_city_id")]);
+      found = list.map((r) => ({ id: r.id, address_country: cn.get(r.address_country_id) ?? null, address_state: st.get(r.address_state_id) ?? null, address_city: ct.get(r.address_city_id) ?? null }));
+    } catch {
+      found = [];
+    }
+  }
+  const byId = new Map(found.map((a) => [a.id, a]));
+  for (const row of rows) {
+    const a = byId.get(row.accountId);
+    const branchCity = row.cityName && row.cityName !== "-" ? row.cityName : null;
+    row.addressCountry = a?.address_country ?? null;
+    row.addressState = a?.address_state ?? null;
+    row.addressCity = a?.address_city ?? (a?.address_country && a.address_country !== row.countryName ? null : branchCity);
+  }
 }
 
 export async function GET(request: NextRequest) {
@@ -1565,6 +1589,7 @@ export async function GET(request: NextRequest) {
           ).includes(q)
         )
       : rows;
+    await attachAccountLocationAndDates(filtered as Array<any>);
 
     const summary = {
       totalAccounts: filtered.length,
