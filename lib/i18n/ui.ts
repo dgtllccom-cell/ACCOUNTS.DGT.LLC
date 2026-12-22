@@ -2,6 +2,14 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "lp.validation_wh_account"
+  | "btr.four_numbers"
+  | "om.tab_quality"
+  | "om.pick"
+  | "om.new"
+  | "om.new_name"
+  | "om.save_new"
+  | "om.cancel"
   | "asr2.col_links"
   | "asr2.col_contacts"
   | "asr2.lbl_company"
@@ -17570,6 +17578,14 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "lp.validation_wh_account": "Please choose the warehouse account in \"Link with Warehouse Account\" (Step 3) before saving.",
+  "btr.four_numbers": "Bill numbers",
+  "om.tab_quality": "Quality / Extra Details",
+  "om.pick": "Select…",
+  "om.new": "+ New",
+  "om.new_name": "Write the new name",
+  "om.save_new": "Save",
+  "om.cancel": "Cancel",
   "asr2.col_links": "Company · Bank · Warehouse",
   "asr2.col_contacts": "Contacts",
   "asr2.lbl_company": "Company",
@@ -49515,6 +49531,14 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "lp.validation_wh_account": "محفوظ کرنے سے پہلے \"Link with Warehouse Account\" (مرحلہ 3) میں گودام کا اکاؤنٹ منتخب کریں۔",
+  "btr.four_numbers": "بل نمبر",
+  "om.tab_quality": "کوالٹی / اضافی تفصیل",
+  "om.pick": "منتخب کریں…",
+  "om.new": "+ نیا",
+  "om.new_name": "نیا نام لکھیں",
+  "om.save_new": "محفوظ کریں",
+  "om.cancel": "منسوخ",
   "asr2.col_links": "کمپنی · بینک · گودام",
   "asr2.col_contacts": "رابطے",
   "asr2.lbl_company": "کمپنی",
@@ -81427,6 +81451,14 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "lp.validation_wh_account": "يرجى اختيار حساب المستودع في \"Link with Warehouse Account\" (الخطوة 3) قبل الحفظ.",
+  "btr.four_numbers": "أرقام الفاتورة",
+  "om.tab_quality": "الجودة / تفاصيل إضافية",
+  "om.pick": "اختر…",
+  "om.new": "+ جديد",
+  "om.new_name": "اكتب الاسم الجديد",
+  "om.save_new": "حفظ",
+  "om.cancel": "إلغاء",
   "asr2.col_links": "الشركة · البنك · المستودع",
   "asr2.col_contacts": "جهات الاتصال",
   "asr2.lbl_company": "الشركة",
@@ -113340,6 +113372,14 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "lp.validation_wh_account": "لطفاً پیش از ذخیره، حساب انبار را در \"Link with Warehouse Account\" (مرحله ۳) انتخاب کنید.",
+  "btr.four_numbers": "شماره‌های صورتحساب",
+  "om.tab_quality": "کیفیت / جزئیات اضافی",
+  "om.pick": "انتخاب کنید…",
+  "om.new": "+ جدید",
+  "om.new_name": "نام جدید را بنویسید",
+  "om.save_new": "ذخیره",
+  "om.cancel": "لغو",
   "asr2.col_links": "شرکت · بانک · انبار",
   "asr2.col_contacts": "تماس‌ها",
   "asr2.lbl_company": "شرکت",
@@ -145252,6 +145292,14 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "lp.validation_wh_account": "مهرباني وکړئ د ساتلو مخکې په \"Link with Warehouse Account\" (۳ پړاو) کې د ګودام حساب وټاکئ.",
+  "btr.four_numbers": "د بل شمېرې",
+  "om.tab_quality": "کیفیت / اضافي جزئیات",
+  "om.pick": "وټاکئ…",
+  "om.new": "+ نوی",
+  "om.new_name": "نوی نوم ولیکئ",
+  "om.save_new": "ساتل",
+  "om.cancel": "لغوه",
   "asr2.col_links": "شرکت · بانک · ګودام",
   "asr2.col_contacts": "اړیکې",
   "asr2.lbl_company": "شرکت",

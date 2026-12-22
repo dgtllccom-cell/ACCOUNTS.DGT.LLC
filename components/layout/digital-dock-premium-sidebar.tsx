@@ -207,6 +207,18 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
     icon: FileText,
     children: [
       { label: nt("Daily Cash Entry (Roznamcha)"), href: "/dashboard/roznamcha/cash-entry", icon: Wallet, upgraded: true },
+      {
+        key: "sub-general-roznamcha-reports",
+        label: nt("General Roznamcha Reports"),
+        icon: BarChart3,
+        children: [
+          { label: nt("All Roznamcha Reports"), href: "/dashboard/roznamcha/reports/all", icon: BarChart3 },
+          { label: nt("Cash Report"), href: "/dashboard/roznamcha/reports/cash-entry", icon: Wallet },
+          { label: nt("Bank Report"), href: "/dashboard/roznamcha/reports/bank?tab=all", icon: Banknote },
+          { label: nt("Invoice Report"), href: "/dashboard/roznamcha/reports/invoice?tab=all", icon: FileText },
+          { label: nt("Business Report"), href: "/dashboard/roznamcha/reports/business", icon: FileBarChart },
+        ],
+      },
       // Daily Payment Entry — the four Payment Options (lib/journal/payment-options.ts). Same journal pages; `source` fixes the option.
       {
         key: "sub-sales-booking-payments",

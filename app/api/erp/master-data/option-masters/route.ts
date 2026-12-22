@@ -4,7 +4,7 @@ import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { apiOk, handleApiError } from "@/lib/api/response";
 import { withLocalPg } from "@/lib/db/local-postgres";
 
-const KINDS = ["quantity_name", "divide_type", "price_type"] as const;
+const KINDS = ["quantity_name", "divide_type", "price_type", "quality_detail"] as const;
 type Kind = (typeof KINDS)[number];
 const isKind = (v: unknown): v is Kind => KINDS.includes(v as Kind);
 

@@ -7,10 +7,11 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { getLanguageDirection } from "@/lib/i18n/languages";
 import type { OptionKind, OptionMaster } from "@/lib/master-data/option-masters-client";
 
-const TABS: { kind: OptionKind; key: "om.tab_quantity" | "om.tab_divide" | "om.tab_price"; fallback: string }[] = [
+const TABS: { kind: OptionKind; key: "om.tab_quantity" | "om.tab_divide" | "om.tab_price" | "om.tab_quality"; fallback: string }[] = [
   { kind: "quantity_name", key: "om.tab_quantity", fallback: "Quantity Names" },
   { kind: "divide_type", key: "om.tab_divide", fallback: "Divide Types" },
   { kind: "price_type", key: "om.tab_price", fallback: "Price Types" },
+  { kind: "quality_detail", key: "om.tab_quality", fallback: "Quality / Extra Details" },
 ];
 
 export function OptionMastersManagementView({ lang }: { lang: SupportedLanguage }) {
