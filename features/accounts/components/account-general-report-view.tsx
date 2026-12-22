@@ -211,7 +211,7 @@ function fmtNumber(value: number) {
   return (Number.isFinite(value) ? value : 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-function ContactIconPopup({ row }: { row: AccountGeneralReportRow }) {
+export function ContactIconPopup({ row }: { row: Pick<AccountGeneralReportRow, "mobile" | "whatsapp" | "email" | "contacts"> }) {
   const [activeTab, setActiveTab] = useState<"mobile" | "whatsapp" | "email" | null>(null);
 
   const mobile = row.mobile || row.contacts?.find(c => c.type?.toLowerCase().includes("mobile") || c.type?.toLowerCase().includes("phone"))?.value || "";
@@ -500,7 +500,7 @@ function MiniChart({
 }
 
 /** A count badge (1, 2, 3...) whose hover lists the linked names as a numbered list. Display only. */
-function CountHover({ names, tone }: { names: string[]; tone: "emerald" | "amber" | "purple" }) {
+export function CountHover({ names, tone }: { names: string[]; tone: "emerald" | "amber" | "purple" }) {
   const toneClass = {
     emerald: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800",
     amber: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800",
