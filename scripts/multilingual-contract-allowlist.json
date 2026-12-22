@@ -92,7 +92,8 @@
     "app/api/erp/sales/loading/[id]/payable/route.ts": "sales loading payable: bill / loading numbers, container number, quantities, amounts, currency code and the internal transfer-destination key (labelled client-side via sld.* keys) - no translatable text",
     "app/api/erp/settings/ship-types/route.ts": "loading type names the user wrote (Settings > Loading Types), the same names booking-transport-options already returns; the built-in types are translated in lib/i18n/ui.ts",
     "app/api/erp/settings/bill-report-library/route.ts": "user-written bill report texts (Settings → Bill Report Details) returned as written — user-entered business data, not translatable UI text",
-    "app/api/erp/settings/print-designs/route.ts": "print design settings only: design ids, paper ids, colours, sizes and an optional watermark kept as typed - no translatable text; the screen labels use ostudio.* keys"
+    "app/api/erp/settings/print-designs/route.ts": "print design settings only: design ids, paper ids, colours, sizes and an optional watermark kept as typed - no translatable text; the screen labels use ostudio.* keys",
+    "app/api/erp/master-data/option-masters/route.ts": "user-entered quantity / divide / price unit names (identifiers typed once and reused, like codes) - not translatable text"
   },
   "unlocalizedRoutes": [],
   "dynamicLocalizeTables": []
