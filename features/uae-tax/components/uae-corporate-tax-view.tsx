@@ -6,6 +6,7 @@
  * and financial year → taxable-income working → document checklist → review → recorded filing and
  * payment. The ERP does not file with the FTA and posts no accounting entry.
  */
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AlertTriangle, CalendarClock, CheckCircle2, FileText, Landmark, Loader2, Plus, Trash2, X } from "lucide-react";
@@ -398,8 +399,9 @@ function NewReturnModal({ s, onClose, onCreated }: { s: ReturnType<typeof useErp
               {entities.map((e) => <option key={e.id} value={e.id}>{e.legal_name ?? e.legalName} · {e.trn}</option>)}
             </select>
           </L></div>
-          <L label={s.t("fy_start", "Financial year start")}><input data-testid="ct-f-start" type="date" className={INP} value={f.fyStart} onChange={(e) => setF({ ...f, fyStart: e.target.value })} /></L>
-          <L label={s.t("fy_end", "Financial year end")}><input data-testid="ct-f-end" type="date" className={INP} value={f.fyEnd} onChange={(e) => setF({ ...f, fyEnd: e.target.value })} /></L>
+          <div className="sm:col-span-2" data-testid="ct-f-period"><L label={`${s.t("fy_start", "Financial year start")} → ${s.t("fy_end", "Financial year end")}`}>
+            <ErpDateRangeField from={f.fyStart} to={f.fyEnd} onChange={(a, b) => setF({ ...f, fyStart: a, fyEnd: b })} className="w-full" />
+          </L></div>
           <L label={s.t("ct_trn", "Corporate Tax TRN (15 digits)")}><input className={INP} dir="ltr" maxLength={15} value={f.ctTrn} onChange={(e) => setF({ ...f, ctTrn: e.target.value.replace(/\D/g, "") })} /></L>
           <L label={s.t("responsible", "Responsible")}>
             <select data-testid="ct-f-resp" className={INP} value={f.responsibleUserId} onChange={(e) => setF({ ...f, responsibleUserId: e.target.value })}>

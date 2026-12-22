@@ -1,5 +1,6 @@
 "use client";
 
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 import React, { useEffect, useState } from "react";
 import {
   ShieldCheck,
@@ -352,13 +353,9 @@ export function CustomerOrderInsurancePanel({ orderId, legs, ledgers, lang }: Pr
             <label className="block text-[11px] font-bold text-slate-500 uppercase mb-0.5">{tt("premium_amount_label", "Premium Amount (optional)")}</label>
             <input type="number" min="0" step="0.01" value={premiumAmount} onChange={(e) => setPremiumAmount(e.target.value)} className="w-full h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
           </div>
-          <div>
-            <label className="block text-[11px] font-bold text-slate-500 uppercase mb-0.5">{tt("coverage_from_label", "Coverage From")}</label>
-            <input type="date" value={coverageFrom} onChange={(e) => setCoverageFrom(e.target.value)} className="w-full h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
-          </div>
-          <div>
-            <label className="block text-[11px] font-bold text-slate-500 uppercase mb-0.5">{tt("coverage_to_label", "Coverage To")}</label>
-            <input type="date" value={coverageTo} onChange={(e) => setCoverageTo(e.target.value)} className="w-full h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+          <div className="sm:col-span-2">
+            <label className="block text-[11px] font-bold text-slate-500 uppercase mb-0.5">{tt("coverage_from_label", "Coverage From")} → {tt("coverage_to_label", "Coverage To")}</label>
+            <ErpDateRangeField from={coverageFrom} to={coverageTo} onChange={(f, t) => { setCoverageFrom(f); setCoverageTo(t); }} className="w-full" />
           </div>
           <div>
             <label className="block text-[11px] font-bold text-slate-500 uppercase mb-0.5">{tt("from_leg_label", "Covers From Leg #")}</label>
