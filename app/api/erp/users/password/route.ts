@@ -5,6 +5,7 @@ import { requireErpSession } from "@/lib/auth/session";
 import { apiOk, handleApiError, ApiClientError } from "@/lib/api/response";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { withLocalPg } from "@/lib/db/local-postgres";
 import { auditApiAction } from "@/lib/api/audit";
 import { isUserManager, userInManagerScope, SUPER_ADMIN_ONLY_ROLES, domainManagerTargetError } from "@/lib/permissions/user-management-scope";
 
@@ -186,13 +187,33 @@ export async function POST(request: NextRequest) {
       ? generateTemporaryPassword()
       : adminBody.newPassword;
 
-    // Update Supabase Auth password securely
-    const { error: authError } = await admin.auth.admin.updateUserById(targetUserId, {
-      password: temporaryPassword
-    });
+    // Update Supabase Auth password securely, with direct Postgres fallback when GoTrue Admin API returns 500
+    let updatedEmailFromPg = "";
+    let authError: any = null;
+    try {
+      const res = await admin.auth.admin.updateUserById(targetUserId, {
+        password: temporaryPassword
+      });
+      authError = res?.error ?? null;
+    } catch (e: any) {
+      authError = e;
+    }
 
     if (authError) {
-      throw new Error(`Failed to update authentication credentials: ${authError.message}`);
+      const pgUpdated = await withLocalPg(async (sql) => {
+        const rows = await sql<{ email: string }[]>`
+          UPDATE auth.users
+          SET encrypted_password = crypt(${temporaryPassword}, gen_salt('bf')),
+              updated_at = now()
+          WHERE id = ${targetUserId}::uuid
+          RETURNING email
+        `;
+        return rows[0] ?? null;
+      });
+      if (!pgUpdated) {
+        throw new Error(`Failed to update authentication credentials: ${authError?.message || "User not found in auth.users"}`);
+      }
+      updatedEmailFromPg = pgUpdated.email || "";
     }
 
     // Clean up any legacy raw password left on profiles table
@@ -226,9 +247,16 @@ export async function POST(request: NextRequest) {
       }
     });
 
-    // Fetch auth user email for verification
-    const { data: authUserRes } = await admin.auth.admin.getUserById(targetUserId);
-    const targetEmail = authUserRes?.user?.email || targetProfile.email || "";
+    // Fetch auth user email for verification (safe fallback if GoTrue Admin API is unavailable)
+    let targetEmail = updatedEmailFromPg || targetProfile.email || "";
+    if (!targetEmail) {
+      try {
+        const { data: authUserRes } = await admin.auth.admin.getUserById(targetUserId);
+        targetEmail = authUserRes?.user?.email || "";
+      } catch {
+        // Fallback already applied above
+      }
+    }
 
     return apiOk({
       ok: true,
