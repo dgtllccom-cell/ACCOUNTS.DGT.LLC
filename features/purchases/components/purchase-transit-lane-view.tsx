@@ -1189,9 +1189,9 @@ function CenterTransferConfirmationModal({
     >
       <div className="relative w-full max-w-[1600px] h-[94vh] flex flex-col rounded-2xl bg-white shadow-2xl border border-slate-200 dark:bg-slate-900 dark:border-slate-800 animate-in fade-in-50 zoom-in-95 duration-150">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm shadow-indigo-500/30">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm shadow-indigo-500/30">
               <ArrowRightLeft className="h-4 w-4" />
             </span>
             <div>
@@ -1203,14 +1203,27 @@ function CenterTransferConfirmationModal({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={T("close", "Close")}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            {/* the bill being transferred, always in sight (design 14-Dec-2026) */}
+            {loads.length === 1 && loads[0].purchase_ref_no && (
+              <span className="hidden rounded-lg bg-indigo-50 px-2.5 py-1 font-mono text-[12px] font-bold text-indigo-800 sm:inline-block dark:bg-indigo-950/50 dark:text-indigo-200" dir="ltr">
+                {loads[0].purchase_ref_no}
+              </span>
+            )}
+            {loads.length === 1 && loads[0].lane_status && (
+              <span className="hidden rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-emerald-800 sm:inline-block dark:bg-emerald-950/50 dark:text-emerald-300">
+                {T(LANE_STATUS_LABEL[loads[0].lane_status as LaneStatus]?.key ?? String(loads[0].lane_status), LANE_STATUS_LABEL[loads[0].lane_status as LaneStatus]?.en ?? String(loads[0].lane_status))}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={T("close", "Close")}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:border-slate-700 dark:hover:bg-slate-800"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_minmax(360px,440px)] lg:overflow-hidden" dir="ltr">
