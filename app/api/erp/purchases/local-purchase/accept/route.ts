@@ -98,9 +98,10 @@ export async function POST(request: NextRequest) {
     let creditJournalSerial: string;
 
     try {
-      const { data: globalSerial } = await supabase.rpc("next_transaction_serial", {
+      const { data: globalSerial } = await supabase.rpc("next_entity_serial", {
         p_scope_type: "global",
         p_scope_key: "global",
+        p_entity_type: "local_purchase_global",
         p_prefix: "LP-JRN"
       });
       journalSerialNo = globalSerial ? String(globalSerial) : `LP-JRN-${Date.now().toString(36).toUpperCase()}`;
@@ -109,9 +110,10 @@ export async function POST(request: NextRequest) {
     }
 
     try {
-      const { data: ctySerial } = await supabase.rpc("next_transaction_serial", {
+      const { data: ctySerial } = await supabase.rpc("next_entity_serial", {
         p_scope_type: "country",
         p_scope_key: purchase.country_id || "global",
+        p_entity_type: "local_purchase_country",
         p_prefix: "LP-CTY"
       });
       countrySerialNo = ctySerial ? String(ctySerial) : `LP-CTY-${Date.now().toString(36).toUpperCase()}`;
@@ -120,9 +122,10 @@ export async function POST(request: NextRequest) {
     }
 
     try {
-      const { data: brSerial } = await supabase.rpc("next_transaction_serial", {
+      const { data: brSerial } = await supabase.rpc("next_entity_serial", {
         p_scope_type: "branch",
         p_scope_key: purchase.country_branch_id || "global",
+        p_entity_type: "local_purchase_branch",
         p_prefix: "LP-BR"
       });
       branchSerialNo = brSerial ? String(brSerial) : `LP-BR-${Date.now().toString(36).toUpperCase()}`;
@@ -131,9 +134,10 @@ export async function POST(request: NextRequest) {
     }
 
     try {
-      const { data: drSerial } = await supabase.rpc("next_transaction_serial", {
+      const { data: drSerial } = await supabase.rpc("next_entity_serial", {
         p_scope_type: "branch",
         p_scope_key: purchase.country_branch_id || "global",
+        p_entity_type: "local_purchase_debit",
         p_prefix: "LP-DR"
       });
       debitJournalSerial = drSerial ? String(drSerial) : `LP-DR-${Date.now().toString(36).toUpperCase()}`;
@@ -142,9 +146,10 @@ export async function POST(request: NextRequest) {
     }
 
     try {
-      const { data: crSerial } = await supabase.rpc("next_transaction_serial", {
+      const { data: crSerial } = await supabase.rpc("next_entity_serial", {
         p_scope_type: "branch",
         p_scope_key: purchase.country_branch_id || "global",
+        p_entity_type: "local_purchase_credit",
         p_prefix: "LP-CR"
       });
       creditJournalSerial = crSerial ? String(crSerial) : `LP-CR-${Date.now().toString(36).toUpperCase()}`;
