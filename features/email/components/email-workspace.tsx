@@ -226,6 +226,17 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
   const [composeSuccess, setComposeSuccess] = useState(false);
   const [composeError, setComposeError] = useState<string | null>(null);
 
+  // Opened from an account's email icon (?compose=1&to=...): open the ERP's own compose window.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const q = new URLSearchParams(window.location.search);
+    if (q.get('compose') === '1') {
+      const to = q.get('to')?.trim();
+      if (to) setComposeTo(to);
+      setShowCompose(true);
+    }
+  }, []);
+
   // Compose opens on the selected mailbox; the From list can pick another one, and that one sends.
   useEffect(() => {
     setComposeFromId(selectedMailboxId);

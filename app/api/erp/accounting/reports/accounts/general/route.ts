@@ -743,6 +743,37 @@ async function buildAccountsReportViaLocalPg(session: Awaited<ReturnType<typeof 
       };
     });
 
+    // Account's own address (country / state / city) + first and last entry dates — display only.
+    // Guarded: older databases may not have the address columns yet; the report must still load.
+    try {
+      const ids = filtered.map((r) => r.accountId).filter(Boolean);
+      if (ids.length > 0) {
+        const addr = await sql`
+          select ea.id, ac.name as address_country, sp.name as address_state, ci.name as address_city, ea.full_address
+          from public.enterprise_accounts ea
+          left join public.countries ac on ac.id = ea.address_country_id
+          left join public.states_provinces sp on sp.id = ea.address_state_id
+          left join public.cities ci on ci.id = ea.address_city_id
+          where ea.id = any(${ids}::uuid[]);
+        `;
+        const byId = new Map((addr as Array<any>).map((a) => [a.id, a]));
+        for (const row of filtered as Array<any>) {
+          const a = byId.get(row.accountId);
+          row.addressCountry = a?.address_country ?? null;
+          row.addressState = a?.address_state ?? null;
+          row.addressCity = a?.address_city ?? null;
+          row.fullAddress = a?.full_address ?? null;
+        }
+      }
+    } catch {
+      /* address columns not present — leave the location empty */
+    }
+    for (const row of filtered as Array<any>) {
+      const dates = (row.recentMovements ?? []).map((m: any) => String(m.entryDate ?? "").slice(0, 10)).filter(Boolean).sort();
+      row.firstEntryDate = dates[0] ?? null;
+      row.lastEntryDate = dates[dates.length - 1] ?? null;
+    }
+
     const q = normalizeSearch(effectiveQuery.q ?? "");
     // A name typed in another language still finds the account: ids whose stored translation matches.
     const nameMatchIds = q ? await translationMatchSet("enterprise_accounts", ["name"], effectiveQuery.q ?? "") : null;
