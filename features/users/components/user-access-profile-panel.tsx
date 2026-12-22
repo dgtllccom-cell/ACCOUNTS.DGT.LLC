@@ -11,6 +11,7 @@
  *                         the live sidebar (visibleMenuFor). It never re-implements a rule.
  */
 
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 import { useEffect, useMemo, useState } from "react";
 import { ShieldCheck, Ship, Warehouse, CalendarRange, Landmark, LayoutDashboard } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -200,20 +201,12 @@ export function AccessProfilePanel({
       </div>
 
       <div className="grid gap-2 sm:grid-cols-2">
-        <label className="block space-y-1">
+        <div className="block space-y-1 sm:col-span-2">
           <span className="flex items-center gap-1 text-[11px] font-bold text-slate-800 dark:text-slate-200">
-            <CalendarRange className="h-3.5 w-3.5" /> {s.t("effective_from", "Effective from")}
+            <CalendarRange className="h-3.5 w-3.5" /> {s.t("effective_from", "Effective from")} → {s.t("effective_to", "Effective to")}
           </span>
-          <input type="date" value={value.effectiveFrom} onChange={(e) => set({ effectiveFrom: e.target.value })}
-            className="flex h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900" />
-        </label>
-        <label className="block space-y-1">
-          <span className="flex items-center gap-1 text-[11px] font-bold text-slate-800 dark:text-slate-200">
-            <CalendarRange className="h-3.5 w-3.5" /> {s.t("effective_to", "Effective to")}
-          </span>
-          <input type="date" value={value.effectiveTo} onChange={(e) => set({ effectiveTo: e.target.value })}
-            className="flex h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900" />
-        </label>
+          <ErpDateRangeField from={value.effectiveFrom} to={value.effectiveTo} onChange={(a, b) => set({ effectiveFrom: a, effectiveTo: b })} className="w-full" />
+        </div>
         <p className="text-[11px] text-slate-500 sm:col-span-2">{s.t("dates_hint", "Outside these dates the assignment grants nothing.")}</p>
       </div>
 

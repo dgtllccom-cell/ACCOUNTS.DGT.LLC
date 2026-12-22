@@ -44,6 +44,7 @@ import { normalizeSupportedLanguage } from "@/lib/i18n/languages";
 import { bookingCountryKey, bookingCountryTotals, MISSING_BOOKING_COUNTRY } from "@/lib/purchase-ui/booking-country-totals";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
+import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { cn } from "@/lib/utils";
 import {
   RegisterBreakdownCard, RegisterCards, RegisterChip, RegisterHero, RegisterListBar, RegisterStatusCard, RegisterSummaryCard,
@@ -1353,18 +1354,18 @@ export function PurchaseBookingGlobalRegisterView({
                 <label className="font-bold text-slate-600 dark:text-slate-400 uppercase text-[10px]">
                   {tr("Date Range")}
                 </label>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <input
-                    type="date"
-                    value={filterDateFrom}
-                    onChange={(e) => setFilterDateFrom(e.target.value)}
-                    className="h-8 w-full rounded-lg border border-slate-250 bg-white px-2 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                  />
-                  <input
-                    type="date"
-                    value={filterDateTo}
-                    onChange={(e) => setFilterDateTo(e.target.value)}
-                    className="h-8 w-full rounded-lg border border-slate-250 bg-white px-2 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                <div>
+                  <ErpDatePicker
+                    mode="range"
+                    lang={lang}
+                    align="start"
+                    presets={["today", "yesterday", "this_week", "this_month", "last_month"]}
+                    triggerClassName="h-8 w-full rounded-lg text-xs font-semibold"
+                    value={{ from: filterDateFrom || null, to: filterDateTo || null }}
+                    onApply={(v) => {
+                      setFilterDateFrom(v.from ?? "");
+                      setFilterDateTo(v.to ?? "");
+                    }}
                   />
                 </div>
               </div>

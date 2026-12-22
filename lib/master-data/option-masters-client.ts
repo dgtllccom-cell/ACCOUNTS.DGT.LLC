@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-export type OptionKind = "quantity_name" | "divide_type" | "price_type";
+export type OptionKind = "quantity_name" | "divide_type" | "price_type" | "quality_detail";
 export type OptionMaster = { id?: string; kind: OptionKind; code: string; name: string; kgPerUnit: number | null; isSystem?: boolean; isActive?: boolean };
 
 /** Used only while the master is loading or unreachable, so a form is never left without choices. */
@@ -16,6 +16,7 @@ export const FALLBACK_OPTIONS: Record<OptionKind, OptionMaster[]> = {
     { kind: "divide_type", code: "D/Pack", name: "Pack", kgPerUnit: null },
   ],
   price_type: ["P/KGs", "P/MT", "P/Qty", "P/LBs"].map((c) => ({ kind: "price_type", code: c, name: c, kgPerUnit: null })),
+  quality_detail: [],
 };
 
 const cache = new Map<OptionKind, Promise<OptionMaster[]>>();

@@ -89,12 +89,14 @@ export function purchaseBillDocument(i: PurchaseBillInput): PrintDocument {
     parties: [
       account(`DR  ${w("purchase_account", "Purchase account")}`, p.debit, h?.accounts.debit),
       account(`CR  ${w("sales_account", "Sales account")}`, p.credit, h?.accounts.credit),
-      { role: w("bill_details", "Bill details"), lines: [systemNo, ...labelled([
-        [w("bill_no", "Bill no."), manualNo !== systemNo ? manualNo : null], [w("global_serial", "Global serial"), h?.billSerials.superAdmin], [w("country_serial", "Country serial"), h?.billSerials.country], [w("branch_serial", "Branch serial"), h?.billSerials.branch],
-        [w("booking_date", "Booking date"), day(form.purchaseDate || order.purchaseDate || order.createdAt || order.created_at)], [w("contract_no", "Contract no."), form.purchaseContractNo || order.purchaseContractNo || order.purchase_contract_no], [w("payment", "Payment"), condition],
-      ])] },
     ],
+    // The bill's own numbers sit with its No. at the top (no separate "Bill details" block): its 4 numbers, the
+    // manual bill no., contract no. and payment condition.
     fields: [
+      { label: w("four_numbers", "Bill numbers"), value: [systemNo, h?.billSerials.superAdmin, h?.billSerials.country, h?.billSerials.branch].filter(real).join(" · ") },
+      { label: w("bill_no", "Bill no."), value: manualNo !== systemNo ? manualNo : "" },
+      { label: w("contract_no", "Contract no."), value: form.purchaseContractNo || order.purchaseContractNo || order.purchase_contract_no },
+      { label: w("payment", "Payment"), value: condition },
       { label: w("st_loading", "Loading"), value: join(form.loadingPort, form.loadingCountry) }, { label: w("loading_date", "Loading date"), value: day(form.loadingDate || form.expectedLoadingDate) },
       { label: w("receiving", "Receiving"), value: join(form.receivedPort || form.receivingPort, form.receivingCountry || form.receivedCountry) }, { label: w("receiving_date", "Receiving date"), value: day(form.receivingDate || form.receivedDate || form.arrivalDate) },
       { label: w("where", "Where is this bill now?"), value: h ? placeSentence(lang, where.place, { ...where, unit: localizeUom(lang, where.unit) }) : "" },

@@ -2,6 +2,14 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "lp.validation_wh_account"
+  | "btr.four_numbers"
+  | "om.tab_quality"
+  | "om.pick"
+  | "om.new"
+  | "om.new_name"
+  | "om.save_new"
+  | "om.cancel"
   | "asr2.col_links"
   | "asr2.col_contacts"
   | "asr2.lbl_company"
@@ -7141,6 +7149,30 @@ export type UiKey =
   | "lpts.loading"
   | "lpts.voucher"
   | "lpts.back"
+  | "lpts.s_bill"
+  | "lpts.s_accounts"
+  | "lpts.s_serials"
+  | "lpts.s_roz"
+  | "lpts.s_journal"
+  | "lpts.s_next"
+  | "lpts.step_accept"
+  | "lpts.step_journal"
+  | "lpts.step_roz"
+  | "lpts.goods"
+  | "lpts.supplier"
+  | "lpts.qty"
+  | "lpts.status"
+  | "lpts.paid"
+  | "lpts.col_desc"
+  | "lpts.col_dr"
+  | "lpts.col_cr"
+  | "lpts.global_serial"
+  | "lpts.country_serial"
+  | "lpts.branch_serial"
+  | "lpts.bill_serial"
+  | "lpts.no_lines"
+  | "lpts.msg_title"
+  | "lpts.msg_text"
   | "pjm.journal"
   | "pjm.invoice"
   | "pjm.edit"
@@ -17570,6 +17602,14 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "lp.validation_wh_account": "Please choose the warehouse account in \"Link with Warehouse Account\" (Step 3) before saving.",
+  "btr.four_numbers": "Bill numbers",
+  "om.tab_quality": "Quality / Extra Details",
+  "om.pick": "Select…",
+  "om.new": "+ New",
+  "om.new_name": "Write the new name",
+  "om.save_new": "Save",
+  "om.cancel": "Cancel",
   "asr2.col_links": "Company · Bank · Warehouse",
   "asr2.col_contacts": "Contacts",
   "asr2.lbl_company": "Company",
@@ -21195,6 +21235,30 @@ const en: Dict = {
   "lpts.loading": "Go to Loading",
   "lpts.voucher": "View Voucher",
   "lpts.back": "Back",
+  "lpts.s_bill": "Bill details",
+  "lpts.s_accounts": "Accounts",
+  "lpts.s_serials": "Serial numbers",
+  "lpts.s_roz": "Roznamcha lines",
+  "lpts.s_journal": "Journal lines",
+  "lpts.s_next": "Next steps",
+  "lpts.step_accept": "Bill accepted",
+  "lpts.step_journal": "Journal posted",
+  "lpts.step_roz": "Roznamcha DR/CR posted",
+  "lpts.goods": "Goods",
+  "lpts.supplier": "Supplier",
+  "lpts.qty": "Quantity",
+  "lpts.status": "Status",
+  "lpts.paid": "Paid",
+  "lpts.col_desc": "Description",
+  "lpts.col_dr": "Debit",
+  "lpts.col_cr": "Credit",
+  "lpts.global_serial": "Global serial",
+  "lpts.country_serial": "Country serial",
+  "lpts.branch_serial": "Branch serial",
+  "lpts.bill_serial": "Bill serial",
+  "lpts.no_lines": "No lines to show.",
+  "lpts.msg_title": "Transfer completed",
+  "lpts.msg_text": "This bill is now in the ledger and Roznamcha.",
   "pjm.journal": "Journal / Payment",
   "pjm.invoice": "Print / Invoice Template",
   "pjm.edit": "Edit Bill",
@@ -49515,6 +49579,14 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "lp.validation_wh_account": "محفوظ کرنے سے پہلے \"Link with Warehouse Account\" (مرحلہ 3) میں گودام کا اکاؤنٹ منتخب کریں۔",
+  "btr.four_numbers": "بل نمبر",
+  "om.tab_quality": "کوالٹی / اضافی تفصیل",
+  "om.pick": "منتخب کریں…",
+  "om.new": "+ نیا",
+  "om.new_name": "نیا نام لکھیں",
+  "om.save_new": "محفوظ کریں",
+  "om.cancel": "منسوخ",
   "asr2.col_links": "کمپنی · بینک · گودام",
   "asr2.col_contacts": "رابطے",
   "asr2.lbl_company": "کمپنی",
@@ -54477,6 +54549,30 @@ const ur: Dict = {
   "lpts.loading": "لوڈنگ پر جائیں",
   "lpts.voucher": "واؤچر دیکھیں",
   "lpts.back": "واپس",
+  "lpts.s_bill": "بل کی تفصیل",
+  "lpts.s_accounts": "اکاؤنٹس",
+  "lpts.s_serials": "سیریل نمبر",
+  "lpts.s_roz": "روزنامچہ کی لائنیں",
+  "lpts.s_journal": "جرنل کی لائنیں",
+  "lpts.s_next": "اگلے مراحل",
+  "lpts.step_accept": "بل منظور ہوا",
+  "lpts.step_journal": "جرنل پوسٹ ہوا",
+  "lpts.step_roz": "روزنامچہ DR/CR پوسٹ ہوا",
+  "lpts.goods": "مال",
+  "lpts.supplier": "سپلائر",
+  "lpts.qty": "مقدار",
+  "lpts.status": "حالت",
+  "lpts.paid": "ادا شدہ",
+  "lpts.col_desc": "تفصیل",
+  "lpts.col_dr": "ڈیبٹ",
+  "lpts.col_cr": "کریڈٹ",
+  "lpts.global_serial": "گلوبل سیریل",
+  "lpts.country_serial": "کنٹری سیریل",
+  "lpts.branch_serial": "برانچ سیریل",
+  "lpts.bill_serial": "بل سیریل",
+  "lpts.no_lines": "دکھانے کے لیے کوئی لائن نہیں۔",
+  "lpts.msg_title": "ٹرانسفر مکمل ہو گیا",
+  "lpts.msg_text": "یہ بل اب لیجر اور روزنامچہ میں آ چکا ہے۔",
   "pjm.journal": "جرنل / ادائیگی",
   "pjm.invoice": "پرنٹ / انوائس ٹیمپلیٹ",
   "pjm.edit": "بل میں ترمیم",
@@ -81427,6 +81523,14 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "lp.validation_wh_account": "يرجى اختيار حساب المستودع في \"Link with Warehouse Account\" (الخطوة 3) قبل الحفظ.",
+  "btr.four_numbers": "أرقام الفاتورة",
+  "om.tab_quality": "الجودة / تفاصيل إضافية",
+  "om.pick": "اختر…",
+  "om.new": "+ جديد",
+  "om.new_name": "اكتب الاسم الجديد",
+  "om.save_new": "حفظ",
+  "om.cancel": "إلغاء",
   "asr2.col_links": "الشركة · البنك · المستودع",
   "asr2.col_contacts": "جهات الاتصال",
   "asr2.lbl_company": "الشركة",
@@ -86338,6 +86442,30 @@ const ar: Dict = {
   "lpts.loading": "الذهاب إلى التحميل",
   "lpts.voucher": "عرض السند",
   "lpts.back": "رجوع",
+  "lpts.s_bill": "تفاصيل الفاتورة",
+  "lpts.s_accounts": "الحسابات",
+  "lpts.s_serials": "الأرقام التسلسلية",
+  "lpts.s_roz": "بنود اليومية",
+  "lpts.s_journal": "بنود القيد",
+  "lpts.s_next": "الخطوات التالية",
+  "lpts.step_accept": "تم قبول الفاتورة",
+  "lpts.step_journal": "تم ترحيل القيد",
+  "lpts.step_roz": "تم ترحيل اليومية مدين/دائن",
+  "lpts.goods": "البضاعة",
+  "lpts.supplier": "المورد",
+  "lpts.qty": "الكمية",
+  "lpts.status": "الحالة",
+  "lpts.paid": "المدفوع",
+  "lpts.col_desc": "الوصف",
+  "lpts.col_dr": "مدين",
+  "lpts.col_cr": "دائن",
+  "lpts.global_serial": "التسلسل العام",
+  "lpts.country_serial": "تسلسل الدولة",
+  "lpts.branch_serial": "تسلسل الفرع",
+  "lpts.bill_serial": "تسلسل الفاتورة",
+  "lpts.no_lines": "لا توجد بنود للعرض.",
+  "lpts.msg_title": "اكتمل التحويل",
+  "lpts.msg_text": "أصبحت هذه الفاتورة الآن في الدفتر واليومية.",
   "pjm.journal": "اليومية / الدفع",
   "pjm.invoice": "طباعة / قالب الفاتورة",
   "pjm.edit": "تعديل الفاتورة",
@@ -113340,6 +113468,14 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "lp.validation_wh_account": "لطفاً پیش از ذخیره، حساب انبار را در \"Link with Warehouse Account\" (مرحله ۳) انتخاب کنید.",
+  "btr.four_numbers": "شماره‌های صورتحساب",
+  "om.tab_quality": "کیفیت / جزئیات اضافی",
+  "om.pick": "انتخاب کنید…",
+  "om.new": "+ جدید",
+  "om.new_name": "نام جدید را بنویسید",
+  "om.save_new": "ذخیره",
+  "om.cancel": "لغو",
   "asr2.col_links": "شرکت · بانک · انبار",
   "asr2.col_contacts": "تماس‌ها",
   "asr2.lbl_company": "شرکت",
@@ -118256,6 +118392,30 @@ const fa: Dict = {
   "lpts.loading": "رفتن به بارگیری",
   "lpts.voucher": "دیدن سند",
   "lpts.back": "بازگشت",
+  "lpts.s_bill": "جزئیات صورتحساب",
+  "lpts.s_accounts": "حساب\u200cها",
+  "lpts.s_serials": "شماره\u200cهای سریال",
+  "lpts.s_roz": "سطرهای روزنامچه",
+  "lpts.s_journal": "سطرهای سند",
+  "lpts.s_next": "مراحل بعدی",
+  "lpts.step_accept": "صورتحساب پذیرفته شد",
+  "lpts.step_journal": "سند ثبت شد",
+  "lpts.step_roz": "روزنامچه بدهکار/بستانکار ثبت شد",
+  "lpts.goods": "کالا",
+  "lpts.supplier": "تأمین\u200cکننده",
+  "lpts.qty": "مقدار",
+  "lpts.status": "وضعیت",
+  "lpts.paid": "پرداخت\u200cشده",
+  "lpts.col_desc": "شرح",
+  "lpts.col_dr": "بدهکار",
+  "lpts.col_cr": "بستانکار",
+  "lpts.global_serial": "سریال سراسری",
+  "lpts.country_serial": "سریال کشور",
+  "lpts.branch_serial": "سریال شعبه",
+  "lpts.bill_serial": "سریال صورتحساب",
+  "lpts.no_lines": "سطری برای نمایش نیست.",
+  "lpts.msg_title": "انتقال کامل شد",
+  "lpts.msg_text": "این صورتحساب اکنون در دفتر کل و روزنامچه ثبت است.",
   "pjm.journal": "روزنامچه / پرداخت",
   "pjm.invoice": "چاپ / قالب فاکتور",
   "pjm.edit": "ویرایش بل",
@@ -145252,6 +145412,14 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "lp.validation_wh_account": "مهرباني وکړئ د ساتلو مخکې په \"Link with Warehouse Account\" (۳ پړاو) کې د ګودام حساب وټاکئ.",
+  "btr.four_numbers": "د بل شمېرې",
+  "om.tab_quality": "کیفیت / اضافي جزئیات",
+  "om.pick": "وټاکئ…",
+  "om.new": "+ نوی",
+  "om.new_name": "نوی نوم ولیکئ",
+  "om.save_new": "ساتل",
+  "om.cancel": "لغوه",
   "asr2.col_links": "شرکت · بانک · ګودام",
   "asr2.col_contacts": "اړیکې",
   "asr2.lbl_company": "شرکت",
@@ -150163,6 +150331,30 @@ const ps: Dict = {
   "lpts.loading": "بارولو ته لاړ شئ",
   "lpts.voucher": "واؤچر وګورئ",
   "lpts.back": "شاته",
+  "lpts.s_bill": "د بل جزئیات",
+  "lpts.s_accounts": "حسابونه",
+  "lpts.s_serials": "سیریل نمبرونه",
+  "lpts.s_roz": "د روزنامچې کرښې",
+  "lpts.s_journal": "د جرنل کرښې",
+  "lpts.s_next": "راتلونکي ګامونه",
+  "lpts.step_accept": "بل ومنل شو",
+  "lpts.step_journal": "جرنل پوسټ شو",
+  "lpts.step_roz": "روزنامچه DR/CR پوسټ شو",
+  "lpts.goods": "توکي",
+  "lpts.supplier": "عرضه کوونکی",
+  "lpts.qty": "اندازه",
+  "lpts.status": "حالت",
+  "lpts.paid": "ورکړل شوی",
+  "lpts.col_desc": "تشریح",
+  "lpts.col_dr": "ډیبیټ",
+  "lpts.col_cr": "کریډیټ",
+  "lpts.global_serial": "نړیوال سیریل",
+  "lpts.country_serial": "د هېواد سیریل",
+  "lpts.branch_serial": "د څانګې سیریل",
+  "lpts.bill_serial": "د بل سیریل",
+  "lpts.no_lines": "د ښودلو لپاره کومه کرښه نشته.",
+  "lpts.msg_title": "انتقال بشپړ شو",
+  "lpts.msg_text": "دا بل اوس په لیجر او روزنامچه کې شته.",
   "pjm.journal": "ژورنال / تادیه",
   "pjm.invoice": "چاپ / د انوایس ټیمپلیټ",
   "pjm.edit": "بل سمول",

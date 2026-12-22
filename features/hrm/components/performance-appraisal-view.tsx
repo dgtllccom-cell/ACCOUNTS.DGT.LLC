@@ -6,6 +6,7 @@
  * KPIs (task completion, on-time tasks, attendance rate) come from the real User Tasks and
  * attendance records. Manager review → employee acknowledgement → HR close; follow-ups are tasks.
  */
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Award, CheckCircle2, Loader2, Plus, RefreshCw, Target, Trash2, X } from "lucide-react";
@@ -375,10 +376,9 @@ function NewAppraisalModal({ s, onClose, onCreated }: { s: ReturnType<typeof use
           {f.periodType !== "custom" ? (
             <L label={s.t("period", "Period")}><input data-testid="perf-f-label" className={INP} dir="ltr" value={f.periodLabel} onChange={(e) => setF({ ...f, periodLabel: e.target.value })} placeholder={f.periodType === "annual" ? "2026" : "2026-Q3"} /></L>
           ) : (
-            <div className="grid grid-cols-2 gap-2">
-              <L label={s.t("from", "From")}><input type="date" className={INP} value={f.periodStart} onChange={(e) => setF({ ...f, periodStart: e.target.value })} /></L>
-              <L label={s.t("to", "To")}><input type="date" className={INP} value={f.periodEnd} onChange={(e) => setF({ ...f, periodEnd: e.target.value })} /></L>
-            </div>
+            <L label={`${s.t("from", "From")} → ${s.t("to", "To")}`}>
+              <ErpDateRangeField from={f.periodStart} to={f.periodEnd} onChange={(a, b) => setF({ ...f, periodStart: a, periodEnd: b })} className="w-full" />
+            </L>
           )}
           <div className="sm:col-span-2">
             <L label={s.t("reviewer", "Reviewer")}>

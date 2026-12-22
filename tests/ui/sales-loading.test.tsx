@@ -131,9 +131,20 @@ it("matches Sales Loading container and origin, destination and actual dates wit
   await screen.findByText("LE-000101");
   fireEvent.click(screen.getByRole("button", { name: "Advanced Search & Filter" }));
   const popup = within(screen.getByRole("dialog", { name: "Advanced Search & Filter" }));
-  for (const [label, value] of [["Container Number", "SALES-QA-2"], ["Loading Port", "Qingdao"], ["Receiving Port", "Jebel Ali"], ["From Date", "2026-11-25"], ["To Date", "2026-11-25"], ["Actual Received Date", "2026-11-26"]]) {
+  for (const [label, value] of [["Container Number", "SALES-QA-2"], ["Loading Port", "Qingdao"], ["Receiving Port", "Jebel Ali"]]) {
     fireEvent.change(popup.getByLabelText(label), { target: { value } });
   }
+  // Dates use the ERP picker: From → To as one range field, Actual Received Date as a single date.
+  const pickDays = async (fieldText: RegExp, days: string[]) => {
+    const field = popup.getByText(fieldText).parentElement as HTMLElement;
+    fireEvent.click(within(field).getAllByRole("button")[0]);
+    for (let i = 0; i < 24 && !screen.queryByRole("button", { name: days[0] }); i++) fireEvent.click(screen.getAllByRole("button", { name: /previous month/i })[0]);
+    for (const day of days) fireEvent.click(screen.getByRole("button", { name: day }));
+    const apply = screen.queryAllByRole("button", { name: /^apply$/i });
+    if (apply.length) fireEvent.click(apply[apply.length - 1]);
+  };
+  await pickDays(/From Date → To Date/, ["25 Nov 2026", "25 Nov 2026"]);
+  await pickDays(/^Actual Received Date$/, ["26 Nov 2026"]);
   fireEvent.click(popup.getByRole("button", { name: "Search" }));
   expect(screen.queryByText("LE-000101")).toBeNull();
   expect(await screen.findByText("LE-000102")).toBeTruthy();

@@ -1,4 +1,5 @@
 "use client";
+import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { useState } from "react";
 import { type ReportFilterRule, type ReportFieldDefinition } from "./types";
 import { Button } from "@/components/ui/button";
@@ -110,9 +111,17 @@ export function FilterManager({ fields, filters, onChange }: FilterManagerProps)
                         </option>
                       ))}
                     </select>
+                  ) : fieldDef?.type === "date" ? (
+                    <ErpDatePicker
+                      mode="single"
+                      lang={lang}
+                      className="w-full"
+                      value={{ from: (filter.value as string) || null }}
+                      onApply={(v) => updateFilter(filter.id, { value: v.from ?? "" })}
+                    />
                   ) : (
                     <Input
-                      type={fieldDef?.type === "number" || fieldDef?.type === "currency" ? "number" : fieldDef?.type === "date" ? "date" : "text"}
+                      type={fieldDef?.type === "number" || fieldDef?.type === "currency" ? "number" : "text"}
                       value={filter.value as string}
                       onChange={(e) => updateFilter(filter.id, { value: e.target.value })}
                       placeholder={t(lang, "report.builder_enter_value", "Enter value...")}
