@@ -1173,7 +1173,8 @@ export function LocalPurchaseView({
   }, [selectedBranchId, selectedCityBranchId]);
 
   const accountOptions: SearchSelectOption[] = useMemo(() => {
-    return (accountsList || []).map((acc: any) => ({
+    // Warehouse (WH) accounts only carry warehouse expenses — a purchase or sales bill never posts to them.
+    return (accountsList || []).filter((acc: any) => String(acc.category || "").toUpperCase() !== "WH").map((acc: any) => ({
       value: acc.code,
       label: `${acc.code} - ${acc.name} (${acc.currency || ""})`,
       primaryText: acc.name,
