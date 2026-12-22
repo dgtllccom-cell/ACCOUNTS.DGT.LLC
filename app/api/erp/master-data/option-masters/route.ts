@@ -61,8 +61,8 @@ export async function POST(request: NextRequest) {
       `;
       return { row: existing[0], created: false };
     });
-    const saved = row.row;
-    if (!saved) throw new Error("Option could not be saved.");
+    const saved = row?.row;
+    if (!row || !saved) throw new Error("Option could not be saved.");
     return apiOk({ option: mapRow(saved), created: row.created }, { status: row.created ? 201 : 200 });
   } catch (error) {
     return handleApiError(error);
