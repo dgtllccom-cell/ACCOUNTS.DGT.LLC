@@ -5,10 +5,7 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Option Masters — Quantity Names, Divide Types, Price Types",
-  description: "One list of quantity names, divide types and price types for every booking screen.",
-};
+export const metadata: Metadata = { title: "Settings — Option Masters" };
 
 export default async function OptionMastersSettingsPage() {
   const session = await requireErpSession();
