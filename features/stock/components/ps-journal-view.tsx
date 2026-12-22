@@ -37,7 +37,8 @@ import { apiFetch, apiGet } from "@/lib/api/client";
 import type { SaleInvoiceTypeRow } from "@/lib/services/sale-invoice-types";
 import { SavedText } from "@/components/i18n/saved-text";
 import { LoadingSlipViewer, type LoadingSlipData } from "@/components/reports/loading-slip-viewer";
-import { StockSummaryCard, UnitQtyChips } from "@/components/reports/stock-summary-card";
+import { UnitQtyChips } from "@/components/reports/stock-summary-card";
+import { StockDemoCards } from "@/components/reports/stock-demo-cards";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { translateValue } from "@/lib/i18n/table-values";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -1955,147 +1956,44 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
         </div>
       </div>
 
-      {/* Compact Upper Summary Cards: Green Purchase | Red Sales | Blue Balance | Clickable Country/Branch Stock Card */}
-      <div
-        className={`grid grid-cols-1 gap-3 ${showPlaceCard ? "md:grid-cols-3" : "md:grid-cols-2"}`}
-        data-testid="psj-summary-cards"
-      >
-        {/* Card 1 (owner-approved design): Purchase and Sales bills side by side in ONE flat card — same figures as before */}
-        <section className="flex min-w-0 flex-col rounded-2xl border border-t-[3px] border-slate-200 border-t-emerald-500 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900" data-testid="psj-card-purchase-sales">
-          <h2 className="text-sm font-black text-slate-900 dark:text-slate-100">{s.t("card_purchase_bills", "Total Purchase Bills")} · {s.t("card_sales_bills", "Total Sales Bills")}</h2>
-          <div className="mt-2 grid grid-cols-2 divide-x divide-slate-200 dark:divide-slate-800 rtl:divide-x-reverse">
-            {([
-              ["purchase", "emerald", s.t("card_purchase_bills", "Total Purchase Bills"), cards?.purchase, "psj-card-purchase", "text-emerald-700 dark:text-emerald-300"],
-              ["sales", "rose", s.t("card_sales_bills", "Total Sales Bills"), cards?.sales, "psj-card-sales", "text-rose-700 dark:text-rose-300"],
-            ] as const).map(([key, tone, label, c, testId, color], i) => (
-              <div key={key} data-testid={testId} className={i === 0 ? "pe-3" : "ps-3"}>
-                <span className={`block text-[10.5px] font-black uppercase ${color}`}>{label}</span>
-                <span className="block font-mono text-lg font-black text-slate-900 dark:text-slate-100">{s.t("lbl_bills", "Bills")}: {c?.bills ?? 0}</span>
-                <span className="mt-1 block text-[10px] font-bold uppercase text-slate-500">{s.t("lbl_qty", "Qty")}</span>
-                <UnitQtyChips tone={tone} qtyByUnit={c?.qtyByUnit} unitLabel={unitLabel} />
-                <span className="mt-1.5 block text-[10.5px] text-slate-500">{s.t("lbl_gross_wt_kg", "Gross Wt (Kg)")}: <b className="font-mono text-slate-800 dark:text-slate-200" dir="ltr">{fmtNum(c?.grossKg ?? 0)}</b></span>
-                <span className="block text-[10.5px] text-slate-500">{s.t("lbl_net_wt_kg", "Net Wt (Kg)")}: <b className="font-mono text-slate-800 dark:text-slate-200" dir="ltr">{fmtNum(c?.netKg ?? 0)}</b></span>
-              </div>
-            ))}
-          </div>
-        </section>
-        <StockSummaryCard
-          tone="blue"
-          icon={Boxes}
-          title={s.t("card_remaining_stock", "Remaining Stock")}
-          badge={`${s.t("lbl_lots", "Lots")}: ${cards?.balance.lots ?? 0}`}
-          qtyLabel={s.t("lbl_qty", "Qty")}
-          qty={<UnitQtyChips tone="blue" qtyByUnit={cards?.balance.qtyByUnit} unitLabel={unitLabel} />}
-          lines={[
-            { label: s.t("lbl_gross_wt_kg", "Gross Wt (Kg)"), value: fmtNum(cards?.balance.grossKg ?? 0), negative: (cards?.balance.grossKg ?? 0) < 0 },
-            { label: s.t("lbl_net_wt_kg", "Net Wt (Kg)"), value: fmtNum(cards?.balance.netKg ?? 0), negative: (cards?.balance.netKg ?? 0) < 0 },
-          ]}
-          testId="psj-card-balance"
-        />
-
-        {/* Card 4: Clickable Country Stock Report (Super Admin) / Branch Stock Report (Country Admin) */}
-        {showPlaceCard && (
-          <section
-            className="flex flex-col rounded-2xl border border-t-[3px] border-slate-200 border-t-indigo-600 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900"
-            data-testid="psj-country-stock-card"
-          >
-            <div className="flex items-center justify-between gap-1.5 border-b border-indigo-200/70 pb-1.5 dark:border-indigo-900/50">
-              <div className="flex items-center gap-1.5 text-indigo-900 dark:text-indigo-300">
-                {isCountryCard ? (
-                  <Globe2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                ) : (
-                  <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                )}
-                <h2 className="text-sm font-black text-slate-900 dark:text-slate-100">
-                  {isCountryCard
-                    ? s.t("btn_country_wise", "Country Wise")
-                    : s.t("btn_branch_wise", "Branch Wise")}
-                </h2>
-              </div>
-              <button
-                type="button"
-                data-testid="psj-country-reset"
-                onClick={() => {
-                  setFilters((prev) =>
-                    isCountryCard
-                      ? { ...prev, countryId: undefined, branchId: undefined }
-                      : { ...prev, branchId: undefined },
-                  );
-                  setPage(1);
-                }}
-                className={`cursor-pointer rounded px-1.5 py-0.5 text-[10px] font-black transition ${
-                  (isCountryCard ? !filters.countryId : !filters.branchId)
-                    ? "bg-indigo-700 text-white"
-                    : "bg-indigo-100 text-indigo-800 hover:bg-indigo-200 dark:bg-indigo-900/60 dark:text-indigo-200"
-                }`}
-              >
-                {isCountryCard
-                  ? s.t("all_countries", "All Countries")
-                  : s.t("all_branches", "All Branches")}
-              </button>
-            </div>
-
-            {/* No sideways scroll: each country / branch is one clickable item whose quantities wrap inside the card */}
-            <ul className="mt-2 max-h-[150px] min-w-0 space-y-1.5 overflow-y-auto overflow-x-hidden pe-0.5" role="list">
-              {placeCardRows.map((r) => {
-                const selected = isCountryCard
-                  ? Boolean(r.countryId && filters.countryId === r.countryId)
-                  : Boolean(r.branchId && filters.branchId?.replace(/^(city:|main:)/, "") === r.branchId);
-                const place = isCountryCard ? r.countryName : r.branchName;
-                return (
-                  <li key={r.key}>
-                    <button
-                      type="button"
-                      data-testid="psj-country-card-row"
-                      aria-pressed={selected}
-                      onClick={() => {
-                        if (isCountryCard) {
-                          if (!r.countryId) return;
-                          setFilters((prev) => ({
-                            ...prev,
-                            countryId: prev.countryId === r.countryId ? undefined : (r.countryId ?? undefined),
-                            branchId: undefined,
-                          }));
-                        } else {
-                          if (!r.branchId) return;
-                          const nextVal = `city:${r.branchId}`;
-                          setFilters((prev) => ({
-                            ...prev,
-                            branchId:
-                              prev.branchId?.replace(/^(city:|main:)/, "") === r.branchId ? undefined : nextVal,
-                          }));
-                        }
-                        setPage(1);
-                      }}
-                      className={`w-full min-w-0 rounded-lg border px-2 py-1.5 text-start transition ${
-                        selected
-                          ? "border-indigo-400 bg-indigo-50 ring-2 ring-indigo-400/25 dark:border-indigo-600 dark:bg-indigo-950/50"
-                          : "border-slate-200 bg-white hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800"
-                      }`}
-                    >
-                      <span className="block text-[11px] font-black text-slate-900 [overflow-wrap:anywhere] dark:text-slate-100">
-                        <SavedText value={place} lang={s.lang} kind="name" fallback="—" />
-                      </span>
-                      <span className="mt-1 flex flex-col gap-1 text-[10px]">
-                        {([
-                          ["col_p_qty", "P Qty", r.pQtyByUnit, "emerald", "text-emerald-700 dark:text-emerald-300"],
-                          ["col_s_qty", "S Qty", r.sQtyByUnit, "rose", "text-rose-700 dark:text-rose-300"],
-                          ["col_bal_qty", "Bal Qty", r.balQtyByUnit, "blue", "text-blue-700 dark:text-blue-300"],
-                        ] as const).map(([key, fallback, qty, tone, color]) => (
-                          <span key={key} className="flex min-w-0 items-start gap-1.5">
-                            <span className={`w-14 shrink-0 pt-0.5 font-bold ${color}`}>{s.t(key, fallback)}:</span>
-                            <UnitQtyChips tone={tone} qtyByUnit={qty} unitLabel={unitLabel} />
-                          </span>
-                        ))}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        )}
-      </div>
+      {/* 3 flat cards (owner-approved design): purchase & sales bills · remaining stock · countries / branches — same figures as before */}
+      <StockDemoCards
+        lang={s.lang}
+        fmt={fmtNum}
+        billsTitle={s.t("psj2_bills_title", "Purchase & Sales Bills")}
+        billsSub={`${s.t("lbl_lots", "Lots")}: ${cards?.balance.lots ?? 0}`}
+        purchaseTitle={s.t("card_purchase_bills", "Total Purchase Bills")}
+        salesTitle={s.t("card_sales_bills", "Total Sales Bills")}
+        purchase={cards ? { bills: cards.purchase.bills, qtyLabel: formatUnitQty(cards.purchase.qtyByUnit), grossKg: cards.purchase.grossKg, netKg: cards.purchase.netKg } : undefined}
+        sales={cards ? { bills: cards.sales.bills, qtyLabel: formatUnitQty(cards.sales.qtyByUnit), grossKg: cards.sales.grossKg, netKg: cards.sales.netKg } : undefined}
+        remaining={cards ? { lots: cards.balance.lots, qtyLabel: formatUnitQty(cards.balance.qtyByUnit), grossKg: cards.balance.grossKg, netKg: cards.balance.netKg } : undefined}
+        isCountry={isCountryCard}
+        allLabel={isCountryCard ? s.t("all_countries", "All Countries") : s.t("all_branches", "All Branches")}
+        allActive={isCountryCard ? !filters.countryId : !filters.branchId}
+        onAll={() => {
+          setFilters((prev) => (isCountryCard ? { ...prev, countryId: undefined, branchId: undefined } : { ...prev, branchId: undefined }));
+          setPage(1);
+        }}
+        places={showPlaceCard ? placeCardRows.map((r) => ({
+          key: r.key,
+          name: (isCountryCard ? r.countryName : r.branchName) || "—",
+          value: `${fmtNum(r.balNetKg)} KG`,
+          badge: r.pBills,
+          selected: isCountryCard ? Boolean(r.countryId && filters.countryId === r.countryId) : Boolean(r.branchId && filters.branchId?.replace(/^(city:|main:)/, "") === r.branchId),
+          onClick: () => {
+            if (isCountryCard) {
+              if (!r.countryId) return;
+              setFilters((prev) => ({ ...prev, countryId: prev.countryId === r.countryId ? undefined : (r.countryId ?? undefined), branchId: undefined }));
+            } else {
+              if (!r.branchId) return;
+              const nextVal = `city:${r.branchId}`;
+              setFilters((prev) => ({ ...prev, branchId: prev.branchId?.replace(/^(city:|main:)/, "") === r.branchId ? undefined : nextVal }));
+            }
+            setPage(1);
+          },
+        })) : undefined}
+        testIds={{ wrap: "psj-summary-cards", bills: "psj-card-purchase-sales", purchase: "psj-card-purchase", sales: "psj-card-sales", remaining: "psj-card-balance", places: "psj-country-stock-card" }}
+      />
 
       {error ? (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">

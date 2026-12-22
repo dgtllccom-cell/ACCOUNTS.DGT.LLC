@@ -914,7 +914,7 @@ export function PurchaseBookingGlobalRegisterView({
           missing={summaryLines.missing}
           testId="pb-reg-summary"
         />
-        <RegisterStatusCard lang={lang} view={viewLevel} {...billStatus} testId="pb-reg-status" />
+        <RegisterStatusCard lang={lang} view={viewLevel} {...billStatus} extra={{ pending: statusMetrics.pending, partial: statusMetrics.partial, completed: statusMetrics.completed }} onPick={(k) => setQuickState(k)} testId="pb-reg-status" />
         <RegisterBreakdownCard
           lang={lang}
           view={viewLevel}

@@ -1203,14 +1203,14 @@ export function JournalBookingStockDashboard({
       {/* ── Three Compact Stock Report Panels (Requirement 3) ── */}
       <section className="grid grid-cols-1 gap-2.5 lg:grid-cols-12 print:hidden">
         {/* Panel 1: Stock Summary */}
-        <article className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-700 dark:bg-slate-800 lg:col-span-4 flex flex-col justify-between">
+        <article className="min-w-0 rounded-2xl border border-t-[3px] border-slate-200 border-t-blue-600 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-4 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-700">
+            <div className="flex items-center justify-between gap-2 pb-2">
               <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
+                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
                   <Boxes className="h-4 w-4" />
                 </span>
-                <h2 className="text-[14px] font-black text-slate-800 dark:text-slate-100">
+                <h2 className="text-sm font-black text-slate-900 dark:text-slate-100">
                   {s.t("panel_stock_summary", "Stock Summary")}
                 </h2>
               </div>
@@ -1219,14 +1219,14 @@ export function JournalBookingStockDashboard({
               </span>
             </div>
 
-            <div className="grid grid-cols-3 divide-x divide-slate-100 p-2.5 dark:divide-slate-700 min-h-[140px] items-stretch">
+            <div className="grid grid-cols-3 divide-x divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800 items-stretch rtl:divide-x-reverse">
               {/* Total Stock */}
               <button
                 type="button"
                 onClick={() => setMetricFilter((v) => (v === "total" ? "" : "total"))}
-                className={`flex flex-col justify-between rounded-lg p-2.5 text-start transition ${
+                className={`flex flex-col justify-between p-2.5 text-start transition ${
                   metricFilter === "total"
-                    ? "bg-blue-50/80 ring-2 ring-blue-500/30 dark:bg-blue-950/50"
+                    ? "bg-blue-50/70 dark:bg-blue-950/40"
                     : "hover:bg-slate-50 dark:hover:bg-slate-700/40"
                 }`}
               >
@@ -1255,9 +1255,9 @@ export function JournalBookingStockDashboard({
               <button
                 type="button"
                 onClick={() => setMetricFilter((v) => (v === "remaining" ? "" : "remaining"))}
-                className={`flex flex-col justify-between rounded-lg p-2.5 text-start transition ${
+                className={`flex flex-col justify-between p-2.5 text-start transition ${
                   metricFilter === "remaining"
-                    ? "bg-amber-50/80 ring-2 ring-amber-500/30 dark:bg-amber-950/50"
+                    ? "bg-amber-50/70 dark:bg-amber-950/40"
                     : "hover:bg-slate-50 dark:hover:bg-slate-700/40"
                 }`}
               >
@@ -1286,9 +1286,9 @@ export function JournalBookingStockDashboard({
               <button
                 type="button"
                 onClick={() => setMetricFilter((v) => (v === "available" ? "" : "available"))}
-                className={`flex flex-col justify-between rounded-lg p-2.5 text-start transition ${
+                className={`flex flex-col justify-between p-2.5 text-start transition ${
                   metricFilter === "available"
-                    ? "bg-emerald-50/80 ring-2 ring-emerald-500/30 dark:bg-emerald-950/50"
+                    ? "bg-emerald-50/70 dark:bg-emerald-950/40"
                     : "hover:bg-slate-50 dark:hover:bg-slate-700/40"
                 }`}
               >
@@ -1315,20 +1315,20 @@ export function JournalBookingStockDashboard({
             </div>
           </div>
 
-          <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-2 text-[11px] font-medium text-slate-400 dark:border-slate-700 dark:bg-slate-800/60">
+          <div className="border-t border-slate-100 pt-2 text-[11px] font-semibold text-emerald-700 dark:border-slate-800 dark:text-emerald-300">
             {s.t("panel_stock_footnote", "Quantities stay separate by unit. No Bags / Boxes conversion.")}
           </div>
         </article>
 
         {/* Panel 2: Stock by Stage */}
-        <article className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-700 dark:bg-slate-800 lg:col-span-4 flex flex-col justify-between">
+        <article className="min-w-0 rounded-2xl border border-t-[3px] border-slate-200 border-t-violet-600 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-4 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-700">
+            <div className="flex items-center justify-between gap-2 pb-2">
               <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-50 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400">
+                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-purple-50 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400">
                   <Layers className="h-4 w-4" />
                 </span>
-                <h2 className="text-[14px] font-black text-slate-800 dark:text-slate-100">
+                <h2 className="text-sm font-black text-slate-900 dark:text-slate-100">
                   {s.t("panel_stock_by_stage", "Stock by Stage")}
                 </h2>
               </div>
@@ -1337,7 +1337,7 @@ export function JournalBookingStockDashboard({
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-1.5 p-3">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {STAGE_ITEMS.map((st) => {
                 const count = stageCounts[st.key] || 0;
                 const isSelected = tab === st.key;
@@ -1349,17 +1349,17 @@ export function JournalBookingStockDashboard({
                       goTab(st.key);
                       setMetricFilter("");
                     }}
-                    className={`flex items-center justify-between rounded-lg px-2.5 py-2 text-start transition text-[11px] ${
+                    className={`flex w-full items-center justify-between px-1 py-2 text-start transition text-xs ${
                       isSelected
-                        ? "bg-purple-50 text-purple-800 font-bold border border-purple-200 dark:bg-purple-950/60 dark:text-purple-200 dark:border-purple-800"
+                        ? "bg-violet-50 text-violet-800 font-bold dark:bg-violet-950/40 dark:text-violet-200"
                         : "hover:bg-slate-50 text-slate-700 dark:text-slate-300 dark:hover:bg-slate-700/40"
                     }`}
                   >
-                    <span className="inline-flex items-center gap-2 truncate">
+                    <span className="inline-flex min-w-0 items-center gap-2">
                       <span className={`inline-block h-2 w-2 rounded-full shrink-0 ${st.dotClass}`} />
-                      <span className="truncate">{st.label}</span>
+                      <span className="break-words font-semibold">{st.label}</span>
                     </span>
-                    <span className="ms-1.5 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-black tabular-nums text-slate-700 dark:bg-slate-700 dark:text-slate-200 whitespace-nowrap" dir="ltr">
+                    <span className="ms-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-black tabular-nums text-slate-700 dark:bg-slate-800 dark:text-slate-200 whitespace-nowrap" dir="ltr">
                       {count}
                     </span>
                   </button>
@@ -1368,34 +1368,34 @@ export function JournalBookingStockDashboard({
             </div>
           </div>
 
-          <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-2 text-[11px] font-medium text-slate-400 dark:border-slate-700 dark:bg-slate-800/60">
+          <div className="border-t border-slate-100 pt-2 text-[11px] font-semibold text-emerald-700 dark:border-slate-800 dark:text-emerald-300">
             {s.t("panel_stage_footnote", "Click any stage to filter the table below.")}
           </div>
         </article>
 
         {/* Panel 3: Country-wise Stock */}
-        <article className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-700 dark:bg-slate-800 lg:col-span-4 flex flex-col justify-between">
+        <article className="min-w-0 rounded-2xl border border-t-[3px] border-slate-200 border-t-violet-600 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-4 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-700">
+            <div className="flex items-center justify-between gap-2 pb-2">
               <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-50 text-teal-600 dark:bg-teal-950/60 dark:text-teal-400">
+                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400">
                   <Globe className="h-4 w-4" />
                 </span>
-                <h2 className="text-[14px] font-black text-slate-800 dark:text-slate-100">
+                <h2 className="text-sm font-black text-slate-900 dark:text-slate-100">
                   {s.t("panel_country_wise_stock", "Country-wise Stock")}
                 </h2>
               </div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-teal-600 dark:text-teal-400">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-violet-600 dark:text-violet-400">
                 {s.t("panel_click_to_filter", "Click to filter")}
               </span>
             </div>
 
-            <div className="grid grid-cols-12 bg-slate-50/80 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-slate-400 dark:bg-slate-800/80">
+            <div className="grid grid-cols-12 border-b border-slate-100 px-1 py-1.5 text-[11px] font-black uppercase tracking-wider text-slate-400 dark:border-slate-800">
               <span className="col-span-6">{s.t("col_country_branch", "Country / Branch")}</span>
               <span className="col-span-6 text-end">{t(s.lang, "common.quantity", "Quantity")}</span>
             </div>
 
-            <div className="divide-y divide-slate-100 p-1 dark:divide-slate-700 max-h-[145px] overflow-y-auto">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {countryBreakdown.length === 0 ? (
                 <div className="p-4 text-center text-[11px] text-slate-400">
                   {s.t("no_country_records", "No country records")}
@@ -1409,16 +1409,16 @@ export function JournalBookingStockDashboard({
                       type="button"
                       disabled={!c.country}
                       onClick={() => setSelectedCountry((cur) => (cur === c.country ? "" : c.country))}
-                      className={`grid w-full grid-cols-12 items-center rounded-md px-2.5 py-1.5 text-start transition text-[11px] ${
+                      className={`grid w-full grid-cols-12 items-center px-1 py-2 text-start transition text-xs ${
                         isSelected
-                          ? "bg-teal-50 text-teal-900 font-bold border border-teal-200 dark:bg-teal-950/60 dark:text-teal-200 dark:border-teal-800"
+                          ? "bg-violet-50 text-violet-900 font-bold dark:bg-violet-950/40 dark:text-violet-200"
                           : "hover:bg-slate-50 text-slate-700 dark:text-slate-300 dark:hover:bg-slate-700/40"
                       }`}
                     >
-                      <span className="col-span-6 flex items-center gap-1.5 truncate">
+                      <span className="col-span-6 flex min-w-0 flex-wrap items-center gap-1.5">
                         <span className="text-sm leading-none shrink-0">{getCountryFlag(c.code, c.country)}</span>
-                        <span className="truncate font-semibold">{c.country || "—"}</span>
-                        {c.branch && <span className="text-[11px] text-slate-400 truncate">({c.branch})</span>}
+                        <span className="break-words font-semibold">{c.country || "—"}</span>
+                        {c.branch && <span className="break-words text-[11px] text-slate-400">({c.branch})</span>}
                       </span>
                       <span className="col-span-6 flex flex-wrap justify-end gap-x-2 gap-y-1 text-end font-bold tabular-nums" data-testid="sj-country-quantities">
                         {c.units.map(({ unit, quantity }) => (
@@ -1432,7 +1432,7 @@ export function JournalBookingStockDashboard({
             </div>
           </div>
 
-          <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-2 text-[11px] font-medium text-slate-400 dark:border-slate-700 dark:bg-slate-800/60">
+          <div className="border-t border-slate-100 pt-2 text-[11px] font-semibold text-emerald-700 dark:border-slate-800 dark:text-emerald-300">
             {selectedCountry ? s.t("filtering_by", "Filtering by {country} · Click row to clear").replace("{country}", selectedCountry) : s.t("click_any_country", "Click any country to filter records.")}
           </div>
         </article>
