@@ -11,6 +11,7 @@ import { writeAuditLog } from "@/lib/api/supabase";
 import { writeRecordChangeHistory } from "@/lib/api/record-change-history";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { localPurchaseUpdateSchema } from "@/lib/purchases/local-purchase-update-schema";
+import { correctPostedLocalPurchase } from "@/lib/services/local-purchase-correction";
 
 /**
  * Full-field update for a DRAFT local purchase, by its real id. The base
@@ -53,9 +54,49 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     });
     if (!existing) throw new ApiClientError("Local purchase record not found", { status: 404, code: "NOT_FOUND" });
 
-    // A posted bill has ledger balances and stock behind it: only /correction may change it.
+    // A posted bill has ledger balances and stock behind it: route authorized edits directly
+    // through correctPostedLocalPurchase so Roznamcha, ledgers, and stock update atomically.
     if ((existing as any).roznamcha_entry_id) {
-      throw new ApiClientError("This bill is posted. Open it from Local Purchase and use Edit Bill, then Transfer & Post.", { status: 409, code: "LP_POSTED_USE_CORRECTION" });
+      if (!canEditPosted) {
+        throw new ApiClientError(
+          "Edit Bill is available only to Super Admin and authorized Country Admin within their permitted scope.",
+          { status: 403, code: "FORBIDDEN" }
+        );
+      }
+      await assertBusinessCityBranch((payload.cityBranchId ?? (existing as any).city_branch_id) ?? null);
+      const correctionReason = String((payload as any).reason || (payload as any).editReason || "Local Purchase Bill Edit").trim();
+      const expectedUpdatedAt = String((payload as any).expectedUpdatedAt || (existing as any).updated_at || new Date().toISOString());
+      const corrected = await withLocalPg((sql) =>
+        sql.begin((tx) =>
+          correctPostedLocalPurchase(tx, {
+            session,
+            purchaseId: id,
+            input: payload,
+            reason: correctionReason.length >= 3 ? correctionReason : "Local Purchase Bill Edit",
+            expectedUpdatedAt,
+          })
+        )
+      );
+      if (!corrected) {
+        throw new ApiClientError("Posted bills cannot be changed right now.", { status: 503, code: "WRITE_UNAVAILABLE" });
+      }
+      await writeRecordChangeHistory({
+        recordTable: "local_purchases",
+        recordId: id,
+        action: "update",
+        countryId: (corrected as any).country_id ?? null,
+        cityBranchId: (corrected as any).city_branch_id ?? null,
+        actorId: session.userId,
+        beforeData: existing as Record<string, unknown>,
+        afterData: { ...(corrected as Record<string, unknown>), correctionReason },
+      });
+      try {
+        const { syncRecordTranslations } = await import("@/lib/i18n/record-translation-sync");
+        await syncRecordTranslations({ table: "local_purchases", recordId: id, record: corrected as Record<string, unknown> });
+      } catch (i18nErr) {
+        console.warn("Multilingual sync notice:", i18nErr);
+      }
+      return NextResponse.json({ ok: true, data: { purchase: corrected, id } });
     }
 
     const isDraft = String((existing as any).status || "").toLowerCase() === "draft";
