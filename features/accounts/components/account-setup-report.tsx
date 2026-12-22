@@ -16,6 +16,7 @@ import {
   MapPin,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { ContactIconPopup, CountHover } from "@/features/accounts/components/account-general-report-view";
 import { rtlLanguages, type SupportedLanguage } from "@/lib/i18n/languages";
 import { cn } from "@/lib/utils";
 import { Th } from "@/components/ui/translated-th";
@@ -77,6 +78,10 @@ type AccountRow = {
   fullAddress?: string | null;
   firstEntryDate?: string | null;
   lastEntryDate?: string | null;
+  warehouseName?: string;
+  mobile?: string | null;
+  whatsapp?: string | null;
+  email?: string | null;
 };
 
 type ReportMeta = {
@@ -1128,7 +1133,8 @@ export function AccountSetupReport({
                 <Th className="p-3">{t(lang, "asr.branch", "Branch")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{t(lang, "asr2.col_code", "Code")}</span></Th>
                 <Th className="p-3 text-end">{t(lang, "asr.col_current_balance", "Current Balance")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{t(lang, "asr.currency", "Currency")}</span></Th>
                 <Th className="p-3">{t(lang, "asr2.col_start_date", "Start date")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{t(lang, "asr2.col_last_entry", "Last entry")}</span></Th>
-                <Th className="p-3">{t(lang, "asr2.col_company", "Company")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{t(lang, "asr2.col_bank", "Bank")}</span></Th>
+                <Th className="p-3 text-center">{t(lang, "asr2.col_links", "Company · Bank · Warehouse")}</Th>
+                <Th className="p-3 text-center">{t(lang, "asr2.col_contacts", "Contacts")}</Th>
                 <Th className="p-3 text-center">{t(lang, "asr.status", "Status")} <ArrowUpDown className="inline h-3 w-3 text-slate-400 ml-0.5" /></Th>
                 <Th className="p-3 text-center whitespace-nowrap min-w-[90px]">{t(lang, "asr.actions", "Actions")}</Th>
               </tr>
@@ -1136,14 +1142,14 @@ export function AccountSetupReport({
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
-                  <td colSpan={10} className="p-8 text-center text-slate-400">
+                  <td colSpan={11} className="p-8 text-center text-slate-400">
                     <Loader2 className="inline h-5 w-5 animate-spin mr-2 text-blue-600" />
                     {t(lang, "asr.loading", "Loading accounts register...")}
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="p-8 text-center text-slate-400 font-medium">
+                  <td colSpan={11} className="p-8 text-center text-slate-400 font-medium">
                     {t(lang, "asr.no_accounts", "No accounts found matching the criteria.")}
                   </td>
                 </tr>
@@ -1200,22 +1206,37 @@ export function AccountSetupReport({
                         <SavedText value={row.branchName} lang={lang} kind="name" className="block font-semibold text-slate-800 dark:text-slate-200" />
                         <span className="block font-mono text-[11px] text-slate-500" dir="ltr">{row.branchCode || "—"}</span>
                       </td>
-                      {/* Balance / currency */}
-                      <td className="p-3 text-end align-top">
-                        <b className={cn("block font-mono", (row.currentBalance || 0) < 0 ? "text-rose-600" : "text-emerald-600")} dir="ltr">
-                          {fmtNum(Math.abs(row.currentBalance || 0))} {(row.currentBalance || 0) < 0 ? "CR" : (row.currentBalance || 0) > 0 ? "DR" : ""}
+                      {/* Balance with its currency */}
+                      <td className="p-3 text-end align-top whitespace-nowrap">
+                        <span className="me-1.5 inline-block rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"><CurrencyName code={row.currency} /></span>
+                        <b className={cn("font-mono text-[13px]", (row.currentBalance || 0) < 0 ? "text-rose-600" : (row.currentBalance || 0) > 0 ? "text-emerald-600" : "text-slate-700 dark:text-slate-200")} dir="ltr">
+                          {fmtNum(Math.abs(row.currentBalance || 0))}
                         </b>
-                        <span className="block font-mono text-[11px] font-bold text-slate-500"><CurrencyName code={row.currency} /></span>
+                        {(row.currentBalance || 0) !== 0 && <span className="ms-1 text-[10px] font-bold text-slate-500">{(row.currentBalance || 0) < 0 ? "CR" : "DR"}</span>}
                       </td>
                       {/* Start date / last entry date */}
-                      <td className="p-3 align-top text-[11px]" dir="ltr">
-                        <b className="block text-slate-700 dark:text-slate-200">{fmt(row.firstEntryDate || row.createdAt)}</b>
-                        <span className="block text-slate-500">{row.lastEntryDate ? fmt(row.lastEntryDate) : "—"}</span>
+                      <td className="p-3 align-top text-[11px] whitespace-nowrap">
+                        <span className="flex items-center gap-1.5"><span className="w-9 text-[10px] font-bold uppercase text-slate-400">{t(lang, "asr2.lbl_start", "Start")}</span><b className="text-slate-700 dark:text-slate-200" dir="ltr">{fmt(row.firstEntryDate || row.createdAt)}</b></span>
+                        <span className="flex items-center gap-1.5"><span className="w-9 text-[10px] font-bold uppercase text-slate-400">{t(lang, "asr2.lbl_last", "Last")}</span><span className="text-slate-600 dark:text-slate-300" dir="ltr">{row.lastEntryDate || row.latestActivityAt ? fmt(String(row.lastEntryDate || row.latestActivityAt)) : t(lang, "asr2.no_entry", "No entry yet")}</span></span>
                       </td>
-                      {/* Company / bank (one each) */}
-                      <td className="p-3 align-top text-[11px]">
-                        <b className="block text-slate-700 dark:text-slate-200">{row.companyName && row.companyName !== "-" ? row.companyName : "—"}</b>
-                        <span className="block text-slate-500">{row.bankName && row.bankName !== "-" ? row.bankName : "—"}</span>
+                      {/* Company · Bank · Warehouse: how many, names on hover */}
+                      <td className="p-3 align-top">
+                        <div className="flex items-center justify-center gap-2 text-[10px] font-bold text-slate-500">
+                          {([
+                            ["asr2.lbl_company", "Company", row.companyName, "purple"],
+                            ["asr2.lbl_bank", "Bank", row.bankName, "emerald"],
+                            ["asr2.lbl_warehouse", "Warehouse", row.warehouseName, "amber"],
+                          ] as const).map(([k, fb, name, tone]) => (
+                            <span key={k} className="flex flex-col items-center gap-0.5">
+                              <span>{t(lang, k, fb)}</span>
+                              <CountHover tone={tone} names={name && name !== "-" ? [name] : []} />
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      {/* Contacts: call / WhatsApp / email inside the ERP; hover shows them all */}
+                      <td className="p-3 text-center align-top">
+                        <ContactIconPopup row={{ mobile: row.mobile ?? "", whatsapp: row.whatsapp ?? "", email: row.email ?? "", contacts: row.contacts ?? [] } as never} />
                       </td>
                       <td className="p-3 text-center">
                         <span
@@ -1277,7 +1298,7 @@ function AccountNumbersPopover({ code, levels, labels }: { code: string; levels?
   const [open, setOpen] = useState(false);
   const list = (levels && levels.length ? levels : [{ level: 1, key: "account" as const, value: code }]).slice().sort((a, b) => b.level - a.level);
   return (
-    <span className="relative inline-block">
+    <span className="relative inline-block" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
       <button type="button" onClick={() => setOpen((v) => !v)} onBlur={() => setTimeout(() => setOpen(false), 150)} className="font-mono font-bold text-blue-600 hover:underline" dir="ltr">
         {code}
       </button>

@@ -2,6 +2,14 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "asr2.col_links"
+  | "asr2.col_contacts"
+  | "asr2.lbl_company"
+  | "asr2.lbl_bank"
+  | "asr2.lbl_warehouse"
+  | "asr2.lbl_start"
+  | "asr2.lbl_last"
+  | "asr2.no_entry"
   | "pbk.transit_entry_port"
   | "pbk.transit_exit_port"
   | "pbrep.sug_transit"
@@ -17562,6 +17570,14 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "asr2.col_links": "Company · Bank · Warehouse",
+  "asr2.col_contacts": "Contacts",
+  "asr2.lbl_company": "Company",
+  "asr2.lbl_bank": "Bank",
+  "asr2.lbl_warehouse": "Warehouse",
+  "asr2.lbl_start": "Start",
+  "asr2.lbl_last": "Last",
+  "asr2.no_entry": "No entry yet",
   "pbk.transit_entry_port": "Transit Entry Port / Border",
   "pbk.transit_exit_port": "Transit Exit Port / Border",
   "pbrep.sug_transit": "Transit via {trCountry}: entry at {trEntry} on {trDate}, exit at {trExit}.",
@@ -49499,6 +49515,14 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "asr2.col_links": "کمپنی · بینک · گودام",
+  "asr2.col_contacts": "رابطے",
+  "asr2.lbl_company": "کمپنی",
+  "asr2.lbl_bank": "بینک",
+  "asr2.lbl_warehouse": "گودام",
+  "asr2.lbl_start": "شروع",
+  "asr2.lbl_last": "آخری",
+  "asr2.no_entry": "ابھی کوئی اندراج نہیں",
   "pbk.transit_entry_port": "ٹرانزٹ داخلہ پورٹ / بارڈر",
   "pbk.transit_exit_port": "ٹرانزٹ خروج پورٹ / بارڈر",
   "pbrep.sug_transit": "ٹرانزٹ بذریعہ {trCountry}: داخلہ {trEntry} پر {trDate} کو، خروج {trExit} سے۔",
@@ -81403,6 +81427,14 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "asr2.col_links": "الشركة · البنك · المستودع",
+  "asr2.col_contacts": "جهات الاتصال",
+  "asr2.lbl_company": "الشركة",
+  "asr2.lbl_bank": "البنك",
+  "asr2.lbl_warehouse": "المستودع",
+  "asr2.lbl_start": "البدء",
+  "asr2.lbl_last": "الأخير",
+  "asr2.no_entry": "لا يوجد قيد بعد",
   "pbk.transit_entry_port": "منفذ / حدود دخول العبور",
   "pbk.transit_exit_port": "منفذ / حدود خروج العبور",
   "pbrep.sug_transit": "عبور عبر {trCountry}: الدخول من {trEntry} بتاريخ {trDate}، والخروج من {trExit}.",
@@ -113308,6 +113340,14 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "asr2.col_links": "شرکت · بانک · انبار",
+  "asr2.col_contacts": "تماس‌ها",
+  "asr2.lbl_company": "شرکت",
+  "asr2.lbl_bank": "بانک",
+  "asr2.lbl_warehouse": "انبار",
+  "asr2.lbl_start": "شروع",
+  "asr2.lbl_last": "آخرین",
+  "asr2.no_entry": "هنوز ثبتی نیست",
   "pbk.transit_entry_port": "بندر / مرز ورود ترانزیت",
   "pbk.transit_exit_port": "بندر / مرز خروج ترانزیت",
   "pbrep.sug_transit": "ترانزیت از طریق {trCountry}: ورود از {trEntry} در {trDate}، خروج از {trExit}.",
@@ -145212,6 +145252,14 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "asr2.col_links": "شرکت · بانک · ګودام",
+  "asr2.col_contacts": "اړیکې",
+  "asr2.lbl_company": "شرکت",
+  "asr2.lbl_bank": "بانک",
+  "asr2.lbl_warehouse": "ګودام",
+  "asr2.lbl_start": "پیل",
+  "asr2.lbl_last": "وروستی",
+  "asr2.no_entry": "تر اوسه ثبت نشته",
   "pbk.transit_entry_port": "د ترانزیټ د ننوتلو بندر / سرحد",
   "pbk.transit_exit_port": "د ترانزیټ د وتلو بندر / سرحد",
   "pbrep.sug_transit": "ترانزیټ له {trCountry} لارې: ننوتل په {trEntry} کې په {trDate}، وتل له {trExit}.",
