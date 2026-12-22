@@ -873,6 +873,16 @@ export function NewAccountSetup({
               setSubType("Warehouse Account");
             } else {
               setSubType(acc.is_control_account ? "Control Account" : "Normal Account");
+              // Restore the saved Step 1A category. Without this the form always opened on the default
+              // "Customers & Trade", so editing an Investment (CAP) or Inter-Country account showed the wrong
+              // category and the wrong workflow steps (Customer Details instead of Company Details).
+              if (acc.category === "CAP") {
+                setPrimaryType("investment");
+                setTradeKind("company");
+              } else if (acc.category === "INTER_TRANSFER") {
+                setPrimaryType("others_country");
+                setTradeKind("company");
+              }
             }
             setAccountCode(acc.code || acc.account_number || "");
             setGlobalAccountNumber(acc.account_number || "");

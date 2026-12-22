@@ -2,6 +2,24 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "pbk.transit_entry_port"
+  | "pbk.transit_exit_port"
+  | "pbrep.sug_transit"
+  | "pbrep.edit_report"
+  | "pbrep.view_report"
+  | "brl.kind_receiving"
+  | "asr2.col_code"
+  | "asr2.col_manual_no"
+  | "asr2.col_location"
+  | "asr2.col_category"
+  | "asr2.col_start_date"
+  | "asr2.col_last_entry"
+  | "asr2.col_company"
+  | "asr2.col_bank"
+  | "asr2.lvl_account"
+  | "asr2.lvl_branch"
+  | "asr2.lvl_country"
+  | "asr2.lvl_global"
   | "asr2.country_branches"
   | "asr2.country_branches_sub"
   | "asr2.branch_report"
@@ -17544,6 +17562,24 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "pbk.transit_entry_port": "Transit Entry Port / Border",
+  "pbk.transit_exit_port": "Transit Exit Port / Border",
+  "pbrep.sug_transit": "Transit via {trCountry}: entry at {trEntry} on {trDate}, exit at {trExit}.",
+  "pbrep.edit_report": "Edit",
+  "pbrep.view_report": "View",
+  "brl.kind_receiving": "Receiving Report",
+  "asr2.col_code": "Code",
+  "asr2.col_manual_no": "Manual No.",
+  "asr2.col_location": "Location",
+  "asr2.col_category": "Category",
+  "asr2.col_start_date": "Start date",
+  "asr2.col_last_entry": "Last entry",
+  "asr2.col_company": "Company",
+  "asr2.col_bank": "Bank",
+  "asr2.lvl_account": "Account No.",
+  "asr2.lvl_branch": "Branch No.",
+  "asr2.lvl_country": "Country No.",
+  "asr2.lvl_global": "Global No.",
   "asr2.country_branches": "Country Branches",
   "asr2.country_branches_sub": "Accounts in each branch of your country",
   "asr2.branch_report": "Branch Account Report",
@@ -49463,6 +49499,24 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "pbk.transit_entry_port": "ٹرانزٹ داخلہ پورٹ / بارڈر",
+  "pbk.transit_exit_port": "ٹرانزٹ خروج پورٹ / بارڈر",
+  "pbrep.sug_transit": "ٹرانزٹ بذریعہ {trCountry}: داخلہ {trEntry} پر {trDate} کو، خروج {trExit} سے۔",
+  "pbrep.edit_report": "ترمیم",
+  "pbrep.view_report": "دیکھیں",
+  "brl.kind_receiving": "وصولی رپورٹ",
+  "asr2.col_code": "کوڈ",
+  "asr2.col_manual_no": "دستی نمبر",
+  "asr2.col_location": "مقام",
+  "asr2.col_category": "زمرہ",
+  "asr2.col_start_date": "شروع تاریخ",
+  "asr2.col_last_entry": "آخری اندراج",
+  "asr2.col_company": "کمپنی",
+  "asr2.col_bank": "بینک",
+  "asr2.lvl_account": "اکاؤنٹ نمبر",
+  "asr2.lvl_branch": "برانچ نمبر",
+  "asr2.lvl_country": "ملک نمبر",
+  "asr2.lvl_global": "عالمی نمبر",
   "asr2.country_branches": "ملک کی برانچیں",
   "asr2.country_branches_sub": "آپ کے ملک کی ہر برانچ کے اکاؤنٹس",
   "asr2.branch_report": "برانچ اکاؤنٹ رپورٹ",
@@ -81349,6 +81403,24 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "pbk.transit_entry_port": "منفذ / حدود دخول العبور",
+  "pbk.transit_exit_port": "منفذ / حدود خروج العبور",
+  "pbrep.sug_transit": "عبور عبر {trCountry}: الدخول من {trEntry} بتاريخ {trDate}، والخروج من {trExit}.",
+  "pbrep.edit_report": "تعديل",
+  "pbrep.view_report": "عرض",
+  "brl.kind_receiving": "تقرير الاستلام",
+  "asr2.col_code": "الرمز",
+  "asr2.col_manual_no": "الرقم اليدوي",
+  "asr2.col_location": "الموقع",
+  "asr2.col_category": "الفئة",
+  "asr2.col_start_date": "تاريخ البدء",
+  "asr2.col_last_entry": "آخر قيد",
+  "asr2.col_company": "الشركة",
+  "asr2.col_bank": "البنك",
+  "asr2.lvl_account": "رقم الحساب",
+  "asr2.lvl_branch": "رقم الفرع",
+  "asr2.lvl_country": "رقم الدولة",
+  "asr2.lvl_global": "الرقم العام",
   "asr2.country_branches": "فروع الدولة",
   "asr2.country_branches_sub": "الحسابات في كل فرع من دولتك",
   "asr2.branch_report": "تقرير حسابات الفرع",
@@ -113236,6 +113308,24 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "pbk.transit_entry_port": "بندر / مرز ورود ترانزیت",
+  "pbk.transit_exit_port": "بندر / مرز خروج ترانزیت",
+  "pbrep.sug_transit": "ترانزیت از طریق {trCountry}: ورود از {trEntry} در {trDate}، خروج از {trExit}.",
+  "pbrep.edit_report": "ویرایش",
+  "pbrep.view_report": "مشاهده",
+  "brl.kind_receiving": "گزارش دریافت",
+  "asr2.col_code": "کد",
+  "asr2.col_manual_no": "شماره دستی",
+  "asr2.col_location": "موقعیت",
+  "asr2.col_category": "دسته",
+  "asr2.col_start_date": "تاریخ شروع",
+  "asr2.col_last_entry": "آخرین ثبت",
+  "asr2.col_company": "شرکت",
+  "asr2.col_bank": "بانک",
+  "asr2.lvl_account": "شماره حساب",
+  "asr2.lvl_branch": "شماره شعبه",
+  "asr2.lvl_country": "شماره کشور",
+  "asr2.lvl_global": "شماره سراسری",
   "asr2.country_branches": "شعبه‌های کشور",
   "asr2.country_branches_sub": "حساب‌ها در هر شعبه کشور شما",
   "asr2.branch_report": "گزارش حساب‌های شعبه",
@@ -145122,6 +145212,24 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "pbk.transit_entry_port": "د ترانزیټ د ننوتلو بندر / سرحد",
+  "pbk.transit_exit_port": "د ترانزیټ د وتلو بندر / سرحد",
+  "pbrep.sug_transit": "ترانزیټ له {trCountry} لارې: ننوتل په {trEntry} کې په {trDate}، وتل له {trExit}.",
+  "pbrep.edit_report": "سمون",
+  "pbrep.view_report": "کتل",
+  "brl.kind_receiving": "د ترلاسه کولو راپور",
+  "asr2.col_code": "کوډ",
+  "asr2.col_manual_no": "لاسي شمېره",
+  "asr2.col_location": "ځای",
+  "asr2.col_category": "کټګوري",
+  "asr2.col_start_date": "د پیل نېټه",
+  "asr2.col_last_entry": "وروستی ثبت",
+  "asr2.col_company": "شرکت",
+  "asr2.col_bank": "بانک",
+  "asr2.lvl_account": "د حساب شمېره",
+  "asr2.lvl_branch": "د څانګې شمېره",
+  "asr2.lvl_country": "د هېواد شمېره",
+  "asr2.lvl_global": "نړیواله شمېره",
   "asr2.country_branches": "د هېواد څانګې",
   "asr2.country_branches_sub": "ستاسو د هېواد په هره څانګه کې حسابونه",
   "asr2.branch_report": "د څانګې د حسابونو راپور",

@@ -59,6 +59,16 @@ export function WhatsAppInbox({ session, fill }: Props) {
     setConversations
   } = useConversations({ status: "all", limit: 25 });
 
+  // Opened from an account's WhatsApp icon (?phone=...): start/open that chat inside the ERP, once.
+  const [phoneParamHandled, setPhoneParamHandled] = useState(false);
+  useEffect(() => {
+    if (phoneParamHandled || typeof window === "undefined") return;
+    setPhoneParamHandled(true);
+    const phone = new URLSearchParams(window.location.search).get("phone")?.trim();
+    if (phone) void handleNewChat(phone);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phoneParamHandled]);
+
   const {
     messages,
     detail,

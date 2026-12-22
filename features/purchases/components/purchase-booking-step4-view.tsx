@@ -337,6 +337,12 @@ export function PurchaseBookingStep4View({
       [t(lang, "pbrep.from_country", "From Country"), data.loading.fromCountry],
       [t(lang, "pbrep.from_port", "From Port"), data.loading.fromPort],
       [t(lang, "pbrep.loading_date", "Loading Date"), data.loading.date],
+      ...(data.transit ? ([
+        [t(lang, "pbk.transit_country", "Transit Country"), data.transit.country],
+        [t(lang, "pbk.transit_entry_port", "Transit Entry Port / Border"), data.transit.port],
+        [t(lang, "pbk.transit_exit_port", "Transit Exit Port / Border"), data.transit.exitPort ?? ""],
+        [t(lang, "pbk.transit_date", "Transit Date"), data.transit.date],
+      ] as [string, string][]) : []),
       [t(lang, "pbrep.to_country", "To Country"), data.receiving.toCountry],
       [t(lang, "pbrep.to_port", "To Port"), data.receiving.toPort],
       [t(lang, "pbk.receiving_date", "Receiving Date"), data.receiving.date],
@@ -636,6 +642,7 @@ export function PurchaseBookingStep4View({
 
       {openReport && (
         <ReportTextWindow
+          large
           lang={lang}
           title={statusItems.find((x) => x.kind === openReport)?.label ?? ""}
           kind={libraryKindForRemark(openReport)}
