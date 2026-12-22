@@ -725,23 +725,20 @@ export function UserJournalReport() {
                 <DemoWho name={viewer} sub={viewerRole} />
                 <DemoRows>
                   <DemoRow label={t(lang, "ujr2.user_id", "User ID")} value={sessionInfo?.user?.id?.slice(0, 8).toUpperCase() ?? superAdminRow?.userCode ?? "—"} ltr />
-                  <DemoRow label={t(lang, "ujr2.role", "Role")} value={viewerRole} />
-                  <DemoRow label={t(lang, "ujr2.branch", "Branch")} value={superAdminRow?.branchName || "Global"} />
-                  <DemoRow label={t(lang, "ujr2.branch_code", "Branch code")} value={superAdminRow?.branchCode || "—"} ltr />
+                  <DemoRow label={t(lang, "ujr2.branch", "Branch")} value={<span>{superAdminRow?.branchName || "Global"}<span className="block font-mono text-[10.5px] font-medium text-slate-500">{superAdminRow?.branchCode || "—"}</span></span>} />
                   <DemoRow label={t(lang, "ujr2.last_login", "Last login")} value={formatDateTime(superAdminRow?.lastActivity ?? "") || "—"} ltr />
-                  <DemoRow label={t(lang, "ujr2.current_session", "Current session")} value={clientGeneratedAt || "—"} ltr />
                 </DemoRows>
               </DemoCard>
               <DemoCard tone="orange" icon={<Clock className="h-4 w-4" />} title={t(lang, "ds.user_summary", "User Summary")} sub={t(lang, "ujr2.sub_summary", "Totals from the journal below")}>
-                <DemoRows>
-                  <DemoRow label={t(lang, "ujr2.generated_on", "Generated on")} value={clientGeneratedAt || "—"} ltr />
+                <p className="mb-1 text-[11px] text-slate-500">{t(lang, "ujr2.generated_on", "Generated on")} <b className="text-slate-700 dark:text-slate-200" dir="ltr">{clientGeneratedAt || "—"}</b></p>
+                <div className="grid grid-cols-3 divide-x divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800 rtl:divide-x-reverse">
                   {sumRows.map((r) => (
-                    <button key={r.key} type="button" onClick={r.on} className="flex w-full items-start justify-between gap-3 py-1.5 text-start hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                      <span className="text-slate-500 dark:text-slate-400">{r.label}</span>
-                      <b className={`font-mono font-bold text-slate-900 dark:text-slate-100 ${r.tone ?? ""}`} dir="ltr">{r.value}</b>
+                    <button key={r.key} type="button" onClick={r.on} className="min-w-0 p-2 text-start hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                      <span className="block break-words text-[10.5px] font-black uppercase text-slate-500">{r.label}</span>
+                      <b className={`block font-mono text-lg font-black text-slate-900 dark:text-slate-100 ${r.tone ?? ""}`} dir="ltr">{r.value}</b>
                     </button>
                   ))}
-                </DemoRows>
+                </div>
               </DemoCard>
               <DemoCard tone="green" icon={<Users className="h-4 w-4" />} title={t(lang, "ds.users_by_role", "Users by Role")} sub={t(lang, "ujr2.sub_role", "How many users hold each role")} pill={t(lang, "ujr2.live", "Live")}>
                 <div className="divide-y divide-slate-100 dark:divide-slate-800">
