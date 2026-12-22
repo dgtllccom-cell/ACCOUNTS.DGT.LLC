@@ -627,10 +627,10 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
     },
   ];
   const STEP = {
-    done: { dot: "border-[#22a45a] bg-[#22a45a] text-white", t: "text-[#15803d]", tag: "bg-[#e3f4ea] text-[#15803d]", text: `✓ ${v.t("tag_done", "Done")}` },
-    cur: { dot: "border-[#1f5fd8] bg-white text-[#1f5fd8] ring-4 ring-[#e3ecff]", t: "text-[#1d4ed8]", tag: "bg-[#eaf1ff] text-[#1d4ed8]", text: `● ${v.t("tag_now", "Now")}` },
-    todo: { dot: "border-[#dfe6f2] bg-[#eef2f9] text-[#7a8aa8]", t: "text-[#3a4566]", tag: "bg-[#f3f6fb] text-[#5d6b88]", text: v.t("tag_todo", "Not yet") },
-    skip: { dot: "border-[#dfe6f2] bg-[#eef2f9] text-[#7a8aa8]", t: "text-[#3a4566]", tag: "bg-[#f3f6fb] text-[#5d6b88]", text: v.t("tag_skip", "Not needed") },
+    done: { dot: "border-[#22a45a] bg-[#22a45a] text-white", t: "text-[#15803d]", tag: "bg-[#e3f4ea] text-[#15803d]", text: `✓ ${v.t("tag_done", "Done")}`, top: "border-t-[#22a45a]" },
+    cur: { dot: "border-[#1f5fd8] bg-white text-[#1f5fd8] ring-4 ring-[#e3ecff]", t: "text-[#1d4ed8]", tag: "bg-[#eaf1ff] text-[#1d4ed8]", text: `● ${v.t("tag_now", "Now")}`, top: "border-t-[#1f5fd8]" },
+    todo: { dot: "border-[#dfe6f2] bg-[#eef2f9] text-[#7a8aa8]", t: "text-[#3a4566]", tag: "bg-[#f3f6fb] text-[#5d6b88]", text: v.t("tag_todo", "Not yet"), top: "border-t-[#dfe6f2]" },
+    skip: { dot: "border-[#dfe6f2] bg-[#eef2f9] text-[#7a8aa8]", t: "text-[#3a4566]", tag: "bg-[#f3f6fb] text-[#5d6b88]", text: v.t("tag_skip", "Not needed"), top: "border-t-[#dfe6f2]" },
   } as const;
 
   const th = "border border-[#e3e9f3] bg-[#f6f8fc] px-1 py-2 font-bold text-[#2a3455]";
@@ -704,14 +704,13 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
           </div>
         </section>
 
-        <ol className={`${CARD} grid grid-cols-1 gap-y-3 px-4 py-3.5 sm:grid-cols-2 xl:grid-cols-4`} data-testid="lptv-steps">
+        <ol className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4" data-testid="lptv-steps">
           {steps.map((x, i) => {
             const k = STEP[x.state];
             return (
-              <li key={x.t} data-state={x.state} className="min-w-0 pe-3">
+              <li key={x.t} data-state={x.state} className={`min-w-0 rounded-xl border border-[#dfe6f2] border-t-4 bg-white px-3.5 py-3 shadow-sm ${k.top}`}>
                 <div className="flex items-center gap-2.5">
                   <span className={`grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full border-2 text-[13px] font-extrabold ${k.dot}`}>{x.state === "done" ? "✓" : i + 1}</span>
-                  {i < 3 ? <span className={`hidden h-[3px] flex-1 rounded xl:block ${x.state === "done" ? "bg-[#9fd6b6]" : "bg-[#e3e9f3]"}`} /> : null}
                 </div>
                 <div className={`mt-2 text-[13.5px] font-extrabold ${k.t}`}>{x.t}</div>
                 <div className="mt-0.5 text-[11.5px] leading-relaxed text-[#5d6b88]">
