@@ -61,6 +61,16 @@ function lpCountryOf(r: any): string {
   return /united arab emirates/i.test(raw) ? "UAE" : raw;
 }
 
+function toStatusLines(raw: unknown, money: (v: unknown) => string) {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((l: any) => ({
+    ledger: String(l.ledgerName || l.ledger_name || l.ledgerCode || l.ledger_code || ""),
+    description: String(l.description || l.narration || ""),
+    debit: Number(l.debit || 0) ? money(l.debit) : "",
+    credit: Number(l.credit || 0) ? money(l.credit) : "",
+  }));
+}
+
 export interface LocalPurchaseGlobalRegisterViewProps {
   purchases: any[];
   loading?: boolean;
@@ -616,7 +626,7 @@ export function LocalPurchaseGlobalRegisterView({
         throw new Error(transferData.error?.message || t(lang, "lp_register.transfer_failed", "Transfer to ledger failed."));
       }
       onRefresh?.();
-      setTransferShown({ ...bill, transferred_at: new Date().toISOString(), journal_serial_no: transferData.data?.journalSerialNo || bill.journal_serial_no });
+      setTransferShown({ ...bill, ...(transferData.data?.purchase || {}), transferred_at: new Date().toISOString(), journal_serial_no: transferData.data?.posting?.journalSerialNo || bill.journal_serial_no, roznamchaLines: transferData.data?.posting?.roznamchaLines, journalLines: transferData.data?.posting?.journalLines });
     } catch (err: any) {
       alert(err?.message || t(lang, "lp_register.transfer_error", "Transfer failed. Please try again."));
     } finally {
@@ -1476,8 +1486,19 @@ export function LocalPurchaseGlobalRegisterView({
               debit: [dr.name, transferShown.purchase_account_code].filter(Boolean).join(" · "),
               credit: [cr.name, transferShown.sales_account_code].filter(Boolean).join(" · "),
               total: money(total),
+              paid: money(transferShown.paid_amount ?? 0),
               balance: money(transferShown.balance_amount ?? total),
               warehouseDone: Boolean(transferShown.warehouse_transferred_at),
+              goods: String(transferShown.goods_name || transferShown.goodsName || ""),
+              supplier: String(transferShown.supplier_name || transferShown.supplierName || ""),
+              quantity: [transferShown.quantity, transferShown.unit_name || transferShown.unit].filter(Boolean).join(" "),
+              status: String(transferShown.status || "posted"),
+              globalSerial: String(transferShown.super_admin_serial || transferShown.journal_serial_no || ""),
+              countrySerial: String(transferShown.country_serial_no || transferShown.country_serial || ""),
+              branchSerial: String(transferShown.branch_serial_no || transferShown.branch_serial || ""),
+              billSerial: String(transferShown.entry_serial || transferShown.journal_serial_no || ""),
+              rozLines: toStatusLines(transferShown.roznamchaLines, money),
+              journalLines: toStatusLines(transferShown.journalLines, money),
             }}
             onClose={() => setTransferShown(null)}
             onPayment={() => router.push(`/dashboard/purchase/local-purchase-transfer-payment?billId=${transferShown.id}`)}
