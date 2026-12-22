@@ -43,7 +43,7 @@ import { cn } from "@/lib/utils";
 import {
   RegisterBreakdownCard, RegisterCards, RegisterChip, RegisterHero, RegisterListBar, RegisterStatusCard, RegisterSummaryCard,
   registerBreakdown, registerLevelOf, registerMoney, registerStatus, registerViewLevel, soleOf, regGhostBtn, regNewBtn, regTabClass, useRegisterScope,
-  usdTotals, useUsdRates, type RegLine,
+  usdSummary, useUsdRates, type RegLine,
 } from "@/components/registers/register-chrome";
 import { printDomFragmentViaModal, printScreen } from "@/lib/reports/print-dom-fragment";
 import { localPurchasePaymentState } from "@/lib/purchases/local-purchase-payment-state";
@@ -440,17 +440,6 @@ export function LocalPurchaseGlobalRegisterView({
     };
   }, [filteredRows]);
 
-  // Payment type chips: bills per saved payment condition
-  const conditionCounts = useMemo(() => {
-    const m = new Map<string, number>();
-    purchases.forEach((r) => {
-      const cat = classifyLocalPurchaseCondition(r.payment_mode ?? r.paymentMode);
-      const key = cat === "unknown" ? "cash" : cat;
-      m.set(key, (m.get(key) || 0) + 1);
-    });
-    return Array.from(m.entries()).sort((a, b) => b[1] - a[1]);
-  }, [purchases]);
-
   // Card 2: Purchase Status Breakdown (Paid, Partial, Pending)
   const statusMetrics = useMemo(() => {
     let paid = 0;
@@ -531,8 +520,7 @@ export function LocalPurchaseGlobalRegisterView({
   const summaryLines = useMemo(() => {
     const lines = registerMoney(regLines);
     if (viewLevel !== "super") return { lines, missing: [] as string[] };
-    const usd = usdTotals(lines, regUsdRates);
-    return { lines: usd.line ? [usd.line] : [], missing: usd.missing };
+    return usdSummary(lines, regUsdRates);
   }, [regLines, viewLevel, regUsdRates]);
   const billStatus = useMemo(() => registerStatus(regLines), [regLines]);
   const breakdownRows = useMemo(() => registerBreakdown(regLines, viewLevel), [regLines, viewLevel]);
@@ -987,7 +975,7 @@ export function LocalPurchaseGlobalRegisterView({
           missing={summaryLines.missing}
           testId="lp-reg-summary"
         />
-        <RegisterStatusCard lang={lang} view={viewLevel} {...billStatus} extra={{ pending: statusMetrics.pending, partial: statusMetrics.partial, completed: statusMetrics.paid }} onPick={(k) => setFilterStatus(k === "all" ? "all" : k === "pending" ? "Pending" : k === "partial" ? "Partial" : "Paid")} testId="lp-reg-status" />
+        <RegisterStatusCard lang={lang} view={viewLevel} title={t(lang as any, "reg.lp_status_title", "Local Purchase Status")} {...billStatus} extra={{ pending: statusMetrics.pending, partial: statusMetrics.partial, completed: statusMetrics.paid }} onPick={(k) => setFilterStatus(k === "all" ? "all" : k === "pending" ? "Pending" : k === "partial" ? "Partial" : "Paid")} testId="lp-reg-status" />
         <RegisterBreakdownCard
           lang={lang}
           view={viewLevel}
@@ -1012,14 +1000,6 @@ export function LocalPurchaseGlobalRegisterView({
               <span className="ms-1 opacity-80">
                 {st === "all" ? statusMetrics.total : st === "Paid" ? statusMetrics.paid : st === "Partial" ? statusMetrics.partial : statusMetrics.pending}
               </span>
-            </RegisterChip>
-          ))}
-          <span className="mx-1 h-5 w-px bg-white/30" aria-hidden />
-          <span className="text-[11px] font-bold text-white/80">{tr("Payment Type")}:</span>
-          {[["all", 0] as [string, number], ...conditionCounts].map(([cat, count]) => (
-            <RegisterChip key={cat} on={filterCondition === cat} onClick={() => setFilterCondition(cat)} testId={`lp-cond-${cat}`}>
-              {cat === "all" ? tr("All") : tr(localPurchasePaymentRoute(cat === "cash" ? "Cash" : cat).optionFallback)}
-              {cat !== "all" ? <span className="ms-1 opacity-80">{count}</span> : null}
             </RegisterChip>
           ))}
         </RegisterListBar>

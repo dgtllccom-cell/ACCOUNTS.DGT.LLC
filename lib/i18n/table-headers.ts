@@ -552,6 +552,8 @@ export const HEADER_TRANSLATIONS: Record<string, Row> = {
   // ── Main-menu cleanup 2026-09-09 — new/changed labels ──
   "CLEARING TRUCK REGISTRATION": { ur: "کلیئرنگ ٹرک رجسٹریشن", ar: "تسجيل شاحنة التخليص", fa: "ثبت کامیون ترخیص", ps: "د کلیرنس د لارۍ راجستر" },
   "SHIPPING HANDOVERS": { ur: "شپنگ حوالگی", ar: "تسليمات الشحن", fa: "تحویل‌های حمل", ps: "د لېږد سپارنې" },
+  "LIVE USERS": { ur: "لائیو یوزرز", ar: "المستخدمون المباشرون", fa: "کاربران آنلاین", ps: "ژوندي کارنان" },
+  "ACCOUNT MASTER REGISTRY & SEARCH": { ur: "اکاؤنٹ ماسٹر رجسٹری اور تلاش", ar: "سجل الحسابات الرئيسي والبحث", fa: "دفتر اصلی حساب‌ها و جستجو", ps: "د حسابونو اصلي ثبت او لټون" },
   "Permission Control Center": { ur: "پرمیشن کنٹرول سینٹر", ar: "مركز التحكم في الصلاحيات", fa: "مرکز کنترل مجوزها", ps: "د اجازې کنټرول مرکز" },
   "CRM CONTROL CENTER": { ur: "سی آر ایم کنٹرول سینٹر", ar: "مركز التحكم في إدارة علاقات العملاء", fa: "مرکز کنترل CRM", ps: "د CRM کنټرول مرکز" },
   "CRM Reports": { ur: "سی آر ایم رپورٹس", ar: "تقارير CRM", fa: "گزارش‌های CRM", ps: "د CRM راپورونه" },

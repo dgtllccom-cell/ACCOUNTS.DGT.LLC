@@ -2,6 +2,16 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "asr2.country_branches"
+  | "asr2.country_branches_sub"
+  | "asr2.branch_report"
+  | "asr2.branch_report_sub"
+  | "asr2.sub_who"
+  | "asr2.sub_summary"
+  | "asr2.sub_type"
+  | "com.co2_status_transport"
+  | "com.co2_click_filter"
+  | "com.co2_country_sub"
   | "gm.records"
   | "aicall.cards_title"
   | "aicall.cards_records"
@@ -16071,6 +16081,8 @@ export type UiKey =
   | "reg.scope_global"
   | "reg.search"
   | "reg.search_ph"
+  | "reg.lp_status_title"
+  | "reg.native_note"
   | "reg.status_title"
   | "reg.total_bills"
   | "reg.usd_note"
@@ -17528,6 +17540,16 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "asr2.country_branches": "Country Branches",
+  "asr2.country_branches_sub": "Accounts in each branch of your country",
+  "asr2.branch_report": "Branch Account Report",
+  "asr2.branch_report_sub": "Your branch only",
+  "asr2.sub_who": "Who is viewing · branch",
+  "asr2.sub_summary": "Totals of the register below",
+  "asr2.sub_type": "By account type",
+  "com.co2_status_transport": "Order Status & Transport",
+  "com.co2_click_filter": "Click to filter the registry",
+  "com.co2_country_sub": "Orders per country — click to filter",
   "gm.records": "records",
   "aicall.cards_title": "AI Receptionist Calls",
   "aicall.cards_records": "records",
@@ -45619,6 +45641,8 @@ const en: Dict = {
   "reg.search": "Search",
   "reg.search_ph": "Search bill no., party, goods…",
   "reg.status_title": "Booking Status (Bills)",
+  "reg.lp_status_title": "Local Purchase Status",
+  "reg.native_note": "Shown in its own currency where there is no daily USD rate.",
   "reg.total_bills": "Total Bills",
   "reg.usd_note": "In USD at the latest daily USD rate.",
   "reg.view_branch": "Branch View",
@@ -49431,6 +49455,16 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "asr2.country_branches": "ملک کی برانچیں",
+  "asr2.country_branches_sub": "آپ کے ملک کی ہر برانچ کے اکاؤنٹس",
+  "asr2.branch_report": "برانچ اکاؤنٹ رپورٹ",
+  "asr2.branch_report_sub": "صرف آپ کی برانچ",
+  "asr2.sub_who": "کون دیکھ رہا ہے · برانچ",
+  "asr2.sub_summary": "نیچے والی رجسٹری کے کل",
+  "asr2.sub_type": "اکاؤنٹ کی قسم کے لحاظ سے",
+  "com.co2_status_transport": "آرڈر اسٹیٹس اور ٹرانسپورٹ",
+  "com.co2_click_filter": "رجسٹری فلٹر کرنے کے لیے کلک کریں",
+  "com.co2_country_sub": "ہر ملک کے آرڈر — فلٹر کے لیے کلک کریں",
   "gm.records": "ریکارڈ",
   "aicall.cards_title": "AI ریسپشنسٹ کالز",
   "aicall.cards_records": "ریکارڈ",
@@ -77261,6 +77295,8 @@ const ur: Dict = {
   "reg.search": "تلاش",
   "reg.search_ph": "بل نمبر، پارٹی، مال تلاش کریں…",
   "reg.status_title": "بکنگ اسٹیٹس (بل)",
+  "reg.lp_status_title": "لوکل پرچیز اسٹیٹس",
+  "reg.native_note": "جہاں روزانہ ڈالر ریٹ نہیں، وہاں اپنی کرنسی میں دکھایا گیا ہے۔",
   "reg.total_bills": "کل بل",
   "reg.usd_note": "تازہ روزانہ ڈالر ریٹ پر USD میں۔",
   "reg.view_branch": "برانچ ویو",
@@ -81301,6 +81337,16 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "asr2.country_branches": "فروع الدولة",
+  "asr2.country_branches_sub": "الحسابات في كل فرع من دولتك",
+  "asr2.branch_report": "تقرير حسابات الفرع",
+  "asr2.branch_report_sub": "فرعك فقط",
+  "asr2.sub_who": "من يعرض · الفرع",
+  "asr2.sub_summary": "مجاميع السجل أدناه",
+  "asr2.sub_type": "حسب نوع الحساب",
+  "com.co2_status_transport": "حالة الطلب والنقل",
+  "com.co2_click_filter": "انقر لتصفية السجل",
+  "com.co2_country_sub": "الطلبات لكل دولة — انقر للتصفية",
   "gm.records": "سجلات",
   "aicall.cards_title": "مكالمات موظف الاستقبال الذكي",
   "aicall.cards_records": "سجلات",
@@ -109132,6 +109178,8 @@ const ar: Dict = {
   "reg.search": "بحث",
   "reg.search_ph": "ابحث برقم الفاتورة أو الطرف أو البضاعة…",
   "reg.status_title": "حالة الحجز (الفواتير)",
+  "reg.lp_status_title": "حالة المشتريات المحلية",
+  "reg.native_note": "يُعرض بعملته الخاصة حيث لا يوجد سعر يومي للدولار.",
   "reg.total_bills": "إجمالي الفواتير",
   "reg.usd_note": "بالدولار الأمريكي وفق أحدث سعر يومي.",
   "reg.view_branch": "عرض الفرع",
@@ -113172,6 +113220,16 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "asr2.country_branches": "شعبه‌های کشور",
+  "asr2.country_branches_sub": "حساب‌ها در هر شعبه کشور شما",
+  "asr2.branch_report": "گزارش حساب‌های شعبه",
+  "asr2.branch_report_sub": "فقط شعبه شما",
+  "asr2.sub_who": "چه کسی می‌بیند · شعبه",
+  "asr2.sub_summary": "جمع‌های دفتر زیر",
+  "asr2.sub_type": "بر اساس نوع حساب",
+  "com.co2_status_transport": "وضعیت سفارش و حمل",
+  "com.co2_click_filter": "برای فیلتر دفتر کلیک کنید",
+  "com.co2_country_sub": "سفارش‌ها در هر کشور — برای فیلتر کلیک کنید",
   "gm.records": "رکورد",
   "aicall.cards_title": "تماس‌های پذیرش هوشمند",
   "aicall.cards_records": "رکورد",
@@ -141002,6 +141060,8 @@ const fa: Dict = {
   "reg.search": "جستجو",
   "reg.search_ph": "جستجوی شماره بل، طرف، کالا…",
   "reg.status_title": "وضعیت رزرو (بل‌ها)",
+  "reg.lp_status_title": "وضعیت خرید محلی",
+  "reg.native_note": "در جایی که نرخ روزانهٔ دلار نیست، با ارز خودش نمایش داده می‌شود.",
   "reg.total_bills": "کل بل‌ها",
   "reg.usd_note": "به دلار با آخرین نرخ روزانه دلار.",
   "reg.view_branch": "نمای شعبه",
@@ -145042,6 +145102,16 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "asr2.country_branches": "د هېواد څانګې",
+  "asr2.country_branches_sub": "ستاسو د هېواد په هره څانګه کې حسابونه",
+  "asr2.branch_report": "د څانګې د حسابونو راپور",
+  "asr2.branch_report_sub": "یوازې ستاسو څانګه",
+  "asr2.sub_who": "څوک ګوري · څانګه",
+  "asr2.sub_summary": "د لاندې راجستر ټولګې",
+  "asr2.sub_type": "د حساب د ډول له مخې",
+  "com.co2_status_transport": "د امر حالت او ترانسپورت",
+  "com.co2_click_filter": "د راجستر د فلټر لپاره کلیک وکړئ",
+  "com.co2_country_sub": "په هر هېواد کې امرونه — د فلټر لپاره کلیک وکړئ",
   "gm.records": "ریکارډونه",
   "aicall.cards_title": "د AI ریسپشن زنګونه",
   "aicall.cards_records": "ریکارډونه",
@@ -172877,6 +172947,8 @@ const ps: Dict = {
   "reg.search": "لټون",
   "reg.search_ph": "د بل نمبر، اړخ، توکو لټون…",
   "reg.status_title": "د بکینګ حالت (بلونه)",
+  "reg.lp_status_title": "د سیمه ایز پیرود حالت",
+  "reg.native_note": "چېرته چې د ډالر ورځنی نرخ نشته، په خپل اسعارو کې ښودل شوی.",
   "reg.total_bills": "ټول بلونه",
   "reg.usd_note": "په ډالرو د ورځني ډالر وروستي نرخ سره.",
   "reg.view_branch": "د څانګې لید",

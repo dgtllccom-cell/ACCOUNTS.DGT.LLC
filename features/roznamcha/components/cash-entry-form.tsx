@@ -3867,11 +3867,15 @@ export function CashEntryForm({
         code.startsWith("BR-CASH") ||
         code.startsWith("CT-MAIN") ||
         code.startsWith("CT-INVEST") ||
-        name.includes("main branch cash") ||
-        name.includes("main branch bank") ||
-        name.includes("investment account") ||
-        name.includes("inter-city branch clearing") ||
-        name.includes("investment clearing")
+        // Name-based rules only hit auto-generated system ledgers. A real,
+        // user-created account (it has an account id) such as an investment
+        // account must stay selectable for DR/CR entries.
+        (!row.accountId &&
+          (name.includes("main branch cash") ||
+            name.includes("main branch bank") ||
+            name.includes("investment account") ||
+            name.includes("inter-city branch clearing") ||
+            name.includes("investment clearing")))
       ) {
         return false;
       }
