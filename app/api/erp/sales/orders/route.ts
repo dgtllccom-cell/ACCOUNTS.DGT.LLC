@@ -3,7 +3,7 @@ import { reserveForOrder } from "@/lib/sales/managed-lot-sales";
 import { z } from "zod";
 import { ApiClientError, apiCreated, apiOk, handleApiError } from "@/lib/api/response";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
-import { sqlLocalSalesSource } from "@/lib/sales/local-sales-source";
+import { isLocalSalesFormData, sqlLocalSalesSource } from "@/lib/sales/local-sales-source";
 import { assertFinancialAccess } from "@/lib/permissions/middleware";
 import { isCountryLevelRole } from "@/lib/permissions/enterprise-roles";
 import { assertBusinessCityBranch } from "@/lib/api/branch-scope-guard";
@@ -128,10 +128,13 @@ function cleanSerialPrefix(val: string | null | undefined, fallback: string) {
   return clean || fallback;
 }
 
-async function nextTransactionSerial(admin: any, scopeType: string, scopeKey: string, prefix: string) {
-  const { data, error } = await admin.rpc("next_transaction_serial", {
+// Each module owns its serial counters: the entity type is part of the counter key, so Sales Booking, Local Sales and
+// Roznamcha never share a number (next_transaction_serial always used the shared "roznamcha" entity).
+async function nextModuleSerial(admin: any, entityType: string, scopeType: string, scopeKey: string, prefix: string) {
+  const { data, error } = await admin.rpc("next_entity_serial", {
     p_scope_type: scopeType,
     p_scope_key: scopeKey,
+    p_entity_type: entityType,
     p_prefix: prefix
   });
   if (error) throw new Error(error.message);
@@ -578,7 +581,8 @@ export async function POST(request: NextRequest) {
     const recordCurrencyCode = await resolveSalesCountryCurrency(admin, effective.countryId, body.currencyCode);
     assertConfiguredSalesSettlement(body.formData, recordCurrencyCode);
 
-    const superAdminSerialNumber = await nextTransactionSerial(admin, "global", "global", "SA");
+    const serialModule = isLocalSalesFormData(body.formData) ? "local_sales" : "sales_booking";
+    const superAdminSerialNumber = await nextModuleSerial(admin, `${serialModule}_global`, "global", "global", "SA");
 
     let countryPrefix = "CNT";
     if (effective.countryId) {
@@ -601,17 +605,18 @@ export async function POST(request: NextRequest) {
     }
 
     const countryTransactionSerialNumber = effective.countryId
-      ? await nextTransactionSerial(admin, "country", effective.countryId, countryPrefix)
+      ? await nextModuleSerial(admin, `${serialModule}_country`, "country", effective.countryId, countryPrefix)
       : null;
     const branchTransactionSerialNumber = effective.cityBranchId || effective.countryBranchId
-      ? await nextTransactionSerial(
+      ? await nextModuleSerial(
           admin,
+          `${serialModule}_branch`,
           "branch",
           effective.cityBranchId || effective.countryBranchId || "",
           effective.cityBranchId ? cityBranchPrefix : mainBranchPrefix
         )
       : null;
-    const generatedSalesOrderNo = body.salesOrderNo?.trim() || await nextTransactionSerial(admin, "module_sales", "global", "SO");
+    const generatedSalesOrderNo = body.salesOrderNo?.trim() || await nextModuleSerial(admin, `${serialModule}_bill`, "module_sales", "global", "SO");
     // orderTotal is already converted to the local/base currency by the booking wizard
     // (see the currency double-conversion fix in app/api/erp/purchases/orders/[id]/transfer
     // and app/api/erp/sales/orders/[id]/transfer) — multiplying it by exchangeRate again
@@ -732,7 +737,7 @@ export async function POST(request: NextRequest) {
     // 4-level serial (Global/Country/Branch/Entry) — additive metadata only, AFTER
     // the order row is created. Does NOT touch posting/ledger logic.
     try {
-      const s = await allocateFormSerials("sales", { countryId: effective.countryId, branchKey: effective.countryBranchId ?? effective.cityBranchId ?? null });
+      const s = await allocateFormSerials(serialModule, { countryId: effective.countryId, branchKey: effective.countryBranchId ?? effective.cityBranchId ?? null });
       const serialPatch = { super_admin_serial: s.superAdminSerial, country_serial: s.countrySerial, branch_serial: s.branchSerial, entry_serial: s.entrySerial };
       const viaPgSerial = await withLocalPg(async (sql) => {
         await sql`UPDATE public.sales_orders SET ${sql(serialPatch)} WHERE id = ${(row as any).id}::uuid`;
