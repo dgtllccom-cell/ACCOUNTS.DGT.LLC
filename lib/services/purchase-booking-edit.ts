@@ -40,7 +40,8 @@ const scopeColumns = {
 } as const;
 /** Form keys that follow the Purchase (DR) / Payable (CR) ledger: a posted edit may change them only through the account correction. */
 const ledgerBoundFields = ["purchaseAccountId", "purchaseAccountNo", "purchaseAccountName", "purchaseAccountLedgerId",
-  "salesAccountId", "salesAccountNo", "salesAccountName", "salesAccountLedgerId"];
+  "salesAccountId", "salesAccountNo", "salesAccountName", "salesAccountLedgerId",
+  "supplierId", "supplierAccountId", "supplierAccountNo"];
 const postedAccountFields = ["purchaseAccountId", "purchaseAccountNo", "purchaseAccountLedgerId",
   "salesAccountId", "salesAccountNo", "salesAccountLedgerId", "supplierId", "supplierAccountId",
   "supplierAccountNo", "customerId", "paymentType"];
@@ -187,15 +188,38 @@ export async function editPurchaseBooking({ session, orderId, body, ipAddress }:
     if (posted && postedAccountFields.some((key) => String(nextForm[key] || "") !== String(previousForm[key] || ""))) {
       // Only a Purchase (DR) / Payable (CR) ledger change can be done here: it runs the account correction (booking and its
       // payments, dated on their original dates) in this same transaction. Any other account or term still needs its own correction.
-      const debitLedgerId = String(nextForm.purchaseAccountLedgerId || "") !== String(previousForm.purchaseAccountLedgerId || "") ? String(nextForm.purchaseAccountLedgerId || "") : "";
-      const creditLedgerId = String(nextForm.salesAccountLedgerId || "") !== String(previousForm.salesAccountLedgerId || "") ? String(nextForm.salesAccountLedgerId || "") : "";
+      let debitLedgerId = String(nextForm.purchaseAccountLedgerId || "") !== String(previousForm.purchaseAccountLedgerId || "") ? String(nextForm.purchaseAccountLedgerId || "") : "";
+      let creditLedgerId = String(nextForm.salesAccountLedgerId || "") !== String(previousForm.salesAccountLedgerId || "") ? String(nextForm.salesAccountLedgerId || "") : "";
+      if (!debitLedgerId && String(nextForm.purchaseAccountId || "") && String(nextForm.purchaseAccountId || "") !== String(previousForm.purchaseAccountId || "")) {
+        const [dl] = await tx`
+          select id::text as id from public.ledgers
+          where enterprise_account_id = ${String(nextForm.purchaseAccountId)}::uuid
+            and deleted_at is null and is_active is not false
+          order by created_at asc limit 1
+        `;
+        if (dl?.id) debitLedgerId = dl.id;
+      }
+      if (!creditLedgerId && String(nextForm.salesAccountId || "") && String(nextForm.salesAccountId || "") !== String(previousForm.salesAccountId || "")) {
+        const [cl] = await tx`
+          select id::text as id from public.ledgers
+          where enterprise_account_id = ${String(nextForm.salesAccountId)}::uuid
+            and deleted_at is null and is_active is not false
+          order by created_at asc limit 1
+        `;
+        if (cl?.id) creditLedgerId = cl.id;
+      }
       const otherChanged = postedAccountFields.filter((key) => !ledgerBoundFields.includes(key))
         .some((key) => String(nextForm[key] || "") !== String(previousForm[key] || ""));
       if (otherChanged || (!debitLedgerId && !creditLedgerId)) {
         conflict("Changing the accounts or terms of a posted booking requires a separate accounting correction.");
       }
       accountCorrection = await applyAccountCorrection(tx, { session, orderId, ipAddress,
-        body: { expectedUpdatedAt: body.expectedUpdatedAt, reason: body.editReason, debitLedgerId: debitLedgerId || null, creditLedgerId: creditLedgerId || null } });
+        body: {
+          expectedUpdatedAt: body.expectedUpdatedAt,
+          reason: (body.editReason && body.editReason.trim().length >= 3) ? body.editReason.trim() : "Purchase and Sales account updated on Purchase Booking",
+          debitLedgerId: debitLedgerId || null,
+          creditLedgerId: creditLedgerId || null,
+        } });
       // Continue the edit on top of the corrected booking (new version, corrected account fields).
       [order] = await tx`
         select po.*, po.updated_at::text as edit_version,
