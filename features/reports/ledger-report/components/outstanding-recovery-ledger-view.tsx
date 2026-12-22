@@ -1,5 +1,6 @@
 "use client";
 
+import { GmailPagination } from "@/components/ui/gmail-pagination";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import { SavedText } from "@/components/i18n/saved-text";
 import { HoverCellsArea } from "@/components/ui/hover-cells-area";
@@ -1101,57 +1102,9 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
           </table>
         </HoverCellsArea>
 
-        {/* Pagination Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs text-slate-500 dark:text-slate-400">
-          <div>
-            {tr("Showing {from} to {to} of {total} entries").replace("{from}", String(filtered.length ? (currentPage - 1) * pageSize + 1 : 0)).replace("{to}", String(Math.min(currentPage * pageSize, filtered.length))).replace("{total}", String(filtered.length))}
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1.5">
-              <select
-                value={pageSize}
-                onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
-                className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
-              >
-                <option value={10}>10 {tr("per page")}</option>
-                <option value={25}>25 {tr("per page")}</option>
-                <option value={50}>50 {tr("per page")}</option>
-              </select>
-            </div>
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => setCurrentPage(1)}
-                disabled={currentPage <= 1}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300"
-              >
-                &laquo;
-              </button>
-              <button
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                disabled={currentPage <= 1}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300"
-              >
-                &lt;
-              </button>
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 text-xs font-bold text-white">
-                {currentPage}
-              </span>
-              <button
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                disabled={currentPage >= totalPages}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300"
-              >
-                &gt;
-              </button>
-              <button
-                onClick={() => setCurrentPage(totalPages)}
-                disabled={currentPage >= totalPages}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300"
-              >
-                &raquo;
-              </button>
-            </div>
-          </div>
+        {/* Pagination: the ERP's Gmail-style pager */}
+        <div className="flex flex-wrap items-center justify-end gap-3 pt-2 text-xs text-slate-500 dark:text-slate-400">
+          <GmailPagination total={filtered.length} page={currentPage - 1} pageSize={pageSize} onPageChange={(p) => setCurrentPage(p + 1)} onPageSizeChange={(n) => { setPageSize(n); setCurrentPage(1); }} />
         </div>
       </div>
 
@@ -1266,7 +1219,7 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                               <td className="px-3 py-2 text-[11px] font-medium text-slate-600 dark:text-slate-400">
                                 {line.entryType || line.type || "—"}
                               </td>
-                              <td className="px-3 py-2 text-[11px] text-slate-700 dark:text-slate-300 max-w-xs truncate" title={line.narration}>
+                              <td className="px-3 py-2 text-[11px] text-slate-700 dark:text-slate-300 max-w-xs break-words" title={line.narration}>
                                 {line.narration || "—"}
                               </td>
                               <td className="px-3 py-2 text-[11px] text-slate-600 dark:text-slate-400">

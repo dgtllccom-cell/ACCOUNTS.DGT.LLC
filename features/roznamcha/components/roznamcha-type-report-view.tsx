@@ -1,5 +1,6 @@
 "use client";
 
+import { GmailPagination } from "@/components/ui/gmail-pagination";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -979,9 +980,7 @@ export function RoznamchaTypeReportView({
               </span>
             )}
           </CardTitle>
-          <div className="text-[11px] font-semibold text-slate-500">
-            {tt("rozrep.showing_page", "Showing Page")} {page} {tt("rozrep.of", "of")} {Math.ceil((data?.totalCount ?? 0) / pageSize) || 1}
-          </div>
+          <GmailPagination total={data?.totalCount ?? 0} page={page - 1} pageSize={pageSize} onPageChange={(p) => setPage(p + 1)} onPageSizeChange={(sz) => { setPageSize(sz); setPage(1); }} />
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
@@ -1075,7 +1074,7 @@ export function RoznamchaTypeReportView({
                             <span className="hidden sm:inline font-medium">· {rType.label}</span>
                           </span>
                         </ReportTd>
-                        <ReportTd className="text-start max-w-[240px] truncate text-slate-600 dark:text-slate-300 text-[11px]">
+                        <ReportTd className="text-start max-w-[320px] whitespace-normal break-words text-slate-600 dark:text-slate-300 text-[11px]">
                           <span title={line?.description || row.narration || ""}>{line?.description || row.narration || "-"}</span>
                         </ReportTd>
                         <ReportTd className="text-center font-mono font-bold text-slate-700 dark:text-slate-300 text-[11px]">
@@ -1111,18 +1110,7 @@ export function RoznamchaTypeReportView({
             </table>
           </div>
 
-          <div className="p-2.5 border-t border-slate-100 dark:border-slate-800">
-            <ReportPagination
-              page={page}
-              pageSize={pageSize}
-              totalCount={data?.totalCount ?? 0}
-              onPageChange={setPage}
-              onPageSizeChange={(sz) => {
-                setPageSize(sz);
-                setPage(1);
-              }}
-            />
-          </div>
+
         </CardContent>
       </Card>
     </div>
