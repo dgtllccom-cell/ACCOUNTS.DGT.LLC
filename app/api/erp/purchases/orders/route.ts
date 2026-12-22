@@ -626,7 +626,7 @@ export async function POST(request: NextRequest) {
     const orderId = (inserted as any).id;
     // AFTER the order row is created. Does NOT touch posting/ledger logic.
     try {
-      const s = await allocateFormSerials("purchase", { countryId: effective.countryId, branchKey: effective.countryBranchId ?? effective.cityBranchId ?? null });
+      const s = await allocateFormSerials("purchase_booking", { prefix: "PB",  countryId: effective.countryId, branchKey: effective.countryBranchId ?? effective.cityBranchId ?? null });
       const serialPatch = { super_admin_serial: s.superAdminSerial, country_serial: s.countrySerial, branch_serial: s.branchSerial, entry_serial: s.entrySerial };
       const viaPgSerial = await withLocalPg(async (sql) => {
         await sql`UPDATE public.purchase_orders SET ${sql(serialPatch)} WHERE id = ${orderId}::uuid`;

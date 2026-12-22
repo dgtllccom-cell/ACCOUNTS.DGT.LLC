@@ -138,6 +138,17 @@ export async function createPurchaseOrderViaLocalPg(input: {
       const countryTransactionSerialNumber = effective.countryId ? serials.countryTransactionSerialNumber ?? null : null;
       const superAdminSerialNumber = serials.superAdminSerialNumber as string;
 
+      // Four-level serials of the Purchase Booking module (global / country / branch / bill) — its OWN counters
+      // (entity purchase_booking), never shared with Local Purchase, Sales or Roznamcha.
+      const fourLevelRows = await tx`
+        select public.allocate_4level_serials(
+          'purchase_booking',
+          ${effective.countryId ?? "GLOBAL"},
+          ${effective.countryBranchId ?? effective.cityBranchId ?? "GLOBAL"},
+          'PB'
+        ) as s`;
+      const fourLevel = (fourLevelRows[0]?.s ?? {}) as Record<string, string | null>;
+
       const purchaseOrderNo = !body.purchaseOrderNo || body.purchaseOrderNo === "AUTO"
         ? branchTransactionSerialNumber || `PO-${Date.now()}`
         : String(body.purchaseOrderNo).trim();
@@ -189,6 +200,10 @@ export async function createPurchaseOrderViaLocalPg(input: {
         ledger_posting_status: body.ledgerPostingStatus || "unposted",
         advance_paid: advanceAmount,
         remaining_due: remainingDue,
+        super_admin_serial: fourLevel.super_admin_serial ?? null,
+        country_serial: fourLevel.country_serial ?? null,
+        branch_serial: fourLevel.branch_serial ?? null,
+        entry_serial: fourLevel.entry_serial ?? null,
         super_admin_serial_number: superAdminSerialNumber,
         country_transaction_serial_number: countryTransactionSerialNumber,
         branch_transaction_serial_number: branchTransactionSerialNumber
