@@ -2,6 +2,35 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "urw3.branch"
+  | "urw3.country"
+  | "urw3.created_for"
+  | "urw3.currency"
+  | "urw3.department"
+  | "urw3.designation"
+  | "urw3.employee"
+  | "urw3.join_date"
+  | "urw3.login_email"
+  | "urw3.mobile_access"
+  | "urw3.password"
+  | "urw3.pw_mismatch"
+  | "urw3.pw_set"
+  | "urw3.role"
+  | "urw3.sec_employee"
+  | "urw3.sec_login"
+  | "urw3.sec_perm"
+  | "urw3.sec_role"
+  | "urw3.username"
+  | "urw3.live_report"
+  | "urw3.updating_live"
+  | "urw3.select_employee"
+  | "urw3.report_sub"
+  | "urw3.filled_of"
+  | "urw3.none_yet"
+  | "urw3.required"
+  | "urw3.prepared_by"
+  | "urw3.saved"
+  | "urw3.draft_not_saved"
   | "ds.created_by"
   | "ds.last_update"
   | "ds.updated_by"
@@ -17382,6 +17411,35 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "urw3.branch": "Branch",
+  "urw3.country": "Country",
+  "urw3.created_for": "User created for",
+  "urw3.currency": "Currency",
+  "urw3.department": "Department",
+  "urw3.designation": "Designation",
+  "urw3.employee": "Employee",
+  "urw3.join_date": "Join date",
+  "urw3.login_email": "Login email",
+  "urw3.mobile_access": "Mobile access",
+  "urw3.password": "Password",
+  "urw3.pw_mismatch": "Set (does not match)",
+  "urw3.pw_set": "Set ✓",
+  "urw3.role": "Role",
+  "urw3.sec_employee": "Employee",
+  "urw3.sec_login": "Login & mobile",
+  "urw3.sec_perm": "Permissions",
+  "urw3.sec_role": "Role & branch",
+  "urw3.username": "Username",
+  "urw3.live_report": "Live User Report",
+  "urw3.updating_live": "Updating live",
+  "urw3.select_employee": "Select an employee",
+  "urw3.report_sub": "User Registration · Live Report",
+  "urw3.filled_of": "{a} of {b} filled",
+  "urw3.none_yet": "Select an employee in Step 1 — the report fills in as you go.",
+  "urw3.required": "Required",
+  "urw3.prepared_by": "Prepared by",
+  "urw3.saved": "Saved",
+  "urw3.draft_not_saved": "Draft — not saved",
   "ds.created_by": "Created by",
   "ds.last_update": "Last update",
   "ds.updated_by": "Updated by",
@@ -49139,6 +49197,35 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "urw3.branch": "برانچ",
+  "urw3.country": "ملک",
+  "urw3.created_for": "یوزر کس کے لیے",
+  "urw3.currency": "کرنسی",
+  "urw3.department": "شعبہ",
+  "urw3.designation": "عہدہ",
+  "urw3.employee": "ملازم",
+  "urw3.join_date": "شمولیت کی تاریخ",
+  "urw3.login_email": "لاگ اِن ای میل",
+  "urw3.mobile_access": "موبائل رسائی",
+  "urw3.password": "پاس ورڈ",
+  "urw3.pw_mismatch": "درج (میل نہیں کھاتا)",
+  "urw3.pw_set": "درج ✓",
+  "urw3.role": "کردار",
+  "urw3.sec_employee": "ملازم",
+  "urw3.sec_login": "لاگ اِن اور موبائل",
+  "urw3.sec_perm": "اجازتیں",
+  "urw3.sec_role": "کردار اور برانچ",
+  "urw3.username": "یوزر نیم",
+  "urw3.live_report": "لائیو یوزر رپورٹ",
+  "urw3.updating_live": "لائیو اپڈیٹ ہو رہا ہے",
+  "urw3.select_employee": "ملازم منتخب کریں",
+  "urw3.report_sub": "یوزر رجسٹریشن · لائیو رپورٹ",
+  "urw3.filled_of": "{b} میں سے {a} بھرے",
+  "urw3.none_yet": "مرحلہ 1 میں ملازم منتخب کریں — رپورٹ ساتھ ساتھ بھرتی جائے گی۔",
+  "urw3.required": "لازمی",
+  "urw3.prepared_by": "تیار کنندہ",
+  "urw3.saved": "محفوظ",
+  "urw3.draft_not_saved": "مسودہ — محفوظ نہیں",
   "ds.created_by": "بنانے والا",
   "ds.last_update": "آخری اپڈیٹ",
   "ds.updated_by": "اپڈیٹ کرنے والا",
@@ -80863,6 +80950,35 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "urw3.branch": "الفرع",
+  "urw3.country": "الدولة",
+  "urw3.created_for": "المستخدم مُنشأ لـ",
+  "urw3.currency": "العملة",
+  "urw3.department": "القسم",
+  "urw3.designation": "المسمى الوظيفي",
+  "urw3.employee": "الموظف",
+  "urw3.join_date": "تاريخ الانضمام",
+  "urw3.login_email": "بريد تسجيل الدخول",
+  "urw3.mobile_access": "الوصول عبر الجوال",
+  "urw3.password": "كلمة المرور",
+  "urw3.pw_mismatch": "مُعيّنة (غير متطابقة)",
+  "urw3.pw_set": "مُعيّنة ✓",
+  "urw3.role": "الدور",
+  "urw3.sec_employee": "الموظف",
+  "urw3.sec_login": "الدخول والجوال",
+  "urw3.sec_perm": "الصلاحيات",
+  "urw3.sec_role": "الدور والفرع",
+  "urw3.username": "اسم المستخدم",
+  "urw3.live_report": "تقرير المستخدم المباشر",
+  "urw3.updating_live": "يتم التحديث مباشرة",
+  "urw3.select_employee": "اختر موظفاً",
+  "urw3.report_sub": "تسجيل المستخدم · تقرير مباشر",
+  "urw3.filled_of": "تم ملء {a} من {b}",
+  "urw3.none_yet": "اختر موظفاً في الخطوة 1 — يمتلئ التقرير أثناء التقدم.",
+  "urw3.required": "مطلوب",
+  "urw3.prepared_by": "أعدّه",
+  "urw3.saved": "محفوظ",
+  "urw3.draft_not_saved": "مسودة — غير محفوظة",
   "ds.created_by": "أنشأه",
   "ds.last_update": "آخر تحديث",
   "ds.updated_by": "حدّثه",
@@ -112588,6 +112704,35 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "urw3.branch": "شعبه",
+  "urw3.country": "کشور",
+  "urw3.created_for": "کاربر ساخته شده برای",
+  "urw3.currency": "ارز",
+  "urw3.department": "بخش",
+  "urw3.designation": "سمت",
+  "urw3.employee": "کارمند",
+  "urw3.join_date": "تاریخ پیوستن",
+  "urw3.login_email": "ایمیل ورود",
+  "urw3.mobile_access": "دسترسی موبایل",
+  "urw3.password": "رمز عبور",
+  "urw3.pw_mismatch": "تنظیم شد (مطابقت ندارد)",
+  "urw3.pw_set": "تنظیم شد ✓",
+  "urw3.role": "نقش",
+  "urw3.sec_employee": "کارمند",
+  "urw3.sec_login": "ورود و موبایل",
+  "urw3.sec_perm": "مجوزها",
+  "urw3.sec_role": "نقش و شعبه",
+  "urw3.username": "نام کاربری",
+  "urw3.live_report": "گزارش زنده کاربر",
+  "urw3.updating_live": "در حال به‌روزرسانی زنده",
+  "urw3.select_employee": "یک کارمند انتخاب کنید",
+  "urw3.report_sub": "ثبت کاربر · گزارش زنده",
+  "urw3.filled_of": "{a} از {b} پر شده",
+  "urw3.none_yet": "در مرحله ۱ یک کارمند انتخاب کنید — گزارش همزمان پر می‌شود.",
+  "urw3.required": "الزامی",
+  "urw3.prepared_by": "تهیه‌کننده",
+  "urw3.saved": "ذخیره شد",
+  "urw3.draft_not_saved": "پیش‌نویس — ذخیره نشده",
   "ds.created_by": "ایجادکننده",
   "ds.last_update": "آخرین به‌روزرسانی",
   "ds.updated_by": "به‌روزرسانی توسط",
@@ -144312,6 +144457,35 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "urw3.branch": "څانګه",
+  "urw3.country": "هېواد",
+  "urw3.created_for": "کارن د دې لپاره جوړ شو",
+  "urw3.currency": "اسعار",
+  "urw3.department": "څانګه (ډیپارټمنټ)",
+  "urw3.designation": "دنده",
+  "urw3.employee": "کارکوونکی",
+  "urw3.join_date": "د شاملېدو نېټه",
+  "urw3.login_email": "د ننوتو برېښنالیک",
+  "urw3.mobile_access": "موبایل لاسرسی",
+  "urw3.password": "پټنوم",
+  "urw3.pw_mismatch": "ټاکل شوی (سمون نه خوري)",
+  "urw3.pw_set": "ټاکل شوی ✓",
+  "urw3.role": "رول",
+  "urw3.sec_employee": "کارکوونکی",
+  "urw3.sec_login": "ننوتل او موبایل",
+  "urw3.sec_perm": "اجازې",
+  "urw3.sec_role": "رول او څانګه",
+  "urw3.username": "کارن نوم",
+  "urw3.live_report": "د کارن ژوندی راپور",
+  "urw3.updating_live": "ژوندی تازه کېږي",
+  "urw3.select_employee": "یو کارکوونکی وټاکئ",
+  "urw3.report_sub": "د کارن ثبت · ژوندی راپور",
+  "urw3.filled_of": "له {b} څخه {a} ډک",
+  "urw3.none_yet": "په ۱ ګام کې کارکوونکی وټاکئ — راپور ورسره ډکېږي.",
+  "urw3.required": "اړین",
+  "urw3.prepared_by": "چمتو کوونکی",
+  "urw3.saved": "خوندي شو",
+  "urw3.draft_not_saved": "مسوده — نه ده خوندي",
   "ds.created_by": "جوړوونکی",
   "ds.last_update": "وروستی تازه کول",
   "ds.updated_by": "تازه کوونکی",
