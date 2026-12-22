@@ -39,6 +39,7 @@ import { Badge } from "@/components/ui/badge";
 import { RolePermissionMatrix } from "./role-permission-matrix";
 import { UserLiveReportPanel } from "./user-live-report-panel";
 import { Th } from "@/components/ui/translated-th";
+import { DemoCard, DemoRow, DemoRows, DemoWho } from "@/components/ui/demo-card";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 
@@ -640,51 +641,31 @@ export function AdminUserManagementPanel() {
         </div>
       </div>
 
-      {/* Overview Stat Cards */}
-      <div className="grid gap-4 max-sm:grid-cols-2 max-sm:gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border bg-card p-4 shadow-sm max-sm:p-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 max-sm:text-[11px] max-sm:tracking-normal">{tt("aump.total_users", "Total Users")}</span>
-            <div className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-              <Users className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100 max-sm:mt-1 max-sm:text-xl">{totalMetrics.totalUsers}</div>
-          <p className="mt-1 text-xs text-slate-500">{totalMetrics.totalMainUsers} {tt("aump.admin_main_users", "Admin / Main Users")}</p>
-        </div>
-
-        <div className="rounded-xl border bg-card p-4 shadow-sm max-sm:p-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 max-sm:text-[11px] max-sm:tracking-normal">{tt("aump.card_countries", "Countries")}</span>
-            <div className="grid h-8 w-8 place-items-center rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
-              <Globe2 className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100 max-sm:mt-1 max-sm:text-xl">{totalMetrics.totalCountries}</div>
-          <p className="mt-1 text-xs text-slate-500">{tt("aump.registered_operations", "Registered Operations")}</p>
-        </div>
-
-        <div className="rounded-xl border bg-card p-4 shadow-sm max-sm:p-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 max-sm:text-[11px] max-sm:tracking-normal">{tt("aump.card_main_branches", "Main Country Branches")}</span>
-            <div className="grid h-8 w-8 place-items-center rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400">
-              <Building2 className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100 max-sm:mt-1 max-sm:text-xl">{totalMetrics.totalMainBranches}</div>
-          <p className="mt-1 text-xs text-slate-500">{tt("aump.with_unique_main_branch_codes", "With Unique Main Branch Codes")}</p>
-        </div>
-
-        <div className="rounded-xl border bg-card p-4 shadow-sm max-sm:p-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 max-sm:text-[11px] max-sm:tracking-normal">{tt("aump.card_city_branches", "City / Sub Branches")}</span>
-            <div className="grid h-8 w-8 place-items-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
-              <GitBranch className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100 max-sm:mt-1 max-sm:text-xl">{totalMetrics.totalCityBranches}</div>
-          <p className="mt-1 text-xs text-slate-500">{tt("aump.city_branch_codes_scope", "City Branch Codes & Scope")}</p>
-        </div>
+      {/* 3 flat cards (owner-approved design) — same figures as before */}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3" data-testid="aump-3-cards">
+        <DemoCard tone="blue" icon={<Users className="h-4 w-4" />} title={tt("lu2.report_by", "Report by")} sub={tt("lu2.sub_viewer", "User viewing this page")}>
+          <DemoWho name={userContext?.userName} sub={[userContext?.role ? userContext.role.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : null, userContext?.scopeLabel].filter(Boolean).join(" • ")} />
+          <DemoRows>
+            <DemoRow label={tt("aump.total_users", "Total Users")} value={totalMetrics.totalUsers} ltr />
+            <DemoRow label={tt("aump.admin_main_users", "Admin / Main Users")} value={totalMetrics.totalMainUsers} ltr />
+            <DemoRow label={tt("aump.card_countries", "Countries")} value={totalMetrics.totalCountries} ltr />
+          </DemoRows>
+        </DemoCard>
+        <DemoCard tone="orange" icon={<RefreshCw className="h-4 w-4" />} title={tt("lu2.last_update", "Last update")} sub={tt("lu2.sub_update", "Latest change in user records")}>
+          <DemoRows>
+            <DemoRow label={tt("lu2.generated_on", "Generated on")} value={new Date().toLocaleString(lang, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })} />
+            <DemoRow label={tt("ujr2.role", "Role")} value={userContext?.role ? userContext.role.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : "—"} />
+            <DemoRow label={tt("aump.card_main_branches", "Main Country Branches")} value={totalMetrics.totalMainBranches} ltr />
+            <DemoRow label={tt("aump.card_city_branches", "City / Sub Branches")} value={totalMetrics.totalCityBranches} ltr />
+          </DemoRows>
+        </DemoCard>
+        <DemoCard tone="green" icon={<Globe2 className="h-4 w-4" />} title={tt("lu2.report_lang", "Report & language")} sub={tt("lu2.sub_report", "What this page shows")} pill={tt("lu2.live", "Live")}>
+          <DemoRows>
+            <DemoRow label={tt("aump2.report_type", "Report type")} value={tt("aump.page_title", "User Login Management & Branch Scope Directory")} />
+            <DemoRow label={tt("lu2.rows", "Rows in table")} value={totalMetrics.totalUsers} ltr />
+            <DemoRow label={tt("lu2.language", "Language")} value={String(lang).toUpperCase()} />
+          </DemoRows>
+        </DemoCard>
       </div>
 
       {/* Tabs & Search Navigation Bar */}

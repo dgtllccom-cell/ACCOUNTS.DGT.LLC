@@ -17,6 +17,8 @@ import {
   Filter, Search, CheckCircle2, AlertCircle, ToggleLeft, ToggleRight
 } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import { MasterDemoCards, countBy } from "@/components/ui/master-demo-cards";
+import { ListBar } from "@/components/ui/list-bar";
 import { Th } from "@/components/ui/translated-th";
 import { SearchSelect } from "@/components/ui/search-select";
 import { JournalPrintButton } from "@/components/reports/journal-print-button";
@@ -458,6 +460,22 @@ export function LocationMasterView({ lang: langProp, start }: { lang?: string; s
   return (
     <ReviewMarker label={s.t("review_marker", "NEW: Dynamic Location & Route Management")}>
       <div dir={s.dir} className="space-y-4">
+        {/* 3 flat cards (owner-approved design) — counts from the loaded locations */}
+        <MasterDemoCards
+          lang={s.lang}
+          title={s.t("cards_title", "Central Location Master")}
+          sub={`${countBy(locationRows, (r) => r.country_id).length} ${s.t("cards_countries", "countries")} · ${locationRows.length} ${s.t("cards_records", "records")}`}
+          total={locationRows.length}
+          statuses={[
+            { key: "active", label: s.t("status_active", "Active"), value: locationRows.filter((r) => r.status === "active").length, color: "bg-emerald-500" },
+            { key: "pending", label: s.t("status_pending_approval", "Pending"), value: locationRows.filter((r) => r.status === "pending_approval").length, color: "bg-amber-500" },
+            { key: "inactive", label: s.t("status_inactive", "Inactive"), value: locationRows.filter((r) => r.status === "inactive" || r.status === "rejected").length, color: "bg-rose-500" },
+          ]}
+          groupTitle={s.t("cards_by_type", "By type")}
+          groups={countBy(locationRows, (r) => r.location_type, typeLabel).map((g) => ({ ...g, selected: typeFilter === g.key, onClick: () => { setActiveTab("locations"); setTypeFilter(typeFilter === g.key ? "" : g.key); } }))}
+          countries={countBy(locationRows, (r) => r.country_id, (k) => locationRows.find((r) => r.country_id === k)?.country?.name ?? k).map((g) => ({ ...g, selected: countryFilter === g.key, onClick: () => { setActiveTab("locations"); setCountryFilter(countryFilter === g.key ? "" : g.key); } }))}
+        />
+
         {/* Header Console */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-800">
           <div>
@@ -647,29 +665,36 @@ export function LocationMasterView({ lang: langProp, start }: { lang?: string; s
             </div>
 
             <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-              <table className="w-full min-w-[850px] border-separate border-spacing-0 text-xs">
+              <ListBar
+                title={s.t("cards_title", "Central Location Master")}
+                count={locationRows.length}
+                countLabel={s.t("cards_records", "records")}
+                chips={[
+                  { key: "all", label: s.t("chip_all", "All"), on: statusFilter === "", onClick: () => setStatusFilter("") },
+                  { key: "active", label: s.t("status_active", "Active"), dot: "bg-emerald-500", on: statusFilter === "active", onClick: () => setStatusFilter("active") },
+                  { key: "inactive", label: s.t("status_inactive", "Inactive"), dot: "bg-slate-400", on: statusFilter === "inactive", onClick: () => setStatusFilter("inactive") },
+                  { key: "pending", label: s.t("status_pending_approval", "Pending"), dot: "bg-amber-500", on: statusFilter === "pending_approval", onClick: () => setStatusFilter("pending_approval") },
+                ]}
+              />
+              <table className="w-full min-w-[640px] border-separate border-spacing-0 text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-900">
                   <tr>
-                    <Th className={`px-3 py-2.5 ${s.textStart}`}>{s.t("col_name", "Name")}</Th>
-                    <Th className={`px-3 py-2.5 ${s.textStart}`}>{s.t("col_type", "Type")}</Th>
-                    <Th className={`px-3 py-2.5 ${s.textStart}`}>{s.t("col_country", "Country")}</Th>
-                    <Th className={`px-3 py-2.5 ${s.textStart}`}>{s.t("col_code", "Code")}</Th>
+                    <Th className={`px-3 py-2.5 ${s.textStart}`}>{s.t("col_name", "Name")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{s.t("col_type", "Type")}</span></Th>
+                    <Th className={`px-3 py-2.5 ${s.textStart}`}>{s.t("col_country", "Country")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{s.t("col_code", "Code")}</span></Th>
                     <Th className={`px-3 py-2.5 ${s.textStart}`}>{s.t("col_status", "Status")}</Th>
                     <Th className={`px-3 py-2.5 ${s.textEnd}`}>{s.t("col_actions", "Actions")}</Th>
                   </tr>
                 </thead>
                 <tbody>
                   {loading ? (
-                    <tr><td colSpan={6} className="px-3 py-6 text-center text-slate-400">{s.t("loading", "Loading…")}</td></tr>
+                    <tr><td colSpan={4} className="px-3 py-6 text-center text-slate-400">{s.t("loading", "Loading…")}</td></tr>
                   ) : locationRows.length === 0 ? (
-                    <tr><td colSpan={6} className="px-3 py-6 text-center text-slate-400">{s.t("empty", "No locations found.")}</td></tr>
+                    <tr><td colSpan={4} className="px-3 py-6 text-center text-slate-400">{s.t("empty", "No locations found.")}</td></tr>
                   ) : (
                     locationRows.map((row) => (
                       <tr key={row.id} className="border-t border-slate-100 hover:bg-slate-50/50 dark:border-slate-800 dark:hover:bg-slate-850/40">
-                        <td className="px-3 py-2 font-bold text-slate-800 dark:text-slate-200">{row.name}</td>
-                        <td className="px-3 py-2 text-slate-600 dark:text-slate-400">{typeLabel(row.location_type)}</td>
-                        <td className="px-3 py-2 text-slate-600 dark:text-slate-400">{row.country?.name || "—"}</td>
-                        <td className="px-3 py-2 font-mono text-[11px] text-slate-500 dark:text-slate-400">{row.code || "—"}</td>
+                        <td className="px-3 py-2"><b className="block break-words text-slate-800 dark:text-slate-200">{row.name}</b><span className="block text-[11px] text-slate-500">{typeLabel(row.location_type)}</span></td>
+                        <td className="px-3 py-2"><b className="block break-words text-slate-700 dark:text-slate-300">{row.country?.name || "—"}</b><span className="block font-mono text-[11px] text-slate-500">{row.code || "—"}</span></td>
                         <td className="px-3 py-2">
                           <span className={`rounded-full border px-2 py-0.5 text-[11px] font-black uppercase ${statusBadge(row.status)}`}>
                             {s.t(`status_${row.status}`, row.status)}

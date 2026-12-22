@@ -2,6 +2,39 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "gm.records"
+  | "aicall.cards_title"
+  | "aicall.cards_records"
+  | "aicall.cards_by_direction"
+  | "aicall.chip_all"
+  | "aicall.search"
+  | "react.cards_records"
+  | "react.cards_top_score"
+  | "react.chip_all"
+  | "react.search"
+  | "lu2.report_by"
+  | "aump2.report_type"
+  | "wh.records"
+  | "wh.chip_all"
+  | "wh.search_short"
+  | "goodsm.gm2_title"
+  | "goodsm.gm2_records"
+  | "prodm.cards_countries"
+  | "prodm.cards_records"
+  | "prodm.cards_by_category"
+  | "locmaster.cards_title"
+  | "locmaster.cards_countries"
+  | "locmaster.cards_records"
+  | "locmaster.cards_by_type"
+  | "locmaster.chip_all"
+  | "brl.list_title"
+  | "brl.records"
+  | "mdc.total"
+  | "mdc.records"
+  | "mdc.click_filter"
+  | "mdc.countries"
+  | "mdc.click_country"
+  | "mdc.search_country"
   | "ujr2.sub_viewing"
   | "ujr2.user_id"
   | "ujr2.role"
@@ -17472,6 +17505,39 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "gm.records": "records",
+  "aicall.cards_title": "AI Receptionist Calls",
+  "aicall.cards_records": "records",
+  "aicall.cards_by_direction": "By direction",
+  "aicall.chip_all": "All",
+  "aicall.search": "Search…",
+  "react.cards_records": "records",
+  "react.cards_top_score": "Highest score",
+  "react.chip_all": "All",
+  "react.search": "Search…",
+  "lu2.report_by": "Report by",
+  "aump2.report_type": "Report type",
+  "wh.records": "records",
+  "wh.chip_all": "All",
+  "wh.search_short": "Search…",
+  "goodsm.gm2_title": "Goods Master",
+  "goodsm.gm2_records": "records",
+  "prodm.cards_countries": "countries",
+  "prodm.cards_records": "records",
+  "prodm.cards_by_category": "By category",
+  "locmaster.cards_title": "Central Location Master",
+  "locmaster.cards_countries": "countries",
+  "locmaster.cards_records": "records",
+  "locmaster.cards_by_type": "By type",
+  "locmaster.chip_all": "All",
+  "brl.list_title": "Bill Report Details",
+  "brl.records": "records",
+  "mdc.total": "Total",
+  "mdc.records": "records",
+  "mdc.click_filter": "Click to filter the table",
+  "mdc.countries": "Countries",
+  "mdc.click_country": "Click a country to open it",
+  "mdc.search_country": "Search country…",
   "ujr2.sub_viewing": "Who is viewing · branch",
   "ujr2.user_id": "User ID",
   "ujr2.role": "Role",
@@ -49319,6 +49385,39 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "gm.records": "ریکارڈ",
+  "aicall.cards_title": "AI ریسپشنسٹ کالز",
+  "aicall.cards_records": "ریکارڈ",
+  "aicall.cards_by_direction": "سمت کے لحاظ سے",
+  "aicall.chip_all": "سب",
+  "aicall.search": "تلاش کریں…",
+  "react.cards_records": "ریکارڈ",
+  "react.cards_top_score": "سب سے زیادہ اسکور",
+  "react.chip_all": "سب",
+  "react.search": "تلاش کریں…",
+  "lu2.report_by": "رپورٹ از",
+  "aump2.report_type": "رپورٹ کی قسم",
+  "wh.records": "ریکارڈ",
+  "wh.chip_all": "سب",
+  "wh.search_short": "تلاش کریں…",
+  "goodsm.gm2_title": "گڈز ماسٹر",
+  "goodsm.gm2_records": "ریکارڈ",
+  "prodm.cards_countries": "ممالک",
+  "prodm.cards_records": "ریکارڈ",
+  "prodm.cards_by_category": "زمرہ کے لحاظ سے",
+  "locmaster.cards_title": "مرکزی لوکیشن ماسٹر",
+  "locmaster.cards_countries": "ممالک",
+  "locmaster.cards_records": "ریکارڈ",
+  "locmaster.cards_by_type": "قسم کے لحاظ سے",
+  "locmaster.chip_all": "سب",
+  "brl.list_title": "بل رپورٹ کی تفصیل",
+  "brl.records": "ریکارڈ",
+  "mdc.total": "کل",
+  "mdc.records": "ریکارڈ",
+  "mdc.click_filter": "ٹیبل فلٹر کرنے کے لیے کلک کریں",
+  "mdc.countries": "ممالک",
+  "mdc.click_country": "کھولنے کے لیے ملک پر کلک کریں",
+  "mdc.search_country": "ملک تلاش کریں…",
   "ujr2.sub_viewing": "کون دیکھ رہا ہے · برانچ",
   "ujr2.user_id": "یوزر آئی ڈی",
   "ujr2.role": "کردار",
@@ -81133,6 +81232,39 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "gm.records": "سجلات",
+  "aicall.cards_title": "مكالمات موظف الاستقبال الذكي",
+  "aicall.cards_records": "سجلات",
+  "aicall.cards_by_direction": "حسب الاتجاه",
+  "aicall.chip_all": "الكل",
+  "aicall.search": "بحث…",
+  "react.cards_records": "سجلات",
+  "react.cards_top_score": "أعلى نتيجة",
+  "react.chip_all": "الكل",
+  "react.search": "بحث…",
+  "lu2.report_by": "التقرير بواسطة",
+  "aump2.report_type": "نوع التقرير",
+  "wh.records": "سجلات",
+  "wh.chip_all": "الكل",
+  "wh.search_short": "بحث…",
+  "goodsm.gm2_title": "سجل البضائع",
+  "goodsm.gm2_records": "سجلات",
+  "prodm.cards_countries": "دول",
+  "prodm.cards_records": "سجلات",
+  "prodm.cards_by_category": "حسب الفئة",
+  "locmaster.cards_title": "السجل المركزي للمواقع",
+  "locmaster.cards_countries": "دول",
+  "locmaster.cards_records": "سجلات",
+  "locmaster.cards_by_type": "حسب النوع",
+  "locmaster.chip_all": "الكل",
+  "brl.list_title": "تفاصيل تقرير الفاتورة",
+  "brl.records": "سجلات",
+  "mdc.total": "الإجمالي",
+  "mdc.records": "سجلات",
+  "mdc.click_filter": "انقر لتصفية الجدول",
+  "mdc.countries": "الدول",
+  "mdc.click_country": "انقر على دولة لفتحها",
+  "mdc.search_country": "ابحث عن دولة…",
   "ujr2.sub_viewing": "من يعرض · الفرع",
   "ujr2.user_id": "معرّف المستخدم",
   "ujr2.role": "الدور",
@@ -112948,6 +113080,39 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "gm.records": "رکورد",
+  "aicall.cards_title": "تماس‌های پذیرش هوشمند",
+  "aicall.cards_records": "رکورد",
+  "aicall.cards_by_direction": "بر اساس جهت",
+  "aicall.chip_all": "همه",
+  "aicall.search": "جستجو…",
+  "react.cards_records": "رکورد",
+  "react.cards_top_score": "بالاترین امتیاز",
+  "react.chip_all": "همه",
+  "react.search": "جستجو…",
+  "lu2.report_by": "گزارش توسط",
+  "aump2.report_type": "نوع گزارش",
+  "wh.records": "رکورد",
+  "wh.chip_all": "همه",
+  "wh.search_short": "جستجو…",
+  "goodsm.gm2_title": "فهرست کالا",
+  "goodsm.gm2_records": "رکورد",
+  "prodm.cards_countries": "کشور",
+  "prodm.cards_records": "رکورد",
+  "prodm.cards_by_category": "بر اساس دسته",
+  "locmaster.cards_title": "فهرست مرکزی مکان‌ها",
+  "locmaster.cards_countries": "کشور",
+  "locmaster.cards_records": "رکورد",
+  "locmaster.cards_by_type": "بر اساس نوع",
+  "locmaster.chip_all": "همه",
+  "brl.list_title": "جزئیات گزارش صورتحساب",
+  "brl.records": "رکورد",
+  "mdc.total": "جمع",
+  "mdc.records": "رکورد",
+  "mdc.click_filter": "برای فیلتر جدول کلیک کنید",
+  "mdc.countries": "کشورها",
+  "mdc.click_country": "برای باز کردن روی کشور کلیک کنید",
+  "mdc.search_country": "جستجوی کشور…",
   "ujr2.sub_viewing": "چه کسی می‌بیند · شعبه",
   "ujr2.user_id": "شناسه کاربر",
   "ujr2.role": "نقش",
@@ -144762,6 +144927,39 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "gm.records": "ریکارډونه",
+  "aicall.cards_title": "د AI ریسپشن زنګونه",
+  "aicall.cards_records": "ریکارډونه",
+  "aicall.cards_by_direction": "د لوري له مخې",
+  "aicall.chip_all": "ټول",
+  "aicall.search": "لټون…",
+  "react.cards_records": "ریکارډونه",
+  "react.cards_top_score": "تر ټولو لوړه نمره",
+  "react.chip_all": "ټول",
+  "react.search": "لټون…",
+  "lu2.report_by": "راپور د",
+  "aump2.report_type": "د راپور ډول",
+  "wh.records": "ریکارډونه",
+  "wh.chip_all": "ټول",
+  "wh.search_short": "لټون…",
+  "goodsm.gm2_title": "د توکو ماسټر",
+  "goodsm.gm2_records": "ریکارډونه",
+  "prodm.cards_countries": "هېوادونه",
+  "prodm.cards_records": "ریکارډونه",
+  "prodm.cards_by_category": "د کټګورۍ له مخې",
+  "locmaster.cards_title": "د ځایونو مرکزي ماسټر",
+  "locmaster.cards_countries": "هېوادونه",
+  "locmaster.cards_records": "ریکارډونه",
+  "locmaster.cards_by_type": "د ډول له مخې",
+  "locmaster.chip_all": "ټول",
+  "brl.list_title": "د بېل راپور جزئیات",
+  "brl.records": "ریکارډونه",
+  "mdc.total": "ټول",
+  "mdc.records": "ریکارډونه",
+  "mdc.click_filter": "د جدول د فلټر لپاره کلیک وکړئ",
+  "mdc.countries": "هېوادونه",
+  "mdc.click_country": "د خلاصولو لپاره په هېواد کلیک وکړئ",
+  "mdc.search_country": "هېواد ولټوئ…",
   "ujr2.sub_viewing": "څوک ګوري · څانګه",
   "ujr2.user_id": "د کارن پېژند",
   "ujr2.role": "رول",

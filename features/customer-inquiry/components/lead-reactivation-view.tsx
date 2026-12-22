@@ -10,6 +10,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, PhoneCall, RefreshCw, RotateCcw, X } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import { ListBar } from "@/components/ui/list-bar";
+import { MasterDemoCards, countBy } from "@/components/ui/master-demo-cards";
 import { apiGet, apiPost } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
 
@@ -27,6 +29,10 @@ export function LeadReactivationView({ lang }: { lang?: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [stFilter, setStFilter] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
 
   const load = useCallback(async () => {
     setRows(null); setError(null);
@@ -52,6 +58,7 @@ export function LeadReactivationView({ lang }: { lang?: string }) {
     finally { setBusy(false); }
   };
 
+  const shown = (rows ?? []).filter((r) => (!stFilter || String(r.status ?? "") === stFilter) && (!q.trim() || `${r.inquiry_no ?? ""} ${r.customer_name ?? ""} ${r.company_name ?? ""}`.toLowerCase().includes(q.trim().toLowerCase())));
   return (
     <section dir={s.dir} className="space-y-4" data-testid="react-view">
       <header className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
@@ -74,27 +81,49 @@ export function LeadReactivationView({ lang }: { lang?: string }) {
       {error && <p data-testid="react-error" className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p>}
       {notice && <p data-testid="react-notice" className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{notice}</p>}
 
+      {(() => {
+        const all = rows ?? [];
+        const COLORS = ["bg-emerald-500", "bg-rose-500", "bg-blue-600", "bg-amber-500"];
+        return (
+          <MasterDemoCards
+            lang={s.lang}
+            title={s.t("title", "Old Lead Reactivation")}
+            sub={`${all.length} ${s.t("cards_records", "records")}`}
+            total={all.length}
+            statuses={countBy(all, (r) => String(r.status ?? "")).slice(0, 3).map((g, i) => ({ key: g.key, label: s.tGlobal(`cinq.status_${g.key}`, g.key), value: g.value, color: COLORS[i] }))}
+            groupTitle={s.t("cards_top_score", "Highest score")}
+            groups={[...all].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, 6).map((r) => ({ key: String(r.id), label: `${r.inquiry_no} · ${r.customer_name ?? ""}`, value: r.score ?? 0, onClick: () => setQ(String(r.inquiry_no ?? "")) }))}
+          />
+        );
+      })()}
+
       <section className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <ListBar
+          title={s.t("title", "Old Lead Reactivation")}
+          count={shown.length}
+          countLabel={s.t("cards_records", "records")}
+          chips={[{ key: "all", label: s.t("chip_all", "All"), on: !stFilter, onClick: () => setStFilter(null) }, ...countBy(rows ?? [], (r) => String(r.status ?? "")).map((g) => ({ key: g.key, label: s.tGlobal(`cinq.status_${g.key}`, g.key), on: stFilter === g.key, onClick: () => { setStFilter(stFilter === g.key ? null : g.key); setPage(1); } }))]}
+          search={q}
+          onSearch={(v) => { setQ(v); setPage(1); }}
+          searchPlaceholder={s.t("search", "Search…")}
+          pager={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (n) => { setPageSize(n); setPage(1); } }}
+        />
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1000px] text-xs" data-testid="react-list">
+          <table className="w-full min-w-[820px] text-xs" data-testid="react-list">
             <thead className="bg-slate-50 dark:bg-slate-800/60">
-              <tr>{[s.t("score", "Score"), s.t("inquiry", "Inquiry"), s.t("customer", "Customer"), s.t("status", "Status"), s.t("idle", "Idle (days)"), s.t("contact", "Contact"), s.t("calls", "AI calls"), s.t("talking_points", "Talking points"), ""].map((h, i) => <Th key={i} className={`px-3 py-2.5 font-bold ${s.textStart}`}>{h}</Th>)}</tr>
+              <tr>{[[s.t("score", "Score"), s.t("inquiry", "Inquiry")], [s.t("customer", "Customer"), s.t("contact", "Contact")], [s.t("status", "Status"), s.t("idle", "Idle (days)")], [s.t("calls", "AI calls"), s.t("talking_points", "Talking points")], ["", ""]].map(([h, sub], i) => <Th key={i} className={`px-3 py-2.5 font-bold ${s.textStart}`}>{h}{sub ? <span className="block text-[10px] font-semibold text-slate-400">{sub}</span> : null}</Th>)}</tr>
             </thead>
             <tbody>
               {rows === null ? (
-                <tr><td colSpan={9} className="px-3 py-8 text-center"><Loader2 className="mx-auto h-4 w-4 animate-spin text-emerald-700" /></td></tr>
-              ) : rows.length === 0 ? (
-                <tr><td colSpan={9} className="px-3 py-8 text-center text-slate-400">{s.t("empty", "No stalled or lost inquiries for this period.")}</td></tr>
-              ) : rows.map((r) => (
+                <tr><td colSpan={5} className="px-3 py-8 text-center"><Loader2 className="mx-auto h-4 w-4 animate-spin text-emerald-700" /></td></tr>
+              ) : shown.length === 0 ? (
+                <tr><td colSpan={5} className="px-3 py-8 text-center text-slate-400">{s.t("empty", "No stalled or lost inquiries for this period.")}</td></tr>
+              ) : shown.slice((page - 1) * pageSize, page * pageSize).map((r) => (
                 <tr key={r.id} data-testid="react-row" data-id={r.id} className="border-t border-slate-100 align-top dark:border-slate-800">
-                  <td className="px-3 py-2"><span className={`inline-block min-w-10 rounded-full px-2 py-0.5 text-center text-[11px] font-bold tabular-nums ${r.score >= 70 ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200" : r.score >= 40 ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}>{r.score}</span></td>
-                  <td className="px-3 py-2 font-mono"><a href={`/dashboard/customer-inquiries?id=${r.id}`} className="font-semibold text-blue-700 hover:underline dark:text-blue-300">{r.inquiry_no}</a></td>
-                  <td className="px-3 py-2">{r.customer_name}{r.company_name ? <div className="text-[11px] text-slate-400">{r.company_name}</div> : null}</td>
-                  <td className="px-3 py-2">{s.tGlobal(`cinq.status_${r.status}`, r.status)}{r.lost_reason ? <div className="text-[11px] text-slate-400">{r.lost_reason}</div> : null}</td>
-                  <td className="px-3 py-2 tabular-nums">{r.idle_days}</td>
-                  <td className="px-3 py-2" dir="ltr">{r.whatsapp || r.mobile || r.email || <span className="text-rose-600">{s.t("no_contact", "none")}</span>}</td>
-                  <td className="px-3 py-2">{r.call_count}{r.last_call_risk ? <span className="ms-1 text-[11px] text-slate-500">({s.t(`risk_${r.last_call_risk}`, r.last_call_risk)})</span> : null}</td>
-                  <td className="max-w-xs px-3 py-2 text-[11px] text-slate-600 dark:text-slate-300">{(r.talkingPoints ?? []).slice(0, 3).map((p: string, i: number) => <div key={i} className="line-clamp-2">• {p}</div>)}</td>
+                  <td className="px-3 py-2"><span className={`inline-block min-w-10 rounded-full px-2 py-0.5 text-center text-[11px] font-bold tabular-nums ${r.score >= 70 ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200" : r.score >= 40 ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}>{r.score}</span><a href={`/dashboard/customer-inquiries?id=${r.id}`} className="mt-0.5 block font-mono font-semibold text-blue-700 hover:underline dark:text-blue-300">{r.inquiry_no}</a></td>
+                  <td className="px-3 py-2"><b className="block font-semibold">{r.customer_name}</b>{r.company_name ? <div className="text-[11px] text-slate-400">{r.company_name}</div> : null}<div className="text-[11px]" dir="ltr">{r.whatsapp || r.mobile || r.email || <span className="text-rose-600">{s.t("no_contact", "none")}</span>}</div></td>
+                  <td className="px-3 py-2"><b className="block font-semibold">{s.tGlobal(`cinq.status_${r.status}`, r.status)}</b>{r.lost_reason ? <div className="text-[11px] text-slate-400">{r.lost_reason}</div> : null}<div className="text-[11px] tabular-nums text-slate-500">{r.idle_days} {s.t("days", "days")}</div></td>
+                  <td className="max-w-xs px-3 py-2 text-[11px] text-slate-600 dark:text-slate-300"><b className="block text-xs text-slate-800 dark:text-slate-100">{r.call_count}{r.last_call_risk ? <span className="ms-1 text-[11px] font-normal text-slate-500">({s.t(`risk_${r.last_call_risk}`, r.last_call_risk)})</span> : null}</b>{(r.talkingPoints ?? []).slice(0, 3).map((p: string, i: number) => <div key={i} className="break-words">• {p}</div>)}</td>
                   <td className="px-3 py-2"><button type="button" data-testid="react-start" onClick={() => start(r)} className="rounded-lg bg-emerald-700 px-2.5 py-1 text-[11px] font-bold text-white">{s.t("reactivate", "Reactivate")}</button></td>
                 </tr>
               ))}

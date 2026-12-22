@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Phone, PhoneIncoming, PhoneOutgoing, RefreshCw, ExternalLink, AlertTriangle, ShieldAlert, ShieldCheck, ShieldQuestion, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import { ListBar } from "@/components/ui/list-bar";
+import { MasterDemoCards, countBy } from "@/components/ui/master-demo-cards";
 import { apiGet } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
 import { CallDetailDrawer } from "./call-detail-drawer";
@@ -44,6 +46,11 @@ export function AiCallsRegisterView({ lang }: { lang?: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedCallId, setSelectedCallId] = useState<string | null>(null);
+  const [dirFilter, setDirFilter] = useState<string | null>(null);
+  const [stFilter, setStFilter] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -68,6 +75,7 @@ export function AiCallsRegisterView({ lang }: { lang?: string }) {
 
   const fmtDur = (n: number | null) => (n == null ? "—" : `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`);
 
+  const shownRows = (data?.rows ?? []).filter((r) => (!dirFilter || r.direction === dirFilter) && (!stFilter || r.status === stFilter) && (!q.trim() || `${r.from_e164 ?? ""} ${r.to_e164 ?? ""} ${r.intent ?? ""} ${r.status}`.toLowerCase().includes(q.trim().toLowerCase())));
   return (
     <section dir={s.dir} className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -213,48 +221,74 @@ export function AiCallsRegisterView({ lang }: { lang?: string }) {
         </div>
       ) : null}
 
+      {(() => {
+        const all = data?.rows ?? [];
+        const stCounts = countBy(all, (r) => r.status);
+        const COLORS = ["bg-emerald-500", "bg-rose-500", "bg-blue-600", "bg-amber-500", "bg-violet-600", "bg-slate-500"];
+        return (
+          <MasterDemoCards
+            lang={s.lang}
+            title={s.t("cards_title", "AI Receptionist Calls")}
+            sub={`${all.length} ${s.t("cards_records", "records")}`}
+            total={all.length}
+            statuses={stCounts.slice(0, 3).map((g, i) => ({ key: g.key, label: s.t(`st_${g.key}`, g.key), value: g.value, color: COLORS[i] }))}
+            groupTitle={s.t("cards_by_direction", "By direction")}
+            groups={countBy(all, (r) => r.direction, (k) => (k === "inbound" ? s.t("dir_inbound", "Inbound") : s.t("dir_outbound", "Outbound"))).map((g) => ({ ...g, selected: dirFilter === g.key, onClick: () => { setDirFilter(dirFilter === g.key ? null : g.key); setPage(1); } }))}
+          />
+        );
+      })()}
+
       <div className="overflow-x-auto rounded-lg border border-border bg-background">
-        <table className="w-full min-w-[900px] text-sm">
+        <ListBar
+          title={s.t("cards_title", "AI Receptionist Calls")}
+          count={shownRows.length}
+          countLabel={s.t("cards_records", "records")}
+          chips={[{ key: "all", label: s.t("chip_all", "All"), on: !stFilter, onClick: () => setStFilter(null) }, ...countBy(data?.rows ?? [], (r) => r.status).map((g) => ({ key: g.key, label: s.t(`st_${g.key}`, g.key), on: stFilter === g.key, onClick: () => { setStFilter(stFilter === g.key ? null : g.key); setPage(1); } }))]}
+          search={q}
+          onSearch={(v) => { setQ(v); setPage(1); }}
+          searchPlaceholder={s.t("search", "Search…")}
+          pager={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (n) => { setPageSize(n); setPage(1); } }}
+        />
+        <table className="w-full min-w-[640px] text-sm">
           <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
             <tr className="border-b border-border">
-              <Th className={`px-3 py-3 font-semibold ${s.textStart}`}>{s.t("col_time", "Time")}</Th>
-              <Th className={`px-3 py-3 font-semibold ${s.textStart}`}>{s.t("col_direction", "Direction")}</Th>
-              <Th className={`px-3 py-3 font-semibold ${s.textStart}`}>{s.t("col_from", "From")}</Th>
-              <Th className={`px-3 py-3 font-semibold ${s.textStart}`}>{s.t("col_intent", "Intent")}</Th>
+              <Th className={`px-3 py-3 font-semibold ${s.textStart}`}>{s.t("col_time", "Time")}<span className="block text-[10px] font-medium normal-case">{s.t("col_direction", "Direction")}</span></Th>
+              <Th className={`px-3 py-3 font-semibold ${s.textStart}`}>{s.t("col_from", "From")}<span className="block text-[10px] font-medium normal-case">{s.t("col_intent", "Intent")}</span></Th>
               <Th className={`px-3 py-3 font-semibold ${s.textStart}`}>{s.t("col_status", "Status")}</Th>
-              <Th className={`px-3 py-3 font-semibold ${s.textStart}`}>{s.t("col_duration", "Duration")}</Th>
-              <Th className={`px-3 py-3 font-semibold ${s.textStart}`}>{s.t("col_inquiry", "Inquiry")}</Th>
+              <Th className={`px-3 py-3 font-semibold ${s.textStart}`}>{s.t("col_duration", "Duration")}<span className="block text-[10px] font-medium normal-case">{s.t("col_inquiry", "Inquiry")}</span></Th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {data?.rows?.length ? (
-              data.rows.map((r) => (
+            {shownRows.length ? (
+              shownRows.slice((page - 1) * pageSize, page * pageSize).map((r) => (
                 <tr key={r.id} className="cursor-pointer hover:bg-muted/30" onClick={() => setSelectedCallId(r.id)}>
-                  <td className="px-3 py-2 whitespace-nowrap">{new Date(r.started_at).toLocaleString()}</td>
                   <td className="px-3 py-2">
-                    <span className="inline-flex items-center gap-1">
-                      {r.direction === "inbound" ? <PhoneIncoming className="h-3.5 w-3.5" /> : <PhoneOutgoing className="h-3.5 w-3.5" />}
+                    <b className="block whitespace-nowrap text-xs">{new Date(r.started_at).toLocaleString()}</b>
+                    <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                      {r.direction === "inbound" ? <PhoneIncoming className="h-3 w-3" /> : <PhoneOutgoing className="h-3 w-3" />}
                       {r.direction === "inbound" ? s.t("dir_inbound", "Inbound") : s.t("dir_outbound", "Outbound")}
                     </span>
                   </td>
-                  <td className="px-3 py-2 font-mono text-xs">{r.direction === "inbound" ? r.from_e164 : r.to_e164}</td>
-                  <td className="px-3 py-2">{r.intent ? s.t(`intent_${r.intent}`, r.intent) : "—"}</td>
-                  <td className="px-3 py-2">{s.t(`st_${r.status}`, r.status)}</td>
-                  <td className="px-3 py-2">{fmtDur(r.duration_seconds)}</td>
                   <td className="px-3 py-2">
+                    <b className="block font-mono text-xs" dir="ltr">{r.direction === "inbound" ? r.from_e164 : r.to_e164}</b>
+                    <span className="block text-[11px] text-muted-foreground">{r.intent ? s.t(`intent_${r.intent}`, r.intent) : "—"}</span>
+                  </td>
+                  <td className="px-3 py-2">{s.t(`st_${r.status}`, r.status)}</td>
+                  <td className="px-3 py-2">
+                    <b className="block text-xs">{fmtDur(r.duration_seconds)}</b>
                     {r.inquiry_id ? (
-                      <Link href="/dashboard/customer-inquiries" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-primary">
+                      <Link href="/dashboard/customer-inquiries" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-[11px] text-primary">
                         {s.t("view_inquiry", "View")} <ExternalLink className="h-3 w-3" />
                       </Link>
                     ) : (
-                      "—"
+                      <span className="block text-[11px] text-muted-foreground">—</span>
                     )}
                   </td>
                 </tr>
               ))
             ) : (
               <tr>
-                <td colSpan={7} className="px-3 py-10 text-center text-sm font-medium text-muted-foreground">
+                <td colSpan={4} className="px-3 py-10 text-center text-sm font-medium text-muted-foreground">
                   {loading ? s.t("loading", "Loading…") : s.t("no_calls", "No AI calls recorded yet.")}
                 </td>
               </tr>
