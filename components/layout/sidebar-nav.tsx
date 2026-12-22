@@ -55,6 +55,7 @@ const CHANGED_KEYS = new Set<string>([
   "mgmt-company",
   "mgmt-employees",
   "mgmt-product-units",
+  "mgmt-option-masters",
   "mgmt-product-brands",
   "mgmt-product-categories",
   "mgmt-warehouses",

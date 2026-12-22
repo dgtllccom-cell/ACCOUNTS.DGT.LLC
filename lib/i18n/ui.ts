@@ -6829,6 +6829,16 @@ export type UiKey =
   | "purchase.empty_kgs_1"
   | "purchase.divide_type"
   | "purchase.divide_weight_value"
+  | "purchase.opt_divide_prefix"
+  | "purchase.opt_divide_per_maund"
+  | "purchase.opt_divide_per_ton"
+  | "purchase.opt_divide_per_pack"
+  | "purchase.opt_divide_new"
+  | "purchase.divide_unit_name"
+  | "purchase.total_in_unit"
+  | "purchase.rate_per_unit"
+  | "purchase.unit_maund"
+  | "purchase.unit_ton"
   | "purchase.price_type"
   | "purchase.price_rate_c1"
   | "purchase.quality_report_reference"
@@ -8197,6 +8207,19 @@ export type UiKey =
   | "nav.local_branch_purchase"
   | "nav.country_purchase"
   | "nav.product_units"
+  | "nav.option_masters"
+  | "om.title"
+  | "om.hint"
+  | "om.tab_quantity"
+  | "om.tab_divide"
+  | "om.tab_price"
+  | "om.name"
+  | "om.code"
+  | "om.kg_per_unit"
+  | "om.active"
+  | "om.add"
+  | "om.delete"
+  | "om.empty"
   | "nav.product_brands"
   | "nav.product_categories"
   | "nav.warehouses"
@@ -20665,6 +20688,16 @@ const en: Dict = {
   "purchase.empty_kgs_1": "1 Empty KGS",
   "purchase.divide_type": "Divide Type",
   "purchase.divide_weight_value": "Divide Weight / Value",
+  "purchase.opt_divide_prefix": "Divide /",
+  "purchase.opt_divide_per_maund": "Divide / Maund (40 kg)",
+  "purchase.opt_divide_per_ton": "Divide / Ton",
+  "purchase.opt_divide_per_pack": "Divide / {unit}",
+  "purchase.opt_divide_new": "+ New unit",
+  "purchase.divide_unit_name": "Unit name",
+  "purchase.total_in_unit": "Total {unit}",
+  "purchase.rate_per_unit": "per {unit}",
+  "purchase.unit_maund": "Maund",
+  "purchase.unit_ton": "Ton",
   "purchase.price_type": "Price Type",
   "purchase.price_rate_c1": "Price Rate (C1)",
   "purchase.quality_report_reference": "Quality Report Reference",
@@ -22645,6 +22678,19 @@ const en: Dict = {
   "nav.local_branch_purchase": "Local Branch Purchase",
   "nav.country_purchase": "Country Purchase",
   "nav.product_units": "Product Units",
+  "nav.option_masters": "Option Masters",
+  "om.title": "Option Masters",
+  "om.hint": "Write a name once here, or on any booking form. It is saved for the whole ERP and offered on every screen.",
+  "om.tab_quantity": "Quantity Names",
+  "om.tab_divide": "Divide Types",
+  "om.tab_price": "Price Types",
+  "om.name": "Name",
+  "om.code": "Saved value",
+  "om.kg_per_unit": "Kg per unit",
+  "om.active": "Active",
+  "om.add": "Add",
+  "om.delete": "Delete",
+  "om.empty": "Nothing here yet.",
   "nav.product_brands": "Product Brands",
   "nav.product_categories": "Product Categories",
   "nav.warehouses": "Warehouses",
@@ -53899,6 +53945,16 @@ const ur: Dict = {
   "purchase.empty_kgs_1": "1 خالی کلوگرام",
   "purchase.divide_type": "تقسیم کی قسم",
   "purchase.divide_weight_value": "وزن / قدر تقسیم کریں",
+  "purchase.opt_divide_prefix": "تقسیم /",
+  "purchase.opt_divide_per_maund": "تقسیم / من (40 کلو)",
+  "purchase.opt_divide_per_ton": "تقسیم / ٹن",
+  "purchase.opt_divide_per_pack": "تقسیم / {unit}",
+  "purchase.opt_divide_new": "+ نئی اکائی",
+  "purchase.divide_unit_name": "اکائی کا نام",
+  "purchase.total_in_unit": "کل {unit}",
+  "purchase.rate_per_unit": "فی {unit}",
+  "purchase.unit_maund": "من",
+  "purchase.unit_ton": "ٹن",
   "purchase.price_type": "قیمت کی قسم",
   "purchase.price_rate_c1": "قیمت کی شرح (C1)",
   "purchase.quality_report_reference": "کوالٹی رپورٹ حوالہ",
@@ -55896,6 +55952,19 @@ const ur: Dict = {
   "nav.final_payments_advance_nil": "ایڈوانس پیمنٹ نل رسید",
   "nav.purchase_order_management": "خریداری آرڈر مینجمنٹ",
   "nav.product_units": "پروڈکٹ یونٹس",
+  "nav.option_masters": "آپشن ماسٹرز",
+  "om.title": "آپشن ماسٹرز",
+  "om.hint": "نام ایک بار یہاں یا کسی بھی بکنگ فارم میں لکھیں۔ یہ پورے ERP کے لیے محفوظ ہو جاتا ہے اور ہر اسکرین پر ملتا ہے۔",
+  "om.tab_quantity": "مقدار کے نام",
+  "om.tab_divide": "تقسیم کی اقسام",
+  "om.tab_price": "قیمت کی اقسام",
+  "om.name": "نام",
+  "om.code": "محفوظ قدر",
+  "om.kg_per_unit": "فی اکائی کلو",
+  "om.active": "فعال",
+  "om.add": "شامل کریں",
+  "om.delete": "حذف کریں",
+  "om.empty": "ابھی کچھ نہیں ہے۔",
   "nav.product_brands": "پروڈکٹ برانڈز",
   "nav.product_categories": "پروڈکٹ کیٹگریز",
   "nav.warehouses": "گودام",
@@ -85711,6 +85780,16 @@ const ar: Dict = {
   "purchase.empty_kgs_1": "1 كجم فارغ",
   "purchase.divide_type": "نوع التقسيم",
   "purchase.divide_weight_value": "تقسيم الوزن / القيمة",
+  "purchase.opt_divide_prefix": "قسمة /",
+  "purchase.opt_divide_per_maund": "قسمة / مَن (40 كجم)",
+  "purchase.opt_divide_per_ton": "قسمة / طن",
+  "purchase.opt_divide_per_pack": "قسمة / {unit}",
+  "purchase.opt_divide_new": "+ وحدة جديدة",
+  "purchase.divide_unit_name": "اسم الوحدة",
+  "purchase.total_in_unit": "إجمالي {unit}",
+  "purchase.rate_per_unit": "لكل {unit}",
+  "purchase.unit_maund": "مَن",
+  "purchase.unit_ton": "طن",
   "purchase.price_type": "نوع السعر",
   "purchase.price_rate_c1": "معدل السعر (C1)",
   "purchase.quality_report_reference": "مرجع تقرير الجودة",
@@ -87712,6 +87791,19 @@ const ar: Dict = {
   "nav.sales_order_payment_history": "سجل المدفوعات",
   "nav.purchase_order_management": "إدارة أوامر الشراء",
   "nav.product_units": "وحدات المنتج",
+  "nav.option_masters": "قوائم الخيارات",
+  "om.title": "قوائم الخيارات",
+  "om.hint": "اكتب الاسم مرة واحدة هنا أو في أي نموذج حجز. يُحفظ لكل النظام ويظهر في كل شاشة.",
+  "om.tab_quantity": "أسماء الكميات",
+  "om.tab_divide": "أنواع القسمة",
+  "om.tab_price": "أنواع السعر",
+  "om.name": "الاسم",
+  "om.code": "القيمة المحفوظة",
+  "om.kg_per_unit": "كجم لكل وحدة",
+  "om.active": "نشط",
+  "om.add": "إضافة",
+  "om.delete": "حذف",
+  "om.empty": "لا يوجد شيء بعد.",
   "nav.product_brands": "علامات المنتج",
   "nav.product_categories": "فئات المنتج",
   "nav.warehouses": "المستودعات",
@@ -117580,6 +117672,16 @@ const fa: Dict = {
   "purchase.empty_kgs_1": "۱ کیلوگرم خالی",
   "purchase.divide_type": "نوع تقسیم",
   "purchase.divide_weight_value": "تقسیم وزن / مقدار",
+  "purchase.opt_divide_prefix": "تقسیم /",
+  "purchase.opt_divide_per_maund": "تقسیم / من (۴۰ کیلو)",
+  "purchase.opt_divide_per_ton": "تقسیم / تن",
+  "purchase.opt_divide_per_pack": "تقسیم / {unit}",
+  "purchase.opt_divide_new": "+ واحد جدید",
+  "purchase.divide_unit_name": "نام واحد",
+  "purchase.total_in_unit": "مجموع {unit}",
+  "purchase.rate_per_unit": "هر {unit}",
+  "purchase.unit_maund": "من",
+  "purchase.unit_ton": "تن",
   "purchase.price_type": "نوع قیمت",
   "purchase.price_rate_c1": "نرخ قیمت (C1)",
   "purchase.quality_report_reference": "مرجع گزارش کیفیت",
@@ -119586,6 +119688,19 @@ const fa: Dict = {
   "nav.sales_order_payment_history": "تاریخچه پرداخت",
   "nav.purchase_order_management": "مدیریت سفارش‌های خرید",
   "nav.product_units": "واحدهای محصول",
+  "nav.option_masters": "فهرست گزینه‌ها",
+  "om.title": "فهرست گزینه‌ها",
+  "om.hint": "نام را یک بار اینجا یا در هر فرم رزرو بنویسید. برای کل ERP ذخیره می‌شود و در هر صفحه نمایش داده می‌شود.",
+  "om.tab_quantity": "نام‌های مقدار",
+  "om.tab_divide": "انواع تقسیم",
+  "om.tab_price": "انواع قیمت",
+  "om.name": "نام",
+  "om.code": "مقدار ذخیره‌شده",
+  "om.kg_per_unit": "کیلو در هر واحد",
+  "om.active": "فعال",
+  "om.add": "افزودن",
+  "om.delete": "حذف",
+  "om.empty": "هنوز چیزی نیست.",
   "nav.product_brands": "برندهای محصول",
   "nav.product_categories": "دسته‌های محصول",
   "nav.warehouses": "انبارها",
@@ -149438,6 +149553,16 @@ const ps: Dict = {
   "purchase.empty_kgs_1": "1 خالي کیلوګرامه",
   "purchase.divide_type": "د ویش ډول",
   "purchase.divide_weight_value": "وزن / ارزښت ویش",
+  "purchase.opt_divide_prefix": "ویشل /",
+  "purchase.opt_divide_per_maund": "ویشل / من (۴۰ کیلو)",
+  "purchase.opt_divide_per_ton": "ویشل / ټن",
+  "purchase.opt_divide_per_pack": "ویشل / {unit}",
+  "purchase.opt_divide_new": "+ نوی واحد",
+  "purchase.divide_unit_name": "د واحد نوم",
+  "purchase.total_in_unit": "ټول {unit}",
+  "purchase.rate_per_unit": "په هر {unit}",
+  "purchase.unit_maund": "من",
+  "purchase.unit_ton": "ټن",
   "purchase.price_type": "د بیې ډول",
   "purchase.price_rate_c1": "د بیې نرخ (C1)",
   "purchase.quality_report_reference": "د کیفیت راپور حواله",
@@ -151441,6 +151566,19 @@ const ps: Dict = {
   "nav.sales_order_payment_history": "د تادیې تاریخ",
   "nav.purchase_order_management": "د اخیستلو فرمایشونو مدیریت",
   "nav.product_units": "د محصول واحدونه",
+  "nav.option_masters": "د اختیارونو ماسټرونه",
+  "om.title": "د اختیارونو ماسټرونه",
+  "om.hint": "نوم یو ځل دلته یا په هر بکینګ فارم کې ولیکئ. د ټول ERP لپاره خوندي کیږي او په هر سکرین کې ښکاري.",
+  "om.tab_quantity": "د مقدار نومونه",
+  "om.tab_divide": "د ویش ډولونه",
+  "om.tab_price": "د بیې ډولونه",
+  "om.name": "نوم",
+  "om.code": "خوندي شوی ارزښت",
+  "om.kg_per_unit": "په هر واحد کیلو",
+  "om.active": "فعال",
+  "om.add": "اضافه کړئ",
+  "om.delete": "ړنګول",
+  "om.empty": "تر اوسه هیڅ نشته.",
   "nav.product_brands": "د محصول برنډونه",
   "nav.product_categories": "د محصول کټګورۍ",
   "nav.warehouses": "ګودامونه",

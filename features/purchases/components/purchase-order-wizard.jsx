@@ -21,6 +21,7 @@ import { PurchaseBookingJournalReportView } from "./purchase-booking-journal-rep
 import { PurchaseBookingReportGrid } from "./purchase-booking-report-grid";
 import { PurchaseBookingStepPanels, PurchaseBookingStepper, paymentConditionLabel, shipTypeLabel, priceTypeLabel } from "./purchase-booking-step-panels";
 import { clearFieldErrors } from "@/lib/ui/field-errors";
+import { useOptionMasters, addOptionMaster } from "@/lib/master-data/option-masters-client";
 import { ShipTypeField } from "@/components/forms/ship-type-field";
 import {
   PAYMENT_CONDITIONS, DEFAULT_CONTAINER_SIZES, LEGACY_CONTAINER_SIZES, PRICE_TYPES,
@@ -57,7 +58,6 @@ const PAYMENT_METHODS = ["cash", "bank", "transfer_account"];
 const paymentMethodLabel = (tr, m) => tr(`pm_${m}`, m === "cash" ? "Cash" : m === "bank" ? "Bank" : "Transfer Account");
 const CONTAINER_TYPES = ["20 FT", "40 FT", "20 FT Reefer", "40 FT Reefer", "Reefer Container", "Non Reefer", "Open Top", "Flat Rack", "LCL / Bulk"];
 
-const QTY_TYPE_OPTIONS = ["BAGS", "CARTONS", "Loose", "KGS", "Ton", "PCS", "Dozen", "Box", "Pallet"];
 // NOTE: COUNTRY_OPTIONS and ORIGIN_OPTIONS removed — countries now come from Location Master.
 
 
@@ -234,6 +234,20 @@ const DEFAULT_FORM = {
   operator: "*",
   qualityReport: ""
 };
+
+// Divide units: what the price is quoted per. `kg` is the default kg per unit (the Divide Weight field stays editable).
+const DIVIDE_CUSTOM_PREFIX = "D/C:";
+function divideUnitLabel(tr, form, masters = []) {
+  const type = String(form.divideType || "D/KGs");
+  const fromMaster = masters.find((m) => m.code === type);
+  if (fromMaster && !["D/KGs", "D/LBs", "D/Maund", "D/Ton", "D/Pack"].includes(type) && !type.startsWith(DIVIDE_CUSTOM_PREFIX)) return fromMaster.name;
+  if (type.startsWith(DIVIDE_CUSTOM_PREFIX)) return type.slice(DIVIDE_CUSTOM_PREFIX.length).trim();
+  if (type === "D/LBs") return "LB";
+  if (type === "D/Maund") return tr("purchase.unit_maund", "Maund");
+  if (type === "D/Ton") return tr("purchase.unit_ton", "Ton");
+  if (type === "D/Pack") return String(form.qtyName || "").trim() || "Pack";
+  return "KG";
+}
 
 function calculateItemTotals(form) {
   const qtyNo = Number(form.qtyNo || 0);
@@ -731,6 +745,10 @@ export function PurchaseOrderWizard({
   const [branchAccountCandidates, setBranchAccountCandidates] = useState(null);
   const accountChoice = useRef({ purchase: null, sales: null });
   const [customQtyNames, setCustomQtyNames] = useState([]);
+  // Shared Settings masters (Option Masters): quantity names, divide types, price types — one list for every booking screen.
+  const qtyMasters = useOptionMasters("quantity_name");
+  const divideMasters = useOptionMasters("divide_type");
+  const priceMasters = useOptionMasters("price_type");
 
   const applyDraft = useCallback((d) => {
     const p = d.draft_payload || d.payload || {};
@@ -5961,12 +5979,13 @@ export function PurchaseOrderWizard({
                                       if (newQty && newQty.trim()) {
                                         setValue("qtyName", newQty.trim());
                                         setCustomQtyNames(prev => [...prev, newQty.trim()]);
+                                        void addOptionMaster("quantity_name", newQty.trim()).then(() => qtyMasters.reload());
                                       }
                                     } else {
                                       setValue("qtyName", val);
                                     }
                                   }}
-                                  options={Array.from(new Set([...QTY_TYPE_OPTIONS, ...customQtyNames, form.qtyName])).filter(Boolean).map(q => ({ label: translateOptionLabel(lang, q), value: q }))}
+                                  options={Array.from(new Set([...qtyMasters.options.map((o) => o.code), ...customQtyNames, form.qtyName])).filter(Boolean).map(q => ({ label: translateOptionLabel(lang, q), value: q }))}
                                   placeholder={t(lang, "purchase.select_qty_name", "Select Qty Name")}
                                   addOptionLabel={t(lang, "purchase.add_new_qty_name", "Add New Qty Name")}
                                 />
@@ -6039,13 +6058,45 @@ export function PurchaseOrderWizard({
                               <div>
                                 <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.divide_type", "Divide Type")}</label>
                                 <select
-                                  value={form.divideType || "D/KGs"}
-                                  onChange={(e) => setValue("divideType", e.target.value)}
+                                  data-testid="pbk-divide-type"
+                                  value={String(form.divideType || "D/KGs").startsWith(DIVIDE_CUSTOM_PREFIX) && !divideMasters.options.some((o) => o.code === form.divideType) ? "D/NEW" : (form.divideType || "D/KGs")}
+                                  onChange={(e) => {
+                                    const v = e.target.value;
+                                    const kg = (divideMasters.options.find((u) => u.code === v) || {}).kgPerUnit;
+                                    setValue("divideType", v === "D/NEW" ? DIVIDE_CUSTOM_PREFIX : v);
+                                    if (v === "D/Pack") setValue("divideWeight", Number(form.qtyKgs) > 0 ? Number(form.qtyKgs) : 1);
+                                    else if (kg) setValue("divideWeight", kg);
+                                    setValue("manualTotalAmount", "");
+                                    setValue("manualFinalAmount", "");
+                                  }}
                                   className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-slate-100 font-semibold outline-none focus:border-blue-500 text-xs h-9"
                                 >
-                                  <option value="D/KGs">{t(lang, "purchase.opt_divide_per_kg", "Divide / Kg")}</option>
-                                  <option value="D/LBs">{t(lang, "purchase.opt_divide_per_lb", "Divide / Lb")}</option>
+                                  {divideMasters.options.map((o) => (
+                                    <option key={o.code} value={o.code}>
+                                      {o.code === "D/KGs" ? t(lang, "purchase.opt_divide_per_kg", "Divide / Kg")
+                                        : o.code === "D/LBs" ? t(lang, "purchase.opt_divide_per_lb", "Divide / Lb")
+                                        : o.code === "D/Maund" ? t(lang, "purchase.opt_divide_per_maund", "Divide / Maund (40 kg)")
+                                        : o.code === "D/Ton" ? t(lang, "purchase.opt_divide_per_ton", "Divide / Ton")
+                                        : o.code === "D/Pack" ? t(lang, "purchase.opt_divide_per_pack", "Divide / {unit}").replace("{unit}", String(form.qtyName || "").trim() || "Pack")
+                                        : `${t(lang, "purchase.opt_divide_prefix", "Divide /")} ${o.name}`}
+                                    </option>
+                                  ))}
+                                  <option value="D/NEW">{t(lang, "purchase.opt_divide_new", "+ New unit")}</option>
                                 </select>
+                                {String(form.divideType || "").startsWith(DIVIDE_CUSTOM_PREFIX) && !divideMasters.options.some((o) => o.code === form.divideType) && (
+                                  <input
+                                    data-testid="pbk-divide-new-name"
+                                    type="text"
+                                    value={String(form.divideType).slice(DIVIDE_CUSTOM_PREFIX.length)}
+                                    onChange={(e) => setValue("divideType", DIVIDE_CUSTOM_PREFIX + e.target.value)}
+                                    onBlur={(e) => {
+                                      const nm = e.target.value.trim();
+                                      if (nm) void addOptionMaster("divide_type", nm, Number(form.divideWeight) > 0 ? Number(form.divideWeight) : null, DIVIDE_CUSTOM_PREFIX + nm).then(() => divideMasters.reload());
+                                    }}
+                                    placeholder={t(lang, "purchase.divide_unit_name", "Unit name")}
+                                    className="mt-1.5 w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-slate-100 font-semibold outline-none focus:border-blue-500 text-xs h-9"
+                                  />
+                                )}
                               </div>
                               <div>
                                 <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.divide_weight_value", "Divide Weight / Value")}</label>
@@ -6072,14 +6123,16 @@ export function PurchaseOrderWizard({
                                   onChange={(e) => setValue("priceType", e.target.value)}
                                   className={pbkFieldCls}
                                 >
-                                  {PRICE_TYPES.map((pt) => (
-                                    <option key={pt} value={pt}>{priceTypeLabel(pbkT, pt, translateOptionLabel(lang, form.qtyName || ""))}</option>
-                                  ))}
+                                  {Array.from(new Set([...priceMasters.options.map((o) => o.code), ...PRICE_TYPES])).map((pt) => {
+                                    const m = priceMasters.options.find((o) => o.code === pt);
+                                    const builtIn = PRICE_TYPES.includes(pt);
+                                    return <option key={pt} value={pt}>{builtIn || !m ? priceTypeLabel(pbkT, pt, translateOptionLabel(lang, form.qtyName || "")) : m.name}</option>;
+                                  })}
                                 </select>
                               </div>
                               <div>
                                 <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                                  {pbkT("price_rate", "Price Rate")} ({form.currencyType || "—"}) *
+                                  {pbkT("price_rate", "Price Rate")} ({form.currencyType || "—"}{(form.priceType || "P/KGs") === "P/KGs" ? ` ${t(lang, "purchase.rate_per_unit", "per {unit}").replace("{unit}", divideUnitLabel((k, d) => t(lang, k, d), form, divideMasters.options))}` : ""}) *
                                 </label>
                                 <input
                                   type="number"
@@ -6114,7 +6167,7 @@ export function PurchaseOrderWizard({
                               {[
                                 [pbkT("col_gw", "G.W"), currentLineCalc.grossWeight.toLocaleString("en-US", { maximumFractionDigits: 2 })],
                                 [pbkT("col_nw", "N.W"), currentLineCalc.netWeight.toLocaleString("en-US", { maximumFractionDigits: 2 })],
-                                [pbkT("col_mt", "MT"), currentLineCalc.mt.toLocaleString("en-US", { maximumFractionDigits: 3 })],
+                                [t(lang, "purchase.total_in_unit", "Total {unit}").replace("{unit}", divideUnitLabel((k, d) => t(lang, k, d), form, divideMasters.options)), (currentLineCalc.netWeight / (Number(form.divideWeight) > 0 ? Number(form.divideWeight) : 1)).toLocaleString("en-US", { maximumFractionDigits: 3 })],
                                 [`${pbkT("col_purchase_amount", "Purchase Amount")}`, `${currentLineCalc.totalAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`],
                               ].map(([label, value]) => (
                                 <div key={label} className="min-w-0">

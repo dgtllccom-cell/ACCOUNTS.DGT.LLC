@@ -61,7 +61,6 @@ const LP_PAYMENT_METHODS = ["Cash", "Bank", "Hawala"] as const;
 /** Credit days offered in Step 3; the due date is worked out from the booking date and can still be changed. */
 const LP_CREDIT_DAYS = ["7", "15", "30", "45", "60", "90"] as const;
 /** Additional charge names offered in the Step 3 drop-down (the row stays editable). */
-const LP_CHARGE_KINDS = ["freight", "unloading", "labour", "other"] as const;
 
 function downloadLocalPurchasesCsv(rows: any[], lang: string) {
   const headers = [
@@ -631,7 +630,6 @@ export function LocalPurchaseView({
   // A posted bill an admin has opened for correction. Nothing is saved until Transfer & Post.
   const [correctingId, setCorrectingId] = useState<string | null>(null);
   const [correctionReason, setCorrectionReason] = useState("");
-  const [confirmCondition, setConfirmCondition] = useState<string>("");
   const [historyRefresh, setHistoryRefresh] = useState(0);
   const [wizardNotice, setWizardNotice] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
   const [quantityName, setQuantityName] = useState("Bags");
@@ -818,7 +816,6 @@ export function LocalPurchaseView({
       setCreditDays("");
       setAccountCompanies({});
       setVerifyConfirmed(false);
-      setConfirmCondition("");
       setWizardNotice(null);
     }
   }, [isFormOpen]);
@@ -1656,7 +1653,6 @@ export function LocalPurchaseView({
     setSavedRow(row);
     setCorrectingId(null);
     setVerifyConfirmed(false);
-    setConfirmCondition("");
     setWizardNotice(null);
     setRemarks(row.remarks || "");
     setPurchaseCurrency(g("purchase_currency", "purchaseCurrency", "USD"));
@@ -2180,10 +2176,6 @@ export function LocalPurchaseView({
     if (!items || items.length === 0) { setCurrentStep(2); return; }
     const payErr = validatePaymentForm(currentPaymentForm(), items.reduce((a, i) => a + (Number(i.finalCost) || 0), 0));
     if (payErr) { setWizardNotice({ tone: "err", text: t(lang, payErr.key as any, payErr.text) }); setCurrentStep(3); return; }
-    if (!verifyConfirmed || confirmCondition !== lpCondition) {
-      setWizardNotice({ tone: "err", text: t(lang, "lpw.err_confirm", "Confirm & Verify the bill and its payment condition first.") });
-      return;
-    }
     if (correcting) { if (post) await postCorrection(items); return; }
     let row: any = savedRow;
     if (!row || isEditableStage(row)) {
@@ -2700,11 +2692,6 @@ export function LocalPurchaseView({
     : v === "Bank" ? t(lang, "lpw.method_bank", "Bank")
     : v === "Hawala" ? t(lang, "lpw.method_hawala", "Hawala")
     : v;
-  const chargeLabel = (k: string) =>
-    k === "freight" ? t(lang, "lpw.charge_freight", "Freight")
-    : k === "unloading" ? t(lang, "lpw.charge_unloading", "Unloading")
-    : k === "labour" ? t(lang, "lpw.charge_labour", "Labour")
-    : t(lang, "lpw.charge_other", "Other charge");
   // Credit days → due date, counted from the booking date (the date can still be changed by hand).
   const applyCreditDays = (days: string) => {
     const n = Number(days);
@@ -3847,72 +3834,6 @@ export function LocalPurchaseView({
                   </BkFormPart>
                   </div>
 
-                  {/* Additional charges — chosen from a drop-down; informational rows, never posted silently */}
-                  <BkFormPart n={3} title={t(lang, "lp.charges_title", "Additional Charges")} testId="lpw-part-charges">
-                    <div>
-                      <label className={lbl}>{t(lang, "lpw.add_charge", "Add a charge")}</label>
-                      <select
-                        value=""
-                        data-testid="lpw-add-charge"
-                        disabled={!editable}
-                        onChange={e => {
-                          const kind = e.target.value;
-                          if (!kind) return;
-                          setExtraCharges(prev => [...prev, { id: `chg-${Date.now()}-${prev.length}`, label: kind === "other" ? "" : chargeLabel(kind), amount: "", allocate: false }]);
-                        }}
-                        className={inp}
-                      >
-                        <option value="">{t(lang, "lpw.select", "Select…")}</option>
-                        {LP_CHARGE_KINDS.map(k => <option key={k} value={k}>{chargeLabel(k)}</option>)}
-                      </select>
-                    </div>
-                    {extraCharges.length === 0 && (
-                      <p className="text-[11px] text-slate-500">{t(lang, "lp.charges_empty", "No additional charges. Add freight, unloading or any other cost for this bill.")}</p>
-                    )}
-                    {extraCharges.map((c) => (
-                      <div key={c.id} className="grid grid-cols-[minmax(0,1fr)_96px_32px] items-center gap-1.5">
-                        <input
-                          value={c.label}
-                          onChange={e => setExtraCharges(prev => prev.map(x => x.id === c.id ? { ...x, label: e.target.value } : x))}
-                          placeholder={t(lang, "lp.charge_label_ph", "Charge name (e.g. Freight)")}
-                          className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs outline-none min-w-0"
-                        />
-                        <input
-                          type="number"
-                          min="0"
-                          step="any"
-                          value={c.amount}
-                          onChange={e => setExtraCharges(prev => prev.map(x => x.id === c.id ? { ...x, amount: e.target.value } : x))}
-                          placeholder="0.00"
-                          className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-mono outline-none text-end min-w-0"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setExtraCharges(prev => prev.filter(x => x.id !== c.id))}
-                          aria-label={t(lang, "common.remove", "Remove")}
-                          className="h-8 w-8 rounded-lg text-red-500 hover:bg-red-50 text-sm font-black"
-                        >
-                          &times;
-                        </button>
-                        <label className="col-span-3 flex items-center gap-1.5 text-[11px] font-bold text-slate-500 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            className="shrink-0 accent-blue-600"
-                            style={{ width: 18, height: 18, minWidth: 18, minHeight: 18 }}
-                            checked={c.allocate}
-                            onChange={e => setExtraCharges(prev => prev.map(x => x.id === c.id ? { ...x, allocate: e.target.checked } : x))}
-                          />
-                          {t(lang, "lp.charge_allocate", "Add to landed cost")}
-                        </label>
-                      </div>
-                    ))}
-                    {extraCharges.length > 0 && (
-                      <p className="text-[11px] text-slate-400 leading-relaxed">
-                        {t(lang, "lp.charges_info_note", "Charges are recorded on the bill for reference. They are not posted to the ledger and do not change the supplier payable.")}
-                      </p>
-                    )}
-                  </BkFormPart>
-
                   <BkStepFooter
                     lang={lang}
                     saving={saving}
@@ -3948,41 +3869,6 @@ export function LocalPurchaseView({
               {/* STEP 4: VERIFY & TRANSFER — compact action panel */}
               {currentStep === 4 && (
                 <div className="space-y-3 animate-in fade-in duration-200" data-testid="lpw-actions">
-                  {/* Mandatory payment-condition confirmation (must match the bill; no conflicting value can be posted) */}
-                  <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-                    <label className={lbl}>{t(lang, "lpw.confirm_condition", "Confirm Payment Condition *")}</label>
-                    <select
-                      value={confirmCondition}
-                      disabled={!editable && stage !== "awaiting_posting"}
-                      onChange={e => { setConfirmCondition(e.target.value); setVerifyConfirmed(false); }}
-                      className={inp}
-                      data-testid="lpw-confirm-condition"
-                    >
-                      <option value="">{t(lang, "lpw.select", "Select…")}</option>
-                      {LP_CONDITIONS.map(c => <option key={c} value={c}>{condLabel(c)}</option>)}
-                    </select>
-                    {confirmCondition && confirmCondition !== lpCondition ? (
-                      <p className="text-[11px] font-semibold text-rose-600" data-testid="lpw-confirm-mismatch">
-                        {t(lang, "lpw.confirm_mismatch", "Does not match this bill's payment condition:")} {condLabel(lpCondition)}
-                      </p>
-                    ) : null}
-                    <Button
-                      type="button"
-                      data-testid="lpw-confirm-verify"
-                      disabled={confirmCondition !== lpCondition || (stage === "posted" && !correcting)}
-                      onClick={() => {
-                        const err = validatePaymentForm(currentPaymentForm(), combinedBillCost);
-                        if (err) { setWizardNotice({ tone: "err", text: t(lang, err.key as any, err.text) }); return; }
-                        if (draftItems.length === 0) { setWizardNotice({ tone: "err", text: t(lang, "lp.validation_goods_item", "Please select or enter at least one Goods Item before continuing.") }); return; }
-                        setVerifyConfirmed(true);
-                        setWizardNotice({ tone: "ok", text: t(lang, "lpw.verified_ok", "Bill verified. You can transfer it now.") });
-                      }}
-                      className={cn("h-10 w-full rounded-xl text-[13px] font-bold text-white", verifyConfirmed ? "bg-emerald-600 hover:bg-emerald-700" : "bg-blue-700 hover:bg-blue-800")}
-                    >
-                      <ShieldCheck className="h-3.5 w-3.5" /> {verifyConfirmed ? t(lang, "lpw.verified", "Verified") : t(lang, "lpw.confirm_verify", "Confirm & Verify")}
-                    </Button>
-                  </div>
-
                   <div className="grid grid-cols-1 gap-2">
                     <Button type="button" variant="outline" disabled={!savedRow} onClick={() => savedRow && setSelectedRowForVoucher(savedRow)} className="h-10 rounded-xl text-[13px] font-bold" data-testid="lpw-view-voucher">
                       <Eye className="h-4 w-4" /> {t(lang, "lpw.view_voucher", "View Voucher")}
@@ -4046,7 +3932,7 @@ export function LocalPurchaseView({
                 {currentStep === 3 && (
                   <>
                     <GoodsTable lang={lang} items={draftItems} currency={purchaseCurrency} compact />
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                       <ReportCard lang={lang} testId="lpw-report-loading" accent="blue" icon={ReportIcons.loading} title={t(lang, "lpw.report_loading", "Loading Details & Report")}
                         rows={loadingRows} report={lpReports.loading} editable={editable} onSave={(txt) => saveReport("loading", txt)} />
                       <ReportCard lang={lang} testId="lpw-report-payment" accent="emerald" icon={ReportIcons.payment} title={t(lang, "lpw.report_payment", "Payment Details & Report")}
@@ -4079,7 +3965,7 @@ export function LocalPurchaseView({
                 </div>
                 {infoCards}
                 <GoodsTable lang={lang} items={draftItems} currency={purchaseCurrency} />
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                   <ReportCard lang={lang} testId="lpw-ro-loading" accent="blue" icon={ReportIcons.loading} title={t(lang, "lpw.report_loading_short", "Loading Report")} rows={loadingRows} report={lpReports.loading} editable={false} />
                   <ReportCard lang={lang} testId="lpw-ro-payment" accent="emerald" icon={ReportIcons.payment} title={t(lang, "lpw.report_payment_short", "Payment Report")} rows={paymentRows} report={lpReports.payment} editable={false} />
                   <ReportCard lang={lang} testId="lpw-ro-goods" accent="violet" icon={ReportIcons.goods} title={t(lang, "lpw.report_goods_short", "Goods Quantity Report")} rows={goodsRows} report={lpReports.goods} editable={false} />
@@ -4116,7 +4002,7 @@ export function LocalPurchaseView({
                   type="button"
                   variant="outline"
                   data-testid="lpw-transfer-review"
-                  disabled={saving || !verifyConfirmed || stage !== "pending"}
+                  disabled={saving || stage !== "pending"}
                   onClick={() => setShowPostConfirm("review")}
                   className="h-10 min-w-[160px] flex-1 rounded-xl text-[13px] font-bold sm:flex-none"
                 >
@@ -4125,7 +4011,7 @@ export function LocalPurchaseView({
                 <Button
                   type="button"
                   data-testid="lpw-transfer-post"
-                  disabled={saving || !verifyConfirmed || (stage === "posted" && !correcting)}
+                  disabled={saving || (stage === "posted" && !correcting)}
                   onClick={() => setShowPostConfirm("post")}
                   className="h-10 min-w-[160px] flex-1 rounded-xl bg-blue-700 text-[13px] font-bold text-white hover:bg-blue-800 sm:flex-none"
                 >
