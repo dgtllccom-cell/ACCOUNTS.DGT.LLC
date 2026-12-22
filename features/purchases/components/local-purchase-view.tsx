@@ -27,6 +27,7 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { localizeCountryName } from "@/lib/i18n/country-names";
 import { AddExpenseBillButton } from "@/features/expenses/components/add-expense-bill-button";
 import { t } from "@/lib/i18n/ui";
+import { OptionMasterSelect } from "@/components/ui/option-master-select";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { BranchScopeDropdown } from "@/features/purchases/components/branch-scope-dropdown";
 import { deriveLocalPurchasePostingState } from "@/lib/services/local-purchase-posting-state";
@@ -1918,6 +1919,7 @@ export function LocalPurchaseView({
     e.preventDefault();
     if (submitLockRef.current) return;
     if (correcting) { setCurrentStep(4); return; }
+    if (warehouseAccountMissing()) return;
     const items = ensureLineItems();
     if (!items) return;
 
@@ -2071,7 +2073,19 @@ export function LocalPurchaseView({
     return ensureLineItems() !== null;
   }
 
+  // A Warehouse Transfer bill posts to the linked warehouse account: ask for it here in plain words, instead of the
+  // server's "Purchase Account No: Expected string, received null".
+  function warehouseAccountMissing(): boolean {
+    if (shipmentType === "Warehouse Transfer" && !String(warehouseAccountNo || "").trim()) {
+      setCurrentStep(3);
+      alert(t(lang, "lp.validation_wh_account", "Please choose the warehouse account in \"Link with Warehouse Account\" (Step 3) before saving."));
+      return true;
+    }
+    return false;
+  }
+
   function validatePaymentLoadingStep(): boolean {
+    if (warehouseAccountMissing()) return false;
     if (!paymentMode) {
       alert(t(lang, "lp.validation_payment_mode", "Please select the Payment Condition / Mode before continuing."));
       return false;
@@ -2085,6 +2099,7 @@ export function LocalPurchaseView({
     if (submitLockRef.current) return null;
     if (correcting) { setWizardNotice({ tone: "ok", text: t(lang, "lpw.correcting_note", "Changes are saved only when you press Transfer & Post. The same Roznamcha entry is updated; no second entry is made.") }); return null; }
     if (!validateBookingStep()) { setCurrentStep(1); return null; }
+    if (warehouseAccountMissing()) return null;
     let items = opts.items;
     if (!items) {
       if (hasPendingLine()) {
@@ -2789,8 +2804,8 @@ export function LocalPurchaseView({
     setChassisCode(String(item.chassisCode || ""));
     setVariety(item.variety && item.variety !== "-" ? String(item.variety) : "");
     setQualityDetails(item.qualityDetails && item.qualityDetails !== "-" ? String(item.qualityDetails) : "");
-    if (QUANTITY_NAMES.includes(String(item.quantityName))) { setQuantityName(String(item.quantityName)); setCustomQuantityName(""); }
-    else { setQuantityName("Custom"); setCustomQuantityName(String(item.quantityName || "")); }
+    // any saved packing name is kept as it is (the drop-down lists the master names plus this one)
+    setQuantityName(String(item.quantityName || "Bags")); setCustomQuantityName("");
     setQuantityCount(String(item.quantityCount ?? item.quantityKgs ?? ""));
     setWeightPerPkg(String(item.weightPerPkg ?? item.oneQtyKg ?? ""));
     setEmptyKgs(String(item.emptyKgs ?? ""));
@@ -3429,15 +3444,15 @@ export function LocalPurchaseView({
                           className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 outline-none font-semibold text-slate-700"
                         />
                       </div>
-                      <div>
-                        <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.quality_extra", "Quality / Extra Details")}</label>
-                        <input
-                          value={qualityDetails}
-                          onChange={e => setQualityDetails(e.target.value)}
-                          placeholder={t(lang, "lp.ph_quality_extra", "Quality / Extra Details")}
-                          className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 outline-none"
-                        />
-                      </div>
+                      <OptionMasterSelect
+                        kind="quality_detail"
+                        lang={lang}
+                        testId="lp-quality-extra"
+                        label={t(lang, "lp.quality_extra", "Quality / Extra Details")}
+                        placeholder={t(lang, "lp.ph_quality_extra", "Quality / Extra Details")}
+                        value={qualityDetails}
+                        onChange={(v) => setQualityDetails(v)}
+                      />
                     </div>
 
                   </BkFormPart>
@@ -3445,16 +3460,15 @@ export function LocalPurchaseView({
                   <BkFormPart n={3} title={t(lang, "lpw.part_qty_weight", "Quantity & Weight")} testId="lpw-part-qty">
                     {/* 5. Quantity Type & 6. Quantity Number */}
                     <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.qty_type", "Quantity Type (Packing)")}</label>
-                        <select
-                          value={quantityName}
-                          onChange={e => setQuantityName(e.target.value)}
-                          className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 outline-none font-semibold"
-                        >
-                          {QUANTITY_NAMES.map(qn => <option key={qn} value={qn}>{qn}</option>)}
-                        </select>
-                      </div>
+                      <OptionMasterSelect
+                        kind="quantity_name"
+                        lang={lang}
+                        testId="lp-qty-type"
+                        label={t(lang, "lp.qty_type", "Quantity Type (Packing)")}
+                        value={quantityName}
+                        extra={QUANTITY_NAMES.filter((qn) => qn !== "Custom").map((qn) => ({ value: qn, label: qn }))}
+                        onChange={(v) => setQuantityName(v)}
+                      />
 
                       <div>
                         <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.qty_count", "Quantity Number (Count) *")}</label>
@@ -3507,18 +3521,19 @@ export function LocalPurchaseView({
 
                     {/* 9. Divide Type & 10. Divide Value */}
                     <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.divide_type", "Divide Type")}</label>
-                        <select
-                          value={divideType}
-                          onChange={e => setDivideType(e.target.value)}
-                          className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 outline-none font-bold text-slate-700"
-                        >
-                          <option value="D/KGs">{t(lang, "lp.d_kgs", "D/KGs (KG/Bag Divide)")}</option>
-                          <option value="D/Ton">{t(lang, "lp.d_ton", "D/Ton (Metric Ton Divide)")}</option>
-                          <option value="D/Unit">{t(lang, "lp.d_unit", "D/Unit (Direct Unit Divide)")}</option>
-                        </select>
-                      </div>
+                      <OptionMasterSelect
+                        kind="divide_type"
+                        lang={lang}
+                        testId="lp-divide-type"
+                        label={t(lang, "lp.divide_type", "Divide Type")}
+                        value={divideType}
+                        extra={[
+                          { value: "D/KGs", label: t(lang, "lp.d_kgs", "D/KGs (KG/Bag Divide)") },
+                          { value: "D/Ton", label: t(lang, "lp.d_ton", "D/Ton (Metric Ton Divide)") },
+                          { value: "D/Unit", label: t(lang, "lp.d_unit", "D/Unit (Direct Unit Divide)") },
+                        ]}
+                        onChange={(v) => setDivideType(v)}
+                      />
 
                       <div>
                         <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.divide_value", "Divide Value (KG)")}</label>
@@ -3932,7 +3947,7 @@ export function LocalPurchaseView({
                 {currentStep === 3 && (
                   <>
                     <GoodsTable lang={lang} items={draftItems} currency={purchaseCurrency} compact />
-                    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
                       <ReportCard lang={lang} testId="lpw-report-loading" accent="blue" icon={ReportIcons.loading} title={t(lang, "lpw.report_loading", "Loading Details & Report")}
                         rows={loadingRows} report={lpReports.loading} editable={editable} onSave={(txt) => saveReport("loading", txt)} />
                       <ReportCard lang={lang} testId="lpw-report-payment" accent="emerald" icon={ReportIcons.payment} title={t(lang, "lpw.report_payment", "Payment Details & Report")}
@@ -3947,8 +3962,8 @@ export function LocalPurchaseView({
                 )}
               </>
             ) : (
-              /* STEP 4 — invoice / print-preview layout: narrower and taller, every report read-only */
-              <div id="printable-lp-voucher" data-testid="lpw-invoice" className="mx-auto w-full max-w-[940px] space-y-4 rounded-2xl border border-slate-300 bg-white p-4 shadow-[0_10px_30px_-18px_rgba(15,23,42,0.45)] sm:p-6 dark:border-slate-700 dark:bg-slate-900">
+              /* STEP 4 — invoice / print-preview layout: wide like the screen above, report cards three in a row, every report read-only */
+              <div id="printable-lp-voucher" data-testid="lpw-invoice" className="mx-auto w-full max-w-[1320px] space-y-4 rounded-2xl border border-slate-300 bg-white p-4 shadow-[0_10px_30px_-18px_rgba(15,23,42,0.45)] sm:p-6 dark:border-slate-700 dark:bg-slate-900">
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-slate-800 pb-3 dark:border-slate-200">
                   <div className="flex items-center gap-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-700 text-sm font-black text-white">LP</div>
@@ -3965,7 +3980,7 @@ export function LocalPurchaseView({
                 </div>
                 {infoCards}
                 <GoodsTable lang={lang} items={draftItems} currency={purchaseCurrency} />
-                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                   <ReportCard lang={lang} testId="lpw-ro-loading" accent="blue" icon={ReportIcons.loading} title={t(lang, "lpw.report_loading_short", "Loading Report")} rows={loadingRows} report={lpReports.loading} editable={false} />
                   <ReportCard lang={lang} testId="lpw-ro-payment" accent="emerald" icon={ReportIcons.payment} title={t(lang, "lpw.report_payment_short", "Payment Report")} rows={paymentRows} report={lpReports.payment} editable={false} />
                   <ReportCard lang={lang} testId="lpw-ro-goods" accent="violet" icon={ReportIcons.goods} title={t(lang, "lpw.report_goods_short", "Goods Quantity Report")} rows={goodsRows} report={lpReports.goods} editable={false} />
