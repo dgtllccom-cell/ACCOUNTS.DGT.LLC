@@ -816,7 +816,6 @@ export function LocalPurchaseView({
       setCreditDays("");
       setAccountCompanies({});
       setVerifyConfirmed(false);
-      setConfirmCondition("");
       setWizardNotice(null);
     }
   }, [isFormOpen]);
@@ -1654,7 +1653,6 @@ export function LocalPurchaseView({
     setSavedRow(row);
     setCorrectingId(null);
     setVerifyConfirmed(false);
-    setConfirmCondition("");
     setWizardNotice(null);
     setRemarks(row.remarks || "");
     setPurchaseCurrency(g("purchase_currency", "purchaseCurrency", "USD"));
