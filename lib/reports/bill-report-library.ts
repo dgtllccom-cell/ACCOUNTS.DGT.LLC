@@ -8,7 +8,7 @@
 
 export const BILL_REPORT_LIBRARY_KEY = "bill_report_library";
 
-export const BILL_REPORT_KINDS = ["loading", "payment", "goods", "final"] as const;
+export const BILL_REPORT_KINDS = ["loading", "receiving", "payment", "goods", "final"] as const;
 export type BillReportKind = (typeof BILL_REPORT_KINDS)[number];
 
 export type BillReportEntry = {

@@ -23,7 +23,7 @@ export function BookingRouteTimeline({ data, lang }: { data: BookingReportData; 
     { key: "loading" as const, icon: Truck, title: tr("loading_details", "Loading Details"),
       rows: [...by(data.loading.by), [tr("loading_country", "Loading Country"), data.loading.fromCountry], [tr("loading_port", "Loading Port / Border"), data.loading.fromPort], [tr("loading_date", "Loading Date"), data.loading.date]] },
     ...(data.transit ? [{ key: "transit" as const, icon: MapPin, title: tr("transit_details", "Transit (via another country)"),
-      rows: [...by(data.transit.by), [tr("transit_country", "Transit Country"), data.transit.country], [tr("transit_port", "Transit Port / Border"), data.transit.port], [tr("transit_date", "Transit Date"), data.transit.date]] }] : []),
+      rows: [...by(data.transit.by), [tr("transit_country", "Transit Country"), data.transit.country], [tr("transit_entry_port", "Transit Entry Port / Border"), data.transit.port], [tr("transit_exit_port", "Transit Exit Port / Border"), data.transit.exitPort ?? ""], [tr("transit_date", "Transit Date"), data.transit.date]] }] : []),
     { key: "receiving" as const, icon: Flag, title: tr("receiving_details", "Receiving Details"),
       rows: [...by(data.receiving.by), [tr("receiving_country", "Receiving Country"), data.receiving.toCountry], [tr("receiving_port", "Receiving Port / Border"), data.receiving.toPort], [tr("receiving_date", "Receiving Date"), data.receiving.date]] },
   ];

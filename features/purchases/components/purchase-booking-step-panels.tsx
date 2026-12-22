@@ -287,7 +287,8 @@ function LoadingReceivingCard({ t, lang, form }: { t: T; lang: string; form: Rec
       ]} />
       {hasTransit && <BkLeg n={2} testId="pbk-leg-transit" title={t("leg_transit", "Transit")} mode={legBy("transit")} rows={[
         [t("country", "Country"), dash(form.transitCountry)],
-        [t("port_border", "Port / Border"), dash(form.transitPort)],
+        [t("transit_entry_port", "Transit Entry Port / Border"), dash(form.transitPort)],
+        [t("transit_exit_port", "Transit Exit Port / Border"), dash(form.transitExitPort)],
         [t("date", "Date"), formatBookingDate(form.transitDate, lang)],
       ]} />}
       <BkLeg n={hasTransit ? 3 : 2} testId="pbk-leg-receiving" title={t("leg_receiving", "Receiving")} mode={legBy("receiving")} rows={[

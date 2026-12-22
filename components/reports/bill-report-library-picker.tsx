@@ -56,7 +56,10 @@ export function BillReportLibraryPicker({ kind, lang, disabled, onPick, classNam
     if (!open) return;
     let alive = true;
     setLoading(true);
-    fetchBillReportLibrary(kind).then((list) => { if (alive) setEntries(list); }).finally(() => { if (alive) setLoading(false); });
+    // The Loading report covers loading → receiving, so its list holds both kinds' saved texts.
+    (kind === "loading"
+      ? fetchBillReportLibrary().then((list) => list.filter((e) => e.kind === "loading" || e.kind === "receiving"))
+      : fetchBillReportLibrary(kind)).then((list) => { if (alive) setEntries(list); }).finally(() => { if (alive) setLoading(false); });
     const onDoc = (e: MouseEvent) => { if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false); };
     document.addEventListener("mousedown", onDoc);
     return () => { alive = false; document.removeEventListener("mousedown", onDoc); };
