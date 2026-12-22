@@ -1,5 +1,6 @@
 "use client";
 
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 import { currencyLabel } from "@/lib/i18n/currency-label";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { t } from "@/lib/i18n/ui";
@@ -28,10 +29,12 @@ export function ReportParamFields({ lang, value, onChange, currencies, showDates
   const codes = [...new Set([...currencies, value.currency].map((c) => String(c ?? "").toUpperCase()).filter((c) => /^[A-Z]{3}$/.test(c)))].sort();
   return (
     <div className="grid grid-cols-2 gap-2 md:grid-cols-5" data-testid="report-param-fields">
-      {showDates ? (["from", "to"] as const).map((k) => (
-        <label key={k}><span className={label}>{k === "from" ? t(lang, "rc.f.from", "Date from") : t(lang, "rc.f.to", "Date to")}</span>
-          <input type="date" className={field} value={value[k]} onChange={(e) => set({ [k]: e.target.value })} /></label>
-      )) : null}
+      {showDates ? (
+        <div className="col-span-2">
+          <span className={label}>{t(lang, "rc.f.from", "Date from")} → {t(lang, "rc.f.to", "Date to")}</span>
+          <ErpDateRangeField lang={lang} from={value.from} to={value.to} onChange={(from, to) => set({ from, to })} className="w-full" />
+        </div>
+      ) : null}
       <label><span className={label}>{t(lang, "rc.f.currency", "Currency")}</span>
         <select className={field} value={value.currency} onChange={(e) => set({ currency: e.target.value })}>
           <option value="">{t(lang, "rc.f.all_currency", "All currencies")}</option>

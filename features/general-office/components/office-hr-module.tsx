@@ -1,5 +1,7 @@
 "use client";
 
+import { ErpDatePicker } from "@/components/ui/erp-date-picker";
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 import { useCallback, useEffect, useState } from "react";
 import { Plus, Trash2, Printer } from "lucide-react";
 import { apiGet, apiPost, apiPatch, apiDelete } from "@/lib/api/client";
@@ -182,7 +184,12 @@ export function OfficeHrModule({ config, lang, dateRange, employees, canWrite }:
               <button type="button" onClick={() => setShowAdd(false)} className="rounded bg-slate-100 px-2 py-1 text-sm dark:bg-slate-800">✕</button>
             </div>
             <div className="space-y-3">
-              {config.fields.map((f) => (
+              {config.fields.map((f) => f.type === "date" && f.key === "toDate" && config.fields.some((x) => x.key === "fromDate" && x.type === "date") ? null : f.type === "date" && f.key === "fromDate" && config.fields.some((x) => x.key === "toDate" && x.type === "date") ? (
+                <div key={f.key} className="sm:col-span-2">
+                  <label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">{tt(f.labelKey, f.labelFallback)} → {tt(config.fields.find((x) => x.key === "toDate")!.labelKey, config.fields.find((x) => x.key === "toDate")!.labelFallback)}{f.required ? " *" : ""}</label>
+                  <ErpDateRangeField lang={lang} className="w-full" from={form.fromDate ?? ""} to={form.toDate ?? ""} onChange={(a, b) => { setF("fromDate", a); setF("toDate", b); }} />
+                </div>
+              ) : (
                 <div key={f.key}>
                   <label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">{tt(f.labelKey, f.labelFallback)}{f.required ? " *" : ""}</label>
                   {f.type === "employee" ? (
@@ -194,6 +201,8 @@ export function OfficeHrModule({ config, lang, dateRange, employees, canWrite }:
                     <select value={form[f.key] || (f.options?.[0]?.value ?? "")} onChange={(e) => setF(f.key, e.target.value)} className="h-9 w-full rounded-lg border border-slate-200 bg-background px-2 text-xs dark:border-slate-700">
                       {(f.options || []).map((o) => <option key={o.value} value={o.value}>{tt(o.labelKey, o.labelFallback)}</option>)}
                     </select>
+                  ) : f.type === "date" ? (
+                    <ErpDatePicker mode="single" lang={lang} className="w-full" value={{ from: form[f.key] || null }} onApply={(v) => setF(f.key, v.from ?? "")} />
                   ) : (
                     <input type={f.type} value={form[f.key] ?? ""} onChange={(e) => setF(f.key, e.target.value)} className="h-9 w-full rounded-lg border border-slate-200 bg-background px-3 text-xs dark:border-slate-700" />
                   )}

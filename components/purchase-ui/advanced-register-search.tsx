@@ -5,6 +5,8 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { CalendarDays, Filter, MapPin, RotateCcw, Search, Truck, X } from "lucide-react";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { cn } from "@/lib/utils";
+import { ErpDatePicker } from "@/components/ui/erp-date-picker";
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 
 export type RegisterSearchField = {
   key: string;
@@ -31,7 +33,30 @@ export function AdvancedRegisterSearch({ open, onClose, onApply, value, fields, 
   useEffect(() => { if (open) setDraft(value); /* Reset only when opening; callers may rebuild value on render. */
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+  /** A "from" date field's partner "to" field (fromDate ↔ toDate, dateFrom ↔ dateTo), when both are in the list. */
+  const partnerOf = (field: RegisterSearchField) => {
+    if (field.type !== "date" || !/from/i.test(field.key)) return null;
+    const toKey = field.key.replace(/from/i, (m) => (m === "From" ? "To" : m === "FROM" ? "TO" : "to"));
+    return fields.find((f) => f.key === toKey && f.type === "date") ?? null;
+  };
+  const isPairedTo = (field: RegisterSearchField) => field.type === "date" && fields.some((f) => partnerOf(f)?.key === field.key);
   function renderField(field: RegisterSearchField) {
+    if (field.type === "date") {
+      if (isPairedTo(field)) return null;
+      const partner = partnerOf(field);
+      if (partner) {
+        return <div key={field.key} className="min-w-0 col-span-2 space-y-1 text-xs font-semibold">
+          <span>{field.label} → {partner.label}</span>
+          <ErpDateRangeField lang={lang} className="w-full" from={draft[field.key] ?? ""} to={draft[partner.key] ?? ""}
+            onChange={(from, to) => setDraft(prev => ({ ...prev, [field.key]: from, [partner.key]: to }))} />
+        </div>;
+      }
+      return <div key={field.key} className={cn("min-w-0 space-y-1 text-xs font-semibold", field.wide && "col-span-2")}>
+        <span>{field.label}</span>
+        <ErpDatePicker mode="single" lang={lang} className="w-full" value={{ from: draft[field.key] || null }}
+          onApply={(v) => setDraft(prev => ({ ...prev, ...Object.fromEntries((field.clearOnChange ?? []).map(key => [key, ""])), [field.key]: v.from ?? "" }))} />
+      </div>;
+    }
     const props = {
       name: field.key,
       value: draft[field.key] ?? "",
