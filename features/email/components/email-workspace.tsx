@@ -226,6 +226,17 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
   const [composeSuccess, setComposeSuccess] = useState(false);
   const [composeError, setComposeError] = useState<string | null>(null);
 
+  // A click on an e-mail address in WhatsApp Contacts lands here as ?to=...: open Compose to that address once.
+  const toParamDone = useRef(false);
+  useEffect(() => {
+    if (toParamDone.current) return;
+    const wanted = new URLSearchParams(window.location.search).get("to");
+    if (!wanted || !/^[^\s@]+@[^\s@]+$/.test(wanted)) return;
+    toParamDone.current = true;
+    setComposeTo(wanted);
+    setShowCompose(true);
+  }, []);
+
   // Compose opens on the selected mailbox; the From list can pick another one, and that one sends.
   useEffect(() => {
     setComposeFromId(selectedMailboxId);

@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import { contactHref } from "@/features/whatsapp/components/whatsapp-directory";
 
 describe("WhatsApp contacts: what a click opens", () => {
-  it("opens a WhatsApp chat with the number, digits only", () => {
-    expect(contactHref("whatsapp", "+971 54 481 6664")).toBe("https://wa.me/971544816664");
+  it("opens the ERP WhatsApp inbox on a chat with the number, digits only", () => {
+    expect(contactHref("whatsapp", "+971 54 481 6664")).toBe("/dashboard/messages/whatsapp?phone=971544816664");
   });
   it("starts a phone call with the international number", () => {
     expect(contactHref("call", "+97142278608")).toBe("tel:+97142278608");
   });
-  it("opens a new e-mail to the address", () => {
-    expect(contactHref("email", "contacts@dgt.llc")).toBe("mailto:contacts@dgt.llc");
+  it("opens the ERP e-mail compose to the address", () => {
+    expect(contactHref("email", "contacts@dgt.llc")).toBe("/dashboard/messages/email?to=contacts%40dgt.llc");
   });
   it("makes no link out of something that is not a number or address", () => {
     expect(contactHref("call", "12")).toBeNull();
