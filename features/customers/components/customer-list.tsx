@@ -1441,15 +1441,12 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
                     className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                   />
                 </Th>
-                <Th className="px-3 py-3.5 w-12 text-slate-400">#</Th>
-                <Th className="px-4 py-3.5 font-bold">{t(lang, "cl.col_customer_id", "Customer ID")}</Th>
+                <Th className="px-3 py-3.5 font-bold">#<span className="block text-[10px] font-semibold normal-case text-slate-400">{t(lang, "cl.col_customer_id", "Customer ID")}</span></Th>
                 <Th className="px-4 py-3.5 font-bold">{t(lang, "cl.col_customer_name", "Customer Name")}</Th>
                 <Th className="px-4 py-3.5 font-bold">{t(lang, "cl.col_company", "Company")}</Th>
-                <Th className="px-4 py-3.5 font-bold">{t(lang, "cl.col_country", "Country")}</Th>
-                <Th className="px-4 py-3.5 font-bold">{t(lang, "cl.f_branch", "Branch")}</Th>
+                <Th className="px-4 py-3.5 font-bold">{t(lang, "cl.col_country", "Country")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{t(lang, "cl.f_branch", "Branch")}</span></Th>
                 <Th className="px-4 py-3.5 font-bold">{t(lang, "cl.col_status", "Status")}</Th>
-                <Th className="px-4 py-3.5 font-bold">{t(lang, "cl.col_assigned_to", "Assigned To")}</Th>
-                <Th className="px-4 py-3.5 font-bold">{t(lang, "cl.col_mobile", "Mobile")}</Th>
+                <Th className="px-4 py-3.5 font-bold">{t(lang, "cl.col_assigned_to", "Assigned To")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{t(lang, "cl.col_mobile", "Mobile")}</span></Th>
                 <Th className="px-4 py-3.5 font-bold">{t(lang, "cl.col_created_date", "Created Date")}</Th>
                 <Th className="px-4 py-3.5 text-center font-bold">{t(lang, "cl.col_actions", "Actions")}</Th>
               </tr>
@@ -1457,7 +1454,7 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
               {loading ? (
                 <tr>
-                  <td colSpan={12} className="px-6 py-12 text-center text-slate-400 font-medium italic">
+                  <td colSpan={9} className="px-6 py-12 text-center text-slate-400 font-medium italic">
                     {t(lang, "cl.loading_records", "Loading customer records...")}
                   </td>
                 </tr>
@@ -1492,14 +1489,10 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
                         />
                       </td>
 
-                      {/* Index */}
-                      <td className="px-3 py-3 font-semibold text-slate-400 text-xs">
-                        {globalIdx}
-                      </td>
-
-                      {/* CUSTOMER ID */}
-                      <td className="px-4 py-3 font-mono font-bold text-slate-700 dark:text-slate-300 text-xs">
-                        {customerId}
+                      {/* # / CUSTOMER ID (paired) */}
+                      <td className="px-3 py-3 text-xs">
+                        <b className="block font-semibold text-slate-700 dark:text-slate-300">{globalIdx}</b>
+                        <span className="block font-mono text-[11px] text-slate-500">{customerId}</span>
                       </td>
 
                       {/* CUSTOMER NAME with avatar & tags */}
@@ -1577,16 +1570,12 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
                         )}
                       </td>
 
-                      {/* COUNTRY with flag & code */}
-                      <td className="px-4 py-3 text-xs whitespace-nowrap">
-                        <div className="flex items-center gap-1.5 font-medium">
+                      {/* COUNTRY / BRANCH (paired) */}
+                      <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300 max-w-[220px]">
+                        <div className="mb-0.5 flex items-center gap-1.5 font-bold">
                           <span className="font-mono text-[11px] font-bold text-slate-400">{countryBadge.code}</span>
-                          <span className="text-slate-700 dark:text-slate-300">{countryBadge.name}</span>
+                          <span className="text-slate-800 dark:text-slate-200">{countryBadge.name}</span>
                         </div>
-                      </td>
-
-                      {/* BRANCH */}
-                      <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300 max-w-[180px]">
                         {c.linked_branches && c.linked_branches.length > 1 ? (
                           <div className="flex flex-col gap-1 items-start">
                             <span
@@ -1596,19 +1585,19 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
                               <Building2 className="h-3 w-3" />
                               {c.linked_branches.length} {t(lang, "cl.branches", "Branches")}
                             </span>
-                            <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[160px]" title={c.linked_branches.map((b) => b.name).join(", ")}>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 break-words max-w-[200px]">
                               {c.linked_branches.map((b) => b.name).join(", ")}
                             </span>
                           </div>
                         ) : c.linked_branches && c.linked_branches.length === 1 ? (
-                          <div className="truncate max-w-[160px]" title={c.linked_branches[0].name}>
-                            <span className="text-slate-800 dark:text-slate-200 font-semibold">{c.linked_branches[0].name}</span>
+                          <div className="break-words max-w-[200px] text-[11px]">
+                            <span className="text-slate-500 dark:text-slate-400">{c.linked_branches[0].name}</span>
                             {c.linked_branches[0].code && (
                               <span className="block text-[11px] font-mono text-slate-400">{c.linked_branches[0].code}</span>
                             )}
                           </div>
                         ) : (
-                          <span className="truncate">{branch}</span>
+                          <span className="block break-words text-[11px] text-slate-500">{branch}</span>
                         )}
                       </td>
 
@@ -1620,14 +1609,10 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
                         </span>
                       </td>
 
-                      {/* ASSIGNED TO */}
-                      <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-400 font-semibold whitespace-nowrap">
-                        {c.meta.assignedStaff || "—"}
-                      </td>
-
-                      {/* MOBILE */}
-                      <td className="px-4 py-3 text-xs font-mono font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap" dir="ltr">
-                        {c.meta.phone || "—"}
+                      {/* ASSIGNED TO / MOBILE (paired) */}
+                      <td className="px-4 py-3 text-xs">
+                        <b className="block break-words font-semibold text-slate-700 dark:text-slate-300">{c.meta.assignedStaff || "—"}</b>
+                        <span className="block font-mono text-[11px] text-slate-500" dir="ltr">{c.meta.phone || "—"}</span>
                       </td>
 
                       {/* CREATED DATE */}
@@ -1710,7 +1695,7 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
                 })
               ) : (
                 <tr>
-                  <td colSpan={12} className="px-6 py-12 text-center text-slate-400 font-medium italic">
+                  <td colSpan={9} className="px-6 py-12 text-center text-slate-400 font-medium italic">
                     {error ? (
                       <span className="flex flex-col items-center gap-2 not-italic text-rose-700">
                         {t(lang, "cusm.cm_failed_load_customers", "Failed to load customers")}

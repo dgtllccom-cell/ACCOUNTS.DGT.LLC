@@ -7,6 +7,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { apiGet, apiPost } from "@/lib/api/client";
 import { listCities, listCountries, listStates, type LocationCity, type LocationCountry, type LocationState } from "@/features/locations/location-api";
 import { Th } from "@/components/ui/translated-th";
+import { ListBar } from "@/components/ui/list-bar";
+import { MasterDemoCards, countBy } from "@/components/ui/master-demo-cards";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { supportedLanguages } from "@/lib/i18n/languages";
 import { Barcode } from "@/components/ui/barcode";
@@ -118,6 +120,10 @@ export default function ProductMasterClient({ session }: { session: SessionLike 
     setForm((f) => (f.productCode ? f : { ...f, productCode: nextProductCode() }));
   }, []);
   const [q, setQ] = useState("");
+  const [catFilter, setCatFilter] = useState<string | null>(null);
+  const [countryFilter, setCountryFilter] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
   const [busy, setBusy] = useState(false);
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [banner, setBanner] = useState<Banner>(null);
@@ -273,8 +279,26 @@ export default function ProductMasterClient({ session }: { session: SessionLike 
     }
   }
 
+  const shownProducts = products.filter((p) => (!catFilter || (p.translated_category || "-") === catFilter) && (!countryFilter || p.country_id === countryFilter));
+  const activeCount = products.filter((p) => p.is_active).length;
+
   return (
     <div className="space-y-4" dir={s.dir}>
+      {/* 3 flat cards (owner-approved design) — counts from the loaded register */}
+      <MasterDemoCards
+        lang={s.lang}
+        title={s.t("title", "CHS Product Management")}
+        sub={`${countBy(products, (p) => p.country_id).length} ${s.t("cards_countries", "countries")} · ${products.length} ${s.t("cards_records", "records")}`}
+        total={products.length}
+        statuses={[
+          { key: "active", label: s.t("active", "Active"), value: activeCount, color: "bg-emerald-500" },
+          { key: "inactive", label: s.t("inactive", "Inactive"), value: products.length - activeCount, color: "bg-rose-500" },
+        ]}
+        groupTitle={s.t("cards_by_category", "By category")}
+        groups={countBy(products, (p) => p.translated_category || "-").map((g) => ({ ...g, selected: catFilter === g.key, onClick: () => { setCatFilter(catFilter === g.key ? null : g.key); setPage(1); } }))}
+        countries={countBy(products, (p) => p.country_id, (k) => readName(countryNameById, k)).map((g) => ({ ...g, selected: countryFilter === g.key, onClick: () => { setCountryFilter(countryFilter === g.key ? null : g.key); setPage(1); } }))}
+      />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="text-xs font-semibold uppercase tracking-[0.24em] text-primary">{s.t("crumb", "Settings / Management")}</div>
@@ -620,32 +644,33 @@ export default function ProductMasterClient({ session }: { session: SessionLike 
           </div>
 
           <div className="mt-3 overflow-x-auto rounded-lg border border-border bg-background">
-            <table className="w-full min-w-[1050px] text-sm">
+            <ListBar
+              title={s.t("title", "CHS Product Management")}
+              count={shownProducts.length}
+              countLabel={s.t("cards_records", "records")}
+              search={q}
+              onSearch={(v) => { setQ(v); setPage(1); }}
+              searchPlaceholder={s.t("search_ph", "Search code, SKU, name, HS code…")}
+              pager={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (n) => { setPageSize(n); setPage(1); } }}
+            />
+            <table className="w-full min-w-[760px] text-sm">
               <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr className="border-b border-border">
-                  <Th className={`px-3 py-3 font-semibold ${s.textStart}`}>{s.t("product_code", "Product Code")}</Th>
-                  <Th className={`px-3 py-3 font-semibold ${s.textStart}`}>{s.t("product_name", "Product Name")}</Th>
-                  <Th className={`px-3 py-3 font-semibold ${s.textStart}`}>{s.t("category", "Category")}</Th>
-                  <Th className={`px-3 py-3 font-semibold ${s.textStart}`}>{s.t("brand", "Brand")}</Th>
-                  <Th className={`px-3 py-3 font-semibold ${s.textStart}`}>{s.t("country", "Country")}</Th>
-                  <Th className={`px-3 py-3 font-semibold ${s.textStart}`}>{s.t("main_branch", "Main Branch")}</Th>
-                  <Th className={`px-3 py-3 font-semibold ${s.textStart}`}>{s.t("barcode", "Barcode")}</Th>
-                  <Th className={`px-3 py-3 font-semibold ${s.textStart}`}>{s.t("size", "Size / Packing")}</Th>
+                  <Th className={`px-3 py-3 font-semibold ${s.textStart}`}>{s.t("product_code", "Product Code")}<span className="block text-[10px] font-medium normal-case">{s.t("product_name", "Product Name")}</span></Th>
+                  <Th className={`px-3 py-3 font-semibold ${s.textStart}`}>{s.t("category", "Category")}<span className="block text-[10px] font-medium normal-case">{s.t("brand", "Brand")}</span></Th>
+                  <Th className={`px-3 py-3 font-semibold ${s.textStart}`}>{s.t("country", "Country")}<span className="block text-[10px] font-medium normal-case">{s.t("main_branch", "Main Branch")}</span></Th>
+                  <Th className={`px-3 py-3 font-semibold ${s.textStart}`}>{s.t("barcode", "Barcode")}<span className="block text-[10px] font-medium normal-case">{s.t("size", "Size / Packing")}</span></Th>
                   <Th className="px-3 py-3 text-center font-semibold">{s.t("status", "Status")}</Th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {products.length ? (
-                  products.map((product) => (
+                {shownProducts.length ? (
+                  shownProducts.slice((page - 1) * pageSize, page * pageSize).map((product) => (
                     <tr key={product.id} className="hover:bg-muted/30">
-                      <td className="px-3 py-3 font-semibold text-primary">{product.product_code}</td>
-                      <td className="px-3 py-3 font-medium">{product.translated_name || product.product_name}</td>
-                      <td className="px-3 py-3">{product.translated_category || "-"}</td>
-                      <td className="px-3 py-3">{product.translated_brand || "-"}</td>
-                      <td className="px-3 py-3">{readName(countryNameById, product.country_id)}</td>
-                      <td className="px-3 py-3">{readName(countryBranchNameById, product.country_branch_id)}</td>
-                      <td className="px-3 py-3 font-mono text-xs">{product.barcode || "-"}</td>
-                      <td className="px-3 py-3">{product.size || "-"}</td>
+                      <td className="px-3 py-3"><b className="block break-words font-mono">{product.product_code}</b><span className="block break-words text-xs text-muted-foreground">{product.translated_name || product.product_name}</span></td>
+                      <td className="px-3 py-3"><b className="block break-words">{product.translated_category || "-"}</b><span className="block break-words text-xs text-muted-foreground">{product.translated_brand || "-"}</span></td>
+                      <td className="px-3 py-3"><b className="block break-words">{readName(countryNameById, product.country_id)}</b><span className="block break-words text-xs text-muted-foreground">{readName(countryBranchNameById, product.country_branch_id)}</span></td>
+                      <td className="px-3 py-3"><b className="block break-words font-mono">{product.barcode || "-"}</b><span className="block break-words text-xs text-muted-foreground">{product.size || "-"}</span></td>
                       <td className="px-3 py-3 text-center">
                         <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-xs font-semibold text-emerald-700">
                           <CheckCircle2 className="h-3 w-3" />
@@ -656,7 +681,7 @@ export default function ProductMasterClient({ session }: { session: SessionLike 
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={9} className="px-3 py-10 text-center text-sm font-medium text-muted-foreground">
+                    <td colSpan={5} className="px-3 py-10 text-center text-sm font-medium text-muted-foreground">
                       {loadingProducts ? s.t("loading_register", "Loading product register…") : s.t("no_products", "No products found.")}
                     </td>
                   </tr>

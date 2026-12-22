@@ -8,6 +8,7 @@ import { SimpleModal } from "@/components/ui/simple-modal";
 import { apiDelete, apiPatch, apiPost } from "@/lib/api/client";
 import { listGoods, type GoodsListRow } from "@/features/inventory/goods-api";
 import { Th } from "@/components/ui/translated-th";
+import { ListBar } from "@/components/ui/list-bar";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { Barcode } from "@/components/ui/barcode";
 import { QrCode } from "@/components/ui/qr-code";
@@ -66,6 +67,8 @@ export default function GoodsManagementClient({ session }: { session: { preferre
   const s = useErpScreen("goodsm", session?.preferredLanguage ?? undefined);
   const [rows, setRows] = useState<GoodsRecord[]>([]);
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<{ type: "success" | "error"; text: string } | null>(null);
   // Save feedback is shown next to the button that triggered it (create form, edit modal, variation modal).
@@ -388,21 +391,28 @@ export default function GoodsManagementClient({ session }: { session: { preferre
           </div>
 
           <div className="mt-3 overflow-x-auto rounded-lg border border-border bg-background">
-            <table className="w-full min-w-[820px] text-sm">
+            <ListBar
+              title={s.t("gm2_title", "Goods Master")}
+              count={rows.length}
+              countLabel={s.t("gm2_records", "records")}
+              search={q}
+              onSearch={(v) => { setQ(v); setPage(1); }}
+              searchPlaceholder={s.t("search_ph", "Search goods name / chs code…")}
+              pager={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (n) => { setPageSize(n); setPage(1); } }}
+            />
+            <table className="w-full min-w-[720px] text-sm">
               <thead className="bg-muted/40 text-xs text-muted-foreground">
                 <tr className="border-b border-border">
                   <Th className="w-10 px-3 py-3"></Th>
-                  <Th className={`px-3 py-3 font-semibold uppercase tracking-wider ${s.textStart}`}>{s.t("chs_code", "CHS Code")}</Th>
-                  <Th className={`px-3 py-3 font-semibold uppercase tracking-wider ${s.textStart}`}>{s.t("goods_name", "Goods Name")}</Th>
-                  <Th className={`px-3 py-3 font-semibold uppercase tracking-wider ${s.textStart}`}>{s.t("barcode", "Barcode")}</Th>
-                  <Th className="px-3 py-3 text-center font-semibold uppercase tracking-wider">{s.t("col_total_sizes", "Total Sizes")}</Th>
+                  <Th className={`px-3 py-3 font-semibold uppercase tracking-wider ${s.textStart}`}>{s.t("chs_code", "CHS Code")}<span className="block text-[10px] font-medium normal-case">{s.t("goods_name", "Goods Name")}</span></Th>
+                  <Th className={`px-3 py-3 font-semibold uppercase tracking-wider ${s.textStart}`}>{s.t("barcode", "Barcode")}<span className="block text-[10px] font-medium normal-case">{s.t("col_total_sizes", "Total Sizes")}</span></Th>
                   <Th className="px-3 py-3 text-center font-semibold uppercase tracking-wider">{s.t("col_total_brands", "Total Brands")}</Th>
                   <Th className={`px-3 py-3 font-semibold uppercase tracking-wider ${s.textEnd}`}>{s.t("col_actions", "Actions")}</Th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {rows.length ? (
-                  rows.map((r) => {
+                  rows.slice((page - 1) * pageSize, page * pageSize).map((r) => {
                     const isExpanded = expandedRows.has(r.id);
                     return (
                       <React.Fragment key={r.id}>
@@ -412,19 +422,23 @@ export default function GoodsManagementClient({ session }: { session: { preferre
                               {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                             </Button>
                           </td>
-                          <td className="px-3 py-3 font-semibold text-foreground">{r.chs_code}</td>
-                          <td className="px-3 py-3 text-foreground">{r.goods_name}</td>
-                          <td className="px-3 py-3 font-mono text-xs">
-                            {r.barcode ? (
-                              <span className="inline-flex items-center gap-1">
-                                {r.barcode_type === "QR" ? <QrIcon className="h-3 w-3" /> : null}
-                                {r.barcode}
-                              </span>
-                            ) : (
-                              "-"
-                            )}
+                          <td className="px-3 py-3">
+                            <b className="block font-mono text-foreground">{r.chs_code}</b>
+                            <span className="block break-words text-xs text-muted-foreground">{r.goods_name}</span>
                           </td>
-                          <td className="px-3 py-3 text-center font-medium">{r.total_sizes}</td>
+                          <td className="px-3 py-3">
+                            <span className="block font-mono text-xs">
+                              {r.barcode ? (
+                                <span className="inline-flex items-center gap-1">
+                                  {r.barcode_type === "QR" ? <QrIcon className="h-3 w-3" /> : null}
+                                  {r.barcode}
+                                </span>
+                              ) : (
+                                "-"
+                              )}
+                            </span>
+                            <span className="block text-xs text-muted-foreground">{r.total_sizes} {s.t("col_total_sizes", "Total Sizes")}</span>
+                          </td>
                           <td className="px-3 py-3 text-center font-medium">{r.total_brands}</td>
                           <td className={`px-3 py-3 ${s.textEnd}`}>
                             <div className="flex justify-end gap-1.5">
@@ -460,7 +474,7 @@ export default function GoodsManagementClient({ session }: { session: { preferre
 
                         {isExpanded ? (
                           <tr className="bg-muted/20">
-                            <td colSpan={7} className="px-6 py-4">
+                            <td colSpan={6} className="px-6 py-4">
                               <div className="rounded-lg border border-border/80 bg-background p-3 shadow-inner">
                                 <div className="flex items-center justify-between border-b pb-2 mb-2">
                                   <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{s.t("variations_list", "Variations List")}</span>
@@ -516,7 +530,7 @@ export default function GoodsManagementClient({ session }: { session: { preferre
                   })
                 ) : (
                   <tr>
-                    <td colSpan={7} className="px-3 py-12 text-center text-sm text-muted-foreground font-semibold">
+                    <td colSpan={6} className="px-3 py-12 text-center text-sm text-muted-foreground font-semibold">
                       {s.t("no_goods", "No goods master records found.")}
                     </td>
                   </tr>

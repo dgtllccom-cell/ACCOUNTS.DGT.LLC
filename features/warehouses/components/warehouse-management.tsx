@@ -1,4 +1,5 @@
 "use client";
+import { ListBar } from "@/components/ui/list-bar";
 import { translateHeader } from "@/lib/i18n/table-headers";
 
 import { useEffect, useMemo, useState } from "react";
@@ -561,9 +562,24 @@ export function WarehouseManagement() {
             </div>
           </div>
 
-          {/* Table */}
+          <ListBar
+            title={tt("wh.title", "Warehouse Registry & Master Setup")}
+            count={displayList.length}
+            countLabel={tt("wh.records", "records")}
+            chips={[
+              { key: "all", label: tt("wh.chip_all", "All"), on: statusFilter === "all", onClick: () => setStatusFilter("all") },
+              { key: "active", label: tt("common.active", "Active"), dot: "bg-emerald-500", on: statusFilter.toLowerCase() === "active", onClick: () => setStatusFilter("Active") },
+              { key: "inactive", label: tt("common.inactive", "Inactive"), dot: "bg-slate-400", on: statusFilter.toLowerCase() === "inactive", onClick: () => setStatusFilter("Inactive") },
+            ]}
+            search={search}
+            onSearch={setSearch}
+            searchPlaceholder={tt("wh.search_short", "Search…")}
+            pager={{ page: currentPage, pageSize, onPageChange: setCurrentPage, onPageSizeChange: (n) => { setPageSize(n); setCurrentPage(1); } }}
+          />
+
+          {/* Table — paired columns (owner-approved demo): two related values top / bottom in one cell */}
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+            <table className="w-full text-start text-xs border-collapse">
               <thead>
                 <tr className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-black uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
                   <Th className="w-10 px-4 py-3 text-center">
@@ -574,14 +590,10 @@ export function WarehouseManagement() {
                       className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                     />
                   </Th>
-                  <Th className="w-10 px-3 py-3 text-center">#</Th>
-                  <Th className="px-3 py-3 font-black text-slate-700 dark:text-slate-200">{tt("wh.col_code", "Warehouse Code")}</Th>
-                  <Th className="px-3 py-3 font-black text-slate-700 dark:text-slate-200">{tt("wh.col_warehouse", "Warehouse Name")}</Th>
-                  <Th className="px-3 py-3 font-black text-slate-700 dark:text-slate-200">{tt("wh.col_owner", "Owner")}</Th>
-                  <Th className="px-3 py-3 font-black text-slate-700 dark:text-slate-200">{tt("common.country", "Country")}</Th>
-                  <Th className="px-3 py-3 font-black text-slate-700 dark:text-slate-200">{tt("common.branch", "Branch")}</Th>
-                  <Th className="px-3 py-3 font-black text-slate-700 dark:text-slate-200">{tt("wh.col_city_area", "City / Area")}</Th>
-                  <Th className="px-3 py-3 font-black text-slate-700 dark:text-slate-200">{tt("wh.col_type", "Type")}</Th>
+                  <Th className="px-3 py-3 font-black text-slate-700 dark:text-slate-200">#<span className="block text-[10px] font-semibold normal-case text-slate-400">{tt("wh.col_code", "Warehouse Code")}</span></Th>
+                  <Th className="px-3 py-3 font-black text-slate-700 dark:text-slate-200">{tt("wh.col_warehouse", "Warehouse Name")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{tt("wh.col_owner", "Owner")}</span></Th>
+                  <Th className="px-3 py-3 font-black text-slate-700 dark:text-slate-200">{tt("common.country", "Country")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{tt("common.branch", "Branch")}</span></Th>
+                  <Th className="px-3 py-3 font-black text-slate-700 dark:text-slate-200">{tt("wh.col_city_area", "City / Area")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{tt("wh.col_type", "Type")}</span></Th>
                   <Th className="px-3 py-3 text-right font-black text-slate-700 dark:text-slate-200">{tt("wh.col_capacity", "Capacity (MT)")}</Th>
                   <Th className="px-3 py-3 font-black text-slate-700 dark:text-slate-200">{tt("common.status", "Status")}</Th>
                   <Th className="w-16 px-3 py-3 text-right font-black text-slate-700 dark:text-slate-200">{tt("wh.actions", "Actions")}</Th>
@@ -590,14 +602,14 @@ export function WarehouseManagement() {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {loading ? (
                   <tr>
-                    <td colSpan={12} className="py-12 text-center text-slate-400">
+                    <td colSpan={8} className="py-12 text-center text-slate-400">
                       <RefreshCw className="mx-auto h-5 w-5 animate-spin text-blue-600" />
                       <span className="mt-2 block text-xs">{tt("wh.loading", "Loading warehouse registry...")}</span>
                     </td>
                   </tr>
                 ) : pageRows.length === 0 ? (
                   <tr>
-                    <td colSpan={12} className="py-12 text-center text-slate-400">
+                    <td colSpan={8} className="py-12 text-center text-slate-400">
                       {tt("wh.no_results", "No warehouse records found matching filters.")}
                     </td>
                   </tr>
@@ -619,29 +631,21 @@ export function WarehouseManagement() {
                             className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                           />
                         </td>
-                        <td className="px-3 py-2.5 text-center font-mono text-[11px] text-slate-400">
-                          {(currentPage - 1) * pageSize + idx + 1}
+                        <td className="px-3 py-2.5">
+                          <b className="block font-mono text-xs text-slate-800 dark:text-slate-200">{(currentPage - 1) * pageSize + idx + 1}</b>
+                          <span className="block font-mono text-[11px] text-slate-500">{w.warehouse_code}</span>
                         </td>
-                        <td className="px-3 py-2.5 font-mono text-xs font-bold text-slate-800 dark:text-slate-200">
-                          {w.warehouse_code}
+                        <td className="px-3 py-2.5">
+                          <b className="block break-words text-slate-900 dark:text-slate-100">{w.warehouse_name}</b>
+                          <span className="block break-words text-[11px] text-slate-500">{w.owner_name}</span>
                         </td>
-                        <td className="px-3 py-2.5 font-bold text-slate-900 dark:text-slate-100">
-                          {w.warehouse_name}
+                        <td className="px-3 py-2.5">
+                          <b className="block break-words text-slate-800 dark:text-slate-200">{w.country_name}</b>
+                          <span className="block break-words text-[11px] text-slate-500">{w.branch_name}</span>
                         </td>
-                        <td className="px-3 py-2.5 text-slate-700 dark:text-slate-300 font-medium">
-                          {w.owner_name}
-                        </td>
-                        <td className="px-3 py-2.5 text-slate-600 dark:text-slate-300">
-                          {w.country_name}
-                        </td>
-                        <td className="px-3 py-2.5 text-slate-600 dark:text-slate-300">
-                          {w.branch_name}
-                        </td>
-                        <td className="px-3 py-2.5 text-slate-600 dark:text-slate-300">
-                          {w.city_name}
-                        </td>
-                        <td className="px-3 py-2.5 text-slate-600 dark:text-slate-300 font-medium">
-                          {w.warehouse_type ? translateHeader(lang, w.warehouse_type) : "—"}
+                        <td className="px-3 py-2.5">
+                          <b className="block break-words text-slate-800 dark:text-slate-200">{w.city_name}</b>
+                          <span className="block break-words text-[11px] text-slate-500">{w.warehouse_type ? translateHeader(lang, w.warehouse_type) : "—"}</span>
                         </td>
                         <td className="px-3 py-2.5 text-right font-mono font-bold text-slate-800 dark:text-slate-200">
                           {w.capacity_mt ? w.capacity_mt.toLocaleString() : "—"}
@@ -696,49 +700,6 @@ export function WarehouseManagement() {
             </table>
           </div>
 
-          {/* Table Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 dark:border-slate-800 px-5 py-3 text-xs text-slate-500 bg-slate-50/30 dark:bg-slate-800/30">
-            <div>
-              {tt("wh.showing", "Showing")} {displayList.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}
-              {" "}{tt("wh.to", "to")}{" "}
-              {Math.min(currentPage * pageSize, displayList.length)} {tt("wh.of", "of")} {displayList.length} {tt("wh.entries", "entries")}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <select
-                value={pageSize}
-                onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
-                className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800"
-              >
-                <option value={10}>10 {tt("wh.per_page", "per page")}</option>
-                <option value={25}>25 {tt("wh.per_page", "per page")}</option>
-                <option value={50}>50 {tt("wh.per_page", "per page")}</option>
-              </select>
-
-              <button
-                type="button"
-                disabled={currentPage <= 1}
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 font-semibold text-slate-500 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-slate-50 dark:border-slate-700"
-              >
-                {isRtl ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
-              </button>
-              <button
-                type="button"
-                className="rounded-lg bg-blue-600 px-2.5 py-1 font-bold text-white shadow-sm"
-              >
-                {currentPage}
-              </button>
-              <button
-                type="button"
-                disabled={currentPage >= totalPages}
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 font-semibold text-slate-500 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-slate-50 dark:border-slate-700"
-              >
-                {isRtl ? <ChevronLeft className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-              </button>
-            </div>
-          </div>
         </div>
 
       </div>
