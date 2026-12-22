@@ -12,7 +12,8 @@ import {
   Phone, Mail, MoreVertical, FileSpreadsheet,
   FileText, Send, MessageCircle, Printer, RefreshCw,
   Eye, Edit3, Filter, X, ChevronDown, CheckCircle2,
-  XCircle, Loader2, LayoutList, Plus, ArrowLeft, ChevronRight, Layers, ArrowUpDown, Calendar
+  XCircle, Loader2, LayoutList, Plus, ArrowLeft, ChevronRight, Layers, ArrowUpDown, Calendar,
+  MapPin,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { rtlLanguages, type SupportedLanguage } from "@/lib/i18n/languages";
@@ -68,6 +69,14 @@ type AccountRow = {
   debitTotal?: number;
   creditTotal?: number;
   currentBalance?: number;
+  bankName?: string;
+  serialLevels?: Array<{ level: number; key: "account" | "branch" | "country" | "super_admin"; value: string }>;
+  addressCountry?: string | null;
+  addressState?: string | null;
+  addressCity?: string | null;
+  fullAddress?: string | null;
+  firstEntryDate?: string | null;
+  lastEntryDate?: string | null;
 };
 
 type ReportMeta = {
@@ -962,7 +971,9 @@ export function AccountSetupReport({
               />
             </AsrCard>
 
-            {isSA ? (
+            {!sessionInfo ? (
+              <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" aria-hidden />
+            ) : isSA ? (
               <AsrCard bar="from-amber-500 to-orange-600" icon={<Layers className="h-4 w-4 text-amber-600" />} title={t(lang, "asr.all_countries_report", "All Countries Account Report")} sub={t(lang, "asr.super_admin_only", "Super Admin Only")}>
                 <AsrRow label={t(lang, "asr.countries", "Countries")} value={uniqueCountries.length} />
                 <AsrRow label={t(lang, "common.branch", "Branches")} value={uniqueBranches.length} />
@@ -1111,16 +1122,13 @@ export function AccountSetupReport({
                     onChange={toggleSelectAll}
                   />
                 </Th>
-                <Th className="p-3">{t(lang, "asr.col_account_code", "Account Code")} <ArrowUpDown className="inline h-3 w-3 text-slate-400 ml-0.5" /></Th>
-                <Th className="p-3">{t(lang, "asr.col_account_name", "Account Name")} <ArrowUpDown className="inline h-3 w-3 text-slate-400 ml-0.5" /></Th>
-                <Th className="p-3">{t(lang, "asr.col_account_type", "Account Type")} <ArrowUpDown className="inline h-3 w-3 text-slate-400 ml-0.5" /></Th>
-                <Th className="p-3">{t(lang, "asr.country", "Country")} <ArrowUpDown className="inline h-3 w-3 text-slate-400 ml-0.5" /></Th>
-                <Th className="p-3">{t(lang, "asr.branch", "Branch")} <ArrowUpDown className="inline h-3 w-3 text-slate-400 ml-0.5" /></Th>
-                <Th className="p-3">{t(lang, "asr.currency", "Currency")} <ArrowUpDown className="inline h-3 w-3 text-slate-400 ml-0.5" /></Th>
-                <Th className="p-3 text-right">{t(lang, "asr.col_opening_debit", "Opening Debit")} <ArrowUpDown className="inline h-3 w-3 text-slate-400 ml-0.5" /></Th>
-                <Th className="p-3 text-right">{t(lang, "asr.col_opening_credit", "Opening Credit")} <ArrowUpDown className="inline h-3 w-3 text-slate-400 ml-0.5" /></Th>
-                <Th className="p-3 text-right">{t(lang, "asr.col_current_balance", "Current Balance")} <ArrowUpDown className="inline h-3 w-3 text-slate-400 ml-0.5" /></Th>
-                <Th className="p-3">{t(lang, "asr.col_parent_account", "Parent Account")} <ArrowUpDown className="inline h-3 w-3 text-slate-400 ml-0.5" /></Th>
+                <Th className="p-3">{t(lang, "asr.col_account_code", "Account Code")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{t(lang, "asr2.col_manual_no", "Manual No.")}</span></Th>
+                <Th className="p-3">{t(lang, "asr.col_account_name", "Account Name")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{t(lang, "asr2.col_location", "Location")}</span></Th>
+                <Th className="p-3">{t(lang, "asr.col_account_type", "Account Type")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{t(lang, "asr2.col_category", "Category")}</span></Th>
+                <Th className="p-3">{t(lang, "asr.branch", "Branch")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{t(lang, "asr2.col_code", "Code")}</span></Th>
+                <Th className="p-3 text-end">{t(lang, "asr.col_current_balance", "Current Balance")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{t(lang, "asr.currency", "Currency")}</span></Th>
+                <Th className="p-3">{t(lang, "asr2.col_start_date", "Start date")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{t(lang, "asr2.col_last_entry", "Last entry")}</span></Th>
+                <Th className="p-3">{t(lang, "asr2.col_company", "Company")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{t(lang, "asr2.col_bank", "Bank")}</span></Th>
                 <Th className="p-3 text-center">{t(lang, "asr.status", "Status")} <ArrowUpDown className="inline h-3 w-3 text-slate-400 ml-0.5" /></Th>
                 <Th className="p-3 text-center whitespace-nowrap min-w-[90px]">{t(lang, "asr.actions", "Actions")}</Th>
               </tr>
@@ -1128,14 +1136,14 @@ export function AccountSetupReport({
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
-                  <td colSpan={13} className="p-8 text-center text-slate-400">
+                  <td colSpan={10} className="p-8 text-center text-slate-400">
                     <Loader2 className="inline h-5 w-5 animate-spin mr-2 text-blue-600" />
                     {t(lang, "asr.loading", "Loading accounts register...")}
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={13} className="p-8 text-center text-slate-400 font-medium">
+                  <td colSpan={10} className="p-8 text-center text-slate-400 font-medium">
                     {t(lang, "asr.no_accounts", "No accounts found matching the criteria.")}
                   </td>
                 </tr>
@@ -1153,40 +1161,61 @@ export function AccountSetupReport({
                           onChange={() => toggleSelectRow(row.accountId)}
                         />
                       </td>
-                      <td className="p-3">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (onEditAccount) onEditAccount(row.accountId);
-                            else router.push(`/dashboard/accounts/setup?accountId=${row.accountId}&mode=edit`);
+                      {/* Account No. (click: all account numbers this role may see) / manual number */}
+                      <td className="p-3 align-top">
+                        <AccountNumbersPopover
+                          code={row.accountCode}
+                          levels={row.serialLevels}
+                          labels={{
+                            account: t(lang, "asr2.lvl_account", "Account No."),
+                            branch: t(lang, "asr2.lvl_branch", "Branch No."),
+                            country: t(lang, "asr2.lvl_country", "Country No."),
+                            super_admin: t(lang, "asr2.lvl_global", "Global No."),
                           }}
-                          className="font-mono font-bold text-blue-600 hover:underline"
-                        >
-                          {row.accountCode}
-                        </button>
+                        />
+                        <span className="block font-mono text-[11px] text-slate-500" dir="ltr">{row.manualReferenceNumber || "—"}</span>
                       </td>
-                      <td className="p-3">
-                        <SavedText value={row.accountName} lang={lang} kind="name" className="font-bold text-slate-900 dark:text-white" />
+                      {/* Account Name / its own location (hover: full address) */}
+                      <td className="p-3 align-top">
+                        <SavedText value={row.accountName} lang={lang} kind="name" className="block font-bold text-slate-900 dark:text-white" />
+                        {(() => {
+                          const parts = [row.addressCity, row.addressState, row.addressCountry].filter((x) => x && x !== "-");
+                          const loc = parts.join(" · ");
+                          return (
+                            <span className="block text-[11px] text-slate-500" title={[row.fullAddress, loc].filter(Boolean).join(" — ")}>
+                              {loc ? <><MapPin className="me-0.5 inline h-3 w-3" />{loc}</> : "—"}
+                            </span>
+                          );
+                        })()}
                       </td>
-                      <td className="p-3">
-                        <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 border border-blue-200 dark:border-blue-800 whitespace-nowrap">
+                      {/* Account Type / category */}
+                      <td className="p-3 align-top">
+                        <span className="inline-block whitespace-nowrap rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300">
                           {tv(row.subType || row.accountCategory)}
                         </span>
+                        <span className="block text-[11px] text-slate-500">{tv(row.accountCategory)}</span>
                       </td>
-                      <td className="p-3 text-slate-700 dark:text-slate-300 font-medium">{translateCountry(row.countryName, lang)}</td>
-                      <td className="p-3 text-slate-700 dark:text-slate-300 font-medium"><SavedText value={row.branchName} lang={lang} kind="name" /></td>
-                      <td className="p-3 font-mono font-bold text-slate-700 dark:text-slate-300"><CurrencyName code={row.currency} /></td>
-                      <td className="p-3 text-right font-mono font-semibold text-slate-700 dark:text-slate-300">
-                        {fmtNum(row.openingBalance || 0)}
+                      {/* Branch only (hover: country + branch level) / code */}
+                      <td className="p-3 align-top" title={`${translateCountry(row.countryName, lang)} · ${tv(row.branchType)}`}>
+                        <SavedText value={row.branchName} lang={lang} kind="name" className="block font-semibold text-slate-800 dark:text-slate-200" />
+                        <span className="block font-mono text-[11px] text-slate-500" dir="ltr">{row.branchCode || "—"}</span>
                       </td>
-                      <td className="p-3 text-right font-mono font-semibold text-slate-700 dark:text-slate-300">
-                        {fmtNum(row.creditTotal || 0)}
+                      {/* Balance / currency */}
+                      <td className="p-3 text-end align-top">
+                        <b className={cn("block font-mono", (row.currentBalance || 0) < 0 ? "text-rose-600" : "text-emerald-600")} dir="ltr">
+                          {fmtNum(Math.abs(row.currentBalance || 0))} {(row.currentBalance || 0) < 0 ? "CR" : (row.currentBalance || 0) > 0 ? "DR" : ""}
+                        </b>
+                        <span className="block font-mono text-[11px] font-bold text-slate-500"><CurrencyName code={row.currency} /></span>
                       </td>
-                      <td className="p-3 text-right font-mono font-bold text-emerald-600">
-                        {fmtNum(row.currentBalance || 0)}
+                      {/* Start date / last entry date */}
+                      <td className="p-3 align-top text-[11px]" dir="ltr">
+                        <b className="block text-slate-700 dark:text-slate-200">{fmt(row.firstEntryDate || row.createdAt)}</b>
+                        <span className="block text-slate-500">{row.lastEntryDate ? fmt(row.lastEntryDate) : "—"}</span>
                       </td>
-                      <td className="p-3 font-mono text-slate-500">
-                        {row.companyName && row.companyName !== "-" ? row.companyName : "-"}
+                      {/* Company / bank (one each) */}
+                      <td className="p-3 align-top text-[11px]">
+                        <b className="block text-slate-700 dark:text-slate-200">{row.companyName && row.companyName !== "-" ? row.companyName : "—"}</b>
+                        <span className="block text-slate-500">{row.bankName && row.bankName !== "-" ? row.bankName : "—"}</span>
                       </td>
                       <td className="p-3 text-center">
                         <span
@@ -1244,6 +1273,28 @@ export function AccountSetupReport({
 
 /* Styles */
 /** Flat summary card: one level, label/value rows with thin dividers (no inner boxes). */
+function AccountNumbersPopover({ code, levels, labels }: { code: string; levels?: Array<{ level: number; key: "account" | "branch" | "country" | "super_admin"; value: string }>; labels: Record<"account" | "branch" | "country" | "super_admin", string> }) {
+  const [open, setOpen] = useState(false);
+  const list = (levels && levels.length ? levels : [{ level: 1, key: "account" as const, value: code }]).slice().sort((a, b) => b.level - a.level);
+  return (
+    <span className="relative inline-block">
+      <button type="button" onClick={() => setOpen((v) => !v)} onBlur={() => setTimeout(() => setOpen(false), 150)} className="font-mono font-bold text-blue-600 hover:underline" dir="ltr">
+        {code}
+      </button>
+      {open && (
+        <span className="absolute start-0 top-full z-30 mt-1 block w-60 rounded-xl border border-slate-200 bg-white p-2 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+          {list.map((l) => (
+            <span key={l.key} className="flex items-center justify-between gap-2 border-b border-slate-100 py-1 text-[11px] last:border-0 dark:border-slate-800">
+              <span className="text-slate-500">{labels[l.key]}</span>
+              <b className="font-mono text-slate-900 dark:text-slate-100" dir="ltr">{l.value || "—"}</b>
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function AsrCard({ bar, icon, title, sub, children }: { bar: string; icon: ReactNode; title: ReactNode; sub?: ReactNode; children: ReactNode }) {
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">

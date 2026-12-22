@@ -219,7 +219,7 @@ function ContactIconPopup({ row }: { row: AccountGeneralReportRow }) {
   const email = row.email || row.contacts?.find(c => c.type?.toLowerCase().includes("email"))?.value || "";
 
   return (
-    <div className="relative inline-flex items-center justify-center gap-1" dir="ltr" onClick={(e) => e.stopPropagation()}>
+    <div className="group/contacts relative inline-flex items-center justify-center gap-1" dir="ltr" onClick={(e) => e.stopPropagation()}>
       {mobile && mobile !== "-" ? (
         <a
           href={`tel:${mobile.replace(/[^0-9+]/g, "")}`}
@@ -232,9 +232,7 @@ function ContactIconPopup({ row }: { row: AccountGeneralReportRow }) {
 
       {whatsapp && whatsapp !== "-" ? (
         <a
-          href={`https://wa.me/${whatsapp.replace(/[^0-9]/g, "")}`}
-          target="_blank"
-          rel="noreferrer"
+          href={`/dashboard/messages/whatsapp?phone=${encodeURIComponent(whatsapp.replace(/[^0-9+]/g, ""))}`}
           title={`WhatsApp: ${whatsapp}`}
           className="h-6 w-6 rounded-md border border-emerald-200 bg-emerald-50/80 text-emerald-600 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-400 flex items-center justify-center hover:scale-105 hover:bg-emerald-100 transition shadow-2xs cursor-pointer"
         >
@@ -244,7 +242,7 @@ function ContactIconPopup({ row }: { row: AccountGeneralReportRow }) {
 
       {email && email !== "-" ? (
         <a
-          href={`mailto:${email}`}
+          href={`/dashboard/messages/email?compose=1&to=${encodeURIComponent(email)}`}
           title={`Email: ${email}`}
           className="h-6 w-6 rounded-md border border-amber-200 bg-amber-50/80 text-amber-600 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-400 flex items-center justify-center hover:scale-105 hover:bg-amber-100 transition shadow-2xs cursor-pointer"
         >
@@ -255,6 +253,30 @@ function ContactIconPopup({ row }: { row: AccountGeneralReportRow }) {
       {!mobile && !whatsapp && !email && (
         <span className="text-slate-400 text-[11px]">—</span>
       )}
+
+      {/* Hover: every contact of the account in full (display only) */}
+      {(() => {
+        const all: Array<{ type: string; value: string }> = [];
+        const push = (type: string, value?: string | null) => {
+          const v = String(value ?? "").trim();
+          if (v && v !== "-" && !all.some((x) => x.value === v && x.type === type)) all.push({ type, value: v });
+        };
+        push("Mobile", mobile);
+        push("WhatsApp", whatsapp);
+        push("Email", email);
+        (row.contacts ?? []).forEach((c) => push(String(c.type || "Contact"), c.value));
+        if (all.length === 0) return null;
+        return (
+          <div className="pointer-events-none absolute end-0 top-full z-40 mt-1 hidden w-64 rounded-xl border border-slate-200 bg-white p-2 text-start shadow-xl group-hover/contacts:block dark:border-slate-700 dark:bg-slate-900">
+            {all.map((c, i) => (
+              <div key={i} className="flex items-start justify-between gap-2 border-b border-slate-100 py-1 text-[11px] last:border-0 dark:border-slate-800">
+                <span className="shrink-0 text-slate-500">{c.type}</span>
+                <b className="break-all text-end font-mono text-slate-800 dark:text-slate-100">{c.value}</b>
+              </div>
+            ))}
+          </div>
+        );
+      })()}
     </div>
   );
 }
@@ -1347,7 +1369,6 @@ export function AccountGeneralReportView({
         tr("Branch Code"),
         tr("Created By"),
         tr("Company"),
-        tr("Linked Companies"),
         tr("Bank"),
         tr("Warehouse"),
         tr("Currency"),
@@ -1369,7 +1390,6 @@ export function AccountGeneralReportView({
         row.branchName ?? "",
         row.branchCode,
         row.creatorName || row.createdBy || "",
-        hasCompany ? yesLabel : noLabel,
         hasCompany ? row.companyName : "",
         row.bankName && row.bankName !== "-" ? row.bankName : "",
         hasWarehouse ? yesLabel : noLabel,
@@ -1941,7 +1961,7 @@ export function AccountGeneralReportView({
                     {[
                       { label: "MASTER REFERENCE & ACCOUNT OVERVIEW", span: 4, cls: "bg-slate-50 text-slate-700 dark:bg-slate-900 dark:text-slate-200 border-t-2 border-t-slate-700 border-r border-slate-200 dark:border-slate-800" },
                       { label: "BRANCH & LOCATION", span: 1, cls: "bg-indigo-50 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200 border-t-2 border-t-indigo-600 border-r border-slate-200 dark:border-slate-800" },
-                      { label: "COMPANY & MASTER LINKS", span: 4, cls: "bg-purple-50 text-purple-800 dark:bg-purple-950/60 dark:text-purple-200 border-t-2 border-t-purple-600 border-r border-slate-200 dark:border-slate-800" },
+                      { label: "COMPANY & MASTER LINKS", span: 3, cls: "bg-purple-50 text-purple-800 dark:bg-purple-950/60 dark:text-purple-200 border-t-2 border-t-purple-600 border-r border-slate-200 dark:border-slate-800" },
                       { label: "CONTACT DETAILS", span: 1, cls: "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200 border-t-2 border-t-emerald-600 border-r border-slate-200 dark:border-slate-800" },
                       { label: "CURRENCY & STATUS", span: 2, cls: "bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200 border-t-2 border-t-amber-500 border-r border-slate-200 dark:border-slate-800" },
                       { label: "ACTIONS", span: 1, cls: "bg-slate-50 text-slate-700 dark:bg-slate-900 dark:text-slate-200 border-t-2 border-t-slate-700 sticky end-0 z-20" },
@@ -1962,8 +1982,7 @@ export function AccountGeneralReportView({
                       { label: "CATEGORY", align: "text-center", width: "min-w-[120px]" },
                       { label: "SUB TYPE", align: "text-center", width: "min-w-[130px]" },
                       { label: "BRANCH & CREATED BY", align: "text-left", width: "min-w-[190px]" },
-                      { label: "COMPANY", align: "text-center", width: "min-w-[90px]" },
-                      { label: "LINKED COMPANIES", align: "text-left", width: "min-w-[160px]" },
+                      { label: "COMPANY", align: "text-center", width: "min-w-[160px]" },
                       { label: "BANK", align: "text-left", width: "min-w-[140px]" },
                       { label: "WAREHOUSE", align: "text-center", width: "min-w-[100px]" },
                       { label: "CONTACTS", align: "text-center", width: "min-w-[95px]" },
@@ -1976,7 +1995,7 @@ export function AccountGeneralReportView({
                         className={cn(
                           "px-3 py-2.5 border-r border-slate-200 dark:border-slate-800 last:border-r-0 whitespace-nowrap align-middle",
                           i === 0 && "sticky start-0 z-20 bg-slate-100 dark:bg-slate-900",
-                          i === 12 && "sticky end-0 z-20 bg-slate-100 dark:bg-slate-900",
+                          i === 11 && "sticky end-0 z-20 bg-slate-100 dark:bg-slate-900",
                           col.align,
                           col.width
                         )}
@@ -1989,7 +2008,7 @@ export function AccountGeneralReportView({
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-850">
                   {loading ? (
                     <tr>
-                      <td colSpan={13} className="px-5 py-12 text-center text-sm text-slate-500 font-medium">
+                      <td colSpan={12} className="px-5 py-12 text-center text-sm text-slate-500 font-medium">
                         <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-blue-500" />
                         {t(lang, "acct.agrv_loading_accounts_registry", "Loading accounts registry...")}
                       </td>
@@ -2193,8 +2212,8 @@ export function AccountGeneralReportView({
                             >
                               {row.companyName && row.companyName !== "-" ? (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800 text-[11px] font-black uppercase whitespace-nowrap hover:scale-105 transition-transform">
-                                  <Building2 className="h-2.5 w-2.5 text-emerald-600" />
-                                  1
+                                  <Building2 className="h-2.5 w-2.5 shrink-0 text-emerald-600" />
+                                  <span className="normal-case">{localizeName(row.companyName, lang)}</span>
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 text-[11px] font-black uppercase whitespace-nowrap">
@@ -2235,13 +2254,6 @@ export function AccountGeneralReportView({
                                 </div>
                               )}
                             </div>
-                          </td>
-
-                          {/* 8. Linked Companies (Strictly genuine company name or '—', never Super Admin) */}
-                          <td className="px-3 py-2.5 border-r border-slate-200/60 dark:border-slate-800/60 text-left align-middle">
-                            <span className="font-semibold text-slate-800 dark:text-slate-200 text-[11px] block truncate max-w-[160px]">
-                              {row.companyName && row.companyName !== "-" ? localizeName(row.companyName, lang) : "—"}
-                            </span>
                           </td>
 
                           {/* 9. Bank (clickable -> existing Bank Registry) */}
@@ -2319,7 +2331,7 @@ export function AccountGeneralReportView({
                     })
                   ) : (
                     <tr>
-                      <td colSpan={13} className="px-5 py-12 text-center text-sm text-slate-500">
+                      <td colSpan={12} className="px-5 py-12 text-center text-sm text-slate-500">
                         {tr("NO ACCOUNTS MATCH THE SELECTED FILTERS")}
                       </td>
                     </tr>
@@ -2327,7 +2339,7 @@ export function AccountGeneralReportView({
                 </tbody>
                 <tfoot className="sticky bottom-0 z-10 bg-slate-100/95 dark:bg-slate-900/95 border-t-2 border-slate-300 dark:border-slate-700 backdrop-blur-xs font-bold text-[11px] text-slate-800 dark:text-slate-200 shadow-md">
                   <tr>
-                    <td colSpan={13} className="px-4 py-2.5 text-left uppercase tracking-wider font-extrabold text-slate-700 dark:text-slate-300">
+                    <td colSpan={12} className="px-4 py-2.5 text-left uppercase tracking-wider font-extrabold text-slate-700 dark:text-slate-300">
                       <div className="flex items-center gap-3">
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-blue-600 text-white text-[11px] font-black whitespace-nowrap">
                           {sortedRows.length} {sortedRows.length === 1 ? tr("ACCOUNT") : tr("TOTAL ACCOUNTS")}
