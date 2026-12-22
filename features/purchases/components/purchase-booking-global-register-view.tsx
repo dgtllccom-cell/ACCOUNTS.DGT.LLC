@@ -47,7 +47,7 @@ import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
 import { cn } from "@/lib/utils";
 import {
   RegisterBreakdownCard, RegisterCards, RegisterChip, RegisterHero, RegisterListBar, RegisterStatusCard, RegisterSummaryCard,
-  registerBreakdown, registerLevelOf, registerMoney, registerStatus, registerViewLevel, soleOf, regGhostBtn, regNewBtn, useRegisterScope, usdTotals, useUsdRates,
+  registerBreakdown, registerLevelOf, registerMoney, registerStatus, registerViewLevel, soleOf, regGhostBtn, regNewBtn, useRegisterScope, usdSummary, useUsdRates,
   type RegLine,
 } from "@/components/registers/register-chrome";
 import { billFxOperator, toBaseAmount } from "@/lib/purchases/fx-operator";
@@ -560,8 +560,7 @@ export function PurchaseBookingGlobalRegisterView({
   const summaryLines = useMemo(() => {
     const lines = registerMoney(regLines);
     if (viewLevel !== "super") return { lines, missing: [] as string[] };
-    const usd = usdTotals(lines, regUsdRates);
-    return { lines: usd.line ? [usd.line] : [], missing: usd.missing };
+    return usdSummary(lines, regUsdRates);
   }, [regLines, viewLevel, regUsdRates]);
   const billStatus = useMemo(() => registerStatus(regLines), [regLines]);
   const breakdownRows = useMemo(() => registerBreakdown(regLines, viewLevel), [regLines, viewLevel]);

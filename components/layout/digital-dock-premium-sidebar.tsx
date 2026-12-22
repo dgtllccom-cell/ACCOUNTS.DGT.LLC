@@ -181,6 +181,8 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
         children: [
           { label: nt("User Registration"), href: "/dashboard/new-entry/users/registration", icon: Users },
           { label: nt("All Users Directory"), href: "/dashboard/new-entry/users/all", icon: Users },
+          { label: nt("User Journal Report"), href: "/dashboard/new-entry/users/journal-report", icon: FileBarChart },
+          { label: nt("Live Users"), href: "/dashboard/users/live", icon: Users, roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin"] },
           { label: nt("User Credentials PDF"), href: "/dashboard/new-entry/users/credentials-pdf", icon: FileText, roles: ["super_admin"] },
           { label: nt("Permission Control Center"), href: "/dashboard/permissions/control-center", icon: ShieldCheck, roles: ["super_admin"] },
         ],
@@ -193,6 +195,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
           { label: nt("New Account Setup"), href: "/dashboard/accounts/setup", icon: BookOpen },
           { label: nt("New Ledger Account"), href: "/dashboard/ledger/new", icon: BookOpenText },
           { label: nt("Accounts General Report"), href: "/dashboard/new-entry/accounts/general-report", icon: FileBarChart },
+          { label: nt("Account Master Registry & Search"), href: "/dashboard/accounts", icon: BookOpenText },
         ],
       },
       { label: nt("New Entry Hub"), href: "/dashboard/new-entry", icon: ListPlus },

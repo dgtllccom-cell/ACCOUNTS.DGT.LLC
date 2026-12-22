@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoCard } from "@/components/ui/demo-card";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { LocationHierarchySelect } from "@/features/locations/components/location-hierarchy-select";
 import { LiveReportCardMenu } from "@/features/clearing-agent/components/live-report-card-menu";
@@ -3894,231 +3895,79 @@ export function CustomerOrderManagementView() {
             </div>
           )}
 
-          {/* 4 Report Cards — Reference 01 Style */}
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-            {/* Card 1: Order Summary */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 shadow-sm flex flex-col justify-between">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs">
-                    <ShoppingCart className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-black text-slate-900 dark:text-white leading-tight">
-                      {tt("card_order_summary", "Order Summary")}
-                    </h3>
-                    <p className="text-[11px] text-slate-400">
-                      {tt("all_countries_and_branches", "All countries and branches")}
-                    </p>
-                  </div>
-                </div>
-                {/* Mini Bar Chart Graphic */}
-                <div className="flex items-end gap-1 h-6">
-                  <div className="w-1.5 h-3 bg-amber-300 rounded-xs" />
-                  <div className="w-1.5 h-5 bg-amber-400 rounded-xs" />
-                  <div className="w-1.5 h-6 bg-amber-500 rounded-xs" />
-                </div>
+          {/* 3 flat cards (owner-approved design) — same counts as before */}
+          {(() => {
+            const total = scopedOrders.length;
+            const active = orderCounts.confirmed + orderCounts.inTransit;
+            const pct = (n: number) => (total > 0 ? `${Math.round((n / total) * 100)}%` : "0%");
+            const cell = (dot: string, label: string, value: number, sub?: string, onClick?: () => void, on?: boolean) => (
+              <div
+                role={onClick ? "button" : undefined}
+                onClick={onClick}
+                className={`min-w-0 p-2.5 ${onClick ? "cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50" : ""} ${on ? "bg-blue-50/70 dark:bg-blue-950/30" : ""}`}
+              >
+                <span className="flex items-center gap-1.5 text-[10.5px] font-black uppercase text-slate-500"><span className={`h-1.5 w-1.5 flex-none rounded-full ${dot}`} />{label}</span>
+                <b className="block font-mono text-xl font-black text-slate-900 dark:text-slate-100" dir="ltr">{value}</b>
+                {sub && <small className="block text-[10.5px] text-slate-500">{sub}</small>}
               </div>
+            );
+            return (
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3" data-testid="co-3-cards">
+                <DemoCard tone="blue" icon={<ShoppingCart className="h-4 w-4" />} title={tt("card_order_summary", "Order Summary")} sub={tt("all_countries_and_branches", "All countries and branches")}>
+                  <div className="flex items-end justify-between gap-2">
+                    <span className="font-mono text-2xl font-black text-slate-900 dark:text-slate-100" dir="ltr">{total}</span>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{tt("all_orders_in_system", "All orders in system")}</span>
+                  </div>
+                  <div className="my-2 flex h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                    <span className="h-full bg-amber-500" style={{ width: total ? `${(orderCounts.draft / total) * 100}%` : "0%" }} />
+                    <span className="h-full bg-blue-600" style={{ width: total ? `${(active / total) * 100}%` : "0%" }} />
+                    <span className="h-full bg-emerald-500" style={{ width: total ? `${(orderCounts.cleared / total) * 100}%` : "0%" }} />
+                  </div>
+                  <div className="grid grid-cols-2 divide-x divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800 rtl:divide-x-reverse">
+                    {cell("bg-blue-600", tt("currently_active", "Currently active"), active)}
+                    {cell("bg-emerald-500", tt("delivered_and_invoiced", "Delivered & invoiced"), orderCounts.cleared)}
+                  </div>
+                </DemoCard>
 
-              <div className="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
-                <div>
-                  <div className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-                    {scopedOrders.length}
+                <DemoCard tone="orange" icon={<Boxes className="h-4 w-4" />} title={tt("co2_status_transport", "Order Status & Transport")} sub={tt("co2_click_filter", "Click to filter the registry")}>
+                  <div className="grid grid-cols-3 divide-x divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800 rtl:divide-x-reverse">
+                    {cell("bg-amber-500", tt("pending_approval", "Pending Approval"), orderCounts.draft, pct(orderCounts.draft), () => setStatusFilter(statusFilter === "draft" ? "all" : "draft"), statusFilter === "draft")}
+                    {cell("bg-blue-600", tt("in_transit", "In Transit"), orderCounts.inTransit, pct(orderCounts.inTransit), () => setStatusFilter(statusFilter === "in_transit" ? "all" : "in_transit"), statusFilter === "in_transit")}
+                    {cell("bg-emerald-500", tt("completed", "Completed"), orderCounts.cleared, pct(orderCounts.cleared), () => setStatusFilter(statusFilter === "completed" ? "all" : "completed"), statusFilter === "completed")}
                   </div>
-                  <div className="text-[11px] text-slate-400 font-medium leading-tight mt-0.5">
-                    {tt("all_orders_in_system", "All orders in system")}
+                  <p className="pt-2 text-[10.5px] font-black uppercase text-slate-500">{tt("card_transport_modes", "Transport Modes")}</p>
+                  <div className="grid grid-cols-4 divide-x divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800 rtl:divide-x-reverse">
+                    {cell("bg-slate-500", tt("tm_road", "Road"), transportModeCounts.road)}
+                    {cell("bg-slate-500", tt("tm_sea", "Sea"), transportModeCounts.sea)}
+                    {cell("bg-slate-500", tt("tm_air", "Air"), transportModeCounts.air)}
+                    {cell("bg-slate-500", tt("tm_train", "Train"), transportModeCounts.train)}
                   </div>
-                </div>
-                <div>
-                  <div className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-                    {orderCounts.confirmed + orderCounts.inTransit}
-                  </div>
-                  <div className="text-[11px] text-slate-400 font-medium leading-tight mt-0.5">
-                    {tt("currently_active", "Currently active")}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-                    {orderCounts.cleared}
-                  </div>
-                  <div className="text-[11px] text-slate-400 font-medium leading-tight mt-0.5">
-                    {tt("delivered_and_invoiced", "Delivered & invoiced")}
-                  </div>
-                </div>
+                </DemoCard>
+
+                <DemoCard tone="violet" icon={<Globe2 className="h-4 w-4" />} title={tt("card_countries", "Countries")} sub={tt("co2_country_sub", "Orders per country — click to filter")}>
+                  <ul className="divide-y divide-slate-100 dark:divide-slate-800" role="list">
+                    {countryReportCounts.map((c) => {
+                      const match = countries.find((x) => (c.id === "pk" ? /pakistan/i : /emirates|uae/i).test(x.name || ""));
+                      const on = !!match && registryFilters.countryId === match.id;
+                      return (
+                        <li key={c.id}>
+                          <button
+                            type="button"
+                            onClick={() => match && setRegistryFilters((prev) => ({ ...prev, countryId: on ? "all" : match.id }))}
+                            className={`flex w-full items-center gap-2 py-2 text-start text-xs ${on ? "bg-violet-50 dark:bg-violet-950/40" : "hover:bg-slate-50 dark:hover:bg-slate-800/50"}`}
+                          >
+                            <span className="text-base leading-none">{c.flag}</span>
+                            <b className="min-w-0 flex-1 break-words text-slate-900 dark:text-slate-100">{c.name}</b>
+                            <span className="rounded-full bg-violet-50 px-2 text-[10.5px] font-bold text-violet-700 dark:bg-violet-950/40 dark:text-violet-300" dir="ltr">{c.count}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </DemoCard>
               </div>
-            </div>
-
-            {/* Card 2: Order Status */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 shadow-sm flex flex-col justify-between">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-                    <Boxes className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-black text-slate-900 dark:text-white leading-tight">
-                      {tt("card_order_status", "Order Status")}
-                    </h3>
-                    <p className="text-[11px] text-slate-400">
-                      {tt("all_countries_and_branches", "All countries and branches")}
-                    </p>
-                  </div>
-                </div>
-                {/* Mini Bar Chart Graphic */}
-                <div className="flex items-end gap-1 h-6">
-                  <div className="w-1.5 h-3 bg-blue-300 rounded-xs" />
-                  <div className="w-1.5 h-5 bg-blue-400 rounded-xs" />
-                  <div className="w-1.5 h-6 bg-blue-600 rounded-xs" />
-                </div>
-              </div>
-
-              <div className="space-y-1.5 mt-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-                <div className="flex items-center justify-between py-0.5">
-                  <div className="flex items-center gap-2">
-                    <Clock className="h-4 w-4 text-amber-500" />
-                    <span className="font-semibold text-slate-700 dark:text-slate-300">{tt("pending_approval", "Pending Approval")}</span>
-                  </div>
-                  <div className="flex items-center gap-1 font-bold">
-                    <span>{orderCounts.draft}</span>
-                    <span className="text-slate-400">&gt;</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between py-0.5">
-                  <div className="flex items-center gap-2">
-                    <Truck className="h-4 w-4 text-blue-500" />
-                    <span className="font-semibold text-slate-700 dark:text-slate-300">{tt("in_transit", "In Transit")}</span>
-                  </div>
-                  <div className="flex items-center gap-1 font-bold">
-                    <span>{orderCounts.inTransit}</span>
-                    <span className="text-slate-400">&gt;</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between py-0.5">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                    <span className="font-semibold text-slate-700 dark:text-slate-300">{tt("completed", "Completed")}</span>
-                  </div>
-                  <div className="flex items-center gap-1 font-bold">
-                    <span>{orderCounts.cleared}</span>
-                    <span className="text-slate-400">&gt;</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Card 3: Countries */}
-            <div className="bg-emerald-50/40 dark:bg-emerald-950/20 rounded-2xl border border-emerald-100/90 dark:border-emerald-900/40 p-4 shadow-sm flex flex-col justify-between">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-                    <Globe2 className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-black text-slate-900 dark:text-white leading-tight">
-                      {tt("card_countries", "Countries")} ({countryReportCounts.length})
-                    </h3>
-                    <p className="text-[11px] text-slate-400">
-                      {tt("all_branches_included", "All branches included")}
-                    </p>
-                  </div>
-                </div>
-                {/* Mini Bar Chart Graphic */}
-                <div className="flex items-end gap-1 h-6">
-                  <div className="w-1.5 h-3 bg-emerald-300 rounded-xs" />
-                  <div className="w-1.5 h-5 bg-emerald-400 rounded-xs" />
-                  <div className="w-1.5 h-6 bg-emerald-600 rounded-xs" />
-                </div>
-              </div>
-
-              <div className="space-y-2 mt-4 pt-3 border-t border-emerald-100 dark:border-emerald-900/40 text-xs">
-                {countryReportCounts.map((c) => (
-                  <div key={c.id} className="flex items-center justify-between py-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className="text-base">{c.flag}</span>
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">{c.name}</span>
-                    </div>
-                    <div className="flex items-center gap-1 font-bold">
-                      <span>{c.count}</span>
-                      <span className="text-slate-400">&gt;</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Card 4: Transport Modes */}
-            <div className="bg-purple-50/40 dark:bg-purple-950/20 rounded-2xl border border-purple-100/90 dark:border-purple-900/40 p-4 shadow-sm flex flex-col justify-between">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-                    <Truck className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-black text-slate-900 dark:text-white leading-tight">
-                      {tt("card_transport_modes", "Transport Modes")}
-                    </h3>
-                    <p className="text-[11px] text-slate-400">
-                      {tt("all_orders_and_branches", "All orders and branches")}
-                    </p>
-                  </div>
-                </div>
-                {/* Mini Bar Chart Graphic */}
-                <div className="flex items-end gap-1 h-6">
-                  <div className="w-1.5 h-3 bg-purple-300 rounded-xs" />
-                  <div className="w-1.5 h-5 bg-purple-400 rounded-xs" />
-                  <div className="w-1.5 h-6 bg-purple-600 rounded-xs" />
-                </div>
-              </div>
-
-              <div className="space-y-1 mt-3 pt-2 border-t border-purple-100 dark:border-purple-900/40 text-xs">
-                <div className="flex items-center justify-between py-0.5">
-                  <div className="flex items-center gap-2">
-                    <Truck className="h-3.5 w-3.5 text-blue-600" />
-                    <span className="font-semibold text-slate-700 dark:text-slate-300">{tt("tm_road", "Road")}</span>
-                  </div>
-                  <div className="flex items-center gap-1 font-bold">
-                    <span>{transportModeCounts.road}</span>
-                    <span className="text-slate-400">&gt;</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between py-0.5">
-                  <div className="flex items-center gap-2">
-                    <Ship className="h-3.5 w-3.5 text-blue-600" />
-                    <span className="font-semibold text-slate-700 dark:text-slate-300">{tt("tm_sea", "Sea")}</span>
-                  </div>
-                  <div className="flex items-center gap-1 font-bold">
-                    <span>{transportModeCounts.sea}</span>
-                    <span className="text-slate-400">&gt;</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between py-0.5">
-                  <div className="flex items-center gap-2">
-                    <Plane className="h-3.5 w-3.5 text-sky-600" />
-                    <span className="font-semibold text-slate-700 dark:text-slate-300">{tt("tm_air", "Air")}</span>
-                  </div>
-                  <div className="flex items-center gap-1 font-bold">
-                    <span>{transportModeCounts.air}</span>
-                    <span className="text-slate-400">&gt;</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between py-0.5">
-                  <div className="flex items-center gap-2">
-                    <Train className="h-3.5 w-3.5 text-indigo-600" />
-                    <span className="font-semibold text-slate-700 dark:text-slate-300">{tt("tm_train", "Train")}</span>
-                  </div>
-                  <div className="flex items-center gap-1 font-bold">
-                    <span>{transportModeCounts.train}</span>
-                    <span className="text-slate-400">&gt;</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+            );
+          })()}
 
           {/* Secondary Filter Row & Status Tabs — Reference 01 Style */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
