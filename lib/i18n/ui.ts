@@ -2,6 +2,67 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "ujr2.sub_viewing"
+  | "ujr2.user_id"
+  | "ujr2.role"
+  | "ujr2.branch"
+  | "ujr2.branch_code"
+  | "ujr2.last_login"
+  | "ujr2.current_session"
+  | "ujr2.sub_summary"
+  | "ujr2.generated_on"
+  | "ujr2.sub_role"
+  | "ujr2.live"
+  | "lu2.sub_viewer"
+  | "lu2.idle"
+  | "lu2.last_update"
+  | "lu2.sub_update"
+  | "lu2.generated_on"
+  | "lu2.business"
+  | "lu2.shipping"
+  | "lu2.clearing"
+  | "lu2.report_lang"
+  | "lu2.sub_report"
+  | "lu2.live"
+  | "lu2.rows"
+  | "lu2.offline"
+  | "lu2.scope"
+  | "lu2.global"
+  | "lu2.language"
+  | "pcc.scope"
+  | "uad.sub_branch"
+  | "uad.sub_summary"
+  | "uad.sub_access"
+  | "sdc.bills"
+  | "sdc.lots"
+  | "sdc.branches"
+  | "sdc.countries"
+  | "sdc.click_branch"
+  | "sdc.click_country"
+  | "sdc.gross"
+  | "sdc.gross_kg"
+  | "sdc.net_remaining"
+  | "sdc.p_net"
+  | "sdc.remaining"
+  | "sdc.remaining_qty"
+  | "sdc.s_net"
+  | "sdc.search_branch"
+  | "sdc.search_country"
+  | "sdc.sold_net"
+  | "sdc.still_in_stock"
+  | "reg.sub_local"
+  | "reg.status_sub"
+  | "reg.pending"
+  | "reg.partial"
+  | "reg.completed"
+  | "reg.breakdown_sub"
+  | "reg.search_rows"
+  | "psj.psj2_bills_title"
+  | "psj.jbs2_bills_title"
+  | "psj.jlps2_bills_title"
+  | "war.war2_charges_title"
+  | "war.war2_charges_sub"
+  | "war.war2_click_country"
   | "urw3.branch"
   | "urw3.country"
   | "urw3.created_for"
@@ -17411,6 +17472,67 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "ujr2.sub_viewing": "Who is viewing · branch",
+  "ujr2.user_id": "User ID",
+  "ujr2.role": "Role",
+  "ujr2.branch": "Branch",
+  "ujr2.branch_code": "Branch code",
+  "ujr2.last_login": "Last login",
+  "ujr2.current_session": "Current session",
+  "ujr2.sub_summary": "Totals from the journal below",
+  "ujr2.generated_on": "Generated on",
+  "ujr2.sub_role": "How many users hold each role",
+  "ujr2.live": "Live",
+  "lu2.sub_viewer": "User viewing this page",
+  "lu2.idle": "Idle / Away",
+  "lu2.last_update": "Last update",
+  "lu2.sub_update": "Latest change in user records",
+  "lu2.generated_on": "Generated on",
+  "lu2.business": "Business Desk",
+  "lu2.shipping": "Shipping Lines",
+  "lu2.clearing": "Clearing Agents",
+  "lu2.report_lang": "Report & language",
+  "lu2.sub_report": "What this page shows",
+  "lu2.live": "Live",
+  "lu2.rows": "Rows in table",
+  "lu2.offline": "Offline",
+  "lu2.scope": "Scope",
+  "lu2.global": "Global",
+  "lu2.language": "Language",
+  "pcc.scope": "Scope",
+  "uad.sub_branch": "Countries, branches and users",
+  "uad.sub_summary": "All countries and branches",
+  "uad.sub_access": "What users can access",
+  "sdc.bills": "Bills",
+  "sdc.lots": "Lots",
+  "sdc.branches": "Branches",
+  "sdc.countries": "Countries",
+  "sdc.click_branch": "Click a branch to open it",
+  "sdc.click_country": "Click a country to open it",
+  "sdc.gross": "Gross",
+  "sdc.gross_kg": "Gross Wt (Kg)",
+  "sdc.net_remaining": "Net remaining",
+  "sdc.p_net": "Purchase Net Wt (Kg)",
+  "sdc.remaining": "Remaining Stock",
+  "sdc.remaining_qty": "Remaining Qty",
+  "sdc.s_net": "Sales Net Wt (Kg)",
+  "sdc.search_branch": "Search branch…",
+  "sdc.search_country": "Search country…",
+  "sdc.sold_net": "Sold net",
+  "sdc.still_in_stock": "what is still in stock",
+  "reg.sub_local": "In the local currency",
+  "reg.status_sub": "Click to filter the list",
+  "reg.pending": "Pending",
+  "reg.partial": "Partial",
+  "reg.completed": "Completed",
+  "reg.breakdown_sub": "Bills · amount · balance — click to open",
+  "reg.search_rows": "Search…",
+  "psj.psj2_bills_title": "Purchase & Sales Bills",
+  "psj.jbs2_bills_title": "Purchase & Sales Booking",
+  "psj.jlps2_bills_title": "Local Purchase & Sales",
+  "war.war2_charges_title": "Warehouse Charges",
+  "war.war2_charges_sub": "Total charges, paid and remaining payment",
+  "war.war2_click_country": "Click a country to filter the table",
   "urw3.branch": "Branch",
   "urw3.country": "Country",
   "urw3.created_for": "User created for",
@@ -49197,6 +49319,67 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "ujr2.sub_viewing": "کون دیکھ رہا ہے · برانچ",
+  "ujr2.user_id": "یوزر آئی ڈی",
+  "ujr2.role": "کردار",
+  "ujr2.branch": "برانچ",
+  "ujr2.branch_code": "برانچ کوڈ",
+  "ujr2.last_login": "آخری لاگ اِن",
+  "ujr2.current_session": "موجودہ سیشن",
+  "ujr2.sub_summary": "نیچے والے جرنل کے کل",
+  "ujr2.generated_on": "بنانے کا وقت",
+  "ujr2.sub_role": "ہر کردار میں کتنے یوزر ہیں",
+  "ujr2.live": "لائیو",
+  "lu2.sub_viewer": "یہ صفحہ دیکھنے والا یوزر",
+  "lu2.idle": "غیر فعال / دور",
+  "lu2.last_update": "آخری اپڈیٹ",
+  "lu2.sub_update": "یوزر ریکارڈ میں تازہ تبدیلی",
+  "lu2.generated_on": "بنانے کا وقت",
+  "lu2.business": "بزنس ڈیسک",
+  "lu2.shipping": "شپنگ لائنز",
+  "lu2.clearing": "کلیئرنگ ایجنٹس",
+  "lu2.report_lang": "رپورٹ اور زبان",
+  "lu2.sub_report": "یہ صفحہ کیا دکھاتا ہے",
+  "lu2.live": "لائیو",
+  "lu2.rows": "ٹیبل میں قطاریں",
+  "lu2.offline": "آف لائن",
+  "lu2.scope": "دائرہ",
+  "lu2.global": "عالمی",
+  "lu2.language": "زبان",
+  "pcc.scope": "دائرہ",
+  "uad.sub_branch": "ممالک، برانچیں اور یوزر",
+  "uad.sub_summary": "تمام ممالک اور برانچیں",
+  "uad.sub_access": "یوزر کیا استعمال کر سکتے ہیں",
+  "sdc.bills": "بل",
+  "sdc.lots": "لاٹ",
+  "sdc.branches": "برانچیں",
+  "sdc.countries": "ممالک",
+  "sdc.click_branch": "کھولنے کے لیے برانچ پر کلک کریں",
+  "sdc.click_country": "کھولنے کے لیے ملک پر کلک کریں",
+  "sdc.gross": "مجموعی",
+  "sdc.gross_kg": "مجموعی وزن (کلو)",
+  "sdc.net_remaining": "خالص باقی",
+  "sdc.p_net": "خریداری خالص وزن (کلو)",
+  "sdc.remaining": "باقی اسٹاک",
+  "sdc.remaining_qty": "باقی مقدار",
+  "sdc.s_net": "فروخت خالص وزن (کلو)",
+  "sdc.search_branch": "برانچ تلاش کریں…",
+  "sdc.search_country": "ملک تلاش کریں…",
+  "sdc.sold_net": "فروخت شدہ خالص",
+  "sdc.still_in_stock": "جو ابھی اسٹاک میں ہے",
+  "reg.sub_local": "مقامی کرنسی میں",
+  "reg.status_sub": "لسٹ فلٹر کرنے کے لیے کلک کریں",
+  "reg.pending": "زیر التواء",
+  "reg.partial": "جزوی",
+  "reg.completed": "مکمل",
+  "reg.breakdown_sub": "بل · رقم · بیلنس — کھولنے کے لیے کلک کریں",
+  "reg.search_rows": "تلاش کریں…",
+  "psj.psj2_bills_title": "خریداری اور فروخت کے بل",
+  "psj.jbs2_bills_title": "خریداری اور فروخت بکنگ",
+  "psj.jlps2_bills_title": "مقامی خریداری اور فروخت",
+  "war.war2_charges_title": "گودام کے اخراجات",
+  "war.war2_charges_sub": "کل اخراجات، ادا شدہ اور باقی رقم",
+  "war.war2_click_country": "ٹیبل فلٹر کرنے کے لیے ملک پر کلک کریں",
   "urw3.branch": "برانچ",
   "urw3.country": "ملک",
   "urw3.created_for": "یوزر کس کے لیے",
@@ -80950,6 +81133,67 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "ujr2.sub_viewing": "من يعرض · الفرع",
+  "ujr2.user_id": "معرّف المستخدم",
+  "ujr2.role": "الدور",
+  "ujr2.branch": "الفرع",
+  "ujr2.branch_code": "رمز الفرع",
+  "ujr2.last_login": "آخر تسجيل دخول",
+  "ujr2.current_session": "الجلسة الحالية",
+  "ujr2.sub_summary": "المجاميع من الدفتر أدناه",
+  "ujr2.generated_on": "تاريخ الإنشاء",
+  "ujr2.sub_role": "عدد المستخدمين لكل دور",
+  "ujr2.live": "مباشر",
+  "lu2.sub_viewer": "المستخدم الذي يعرض هذه الصفحة",
+  "lu2.idle": "خامل / بعيد",
+  "lu2.last_update": "آخر تحديث",
+  "lu2.sub_update": "أحدث تغيير في سجلات المستخدمين",
+  "lu2.generated_on": "تاريخ الإنشاء",
+  "lu2.business": "مكتب الأعمال",
+  "lu2.shipping": "خطوط الشحن",
+  "lu2.clearing": "وكلاء التخليص",
+  "lu2.report_lang": "التقرير واللغة",
+  "lu2.sub_report": "ما تعرضه هذه الصفحة",
+  "lu2.live": "مباشر",
+  "lu2.rows": "صفوف الجدول",
+  "lu2.offline": "غير متصل",
+  "lu2.scope": "النطاق",
+  "lu2.global": "عالمي",
+  "lu2.language": "اللغة",
+  "pcc.scope": "النطاق",
+  "uad.sub_branch": "الدول والفروع والمستخدمون",
+  "uad.sub_summary": "جميع الدول والفروع",
+  "uad.sub_access": "ما يمكن للمستخدمين الوصول إليه",
+  "sdc.bills": "الفواتير",
+  "sdc.lots": "الدفعات",
+  "sdc.branches": "الفروع",
+  "sdc.countries": "الدول",
+  "sdc.click_branch": "انقر على فرع لفتحه",
+  "sdc.click_country": "انقر على دولة لفتحها",
+  "sdc.gross": "الإجمالي",
+  "sdc.gross_kg": "الوزن الإجمالي (كغ)",
+  "sdc.net_remaining": "الصافي المتبقي",
+  "sdc.p_net": "الوزن الصافي للشراء (كغ)",
+  "sdc.remaining": "المخزون المتبقي",
+  "sdc.remaining_qty": "الكمية المتبقية",
+  "sdc.s_net": "الوزن الصافي للبيع (كغ)",
+  "sdc.search_branch": "ابحث عن فرع…",
+  "sdc.search_country": "ابحث عن دولة…",
+  "sdc.sold_net": "المباع الصافي",
+  "sdc.still_in_stock": "ما زال في المخزون",
+  "reg.sub_local": "بالعملة المحلية",
+  "reg.status_sub": "انقر لتصفية القائمة",
+  "reg.pending": "قيد الانتظار",
+  "reg.partial": "جزئي",
+  "reg.completed": "مكتمل",
+  "reg.breakdown_sub": "الفواتير · المبلغ · الرصيد — انقر للفتح",
+  "reg.search_rows": "بحث…",
+  "psj.psj2_bills_title": "فواتير الشراء والبيع",
+  "psj.jbs2_bills_title": "حجز الشراء والبيع",
+  "psj.jlps2_bills_title": "الشراء والبيع المحلي",
+  "war.war2_charges_title": "رسوم المستودع",
+  "war.war2_charges_sub": "إجمالي الرسوم والمدفوع والمتبقي",
+  "war.war2_click_country": "انقر على دولة لتصفية الجدول",
   "urw3.branch": "الفرع",
   "urw3.country": "الدولة",
   "urw3.created_for": "المستخدم مُنشأ لـ",
@@ -112704,6 +112948,67 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "ujr2.sub_viewing": "چه کسی می‌بیند · شعبه",
+  "ujr2.user_id": "شناسه کاربر",
+  "ujr2.role": "نقش",
+  "ujr2.branch": "شعبه",
+  "ujr2.branch_code": "کد شعبه",
+  "ujr2.last_login": "آخرین ورود",
+  "ujr2.current_session": "جلسه فعلی",
+  "ujr2.sub_summary": "جمع‌ها از دفتر زیر",
+  "ujr2.generated_on": "زمان تهیه",
+  "ujr2.sub_role": "تعداد کاربران هر نقش",
+  "ujr2.live": "زنده",
+  "lu2.sub_viewer": "کاربری که این صفحه را می‌بیند",
+  "lu2.idle": "غیرفعال / دور",
+  "lu2.last_update": "آخرین به‌روزرسانی",
+  "lu2.sub_update": "آخرین تغییر در سوابق کاربران",
+  "lu2.generated_on": "زمان تهیه",
+  "lu2.business": "میز کسب‌وکار",
+  "lu2.shipping": "خطوط کشتیرانی",
+  "lu2.clearing": "عاملان ترخیص",
+  "lu2.report_lang": "گزارش و زبان",
+  "lu2.sub_report": "این صفحه چه نشان می‌دهد",
+  "lu2.live": "زنده",
+  "lu2.rows": "ردیف‌های جدول",
+  "lu2.offline": "آفلاین",
+  "lu2.scope": "دامنه",
+  "lu2.global": "جهانی",
+  "lu2.language": "زبان",
+  "pcc.scope": "دامنه",
+  "uad.sub_branch": "کشورها، شعبه‌ها و کاربران",
+  "uad.sub_summary": "همه کشورها و شعبه‌ها",
+  "uad.sub_access": "کاربران به چه دسترسی دارند",
+  "sdc.bills": "صورتحساب‌ها",
+  "sdc.lots": "لات‌ها",
+  "sdc.branches": "شعبه‌ها",
+  "sdc.countries": "کشورها",
+  "sdc.click_branch": "برای باز کردن روی شعبه کلیک کنید",
+  "sdc.click_country": "برای باز کردن روی کشور کلیک کنید",
+  "sdc.gross": "ناخالص",
+  "sdc.gross_kg": "وزن ناخالص (کیلو)",
+  "sdc.net_remaining": "خالص باقی‌مانده",
+  "sdc.p_net": "وزن خالص خرید (کیلو)",
+  "sdc.remaining": "موجودی باقی‌مانده",
+  "sdc.remaining_qty": "مقدار باقی‌مانده",
+  "sdc.s_net": "وزن خالص فروش (کیلو)",
+  "sdc.search_branch": "جستجوی شعبه…",
+  "sdc.search_country": "جستجوی کشور…",
+  "sdc.sold_net": "فروخته‌شده خالص",
+  "sdc.still_in_stock": "آنچه هنوز در انبار است",
+  "reg.sub_local": "به ارز محلی",
+  "reg.status_sub": "برای فیلتر فهرست کلیک کنید",
+  "reg.pending": "در انتظار",
+  "reg.partial": "جزئی",
+  "reg.completed": "تکمیل‌شده",
+  "reg.breakdown_sub": "صورتحساب · مبلغ · مانده — برای باز کردن کلیک کنید",
+  "reg.search_rows": "جستجو…",
+  "psj.psj2_bills_title": "صورتحساب‌های خرید و فروش",
+  "psj.jbs2_bills_title": "رزرو خرید و فروش",
+  "psj.jlps2_bills_title": "خرید و فروش محلی",
+  "war.war2_charges_title": "هزینه‌های انبار",
+  "war.war2_charges_sub": "کل هزینه‌ها، پرداخت‌شده و باقی‌مانده",
+  "war.war2_click_country": "برای فیلتر جدول روی کشور کلیک کنید",
   "urw3.branch": "شعبه",
   "urw3.country": "کشور",
   "urw3.created_for": "کاربر ساخته شده برای",
@@ -144457,6 +144762,67 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "ujr2.sub_viewing": "څوک ګوري · څانګه",
+  "ujr2.user_id": "د کارن پېژند",
+  "ujr2.role": "رول",
+  "ujr2.branch": "څانګه",
+  "ujr2.branch_code": "د څانګې کوډ",
+  "ujr2.last_login": "وروستی ننوتل",
+  "ujr2.current_session": "اوسنۍ ناسته",
+  "ujr2.sub_summary": "د لاندې ژورنال ټولګې",
+  "ujr2.generated_on": "د جوړېدو وخت",
+  "ujr2.sub_role": "په هر رول کې څو کارنان",
+  "ujr2.live": "ژوندی",
+  "lu2.sub_viewer": "هغه کارن چې دا پاڼه ګوري",
+  "lu2.idle": "بې‌کاره / لرې",
+  "lu2.last_update": "وروستی تازه",
+  "lu2.sub_update": "د کارن ریکارډونو وروستی بدلون",
+  "lu2.generated_on": "د جوړېدو وخت",
+  "lu2.business": "سوداګریز مېز",
+  "lu2.shipping": "د بار وړلو کرښې",
+  "lu2.clearing": "د کلیرنګ استازي",
+  "lu2.report_lang": "راپور او ژبه",
+  "lu2.sub_report": "دا پاڼه څه ښيي",
+  "lu2.live": "ژوندی",
+  "lu2.rows": "په جدول کې قطارونه",
+  "lu2.offline": "آفلاین",
+  "lu2.scope": "ساحه",
+  "lu2.global": "نړیوال",
+  "lu2.language": "ژبه",
+  "pcc.scope": "ساحه",
+  "uad.sub_branch": "هېوادونه، څانګې او کارنان",
+  "uad.sub_summary": "ټول هېوادونه او څانګې",
+  "uad.sub_access": "کارنان څه ته لاسرسی لري",
+  "sdc.bills": "بېلونه",
+  "sdc.lots": "لاټونه",
+  "sdc.branches": "څانګې",
+  "sdc.countries": "هېوادونه",
+  "sdc.click_branch": "د خلاصولو لپاره په څانګه کلیک وکړئ",
+  "sdc.click_country": "د خلاصولو لپاره په هېواد کلیک وکړئ",
+  "sdc.gross": "ناخالص",
+  "sdc.gross_kg": "ناخالص وزن (کیلو)",
+  "sdc.net_remaining": "خالص پاتې",
+  "sdc.p_net": "د پېر خالص وزن (کیلو)",
+  "sdc.remaining": "پاتې زېرمه",
+  "sdc.remaining_qty": "پاتې مقدار",
+  "sdc.s_net": "د پلور خالص وزن (کیلو)",
+  "sdc.search_branch": "څانګه ولټوئ…",
+  "sdc.search_country": "هېواد ولټوئ…",
+  "sdc.sold_net": "پلورل شوی خالص",
+  "sdc.still_in_stock": "څه چې لا په زېرمه کې دي",
+  "reg.sub_local": "په سیمه‌ییزه اسعارو",
+  "reg.status_sub": "د لیست د فلټر لپاره کلیک وکړئ",
+  "reg.pending": "پاتې",
+  "reg.partial": "برخه‌ییز",
+  "reg.completed": "بشپړ",
+  "reg.breakdown_sub": "بېلونه · مبلغ · بیلانس — د خلاصولو لپاره کلیک وکړئ",
+  "reg.search_rows": "لټون…",
+  "psj.psj2_bills_title": "د پېر او پلور بېلونه",
+  "psj.jbs2_bills_title": "د پېر او پلور بکینګ",
+  "psj.jlps2_bills_title": "سیمه‌ییز پېر او پلور",
+  "war.war2_charges_title": "د ګدام لګښتونه",
+  "war.war2_charges_sub": "ټول لګښتونه، ورکړل شوي او پاتې پیسې",
+  "war.war2_click_country": "د جدول د فلټر لپاره په هېواد کلیک وکړئ",
   "urw3.branch": "څانګه",
   "urw3.country": "هېواد",
   "urw3.created_for": "کارن د دې لپاره جوړ شو",

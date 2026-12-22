@@ -218,12 +218,15 @@ const cardCls = "min-w-0 overflow-hidden rounded-2xl border border-t-[3px] borde
 
 /* Owner-approved flat card design (Dec 2026): white card with a coloured top line, one level only —
    no boxes or tables inside a card, values separated by thin dividers, nothing cut off with "…". */
-function CardHead({ view, title, right }: { view: RegisterLevel; title: React.ReactNode; right?: React.ReactNode }) {
+function CardHead({ view, title, sub, right }: { view: RegisterLevel; title: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode }) {
   const th = REGISTER_THEME[view];
   return (
     <header className="flex items-center gap-2.5 px-4 pt-3 pb-1.5">
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg" style={{ background: th.soft }}><span className="h-2.5 w-2.5 rounded-full" style={{ background: th.accent }} /></span>
-      <h3 className="min-w-0 flex-1 break-words text-sm font-extrabold text-slate-900 dark:text-slate-100">{title}</h3>
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl" style={{ background: th.soft }}><span className="h-2.5 w-2.5 rounded-full" style={{ background: th.accent }} /></span>
+      <span className="min-w-0 flex-1">
+        <h3 className="break-words text-sm font-extrabold text-slate-900 dark:text-slate-100">{title}</h3>
+        {sub && <small className="block break-words text-[11px] text-slate-500 dark:text-slate-400">{sub}</small>}
+      </span>
       {right}
     </header>
   );
@@ -247,14 +250,16 @@ export function RegisterSummaryCard({ lang, view, title, amountLabel, lines, mis
   const th = REGISTER_THEME[view];
   return (
     <section data-testid={testId} className={cardCls} style={{ borderTopColor: th.accent }}>
-      <CardHead view={view} title={title} right={lines.length === 1 ? <CurTag view={view}>{lines[0].currency}</CurTag> : null} />
+      <CardHead view={view} title={title} sub={view === "super" ? tt("reg.usd_note", "In USD at the latest daily USD rate.") : tt("reg.sub_local", "In the local currency")} right={lines.length === 1 ? <CurTag view={view}>{lines[0].currency}</CurTag> : null} />
       <div className="divide-y divide-slate-100 px-4 pb-3 dark:divide-slate-800">
         {lines.length === 0 ? (
           <p className="py-4 text-center text-xs text-slate-400" data-testid={`${testId}-empty`}>—</p>
         ) : lines.map((l) => (
           <div key={l.currency} className="py-2">
-            <small className="block text-[10.5px] font-bold uppercase text-slate-500">{amountLabel}</small>
-            <b className="block break-words font-mono text-xl tabular-nums text-slate-900 dark:text-slate-100" data-testid={`${testId}-amount-${l.currency}`}>{l.currency} {fmt(l.amount)}</b>
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <b className="block break-words font-mono text-2xl tabular-nums text-slate-900 dark:text-slate-100" data-testid={`${testId}-amount-${l.currency}`}><small className="text-xs text-slate-500">{l.currency}</small>{" "}{fmt(l.amount)}</b>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{amountLabel}</span>
+            </div>
             <Bar pct={pctOf(l)} />
             <div className="mt-2 grid grid-cols-2 divide-x divide-slate-200 dark:divide-slate-800 rtl:divide-x-reverse">
               <div className="pe-3">
@@ -280,27 +285,35 @@ export function RegisterSummaryCard({ lang, view, title, amountLabel, lines, mis
   );
 }
 
-/** Card 2 — bills: total, fully paid, still with a balance. */
-export function RegisterStatusCard({ lang, view, total, paid, balance, testId = "reg-status" }: {
-  lang: string; view: RegisterLevel; total: number; paid: number; balance: number; testId?: string;
+/** Card 2 — bills: total, fully paid, still with a balance (+ pending / partial / completed when given). Click a cell to filter. */
+export function RegisterStatusCard({ lang, view, total, paid, balance, extra, onPick, testId = "reg-status" }: {
+  lang: string; view: RegisterLevel; total: number; paid: number; balance: number;
+  extra?: { pending: number; partial: number; completed: number }; onPick?: (key: "all" | "pending" | "partial" | "completed") => void; testId?: string;
 }) {
   const tt = useT(lang);
   const pct = (n: number) => (total > 0 ? `${Math.round((n / total) * 100)}%` : "0%");
-  const row = (dot: string, label: string, value: number, valueCls: string, id: string, p: string) => (
-    <div className="flex items-center gap-3 py-2" data-testid={`${testId}-${id}`}>
-      <span className={cn("h-2 w-2 shrink-0 rounded-full", dot)} />
-      <span className="min-w-0 flex-1 break-words text-xs font-semibold text-slate-700 dark:text-slate-300">{label}</span>
-      <b className={cn("font-mono text-lg", valueCls)}>{value}</b>
-      <span className="w-12 text-end text-xs font-bold text-slate-500">{p}</span>
+  const cell = (dot: string, label: string, value: number, valueCls: string, id: string, p: string, pick?: "all" | "pending" | "partial" | "completed") => (
+    <div
+      className={cn("min-w-0 p-2.5", pick && onPick && "cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50")}
+      data-testid={`${testId}-${id}`}
+      role={pick && onPick ? "button" : undefined}
+      onClick={pick && onPick ? () => onPick(pick) : undefined}
+    >
+      <span className="flex items-center gap-1.5 text-[10.5px] font-black uppercase text-slate-500"><span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", dot)} />{label}</span>
+      <b className={cn("block font-mono text-xl", valueCls)}>{value}</b>
+      <small className="block text-[10.5px] text-slate-500">{p}</small>
     </div>
   );
   return (
     <section data-testid={testId} className={cardCls} style={{ borderTopColor: "#7c3aed" }}>
-      <CardHead view={view} title={tt("reg.status_title", "Booking Status (Bills)")} />
-      <div className="divide-y divide-slate-100 px-4 pb-2 dark:divide-slate-800">
-        {row("bg-slate-500", tt("reg.total_bills", "Total Bills"), total, "text-slate-900 dark:text-slate-100", "total", "100%")}
-        {row("bg-emerald-500", tt("reg.paid_bills", "Paid Bills"), paid, "text-emerald-700", "paid", pct(paid))}
-        {row("bg-orange-500", tt("reg.balance_bills", "Balance Bills (unpaid / partial)"), balance, "text-orange-700", "balance", pct(balance))}
+      <CardHead view={view} title={tt("reg.status_title", "Booking Status (Bills)")} sub={tt("reg.status_sub", "Click to filter the list")} />
+      <div className="mx-4 mb-3 grid grid-cols-3 divide-x divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800 rtl:divide-x-reverse">
+        {cell("bg-slate-500", tt("reg.total_bills", "Total Bills"), total, "text-slate-900 dark:text-slate-100", "total", "100%", "all")}
+        {cell("bg-emerald-500", tt("reg.paid_bills", "Paid Bills"), paid, "text-emerald-700", "paid", pct(paid))}
+        {cell("bg-orange-500", tt("reg.balance_bills", "Balance Bills (unpaid / partial)"), balance, "text-orange-700", "balance", pct(balance))}
+        {extra && cell("bg-amber-500", tt("reg.pending", "Pending"), extra.pending, "text-amber-700", "pending", pct(extra.pending), "pending")}
+        {extra && cell("bg-blue-500", tt("reg.partial", "Partial"), extra.partial, "text-blue-700", "partial", pct(extra.partial), "partial")}
+        {extra && cell("bg-emerald-600", tt("reg.completed", "Completed"), extra.completed, "text-emerald-700", "completed", pct(extra.completed), "completed")}
       </div>
     </section>
   );
@@ -312,12 +325,15 @@ export function RegisterBreakdownCard({ lang, view, title, rows, labelOf, onPick
   onPick?: (key: string) => void; onBack?: () => void; backLabel?: string; testId?: string;
 }) {
   const tt = useT(lang);
+  const [q, setQ] = React.useState("");
+  const shownRows = rows.filter((r) => !q.trim() || (labelOf ? labelOf(r.key) : r.label).toLowerCase().includes(q.trim().toLowerCase()));
   const firstCol = view === "super" ? tt("reg.col_country", "Country") : view === "country" ? tt("reg.col_branch", "Branch") : tt("reg.col_payment_type", "Payment Type");
   return (
     <section data-testid={testId} className={cardCls} style={{ borderTopColor: "#059669" }}>
       <CardHead
         view={view}
         title={title}
+        sub={tt("reg.breakdown_sub", "Bills · amount · balance — click to open")}
         right={onBack ? (
           <button type="button" onClick={onBack} data-testid={`${testId}-back`}
             className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">
@@ -325,14 +341,20 @@ export function RegisterBreakdownCard({ lang, view, title, rows, labelOf, onPick
           </button>
         ) : null}
       />
+      {rows.length > 3 && (
+        <div className="px-4 pb-1.5">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tt("reg.search_rows", "Search…")} data-testid={`${testId}-search`}
+            className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs outline-none focus:border-violet-400 dark:border-slate-700 dark:bg-slate-800" />
+        </div>
+      )}
       <div className="flex items-center justify-between px-4 text-[10px] font-extrabold uppercase text-slate-500">
         <span>{firstCol}</span>
         <span>{tt("reg.col_amount", "Amount")} · {tt("reg.col_bills", "Bills")}</span>
       </div>
-      <div className="max-h-72 divide-y divide-slate-100 overflow-auto px-4 pb-2 dark:divide-slate-800">
-        {rows.length === 0 ? (
+      <div className="divide-y divide-slate-100 px-4 pb-2 dark:divide-slate-800">
+        {shownRows.length === 0 ? (
           <p className="py-4 text-center text-xs text-slate-400">{tt("reg.no_records", "No records found.")}</p>
-        ) : rows.map((r) => {
+        ) : shownRows.map((r) => {
           const pct = r.lines[0] && r.lines[0].amount > 0 ? (r.lines[0].paid / r.lines[0].amount) * 100 : 0;
           const clickable = Boolean(onPick);
           return (

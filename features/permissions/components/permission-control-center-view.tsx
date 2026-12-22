@@ -12,6 +12,7 @@ import { Th } from "@/components/ui/translated-th";
 import { PrintHeader } from "@/components/ui/print-header";
 import { PageStrip } from "@/components/ui/page-strip";
 import { useBranchUserContext, roleLabel } from "@/lib/hooks/use-branch-user-context";
+import { DemoWho } from "@/components/ui/demo-card";
 
 type ScopeType = "country" | "country_branch" | "city_branch";
 
@@ -294,9 +295,10 @@ export function PermissionControlCenterView({ isSuperAdmin }: { isSuperAdmin: bo
       {/* 3 flat cards: who is viewing · last update · what this page shows */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3 print:hidden">
         <PccCard bar="border-t-blue-600" icon={<User className="h-4 w-4 text-blue-600" />} title={t(lang, "pcc.report_by", "Report by")} sub={t(lang, "pcc.report_by_sub", "User viewing this page")}>
-          <PccRow label={t(lang, "ds.user_allowed", "User")} value={ctxUser?.userName || "—"} />
+          <DemoWho name={ctxUser?.userName} sub={[roleLabel(ctxUser?.role), ctxUser?.scopeLabel].filter((x) => x && x !== "-").join(" • ")} />
           <PccRow label={t(lang, "ds.role", "Role")} value={roleLabel(ctxUser?.role)} />
-          <PccRow label={t(lang, "common.branch", "Branch")} value={ctxUser?.branchName || ctxUser?.scopeLabel || "—"} />
+          <PccRow label={t(lang, "common.branch", "Branch")} value={ctxUser?.branchName || ctxUser?.companyName || "—"} />
+          <PccRow label={t(lang, "pcc.scope", "Scope")} value={ctxUser?.scopeLabel || ctxUser?.country || "—"} />
         </PccCard>
         <PccCard bar="border-t-orange-500" icon={<RefreshCw className="h-4 w-4 text-orange-600" />} title={t(lang, "ds.last_update", "Last update")} sub={t(lang, "pcc.last_update_sub", "Latest change in user records")}>
           <PccRow label={t(lang, "pcc.generated_on", "Generated on")} value={generatedAt.toLocaleString(lang, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })} />

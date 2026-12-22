@@ -51,6 +51,7 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { getLanguageDirection } from "@/lib/i18n/languages";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { t } from "@/lib/i18n/ui";
+import { DemoCard, DemoRow, DemoRows } from "@/components/ui/demo-card";
 import { fetchBranding, brandingName } from "@/lib/branding/client";
 import { cn } from "@/lib/utils";
 import { ModulePermissionModal } from "@/components/permissions/module-permission-modal";
@@ -1844,19 +1845,32 @@ export default function SuperAdminAllUsersDirectoryPage() {
             
       </PageStrip>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3 print:hidden">
-        <div className="rounded-xl border border-border border-t-2 border-t-blue-500 bg-card p-3 shadow-xs">
-          <div className="mb-2 flex items-center gap-2"><Users className="h-4 w-4 text-blue-600" /><span className="text-sm font-black text-slate-900 dark:text-slate-100">{th("Branch / User Details")}</span></div>
-          <div className="divide-y divide-border text-xs"><div className="flex justify-between gap-3 py-1.5"><span className="text-muted-foreground font-medium">{th("Total Countries")}</span><span className="font-mono font-bold text-foreground">{stats.countries}</span></div><div className="flex justify-between gap-3 py-1.5"><span className="text-muted-foreground font-medium">{th("Total Branches")}</span><span className="font-mono font-bold text-foreground">{stats.branches}</span></div><div className="flex justify-between gap-3 py-1.5"><span className="text-muted-foreground font-medium">{th("Total Users")}</span><span className="font-mono font-bold text-foreground">{stats.total}</span></div><div className="flex justify-between gap-3 py-1.5"><span className="text-muted-foreground font-medium">{th("Active Users")}</span><span className="font-mono font-bold text-foreground">{stats.active}</span></div></div>
-        </div>
-        <div className="rounded-xl border border-border border-t-2 border-t-emerald-500 bg-card p-3 shadow-xs">
-          <div className="mb-2 flex items-center gap-2"><Globe className="h-4 w-4 text-emerald-600" /><span className="text-sm font-black text-slate-900 dark:text-slate-100">{th("Global User Summary")}</span></div>
-          <div className="divide-y divide-border text-xs"><div className="flex justify-between gap-3 py-1.5"><span className="text-muted-foreground font-medium">{th("Total Users")}</span><span className="font-mono font-bold text-foreground">{stats.total}</span></div><div className="flex justify-between gap-3 py-1.5"><span className="text-muted-foreground font-medium">{th("Active Users")}</span><span className="font-mono font-bold text-foreground">{stats.active}</span></div><div className="flex justify-between gap-3 py-1.5"><span className="text-muted-foreground font-medium">{th("Admin & Managers")}</span><span className="font-mono font-bold text-foreground">{stats.admins}</span></div><div className="flex justify-between gap-3 py-1.5"><span className="text-muted-foreground font-medium">{th("Staff & Cashiers")}</span><span className="font-mono font-bold text-foreground">{stats.staff}</span></div><div className="flex justify-between gap-3 py-1.5"><span className="text-muted-foreground font-medium">{th("Inactive Users")}</span><span className="font-mono font-bold text-foreground">{stats.inactive}</span></div></div>
-        </div>
-        <div className="rounded-xl border border-border border-t-2 border-t-purple-500 bg-card p-3 shadow-xs">
-          <div className="mb-2 flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-purple-600" /><span className="text-sm font-black text-slate-900 dark:text-slate-100">{th("Access Coverage")}</span></div>
-          <div className="divide-y divide-border text-xs"><div className="flex justify-between gap-3 py-1.5"><span className="text-muted-foreground font-medium">{th("Countries")}</span><span className="font-mono font-bold text-foreground">{stats.countries}</span></div><div className="flex justify-between gap-3 py-1.5"><span className="text-muted-foreground font-medium">{th("City Branches")}</span><span className="font-mono font-bold text-foreground">{stats.branches}</span></div><div className="flex justify-between gap-3 py-1.5"><span className="text-muted-foreground font-medium">{th("System Roles")}</span><span className="font-mono font-bold text-foreground">{6}</span></div><div className="flex justify-between gap-3 py-1.5"><span className="text-muted-foreground font-medium">{th("Form Types")}</span><span className="font-mono font-bold text-foreground">{32}</span></div></div>
-        </div>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3 print:hidden" data-testid="users-all-3-cards">
+        <DemoCard tone="blue" icon={<Users className="h-4 w-4" />} title={th("Branch / User Details")} sub={t(lang, "uad.sub_branch" as never, "Countries, branches and users")}>
+          <DemoRows>
+            <DemoRow label={th("Total Countries")} value={stats.countries} ltr />
+            <DemoRow label={th("Total Branches")} value={stats.branches} ltr />
+            <DemoRow label={th("Total Users")} value={stats.total} ltr />
+            <DemoRow label={th("Active Users")} value={stats.active} ltr />
+          </DemoRows>
+        </DemoCard>
+        <DemoCard tone="green" icon={<Globe className="h-4 w-4" />} title={th("Global User Summary")} sub={t(lang, "uad.sub_summary" as never, "All countries and branches")}>
+          <DemoRows>
+            <DemoRow label={th("Total Users")} value={stats.total} ltr />
+            <DemoRow label={th("Active Users")} value={stats.active} ltr />
+            <DemoRow label={th("Admin & Managers")} value={stats.admins} ltr />
+            <DemoRow label={th("Staff & Cashiers")} value={stats.staff} ltr />
+            <DemoRow label={th("Inactive Users")} value={stats.inactive} ltr />
+          </DemoRows>
+        </DemoCard>
+        <DemoCard tone="violet" icon={<ShieldCheck className="h-4 w-4" />} title={th("Access Coverage")} sub={t(lang, "uad.sub_access" as never, "What users can access")}>
+          <DemoRows>
+            <DemoRow label={th("Countries")} value={stats.countries} ltr />
+            <DemoRow label={th("City Branches")} value={stats.branches} ltr />
+            <DemoRow label={th("System Roles")} value={6} ltr />
+            <DemoRow label={th("Form Types")} value={32} ltr />
+          </DemoRows>
+        </DemoCard>
       </div>
 
             {/* ─── 4. FULL-WIDTH USERS DATA DIRECTORY TABLE ─── */}
