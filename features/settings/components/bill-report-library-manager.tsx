@@ -8,6 +8,7 @@ import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { BILL_REPORT_KINDS, type BillReportEntry, type BillReportKind } from "@/lib/reports/bill-report-library";
 import { fetchBillReportLibrary } from "@/components/reports/bill-report-library-picker";
 import { cn } from "@/lib/utils";
+import { ListBar } from "@/components/ui/list-bar";
 
 const KIND_STYLE: Record<BillReportKind, string> = {
   loading: "bg-blue-600",
@@ -22,6 +23,9 @@ export function BillReportLibraryManager() {
   const [entries, setEntries] = useState<BillReportEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState("");
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -69,6 +73,7 @@ export function BillReportLibraryManager() {
   };
 
   const list = entries.filter((e) => e.kind === kind);
+  const shown = list.filter((e) => !q.trim() || `${e.text} ${e.createdByName ?? ""}`.toLowerCase().includes(q.trim().toLowerCase()));
 
   return (
     <section dir={s.dir} className="mx-auto w-full max-w-5xl space-y-3 p-2 sm:p-4">
@@ -104,25 +109,35 @@ export function BillReportLibraryManager() {
       </div>
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <ListBar
+          title={s.t("list_title", "Bill Report Details")}
+          count={shown.length}
+          countLabel={s.t("records", "records")}
+          search={q}
+          onSearch={(v) => { setQ(v); setPage(1); }}
+          searchPlaceholder={s.t("search", "Search…")}
+          pager={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (n) => { setPageSize(n); setPage(1); } }}
+        />
         {loading ? (
           <p className="flex items-center justify-center gap-2 p-6 text-xs text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> {s.t("loading", "Loading…")}</p>
-        ) : list.length === 0 ? (
+        ) : shown.length === 0 ? (
           <p className="p-6 text-center text-xs text-slate-500">{s.t("empty", "No saved texts yet. A text is kept here when you save a report.")}</p>
         ) : (
           <table className="w-full text-xs">
             <thead className="bg-slate-50 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
               <tr>
-                <th className={cn("w-10 px-3 py-2", s.textStart)}>#</th>
-                <th className={cn("px-3 py-2", s.textStart)}>{s.t("col_text", "Text")}</th>
+                <th className={cn("px-3 py-2", s.textStart)}>#<span className="block text-[10px] font-medium text-slate-400">{s.t("col_text", "Text")}</span></th>
                 <th className={cn("w-40 px-3 py-2", s.textStart)}>{s.t("col_saved_by", "Saved by")}</th>
                 <th className="w-12 px-3 py-2" />
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {list.map((e, i) => (
+              {shown.slice((page - 1) * pageSize, page * pageSize).map((e, i) => (
                 <tr key={e.id} className="align-top">
-                  <td className="px-3 py-2 text-slate-400" dir="ltr">{i + 1}</td>
-                  <td className="whitespace-pre-line px-3 py-2 leading-relaxed text-slate-800 dark:text-slate-100">{e.text}</td>
+                  <td className="px-3 py-2">
+                    <b className="block font-mono text-slate-700 dark:text-slate-200" dir="ltr">{(page - 1) * pageSize + i + 1}</b>
+                    <span className="block whitespace-pre-line leading-relaxed text-slate-600 dark:text-slate-300">{e.text}</span>
+                  </td>
                   <td className="px-3 py-2 text-[11px] text-slate-500">{e.createdByName || "—"}<span className="block" dir="ltr">{e.createdAt.slice(0, 10)}</span></td>
                   <td className="px-3 py-2">
                     <button type="button" onClick={() => remove(e.id)} disabled={busy} aria-label={s.t("remove", "Remove")} title={s.t("remove", "Remove")}

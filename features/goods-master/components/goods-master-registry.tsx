@@ -39,6 +39,8 @@ import { Th } from "@/components/ui/translated-th";
 import { UniversalReportModal } from "@/components/ui/universal-report-modal";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { translateHeader } from "@/lib/i18n/table-headers";
+import { ListBar } from "@/components/ui/list-bar";
+import { t as uiT } from "@/lib/i18n/ui";
 import { GoodsHierarchyTree } from "./goods-hierarchy-tree";
 
 export type GoodsVariation = {
@@ -822,13 +824,24 @@ export function GoodsMasterRegistry() {
             </div>
           ) : (
             <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm">
+              <ListBar
+                title={translateHeader(lang, "GOODS MASTER")}
+                count={filteredGoods.length}
+                countLabel={uiT(lang, "gm.records" as never, "records")}
+                chips={[
+                  { key: "all", label: uiT(lang, "wh.chip_all" as never, "All"), on: statusFilter === "all", onClick: () => setStatusFilter("all") },
+                  { key: "active", label: uiT(lang, "common.active" as never, "Active"), dot: "bg-emerald-500", on: statusFilter === "active", onClick: () => setStatusFilter("active") },
+                  { key: "inactive", label: uiT(lang, "common.inactive" as never, "Inactive"), dot: "bg-slate-400", on: statusFilter === "inactive", onClick: () => setStatusFilter("inactive") },
+                ]}
+                search={searchQuery}
+                onSearch={setSearchQuery}
+                searchPlaceholder={uiT(lang, "wh.search_short" as never, "Search…")}
+              />
               <table className="w-full text-sm border-collapse">
                 <thead>
                   <tr className="bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider">
-                    <Th className="p-3.5 text-center w-14">#</Th>
-                    <Th className="p-3.5 text-left">{translateHeader(lang, "GOODS NAME")}</Th>
-                    <Th className="p-3.5 text-left w-36">{translateHeader(lang, "HS / PCT CODE")}</Th>
-                    <Th className="p-3.5 text-left w-36">{translateHeader(lang, "CATEGORY")}</Th>
+                    <Th className="p-3.5 text-start">#<span className="block text-[10px] font-semibold normal-case text-slate-400">{translateHeader(lang, "GOODS NAME")}</span></Th>
+                    <Th className="p-3.5 text-start w-40">{translateHeader(lang, "HS / PCT CODE")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{translateHeader(lang, "CATEGORY")}</span></Th>
                     <Th className="p-3.5 text-left w-64 max-w-[260px]">{translateHeader(lang, "DESCRIPTION / COMMERCIAL SPECIFICATION")}</Th>
                     <Th className="p-3.5 text-center w-32">{translateHeader(lang, "VARIANTS COUNT")}</Th>
                     <Th className="p-3.5 text-center w-24">{translateHeader(lang, "STATUS")}</Th>
@@ -838,7 +851,7 @@ export function GoodsMasterRegistry() {
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {filteredGoods.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="p-12 text-center text-slate-400">
+                      <td colSpan={6} className="p-12 text-center text-slate-400">
                         <Package className="w-10 h-10 mx-auto text-slate-300 dark:text-slate-700 mb-2" />
                         <p className="text-sm font-medium">No goods items found.</p>
                         <p className="text-xs text-slate-400 mt-1">
@@ -866,13 +879,9 @@ export function GoodsMasterRegistry() {
                               isExpanded && "bg-slate-50/90 dark:bg-slate-850/60 font-medium"
                             )}
                           >
-                            {/* 1. Serial Number (#) */}
-                            <td className="p-3.5 text-center text-slate-400 text-xs font-mono">
-                              {idx + 1}
-                            </td>
-
-                            {/* 2. Goods Name (Clean title) */}
+                            {/* 1–2. # / Goods Name (paired) */}
                             <td className="p-3.5 font-semibold text-slate-900 dark:text-slate-100">
+                              <span className="block font-mono text-xs text-slate-400">{idx + 1}</span>
                               <div className="flex items-center gap-2">
                                 <span className="text-base font-bold">{g.name}</span>
                                 {varCount > 0 && (
@@ -896,13 +905,9 @@ export function GoodsMasterRegistry() {
                               </div>
                             </td>
 
-                            {/* 3. HS / PCT Code */}
-                            <td className="p-3.5 font-mono font-bold text-blue-600 dark:text-blue-400 text-sm">
-                              {g.chs_code || "—"}
-                            </td>
-
-                            {/* 4. Category */}
+                            {/* 3–4. HS / PCT Code / Category (paired) */}
                             <td className="p-3.5">
+                              <b className="mb-1 block font-mono text-sm text-blue-600 dark:text-blue-400">{g.chs_code || "—"}</b>
                               <span
                                 className={cn(
                                   "inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold border tracking-wide",
@@ -1108,7 +1113,7 @@ export function GoodsMasterRegistry() {
                           {/* ========================================================================= */}
                           {isExpanded && (
                             <tr className="bg-slate-50/70 dark:bg-slate-900/60">
-                              <td colSpan={8} className="p-0 border-b border-slate-200 dark:border-slate-800">
+                              <td colSpan={6} className="p-0 border-b border-slate-200 dark:border-slate-800">
                                 <GoodsHierarchyTree goods={g} onRefresh={() => loadGoods(g.id)} />
                               </td>
                             </tr>
