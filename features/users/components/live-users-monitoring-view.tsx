@@ -41,6 +41,7 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
+import { DemoCard, DemoRow, DemoRows, DemoWho } from "@/components/ui/demo-card";
 import { UserLiveReportPanel } from "./user-live-report-panel";
 import { Th } from "@/components/ui/translated-th";
 
@@ -252,20 +253,32 @@ export function LiveUsersMonitoringView() {
         <PageActionsMenu items={[{ key: "print", label: tt("print", "Print"), icon: <Printer className="h-3.5 w-3.5" />, onClick: () => printScreen() }]} />
       </PageStrip>
 
-      {/* 3 compact cards (real counts) */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3 print:hidden">
-        <div className="rounded-2xl border border-slate-200 border-t-[3px] border-t-blue-500 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-2 text-sm font-black text-slate-900 dark:text-slate-100">{tt("report_by", "Report by")}</div>
-          <div className="divide-y divide-slate-100 text-xs dark:divide-slate-800"><div className="flex justify-between gap-3 py-1.5"><span className="text-slate-500">{tt("total_staff", "Total Personnel")}</span><span className="font-mono font-bold text-slate-900 dark:text-white">{stats.total}</span></div><div className="flex justify-between gap-3 py-1.5"><span className="text-slate-500">{tt("online_now", "Online Now")}</span><span className="font-mono font-bold text-slate-900 dark:text-white">{stats.online}</span></div><div className="flex justify-between gap-3 py-1.5"><span className="text-slate-500">{"Idle / Away"}</span><span className="font-mono font-bold text-slate-900 dark:text-white">{stats.idle}</span></div></div>
-        </div>
-        <div className="rounded-2xl border border-slate-200 border-t-[3px] border-t-amber-500 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-2 text-sm font-black text-slate-900 dark:text-slate-100">{tt("report_users_by_type", "Users by type")}</div>
-          <div className="divide-y divide-slate-100 text-xs dark:divide-slate-800"><div className="flex justify-between gap-3 py-1.5"><span className="text-slate-500">{"Business"}</span><span className="font-mono font-bold text-slate-900 dark:text-white">{stats.business}</span></div><div className="flex justify-between gap-3 py-1.5"><span className="text-slate-500">{"Shipping Line"}</span><span className="font-mono font-bold text-slate-900 dark:text-white">{stats.shipping}</span></div><div className="flex justify-between gap-3 py-1.5"><span className="text-slate-500">{"Clearing Agent"}</span><span className="font-mono font-bold text-slate-900 dark:text-white">{stats.clearing}</span></div></div>
-        </div>
-        <div className="rounded-2xl border border-slate-200 border-t-[3px] border-t-emerald-500 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-2 text-sm font-black text-slate-900 dark:text-slate-100">{tt("report_scope", "Report scope")}</div>
-          <div className="divide-y divide-slate-100 text-xs dark:divide-slate-800"><div className="flex justify-between gap-3 py-1.5"><span className="text-slate-500">{"Rows in table"}</span><span className="font-mono font-bold text-slate-900 dark:text-white">{filteredUsers.length}</span></div><div className="flex justify-between gap-3 py-1.5"><span className="text-slate-500">{"Offline"}</span><span className="font-mono font-bold text-slate-900 dark:text-white">{stats.offline}</span></div><div className="flex justify-between gap-3 py-1.5"><span className="text-slate-500">{"Scope"}</span><span className="font-mono font-bold text-slate-900 dark:text-white">{isSuperAdmin ? "Global" : isCountryAdmin ? (userContext?.country || "Country") : (userContext?.branchName || "Branch")}</span></div></div>
-        </div>
+      {/* 3 flat cards (owner-approved design, real counts) */}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3 print:hidden" data-testid="live-users-3-cards">
+        <DemoCard tone="blue" icon={<UserCheck className="h-4 w-4" />} title={tt("report_by", "Report by")} sub={tt("lu2.sub_viewer", "User viewing this page")}>
+          <DemoWho name={userContext?.userName} sub={[userContext?.role ? userContext.role.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : null, userContext?.scopeLabel].filter(Boolean).join(" • ")} />
+          <DemoRows>
+            <DemoRow label={tt("total_staff", "Total Personnel")} value={stats.total} ltr />
+            <DemoRow label={tt("online_now", "Online Now")} value={stats.online} valueClass="text-emerald-700" ltr />
+            <DemoRow label={tt("lu2.idle", "Idle / Away")} value={stats.idle} ltr />
+          </DemoRows>
+        </DemoCard>
+        <DemoCard tone="orange" icon={<Activity className="h-4 w-4" />} title={tt("lu2.last_update", "Last update")} sub={tt("lu2.sub_update", "Latest change in user records")}>
+          <DemoRows>
+            <DemoRow label={tt("lu2.generated_on", "Generated on")} value={new Date().toLocaleString(lang, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })} />
+            <DemoRow label={tt("lu2.business", "Business Desk")} value={stats.business} ltr />
+            <DemoRow label={tt("lu2.shipping", "Shipping Lines")} value={stats.shipping} ltr />
+            <DemoRow label={tt("lu2.clearing", "Clearing Agents")} value={stats.clearing} ltr />
+          </DemoRows>
+        </DemoCard>
+        <DemoCard tone="green" icon={<Layers className="h-4 w-4" />} title={tt("lu2.report_lang", "Report & language")} sub={tt("lu2.sub_report", "What this page shows")} pill={tt("lu2.live", "Live")}>
+          <DemoRows>
+            <DemoRow label={tt("lu2.rows", "Rows in table")} value={filteredUsers.length} ltr />
+            <DemoRow label={tt("lu2.offline", "Offline")} value={stats.offline} ltr />
+            <DemoRow label={tt("lu2.scope", "Scope")} value={isSuperAdmin ? tt("lu2.global", "Global") : isCountryAdmin ? (userContext?.country || "—") : (userContext?.branchName || "—")} />
+            <DemoRow label={tt("lu2.language", "Language")} value={String(lang).toUpperCase()} />
+          </DemoRows>
+        </DemoCard>
       </div>
 
       {/* Main Monitoring Board */}

@@ -47,7 +47,9 @@ import {
   KeyRound,
   FileText,
   Copy,
-  Check
+  Check,
+  User,
+  Clock
 } from "lucide-react";
 import { openUserHandoverSlipWindow } from "@/lib/reports/open-user-a4-report-window";
 import { apiGet } from "@/lib/api/client";
@@ -55,6 +57,7 @@ import type { SearchSelectOption } from "@/components/ui/search-select";
 import { cn } from "@/lib/utils";
 import { UserLiveReportPanel } from "./user-live-report-panel";
 import { Th } from "@/components/ui/translated-th";
+import { DemoCard, DemoRow, DemoRows, DemoWho, DemoBarRow } from "@/components/ui/demo-card";
 import { translateHeader } from "@/lib/i18n/table-headers";
 
 type UserJournalRow = {
@@ -700,66 +703,58 @@ export function UserJournalReport() {
       <main className="min-w-0">
         <PrintHeader title={thL("User Journal Report")} />
 
-        {/* 3 compact cards: Branch & User Details, User Summary (clickable filters), Users by Role */}
-        <section className="mb-3 grid grid-cols-1 gap-2.5 md:grid-cols-3">
-          <div className="rounded-xl border border-t-2 border-[var(--ujr-line)] border-t-blue-600 bg-[var(--ujr-card)] p-3 shadow-sm">
-            <h2 className="mb-2 text-sm font-black text-[var(--ujr-title)]">{t(lang, "ds.branch_user_details", "Branch & User Details")}</h2>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-2">
-              <div className="col-span-2 flex items-center gap-2">
-                <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-blue-600 text-[11px] font-black text-white shadow-sm">
-                  {initials(sessionInfo?.user?.fullName ?? superAdminRow?.fullName ?? "Super Admin")}
+        {/* 3 flat cards (owner-approved design): who is viewing · totals (each row filters the journal) · users by role */}
+        {(() => {
+          const viewer = sessionInfo?.user?.fullName ?? superAdminRow?.fullName ?? "Super Admin";
+          const viewerRole = (sessionInfo?.roles[0] ?? superAdminRow?.role ?? "super_admin").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+          const byRole = new Map<string, number>();
+          filteredRows.forEach((row) => byRole.set(row.role, (byRole.get(row.role) ?? 0) + 1));
+          const roleEntries = [...byRole.entries()].sort((x, y) => y[1] - x[1]);
+          const roleMax = Math.max(1, ...roleEntries.map(([, n]) => n));
+          const sumRows: Array<{ key: string; label: string; value: number; on: () => void; tone?: string }> = [
+            { key: "total", label: t(lang, "ujr.kpi_total", "Total"), value: summary.totalUsers, on: () => { resetFilters(); setAdminOnly(false); setRecentLoginsOnly(false); } },
+            { key: "active", label: t(lang, "common.active", "Active"), value: summary.activeUsers, tone: "text-emerald-700", on: () => { setStatus(status === "active" ? "all" : "active"); setDraftStatus(status === "active" ? "all" : "active"); } },
+            { key: "country", label: t(lang, "ujr.kpi_country_users", "Country Users"), value: summary.countryUsers, on: () => { setShareBy(shareBy === "country" ? "all" : "country"); setDraftShareBy(shareBy === "country" ? "all" : "country"); } },
+            { key: "branch", label: t(lang, "ujr.kpi_branch_users", "Branch Users"), value: summary.branchUsers, on: () => { setShareBy(shareBy === "branch" ? "all" : "branch"); setDraftShareBy(shareBy === "branch" ? "all" : "branch"); } },
+            { key: "admins", label: t(lang, "ujr.kpi_admins", "Admins"), value: summary.adminUsers, on: () => setAdminOnly(!adminOnly) },
+            { key: "recent", label: t(lang, "ujr.kpi_recent_logins", "Recent Logins"), value: summary.recentLogins, on: () => setRecentLoginsOnly(!recentLoginsOnly) },
+          ];
+          return (
+            <section className="mb-3 grid grid-cols-1 gap-3 md:grid-cols-3" data-testid="ujr-3-cards">
+              <DemoCard tone="blue" icon={<User className="h-4 w-4" />} title={t(lang, "ds.branch_user_details", "Branch & User Details")} sub={t(lang, "ujr2.sub_viewing", "Who is viewing · branch")}>
+                <DemoWho name={viewer} sub={viewerRole} />
+                <DemoRows>
+                  <DemoRow label={t(lang, "ujr2.user_id", "User ID")} value={sessionInfo?.user?.id?.slice(0, 8).toUpperCase() ?? superAdminRow?.userCode ?? "—"} ltr />
+                  <DemoRow label={t(lang, "ujr2.role", "Role")} value={viewerRole} />
+                  <DemoRow label={t(lang, "ujr2.branch", "Branch")} value={superAdminRow?.branchName || "Global"} />
+                  <DemoRow label={t(lang, "ujr2.branch_code", "Branch code")} value={superAdminRow?.branchCode || "—"} ltr />
+                  <DemoRow label={t(lang, "ujr2.last_login", "Last login")} value={formatDateTime(superAdminRow?.lastActivity ?? "") || "—"} ltr />
+                  <DemoRow label={t(lang, "ujr2.current_session", "Current session")} value={clientGeneratedAt || "—"} ltr />
+                </DemoRows>
+              </DemoCard>
+              <DemoCard tone="orange" icon={<Clock className="h-4 w-4" />} title={t(lang, "ds.user_summary", "User Summary")} sub={t(lang, "ujr2.sub_summary", "Totals from the journal below")}>
+                <DemoRows>
+                  <DemoRow label={t(lang, "ujr2.generated_on", "Generated on")} value={clientGeneratedAt || "—"} ltr />
+                  {sumRows.map((r) => (
+                    <button key={r.key} type="button" onClick={r.on} className="flex w-full items-start justify-between gap-3 py-1.5 text-start hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                      <span className="text-slate-500 dark:text-slate-400">{r.label}</span>
+                      <b className={`font-mono font-bold text-slate-900 dark:text-slate-100 ${r.tone ?? ""}`} dir="ltr">{r.value}</b>
+                    </button>
+                  ))}
+                </DemoRows>
+              </DemoCard>
+              <DemoCard tone="green" icon={<Users className="h-4 w-4" />} title={t(lang, "ds.users_by_role", "Users by Role")} sub={t(lang, "ujr2.sub_role", "How many users hold each role")} pill={t(lang, "ujr2.live", "Live")}>
+                <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {roleEntries.length === 0 ? (
+                    <p className="py-2 text-xs text-slate-500">—</p>
+                  ) : roleEntries.map(([roleKey, n]) => (
+                    <DemoBarRow key={roleKey} label={roleKey.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())} value={n} max={roleMax} />
+                  ))}
                 </div>
-                <div className="min-w-0">
-                  <div className="break-words text-xs font-black text-[var(--ujr-title)]">{sessionInfo?.user?.fullName ?? superAdminRow?.fullName ?? "Super Admin"}</div>
-                  <div className="font-mono text-[10px] text-[var(--ujr-muted)]">ID: {sessionInfo?.user?.id?.slice(0, 8).toUpperCase() ?? superAdminRow?.userCode ?? "SUPERADMIN"}</div>
-                </div>
-              </div>
-              <div><div className="text-[10px] font-black uppercase text-[var(--ujr-muted)]">{thL("ERP Team / Role")}</div><div className="break-words text-[11px] font-black uppercase text-blue-700 dark:text-blue-300">{sessionInfo?.roles[0]?.replace(/_/g, " ") ?? superAdminRow?.role?.replace(/_/g, " ") ?? "Super Admin"}</div></div>
-              <div><div className="text-[10px] font-black uppercase text-[var(--ujr-muted)]">{thL("Branch Name")}</div><div className="break-words text-[11px] font-black text-[var(--ujr-title)]">{superAdminRow?.branchName || "Global"}</div></div>
-              <div><div className="text-[10px] font-black uppercase text-[var(--ujr-muted)]">{thL("Branch Code")}</div><div className="font-mono text-[11px] font-black text-[#1455ff]">{superAdminRow?.branchCode || "-"}</div></div>
-              <div><div className="text-[10px] font-black uppercase text-[var(--ujr-muted)]">{thL("Last Login")}</div><div className="font-mono text-[10px] font-black text-[var(--ujr-title)]">{formatDateTime(superAdminRow?.lastActivity ?? "")}</div></div>
-              <div className="col-span-2"><div className="text-[10px] font-black uppercase text-[var(--ujr-muted)]">{thL("Current Session Time")}</div><div className="font-mono text-[10px] font-black text-[var(--ujr-title)]">{clientGeneratedAt || "-"}</div></div>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-t-2 border-[var(--ujr-line)] border-t-emerald-500 bg-[var(--ujr-card)] p-3 shadow-sm">
-            <h2 className="mb-2 text-sm font-black text-[var(--ujr-title)]">{t(lang, "ds.user_summary", "User Summary")}</h2>
-            <div className="grid grid-cols-3 gap-1.5">
-              {[
-                { key: "total", label: t(lang, "ujr.kpi_total", "Total"), value: summary.totalUsers, tone: "text-slate-800 dark:text-slate-100", on: () => { resetFilters(); setAdminOnly(false); setRecentLoginsOnly(false); } },
-                { key: "active", label: t(lang, "common.active", "Active"), value: summary.activeUsers, tone: "text-emerald-600", on: () => { setStatus(status === "active" ? "all" : "active"); setDraftStatus(status === "active" ? "all" : "active"); } },
-                { key: "country", label: t(lang, "ujr.kpi_country_users", "Country Users"), value: summary.countryUsers, tone: "text-blue-600", on: () => { setShareBy(shareBy === "country" ? "all" : "country"); setDraftShareBy(shareBy === "country" ? "all" : "country"); } },
-                { key: "branch", label: t(lang, "ujr.kpi_branch_users", "Branch Users"), value: summary.branchUsers, tone: "text-orange-600", on: () => { setShareBy(shareBy === "branch" ? "all" : "branch"); setDraftShareBy(shareBy === "branch" ? "all" : "branch"); } },
-                { key: "admins", label: t(lang, "ujr.kpi_admins", "Admins"), value: summary.adminUsers, tone: "text-violet-600", on: () => setAdminOnly(!adminOnly) },
-                { key: "recent", label: t(lang, "ujr.kpi_recent_logins", "Recent Logins"), value: summary.recentLogins, tone: "text-cyan-600", on: () => setRecentLoginsOnly(!recentLoginsOnly) }
-              ].map((tile) => (
-                <button key={tile.key} type="button" onClick={tile.on} className="rounded-lg bg-slate-50 px-1 py-1.5 text-center transition hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800">
-                  <div className={"text-base font-black leading-none " + tile.tone}>{tile.value}</div>
-                  <div className="mt-1 break-words text-[10px] font-semibold text-[var(--ujr-muted)]">{tile.label}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-t-2 border-[var(--ujr-line)] border-t-violet-500 bg-[var(--ujr-card)] p-3 shadow-sm">
-            <h2 className="mb-2 text-sm font-black text-[var(--ujr-title)]">{t(lang, "ds.users_by_role", "Users by Role")}</h2>
-            <div className="max-h-28 space-y-1.5 overflow-y-auto">
-              {(() => {
-                const byRole = new Map<string, number>();
-                filteredRows.forEach((row) => byRole.set(row.role, (byRole.get(row.role) ?? 0) + 1));
-                const entries = [...byRole.entries()].sort((a, b) => b[1] - a[1]);
-                const max = Math.max(1, ...entries.map(([, n]) => n));
-                return entries.map(([roleKey, n]) => (
-                  <div key={roleKey} className="flex items-center gap-2 text-[11px]">
-                    <span className="w-28 shrink-0 break-words font-bold capitalize text-[var(--ujr-title)]">{roleKey.replace(/_/g, " ")}</span>
-                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><span className="block h-full rounded-full bg-violet-500" style={{ width: Math.round((n / max) * 100) + "%" }} /></span>
-                    <span className="w-6 text-end font-black tabular-nums text-[var(--ujr-title)]">{n}</span>
-                  </div>
-                ));
-              })()}
-            </div>
-          </div>
-        </section>
+              </DemoCard>
+            </section>
+          );
+        })()}
 
         {/* Metrics cards removed, now sitting in the header toolbar */}
 

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Boxes, Hourglass, MoreVertical, ShoppingCart, Truck, Warehouse } from "lucide-react";
 import { stockToneClasses } from "@/components/reports/stock-summary-card";
 import { SavedText } from "@/components/i18n/saved-text";
+import { DemoCard } from "@/components/ui/demo-card";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { translateValue } from "@/lib/i18n/table-values";
 import { openUniversalPrintReport } from "@/lib/reports/universal-print-engine";
@@ -31,6 +32,12 @@ type RegisterPurchase = PurchaseRow & { salesCount?: number | null };
 type Translator = (label: string) => string;
 
 const REGISTER_LABELS: Record<string, Record<string, string>> = {
+  "Purchase Stock Details": { ur: "خریداری اسٹاک کی تفصیل", ar: "تفاصيل مخزون الشراء", fa: "جزئیات موجودی خرید", ps: "د پېر زېرمې جزئیات" },
+  "Destination & Re-export Stock": { ur: "منزل اور دوبارہ برآمدی اسٹاک", ar: "مخزون الوجهة وإعادة التصدير", fa: "موجودی مقصد و صادرات مجدد", ps: "د منزل او بیا صادرولو زېرمه" },
+  "Where the goods are going · click to filter": { ur: "مال کہاں جا رہا ہے · فلٹر کے لیے کلک کریں", ar: "إلى أين تذهب البضائع · انقر للتصفية", fa: "کالا به کجا می‌رود · برای فیلتر کلیک کنید", ps: "مال چېرته ځي · د فلټر لپاره کلیک وکړئ" },
+  "Bills": { ur: "بل", ar: "الفواتير", fa: "صورتحساب‌ها", ps: "بېلونه" },
+  "Remaining balance": { ur: "باقی بیلنس", ar: "الرصيد المتبقي", fa: "مانده باقی", ps: "پاتې بیلانس" },
+  "Click a row to open it": { ur: "کھولنے کے لیے قطار پر کلک کریں", ar: "انقر على صف لفتحه", fa: "برای باز کردن روی ردیف کلیک کنید", ps: "د خلاصولو لپاره په قطار کلیک وکړئ" },
   "BRANCH & USER DETAIL": { ur: "برانچ اور صارف کی تفصیل", ar: "تفاصيل الفرع والمستخدم", fa: "جزئیات شعبه و کاربر", ps: "د څانګې او کارن جزئیات" },
   "BILLS + AVAILABLE STOCK": { ur: "بل اور دستیاب اسٹاک", ar: "الفواتير والمخزون المتاح", fa: "صورتحساب‌ها و موجودی در دسترس", ps: "بېلونه او شته زېرمه" },
   "STOCK TYPE": { ur: "اسٹاک کی قسم", ar: "نوع المخزون", fa: "نوع موجودی", ps: "د زېرمې ډول" },
@@ -641,85 +648,69 @@ export default function WarehouseStockRegisterPage() {
       )}
 
       {!loading && !failed && (
-        <section className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          <Panel title={t("BRANCH & USER DETAIL")}>
-            <dl className="divide-y divide-slate-200 text-[11px]">
-              <div className="flex items-center gap-2 px-2.5 py-2">
-                <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-teal-100 text-xs font-black uppercase text-teal-900">{context?.userName?.trim().charAt(0) || DASH}</span>
-                <div className="min-w-0">
-                  <dt className="text-[9px] font-semibold text-slate-500">{t("USER NAME")}</dt>
-                  <dd className="break-words font-black text-slate-900"><bdi>{context?.userName || DASH}</bdi></dd>
-                </div>
+        <section className="grid grid-cols-1 gap-3 md:grid-cols-3" data-testid="wsr-3-cards">
+          {(() => {
+            const sumOf = (field: "onHand" | "loading" | "remaining") => stockColumns.reduce((n, r) => n + (r[field] ?? 0), 0);
+            const onHand = sumOf("onHand");
+            const loadingQty = sumOf("loading");
+            const remainingQty = sumOf("remaining");
+            const base = onHand > 0 ? onHand : loadingQty + remainingQty;
+            const loadPct = base > 0 ? Math.min(100, Math.max(0, Math.round((loadingQty / base) * 100))) : 0;
+            const cell = (dot: string, label: string, big: string, small?: string) => (
+              <div className="min-w-0 p-2.5">
+                <span className="flex items-center gap-1.5 text-[10.5px] font-black uppercase text-slate-500"><span className={`h-1.5 w-1.5 flex-none rounded-full ${dot}`} />{label}</span>
+                <b className="mt-0.5 block break-words font-mono text-sm font-black text-slate-900" dir="ltr"><bdi>{big}</bdi></b>
+                {small && <small className="block break-words text-[10.5px] text-slate-500"><bdi>{small}</bdi></small>}
               </div>
-              <div className="grid grid-cols-2 gap-x-3 gap-y-2 p-2.5 text-[10.5px]">
-              {([
-                ["ROLE", localRoleName],
-                ["COUNTRY", context?.countryName],
-                ["MAIN BRANCH", context?.mainBranchName],
-                ["CITY BRANCH", context?.branchName],
-                ["BRANCH CODE", context?.branchCode],
-                ["USER CODE", context?.userCode],
-              ] as const).map(([label, value]) => (
-                <div key={label} className="min-w-0">
-                  <dt className="font-semibold text-slate-600">{t(label)}</dt>
-                  <dd className="break-words font-bold text-slate-900"><bdi>{value || DASH}</bdi></dd>
-                </div>
-              ))}
-              </div>
-            </dl>
-          </Panel>
+            );
+            return (
+              <>
+                <DemoCard tone="blue" icon={<ShoppingCart className="h-4 w-4" />} title={t("Purchase Stock Details")} sub={`${summaryGroups.length > 0 ? fmt(totalBills) : DASH} ${t("Bills")}`}>
+                  <div className="flex flex-wrap items-end justify-between gap-2">
+                    <span className="break-words font-mono text-xl font-black text-slate-900" dir="ltr"><bdi>{stockText("remaining")}</bdi></span>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700">{t("Remaining balance")}</span>
+                  </div>
+                  <div className="my-2 flex h-2 overflow-hidden rounded-full bg-slate-100">
+                    <span className="h-full bg-orange-500" style={{ width: `${loadPct}%` }} />
+                    <span className="h-full bg-emerald-600" style={{ width: `${base > 0 ? 100 - loadPct : 0}%` }} />
+                  </div>
+                  <div className="grid grid-cols-3 divide-x divide-slate-100 border-t border-slate-100 rtl:divide-x-reverse">
+                    {cell("bg-slate-500", t("ON HAND"), stockText("onHand"), `${t("RESERVED")}: ${stockText("reserved")}`)}
+                    {cell("bg-orange-500", t("TOTAL LOADING"), stockText("loading"))}
+                    {cell("bg-emerald-500", t("AVAILABLE"), groupedAvailable)}
+                  </div>
+                </DemoCard>
 
-          <Panel title={t("BILLS + AVAILABLE STOCK")}>
-            <table className="w-full border-collapse text-[11px]">
-              <thead className="bg-slate-100 text-[10px] font-black uppercase text-slate-700">
-                <tr className="border-b border-slate-200">
-                  <th scope="col" className="px-2.5 py-1.5 text-start">{t(purchaseLabel)}</th>
-                  <th scope="col" className="px-2.5 py-1.5 text-end">{t("BILLS")}</th>
-                  <th scope="col" className="px-2.5 py-1.5 text-end">{t("AVAILABLE")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {summaryGroups.length === 0 && <tr><td colSpan={3} className="px-2.5 py-3 text-center text-slate-500">{emptyText}</td></tr>}
-                {summaryGroups.map((group) => (
-                  <tr key={group.id} className="text-slate-900">
-                    <th scope="row" className="px-2.5 py-1.5 text-start font-medium">{group.label || DASH}</th>
-                    <td className="px-2.5 py-1.5 text-end font-mono" dir="ltr">{fmt(group.bills)}</td>
-                    <td className="px-2.5 py-1.5 text-end font-mono"><bdi>{qtyText(group.available)}</bdi></td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot className="border-t border-emerald-200 bg-emerald-100 font-black text-slate-900">
-                <tr>
-                  <th scope="row" className="px-2.5 py-1.5 text-start">{t("TOTAL")}</th>
-                  <td className="px-2.5 py-1.5 text-end font-mono" dir="ltr">{summaryGroups.length > 0 ? fmt(totalBills) : DASH}</td>
-                  <td className="px-2.5 py-1.5 text-end font-mono"><bdi>{groupedAvailable}</bdi></td>
-                </tr>
-              </tfoot>
-            </table>
-          </Panel>
-
-          <Panel title={t("STOCK TYPE")}>
-            <table className="w-full border-collapse text-[11px]">
-              <thead className="bg-slate-100 text-[10px] font-black uppercase text-slate-700">
-                <tr className="border-b border-slate-200">
-                  <th scope="col" className="px-2.5 py-1.5 text-start">{t("STOCK TYPE")}</th>
-                  {stockColumns.map((row) => (
-                    <th key={row.unit} scope="col" className="px-2.5 py-1.5 text-end">{row.unit ? uLabel(row.unit) : t("QUANTITY")}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {([["ON HAND", "onHand"], ["RESERVED", "reserved"], ["TOTAL LOADING", "loading"], ["REMAINING", "remaining"], ["AVAILABLE", "available"]] as const).map(([label, field]) => (
-                  <tr key={field} className={field === "available" ? "border-t border-emerald-200 bg-emerald-100 font-black text-slate-900" : "text-slate-900"}>
-                    <th scope="row" className="px-2.5 py-1.5 text-start">{t(label)}</th>
-                    {stockColumns.map((row) => (
-                      <td key={row.unit} className="px-2.5 py-1.5 text-end font-mono"><bdi>{row[field] == null ? DASH : fmt(row[field])}</bdi></td>
+                <DemoCard tone="orange" icon={<Truck className="h-4 w-4" />} title={t("Destination & Re-export Stock")} sub={t("Where the goods are going · click to filter")}>
+                  <ul className="divide-y divide-slate-100" role="list">
+                    {DESTINATION_CATEGORIES.map((c) => (
+                      <li key={c}>
+                        <button type="button" onClick={() => setView(c === "in_transit" ? "in_transit" : "destination")} className="flex w-full items-center gap-2 py-2 text-start text-xs hover:bg-slate-50">
+                          <span className={`h-2 w-2 flex-none rounded-full ${c === "in_transit" ? "bg-rose-500" : "bg-blue-600"}`} />
+                          <b className="min-w-0 flex-1 break-words text-slate-900">{t(CATEGORY_LABEL[c])}</b>
+                          <b className="font-mono text-slate-900"><bdi>{destinationKpi(c)}</bdi></b>
+                        </button>
+                      </li>
                     ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Panel>
+                  </ul>
+                </DemoCard>
+
+                <DemoCard tone="violet" icon={<Warehouse className="h-4 w-4" />} title={t(purchaseLabel)} sub={t("BILLS + AVAILABLE STOCK")}>
+                  <ul className="divide-y divide-slate-100" role="list">
+                    {summaryGroups.length === 0 ? (
+                      <li className="py-2 text-xs text-slate-500">{emptyText}</li>
+                    ) : summaryGroups.map((group) => (
+                      <li key={group.id} className="flex items-center gap-2 py-2 text-xs">
+                        <b className="min-w-0 flex-1 break-words text-slate-900">{group.label || DASH}</b>
+                        <b className="font-mono text-emerald-700"><bdi>{qtyText(group.available)}</bdi></b>
+                        <span className="rounded-full bg-violet-50 px-1.5 text-[10.5px] font-bold text-violet-700" dir="ltr">{fmt(group.bills)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </DemoCard>
+              </>
+            );
+          })()}
         </section>
       )}
 
@@ -731,13 +722,6 @@ export default function WarehouseStockRegisterPage() {
         </aside>
       )}
 
-      {!loading && view !== "purchase" && (
-        <section className="grid grid-cols-2 gap-2 md:grid-cols-5">
-          {shownCategories.map((c) => (
-            <Kpi key={c} label={t(CATEGORY_LABEL[c])} value={destinationKpi(c)} unit="" tone={CATEGORY_TONE[c]} />
-          ))}
-        </section>
-      )}
 
       {/* ══ UNIFIED REGISTER CARD (FLUSH TITLE TABS + COMPACT FULL-GRID TABLE) ══ */}
       <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-300 bg-white shadow-2xs">

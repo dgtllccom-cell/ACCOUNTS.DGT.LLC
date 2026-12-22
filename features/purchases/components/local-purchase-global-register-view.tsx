@@ -987,7 +987,7 @@ export function LocalPurchaseGlobalRegisterView({
           missing={summaryLines.missing}
           testId="lp-reg-summary"
         />
-        <RegisterStatusCard lang={lang} view={viewLevel} {...billStatus} testId="lp-reg-status" />
+        <RegisterStatusCard lang={lang} view={viewLevel} {...billStatus} extra={{ pending: statusMetrics.pending, partial: statusMetrics.partial, completed: statusMetrics.paid }} onPick={(k) => setFilterStatus(k === "all" ? "all" : k === "pending" ? "Pending" : k === "partial" ? "Partial" : "Paid")} testId="lp-reg-status" />
         <RegisterBreakdownCard
           lang={lang}
           view={viewLevel}

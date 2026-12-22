@@ -79,13 +79,12 @@ describe("Warehouse Stock Register (main page)", () => {
   it("shows the authenticated context, country summary and separate units in the register and its print", async () => {
     fetchRegister.mockResolvedValue(response(baseData));
     render(<WarehouseStockRegisterPage />);
-    const context = await screen.findByText("BRANCH & USER DETAIL");
-    expect(within(context.closest("section")!).getByText("Signed-in User")).toBeTruthy();
-    expect(within(context.closest("section")!).getByText("Dubai Office")).toBeTruthy();
+    // Owner-approved card design: purchase stock details · destination & re-export · role-based places list
+    expect(await screen.findByText("Purchase Stock Details")).toBeTruthy();
+    expect(screen.getByText("Destination & Re-export Stock")).toBeTruthy();
     const groupTable = screen.getByText("BILLS + AVAILABLE STOCK").closest("section")!;
     expect(within(groupTable).getByText("United Arab Emirates")).toBeTruthy();
-    expect(within(groupTable).getByText("TOTAL")).toBeTruthy();
-    expect(within(groupTable).getAllByText(/2,500 Carton.*3 Bag|3 Bag.*2,500 Carton/i)).toHaveLength(2);
+    expect(within(groupTable).getAllByText(/2,500 Carton.*3 Bag|3 Bag.*2,500 Carton/i)).toHaveLength(1);
     expect(screen.queryByText(/2,503/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "PRINT" }));
     expect(printReport.mock.calls[0]?.[0].totals.qty).toMatch(/3 Bag.*2,500 Carton/i);
@@ -133,7 +132,7 @@ describe("Warehouse Stock Register (main page)", () => {
     }
   });
 
-  it.each([["en", "ltr", "BRANCH & USER DETAIL"], ["ur", "rtl", "برانچ اور صارف کی تفصیل"], ["ar", "rtl", "تفاصيل الفرع والمستخدم"], ["fa", "rtl", "جزئیات شعبه و کاربر"], ["ps", "rtl", "د څانګې او کارن جزئیات"]])(
+  it.each([["en", "ltr", "Purchase Stock Details"], ["ur", "rtl", "خریداری اسٹاک کی تفصیل"], ["ar", "rtl", "تفاصيل مخزون الشراء"], ["fa", "rtl", "جزئیات موجودی خرید"], ["ps", "rtl", "د پېر زېرمې جزئیات"]])(
     "renders the register and role-based panels in %s", async (lang, direction, heading) => {
       language.current = lang;
       fetchRegister.mockResolvedValue(response({ ...baseData, role: "branch_admin", registerRoleOptions: ["branch_admin"], registerCoverage: { userAvailabilityIsManagedOnly: true }, registerGroups: [
@@ -142,7 +141,7 @@ describe("Warehouse Stock Register (main page)", () => {
       const { container } = render(<WarehouseStockRegisterPage />);
       expect(await screen.findByText(heading)).toBeTruthy();
       expect(container.firstElementChild?.getAttribute("dir")).toBe(direction);
-      const userRow = screen.getByText("Branch User").closest("tr")!;
+      const userRow = screen.getByText("Branch User").closest("li")!;
       expect(userRow.textContent).toContain("—");
       expect(userRow.textContent).not.toContain("2,500");
     }
