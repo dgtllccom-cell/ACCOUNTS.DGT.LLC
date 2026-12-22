@@ -935,46 +935,57 @@ export function AccountSetupReport({
           </div>
       </PageStrip>
 
-      {/* ── 3 SUMMARY CARDS ── */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-        {/* Card 1: Branch & User Details */}
-        <AsrCard bar="from-blue-600 to-indigo-600" icon={<Building2 className="h-4 w-4 text-blue-600" />} title={t(lang, "asr.branch_user_details", "Branch & User Details")}>
-          <AsrRow label={t(lang, "asr.branch", "Branch")} value={<SavedText value={reportContext.branchName} lang={lang} kind="name" />} />
-          <AsrRow label={t(lang, "asr.country", "Country")} value={translateCountry(reportContext.countryName, lang)} />
-          <AsrRow label={t(lang, "asr.user_name", "User Name")} value={<SavedText value={reportContext.userName} lang={lang} kind="name" />} />
-          <AsrRow label={t(lang, "asr.user_id", "User ID")} value={<span className="font-mono text-[11px] text-blue-600">{reportContext.userId}</span>} />
-          <AsrRow label={t(lang, "asr.role", "Role")} value={roleLabel(reportContext.userRole, lang)} />
-        </AsrCard>
+      {/* ── 3 SUMMARY CARDS — short & equal; third card depends on the role (owner rule) ── */}
+      {(() => {
+        const isSA = Boolean(sessionInfo?.scopes?.isSuperAdmin);
+        const roles = sessionInfo?.roles ?? [];
+        const isCountryAdmin = !isSA && (roles.includes("country_admin") || roles.includes("main_branch_admin"));
+        const byBranch = new Map<string, number>();
+        filtered.forEach((r) => { const k = r.branchName || "—"; byBranch.set(k, (byBranch.get(k) ?? 0) + 1); });
+        const branchRows = [...byBranch.entries()].sort((x, y) => y[1] - x[1]).slice(0, 4);
+        return (
+          <div className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-3">
+            <AsrCard bar="from-blue-600 to-indigo-600" icon={<Building2 className="h-4 w-4 text-blue-600" />} title={t(lang, "asr.branch_user_details", "Branch & User Details")} sub={t(lang, "asr2.sub_who", "Who is viewing · branch")}>
+              <AsrRow label={t(lang, "asr.branch", "Branch")} value={<span><SavedText value={reportContext.branchName} lang={lang} kind="name" /><span className="block text-[10.5px] font-medium text-slate-500">{translateCountry(reportContext.countryName, lang)}</span></span>} />
+              <AsrRow label={t(lang, "asr.user_name", "User Name")} value={<SavedText value={reportContext.userName} lang={lang} kind="name" />} />
+              <AsrRow label={t(lang, "asr.user_id", "User ID")} value={<span className="font-mono text-[11px] text-blue-600">{reportContext.userId}</span>} />
+              <AsrRow label={t(lang, "asr.role", "Role")} value={roleLabel(reportContext.userRole, lang)} />
+            </AsrCard>
 
-        {/* Card 2: Account Summary */}
-        <AsrCard bar="from-emerald-500 to-teal-600" icon={<CheckCircle2 className="h-4 w-4 text-emerald-600" />} title={t(lang, "asr.account_summary", "Account Summary")}>
-          <AsrRow label={t(lang, "asr.total_accounts", "Total Accounts")} value={filtered.length} />
-          <AsrRow label={t(lang, "common.active", "Active")} value={<span className="text-emerald-600">{activeCount}</span>} />
-          <AsrRow label={t(lang, "common.inactive", "Inactive")} value={<span className="text-rose-600">{inactiveCount}</span>} />
-          <AsrRow label={t(lang, "asr.new_this_month", "New This Month")} value={<span className="text-blue-600">{newThisMonth}</span>} />
-        </AsrCard>
+            <AsrCard bar="from-emerald-500 to-teal-600" icon={<CheckCircle2 className="h-4 w-4 text-emerald-600" />} title={t(lang, "asr.account_summary", "Account Summary")} sub={t(lang, "asr2.sub_summary", "Totals of the register below")}>
+              <AsrRow label={t(lang, "asr.total_accounts", "Total Accounts")} value={filtered.length} />
+              <AsrRow label={`${t(lang, "common.active", "Active")} / ${t(lang, "common.inactive", "Inactive")}`} value={<span><span className="text-emerald-600">{activeCount}</span> / <span className="text-rose-600">{inactiveCount}</span></span>} />
+              <AsrRow label={t(lang, "asr.new_this_month", "New This Month")} value={<span className="text-blue-600">{newThisMonth}</span>} />
+              <AsrRow
+                label={t(lang, "asr.account_type_summary", "Account Type Summary")}
+                value={<span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">{t(lang, "asr.customers", "Customers")} {customers} · {t(lang, "asr.suppliers", "Suppliers")} {suppliers} · {t(lang, "asr.banks", "Banks")} {banks} · {t(lang, "asr.cash_accounts", "Cash Accounts")} {cashAccounts} · {t(lang, "asr.expense_accounts", "Expense Accounts")} {expenses}</span>}
+              />
+            </AsrCard>
 
-        {/* Card 3: Account Type Summary (+ all countries for Super Admin only) */}
-        <AsrCard bar="from-amber-500 to-orange-600" icon={<Layers className="h-4 w-4 text-amber-600" />} title={t(lang, "asr.account_type_summary", "Account Type Summary")}>
-          <AsrRow label={t(lang, "asr.customers", "Customers")} value={customers} />
-          <AsrRow label={t(lang, "asr.suppliers", "Suppliers")} value={suppliers} />
-          <AsrRow label={t(lang, "asr.banks", "Banks")} value={banks} />
-          <AsrRow label={t(lang, "asr.cash_accounts", "Cash Accounts")} value={cashAccounts} />
-          <AsrRow label={t(lang, "asr.expense_accounts", "Expense Accounts")} value={expenses} />
-          {sessionInfo?.scopes?.isSuperAdmin ? (
-            <>
-              <div className="mt-1 flex items-center justify-between gap-2 border-t border-amber-200 pt-2 dark:border-amber-900/50">
-                <span className="text-[11px] font-black uppercase tracking-wide text-amber-700 dark:text-amber-300">{t(lang, "asr.all_countries_report", "All Countries Account Report")}</span>
-                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black uppercase text-amber-800 dark:bg-amber-950 dark:text-amber-300">{t(lang, "asr.super_admin_only", "Super Admin Only")}</span>
-              </div>
-              <AsrRow label={t(lang, "asr.countries", "Countries")} value={uniqueCountries.length} />
-              <AsrRow label={t(lang, "common.branch", "Branches")} value={uniqueBranches.length} />
-              <AsrRow label={t(lang, "asr.total_debit", "Total Debit")} value={<span className="font-mono text-blue-600">{totalDebit.toLocaleString()}</span>} />
-              <AsrRow label={t(lang, "asr.total_credit", "Total Credit")} value={<span className="font-mono text-emerald-600">{totalCredit.toLocaleString()}</span>} />
-            </>
-          ) : null}
-        </AsrCard>
-      </div>
+            {isSA ? (
+              <AsrCard bar="from-amber-500 to-orange-600" icon={<Layers className="h-4 w-4 text-amber-600" />} title={t(lang, "asr.all_countries_report", "All Countries Account Report")} sub={t(lang, "asr.super_admin_only", "Super Admin Only")}>
+                <AsrRow label={t(lang, "asr.countries", "Countries")} value={uniqueCountries.length} />
+                <AsrRow label={t(lang, "common.branch", "Branches")} value={uniqueBranches.length} />
+                <AsrRow label={t(lang, "asr.total_debit", "Total Debit")} value={<span className="font-mono text-blue-600">{totalDebit.toLocaleString()}</span>} />
+                <AsrRow label={t(lang, "asr.total_credit", "Total Credit")} value={<span className="font-mono text-emerald-600">{totalCredit.toLocaleString()}</span>} />
+              </AsrCard>
+            ) : isCountryAdmin ? (
+              <AsrCard bar="from-amber-500 to-orange-600" icon={<Layers className="h-4 w-4 text-amber-600" />} title={t(lang, "asr2.country_branches", "Country Branches")} sub={t(lang, "asr2.country_branches_sub", "Accounts in each branch of your country")}>
+                {branchRows.length === 0 ? <AsrRow label="—" value="0" /> : branchRows.map(([name, n]) => (
+                  <AsrRow key={name} label={<SavedText value={name} lang={lang} kind="name" />} value={n} />
+                ))}
+              </AsrCard>
+            ) : (
+              <AsrCard bar="from-amber-500 to-orange-600" icon={<Layers className="h-4 w-4 text-amber-600" />} title={t(lang, "asr2.branch_report", "Branch Account Report")} sub={t(lang, "asr2.branch_report_sub", "Your branch only")}>
+                <AsrRow label={t(lang, "asr.branch", "Branch")} value={<SavedText value={reportContext.branchName} lang={lang} kind="name" />} />
+                <AsrRow label={t(lang, "asr.total_accounts", "Total Accounts")} value={filtered.length} />
+                <AsrRow label={t(lang, "asr.total_debit", "Total Debit")} value={<span className="font-mono text-blue-600">{totalDebit.toLocaleString()}</span>} />
+                <AsrRow label={t(lang, "asr.total_credit", "Total Credit")} value={<span className="font-mono text-emerald-600">{totalCredit.toLocaleString()}</span>} />
+              </AsrCard>
+            )}
+          </div>
+        );
+      })()}
 
       {/* ── ACTIVE FILTERS BAR (Shown only if any filter active) ── */}
       {activeFilterCount > 0 && (
@@ -1233,12 +1244,18 @@ export function AccountSetupReport({
 
 /* Styles */
 /** Flat summary card: one level, label/value rows with thin dividers (no inner boxes). */
-function AsrCard({ bar, icon, title, children }: { bar: string; icon: ReactNode; title: ReactNode; children: ReactNode }) {
+function AsrCard({ bar, icon, title, sub, children }: { bar: string; icon: ReactNode; title: ReactNode; sub?: ReactNode; children: ReactNode }) {
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
       <div className={cn("h-1 bg-gradient-to-r", bar)} />
-      <div className="p-3.5">
-        <div className="mb-2 flex items-center gap-2 text-sm font-black text-slate-800 dark:text-slate-100">{icon}<span className="break-words">{title}</span></div>
+      <div className="p-3">
+        <div className="mb-1.5 flex items-center gap-2.5">
+          <span className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-slate-50 dark:bg-slate-800">{icon}</span>
+          <span className="min-w-0">
+            <b className="block break-words text-sm font-black text-slate-800 dark:text-slate-100">{title}</b>
+            {sub && <small className="block break-words text-[11px] text-slate-500">{sub}</small>}
+          </span>
+        </div>
         <div className="divide-y divide-slate-100 text-xs dark:divide-slate-800">{children}</div>
       </div>
     </div>
