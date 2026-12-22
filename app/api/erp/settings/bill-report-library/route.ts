@@ -67,6 +67,33 @@ export async function POST(request: NextRequest) {
   }
 }
 
+/** PATCH { id, text } — edit an existing saved report text (Super Admin, or the user who kept it). */
+export async function PATCH(request: NextRequest) {
+  try {
+    const session = await requireErpSession();
+    const body = await request.json().catch(() => ({}));
+    const id = String(body?.id || "").trim();
+    if (!id) return apiError("MISSING_ID", "id is required.", 400);
+    const text = normalizeReportText(body?.text);
+    if (!text) return apiError("EMPTY_TEXT", "Report text is empty.", 400);
+    const supabase = createSupabaseAdminClient() as any;
+    const list = await readLibrary(supabase);
+    const idx = list.findIndex((e) => e.id === id);
+    if (idx === -1) return apiError("NOT_FOUND", "Saved report not found.", 404);
+    const target = list[idx];
+    if (!session.isSuperAdmin && target.createdBy !== session.userId) {
+      return apiError("FORBIDDEN", "Only Super Admin or the user who saved this text can edit it.", 403);
+    }
+    const updated: BillReportEntry = { ...target, text };
+    const nextList = [...list];
+    nextList[idx] = updated;
+    await writeLibrary(supabase, nextList);
+    return apiOk({ updated: true, entry: updated });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
 /** DELETE ?id= — remove a kept text (Super Admin, or the user who kept it). */
 export async function DELETE(request: NextRequest) {
   try {
