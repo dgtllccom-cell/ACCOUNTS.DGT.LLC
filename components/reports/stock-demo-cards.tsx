@@ -102,7 +102,7 @@ export function StockDemoCards({
           </span>
         </div>
         <div className="my-2 flex h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-          <span className="h-full bg-emerald-600" style={{ width: `${100 - remPct}%` }} />
+          <span className="h-full bg-emerald-600" style={{ width: pNet > 0 ? `${100 - remPct}%` : "0%" }} />
           <span className="h-full bg-orange-500" style={{ width: `${remPct}%` }} />
         </div>
         <div className="grid grid-cols-2 divide-x divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800 rtl:divide-x-reverse">
