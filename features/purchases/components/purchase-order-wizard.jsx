@@ -6378,6 +6378,7 @@ export function PurchaseOrderWizard({
                                       testId="purchase-booking-transit-exit"
                                       countryId={form.transitCountryId || ""}
                                       transportMode={shippingModeToLegMode(legMode(form, "transit"))}
+                                      anyPortOrBorder
                                       value={form.transitExitLocationId || ""}
                                       valueName={form.transitExitPort || undefined}
                                       canonicalNames
