@@ -440,17 +440,6 @@ export function LocalPurchaseGlobalRegisterView({
     };
   }, [filteredRows]);
 
-  // Payment type chips: bills per saved payment condition
-  const conditionCounts = useMemo(() => {
-    const m = new Map<string, number>();
-    purchases.forEach((r) => {
-      const cat = classifyLocalPurchaseCondition(r.payment_mode ?? r.paymentMode);
-      const key = cat === "unknown" ? "cash" : cat;
-      m.set(key, (m.get(key) || 0) + 1);
-    });
-    return Array.from(m.entries()).sort((a, b) => b[1] - a[1]);
-  }, [purchases]);
-
   // Card 2: Purchase Status Breakdown (Paid, Partial, Pending)
   const statusMetrics = useMemo(() => {
     let paid = 0;
@@ -1011,14 +1000,6 @@ export function LocalPurchaseGlobalRegisterView({
               <span className="ms-1 opacity-80">
                 {st === "all" ? statusMetrics.total : st === "Paid" ? statusMetrics.paid : st === "Partial" ? statusMetrics.partial : statusMetrics.pending}
               </span>
-            </RegisterChip>
-          ))}
-          <span className="mx-1 h-5 w-px bg-white/30" aria-hidden />
-          <span className="text-[11px] font-bold text-white/80">{tr("Payment Type")}:</span>
-          {[["all", 0] as [string, number], ...conditionCounts].map(([cat, count]) => (
-            <RegisterChip key={cat} on={filterCondition === cat} onClick={() => setFilterCondition(cat)} testId={`lp-cond-${cat}`}>
-              {cat === "all" ? tr("All") : tr(localPurchasePaymentRoute(cat === "cash" ? "Cash" : cat).optionFallback)}
-              {cat !== "all" ? <span className="ms-1 opacity-80">{count}</span> : null}
             </RegisterChip>
           ))}
         </RegisterListBar>
