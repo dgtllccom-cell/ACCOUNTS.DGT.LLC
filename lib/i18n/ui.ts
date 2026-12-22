@@ -6819,6 +6819,7 @@ export type UiKey =
   | "purchase.empty_kgs_1"
   | "purchase.divide_type"
   | "purchase.divide_weight_value"
+  | "purchase.opt_divide_prefix"
   | "purchase.opt_divide_per_maund"
   | "purchase.opt_divide_per_ton"
   | "purchase.opt_divide_per_pack"
@@ -20661,6 +20662,7 @@ const en: Dict = {
   "purchase.empty_kgs_1": "1 Empty KGS",
   "purchase.divide_type": "Divide Type",
   "purchase.divide_weight_value": "Divide Weight / Value",
+  "purchase.opt_divide_prefix": "Divide /",
   "purchase.opt_divide_per_maund": "Divide / Maund (40 kg)",
   "purchase.opt_divide_per_ton": "Divide / Ton",
   "purchase.opt_divide_per_pack": "Divide / {unit}",
@@ -53901,6 +53903,7 @@ const ur: Dict = {
   "purchase.empty_kgs_1": "1 خالی کلوگرام",
   "purchase.divide_type": "تقسیم کی قسم",
   "purchase.divide_weight_value": "وزن / قدر تقسیم کریں",
+  "purchase.opt_divide_prefix": "تقسیم /",
   "purchase.opt_divide_per_maund": "تقسیم / من (40 کلو)",
   "purchase.opt_divide_per_ton": "تقسیم / ٹن",
   "purchase.opt_divide_per_pack": "تقسیم / {unit}",
@@ -85719,6 +85722,7 @@ const ar: Dict = {
   "purchase.empty_kgs_1": "1 كجم فارغ",
   "purchase.divide_type": "نوع التقسيم",
   "purchase.divide_weight_value": "تقسيم الوزن / القيمة",
+  "purchase.opt_divide_prefix": "قسمة /",
   "purchase.opt_divide_per_maund": "قسمة / مَن (40 كجم)",
   "purchase.opt_divide_per_ton": "قسمة / طن",
   "purchase.opt_divide_per_pack": "قسمة / {unit}",
@@ -117594,6 +117598,7 @@ const fa: Dict = {
   "purchase.empty_kgs_1": "۱ کیلوگرم خالی",
   "purchase.divide_type": "نوع تقسیم",
   "purchase.divide_weight_value": "تقسیم وزن / مقدار",
+  "purchase.opt_divide_prefix": "تقسیم /",
   "purchase.opt_divide_per_maund": "تقسیم / من (۴۰ کیلو)",
   "purchase.opt_divide_per_ton": "تقسیم / تن",
   "purchase.opt_divide_per_pack": "تقسیم / {unit}",
@@ -149458,6 +149463,7 @@ const ps: Dict = {
   "purchase.empty_kgs_1": "1 خالي کیلوګرامه",
   "purchase.divide_type": "د ویش ډول",
   "purchase.divide_weight_value": "وزن / ارزښت ویش",
+  "purchase.opt_divide_prefix": "ویشل /",
   "purchase.opt_divide_per_maund": "ویشل / من (۴۰ کیلو)",
   "purchase.opt_divide_per_ton": "ویشل / ټن",
   "purchase.opt_divide_per_pack": "ویشل / {unit}",
