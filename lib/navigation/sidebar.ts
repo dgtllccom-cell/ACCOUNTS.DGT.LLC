@@ -1479,6 +1479,12 @@ export const sidebarTree: SidebarNode[] = [
                 permission: { resource: "product_units", action: "read" }
               },
               {
+                key: "mgmt-option-masters",
+                labelKey: "nav.option_masters",
+                href: "/dashboard/settings/option-masters" as Route,
+                permission: { resource: "product_units", action: "read" }
+              },
+              {
                 key: "mgmt-product-brands",
                 labelKey: "nav.product_brands",
                 href: "/dashboard/settings/product-brands" as Route,
