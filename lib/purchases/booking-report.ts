@@ -118,6 +118,11 @@ export function priceBasisOf(g: AnyRec): string {
   const priceType = str(g.priceType).toLowerCase();
   const divideType = str(g.divideType).toLowerCase();
   const w = num(g.divideWeight);
+  // Price quoted per a named divide unit (Maund / Ton / pack / custom): show that unit, with its kg when not 1.
+  const rawDivide = str(g.divideType);
+  const unitName = rawDivide.startsWith("D/C:") ? rawDivide.slice(4).trim()
+    : divideType === "d/maund" ? "MAUND" : divideType === "d/ton" ? "TON" : divideType === "d/pack" ? str(g.qtyName || g.unitName) : "";
+  if (unitName && priceType.includes("kg")) return w && w > 0 ? `${unitName} (${w.toLocaleString("en-US", { maximumFractionDigits: 3 })} KG)` : unitName;
   if (priceType.includes("kg") || divideType.includes("kg")) {
     if (w && w > 0 && w !== 1) return `${w.toLocaleString("en-US", { maximumFractionDigits: 3 })} KG`;
     return "KG";

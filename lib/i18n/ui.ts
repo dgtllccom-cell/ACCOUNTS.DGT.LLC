@@ -6819,6 +6819,15 @@ export type UiKey =
   | "purchase.empty_kgs_1"
   | "purchase.divide_type"
   | "purchase.divide_weight_value"
+  | "purchase.opt_divide_per_maund"
+  | "purchase.opt_divide_per_ton"
+  | "purchase.opt_divide_per_pack"
+  | "purchase.opt_divide_new"
+  | "purchase.divide_unit_name"
+  | "purchase.total_in_unit"
+  | "purchase.rate_per_unit"
+  | "purchase.unit_maund"
+  | "purchase.unit_ton"
   | "purchase.price_type"
   | "purchase.price_rate_c1"
   | "purchase.quality_report_reference"
@@ -20639,6 +20648,15 @@ const en: Dict = {
   "purchase.empty_kgs_1": "1 Empty KGS",
   "purchase.divide_type": "Divide Type",
   "purchase.divide_weight_value": "Divide Weight / Value",
+  "purchase.opt_divide_per_maund": "Divide / Maund (40 kg)",
+  "purchase.opt_divide_per_ton": "Divide / Ton",
+  "purchase.opt_divide_per_pack": "Divide / {unit}",
+  "purchase.opt_divide_new": "+ New unit",
+  "purchase.divide_unit_name": "Unit name",
+  "purchase.total_in_unit": "Total {unit}",
+  "purchase.rate_per_unit": "per {unit}",
+  "purchase.unit_maund": "Maund",
+  "purchase.unit_ton": "Ton",
   "purchase.price_type": "Price Type",
   "purchase.price_rate_c1": "Price Rate (C1)",
   "purchase.quality_report_reference": "Quality Report Reference",
@@ -53857,6 +53875,15 @@ const ur: Dict = {
   "purchase.empty_kgs_1": "1 خالی کلوگرام",
   "purchase.divide_type": "تقسیم کی قسم",
   "purchase.divide_weight_value": "وزن / قدر تقسیم کریں",
+  "purchase.opt_divide_per_maund": "تقسیم / من (40 کلو)",
+  "purchase.opt_divide_per_ton": "تقسیم / ٹن",
+  "purchase.opt_divide_per_pack": "تقسیم / {unit}",
+  "purchase.opt_divide_new": "+ نئی اکائی",
+  "purchase.divide_unit_name": "اکائی کا نام",
+  "purchase.total_in_unit": "کل {unit}",
+  "purchase.rate_per_unit": "فی {unit}",
+  "purchase.unit_maund": "من",
+  "purchase.unit_ton": "ٹن",
   "purchase.price_type": "قیمت کی قسم",
   "purchase.price_rate_c1": "قیمت کی شرح (C1)",
   "purchase.quality_report_reference": "کوالٹی رپورٹ حوالہ",
@@ -85653,6 +85680,15 @@ const ar: Dict = {
   "purchase.empty_kgs_1": "1 كجم فارغ",
   "purchase.divide_type": "نوع التقسيم",
   "purchase.divide_weight_value": "تقسيم الوزن / القيمة",
+  "purchase.opt_divide_per_maund": "قسمة / مَن (40 كجم)",
+  "purchase.opt_divide_per_ton": "قسمة / طن",
+  "purchase.opt_divide_per_pack": "قسمة / {unit}",
+  "purchase.opt_divide_new": "+ وحدة جديدة",
+  "purchase.divide_unit_name": "اسم الوحدة",
+  "purchase.total_in_unit": "إجمالي {unit}",
+  "purchase.rate_per_unit": "لكل {unit}",
+  "purchase.unit_maund": "مَن",
+  "purchase.unit_ton": "طن",
   "purchase.price_type": "نوع السعر",
   "purchase.price_rate_c1": "معدل السعر (C1)",
   "purchase.quality_report_reference": "مرجع تقرير الجودة",
@@ -117506,6 +117542,15 @@ const fa: Dict = {
   "purchase.empty_kgs_1": "۱ کیلوگرم خالی",
   "purchase.divide_type": "نوع تقسیم",
   "purchase.divide_weight_value": "تقسیم وزن / مقدار",
+  "purchase.opt_divide_per_maund": "تقسیم / من (۴۰ کیلو)",
+  "purchase.opt_divide_per_ton": "تقسیم / تن",
+  "purchase.opt_divide_per_pack": "تقسیم / {unit}",
+  "purchase.opt_divide_new": "+ واحد جدید",
+  "purchase.divide_unit_name": "نام واحد",
+  "purchase.total_in_unit": "مجموع {unit}",
+  "purchase.rate_per_unit": "هر {unit}",
+  "purchase.unit_maund": "من",
+  "purchase.unit_ton": "تن",
   "purchase.price_type": "نوع قیمت",
   "purchase.price_rate_c1": "نرخ قیمت (C1)",
   "purchase.quality_report_reference": "مرجع گزارش کیفیت",
@@ -149348,6 +149393,15 @@ const ps: Dict = {
   "purchase.empty_kgs_1": "1 خالي کیلوګرامه",
   "purchase.divide_type": "د ویش ډول",
   "purchase.divide_weight_value": "وزن / ارزښت ویش",
+  "purchase.opt_divide_per_maund": "ویشل / من (۴۰ کیلو)",
+  "purchase.opt_divide_per_ton": "ویشل / ټن",
+  "purchase.opt_divide_per_pack": "ویشل / {unit}",
+  "purchase.opt_divide_new": "+ نوی واحد",
+  "purchase.divide_unit_name": "د واحد نوم",
+  "purchase.total_in_unit": "ټول {unit}",
+  "purchase.rate_per_unit": "په هر {unit}",
+  "purchase.unit_maund": "من",
+  "purchase.unit_ton": "ټن",
   "purchase.price_type": "د بیې ډول",
   "purchase.price_rate_c1": "د بیې نرخ (C1)",
   "purchase.quality_report_reference": "د کیفیت راپور حواله",
