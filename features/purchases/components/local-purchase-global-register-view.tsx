@@ -1001,9 +1001,9 @@ export function LocalPurchaseGlobalRegisterView({
       </RegisterCards>
 
       {/* ── 5. Bill Register ── */}
-      <div className="rounded-2xl border border-slate-200 shadow-xs overflow-hidden dark:border-slate-800 bg-white dark:bg-slate-900">
+      <div className="rounded-2xl border border-slate-200 shadow-xs overflow-visible dark:border-slate-800 bg-white dark:bg-slate-900">
         {/* List title in the coloured bar right above the table */}
-        <div data-testid="lp-register-tabs">
+        <div data-testid="lp-register-tabs" className="overflow-hidden rounded-t-2xl">
         <RegisterListBar lang={lang} view={viewLevel} title={`${tr("Local Purchase")} ${t(lang as any, "reg.list", "List")}`} suffix={scopeLabel} count={filteredRows.length} testId="lp-reg-list-bar">
           {(["all", "Pending", "Partial", "Paid"] as const).map((st) => (
             <RegisterChip key={st} on={filterStatus === st} onClick={() => setFilterStatus(st)} testId={`lp-tab-${st.toLowerCase()}`}>
@@ -1015,7 +1015,7 @@ export function LocalPurchaseGlobalRegisterView({
           ))}
         </RegisterListBar>
         </div>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto min-h-[460px] pb-16">
           <table data-lp-bill-table className="w-full text-xs text-start border-collapse whitespace-nowrap print:whitespace-normal">
             {/* Approved Light Amber Header (#ffd257) with dark bold text & full grid lines */}
             <thead className="bg-[#ffd257] text-slate-900 border-b border-amber-300 text-[11px] font-black uppercase tracking-tight">
