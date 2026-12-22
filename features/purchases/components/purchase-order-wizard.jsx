@@ -235,6 +235,25 @@ const DEFAULT_FORM = {
   qualityReport: ""
 };
 
+// Divide units: what the price is quoted per. `kg` is the default kg per unit (the Divide Weight field stays editable).
+const DIVIDE_BUILTIN = [
+  { value: "D/KGs", kg: 1 },
+  { value: "D/LBs", kg: null },
+  { value: "D/Maund", kg: 40 },
+  { value: "D/Ton", kg: 1000 },
+  { value: "D/Pack", kg: null },
+];
+const DIVIDE_CUSTOM_PREFIX = "D/C:";
+function divideUnitLabel(tr, form) {
+  const type = String(form.divideType || "D/KGs");
+  if (type.startsWith(DIVIDE_CUSTOM_PREFIX)) return type.slice(DIVIDE_CUSTOM_PREFIX.length).trim();
+  if (type === "D/LBs") return "LB";
+  if (type === "D/Maund") return tr("purchase.unit_maund", "Maund");
+  if (type === "D/Ton") return tr("purchase.unit_ton", "Ton");
+  if (type === "D/Pack") return String(form.qtyName || "").trim() || "Pack";
+  return "KG";
+}
+
 function calculateItemTotals(form) {
   const qtyNo = Number(form.qtyNo || 0);
   const qtyKgs = Number(form.qtyKgs || 0);
@@ -6039,13 +6058,36 @@ export function PurchaseOrderWizard({
                               <div>
                                 <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.divide_type", "Divide Type")}</label>
                                 <select
-                                  value={form.divideType || "D/KGs"}
-                                  onChange={(e) => setValue("divideType", e.target.value)}
+                                  data-testid="pbk-divide-type"
+                                  value={String(form.divideType || "D/KGs").startsWith(DIVIDE_CUSTOM_PREFIX) ? "D/NEW" : (form.divideType || "D/KGs")}
+                                  onChange={(e) => {
+                                    const v = e.target.value;
+                                    const kg = (DIVIDE_BUILTIN.find((u) => u.value === v) || {}).kg;
+                                    setValue("divideType", v === "D/NEW" ? DIVIDE_CUSTOM_PREFIX : v);
+                                    if (v === "D/Pack") setValue("divideWeight", Number(form.qtyKgs) > 0 ? Number(form.qtyKgs) : 1);
+                                    else if (kg) setValue("divideWeight", kg);
+                                    setValue("manualTotalAmount", "");
+                                    setValue("manualFinalAmount", "");
+                                  }}
                                   className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-slate-100 font-semibold outline-none focus:border-blue-500 text-xs h-9"
                                 >
                                   <option value="D/KGs">{t(lang, "purchase.opt_divide_per_kg", "Divide / Kg")}</option>
                                   <option value="D/LBs">{t(lang, "purchase.opt_divide_per_lb", "Divide / Lb")}</option>
+                                  <option value="D/Maund">{t(lang, "purchase.opt_divide_per_maund", "Divide / Maund (40 kg)")}</option>
+                                  <option value="D/Ton">{t(lang, "purchase.opt_divide_per_ton", "Divide / Ton")}</option>
+                                  <option value="D/Pack">{t(lang, "purchase.opt_divide_per_pack", "Divide / {unit}").replace("{unit}", String(form.qtyName || "").trim() || "Pack")}</option>
+                                  <option value="D/NEW">{t(lang, "purchase.opt_divide_new", "+ New unit")}</option>
                                 </select>
+                                {String(form.divideType || "").startsWith(DIVIDE_CUSTOM_PREFIX) && (
+                                  <input
+                                    data-testid="pbk-divide-new-name"
+                                    type="text"
+                                    value={String(form.divideType).slice(DIVIDE_CUSTOM_PREFIX.length)}
+                                    onChange={(e) => setValue("divideType", DIVIDE_CUSTOM_PREFIX + e.target.value)}
+                                    placeholder={t(lang, "purchase.divide_unit_name", "Unit name")}
+                                    className="mt-1.5 w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-slate-100 font-semibold outline-none focus:border-blue-500 text-xs h-9"
+                                  />
+                                )}
                               </div>
                               <div>
                                 <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.divide_weight_value", "Divide Weight / Value")}</label>
@@ -6079,7 +6121,7 @@ export function PurchaseOrderWizard({
                               </div>
                               <div>
                                 <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                                  {pbkT("price_rate", "Price Rate")} ({form.currencyType || "—"}) *
+                                  {pbkT("price_rate", "Price Rate")} ({form.currencyType || "—"}{(form.priceType || "P/KGs") === "P/KGs" ? ` ${t(lang, "purchase.rate_per_unit", "per {unit}").replace("{unit}", divideUnitLabel((k, d) => t(lang, k, d), form))}` : ""}) *
                                 </label>
                                 <input
                                   type="number"
@@ -6114,7 +6156,7 @@ export function PurchaseOrderWizard({
                               {[
                                 [pbkT("col_gw", "G.W"), currentLineCalc.grossWeight.toLocaleString("en-US", { maximumFractionDigits: 2 })],
                                 [pbkT("col_nw", "N.W"), currentLineCalc.netWeight.toLocaleString("en-US", { maximumFractionDigits: 2 })],
-                                [pbkT("col_mt", "MT"), currentLineCalc.mt.toLocaleString("en-US", { maximumFractionDigits: 3 })],
+                                [t(lang, "purchase.total_in_unit", "Total {unit}").replace("{unit}", divideUnitLabel((k, d) => t(lang, k, d), form)), (currentLineCalc.netWeight / (Number(form.divideWeight) > 0 ? Number(form.divideWeight) : 1)).toLocaleString("en-US", { maximumFractionDigits: 3 })],
                                 [`${pbkT("col_purchase_amount", "Purchase Amount")}`, `${currentLineCalc.totalAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`],
                               ].map(([label, value]) => (
                                 <div key={label} className="min-w-0">
