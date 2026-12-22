@@ -531,17 +531,17 @@ export function TransferHandoverCenter({ lang: langProp }: { lang?: string | nul
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
                       {it.order_reference && <span className="font-mono text-blue-600">{it.order_reference}</span>}
                       {it.customer_party_name && (
-                        <span className="truncate text-slate-500">• {it.customer_party_name}</span>
+                        <span className="break-words text-slate-500">• {it.customer_party_name}</span>
                       )}
                     </div>
 
-                    <span className="truncate text-[11px] text-slate-500">
+                    <span className="break-words text-[11px] text-slate-500">
                       {it.sender_name || "System"} <ArrowRight className="inline h-2.5 w-2.5 text-slate-400" />{" "}
                       {it.receiver_name || it.dest_city_branch_name || it.dest_country_name || "Any Branch Staff"}
                     </span>
 
                     {it.narration && (
-                      <span className="truncate text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                      <span className="break-words text-[11px] font-medium text-slate-600 dark:text-slate-400">
                         {it.narration}
                       </span>
                     )}
@@ -686,7 +686,7 @@ export function TransferHandoverCenter({ lang: langProp }: { lang?: string | nul
                     <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400">
                       {s.t("source", "Source Scope")}
                     </span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 truncate block">
+                    <span className="font-semibold text-slate-800 dark:text-slate-200 break-words block">
                       {selected.source_city_branch_name || selected.source_branch_name || selected.source_country_name || "—"}
                     </span>
                   </div>
@@ -694,7 +694,7 @@ export function TransferHandoverCenter({ lang: langProp }: { lang?: string | nul
                     <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400">
                       {s.t("destination", "Destination Scope")}
                     </span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 truncate block">
+                    <span className="font-semibold text-slate-800 dark:text-slate-200 break-words block">
                       {selected.dest_city_branch_name || selected.dest_branch_name || selected.dest_country_name || "—"}
                     </span>
                   </div>

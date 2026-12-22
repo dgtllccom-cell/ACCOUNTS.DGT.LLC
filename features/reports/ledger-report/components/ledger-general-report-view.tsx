@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchSelect, type SearchSelectOption } from "@/components/ui/search-select";
 import { HoverCellsArea } from "@/components/ui/hover-cells-area";
+import { ListBar } from "@/components/ui/list-bar";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { apiGet } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
@@ -390,7 +391,7 @@ export function LedgerReportView({
   const [statement, setStatement] = useState<GeneralReportResponse["statement"]>(null);
   const [selectedLedger, setSelectedLedger] = useState<GeneralReportRow | null>(null);
   const [page, setPage] = useState(1);
-  const pageSize = 40;
+  const [pageSize, setPageSize] = useState(25);
 
   const [actionsSlot, setActionsSlot] = useState<Element | null>(null);
   useEffect(() => {
@@ -1088,7 +1089,7 @@ export function LedgerReportView({
             <span className="hidden sm:inline text-slate-300 dark:text-slate-700">|</span>
             <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400">
               <Info className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-              <span className="truncate">
+              <span className="break-words">
                 {(sessionInfo as any)?.scopes?.summary?.countryName || "—"} / {(sessionInfo as any)?.scopes?.summary?.branchDisplayName || (sessionInfo as any)?.scopes?.summary?.branchName || "—"} / {th("All Locations")} / {fromDate} → {toDate}
               </span>
             </span>
@@ -1319,7 +1320,7 @@ export function LedgerReportView({
                 <Filter className="h-4 w-4 shrink-0 text-blue-600 dark:text-sky-400" aria-hidden />
                 <span className="flex min-w-0 flex-col leading-tight">
                   <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{th("Filters")}</span>
-                  <span className="truncate text-[13px] font-semibold text-slate-900 dark:text-slate-100">{filterSummary}</span>
+                  <span className="break-words text-[13px] font-semibold text-slate-900 dark:text-slate-100">{filterSummary}</span>
                 </span>
                 {activeFilterCount > 0 ? (
                   <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-blue-600 px-1.5 text-[11px] font-bold text-white">
@@ -1558,7 +1559,7 @@ export function LedgerReportView({
               <select
                 value={card2Branch?.id ?? ""}
                 onChange={(e) => setCard2BranchId(e.target.value)}
-                className="text-[11px] font-semibold rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 max-w-[150px] truncate"
+                className="text-[11px] font-semibold rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1"
               >
                 {card2BranchOptions.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
               </select>
@@ -1575,7 +1576,7 @@ export function LedgerReportView({
                   (branchDirectory[card2Branch.id]?.users ?? []).map((u, k) => (
                     <div key={k} className="flex items-center gap-2">
                       <span className="flex h-6 w-6 items-center justify-center rounded-full bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300 text-[11px] font-black shrink-0">{(u.name || "?").slice(0, 1).toUpperCase()}</span>
-                      <span className="min-w-0"><span className="block font-bold text-slate-800 dark:text-slate-200 truncate"><SavedText value={u.name} lang={effectiveLang} kind="name" /></span><span className="block text-[10px] text-slate-400">{u.role}</span></span>
+                      <span className="min-w-0"><span className="block break-words font-bold text-slate-800 dark:text-slate-200"><SavedText value={u.name} lang={effectiveLang} kind="name" /></span><span className="block text-[10px] text-slate-400">{u.role}</span></span>
                     </div>
                   ))
                 ) : (
@@ -1650,34 +1651,29 @@ export function LedgerReportView({
 
       {/* Account Details section was moved to header area per user request */}
 
-      <section className="mb-3 rounded-xl border border-border bg-card p-4 shadow-sm dark:border-slate-700 dark:bg-[#0b1730] dark:shadow-[0_20px_80px_rgba(0,0,0,0.25)] text-slate-700 dark:text-slate-200">
-        <div className="space-y-2 border-b border-border dark:border-slate-700 pb-3 mb-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-bold text-foreground dark:text-slate-100">{t(effectiveLang, "ledger.entries_table_title")}</h2>
-              <p className="mt-1 text-xs text-muted-foreground dark:text-slate-400">
-                {t(effectiveLang, "ledger.showing_range")} <span className="font-mono text-[11px] text-slate-500 dark:text-slate-300">{fromDate} → {toDate}</span>
-              </p>
-            </div>
-            <div className="flex items-center gap-4">
-              <div className="text-xs text-muted-foreground dark:text-slate-500">
-                {t(effectiveLang, "ledger.rows")}: <b className="text-foreground dark:text-slate-200">{tableRows.length}</b>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={tableRows.length === 0 || loading}
-                title={tableRows.length === 0 ? t(effectiveLang, "ledger.print_needs_data", "Load ledger data for a date range that has entries, then print.") : undefined}
-                className="gap-2 bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100 hover:text-blue-800 dark:bg-blue-900/20 dark:border-blue-800/50 dark:text-blue-300 dark:hover:bg-blue-900/40 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                onClick={() => openPrint(true)}
-                data-testid="print-action"
-              >
-                <Printer className="h-4 w-4" />
-                {t(effectiveLang, "ledger.print_preview", "Print Preview")}
-              </Button>
-            </div>
-          </div>
+      <section className="mb-3 overflow-hidden rounded-xl border border-border bg-card shadow-sm dark:border-slate-700 dark:bg-[#0b1730] text-slate-700 dark:text-slate-200">
+        <div className="flex flex-wrap items-center gap-2 pe-3">
+          <ListBar
+            className="min-w-0 flex-1 border-b-0"
+            title={t(effectiveLang, "ledger.entries_table_title")}
+            count={displayRows.length}
+            countLabel={t(effectiveLang, "lgr2.ledgers", "ledgers")}
+            pager={{ page: page - 1, pageSize, onPageChange: (p) => setPage(p + 1), onPageSizeChange: (n) => { setPageSize(n); setPage(1); } }}
+          />
+          <span className="font-mono text-[11px] text-slate-500 dark:text-slate-300" dir="ltr">{fromDate} → {toDate}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={tableRows.length === 0 || loading}
+            title={tableRows.length === 0 ? t(effectiveLang, "ledger.print_needs_data", "Load ledger data for a date range that has entries, then print.") : undefined}
+            className="gap-2 bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100 hover:text-blue-800 dark:bg-blue-900/20 dark:border-blue-800/50 dark:text-blue-300 dark:hover:bg-blue-900/40 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            onClick={() => openPrint(true)}
+            data-testid="print-action"
+          >
+            <Printer className="h-4 w-4" />
+            {t(effectiveLang, "ledger.print_preview", "Print Preview")}
+          </Button>
         </div>
         <div className="p-0">
           {(() => {
@@ -1806,12 +1802,12 @@ export function LedgerReportView({
                         </a>
                       ) : null}
                       {waDigits ? (
-                        <a href={`https://wa.me/${waDigits}`} target="_blank" rel="noopener noreferrer" title="WhatsApp" className="flex h-6 w-6 items-center justify-center rounded text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40" aria-label="WhatsApp">
+                        <a href={`/dashboard/messages/whatsapp?phone=${encodeURIComponent(waDigits)}`} title="WhatsApp" className="flex h-6 w-6 items-center justify-center rounded text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40" aria-label="WhatsApp">
                           <MessageCircle className="h-3.5 w-3.5" aria-hidden />
                         </a>
                       ) : null}
                       {email ? (
-                        <a href={`mailto:${email}`} title={email} className="flex h-6 w-6 items-center justify-center rounded text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40" aria-label={t(effectiveLang, "lgen.email", "Email")}>
+                        <a href={`/dashboard/messages/email?compose=1&to=${encodeURIComponent(email)}`} title={email} className="flex h-6 w-6 items-center justify-center rounded text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40" aria-label={t(effectiveLang, "lgen.email", "Email")}>
                           <Mail className="h-3.5 w-3.5" aria-hidden />
                         </a>
                       ) : null}
@@ -1841,48 +1837,67 @@ export function LedgerReportView({
 
             return (
               <>
-                <ReportTable headers={columns.map(c => c.header)}>
-                  {tableRows.slice((page - 1) * pageSize, page * pageSize).map((row, idx) => (
-                    <tr
-                      key={row.ledgerId}
-                      onClick={() => void loadSelectedStatement(row.ledgerId)}
-                      className="hover:bg-blue-50/50 dark:hover:bg-slate-800/70 cursor-pointer transition-colors"
-                      title={t(lang, "ledger.click_to_view_statement", "Click to view ledger statement")}
-                    >
-                      {columns.map((c, cIdx) => (
-                        <Td key={cIdx} className={c.align === "right" ? "text-right" : c.align === "center" ? "text-center" : ""}>
-                          {c.render ? c.render(row, idx) : (row as any)[c.key]}
-                        </Td>
-                      ))}
-                    </tr>
-                  ))}
-                  {tableRows.length === 0 && !loading && (
-                    <tr>
-                      <td className="text-center py-12 text-slate-500 bg-slate-50/50 dark:bg-slate-900/30" colSpan={columns.length}>
-                        <div className="flex flex-col items-center justify-center gap-1.5 py-4">
-                          <span className="font-semibold text-slate-700 dark:text-slate-300 text-sm">
-                            {t(lang, "ledger.lgrv_no_entries_range", "No ledger entries found for the selected date range.")}
-                          </span>
-                          <span className="text-xs text-slate-400">
-                            {t(lang, "ledger.lgrv_adjust_filters_msg", "Try adjusting your date range, scope, or search filters to view records.")}
-                          </span>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </ReportTable>
-                <TableFooter
-                  lang={effectiveLang}
-                  text={t(effectiveLang, "ledger.showing_to_of_ledgers", "Showing {from} to {to} of {count} ledgers")
-                    .replace("{from}", String(tableRows.length ? (page - 1) * pageSize + 1 : 0))
-                    .replace("{to}", String(Math.min(page * pageSize, tableRows.length)))
-                    .replace("{count}", String(tableRows.length))}
-                  page={page}
-                  pageCount={Math.max(1, Math.ceil(tableRows.length / pageSize))}
-                  onPrev={() => setPage((p) => Math.max(1, p - 1))}
-                  onNext={() => setPage((p) => Math.min(Math.ceil(tableRows.length / pageSize), p + 1))}
-                  pageSize={pageSize}
-                />
+                <HoverCellsArea className="w-full overflow-x-auto border-t border-slate-200 bg-white dark:border-slate-700 dark:bg-transparent" data-testid="ledger-report-table-area">
+                  <table className="w-full min-w-[1100px] text-start text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50/80 dark:border-slate-700 dark:bg-slate-900/60">
+                        <Th className="text-center">SR#</Th>
+                        <Th>{t(effectiveLang, "lgr.start_date", "Starting Date")}<small className="block text-[10px] font-semibold normal-case text-slate-400">{t(effectiveLang, "lgr.last_date", "Last Date")}</small></Th>
+                        <Th>{t(effectiveLang, "lgr.country", "Country")}<small className="block text-[10px] font-semibold normal-case text-slate-400">{t(effectiveLang, "lgr.branch", "Branch")}</small></Th>
+                        <Th>{t(effectiveLang, "lgr.account_no", "Account No")}<small className="block text-[10px] font-semibold normal-case text-slate-400">{t(effectiveLang, "lgr.account_name", "Account Name")}</small></Th>
+                        <Th>{t(effectiveLang, "lgen.col_category", "Category")}<small className="block text-[10px] font-semibold normal-case text-slate-400">{t(effectiveLang, "lgen.col_account_type", "Account type")}</small></Th>
+                        <Th>{t(effectiveLang, "lgen.col_location", "Location")}<small className="block text-[10px] font-semibold normal-case text-slate-400">{t(effectiveLang, "lgr.entries", "Entries")}</small></Th>
+                        <Th className="text-end">{t(effectiveLang, "lgr.debit", "Debit")}<small className="block text-[10px] font-semibold normal-case text-slate-400">{t(effectiveLang, "lgr.credit", "Credit")}</small></Th>
+                        <Th className="text-end">{t(effectiveLang, "lgr.balance", "Balance")}<small className="block text-[10px] font-semibold normal-case text-slate-400">{t(effectiveLang, "lgr.orig_currency", "Original Currency")}</small></Th>
+                        {canViewConversionColumns && <Th className="text-end">{t(effectiveLang, "lgr.debit_usd", "Debit (USD)")}<small className="block text-[10px] font-semibold normal-case text-slate-400">{t(effectiveLang, "lgr.credit_usd", "Credit (USD)")}</small></Th>}
+                        {canViewConversionColumns && <Th className="text-end">{t(effectiveLang, "lgr.balance_usd", "Balance (USD)")}</Th>}
+                        <Th className="text-center">{t(effectiveLang, "lgr.action", "Action")}</Th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {tableRows.map((row, idx) => {
+                        const r = row as any;
+                        const loc = [r.cityName, r.stateName].filter(Boolean).join(", ");
+                        const pick = (k: string) => columns.find((c) => c.key === k);
+                        const cell = (k: string) => { const c = pick(k); return c?.render ? c.render(row, idx) : r[k]; };
+                        return (
+                          <tr
+                            key={row.ledgerId}
+                            onClick={() => void loadSelectedStatement(row.ledgerId)}
+                            className="cursor-pointer align-top transition-colors hover:bg-blue-50/50 dark:hover:bg-slate-800/70"
+                            title={t(lang, "ledger.click_to_view_statement", "Click to view ledger statement")}
+                          >
+                            <Td className="text-center font-mono text-slate-500">{(page - 1) * pageSize + idx + 1}</Td>
+                            <Td><b className="block font-mono text-slate-800 dark:text-slate-100">{formatDateString(fromDate)}</b><span className="block font-mono text-[11px] text-slate-500">{formatDateString(toDate)}</span></Td>
+                            <Td><b className="block text-slate-800 dark:text-slate-100">{r.countryName || "—"}</b><span className="block text-[11px] text-slate-500">{buildBranchLabel(row)}</span></Td>
+                            <Td><span className="block">{cell("accountCode")}</span><span className="block font-semibold text-slate-800 dark:text-slate-100">{cell("accountName")}</span></Td>
+                            <Td><span className="block font-semibold">{cell("category")}</span><span className="block text-[11px] text-slate-500">{cell("accountType")}</span></Td>
+                            <Td><span className="block">{loc ? <bdi dir="auto">{loc}</bdi> : <span className="text-slate-300 dark:text-slate-600">—</span>}</span><span className="block text-[11px] text-slate-500">{row.entries}</span></Td>
+                            <Td className="text-end"><span className="block">{cell("debit")}</span><span className="block">{cell("credit")}</span></Td>
+                            <Td className="text-end"><span className="block">{cell("balance")}</span><span className="block">{cell("ledgerCurrency")}</span></Td>
+                            {canViewConversionColumns && <Td className="text-end"><span className="block">{cell("usdDebit")}</span><span className="block">{cell("usdCredit")}</span></Td>}
+                            {canViewConversionColumns && <Td className="text-end">{cell("usdBalance")}</Td>}
+                            <Td className="text-center">{cell("action")}</Td>
+                          </tr>
+                        );
+                      })}
+                      {tableRows.length === 0 && !loading && (
+                        <tr>
+                          <td className="bg-slate-50/50 py-12 text-center text-slate-500 dark:bg-slate-900/30" colSpan={canViewConversionColumns ? 11 : 9}>
+                            <div className="flex flex-col items-center justify-center gap-1.5 py-4">
+                              <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                                {t(lang, "ledger.lgrv_no_entries_range", "No ledger entries found for the selected date range.")}
+                              </span>
+                              <span className="text-xs text-slate-400">
+                                {t(lang, "ledger.lgrv_adjust_filters_msg", "Try adjusting your date range, scope, or search filters to view records.")}
+                              </span>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </HoverCellsArea>
 
                 {printMode && typeof document !== 'undefined' && createPortal(
                   <div className="fixed inset-0 z-[100] bg-black/80 flex flex-col">
@@ -1899,7 +1914,7 @@ export function LedgerReportView({
                                 ? t(effectiveLang, "report.scope_branch", "Branch")
                                 : effectiveScope
                         }
-                        data={tableRows}
+                        data={displayRows}
                         columns={columns}
                         filters={{
                           Scope:
@@ -2012,7 +2027,7 @@ export function LedgerReportView({
                         <tr key={idx} className={cn("hover:bg-slate-50/50 dark:hover:bg-slate-900/40", lineBal.color)}>
                           <td className="px-3 py-2 whitespace-nowrap">{line.entryDate}</td>
                           <td className="px-3 py-2 font-mono whitespace-nowrap">{line.referenceNo || line.sourceId.slice(0, 8)}</td>
-                          <td className="px-3 py-2 max-w-[200px] truncate" title={line.description ?? undefined}>{line.description || "-"}</td>
+                          <td className="px-3 py-2 max-w-[260px] break-words" title={line.description ?? undefined}>{line.description || "-"}</td>
                           {canViewConversionColumns ? <td className="px-3 py-2 text-center font-mono"><CurrencyName code={line.currency || selectedLedger?.ledgerCurrency || "-"} /></td> : null}
                           <td className="px-3 py-2 text-right font-mono">{line.debit ? fmtNumber(line.debit) : "-"}</td>
                           <td className="px-3 py-2 text-right font-mono">{line.credit ? fmtNumber(line.credit) : "-"}</td>
@@ -2171,24 +2186,6 @@ function KeyValue({ label, value, tone }: { label: string; value: string; tone?:
   );
 }
 
-function ReportTable({ headers, children }: { headers: string[]; children: React.ReactNode }) {
-  return (
-    <HoverCellsArea className="w-full overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm" data-testid="ledger-report-table-area">
-      <table className="w-full min-w-[1200px] text-left text-xs">
-        <thead>
-          <tr className="border-b border-slate-200 bg-slate-50/80">
-            {headers.map((h, i) => (
-              <Th key={i} className={i > 4 ? "text-right" : ""}>{h}</Th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {children}
-        </tbody>
-      </table>
-    </HoverCellsArea>
-  );
-}
 
 function Th({ children, className }: { children: React.ReactNode; className?: string }) {
   const lang = useHeaderLanguage();
@@ -2208,22 +2205,4 @@ function Td({ children, className, onClick }: { children: React.ReactNode; class
   );
 }
 
-function TableFooter({ lang, text, page, pageCount, onPrev, onNext, pageSize }: { lang: SupportedLanguage; text: string; page: number; pageCount: number; onPrev: () => void; onNext: () => void; pageSize: number }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 px-2 py-3 text-xs text-slate-500">
-      <span>{text}</span>
-      <div className="flex items-center gap-2">
-        <Button type="button" variant="outline" size="sm" className="h-7 text-slate-600 hover:text-slate-900" disabled={page <= 1} onClick={onPrev}>
-          {t(lang, "common.previous", "Prev")}
-        </Button>
-        <div className="text-xs">
-          {t(lang, "ledger.page_label", "Page")} <b className="text-slate-800">{page}</b> / {pageCount}
-        </div>
-        <Button type="button" variant="outline" size="sm" className="h-7 text-slate-600 hover:text-slate-900" disabled={page >= pageCount} onClick={onNext}>
-          {t(lang, "common.next", "Next")}
-        </Button>
-      </div>
-    </div>
-  );
-}
 
