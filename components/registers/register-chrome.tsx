@@ -120,6 +120,13 @@ export function usdTotals(lines: MoneyLine[], rates: Record<string, number> | nu
   return { line: any ? out : null, missing };
 }
 
+/** Super-admin summary: USD total, plus any currency without a daily USD rate in its own currency (never an empty card). */
+export function usdSummary(lines: MoneyLine[], rates: Record<string, number> | null) {
+  const usd = usdTotals(lines, rates);
+  const native = lines.filter((l) => usd.missing.includes(l.currency));
+  return { lines: [...(usd.line ? [usd.line] : []), ...native], missing: [] as string[] };
+}
+
 const fmt = (n: number) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export function countryFlag(country: string) {
@@ -277,6 +284,7 @@ export function RegisterSummaryCard({ lang, view, title, amountLabel, lines, mis
         {view === "super" && (
           <p className="pt-2 text-[10.5px] text-slate-400" data-testid={`${testId}-rate-note`}>
             {tt("reg.usd_note", "In USD at the latest daily USD rate.")}
+            {lines.some((l) => l.currency !== "USD") && <> {tt("reg.native_note", "Shown in its own currency where there is no daily USD rate.")}</>}
             {missing.length > 0 && <> {tt("reg.no_rate", "No daily rate (not included):")} {missing.join(", ")}</>}
           </p>
         )}
@@ -286,8 +294,8 @@ export function RegisterSummaryCard({ lang, view, title, amountLabel, lines, mis
 }
 
 /** Card 2 — bills: total, fully paid, still with a balance (+ pending / partial / completed when given). Click a cell to filter. */
-export function RegisterStatusCard({ lang, view, total, paid, balance, extra, onPick, testId = "reg-status" }: {
-  lang: string; view: RegisterLevel; total: number; paid: number; balance: number;
+export function RegisterStatusCard({ lang, view, total, paid, balance, extra, onPick, title, testId = "reg-status" }: {
+  lang: string; title?: React.ReactNode; view: RegisterLevel; total: number; paid: number; balance: number;
   extra?: { pending: number; partial: number; completed: number }; onPick?: (key: "all" | "pending" | "partial" | "completed") => void; testId?: string;
 }) {
   const tt = useT(lang);
@@ -306,7 +314,7 @@ export function RegisterStatusCard({ lang, view, total, paid, balance, extra, on
   );
   return (
     <section data-testid={testId} className={cardCls} style={{ borderTopColor: "#7c3aed" }}>
-      <CardHead view={view} title={tt("reg.status_title", "Booking Status (Bills)")} sub={tt("reg.status_sub", "Click to filter the list")} />
+      <CardHead view={view} title={title ?? tt("reg.status_title", "Booking Status (Bills)")} sub={tt("reg.status_sub", "Click to filter the list")} />
       <div className="mx-4 mb-3 grid grid-cols-3 divide-x divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800 rtl:divide-x-reverse">
         {cell("bg-slate-500", tt("reg.total_bills", "Total Bills"), total, "text-slate-900 dark:text-slate-100", "total", "100%", "all")}
         {cell("bg-emerald-500", tt("reg.paid_bills", "Paid Bills"), paid, "text-emerald-700", "paid", pct(paid))}

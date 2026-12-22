@@ -16048,6 +16048,8 @@ export type UiKey =
   | "reg.scope_global"
   | "reg.search"
   | "reg.search_ph"
+  | "reg.lp_status_title"
+  | "reg.native_note"
   | "reg.status_title"
   | "reg.total_bills"
   | "reg.usd_note"
@@ -45573,6 +45575,8 @@ const en: Dict = {
   "reg.search": "Search",
   "reg.search_ph": "Search bill no., party, goods…",
   "reg.status_title": "Booking Status (Bills)",
+  "reg.lp_status_title": "Local Purchase Status",
+  "reg.native_note": "Shown in its own currency where there is no daily USD rate.",
   "reg.total_bills": "Total Bills",
   "reg.usd_note": "In USD at the latest daily USD rate.",
   "reg.view_branch": "Branch View",
@@ -77192,6 +77196,8 @@ const ur: Dict = {
   "reg.search": "تلاش",
   "reg.search_ph": "بل نمبر، پارٹی، مال تلاش کریں…",
   "reg.status_title": "بکنگ اسٹیٹس (بل)",
+  "reg.lp_status_title": "لوکل پرچیز اسٹیٹس",
+  "reg.native_note": "جہاں روزانہ ڈالر ریٹ نہیں، وہاں اپنی کرنسی میں دکھایا گیا ہے۔",
   "reg.total_bills": "کل بل",
   "reg.usd_note": "تازہ روزانہ ڈالر ریٹ پر USD میں۔",
   "reg.view_branch": "برانچ ویو",
@@ -109040,6 +109046,8 @@ const ar: Dict = {
   "reg.search": "بحث",
   "reg.search_ph": "ابحث برقم الفاتورة أو الطرف أو البضاعة…",
   "reg.status_title": "حالة الحجز (الفواتير)",
+  "reg.lp_status_title": "حالة المشتريات المحلية",
+  "reg.native_note": "يُعرض بعملته الخاصة حيث لا يوجد سعر يومي للدولار.",
   "reg.total_bills": "إجمالي الفواتير",
   "reg.usd_note": "بالدولار الأمريكي وفق أحدث سعر يومي.",
   "reg.view_branch": "عرض الفرع",
@@ -140887,6 +140895,8 @@ const fa: Dict = {
   "reg.search": "جستجو",
   "reg.search_ph": "جستجوی شماره بل، طرف، کالا…",
   "reg.status_title": "وضعیت رزرو (بل‌ها)",
+  "reg.lp_status_title": "وضعیت خرید محلی",
+  "reg.native_note": "در جایی که نرخ روزانهٔ دلار نیست، با ارز خودش نمایش داده می‌شود.",
   "reg.total_bills": "کل بل‌ها",
   "reg.usd_note": "به دلار با آخرین نرخ روزانه دلار.",
   "reg.view_branch": "نمای شعبه",
@@ -172739,6 +172749,8 @@ const ps: Dict = {
   "reg.search": "لټون",
   "reg.search_ph": "د بل نمبر، اړخ، توکو لټون…",
   "reg.status_title": "د بکینګ حالت (بلونه)",
+  "reg.lp_status_title": "د سیمه ایز پیرود حالت",
+  "reg.native_note": "چېرته چې د ډالر ورځنی نرخ نشته، په خپل اسعارو کې ښودل شوی.",
   "reg.total_bills": "ټول بلونه",
   "reg.usd_note": "په ډالرو د ورځني ډالر وروستي نرخ سره.",
   "reg.view_branch": "د څانګې لید",
