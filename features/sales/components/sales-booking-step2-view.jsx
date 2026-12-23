@@ -213,7 +213,7 @@ export function SalesBookingStep2({
       freightIca: freightIca,
       itemType: itemType,
       stackWeight: stackWeight,
-      packType: packType,
+      packType: packType || qtyName || "",
       totalBoxes: totalBoxes,
       priceBasis,
       divideKgs: basisDivisor(priceBasis, divisor),
@@ -415,13 +415,6 @@ export function SalesBookingStep2({
           <div className="flex justify-between gap-2"><span className="font-bold">{tUi(lang, "ls.line_amount", "Amount")}</span>
             <bdi dir="ltr" className="tabular-nums" data-testid="sbk-amount">{number(billed)} × {number(unitPrice)} = <b className="text-[13px]">{currencies.sales || ""} {number(billed * unitPrice)}</b></bdi></div>
         </div>
-        <SbkField label={s("sbk.item_type")} htmlFor="sbk-itemtype"><SbkSelect lang={lang} list="itemtype" id="sbk-itemtype" value={itemType} onChange={(v) => setForm((p) => ({ ...p, itemType: v }))} /></SbkField>
-        <SbkField label={s("sbk.stack_weight_cbm")} htmlFor="sbk-stack"><input id="sbk-stack" dir="ltr" value={stackWeight} placeholder={s("sbk.stack_ph")} onChange={(e) => setForm((p) => ({ ...p, stackWeight: e.target.value }))} className={sbkInput} /></SbkField>
-        <SbkField label={s("sbk.pack_type")} htmlFor="sbk-pack"><SbkSelect lang={lang} list="pack" id="sbk-pack" value={packType} onChange={(v) => setForm((p) => ({ ...p, packType: v }))} /></SbkField>
-        <SbkField label={s("sbk.total_boxes")} htmlFor="sbk-boxes">
-          <input id="sbk-boxes" type="number" inputMode="numeric" min="0" dir="ltr" value={totalBoxes || ""} placeholder="0"
-            onChange={(e) => setForm((p) => ({ ...p, totalBoxes: Number(e.target.value) }))} className={sbkInput} />
-        </SbkField>
       </div>
 
       {isOverStock && (
