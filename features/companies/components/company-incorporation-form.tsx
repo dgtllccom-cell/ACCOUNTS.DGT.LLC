@@ -488,7 +488,6 @@ export function CompanyIncorporationForm({
   const validation = useMemo(() => {
     const issues: string[] = [];
     if (legalName.trim().length < 2) issues.push(s.t("v_legal_name", "Company legal name is required."));
-    if (companyType === "customer" && !owner) issues.push(s.t("v_owner", "Select the existing Customer / Owner of this company."));
     if (!countryId) issues.push(s.t("v_country", "Country is required."));
     if (!baseCurrency) issues.push(s.t("v_currency", "Base currency is required."));
     if (incorporationDate && licenseExpiryDate && licenseExpiryDate < incorporationDate) issues.push(s.t("v_dates", "License expiry cannot be before the registration date."));
@@ -497,7 +496,6 @@ export function CompanyIncorporationForm({
 
   const missing = useMemo(() => {
     const out: { label: string; step: 1 | 2 | 3 }[] = [];
-    if (companyType !== "internal" && !owner) out.push({ label: s.t("miss_owner", "Select the customer who owns this company"), step: 1 });
     if (!legalName.trim()) out.push({ label: s.t("miss_legal_name", "Company legal name is required"), step: 1 });
     if (!baseCurrency.trim()) out.push({ label: s.t("miss_currency", "Select the base currency"), step: 1 });
     if (incorporationDate && incorporationDate > new Date().toISOString().slice(0, 10)) out.push({ label: s.t("miss_reg_future", "Registration date cannot be in the future"), step: 1 });
