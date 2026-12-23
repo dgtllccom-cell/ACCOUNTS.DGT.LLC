@@ -17059,6 +17059,9 @@ export type UiKey =
   | "lent.sec_dest_title"
   | "lent.sec_load_title"
   | "lent.sec_truck_title"
+  | "lent.sec_truck_road"
+  | "lent.step1_desc_road"
+  | "lent.step_2_of_2"
   | "lent.sec_load"
   | "lent.sec_dest"
   | "lent.f_truck_no"
@@ -49123,6 +49126,9 @@ const en: Dict = {
   "lent.sec_dest_title": "Where will it go?",
   "lent.sec_load_title": "Load",
   "lent.sec_truck_title": "Truck",
+  "lent.sec_truck_road": "By Road (Truck / Trailer)",
+  "lent.step1_desc_road": "Enter the truck details (By Road).",
+  "lent.step_2_of_2": "Step 2/2",
   "lent.sec_load": "2 · Load",
   "lent.sec_dest": "3 · Where will it go?",
   "lent.f_truck_no": "Truck number",
@@ -81130,6 +81136,9 @@ const ur: Dict = {
   "lent.sec_dest_title": "مال کہاں جائے گا؟",
   "lent.sec_load_title": "لوڈ",
   "lent.sec_truck_title": "ٹرک",
+  "lent.sec_truck_road": "بذریعہ سڑک (ٹرک / ٹریلر)",
+  "lent.step1_desc_road": "ٹرک کی تفصیل درج کریں (بذریعہ سڑک)۔",
+  "lent.step_2_of_2": "مرحلہ 2/2",
   "lent.sec_load": "2 · لوڈنگ",
   "lent.sec_dest": "3 · یہ کہاں جائے گا؟",
   "lent.f_truck_no": "ٹرک نمبر",
@@ -113139,6 +113148,9 @@ const ar: Dict = {
   "lent.sec_dest_title": "إلى أين ستذهب؟",
   "lent.sec_load_title": "التحميل",
   "lent.sec_truck_title": "الشاحنة",
+  "lent.sec_truck_road": "برًا (شاحنة / مقطورة)",
+  "lent.step1_desc_road": "أدخل بيانات الشاحنة (برًا).",
+  "lent.step_2_of_2": "الخطوة 2/2",
   "lent.sec_load": "2 · التحميل",
   "lent.sec_dest": "3 · إلى أين ستذهب؟",
   "lent.f_truck_no": "رقم الشاحنة",
@@ -145147,6 +145159,9 @@ const fa: Dict = {
   "lent.sec_dest_title": "به کجا می‌رود؟",
   "lent.sec_load_title": "بارگیری",
   "lent.sec_truck_title": "کامیون",
+  "lent.sec_truck_road": "زمینی (کامیون / تریلی)",
+  "lent.step1_desc_road": "جزئیات کامیون را وارد کنید (زمینی).",
+  "lent.step_2_of_2": "مرحله 2/2",
   "lent.sec_load": "2 · بارگیری",
   "lent.sec_dest": "3 · به کجا می‌رود؟",
   "lent.f_truck_no": "شماره کامیون",
@@ -177162,6 +177177,9 @@ const ps: Dict = {
   "lent.sec_dest_title": "چېرته به ځي؟",
   "lent.sec_load_title": "بار",
   "lent.sec_truck_title": "ټراک",
+  "lent.sec_truck_road": "د سړک له لارې (ټرک / ټریلر)",
+  "lent.step1_desc_road": "د ټرک جزئیات ولیکئ (د سړک له لارې).",
+  "lent.step_2_of_2": "ګام 2/2",
   "lent.sec_load": "2 · بارول",
   "lent.sec_dest": "3 · چیرته ځي؟",
   "lent.f_truck_no": "د ټراک شمېره",
