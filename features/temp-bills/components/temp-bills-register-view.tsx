@@ -1,5 +1,8 @@
 "use client";
 
+import { useGmailPage } from "@/components/ui/use-gmail-page";
+import { ListBar } from "@/components/ui/list-bar";
+import { KpiThreeCards } from "@/components/ui/kpi-three-cards";
 import { printStore } from "@/lib/store/print-store";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -78,6 +81,8 @@ export function TempBillsRegisterView({ lang: langProp, section = "all" }: { lan
     }
     return byParty;
   }, [rows]);
+  const groupedList = useMemo(() => [...grouped.entries()], [grouped]);
+  const gp = useGmailPage(groupedList);
 
   const onDelete = async (id: string) => {
     if (!confirm(s.t("confirm_delete", "Delete this temporary bill? This cannot be undone."))) return;
@@ -177,12 +182,14 @@ export function TempBillsRegisterView({ lang: langProp, section = "all" }: { lan
       {err && <div className="rounded-lg border-2 border-rose-400 bg-rose-50 p-4 text-sm text-rose-800 dark:bg-rose-950/40">{err}</div>}
 
       {/* KPI cards */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Kpi label={s.t("kpi_purchase_bills", "Purchase Bills")} value={String(summary.purchase?.count ?? 0)} tone="blue" />
-        <Kpi label={s.t("kpi_purchase_amount", "Purchase Amount")} value={money(summary.purchase?.total)} tone="blue" />
-        <Kpi label={s.t("kpi_sale_bills", "Sales Bills")} value={String(summary.sale?.count ?? 0)} tone="emerald" />
-        <Kpi label={s.t("kpi_sale_amount", "Sales Amount")} value={money(summary.sale?.total)} tone="emerald" />
-      </div>
+      <KpiThreeCards items={[
+        { label: s.t("kpi_purchase_bills", "Purchase Bills"), value: String(summary.purchase?.count ?? 0) },
+        { label: s.t("kpi_purchase_amount", "Purchase Amount"), value: money(summary.purchase?.total) },
+        { label: s.t("kpi_sale_bills", "Sales Bills"), value: String(summary.sale?.count ?? 0) },
+        { label: s.t("kpi_sale_amount", "Sales Amount"), value: money(summary.sale?.total) },
+        { label: s.t("kpi_all_bills", "All Bills"), value: String(rows.length) },
+        { label: s.t("kpi_parties", "Parties"), value: String(grouped.size) },
+      ]} />
 
       {/* filters */}
       <div className="flex flex-col items-stretch gap-2 rounded-lg border border-border bg-muted/30 p-3 sm:flex-row sm:flex-wrap sm:items-end">
@@ -221,7 +228,10 @@ export function TempBillsRegisterView({ lang: langProp, section = "all" }: { lan
         </p>
       ) : (
         <div className="space-y-4">
-          {[...grouped.entries()].map(([party, refs]) => (
+          <div className="overflow-hidden rounded-lg border border-border bg-background">
+            <ListBar title={s.t("kpi_parties", "Parties")} count={grouped.size} pager={gp.pager} />
+          </div>
+          {gp.pageRows.map(([party, refs]) => (
             <div key={party} className="overflow-hidden rounded-lg border border-border">
               <div className="flex items-center justify-between bg-muted px-3 py-2 text-sm font-bold">
                 <span>{party}</span>
@@ -246,9 +256,9 @@ export function TempBillsRegisterView({ lang: langProp, section = "all" }: { lan
                         </div>
                         <div className={`text-sm font-semibold ${textStart}`}>{r.goods_name || "—"}</div>
                         <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-                          <div className="min-w-0"><dt className="text-muted-foreground">{s.t("col_billno", "Bill No")}</dt><dd className="truncate font-mono">{r.bill_no || "—"}</dd></div>
-                          <div className="min-w-0"><dt className="text-muted-foreground">{s.t("col_container", "Container")}</dt><dd className="truncate font-mono">{r.container_no || "—"}</dd></div>
-                          <div className="min-w-0"><dt className="text-muted-foreground">{s.t("col_bl", "BL No")}</dt><dd className="truncate font-mono">{r.bl_no || "—"}</dd></div>
+                          <div className="min-w-0"><dt className="text-muted-foreground">{s.t("col_billno", "Bill No")}</dt><dd className="break-words font-mono">{r.bill_no || "—"}</dd></div>
+                          <div className="min-w-0"><dt className="text-muted-foreground">{s.t("col_container", "Container")}</dt><dd className="break-words font-mono">{r.container_no || "—"}</dd></div>
+                          <div className="min-w-0"><dt className="text-muted-foreground">{s.t("col_bl", "BL No")}</dt><dd className="break-words font-mono">{r.bl_no || "—"}</dd></div>
                           <div className="min-w-0"><dt className="text-muted-foreground">{s.t("col_qty", "Qty")}</dt><dd className="tabular-nums">{numFmt(r.quantity)}</dd></div>
                           <div className="min-w-0"><dt className="text-muted-foreground">{s.t("col_weight", "Wt/Ctn")}</dt><dd className="tabular-nums">{numFmt(r.weight_cartons)}</dd></div>
                           <div className="min-w-0"><dt className="text-muted-foreground">{s.t("col_amount", "Amount")}</dt><dd className="font-semibold tabular-nums">{money(r.amount, r.currency_code)}</dd></div>
@@ -383,15 +393,6 @@ export function TempBillsRegisterView({ lang: langProp, section = "all" }: { lan
   );
 }
 
-function Kpi({ label, value, tone }: { label: string; value: string; tone: "blue" | "emerald" }) {
-  const c = tone === "blue" ? "border-s-blue-500" : "border-s-emerald-500";
-  return (
-    <div className={`rounded-lg border border-border border-s-4 ${c} bg-background p-3`}>
-      <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="mt-1 text-lg font-black tabular-nums">{value}</p>
-    </div>
-  );
-}
 
 function KV({ k, v, mono }: { k: string; v: React.ReactNode; mono?: boolean }) {
   return (

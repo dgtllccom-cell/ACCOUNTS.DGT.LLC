@@ -1,5 +1,7 @@
 "use client";
 
+import { useGmailPage } from "@/components/ui/use-gmail-page";
+import { ListBar } from "@/components/ui/list-bar";
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, FileWarning, Loader2, Send } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -27,6 +29,7 @@ export function UaeVatReturnView({ lang: langProp }: { lang?: SupportedLanguage 
   const f = useEntitiesAndPeriods();
   const [preview, setPreview] = useState<Preview | null>(null);
   const [returns, setReturns] = useState<any[]>([]);
+  const gp = useGmailPage(returns);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -205,9 +208,9 @@ export function UaeVatReturnView({ lang: langProp }: { lang?: SupportedLanguage 
 
         {/* Existing returns */}
         {returns.length > 0 ? (
-          <div className="space-y-2">
-            <h2 className="text-xs font-black uppercase tracking-wider text-slate-400">{s.t("vr_generated", "Generated Returns")}</h2>
-            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <ListBar title={s.t("vr_generated", "Generated Returns")} count={returns.length} pager={gp.pager} />
+            <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-800/60">
                   <tr className="text-left">
@@ -219,7 +222,7 @@ export function UaeVatReturnView({ lang: langProp }: { lang?: SupportedLanguage 
                   </tr>
                 </thead>
                 <tbody>
-                  {returns.map((r) => (
+                  {gp.pageRows.map((r) => (
                     <tr key={r.id} className="border-t border-slate-100 dark:border-slate-800">
                       <td className="px-4 py-2 font-mono font-bold text-slate-700 dark:text-slate-200">{r.period_code}</td>
                       <td className="px-4 py-2 text-right tabular-nums font-bold">{fmtAed(r.box12_net_vat_payable)}</td>

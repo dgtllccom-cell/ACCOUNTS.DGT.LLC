@@ -1,5 +1,7 @@
 "use client";
 
+import { useGmailPage } from "@/components/ui/use-gmail-page";
+import { ListBar } from "@/components/ui/list-bar";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useState, useEffect } from "react";
 import { Clock, RefreshCw, Filter, CheckCircle2, Printer } from "lucide-react";
@@ -13,6 +15,7 @@ import { Th } from "@/components/ui/translated-th";
 
 export function DailySettlementView() {
   const [dailyRows, setDailyRows] = useState<SettlementDailySummary[]>([]);
+  const gp = useGmailPage(dailyRows);
   const [loading, setLoading] = useState(true);
   const lang = useActiveLanguage();
   const th = (x: string) => translateHeader(lang, x);
@@ -93,6 +96,7 @@ export function DailySettlementView() {
       </div>
 
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+        <ListBar title={th("Daily Branch Settlement & Closing")} count={dailyRows.length} pager={gp.pager} />
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 font-semibold uppercase text-[11px]">
@@ -119,7 +123,7 @@ export function DailySettlementView() {
                   </td>
                 </tr>
               ) : (
-                dailyRows.map((r, i) => (
+                gp.pageRows.map((r, i) => (
                   <tr key={i} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                     <td className="py-3 px-4 font-semibold">{r.txn_date}</td>
                     <td className="py-3 px-4">

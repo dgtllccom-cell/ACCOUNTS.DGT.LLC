@@ -6,6 +6,9 @@
  * and financial year → taxable-income working → document checklist → review → recorded filing and
  * payment. The ERP does not file with the FTA and posts no accounting entry.
  */
+import { useGmailPage } from "@/components/ui/use-gmail-page";
+import { ListBar } from "@/components/ui/list-bar";
+import { KpiThreeCards } from "@/components/ui/kpi-three-cards";
 import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -30,10 +33,13 @@ const STATUS_TONE: Record<string, string> = {
 };
 const NEXT: Record<string, string[]> = { draft: ["cancel"], in_preparation: ["ready", "cancel"], ready_for_review: ["review", "back"], reviewed: ["file", "back"], filed: ["pay"] };
 
+const EMPTY_ROWS: Row[] = [];
+
 export function UaeCorporateTaxView({ lang }: { lang?: string }) {
   const s = useErpScreen("uaect", lang);
   const params = useSearchParams();
   const [data, setData] = useState<Row | null>(null);
+  const gp = useGmailPage<Row>((data?.returns as Row[] | undefined) ?? EMPTY_ROWS);
   const [openId, setOpenId] = useState<string | null>(params?.get("return") ?? null);
   const [showNew, setShowNew] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,22 +75,18 @@ export function UaeCorporateTaxView({ lang }: { lang?: string }) {
         <ReturnDetail s={s} id={openId} statusLabel={statusLabel} onClose={() => { setOpenId(null); void load(); }} setError={setError} setNotice={setNotice} />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-6" data-testid="ct-kpis">
-            {[
-              ["open", s.t("k_open", "Open returns"), dash?.open],
-              ["due60", s.t("k_due60", "Due within 60 days"), dash?.dueIn60],
-              ["overdue", s.t("k_overdue", "Overdue"), dash?.overdue],
-              ["missing", s.t("k_missing", "Missing documents"), dash?.missingDocs],
-              ["payable", s.t("k_payable", "Tax payable (open, AED)"), AED(dash?.taxPayableOpen)],
-              ["next", s.t("k_next", "Next deadline"), dash?.nextDeadline ?? "—"],
-            ].map(([k, l, v]) => (
-              <div key={k as string} data-testid={`ct-kpi-${k}`} className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-                <p className="text-[11px] font-semibold text-slate-500">{l}</p>
-                <p className="mt-1 text-lg font-bold tabular-nums" dir="ltr">{v ?? "—"}</p>
-              </div>
-            ))}
+          <div data-testid="ct-kpis">
+            <KpiThreeCards items={[
+              { label: s.t("k_open", "Open returns"), value: <span dir="ltr">{dash?.open ?? "—"}</span> },
+              { label: s.t("k_due60", "Due within 60 days"), value: <span dir="ltr">{dash?.dueIn60 ?? "—"}</span> },
+              { label: s.t("k_overdue", "Overdue"), value: <span dir="ltr">{dash?.overdue ?? "—"}</span> },
+              { label: s.t("k_missing", "Missing documents"), value: <span dir="ltr">{dash?.missingDocs ?? "—"}</span> },
+              { label: s.t("k_payable", "Tax payable (open, AED)"), value: <span dir="ltr">{AED(dash?.taxPayableOpen) ?? "—"}</span> },
+              { label: s.t("k_next", "Next deadline"), value: <span dir="ltr">{dash?.nextDeadline ?? "—"}</span> },
+            ]} />
           </div>
-          <section className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <ListBar title={s.t("title", "UAE Corporate Tax")} count={(data?.returns ?? []).length} pager={gp.pager} />
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1000px] text-xs" data-testid="ct-list">
                 <thead className="bg-slate-50 dark:bg-slate-800/60">
@@ -95,7 +97,7 @@ export function UaeCorporateTaxView({ lang }: { lang?: string }) {
                     <tr><td colSpan={9} className="px-3 py-8 text-center"><Loader2 className="mx-auto h-4 w-4 animate-spin text-blue-600" /></td></tr>
                   ) : (data.returns ?? []).length === 0 ? (
                     <tr><td colSpan={9} className="px-3 py-8 text-center text-slate-400">{s.t("empty", "No Corporate Tax returns yet.")}</td></tr>
-                  ) : (data.returns as Row[]).map((r) => {
+                  ) : (gp.pageRows as Row[]).map((r) => {
                     const days = Number(r.days_to_deadline);
                     const open = !["filed", "paid", "cancelled"].includes(r.status);
                     return (
