@@ -1,5 +1,7 @@
 "use client";
 
+import { useGmailPage } from "@/components/ui/use-gmail-page";
+import { ListBar } from "@/components/ui/list-bar";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useMemo, useState, useEffect } from "react";
 import {
@@ -30,6 +32,7 @@ export function SettlementModuleView({
   defaultDirection = "all"
 }: SettlementModuleViewProps) {
   const [transactions, setTransactions] = useState<SettlementTransaction[]>([]);
+  const gp = useGmailPage(transactions);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [searchTerm, setSearchTerm] = useState("");
@@ -262,6 +265,7 @@ export function SettlementModuleView({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left 2 Cols: Transaction Registry Table */}
         <div className="lg:col-span-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden flex flex-col">
+          <ListBar title={title} count={transactions.length} pager={gp.pager} />
           <div className="overflow-x-auto flex-1">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800 uppercase tracking-wider text-[11px]">
@@ -293,7 +297,7 @@ export function SettlementModuleView({
                     </td>
                   </tr>
                 ) : (
-                  transactions.map((txn) => {
+                  gp.pageRows.map((txn) => {
                     const isSelected = selectedTxn?.id === txn.id;
                     const isCr = txn.direction === "cr";
 
@@ -313,11 +317,11 @@ export function SettlementModuleView({
                           </div>
                           <div className="text-[11px] text-slate-400">{txn.source_date}</div>
                         </td>
-                        <td className="py-3 px-3 max-w-[180px]">
-                          <div className="font-medium text-slate-900 dark:text-white truncate">
+                        <td className="py-3 px-3 min-w-[160px] max-w-[260px]">
+                          <div className="font-medium text-slate-900 dark:text-white break-words">
                             {txn.party_name || "—"}
                           </div>
-                          <div className="text-[11px] text-slate-400 truncate">
+                          <div className="text-[11px] text-slate-400 break-words">
                             {txn.narration || txn.party_account_no || "—"}
                           </div>
                         </td>

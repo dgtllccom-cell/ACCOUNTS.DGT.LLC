@@ -1,5 +1,8 @@
 "use client";
 
+import { useGmailPage } from "@/components/ui/use-gmail-page";
+import { ListBar } from "@/components/ui/list-bar";
+import { KpiThreeCards } from "@/components/ui/kpi-three-cards";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -65,6 +68,7 @@ export function UaeTaxLinesView({
 
   const [rows, setRows] = useState<UaeTaxLine[]>([]);
   const [total, setTotal] = useState(0);
+  const gp = useGmailPage(rows);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
@@ -222,12 +226,12 @@ export function UaeTaxLinesView({
         </header>
 
         {/* Totals */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Stat label={s.t("ln_taxable_aed", "Taxable (AED)")} value={fmt(totals.taxable)} />
-          <Stat label={s.t("ln_vat_aed", "VAT (AED)")} value={fmt(totals.vat)} />
-          <Stat label={s.t("ln_recoverable_aed", "Recoverable (AED)")} value={fmt(totals.recoverable)} />
-          <Stat label={s.t("cc_k_missing_documents", "Missing Documents")} value={String(totals.missing)} tone="text-rose-600" />
-        </div>
+        <KpiThreeCards items={[
+          { label: s.t("ln_taxable_aed", "Taxable (AED)"), value: fmt(totals.taxable) },
+          { label: s.t("ln_vat_aed", "VAT (AED)"), value: fmt(totals.vat) },
+          { label: s.t("ln_recoverable_aed", "Recoverable (AED)"), value: fmt(totals.recoverable) },
+          { label: s.t("cc_k_missing_documents", "Missing Documents"), value: <span className="text-rose-600">{String(totals.missing)}</span> },
+        ]} />
 
         {/* Filters */}
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
@@ -251,7 +255,9 @@ export function UaeTaxLinesView({
           <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p>
         ) : null}
 
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <ListBar title={s.t(titleKey.replace(/^tax_einv\./, ""), "")} count={rows.length} pager={gp.pager} />
+          <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60">
               <tr className="text-left">
@@ -282,7 +288,7 @@ export function UaeTaxLinesView({
                   </td>
                 </tr>
               ) : (
-                rows.map((r) => (
+                gp.pageRows.map((r) => (
                   <tr key={r.id} className="border-t border-slate-100 dark:border-slate-800">
                     <td className="whitespace-nowrap px-3 py-2 text-slate-500">{r.source_date}</td>
                     <td className="px-3 py-2 font-mono font-bold text-slate-700 dark:text-slate-200">
@@ -292,7 +298,7 @@ export function UaeTaxLinesView({
                       </Link>
                     </td>
                     <td className="px-3 py-2 text-slate-600 dark:text-slate-300">{r.party_name || r.account_name || "—"}</td>
-                    <td className="max-w-[280px] truncate px-3 py-2 text-slate-500">{r.description || "—"}</td>
+                    <td className="min-w-[200px] max-w-[320px] whitespace-normal break-words px-3 py-2 text-slate-500">{r.description || "—"}</td>
                     <td className="px-3 py-2 text-right tabular-nums text-slate-500">{Number(r.vat_rate) || 0}%</td>
                     <td className="px-3 py-2 text-right font-semibold tabular-nums text-slate-700 dark:text-slate-200">{fmt(r.aed_taxable_amount)}</td>
                     <td className="px-3 py-2 text-right font-bold tabular-nums text-slate-800 dark:text-slate-100">{fmt(r.aed_vat_amount)}</td>
@@ -333,6 +339,7 @@ export function UaeTaxLinesView({
               )}
             </tbody>
           </table>
+          </div>
         </div>
       </div>
 
@@ -349,14 +356,6 @@ export function UaeTaxLinesView({
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-      <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">{label}</p>
-      <p className={`mt-1 text-base font-black tabular-nums ${tone ?? "text-slate-800 dark:text-slate-100"}`}>{value}</p>
-    </div>
-  );
-}
 
 function ClassifyDrawer({
   s,

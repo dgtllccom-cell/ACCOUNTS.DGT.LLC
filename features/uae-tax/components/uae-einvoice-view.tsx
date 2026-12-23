@@ -1,5 +1,7 @@
 "use client";
 
+import { useGmailPage } from "@/components/ui/use-gmail-page";
+import { ListBar } from "@/components/ui/list-bar";
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Loader2, RefreshCw, Send, ShieldCheck, XCircle, Zap } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -27,6 +29,7 @@ export function UaeEInvoiceView({ lang: langProp, mode }: { lang?: SupportedLang
   const s = useErpScreen("tax_einv", langProp);
   const f = useEntitiesAndPeriods();
   const [rows, setRows] = useState<any[]>([]);
+  const gp = useGmailPage(rows);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -120,7 +123,9 @@ export function UaeEInvoiceView({ lang: langProp, mode }: { lang?: SupportedLang
 
         {error ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p> : null}
 
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <ListBar title={s.t(titleKey, "e-Invoices")} count={rows.length} pager={gp.pager} />
+          <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60">
               <tr className="text-left">
@@ -139,7 +144,7 @@ export function UaeEInvoiceView({ lang: langProp, mode }: { lang?: SupportedLang
               ) : rows.length === 0 ? (
                 <tr><td colSpan={7} className="px-4 py-10 text-center text-xs text-slate-400">{s.t("ei_empty", "No e-invoices. Use \"Build Drafts from Sales\".")}</td></tr>
               ) : (
-                rows.map((r) => (
+                gp.pageRows.map((r) => (
                   <tr key={r.id} className="cursor-pointer border-t border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/40" onClick={() => void openDetail(r.id)}>
                     <td className="px-4 py-2 font-mono font-bold text-slate-700 dark:text-slate-200">{r.invoice_number || r.source_reference_no || "—"}</td>
                     <td className="px-4 py-2 text-slate-500">{s.t(`ei_type_${r.document_type}`, r.document_type)}</td>
@@ -167,6 +172,7 @@ export function UaeEInvoiceView({ lang: langProp, mode }: { lang?: SupportedLang
               )}
             </tbody>
           </table>
+          </div>
         </div>
 
         {selected ? (

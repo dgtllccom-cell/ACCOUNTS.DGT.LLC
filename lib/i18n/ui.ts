@@ -2,6 +2,7 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "tbill.kpi_all_bills"
   | "stepform.step_by_step"
   | "stepform.one_page"
   | "stepform.step_of"
@@ -17616,6 +17617,7 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "tbill.kpi_all_bills": "All Bills",
   "stepform.step_by_step": "Step by step",
   "stepform.one_page": "One page",
   "stepform.step_of": "Step {n} of {total}",
@@ -49607,6 +49609,7 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "tbill.kpi_all_bills": "تمام بل",
   "stepform.step_by_step": "مرحلہ وار",
   "stepform.one_page": "ایک صفحہ",
   "stepform.step_of": "مرحلہ {n} از {total}",
@@ -81565,6 +81568,7 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "tbill.kpi_all_bills": "جميع الفواتير",
   "stepform.step_by_step": "خطوة بخطوة",
   "stepform.one_page": "صفحة واحدة",
   "stepform.step_of": "الخطوة {n} من {total}",
@@ -113524,6 +113528,7 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "tbill.kpi_all_bills": "همه صورتحساب‌ها",
   "stepform.step_by_step": "مرحله به مرحله",
   "stepform.one_page": "یک صفحه",
   "stepform.step_of": "مرحله {n} از {total}",
@@ -145482,6 +145487,7 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "tbill.kpi_all_bills": "ټول بلونه",
   "stepform.step_by_step": "ګام په ګام",
   "stepform.one_page": "یو مخ",
   "stepform.step_of": "ګام {n} له {total}",

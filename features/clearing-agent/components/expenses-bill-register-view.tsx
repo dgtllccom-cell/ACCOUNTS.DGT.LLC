@@ -1,5 +1,7 @@
 "use client";
 
+import { useGmailPage } from "@/components/ui/use-gmail-page";
+import { ListBar } from "@/components/ui/list-bar";
 import React, { useState, useMemo, useEffect } from "react";
 import {
   Search,
@@ -691,6 +693,7 @@ export function ExpensesBillRegisterView({ category, onOpenEntryForm }: Expenses
       return true;
     });
   }, [rawRows, selectedCountryTab, filterCountry, filterBranch, filterCustomer, filterExpenseType, filterVoucher, filterStatus, searchQuery]);
+  const gp = useGmailPage(filteredRows);
 
   // Derived KPI metrics strictly from real data
   const totalBills = filteredRows.length;
@@ -1008,55 +1011,23 @@ export function ExpensesBillRegisterView({ category, onOpenEntryForm }: Expenses
             <h3 className="font-bold text-xs text-slate-900 dark:text-white">{summaryTitle}</h3>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            {/* Blue: Total Bills */}
-            <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-2.5 flex items-center justify-between dark:border-blue-900 dark:bg-blue-950/40">
-              <div>
-                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block">{t.total_bills}</span>
-                <span className="font-mono font-black text-blue-950 dark:text-blue-200 text-sm">{summary.total}</span>
-                <span className="text-[11px] text-slate-400 block">{summary.count} {t.records}</span>
-              </div>
-              <div className="h-8 w-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
-                <DollarSign className="h-4 w-4" />
-              </div>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <span className="block text-[11px] font-bold text-slate-500 dark:text-slate-400">{t.total_bills}</span>
+              <span className="text-[11px] text-slate-400">{summary.count} {t.records}</span>
             </div>
-
-            {/* Green: Transferred to Ledger */}
-            <div className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-2.5 flex items-center justify-between dark:border-emerald-900 dark:bg-emerald-950/40">
-              <div>
-                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block">{t.transferred_to_ledger}</span>
-                <span className="font-mono font-black text-emerald-900 dark:text-emerald-200 text-sm">{summary.transferred}</span>
-                <span className="text-[11px] text-slate-400 block">{summary.transferredCount} {t.records}</span>
-              </div>
-              <div className="h-8 w-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                <CheckCircle2 className="h-4 w-4" />
-              </div>
-            </div>
-
-            {/* Amber: Pending Review */}
-            <div className="rounded-xl border border-amber-100 bg-amber-50/50 p-2.5 flex items-center justify-between dark:border-amber-900 dark:bg-amber-950/40">
-              <div>
-                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block">{t.pending_review}</span>
-                <span className="font-mono font-black text-amber-900 dark:text-amber-200 text-sm">{summary.pending}</span>
-                <span className="text-[11px] text-slate-400 block">{summary.pendingCount} {t.records}</span>
-              </div>
-              <div className="h-8 w-8 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0">
-                <Clock className="h-4 w-4" />
-              </div>
-            </div>
-
-            {/* Rose: Remaining Balance */}
-            <div className="rounded-xl border border-rose-100 bg-rose-50/50 p-2.5 flex items-center justify-between dark:border-rose-900 dark:bg-rose-950/40">
-              <div>
-                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block">{t.remaining_balance}</span>
-                <span className="font-mono font-black text-rose-900 dark:text-rose-200 text-sm">{summary.remaining}</span>
-                <span className="text-[11px] text-slate-400 block">{summary.pendingCount} {t.records}</span>
-              </div>
-              <div className="h-8 w-8 rounded-lg bg-rose-600 text-white flex items-center justify-center shrink-0">
-                <ArrowRightLeft className="h-4 w-4" />
-              </div>
-            </div>
+            <span className="font-mono text-lg font-black text-blue-900 dark:text-blue-200">{summary.total}</span>
           </div>
+          {[
+            { label: t.transferred_to_ledger, value: summary.transferred, count: summary.transferredCount, tone: "text-emerald-700 dark:text-emerald-300", Icon: CheckCircle2 },
+            { label: t.pending_review, value: summary.pending, count: summary.pendingCount, tone: "text-amber-700 dark:text-amber-300", Icon: Clock },
+            { label: t.remaining_balance, value: summary.remaining, count: summary.pendingCount, tone: "text-rose-700 dark:text-rose-300", Icon: ArrowRightLeft },
+          ].map(({ label, value, count, tone, Icon }) => (
+            <div key={String(label)} className="mt-2 flex items-center justify-between gap-3 border-t border-slate-100 pt-2 text-xs dark:border-slate-800">
+              <span className="flex items-center gap-1.5 font-semibold text-slate-500 dark:text-slate-400"><Icon className={`h-3.5 w-3.5 ${tone}`} />{label} <span className="text-slate-400">· {count} {t.records}</span></span>
+              <span className={`font-mono font-black ${tone}`}>{value}</span>
+            </div>
+          ))}
         </div>
 
         {/* Card 2: Country Wise Expenses Breakdown Table */}
@@ -1188,6 +1159,7 @@ export function ExpensesBillRegisterView({ category, onOpenEntryForm }: Expenses
           14-COLUMN DATA TABLE (Matching Exact Uploaded Screenshots)
          ───────────────────────────────────────────────────────────── */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+        <ListBar title={summaryTitle} count={filteredRows.length} countLabel={t.records} pager={gp.pager} />
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left border-collapse">
             <thead>
@@ -1216,7 +1188,7 @@ export function ExpensesBillRegisterView({ category, onOpenEntryForm }: Expenses
                   </td>
                 </tr>
               ) : (
-                filteredRows.map((row, idx) => {
+                gp.pageRows.map((row, idx) => {
                   const isApproved = row.status === "approved";
                   const isPending = row.status === "pending";
                   const statusLabel = isApproved ? t.approved : isPending ? t.pending : t.rejected;
@@ -1228,7 +1200,7 @@ export function ExpensesBillRegisterView({ category, onOpenEntryForm }: Expenses
 
                   return (
                     <tr key={row.id || idx} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
-                      <td className="py-2.5 px-3 text-center font-medium text-slate-400">{idx + 1}</td>
+                      <td className="py-2.5 px-3 text-center font-medium text-slate-400">{gp.pager.page * gp.pager.pageSize + idx + 1}</td>
                       <td className="py-2.5 px-3 font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                         {row.expenseNo}
                       </td>
@@ -1290,19 +1262,6 @@ export function ExpensesBillRegisterView({ category, onOpenEntryForm }: Expenses
           </table>
         </div>
 
-        {/* Table Footer: Dynamic Pagination & Showing */}
-        <div className="p-3 bg-slate-50/50 border-t border-slate-100 dark:border-slate-800 dark:bg-slate-800/30 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs">
-          <div className="text-slate-500 font-medium">
-            {filteredRows.length} {t.records}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-slate-400">{t.per_page}</span>
-            <div className="flex items-center gap-1 font-mono">
-              <span className="h-7 w-7 rounded-lg bg-blue-600 text-white font-bold flex items-center justify-center">1</span>
-            </div>
-          </div>
-        </div>
       </div>
 
       {/* Language Auto Switcher Note */}

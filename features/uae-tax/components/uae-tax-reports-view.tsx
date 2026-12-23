@@ -1,5 +1,8 @@
 "use client";
 
+import { useGmailPage } from "@/components/ui/use-gmail-page";
+import { ListBar } from "@/components/ui/list-bar";
+import { KpiThreeCards } from "@/components/ui/kpi-three-cards";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, RefreshCw, Scale } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -13,6 +16,7 @@ export function UaeTaxReportsView({ lang: langProp }: { lang?: SupportedLanguage
   const s = useErpScreen("tax_einv", langProp);
   const f = useEntitiesAndPeriods();
   const [rows, setRows] = useState<any[]>([]);
+  const gp = useGmailPage(rows);
   const [recon, setRecon] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -96,14 +100,16 @@ export function UaeTaxReportsView({ lang: langProp }: { lang?: SupportedLanguage
 
         {error ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p> : null}
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Card label={s.t("ln_taxable_aed", "Taxable (AED)")} value={fmtAed(grand.taxable)} />
-          <Card label={s.t("ln_vat_aed", "VAT (AED)")} value={fmtAed(grand.vat)} />
-          <Card label={s.t("ln_recoverable_aed", "Recoverable (AED)")} value={fmtAed(grand.recoverable)} tone="text-emerald-600" />
-          <Card label={s.t("cc_k_missing_documents", "Missing Documents")} value={String(grand.missing)} tone="text-rose-600" />
-        </div>
+        <KpiThreeCards items={[
+          { label: s.t("ln_taxable_aed", "Taxable (AED)"), value: fmtAed(grand.taxable) },
+          { label: s.t("ln_vat_aed", "VAT (AED)"), value: fmtAed(grand.vat) },
+          { label: s.t("ln_recoverable_aed", "Recoverable (AED)"), value: <span className="text-emerald-600">{fmtAed(grand.recoverable)}</span> },
+          { label: s.t("cc_k_missing_documents", "Missing Documents"), value: <span className="text-rose-600">{String(grand.missing)}</span> },
+        ]} />
 
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <ListBar title={s.t("nav_tax_reports", "Tax Reports")} count={rows.length} pager={gp.pager} />
+          <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60">
               <tr className="text-left">
@@ -121,7 +127,7 @@ export function UaeTaxReportsView({ lang: langProp }: { lang?: SupportedLanguage
               ) : rows.length === 0 ? (
                 <tr><td colSpan={6} className="px-4 py-10 text-center text-xs text-slate-400">{s.t("ln_empty", "No data yet.")}</td></tr>
               ) : (
-                rows.map((r, i) => (
+                gp.pageRows.map((r, i) => (
                   <tr key={i} className="border-t border-slate-100 dark:border-slate-800">
                     <td className="px-4 py-2 font-mono text-slate-600 dark:text-slate-300">{r.period_code || "—"}</td>
                     <td className="px-4 py-2 text-slate-500">{s.t(`dir_${r.direction}`, r.direction)}</td>
@@ -134,6 +140,7 @@ export function UaeTaxReportsView({ lang: langProp }: { lang?: SupportedLanguage
               )}
             </tbody>
           </table>
+          </div>
         </div>
 
         {recon.length > 0 ? (
@@ -172,11 +179,3 @@ export function UaeTaxReportsView({ lang: langProp }: { lang?: SupportedLanguage
   );
 }
 
-function Card({ label, value, tone }: { label: string; value: string; tone?: string }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-      <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">{label}</p>
-      <p className={`mt-1 text-base font-black tabular-nums ${tone ?? "text-slate-800 dark:text-slate-100"}`}>{value}</p>
-    </div>
-  );
-}

@@ -242,7 +242,7 @@ export function ReportsCenter({ nav, lang, initialDomain, titleKey = "title", ti
                 [s.t("hdr.country", "Country"), viewer.assigned.countries.map((c) => translateCountry(c, s.lang)).join(", ") || (viewer.level === "global" ? s.t("hdr.all_countries", "All countries") : "—")],
                 [s.t("hdr.branch", "Branch"), [...viewer.assigned.mainBranches, ...viewer.assigned.cityBranches].map((b) => localizeName(b, s.lang)).join(", ") || (viewer.level === "global" || viewer.level === "country" ? s.t("hdr.all_branches", "All branches") : "—")],
                 [s.t("hdr.scope", "Access scope"), s.t(`scope.${viewer.level}`, humanRole(viewer.level))]
-              ] as Array<[string, string]>).map(([k, v]) => <div key={k} className="flex justify-between gap-3 py-1 text-[13px]"><dt className="text-slate-600 dark:text-slate-400">{k}</dt><dd className="min-w-0 truncate text-end font-bold text-slate-900 dark:text-slate-100" title={v}>{v}</dd></div>)}
+              ] as Array<[string, string]>).map(([k, v]) => <div key={k} className="flex justify-between gap-3 py-1 text-[13px]"><dt className="text-slate-600 dark:text-slate-400">{k}</dt><dd className="min-w-0 break-words text-end font-bold text-slate-900 dark:text-slate-100" title={v}>{v}</dd></div>)}
             </dl>
           ) : null}
         </section>
@@ -364,10 +364,10 @@ export function ReportsCenter({ nav, lang, initialDomain, titleKey = "title", ti
                       case "serial": return <td key={c} className={td}>{r.serial}</td>;
                       case "date": return <td key={c} className={td}><span className="block font-semibold"><bdi dir="ltr">{shortDate(r.date)}</bdi></span><span className="block text-[12px] text-slate-600 dark:text-slate-400"><bdi dir="ltr">{timeOf(r.createdAt)}</bdi></span></td>;
                       case "type": return <td key={c} className={td}><span className="rounded bg-slate-200 px-2 py-0.5 text-[12px] font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">{typeLabel(r.type)}</span></td>;
-                      case "entry": return <td key={c} className={td}><span className="block font-bold"><bdi>{r.entryNo || "—"}</bdi></span>{r.referenceNo && r.referenceNo !== r.entryNo ? <span className="block max-w-[170px] truncate text-[12px] text-slate-600 dark:text-slate-400" title={r.referenceNo}><bdi>{r.referenceNo}</bdi></span> : null}</td>;
+                      case "entry": return <td key={c} className={td}><span className="block font-bold"><bdi>{r.entryNo || "—"}</bdi></span>{r.referenceNo && r.referenceNo !== r.entryNo ? <span className="block max-w-[220px] break-words text-[12px] text-slate-600 dark:text-slate-400" title={r.referenceNo}><bdi>{r.referenceNo}</bdi></span> : null}</td>;
                       case "serials": return <td key={c} data-no-hover-title="" className={td}><SerialCell serials={r.serials} label={(k, en) => s.t(k, en)} /></td>;
-                      case "reference": return <td key={c} className={cn(td, "max-w-[100px] truncate")} title={r.referenceNo} dir="auto">{r.referenceNo || "—"}</td>;
-                      case "party": return <td key={c} className={cn(td, "max-w-[220px] truncate font-semibold")} title={r.party} dir="auto">{localizeName(r.party, s.lang) || "—"}</td>;
+                      case "reference": return <td key={c} className={cn(td, "max-w-[160px] break-words")} title={r.referenceNo} dir="auto">{r.referenceNo || "—"}</td>;
+                      case "party": return <td key={c} className={cn(td, "min-w-[160px] max-w-[260px] break-words font-semibold")} title={r.party} dir="auto">{localizeName(r.party, s.lang) || "—"}</td>;
                       case "bl": return <td key={c} className={td} dir="auto">{r.blNumber || "—"}</td>;
                       case "container": return <td key={c} className={td} dir="auto">{r.container || "—"}</td>;
                       case "truck": return <td key={c} className={td} dir="auto">{r.truck || "—"}</td>;
