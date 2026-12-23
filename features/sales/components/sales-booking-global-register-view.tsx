@@ -681,9 +681,9 @@ export function SalesBookingGlobalRegisterView({
   // ── FORM / ENTRY METHOD GATE MODE ──
   if (isFormMode) {
     return (
-      <div dir={isRtl ? "rtl" : "ltr"} className="w-full max-w-[1920px] mx-auto px-2 sm:px-4 py-3 space-y-3">
-        {/* The Local Sales form uses the page's own top bar (Back … ✕) — no second Back strip here */}
-        <div className={cn("hidden flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900", useLocalSalesPage && localSalesForm && !lotParam ? "" : "sm:flex")}>
+      <div dir={isRtl ? "rtl" : "ltr"} data-page-chrome={useLocalSalesPage ? undefined : "true"} className="w-full max-w-[1920px] mx-auto px-2 sm:px-4 py-3 space-y-3">
+        {/* Same as Purchase Booking: the booking draws ONE top bar (title, Draft badge, actions, steps) — no extra Back strip */}
+        <div className={cn("hidden flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900", "hidden")}>
           <div className="flex items-center gap-3">
             <button
               type="button"
