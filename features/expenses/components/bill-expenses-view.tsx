@@ -21,6 +21,7 @@ import { formatCurrencyTotals, type CurrencyTotal } from "@/lib/finance/currency
 import { calculateExpenseLine, type TaxMode } from "@/lib/finance/expense-line-calculator";
 import { BillDrilldownView } from "@/features/expenses/components/bill-drilldown-view";
 import { LinkedExpensePeek } from "@/features/expenses/components/linked-expense-peek";
+import { ExpenseTxNumbers, timesLabel, type TxLinkedBill } from "@/features/expenses/components/expense-tx-numbers";
 import { DocumentAttachmentIcon } from "@/components/documents/document-attachment-icon";
 import { ExpensesBillEntryForm } from "@/features/roznamcha/components/expenses-bill-entry-form";
 import { EXPENSE_KINDS, type ExpenseKind } from "@/lib/expenses/linked-expense-kinds";
@@ -58,7 +59,12 @@ type BillRow = {
   expenseTotal: number;
   expenseCount: number;
   /** each linked expense bill (Clearing Agent / Truck / Customs / …) shown under the "Expenses" column */
-  linkedBills?: Array<{ id: string; serialNo: string; kind: string | null }>;
+  linkedBills?: TxLinkedBill[];
+  goodsName?: string | null;
+  goodsQty?: number | null;
+  goodsUnit?: string | null;
+  ownAccountName?: string | null;
+  ownAccountNo?: string | null;
   eligibility: "active" | "withdrawn";
   status: "open" | "in_progress" | "closed";
 };
@@ -370,6 +376,8 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
   // Each bill row is in its OWN country's local currency, so per-country figures are
   // shown in that currency (always correct). USD cross-country totals are a Super
   // Admin-only server addition (follow-up) — never shown to Country/Branch.
+  const txRows = useMemo(() => rows.filter((r) => (r.linkedBills?.length ?? 0) > 0)
+    .sort((a, b) => String(b.linkedBills?.[b.linkedBills.length - 1]?.createdAt ?? "").localeCompare(String(a.linkedBills?.[a.linkedBills.length - 1]?.createdAt ?? ""))), [rows]);
   const expAnalytics = useMemo(() => {
     const totalBills = rows.length;
     const completed = rows.filter((r) => r.status === "closed").length;
@@ -540,6 +548,25 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
+                {/* owner 23-Dec-2026: each bill with its expense bills 1 2 3 … and "n times"; bill no. and numbers are links */}
+                {txRows.length > 0 && (
+                  <div className="border-b border-slate-100 px-3 pb-2 dark:border-slate-800" data-testid="card-tx-list">
+                    <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-violet-700 dark:text-violet-300">
+                      {s.t("card_tx_title", "Expense bills (TX)")} · {s.t("tx_total", "Total")} {timesLabel(s, txRows.reduce((a, r) => a + (r.linkedBills?.length ?? 0), 0))}
+                    </p>
+                    <div className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1.5 text-[11.5px]">
+                      {txRows.slice(0, 6).map((r) => (
+                        <div key={r.id} className="contents">
+                          <button type="button" onClick={() => { setReportExpenseId(null); setReportBillId(r.id); }} className="text-start font-mono font-bold text-blue-700 underline underline-offset-2 dark:text-blue-300" dir="ltr">{r.billNo || "—"}</button>
+                          <ExpenseTxNumbers s={s} billNo={r.billNo} bills={r.linkedBills ?? []} testId="card-tx-numbers"
+                            onOpenBill={(bid) => { setOpenLinkedId(bid); setOpenId(r.id); setOpenFocusForm(false); }} />
+                          <span className="text-end font-mono font-black tabular-nums" dir="ltr">{money(r.expenseTotal)}</span>
+                        </div>
+                      ))}
+                    </div>
+                    {txRows.length > 6 && <p className="mt-1 text-[10.5px] text-slate-400">+{txRows.length - 6}</p>}
+                  </div>
+                )}
                 <div className="overflow-x-auto">
                   <table className="w-full text-[11px]">
                     <thead><tr className="text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800">
@@ -764,11 +791,12 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
                   <tr>
                     <Th className={`px-4 py-3 font-semibold ${s.textStart}`}>{s.t("col_source", "Source Module")}</Th>
                     <Th className={`px-4 py-3 font-semibold ${s.textStart}`}>{s.t("col_bill_no", "Bill No.")}</Th>
-                    <Th className={`px-4 py-3 font-semibold ${s.textStart}`}>{s.t("col_manual_bill", "Manual Bill / Contract")}</Th>
                     <Th className={`px-4 py-3 font-semibold ${s.textStart}`}>{s.t("col_date", "Date")}</Th>
-                    <Th className={`px-4 py-3 font-semibold ${s.textStart}`}>{s.t("col_branch", "Branch")}</Th>
-                    <Th className={`px-4 py-3 font-semibold ${s.textStart}`}>{s.t("col_party", "Party / Account")}</Th>
+                    <Th className={`px-4 py-3 font-semibold ${s.textStart}`}>{section === "sales" ? s.t("col_customer", "Customer") : s.t("col_supplier", "Supplier")}</Th>
+                    <Th className={`px-4 py-3 font-semibold ${s.textStart}`}>{section === "sales" ? s.t("col_sales_account", "Sales Account") : s.t("col_purchase_account", "Purchase Account")}</Th>
+                    <Th className={`px-4 py-3 font-semibold ${s.textStart}`}>{s.t("col_goods_qty", "Goods · Qty")}</Th>
                     <Th className="px-4 py-3 text-right font-semibold">{s.t("col_original_amount", "Original Bill Amount")}</Th>
+                    <Th className={`px-4 py-3 font-semibold ${s.textStart}`}>{s.t("col_tx_bills", "Expense Bills (TX)")}</Th>
                     <Th className="px-4 py-3 text-right font-black bg-slate-100 text-slate-800 dark:bg-slate-800">{s.t("col_expenses", "Expenses")}</Th>
                     <Th className="px-4 py-3 text-right font-black">{s.t("col_final_total", "Final Total")}</Th>
                     <Th className="px-4 py-3 text-center font-semibold">{s.t("col_status", "Status")}</Th>
@@ -778,14 +806,14 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {loading ? (
                     <tr>
-                      <td colSpan={11} className="px-4 py-10 text-center text-slate-400">
+                      <td colSpan={12} className="px-4 py-10 text-center text-slate-400">
                         <RefreshCw className="mx-auto mb-2 h-5 w-5 animate-spin text-slate-300" />
                         {s.tGlobal("common.loading", "Loading…")}
                       </td>
                     </tr>
                   ) : rows.length === 0 ? (
                     <tr>
-                      <td colSpan={11} className="px-4 py-12 text-center text-slate-500">
+                      <td colSpan={12} className="px-4 py-12 text-center text-slate-500">
                         <FileText className="mx-auto mb-3 h-8 w-8 opacity-20" />
                         {filtersActive
                           ? s.t("empty_filtered", "No bills match the selected filters.")
@@ -814,6 +842,7 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
                       {s.t("summary_expenses", "Expenses Total")}
                     </td>
                     <td className="px-4 py-3 text-right font-mono text-slate-500">{money(summary?.originalTotal)}</td>
+                    <td className="px-4 py-3 text-[11px] font-extrabold text-violet-700 dark:text-violet-300">{timesLabel(s, rows.reduce((a, x) => a + (x.linkedBills?.length ?? 0), 0))}</td>
                     <td className="px-4 py-3 text-right font-mono text-lg font-black text-primary">{money(summary?.expenseTotal)}</td>
                     <td className="px-4 py-3 text-right font-mono text-lg font-black">{summary?.finalTotal == null ? "—" : money(summary.finalTotal)}</td>
                     <td colSpan={2} />
@@ -901,7 +930,6 @@ function BillExpenseRow({
   onOpenLinked: (linkedBillId: string) => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const kindLabel = (k: string | null) => uiT(s.lang as SupportedLanguage, `ebl.kind_${k || "other"}` as never, (k || "other").replace(/_/g, " "));
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setMenuOpen(false); };
@@ -916,15 +944,22 @@ function BillExpenseRow({
           {moduleLabel(r.sourceModule)}
         </span>
       </td>
-      <td className="px-4 py-3 font-semibold text-slate-800 dark:text-white"><button type="button" onClick={onViewReport} className="text-start text-blue-700 underline-offset-2 hover:underline dark:text-blue-300">{r.billNo || "—"}{Number(r.loadingCount) > 0 && <span className="ms-1 font-mono">[{r.loadingCount}]</span>}</button></td>
-      <td className="px-4 py-3 text-slate-600 dark:text-slate-400">{r.manualBillNo || "—"}</td>
+      <td className="px-4 py-3 font-semibold text-slate-800 dark:text-white"><button type="button" onClick={onViewReport} className="whitespace-nowrap text-start text-blue-700 underline-offset-2 hover:underline dark:text-blue-300">{r.billNo || "—"}{Number(r.loadingCount) > 0 && <span className="ms-1 font-mono">[{r.loadingCount}]</span>}</button></td>
       <td className="px-4 py-3 text-slate-600 dark:text-slate-400">
         {r.transactionDate ? new Date(r.transactionDate).toLocaleDateString("en-GB") : "—"}
+        <div className="text-[11px] text-slate-400">{r.branchLabel}</div>
       </td>
-      <td className="px-4 py-3 text-slate-600 dark:text-slate-400">{r.branchLabel}</td>
       <td className="px-4 py-3">
         <div className="font-medium text-slate-800 dark:text-white">{r.partyName || "—"}</div>
-        {r.partyAccountNo && <div className="text-[11px] text-slate-400">{r.partyAccountNo}</div>}
+        {r.partyAccountNo && <div className="whitespace-nowrap font-mono text-[11px] text-slate-400" dir="ltr">{r.partyAccountNo}</div>}
+      </td>
+      <td className="min-w-[150px] px-4 py-3">
+        <div className="font-medium text-slate-800 dark:text-white">{r.ownAccountName || "—"}</div>
+        {r.ownAccountNo && <div className="font-mono text-[11px] text-slate-400" dir="ltr">{r.ownAccountNo}</div>}
+      </td>
+      <td className="min-w-[110px] px-4 py-3">
+        <div className="font-medium text-slate-800 dark:text-white">{r.goodsName || "—"}</div>
+        {r.goodsQty != null && <div className="text-[11px] text-slate-400"><span dir="ltr">{Number(r.goodsQty).toLocaleString("en-US")}</span> {r.goodsUnit || ""}</div>}
       </td>
       <td className="px-4 py-3 text-right font-mono">
         <span className="mr-1 text-xs font-normal text-slate-400">{r.functionalCurrency}</span>
@@ -933,20 +968,10 @@ function BillExpenseRow({
           <div className="text-[11px] text-slate-400">{r.currency} {money(r.originalCurrencyTotal || r.originalBillAmount)}</div>
         )}
       </td>
+      <td className="px-4 py-3" data-testid="row-linked-bills">
+        <ExpenseTxNumbers s={s} billNo={r.billNo} bills={r.linkedBills ?? []} onOpenBill={onOpenLinked} />
+      </td>
       <td className="bg-slate-50/50 px-4 py-3 text-right font-mono font-bold text-rose-600 dark:bg-slate-800/40">
-        {(r.linkedBills ?? []).length > 0 && (
-          <div className="mb-1 flex flex-col items-end gap-1 font-sans" data-testid="row-linked-bills">
-            {(r.linkedBills ?? []).map((b, i) => (
-              <button key={b.id} type="button" onClick={() => onOpenLinked(b.id)}
-                className="inline-flex min-h-7 items-center gap-1.5 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-800 hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200">
-                <span>{s.t("expenses_n", "Expenses")} {i + 1}</span>
-                <span aria-hidden="true">·</span>
-                <span>{kindLabel(b.kind)}</span>
-                <span className="font-mono text-[10.5px] text-indigo-600 dark:text-indigo-300" dir="ltr">{b.serialNo}</span>
-              </button>
-            ))}
-          </div>
-        )}
         {money(r.expenseTotal)}
         {r.expenseCount > 0 && <LinkedExpensePeek billId={r.id} count={r.expenseCount} s={s} onOpen={onViewReport} />}
       </td>
