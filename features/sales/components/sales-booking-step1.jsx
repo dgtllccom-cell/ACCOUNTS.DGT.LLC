@@ -7,12 +7,13 @@ import { getBookingCurrencies } from "@/lib/sales/booking-currencies";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n/ui";
 import {
-  SbkField, SbkFrame, SbkPanelTitle, SbkRightSide, SbkSection, SbkSelect, SbkShipType, sbkInput, useAccountScopeIssues, useSbk,
+  SbkField, SbkFrame, SbkPanelTitle, SbkRightSide, SbkSection, SbkSelect, SbkShipType, sbkInput, sbkLabel, useAccountScopeIssues, useSbk,
 } from "./sales-booking-shell";
+import { SbkOptionSelect } from "./sales-booking-options";
 
 const CURRENCIES = ["AED", "USD", "EUR", "GBP", "PKR", "AFN", "INR", "CNY", "SAR", "IRR"];
 
-function accountOptionsOf(dbAccounts) {
+export function accountOptionsOf(dbAccounts) {
   return (dbAccounts || []).map((acc) => ({
     value: acc.accountCode || acc.code || acc.id,
     label: `${acc.accountCode || acc.code || ""} - ${acc.accountName || acc.name || ""}`,
@@ -129,31 +130,36 @@ export function SalesBookingStep1({
       </SbkField>
 
       <SbkSection icon={Coins} tone="purple">{s("sbk.currency")}</SbkSection>
-      <SbkField label={s("sbk.sales_currency")} required htmlFor="sbk-sales-currency">
-        {currencySelect("sbk-sales-currency", sales, "salesCurrency")}
-      </SbkField>
-      <SbkField label={s("sbk.exchange_rate")} required htmlFor="sbk-rate">
-        <div className="flex gap-1.5" dir="ltr">
-          <input id="sbk-rate" data-testid="sbk-rate" type="number" inputMode="decimal" min="0" step="any" placeholder="0.000"
+      <div className="grid grid-cols-2 gap-2">
+        <SbkField label={s("sbk.sales_currency")} required htmlFor="sbk-sales-currency">
+          {currencySelect("sbk-sales-currency", sales, "salesCurrency")}
+        </SbkField>
+        <SbkField label={s("sbk.exchange_rate")} required htmlFor="sbk-rate">
+          <input id="sbk-rate" data-testid="sbk-rate" type="number" inputMode="decimal" min="0" step="any" placeholder="0.000" dir="ltr"
             value={rate.sameCurrency ? 1 : form.exchangeRate ?? ""} readOnly={currencyReadOnly || rate.sameCurrency}
             onChange={(e) => change("exchangeRate", e.target.value === "" ? "" : Number(e.target.value))} className={sbkInput} />
-          {[["*", "×", "sbk.multiply"], ["/", "÷", "sbk.divide"]].map(([op, sign, key]) => {
-            const active = (form.operator === "/" ? "/" : "*") === op;
-            return (
-              <button key={op} type="button" data-testid={`sbk-op-${op === "*" ? "mul" : "div"}`} aria-pressed={active} aria-label={s(key)} title={s(key)}
-                disabled={currencyReadOnly || rate.sameCurrency} onClick={() => change("operator", op)}
-                className={cn("h-9 w-10 shrink-0 rounded-lg border text-base font-bold disabled:opacity-50",
-                  active ? "border-blue-700 bg-blue-700 text-white" : "border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200")}>
-                {sign}
-              </button>
-            );
-          })}
+        </SbkField>
+        <SbkField label={s("sbk.final_invoice_currency")} required htmlFor="sbk-final-currency">
+          {currencySelect("sbk-final-currency", form.secondaryCurrency || "", "secondaryCurrency")}
+        </SbkField>
+        <div role="group" aria-label={s("sbk.multiply_divide")} className="min-w-0">
+          <span className={sbkLabel}>{s("sbk.multiply_divide")}<span className="text-red-500"> *</span></span>
+          <div className="grid grid-cols-2 gap-1.5" dir="ltr">
+            {[["*", "×", "sbk.multiply"], ["/", "÷", "sbk.divide"]].map(([op, sign, key]) => {
+              const active = (form.operator === "/" ? "/" : "*") === op;
+              return (
+                <button key={op} type="button" data-testid={`sbk-op-${op === "*" ? "mul" : "div"}`} aria-pressed={active} aria-label={s(key)} title={s(key)}
+                  disabled={currencyReadOnly || rate.sameCurrency} onClick={() => change("operator", op)}
+                  className={cn("h-9 rounded-lg border text-base font-bold disabled:opacity-50",
+                    active ? "border-blue-700 bg-blue-700 text-white" : "border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200")}>
+                  {sign}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </SbkField>
-      <SbkField label={s("sbk.final_invoice_currency")} required htmlFor="sbk-final-currency">
-        {currencySelect("sbk-final-currency", form.secondaryCurrency || "", "secondaryCurrency")}
-      </SbkField>
-      <p className="rounded-lg border border-dashed border-violet-200 bg-violet-50/60 px-2.5 py-1.5 text-[11px] text-violet-800 dark:border-violet-900 dark:bg-violet-950/30 dark:text-violet-200">
+      </div>
+      <p className="text-[11px] text-violet-800 dark:text-violet-200">
         {s("sbk.formula_hint")}
         {rate.ok && sales && final && <bdi className="ms-1 font-semibold" dir="ltr">({sales} {rate.operator === "/" ? "÷" : "×"} {rate.rate} → {final})</bdi>}
       </p>
@@ -161,7 +167,7 @@ export function SalesBookingStep1({
       <SbkSection icon={Building2} tone="blue">{s("sbk.bill_options")}</SbkSection>
       <div className="grid grid-cols-2 gap-2">
         <SbkField label={s("sbk.invoice_payment_type")} required htmlFor="sbk-payment-type">
-          <SbkSelect lang={lang} list="pay" id="sbk-payment-type" testId="sbk-payment-type" value={form.paymentType} onChange={(v) => setForm((p) => ({ ...p, paymentType: v }))} />
+          <SbkOptionSelect lang={lang} list="pay" id="sbk-payment-type" testId="sbk-payment-type" value={form.paymentType} onChange={(v) => setForm((p) => ({ ...p, paymentType: v }))} />
         </SbkField>
         <SbkField label={s("sbk.ship_option")} required htmlFor="sbk-ship-option">
           <SbkShipType lang={lang} id="sbk-ship-option" form={form} setForm={setForm} />
@@ -172,7 +178,7 @@ export function SalesBookingStep1({
           <SbkSelect lang={lang} list="status" id="sbk-status" value={form.salesStatus || "Draft"} onChange={(v) => setForm((p) => ({ ...p, salesStatus: v || "Draft" }))} />
         </SbkField>
         <SbkField label={t(lang, "pbk.payment_method", "Payment Method")} htmlFor="sbk-payment-method">
-          <SbkSelect lang={lang} list="paymethod" id="sbk-payment-method" testId="sbk-payment-method" value={form.paymentMethod} onChange={(v) => setForm((p) => ({ ...p, paymentMethod: v }))} />
+          <SbkOptionSelect lang={lang} list="paymethod" id="sbk-payment-method" testId="sbk-payment-method" value={form.paymentMethod} onChange={(v) => setForm((p) => ({ ...p, paymentMethod: v }))} />
         </SbkField>
       </div>
       <SbkField label={s("sbk.booking_remarks")} htmlFor="sbk-remarks">
@@ -190,7 +196,7 @@ export function SalesBookingStep1({
   );
 
   return (
-    <SbkFrame testId="sbk-step-1" left={left} header={stepHeader}>
+    <SbkFrame testId="sbk-step-1" step={1} lang={lang} goodsEntries={goodsEntries} left={left} header={stepHeader}>
       <SbkRightSide form={form} goodsEntries={goodsEntries} lang={lang} />
     </SbkFrame>
   );

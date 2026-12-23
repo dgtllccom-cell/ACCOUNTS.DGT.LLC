@@ -7,7 +7,8 @@ import { convertedSalesAmount, getBookingCurrencies } from "@/lib/sales/booking-
 import { t as tUi } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import { SalesStockPanel } from "./sales-stock-panel";
-import { SbkCard, SbkField, SbkFrame, SbkPanelTitle, SbkReportBox, SbkRightSide, SbkSection, SbkSelect, SbkStepNav, sbkInput, useSbkTopActionsSlot } from "./sales-booking-shell";
+import { SbkCard, SbkField, SbkFrame, SbkPanelTitle, SbkReportBox, SbkRightSide, SbkSection, SbkSelect, SbkStepNav, sbkInput } from "./sales-booking-shell";
+import { SbkNumberPick, SbkUnitSelect, rememberNumber } from "./sales-booking-options";
 
 // Stock sources a sale can take goods from (the same groups as the Select Stock panel, /api/erp/sales/available-lots):
 //   warehouse = Goods Transfer Journal lots + warehouse balances (Receiving / Confirm Stock) + Local Purchase
@@ -55,8 +56,23 @@ export function SalesBookingStep2({
   const qtyNo = Number(form.qtyNo || 0);
   const qtyKgs = Number(form.qtyKgs) || 0;
   const emptyKgs = Number(form.emptyKgs) || 0;
-  const calculatedGross = qtyNo * qtyKgs;
-  const calculatedNet = Math.max(0, calculatedGross - qtyNo * emptyKgs);
+  // KG per unit × quantity; four decimals, so a weight typed for the whole line comes back exactly as typed
+  const kg4 = (value) => Math.round(value * 10000) / 10000;
+  const calculatedGross = kg4(qtyNo * qtyKgs);
+  const calculatedNet = Math.max(0, kg4(qtyNo * qtyKgs - qtyNo * emptyKgs));
+  // the weight one unit has by itself (from the lot or the chosen unit), before a total was typed over it
+  const unitGross = Number(form.unitGrossKgs) || qtyKgs, unitEmpty = form.unitGrossKgs ? Number(form.unitEmptyKgs) || 0 : emptyKgs;
+  const autoNet = Math.max(0, kg4(qtyNo * (unitGross - unitEmpty)));
+  const setQuantity = (value) => setForm((p) => ({ ...p, qtyNo: value, ...(Number(p.unitGrossKgs) > 0 ? { qtyKgs: p.unitGrossKgs, emptyKgs: p.unitEmptyKgs || 0 } : {}) }));
+  // a net weight for the whole line: spread over the units, the packing (gross − net) of a unit stays as it is
+  const setNetWeight = (value) => setForm((p) => {
+    const count = Number(p.qtyNo) || 0;
+    if (!(count > 0)) return p;
+    const empty = Number(p.emptyKgs) || 0;
+    return { ...p, unitGrossKgs: Number(p.unitGrossKgs) || Number(p.qtyKgs) || 0, unitEmptyKgs: Number(p.unitGrossKgs) > 0 ? p.unitEmptyKgs || 0 : empty, qtyKgs: value / count + empty };
+  });
+  const setUnit = (unit) => setForm((p) => ({ ...p, qtyName: unit.name,
+    ...(unit.netKg > 0 ? { qtyKgs: unit.grossKg, emptyKgs: kg4(unit.grossKg - unit.netKg), unitGrossKgs: unit.grossKg, unitEmptyKgs: kg4(unit.grossKg - unit.netKg) } : {}) }));
   const unitPrice = Number(form.coursePrice || 0);
   const freightIca = Number(form.freightIca || 0);
   // Price per unit (bag / carton…), per KG, per Ton or per a custom KG pack: total net KG ÷ that KG = the divided total.
@@ -149,6 +165,8 @@ export function SalesBookingStep2({
       qtyName: lot.qtyName || prev.qtyName || "",
       qtyKgs: Number(lot.qtyKgs || 0),
       emptyKgs: Number(lot.emptyKgs || 0),
+      unitGrossKgs: Number(lot.qtyKgs || 0),
+      unitEmptyKgs: Number(lot.emptyKgs || 0),
       qtyNo: prev.qtyNo > 0 && prev.qtyNo <= remaining ? prev.qtyNo : 0,
       warehouseId: lot.warehouseId || "",
       warehouseName: lot.warehouseName || lot.location || "",
@@ -241,6 +259,8 @@ export function SalesBookingStep2({
       warehouseId: form.warehouseId || ""
     };
 
+    rememberNumber("qty", qtyNo);
+    rememberNumber("net", calculatedNet);
     if (editingIndex !== null) {
       setGoodsEntries((prev) => {
         const copy = [...prev];
@@ -261,7 +281,7 @@ export function SalesBookingStep2({
       ...p,
       goodsId: "", goodsName: "", hsCode: "", stockLotNo: "", allotName: "", selectedLotId: "", managedLotId: "", journalTransferId: "",
       brand: "", size: "", grade: "", qualityReport: "", origin: "", qtyNo: 0, coursePrice: 0, freightIca: 0,
-      qtyKgs: 0, emptyKgs: 0, totalBoxes: 0, packType: "", itemType: "", stackWeight: "", lotAvailableQty: 0,
+      qtyKgs: 0, emptyKgs: 0, unitGrossKgs: 0, unitEmptyKgs: 0, totalBoxes: 0, packType: "", itemType: "", stackWeight: "", lotAvailableQty: 0,
       warehouseId: "", warehouseName: "", goodsPurchaseCurrency: "", lotPurchaseAccountName: "", lotPurchaseAccountNo: ""
     }));
     setStockError("");
@@ -297,13 +317,14 @@ export function SalesBookingStep2({
       lotAvailableQty: item.lotAvailableQty || 0,
       qtyKgs: item.qtyKgs || 0,
       emptyKgs: item.emptyKgs || 0,
+      unitGrossKgs: item.qtyKgs || 0,
+      unitEmptyKgs: item.emptyKgs || 0,
       origin: item.origin || "",
       warehouseName: item.warehouse || ""
     }));
   };
 
   const s = (key) => tUi(lang, key);
-  const topSlot = useSbkTopActionsSlot();
   const number = (value) => Number(value || 0).toLocaleString("en-US", { maximumFractionDigits: 3 });
   const onDelete = (index) => {
     setGoodsEntries((previous) => previous.filter((_, i) => i !== index));
@@ -377,13 +398,17 @@ export function SalesBookingStep2({
 
       <SbkSection icon={Calculator} tone="indigo">{s("sbk.qty_price")}</SbkSection>
       <div className="grid grid-cols-2 gap-2">
-        <SbkField label={s("sbk.qty_per_unit")} required htmlFor="sbk-unit"><SbkSelect lang={lang} list="unit" id="sbk-unit" testId="sbk-unit" value={qtyName} onChange={(v) => setForm((p) => ({ ...p, qtyName: v }))} /></SbkField>
-        <SbkField label={s("sbk.quantity_no")} required htmlFor="sbk-qty">
-          <input id="sbk-qty" data-testid="sbk-qty" type="number" inputMode="decimal" min="0" dir="ltr" value={qtyNo || ""} placeholder="0"
-            onChange={(e) => setForm((p) => ({ ...p, qtyNo: Number(e.target.value) }))}
-            className={cn(sbkInput, isOverStock && "border-red-500 bg-red-50 text-red-700")} />
+        <SbkField label={s("sbk.qty_per_unit")} required htmlFor="sbk-unit">
+          <SbkUnitSelect lang={lang} id="sbk-unit" testId="sbk-unit" name={qtyName} netKg={unitGross - unitEmpty} onChange={setUnit} />
         </SbkField>
-        <SbkField label={s("sbk.total_net_weight")}><input readOnly dir="ltr" value={`${number(calculatedNet)} kg`} className={sbkInput} aria-label={s("sbk.total_net_weight")} /></SbkField>
+        <SbkField label={s("sbk.quantity_no")} required htmlFor="sbk-qty">
+          <SbkNumberPick lang={lang} id="sbk-qty" name="qty" value={qtyNo} onChange={setQuantity} label={s("sbk.quantity_no")} invalid={isOverStock}
+            offered={selectedLotRef && availableQty > 0 ? [{ value: availableQty, label: tUi(lang, "sales.stk_col_remaining", "Remaining") }] : []} />
+        </SbkField>
+        <SbkField label={s("sbk.total_net_weight")} htmlFor="sbk-net">
+          <SbkNumberPick lang={lang} id="sbk-net" name="net" suffix="kg" value={calculatedNet} onChange={setNetWeight} label={s("sbk.total_net_weight")}
+            disabled={!(qtyNo > 0)} offered={autoNet > 0 ? [{ value: autoNet, label: s("sbk.auto_weight") }] : []} />
+        </SbkField>
         <SbkField label={s("sbk.total_gross_weight")}><input readOnly dir="ltr" value={`${number(calculatedGross)} kg`} className={sbkInput} aria-label={s("sbk.total_gross_weight")} /></SbkField>
         <SbkField label={tUi(lang, "ls.price_basis", "Price per")} htmlFor="sbk-price-basis">
           <select id="sbk-price-basis" data-testid="sbk-price-basis" value={priceBasis} onChange={(e) => setForm((p) => ({ ...p, priceBasis: e.target.value }))} className={sbkInput}>
@@ -407,7 +432,7 @@ export function SalesBookingStep2({
           <input id="sbk-freight" type="number" inputMode="decimal" step="0.01" min="0" dir="ltr" value={freightIca || ""} placeholder="0.00"
             onChange={(e) => setForm((p) => ({ ...p, freightIca: Number(e.target.value) }))} className={sbkInput} />
         </SbkField>
-        <div data-testid="sbk-line-calc" className="col-span-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-[11px] text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100">
+        <div data-testid="sbk-line-calc" className="col-span-2 -mx-3 bg-emerald-50 px-3 py-2 text-[11px] text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100">
           {priceBasis !== "unit" && (
             <div className="flex justify-between gap-2"><span className="font-bold">{tUi(lang, "ls.divided_total", "Divided total")}</span>
               <bdi dir="ltr" className="tabular-nums" data-testid="sbk-divided">{number(calculatedNet)} kg ÷ {number(basisDivisor(priceBasis, divisor))} = <b>{number(billed)}</b></bdi></div>
@@ -431,12 +456,12 @@ export function SalesBookingStep2({
           <Plus className="h-4 w-4" aria-hidden="true" />{editingIndex !== null ? s("sbk.update_item") : s("sbk.add_item")}
         </button>
       </div>
-      <SbkStepNav lang={lang} slot={topSlot} onBack={onBack} onNext={onNext} busy={busy} />
+      <SbkStepNav lang={lang} onBack={onBack} onNext={onNext} busy={busy} />
     </>
   );
 
   return (
-    <SbkFrame testId="sbk-step-2" left={left} header={stepHeader}>
+    <SbkFrame testId="sbk-step-2" step={2} lang={lang} goodsEntries={goodsEntries} left={left} header={stepHeader}>
       <SbkRightSide form={form} goodsEntries={goodsEntries} lang={lang} onEdit={handleEditEntry} onDelete={onDelete}>
         <SbkCard testId="sbk-goods-report" title={s("sbk.goods_report")} icon={FileText} tone="amber">
           <SbkReportBox lang={lang} kind="goods" value={form.orderReportRemarks} rows={4} placeholder={s("sbk.goods_report_long_ph")}

@@ -68,9 +68,9 @@ import { SalesBookingStep1 } from "./sales-booking-step1";
 import { SalesBookingStep2 } from "./sales-booking-step2";
 import { SalesBookingStep3 } from "./sales-booking-step3";
 import { SalesBookingStep4 } from "./sales-booking-step4";
-import { SalesBookingStep5 } from "./sales-booking-step5";
+import { SalesBookingStep5, printSalesBookingVoucher } from "./sales-booking-step5";
 import { accountInBookingScope } from "@/lib/sales/ledger-scope";
-import { SbkFormContext, SbkStepHeader, SbkTopBar, SBK_ICONS, stepOfTab } from "./sales-booking-shell";
+import { SbkFormContext, SbkTopBar, SBK_ICONS, stepOfTab } from "./sales-booking-shell";
 import { Th } from "@/components/ui/translated-th";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { translateOptionLabel } from "@/lib/i18n/option-labels";
@@ -479,6 +479,7 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
   const [reportSaved, setReportSaved] = useState(false);
   const [isTransferred, setIsTransferred] = useState(false);
   const [reportsNotice, setReportsNotice] = useState(null);
+  const [sbkDocumentOpen, setSbkDocumentOpen] = useState(false);
   const [transferredData, setTransferredData] = useState(null);
   const [viewDropdownOpen, setViewDropdownOpen] = useState(false);
   const [verifyDropdownOpen, setVerifyDropdownOpen] = useState(false);
@@ -1959,7 +1960,7 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
 
   /** A transferred booking: only the written reports are saved, nothing else of the bill is sent. */
   const saveTransferredReports = async () => {
-    if (isSubmittingRef.current || !savedOrderId) return;
+    if (isSubmittingRef.current || !savedOrderId) return false;
     isSubmittingRef.current = true;
     setSavingOrder(true);
     setReportsNotice(null);
@@ -1970,10 +1971,12 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.ok) throw new Error(payload?.error?.message || t(lang, "pbrep.remark_save_failed", "Could not save. Please try again."));
       setReportsNotice({ ok: true, text: t(lang, "pbrep.remark_saved", "Saved") });
+      return true;
     } catch (err) {
       const text = err instanceof Error ? err.message : t(lang, "pbrep.remark_save_failed", "Could not save. Please try again.");
       setReportsNotice({ ok: false, text });
       alert(text);
+      return false;
     } finally {
       setSavingOrder(false);
       isSubmittingRef.current = false;
@@ -3407,11 +3410,10 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
       ) : (
         <>
           {true ? (
-            <SbkFormContext.Provider value={{ setForm, readOnly: isTransferred }}>
+            <SbkFormContext.Provider value={{ setForm, readOnly: isTransferred || stepOfTab(activeTab) === 5, orderId: savedOrderId, posted: isTransferred }}>
             <div data-testid="sales-booking-5step" className="mt-2 w-full space-y-3 animate-in fade-in duration-200">
               <SbkTopBar
                 lang={lang}
-                step={stepOfTab(activeTab)}
                 orderNo={form.salesOrderNo || savedOrderNo}
                 isLocal={isLocalSale}
                 posted={isTransferred}
@@ -3426,8 +3428,6 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                 onReport={() => handleOpenA4Report(false)}
                 onHandover={() => setHandoverModalOpen(true)}
                 onClose={() => router.push(isLocalSale ? "/dashboard/sales/local-sales" : "/dashboard/sales/new-sales-booking-order")}
-                stepNav={<SbkStepHeader variant="bar" lang={lang} step={stepOfTab(activeTab)} savedSteps={savedBookingSteps}
-                  canOpen={canOpenBookingStep} onOpen={openBookingStep} />}
                 actions={[
                   { key: "save", label: isTransferred ? t(lang, "ls.save_changes", "Save changes") : t(lang, "sbk.save_draft"), icon: SBK_ICONS.Save, disabled: (isTransferred && !canEditPostedBill) || savingOrder, onClick: () => saveBookingStep() },
                   { key: "save-close", label: t(lang, "sbk.save_close"), icon: SBK_ICONS.Save, disabled: (isTransferred && !canEditPostedBill) || savingOrder, onClick: () => saveBookingStep(true) },
@@ -3435,13 +3435,20 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                   { key: "pdf", label: t(lang, "sbk.download_pdf"), icon: SBK_ICONS.Download, onClick: printBookingA4 },
                   ...(savedOrderId ? [{ key: "invoice-templates", label: t(lang, "invtpl.invoice_templates", "Invoice Templates"), icon: SBK_ICONS.Printer, onClick: () => setTradeDocsOpen(true) }] : []),
                   { key: "a4", label: t(lang, "sbk.open_a4"), icon: SBK_ICONS.FilePlus2, onClick: () => handleOpenA4Report(false) },
+                  // the final step only: these stood as buttons on the page before
+                  ...(stepOfTab(activeTab) === 5 ? [
+                    { key: "view-booking", label: t(lang, "sbk.view_booking"), icon: SBK_ICONS.Eye, onClick: () => setSbkDocumentOpen(true) },
+                    { key: "print-voucher", label: t(lang, "sbk.print_voucher"), icon: SBK_ICONS.Printer, onClick: () => printSalesBookingVoucher(t(lang, "sbk.print_voucher"), lang) },
+                    { key: "send-back", label: t(lang, "sbk.send_back"), icon: SBK_ICONS.FilePlus2, disabled: isTransferred || savingOrder, onClick: () => saveWithReviewStatus("sent_back", "booking") },
+                    { key: "request-changes", label: t(lang, "sbk.request_changes"), icon: SBK_ICONS.FilePlus2, disabled: isTransferred || savingOrder, onClick: () => saveWithReviewStatus("changes_requested", null) },
+                  ] : []),
                 ]}
               />
               {saveMessage && /fail|error|required|missing/i.test(saveMessage) && (
                 <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">{saveMessage}</p>
               )}
               {(() => {
-                // The step pills and Back / Next live in the top bar now (no second bar below it).
+                // the name of the open step stands on its form card; nothing above the bill
                 const stepHeader = null;
                 const common = { form, setForm, goodsEntries, lang, stepHeader, busy: savingOrder };
                 if (activeTab === "booking") return (
@@ -3490,12 +3497,15 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                 if (activeTab === "review" || activeTab === "reports_tab") return (
                   <SalesBookingStep4 {...common}
                     savedSteps={savedBookingSteps}
+                    dbAccounts={bookingAccounts}
+                    canOpenStep={canOpenBookingStep}
+                    onOpenStep={openBookingStep}
                     readOnly={isTransferred}
                     reportsReadOnly={isTransferred && !canEditTransferredPurchaseBooking({ isSuperAdmin: activeSession?.isSuperAdmin || activeSession?.scopes?.isSuperAdmin, roles: activeSession?.roles })}
                     saved={reportsNotice}
                     onBack={() => setActiveTab("shipping")}
                     onNext={() => saveAndOpenBookingStep("report")}
-                    onSaveDraft={isTransferred ? saveTransferredReports : async () => { setReportsNotice(null); if (await saveBookingStep()) setReportsNotice({ ok: true, text: t(lang, "pbrep.remark_saved", "Saved") }); }}
+                    onSaveDraft={isTransferred ? saveTransferredReports : async () => { setReportsNotice(null); const ok = Boolean(await saveBookingStep()); if (ok) setReportsNotice({ ok: true, text: t(lang, "pbrep.remark_saved", "Saved") }); return ok; }}
                     onPrint={printBookingA4}
                     onDownloadPdf={printBookingA4}
                   />
@@ -3512,8 +3522,9 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                     useTransferReport={useSalesBookingTransferReport}
                     isTransferred={isTransferred}
                     savingOrder={savingOrder}
-                    onSendBack={() => saveWithReviewStatus("sent_back", "booking")}
-                    onRequestChanges={() => saveWithReviewStatus("changes_requested", null)}
+                    onSave={isTransferred ? undefined : () => saveBookingStep()}
+                    documentOpen={sbkDocumentOpen}
+                    onDocumentOpenChange={setSbkDocumentOpen}
                   />
                 );
               })()}

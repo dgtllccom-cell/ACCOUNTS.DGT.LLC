@@ -4,8 +4,8 @@
  * Sales Booking Order — shared 5-step page frame (owner's reference screenshots, Dec 2026).
  *
  * Every step shows the same right side: Sales Bill Details · Customer Account (DR) · Sales Account (CR) cards,
- * the Goods and Lotwise Report table (with a Total row) and Loading & Receiving · Payment Details · Goods Summary.
- * Each step only supplies its own left entry panel and any extra report blocks.
+ * the Goods and Lotwise Report table (no Total row: the totals stand in the cards below) and Shipping · Payment · Goods Summary.
+ * The left side carries the name of the open step, its entry form and the Lot Report (approved design, 23 Dec 2026).
  *
  * Company details come ONLY from the company linked to the chosen account (/api/erp/sales/account-profile);
  * when the account has no linked company the card says so — the branch company is never shown instead.
@@ -15,27 +15,29 @@ import { BillReportLibraryPicker, keepBillReportText } from "@/components/report
 import { ReportTextWindow } from "@/components/reports/report-text-window";
 import { routeOf, routePatch } from "@/lib/purchases/booking-steps";
 import { ShipTypeField } from "@/components/forms/ship-type-field";
-import { BkCard, BkLeg, BkRowMenu, CompanyPickButton, bkCardClass, bkPrimaryBtn, bkSecondaryBtn, useAccountCompanies } from "@/components/booking/booking-ui";
+import { BkCard, BkRowMenu, CompanyPickButton, bkCardClass, bkPrimaryBtn, bkSecondaryBtn, useAccountCompanies } from "@/components/booking/booking-ui";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  Boxes, Building2, Check, ChevronDown, CreditCard, Edit3, Eye, FileText, Package, Printer, Download, Save,
-  Search, Trash2, Truck, UserRound, X, ClipboardList, FilePlus2, Send, Menu, ChevronLeft, ChevronRight,
+  Boxes, Building2, ChevronDown, CreditCard, Edit3, Eye, FileText, Package, Printer, Download, Save,
+  Search, Trash2, Truck, UserRound, X, FilePlus2, Send, Menu, ChevronLeft, ChevronRight,
 } from "lucide-react";
 import { t } from "@/lib/i18n/ui";
 import { accountInBookingScope } from "@/lib/sales/ledger-scope";
 import { getBookingCurrencies } from "@/lib/sales/booking-currencies";
+import { linePricing } from "@/lib/sales/booking-options";
 import { cn } from "@/lib/utils";
+import { SbkLotReport } from "./sales-booking-lot-report";
 
-/** setForm of the open booking, for the pencil next to Company on the account cards ({ setForm, readOnly }). */
+/** The open booking: setForm for the pencil next to Company on the account cards, orderId / posted for the Lot Report. */
 export const SbkFormContext = React.createContext(null);
 
 export const SBK_STEPS = [
-  { tab: "booking", n: 1, key: "sbk.step_booking", titleKey: "sbk.title_step1" },
-  { tab: "goods", n: 2, key: "sbk.step_goods", titleKey: "sbk.title_step2" },
-  { tab: "shipping", n: 3, key: "sbk.step_shipping", titleKey: "sbk.title_step3" },
-  { tab: "reports_tab", n: 4, key: "sbk.step_reports", titleKey: "sbk.title_step4" },
-  { tab: "report", n: 5, key: "sbk.step_verify", titleKey: "sbk.title_step5" },
+  { tab: "booking", n: 1, key: "sbk.step_booking" },
+  { tab: "goods", n: 2, key: "sbk.step_goods" },
+  { tab: "shipping", n: 3, key: "sbk.step_shipping" },
+  { tab: "reports_tab", n: 4, key: "sbk.step_reports" },
+  { tab: "report", n: 5, key: "sbk.step_verify" },
 ];
 
 const TAB_STEP = { booking: 1, goods: 2, shipping: 3, others: 3, review: 4, reports_tab: 4, finalize: 5, report: 5 };
@@ -65,24 +67,17 @@ export const sbkMoney = (value, currency) => {
 };
 export const sbkRateText = (rate) => (rate?.ok ? `${rate.operator === "/" ? "÷" : "×"} ${rate.rate}` : null);
 
-export function itemCbm(item) {
-  const value = item.cbm ?? item.volumeCbm ?? String(item.stackWeight ?? "").match(/(\d+(?:\.\d+)?)\s*(?:cbm\b|m³)/i)?.[1];
-  return value == null || value === "" ? null : Number(value);
-}
-
 /** Totals of the goods table — computed from the saved lines only. */
 export function sbkTotals(form, goodsEntries = []) {
   const { sales, final, rate } = getBookingCurrencies(form);
   const units = new Set();
   const salesBy = new Map();
   const finalBy = new Map();
-  let qty = 0, net = 0, gross = 0, cbm = 0, hasCbm = false;
+  let qty = 0, net = 0, gross = 0;
   for (const item of goodsEntries) {
     qty += Number(item.qtyNo ?? item.quantity ?? 0) || 0;
     net += Number(item.netWeight ?? 0) || 0;
     gross += Number(item.grossWeight ?? 0) || 0;
-    const v = itemCbm(item);
-    if (v != null && Number.isFinite(v)) { cbm += v; hasCbm = true; }
     const unit = item.qtyName || item.unit;
     if (unit) units.add(unit);
     const sc = item.salesCurrency || item.currencyType || sales;
@@ -96,14 +91,28 @@ export function sbkTotals(form, goodsEntries = []) {
   const unitPrice = goodsEntries.length === 0 ? null
     : unitPrices.length === 1 && salesSingle ? sbkMoney(unitPrices[0], salesSingle[0])
       : salesSingle && qty > 0 ? `≈ ${sbkMoney(salesSingle[1] / qty, salesSingle[0])}` : null;
+  const pricing = goodsEntries.map(linePricing);
+  const oneBasis = pricing.length > 0 && pricing.every((x) => x.basis === pricing[0].basis && x.divisor === pricing[0].divisor && x.unitName === pricing[0].unitName) ? pricing[0] : null;
+  const divided = oneBasis?.divided == null ? null : pricing.reduce((sum, x) => sum + (x.divided || 0), 0);
   return {
-    count: goodsEntries.length, qty, net, gross, cbm: hasCbm ? cbm : null,
+    pricing: oneBasis, divided,
+    count: goodsEntries.length, qty, net, gross,
     unitText: units.size === 1 ? Array.from(units)[0] : "",
     salesText: join(salesBy), finalText: join(finalBy), unitPrice,
     salesSingle, finalSingle: finalBy.size === 1 ? Array.from(finalBy)[0] : null,
     sales, final, rate,
   };
 }
+
+/** What one price is quoted for: "Ton", "KG", "40 kg" or the packing unit. */
+export function priceUnitText(pricing, lang) {
+  if (!pricing) return null;
+  if (pricing.basis === "ton") return t(lang, "sbk.opt_unit_ton");
+  if (pricing.basis === "kg") return t(lang, "sbk.opt_unit_kg");
+  if (pricing.basis === "custom") return `${qtyNum(pricing.divisor)} kg`;
+  return pricing.unitName ? optionLabel(lang, "unit", pricing.unitName) : null;
+}
+const dividedText = (pricing, value, lang) => (value == null ? null : [qtyNum(value), pricing.basis === "custom" ? null : priceUnitText(pricing, lang)].filter(Boolean).join(" "));
 
 /* ───────────────────────────── account profile (company linked to the account only) ───────────────────────────── */
 const profileCache = new Map();
@@ -165,7 +174,7 @@ export function SbkCard({ title, icon, children, className = "", testId, actions
 }
 
 /* ───────────────────────────── top bar + step pills ───────────────────────────── */
-export function SbkTopBar({ lang, step, orderNo, isLocal = false, posted = false, busy = false, onLoadBooking, onRegister, onNew, onReport, onHandover, actions = [], onClose, stepNav = null }) {
+export function SbkTopBar({ lang, orderNo, isLocal = false, posted = false, busy = false, onLoadBooking, onRegister, onNew, onReport, onHandover, actions = [], onClose }) {
   const s = useSbk(lang);
   const [searchOpen, setSearchOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -208,12 +217,6 @@ export function SbkTopBar({ lang, step, orderNo, isLocal = false, posted = false
           </button>
         </div>
       </div>
-      {stepNav && (
-        <div data-testid="sbk-topbar-steps" className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2 dark:border-slate-800">
-          <div className="min-w-0 flex-1">{stepNav}</div>
-          <div id={SBK_TOP_ACTIONS_SLOT_ID} data-testid="sbk-top-actions-slot" className="flex shrink-0 items-center gap-1.5" />
-        </div>
-      )}
       {searchOpen && (
         <form data-testid="sbk-load-form" className="absolute end-2 top-full z-50 mt-1 flex w-[min(22rem,calc(100vw-2rem))] gap-2 rounded-lg border border-slate-200 bg-white p-2 text-slate-900 shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           onSubmit={(event) => { event.preventDefault(); const v = needle.trim(); if (v) { onLoadBooking?.(v); setSearchOpen(false); } }}>
@@ -235,64 +238,22 @@ export function SbkTopBar({ lang, step, orderNo, isLocal = false, posted = false
   );
 }
 
-export function SbkStepHeader({ lang, step, savedSteps = [], canOpen, onOpen, variant = "card" }) {
+/** Page grid: the open step's name, its entry form and the Lot Report on the left; the bill on the right. Phones stack them. */
+export function SbkFrame({ step, lang, goodsEntries, left, header, children, testId }) {
   const s = useSbk(lang);
-  const current = SBK_STEPS[step - 1];
-  if (variant === "bar") return (
-    <nav data-testid="sbk-step-header" aria-label={s("sbk.steps_nav")} className="w-full overflow-x-auto">
-      <div className="grid min-w-max grid-cols-5 gap-1.5 sm:min-w-0">
-        {SBK_STEPS.map(({ tab, n, key }) => {
-          const active = n === step;
-          const done = savedSteps.includes(n) && !active;
-          return (
-            <button key={tab} type="button" data-testid={`sbk-pill-${n}`} aria-current={active ? "step" : undefined}
-              disabled={!active && canOpen && !canOpen(tab)} onClick={() => onOpen?.(tab)}
-              className={cn("flex h-9 w-full items-center justify-center gap-2 rounded-xl border px-3 text-[13px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50",
-                active ? "border-blue-700 bg-blue-700 text-white shadow-sm" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100")}>
-              <span className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px]",
-                active ? "bg-white text-blue-700" : done ? "bg-blue-700 text-white" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300")}>
-                {done ? <Check className="h-3 w-3" aria-label={s("sbk.saved")} /> : n}
-              </span>
-              <span className="truncate">{s(key)}</span>
-            </button>
-          );
-        })}
+  const ctx = React.useContext(SbkFormContext);
+  return (
+    <div data-testid={testId} className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(330px,24%)_minmax(0,1fr)]">
+      <div className="min-w-0 space-y-3 print:hidden">
+        {/* overflow stays visible: the item search opens over the edge of the form */}
+        <aside className={cn(bkCardClass, "overflow-visible")}>
+          <h2 data-testid="sbk-step-name" className="rounded-t-2xl bg-blue-700 px-3 py-2.5 text-sm font-bold text-white">
+            {s("sbk.step_label").replace("{n}", String(step))} · {s(SBK_STEPS[step - 1].key)}
+          </h2>
+          <div className="space-y-3 p-3">{left}</div>
+        </aside>
+        <SbkLotReport goodsEntries={goodsEntries} lang={lang} orderId={ctx?.orderId} posted={Boolean(ctx?.posted)} />
       </div>
-    </nav>
-  );
-  return (
-    <div data-testid="sbk-step-header" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm dark:border-slate-800 dark:bg-slate-900 print:hidden">
-      <h2 className="flex min-w-0 items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100">
-        <ClipboardList className="h-4 w-4 shrink-0 text-blue-800" aria-hidden="true" />
-        <span className="min-w-0">{s(current.titleKey)}</span>
-      </h2>
-      <nav aria-label={s("sbk.steps_nav")} className="-mx-1 flex max-w-full gap-1.5 overflow-x-auto px-1 pb-0.5">
-        {SBK_STEPS.map(({ tab, n, key }) => {
-          const active = n === step;
-          const done = savedSteps.includes(n) && !active;
-          return (
-            <button key={tab} type="button" data-testid={`sbk-pill-${n}`} aria-current={active ? "step" : undefined}
-              disabled={!active && canOpen && !canOpen(tab)} onClick={() => onOpen?.(tab)}
-              className={cn("inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50",
-                active ? "border-blue-700 bg-blue-700 text-white shadow" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200")}>
-              <span className={cn("grid h-5 w-5 place-items-center rounded-full text-[10px] font-bold",
-                active ? "bg-white text-blue-700" : done ? "bg-emerald-50 text-emerald-600" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300")}>
-                {done ? <Check className="h-3 w-3" aria-label={s("sbk.saved")} /> : n}
-              </span>
-              {s(key)}
-            </button>
-          );
-        })}
-      </nav>
-    </div>
-  );
-}
-
-/** Page grid: left entry panel + right content. Phones stack them. */
-export function SbkFrame({ left, header, children, testId }) {
-  return (
-    <div data-testid={testId} className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(320px,24%)_minmax(0,1fr)]">
-      <aside className={cn(bkCardClass, "space-y-3 p-3 lg:sticky lg:top-2 print:hidden")}>{left}</aside>
       <div className="min-w-0 space-y-3">
         {header}
         {children}
@@ -301,26 +262,9 @@ export function SbkFrame({ left, header, children, testId }) {
   );
 }
 
-export const SBK_TOP_ACTIONS_SLOT_ID = "sbk-top-actions-slot";
-
-/** The top bar's Back / Next slot (null when the page has no unified top bar, e.g. tests). */
-export function useSbkTopActionsSlot() {
-  const [slot, setSlot] = useState(null);
-  useEffect(() => {
-    const find = () => document.getElementById(SBK_TOP_ACTIONS_SLOT_ID);
-    setSlot(find());
-    if (find()) return undefined;
-    const observer = new MutationObserver(() => { const el = find(); if (el) { setSlot(el); observer.disconnect(); } });
-    observer.observe(document.body, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, []);
-  return slot;
-}
-
-/** Back / Next for a step: in the top bar when it is there, otherwise at the foot of the entry panel. */
+/** Back / Next at the foot of the entry form. */
 export function SbkStepNav({ lang, onBack, onNext, busy = false, nextLabel }) {
   const s = useSbk(lang);
-  // Back / Next stand at the foot of the entry form (owner design, 18 Dec) — not in the top bar
   return (
     <div className="grid grid-cols-2 gap-2">
       <button type="button" data-testid="sbk-back" onClick={onBack} className={bkSecondaryBtn}>
@@ -341,10 +285,10 @@ export function SbkPanelTitle({ icon: Icon = FileText, children }) {
   );
 }
 
-export function SbkSection({ icon: Icon, children }) {
+export function SbkSection({ icon: Icon, children, actions = null }) {
   return (
-    <div className="relative flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] font-bold text-[#0b1f44] before:absolute before:inset-y-1.5 before:start-0 before:w-[3px] before:rounded-e before:bg-blue-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100">
-      {Icon && <Icon className="h-4 w-4 shrink-0 text-blue-700 dark:text-blue-300" aria-hidden="true" />}{children}
+    <div className="relative -mx-3 flex min-h-9 items-center gap-2 border-y border-slate-200 bg-slate-50 px-3 py-1.5 text-[13px] font-bold text-[#0b1f44] before:absolute before:inset-y-1.5 before:start-0 before:w-[3px] before:rounded-e before:bg-blue-700 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-100">
+      {Icon && <Icon className="h-4 w-4 shrink-0 text-blue-700 dark:text-blue-300" aria-hidden="true" />}<span className="min-w-0 flex-1">{children}</span>{actions}
     </div>
   );
 }
@@ -401,7 +345,7 @@ function CompanyBox({ lang, profile, code, accountName, savedId, sideLabel, onPi
   const picked = savedId ? list.companies.find((c) => c.id === savedId) : null;
   const company = picked ? { name: picked.name, address: picked.address, phone: picked.phone } : profile?.company;
   return (
-    <div className="mt-1 rounded-lg border border-slate-100 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-800/40">
+    <div className="-mx-4 mt-1 border-t border-slate-100 px-4 pt-2.5 dark:border-slate-800">
       <p className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-[#0b1f44] dark:text-slate-100">
         <Building2 className="h-3.5 w-3.5 text-blue-700" aria-hidden="true" /><span className="flex-1">{s("sbk.company_details")}</span>
         {onPick && <CompanyPickButton lang={lang} accountCode={code} accountName={accountName} sideLabel={sideLabel} value={picked?.id || savedId} disabled={readOnly} onPick={onPick} testId={testId} />}
@@ -444,7 +388,7 @@ export function SbkTopCards({ form, lang }) {
           [s("sbk.sales_currency"), sales],
           [s("sbk.final_currency"), final],
         ]} />
-        <div data-testid="sbk-bill-user" className="mt-1 flex items-center gap-2.5 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/50">
+        <div data-testid="sbk-bill-user" className="-mx-4 mt-auto flex items-center gap-2.5 border-t border-slate-100 px-4 pt-2.5 dark:border-slate-800">
           <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#0b1f44] text-[11px] font-bold text-white">{initials || "—"}</span>
           <span className="min-w-0 flex-1"><b className="block truncate text-[13px] text-slate-900 dark:text-slate-100"><bdi>{who || "—"}</bdi></b></span>
           <span className="shrink-0 border-s border-slate-200 ps-3 text-end dark:border-slate-700">
@@ -471,78 +415,93 @@ export function SbkGoodsTable({ form, goodsEntries = [], lang, onEdit, onDelete 
   const s = useSbk(lang);
   const totals = sbkTotals(form, goodsEntries);
   const hasActions = Boolean(onEdit || onDelete);
-  const head = ["sbk.col_goods", "sbk.col_brand", "sbk.col_size", "sbk.col_hs", "sbk.col_lot", "sbk.col_qty", "sbk.col_net", "sbk.col_gross",
-    "sbk.col_cbm", "sbk.col_unit_price", "sbk.col_total_sales", "sbk.col_rate", "sbk.col_final"];
-  const cell = "whitespace-nowrap px-2 py-2 text-start";
+  // [label, alignment]
+  const head = [["sbk.col_goods_full", "text-start"], ["sbk.col_hs", "text-center"], ["sbk.col_qty", "text-end"], ["sbk.col_gross_net", "text-start"], ["sbk.col_divide", "text-end"],
+    ["sbk.col_price_on", "text-center"], ["sbk.col_price_rate", "text-end"], ["sbk.col_total_sales", "text-end"], ["sbk.col_final", "text-end"]];
+  const line = "border-e border-slate-300 last:border-e-0 dark:border-slate-700";
+  const cell = `whitespace-nowrap px-2 py-2 align-middle ${line}`;
+  const under = "block text-[11px] font-medium text-slate-500 dark:text-slate-400";
+  const weight = (value) => (qtyNum(value) == null ? null : `${qtyNum(value)} kg`);
   return (
     <section data-testid="sbk-goods-table" className={cn(bkCardClass, "print:break-inside-avoid")}>
       <h3 className="relative flex items-center gap-2 border-b border-slate-100 px-4 py-2.5 text-sm font-bold text-[#0b1f44] before:absolute before:inset-y-2.5 before:start-0 before:w-[3px] before:rounded-e before:bg-blue-700 dark:border-slate-800 dark:text-slate-100">
         <Package className="h-4 w-4 text-blue-700" aria-hidden="true" />{s("sbk.goods_lotwise")}
       </h3>
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-xs">
-          <thead className="bg-slate-50 text-slate-800 dark:bg-slate-800 dark:text-slate-100">
+        <table className="w-full border-collapse text-xs tabular-nums">
+          <thead className="border-b border-slate-300 bg-slate-50 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
             <tr>
-              <th scope="col" className={cell}>#</th>
-              {head.map((key) => (
-                <th key={key} scope="col" className={cn(cell, "font-semibold", key === "sbk.col_final" && "text-[#0b1f44] dark:text-slate-100")}>{s(key)}</th>
-              ))}
-              {hasActions && <th scope="col" className={cn(cell, "font-semibold")}>{s("sbk.col_action")}</th>}
+              <th scope="col" className={cn(cell, "text-center")}>#</th>
+              {head.map(([key, align]) => <th key={key} scope="col" className={cn(cell, "whitespace-normal leading-snug", align, "font-bold")}>{s(key)}</th>)}
+              {hasActions && <th scope="col" className={cn(cell, "text-center font-bold")}>{s("sbk.col_action")}</th>}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {goodsEntries.map((item, index) => (
-              <tr key={index} data-testid="sbk-goods-row" className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                <td className={cell}>{index + 1}</td>
-                <td className={cn(cell, "font-semibold")}><Value>{item.goodsName || item.productName}</Value></td>
-                <td className={cell}><Value>{item.brandName || item.brand}</Value></td>
-                <td className={cell}><Value>{item.sizeName || item.size}</Value></td>
-                <td className={cell}><Value>{item.hsCode}</Value></td>
-                <td className={cell}><Value>{item.lotNo || item.itemId}</Value></td>
-                <td className={cell}><Value>{qtyNum(item.qtyNo ?? item.quantity) == null ? null : [qtyNum(item.qtyNo ?? item.quantity), item.qtyName || item.unit].filter(Boolean).join(" ")}</Value></td>
-                <td className={cell}><Value>{qtyNum(item.netWeight) == null ? null : `${qtyNum(item.netWeight)} kg`}</Value></td>
-                <td className={cell}><Value>{qtyNum(item.grossWeight) == null ? null : `${qtyNum(item.grossWeight)} kg`}</Value></td>
-                <td className={cell}><Value>{qtyNum(itemCbm(item))}</Value></td>
-                <td className={cell}><Value>{sbkMoney(item.coursePrice ?? item.unitPrice, item.salesCurrency || item.currencyType || totals.sales)}</Value></td>
-                <td className={cell}><Value>{sbkMoney(item.totalAmount, item.salesCurrency || item.currencyType || totals.sales)}</Value></td>
-                <td className={cell}><Value>{Number(item.exchangeRate) > 0 ? `${(item.op || item.operator) === "/" ? "÷" : "×"} ${item.exchangeRate}` : sbkRateText(totals.rate)}</Value></td>
-                <td className={cn(cell, "font-bold text-[#0b1f44] dark:text-slate-100")}><Value>{sbkMoney(item.finalAmount, item.secondaryCurrency || totals.final)}</Value></td>
-                {hasActions && <td className={cell}>
-                  {/* ⋮ — Edit / Delete in a menu over the page */}
-                  <BkRowMenu lang={lang} label={`${s("sbk.col_action")} ${index + 1}`} testId={`sbk-goods-row-menu-${index}`} items={[
-                    onEdit && { key: "edit", label: s("sbk.edit"), icon: Edit3, onClick: () => onEdit(index), testId: "sbk-goods-row-edit" },
-                    onDelete && { key: "delete", label: s("sbk.delete"), icon: Trash2, onClick: () => onDelete(index), danger: true, testId: "sbk-goods-row-delete" },
-                  ]} />
-                </td>}
-              </tr>
-            ))}
+          <tbody className="divide-y divide-slate-300 dark:divide-slate-700">
+            {goodsEntries.map((item, index) => {
+              const pricing = linePricing(item);
+              const brand = item.brandName || item.brand, size = item.sizeName || item.size, unit = item.qtyName || item.unit;
+              const priceUnit = priceUnitText(pricing, lang);
+              const rate = Number(item.exchangeRate) > 0 ? `${(item.op || item.operator) === "/" ? "÷" : "×"} ${item.exchangeRate}` : sbkRateText(totals.rate);
+              return (
+                <tr key={index} data-testid="sbk-goods-row" className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                  <td className={cn(cell, "text-center")}>{index + 1}</td>
+                  <td className={cn(cell, "text-start")}>
+                    <b className="block"><Value>{item.goodsName || item.productName}</Value></b>
+                    {(brand || size) && <span className={under}><bdi>{[brand && `${s("sbk.brand")} ${brand}`, size && `${s("sbk.col_size")} ${size}`].filter(Boolean).join(" · ")}</bdi></span>}
+                  </td>
+                  <td className={cn(cell, "text-center font-semibold")}><Value>{item.hsCode}</Value></td>
+                  <td className={cn(cell, "text-end")}><b className="block"><Value>{qtyNum(item.qtyNo ?? item.quantity)}</Value></b>{unit && <span className={under}><bdi>{optionLabel(lang, "unit", unit)}</bdi></span>}</td>
+                  <td className={cell}>
+                    {[["sbk.gross", item.grossWeight], ["sbk.net", item.netWeight]].map(([key, value]) => (
+                      <span key={key} className="flex justify-between gap-3"><span className="text-slate-500 dark:text-slate-400">{s(key)}</span><b><Value>{weight(value)}</Value></b></span>
+                    ))}
+                  </td>
+                  <td className={cn(cell, "text-end")}><b className="block"><Value>{dividedText(pricing, pricing.divided, lang)}</Value></b>{pricing.divisor > 0 && <span className={under}><bdi dir="ltr">÷ {qtyNum(pricing.divisor)}</bdi></span>}</td>
+                  <td className={cn(cell, "text-center font-semibold")}><Value>{priceUnit && s("sbk.per_unit_of").replace("{x}", priceUnit)}</Value></td>
+                  <td className={cn(cell, "text-end")}><b className="block"><Value>{sbkMoney(item.coursePrice ?? item.unitPrice, item.salesCurrency || item.currencyType || totals.sales)}</Value></b>{rate && <span className={under}><bdi dir="ltr">{rate}</bdi></span>}</td>
+                  <td className={cn(cell, "text-end font-bold")}><Value>{sbkMoney(item.totalAmount, item.salesCurrency || item.currencyType || totals.sales)}</Value></td>
+                  <td className={cn(cell, "text-end text-[13px] font-bold text-blue-700 dark:text-blue-300")}><Value>{sbkMoney(item.finalAmount, item.secondaryCurrency || totals.final)}</Value></td>
+                  {hasActions && <td className={cn(cell, "text-center")}>
+                    {/* ⋮ — Edit / Delete in a menu over the page */}
+                    <BkRowMenu lang={lang} label={`${s("sbk.col_action")} ${index + 1}`} testId={`sbk-goods-row-menu-${index}`} items={[
+                      onEdit && { key: "edit", label: s("sbk.edit"), icon: Edit3, onClick: () => onEdit(index), testId: "sbk-goods-row-edit" },
+                      onDelete && { key: "delete", label: s("sbk.delete"), icon: Trash2, onClick: () => onDelete(index), danger: true, testId: "sbk-goods-row-delete" },
+                    ]} />
+                  </td>}
+                </tr>
+              );
+            })}
             {goodsEntries.length === 0 && (
-              <tr><td colSpan={14 + Number(hasActions)} className="px-3 py-5 text-center text-xs italic text-slate-500">{s("sbk.no_goods_yet")}</td></tr>
+              <tr><td colSpan={10 + Number(hasActions)} className="px-3 py-5 text-center text-xs italic text-slate-500">{s("sbk.no_goods_yet")}</td></tr>
             )}
           </tbody>
-          <tfoot className="border-t border-slate-200 bg-slate-50 font-bold dark:border-slate-700 dark:bg-slate-800">
-            <tr data-testid="sbk-goods-total">
-              <td colSpan={6} className={cn(cell, "text-end")}>{s("sbk.total")}</td>
-              <td className={cell}><Value>{totals.count ? [qtyNum(totals.qty), totals.unitText].filter(Boolean).join(" ") : null}</Value></td>
-              <td className={cell}><Value>{totals.count ? `${qtyNum(totals.net)} kg` : null}</Value></td>
-              <td className={cell}><Value>{totals.count ? `${qtyNum(totals.gross)} kg` : null}</Value></td>
-              <td className={cell}><Value>{qtyNum(totals.cbm)}</Value></td>
-              <td className={cell} />
-              <td className={cell}><Value>{totals.salesText}</Value></td>
-              <td className={cell} />
-              <td className={cn(cell, "text-[#0b1f44] dark:text-slate-100")}><Value>{totals.finalText}</Value></td>
-              {hasActions && <td className={cell} />}
-            </tr>
-          </tfoot>
         </table>
       </div>
     </section>
   );
 }
 
-/** reports: { mode: "edit" | "view", setField(key, value), onSave, busy } — Step 4 edits, Step 5 shows them read-only. */
-export function SbkBottomCards({ form, goodsEntries = [], lang, reports = null }) {
-  const s = useSbk(lang);
+/* the facts of the bottom cards, also shown on the report cards of Step 4 */
+export function shippingFactRows(form, lang) {
+  const stops = Array.isArray(form.transitStops) ? form.transitStops : [];
+  const n = (i) => (stops.length > 1 ? ` ${i + 1}` : "");
+  return [
+    [t(lang, "sbk.loading_country"), form.loadingCountry],
+    [t(lang, "sbk.loading_port"), form.loadingPort || form.loadingBorder || form.airportName],
+    [t(lang, "sbk.loading_date"), form.loadingDate],
+    ...stops.flatMap((stop, i) => [
+      [`${t(lang, "sbk.transit_country")}${n(i)}`, stop.countryName],
+      [`${t(lang, "pbk.transit_entry_port")}${n(i)}`, stop.locationName],
+      [`${t(lang, "pbk.transit_exit_port")}${n(i)}`, stop.exitLocationName],
+      [`${t(lang, "sbk.transit_date")}${n(i)}`, stop.date],
+    ]),
+    [t(lang, "sbk.receiving_country"), form.receivedCountry || form.receivingCountry],
+    [t(lang, "sbk.receiving_port"), form.receivedPort || form.receivingPort],
+    [t(lang, "sbk.receiving_date"), form.receivedDate || form.receivingDate],
+  ];
+}
+
+export function paymentRows(form, goodsEntries, lang) {
   const totals = sbkTotals(form, goodsEntries);
   const salesAmount = totals.salesSingle?.[1] ?? null;
   const advancePercent = form.advancePercent === "" || form.advancePercent == null ? null : Number(form.advancePercent);
@@ -551,80 +510,99 @@ export function SbkBottomCards({ form, goodsEntries = [], lang, reports = null }
     : advancePercent != null && salesAmount != null ? salesAmount * advancePercent / 100 : null;
   const advanceText = advancePercent == null && advanceAmount == null ? null
     : [advancePercent == null ? null : `${qtyNum(advancePercent)}%`, advanceAmount == null ? null : sbkMoney(advanceAmount, totals.sales)].filter(Boolean).join(" / ");
-  const report = (field, labelKey, phKey) => reports && (
-    <div className="mt-auto pt-2">
-      <SbkReportBox lang={lang} testId={`sbk-report-${field}`} label={s(labelKey)} value={form[field]}
-        readOnly={reports.mode !== "edit"} placeholder={s(reports.mode === "edit" ? phKey : "sbk.report_from_step4")}
-        onChange={(value) => reports.setField?.(field, value)} onSave={reports.onSave} busy={reports.busy} saved={reports.saved}
-        kind={{ loadingReport: "loading", paymentReport: "payment" }[field] || "goods"} />
+  return [
+    [t(lang, "sbk.payment_condition"), form.paymentCondition ? optionLabel(lang, "cond", form.paymentCondition) : null],
+    [t(lang, "pbk.payment_method", "Payment Method"), form.paymentMethod ? optionLabel(lang, "paymethod", form.paymentMethod) : null],
+    [t(lang, "sbk.sales_currency"), totals.sales],
+    [t(lang, "sbk.exchange_rate"), sbkRateText(totals.rate)],
+    [t(lang, "sbk.total_sales_amount"), totals.salesText],
+    [t(lang, "sbk.final_currency"), totals.final],
+    [t(lang, "sbk.final_amount"), totals.finalText, { strong: true }],
+    [t(lang, "sbk.advance_pct_amount"), advanceText],
+    [t(lang, "sbk.advance_date"), form.advancePaymentDate],
+    [t(lang, "sbk.final_payment_date"), form.paymentDate],
+  ];
+}
+
+export function goodsSummaryRows(form, goodsEntries, lang) {
+  const totals = sbkTotals(form, goodsEntries);
+  const priceUnit = priceUnitText(totals.pricing, lang);
+  return [
+    [t(lang, "sbk.total_quantity"), totals.count ? [qtyNum(totals.qty), totals.unitText && optionLabel(lang, "unit", totals.unitText)].filter(Boolean).join(" ") : null],
+    [t(lang, "sbk.total_net_weight"), totals.count ? `${qtyNum(totals.net)} kg` : null],
+    [t(lang, "sbk.total_gross_weight"), totals.count ? `${qtyNum(totals.gross)} kg` : null],
+    [t(lang, "sbk.col_divide"), totals.divided == null ? null : `÷ ${qtyNum(totals.pricing.divisor)} = ${dividedText(totals.pricing, totals.divided, lang)}`],
+    [t(lang, "sbk.unit_price"), totals.unitPrice && [totals.unitPrice, priceUnit && !totals.unitPrice.startsWith("≈") ? priceUnit : null].filter(Boolean).join(" / ")],
+  ];
+}
+
+/** One part of the way: a heading and its rows, straight on the card. */
+function SbkLeg({ title, mode, rows }) {
+  return (
+    <div className="-mx-4 border-b border-slate-100 px-4 pb-2 last:border-b-0 dark:border-slate-800">
+      <p className="mb-1 text-xs font-bold text-[#0b1f44] dark:text-slate-100">{title}{mode && <span className="font-semibold text-blue-700 dark:text-blue-300"> · {mode}</span>}</p>
+      <SbkRows rows={rows} className="text-xs" />
+    </div>
+  );
+}
+
+/** showReports: Step 5 prints the written reports as plain text under their card. */
+export function SbkBottomCards({ form, goodsEntries = [], lang, showReports = false }) {
+  const s = useSbk(lang);
+  const stops = Array.isArray(form.transitStops) ? form.transitStops : [];
+  const leg = (mode) => (mode ? optionLabel(lang, "leg", mode) : undefined);
+  const report = (field, labelKey) => showReports && (
+    <div data-testid={`sbk-report-${field}`} className="-mx-4 mt-auto border-t border-slate-100 px-4 pt-2 dark:border-slate-800">
+      <h4 className="text-xs font-bold text-blue-700 dark:text-blue-300">{s(labelKey)}</h4>
+      <p dir="auto" className="whitespace-pre-wrap break-words text-[13px] text-slate-800 dark:text-slate-100">{form[field] || "—"}</p>
     </div>
   );
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-      <SbkCard testId="sbk-card-loading" title={t(lang, "pbk.shipping_details", "Shipping Details")} icon={Truck} tone="blue">
-        <BkLeg n={1} title={t(lang, "pbk.leg_loading", "Loading")} mode={form.loadingMode ? optionLabel(lang, "leg", form.loadingMode) : undefined} rows={[
+      <SbkCard testId="sbk-card-loading" title={t(lang, "pbk.shipping_details", "Shipping Details")} icon={Truck}>
+        <SbkLeg title={t(lang, "pbk.leg_loading", "Loading")} mode={leg(form.loadingMode)} rows={[
           [s("sbk.loading_country"), form.loadingCountry],
           [s("sbk.loading_port"), form.loadingPort || form.loadingBorder || form.airportName],
           [s("sbk.loading_date"), form.loadingDate],
         ]} />
-        {(Array.isArray(form.transitStops) ? form.transitStops : []).map((stop, i) => (
-          <BkLeg key={i} n={i + 2} title={`${s("sbk.transit_stop")} ${i + 1}`} mode={stop.mode ? optionLabel(lang, "leg", stop.mode) : undefined} rows={[
+        {stops.map((stop, i) => (
+          <SbkLeg key={i} title={`${s("sbk.transit_stop")} ${i + 1}`} mode={leg(stop.mode)} rows={[
             [t(lang, "pbk.country", "Country"), stop.countryName],
-            [t(lang, "pbk.port_border", "Port / Border"), stop.locationName],
+            [t(lang, "pbk.transit_entry_port"), stop.locationName],
+            [t(lang, "pbk.transit_exit_port"), stop.exitLocationName],
             [t(lang, "pbk.date", "Date"), stop.date],
           ]} />
         ))}
-        <BkLeg n={(Array.isArray(form.transitStops) ? form.transitStops.length : 0) + 2} title={t(lang, "pbk.leg_receiving", "Receiving")} mode={form.receivingMode ? optionLabel(lang, "leg", form.receivingMode) : undefined} rows={[
+        <SbkLeg title={t(lang, "pbk.leg_receiving", "Receiving")} mode={leg(form.receivingMode)} rows={[
           [s("sbk.receiving_country"), form.receivedCountry || form.receivingCountry],
           [s("sbk.receiving_port"), form.receivedPort || form.receivingPort],
           [s("sbk.receiving_date"), form.receivedDate || form.receivingDate],
         ]} />
-        {(form.containerType || form.containerSize) && <SbkRows rows={[
+        <SbkRows rows={[
           [s("sbk.container_type"), form.containerType ? optionLabel(lang, "ctype", form.containerType) : null],
           [s("sbk.container_size"), form.containerSize ? optionLabel(lang, "csize", form.containerSize) : null],
-        ]} />}
-        {report("loadingReport", "sbk.loading_report", "sbk.loading_report_ph")}
-      </SbkCard>
-      <SbkCard testId="sbk-card-payment" title={s("sbk.payment_details")} icon={CreditCard} tone="purple">
-        <SbkRows rows={[
-          [s("sbk.payment_condition"), form.paymentCondition ? optionLabel(lang, "cond", form.paymentCondition) : null],
-          [t(lang, "pbk.payment_method", "Payment Method"), form.paymentMethod ? optionLabel(lang, "paymethod", form.paymentMethod) : null],
-          [s("sbk.sales_currency"), totals.sales],
-          [s("sbk.exchange_rate"), sbkRateText(totals.rate)],
-          [s("sbk.total_sales_amount"), totals.salesText],
-          [s("sbk.final_currency"), totals.final],
-          [s("sbk.final_amount"), totals.finalText, { strong: true }],
-          [s("sbk.advance_pct_amount"), advanceText],
-          [s("sbk.advance_date"), form.advancePaymentDate],
-          [s("sbk.final_payment_date"), form.paymentDate],
         ]} />
-        {report("paymentReport", "sbk.payment_report", "sbk.payment_report_ph")}
+        {report("loadingReport", "sbk.loading_report")}
       </SbkCard>
-      <SbkCard testId="sbk-card-summary" title={s("sbk.goods_summary")} icon={Boxes} tone="amber">
-        <SbkRows rows={[
-          [s("sbk.total_quantity"), totals.count ? [qtyNum(totals.qty), totals.unitText].filter(Boolean).join(" ") : null],
-          [s("sbk.total_net_weight"), totals.count ? `${qtyNum(totals.net)} kg` : null],
-          [s("sbk.total_gross_weight"), totals.count ? `${qtyNum(totals.gross)} kg` : null],
-          [s("sbk.total_cbm"), qtyNum(totals.cbm)],
-          [s("sbk.unit_price"), totals.unitPrice],
-          [s("sbk.total_sales_amount"), totals.salesText],
-        ]} />
-        <div data-testid="sbk-final-amount" className="flex items-center justify-between gap-2 rounded-lg border border-blue-100 bg-blue-50/60 px-3 py-2 text-sm font-bold text-[#0b1f44] dark:border-blue-900 dark:bg-blue-950/40 dark:text-slate-100">
-          <span>{s("sbk.final_amount")}</span><Value>{totals.finalText}</Value>
-        </div>
-        {report("orderReportRemarks", "sbk.goods_report", "sbk.goods_report_ph")}
+      <SbkCard testId="sbk-card-payment" title={s("sbk.payment_details")} icon={CreditCard}>
+        <SbkRows rows={paymentRows(form, goodsEntries, lang)} />
+        {report("paymentReport", "sbk.payment_report")}
+      </SbkCard>
+      <SbkCard testId="sbk-card-summary" title={s("sbk.goods_summary")} icon={Boxes}>
+        <SbkRows rows={goodsSummaryRows(form, goodsEntries, lang)} />
+        {report("orderReportRemarks", "sbk.goods_report")}
       </SbkCard>
     </div>
   );
 }
 
-/** Right side used by all five steps. */
-export function SbkRightSide({ form, goodsEntries, lang, onEdit, onDelete, reports, children }) {
+/** Right side used by all five steps. Step 4 replaces the three cards with its report cards (bottom). */
+export function SbkRightSide({ form, goodsEntries, lang, onEdit, onDelete, showReports, bottom, children }) {
   return (
     <div id="sales-booking-voucher-root" className="min-w-0 space-y-3">
       <SbkTopCards form={form} lang={lang} />
       <SbkGoodsTable form={form} goodsEntries={goodsEntries} lang={lang} onEdit={onEdit} onDelete={onDelete} />
-      <SbkBottomCards form={form} goodsEntries={goodsEntries} lang={lang} reports={reports} />
+      {bottom ?? <SbkBottomCards form={form} goodsEntries={goodsEntries} lang={lang} showReports={showReports} />}
       {children}
     </div>
   );
