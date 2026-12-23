@@ -308,12 +308,35 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
       }
     }
 
+    // Older bookings saved the Sales (CR) account's linked CUSTOMER id in form.salesAccountLedgerId (and no salesAccountId),
+    // which is neither an account nor a ledger id, so the posting could not find the ledger. When the saved id resolves to
+    // nothing, find the account's own ledger by the account number the booking shows (one unique match inside the booking's
+    // own country, otherwise nothing is guessed).
+    const uuidLike = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    async function ledgerByAccountNo(accountNo: unknown, savedId: unknown): Promise<string | null> {
+      const no = String(accountNo ?? "").trim();
+      if (!no) return null;
+      const saved = String(savedId ?? "").trim();
+      if (uuidLike.test(saved)) {
+        const exists = await withLocalPg((sql) => sql`select id from public.ledgers where id = ${saved}::uuid and deleted_at is null limit 1`);
+        if ((exists as any[])?.length) return null; // the saved id is a real ledger: keep the old behaviour
+      }
+      const found = await withLocalPg((sql) => sql`
+        select id from public.ledgers
+        where code = ${no} and deleted_at is null and is_active
+          and (country_id is null or country_id = ${orderRow.country_id ?? null}::uuid)
+        limit 2`);
+      return (found as any[])?.length === 1 ? String((found as any[])[0].id) : null;
+    }
+    const creditResolvedById = creditAccountId ? resolvedLedgerByAccountId[creditAccountId] : null;
     const debitLedgerId =
       (debitAccountId && resolvedLedgerByAccountId[debitAccountId]) ||
+      (await ledgerByAccountNo(form.customerAccountNo, form.customerAccountLedgerId ?? orderRow.customer_ledger_id)) ||
       form.customerAccountLedgerId ||
       orderRow.customer_ledger_id;
     const creditLedgerId =
-      (creditAccountId && resolvedLedgerByAccountId[creditAccountId]) ||
+      creditResolvedById ||
+      (await ledgerByAccountNo(form.salesAccountNo, form.salesAccountLedgerId)) ||
       form.salesAccountLedgerId;
 
     if (!debitLedgerId) {
