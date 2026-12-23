@@ -148,7 +148,7 @@ export function SettlementDashboardView() {
       </div>
 
       {/* KPI Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {/* Card 1: Total CR vs Settled */}
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
           <div className="flex items-center justify-between">
@@ -213,23 +213,13 @@ export function SettlementDashboardView() {
               <div className="text-[11px] text-slate-400 uppercase">{s.t("unsettled","Unsettled")}</div>
             </div>
           </div>
-        </div>
-
-        {/* Card 4: Net FX Gain / Loss */}
-        <div className={`rounded-xl border p-5 shadow-sm ${
-          isFxGain 
-            ? "border-emerald-200 dark:border-emerald-800/50 bg-emerald-50/40 dark:bg-emerald-950/20"
-            : "border-rose-200 dark:border-rose-800/50 bg-rose-50/40 dark:bg-rose-950/20"
-        }`}>
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">{s.t("net_fx","Net FX Realized")}</span>
-            <span className={`p-2 rounded-lg ${isFxGain ? "bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300" : "bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300"}`}>
-              <DollarSign className="h-4 w-4" />
-            </span>
-          </div>
-          <div className="mt-3">
-            <div className={`text-2xl font-bold ${isFxGain ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
-              {isFxGain ? "+" : ""}${Math.abs(netFx).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          {/* Net FX Realized (same card, one level) */}
+          <div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{s.t("net_fx","Net FX Realized")}</span>
+              <span className={`text-lg font-bold ${isFxGain ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
+                {isFxGain ? "+" : ""}${Math.abs(netFx).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
             </div>
             <div className="mt-1 flex items-center justify-between text-xs text-slate-500">
               <span>{s.t("gain","Gain")}: +${kpis?.totalFxGainUsd?.toLocaleString() ?? "0.00"}</span>
@@ -375,7 +365,7 @@ export function SettlementDashboardView() {
                         </span>
                         <div className="text-[11px] text-slate-400">{txn.settlement_type}</div>
                       </td>
-                      <td className="py-3 px-4 font-medium text-slate-900 dark:text-white max-w-[180px] truncate">
+                      <td className="py-3 px-4 font-medium text-slate-900 dark:text-white min-w-[160px] max-w-[260px] break-words">
                         {txn.party_name || "—"}
                       </td>
                       <td className="py-3 px-4">
