@@ -42,9 +42,10 @@ const POSTED_EDIT_FALLBACK: Record<string, string> = {
 };
 
 const salesOrderUpdateSchema = z.object({
-  countryId: uuidSchema.optional(),
-  countryBranchId: uuidSchema.optional(),
-  cityBranchId: uuidSchema.optional(),
+  // A Main-branch / country-level bill has no city branch (null); null means "no such level", never a validation error.
+  countryId: uuidSchema.optional().nullable(),
+  countryBranchId: uuidSchema.optional().nullable(),
+  cityBranchId: uuidSchema.optional().nullable(),
   destCountryId: uuidSchema.optional().nullable(),
   destCountryBranchId: uuidSchema.optional().nullable(),
   destCityBranchId: uuidSchema.optional().nullable(),
