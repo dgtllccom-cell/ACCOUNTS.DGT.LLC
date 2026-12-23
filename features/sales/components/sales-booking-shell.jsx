@@ -11,7 +11,7 @@
  * when the account has no linked company the card says so — the branch company is never shown instead.
  */
 import { shipTypeLabel } from "@/features/purchases/components/purchase-booking-step-panels";
-import { BillReportLibraryPicker } from "@/components/reports/bill-report-library-picker";
+import { BillReportLibraryPicker, keepBillReportText } from "@/components/reports/bill-report-library-picker";
 import { ReportTextWindow } from "@/components/reports/report-text-window";
 import { routeOf, routePatch } from "@/lib/purchases/booking-steps";
 import { ShipTypeField } from "@/components/forms/ship-type-field";
@@ -362,6 +362,13 @@ export function SbkField({ label, required = false, htmlFor, children, className
 export function SbkReportBox({ lang, label, value, onChange, readOnly = false, placeholder, onSave, saveLabel, rows = 2, testId, busy = false, extraButtons = null, labelTone = "amber", kind = "final", saved = null }) {
   const s = useSbk(lang);
   const [viewing, setViewing] = useState(false);
+  // Saving a report also keeps its text in Settings → Bill Report Details (same library as Purchase Booking),
+  // so text written once can be picked on any other bill. The bill's own save is unchanged.
+  const saveAndKeep = onSave ? async (...args) => {
+    const result = await onSave(...args);
+    void keepBillReportText(kind, value || "");
+    return result;
+  } : undefined;
   return (
     <div data-testid={testId} className="space-y-1.5">
       {label && <div className={cn("rounded-md border px-2.5 py-1.5 text-xs font-bold", TONES[labelTone])}>{label}</div>}
@@ -376,12 +383,12 @@ export function SbkReportBox({ lang, label, value, onChange, readOnly = false, p
           <button type="button" onClick={() => setViewing(true)} className="h-8 rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
             <Eye className="me-1 inline h-3.5 w-3.5" aria-hidden="true" />{t(lang, "pbrep.open_report", "Open")}
           </button>
-          {!readOnly && onSave && <button type="button" disabled={busy} onClick={onSave} className="h-8 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50">
+          {!readOnly && onSave && <button type="button" disabled={busy} onClick={saveAndKeep} className="h-8 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50">
             <Save className="me-1 inline h-3.5 w-3.5" aria-hidden="true" />{saveLabel || s("sbk.save_draft")}
           </button>}
         </div>
       {viewing && <ReportTextWindow lang={lang} title={label || s("sbk.final_booking_report")} kind={kind} value={value || ""} placeholder={placeholder} readOnly={readOnly || !onSave} saving={busy}
-        notice={saved} onChange={onChange} onSave={onSave} onClose={() => setViewing(false)} />}
+        notice={saved} onChange={onChange} onSave={saveAndKeep} onClose={() => setViewing(false)} />}
     </div>
   );
 }
