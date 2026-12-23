@@ -586,6 +586,7 @@ describe("stepped By Road layout (Local Purchase / Local Sales truck entry, owne
     fireEvent.change(screen.getByTestId("lent-truck-no"), { target: { value: "DXB 12345" } });
     await act(async () => { fireEvent.click(screen.getByTestId("lent-step-next")); });
     expect(screen.getByTestId("lent-step-banner").textContent).toContain("Step 2 of 2");
+    expect(screen.getByTestId("lent-step-banner").textContent).toContain("Enter the load, destination and remarks.");
     expect(screen.getByTestId("lent-step2").className).not.toContain("hidden");
     expect(screen.getByTestId("lent-submit").className).not.toContain("hidden");
     await act(async () => { fireEvent.click(screen.getByTestId("lent-step-back")); });
