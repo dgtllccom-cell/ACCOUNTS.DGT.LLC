@@ -23,6 +23,7 @@ import {
   Search, Trash2, Truck, UserRound, X, FilePlus2, Send, Menu, ChevronLeft, ChevronRight,
 } from "lucide-react";
 import { t } from "@/lib/i18n/ui";
+import { useOptionMasters } from "@/lib/master-data/option-masters-client";
 import { accountInBookingScope } from "@/lib/sales/ledger-scope";
 import { getBookingCurrencies } from "@/lib/sales/booking-currencies";
 import { linePricing } from "@/lib/sales/booking-options";
@@ -635,14 +636,32 @@ export function optionLabel(lang, list, value) {
   return hit ? t(lang, hit[1]) : value;
 }
 
+const SBK_LIST_TO_MASTER = {
+  cond: "payment_condition",
+  method: "payment_method",
+  qty: "quantity_name",
+  leg: "ship_type",
+  term: "send_receive_term",
+  truck: "truck_name",
+  printCurrency: "print_currency",
+};
+
 export function SbkSelect({ lang, list, value, onChange, id, disabled = false, placeholderKey = "sbk.select", testId }) {
-  const options = SBK_OPTIONS[list] || [];
-  const known = options.some(([v]) => v === value);
+  const baseOptions = SBK_OPTIONS[list] || [];
+  const masterKind = SBK_LIST_TO_MASTER[list];
+  const { options: dbOptions } = useOptionMasters(masterKind || "quantity_name");
+  const extraDbOptions = masterKind
+    ? dbOptions.filter((o) => !baseOptions.some(([v]) => v.toLowerCase() === String(o.code || "").toLowerCase()))
+    : [];
+  const known =
+    baseOptions.some(([v]) => v === value) ||
+    extraDbOptions.some((o) => o.code === value);
   return (
     <select id={id} data-testid={testId} value={value || ""} disabled={disabled} onChange={(e) => onChange(e.target.value)} className={sbkInput}>
       <option value="">{t(lang, placeholderKey)}</option>
       {!known && value ? <option value={value}>{value}</option> : null}
-      {options.map(([v, key]) => <option key={v} value={v}>{t(lang, key)}</option>)}
+      {baseOptions.map(([v, key]) => <option key={v} value={v}>{t(lang, key)}</option>)}
+      {extraDbOptions.map((o) => <option key={o.id || o.code} value={o.code}>{o.name}</option>)}
     </select>
   );
 }

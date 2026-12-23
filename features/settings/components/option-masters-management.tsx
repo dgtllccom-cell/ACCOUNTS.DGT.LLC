@@ -7,11 +7,19 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { getLanguageDirection } from "@/lib/i18n/languages";
 import type { OptionKind, OptionMaster } from "@/lib/master-data/option-masters-client";
 
-const TABS: { kind: OptionKind; key: "om.tab_quantity" | "om.tab_divide" | "om.tab_price" | "om.tab_quality"
-  | "om.tab_pay_type" | "om.tab_pay_method" | "om.tab_pay_condition" | "om.tab_container_type" | "om.tab_container_size" | "om.tab_sales_unit"; fallback: string }[] = [
+type TabKey = "all" | OptionKind;
+
+const TABS: { kind: TabKey; key: string; fallback: string }[] = [
+  { kind: "all", key: "common.all", fallback: "All" },
+  { kind: "price_type", key: "om.tab_price", fallback: "Price Type (Rate Basis)" },
+  { kind: "divide_type", key: "om.tab_divide", fallback: "Divide Type" },
+  { kind: "payment_condition", key: "om.tab_payment_condition", fallback: "Payment Condition" },
+  { kind: "payment_method", key: "om.tab_payment_method", fallback: "Payment Method" },
+  { kind: "send_receive_term", key: "om.tab_send_receive_term", fallback: "Send / Receive Term" },
+  { kind: "ship_type", key: "om.tab_ship_type", fallback: "Ship Type" },
+  { kind: "truck_name", key: "om.tab_truck_name", fallback: "Truck Name" },
+  { kind: "print_currency", key: "om.tab_print_currency", fallback: "Print Currency" },
   { kind: "quantity_name", key: "om.tab_quantity", fallback: "Quantity Names" },
-  { kind: "divide_type", key: "om.tab_divide", fallback: "Divide Types" },
-  { kind: "price_type", key: "om.tab_price", fallback: "Price Types" },
   { kind: "quality_detail", key: "om.tab_quality", fallback: "Quality / Extra Details" },
   { kind: "sales_payment_type", key: "om.tab_pay_type", fallback: "Payment Types" },
   { kind: "sales_payment_method", key: "om.tab_pay_method", fallback: "Payment Methods" },
@@ -23,7 +31,8 @@ const TABS: { kind: OptionKind; key: "om.tab_quantity" | "om.tab_divide" | "om.t
 
 export function OptionMastersManagementView({ lang }: { lang: SupportedLanguage }) {
   const dir = getLanguageDirection(lang);
-  const [kind, setKind] = useState<OptionKind>("quantity_name");
+  const [kind, setKind] = useState<TabKey>("all");
+  const [addKind, setAddKind] = useState<OptionKind>("price_type");
   const [rows, setRows] = useState<OptionMaster[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -31,11 +40,20 @@ export function OptionMastersManagementView({ lang }: { lang: SupportedLanguage 
   const [kg, setKg] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const effectiveAddKind: OptionKind = kind === "all" ? addKind : kind;
+  const labelForKind = (k: OptionKind) => {
+    const found = TABS.find((x) => x.kind === k);
+    return found ? t(lang, found.key as any, found.fallback) : k;
+  };
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/erp/master-data/option-masters?kind=${kind}&all=1`, { cache: "no-store" });
+      const url = kind === "all"
+        ? "/api/erp/master-data/option-masters?all=1"
+        : `/api/erp/master-data/option-masters?kind=${kind}&all=1`;
+      const res = await fetch(url, { cache: "no-store" });
       const j = await res.json();
       if (!res.ok) throw new Error(j?.error?.message || j?.error || "Failed to load");
       setRows(j?.data?.options ?? j?.options ?? []);
@@ -54,7 +72,7 @@ export function OptionMastersManagementView({ lang }: { lang: SupportedLanguage 
     try {
       const res = await fetch("/api/erp/master-data/option-masters", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind, name: name.trim(), kgPerUnit: kind === "divide_type" ? Number(kg) || null : null }),
+        body: JSON.stringify({ kind: effectiveAddKind, name: name.trim(), kgPerUnit: effectiveAddKind === "divide_type" ? Number(kg) || null : null }),
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j?.error?.message || j?.error || "Failed to save");
@@ -92,17 +110,31 @@ export function OptionMastersManagementView({ lang }: { lang: SupportedLanguage 
         {TABS.map((tab) => (
           <button key={tab.kind} type="button" onClick={() => setKind(tab.kind)} data-testid={`om-tab-${tab.kind}`}
             className={`rounded-xl px-4 py-2 text-sm font-bold ${kind === tab.kind ? "bg-blue-700 text-white" : "border border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"}`}>
-            {t(lang, tab.key, tab.fallback)}
+            {t(lang, tab.key as any, tab.fallback)}
           </button>
         ))}
       </div>
 
       <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+        {kind === "all" && (
+          <label className="block min-w-[200px]">
+            <span className="text-[11px] font-black uppercase tracking-wide text-slate-400">{t(lang, "common.category" as any, "Category")}</span>
+            <select
+              value={addKind}
+              onChange={(e) => setAddKind(e.target.value as OptionKind)}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-800 dark:bg-slate-950"
+            >
+              {TABS.filter((x) => x.kind !== "all").map((tab) => (
+                <option key={tab.kind} value={tab.kind}>{t(lang, tab.key as any, tab.fallback)}</option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="block min-w-[180px] flex-1">
           <span className="text-[11px] font-black uppercase tracking-wide text-slate-400">{t(lang, "om.name", "Name")}</span>
           <input value={name} onChange={(e) => setName(e.target.value)} data-testid="om-new-name" className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-800 dark:bg-slate-950" />
         </label>
-        {kind === "divide_type" && (
+        {effectiveAddKind === "divide_type" && (
           <label className="block w-36">
             <span className="text-[11px] font-black uppercase tracking-wide text-slate-400">{t(lang, "om.kg_per_unit", "Kg per unit")}</span>
             <input type="number" step="any" value={kg} onChange={(e) => setKg(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-800 dark:bg-slate-950" />
@@ -120,6 +152,7 @@ export function OptionMastersManagementView({ lang }: { lang: SupportedLanguage 
         <table className="w-full text-start text-sm">
           <thead className="bg-slate-50 text-[11px] font-black uppercase tracking-wide text-slate-500 dark:bg-slate-950/60">
             <tr>
+              {kind === "all" && <th className="px-4 py-3 text-start">{t(lang, "common.category" as any, "Category")}</th>}
               <th className="px-4 py-3 text-start">{t(lang, "om.code", "Saved value")}</th>
               <th className="px-4 py-3 text-start">{t(lang, "om.name", "Name")}</th>
               {kind === "divide_type" && <th className="px-4 py-3 text-start">{t(lang, "om.kg_per_unit", "Kg per unit")}</th>}
@@ -134,6 +167,13 @@ export function OptionMastersManagementView({ lang }: { lang: SupportedLanguage 
               <tr><td colSpan={5} className="px-4 py-10 text-center text-slate-400">{t(lang, "om.empty", "Nothing here yet.")}</td></tr>
             ) : rows.map((r) => (
               <tr key={r.id} className="border-t border-slate-100 dark:border-slate-800">
+                {kind === "all" && (
+                  <td className="px-4 py-2.5">
+                    <span className="inline-block rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                      {labelForKind(r.kind)}
+                    </span>
+                  </td>
+                )}
                 <td className="px-4 py-2.5 font-mono text-xs font-bold">{r.code}</td>
                 <td className="px-4 py-2.5">
                   <input defaultValue={r.name} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== r.name) void patch(r.id!, { name: v }); }}

@@ -5,8 +5,24 @@ import { apiOk, handleApiError } from "@/lib/api/response";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { SALES_OPTION_KINDS } from "@/lib/sales/booking-options";
 
-const KINDS = ["quantity_name", "divide_type", "price_type", "quality_detail",
-  "sales_payment_type", "sales_payment_method", "sales_payment_condition", "container_type", "container_size", "sales_unit"] as const;
+const KINDS = [
+  "quantity_name",
+  "divide_type",
+  "price_type",
+  "quality_detail",
+  "payment_condition",
+  "payment_method",
+  "send_receive_term",
+  "ship_type",
+  "truck_name",
+  "print_currency",
+  "sales_payment_type",
+  "sales_payment_method",
+  "sales_payment_condition",
+  "container_type",
+  "container_size",
+  "sales_unit",
+] as const;
 type Kind = (typeof KINDS)[number];
 const isKind = (v: unknown): v is Kind => KINDS.includes(v as Kind);
 
