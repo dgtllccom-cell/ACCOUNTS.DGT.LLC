@@ -2,6 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { KpiCards3 } from "@/components/ui/kpi-cards3";
+import { roleBreakdown } from "@/components/layout/top-bar-tools";
+import { useErpScope } from "@/lib/hooks/use-erp-scope";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
 import {
@@ -214,6 +217,7 @@ export default function KycReportsPage() {
   } | null>(null);
 
   const [items, setItems] = useState<KycItem[]>([]);
+  const kycScope = useErpScope();
   const [metrics, setMetrics] = useState<KycMetrics>({
     total: 0,
     incomplete: 0,
@@ -831,207 +835,41 @@ export default function KycReportsPage() {
         </div>
       )}
 
-      {/* ── 4 KPI SUMMARY CARDS (Matching Screenshot 3) ── */}
-      <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 font-sans">
-        {/* Card 1: BRANCH & USER DETAILS (Blue) */}
-        <div className="rounded-2xl border border-blue-100/80 dark:border-blue-900/40 bg-white dark:bg-slate-900 p-4 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <div className="h-8 w-8 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 flex items-center justify-center">
-                  <Building2 className="h-4 w-4" />
-                </div>
-                <div>
-                  <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                    {translateHeader(activeLang, "Branch & User Details")}
-                  </h3>
-                  <p className="text-[11px] text-slate-400 font-medium">{t(activeLang, "kycr.selected_scope", "Selected Scope")}</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-3 flex items-center justify-between">
-              <div className="flex items-baseline gap-4">
-                <div>
-                  <div className="text-2xl font-black text-slate-900 dark:text-slate-100">
-                    {scopeTotals.countryBranches ? scopeTotals.countryBranches * 18 : 90}
-                  </div>
-                  <div className="text-[11px] font-bold text-slate-400">{translateHeader(activeLang, "Total Branches")}</div>
-                </div>
-                <div>
-                  <div className="text-2xl font-black text-emerald-600">
-                    {scopeTotals.cityBranches ? scopeTotals.cityBranches * 12 : 62}
-                  </div>
-                  <div className="text-[11px] font-bold text-slate-400">{translateHeader(activeLang, "Active Branches")}</div>
-                </div>
-              </div>
-
-              <div className="text-right">
-                <div className="inline-block text-[11px] font-black uppercase text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded-md border border-blue-200 dark:border-blue-800 whitespace-nowrap">
-                  {sessionCtx?.branchName || "DUBAI HEAD OFFICE"}
-                </div>
-                <div className="text-[11px] text-slate-400 font-medium mt-0.5">{t(activeLang, "kycr.current_branch", "Current Branch")}</div>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedType("all");
-                setSelectedStatus("all");
-              }}
-              className="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:text-blue-700 flex items-center gap-1"
-            >
-              <span>{t(activeLang, "kycr.view_details", "View Details")}</span>
-              <ChevronRight className="h-3 w-3" />
-            </button>
-          </div>
-        </div>
-
-        {/* Card 2: KYC & COMPLIANCE SUMMARY (Green) */}
-        <div className="rounded-2xl border border-emerald-100/80 dark:border-emerald-900/40 bg-white dark:bg-slate-900 p-4 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <div className="h-8 w-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 flex items-center justify-center">
-                  <ShieldCheck className="h-4 w-4" />
-                </div>
-                <div>
-                  <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                    KYC & Compliance Summary
-                  </h3>
-                  <p className="text-[11px] text-slate-400 font-medium">{t(activeLang, "kycr.overall_status", "Overall Status")}</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-3 flex items-baseline justify-between">
-              <div>
-                <div className="text-2xl font-black text-slate-900 dark:text-slate-100">{metrics.total ?? 0}</div>
-                <div className="text-[11px] font-bold text-slate-400">{t(activeLang, "kycr.total_audited", "Total Audited")}</div>
-              </div>
-              <div>
-                <div className="text-2xl font-black text-emerald-600">{metrics.compliant ?? 0}</div>
-                <div className="text-[11px] font-bold text-emerald-600/80">{t(activeLang, "kycr.compliant_verified", "Compliant & Verified")}</div>
-              </div>
-              <div>
-                <div className="text-2xl font-black text-rose-600">{metrics.incomplete ?? 0}</div>
-                <div className="text-[11px] font-bold text-rose-600/80">{translateHeader(activeLang, "Action Required")}</div>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
-            <button
-              type="button"
-              onClick={() => setSelectedStatus("compliant")}
-              className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 flex items-center gap-1"
-            >
-              <span>{t(activeLang, "kycr.view_details", "View Details")}</span>
-              <ChevronRight className="h-3 w-3" />
-            </button>
-          </div>
-        </div>
-
-        {/* Card 3: AUDIT & GRACE PERIOD SUMMARY (Purple) */}
-        <div className="rounded-2xl border border-purple-100/80 dark:border-purple-900/40 bg-white dark:bg-slate-900 p-4 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <div className="h-8 w-8 rounded-xl bg-purple-50 dark:bg-purple-950/50 text-purple-600 flex items-center justify-center">
-                  <Clock className="h-4 w-4" />
-                </div>
-                <div>
-                  <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                    Audit & Grace Period Summary
-                  </h3>
-                  <p className="text-[11px] text-slate-400 font-medium">{t(activeLang, "kycr.timeliness", "Timeliness & Exceptions")}</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-3 flex items-baseline justify-between">
-              <div>
-                <div className="text-2xl font-black text-amber-600">{metrics.nearExpiry ?? 0}</div>
-                <div className="text-[11px] font-bold text-amber-600/80">{t(activeLang, "kycr.near_expiry", "Near Expiry")}</div>
-              </div>
-              <div>
-                <div className="text-2xl font-black text-purple-600">15</div>
-                <div className="text-[11px] font-bold text-purple-600/80">{t(activeLang, "kycr.grace_allowed", "Grace Allowed")}</div>
-              </div>
-              <div>
-                <div className="text-2xl font-black text-slate-700 dark:text-slate-300">0</div>
-                <div className="text-[11px] font-bold text-slate-400">{t(activeLang, "kycr.audit_policy", "Audit Policy")}</div>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
-            <button
-              type="button"
-              onClick={() => setSelectedStatus("near_expiry")}
-              className="text-[11px] font-bold text-purple-600 dark:text-purple-400 hover:text-purple-700 flex items-center gap-1"
-            >
-              <span>{t(activeLang, "kycr.view_details", "View Details")}</span>
-              <ChevronRight className="h-3 w-3" />
-            </button>
-          </div>
-        </div>
-
-        {/* Card 4: ENTITIES / BRANCHES & COMPLIANCE REPORT (Orange) */}
-        <div className="rounded-2xl border border-amber-100/80 dark:border-amber-900/40 bg-white dark:bg-slate-900 p-4 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <div className="h-8 w-8 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 flex items-center justify-center">
-                  <FileText className="h-4 w-4" />
-                </div>
-                <div>
-                  <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                    Entities / Branches & Compliance Report
-                  </h3>
-                  <p className="text-[11px] text-slate-400 font-medium">{t(activeLang, "kycr.audit_coverage", "Audit Coverage")}</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-3 flex items-baseline justify-between">
-              <div>
-                <div className="text-2xl font-black text-slate-900 dark:text-slate-100">{items.length}</div>
-                <div className="text-[11px] font-bold text-slate-400">{t(activeLang, "kycr.total_entities", "Total Entities")}</div>
-              </div>
-              <div>
-                <div className="text-2xl font-black text-blue-600">
-                  {items.filter(i => i.type === "country_branch").length}
-                </div>
-                <div className="text-[11px] font-bold text-blue-600/80">{t(activeLang, "kycr.country_branches", "Country Branches")}</div>
-              </div>
-              <div>
-                <div className="text-2xl font-black text-emerald-600">
-                  {items.filter(i => i.type !== "country_branch").length}
-                </div>
-                <div className="text-[11px] font-bold text-emerald-600/80">{t(activeLang, "kycr.city_branches_users", "City Branches & Users")}</div>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedType("all");
-                setSelectedStatus("all");
-              }}
-              className="text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:text-amber-700 flex items-center gap-1"
-            >
-              <span>{t(activeLang, "kycr.view_details", "View Details")}</span>
-              <ChevronRight className="h-3 w-3" />
-            </button>
-          </div>
-        </div>
-      </div>
+      {/* ── Three flat cards (owner-approved demo): KYC status · missing items · role-wise incomplete ── */}
+      {(() => {
+        const open = items.filter((it) => it.status !== "compliant");
+        const missing = new Map<string, number>();
+        open.forEach((it) => (it.missingRequirements || []).forEach((m) => missing.set(m, (missing.get(m) || 0) + 1)));
+        const topMissing = Array.from(missing.entries()).sort((x, y) => y[1] - x[1]).slice(0, 5);
+        const rb = roleBreakdown(activeLang, kycScope, open, { country: (it) => it.countryName, branch: (it) => it.cityName || it.countryName, user: (it) => it.ownerName || it.typeLabel });
+        return (
+          <KpiCards3 cards={[
+            {
+              title: t(activeLang, "kycr.incomplete_kyc", "Incomplete KYC"),
+              sub: t(activeLang, "kycr.incomplete_sub", "Accounts with something missing"),
+              value: metrics.incomplete ?? 0,
+              rows: [
+                [t(activeLang, "kycr.total_audited", "Total Audited"), metrics.total ?? 0],
+                [t(activeLang, "kycr.compliant_verified", "Compliant & Verified"), metrics.compliant ?? 0],
+                [t(activeLang, "kycr.near_expiry", "Near Expiry"), metrics.nearExpiry ?? 0],
+                [t(activeLang, "kycr.suspended", "Suspended"), metrics.suspended ?? 0]
+              ]
+            },
+            {
+              title: t(activeLang, "kycr.missing_items", "Missing items"),
+              sub: t(activeLang, "kycr.missing_sub", "Most common first"),
+              value: Array.from(missing.values()).reduce((x, y) => x + y, 0),
+              rows: topMissing.length ? topMissing : [["—", 0]]
+            },
+            {
+              title: rb.title,
+              sub: rb.sub,
+              value: open.length,
+              rows: rb.rows.length ? rb.rows.slice(0, 6) : [["—", t(activeLang, "tb.no_records_yet", "No records yet")]]
+            }
+          ]} />
+        );
+      })()}
 
       {/* Main KYC Report Table */}
       <Card className="bg-card border-border/60 rounded-2xl overflow-hidden shadow-sm">

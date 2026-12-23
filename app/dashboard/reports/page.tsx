@@ -5,6 +5,7 @@ import { accessibleCategories } from "@/lib/reports/center-nav";
 import { defaultDomain } from "@/lib/reports/center-register";
 import { ReportsCenterNav } from "@/features/reports/components/reports-center-nav";
 import { ReportsCenterPage } from "@/features/reports/components/reports-center-page";
+import { ReportsHubTiles } from "@/features/reports/components/reports-hub-tiles";
 import { SuperAdminReportView } from "@/features/reports/components/super-admin-report-view";
 import { resolveReportScope } from "@/lib/permissions/middleware";
 
@@ -22,6 +23,7 @@ export default async function ReportsPage() {
   const globalOverview = session.isSuperAdmin || session.roles.includes("super_admin_reports");
   return (
     <div className="w-full px-3 py-4 sm:px-6 lg:px-8">
+      <ReportsHubTiles lang={lang} items={accessibleCategories(session)} />
       <ReportsCenterPage nav={<ReportsCenterNav lang={lang} items={accessibleCategories(session)} activeKey="center" />}
         lang={lang}
         initialDomain={defaultDomain(session)}

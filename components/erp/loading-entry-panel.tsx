@@ -110,6 +110,45 @@ const STATUS_LABEL: Record<StockStatus, [string, string]> = {
   loaded: ["st_loaded", "Loaded"], in_transit: ["st_in_transit", "In transit"], at_port: ["st_at_port", "At port"], in_warehouse: ["st_in_warehouse", "In warehouse"],
 };
 
+type RegistryTruck = { id: string; truck_number: string; truck_type?: string | null; transport_company?: string | null; driver_name?: string | null; driver_mobile?: string | null };
+
+/** Search the central Truck Registration (same list the Truck Registration page keeps) and pick one truck. Read-only lookup. */
+function RegisteredTruckSearch({ label, placeholder, emptyText, onPick }: { label: string; placeholder: string; emptyText: string; onPick: (t: RegistryTruck) => void }) {
+  const [q, setQ] = useState("");
+  const [rows, setRows] = useState<RegistryTruck[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [picked, setPicked] = useState<string>("");
+  useEffect(() => {
+    let live = true;
+    const timer = setTimeout(async () => {
+      setBusy(true);
+      try {
+        const r = await fetch(`/api/erp/master-data/trucks?selectable=true&limit=25&q=${encodeURIComponent(q.trim())}`, { cache: "no-store" });
+        const j = await r.json().catch(() => ({}));
+        if (live) setRows(Array.isArray(j?.trucks) ? j.trucks : []);
+      } catch { if (live) setRows([]); }
+      finally { if (live) setBusy(false); }
+    }, 220);
+    return () => { live = false; clearTimeout(timer); };
+  }, [q]);
+  return (
+    <div className="mb-3" data-testid="lent-registered-truck">
+      <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">{label}</label>
+      <Input dir="auto" value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} data-testid="lent-registered-truck-q" />
+      <div className="mt-1.5 max-h-40 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700">
+        {!busy && rows.length === 0 ? <p className="px-3 py-2 text-[11px] text-slate-500">{emptyText}</p> : null}
+        {rows.map((t) => (
+          <button key={t.id} type="button" data-testid="lent-registered-truck-row" onClick={() => { setPicked(t.id); onPick(t); }}
+            className={`flex w-full items-center justify-between gap-2 border-b border-slate-100 px-3 py-1.5 text-start text-xs last:border-0 hover:bg-blue-50 dark:border-slate-800 dark:hover:bg-slate-800 ${picked === t.id ? "bg-blue-50 dark:bg-blue-950/40" : ""}`}>
+            <span><b className="font-mono" dir="ltr">{t.truck_number}</b>{t.transport_company ? <span className="ms-1 text-slate-500">· {t.transport_company}</span> : null}</span>
+            <span className="text-[11px] text-slate-500">{t.driver_name || ""}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function LoadingEntryPanel(props: LoadingEntryPanelProps) {
   if (!props.open) return null;
   return <PanelBody {...props} />;
@@ -235,6 +274,20 @@ function PanelBody(props: LoadingEntryPanelProps) {
   const onQuantity = (raw: string) => {
     setQtyDirty(true);
     setValues((v) => ({ ...v, quantity: raw, ...(weightsFor(parseNumber(raw)) ?? {}) }));
+  };
+
+  // Purchase loading: first choose — no truck · temporary (Arzi) truck typed by hand · permanent truck from Truck Registration.
+  const [truckMode, setTruckModeState] = useState<"none" | "temporary" | "permanent">(() => (values.truckNo ? "temporary" : "none"));
+  const setTruckMode = (m: "none" | "temporary" | "permanent") => {
+    setTruckModeState(m);
+    if (m !== "temporary") setValues((v) => ({ ...v, truckId: undefined, truckNo: "", truckName: "", driverName: "", driverMobile: "" }));
+  };
+  const pickRegisteredTruck = (t: RegistryTruck) => {
+    // Same as the registered-truck select: the registered truck's id plus its number / driver / mobile.
+    setValues((v) => ({
+      ...v, truckId: t.id, truckNo: t.truck_number, truckName: [t.truck_type, t.transport_company].filter(Boolean).join(" · "),
+      driverName: t.driver_name ?? "", driverMobile: t.driver_mobile ?? "",
+    }));
   };
 
   const pickTruck = (truckId: string) => {
@@ -375,7 +428,31 @@ function PanelBody(props: LoadingEntryPanelProps) {
                   {s.t("truck_optional_note", "Add a truck only if the goods are loaded on one — leave it empty otherwise.")}
                 </p>
               )}
-              {trucks.length > 0 && (
+              {purchaseLoading && (
+                <div role="radiogroup" aria-label={s.t("sec_truck_title", "Truck")} className="mb-3 grid grid-cols-3 gap-2" data-testid="lent-truck-mode">
+                  {([
+                    ["none", s.t("truck_mode_none", "No truck"), s.t("truck_mode_none_sub", "Goods not on a truck")],
+                    ["temporary", s.t("truck_mode_temp", "Temporary truck"), s.t("truck_mode_temp_sub", "Arzi — type the details")],
+                    ["permanent", s.t("truck_mode_perm", "Permanent truck"), s.t("truck_mode_perm_sub", "From Truck Registration")],
+                  ] as const).map(([k, label, sub]) => (
+                    <button key={k} type="button" role="radio" aria-checked={truckMode === k} data-testid={`lent-truck-mode-${k}`} onClick={() => setTruckMode(k)}
+                      className={`rounded-lg border px-2 py-2 text-center text-[11.5px] font-bold transition ${truckMode === k ? "border-blue-500 bg-blue-50 text-blue-800 dark:bg-blue-950/50 dark:text-blue-200" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"}`}>
+                      {label}
+                      <span className="block text-[10.5px] font-medium text-slate-500">{sub}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {purchaseLoading && truckMode === "permanent" && trucks.length === 0 && (
+                <RegisteredTruckSearch
+                  label={s.t("pick_registered_truck", "Search Truck Registration")}
+                  placeholder={s.t("ph_registered_truck", "Truck number, driver, company…")}
+                  emptyText={s.t("no_registered_truck", "No registered truck found.")}
+                  onPick={pickRegisteredTruck}
+                />
+              )}
+              {(!purchaseLoading || truckMode !== "none") && (<>
+              {(!purchaseLoading || truckMode === "permanent") && trucks.length > 0 && (
                 <Field htmlFor={id("pick")} label={s.t("pick_truck", "Registered truck")} className="mb-3">
                   <select id={id("pick")} data-testid="lent-pick-truck" className={selectCls} value={values.truckId ?? ""} onChange={(e) => pickTruck(e.target.value)}>
                     <option value="">{s.t("pick_truck_manual", "Enter manually")}</option>
@@ -402,6 +479,7 @@ function PanelBody(props: LoadingEntryPanelProps) {
                     value={values.driverMobile} onChange={(e) => set("driverMobile", e.target.value)} />
                 </Field>
               </div>
+              </>)}
             </section>
 
             {/* 2 · Load */}

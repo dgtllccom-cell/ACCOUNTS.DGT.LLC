@@ -520,34 +520,43 @@ export function DailyExchangeRateManager() {
           For each pending country it shows the latest approved rate WITH ITS DATE and offers a carry-forward that
           the operator confirms, so a rate that already exists never has to be re-typed. */}
       {!loading && countriesPendingTodayRate.length > 0 && (
-        <div data-testid="fx-pending-panel" className="space-y-2 rounded-2xl border-2 border-red-400 bg-red-50 px-4 py-3 shadow-sm dark:border-red-800 dark:bg-red-950/40">
-          <div className="flex flex-wrap items-center gap-2">
-            <AlertCircle className="h-5 w-5 shrink-0 text-red-600 dark:text-red-400" />
-            <span className="text-xs font-black uppercase tracking-wide text-red-700 dark:text-red-300">
-              {th("Today's Exchange Rate Pending")}
+        <div data-testid="fx-pending-panel" className="space-y-2.5">
+          {/* Owner-approved demo: one slim alert line, then one flat card per pending country */}
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2 dark:border-red-800 dark:bg-red-950/40">
+            <AlertCircle className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
+            <span className="text-xs font-black text-red-700 dark:text-red-300">
+              {th("Today's Exchange Rate Pending")} · {countriesPendingTodayRate.length}
             </span>
             <span className="text-[11px] font-mono font-bold text-red-600/90 dark:text-red-400/90">{isoToday()}</span>
           </div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {countriesPendingTodayRate.map((c) => {
             const src = latestById.get(c.id);
             const confirming = carryTarget === c.id && Boolean(src);
             const key = c.iso2 ?? c.id;
             return (
-              <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-white/80 px-3 py-2 dark:border-red-900 dark:bg-slate-900/70">
-                <div className="min-w-0 space-y-0.5">
-                  <div className="text-[12px] font-black text-slate-900 dark:text-slate-100">
-                    {getFlag(c.iso2)} {c.name} <span className="font-mono text-slate-500">({c.currency_code})</span>
+              <section key={c.id} data-testid={`fx-country-card-${key}`} className="rounded-xl border border-slate-200 border-t-4 border-t-red-500 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                <header className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="text-[13px] font-black text-slate-900 dark:text-slate-100">{getFlag(c.iso2)} {c.name}</h3>
+                    <p className="font-mono text-[11px] text-slate-500">{c.currency_code} {t(lang, "fx.per_usd", "per 1 USD")}</p>
                   </div>
-                  <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  <em className="shrink-0 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-black not-italic text-red-700 dark:bg-red-950 dark:text-red-300">{t(lang, "fx.missing_today", "Missing today")}</em>
+                </header>
+                <div className="mt-2.5 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2.5 dark:border-slate-800">
+                  <div><small className="block text-[10.5px] font-bold text-slate-500">{t(lang, "fx.credit_rate", "Credit rate")}</small><b className="font-mono text-lg font-black text-emerald-700 dark:text-emerald-400" dir="ltr">{src ? money(src.creditRate, 4) : "—"}</b></div>
+                  <div><small className="block text-[10.5px] font-bold text-slate-500">{t(lang, "fx.debit_rate", "Debit rate")}</small><b className="font-mono text-lg font-black text-rose-700 dark:text-rose-400" dir="ltr">{src ? money(src.debitRate, 4) : "—"}</b></div>
+                </div>
+                <div className="mt-1.5 text-[11px] font-semibold text-slate-500">
                     {src
                       ? t(lang, "fx.latest_from", "Latest approved: {date} · Credit {credit} · Debit {debit}")
                           .replace("{date}", src.rateDate)
                           .replace("{credit}", money(src.creditRate, 4))
                           .replace("{debit}", money(src.debitRate, 4))
                       : t(lang, "fx.latest_approved_none", "No approved rate on file")}
-                  </div>
+                </div>
                   {confirming && src && (
-                    <div data-testid={`fx-carry-confirm-text-${key}`} className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+                    <div data-testid={`fx-carry-confirm-text-${key}`} className="mt-1 text-[11px] font-bold text-amber-700 dark:text-amber-400">
                       {t(lang, "fx.carry_forward_confirm", "Save {credit} / {debit} as {date} for {country}? This copies the latest approved rate from {source}.")
                         .replace("{credit}", money(src.creditRate, 4))
                         .replace("{debit}", money(src.debitRate, 4))
@@ -556,8 +565,7 @@ export function DailyExchangeRateManager() {
                         .replace("{source}", src.rateDate)}
                     </div>
                   )}
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
                   {src && !confirming && (
                     <Button type="button" data-testid={`fx-carry-forward-${key}`} disabled={saving} onClick={() => setCarryTarget(c.id)} className="h-8 text-[11px] font-black uppercase bg-amber-500 hover:bg-amber-600 text-white">
                       {t(lang, "fx.carry_forward_btn", "Carry forward to today")}
@@ -577,9 +585,10 @@ export function DailyExchangeRateManager() {
                     {t(lang, "fx.enter_today_rate", "Enter today's rate")}
                   </Button>
                 </div>
-              </div>
+              </section>
             );
           })}
+          </div>
         </div>
       )}
 

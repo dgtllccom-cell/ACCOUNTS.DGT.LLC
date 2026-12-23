@@ -5,6 +5,12 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Download, MoreVertical, RefreshCw, Search, X, Pencil, History, Printer } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import { TopBarTools, ScopeFilter, useScopeFilter, TopBarSelect } from "@/components/layout/top-bar-tools";
+import { KpiCards3 } from "@/components/ui/kpi-cards3";
+import { ListBar } from "@/components/ui/list-bar";
+import { GmailPagination } from "@/components/ui/gmail-pagination";
+import { useGmailPage } from "@/components/ui/use-gmail-page";
+import { useErpPageMenu } from "@/components/layout/erp-page-menu";
 import { printStore } from "@/lib/store/print-store";
 import {
   boardTotals, filterRows, groupRows, isFullyPaid,
@@ -113,7 +119,10 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
 
   // Super Admin may look at the panels as a Country or Branch Admin would; other roles see only their own view.
   const activeView: BoardViewer = viewer === "super" ? (viewAs ?? "super") : viewer;
-  const visible = useMemo(() => filterRows(rows, filter, search), [rows, filter, search]);
+  // The one role + country/branch dropdown narrows the rows already loaded (the server still scopes them).
+  const sf = useScopeFilter(rows, (r) => r.countryName, (r) => r.branchName);
+  const visible = useMemo(() => filterRows(sf.filtered, filter, search), [sf.filtered, filter, search]);
+  const gp = useGmailPage(visible);
   const totals = useMemo(() => boardTotals(rows), [rows]);
   const groups = useMemo(() => groupRows(rows, activeView), [rows, activeView]);
   const counts = useMemo(() => ({ all: rows.length, outstanding: rows.filter((r) => !isFullyPaid(r)).length, paid: rows.filter((r) => isFullyPaid(r)).length }), [rows]);
@@ -121,8 +130,6 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
   const groupTitle = activeView === "super" ? s.t("panel2_country", "Country-wise bills") : activeView === "country" ? s.t("panel2_branch", "Branch-wise bills") : s.t("panel2_user", "User-wise bills");
   const groupCol = activeView === "super" ? s.t("col_country", "Country") : activeView === "country" ? s.t("col_branch", "Branch") : s.t("col_user", "User");
 
-  const [topBarSlot, setTopBarSlot] = useState<HTMLElement | null>(null);
-  useEffect(() => { setTopBarSlot(document.getElementById("erp-page-actions-slot")); }, []);
 
   const exportCsv = () => {
     const head = [s.t("h_booking", "Booking no"), s.t("h_bill", "Bill / Invoice"), s.t("h_date", "Date"), s.t("col_country", "Country"), s.t("col_branch", "Branch"), s.t("col_user", "User"),
@@ -163,109 +170,89 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
     { id: "paid", label: s.t("f_paid", "Fully paid") },
   ];
 
-  const btn = "inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200";
-  const actions = (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {classicHref && <Link href={classicHref as any} className={btn} data-testid="tpb-classic">{s.t("classic", "Classic view")}</Link>}
-      <button type="button" onClick={exportCsv} className={btn} data-testid="tpb-export"><Download className="h-3.5 w-3.5" />{s.t("export_csv", "Export CSV")}</button>
-      <button type="button" onClick={() => void load()} className={btn} data-testid="tpb-refresh"><RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />{s.t("refresh", "Refresh")}</button>
-    </div>
-  );
+  // Classic view and Export go into the ONE ⋮ Actions menu of the top bar.
+  useErpPageMenu([
+    ...(classicHref ? [{ key: "classic", label: s.t("classic", "Classic view"), onSelect: () => { window.location.href = classicHref; } }] : []),
+    { key: "export", label: s.t("export_csv", "Export CSV"), icon: <Download className="h-4 w-4" aria-hidden />, onSelect: exportCsv }
+  ], { hideDefaults: ["edit"] });
+
+  const groupRowsForCard: Array<[string, string]> = groups.map((g) => [g.label, `${fmt(g.bills, lang)} ${s.t("bills", "Bills")} · ${g.totals.map((m) => `${m.currency} ${fmt(m.amount, lang)}`).join(" · ") || "—"}`]);
+  const moneyText = (list: Money) => list.length ? list.map((m) => `${m.currency} ${fmt(m.amount, lang)}`).join(" · ") : "—";
 
   return (
     <section dir={s.dir} className="space-y-3" data-testid="transfer-payment-board">
-      {/* Compact top line: small title + role chips; actions go to the page's top bar when it has one */}
-      <div className="flex flex-wrap items-center justify-between gap-2" data-testid="tpb-topline">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-sm font-black text-slate-900 dark:text-white" data-testid="tpb-title">{s.t(KIND_TITLE[kind][0], KIND_TITLE[kind][1])}</h1>
-          <span className="text-[11px] text-slate-400">· {s.t(KIND_MODULE[kind][0], KIND_MODULE[kind][1])}</span>
-          <span className="ms-2 text-[10px] font-black uppercase tracking-widest text-slate-400">{s.t("view_as", "View as")}</span>
-          {(["super", "country", "branch"] as BoardViewer[]).map((v) => {
-            const enabled = viewer === "super" || v === viewer;
-            return (
-              <button key={v} type="button" disabled={!enabled || loading} onClick={() => setViewAs(v)} data-testid={`tpb-view-${v}`}
-                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${!loading && activeView === v ? "bg-indigo-600 text-white" : enabled ? "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300" : "cursor-not-allowed bg-slate-50 text-slate-300 dark:bg-slate-900 dark:text-slate-600"}`}>
-                {roleLabel(v)}
-              </button>
-            );
-          })}
-        </div>
-        {topBarSlot ? createPortal(actions, topBarSlot) : actions}
-      </div>
-
-      {/* Three panels */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900" data-testid="tpb-panel-1">
-          <div className="mb-3 text-[11px] font-black uppercase tracking-widest text-indigo-600">1 · {s.t("panel1", "Branch & user")}</div>
-          <div className="text-sm font-black text-slate-900 dark:text-white">{me?.name || "—"}</div>
-          <div className="mb-3 text-[11px] text-slate-500">{roleLabel(activeView)}</div>
-          <dl className="grid grid-cols-2 gap-2 text-xs">
-            {[
-              [s.t("countries", "Countries"), me?.countries ?? 0],
-              [s.t("branches", "Branches"), me?.branches ?? 0],
-              [s.t("users_active", "Users active"), me?.usersActive ?? 0],
-              [s.t("open_bookings", "Open bookings"), totals.open],
-            ].map(([k, v]) => (
-              <div key={String(k)} className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-800">
-                <dt className="text-[10px] font-bold uppercase text-slate-500">{k}</dt>
-                <dd className="font-mono text-base font-black tabular-nums text-slate-900 dark:text-white">{fmt(Number(v), lang)}</dd>
-              </div>
-            ))}
-          </dl>
-          <div className="mt-2 text-[11px] text-slate-500">{s.t("last_login", "Last login")}: <span dir="ltr" className="font-mono">{me?.lastLogin ? me.lastLogin.slice(0, 16).replace("T", " ") : "—"}</span></div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900" data-testid="tpb-panel-2">
-          <div className="mb-3 text-[11px] font-black uppercase tracking-widest text-indigo-600">2 · {groupTitle}</div>
-          <div className="grid grid-cols-[1fr_auto_auto] gap-x-3 border-b border-slate-100 pb-1 text-[10px] font-black uppercase text-slate-400 dark:border-slate-800">
-            <span>{groupCol}</span><span>{s.t("bills", "Bills")}</span><span className={s.textEnd}>{s.t("total", "Total")}</span>
-          </div>
-          <div className="max-h-48 space-y-2 overflow-y-auto pt-2">
-            {groups.length === 0 && <div className="py-4 text-center text-xs text-slate-400">{s.t("empty", "No transferred bills yet.")}</div>}
-            {groups.map((g) => (
-              <div key={g.key} data-testid="tpb-group">
-                <div className="grid grid-cols-[1fr_auto_auto] items-start gap-x-3 text-xs">
-                  <span className="truncate font-bold text-slate-800 dark:text-slate-100">{g.label}</span>
-                  <span className="font-mono font-black tabular-nums">{fmt(g.bills, lang)}</span>
-                  <MoneyLines list={g.totals} lang={lang} className={`text-[11px] font-bold text-slate-600 dark:text-slate-300 ${s.textEnd}`} />
-                </div>
-                <div className="mt-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-1.5 rounded-full bg-indigo-500" style={{ width: `${Math.round(g.share * 100)}%` }} /></div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900" data-testid="tpb-panel-3">
-          <div className="mb-3 text-[11px] font-black uppercase tracking-widest text-indigo-600">3 · {s.t("panel3", "Totals now")}</div>
-          <dl className="grid grid-cols-2 gap-2 text-xs">
-            <div className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-800"><dt className="text-[10px] font-bold uppercase text-slate-500">{s.t("total_bills", "Total bills")}</dt><dd className="font-mono text-base font-black tabular-nums">{fmt(totals.bills, lang)}</dd></div>
-            <div className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-800"><dt className="text-[10px] font-bold uppercase text-slate-500">{s.t("total_bill_amount", "Total bill amount")}</dt><dd><MoneyLines list={totals.billAmount} lang={lang} className="text-[11px] font-black" /></dd></div>
-            <div className="rounded-lg bg-emerald-50 px-3 py-2 dark:bg-emerald-950/40"><dt className="text-[10px] font-bold uppercase text-emerald-700">{isSales ? s.t("goods_to_load", "Goods still to load") : s.t("goods_balance", "Goods in purchase balance")}</dt><dd><MoneyLines list={totals.goodsBalance} lang={lang} className="text-[11px] font-black" /></dd></div>
-            <div className="rounded-lg bg-sky-50 px-3 py-2 dark:bg-sky-950/40"><dt className="text-[10px] font-bold uppercase text-sky-700">{s.t("goods_transit", "Goods in transit")}</dt><dd><MoneyLines list={totals.goodsInTransit} lang={lang} className="text-[11px] font-black" /></dd></div>
-            <div className="rounded-lg bg-amber-50 px-3 py-2 dark:bg-amber-950/40"><dt className="text-[10px] font-bold uppercase text-amber-700">{s.t("transport_payable", "Total transport payable")}</dt><dd><MoneyLines list={totals.transportPayable} lang={lang} className="text-[11px] font-black" /></dd></div>
-            <div className="rounded-lg bg-rose-50 px-3 py-2 dark:bg-rose-950/40"><dt className="text-[10px] font-bold uppercase text-rose-700">{s.t("transport_due", "Transport balance due")}</dt><dd><MoneyLines list={totals.transportDue} lang={lang} className="text-[11px] font-black" /></dd></div>
-          </dl>
-        </div>
-      </div>
-
-      {/* Search + filters */}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-        <div className="relative min-w-[220px] flex-1">
-          <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+      {/* One thin top bar: Back · title · role + country · search · status · Refresh · ⋮ · ✕ */}
+      <TopBarTools title={<span data-testid="tpb-title">{s.t(KIND_TITLE[kind][0], KIND_TITLE[kind][1])}</span>}>
+        <ScopeFilter
+          scope={sf.scope}
+          choices={sf.choices}
+          value={sf.value}
+          onChange={sf.setValue}
+          roleText={roleLabel(activeView)}
+          viewAs={viewer === "super" ? {
+            value: activeView,
+            onChange: (v) => setViewAs(v as BoardViewer),
+            options: (["super", "country", "branch"] as BoardViewer[]).map((v) => ({ key: v, label: roleLabel(v), enabled: !loading }))
+          } : undefined}
+        />
+        <div className="relative">
+          <Search className="pointer-events-none absolute start-2 top-2 h-3 w-3 text-slate-400" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} data-testid="tpb-search"
             placeholder={s.t("search", "Search booking, bill, account, goods, transporter, container…")}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pe-3 ps-9 text-sm outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-800" />
+            className="h-7 w-64 rounded-lg border border-slate-200 bg-slate-50 pe-2 ps-7 text-[11.5px] outline-none focus:border-indigo-400 focus:bg-white dark:border-slate-700 dark:bg-slate-800" />
         </div>
-        {filters.map((f) => (
-          <button key={f.id} type="button" onClick={() => setFilter(f.id)} data-testid={`tpb-filter-${f.id}`}
-            className={`rounded-xl px-3 py-2 text-xs font-bold ${filter === f.id ? "bg-slate-900 text-white dark:bg-indigo-500" : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"}`}>
-            {f.label} <span className="ms-1 font-mono opacity-70">{fmt(counts[f.id], lang)}</span>
-          </button>
-        ))}
-      </div>
+        <TopBarSelect
+          testId="tpb-filter"
+          label={s.t("f_all", "All bookings")}
+          value={filter}
+          onChange={(v) => setFilter(v as BoardFilter)}
+          options={filters.map((f) => ({ value: f.id, label: `${f.label} ${fmt(counts[f.id], lang)}` }))}
+        />
+        <button type="button" onClick={() => void load()} data-testid="tpb-refresh"
+          className="inline-flex h-7 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />{s.t("refresh", "Refresh")}
+        </button>
+      </TopBarTools>
 
-      {/* Table */}
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      {/* Three flat cards (the panels and their six small tiles on one level) */}
+      <KpiCards3
+        cards={[
+          {
+            title: s.t("panel1", "Branch & user"),
+            sub: roleLabel(activeView),
+            rows: [
+              [s.t("col_user", "User"), me?.name || "—"],
+              [s.t("countries", "Countries"), fmt(me?.countries ?? 0, lang)],
+              [s.t("branches", "Branches"), fmt(me?.branches ?? 0, lang)],
+              [s.t("users_active", "Users active"), fmt(me?.usersActive ?? 0, lang)],
+              [s.t("open_bookings", "Open bookings"), fmt(totals.open, lang)],
+              [s.t("last_login", "Last login"), <span key="ll" dir="ltr" className="font-mono">{me?.lastLogin ? me.lastLogin.slice(0, 16).replace("T", " ") : "—"}</span>]
+            ]
+          },
+          {
+            title: groupTitle,
+            sub: s.t("bills_and_totals", "Bills and totals"),
+            rows: groupRowsForCard.length ? groupRowsForCard : [["—", s.t("empty", "No transferred bills yet.")]]
+          },
+          {
+            title: s.t("panel3", "Totals now"),
+            sub: s.t("totals_sub", "Bills, goods and transport"),
+            rows: [
+              [s.t("total_bills", "Total bills"), fmt(totals.bills, lang)],
+              [s.t("total_bill_amount", "Total bill amount"), moneyText(totals.billAmount)],
+              [isSales ? s.t("goods_to_load", "Goods still to load") : s.t("goods_balance", "Goods in purchase balance"), moneyText(totals.goodsBalance)],
+              [s.t("goods_transit", "Goods in transit"), moneyText(totals.goodsInTransit)],
+              [s.t("transport_payable", "Total transport payable"), moneyText(totals.transportPayable)],
+              [s.t("transport_due", "Transport balance due"), moneyText(totals.transportDue)]
+            ]
+          }
+        ]}
+      />
+
+      {/* Table: list bar on top, pager at the bottom */}
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <ListBar title={s.t(KIND_TITLE[kind][0], KIND_TITLE[kind][1])} count={visible.length} />
+        <div className="overflow-x-auto">
         <table className="min-w-[1500px] w-full text-xs">
           <thead className="bg-slate-50 text-[10px] font-black uppercase tracking-wide text-slate-500 dark:bg-slate-800">
             <tr>
@@ -279,7 +266,7 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
             {loading && <tr><td colSpan={9} className="px-3 py-10 text-center text-slate-400">{s.t("loading", "Loading…")}</td></tr>}
             {!loading && error && <tr><td colSpan={9} className="px-3 py-10 text-center text-rose-600" data-testid="tpb-error">{s.t("load_error", "Could not load the bills.")} {error}</td></tr>}
             {!loading && !error && visible.length === 0 && <tr><td colSpan={9} className="px-3 py-10 text-center text-slate-400" data-testid="tpb-empty">{s.t("empty", "No transferred bills yet.")}</td></tr>}
-            {!loading && !error && visible.map((r) => {
+            {!loading && !error && gp.pageRows.map((r) => {
               const t = r.transport;
               const tState = !t || t.payable <= 0 ? "none" : t.remaining <= 0.005 ? "paid" : t.paid > 0 ? "partial" : "unpaid";
               const billPct = r.bill.total > 0 ? Math.min(100, Math.round((r.bill.paid / r.bill.total) * 100)) : 0;
@@ -368,6 +355,12 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
             })}
           </tbody>
         </table>
+        </div>
+        {!loading && visible.length > 0 ? (
+          <div className="flex justify-end border-t border-slate-100 px-3 py-2 dark:border-slate-800">
+            <GmailPagination total={visible.length} {...gp.pager} />
+          </div>
+        ) : null}
       </div>
 
       {historyRow && (

@@ -1,5 +1,7 @@
 "use client";
 
+import React from "react";
+
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";

@@ -16,6 +16,21 @@ import { translateHeader } from "@/lib/i18n/table-headers";
 import { cn } from "@/lib/utils";
 import type { ConfirmPurchaseBillItem } from "@/app/api/erp/purchases/confirm-purchase/route";
 import "@/components/purchase-ui/purchase-table-skin.css";
+import { TopBarTools, ScopeFilter, useScopeFilter, roleBreakdown, RowMoreMenu } from "@/components/layout/top-bar-tools";
+import { KpiCards3 } from "@/components/ui/kpi-cards3";
+import { ListBar } from "@/components/ui/list-bar";
+import { GmailPagination } from "@/components/ui/gmail-pagination";
+import { useGmailPage } from "@/components/ui/use-gmail-page";
+import { t } from "@/lib/i18n/ui";
+
+function paymentMatches(b: ConfirmPurchaseBillItem, mode: string) {
+  if (mode === "all") return true;
+  const pt = (b.paymentType || "").toLowerCase();
+  if (mode === "cash") return pt.includes("cash");
+  if (mode === "credit") return pt.includes("credit");
+  if (mode === "advance") return pt.includes("advance") || pt.includes("remaining");
+  return true;
+}
 
 export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { userId?: string; userName?: string; role?: string } } = {}) {
   const lang = useActiveLanguage();
@@ -67,17 +82,20 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
     void fetchBills();
   }, [sourceFilter, lang]);
 
-  // Handle client-side filtering for payment condition
-  const filteredBills = useMemo(() => {
-    return bills.filter((b) => {
-      if (paymentFilter === "all") return true;
-      const pt = (b.paymentType || "").toLowerCase();
-      if (paymentFilter === "cash") return pt.includes("cash");
-      if (paymentFilter === "credit") return pt.includes("credit");
-      if (paymentFilter === "advance") return pt.includes("advance") || pt.includes("remaining");
-      return true;
-    });
-  }, [bills, paymentFilter]);
+  // Payment condition filter (chips in the list bar), scope filter (top-bar dropdown) and the one search box
+  const sf = useScopeFilter(bills, (b) => b.countryName, (b) => b.branchName);
+  const scopedBills = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return sf.filtered;
+    return sf.filtered.filter((b) =>
+      [b.confirmBillNo, b.originalBillNo, b.supplierName, b.truckNo, b.driverName, b.goodsName, b.loadingEntryNo, b.lotNo]
+        .some((v) => String(v || "").toLowerCase().includes(q))
+    );
+  }, [sf.filtered, searchQuery]);
+  const shownBills = useMemo(() => scopedBills.filter((b) => paymentMatches(b, paymentFilter)), [scopedBills, paymentFilter]);
+  const gp = useGmailPage(shownBills);
+  const pageRows = gp.pageRows;
+  const rb = roleBreakdown(lang, sf.scope, bills, { country: (b) => b.countryName, branch: (b) => b.branchName, user: (b) => b.userName });
 
   function handleOpenDetails(bill: ConfirmPurchaseBillItem) {
     setSelectedBill(bill);
@@ -95,123 +113,14 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
 
   return (
     <div className={cn("w-full space-y-4 font-sans text-xs pb-10", isRtl ? "rtl" : "ltr")} dir={isRtl ? "rtl" : "ltr"}>
-      {/* Header bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-4 shadow-xs">
-        <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-blue-600/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold">
-            <CheckCircle2 className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="text-base font-black text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              {tr("Confirm Purchase Bills")}
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-                {filteredBills.length} {tr("Confirmed Bills")}
-              </span>
-            </h1>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 max-w-2xl">
-              {tr("Purchase Booking loadings awaiting confirmation. Local Purchase loadings go directly to the Consignment page.")}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => fetchBills()}
-            disabled={loading}
-            className="h-8 gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-            <span>{tr("Refresh")}</span>
-          </Button>
-        </div>
-      </div>
-
-      {/* Top 5 Summary Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Card className="p-3 bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col justify-between">
-          <div className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-            <FileText className="h-3.5 w-3.5 text-blue-600" />
-            <span>{tr("Total Confirmed Bills")}</span>
-          </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-xl font-black text-slate-900 dark:text-slate-100">{summary.totalBills}</span>
-            <span className="text-[10px] text-slate-400 font-semibold">{tr("Bills")}</span>
-          </div>
-        </Card>
-
-        <Card className="p-3 bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col justify-between">
-          <div className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-            <Ship className="h-3.5 w-3.5 text-indigo-600" />
-            <span>{tr("Purchase Booking Bills")}</span>
-          </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-xl font-black text-indigo-700 dark:text-indigo-400">{summary.bookingBills}</span>
-            <span className="text-[10px] text-indigo-500/80 font-semibold">{tr("Booking")}</span>
-          </div>
-        </Card>
-
-        <Card className="p-3 bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col justify-between">
-          <div className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-            <Package className="h-3.5 w-3.5 text-amber-600" />
-            <span>{tr("Total Loaded Quantity")}</span>
-          </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-xl font-black text-amber-700 dark:text-amber-400">
-              {summary.totalLoadedQuantity.toLocaleString()}
-            </span>
-            <span className="text-[10px] text-amber-600/80 font-semibold">{tr("Units")}</span>
-          </div>
-        </Card>
-
-        <Card className="p-3 bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col justify-between col-span-2 sm:col-span-1">
-          <div className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-            <Layers className="h-3.5 w-3.5 text-purple-600" />
-            <span>{tr("Total Weight (Gross / Net)")}</span>
-          </div>
-          <div className="mt-2 flex flex-col">
-            <span className="text-sm font-black text-slate-900 dark:text-slate-100">
-              G: {summary.totalGrossWeightKg.toLocaleString()} kg
-            </span>
-            <span className="text-[10px] text-slate-500 font-semibold">
-              N: {summary.totalNetWeightKg.toLocaleString()} kg
-            </span>
-          </div>
-        </Card>
-      </div>
-
-      {/* Filter and Search Bar */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3 shadow-xs flex flex-wrap items-center justify-between gap-3">
-        {/* Purchase Booking only — Local Purchase loadings go straight to Consignment */}
-        <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
-          <span className="px-3 py-1.5 rounded-md text-xs font-bold bg-indigo-600 text-white shadow-xs">
-            {tr("Purchase Booking")} ({summary.bookingBills})
-          </span>
-        </div>
-
-        {/* Payment Condition Filter */}
-        <div className="flex items-center gap-1">
-          <span className="text-[11px] font-semibold text-slate-500 mr-1">{tr("Payment Type")}:</span>
-          {(["all", "advance", "cash", "credit"] as const).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              onClick={() => setPaymentFilter(mode)}
-              className={cn(
-                "px-2.5 py-1 rounded text-[11px] font-bold uppercase transition-all",
-                paymentFilter === mode
-                  ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
-                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
-              )}
-            >
-              {tr(mode)}
-            </button>
-          ))}
-        </div>
-
-        {/* Search Input */}
-        <div className="relative flex-1 min-w-[240px] max-w-md">
-          <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+      {/* One thin top bar: Back · title · role + country · Purchase Booking · search · Refresh · ⋮ · ✕ (owner-approved demo design) */}
+      <TopBarTools title={tr("Confirm Purchase Bills")}>
+        <ScopeFilter scope={sf.scope} choices={sf.choices} value={sf.value} onChange={sf.setValue} />
+        <span className="inline-flex h-7 items-center rounded-lg bg-indigo-600 px-3 text-[11.5px] font-bold text-white" data-testid="cpb-booking-count">
+          {tr("Purchase Booking")} ({summary.bookingBills})
+        </span>
+        <div className="relative">
+          <Search className="pointer-events-none absolute start-2 top-2 h-3 w-3 text-slate-400" />
           <input
             type="text"
             placeholder={tr("Search by Bill No, Supplier, Truck, Driver, Goods...")}
@@ -220,13 +129,44 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
             onKeyDown={(e) => {
               if (e.key === "Enter") void fetchBills();
             }}
-            className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/60 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-900 dark:text-slate-100"
+            data-testid="cpb-search"
+            className="h-7 w-60 rounded-lg border border-slate-200 bg-slate-50 ps-7 pe-2 text-[11.5px] text-slate-900 outline-none focus:border-blue-400 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           />
         </div>
-      </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => fetchBills()}
+          disabled={loading}
+          className="h-7 gap-1.5 rounded-lg px-2.5 text-[11px] font-bold text-slate-700 dark:text-slate-200"
+        >
+          <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+          <span>{tr("Refresh")}</span>
+        </Button>
+      </TopBarTools>
+
+      {/* Three flat cards: bills · quantity & weight · role-wise */}
+      <KpiCards3
+        cards={[
+          { title: tr("Total Confirmed Bills"), sub: tr("Bills"), value: summary.totalBills, rows: [[tr("Purchase Booking Bills"), summary.bookingBills]] },
+          { title: tr("Total Loaded Quantity"), sub: tr("Units"), value: summary.totalLoadedQuantity.toLocaleString(), rows: [[tr("Total Weight (Gross / Net)"), `G: ${summary.totalGrossWeightKg.toLocaleString()} kg · N: ${summary.totalNetWeightKg.toLocaleString()} kg`]] },
+          { title: rb.title, sub: rb.sub, value: rb.rows.length, rows: rb.rows.length ? rb.rows : [["—", t(lang, "tb.no_records_yet", "No records yet")]] }
+        ]}
+      />
 
       {/* Main Table */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden shadow-xs">
+        <ListBar
+          title={tr("Confirm Purchase Bills")}
+          count={shownBills.length}
+          chips={(["all", "advance", "cash", "credit"] as const).map((mode) => ({
+            key: mode,
+            label: tr(mode),
+            count: mode === "all" ? scopedBills.length : scopedBills.filter((b) => paymentMatches(b, mode)).length,
+            on: paymentFilter === mode,
+            onClick: () => setPaymentFilter(mode)
+          }))}
+        />
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
@@ -254,7 +194,7 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
                     <span>{tr("Loading Confirm Purchase Bills...")}</span>
                   </td>
                 </tr>
-              ) : filteredBills.length === 0 ? (
+              ) : shownBills.length === 0 ? (
                 <tr>
                   <td colSpan={13} className="py-12 text-center text-slate-400 font-medium">
                     <Package className="h-8 w-8 mx-auto text-slate-300 mb-2" />
@@ -267,7 +207,8 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
                   </td>
                 </tr>
               ) : (
-                filteredBills.map((bill, index) => {
+                pageRows.map((bill, i) => {
+                  const index = gp.pager.page * gp.pager.pageSize + i;
                   const isBooking = bill.purchaseType === "booking";
                   const remainingDue = Math.max(0, bill.totalPurchaseQuantity - bill.totalLoadedQuantity);
                   const isFullyLoaded = remainingDue === 0;
@@ -430,20 +371,22 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
                           >
                             <Printer className="h-3.5 w-3.5" />
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              // The next destination (Warehouse / Re-export) is chosen on the common Consignment page.
-                              const params = new URLSearchParams({ tab: "loadings", source: "purchase_booking", q: bill.loadingEntryNo || bill.originalBillNo });
-                              window.open(`/dashboard/consignment?${params}`, "_self");
-                            }}
-                            className="h-7 px-2 text-[10.5px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300"
-                            title={tr("Transfer")}
-                          >
-                            <ArrowRightLeft className="h-3 w-3 mr-1" />
-                            {tr("Transfer")}
-                          </Button>
+                          <RowMoreMenu>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                // The next destination (Warehouse / Re-export) is chosen on the common Consignment page.
+                                const params = new URLSearchParams({ tab: "loadings", source: "purchase_booking", q: bill.loadingEntryNo || bill.originalBillNo });
+                                window.open(`/dashboard/consignment?${params}`, "_self");
+                              }}
+                              className="text-emerald-700 dark:text-emerald-300"
+                              title={tr("Transfer")}
+                            >
+                              <ArrowRightLeft className="h-3.5 w-3.5" />
+                              {tr("Transfer")}
+                            </button>
+                          </RowMoreMenu>
                         </div>
                       </td>
                     </tr>
@@ -453,6 +396,11 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
             </tbody>
           </table>
         </div>
+        {shownBills.length > 0 ? (
+          <div className="flex justify-end border-t border-slate-100 px-3 py-2 dark:border-slate-800">
+            <GmailPagination total={shownBills.length} {...gp.pager} />
+          </div>
+        ) : null}
       </div>
 
       {/* VIEW DETAILS MODAL (16 FIELDS) */}
