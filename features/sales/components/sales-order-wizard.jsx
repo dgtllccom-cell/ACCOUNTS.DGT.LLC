@@ -3518,42 +3518,6 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                 );
               })()}
             </div>
-          ) : activeTab === "reports_tab" ? (
-            <div className="w-full mt-4 space-y-4 animate-in fade-in duration-200">
-              <div className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center space-y-4 max-w-xl mx-auto shadow-sm">
-                <div className={cn("inline-flex p-3 rounded-full mb-1", isLocalSale ? "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400" : "bg-blue-50 text-blue-600")}>
-                  <FileText className="h-6 w-6" />
-                </div>
-                <h3 className="text-sm font-black uppercase text-slate-800 tracking-wider">
-                  {t(lang, "sales.step4_review_reports", "Step 4: Review Reports")}
-                </h3>
-                <p className="text-xs text-slate-500 font-semibold leading-relaxed">
-                  {t(lang, "sales.review_reports_subtitle", "Review all generated reports and notes before final verification.")}
-                </p>
-                <div className="flex items-center justify-between gap-4 pt-4 border-t border-slate-200 mt-4">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setActiveTab("shipping")}
-                    className="font-bold text-xs h-10 px-8 border-slate-200 text-slate-700 hover:bg-slate-50"
-                  >
-                    <ChevronLeft className="h-4 w-4 me-1.5 rtl:rotate-180" /> {t(lang, "common.back", "Back")}
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={() => setActiveTab("report")}
-                    className={cn(
-                      "font-black text-xs h-10 px-8 text-white shadow-md transition-all uppercase tracking-wider flex items-center gap-2",
-                      isLocalSale
-                        ? "bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600"
-                        : "bg-blue-600 hover:bg-blue-700"
-                    )}
-                  >
-                    {t(lang, "common.next", "Next")} <ChevronRight className="h-4 w-4 ms-1.5 rtl:rotate-180" />
-                  </Button>
-                </div>
-              </div>
-            </div>
             </SbkFormContext.Provider>
           ) : (activeTab === "shipping" || activeTab === "others") ? (
             <div className="w-full mt-4 space-y-4 animate-in fade-in duration-200">
