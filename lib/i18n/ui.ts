@@ -17124,6 +17124,7 @@ export type UiKey =
   | "lent.sec_dest_title"
   | "lent.sec_load_title"
   | "lent.sec_truck_title"
+  | "lent.step2_desc_road"
   | "lent.sec_truck_road"
   | "lent.step1_desc_road"
   | "lent.step_2_of_2"
@@ -49256,6 +49257,7 @@ const en: Dict = {
   "lent.sec_dest_title": "Where will it go?",
   "lent.sec_load_title": "Load",
   "lent.sec_truck_title": "Truck",
+  "lent.step2_desc_road": "Enter the load, destination and remarks.",
   "lent.sec_truck_road": "By Road (Truck / Trailer)",
   "lent.step1_desc_road": "Enter the truck details (By Road).",
   "lent.step_2_of_2": "Step 2/2",
@@ -81331,6 +81333,7 @@ const ur: Dict = {
   "lent.sec_dest_title": "مال کہاں جائے گا؟",
   "lent.sec_load_title": "لوڈ",
   "lent.sec_truck_title": "ٹرک",
+  "lent.step2_desc_road": "لوڈ، منزل اور ریمارکس درج کریں۔",
   "lent.sec_truck_road": "بذریعہ سڑک (ٹرک / ٹریلر)",
   "lent.step1_desc_road": "ٹرک کی تفصیل درج کریں (بذریعہ سڑک)۔",
   "lent.step_2_of_2": "مرحلہ 2/2",
@@ -113408,6 +113411,7 @@ const ar: Dict = {
   "lent.sec_dest_title": "إلى أين ستذهب؟",
   "lent.sec_load_title": "التحميل",
   "lent.sec_truck_title": "الشاحنة",
+  "lent.step2_desc_road": "أدخل الحمولة والوجهة والملاحظات.",
   "lent.sec_truck_road": "برًا (شاحنة / مقطورة)",
   "lent.step1_desc_road": "أدخل بيانات الشاحنة (برًا).",
   "lent.step_2_of_2": "الخطوة 2/2",
@@ -145484,6 +145488,7 @@ const fa: Dict = {
   "lent.sec_dest_title": "به کجا می‌رود؟",
   "lent.sec_load_title": "بارگیری",
   "lent.sec_truck_title": "کامیون",
+  "lent.step2_desc_road": "بار، مقصد و توضیحات را وارد کنید.",
   "lent.sec_truck_road": "زمینی (کامیون / تریلی)",
   "lent.step1_desc_road": "جزئیات کامیون را وارد کنید (زمینی).",
   "lent.step_2_of_2": "مرحله 2/2",
@@ -177567,6 +177572,7 @@ const ps: Dict = {
   "lent.sec_dest_title": "چېرته به ځي؟",
   "lent.sec_load_title": "بار",
   "lent.sec_truck_title": "ټراک",
+  "lent.step2_desc_road": "بار، منزل او یادونې ولیکئ.",
   "lent.sec_truck_road": "د سړک له لارې (ټرک / ټریلر)",
   "lent.step1_desc_road": "د ټرک جزئیات ولیکئ (د سړک له لارې).",
   "lent.step_2_of_2": "ګام 2/2",

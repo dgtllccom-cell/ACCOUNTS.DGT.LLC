@@ -413,8 +413,8 @@ function PanelBody(props: LoadingEntryPanelProps) {
               <Truck aria-hidden="true" className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="truncate text-sm font-bold">{title}</h2>
-              <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+              <h2 className={cn("text-sm font-bold", !stepped && "truncate")}>{title}</h2>
+              <p className={cn("text-[11px] text-slate-500 dark:text-slate-400", !stepped && "truncate")}>
                 {[header.billNo, header.goodsName].filter(Boolean).join(" · ")}
                 {" · "}{s.t("remaining", "remaining")}{" "}
                 <span data-testid="lent-remaining" className="font-bold text-red-600">{withUnit(remainingTotal)}</span>
@@ -447,7 +447,7 @@ function PanelBody(props: LoadingEntryPanelProps) {
                   </span>
                 </div>
                 <p className="mt-1 text-[11px] font-semibold text-emerald-700/80 dark:text-emerald-200/80">
-                  {step === 1 ? s.t("step1_desc_road", "Enter the truck details (By Road).") : s.tGlobal("plr.step2_desc_op", "Enter goods, container, seal and weight details.")}
+                  {step === 1 ? s.t("step1_desc_road", "Enter the truck details (By Road).") : s.t("step2_desc_road", "Enter the load, destination and remarks.")}
                 </p>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-emerald-200/70 pt-2.5 dark:border-emerald-500/20">
                   <span className="rounded bg-indigo-100 px-2 py-0.5 font-mono text-[11px] font-black text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300" dir="ltr">{header.billNo}</span>
