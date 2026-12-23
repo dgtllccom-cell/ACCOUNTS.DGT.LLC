@@ -18,7 +18,7 @@ describe("Local Sales Step 5 (owner-approved design) — read-only, from posting
     } }) })));
     render(<LocalSalesStep5 lang="en" orderId="o1" billNo="SO-00000012" total={126000} currency="AED" conditionLabel="Cash pay · Cash"
       branchName="Dubai City Branch" debitName="AE-C-6 · Customer" creditName="AE-PS-1 · Sales" payHref="/pay" deliveryHref="/deliver" deliveryLabel="Warehouse transfer"
-      onPrint={() => undefined} onViewBill={() => undefined} registerHref="/reg"><div data-testid="bill">bill</div></LocalSalesStep5>);
+      lotReport={<div>lots</div>} onBack={() => undefined}><div data-testid="bill">bill</div></LocalSalesStep5>);
     const roz = within(await screen.findByTestId("ls-step5-roz"));
     expect(await roz.findByText("ROZ-91")).toBeTruthy();
     expect(roz.getByText("ROZ-92")).toBeTruthy();

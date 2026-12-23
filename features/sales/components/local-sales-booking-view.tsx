@@ -19,13 +19,11 @@ import { printStore } from "@/lib/store/print-store";
 import { BillReportLibraryPicker, keepBillReportText } from "@/components/reports/bill-report-library-picker";
 import React, { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
 import { SalesStockPanel } from "@/features/sales/components/sales-stock-panel";
 import type { AvailableLot } from "@/lib/sales/available-lots";
 import { basisDivisor, billedQty, lineWeights, perUnit, type PriceBasis } from "@/lib/sales/local-sale-line";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { SearchSelect, type SearchSelectOption } from "@/components/ui/search-select";
-import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { UnifiedActionMenu } from "@/components/ui/unified-action-menu";
 import { TradeDocumentCenter } from "@/features/reports/components/trade-document-center";
 import { apiGet, apiPatch, apiPost } from "@/lib/api/client";
@@ -34,12 +32,26 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { rtlLanguages } from "@/lib/i18n/languages";
 import { accountInBookingScope, isCustomerAccount, isLocalSalesDebitAccount } from "@/lib/sales/ledger-scope";
 import {
-  ArrowLeft, Save, Printer, ChevronLeft, Package, Receipt, ArrowDownLeft, ArrowUpRight, Check, Pencil,
-  Truck, Wallet, FileText, Plus, CheckCircle2, Loader2, AlertTriangle, X, Search, Send
+  AlertTriangle, ArrowLeftRight, BookOpen, Boxes, Building2, Calculator, Check, CheckCircle2, ChevronLeft, ChevronRight, CreditCard, Eye, FileCheck2, FileText,
+  Layers, Loader2, MapPin, NotebookPen, Package, Plus, Printer, Save, Search, Truck, UserRound, Users, X
 } from "lucide-react";
-import { BkCard, BkFormPart, BkRows, BkStepFooter, bkCardClass } from "@/components/booking/booking-ui";
+import { cn } from "@/lib/utils";
+import { bkCardClass } from "@/components/booking/booking-ui";
+import { linePricing } from "@/lib/sales/booking-options";
+// @ts-expect-error JSX view module
+import * as shell from "@/features/sales/components/sales-booking-shell";
+// @ts-expect-error JSX view module
+import { SbkLotReport } from "@/features/sales/components/sales-booking-lot-report";
+// @ts-expect-error JSX view module
+import { SbkReportCards } from "@/features/sales/components/sales-booking-report-cards";
+// @ts-expect-error JSX view module
+import { SbkNumberPick, rememberNumber } from "@/features/sales/components/sales-booking-options";
 import { LocalSalesStep5 } from "@/features/sales/components/local-sales-step5";
 import { salesWorkflowDestination } from "@/lib/sales/payment-workflow";
+
+// the same frame, cards and fields as Sales Booking (owner, 23 Dec 2026); only the entries are fewer
+const { BookingStepFrame, SbkCard, SbkField, SbkPanelTitle, SbkRows, SbkSection, SbkTopBar, dividedText, priceUnitText, sbkInput, sbkLabel } = shell;
+type CardRow = [string, React.ReactNode, { strong?: boolean }?];
 
 type AccountRow = {
   id: string | null;
@@ -182,6 +194,7 @@ export function goodsItemFromSaved(g: any, i: number): GoodsItem {
 export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: string; orderId?: string }) {
   const activeLang = useActiveLanguage();
   const lang = (activeLang !== "en" ? activeLang : (langProp as any)) || activeLang;
+  const router = useRouter();
   const isRtl = rtlLanguages.includes(lang as any);
   const tt = useCallback((key: string, fallback: string) => t(lang as any, key as any, fallback), [lang]);
 
@@ -229,6 +242,8 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
   const [paymentReport, setPaymentReport] = useState("");
   const [goodsReport, setGoodsReport] = useState("");
   const [billReport, setBillReport] = useState("");
+  /** the report texts as they stand in the saved bill (Saved / Not Saved chips) */
+  const [savedReports, setSavedReports] = useState<Record<string, string>>({});
 
   const [bookingDate, setBookingDate] = useState(todayIso());
 
@@ -480,6 +495,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
     };
     if (it.priceBasis !== "unit" && !(billedQty(it) > 0)) { setItemError(tt("ls.err_basis", "Enter the net weight and the KG to divide by.")); return; }
     setItems((prev) => [...prev, it]);
+    rememberNumber("qty", qty);
     setDraft({ qty: 0, unit: "kg", grossKg: 0, netKg: 0, grossPerUnit: 0, netPerUnit: 0, priceBasis: "unit", divisor: 0, unitPrice: 0, freight: 0, taxPct: 0 });
     setTaxOn(false);
   }
@@ -591,6 +607,10 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
     setDeliveryReport(r.delivery || f.loadingRemarks || "");
     setPaymentReport(r.payment || f.paymentRemarks || "");
     setGoodsReport(r.goods || f.goodsRemarks || "");
+    setSavedReports({
+      loadingReport: r.delivery || f.loadingRemarks || "", paymentReport: r.payment || f.paymentRemarks || "",
+      orderReportRemarks: r.goods || f.goodsRemarks || "", finalBookingReport: r.bill || f.billReport || f.remarksBill || "",
+    });
     setSavedOrderId(o.id);
     setDraftSavedNo(o.sales_order_no || "");
     const lp = String(o.ledger_posting_status || "").toLowerCase();
@@ -689,8 +709,13 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
 
   const postDisabled = !billReport.trim() || items.length === 0 || !customerAcc || !debitAccountEligible || !salesAcc || posting || Boolean(posted) || editLocked;
 
-  async function saveDraft() {
-    if (!customerAcc || !debitAccountEligible || !salesAcc || items.length === 0) { setPostError(tt("ls.err_incomplete", "Select customer, sales account and at least one item first.")); return; }
+  const reportForm: Record<string, string> = { loadingReport: deliveryReport, paymentReport, orderReportRemarks: goodsReport, finalBookingReport: billReport };
+  const setReport = (field: string, value: string) => {
+    ({ loadingReport: setDeliveryReport, paymentReport: setPaymentReport, orderReportRemarks: setGoodsReport, finalBookingReport: setBillReport } as Record<string, (v: string) => void>)[field]?.(value);
+  };
+
+  async function saveDraft(): Promise<boolean> {
+    if (!customerAcc || !debitAccountEligible || !salesAcc || items.length === 0) { setPostError(tt("ls.err_incomplete", "Select customer, sales account and at least one item first.")); return false; }
     setSavingDraft(true); setPostError(""); setJustSaved(false);
     try {
       if (savedOrderId) {
@@ -712,8 +737,11 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
           window.history.replaceState(window.history.state, "", url.toString());
         }
       }
+      setSavedReports(reportForm);
+      return true;
     } catch (e: any) {
       setPostError(e?.message || tt("ls.err_save", "Could not save the draft."));
+      return false;
     } finally { setSavingDraft(false); }
   }
 
@@ -755,29 +783,6 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
 
   const AUTO = tt("ls.auto_on_save", "Auto on save");
 
-  const [topBarSlot, setTopBarSlot] = useState<HTMLElement | null>(null);
-  useEffect(() => { setTopBarSlot(document.getElementById("erp-page-actions-slot")); }, []);
-  const headerActions = (
-    <div className="flex flex-wrap items-center gap-1.5" data-testid="ls-header-actions">
-      <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-700/10 dark:bg-emerald-950/50 dark:text-emerald-300">{roleLabel}</span>
-      <Button variant="outline" size="sm" className="h-8 gap-1.5" data-testid="ls-save-top" onClick={saveDraft} disabled={savingDraft || posting || Boolean(posted) || (editLocked && !canEditPosted)}>
-        {savingDraft ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}{editLocked ? tt("ls.save_changes", "Save changes") : tt("ls.save_draft", "Save draft")}
-      </Button>
-      <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5" data-testid="ls-print-top" onClick={() => {
-        // the A4 bill is on step 4: show it first, then print what is there
-        if (step !== 4) setStep(4);
-        setTimeout(printA4, 120);
-      }}>
-        <Printer className="h-3.5 w-3.5" />{tt("ls.print_a4", "Print / PDF (A4)")}
-      </Button>
-      <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5"
-        onClick={openInvoiceTemplates} disabled={!savedOrderId || invoiceBusy} title={!savedOrderId ? tt("ls.save_first", "Save the bill first") : undefined}>
-        <FileText className="h-3.5 w-3.5" />{tt("invtpl.invoice_templates", "Invoice Templates")}
-      </Button>
-      {invoiceError && <span role="alert" className="text-xs text-rose-700">{tt("tdoc.preview_failed", "Could not build this document. Please try again.")}</span>}
-    </div>
-  );
-
   // Step 3 → keep the written texts in the shared Bill Report Details library (Settings).
   function keepReports() {
     void keepBillReportText("final", billReport);
@@ -815,24 +820,25 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
   const userName = session?.user?.fullName || session?.user?.email || "—";
   const initials = String(userName).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "—";
   const payHref = salesWorkflowDestination(paymentCondition, { billNo: billNoShown || null, orderId: savedOrderId, local: true })?.href ?? null;
-  const goStep = (n: number) => { if (n === 5 && !finished && !editLocked) return; setStep(n); };
-  const statusBadge = (
-    <span className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-bold ${finished || editLocked ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-200 bg-amber-50 text-amber-700"}`}>
-      {finished || editLocked ? tt("ls.posted", "Posted") : tt("ls.draft", "Draft")}
-    </span>
+  const step5Open = finished || editLocked;
+  const goStep = (n: number) => { if (n === 5 && !step5Open) return; setStep(n); };
+  // facts of an account and, on the same card, its company — "—" where nothing is linked
+  const partyCard = (testId: string, title: string, icon: React.ComponentType<{ className?: string }>, a: AccountRow | null) => (
+    <SbkCard testId={testId} title={title} icon={icon}>
+      <SbkRows rows={[[tt("ls.account_no", "Account no."), a?.accountCode], [tt("ls.account_name", "Account name"), a?.accountName, { strong: true }]] as CardRow[]} />
+      <div className="-mx-4 mt-1 border-t border-slate-100 px-4 pt-2.5 dark:border-slate-800">
+        <h4 className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-[#0b1f44] dark:text-slate-100"><Building2 className="h-3.5 w-3.5 text-blue-700 dark:text-blue-300" aria-hidden="true" />{tt("sbk.company_details", "Company Details")}</h4>
+        <SbkRows className="text-xs" rows={[
+          [tt("ls.company", "Company"), a?.companyName], [tt("ls.trn", "TRN / tax no."), a?.trn], [tt("ls.address", "Address"), a?.address],
+          [tt("ls.phone_email", "Phone · email"), [a?.mobile, a?.email].filter(Boolean).join(" · ")],
+        ] as CardRow[]} />
+      </div>
+    </SbkCard>
   );
-  const partyRows = (a: AccountRow | null): Array<[React.ReactNode, React.ReactNode]> => [
-    [tt("ls.account_no", "Account no."), a?.accountCode || AUTO],
-    [tt("ls.account_name", "Account name"), a?.accountName || AUTO],
-    [tt("ls.company", "Company"), a?.companyName || AUTO],
-    [tt("ls.trn", "TRN / tax no."), a?.trn || AUTO],
-    [tt("ls.address", "Address"), a?.address || AUTO],
-    [tt("ls.phone_email", "Phone · email"), [a?.mobile, a?.email].filter(Boolean).join(" · ") || AUTO],
-  ];
   const topCards = (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-[1.25fr_1fr_1fr]" data-testid="ls-top-cards">
-      <BkCard testId="ls-card-bill" title={tt("ls.bill_details", "Bill details")} icon={Receipt} actions={statusBadge}>
-        <BkRows rows={[
+      <SbkCard testId="ls-card-bill" title={tt("ls.bill_details", "Bill details")} icon={FileText}>
+        <SbkRows rows={[
           [tt("ls.booking_no", "Booking no."), billNoShown || AUTO],
           [tt("ls.booking_date", "Booking date"), bookingDate],
           [tt("ls.delivery_date", "Delivery date"), deliveryDate],
@@ -840,155 +846,160 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
           [tt("ls.payment_condition", "Payment condition"), pcLabel],
           [tt("ls.pay_by", "Pay by"), pbLabel],
           [tt("ls.currency", "Currency"), branchCurrency],
-          ...(brokerYes && brokerAcc ? [[tt("ls.broker", "Broker"), `${brokerAcc.accountCode} · ${brokerAcc.accountName}`] as [React.ReactNode, React.ReactNode]] : []),
-        ]} />
-        <div data-testid="ls-bill-user" className="mt-1 flex items-center gap-2.5 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/50">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#0b1f44] text-[11px] font-bold text-white">{initials}</span>
-          <div className="min-w-0 flex-1"><b className="block truncate text-[12.5px]">{userName}</b><small className="block text-[11px] text-slate-500">{roleLabel}</small></div>
-          <div className="shrink-0 border-s border-slate-200 ps-3 text-end dark:border-slate-700"><small className="block text-[10.5px] text-slate-500">{tt("ls.branch", "Branch")}</small><b className="block text-[12px] text-blue-700 dark:text-blue-300">{branchName}</b></div>
+          ...(brokerYes && brokerAcc ? [[tt("ls.broker", "Broker"), `${brokerAcc.accountCode} · ${brokerAcc.accountName}`]] : []),
+        ] as CardRow[]} />
+        <div data-testid="ls-bill-user" className="-mx-4 mt-auto flex items-center gap-2.5 border-t border-slate-100 px-4 pt-2.5 dark:border-slate-800">
+          <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#0b1f44] text-[11px] font-bold text-white">{initials}</span>
+          <div className="min-w-0 flex-1"><b className="block break-words text-[13px]"><bdi>{userName}</bdi></b><small className="block text-[11px] text-slate-500">{roleLabel}</small></div>
+          <div className="shrink-0 border-s border-slate-200 ps-3 text-end dark:border-slate-700"><small className="block text-[11px] text-slate-500">{tt("ls.branch", "Branch")}</small><b className="block text-[13px] text-blue-700 dark:text-blue-300">{branchName}</b></div>
         </div>
-      </BkCard>
-      <BkCard testId="ls-card-sales" title={tt("ls.sales_account_cr", "Sales account (Cr)")} icon={ArrowUpRight}><BkRows rows={partyRows(salesAcc)} /></BkCard>
-      <BkCard testId="ls-card-customer" title={tt("ls.customer_account_dr", "Customer account (Dr)")} icon={ArrowDownLeft}><BkRows rows={partyRows(customerAcc)} /></BkCard>
+      </SbkCard>
+      {partyCard("ls-card-customer", tt("ls.customer_account_dr", "Customer account (Dr)"), UserRound, customerAcc)}
+      {partyCard("ls-card-sales", tt("ls.sales_account_cr", "Sales account (Cr)"), Building2, salesAcc)}
     </div>
   );
+  // the goods table of Sales Booking with freight and tax in place of the exchange rate; no Total row (the totals stand in the card below)
+  const cellLine = "border-e border-slate-300 last:border-e-0 dark:border-slate-700";
+  const cell = `whitespace-nowrap px-2 py-2 align-middle ${cellLine}`;
+  const under = "block text-[11px] font-medium text-slate-500 dark:text-slate-400";
+  const qtyText = (n: number) => (Number(n) || 0).toLocaleString("en-US", { maximumFractionDigits: 3 });
   const goodsTable = (withActions: boolean) => (
-    <BkCard flush testId="ls-goods-table" title={tt("ls.goods_table", "Goods table")} icon={Package}
-      actions={<span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">{items.length}</span>}>
+    <section data-testid="ls-goods-table" className={cn(bkCardClass, "print:break-inside-avoid")}>
+      <h3 className="relative flex items-center gap-2 border-b border-slate-100 px-4 py-2.5 text-sm font-bold text-[#0b1f44] before:absolute before:inset-y-2.5 before:start-0 before:w-[3px] before:rounded-e before:bg-blue-700 dark:border-slate-800 dark:text-slate-100">
+        <Package className="h-4 w-4 text-blue-700" aria-hidden="true" />{tt("ls.goods_table", "Goods table")}
+      </h3>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-[12px]">
-          <thead>
-            <tr className="bg-slate-50 text-[10.5px] uppercase text-slate-500 dark:bg-slate-900">
-              <th className="px-3 py-2 text-start">#</th>
-              <th className="px-3 py-2 text-start">{tt("ls.col_goods", "Goods · brand · size · HS")}</th>
-              <th className="px-3 py-2 text-end">{tt("ls.col_qty", "Qty / unit")}</th>
-              <th className="px-3 py-2 text-end">{tt("ls.col_weight", "Gross / net")}</th>
-              <th className="px-3 py-2 text-end">{tt("ls.col_price", "Unit price / freight")}</th>
-              <th className="px-3 py-2 text-end">{tt("ls.col_subtotal", "Subtotal")}</th>
-              <th className="px-3 py-2 text-end">{tt("ls.col_tax", "Tax (% · amt)")}</th>
-              <th className="px-3 py-2 text-end">{tt("ls.col_final", "Final amount")}</th>
-              {withActions && <th className="px-3 py-2 text-center">{tt("ls.col_action", "Action")}</th>}
+        <table className="w-full border-collapse text-xs tabular-nums">
+          <thead className="border-b border-slate-300 bg-slate-50 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+            <tr>
+              <th scope="col" className={cn(cell, "text-center")}>#</th>
+              {([
+                [tt("sbk.col_goods_full", "Goods Name · Brand · Size"), "text-start"], [tt("sbk.col_hs", "HS Code"), "text-center"], [tt("sbk.col_qty", "Quantity"), "text-end"],
+                [tt("sbk.col_gross_net", "Gross / Net Weight"), "text-start"], [tt("sbk.col_divide", "Divide"), "text-end"], [tt("sbk.col_price_on", "Price On"), "text-center"],
+                [tt("ls.col_price", "Unit price / freight"), "text-end"], [tt("ls.col_subtotal", "Subtotal"), "text-end"], [tt("ls.col_tax", "Tax (% · amt)"), "text-end"], [tt("ls.col_final", "Final amount"), "text-end"],
+              ] as Array<[string, string]>).map(([label, align]) => <th key={label} scope="col" className={cn(cell, "whitespace-normal font-bold leading-snug", align)}>{label}</th>)}
+              {withActions && <th scope="col" className={cn(cell, "text-center font-bold")}>{tt("ls.col_action", "Action")}</th>}
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-slate-300 dark:divide-slate-700">
             {items.length === 0 && (
-              <tr><td colSpan={9} className="py-8 text-center text-slate-400">{tt("ls.no_goods", "No goods entered yet")}</td></tr>
+              <tr><td colSpan={withActions ? 12 : 11} className="px-3 py-5 text-center text-xs italic text-slate-500">{tt("ls.no_goods", "No goods entered yet")}</td></tr>
             )}
-            {items.map((it, idx) => (
-              <tr key={it.key} className="border-b border-slate-100 dark:border-slate-800/70">
-                <td className="px-3 py-2">{idx + 1}</td>
-                <td className="px-3 py-2"><div className="font-bold text-slate-900 dark:text-slate-100">{it.name}</div><div className="text-[11px] text-slate-500">{[it.brand, it.size].filter(Boolean).join(" · ")}{it.hsCode ? ` · HS ${it.hsCode}` : ""}{it.lot ? ` · ${it.lot}` : ""}{it.warehouse ? ` · ${it.warehouse}` : ""}</div></td>
-                <td className="px-3 py-2 text-end">{it.qty} {it.unit}</td>
-                <td className="px-3 py-2 text-end">{fmt(it.grossKg)} / {fmt(it.netKg)}</td>
-                <td className="px-3 py-2 text-end">{fmt(it.unitPrice)} / {fmt(it.freight)}{(it.priceBasis || "unit") !== "unit" && <div className="text-[10.5px] text-slate-500"><bdi>{fmt(it.netKg)} kg ÷ {fmt(basisDivisor(it.priceBasis, it.divisor))} = {fmt(billedQty(it))}</bdi></div>}</td>
-                <td className="px-3 py-2 text-end">{fmt(lineSubtotal(it))}</td>
-                <td className="px-3 py-2 text-end">{it.taxPct ? `${it.taxPct}% · ${fmt(lineTax(it))}` : "—"}</td>
-                <td className="px-3 py-2 text-end font-black text-[#0b1f44] dark:text-slate-100">{branchCurrency} {fmt(lineFinal(it))}</td>
-                {withActions && (
-                  <td className="px-3 py-2 text-center">
-                    {/* 3-dot menu: View / Check (stock) / Edit / Delete — no delete after posting */}
-                    <UnifiedActionMenu
-                      ariaLabel={tt("ls.col_action", "Action")}
-                      onView={() => setRowDetail({ it, mode: "view" })}
-                      onEdit={finished ? undefined : () => editItem(it)}
-                      onDelete={finished ? undefined : () => setItems((p) => p.filter((x) => x.key !== it.key))}
-                      customItems={[{ key: "check", label: tt("ls.check_stock", "Check stock"), icon: <Package className="h-4 w-4" />, onClick: () => setRowDetail({ it, mode: "check" }) }]}
-                    />
+            {items.map((it, idx) => {
+              const pricing = linePricing({ priceBasis: it.priceBasis, divideKgs: basisDivisor(it.priceBasis, it.divisor), billedQty: billedQty(it), netWeight: it.netKg, unit: it.unit });
+              const priceUnit = priceUnitText(pricing, lang);
+              return (
+                <tr key={it.key} data-testid="ls-goods-row" className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                  <td className={cn(cell, "text-center")}>{idx + 1}</td>
+                  <td className={cn(cell, "text-start")}><b className="block"><bdi>{it.name}</bdi></b>{(it.brand || it.size) && <span className={under}><bdi>{[it.brand, it.size].filter(Boolean).join(" · ")}</bdi></span>}</td>
+                  <td className={cn(cell, "text-center font-semibold")}><bdi>{it.hsCode || "—"}</bdi></td>
+                  <td className={cn(cell, "text-end")}><b className="block"><bdi>{qtyText(it.qty)}</bdi></b><span className={under}><bdi>{it.unit}</bdi></span></td>
+                  <td className={cell}>
+                    {([[tt("sbk.gross", "Gross"), it.grossKg], [tt("sbk.net", "Net"), it.netKg]] as Array<[string, number]>).map(([label, value]) => (
+                      <span key={label} className="flex justify-between gap-3"><span className="text-slate-500 dark:text-slate-400">{label}</span><b><bdi>{qtyText(value)} kg</bdi></b></span>
+                    ))}
                   </td>
-                )}
+                  <td className={cn(cell, "text-end")}><b className="block"><bdi>{dividedText(pricing, pricing.divided, lang) || "—"}</bdi></b>{pricing.divisor > 0 && <span className={under}><bdi dir="ltr">÷ {qtyText(pricing.divisor)}</bdi></span>}</td>
+                  <td className={cn(cell, "text-center font-semibold")}>{priceUnit ? tt("sbk.per_unit_of", "Per {x}").replace("{x}", priceUnit) : "—"}</td>
+                  <td className={cn(cell, "text-end")}><b className="block"><bdi>{branchCurrency} {fmt(it.unitPrice)}</bdi></b><span className={under}><bdi>+ {fmt(it.freight)}</bdi></span></td>
+                  <td className={cn(cell, "text-end font-bold")}><bdi>{branchCurrency} {fmt(lineSubtotal(it))}</bdi></td>
+                  <td className={cn(cell, "text-end")}>{it.taxPct ? <><b className="block"><bdi>{fmt(lineTax(it))}</bdi></b><span className={under}><bdi>{it.taxPct}%</bdi></span></> : "—"}</td>
+                  <td className={cn(cell, "text-end text-[13px] font-bold text-blue-700 dark:text-blue-300")}><bdi>{branchCurrency} {fmt(lineFinal(it))}</bdi></td>
+                  {withActions && (
+                    <td className={cn(cell, "text-center")}>
+                      {/* 3-dot menu: View / Check (stock) / Edit / Delete — no delete after posting */}
+                      <UnifiedActionMenu
+                        ariaLabel={tt("ls.col_action", "Action")}
+                        onView={() => setRowDetail({ it, mode: "view" })}
+                        onEdit={finished ? undefined : () => editItem(it)}
+                        onDelete={finished ? undefined : () => setItems((p) => p.filter((x) => x.key !== it.key))}
+                        customItems={[{ key: "check", label: tt("ls.check_stock", "Check stock"), icon: <Package className="h-4 w-4" />, onClick: () => setRowDetail({ it, mode: "check" }) }]}
+                      />
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+  const deliveryRows: CardRow[] = [[tt("ls.delivery_type", "Delivery type"), dtLabel], [tt("ls.delivery_date", "Delivery date"), deliveryDate], [tt("ls.deliver_to", "Deliver to"), dtoLabel], [tt("ls.cost_paid_by", "Cost paid by"), cpLabel]];
+  const paymentRows: CardRow[] = [
+    [tt("ls.payment_condition", "Condition"), pcLabel], [tt("ls.pay_by", "Pay by"), pbLabel],
+    ...(paymentCondition === "credit" ? [[tt("ls.to_date", "To date (pay by)"), creditToDate] as CardRow] : []),
+    ...(paymentCondition === "cash" ? [[tt("ls.pay_by_date", "Pay by date"), cashPayDate] as CardRow] : []),
+    [tt("ls.grand_total", "Total"), `${branchCurrency} ${fmt(totals.grand)}`],
+  ];
+  const goodsRowsCard: CardRow[] = [[tt("ls.items_qty", "Items · qty"), `${items.length} · ${fmt(totals.qty)}`], [tt("ls.net_gross", "Net / gross"), `${fmt(totals.netKg)} / ${fmt(totals.grossKg)} kg`], [tt("ls.col_subtotal", "Subtotal"), `${branchCurrency} ${fmt(totals.sub)}`], [tt("ls.col_tax", "Tax"), `${branchCurrency} ${fmt(totals.tax)}`], [tt("ls.col_final", "Final amount"), `${branchCurrency} ${fmt(totals.grand)}`]];
+  const reportNames: Record<string, { title: string; ph: string }> = {
+    loadingReport: { title: tt("ls.delivery_report", "Delivery report"), ph: tt("ls.write_delivery", "Write the delivery report…") },
+    paymentReport: { title: tt("ls.payment_report", "Payment report"), ph: tt("ls.write_payment", "Write the payment report…") },
+    orderReportRemarks: { title: tt("ls.goods_report", "Goods report"), ph: tt("ls.write_goods", "Write the goods report…") },
+    finalBookingReport: { title: tt("ls.bill_report", "Bill report"), ph: tt("ls.bill_report_ph", "Write the bill report…") },
+  };
+  /** The three fact cards; with the written reports as plain text under them on the last two steps. */
+  const bottomCards = (showReports: boolean) => (
+    <>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3" data-testid="ls-bottom-cards">
+        {([
+          ["ls-report-delivery", tt("ls.delivery_details", "Delivery details"), Truck, deliveryRows, "loadingReport"],
+          ["ls-report-payment", tt("ls.payment_details", "Payment details"), CreditCard, paymentRows, "paymentReport"],
+          ["ls-report-goods", tt("ls.goods_details", "Goods details"), Boxes, goodsRowsCard, "orderReportRemarks"],
+        ] as Array<[string, string, React.ComponentType<{ className?: string }>, CardRow[], string]>).map(([testId, title, icon, rows, field]) => (
+          <SbkCard key={field} testId={testId} title={title} icon={icon}>
+            <SbkRows rows={rows} />
+            {showReports && (
+              <div className="-mx-4 mt-auto border-t border-slate-100 px-4 pt-2 dark:border-slate-800">
+                <h4 className="text-xs font-bold text-blue-700 dark:text-blue-300">{reportNames[field].title}</h4>
+                <p dir="auto" className="whitespace-pre-wrap break-words text-[13px]">{reportForm[field] || "—"}</p>
+              </div>
+            )}
+          </SbkCard>
+        ))}
+      </div>
+      {showReports && (
+        <SbkCard testId="ls-report-bill" title={reportNames.finalBookingReport.title} icon={FileText}>
+          <p dir="auto" className="whitespace-pre-wrap break-words text-sm leading-relaxed">{billReport || "—"}</p>
+          {brokerYes && brokerAcc && (
+            <p className="-mx-4 border-t border-slate-100 px-4 pt-2 text-xs font-semibold dark:border-slate-800">
+              {tt("ls.broker_details", "Broker details")}: {[brokerAcc.companyName, brokerAcc.accountCode, brokerAcc.accountName, brokerAcc.trn && `TRN ${brokerAcc.trn}`, brokerAcc.mobile, brokerAcc.email].filter(Boolean).join(" · ")}
+            </p>
+          )}
+        </SbkCard>
+      )}
+    </>
+  );
+  const ledgerPreview = (
+    <section data-testid="ls-ledger" className={bkCardClass}>
+      <h3 className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5 text-sm font-bold text-[#0b1f44] dark:border-slate-800 dark:text-slate-100">
+        <span>{tt("ls.ledger_report", "Ledger report (Dr / Cr)")}</span>{posted?.voucherNo && <bdi className="font-mono text-xs">{posted.voucherNo}</bdi>}
+      </h3>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-xs tabular-nums">
+          <thead className="border-b border-slate-300 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
+            <tr>
+              {([[tt("ls.sr", "Sr"), "text-center"], [tt("ls.account_no", "Account no."), "text-start"], [tt("ls.account_name", "Account name"), "text-start"], [tt("ls.serial_no", "Serial no."), "text-start"], [tt("ls.debit", "Debit"), "text-end"], [tt("ls.credit", "Credit"), "text-end"]] as Array<[string, string]>)
+                .map(([label, align]) => <th key={label} scope="col" className={cn(cell, "font-bold", align)}>{label}</th>)}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-300 dark:divide-slate-700">
+            {([[customerAcc, posted?.debitSerial, true], [salesAcc, posted?.creditSerial, false]] as Array<[AccountRow | null, string | undefined, boolean]>).map(([acc, serial, debit], i) => (
+              <tr key={i}>
+                <td className={cn(cell, "text-center")}>{i + 1}</td>
+                <td className={cn(cell, "font-mono font-bold")}>{acc?.accountCode || "—"}</td>
+                <td className={cn(cell, "whitespace-normal")}>{acc?.accountName || "—"}</td>
+                <td className={cell}>{serial || AUTO}</td>
+                <td className={cn(cell, "text-end font-bold")}>{debit ? `${branchCurrency} ${fmt(totals.grand)}` : "—"}</td>
+                <td className={cn(cell, "text-end font-bold")}>{debit ? "—" : `${branchCurrency} ${fmt(totals.grand)}`}</td>
               </tr>
             ))}
           </tbody>
-          {items.length > 0 && (
-            <tfoot>
-              <tr className="bg-slate-50 font-black dark:bg-slate-900">
-                <td className="px-3 py-2" />
-                <td className="px-3 py-2">{tt("ls.grand_total", "Total")}</td>
-                <td className="px-3 py-2 text-end">{fmt(totals.qty)}</td>
-                <td className="px-3 py-2 text-end">{fmt(totals.grossKg)} / {fmt(totals.netKg)}</td>
-                <td className="px-3 py-2" />
-                <td className="px-3 py-2 text-end">{fmt(totals.sub)}</td>
-                <td className="px-3 py-2 text-end">{fmt(totals.tax)}</td>
-                <td className="px-3 py-2 text-end text-[#0b1f44] dark:text-slate-100">{branchCurrency} {fmt(totals.grand)}</td>
-                {withActions && <td />}
-              </tr>
-            </tfoot>
-          )}
         </table>
       </div>
-    </BkCard>
-  );
-  const deliveryRows: Array<[React.ReactNode, React.ReactNode]> = [[tt("ls.delivery_type", "Delivery type"), dtLabel], [tt("ls.delivery_date", "Delivery date"), deliveryDate], [tt("ls.deliver_to", "Deliver to"), dtoLabel], [tt("ls.cost_paid_by", "Cost paid by"), cpLabel]];
-  const paymentRows: Array<[React.ReactNode, React.ReactNode]> = [
-    [tt("ls.payment_condition", "Condition"), pcLabel], [tt("ls.pay_by", "Pay by"), pbLabel],
-    ...(paymentCondition === "credit" ? [[tt("ls.to_date", "To date (pay by)"), creditToDate] as [React.ReactNode, React.ReactNode]] : []),
-    ...(paymentCondition === "cash" ? [[tt("ls.pay_by_date", "Pay by date"), cashPayDate] as [React.ReactNode, React.ReactNode]] : []),
-    [tt("ls.grand_total", "Total"), `${branchCurrency} ${fmt(totals.grand)}`],
-  ];
-  const goodsRowsCard: Array<[React.ReactNode, React.ReactNode]> = [[tt("ls.items_qty", "Items · qty"), `${items.length} · ${fmt(totals.qty)}`], [tt("ls.net_gross", "Net / gross"), `${fmt(totals.netKg)} / ${fmt(totals.grossKg)} kg`], [tt("ls.col_subtotal", "Subtotal"), `${branchCurrency} ${fmt(totals.sub)}`], [tt("ls.col_tax", "Tax"), `${branchCurrency} ${fmt(totals.tax)}`], [tt("ls.col_final", "Final amount"), `${branchCurrency} ${fmt(totals.grand)}`]];
-  const bottomCards = (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-3" data-testid="ls-bottom-cards">
-      <BkCard title={tt("ls.delivery_details", "Delivery details")} icon={Truck}><BkRows rows={deliveryRows} /></BkCard>
-      <BkCard title={tt("ls.payment_details", "Payment details")} icon={Wallet}><BkRows rows={paymentRows} /></BkCard>
-      <BkCard title={tt("ls.goods_details", "Goods details")} icon={Package}><BkRows rows={goodsRowsCard} /></BkCard>
-    </div>
-  );
-  const reportCards = (canEdit: boolean) => (
-    <div className="space-y-3">
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <LsReportCard lang={lang} testId="ls-report-delivery" kind="loading" icon={Truck} title={tt("ls.delivery_report", "Delivery report")} rows={deliveryRows}
-          value={deliveryReport} onChange={setDeliveryReport} ph={tt("ls.write_delivery", "Write the delivery report…")} editable={canEdit} />
-        <LsReportCard lang={lang} testId="ls-report-payment" kind="payment" icon={Wallet} title={tt("ls.payment_report", "Payment report")} rows={paymentRows}
-          value={paymentReport} onChange={setPaymentReport} ph={tt("ls.write_payment", "Write the payment report…")} editable={canEdit} />
-        <LsReportCard lang={lang} testId="ls-report-goods" kind="goods" icon={Package} title={tt("ls.goods_report", "Goods report")} rows={goodsRowsCard}
-          value={goodsReport} onChange={setGoodsReport} ph={tt("ls.write_goods", "Write the goods report…")} editable={canEdit} />
-      </div>
-      <LsReportCard lang={lang} testId="ls-report-bill" kind="final" icon={FileText} title={tt("ls.bill_report", "Bill report")} required
-        value={billReport} onChange={setBillReport} ph={tt("ls.bill_report_ph", "Write the bill report…")} editable={canEdit} />
-      {brokerYes && brokerAcc && (
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-[12px] font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
-          {tt("ls.broker_details", "Broker details")}: {brokerAcc.companyName ? brokerAcc.companyName + " · " : ""}{brokerAcc.accountCode} · {brokerAcc.accountName}{brokerAcc.trn ? ` · TRN ${brokerAcc.trn}` : ""}{brokerAcc.mobile ? ` · ${brokerAcc.mobile}` : ""}{brokerAcc.email ? ` · ${brokerAcc.email}` : ""}
-        </div>
-      )}
-    </div>
-  );
-  const ledgerPreview = (
-    <BkCard flush testId="ls-ledger" title={tt("ls.ledger_report", "Ledger report (Dr / Cr)")} icon={FileText}
-      actions={<span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">{posted?.voucherNo || AUTO}</span>}>
-      <div className="overflow-x-auto">
-        <table className="w-full text-[12px]">
-          <thead>
-            <tr className="bg-slate-50 text-[10.5px] uppercase text-slate-500 dark:bg-slate-900">
-              <th className="px-3 py-2 text-start">{tt("ls.sr", "Sr")}</th>
-              <th className="px-3 py-2 text-start">{tt("ls.account_no", "Account no.")}</th>
-              <th className="px-3 py-2 text-start">{tt("ls.account_name", "Account name")}</th>
-              <th className="px-3 py-2 text-start">{tt("ls.serial_no", "Serial no.")}</th>
-              <th className="px-3 py-2 text-end">{tt("ls.debit", "Debit")}</th>
-              <th className="px-3 py-2 text-end">{tt("ls.credit", "Credit")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr className="border-b border-slate-100 dark:border-slate-800/70">
-              <td className="px-3 py-2">1</td>
-              <td className="px-3 py-2 font-mono font-bold">{customerAcc?.accountCode || AUTO}</td>
-              <td className="px-3 py-2">{customerAcc?.accountName || AUTO}</td>
-              <td className="px-3 py-2 text-slate-500">{posted?.debitSerial || AUTO}</td>
-              <td className="px-3 py-2 text-end font-black">{branchCurrency} {fmt(totals.grand)}</td>
-              <td className="px-3 py-2 text-end">—</td>
-            </tr>
-            <tr>
-              <td className="px-3 py-2">2</td>
-              <td className="px-3 py-2 font-mono font-bold">{salesAcc?.accountCode || AUTO}</td>
-              <td className="px-3 py-2">{salesAcc?.accountName || AUTO}</td>
-              <td className="px-3 py-2 text-slate-500">{posted?.creditSerial || AUTO}</td>
-              <td className="px-3 py-2 text-end">—</td>
-              <td className="px-3 py-2 text-end font-black">{branchCurrency} {fmt(totals.grand)}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p className="px-4 py-2 text-[11px] text-slate-500">{tt("ls.posting_rule", "Posting rule: Dr customer account / Cr sales account. The server generates the voucher, Rojnamcha no. and all serials on transfer.")}</p>
-    </BkCard>
+      <p className="border-t border-slate-100 px-4 py-2 text-[11px] text-slate-500 dark:border-slate-800">{tt("ls.posting_rule", "Posting rule: Dr customer account / Cr sales account. The server generates the voucher, Rojnamcha no. and all serials on transfer.")}</p>
+    </section>
   );
   const a4Bill = (
     <LocalSaleA4Bill ref={a4Ref} tt={tt} dir={isRtl ? "rtl" : "ltr"} currency={branchCurrency} branchName={branchName}
@@ -1011,10 +1022,322 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
         [tt("ls.booking_remarks", "Booking remarks / terms"), remarks],
       ]} />
   );
-  const lblCls = "mb-1 block text-[12px] font-semibold text-slate-600 dark:text-slate-300";
+  // the lots of this bill, and the one being entered now
+  const lotLines = useMemo(() => {
+    const line = (x: Partial<GoodsItem>) => ({ lotNo: x.lotNo || x.lot, goodsName: x.name, qtyNo: x.qty, qtyName: x.unit, lotAvailableQty: x.availableQty, lotSource: x.stockSource });
+    return [...items.map(line), ...(step === 2 && draft.goodsId && draft.lotNo ? [line(draft)] : [])];
+  }, [items, draft, step]);
+
+  const btn = "inline-flex h-10 min-w-0 items-center justify-center gap-1 rounded-lg px-2 text-sm font-semibold disabled:opacity-50";
+  const plainBtn = cn(btn, "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100");
+  const mainBtn = cn(btn, "bg-blue-700 text-white shadow hover:bg-blue-800");
+  const saveButton = (
+    <button type="button" data-testid="ls-save" disabled={savingDraft || posting || finished} onClick={() => void saveDraft()} className={plainBtn}>
+      {savingDraft ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}{tt("common.save", "Save")}
+    </button>
+  );
+  const messages = (
+    <>
+      {postError && <p role="alert" className="flex items-start gap-1 text-xs font-semibold text-rose-700 dark:text-rose-300"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />{postError}</p>}
+      {justSaved && !posted && <p role="status" data-testid="ls-saved-msg" className="flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />{tt("ls.draft_saved", "Draft saved")}: <bdi className="font-mono">{draftSavedNo || "—"}</bdi></p>}
+    </>
+  );
+  /** Back · Save · Next at the foot of the entry form. */
+  const footer = (onNext: () => void) => (
+    <>
+      <div className={cn("grid gap-2", step > 1 ? "grid-cols-3" : "grid-cols-2")}>
+        {step > 1 && <button type="button" data-testid="ls-back" onClick={() => setStep(step - 1)} className={plainBtn}><ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />{tt("sbk.back", "Back")}</button>}
+        {saveButton}
+        <button type="button" data-testid="ls-next" onClick={onNext} className={mainBtn}>{tt("sbk.next", "Next")}<ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" /></button>
+      </div>
+      {messages}
+    </>
+  );
+  // filled by the transfer itself, never typed
+  const filled = (label: string, value: string | undefined, wide = false) => (
+    <SbkField label={label} className={wide ? "col-span-2" : ""}><input readOnly aria-label={label} value={value || ""} placeholder="—" className={cn(sbkInput, "font-semibold")} /></SbkField>
+  );
+
+  const checks: Array<[string, boolean, string]> = [
+    [tt("sbk.chk_accounts", "Accounts (DR / CR)"), Boolean(customerAcc && salesAcc && debitAccountEligible), "accounts"],
+    [tt("sbk.chk_goods", "Goods & quantity"), items.length > 0, "goods"],
+    [tt("ls.bill_report", "Bill report"), Boolean(billReport.trim()), "report"],
+  ];
+
+  let left: React.ReactNode = null;
+  let right: React.ReactNode = null;
+  if (step === 1) {
+    left = (
+      <>
+        <div className="space-y-3" data-testid="ls-part-accounts">
+          <SbkSection icon={Users}>{tt("ls.part_accounts", "Accounts")}</SbkSection>
+          <Field label={tt("ls.booking_date", "Booking date")} required><DateInput label={tt("ls.booking_date", "Booking date")} value={bookingDate} onChange={(v) => { if (v) setBookingDate(v); }} /></Field>
+          <Field label={tt("ls.customer_account_dr", "Customer account (Dr)")} required>
+            <SearchSelect label="" options={customerOptions} value={customerAccId} onValueChange={setCustomerAccId} placeholder={tt("ls.select_account", "Select account…")} />
+          </Field>
+          <Field label={tt("ls.sales_account_cr", "Sales account (Cr)")} required>
+            <SearchSelect label="" options={sellerOptions} value={salesAccId} onValueChange={setSalesAccId} placeholder={tt("ls.select_account", "Select account…")} />
+          </Field>
+        </div>
+
+        <SbkSection icon={Truck}>{tt("ls.delivery", "Delivery")}</SbkSection>
+        <div className="grid grid-cols-2 gap-2" data-testid="ls-part-delivery">
+          <Field label={tt("ls.delivery_type", "Delivery type")} required>
+            <Select label={tt("ls.delivery_type", "Delivery type")} value={deliveryType} onChange={setDeliveryType} options={[
+              ["warehouse_transfer", tt("ls.dt_warehouse", "Warehouse transfer")],
+              ["loading", tt("ls.dt_loading", "Loading")],
+              ["direct", tt("ls.dt_direct", "Direct delivery")],
+              ["pickup", tt("ls.dt_pickup", "Customer pickup")],
+            ]} />
+          </Field>
+          <Field label={tt("ls.delivery_date", "Delivery date")} required><DateInput label={tt("ls.delivery_date", "Delivery date")} value={deliveryDate} onChange={setDeliveryDate} /></Field>
+          <Field label={tt("ls.deliver_to", "Deliver to")}>
+            <Select label={tt("ls.deliver_to", "Deliver to")} value={deliverTo} onChange={setDeliverTo} options={[
+              ["customer_wh", tt("ls.dto_customer_wh", "Customer warehouse")],
+              ["our_wh", tt("ls.dto_our_wh", "Our warehouse")],
+              ["port_other", tt("ls.dto_port_other", "Port / other")],
+            ]} />
+          </Field>
+          <Field label={tt("ls.cost_paid_by", "Delivery cost paid by")}>
+            <Select label={tt("ls.cost_paid_by", "Delivery cost paid by")} value={costPaidBy} onChange={setCostPaidBy} options={[
+              ["seller", tt("ls.cp_seller", "Seller (us)")],
+              ["customer", tt("ls.cp_customer", "Customer")],
+            ]} />
+          </Field>
+        </div>
+
+        <SbkSection icon={CreditCard}>{tt("ls.payment", "Payment")}</SbkSection>
+        <div className="grid grid-cols-2 gap-2" data-testid="ls-part-payment">
+          <Field label={tt("ls.payment_condition", "Payment condition")} required>
+            <Select label={tt("ls.payment_condition", "Payment condition")} value={paymentCondition} onChange={setPaymentCondition} options={[
+              ["cash", tt("ls.pc_cash", "Cash pay")],
+              ["credit", tt("ls.pc_credit", "Credit pay")],
+              ["advance", tt("ls.pc_advance", "Advance pay")],
+              ["invoice", tt("ls.pc_invoice", "Invoice pay")],
+            ]} />
+          </Field>
+          <Field label={tt("ls.pay_by", "Pay by (method)")} required>
+            <Select label={tt("ls.pay_by", "Pay by (method)")} value={payBy} onChange={setPayBy} options={[
+              ["invoice", tt("ls.pb_invoice", "Invoice payment")],
+              ["bank", tt("ls.pb_bank", "Bank transfer")],
+              ["cash", tt("ls.pb_cash", "Cash")],
+              ["cheque", tt("ls.pb_cheque", "Cheque")],
+            ]} />
+          </Field>
+          {payBy === "bank" && <Field label={tt("ls.pay_bank_name", "Bank name")}><input aria-label={tt("ls.pay_bank_name", "Bank name")} value={payBankName} onChange={(e) => setPayBankName(e.target.value)} className={sbkInput} /></Field>}
+          {payBy === "cheque" && (
+            <>
+              <Field label={tt("ls.pay_cheque_no", "Cheque no.")}><input aria-label={tt("ls.pay_cheque_no", "Cheque no.")} value={chequeNo} onChange={(e) => setChequeNo(e.target.value)} className={sbkInput} /></Field>
+              <Field label={tt("ls.pay_cheque_date", "Cheque date")}><DateInput label={tt("ls.pay_cheque_date", "Cheque date")} value={chequeDate} onChange={setChequeDate} /></Field>
+              <Field label={tt("ls.pay_cheque_bank", "Cheque bank")}><input aria-label={tt("ls.pay_cheque_bank", "Cheque bank")} value={chequeBank} onChange={(e) => setChequeBank(e.target.value)} className={sbkInput} /></Field>
+            </>
+          )}
+          {(payBy === "bank" || payBy === "cheque") && <Field label={tt("ls.pay_ref", "Reference no.")}><input aria-label={tt("ls.pay_ref", "Reference no.")} value={payRef} onChange={(e) => setPayRef(e.target.value)} className={sbkInput} /></Field>}
+          {paymentCondition === "cash" && <Field label={tt("ls.pay_by_date", "Pay by date")} required wide><DateInput label={tt("ls.pay_by_date", "Pay by date")} value={cashPayDate} onChange={setCashPayDate} /></Field>}
+          {paymentCondition === "credit" && (
+            <>
+              <Field label={tt("ls.credit_days", "Credit days")} required><NumberInput label={tt("ls.credit_days", "Credit days")} value={creditDays} onChange={setCreditDays} /></Field>
+              <Field label={tt("ls.from_date", "From date")} required><DateInput label={tt("ls.from_date", "From date")} value={creditFrom} onChange={setCreditFrom} /></Field>
+              <Field label={tt("ls.to_date", "To date (pay by)")} wide><input aria-label={tt("ls.to_date", "To date (pay by)")} value={creditToDate} readOnly className={sbkInput} /></Field>
+            </>
+          )}
+          {paymentCondition === "advance" && (
+            <>
+              <Field label={tt("ls.advance_pct", "Advance %")} required><NumberInput label={tt("ls.advance_pct", "Advance %")} value={advancePct} onChange={setAdvancePct} /></Field>
+              <Field label={tt("ls.advance_amount", "Advance amount")}><input aria-label={tt("ls.advance_amount", "Advance amount")} value={fmt(advanceAmount)} readOnly className={sbkInput} /></Field>
+              <Field label={tt("ls.advance_pay_date", "Advance pay-by date")}><DateInput label={tt("ls.advance_pay_date", "Advance pay-by date")} value={advancePayDate} onChange={setAdvancePayDate} /></Field>
+              <Field label={tt("ls.remaining_amount", "Remaining amount")}><input aria-label={tt("ls.remaining_amount", "Remaining amount")} value={fmt(remainingAmount)} readOnly className={sbkInput} /></Field>
+              <Field label={tt("ls.remaining_pay_date", "Remaining pay-by date")} wide><DateInput label={tt("ls.remaining_pay_date", "Remaining pay-by date")} value={remainingPayDate} onChange={setRemainingPayDate} /></Field>
+            </>
+          )}
+          {paymentCondition === "invoice" && (
+            <>
+              <Field label={tt("ls.invoice_ref", "Invoice reference")} required><input aria-label={tt("ls.invoice_ref", "Invoice reference")} value={invoiceRef} onChange={(e) => setInvoiceRef(e.target.value)} className={sbkInput} /></Field>
+              <Field label={tt("ls.invoice_due", "Due date")}><DateInput label={tt("ls.invoice_due", "Due date")} value={invoiceDue} onChange={setInvoiceDue} /></Field>
+            </>
+          )}
+        </div>
+        <p className="text-[11px] text-slate-500">{tt("ls.amounts_after_goods", "Amounts are calculated after goods are entered.")}</p>
+
+        <SbkSection icon={NotebookPen} actions={<BillReportLibraryPicker variant="light" kind="final" lang={lang} onPick={(text) => setRemarks(text)} />}>{tt("ls.part_broker_remarks", "Broker & Remarks")}</SbkSection>
+        <div className="space-y-2" data-testid="ls-part-broker">
+          <Field label={tt("ls.broker_q", "Broker?")}>
+            <Select label={tt("ls.broker_q", "Broker?")} value={brokerYes ? "yes" : "no"} onChange={(v) => setBrokerYes(v === "yes")} options={[["no", tt("ls.no", "No")], ["yes", tt("ls.yes", "Yes")]]} />
+          </Field>
+          {brokerYes && (
+            <Field label={tt("ls.broker_name", "Broker name")} required>
+              <SearchSelect label="" options={accountOptions()} value={brokerAccId} onValueChange={setBrokerAccId} placeholder={tt("ls.select_broker", "Select broker…")} />
+            </Field>
+          )}
+          <Field label={tt("ls.booking_remarks", "Booking remarks / terms")}>
+            <textarea aria-label={tt("ls.booking_remarks", "Booking remarks / terms")} value={remarks} onChange={(e) => setRemarks(e.target.value)} rows={3} className={areaCls} placeholder={tt("ls.remarks_ph", "Payment terms, invoice note, delivery instruction…")} />
+          </Field>
+        </div>
+        {footer(() => setStep(2))}
+      </>
+    );
+    right = <>{goodsTable(true)}{bottomCards(false)}</>;
+  } else if (step === 2) {
+    left = (
+      <>
+        <SbkSection icon={Layers}>{tt("ls.part_warehouse_stock", "Warehouse & Stock")}</SbkSection>
+        <div className="space-y-2" data-testid="ls-part-stock">
+          <Field label={tt("ls.warehouse", "Warehouse")}>
+            <div className="flex gap-1.5">
+              <Select label={tt("ls.warehouse", "Warehouse")} value={warehouseFilter} onChange={setWarehouseFilter} options={[["", tt("ls.all_warehouses", "All warehouses")] as [string, string], ...warehouseNames.map((w) => [w, w] as [string, string])]} />
+              <button type="button" data-testid="ls-open-stock" onClick={() => setStockPanelOpen(true)}
+                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 text-xs font-semibold text-blue-800 hover:bg-blue-100">
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />{tt("sbk.open_stock", "Open Stock")}
+              </button>
+            </div>
+          </Field>
+          <Field label={tt("ls.item", "Item (from stock)")} required>
+            <SearchSelect label="" options={goodsOptions} value={draft.goodsId || ""} onValueChange={pickGoods} placeholder={tt("ls.select_item", "Select item…")} />
+          </Field>
+          {draft.goodsId && (
+            <div data-testid="ls-goods-details">
+              <SbkRows className="text-xs" rows={[
+                [tt("ls.lot", "Lot"), draft.lotNo], [tt("ls.hs_code", "HS code"), draft.hsCode], [tt("ls.brand", "Brand"), draft.brand], [tt("ls.size", "Size"), draft.size],
+                [tt("ls.origin", "Origin"), draft.origin], [tt("ls.warehouse", "Warehouse"), draft.warehouse],
+                [tt("ls.purchase_account", "Purchase account"), [draft.purchaseAccountNo, draft.purchaseAccountName].filter(Boolean).join(" · ")],
+              ] as CardRow[]} />
+            </div>
+          )}
+        </div>
+
+        <SbkSection icon={Calculator}>{tt("ls.part_qty_weight", "Quantity & Weight")}</SbkSection>
+        <div className="grid grid-cols-2 gap-2" data-testid="ls-line-form">
+          <Field label={tt("ls.qty", "Quantity")} required>
+            <SbkNumberPick lang={lang} id="ls-qty" name="qty" value={draft.qty ?? 0} label={tt("ls.qty", "Quantity")} onChange={(value: number) => setDraft((d) => withWeights({ ...d, qty: value }))}
+              invalid={Boolean(draftLot && (Number(draft.qty) || 0) > draftLot.available)} offered={draftLot && draftLot.available > 0 ? [{ value: draftLot.available, label: tt("ls.lot_balance", "Balance") }] : []} />
+          </Field>
+          <Field label={tt("ls.unit", "Unit")}><input aria-label={tt("ls.unit", "Unit")} data-testid="ls-unit" value={draft.unit ?? "kg"} readOnly={Boolean(draft.goodsId)} onChange={(e) => setDraft((d) => ({ ...d, unit: e.target.value }))} className={cn(sbkInput, "font-semibold")} /></Field>
+          <Field label={tt("ls.gross_per_unit", "Gross per unit (kg)")}><NumberInput testId="ls-gross-unit" label={tt("ls.gross_per_unit", "Gross per unit (kg)")} value={draft.grossPerUnit} onChange={(v) => setDraft((d) => withWeights({ ...d, grossPerUnit: v }))} /></Field>
+          <Field label={tt("ls.net_per_unit", "Net per unit (kg)")}><NumberInput testId="ls-net-unit" label={tt("ls.net_per_unit", "Net per unit (kg)")} value={draft.netPerUnit} onChange={(v) => setDraft((d) => withWeights({ ...d, netPerUnit: v }))} /></Field>
+          <Field label={tt("ls.total_gross", "Total gross (kg)")}><input data-testid="ls-total-gross" aria-label={tt("ls.total_gross", "Total gross (kg)")} readOnly value={fmt(Number(draft.grossKg) || 0)} className={sbkInput} /></Field>
+          <Field label={tt("ls.total_net", "Total net (kg)")}><input data-testid="ls-total-net" aria-label={tt("ls.total_net", "Total net (kg)")} readOnly value={fmt(Number(draft.netKg) || 0)} className={sbkInput} /></Field>
+        </div>
+
+        <SbkSection icon={CreditCard}>{tt("ls.part_price_tax", "Price & Tax")}</SbkSection>
+        <div className="grid grid-cols-2 gap-2" data-testid="ls-part-price">
+          <Field label={tt("ls.price_basis", "Price per")}>
+            <Select label={tt("ls.price_basis", "Price per")} value={draft.priceBasis || "unit"} onChange={(v) => setDraft((d) => ({ ...d, priceBasis: v as PriceBasis }))}
+              options={[["unit", `${tt("ls.basis_unit", "Per unit")}${draft.unit ? ` (${draft.unit})` : ""}`], ["kg", tt("ls.basis_kg", "Per KG")], ["ton", tt("ls.basis_ton", "Per Ton (1,000 kg)")], ["custom", tt("ls.basis_custom", "Per custom KG")]] as [string, string][]} />
+          </Field>
+          <Field label={tt("ls.divide_by", "Divide by (kg)")}>
+            {draft.priceBasis === "custom"
+              ? <NumberInput testId="ls-divisor" label={tt("ls.divide_by", "Divide by (kg)")} value={draft.divisor} onChange={(v) => setDraft((d) => ({ ...d, divisor: v }))} />
+              : <input readOnly aria-label={tt("ls.divide_by", "Divide by (kg)")} value={(draft.priceBasis || "unit") === "unit" ? "—" : qtyText(basisDivisor(draft.priceBasis, draft.divisor))} className={sbkInput} />}
+          </Field>
+          <Field label={tt("ls.unit_price", "Unit price")} required><NumberInput testId="ls-price" label={tt("ls.unit_price", "Unit price")} value={draft.unitPrice} onChange={(v) => setDraft((d) => ({ ...d, unitPrice: v }))} /></Field>
+          <Field label={tt("ls.freight", "Freight")}><NumberInput label={tt("ls.freight", "Freight")} value={draft.freight} onChange={(v) => setDraft((d) => ({ ...d, freight: v }))} /></Field>
+          <Field label={tt("ls.tax_q", "Tax?")}>
+            <Select label={tt("ls.tax_q", "Tax?")} value={taxOn ? "yes" : "no"} onChange={(v) => setTaxOn(v === "yes")} options={[["no", tt("ls.no", "No")], ["yes", tt("ls.yes", "Yes")]]} />
+          </Field>
+          {taxOn && <Field label={tt("ls.tax_pct", "Tax %")}><NumberInput label={tt("ls.tax_pct", "Tax %")} value={draft.taxPct} onChange={(v) => setDraft((d) => ({ ...d, taxPct: v }))} /></Field>}
+          {taxOn && (
+            <Field label={tt("ls.tax_type", "Tax type")} wide>
+              <Select label={tt("ls.tax_type", "Tax type")} value={taxes.find((x) => x.name === draft.taxName && x.pct === Number(draft.taxPct))?.id || ""} onChange={(v) => { const tx = taxes.find((x) => x.id === v); setDraft((d) => ({ ...d, taxName: tx?.name ?? v, taxPct: tx?.pct ?? d.taxPct ?? 0 })); }}
+                options={[["", tt("sbk.select", "Select")], ...taxes.map((x) => [x.id, `${x.name} (${x.pct}%)${x.country ? " · " + x.country : ""}`] as [string, string])]} />
+            </Field>
+          )}
+        </div>
+        <div data-testid="ls-line-calc" className="-mx-3 space-y-0.5 bg-emerald-50 px-3 py-2 text-[11px] text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100">
+          {(draft.priceBasis || "unit") !== "unit" && (
+            <div className="flex justify-between gap-2"><span className="font-bold">{tt("ls.divided_total", "Divided total")}</span>
+              <bdi className="tabular-nums" data-testid="ls-divided">{fmt(Number(draft.netKg) || 0)} kg ÷ {fmt(basisDivisor(draft.priceBasis, draft.divisor))} = <b>{fmt(draftBilled)}</b></bdi></div>
+          )}
+          <div className="flex justify-between gap-2"><span className="font-bold">{tt("ls.line_amount", "Amount")}</span>
+            <bdi className="tabular-nums" data-testid="ls-amount">{fmt(draftBilled)} × {fmt(Number(draft.unitPrice) || 0)} = <b className="text-[13px]">{branchCurrency} {fmt(draftAmount)}</b></bdi></div>
+        </div>
+        {/* Local sale has NO custom duty (owner spec). */}
+        <button type="button" data-testid="ls-add-item" onClick={addItem} disabled={finished} className={cn(btn, "w-full border border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100")}><Plus className="h-4 w-4" aria-hidden="true" />{tt("ls.add_item", "Add item")}</button>
+        {itemError && <p role="alert" className="flex items-center gap-1 text-xs font-semibold text-rose-700"><AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />{itemError}</p>}
+        {footer(() => setStep(3))}
+      </>
+    );
+    right = <>{goodsTable(true)}{bottomCards(false)}</>;
+  } else if (step === 3) {
+    left = (
+      <>
+        <SbkSection icon={MapPin}>{tt("sbk.process_status", "Process Status")}</SbkSection>
+        <ol data-testid="ls-steps" className="space-y-1">
+          {steps.map((st) => {
+            const active = step === st.n, done = st.n < step || (step5Open && !active), can = !active && (st.n < 5 || step5Open);
+            return (
+              <li key={st.n} aria-current={active ? "step" : undefined}>
+                <button type="button" data-testid={`ls-tab-${st.n}`} disabled={!can} onClick={() => { keepReports(); goStep(st.n); }}
+                  title={st.n === 5 && !step5Open ? tt("ls.s5_locked_hint", "Opens after the bill is transferred") : undefined}
+                  className={cn("flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-xs", active ? "bg-blue-50 font-semibold text-blue-800 dark:bg-blue-950/40 dark:text-blue-200" : "enabled:hover:bg-slate-50 dark:enabled:hover:bg-slate-800")}>
+                  <span className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10px] font-bold", done ? "bg-emerald-600 text-white" : active ? "bg-blue-700 text-white" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300")}>
+                    {done ? <Check className="h-3 w-3" aria-hidden="true" /> : st.n}
+                  </span>
+                  {st.n}. {st.label}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        <SbkSection icon={NotebookPen}>{tt("ls.booking_remarks", "Booking remarks / terms")}</SbkSection>
+        <textarea aria-label={tt("ls.booking_remarks", "Booking remarks / terms")} value={remarks} readOnly={!editable} onChange={(e) => setRemarks(e.target.value)} rows={3} className={areaCls} placeholder={tt("ls.remarks_ph", "Payment terms, invoice note, delivery instruction…")} />
+        {footer(() => { keepReports(); setStep(4); })}
+      </>
+    );
+    right = (
+      <>
+        {goodsTable(true)}
+        <SbkReportCards form={reportForm} lang={lang} labels={reportNames} saved={savedReports} facts={{ loadingReport: deliveryRows, paymentReport: paymentRows, orderReportRemarks: goodsRowsCard }}
+          setField={setReport} onSave={saveDraft} readOnly={!editable} busy={savingDraft} notice={null} onPrint={printA4} onDownloadPdf={printA4} />
+      </>
+    );
+  } else if (step === 4) {
+    left = (
+      <>
+        <SbkSection icon={FileText}>{tt("sbk.booking_details", "Booking Details")}</SbkSection>
+        <SbkRows rows={[
+          [tt("ls.booking_no", "Booking no."), billNoShown || AUTO], [tt("ls.customer_account_dr", "Customer account (Dr)"), customerAcc?.accountName], [tt("ls.sales_account_cr", "Sales account (Cr)"), salesAcc?.accountName],
+          [tt("ls.payment_condition", "Payment condition"), pcLabel], [tt("ls.col_final", "Final amount"), `${branchCurrency} ${fmt(totals.grand)}`, { strong: true }],
+          [tt("sbk.status", "Status"), step5Open ? tt("ls.posted", "Posted") : tt("sbk.pending_transfer", "Pending Transfer")],
+        ] as CardRow[]} />
+        <SbkSection icon={Search}>{tt("sbk.check_before_transfer", "Check Before Transfer")}</SbkSection>
+        <ul data-testid="ls-checklist" className="-my-1 divide-y divide-slate-100 dark:divide-slate-800">
+          {checks.map(([label, ok, key]) => (
+            <li key={key} data-testid={`ls-check-${key}`} data-ok={ok ? "1" : "0"} className="flex min-h-9 items-center gap-2 py-1 text-xs">
+              <span className={cn("grid h-4 w-4 shrink-0 place-items-center rounded", ok ? "bg-emerald-600 text-white" : "border border-slate-300 bg-white")}>{ok && <Check className="h-3 w-3" aria-hidden="true" />}</span>
+              <span className="min-w-0 flex-1 font-semibold">{label}</span>
+              <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold", ok ? "bg-emerald-50 text-emerald-700" : "bg-amber-100 text-amber-800")}>{ok ? tt("sbk.confirmed", "Confirmed") : tt("sbk.missing", "Missing")}</span>
+            </li>
+          ))}
+        </ul>
+        <SbkSection icon={BookOpen}>{tt("sbk.transfer_roznamcha", "Transfer → Business Roznamcha")}</SbkSection>
+        <div className="grid grid-cols-2 gap-2">
+          {filled(tt("sbk.roznamcha", "Roznamcha"), tt("sbk.business_roznamcha", "Business Roznamcha"), true)}
+          {filled(tt("sbk.dr_serial", "DR Serial No."), posted?.debitSerial)}
+          {filled(tt("sbk.cr_serial", "CR Serial No."), posted?.creditSerial)}
+        </div>
+        {!step5Open && <p className="text-[11px] text-slate-600 dark:text-slate-300">{tt("sbk.serials_after_transfer", "Serial numbers, date and user are filled automatically after Transfer.")}</p>}
+        <div className="grid grid-cols-3 gap-2" data-testid="ls-step4-footer">
+          <button type="button" data-testid="ls-back" onClick={() => setStep(3)} className={plainBtn}><ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />{tt("sbk.back", "Back")}</button>
+          {saveButton}
+          {step5Open ? (
+            <button type="button" data-testid="ls-next" onClick={() => setStep(5)} className={mainBtn}>{tt("sbk.next", "Next")}<ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" /></button>
+          ) : (
+            <button type="button" data-testid="ls-transfer" title={tt("ls.transfer_post_v2", "Transfer & Post (Dr customer / Cr sales)")} onClick={postTransfer} disabled={postDisabled} className={mainBtn}>
+              {posting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />}{tt("sbk.transfer", "Transfer")}
+            </button>
+          )}
+        </div>
+        {!step5Open && !posting && checks.some(([, ok]) => !ok) && <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-200">{tt("ls.post_disabled", "Posting is enabled once goods, accounts and the bill report are complete.")}</p>}
+        {messages}
+      </>
+    );
+    right = <>{goodsTable(false)}{bottomCards(true)}{ledgerPreview}</>;
+  }
+  const lotReport = <SbkLotReport goodsEntries={lotLines} lang={lang} orderId={savedOrderId || ""} posted={step5Open} />;
+  const testIds: Record<number, string> = { 1: "ls-step1-booking", 2: "ls-step2-goods", 3: "ls-step3-reports", 4: "ls-step4-bill" };
 
   return (
-    <div dir={isRtl ? "rtl" : "ltr"} className="min-h-screen bg-slate-50 dark:bg-slate-950">
+    <div dir={isRtl ? "rtl" : "ltr"} className="w-full space-y-3 pb-6">
       {invoiceRecord && <TradeDocumentCenter open onClose={() => setInvoiceRecord(null)} txnKind="sales" source="sales_order"
         record={invoiceRecord} scope={{
           countryId: invoiceRecord.country_id ?? null,
@@ -1022,422 +1345,59 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
           cityBranchId: invoiceRecord.city_branch_id ?? null,
         }} />}
 
-      {/* Title + five equal step buttons (same as Local Purchase) */}
-      <div className="px-4 pt-3" data-testid="ls-topbar">
-       <div className="space-y-2 rounded-2xl border border-blue-100 bg-gradient-to-b from-white to-blue-50/70 px-3 py-2 shadow-[0_1px_2px_rgba(16,24,40,0.05),0_6px_16px_-10px_rgba(16,24,40,0.18)] dark:border-slate-800 dark:from-slate-900 dark:to-slate-900">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span aria-hidden="true" className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400"><FileText className="h-4 w-4" /></span>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <h1 className="truncate text-base font-bold text-[#0b1f44] dark:text-white sm:text-[17px]">{tt("ls.local_sales", "Local Sales")}{draftSavedNo && <> · <bdi data-testid="ls-bill-no" className="font-mono text-blue-700">{draftSavedNo}</bdi></>}</h1>
-              {statusBadge}
-            </div>
-            <p className="truncate text-[11.5px] text-slate-500">{draftSavedNo ? <>{tt("ls.editing", "Editing")} <bdi className="font-mono font-bold text-blue-700">{draftSavedNo}</bdi></> : AUTO} · {branchName}</p>
-            {editError && <p role="alert" className="text-[11px] font-semibold text-rose-600">{editError}</p>}
-            {editLocked && <p role="status" data-testid="ls-edit-locked" className="text-[11px] font-semibold text-amber-700">{canEditPosted ? tt("ls.posted_edit_hint", "Posted bill: a changed amount is posted to the ledger as an adjustment. Goods, accounts and branch stay fixed.") : tt("sreg.edit_locked", "Transferred bookings are locked")}</p>}
+      <SbkTopBar lang={lang} orderNo={billNoShown} isLocal posted={step5Open} busy={savingDraft || posting}
+        onRegister={() => router.push("/dashboard/sales/local-sales")}
+        // a full load, so the open bill's entries never stay in the new form
+        onNew={() => { window.location.href = "/dashboard/sales/local-sales?mode=new"; }}
+        onClose={() => router.push("/dashboard/sales/local-sales")}
+        actions={[
+          { key: "save", label: editLocked ? tt("ls.save_changes", "Save changes") : tt("ls.save_draft", "Save draft"), icon: Save, disabled: savingDraft || posting || finished, onClick: () => void saveDraft() },
+          { key: "view-a4", label: tt("ls.view_bill_a4", "View Bill (A4)"), icon: Eye, onClick: () => setShowA4(true) },
+          { key: "print", label: tt("ls.print_a4", "Print / PDF (A4)"), icon: Printer, onClick: printA4 },
+          { key: "invoice-templates", label: tt("invtpl.invoice_templates", "Invoice Templates"), icon: FileCheck2, disabled: !savedOrderId || invoiceBusy, onClick: openInvoiceTemplates },
+        ]} />
+      {editError && <p role="alert" className="text-xs font-semibold text-rose-700">{editError}</p>}
+      {invoiceError && <p role="alert" className="text-xs font-semibold text-rose-700">{tt("tdoc.preview_failed", "Could not build this document. Please try again.")}</p>}
+      {editLocked && <p role="status" data-testid="ls-edit-locked" className="text-xs font-semibold text-amber-800 dark:text-amber-200">{canEditPosted ? tt("ls.posted_edit_hint", "Posted bill: a changed amount is posted to the ledger as an adjustment. Goods, accounts and branch stay fixed.") : tt("sreg.edit_locked", "Transferred bookings are locked")}</p>}
+
+      {step <= 4 ? (
+        <BookingStepFrame testId={testIds[step]} step={step} name={steps[step - 1].label} lang={lang} left={<div className="-mt-3 space-y-3">{left}</div>} lotReport={lotReport}>
+          {topCards}
+          {right}
+        </BookingStepFrame>
+      ) : (
+        <LocalSalesStep5
+          lang={lang}
+          orderId={savedOrderId}
+          billNo={billNoShown}
+          total={totals.grand}
+          currency={branchCurrency}
+          conditionLabel={`${pcLabel} · ${pbLabel}`}
+          branchName={branchName}
+          debitName={customerAcc ? `${customerAcc.accountCode} · ${customerAcc.accountName}` : ""}
+          creditName={salesAcc ? `${salesAcc.accountCode} · ${salesAcc.accountName}` : ""}
+          payHref={payHref}
+          deliveryHref="/dashboard/sales/sales-loading"
+          deliveryLabel={dtLabel}
+          lotReport={lotReport}
+          onBack={() => setStep(4)}
+        >
+          {topCards}
+          {goodsTable(false)}
+          {bottomCards(true)}
+        </LocalSalesStep5>
+      )}
+
+      {/* the A4 bill: always ready for Print, shown over the page by View Bill */}
+      <div role={showA4 ? "dialog" : undefined} aria-modal={showA4 || undefined} aria-label={tt("ls.view_bill_a4", "View Bill (A4)")}
+        className={showA4 ? "fixed inset-0 z-50 overflow-auto bg-black/50 p-4" : "hidden"} onClick={() => setShowA4(false)}>
+        <div className="mx-auto w-fit" onClick={(e) => e.stopPropagation()}>
+          <div className="mb-2 flex justify-end gap-2">
+            <button type="button" data-testid="ls-print-a4" onClick={printA4} className={plainBtn}><Printer className="h-4 w-4" aria-hidden="true" />{tt("ls.print_a4", "Print / PDF (A4)")}</button>
+            <button type="button" onClick={() => setShowA4(false)} aria-label={tt("sbk.close", "Close")} className={plainBtn}><X className="h-4 w-4" aria-hidden="true" /></button>
           </div>
-          {/* Save / Print / Invoice Templates live in the page's top bar (Back … ✕); shown here only when there is no top bar */}
-          {topBarSlot ? createPortal(headerActions, topBarSlot) : headerActions}
+          {a4Bill}
         </div>
-        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2 dark:border-slate-800">
-          <nav className="flex w-full flex-1 gap-1 sm:grid sm:grid-cols-5 sm:gap-1.5 lg:w-auto lg:min-w-[560px]" data-testid="ls-steps" aria-label={tt("ls.steps", "Steps")}>
-            {steps.map((st) => {
-              const active = step === st.n;
-              const done = st.n < step || (finished && st.n < 5);
-              return (
-                <button key={st.n} type="button" onClick={() => goStep(st.n)} data-testid={`ls-tab-${st.n}`} aria-label={`${st.n} ${st.label}`}
-                  aria-current={active ? "step" : undefined} disabled={st.n === 5 && !finished && !editLocked}
-                  title={st.n === 5 && !finished && !editLocked ? tt("ls.s5_locked_hint", "Opens after the bill is transferred") : undefined}
-                  className={`flex h-10 min-w-0 items-center justify-center gap-2 rounded-xl border px-2 text-[13px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${active ? "flex-[3] border-blue-700 bg-blue-700 text-white shadow-sm sm:flex-none" : "flex-1 border-slate-200 bg-white text-slate-700 hover:bg-slate-50 sm:flex-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"}`}>
-                  <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] ${active ? "bg-white text-blue-700" : done ? "bg-blue-700 text-white" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}>
-                    {done && !active ? <CheckCircle2 className="h-3 w-3" /> : st.n}
-                  </span>
-                  <span className={`truncate ${active ? "inline" : "hidden sm:inline"}`}>{st.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-          <div className="flex flex-wrap items-center gap-1.5 border-s border-blue-100 ps-2 dark:border-slate-700">
-            <a href="/dashboard/sales/local-sales" data-testid="ls-register" className="inline-flex h-10 min-w-[96px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-[13px] font-bold text-[#0b1f44] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-              <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />{tt("lpw.register", "Register")}
-            </a>
-            <a href="/dashboard/sales/local-sales?mode=new" data-testid="ls-new" className="inline-flex h-10 min-w-[96px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-[13px] font-bold text-[#0b1f44] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-              <Plus className="h-3.5 w-3.5" />{tt("lpw.new", "New")}
-            </a>
-          </div>
-        </div>
-       </div>
-      </div>
-
-      <div className="px-4 pb-6 pt-3">
-        {step <= 2 ? (
-          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[400px_minmax(0,1fr)]">
-            <div className="min-w-0 space-y-3" data-testid="ls-left">
-              {step === 1 && (
-                <>
-                  <BkFormPart n={1} title={tt("ls.part_accounts", "Accounts")} testId="ls-part-accounts">
-                    <Field label={tt("ls.booking_date", "Booking date") + " *"}>
-                      <ErpDatePicker mode="single" lang={lang as any} size="sm" value={{ from: bookingDate }} onApply={(v: any) => { if (v.from) setBookingDate(v.from); }} />
-                    </Field>
-                    <Field label={tt("ls.customer_account_dr", "Customer account (Dr)") + " *"}>
-                      <SearchSelect label="" options={customerOptions} value={customerAccId} onValueChange={setCustomerAccId} placeholder={tt("ls.select_account", "Select account…")} />
-                    </Field>
-                    <Field label={tt("ls.sales_account_cr", "Sales account (Cr)") + " *"}>
-                      <SearchSelect label="" options={sellerOptions} value={salesAccId} onValueChange={setSalesAccId} placeholder={tt("ls.select_account", "Select account…")} />
-                    </Field>
-                  </BkFormPart>
-
-                  <BkFormPart n={2} title={tt("ls.delivery", "Delivery")} testId="ls-part-delivery" grid>
-                    <Field label={tt("ls.delivery_type", "Delivery type") + " *"}>
-                      <Select value={deliveryType} onChange={setDeliveryType} options={[
-                        ["warehouse_transfer", tt("ls.dt_warehouse", "Warehouse transfer")],
-                        ["loading", tt("ls.dt_loading", "Loading")],
-                        ["direct", tt("ls.dt_direct", "Direct delivery")],
-                        ["pickup", tt("ls.dt_pickup", "Customer pickup")],
-                      ]} />
-                    </Field>
-                    <Field label={tt("ls.delivery_date", "Delivery date") + " *"}>
-                      <ErpDatePicker mode="single" lang={lang as any} size="sm" value={{ from: deliveryDate }} onApply={(v: any) => setDeliveryDate(v.from ?? "")} />
-                    </Field>
-                    <Field label={tt("ls.deliver_to", "Deliver to")}>
-                      <Select value={deliverTo} onChange={setDeliverTo} options={[
-                        ["customer_wh", tt("ls.dto_customer_wh", "Customer warehouse")],
-                        ["our_wh", tt("ls.dto_our_wh", "Our warehouse")],
-                        ["port_other", tt("ls.dto_port_other", "Port / other")],
-                      ]} />
-                    </Field>
-                    <Field label={tt("ls.cost_paid_by", "Delivery cost paid by")}>
-                      <Select value={costPaidBy} onChange={setCostPaidBy} options={[
-                        ["seller", tt("ls.cp_seller", "Seller (us)")],
-                        ["customer", tt("ls.cp_customer", "Customer")],
-                      ]} />
-                    </Field>
-                  </BkFormPart>
-
-                  <BkFormPart n={3} title={tt("ls.payment", "Payment")} testId="ls-part-payment">
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <Field label={tt("ls.payment_condition", "Payment condition") + " *"}>
-                        <Select value={paymentCondition} onChange={setPaymentCondition} options={[
-                          ["cash", tt("ls.pc_cash", "Cash pay")],
-                          ["credit", tt("ls.pc_credit", "Credit pay")],
-                          ["advance", tt("ls.pc_advance", "Advance pay")],
-                          ["invoice", tt("ls.pc_invoice", "Invoice pay")],
-                        ]} />
-                      </Field>
-                      <Field label={tt("ls.pay_by", "Pay by (method)") + " *"}>
-                        <Select value={payBy} onChange={setPayBy} options={[
-                          ["invoice", tt("ls.pb_invoice", "Invoice payment")],
-                          ["bank", tt("ls.pb_bank", "Bank transfer")],
-                          ["cash", tt("ls.pb_cash", "Cash")],
-                          ["cheque", tt("ls.pb_cheque", "Cheque")],
-                        ]} />
-                      </Field>
-                    </div>
-                    {payBy === "bank" && (
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <Field label={tt("ls.pay_bank_name", "Bank name")}><Input value={payBankName} onChange={(e) => setPayBankName(e.target.value)} className="h-10 rounded-xl" /></Field>
-                        <Field label={tt("ls.pay_ref", "Reference no.")}><Input value={payRef} onChange={(e) => setPayRef(e.target.value)} className="h-10 rounded-xl" /></Field>
-                      </div>
-                    )}
-                    {payBy === "cheque" && (
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <Field label={tt("ls.pay_cheque_no", "Cheque no.")}><Input value={chequeNo} onChange={(e) => setChequeNo(e.target.value)} className="h-10 rounded-xl" /></Field>
-                        <Field label={tt("ls.pay_cheque_date", "Cheque date")}><ErpDatePicker mode="single" lang={lang as any} size="sm" value={{ from: chequeDate }} onApply={(v: any) => setChequeDate(v.from ?? "")} /></Field>
-                        <Field label={tt("ls.pay_cheque_bank", "Cheque bank")}><Input value={chequeBank} onChange={(e) => setChequeBank(e.target.value)} className="h-10 rounded-xl" /></Field>
-                        <Field label={tt("ls.pay_ref", "Reference no.")}><Input value={payRef} onChange={(e) => setPayRef(e.target.value)} className="h-10 rounded-xl" /></Field>
-                      </div>
-                    )}
-                    {paymentCondition === "cash" && (
-                      <Field label={tt("ls.pay_by_date", "Pay by date") + " *"}>
-                        <ErpDatePicker mode="single" lang={lang as any} size="sm" value={{ from: cashPayDate }} onApply={(v: any) => setCashPayDate(v.from ?? "")} />
-                      </Field>
-                    )}
-                    {paymentCondition === "credit" && (
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <Field label={tt("ls.credit_days", "Credit days") + " *"}><Input type="number" value={creditDays} onChange={(e) => setCreditDays(Number(e.target.value))} className="h-10 rounded-xl" /></Field>
-                        <Field label={tt("ls.from_date", "From date") + " *"}><ErpDatePicker mode="single" lang={lang as any} size="sm" value={{ from: creditFrom }} onApply={(v: any) => setCreditFrom(v.from ?? "")} /></Field>
-                        <Field label={tt("ls.to_date", "To date (pay by)")}><Input value={creditToDate} readOnly className="h-10 rounded-xl bg-slate-50 dark:bg-slate-800" /></Field>
-                      </div>
-                    )}
-                    {paymentCondition === "advance" && (
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <Field label={tt("ls.advance_pct", "Advance %") + " *"}><Input type="number" value={advancePct} onChange={(e) => setAdvancePct(Number(e.target.value))} className="h-10 rounded-xl" /></Field>
-                        <Field label={tt("ls.advance_amount", "Advance amount")}><Input value={fmt(advanceAmount)} readOnly className="h-10 rounded-xl bg-slate-50 dark:bg-slate-800" /></Field>
-                        <Field label={tt("ls.advance_pay_date", "Advance pay-by date")}><ErpDatePicker mode="single" lang={lang as any} size="sm" value={{ from: advancePayDate }} onApply={(v: any) => setAdvancePayDate(v.from ?? "")} /></Field>
-                        <Field label={tt("ls.remaining_amount", "Remaining amount")}><Input value={fmt(remainingAmount)} readOnly className="h-10 rounded-xl bg-slate-50 dark:bg-slate-800" /></Field>
-                        <Field label={tt("ls.remaining_pay_date", "Remaining pay-by date")}><ErpDatePicker mode="single" lang={lang as any} size="sm" value={{ from: remainingPayDate }} onApply={(v: any) => setRemainingPayDate(v.from ?? "")} /></Field>
-                      </div>
-                    )}
-                    {paymentCondition === "invoice" && (
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <Field label={tt("ls.invoice_ref", "Invoice reference") + " *"}><Input value={invoiceRef} onChange={(e) => setInvoiceRef(e.target.value)} className="h-10 rounded-xl" /></Field>
-                        <Field label={tt("ls.invoice_due", "Due date")}><ErpDatePicker mode="single" lang={lang as any} size="sm" value={{ from: invoiceDue }} onApply={(v: any) => setInvoiceDue(v.from ?? "")} /></Field>
-                      </div>
-                    )}
-                    <p className="text-[11px] text-slate-500">{tt("ls.amounts_after_goods", "Amounts are calculated after goods are entered.")}</p>
-                  </BkFormPart>
-
-                  <BkFormPart n={4} title={tt("ls.part_broker_remarks", "Broker & Remarks")} testId="ls-part-broker">
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <Field label={tt("ls.broker_q", "Broker?")}>
-                        <Select value={brokerYes ? "yes" : "no"} onChange={(v) => setBrokerYes(v === "yes")} options={[["no", tt("ls.no", "No")], ["yes", tt("ls.yes", "Yes")]]} />
-                      </Field>
-                      {brokerYes && (
-                        <Field label={tt("ls.broker_name", "Broker name") + " *"}>
-                          <SearchSelect label="" options={accountOptions()} value={brokerAccId} onValueChange={setBrokerAccId} placeholder={tt("ls.select_broker", "Select broker…")} />
-                        </Field>
-                      )}
-                    </div>
-                    {brokerYes && brokerAcc && (
-                      <p className="text-[11.5px] font-semibold text-slate-700 dark:text-slate-200">
-                        {tt("ls.broker_account", "Broker account")}: {brokerAcc.accountCode} · {brokerAcc.accountName}{brokerAcc.trn ? ` · TRN ${brokerAcc.trn}` : ""}{brokerAcc.mobile ? ` · ${brokerAcc.mobile}` : ""}
-                      </p>
-                    )}
-                    <div>
-                      <div className="mb-1 flex items-center justify-between gap-2">
-                        <span className={lblCls}>{tt("ls.booking_remarks", "Booking remarks / terms")}</span>
-                        <BillReportLibraryPicker variant="light" kind="final" lang={lang} onPick={(text) => setRemarks(text)} />
-                      </div>
-                      <textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} rows={3}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950"
-                        placeholder={tt("ls.remarks_ph", "Payment terms, invoice note, delivery instruction…")} />
-                    </div>
-                  </BkFormPart>
-                </>
-              )}
-
-              {step === 2 && (
-                <>
-                  <BkFormPart n={1} title={tt("ls.part_warehouse_stock", "Warehouse & Stock")} testId="ls-part-stock">
-                    <Field label={tt("ls.warehouse", "Warehouse")}>
-                      <Select value={warehouseFilter} onChange={setWarehouseFilter} options={[["", tt("ls.all_warehouses", "All warehouses")] as [string, string], ...warehouseNames.map((w) => [w, w] as [string, string])]} />
-                    </Field>
-                    <Field label={tt("ls.item", "Item (from stock)") + " *"}>
-                      <div className="flex gap-1.5">
-                        <div className="min-w-0 flex-1">
-                          <SearchSelect label="" options={goodsOptions} value={draft.goodsId || ""} onValueChange={pickGoods} placeholder={tt("ls.select_item", "Select item…")} />
-                        </div>
-                        <Button type="button" variant="outline" data-testid="ls-open-stock" onClick={() => setStockPanelOpen(true)}
-                          className="h-10 shrink-0 gap-1 rounded-xl border-blue-200 bg-blue-50 px-2.5 text-xs font-semibold text-blue-800 hover:bg-blue-100">
-                          <Search className="h-3.5 w-3.5" />{tt("sbk.open_stock", "Open Stock")}
-                        </Button>
-                      </div>
-                    </Field>
-                    {draft.goodsId && (
-                      <div data-testid="ls-goods-details" className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
-                        <div className="flex items-center justify-between gap-2 bg-slate-50 px-3 py-1.5 text-[12px] font-bold text-[#0b1f44] dark:bg-slate-800/60 dark:text-slate-100">
-                          <span className="flex items-center gap-1.5"><Package className="h-3.5 w-3.5 text-blue-700" />{draft.name || tt("ls.goods_details", "Goods details")}</span>
-                          {draft.lotNo && <bdi className="font-mono">{draft.lotNo}</bdi>}
-                        </div>
-                        <div className="grid grid-cols-2 gap-x-3 gap-y-1 p-2.5 text-[11.5px]">
-                          <KV k={tt("ls.hs_code", "HS code")} v={draft.hsCode || "—"} />
-                          <KV k={tt("ls.brand", "Brand")} v={draft.brand || "—"} />
-                          <KV k={tt("ls.size", "Size")} v={draft.size || "—"} />
-                          <KV k={tt("ls.origin", "Origin")} v={draft.origin || "—"} />
-                          <KV k={tt("ls.warehouse", "Warehouse")} v={draft.warehouse || "—"} />
-                          <KV k={tt("ls.purchase_account", "Purchase account")} v={[draft.purchaseAccountNo, draft.purchaseAccountName].filter(Boolean).join(" · ") || "—"} />
-                        </div>
-                        {(() => {
-                          // whole lot → already sold → balance, each with its KG (per-unit KG × quantity) — same figures as before
-                          const bal = draftLot?.available ?? draft.availableQty ?? 0;
-                          const sold = draftLot?.soldQty ?? 0;
-                          const total = draftLot?.totalQty || bal + sold;
-                          const g1 = Number(draft.grossPerUnit) || 0, n1 = Number(draft.netPerUnit) || 0;
-                          const u = draft.unit || "";
-                          const kg = (q: number) => (g1 || n1 ? `${fmt(q * g1)} / ${fmt(q * n1)} kg` : "—");
-                          const cell = (testId: string, label: string, q: number, strong?: boolean) => (
-                            <div data-testid={testId} className="px-2 py-1.5 text-center">
-                              <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{label}</div>
-                              <div className={`text-[14px] font-black tabular-nums ${strong ? "text-blue-700 dark:text-blue-300" : "text-[#0b1f44] dark:text-slate-100"}`}><bdi>{fmt(q)} {u}</bdi></div>
-                              <div className="text-[10px] tabular-nums text-slate-500"><bdi>{kg(q)}</bdi></div>
-                            </div>
-                          );
-                          return (
-                            <div className="grid grid-cols-3 divide-x divide-slate-100 border-t border-slate-100 rtl:divide-x-reverse dark:divide-slate-800 dark:border-slate-800">
-                              {cell("ls-lot-total", tt("ls.lot_total", "Total in lot"), total)}
-                              {cell("ls-lot-sold", tt("ls.lot_sold", "Already sold"), sold)}
-                              {cell("ls-lot-balance", tt("ls.lot_balance", "Balance"), bal, true)}
-                            </div>
-                          );
-                        })()}
-                      </div>
-                    )}
-                  </BkFormPart>
-
-                  <BkFormPart n={2} title={tt("ls.part_qty_weight", "Quantity & Weight")} testId="ls-part-qty">
-                    <div className="grid grid-cols-2 gap-2.5" data-testid="ls-line-form">
-                      <Field label={tt("ls.qty", "Quantity")}><Input type="number" data-testid="ls-qty" value={draft.qty ?? 0} onChange={(e) => setDraft((d) => withWeights({ ...d, qty: Number(e.target.value) }))} className="h-10 rounded-xl" /></Field>
-                      <Field label={tt("ls.unit", "Unit")}>
-                        {draft.goodsId
-                          ? <div data-testid="ls-unit" className="flex h-10 items-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">{draft.unit || "—"}</div>
-                          : <Input value={draft.unit ?? "kg"} onChange={(e) => setDraft((d) => ({ ...d, unit: e.target.value }))} className="h-10 rounded-xl" />}
-                      </Field>
-                      <Field label={`${tt("ls.gross_per_unit", "Gross per unit (kg)")}${draft.unit ? ` · 1 ${draft.unit}` : ""}`}><Input type="number" data-testid="ls-gross-unit" value={draft.grossPerUnit ?? 0} onChange={(e) => setDraft((d) => withWeights({ ...d, grossPerUnit: Number(e.target.value) }))} className="h-10 rounded-xl" /></Field>
-                      <Field label={`${tt("ls.net_per_unit", "Net per unit (kg)")}${draft.unit ? ` · 1 ${draft.unit}` : ""}`}><Input type="number" data-testid="ls-net-unit" value={draft.netPerUnit ?? 0} onChange={(e) => setDraft((d) => withWeights({ ...d, netPerUnit: Number(e.target.value) }))} className="h-10 rounded-xl" /></Field>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 rounded-xl border border-blue-100 bg-blue-50/60 p-2 text-[11px] dark:border-blue-900 dark:bg-blue-950/30" data-testid="ls-line-weights">
-                      <div><div className="font-bold text-slate-500">{tt("ls.total_gross", "Total gross (kg)")}</div><div className="text-[14px] font-black tabular-nums" data-testid="ls-total-gross"><bdi>{fmt(Number(draft.grossKg) || 0)}</bdi></div></div>
-                      <div><div className="font-bold text-slate-500">{tt("ls.total_net", "Total net (kg)")}</div><div className="text-[14px] font-black tabular-nums" data-testid="ls-total-net"><bdi>{fmt(Number(draft.netKg) || 0)}</bdi></div></div>
-                    </div>
-                  </BkFormPart>
-
-                  <BkFormPart n={3} title={tt("ls.part_price_tax", "Price & Tax")} testId="ls-part-price">
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <Field label={tt("ls.price_basis", "Price per")}>
-                        <Select value={draft.priceBasis || "unit"} onChange={(v) => setDraft((d) => ({ ...d, priceBasis: v as PriceBasis }))}
-                          options={[["unit", `${tt("ls.basis_unit", "Per unit")}${draft.unit ? ` (${draft.unit})` : ""}`], ["kg", tt("ls.basis_kg", "Per KG")], ["ton", tt("ls.basis_ton", "Per Ton (1,000 kg)")], ["custom", tt("ls.basis_custom", "Per custom KG")]] as [string, string][]} />
-                      </Field>
-                      <Field label={tt("ls.divide_by", "Divide by (kg)")}>
-                        {draft.priceBasis === "custom"
-                          ? <Input type="number" data-testid="ls-divisor" value={draft.divisor ?? 0} onChange={(e) => setDraft((d) => ({ ...d, divisor: Number(e.target.value) }))} className="h-10 rounded-xl" />
-                          : <div className="flex h-10 items-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"><bdi>{(draft.priceBasis || "unit") === "unit" ? "—" : fmt(basisDivisor(draft.priceBasis, draft.divisor))}</bdi></div>}
-                      </Field>
-                      <Field label={tt("ls.unit_price", "Unit price")}><Input type="number" data-testid="ls-price" value={draft.unitPrice ?? 0} onChange={(e) => setDraft((d) => ({ ...d, unitPrice: Number(e.target.value) }))} className="h-10 rounded-xl" /></Field>
-                      <Field label={tt("ls.freight", "Freight")}><Input type="number" value={draft.freight ?? 0} onChange={(e) => setDraft((d) => ({ ...d, freight: Number(e.target.value) }))} className="h-10 rounded-xl" /></Field>
-                      <Field label={tt("ls.tax_q", "Tax?")}>
-                        <Select value={taxOn ? "yes" : "no"} onChange={(v) => setTaxOn(v === "yes")} options={[["no", tt("ls.no", "No")], ["yes", tt("ls.yes", "Yes")]]} />
-                      </Field>
-                      {taxOn && (
-                        <Field label={tt("ls.tax_type", "Tax type")}>
-                          <Select value={taxes.find((x) => x.name === draft.taxName && x.pct === Number(draft.taxPct))?.id || ""} onChange={(v) => { const tx = taxes.find((x) => x.id === v); setDraft((d) => ({ ...d, taxName: tx?.name ?? v, taxPct: tx?.pct ?? d.taxPct ?? 0 })); }}
-                            options={taxes.map((x) => [x.id, `${x.name} (${x.pct}%)${x.country ? " · " + x.country : ""}`] as [string, string])} />
-                        </Field>
-                      )}
-                      {taxOn && (
-                        <Field label={tt("ls.tax_pct", "Tax %")}><Input type="number" value={draft.taxPct ?? 0} onChange={(e) => setDraft((d) => ({ ...d, taxPct: Number(e.target.value) }))} className="h-10 rounded-xl" /></Field>
-                      )}
-                    </div>
-                    <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-2 text-[11.5px] text-[#0b1f44] dark:border-blue-900 dark:bg-blue-950/30 dark:text-slate-100" data-testid="ls-line-calc">
-                      {(draft.priceBasis || "unit") !== "unit" && (
-                        <div className="flex justify-between gap-2"><span className="font-bold">{tt("ls.divided_total", "Divided total")}</span>
-                          <bdi className="tabular-nums" data-testid="ls-divided">{fmt(Number(draft.netKg) || 0)} kg ÷ {fmt(basisDivisor(draft.priceBasis, draft.divisor))} = <b>{fmt(draftBilled)}</b></bdi></div>
-                      )}
-                      <div className="flex justify-between gap-2"><span className="font-bold">{tt("ls.line_amount", "Amount")}</span>
-                        <bdi className="tabular-nums" data-testid="ls-amount">{fmt(draftBilled)} × {fmt(Number(draft.unitPrice) || 0)} = <b className="text-[13px]">{branchCurrency} {fmt(draftAmount)}</b></bdi></div>
-                    </div>
-                  </BkFormPart>
-                  {/* Local sale has NO custom duty (owner spec). */}
-                  <Button type="button" onClick={addItem} disabled={finished} className="h-10 w-full gap-1.5 rounded-xl bg-blue-700 hover:bg-blue-800"><Plus className="h-4 w-4" />{tt("ls.add_item", "Add item")}</Button>
-                  {itemError && <p className="flex items-center gap-1 text-[11px] font-semibold text-rose-600"><AlertTriangle className="h-3.5 w-3.5" />{itemError}</p>}
-                </>
-              )}
-
-              <BkStepFooter
-                lang={lang}
-                saving={savingDraft}
-                onBack={step > 1 ? () => setStep(step - 1) : undefined}
-                onSave={finished ? undefined : saveDraft}
-                saveTestId="ls-save"
-                onNext={() => setStep(step + 1)}
-                nextTestId="ls-next"
-                className="shadow-none"
-              />
-              {postError && <p className="flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 dark:bg-rose-950/30 dark:text-rose-300"><AlertTriangle className="h-3.5 w-3.5 shrink-0" />{postError}</p>}
-              {justSaved && !posted && <p data-testid="ls-saved-msg" className="flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-3.5 w-3.5" />{tt("ls.draft_saved", "Draft saved")}: <bdi className="font-mono">{draftSavedNo || "—"}</bdi></p>}
-            </div>
-
-            <div className="min-w-0 space-y-3">
-              {topCards}
-              {goodsTable(true)}
-              {bottomCards}
-            </div>
-          </div>
-        ) : step === 3 ? (
-          <div className="space-y-3" data-testid="ls-step3-reports">
-            {topCards}
-            {goodsTable(true)}
-            {reportCards(editable)}
-            <BkStepFooter
-              lang={lang}
-              saving={savingDraft}
-              onBack={() => setStep(2)}
-              onSave={finished ? undefined : saveDraft}
-              saveTestId="ls-save"
-              onNext={() => { keepReports(); setStep(4); }}
-              nextLabel={tt("ls.next_verify", "Next: Verify")}
-              nextTestId="ls-next"
-            />
-            {justSaved && !posted && <p data-testid="ls-saved-msg" className="flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-3.5 w-3.5" />{tt("ls.draft_saved", "Draft saved")}: <bdi className="font-mono">{draftSavedNo || "—"}</bdi></p>}
-          </div>
-        ) : step === 4 ? (
-          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)]" data-testid="ls-step4-bill">
-            <aside className="space-y-3 lg:sticky lg:top-3">
-              <BkCard title={tt("ls.check", "Check")} icon={CheckCircle2}>
-                <BkRows rows={[
-                  [tt("ls.col_goods", "Goods"), items.length ? `✓ ${items.length}` : "—"],
-                  [tt("ls.accounts", "Accounts"), customerAcc && salesAcc ? "✓ Dr / Cr" : "—"],
-                  [tt("ls.bill_report", "Bill report"), billReport.trim() ? "✓" : "—"],
-                  [tt("ls.grand_total", "Total"), `${branchCurrency} ${fmt(totals.grand)}`],
-                ]} />
-              </BkCard>
-              <BkCard title={tt("ls.posting_rule_short", "Dr customer / Cr sales")} icon={FileText}>
-                <BkRows rows={[
-                  ["DR", customerAcc ? `${customerAcc.accountCode} · ${customerAcc.accountName}` : "—"],
-                  ["CR", salesAcc ? `${salesAcc.accountCode} · ${salesAcc.accountName}` : "—"],
-                ]} />
-              </BkCard>
-              <div className={`${bkCardClass} space-y-2 p-3`}>
-                <Button type="button" variant="outline" onClick={() => setShowA4((v) => !v)} className="h-10 w-full gap-1.5 rounded-xl" data-testid="ls-view-a4">
-                  <FileText className="h-4 w-4" />{tt("ls.view_bill_a4", "View Bill (A4)")}
-                </Button>
-                <Button type="button" variant="outline" onClick={openInvoiceTemplates} disabled={!savedOrderId || invoiceBusy} className="h-10 w-full gap-1.5 rounded-xl">
-                  <FileText className="h-4 w-4" />{tt("invtpl.invoice_templates", "Invoice Templates")}
-                </Button>
-              </div>
-            </aside>
-            <div className="min-w-0 space-y-3">
-              <div className={`${bkCardClass} flex items-center gap-3 px-4 py-3`}>
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-blue-700 text-white"><CheckCircle2 className="h-5 w-5" /></span>
-                <div className="min-w-0"><b className="block text-[15px] text-[#0b1f44] dark:text-white">{tt("ls.step4_title", "Step 4 – Verify & Transfer")}</b>
-                  <p className="text-[11.5px] text-slate-500">{tt("ls.step4_hint", "Check the whole bill below. If everything is correct, press Transfer & Post (Dr customer / Cr sales).")}</p></div>
-              </div>
-              {topCards}
-              {goodsTable(false)}
-              {reportCards(false)}
-              {ledgerPreview}
-              <div className={showA4 ? "overflow-x-auto rounded-2xl bg-slate-200/70 p-3 dark:bg-slate-800/60 sm:p-5" : "hidden"}>{a4Bill}</div>
-
-              <div data-testid="ls-step4-footer" className={`${bkCardClass} flex flex-wrap items-center justify-end gap-2 p-2`}>
-                <Button type="button" variant="outline" onClick={() => setStep(3)} className="h-10 min-w-[130px] flex-1 gap-1.5 rounded-xl sm:flex-none"><ChevronLeft className="h-4 w-4 rtl:rotate-180" />{tt("ls.back_to_edit", "Back to Edit")}</Button>
-                <Button type="button" variant="outline" onClick={saveDraft} disabled={savingDraft || posting || finished} className="h-10 min-w-[130px] flex-1 gap-1.5 rounded-xl sm:flex-none">{savingDraft ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{editLocked ? tt("ls.save_changes", "Save changes") : tt("ls.save_draft", "Save draft")}</Button>
-                <Button type="button" variant="outline" onClick={() => printA4()} className="h-10 min-w-[130px] flex-1 gap-1.5 rounded-xl sm:flex-none" data-testid="ls-print-a4"><Printer className="h-4 w-4" />{tt("ls.print_a4", "Print / PDF (A4)")}</Button>
-                <Button type="button" data-testid="ls-transfer" onClick={postTransfer} disabled={postDisabled} className="h-10 min-w-[200px] flex-1 gap-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 disabled:opacity-50 sm:flex-none">
-                  {posting ? <Loader2 className="h-4 w-4 animate-spin" /> : posted ? <CheckCircle2 className="h-4 w-4" /> : <Send className="h-4 w-4" />}
-                  {posted ? tt("ls.posted_done", "Posted to ledger") : tt("ls.transfer_post_v2", "Transfer & Post (Dr customer / Cr sales)")}
-                </Button>
-              </div>
-              {!posted && !posting && (!billReport.trim() || items.length === 0 || !customerAcc || !salesAcc) && (
-                <p className="text-[11px] text-amber-700">{tt("ls.post_disabled", "Posting is enabled once goods, accounts and the bill report are complete.")}</p>
-              )}
-              {postError && <p className="flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 dark:bg-rose-950/30 dark:text-rose-300"><AlertTriangle className="h-3.5 w-3.5 shrink-0" />{postError}</p>}
-              {justSaved && !posted && <p data-testid="ls-saved-msg" className="flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-3.5 w-3.5" />{tt("ls.draft_saved", "Draft saved")}: <bdi className="font-mono">{draftSavedNo || "—"}</bdi></p>}
-            </div>
-          </div>
-        ) : (
-          <>
-            <LocalSalesStep5
-              lang={lang}
-              orderId={savedOrderId}
-              billNo={billNoShown}
-              total={totals.grand}
-              currency={branchCurrency}
-              conditionLabel={`${pcLabel} · ${pbLabel}`}
-              branchName={branchName}
-              debitName={customerAcc ? `${customerAcc.accountCode} · ${customerAcc.accountName}` : ""}
-              creditName={salesAcc ? `${salesAcc.accountCode} · ${salesAcc.accountName}` : ""}
-              payHref={payHref}
-              deliveryHref="/dashboard/sales/sales-loading"
-              deliveryLabel={dtLabel}
-              onPrint={() => printA4()}
-              onViewBill={() => setShowA4((v) => !v)}
-              registerHref="/dashboard/sales/local-sales"
-            >
-              {topCards}
-              {goodsTable(false)}
-            </LocalSalesStep5>
-            <div className={showA4 ? "mt-3 overflow-x-auto rounded-2xl bg-slate-200/70 p-3 dark:bg-slate-800/60 sm:p-5" : "hidden"}>{a4Bill}</div>
-          </>
-        )}
       </div>
 
       {stockPanelOpen && typeof document !== "undefined" && createPortal(
@@ -1482,20 +1442,29 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
   );
 }
 
-// ── small presentational helpers (owner-approved design: same look as Local Purchase) ─────────────
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+// ── small presentational helpers (the fields of Sales Booking) ─────────────
+const areaCls = "w-full resize-y rounded-lg border border-slate-200 bg-white p-2.5 text-base outline-none focus:border-blue-500 read-only:bg-slate-50 sm:text-xs dark:border-slate-700 dark:bg-slate-950 dark:read-only:bg-slate-900";
+
+function Field({ label, required, wide, children }: { label: string; required?: boolean; wide?: boolean; children: React.ReactNode }) {
   return (
-    <label className="block">
-      <span className="mb-1 block text-[12px] font-semibold text-slate-600 dark:text-slate-300">{label}</span>
+    <div className={wide ? "col-span-2 min-w-0" : "min-w-0"}>
+      <span className={sbkLabel}>{label}{required && <span className="text-red-500"> *</span>}</span>
       {children}
-    </label>
+    </div>
   );
 }
 
-function Select({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: Array<[string, string]> }) {
+function DateInput({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  return <input type="date" aria-label={label} value={value || ""} onChange={(e) => onChange(e.target.value)} className={sbkInput} />;
+}
+
+function NumberInput({ value, onChange, label, testId }: { value: number | undefined; onChange: (v: number) => void; label: string; testId?: string }) {
+  return <input type="number" inputMode="decimal" min="0" step="any" dir="ltr" placeholder="0" aria-label={label} data-testid={testId} value={value || ""} onChange={(e) => onChange(Number(e.target.value))} className={sbkInput} />;
+}
+
+function Select({ value, onChange, options, label }: { value: string; onChange: (v: string) => void; options: Array<[string, string]>; label: string }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)}
-      className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-[13px] font-semibold shadow-xs outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={sbkInput}>
       {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
     </select>
   );
@@ -1505,44 +1474,8 @@ function KV({ k, v }: { k: string; v: string }) {
   return (
     <div className="flex justify-between gap-2">
       <span className="font-medium text-slate-500">{k}</span>
-      <span className="truncate text-end font-bold text-slate-800 dark:text-slate-200">{v}</span>
+      <span className="min-w-0 break-words text-end font-bold text-slate-800 dark:text-slate-200">{v}</span>
     </div>
-  );
-}
-
-/** A report card: its figures, then the report text written with the pencil (or a saved text from the library). */
-function LsReportCard({ lang, testId, kind, icon, title, rows, value, onChange, ph, editable, required }: {
-  lang: string; testId: string; kind: "loading" | "payment" | "goods" | "final"; icon: React.ComponentType<{ className?: string }>; title: string;
-  rows?: Array<[React.ReactNode, React.ReactNode]>; value: string; onChange: (v: string) => void; ph: string; editable: boolean; required?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const s = (k: string, f: string) => t(lang as any, k as any, f);
-  return (
-    <BkCard testId={testId} icon={icon}
-      title={<>{title}{required && <span className="ms-1 text-rose-600">*</span>}{value.trim() && <CheckCircle2 className="ms-1 inline h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />}</>}
-      actions={editable ? (
-        <button type="button" data-testid={`${testId}-edit`} onClick={() => setOpen((o) => !o)} aria-label={s("lpw.edit", "Edit")} title={s("lpw.edit", "Edit")}
-          className="grid h-8 w-8 place-items-center rounded-lg border border-blue-100 bg-blue-50 text-blue-700 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
-          {open ? <Check className="h-4 w-4" /> : <Pencil className="h-3.5 w-3.5" />}
-        </button>
-      ) : null}>
-      {rows?.length ? <BkRows rows={rows} /> : null}
-      <div className="rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/40">
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <span className="text-[11px] font-bold text-blue-700 dark:text-blue-300">{s("ls.report", "Report")}</span>
-          {editable && open ? <BillReportLibraryPicker variant="light" kind={kind} lang={lang} suggestion={value} onPick={(text) => onChange(text)} /> : null}
-        </div>
-        {editable && open ? (
-          <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={3} aria-label={title} data-testid={`${testId}-text`}
-            className="block w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-[12.5px] leading-relaxed outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-950"
-            placeholder={ph} />
-        ) : value.trim() ? (
-          <p data-testid={`${testId}-saved`} className="whitespace-pre-wrap text-[12.5px] leading-relaxed text-slate-700 dark:text-slate-200">{value}</p>
-        ) : (
-          <p className="text-[11.5px] italic text-slate-400">{editable ? s("lpw.report_empty_pencil", "No report yet. Press the pencil to write one.") : s("lpw.report_empty", "No report saved.")}</p>
-        )}
-      </div>
-    </BkCard>
   );
 }
 

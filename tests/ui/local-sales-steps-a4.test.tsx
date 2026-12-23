@@ -28,28 +28,32 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-it("has five steps — Reports written with the pencil in each card, Verify & Transfer with the A4 bill, Print and Transfer; Step 5 opens after transfer", async () => {
+it("walks the five steps in the Sales Booking design — one step name, reports in their cards, Transfer only when complete", async () => {
   render(<LocalSalesBookingView lang="en" />);
   await waitFor(() => expect(screen.getByTestId("ls-part-accounts")).toBeTruthy());
+  expect(screen.getByTestId("sbk-step-name").textContent).toBe("Step 1 · Booking");
+  // the goods table has no Total row; the totals stand in the card below it
+  expect(screen.getByTestId("ls-goods-table").querySelector("tfoot")).toBeNull();
+
+  // Step 2: the item list comes from stock, with an Open Stock panel button
+  fireEvent.click(screen.getByTestId("ls-next"));
+  expect(screen.getByTestId("sbk-step-name").textContent).toBe("Step 2 · Goods");
+  expect(screen.getByTestId("ls-open-stock")).toBeTruthy();
+
+  fireEvent.click(screen.getByTestId("ls-next"));
   expect((screen.getByTestId("ls-tab-5") as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.click(screen.getByRole("button", { name: /^3\s*Reports$/ }));
-  expect(screen.getByTestId("ls-report-bill")).toBeTruthy();
-  expect(screen.getByTestId("ls-report-delivery")).toBeTruthy();
-  expect(screen.getByTestId("ls-report-payment")).toBeTruthy();
-  expect(screen.getByTestId("ls-report-goods")).toBeTruthy();
-  // the bill report is written in its card with the pencil
-  fireEvent.click(screen.getByTestId("ls-report-bill-edit"));
-  fireEvent.change(screen.getByTestId("ls-report-bill-text"), { target: { value: "sold to the customer" } });
+  for (const name of ["Delivery report", "Payment report", "Goods report", "Bill report"]) expect(screen.getByLabelText(name)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Bill report"), { target: { value: "sold to the customer" } });
+  expect(screen.getByTestId("sbk-status-finalBookingReport").textContent).toMatch(/Not Saved/i);
+
   fireEvent.click(screen.getByTestId("ls-next"));
   expect(screen.getByTestId("ls-step4-bill")).toBeTruthy();
   expect(screen.getByTestId("ls-report-bill").textContent).toContain("sold to the customer");
-  expect(screen.getByTestId("ls-a4-bill")).toBeTruthy();
-  expect(screen.getByTestId("ls-print-a4")).toBeTruthy();
+  expect(screen.getByTestId("ls-check-report").getAttribute("data-ok")).toBe("1");
+  expect(screen.getByTestId("ls-check-goods").getAttribute("data-ok")).toBe("0");
+  expect(screen.getAllByRole("button", { name: /transfer/i })).toHaveLength(1);
   expect((screen.getByTestId("ls-transfer") as HTMLButtonElement).disabled).toBe(true);
-
-  // Step 2: the item list comes from stock, with an Open Stock panel button and the full goods details once picked
-  fireEvent.click(screen.getByRole("button", { name: /^2\s*Goods$/ }));
-  expect(screen.getByTestId("ls-open-stock")).toBeTruthy();
+  expect(screen.getByTestId("ls-a4-bill")).toBeTruthy();
 });
 
 it("opens an existing Local Sale in its own form for editing — accounts, goods and reports loaded, saved with PATCH", async () => {
@@ -68,11 +72,10 @@ it("opens an existing Local Sale in its own form for editing — accounts, goods
     return base(url, init);
   }));
   render(<LocalSalesBookingView lang="en" orderId="o1" />);
-  expect((await screen.findByTestId("ls-bill-no")).textContent).toBe("SO-00000002");
-  fireEvent.click(screen.getByRole("button", { name: /^4\s*Verify/ }));
+  await waitFor(() => expect(screen.getByTestId("sbk-title").textContent).toContain("SO-00000002"));
   expect(screen.getByTestId("ls-a4-bill").textContent).toContain("Walnut Kernel");
   expect(screen.getByTestId("ls-a4-bill").textContent).toContain("bill text");
-  fireEvent.click(screen.getByTestId("ls-save-top"));
+  fireEvent.click(screen.getByTestId("ls-save"));
   await waitFor(() => expect(calls.some(([u, m]) => u.includes("/sales/orders/o1") && m === "PATCH")).toBe(true));
   // after saving, the bill keeps its number (it never turns into a bare "Saved")
   expect((await screen.findByTestId("ls-saved-msg")).textContent).toContain("SO-00000002");
