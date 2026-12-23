@@ -10,7 +10,7 @@ import { requireErpSession } from "@/lib/auth/session";
 import { canViewSalesFx, redactSalesFx } from "@/lib/sales/fx-visibility";
 import { t } from "@/lib/i18n/ui";
 import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
-import { canRepairMissingLocalSalesScope } from "@/lib/sales/ledger-scope";
+import { canRepairMissingLocalSalesScope, canFillMissingCityBranch } from "@/lib/sales/ledger-scope";
 import { assertFinancialAccess } from "@/lib/permissions/middleware";
 import { authorizeApiScope, authorizeApiScopeEither } from "@/lib/api/scope-middleware";
 import { createApiSupabaseClient, requireSupabaseData, writeAuditLog } from "@/lib/api/supabase";
@@ -261,6 +261,18 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
           return Number(rows[0]?.matches) === 2;
         });
         repairsMissingLocalScope = verified === true;
+      }
+      if (!repairsMissingLocalScope && canFillMissingCityBranch(before, body) && body.cityBranchId) {
+        const fillCityBranchId = body.cityBranchId;
+        const belongs = await withLocalPg(async sql => {
+          const rows = await sql`
+            select 1 from public.city_branches cb
+            where cb.id = ${fillCityBranchId}::uuid and cb.deleted_at is null and cb.is_business_branch is distinct from false
+              and cb.country_id = ${before.country_id}::uuid and cb.country_branch_id = ${before.country_branch_id}::uuid
+          `;
+          return rows.length === 1;
+        });
+        repairsMissingLocalScope = belongs === true;
       }
       if (!repairsMissingLocalScope) {
         throw new ApiClientError(t(session.preferredLanguage, "so.bill_scope_immutable", "The issuing country and branches cannot be changed on an existing sales booking."), {
