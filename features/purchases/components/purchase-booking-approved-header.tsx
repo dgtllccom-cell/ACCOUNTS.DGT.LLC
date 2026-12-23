@@ -31,8 +31,12 @@ export function bookingStage(r: Report): Stage {
   return "draft";
 }
 
-const amountOf = (r: Report) => Number(r.totalPurchaseAmount || r.purchaseAmount || 0);
-const curOf = (r: Report) => String(r.currency || r.form_data?.form?.currencyType || "USD").toUpperCase();
+// A branch sees each booking in its FINAL (branch) currency, never in the purchase currency the goods were bought in.
+// Old rows without a saved final amount/currency fall back to the purchase amount/currency (both together, never mixed).
+const finalCurOf = (r: Report) => String(r.finalCurrency || r.form_data?.form?.secondaryCurrency?.split(" ")[0] || "").toUpperCase();
+const hasFinal = (r: Report) => Number(r.finalAmount) > 0 && Boolean(finalCurOf(r));
+const amountOf = (r: Report) => (hasFinal(r) ? Number(r.finalAmount) : Number(r.totalPurchaseAmount || r.purchaseAmount || 0));
+const curOf = (r: Report) => (hasFinal(r) ? finalCurOf(r) : String(r.currency || r.form_data?.form?.currencyType || "USD").toUpperCase());
 
 export function BookingApprovedHeader({
   rows,
