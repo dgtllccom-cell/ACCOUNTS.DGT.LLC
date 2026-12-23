@@ -57,5 +57,7 @@ it("shows the DR/CR pickers, the linked company only from the account's own link
 
   // the goods table keeps the lot-wise money columns
   const labels = within(within(screen.getByTestId("sbk-goods-table")).getByRole("table")).getAllByRole("columnheader").map((h) => h.textContent);
-  expect(labels).toEqual(expect.arrayContaining(["Unit Price", "Exchange Rate", "Final Amount"]));
+  expect(labels).toEqual(["#", "Goods Name · Brand · Size", "HS Code", "Quantity", "Gross / Net Weight", "Divide", "Price On", "Unit Price / Exchange Rate", "Total Sales Amount", "Final Amount"]);
+  // one name only: the open step stands on its own form card
+  expect(screen.getByTestId("sbk-step-name").textContent).toMatch(/^Step 1 · /);
 });

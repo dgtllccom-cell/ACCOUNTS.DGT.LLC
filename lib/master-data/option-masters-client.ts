@@ -12,7 +12,14 @@ export type OptionKind =
   | "send_receive_term"
   | "ship_type"
   | "truck_name"
-  | "print_currency";
+  | "print_currency"
+  // Sales Booking lists (lib/sales/booking-options.ts); the form shows its built-in choices while a list is empty
+  | "sales_payment_type"
+  | "sales_payment_method"
+  | "sales_payment_condition"
+  | "container_type"
+  | "container_size"
+  | "sales_unit";
 export type OptionMaster = { id?: string; kind: OptionKind; code: string; name: string; kgPerUnit: number | null; isSystem?: boolean; isActive?: boolean };
 
 /** Used only while the master is loading or unreachable, so a form is never left without choices. */
@@ -33,6 +40,12 @@ export const FALLBACK_OPTIONS: Record<OptionKind, OptionMaster[]> = {
   ship_type: ["By Road", "By Sea", "By Air", "By Road and By Sea", "Local Market"].map((c) => ({ kind: "ship_type", code: c, name: c, kgPerUnit: null })),
   truck_name: ["Trailer 40FT", "Trailer 20FT", "Container Truck", "Reefer Truck", "Local Pickup"].map((c) => ({ kind: "truck_name", code: c, name: c, kgPerUnit: null })),
   print_currency: ["USD", "AED", "PKR", "AFN", "IRR", "SAR"].map((c) => ({ kind: "print_currency", code: c, name: c, kgPerUnit: null })),
+  sales_payment_type: [],
+  sales_payment_method: [],
+  sales_payment_condition: [],
+  container_type: [],
+  container_size: [],
+  sales_unit: [],
 };
 
 const cache = new Map<OptionKind, Promise<OptionMaster[]>>();

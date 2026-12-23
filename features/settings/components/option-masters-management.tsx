@@ -21,6 +21,12 @@ const TABS: { kind: TabKey; key: string; fallback: string }[] = [
   { kind: "print_currency", key: "om.tab_print_currency", fallback: "Print Currency" },
   { kind: "quantity_name", key: "om.tab_quantity", fallback: "Quantity Names" },
   { kind: "quality_detail", key: "om.tab_quality", fallback: "Quality / Extra Details" },
+  { kind: "sales_payment_type", key: "om.tab_pay_type", fallback: "Payment Types" },
+  { kind: "sales_payment_method", key: "om.tab_pay_method", fallback: "Payment Methods" },
+  { kind: "sales_payment_condition", key: "om.tab_pay_condition", fallback: "Payment Conditions" },
+  { kind: "container_type", key: "om.tab_container_type", fallback: "Container Types" },
+  { kind: "container_size", key: "om.tab_container_size", fallback: "Container Sizes" },
+  { kind: "sales_unit", key: "om.tab_sales_unit", fallback: "Units with Weight" },
 ];
 
 export function OptionMastersManagementView({ lang }: { lang: SupportedLanguage }) {
