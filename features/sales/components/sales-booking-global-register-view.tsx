@@ -1058,7 +1058,7 @@ export function SalesBookingGlobalRegisterView({
                       <div className="font-bold">{top || "—"}</div><div className="text-[10px] text-slate-600 dark:text-slate-300">{bottom || "—"}</div>
                     </>;
                     return (
-                      <tr key={rowKey} className="text-[11px] leading-tight hover:bg-blue-50/50 dark:hover:bg-slate-800/50">
+                      <tr key={rowKey} className={cn("text-[11px] leading-tight hover:bg-blue-50/50 dark:hover:bg-slate-800/50", rowColorCls)}>
                         <td className={cn(cell, "text-center")} data-label={tr(SALES_GLOBAL_COLUMNS[0])}>{rowNum}</td>
                         <td className={cn(cell, "whitespace-nowrap font-mono")} data-label={tr(SALES_GLOBAL_COLUMNS[1])}>
                           {stacked(<span className="inline-flex items-center gap-1"><button type="button" className="text-blue-700 hover:underline dark:text-blue-400" onClick={() => openEditOrder(r.id)}>{billNo}</button>{Number(r.editCount) > 0 && <span data-testid="sbr-edit-count" title={t(lang, "sbr.edited_times", "Edited (times)")} className="rounded bg-violet-100 px-1 text-[9px] font-black text-violet-800 dark:bg-violet-950 dark:text-violet-200">✎ +{r.editCount}</span>}</span>, formatDashDate(r.salesDate || r.bookingDate || r.createdAt))}

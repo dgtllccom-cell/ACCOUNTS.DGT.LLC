@@ -1038,7 +1038,7 @@ export function PurchaseBookingGlobalRegisterView({
                   const branchSerialNo = (r as any).branch_transaction_serial_number || form.branchSerialNo || (r as any).branchSerial || `${String(mainBranch).replace(/[^A-Za-z0-9]/g, "").slice(0, 3).toUpperCase()}-${String(i + 1).padStart(6, "0")}`;
 
                   return (
-                    <tr key={rowKey} className="leading-tight transition-colors hover:bg-blue-50/40 dark:hover:bg-slate-800/50">
+                    <tr key={rowKey} data-transfer-state={transferState} className={cn("leading-tight transition-colors hover:bg-blue-50/40 dark:hover:bg-slate-800/50", !isTransferred && "text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/30 shadow-[inset_4px_0_0_0_#e11d48]")}>
                       {/* 1. # */}
                       <td className="py-2 px-2 text-center text-slate-500 font-mono text-[11px] border-r border-slate-100 dark:border-slate-800">
                         {i + 1}
