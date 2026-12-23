@@ -1053,6 +1053,51 @@ export function LedgerReportView({
         <ReportHeader
           title={pageTitle}
           scope={effectiveScope}
+          actions={effectiveScope === "branch" ? undefined : (
+        <div id="ledger-actions-menu" className="relative">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 rounded-lg gap-1.5 font-semibold text-slate-800 dark:text-slate-100 border-slate-300 dark:border-slate-700 bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-900 shadow-xs"
+            onClick={() => setMenuOpen((v) => !v)}
+          >
+            <MoreVertical className="h-4 w-4" />
+            {th("Export / Actions")}
+            <ChevronDown className="h-3.5 w-3.5" />
+          </Button>
+          {menuOpen ? (
+            <div className="absolute right-0 top-full z-20 mt-2 w-56 overflow-hidden rounded-xl border bg-background shadow-xl bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+              <MenuAction icon={<Printer className="h-4 w-4" />} label={t(effectiveLang, "ledger.print")} onClick={() => openPrint(true)} />
+              <MenuAction icon={<PdfActionIcon className="h-4 w-4" />} label={t(lang, "ledger.lgrv_pdf_export", "PDF Export")} onClick={() => openPrint(false)} />
+              <MenuAction icon={<DownloadActionIcon className="h-4 w-4" />} label={t(effectiveLang, "ledger.export_csv")} onClick={exportReportCsv} />
+              <MenuAction
+                icon={<Search className="h-4 w-4" />}
+                label={t(lang, "ledger.view_ledger", "View Ledger")}
+                onClick={() => {
+                  setMenuOpen(false);
+                  if (selectedLedger && (selectedLedger.accountCode || selectedLedger.ledgerCode)) {
+                    router.push(`/dashboard/ledger/new?account=${encodeURIComponent(selectedLedger.accountCode || selectedLedger.ledgerCode)}`);
+                  } else if (selectedLedger?.ledgerId) {
+                    void loadSelectedStatement(selectedLedger.ledgerId);
+                  }
+                }}
+              />
+              <MenuAction
+                icon={<RefreshCcw className="h-4 w-4" />}
+                label={t(lang, "ledger.lgrv_account_activity", "Account Activity")}
+                onClick={() => {
+                  setMenuOpen(false);
+                  if (selectedLedger && (selectedLedger.accountCode || selectedLedger.ledgerCode)) {
+                    router.push(`/dashboard/ledger/new?account=${encodeURIComponent(selectedLedger.accountCode || selectedLedger.ledgerCode)}`);
+                  } else if (selectedLedger?.ledgerId) {
+                    void loadSelectedStatement(selectedLedger.ledgerId);
+                  }
+                }}
+              />
+            </div>
+          ) : null}
+        </div>
+          )}
         />
         {/* Account Details moved to Header area */}
         {selectedLedger ? (
@@ -1444,49 +1489,6 @@ export function LedgerReportView({
             >
               {t(lang, "common.reset", "Reset")}
             </Button>
-            <div id="ledger-actions-menu" className="relative">
-              <Button
-                type="button"
-                variant="outline"
-                className="h-11 rounded-lg gap-1.5 font-semibold text-slate-800 dark:text-slate-100 border-slate-300 dark:border-slate-700 bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-900 shadow-xs"
-                onClick={() => setMenuOpen((v) => !v)}
-              >
-                <MoreVertical className="h-4 w-4" />
-                {th("Export / Actions")}
-                <ChevronDown className="h-3.5 w-3.5" />
-              </Button>
-              {menuOpen ? (
-                <div className="absolute right-0 top-full z-20 mt-2 w-56 overflow-hidden rounded-xl border bg-background shadow-xl bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">
-                  <MenuAction icon={<Printer className="h-4 w-4" />} label={t(effectiveLang, "ledger.print")} onClick={() => openPrint(true)} />
-                  <MenuAction icon={<PdfActionIcon className="h-4 w-4" />} label={t(lang, "ledger.lgrv_pdf_export", "PDF Export")} onClick={() => openPrint(false)} />
-                  <MenuAction icon={<DownloadActionIcon className="h-4 w-4" />} label={t(effectiveLang, "ledger.export_csv")} onClick={exportReportCsv} />
-                  <MenuAction
-                    icon={<Search className="h-4 w-4" />}
-                    label={t(lang, "ledger.view_ledger", "View Ledger")}
-                    onClick={() => {
-                      setMenuOpen(false);
-                      if (selectedLedger && (selectedLedger.accountCode || selectedLedger.ledgerCode)) {
-                        router.push(`/dashboard/ledger/new?account=${encodeURIComponent(selectedLedger.accountCode || selectedLedger.ledgerCode)}`);
-                      } else if (selectedLedger?.ledgerId) {
-                        void loadSelectedStatement(selectedLedger.ledgerId);
-                      }
-                    }}
-                  />
-                  <MenuAction
-                    icon={<RefreshCcw className="h-4 w-4" />}
-                    label={t(lang, "ledger.lgrv_account_activity", "Account Activity")}
-                    onClick={() => {
-                      setMenuOpen(false);
-                      if (selectedLedger && (selectedLedger.accountCode || selectedLedger.ledgerCode)) {
-                        router.push(`/dashboard/ledger/new?account=${encodeURIComponent(selectedLedger.accountCode || selectedLedger.ledgerCode)}`);
-                      } else if (selectedLedger?.ledgerId) {
-                        void loadSelectedStatement(selectedLedger.ledgerId);
-                      }
-                    }}
-                  />
-                </div>
-              ) : null}
-            </div>
           </div>
         </div>
       )}
@@ -1612,8 +1614,8 @@ export function LedgerReportView({
                   <thead>
                     <tr className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500">
                       <th className="text-start font-bold pb-1.5">{isSuper ? t(effectiveLang, "lgr.country", "Country") : t(effectiveLang, "lgr.branch", "Branch")}</th>
-                      <th className="text-end font-bold pb-1.5">{t(effectiveLang, "lgr.debit", "Debit")}</th>
                       <th className="text-end font-bold pb-1.5">{t(effectiveLang, "lgr.credit", "Credit")}</th>
+                      <th className="text-end font-bold pb-1.5">{t(effectiveLang, "lgr.debit", "Debit")}</th>
                       <th className="text-end font-bold pb-1.5">{t(effectiveLang, "lgr.balance", "Balance")}</th>
                     </tr>
                   </thead>
@@ -1625,16 +1627,16 @@ export function LedgerReportView({
                           <SavedText value={r.name} lang={effectiveLang} kind="name" />
                           {r.code ? <span className="block text-[10px] font-mono text-slate-400">{r.code}</span> : null}
                         </td>
-                        <td className="py-1.5 text-end font-semibold text-rose-500">{fmtNumber(r.debit)}</td>
                         <td className="py-1.5 text-end font-semibold text-emerald-600 dark:text-emerald-400">{fmtNumber(r.credit)}</td>
+                        <td className="py-1.5 text-end font-semibold text-rose-500">{fmtNumber(r.debit)}</td>
                         <td className="py-1.5 text-end font-black text-slate-900 dark:text-slate-100">{fmtNumber(r.balance)}</td>
                       </tr>
                     ))}
                     {rowsC.length > 1 && (
                       <tr className="border-t-2 border-slate-200 dark:border-slate-700 font-black">
                         <td className="py-1.5 pe-2 text-slate-900 dark:text-slate-100">{isSuper ? t(effectiveLang, "lgen.all_countries", "All countries") : t(effectiveLang, "lgen.all_branches", "All branches")}</td>
-                        <td className="py-1.5 text-end text-rose-500">{fmtNumber(tot.debit)}</td>
                         <td className="py-1.5 text-end text-emerald-600 dark:text-emerald-400">{fmtNumber(tot.credit)}</td>
+                        <td className="py-1.5 text-end text-rose-500">{fmtNumber(tot.debit)}</td>
                         <td className="py-1.5 text-end text-slate-900 dark:text-slate-100">{fmtNumber(tot.balance)}</td>
                       </tr>
                     )}
@@ -1725,22 +1727,22 @@ export function LedgerReportView({
                 )
               },
               {
-                key: "debit",
-                header: t(effectiveLang, "lgr.debit", "Debit"),
-                align: "right",
-                render: (r) => (
-                  <span className={cn("font-medium whitespace-nowrap", r.debit > 0 ? "text-rose-500" : "")}>
-                    {fmtNumber(r.debit)}
-                  </span>
-                )
-              },
-              {
                 key: "credit",
                 header: t(effectiveLang, "lgr.credit", "Credit"),
                 align: "right",
                 render: (r) => (
                   <span className={cn("font-medium whitespace-nowrap", r.credit > 0 ? "text-emerald-600 dark:text-emerald-400" : "")}>
                     {fmtNumber(r.credit)}
+                  </span>
+                )
+              },
+              {
+                key: "debit",
+                header: t(effectiveLang, "lgr.debit", "Debit"),
+                align: "right",
+                render: (r) => (
+                  <span className={cn("font-medium whitespace-nowrap", r.debit > 0 ? "text-rose-500" : "")}>
+                    {fmtNumber(r.debit)}
                   </span>
                 )
               },
@@ -1756,22 +1758,22 @@ export function LedgerReportView({
               },
               ...(canViewConversionColumns ? ([
                 {
-                  key: "usdDebit",
-                  header: t(effectiveLang, "lgr.debit_usd", "Debit (USD)"),
-                  align: "right",
-                  render: (r: GeneralReportRow) => (
-                    <span className={cn("font-medium whitespace-nowrap", r.usdDebit && r.usdDebit > 0 ? "text-rose-500" : "")}>
-                      {fmtNumber(r.usdDebit ?? 0)}
-                    </span>
-                  )
-                },
-                {
                   key: "usdCredit",
                   header: t(effectiveLang, "lgr.credit_usd", "Credit (USD)"),
                   align: "right",
                   render: (r: GeneralReportRow) => (
                     <span className={cn("font-medium whitespace-nowrap", r.usdCredit && r.usdCredit > 0 ? "text-emerald-600 dark:text-emerald-400" : "")}>
                       {fmtNumber(r.usdCredit ?? 0)}
+                    </span>
+                  )
+                },
+                {
+                  key: "usdDebit",
+                  header: t(effectiveLang, "lgr.debit_usd", "Debit (USD)"),
+                  align: "right",
+                  render: (r: GeneralReportRow) => (
+                    <span className={cn("font-medium whitespace-nowrap", r.usdDebit && r.usdDebit > 0 ? "text-rose-500" : "")}>
+                      {fmtNumber(r.usdDebit ?? 0)}
                     </span>
                   )
                 },
@@ -1838,18 +1840,26 @@ export function LedgerReportView({
             return (
               <>
                 <HoverCellsArea className="w-full overflow-x-auto border-t border-slate-200 bg-white dark:border-slate-700 dark:bg-transparent" data-testid="ledger-report-table-area">
-                  <table className="w-full min-w-[1100px] text-start text-xs">
+                  <table className="w-full min-w-[1360px] text-start text-xs">
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-50/80 dark:border-slate-700 dark:bg-slate-900/60">
                         <Th className="text-center">SR#</Th>
-                        <Th>{t(effectiveLang, "lgr.start_date", "Starting Date")}<small className="block text-[10px] font-semibold normal-case text-slate-400">{t(effectiveLang, "lgr.last_date", "Last Date")}</small></Th>
-                        <Th>{t(effectiveLang, "lgr.country", "Country")}<small className="block text-[10px] font-semibold normal-case text-slate-400">{t(effectiveLang, "lgr.branch", "Branch")}</small></Th>
-                        <Th>{t(effectiveLang, "lgr.account_no", "Account No")}<small className="block text-[10px] font-semibold normal-case text-slate-400">{t(effectiveLang, "lgr.account_name", "Account Name")}</small></Th>
-                        <Th>{t(effectiveLang, "lgen.col_category", "Category")}<small className="block text-[10px] font-semibold normal-case text-slate-400">{t(effectiveLang, "lgen.col_account_type", "Account type")}</small></Th>
-                        <Th>{t(effectiveLang, "lgen.col_location", "Location")}<small className="block text-[10px] font-semibold normal-case text-slate-400">{t(effectiveLang, "lgr.entries", "Entries")}</small></Th>
-                        <Th className="text-end">{t(effectiveLang, "lgr.debit", "Debit")}<small className="block text-[10px] font-semibold normal-case text-slate-400">{t(effectiveLang, "lgr.credit", "Credit")}</small></Th>
-                        <Th className="text-end">{t(effectiveLang, "lgr.balance", "Balance")}<small className="block text-[10px] font-semibold normal-case text-slate-400">{t(effectiveLang, "lgr.orig_currency", "Original Currency")}</small></Th>
-                        {canViewConversionColumns && <Th className="text-end">{t(effectiveLang, "lgr.debit_usd", "Debit (USD)")}<small className="block text-[10px] font-semibold normal-case text-slate-400">{t(effectiveLang, "lgr.credit_usd", "Credit (USD)")}</small></Th>}
+                        <Th>{t(effectiveLang, "lgr.start_date", "Starting Date")}</Th>
+                        <Th>{t(effectiveLang, "lgr.last_date", "Last Date")}</Th>
+                        <Th>{t(effectiveLang, "lgr.country", "Country")}</Th>
+                        <Th>{t(effectiveLang, "lgr.branch", "Branch")}</Th>
+                        <Th>{t(effectiveLang, "lgr.account_no", "Account No")}</Th>
+                        <Th>{t(effectiveLang, "lgr.account_name", "Account Name")}</Th>
+                        <Th>{t(effectiveLang, "lgen.col_category", "Category")}</Th>
+                        <Th>{t(effectiveLang, "lgen.col_account_type", "Account type")}</Th>
+                        <Th>{t(effectiveLang, "lgen.col_location", "Location")}</Th>
+                        <Th className="text-end">{t(effectiveLang, "lgr.entries", "Entries")}</Th>
+                        <Th className="text-center">{t(effectiveLang, "lgr.orig_currency", "Original Currency")}</Th>
+                        <Th className="text-end">{t(effectiveLang, "lgr.credit", "Credit")}</Th>
+                        <Th className="text-end">{t(effectiveLang, "lgr.debit", "Debit")}</Th>
+                        <Th className="text-end">{t(effectiveLang, "lgr.balance", "Balance")}</Th>
+                        {canViewConversionColumns && <Th className="text-end">{t(effectiveLang, "lgr.credit_usd", "Credit (USD)")}</Th>}
+                        {canViewConversionColumns && <Th className="text-end">{t(effectiveLang, "lgr.debit_usd", "Debit (USD)")}</Th>}
                         {canViewConversionColumns && <Th className="text-end">{t(effectiveLang, "lgr.balance_usd", "Balance (USD)")}</Th>}
                         <Th className="text-center">{t(effectiveLang, "lgr.action", "Action")}</Th>
                       </tr>
@@ -1868,14 +1878,22 @@ export function LedgerReportView({
                             title={t(lang, "ledger.click_to_view_statement", "Click to view ledger statement")}
                           >
                             <Td className="text-center font-mono text-slate-500">{(page - 1) * pageSize + idx + 1}</Td>
-                            <Td><b className="block font-mono text-slate-800 dark:text-slate-100">{formatDateString(fromDate)}</b><span className="block font-mono text-[11px] text-slate-500">{formatDateString(toDate)}</span></Td>
-                            <Td><b className="block text-slate-800 dark:text-slate-100">{r.countryName || "—"}</b><span className="block text-[11px] text-slate-500">{buildBranchLabel(row)}</span></Td>
-                            <Td><span className="block">{cell("accountCode")}</span><span className="block font-semibold text-slate-800 dark:text-slate-100">{cell("accountName")}</span></Td>
-                            <Td><span className="block font-semibold">{cell("category")}</span><span className="block text-[11px] text-slate-500">{cell("accountType")}</span></Td>
-                            <Td><span className="block">{loc ? <bdi dir="auto">{loc}</bdi> : <span className="text-slate-300 dark:text-slate-600">—</span>}</span><span className="block text-[11px] text-slate-500">{row.entries}</span></Td>
-                            <Td className="text-end"><span className="block">{cell("debit")}</span><span className="block">{cell("credit")}</span></Td>
-                            <Td className="text-end"><span className="block">{cell("balance")}</span><span className="block">{cell("ledgerCurrency")}</span></Td>
-                            {canViewConversionColumns && <Td className="text-end"><span className="block">{cell("usdDebit")}</span><span className="block">{cell("usdCredit")}</span></Td>}
+                            <Td className="font-mono">{formatDateString(fromDate)}</Td>
+                            <Td className="font-mono">{formatDateString(toDate)}</Td>
+                            <Td wrap>{r.countryName || "—"}</Td>
+                            <Td wrap>{buildBranchLabel(row)}</Td>
+                            <Td>{cell("accountCode")}</Td>
+                            <Td wrap className="font-semibold text-slate-800 dark:text-slate-100">{cell("accountName")}</Td>
+                            <Td wrap>{cell("category")}</Td>
+                            <Td wrap>{cell("accountType")}</Td>
+                            <Td wrap>{loc ? <bdi dir="auto">{loc}</bdi> : <span className="text-slate-300 dark:text-slate-600">—</span>}</Td>
+                            <Td className="text-end">{row.entries}</Td>
+                            <Td className="text-center">{cell("ledgerCurrency")}</Td>
+                            <Td className="text-end">{cell("credit")}</Td>
+                            <Td className="text-end">{cell("debit")}</Td>
+                            <Td className="text-end">{cell("balance")}</Td>
+                            {canViewConversionColumns && <Td className="text-end">{cell("usdCredit")}</Td>}
+                            {canViewConversionColumns && <Td className="text-end">{cell("usdDebit")}</Td>}
                             {canViewConversionColumns && <Td className="text-end">{cell("usdBalance")}</Td>}
                             <Td className="text-center">{cell("action")}</Td>
                           </tr>
@@ -1883,7 +1901,7 @@ export function LedgerReportView({
                       })}
                       {tableRows.length === 0 && !loading && (
                         <tr>
-                          <td className="bg-slate-50/50 py-12 text-center text-slate-500 dark:bg-slate-900/30" colSpan={canViewConversionColumns ? 11 : 9}>
+                          <td className="bg-slate-50/50 py-12 text-center text-slate-500 dark:bg-slate-900/30" colSpan={canViewConversionColumns ? 19 : 16}>
                             <div className="flex flex-col items-center justify-center gap-1.5 py-4">
                               <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">
                                 {t(lang, "ledger.lgrv_no_entries_range", "No ledger entries found for the selected date range.")}
@@ -2128,19 +2146,19 @@ function ReportHeader({
         ? t(lang, "lgen.subtitle_country", "View and analyze ledger entries across users and branches in your country")
         : t(lang, "lgen.subtitle_branch", "View ledger entries and account activity for your branch, country or statement period.");
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-xs lg:flex-row lg:items-center lg:justify-between">
+    <div className="flex flex-col gap-3 px-1 lg:flex-1 lg:flex-row lg:items-end lg:justify-between">
       <div>
-        <nav className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1" aria-label={translateHeader(lang, "Breadcrumb")}>
+        <nav className="flex items-center gap-1.5 text-[12px] font-medium text-slate-500 dark:text-slate-400 mb-1" aria-label={translateHeader(lang, "Breadcrumb")}>
           <Link href="/dashboard" className="hover:text-blue-600 dark:hover:text-blue-400 hover:underline">
             {th("Dashboard")}
           </Link>
           <ChevronRight className="h-2.5 w-2.5 text-slate-300 dark:text-slate-700" aria-hidden />
           <span>{th("Ledgers")}</span>
           <ChevronRight className="h-2.5 w-2.5 text-slate-300 dark:text-slate-700" aria-hidden />
-          <span className="text-slate-700 dark:text-slate-300">{roleTitle}</span>
+          <span className="font-semibold text-slate-900 dark:text-slate-100">{roleTitle}</span>
         </nav>
-        <h1 className="text-sm font-black tracking-tight text-foreground">{roleTitle}</h1>
-        <p className="mt-0.5 text-[11px] text-muted-foreground max-w-xl">{subtitle}</p>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">{roleTitle}</h1>
+        <p className="mt-1 text-[13px] text-muted-foreground max-w-2xl">{subtitle}</p>
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
@@ -2191,15 +2209,15 @@ function Th({ children, className }: { children: React.ReactNode; className?: st
   const lang = useHeaderLanguage();
   const content = typeof children === "string" ? translateHeader(lang, children) : children;
   return (
-    <th className={cn("whitespace-nowrap px-4 py-3 text-[11px] font-bold uppercase tracking-widest text-slate-500", className)}>
+    <th className={cn("px-3 py-3 text-start text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300", className)}>
       {content}
     </th>
   );
 }
 
-function Td({ children, className, onClick }: { children: React.ReactNode; className?: string; onClick?: (e: React.MouseEvent) => void }) {
+function Td({ children, className, onClick, wrap }: { children: React.ReactNode; className?: string; onClick?: (e: React.MouseEvent) => void; wrap?: boolean }) {
   return (
-    <td onClick={onClick} className={cn("whitespace-nowrap px-4 py-3 align-middle text-[11px] font-medium text-slate-700", className)}>
+    <td onClick={onClick} className={cn(wrap ? "min-w-[7rem] max-w-[16rem] whitespace-normal break-words" : "whitespace-nowrap", "px-3 py-3 align-middle text-[12px] font-medium text-slate-700 dark:text-slate-200", className)}>
       {children}
     </td>
   );
