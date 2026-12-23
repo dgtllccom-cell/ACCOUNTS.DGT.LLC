@@ -439,7 +439,7 @@ export function SalesBookingStep2({
     <SbkFrame testId="sbk-step-2" left={left} header={stepHeader}>
       <SbkRightSide form={form} goodsEntries={goodsEntries} lang={lang} onEdit={handleEditEntry} onDelete={onDelete}>
         <SbkCard testId="sbk-goods-report" title={s("sbk.goods_report")} icon={FileText} tone="amber">
-          <SbkReportBox lang={lang} value={form.orderReportRemarks} rows={4} placeholder={s("sbk.goods_report_long_ph")}
+          <SbkReportBox lang={lang} kind="goods" value={form.orderReportRemarks} rows={4} placeholder={s("sbk.goods_report_long_ph")}
             onChange={(value) => setForm((p) => ({ ...p, orderReportRemarks: value }))}
             onSave={onSaveDraft} busy={busy} saveLabel={s("sbk.save_report")} />
         </SbkCard>
