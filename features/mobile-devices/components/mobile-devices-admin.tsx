@@ -1,13 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Smartphone, RefreshCw, Check, X, Ban, KeyRound, Copy, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { ReviewPassesPanel } from "./review-passes-panel";
+import { TopBarTools, TopBarSelect } from "@/components/layout/top-bar-tools";
+import { KpiCards3 } from "@/components/ui/kpi-cards3";
+import { ListBar } from "@/components/ui/list-bar";
+import { GmailPagination } from "@/components/ui/gmail-pagination";
+import { useGmailPage } from "@/components/ui/use-gmail-page";
 
 type Device = {
   id: string; app: "b" | "bs"; platform: string | null; device_model: string | null; requested_name: string; requested_phone: string | null;
@@ -43,7 +47,7 @@ export function MobileDevicesAdmin() {
     setLoading(true);
     setError("");
     try {
-      const r = await fetch(`/api/erp/mobile-devices?status=${filter}`, { cache: "no-store" });
+      const r = await fetch(`/api/erp/mobile-devices?status=all`, { cache: "no-store" });
       const j = await r.json();
       if (!r.ok || !j?.ok) throw new Error(j?.error?.message || "");
       setRows(j.data.devices);
@@ -53,9 +57,16 @@ export function MobileDevicesAdmin() {
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter]);
+  }, []);
 
   useEffect(() => { void load(); }, [load]);
+
+  const shown = useMemo(() => (filter === "all" ? rows : rows.filter((d) => d.status === filter)), [rows, filter]);
+  const gp = useGmailPage(shown);
+  const count = (st: string) => rows.filter((d) => d.status === st).length;
+  const liveCutoff = Date.now() - 5 * 60 * 1000;
+  const live = rows.filter((d) => d.last_seen_at && new Date(d.last_seen_at).getTime() >= liveCutoff);
+  const isIos = (d: Device) => /ios|iphone|ipad/i.test(`${d.platform} ${d.device_model}`);
 
   const act = async (d: Device, action: "approve" | "reject" | "revoke") => {
     setBusyId(d.id);
@@ -82,69 +93,92 @@ export function MobileDevicesAdmin() {
 
   return (
     <div className="space-y-4" dir={s.dir}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-xl font-black"><Smartphone className="h-5 w-5 text-primary" />{s.t("adm_title", "Mobile Devices")}</h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">{s.t("adm_subtitle", "Approve, block and track the phones that may open DGT.llc B and DGT.llc BS.")}</p>
-        </div>
-        <Button size="sm" variant="outline" onClick={() => void load()} className="gap-1.5"><RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />{s.t("refresh", "Refresh")}</Button>
-      </div>
+      {/* One thin top bar: Back · title · status · note · Refresh · ⋮ · ✕ (owner-approved demo design) */}
+      <TopBarTools title={<span className="inline-flex items-center gap-1.5"><Smartphone className="h-4 w-4 text-primary" />{s.t("adm_title", "Mobile Devices")}</span>}>
+        <TopBarSelect
+          testId="mdev-filter"
+          label={s.t("f_all", "All")}
+          value={filter}
+          onChange={(v) => setFilter(v as (typeof FILTERS)[number])}
+          options={FILTERS.map((f) => ({ value: f, label: `${f === "all" ? s.t("f_all", "All") : s.t(`st_${f}`, f)} (${f === "all" ? rows.length : count(f)})` }))}
+        />
+        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={s.t("note_ph", "Reason / note (optional)")}
+          className="h-7 w-56 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-[11.5px] outline-none focus:border-blue-400 focus:bg-white dark:border-slate-700 dark:bg-slate-800" />
+        <Button size="sm" variant="outline" onClick={() => void load()} className="h-7 gap-1.5 rounded-lg px-2.5 text-[11px] font-bold"><RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />{s.t("refresh", "Refresh")}</Button>
+      </TopBarTools>
 
-      <div className="flex flex-wrap gap-1.5">
-        {FILTERS.map((f) => (
-          <button key={f} onClick={() => setFilter(f)} className={cn("rounded-full border px-3 py-1 text-xs font-semibold", filter === f ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-muted-foreground")}>
-            {f === "all" ? s.t("f_all", "All") : s.t(`st_${f}`, f)}
-          </button>
-        ))}
-      </div>
+      <KpiCards3 cards={[
+        { title: s.t("live_now", "Live now"), sub: s.t("live_sub", "Phones seen in the last 5 minutes"), value: live.length, rows: [["Android", live.filter((d) => !isIos(d)).length], ["iPhone", live.filter(isIos).length]] },
+        { title: s.t("st_active", "Active"), sub: s.t("devices_by_status", "Devices by status"), value: count("active"), rows: [[s.t("st_pending", "Pending"), count("pending")], [s.t("st_approved", "Approved"), count("approved")], [s.t("st_rejected", "Declined"), count("rejected")], [s.t("st_revoked", "Blocked"), count("revoked")]] },
+        { title: s.t("by_app", "By app"), sub: s.t("all_devices", "All registered phones"), value: rows.length, rows: [["DGT.llc B", rows.filter((d) => d.app === "b").length], ["DGT.llc BS", rows.filter((d) => d.app === "bs").length]] }
+      ]} />
 
-      <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={s.t("note_ph", "Reason / note (optional)")} className="max-w-md text-xs" />
       {error && <p role="alert" className="text-xs font-semibold text-destructive">{error}</p>}
 
-      <ul className="space-y-2">
-        {rows.length === 0 && !loading && <li className="rounded-xl border border-dashed p-8 text-center text-xs text-muted-foreground">{s.t("empty", "No devices in this list.")}</li>}
-        {rows.map((d) => (
-          <li key={d.id} className="space-y-2 rounded-xl border bg-card p-3 shadow-sm">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="text-sm font-bold">{d.requested_name}</div>
-                <div className="text-xs text-muted-foreground" dir="ltr">{d.requested_identifier}{d.requested_phone ? ` · ${d.requested_phone}` : ""}</div>
-              </div>
-              <span className={cn("rounded-md border px-2 py-0.5 text-[11px] font-bold", STATUS_CLASS[d.status])}>{s.t(`st_${d.status}`, d.status)}</span>
-            </div>
-            <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] sm:grid-cols-4">
-              <div><dt className="font-bold uppercase text-muted-foreground">{s.t("col_app", "App")}</dt><dd>{d.app === "b" ? "DGT.llc B" : "DGT.llc BS"}</dd></div>
-              <div><dt className="font-bold uppercase text-muted-foreground">{s.t("col_device", "Device")}</dt><dd dir="ltr">{[d.platform, d.device_model].filter(Boolean).join(" · ") || "—"}</dd></div>
-              <div><dt className="font-bold uppercase text-muted-foreground">{s.t("col_requested", "Requested")}</dt><dd dir="ltr">{when(d.requested_at)}</dd></div>
-              <div><dt className="font-bold uppercase text-muted-foreground">{s.t("last_seen", "Last seen")}</dt><dd dir="ltr">{d.last_seen_at ? when(d.last_seen_at) : s.t("never", "never")}</dd></div>
-            </dl>
-            {d.request_note && <p className="text-[11px] italic text-muted-foreground">{d.request_note}</p>}
-            {d.bound_user_id && <p className="text-[11px] text-emerald-700">{s.t("bound", "Signed-in account is locked to this device")}</p>}
-            <div className="flex flex-wrap gap-1.5">
-              {(d.status === "pending" || d.status === "approved" || d.status === "active") && (
-                <Button size="sm" disabled={busyId === d.id} onClick={() => void act(d, "approve")} className="h-8 gap-1 text-xs">
-                  {d.status === "pending" ? <Check className="h-3.5 w-3.5" /> : <KeyRound className="h-3.5 w-3.5" />}
-                  {d.status === "pending" ? s.t("approve", "Approve & issue code") : s.t("new_code", "Issue new code")}
-                </Button>
-              )}
-              {(d.status === "pending" || d.status === "approved") && (
-                <Button size="sm" variant="outline" disabled={busyId === d.id} onClick={() => void act(d, "reject")} className="h-8 gap-1 text-xs"><X className="h-3.5 w-3.5" />{s.t("reject", "Decline")}</Button>
-              )}
-              {d.status !== "revoked" && d.status !== "rejected" && (
-                <Button size="sm" variant="outline" disabled={busyId === d.id} onClick={() => void act(d, "revoke")} className="h-8 gap-1 text-xs text-rose-700"><Ban className="h-3.5 w-3.5" />{s.t("revoke", "Block device")}</Button>
-              )}
-              <Button size="sm" variant="ghost" onClick={() => void showHistory(d)} className="h-8 gap-1 text-xs"><History className="h-3.5 w-3.5" />{s.t("history", "History")}</Button>
-            </div>
-            {events?.id === d.id && (
-              <ul className="space-y-0.5 border-t pt-2 text-[11px]">
-                {events.list.map((e, i) => (
-                  <li key={i} className="flex justify-between gap-2"><span className="font-semibold">{e.event}{e.detail ? ` · ${e.detail}` : ""}</span><span className="font-mono text-muted-foreground" dir="ltr">{when(e.created_at)}</span></li>
-                ))}
-              </ul>
-            )}
-          </li>
-        ))}
-      </ul>
+      <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
+        <ListBar title={s.t("devices", "Devices")} count={shown.length} />
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[960px] text-xs">
+            <thead className="bg-muted/60 text-[10.5px] font-black uppercase tracking-wide text-muted-foreground">
+              <tr>
+                <th className={cn("px-3 py-2.5", s.textStart)}>{s.t("col_user", "User")}</th>
+                <th className={cn("px-3 py-2.5", s.textStart)}>{s.t("col_device", "Device")}</th>
+                <th className={cn("px-3 py-2.5", s.textStart)}>{s.t("col_app", "App")}</th>
+                <th className={cn("px-3 py-2.5", s.textStart)}>{s.t("col_requested", "Requested")}</th>
+                <th className={cn("px-3 py-2.5", s.textStart)}>{s.t("last_seen", "Last seen")}</th>
+                <th className={cn("px-3 py-2.5", s.textStart)}>{s.t("col_status", "Status")}</th>
+                <th className={cn("px-3 py-2.5", s.textStart)}>{s.t("col_actions", "Actions")}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {shown.length === 0 && !loading && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">{s.t("empty", "No devices in this list.")}</td></tr>}
+              {gp.pageRows.map((d) => (
+                <tr key={d.id} className="align-top">
+                  <td className="px-3 py-2.5">
+                    <div className="font-bold">{d.requested_name}</div>
+                    <div className="text-[11px] text-muted-foreground" dir="ltr">{d.requested_identifier}{d.requested_phone ? ` · ${d.requested_phone}` : ""}</div>
+                    {d.request_note && <div className="text-[11px] italic text-muted-foreground">{d.request_note}</div>}
+                    {d.bound_user_id && <div className="text-[11px] text-emerald-700">{s.t("bound", "Signed-in account is locked to this device")}</div>}
+                  </td>
+                  <td className="px-3 py-2.5" dir="ltr">{[d.platform, d.device_model].filter(Boolean).join(" · ") || "—"}</td>
+                  <td className="px-3 py-2.5">{d.app === "b" ? "DGT.llc B" : "DGT.llc BS"}</td>
+                  <td className="px-3 py-2.5 font-mono" dir="ltr">{when(d.requested_at)}</td>
+                  <td className="px-3 py-2.5 font-mono" dir="ltr">
+                    {d.last_seen_at && new Date(d.last_seen_at).getTime() >= liveCutoff ? <span className="me-1 inline-block h-2 w-2 rounded-full bg-emerald-500" aria-hidden /> : null}
+                    {d.last_seen_at ? when(d.last_seen_at) : s.t("never", "never")}
+                  </td>
+                  <td className="px-3 py-2.5"><span className={cn("rounded-md border px-2 py-0.5 text-[11px] font-bold", STATUS_CLASS[d.status])}>{s.t(`st_${d.status}`, d.status)}</span></td>
+                  <td className="px-3 py-2.5">
+                    <div className="flex flex-wrap gap-1.5">
+                      {(d.status === "pending" || d.status === "approved" || d.status === "active") && (
+                        <Button size="sm" disabled={busyId === d.id} onClick={() => void act(d, "approve")} className="h-7 gap-1 text-[11px]">
+                          {d.status === "pending" ? <Check className="h-3.5 w-3.5" /> : <KeyRound className="h-3.5 w-3.5" />}
+                          {d.status === "pending" ? s.t("approve", "Approve & issue code") : s.t("new_code", "Issue new code")}
+                        </Button>
+                      )}
+                      {(d.status === "pending" || d.status === "approved") && (
+                        <Button size="sm" variant="outline" disabled={busyId === d.id} onClick={() => void act(d, "reject")} className="h-7 gap-1 text-[11px]"><X className="h-3.5 w-3.5" />{s.t("reject", "Decline")}</Button>
+                      )}
+                      {d.status !== "revoked" && d.status !== "rejected" && (
+                        <Button size="sm" variant="outline" disabled={busyId === d.id} onClick={() => void act(d, "revoke")} className="h-7 gap-1 text-[11px] text-rose-700"><Ban className="h-3.5 w-3.5" />{s.t("revoke", "Block device")}</Button>
+                      )}
+                      <Button size="sm" variant="ghost" onClick={() => void showHistory(d)} className="h-7 gap-1 text-[11px]"><History className="h-3.5 w-3.5" />{s.t("history", "History")}</Button>
+                    </div>
+                    {events?.id === d.id && (
+                      <ul className="mt-1.5 space-y-0.5 border-t pt-1.5 text-[11px]">
+                        {events.list.map((e, i) => (
+                          <li key={i} className="flex justify-between gap-2"><span className="font-semibold">{e.event}{e.detail ? ` · ${e.detail}` : ""}</span><span className="font-mono text-muted-foreground" dir="ltr">{when(e.created_at)}</span></li>
+                        ))}
+                      </ul>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {shown.length > 0 ? <div className="flex justify-end border-t px-3 py-2"><GmailPagination total={shown.length} {...gp.pager} /></div> : null}
+      </div>
 
       <ReviewPassesPanel />
 

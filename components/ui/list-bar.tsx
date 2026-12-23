@@ -1,5 +1,7 @@
 "use client";
 
+import React from "react";
+
 /**
  * The bar above a register table (owner-approved demo design, Dec 2026): the list's name and record count,
  * optional quick chips, optional search and the Gmail-style pager — one line, nothing nested.

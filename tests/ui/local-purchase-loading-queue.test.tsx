@@ -9,6 +9,10 @@ vi.mock("next/navigation", () => ({
 }));
 import { LocalPurchaseDestinationQueueView } from "@/features/purchases/components/local-purchase-destination-queue-view";
 
+/** Purchase loading asks first: no truck / temporary / permanent (Truck Registration). */
+const pickTruckMode = (m: "temporary" | "permanent") => { const b = screen.queryByTestId(`lent-truck-mode-${m}`); if (b && b.getAttribute("aria-checked") !== "true") fireEvent.click(b); };
+
+
 // LP-JRN-00000009 as saved in Production (read only): transferred & posted 21 Nov, booked for Loading by Truck, not loaded yet
 const lp9 = {
   id: "5af5944f-3f9f-4308-b632-770c6238920e", journal_serial_no: "LP-JRN-00000009", status: "posted", shipping_mode: "Loading",
@@ -58,7 +62,7 @@ describe("Local Purchase Loading queue", { timeout: 20000 }, () => {
     return screen.findByTestId("lent-panel", {}, WAIT);
   }
   const fillWarehouseEntry = () => {
-    fireEvent.change(screen.getByTestId("lent-truck-no"), { target: { value: "trk-a" } });
+    pickTruckMode("temporary"); fireEvent.change(screen.getByTestId("lent-truck-no"), { target: { value: "trk-a" } });
     fireEvent.change(screen.getByTestId("lent-wh-select"), { target: { value: "__other__" } });
     fireEvent.change(screen.getByTestId("lent-wh-other-name"), { target: { value: "Al Ras Warehouse" } });
     fireEvent.change(screen.getByTestId("lent-wh-mobile"), { target: { value: "+971501234567" } });
@@ -115,7 +119,7 @@ describe("Local Purchase Loading queue", { timeout: 20000 }, () => {
 
   it("does not post an incomplete destination: the panel shows the field error instead", async () => {
     await openPanel();
-    fireEvent.change(screen.getByTestId("lent-truck-no"), { target: { value: "TRK-A" } });
+    pickTruckMode("temporary"); fireEvent.change(screen.getByTestId("lent-truck-no"), { target: { value: "TRK-A" } });
     fireEvent.click(screen.getByTestId("lent-submit"));
     expect(await screen.findByTestId("lent-err-warehouse-name", {}, WAIT)).toBeTruthy();
     expect(postBodies).toHaveLength(0);

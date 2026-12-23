@@ -5,6 +5,7 @@ import { PurchaseApprovedHeader, type PapCountryRow, type PapStageRow } from "@/
 import { countryLabel } from "@/lib/purchase-ui/country-name";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { fmtInt, fmtPct } from "@/lib/purchase-ui/money-unit";
+import { TopBarTools } from "@/components/layout/top-bar-tools";
 
 /**
  * Approved header for "Purchase Loading Records". Quantities and record counts are the page's OWN already-computed numbers
@@ -59,10 +60,15 @@ export function LoadingApprovedHeader({
     }));
 
   return (
+    <>
+    {/* One thin top bar (owner-approved demo): the page title and its search / filters / refresh / print go into the Back bar. */}
+    <TopBarTools title={s.t("loadingBooking", "Purchase Loading Booking")}>
+      <div className="dgt-pa-toolbar">{toolbar}</div>
+    </TopBarTools>
     <PurchaseApprovedHeader
       page="loading-records"
       title={s.t("loadingBooking", "Purchase Loading Booking")}
-      toolbar={toolbar}
+      hideHead
       summary={{
         title: `${s.t("loadingSummary", "Loading Summary")} (${scope})`,
         subtitle: unitLabel,
@@ -75,5 +81,6 @@ export function LoadingApprovedHeader({
       stages={{ title: `${s.t("loadingStatus", "Loading Status")} (${scope})`, subtitle: s.t("currentPeriod", "Current period"), rows: stageRows }}
       countries={{ title: `${s.t("countries", "Countries")} (${countryRows.length})`, subtitle: scope, rows: countryRows, emptyLabel: "—" }}
     />
+    </>
   );
 }

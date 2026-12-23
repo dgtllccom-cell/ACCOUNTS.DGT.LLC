@@ -841,57 +841,16 @@ export function LocalPurchaseDestinationQueueView({
         recordTypeName={
           stage === "loading" ? th("TOTAL LOADING BILLS") : th("TOTAL LOCAL BILLS")
         }
+        extraCardRows={stage === "loading" ? {
+          // The loading totals live inside the three cards (owner-approved demo: no second row of tiles).
+          bills: [
+            [th("TOTAL ORDERED"), loadingTotals.ordered.toLocaleString()],
+            [th("TOTAL LOADED"), `${loadingTotals.loaded.toLocaleString()} · ${loadingTotals.progressPct}%`],
+            [th("REMAINING TO LOAD"), loadingTotals.remaining.toLocaleString()]
+          ],
+          branches: countryGroups.flatMap((cg) => Object.values(cg.branchesMap).map((b) => [`${b.branchName} · ${cg.countryName}`, `${b.totalBills} ${th("BILLS")}`] as [string, string]))
+        } : undefined}
       />
-
-      {/* Loading Dashboard 3 Compact Summary Cards */}
-      {stage === "loading" && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              {th("TOTAL ORDERED")}
-            </div>
-            <div className="mt-1 flex items-baseline justify-between">
-              <span className="font-mono text-2xl font-black text-slate-900 dark:text-white">
-                {loadingTotals.ordered.toLocaleString()}
-              </span>
-              <span className="text-[11px] font-bold text-slate-400">Units</span>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="text-[11px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-              {th("TOTAL LOADED")}
-            </div>
-            <div className="mt-1 flex items-baseline justify-between">
-              <span className="font-mono text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                {loadingTotals.loaded.toLocaleString()}
-              </span>
-              <span className="text-[11px] font-bold text-emerald-500">
-                {loadingTotals.progressPct}%
-              </span>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="text-[11px] font-black uppercase tracking-wider text-rose-600 dark:text-rose-400">
-              {th("REMAINING TO LOAD")}
-            </div>
-            <div className="mt-1 flex items-baseline justify-between">
-              <span className="font-mono text-2xl font-black text-rose-600 dark:text-rose-400">
-                {loadingTotals.remaining.toLocaleString()}
-              </span>
-              <div className="flex items-center gap-1.5">
-                <div className="h-2 w-16 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                  <div
-                    className="h-full bg-emerald-500 transition-all duration-300"
-                    style={{ width: `${loadingTotals.progressPct}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Country Specific Cards Grid (When records exist and not simple loading view) */}
       {stage !== "loading" && countryGroups.length > 0 && (
@@ -1843,6 +1802,7 @@ export function LocalPurchaseDestinationQueueView({
         });
         return (
           <LoadingEntryPanel
+            stepped
             key={editingEntry?.id ? `edit-${editingEntry.id}` : "new"}
             exportDetailsOptional
             titleText={editingEntry ? tt("lent.title_edit", "Edit Loading Entry") : undefined}

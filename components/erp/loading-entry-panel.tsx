@@ -64,6 +64,11 @@ export type LoadingEntryPanelProps = {
   exportDetailsOptional?: boolean;
   /** Edit of a saved entry: replaces the "New Loading Entry" title. */
   titleText?: string;
+  /**
+   * Local Purchase / Local Sales truck entry (owner 23-Dec-2026): laid out like Purchase Booking's "New Loading — By Road"
+   * form — Step 1 = truck (By Road), Step 2 = load, destination and remarks. Same fields, same rules, same save.
+   */
+  stepped?: boolean;
   onSubmit: (values: LoadingEntryValues) => Promise<{ ok: true } | { ok: false; error: string }>;
 };
 
@@ -109,6 +114,45 @@ const MODE_LABEL: Record<ExportMode, [string, string]> = {
 const STATUS_LABEL: Record<StockStatus, [string, string]> = {
   loaded: ["st_loaded", "Loaded"], in_transit: ["st_in_transit", "In transit"], at_port: ["st_at_port", "At port"], in_warehouse: ["st_in_warehouse", "In warehouse"],
 };
+
+type RegistryTruck = { id: string; truck_number: string; truck_type?: string | null; transport_company?: string | null; driver_name?: string | null; driver_mobile?: string | null };
+
+/** Search the central Truck Registration (same list the Truck Registration page keeps) and pick one truck. Read-only lookup. */
+function RegisteredTruckSearch({ label, placeholder, emptyText, onPick }: { label: string; placeholder: string; emptyText: string; onPick: (t: RegistryTruck) => void }) {
+  const [q, setQ] = useState("");
+  const [rows, setRows] = useState<RegistryTruck[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [picked, setPicked] = useState<string>("");
+  useEffect(() => {
+    let live = true;
+    const timer = setTimeout(async () => {
+      setBusy(true);
+      try {
+        const r = await fetch(`/api/erp/master-data/trucks?selectable=true&limit=25&q=${encodeURIComponent(q.trim())}`, { cache: "no-store" });
+        const j = await r.json().catch(() => ({}));
+        if (live) setRows(Array.isArray(j?.trucks) ? j.trucks : []);
+      } catch { if (live) setRows([]); }
+      finally { if (live) setBusy(false); }
+    }, 220);
+    return () => { live = false; clearTimeout(timer); };
+  }, [q]);
+  return (
+    <div className="mb-3" data-testid="lent-registered-truck">
+      <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">{label}</label>
+      <Input dir="auto" value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} data-testid="lent-registered-truck-q" />
+      <div className="mt-1.5 max-h-40 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700">
+        {!busy && rows.length === 0 ? <p className="px-3 py-2 text-[11px] text-slate-500">{emptyText}</p> : null}
+        {rows.map((t) => (
+          <button key={t.id} type="button" data-testid="lent-registered-truck-row" onClick={() => { setPicked(t.id); onPick(t); }}
+            className={`flex w-full items-center justify-between gap-2 border-b border-slate-100 px-3 py-1.5 text-start text-xs last:border-0 hover:bg-blue-50 dark:border-slate-800 dark:hover:bg-slate-800 ${picked === t.id ? "bg-blue-50 dark:bg-blue-950/40" : ""}`}>
+            <span><b className="font-mono" dir="ltr">{t.truck_number}</b>{t.transport_company ? <span className="ms-1 text-slate-500">· {t.transport_company}</span> : null}</span>
+            <span className="text-[11px] text-slate-500">{t.driver_name || ""}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export function LoadingEntryPanel(props: LoadingEntryPanelProps) {
   if (!props.open) return null;
@@ -237,6 +281,20 @@ function PanelBody(props: LoadingEntryPanelProps) {
     setValues((v) => ({ ...v, quantity: raw, ...(weightsFor(parseNumber(raw)) ?? {}) }));
   };
 
+  // Purchase loading: first choose — no truck · temporary (Arzi) truck typed by hand · permanent truck from Truck Registration.
+  const [truckMode, setTruckModeState] = useState<"none" | "temporary" | "permanent">(() => (values.truckNo ? "temporary" : "none"));
+  const setTruckMode = (m: "none" | "temporary" | "permanent") => {
+    setTruckModeState(m);
+    if (m !== "temporary") setValues((v) => ({ ...v, truckId: undefined, truckNo: "", truckName: "", driverName: "", driverMobile: "" }));
+  };
+  const pickRegisteredTruck = (t: RegistryTruck) => {
+    // Same as the registered-truck select: the registered truck's id plus its number / driver / mobile.
+    setValues((v) => ({
+      ...v, truckId: t.id, truckNo: t.truck_number, truckName: [t.truck_type, t.transport_company].filter(Boolean).join(" · "),
+      driverName: t.driver_name ?? "", driverMobile: t.driver_mobile ?? "",
+    }));
+  };
+
   const pickTruck = (truckId: string) => {
     const t = trucks.find((x) => x.id === truckId);
     if (!t) { set("truckId", undefined); return; }
@@ -266,7 +324,12 @@ function PanelBody(props: LoadingEntryPanelProps) {
   const submit = async () => {
     if (busy || props.submitting) return;
     setShowErrors(true);
-    if (!validation.ok) { setTimeout(failedFields, 0); return; }
+    if (!validation.ok) {
+      // stepped form: a truck error is on Step 1 — go back there so it is visible
+      if (stepped && (errorOf("truckNo") || errorOf("driverMobile"))) setStep(1);
+      setTimeout(failedFields, 0);
+      return;
+    }
     setBusy(true);
     setServerError(null);
     try {
@@ -288,6 +351,11 @@ function PanelBody(props: LoadingEntryPanelProps) {
   const whSelectValue = values.warehouseOther ? OTHER : warehouses.some((w) => w.id === values.warehouseId) ? values.warehouseId : "";
   const exportSpecs = EXPORT_MODE_FIELDS[values.exportMode];
   const title = props.titleText || s.t("title", "New Loading Entry");
+  const stepped = Boolean(props.stepped);
+  const [step, setStep] = useState<1 | 2>(1);
+  const showStep1 = !stepped || step === 1;
+  const showStep2 = !stepped || step === 2;
+  const loadedPct = booked > 0 ? Math.min(100, Math.max(0, (loaded / booked) * 100)) : 0;
   const saving = busy || !!props.submitting;
 
   const renderDestinationLine = (e: PanelEntry) => {
@@ -367,15 +435,90 @@ function PanelBody(props: LoadingEntryPanelProps) {
         {/* Body: form (start) + trucks / entries (end) */}
         <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-2 lg:grid-rows-1 lg:overflow-hidden">
           <form onSubmit={(e) => { e.preventDefault(); void submit(); }} noValidate className="space-y-3 p-4 lg:h-full lg:overflow-y-auto">
+            {stepped && (
+              /* Purchase Booking "New Loading" look: step heading, bill, Contract / Loaded / Remaining and progress, entry counter */
+              <section data-testid="lent-step-banner" className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-xs font-black uppercase tracking-widest text-emerald-800 dark:text-emerald-100">
+                    {step === 1 ? s.tGlobal("plr.step1", "New Loading (Step 1 of 2)") : s.tGlobal("plr.step2", "New Loading (Step 2 of 2)")}
+                  </h3>
+                  <span data-testid="lent-step-badge" className="rounded bg-emerald-600 px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-white">
+                    {step === 1 ? s.tGlobal("plr.step_1_of_2", "Step 1/2") : s.t("step_2_of_2", "Step 2/2")}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] font-semibold text-emerald-700/80 dark:text-emerald-200/80">
+                  {step === 1 ? s.t("step1_desc_road", "Enter the truck details (By Road).") : s.tGlobal("plr.step2_desc_op", "Enter goods, container, seal and weight details.")}
+                </p>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-emerald-200/70 pt-2.5 dark:border-emerald-500/20">
+                  <span className="rounded bg-indigo-100 px-2 py-0.5 font-mono text-[11px] font-black text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300" dir="ltr">{header.billNo}</span>
+                  {header.goodsName ? <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">{header.goodsName}</span> : null}
+                </div>
+                <div className="mt-2 grid grid-cols-3 gap-2 text-center text-[11px]">
+                  <div>
+                    <div className="font-bold uppercase text-slate-500">{s.tGlobal("plr.contract_qty", "Contract Qty")}</div>
+                    <div className="font-mono font-black text-slate-800 dark:text-slate-100" dir="ltr">{fmt(booked)}</div>
+                  </div>
+                  <div>
+                    <div className="font-bold uppercase text-emerald-700">{s.tGlobal("plr.loaded_qty", "Loaded Qty")}</div>
+                    <div className="font-mono font-black text-emerald-700" dir="ltr">{fmt(loaded)}</div>
+                  </div>
+                  <div>
+                    <div className="font-bold uppercase text-amber-700">{s.tGlobal("plr.remaining_qty", "Remaining")}</div>
+                    <div className="font-mono font-black text-amber-700" dir="ltr">{fmt(remainingTotal)}</div>
+                  </div>
+                </div>
+                <div className="mt-2.5 space-y-1">
+                  <div className="flex justify-between text-[11px] font-bold text-slate-500">
+                    <span>{s.tGlobal("plr.loading_progress", "Loading Progress")}</span>
+                    <span className="font-mono" dir="ltr">{loadedPct.toFixed(1)}%</span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white dark:bg-slate-800">
+                    <div className="h-full rounded-full bg-emerald-500" style={{ width: `${loadedPct}%` }} />
+                  </div>
+                </div>
+                <p className="mt-2.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-200">
+                  {s.tGlobal("plr.entry_counter", "Entry")} <b>#{entries.length + 1}</b>
+                  <span className="ms-1 font-semibold text-emerald-700/80 dark:text-emerald-300/80">
+                    ({entries.length} {s.tGlobal("plr.completed", "completed")}, {withUnit(remainingTotal)} {s.tGlobal("plr.remaining", "remaining")})
+                  </span>
+                </p>
+              </section>
+            )}
+
             {/* 1 · Truck */}
-            <section className={cardCls}>
-              <SectionTitle n="1" tone="blue" title={s.t("sec_truck_title", "Truck")} optional={purchaseLoading ? s.t("optional_tag", "optional") : undefined} />
+            {/* inactive step stays mounted (hidden) so nothing typed is lost when moving between steps */}
+            <section className={cn(cardCls, !showStep1 && "hidden")} data-testid="lent-step1">
+              <SectionTitle n="1" tone="blue" title={stepped ? s.t("sec_truck_road", "By Road (Truck / Trailer)") : s.t("sec_truck_title", "Truck")} optional={purchaseLoading ? s.t("optional_tag", "optional") : undefined} />
               {purchaseLoading && (
                 <p data-testid="lent-truck-optional-note" className="mb-2 text-[11px] text-slate-500 dark:text-slate-400">
                   {s.t("truck_optional_note", "Add a truck only if the goods are loaded on one — leave it empty otherwise.")}
                 </p>
               )}
-              {trucks.length > 0 && (
+              {purchaseLoading && (
+                <div role="radiogroup" aria-label={s.t("sec_truck_title", "Truck")} className="mb-3 grid grid-cols-3 gap-2" data-testid="lent-truck-mode">
+                  {([
+                    ["none", s.t("truck_mode_none", "No truck"), s.t("truck_mode_none_sub", "Goods not on a truck")],
+                    ["temporary", s.t("truck_mode_temp", "Temporary truck"), s.t("truck_mode_temp_sub", "Arzi — type the details")],
+                    ["permanent", s.t("truck_mode_perm", "Permanent truck"), s.t("truck_mode_perm_sub", "From Truck Registration")],
+                  ] as const).map(([k, label, sub]) => (
+                    <button key={k} type="button" role="radio" aria-checked={truckMode === k} data-testid={`lent-truck-mode-${k}`} onClick={() => setTruckMode(k)}
+                      className={`rounded-lg border px-2 py-2 text-center text-[11.5px] font-bold transition ${truckMode === k ? "border-blue-500 bg-blue-50 text-blue-800 dark:bg-blue-950/50 dark:text-blue-200" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"}`}>
+                      {label}
+                      <span className="block text-[10.5px] font-medium text-slate-500">{sub}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {purchaseLoading && truckMode === "permanent" && trucks.length === 0 && (
+                <RegisteredTruckSearch
+                  label={s.t("pick_registered_truck", "Search Truck Registration")}
+                  placeholder={s.t("ph_registered_truck", "Truck number, driver, company…")}
+                  emptyText={s.t("no_registered_truck", "No registered truck found.")}
+                  onPick={pickRegisteredTruck}
+                />
+              )}
+              {(!purchaseLoading || truckMode !== "none") && (<>
+              {(!purchaseLoading || truckMode === "permanent") && trucks.length > 0 && (
                 <Field htmlFor={id("pick")} label={s.t("pick_truck", "Registered truck")} className="mb-3">
                   <select id={id("pick")} data-testid="lent-pick-truck" className={selectCls} value={values.truckId ?? ""} onChange={(e) => pickTruck(e.target.value)}>
                     <option value="">{s.t("pick_truck_manual", "Enter manually")}</option>
@@ -402,9 +545,11 @@ function PanelBody(props: LoadingEntryPanelProps) {
                     value={values.driverMobile} onChange={(e) => set("driverMobile", e.target.value)} />
                 </Field>
               </div>
+              </>)}
             </section>
 
             {/* 2 · Load */}
+            <div className={cn("space-y-3", !showStep2 && "hidden")} data-testid="lent-step2">
             <section className={cardCls}>
               <SectionTitle n="2" tone="amber" title={s.t("sec_load_title", "Load")} />
               <div className="grid gap-3 sm:grid-cols-2">
@@ -582,6 +727,7 @@ function PanelBody(props: LoadingEntryPanelProps) {
               <Input data-testid="lent-remarks" aria-label={s.tGlobal("common.remarks", "Remarks")} className={fieldCls} placeholder={s.t("ph_optional", "Optional")}
                 value={values.remarks} onChange={(e) => set("remarks", e.target.value)} />
             </section>
+            </div>
           </form>
 
           {/* Trucks now + entries of this bill */}
@@ -688,6 +834,16 @@ function PanelBody(props: LoadingEntryPanelProps) {
             {props.showPaymentNote === false ? null : s.t("payment_note", "Payment is separate from loading and never blocks it.")}
           </p>
           <div className="flex items-center gap-2">
+            {stepped && step === 2 && (
+              <button
+                type="button"
+                data-testid="lent-step-back"
+                onClick={() => setStep(1)}
+                className="h-9 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+              >
+                <span className="rtl:rotate-180 inline-block" aria-hidden="true">←</span> {s.tGlobal("plr.back", "Back")}
+              </button>
+            )}
             <button
               type="button"
               data-testid="lent-cancel"
@@ -696,12 +852,22 @@ function PanelBody(props: LoadingEntryPanelProps) {
             >
               {s.tGlobal("common.cancel", "Cancel")}
             </button>
+            {stepped && step === 1 && (
+              <button
+                type="button"
+                data-testid="lent-step-next"
+                onClick={() => setStep(2)}
+                className="inline-flex h-9 items-center rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700"
+              >
+                {s.tGlobal("plr.next", "Next")} <span className="ms-1.5 inline-block rtl:rotate-180" aria-hidden="true">→</span>
+              </button>
+            )}
             <button
               type="button"
               data-testid="lent-submit"
               disabled={saving}
               onClick={() => void submit()}
-              className="inline-flex h-9 items-center rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className={cn("inline-flex h-9 items-center rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60", stepped && step === 1 && "hidden")}
             >
               <Check aria-hidden="true" className="me-1.5 h-4 w-4" />
               {saving ? s.tGlobal("common.saving", "Saving...") : s.t("confirm", "Confirm & record loading")}
