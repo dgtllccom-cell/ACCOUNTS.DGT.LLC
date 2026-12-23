@@ -4,6 +4,7 @@ import { requireErpSession } from "@/lib/auth/session";
 import { authorize, resolveReportScope } from "@/lib/permissions/middleware";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { resolveSourceDebitLedger } from "@/lib/expenses/linked-expense-bill";
+import { listPendingExpenseBills } from "@/lib/expenses/pending-expense-bills";
 import { billExpenseModuleAllowed } from "@/lib/permissions/bill-expense-domain";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { listCountryTaxOptions, resolveBillExpenseContext, type BranchExpenseContext, type TaxOption } from "@/lib/finance/expense-branch-context";
@@ -157,9 +158,12 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           where b.bill_expense_id = ${id}::uuid and b.deleted_at is null
           order by b.created_at asc`;
       } catch { linkedBills = []; } // the link column arrives with migration 20261272 — until then there are none
+      // Bill types saved from the transfer form without an amount (migration 20261290): opened here to enter the amount.
+      const pendingBills = await listPendingExpenseBills(sql, id).catch(() => []);
 
       return {
         debitAccount,
+        pendingBills,
         linkedBills: linkedBills.map((b: any) => ({
           id: b.id, serialNo: b.serial_no, billDate: b.bill_date, billTitle: b.bill_title, kind: b.expense_kind,
           currency: b.base_currency, transferred: !!b.transferred_to_roznamcha, hasAccounts: !!(b.debit_ledger_id && b.credit_ledger_id), total: Number(b.total || 0)

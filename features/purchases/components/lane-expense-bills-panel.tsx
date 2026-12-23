@@ -1,51 +1,60 @@
 "use client";
 
 /**
- * P/S General Transfer Journal → Transfer form → "Transfer to General Expenses Journal" (owner 14-Dec-2026).
+ * P/S General Transfer Journal → Transfer form / Add Expense Bill → expense bill types (owner 23-Dec-2026).
  *
- * The owner picks an expense bill type from ONE dropdown (Clearing Agent, Truck, Customs, Shipping Line, Other):
- *  - Clearing Agent asks the agent's Country → Main branch → City branch → User (the ERP's own branch / user lists);
- *  - every other type is completed in the standard Expenses Bill form, whose account dropdown is the ERP's account list.
- * "Complete & Save this bill" opens the existing linked Expenses Bill form (same calculator, tax, accounts and posting rules —
- * nothing is duplicated). Each saved bill appears here with a green tick and its own serial (AGT- / TRK- / CUS- / SHL- / OTH-);
- * then the next type can be added. The first bill routes the load to Bill Expenses through the lane service
- * (route_bill_expenses: payment rule, scope, audit event and duplicate guard all stay on the server).
+ * ONE drop-down of expense bill types (Clearing Agent, Truck, Customs, Shipping Line, … and names added with "+ New",
+ * saved in Settings → Option Masters). Each type is saved straight to Purchase / Sales Expenses WITHOUT an amount:
+ *  - Clearing Agent asks "Our office agent" (the ERP's own Country → Main branch → City branch → User) or "Others" (Account No.);
+ *  - every other type is saved directly.
+ * The saved type is listed under the bill in Purchase / Sales Expenses (Expense Bills (TX)); opening it there is where the
+ * amount is entered, in the ordinary Expenses Bill form (calculator, tax, accounts and posting rules unchanged).
+ * The first save routes the load to Bill Expenses through the lane service (payment rule, scope, audit, duplicate guard on
+ * the server: add_pending_expense_bill → route_bill_expenses).
  */
 
-import { useCallback, useEffect, useState } from "react";
-import { Check, Loader2, Plus } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Check, Loader2 } from "lucide-react";
 import { apiGet, apiPost } from "@/lib/api/client";
-import { EXPENSE_KINDS, type ExpenseKind } from "@/lib/expenses/linked-expense-kinds";
-import { ExpensesBillEntryForm } from "@/features/roznamcha/components/expenses-bill-entry-form";
-import type { SupportedLanguage } from "@/lib/i18n/languages";
+import { EXPENSE_KINDS, isExpenseKind, type ExpenseKind } from "@/lib/expenses/linked-expense-kinds";
+import { AccountSearchPicker } from "@/components/erp/account-search-picker";
+import { TransferMasterSelect, isCustomValue, customName } from "@/features/purchases/components/transfer-master-select";
+import type { TransferHistoryLine } from "@/features/purchases/components/lane-payment-preview";
 
 type Row = Record<string, any>;
-type LinkedBill = { id: string; serialNo: string; kind: ExpenseKind | null; total: number; currency: string; transferred: boolean };
+type LinkedBill = { id: string; serialNo: string; kind: ExpenseKind | null; total: number; currency: string; transferred: boolean; billDate?: string | null };
+type PendingBill = { id: string; seq: number; kind: ExpenseKind; typeLabel: string; partyMode: string; partyLabel: string | null; createdAt: string | null };
 
 const inputCls =
   "h-10 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-[13px] text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
+
+const day = (v?: string | null) => (v ? new Date(v).toLocaleDateString("en-GB") : "");
 
 export function LaneExpenseBillsPanel({
   T,
   s,
   load,
   onRouted,
+  onLinesChange,
 }: {
   T: (k: string, fb: string) => string;
   s: any;
   load: Row;
-  /** called once the load is routed to Bill Expenses (first bill saved) */
+  /** called once the load is routed to Bill Expenses (first bill type saved) */
   onRouted?: (billExpenseId: string) => void;
+  /** the saved bill types, for the Transfer History card of the form */
+  onLinesChange?: (lines: TransferHistoryLine[]) => void;
 }) {
-  const kindLabel = (k: string) => s.tGlobal(`ebl.kind_${k}`, k.replace(/_/g, " "));
-  const [kind, setKind] = useState<ExpenseKind | "">("");
+  const kindLabel = useCallback((k: string) => s.tGlobal(`ebl.kind_${k}`, k.replace(/_/g, " ")), [s]);
+  const [choice, setChoice] = useState("");
+  const [agentMode, setAgentMode] = useState<"own_office" | "others">("own_office");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [justSaved, setJustSaved] = useState(false);
-  const [data, setData] = useState<{ billExpense: Row; debitAccount: Row | null; linkedBills: LinkedBill[] } | null>(null);
-  const [formKind, setFormKind] = useState<ExpenseKind | null>(null);
+  const [linkedBills, setLinkedBills] = useState<LinkedBill[]>([]);
+  const [pendingBills, setPendingBills] = useState<PendingBill[]>([]);
 
-  // Clearing Agent: the agent's country / branch / user, from the ERP's own lists.
+  // Clearing Agent → Our office agent: country / branch / user from the ERP's own lists; Others: an Account No.
   const [countries, setCountries] = useState<Row[]>([]);
   const [mains, setMains] = useState<Row[]>([]);
   const [cities, setCities] = useState<Row[]>([]);
@@ -54,13 +63,18 @@ export function LaneExpenseBillsPanel({
   const [mainId, setMainId] = useState("");
   const [cityId, setCityId] = useState("");
   const [userId, setUserId] = useState("");
+  const [accountId, setAccountId] = useState("");
+  const [accountLabel, setAccountLabel] = useState("");
 
+  const kind: ExpenseKind | "" = !choice ? "" : isCustomValue(choice) ? "other" : isExpenseKind(choice) ? choice : "";
+  const typeLabel = !choice ? "" : isCustomValue(choice) ? customName(choice) : kindLabel(choice);
   const isAgent = kind === "clearing_agent";
+  const ownOffice = isAgent && agentMode === "own_office";
 
   useEffect(() => {
-    if (!isAgent || countries.length) return;
+    if (!ownOffice || countries.length) return;
     apiGet<{ countries: Row[] }>("/api/branch-management/countries").then((r) => setCountries(r.countries ?? [])).catch(() => undefined);
-  }, [isAgent, countries.length]);
+  }, [ownOffice, countries.length]);
   useEffect(() => {
     setMains([]); setMainId(""); setCities([]); setCityId("");
     if (countryId) apiGet<{ countryBranches: Row[] }>(`/api/branch-management/country-branches?countryId=${countryId}`).then((r) => setMains(r.countryBranches ?? [])).catch(() => undefined);
@@ -70,19 +84,19 @@ export function LaneExpenseBillsPanel({
     if (mainId) apiGet<{ cityBranches: Row[] }>(`/api/branch-management/city-branches?countryBranchId=${mainId}`).then((r) => setCities(r.cityBranches ?? [])).catch(() => undefined);
   }, [mainId]);
   useEffect(() => {
-    if (!isAgent) return;
+    if (!ownOffice) return;
     setUserId("");
     const q = new URLSearchParams();
     if (countryId) q.set("countryId", countryId);
     if (mainId) q.set("branchId", mainId);
     if (cityId) q.set("cityBranchId", cityId);
     apiGet<{ users: Row[] }>(`/api/erp/users/eligible-assignees${q.size ? `?${q}` : ""}`).then((r) => setUsers(r.users ?? [])).catch(() => setUsers([]));
-  }, [isAgent, countryId, mainId, cityId]);
+  }, [ownOffice, countryId, mainId, cityId]);
 
   const loadBillExpense = useCallback(async (billExpenseId: string) => {
-    const d = await apiGet<{ billExpense: Row; debitAccount: Row | null; linkedBills: LinkedBill[] }>(`/api/erp/bill-expenses/${encodeURIComponent(billExpenseId)}`);
-    setData({ billExpense: d.billExpense, debitAccount: d.debitAccount ?? null, linkedBills: d.linkedBills ?? [] });
-    return d;
+    const d = await apiGet<{ linkedBills?: LinkedBill[]; pendingBills?: PendingBill[] }>(`/api/erp/bill-expenses/${encodeURIComponent(billExpenseId)}`);
+    setLinkedBills(d.linkedBills ?? []);
+    setPendingBills(d.pendingBills ?? []);
   }, []);
 
   // A load already routed to Bill Expenses shows its saved bills straight away.
@@ -93,29 +107,43 @@ export function LaneExpenseBillsPanel({
       .catch(() => undefined);
   }, [load?.id, load?.expense_transfer_destination, loadBillExpense]);
 
-  const agentUser = users.find((u) => String(u.id) === userId);
-  const agentRef = isAgent
-    ? [
-        T("exb_agent_ref", "Clearing Agent"),
-        agentUser?.full_name || agentUser?.name || agentUser?.email || "",
-        cities.find((c) => String(c.id) === cityId)?.name || mains.find((c) => String(c.id) === mainId)?.name || "",
-        countries.find((c) => String(c.id) === countryId)?.name || "",
-      ].filter(Boolean).join(" · ")
-    : "";
+  // One numbered list: the completed bills (with serial and amount) and the types still waiting for their amount.
+  const lines: TransferHistoryLine[] = useMemo(() => {
+    const done = linkedBills.map((b) => ({ id: b.id, label: kindLabel(b.kind || "other"), serial: b.serialNo, date: day(b.billDate), pending: false, amount: `${b.currency ?? ""} ${Number(b.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`.trim(), kind: b.kind || "other" }));
+    const wait = pendingBills.map((p) => ({ id: p.id, label: p.typeLabel || kindLabel(p.kind), serial: "", date: day(p.createdAt), pending: true, amount: "", kind: p.kind }));
+    return [...done, ...wait].map((l, i) => ({ ...l, n: i + 1 }));
+  }, [linkedBills, pendingBills, kindLabel]);
+  useEffect(() => { onLinesChange?.(lines); }, [lines, onLinesChange]);
 
-  async function openForm() {
-    if (!kind) return;
-    if ((data?.linkedBills ?? []).some((b) => b.kind === kind) && !window.confirm(s.tGlobal("ebl.kind_again", "This bill type is already added. Add another one?"))) return;
-    if (isAgent && (!countryId || !mainId || !cityId || !userId)) { setErr(T("exb_pick_agent", "Choose the agent's country, branch and user first.")); return; }
+  const countOf = (k: string) => lines.filter((l) => l.label === kindLabel(k)).length;
+
+  const agentUser = users.find((u) => String(u.id) === userId);
+  const partyLabel = !isAgent ? null : ownOffice
+    ? [T("exb_own_office", "Our office agent"), agentUser?.full_name || agentUser?.name || agentUser?.email || "",
+        cities.find((c) => String(c.id) === cityId)?.name || mains.find((c) => String(c.id) === mainId)?.name || "",
+        countries.find((c) => String(c.id) === countryId)?.name || ""].filter(Boolean).join(" · ")
+    : [T("exb_others", "Others"), accountLabel].filter(Boolean).join(" · ");
+
+  async function save() {
+    if (!kind || !typeLabel) return;
+    const already = lines.some((l) => l.label === typeLabel);
+    if (already && !window.confirm(s.tGlobal("ebl.kind_again", "This bill type is already added. Add another one?"))) return;
+    if (ownOffice && (!countryId || !mainId || !cityId || !userId)) { setErr(T("exb_pick_agent", "Choose the agent's country, branch and user first.")); return; }
+    if (isAgent && !ownOffice && !accountId) { setErr(T("exb_pick_account", "Choose the agent's Account No.")); return; }
     setBusy(true); setErr(null); setJustSaved(false);
     try {
-      // idempotent on the server: the same Bill Expenses register row every time for this load
-      const r = await apiPost<{ billExpenseId: string }>("/api/erp/purchases/lane", { action: "route_bill_expenses", laneId: load.id });
+      const r = await apiPost<{ billExpenseId: string }>("/api/erp/purchases/lane", {
+        action: "add_pending_expense_bill", laneId: load.id,
+        bill: {
+          kind, typeLabel, partyMode: isAgent ? agentMode : "direct", partyLabel,
+          ...(ownOffice ? { countryId, countryBranchId: mainId || null, cityBranchId: cityId || null, agentUserId: userId || null } : {}),
+          ...(isAgent && !ownOffice ? { accountId } : {}),
+        },
+      });
       if (!r.billExpenseId) throw new Error(T("exb_no_register", "This bill is not eligible for Bill Expenses yet."));
-      const d = await loadBillExpense(r.billExpenseId);
-      if (!d.debitAccount) throw new Error(T("exb_no_debit", "The original bill has no account to debit. Open the bill and set its account first."));
       onRouted?.(r.billExpenseId);
-      setFormKind(kind);
+      await loadBillExpense(r.billExpenseId).catch(() => undefined);
+      setChoice(""); setJustSaved(true);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     } finally {
@@ -123,48 +151,60 @@ export function LaneExpenseBillsPanel({
     }
   }
 
-  async function afterSaved() {
-    const id = data?.billExpense?.id;
-    setFormKind(null);
-    if (id) await loadBillExpense(id).catch(() => undefined);
-    setKind(""); setJustSaved(true);
-  }
-
-  const bills = data?.linkedBills ?? [];
-  const countOf = (k: string) => bills.filter((b) => b.kind === k).length;
-  const be = data?.billExpense;
+  const modeBtn = (mode: "own_office" | "others", title: string, sub: string) => (
+    <button type="button" onClick={() => { setAgentMode(mode); setErr(null); }} aria-pressed={agentMode === mode}
+      data-testid={`lane-expense-agent-${mode}`}
+      className={`min-h-12 rounded-lg px-3 py-1.5 text-start text-[12px] font-bold ${agentMode === mode ? "border-2 border-indigo-600 bg-white text-indigo-900 dark:bg-slate-900 dark:text-indigo-200" : "border border-slate-300 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"}`}>
+      {title}<span className="block text-[11px] font-medium opacity-80">{sub}</span>
+    </button>
+  );
 
   return (
     <div className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 dark:border-indigo-900 dark:bg-indigo-950/30" data-testid="lane-expense-bills">
       <div className="flex items-center justify-between">
         <p className="text-[12px] font-black text-indigo-900 dark:text-indigo-200">{T("exb_title", "Expense bills")}</p>
         <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
-          <bdi>{bills.length}</bdi> {T("exb_saved", "saved")}
+          <bdi>{lines.length}</bdi> {T("exb_saved", "saved")}
         </span>
       </div>
 
-      {bills.map((b, i) => (
-        <div key={b.id} className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-white px-2.5 py-2 dark:border-emerald-900 dark:bg-slate-900" data-testid="lane-expense-bill-row">
+      {lines.map((l) => (
+        <div key={l.id} className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-white px-2.5 py-2 dark:border-emerald-900 dark:bg-slate-900" data-testid="lane-expense-bill-row">
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white"><Check className="h-3.5 w-3.5" aria-hidden="true" /></span>
           <div className="min-w-0 flex-1">
-            <div className="text-[12px] font-bold"><span className="me-1 rounded bg-violet-600 px-1.5 py-px text-[10px] font-extrabold text-white" dir="ltr">TX-{i + 1}</span>{kindLabel(b.kind || "other")}</div>
-            <div className="truncate text-[11px] text-slate-600 dark:text-slate-400" dir="ltr">{b.currency} {Number(b.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+            <div className="text-[12px] font-bold"><bdi className="me-1">{l.n} ·</bdi>{l.label} {T("exb_bill_word", "Expenses Bill")}</div>
+            <div className="text-[11px] text-slate-600 dark:text-slate-400">{l.date}{l.amount ? <span dir="ltr"> · {l.amount}</span> : null}</div>
           </div>
-          <span className="font-mono text-[11px] font-bold text-emerald-700 dark:text-emerald-400" dir="ltr">{b.serialNo}</span>
+          {l.pending
+            ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">{T("exb_amount_pending", "Amount pending")}</span>
+            : <span className="font-mono text-[11px] font-bold text-emerald-700 dark:text-emerald-400" dir="ltr">{l.serial}</span>}
         </div>
       ))}
 
       <div>
         <label htmlFor="exb-kind" className="mb-1 block text-[11px] font-bold text-slate-700 dark:text-slate-300">{T("exb_kind", "Expense bill type")} *</label>
-        <select id="exb-kind" value={kind} onChange={(e) => { setKind(e.target.value as ExpenseKind | ""); setJustSaved(false); setErr(null); }} className={inputCls} data-testid="lane-expense-kind">
-          <option value="">{T("exb_select_kind", "— Select bill type —")}</option>
-          {EXPENSE_KINDS.map((k) => (
-            <option key={k} value={k}>{countOf(k) ? `✓ ${kindLabel(k)} (${countOf(k)})` : kindLabel(k)}</option>
-          ))}
-        </select>
+        <TransferMasterSelect
+          id="exb-kind"
+          kind="expense_bill_type"
+          T={T}
+          value={choice}
+          onChange={(v) => { setChoice(v); setJustSaved(false); setErr(null); }}
+          className={inputCls}
+          testId="lane-expense-kind"
+          placeholder={T("exb_select_kind", "— Select bill type —")}
+          addedGroupLabel={T("tms_added_types", "Added bill types")}
+          groups={[{ options: EXPENSE_KINDS.map((k) => ({ value: k, label: countOf(k) ? `✓ ${kindLabel(k)} (${countOf(k)})` : kindLabel(k) })) }]}
+        />
       </div>
 
       {isAgent && (
+        <div className="grid grid-cols-2 gap-2">
+          {modeBtn("own_office", T("exb_own_office", "Our office agent"), T("exb_own_office_sub", "ERP office · Country → Branch → User"))}
+          {modeBtn("others", T("exb_others", "Others"), T("exb_others_sub", "Account No."))}
+        </div>
+      )}
+
+      {ownOffice && (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div>
             <label htmlFor="exb-country" className="mb-1 block text-[11px] font-bold">{T("country", "Country")} *</label>
@@ -197,54 +237,32 @@ export function LaneExpenseBillsPanel({
         </div>
       )}
 
-      {kind && !isAgent && (
-        <p className="text-[11px] text-slate-600 dark:text-slate-400">{T("exb_account_hint", "The Account No. is chosen in the bill form, from the ERP account list.")}</p>
+      {isAgent && !ownOffice && (
+        <div data-testid="lane-expense-agent-account">
+          <AccountSearchPicker
+            label={`${T("exb_account_no", "Account No.")} *`}
+            value={accountId}
+            onValueChange={(id, acc) => { setAccountId(id); setAccountLabel([acc?.account_code || acc?.code, acc?.name || acc?.account_name].filter(Boolean).join(" · ")); }}
+          />
+        </div>
+      )}
+
+      {kind && (
+        <p className="text-[11px] text-slate-600 dark:text-slate-400">{T("exb_no_amount_hint", "No amount here — the amount is entered when the bill is opened in Expenses.")}</p>
       )}
 
       {err && <p role="alert" className="text-[12px] font-semibold text-rose-700 dark:text-rose-400">{err}</p>}
 
       {kind && (
-        <button type="button" onClick={() => void openForm()} disabled={busy}
+        <button type="button" onClick={() => void save()} disabled={busy}
           className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 text-[13px] font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
           data-testid="lane-expense-open-form">
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Plus className="h-4 w-4" aria-hidden="true" />}
-          {T("exb_open_form", "Complete & Save this bill")} <span dir="ltr">→ TX-{bills.length + 1}</span>
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Check className="h-4 w-4" aria-hidden="true" />}
+          {T("exb_save_to_expenses", "Save to Expenses")} <bdi dir="ltr">→ {lines.length + 1}</bdi>
         </button>
       )}
       {justSaved && !kind && (
-        <p className="text-[11px] font-semibold text-indigo-800 dark:text-indigo-300">{T("exb_next_hint", "Saved. Pick the next bill type to add another, or close the form.")}</p>
-      )}
-
-      {formKind && be && data?.debitAccount && (
-        <div className="fixed inset-0 z-[300] overflow-y-auto bg-white dark:bg-slate-950" data-testid="lane-expense-form-overlay">
-          <ExpensesBillEntryForm
-            lang={s.lang as SupportedLanguage}
-            initialReferenceNo={formKind === "clearing_agent" ? agentRef : ""}
-            linkedBill={{
-              billExpenseId: be.id, billNo: be.billNo ?? "", kind: formKind, sourceModule: be.sourceModule,
-              // Clearing Agent: the bill stands in the agent's branch Expenses; every other type in the load's own branch.
-              ...(formKind === "clearing_agent" && cityId
-                ? { countryId, countryBranchId: mainId || null, cityBranchId: cityId }
-                : { countryId: be.countryId ?? null, countryBranchId: be.countryBranchId ?? null, cityBranchId: be.cityBranchId ?? null }),
-              debitLedgerId: data.debitAccount.ledgerId, debitLedgerName: data.debitAccount.name,
-              debitLedgerCode: data.debitAccount.code ?? null, debitLedgerCurrency: data.debitAccount.currency ?? null,
-              editBill: null,
-              sourceKind: be.sourceModule === "purchase_booking" || be.sourceModule === "local_purchase" ? "purchase" : be.sourceModule === "sales_booking" || be.sourceModule === "local_sales" ? "sales" : "other",
-              sourceRows: [
-                { key: "ebl.src_bill_no", value: String(be.billNo ?? "") },
-                { key: "ebl.src_manual", value: String(be.manualBillNo ?? "") },
-                { key: "ebl.src_date", value: be.transactionDate ? new Date(be.transactionDate).toLocaleDateString("en-GB") : "" },
-                { key: "ebl.src_party", value: String(be.partyName || be.partyAccountNo || "") },
-                { key: "ebl.src_goods", value: String(load.goods_name || "") },
-                { key: "ebl.src_amount", value: `${be.currency ?? ""} ${Number(be.originalBillAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}` },
-                { key: "ebl.src_branch", value: String(be.branchLabel ?? "") },
-                { key: "ebl.src_country", value: String(be.countryName ?? "") },
-              ],
-            }}
-            onLinkedClose={() => { setFormKind(null); if (be?.id) void loadBillExpense(be.id).catch(() => undefined); }}
-            onLinkedSaved={() => void afterSaved()}
-          />
-        </div>
+        <p className="text-[11px] font-semibold text-indigo-800 dark:text-indigo-300">{T("exb_next_hint2", "Saved. Pick the next bill type, or Confirm transfer.")}</p>
       )}
     </div>
   );

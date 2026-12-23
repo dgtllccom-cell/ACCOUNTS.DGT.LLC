@@ -38,6 +38,8 @@ type SourceModule =
   | "shipping_bl"
   | "clearing_bill";
 
+type TxPendingBill = { id: string; seq: number; kind: string; typeLabel: string; partyMode: string; partyLabel: string | null; createdAt: string | null };
+
 type BillRow = {
   functionalCurrency: string;
   billTotal: number | null;
@@ -60,6 +62,8 @@ type BillRow = {
   expenseCount: number;
   /** each linked expense bill (Clearing Agent / Truck / Customs / …) shown under the "Expenses" column */
   linkedBills?: TxLinkedBill[];
+  /** bill types saved from the P/S Journal transfer form without an amount (owner 23-Dec-2026): opened here to enter it */
+  pendingBills?: TxPendingBill[];
   goodsName?: string | null;
   goodsQty?: number | null;
   goodsUnit?: string | null;
@@ -969,7 +973,17 @@ function BillExpenseRow({
         )}
       </td>
       <td className="px-4 py-3" data-testid="row-linked-bills">
-        <ExpenseTxNumbers s={s} billNo={r.billNo} bills={r.linkedBills ?? []} onOpenBill={onOpenLinked} />
+        {((r.linkedBills?.length ?? 0) > 0 || (r.pendingBills?.length ?? 0) === 0) && (
+          <ExpenseTxNumbers s={s} billNo={r.billNo} bills={r.linkedBills ?? []} onOpenBill={onOpenLinked} />
+        )}
+        {(r.pendingBills ?? []).map((p, i) => (
+          <button key={p.id} type="button" onClick={() => onOpenLinked(`pending:${p.id}`)} data-testid="row-pending-bill"
+            className="mt-1 flex w-full items-center gap-1.5 whitespace-nowrap text-start text-[11.5px] text-slate-800 hover:text-violet-700 dark:text-slate-200">
+            <b className="text-violet-700 dark:text-violet-300" dir="ltr">{(r.linkedBills?.length ?? 0) + i + 1}</b>
+            <span>· {p.typeLabel} {s.t("tx_bill_word", "Expenses Bill")}</span>
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">{s.t("tx_open_amount", "Open to enter amount")}</span>
+          </button>
+        ))}
       </td>
       <td className="bg-slate-50/50 px-4 py-3 text-right font-mono font-bold text-rose-600 dark:bg-slate-800/40">
         {money(r.expenseTotal)}
@@ -1175,6 +1189,9 @@ function BillExpenseDetailModal({
   const lt = (k: string, fb: string) => uiT(s.lang as SupportedLanguage, k as never, fb);
   const linkedBills: Array<{ id: string; serialNo: string; billDate: string; billTitle: string; kind: ExpenseKind | null; currency: string; transferred: boolean; hasAccounts?: boolean; total: number }> = data?.linkedBills ?? [];
   const linkedTotal = linkedBills.reduce((a, b) => a + (b.total || 0), 0);
+  const pendingBills: TxPendingBill[] = data?.pendingBills ?? [];
+  // the pending bill type being completed (its own name, agent / account and branch carry into the form)
+  const [pendingCtx, setPendingCtx] = useState<(TxPendingBill & { countryId?: string | null; countryBranchId?: string | null; cityBranchId?: string | null }) | null>(null);
   const debitAccount: { ledgerId: string; name: string; code?: string | null; currency?: string | null } | null = data?.debitAccount ?? null;
   const [chooserOpen, setChooserOpen] = useState(false);
   const [pickKind, setPickKind] = useState<ExpenseKind>("customs");
@@ -1217,13 +1234,20 @@ function BillExpenseDetailModal({
   const openedLinkedRef = useRef<string | null>(null);
   useEffect(() => {
     if (!openLinkedId || !be || openedLinkedRef.current === openLinkedId) return;
+    if (openLinkedId.startsWith("pending:")) {
+      const p = pendingBills.find((x) => x.id === openLinkedId.slice(8));
+      if (!p) return;
+      openedLinkedRef.current = openLinkedId;
+      setEditBill(null); setPendingCtx(p); setLinkedKind((EXPENSE_KINDS as readonly string[]).includes(p.kind) ? (p.kind as ExpenseKind) : "other");
+      return;
+    }
     const target = linkedBills.find((b) => b.id === openLinkedId);
     if (!target) return;
     openedLinkedRef.current = openLinkedId;
     // a posted (transferred) bill opens as its document; an open one opens in its form
     void (target.transferred ? openLinkedBill(openLinkedId) : editLinked(openLinkedId));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openLinkedId, be?.id, linkedBills.length]);
+  }, [openLinkedId, be?.id, linkedBills.length, pendingBills.length]);
 
   async function openLinkedBill(id: string) {
     if (!be) return;
@@ -1494,7 +1518,7 @@ function BillExpenseDetailModal({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {linkedBills.length === 0 ? (
+                    {linkedBills.length === 0 && pendingBills.length === 0 ? (
                       <tr><td colSpan={5} className="px-3 py-6 text-center text-slate-400">{lt("ebl.no_bills", "No expense bills yet. Click “New Expense Bill”.")}</td></tr>
                     ) : linkedBills.map((b) => (
                       <tr key={b.id}>
@@ -1512,6 +1536,17 @@ function BillExpenseDetailModal({
                             {b.transferred && canReopen && <Button data-testid="linked-reopen-btn" variant="outline" size="sm" className="h-6 px-2 text-[11px] font-bold text-amber-700" disabled={rowBusy === b.id} onClick={() => { setReopenReason(""); setReopenFor({ id: b.id, serialNo: b.serialNo }); }}>{lt("ebl.reopen", "Reopen")}</Button>}
                             {b.transferred && !canReopen && <span data-testid="linked-locked" className="inline-flex h-6 items-center text-slate-400" title={s.t("posting_locked_super_admin", "Locked. Only a Super Admin can reopen, edit or remove a transferred bill.")}><Lock className="h-3 w-3" /></span>}
                           </div>
+                        </td>
+                      </tr>
+                    ))}
+                    {pendingBills.map((p) => (
+                      <tr key={p.id} data-testid="linked-pending-row" className="bg-amber-50/50 dark:bg-amber-950/20">
+                        <td className="px-3 py-2 font-mono text-slate-400">—</td>
+                        <td className="px-3 py-2 font-semibold">{p.typeLabel}{p.partyLabel ? <span className="block text-[11px] font-normal text-slate-500">{p.partyLabel}</span> : null}</td>
+                        <td className="px-3 py-2 text-right text-slate-400">—</td>
+                        <td className="px-3 py-2 text-center"><span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">{s.t("tx_amount_pending", "Amount pending")}</span></td>
+                        <td className="px-3 py-2 text-right">
+                          <Button data-testid="linked-pending-open" size="sm" className="h-6 px-2 text-[11px] font-bold" onClick={() => { setEditBill(null); setPendingCtx(p); setLinkedKind((EXPENSE_KINDS as readonly string[]).includes(p.kind) ? (p.kind as ExpenseKind) : "other"); }}>{s.t("tx_open_amount", "Open to enter amount")}</Button>
                         </td>
                       </tr>
                     ))}
@@ -1545,7 +1580,7 @@ function BillExpenseDetailModal({
                       <Button data-testid="expense-kind-continue" onClick={() => {
                         // A type already made (e.g. from the P/S Journal transfer form) asks first — "No" keeps the existing bill (owner 14-Dec-2026).
                         if (linkedBills.some((b) => b.kind === pickKind) && !window.confirm(lt("ebl.kind_again", "This bill type is already added. Add another one?"))) { setChooserOpen(false); return; }
-                        setChooserOpen(false); setLinkedKind(pickKind);
+                        setChooserOpen(false); setPendingCtx(null); setLinkedKind(pickKind);
                       }} className="font-bold">{lt("ebl.continue", "Continue")}</Button>
                     </div>
                   </div>
@@ -1556,9 +1591,14 @@ function BillExpenseDetailModal({
                 <div data-testid="linked-bill-overlay" className="fixed inset-0 z-[300] overflow-y-auto bg-white dark:bg-slate-950">
                   <ExpensesBillEntryForm
                     lang={s.lang as SupportedLanguage}
+                    initialReferenceNo={pendingCtx ? [pendingCtx.typeLabel, pendingCtx.partyLabel].filter(Boolean).join(" · ") : ""}
                     linkedBill={{
                       billExpenseId: be.id, billNo: be.billNo ?? "", kind: linkedKind, sourceModule: be.sourceModule,
-                      countryId: be.countryId ?? null, countryBranchId: be.countryBranchId ?? null, cityBranchId: be.cityBranchId ?? null,
+                      pendingBillId: pendingCtx?.id ?? null, typeLabel: pendingCtx?.typeLabel ?? null,
+                      // Clearing Agent of our own office: the bill stands in the agent's branch Expenses
+                      ...(pendingCtx && linkedKind === "clearing_agent" && pendingCtx.cityBranchId
+                        ? { countryId: pendingCtx.countryId ?? null, countryBranchId: pendingCtx.countryBranchId ?? null, cityBranchId: pendingCtx.cityBranchId }
+                        : { countryId: be.countryId ?? null, countryBranchId: be.countryBranchId ?? null, cityBranchId: be.cityBranchId ?? null }),
                       debitLedgerId: debitAccount.ledgerId, debitLedgerName: debitAccount.name,
                       debitLedgerCode: debitAccount.code ?? null, debitLedgerCurrency: debitAccount.currency ?? null,
                       editBill,
@@ -1574,8 +1614,8 @@ function BillExpenseDetailModal({
                         { key: "ebl.src_country", value: String(be.countryName ?? "") }
                       ]
                     }}
-                    onLinkedClose={() => { setLinkedKind(null); setEditBill(null); void reload(); onChanged(); }}
-                    onLinkedSaved={() => { setLinkedKind(null); setEditBill(null); void reload(); onChanged(); }}
+                    onLinkedClose={() => { setLinkedKind(null); setEditBill(null); setPendingCtx(null); void reload(); onChanged(); }}
+                    onLinkedSaved={() => { setLinkedKind(null); setEditBill(null); setPendingCtx(null); void reload(); onChanged(); }}
                   />
                 </div>
               )}
