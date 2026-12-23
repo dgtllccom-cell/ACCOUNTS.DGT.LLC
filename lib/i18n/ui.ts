@@ -2,6 +2,13 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "stepform.step_by_step"
+  | "stepform.one_page"
+  | "stepform.step_of"
+  | "stepform.back"
+  | "stepform.next"
+  | "exp.step_entries"
+  | "money_exchange.step_party"
   | "lgr2.ledgers"
   | "lp.validation_wh_account"
   | "btr.four_numbers"
@@ -17604,6 +17611,13 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "stepform.step_by_step": "Step by step",
+  "stepform.one_page": "One page",
+  "stepform.step_of": "Step {n} of {total}",
+  "stepform.back": "Back",
+  "stepform.next": "Next",
+  "exp.step_entries": "Bill lines",
+  "money_exchange.step_party": "Exchange & party",
   "lgr2.ledgers": "ledgers",
   "lp.validation_wh_account": "Please choose the warehouse account in \"Link with Warehouse Account\" (Step 3) before saving.",
   "btr.four_numbers": "Bill numbers",
@@ -49583,6 +49597,13 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "stepform.step_by_step": "مرحلہ وار",
+  "stepform.one_page": "ایک صفحہ",
+  "stepform.step_of": "مرحلہ {n} از {total}",
+  "stepform.back": "پیچھے",
+  "stepform.next": "آگے",
+  "exp.step_entries": "بل کی لائنیں",
+  "money_exchange.step_party": "تبادلہ اور فریق",
   "lgr2.ledgers": "لیجرز",
   "lp.validation_wh_account": "محفوظ کرنے سے پہلے \"Link with Warehouse Account\" (مرحلہ 3) میں گودام کا اکاؤنٹ منتخب کریں۔",
   "btr.four_numbers": "بل نمبر",
@@ -81529,6 +81550,13 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "stepform.step_by_step": "خطوة بخطوة",
+  "stepform.one_page": "صفحة واحدة",
+  "stepform.step_of": "الخطوة {n} من {total}",
+  "stepform.back": "السابق",
+  "stepform.next": "التالي",
+  "exp.step_entries": "بنود الفاتورة",
+  "money_exchange.step_party": "الصرف والطرف",
   "lgr2.ledgers": "دفاتر",
   "lp.validation_wh_account": "يرجى اختيار حساب المستودع في \"Link with Warehouse Account\" (الخطوة 3) قبل الحفظ.",
   "btr.four_numbers": "أرقام الفاتورة",
@@ -113476,6 +113504,13 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "stepform.step_by_step": "مرحله به مرحله",
+  "stepform.one_page": "یک صفحه",
+  "stepform.step_of": "مرحله {n} از {total}",
+  "stepform.back": "قبلی",
+  "stepform.next": "بعدی",
+  "exp.step_entries": "ردیف‌های صورتحساب",
+  "money_exchange.step_party": "تبادل و طرف",
   "lgr2.ledgers": "دفترها",
   "lp.validation_wh_account": "لطفاً پیش از ذخیره، حساب انبار را در \"Link with Warehouse Account\" (مرحله ۳) انتخاب کنید.",
   "btr.four_numbers": "شماره‌های صورتحساب",
@@ -145422,6 +145457,13 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "stepform.step_by_step": "ګام په ګام",
+  "stepform.one_page": "یو مخ",
+  "stepform.step_of": "ګام {n} له {total}",
+  "stepform.back": "شاته",
+  "stepform.next": "مخکې",
+  "exp.step_entries": "د بل کرښې",
+  "money_exchange.step_party": "تبادله او اړخ",
   "lgr2.ledgers": "لیجرونه",
   "lp.validation_wh_account": "مهرباني وکړئ د ساتلو مخکې په \"Link with Warehouse Account\" (۳ پړاو) کې د ګودام حساب وټاکئ.",
   "btr.four_numbers": "د بل شمېرې",

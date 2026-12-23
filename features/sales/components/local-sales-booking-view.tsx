@@ -1011,9 +1011,10 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
         }} />}
 
       {/* Title + five equal step buttons (same as Local Purchase) */}
-      <div className="space-y-2 px-4 pt-3" data-testid="ls-topbar">
-        <div className="flex flex-wrap items-center gap-2.5 px-1">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-blue-700 text-xs font-black text-white shadow-sm">LS</span>
+      <div className="px-4 pt-3" data-testid="ls-topbar">
+       <div className="space-y-2 rounded-2xl border border-blue-100 bg-gradient-to-b from-white to-blue-50/70 px-3 py-2 shadow-[0_1px_2px_rgba(16,24,40,0.05),0_6px_16px_-10px_rgba(16,24,40,0.18)] dark:border-slate-800 dark:from-slate-900 dark:to-slate-900">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span aria-hidden="true" className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400"><FileText className="h-4 w-4" /></span>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <h1 className="truncate text-base font-bold text-[#0b1f44] dark:text-white sm:text-[17px]">{tt("ls.local_sales", "Local Sales")}{draftSavedNo && <> · <bdi data-testid="ls-bill-no" className="font-mono text-blue-700">{draftSavedNo}</bdi></>}</h1>
@@ -1026,7 +1027,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
           {/* Save / Print / Invoice Templates live in the page's top bar (Back … ✕); shown here only when there is no top bar */}
           {topBarSlot ? createPortal(headerActions, topBarSlot) : headerActions}
         </div>
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-blue-100 bg-gradient-to-b from-white to-blue-50/70 p-1.5 shadow-sm dark:border-slate-800 dark:from-slate-900 dark:to-slate-900">
+        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2 dark:border-slate-800">
           <nav className="flex w-full flex-1 gap-1 sm:grid sm:grid-cols-5 sm:gap-1.5 lg:w-auto lg:min-w-[560px]" data-testid="ls-steps" aria-label={tt("ls.steps", "Steps")}>
             {steps.map((st) => {
               const active = step === st.n;
@@ -1053,6 +1054,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
             </a>
           </div>
         </div>
+       </div>
       </div>
 
       <div className="px-4 pb-6 pt-3">

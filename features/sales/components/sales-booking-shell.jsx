@@ -165,7 +165,7 @@ export function SbkCard({ title, icon, children, className = "", testId, actions
 }
 
 /* ───────────────────────────── top bar + step pills ───────────────────────────── */
-export function SbkTopBar({ lang, step, orderNo, isLocal = false, busy = false, onLoadBooking, onRegister, onNew, onReport, onHandover, actions = [], onClose, stepNav = null }) {
+export function SbkTopBar({ lang, step, orderNo, isLocal = false, posted = false, busy = false, onLoadBooking, onRegister, onNew, onReport, onHandover, actions = [], onClose, stepNav = null }) {
   const s = useSbk(lang);
   const [searchOpen, setSearchOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -183,16 +183,14 @@ export function SbkTopBar({ lang, step, orderNo, isLocal = false, busy = false, 
     <div ref={menuRef} data-testid="sbk-topbar" className="relative rounded-2xl border border-blue-100 bg-gradient-to-b from-white to-blue-50/70 px-3 py-2 text-[#0b1f44] shadow-[0_1px_2px_rgba(16,24,40,0.05),0_6px_16px_-10px_rgba(16,24,40,0.18)] print:hidden dark:border-slate-800 dark:from-slate-900 dark:to-slate-900 dark:text-slate-100">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-sm font-bold">
-          <span className="flex items-center gap-1.5 text-base font-black tracking-tight">
-            <span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-lg bg-blue-50 text-[11px] text-blue-700 dark:bg-blue-950/40 dark:text-blue-300"><FileText className="h-4 w-4" /></span>
-            {s("sbk.erp_brand")}
+          <span aria-hidden="true" className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400"><FileText className="h-4 w-4" /></span>
+          <h1 data-testid="sbk-title" className="truncate text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-[17px]">
+            {orderNo ? `${isLocal ? s("sbk.local_title") : s("sbk.module_title")} ${orderNo}` : `${s("sbk.new")} ${isLocal ? s("sbk.local_title") : s("sbk.module_title")}`}
+          </h1>
+          <span data-testid="sbk-status-badge"
+            className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${posted ? "border-emerald-300 bg-emerald-50 text-emerald-700" : "border-amber-300 bg-amber-50 text-amber-700"}`}>
+            {posted ? t(lang, "pbk.status_posted", "Posted") : t(lang, "pbk.status_draft", "Draft")}
           </span>
-          <span aria-hidden="true" className="hidden opacity-50 sm:inline">|</span>
-          <span className="whitespace-nowrap">{isLocal ? s("sbk.local_title") : s("sbk.module_title")}</span>
-          <span aria-hidden="true" className="hidden opacity-50 sm:inline">|</span>
-          <bdi data-testid="sbk-order-no" className="whitespace-nowrap font-mono text-[13px] font-semibold">{orderNo || "SO-______"}</bdi>
-          <span aria-hidden="true" className="hidden opacity-50 sm:inline">|</span>
-          <span data-testid="sbk-step-of" className="whitespace-nowrap text-[13px] font-semibold">{s("sbk.step_of").replace("{n}", String(step)).replace("{total}", "5")}</span>
         </div>
         <div className="-mx-1 flex max-w-full items-center gap-1.5 overflow-x-auto px-1 pb-0.5 sm:pb-0">
           <button type="button" onClick={() => { setSearchOpen((v) => !v); setActionsOpen(false); }} className={btn}>
