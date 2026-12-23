@@ -93,9 +93,9 @@ export async function GET(request: NextRequest) {
                    'id', eb.id, 'serialNo', eb.serial_no, 'kind', eb.expense_kind, 'billDate', eb.bill_date, 'createdAt', eb.created_at,
                    'currency', eb.base_currency, 'posted', coalesce(eb.transferred_to_roznamcha, false),
                    'total', (select coalesce(sum(x.grand_amount), 0) from public.expenses_bill_lines x where x.bill_id = eb.id),
-                   'toName', (select coalesce(ea.name, l.name) from public.ledgers l left join public.enterprise_accounts ea on ea.id = l.enterprise_account_id where l.id = eb.credit_ledger_id),
-                   'branchName', case when eb.branch_id is distinct from be.city_branch_id::text
-                                      then (select cb2.city_name from public.city_branches cb2 where cb2.id::text = eb.branch_id) end
+                   'toName', (select coalesce(ea.name, l.name) from public.ledgers l left join public.enterprise_accounts ea on ea.id = l.enterprise_account_id where l.id::text = eb.credit_ledger_id::text),
+                   'branchName', case when eb.branch_id::text is distinct from be.city_branch_id::text
+                                      then (select cb2.city_name from public.city_branches cb2 where cb2.id::text = eb.branch_id::text) end
                  ) order by eb.created_at, eb.id), '[]'::jsonb) as items
           from public.expenses_bills eb
           where eb.bill_expense_id = be.id and eb.deleted_at is null
