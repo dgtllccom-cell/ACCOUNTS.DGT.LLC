@@ -7,6 +7,10 @@ vi.mock("@/features/companies/components/company-picker", () => ({ CompanyPicker
 vi.mock("@/features/shipping/components/shipping-line-picker", () => ({ ShippingLinePicker: () => null }));
 vi.mock("@/lib/purchases/lane-client", () => ({ fetchLaneStates: async () => ({}), ensureLaneForLoading: vi.fn(), laneReportHref: () => "#" }));
 import { LoadDetailsModal } from "@/features/purchases/components/purchase-loading-records-view";
+
+/** Purchase loading asks first: no truck / temporary / permanent (Truck Registration). */
+const pickTruckMode = (m: "temporary" | "permanent") => { const b = screen.queryByTestId(`lent-truck-mode-${m}`); if (b && b.getAttribute("aria-checked") !== "true") fireEvent.click(b); };
+
 const record: any = { id: "saved-pending", loading_record_no: "L1", purchase_order_no: "P1", purchase_order_id: "p1", loading_status: "pending", container_number: "", created_at: "2026-11-01", report_payload: {}, purchase_orders: { id: "p1", order_total: 1000, advance_paid: 100, form_data: { form: { paymentType: "Advance", advancePercent: 10 }, goodsEntries: [
   { goodsName: "Walnuts", qtyNo: 1000, qtyName: "CARTON", grossWeight: 10100, netWeight: 10000 },
   { goodsName: "Almonds", qtyNo: 1000, qtyName: "BAG", qtyKgs: 25, emptyKgs: 0 },
@@ -43,7 +47,7 @@ const value = (id: string) => (screen.getByTestId(id) as HTMLInputElement).value
 const type = (id: string, text: string) => fireEvent.change(screen.getByTestId(id), { target: { value: text } });
 const click = async (id: string) => { await act(async () => { fireEvent.click(screen.getByTestId(id)); }); };
 const fillTruckAndWarehouse = () => {
-  type("lent-truck-no", "dxb 123"); type("lent-driver-name", "Ali");
+  pickTruckMode("temporary"); type("lent-truck-no", "dxb 123"); type("lent-driver-name", "Ali");
   fireEvent.change(screen.getByTestId("lent-wh-select"), { target: { value: "__other__" } });
   type("lent-wh-other-name", "Kabul Store"); type("lent-wh-mobile", "+93700000000");
 };
@@ -115,7 +119,7 @@ it.each([
 ])("maps an export by %s onto the existing loading columns", async (mode, fields, expected) => {
   allowSave = true;
   await openPanel();
-  type("lent-truck-no", "dxb 123");
+  pickTruckMode("temporary"); type("lent-truck-no", "dxb 123");
   await click("lent-dest-export"); await click(`lent-export-mode-${mode}`);
   for (const [key, text] of Object.entries(fields)) type(`lent-exp-${key}`, text);
   type("lent-qty", "100");

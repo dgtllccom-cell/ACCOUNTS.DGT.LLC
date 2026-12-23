@@ -5,6 +5,8 @@ import { HEADER_EXTRA, HEADER_EN_SHORT } from "@/lib/i18n/table-headers-extra";
 type Row = { ur: string; ar: string; fa: string; ps: string };
 
 export const HEADER_TRANSLATIONS: Record<string, Row> = {
+  // ── batch-2 owner-approved designs ──
+  "GOODS PROGRESS": { ur: "مال کی پیش رفت", ar: "تقدم البضاعة", fa: "پیشرفت کالا", ps: "د توکو پرمختګ" },
   "INVESTMENT ACCOUNTS": { ur: "انویسٹمنٹ اکاؤنٹس", ar: "حسابات الاستثمار", fa: "حساب‌های سرمایه‌گذاری", ps: "د پانګونې حسابونه" },
   // ── menu names that had no translation (found by the five-language search test) ──
   "CONFIRM PURCHASE": { ur: "خریداری کی تصدیق", ar: "تأكيد الشراء", fa: "تأیید خرید", ps: "د پېرود تایید" },

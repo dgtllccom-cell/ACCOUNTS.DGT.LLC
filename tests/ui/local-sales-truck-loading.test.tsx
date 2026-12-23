@@ -4,6 +4,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createSalesLoadingSchema, toLoadingOrder } from "@/lib/sales/loading-workflow";
 import { SalesLoadingView } from "@/features/sales/components/sales-loading-view";
 
+/** Purchase loading asks first: no truck / temporary / permanent (Truck Registration). */
+const pickTruckMode = (m: "temporary" | "permanent") => { const b = screen.queryByTestId(`lent-truck-mode-${m}`); if (b && b.getAttribute("aria-checked") !== "true") fireEvent.click(b); };
+
+
 vi.mock("@/lib/i18n/use-active-language", () => ({ useActiveLanguage: () => "en" }));
 vi.mock("@/features/warehouses/warehouse-api", () => ({
   fetchWarehouses: vi.fn(async () => [{ id: "w1", warehouse_name: "Main Warehouse", contact_number: JSON.stringify([{ type: "mobile", value: "+971500000001" }]), is_active: true }]),
@@ -66,7 +70,7 @@ it("opens the shared New Loading Entry side panel over the register instead of t
 it("saves a registered truck going to a warehouse: one POST with the truck id, the destination and one quantity", async () => {
   const fetchMock = server();
   await openPanel(fetchMock);
-  fireEvent.change(await screen.findByTestId("lent-pick-truck"), { target: { value: registered.id } });
+  pickTruckMode("permanent"); fireEvent.change(await screen.findByTestId("lent-pick-truck"), { target: { value: registered.id } });
   expect(field("lent-truck-no").value).toBe("DXB-A-12345");
   expect(field("lent-driver-name").value).toBe("Rahim Khan");
   type("lent-qty", "200");
@@ -90,7 +94,7 @@ it("saves a registered truck going to a warehouse: one POST with the truck id, t
 it("saves a temporary truck whose goods shift to another truck", async () => {
   const fetchMock = server();
   await openPanel(fetchMock);
-  type("lent-truck-no", "sharjah 777");
+  pickTruckMode("temporary"); type("lent-truck-no", "sharjah 777");
   type("lent-qty", "300");
   await click("lent-dest-shift");
   type("lent-shift-truck-no", "sharjah 888");
@@ -107,7 +111,7 @@ it("saves a temporary truck whose goods shift to another truck", async () => {
 it("saves an export by sea and fills the existing B/L, vessel, seal and port keys", async () => {
   const fetchMock = server();
   await openPanel(fetchMock);
-  type("lent-truck-no", "dxb 555");
+  pickTruckMode("temporary"); type("lent-truck-no", "dxb 555");
   await click("lent-dest-export");
   for (const [id, value] of [["lent-exp-containerNo", "MSKU1234567"], ["lent-exp-blNo", "BL-77"], ["lent-exp-portOfUnloading", "Karachi"], ["lent-exp-sealNo", "S-1"]]) type(id, value);
   await click("lent-submit");
@@ -130,7 +134,7 @@ it("does not save until the chosen destination is complete (the truck is optiona
 it("keeps a server refusal visible in the panel and keeps what was typed", async () => {
   const fetchMock = server([], () => refusal("OVERLOAD", "Loading quantity exceeds the booking balance for a goods line"));
   await openPanel(fetchMock);
-  type("lent-truck-no", "dxb 555");
+  pickTruckMode("temporary"); type("lent-truck-no", "dxb 555");
   fireEvent.change(screen.getByTestId("lent-wh-select"), { target: { value: "__other__" } });
   type("lent-wh-mobile", "+971500000001");
   type("lent-wh-other-name", "Yard 4");
@@ -143,7 +147,7 @@ it("keeps a server refusal visible in the panel and keeps what was typed", async
 it("shows the server's own message for a refusal the screen has no text for (a payment or eligibility gate)", async () => {
   const fetchMock = server([], () => refusal("PAYMENT_NOT_ELIGIBLE", "This booking has not met its loading requirements."));
   await openPanel(fetchMock);
-  type("lent-truck-no", "dxb 555");
+  pickTruckMode("temporary"); type("lent-truck-no", "dxb 555");
   fireEvent.change(screen.getByTestId("lent-wh-select"), { target: { value: "__other__" } });
   type("lent-wh-other-name", "Yard 4");
   type("lent-wh-mobile", "+971500000001");

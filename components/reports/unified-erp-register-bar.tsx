@@ -77,6 +77,8 @@ export interface UnifiedErpRegisterBarProps {
   lockedCountry?: string;
   lockedBranch?: string;
   recordTypeName?: string; // e.g. "Bills", "Orders", "Entries"
+  /** Extra label/value rows appended to the three cards (a page's own extra figures, so it needs no second row of tiles). */
+  extraCardRows?: { bills?: Array<[React.ReactNode, React.ReactNode]>; month?: Array<[React.ReactNode, React.ReactNode]>; branches?: Array<[React.ReactNode, React.ReactNode]> };
 }
 
 function formatMoney(amount: number) {
@@ -105,6 +107,7 @@ export function UnifiedErpRegisterBar({
   primaryAction,
   extraActions,
   kpiSummary,
+  extraCardRows,
   lockedCountry,
   lockedBranch,
   recordTypeName
@@ -274,6 +277,7 @@ export function UnifiedErpRegisterBar({
           <FlatRow dot="bg-orange-500" label={t(activeLang, "pb_register.accepted_not_transferred", "Accepted (Not Transferred)")} count={kpiSummary.acceptedCount} amount={formatMoney(kpiSummary.acceptedAmount ?? 0)} amountCls="text-red-600" />
           <FlatRow dot="bg-blue-600" label={t(activeLang, "pb_register.status_transferred", "Transferred")} count={kpiSummary.transferredCount} amount={formatMoney(kpiSummary.transferredAmount ?? 0)} />
           <FlatRow dot="bg-emerald-500" label={t(activeLang, "pb_register.status_completed", "Completed")} count={kpiSummary.completedCount} amount={formatMoney(kpiSummary.completedAmount ?? 0)} amountCls="text-emerald-600" />
+          {(extraCardRows?.bills ?? []).map(([l, v], i) => <FlatRow key={`xb${i}`} label={l} text={v} />)}
         </FlatCard>
 
         {/* Card 2: This month */}
@@ -282,6 +286,7 @@ export function UnifiedErpRegisterBar({
           <FlatRow label={<>{t(activeLang, "pb_register.amount_label", "Amount")} (<CurrencyName code={kpiSummary.currency || "AED"} />)</>} amount={formatMoney(kpiSummary.thisMonthAmount)} amountCls="text-blue-600" />
           <FlatRow label={t(activeLang, "pb_register.status_transferred", "Transferred")} count={kpiSummary.thisMonthTransferred ?? 0} />
           <FlatRow label={t(activeLang, "pb_register.status_completed", "Completed")} count={kpiSummary.thisMonthCompleted ?? 0} />
+          {(extraCardRows?.month ?? []).map(([l, v], i) => <FlatRow key={`xm${i}`} label={l} text={v} />)}
         </FlatCard>
 
         {/* Card 3: Branches + register info */}
@@ -292,6 +297,7 @@ export function UnifiedErpRegisterBar({
           <FlatRow label={t(activeLang, "pb_register.currency", "Currency")} text={<CurrencyName code={kpiSummary.quickInfo?.currency || kpiSummary.currency || "AED"} />} />
           <FlatRow label={t(activeLang, "pb_register.company", "Company")} text={kpiSummary.quickInfo?.company || "DGT LLC"} />
           <FlatRow label={t(activeLang, "pb_register.financial_year", "Financial Year")} text={kpiSummary.quickInfo?.financialYear || "2026"} />
+          {(extraCardRows?.branches ?? []).map(([l, v], i) => <FlatRow key={`xr${i}`} label={l} text={v} />)}
         </FlatCard>
       </div>
     </div>

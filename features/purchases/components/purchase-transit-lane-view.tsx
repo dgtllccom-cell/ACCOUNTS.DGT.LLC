@@ -514,38 +514,19 @@ export function PurchaseTransitLaneView({
               <option value="sales_booking">{T("src_sales_booking", "Sales Booking")}</option>
               <option value="local_sales">{T("src_local_sales", "Local Sales")}</option>
             </select>
-        {/* Status Chips */}
-        <div className="flex w-full gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible [&>button]:shrink-0 [&>button]:min-h-9" data-testid="lane-chips">
-          <button
-            type="button"
-            onClick={() => setStatus("")}
-            className={`${btnCls} ${
-              status === ""
-                ? "bg-white text-slate-900 shadow-sm"
-                : "border border-white/35 bg-white/10 text-white hover:bg-white/20"
-            }`}
-          >
-            {T("all", "All")} ({rows.length})
-          </button>
-          {LANE_STATUSES.map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setStatus(status === st ? "" : st)}
-              data-testid={`chip-${st}`}
-              className={`${btnCls} ${
-                status === st
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "border border-white/35 bg-white/10 text-white hover:bg-white/20"
-              }`}
+            {/* Status: ONE dropdown instead of a row of small buttons (owner-approved demo design) */}
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+              className="h-9 rounded-lg border-0 bg-white px-2.5 text-xs font-bold text-slate-800"
+              aria-label={T("movement_status", "Movement status")}
+              data-testid="lane-status"
             >
-              {stLabel(st)}{" "}
-              <span className="rounded-full bg-black/15 px-1.5 text-[11px] font-mono font-bold dark:bg-white/10">
-                {summary[st] ?? 0}
-              </span>
-            </button>
-          ))}
-        </div>
+              <option value="">{T("all", "All")} ({rows.length})</option>
+              {LANE_STATUSES.map((st) => (
+                <option key={st} value={st}>{stLabel(st)} ({summary[st] ?? 0})</option>
+              ))}
+            </select>
           </> : undefined}
         >
           <button type="button" onClick={() => void load()} className={regGhostBtn} data-testid="lane-refresh">

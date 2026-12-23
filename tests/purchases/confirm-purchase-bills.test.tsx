@@ -3,6 +3,8 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { ConfirmPurchaseBillsView } from "@/features/purchases/components/confirm-purchase-bills-view";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }), usePathname: () => "/dashboard/purchase/purchase-confirm", useSearchParams: () => new URLSearchParams() }));
+
 const mockBills = [
   {
     id: "po-1-load-1",
@@ -157,8 +159,8 @@ describe("ConfirmPurchaseBillsView", () => {
       expect(screen.getByText("CP-LP-0042-01")).toBeDefined();
     });
 
-    // Click 'cash' payment filter button
-    const cashBtn = screen.getByRole("button", { name: /^cash$/i });
+    // Click the 'cash' payment chip in the list bar (chips show their count: "cash 1")
+    const cashBtn = screen.getByRole("button", { name: /^cash\s*\d*$/i });
     fireEvent.click(cashBtn);
 
     await waitFor(() => {

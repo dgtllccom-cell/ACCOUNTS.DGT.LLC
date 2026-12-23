@@ -14,6 +14,7 @@ import { createPortal } from "react-dom";
 import { PapFilters, PapMenu, PapRefresh, PapSearch } from "@/components/purchase-ui/purchase-approved-header";
 import "@/components/purchase-ui/purchase-table-skin.css";
 import { LoadingApprovedHeader } from "./purchase-loading-approved-header";
+import { ScopeFilter, useScopeFilter } from "@/components/layout/top-bar-tools";
 import { PurchaseLoadingPaymentStatement } from "./purchase-loading-payment-statement";
 import { useSearchParams } from "next/navigation";
 import { openLoadingRecordsPrintReport } from "@/lib/reports/open-loading-records-print-report";
@@ -2993,9 +2994,11 @@ export function PurchaseLoadingRecordsView({ openRecordId }: { openRecordId?: st
     }).sort((a, b) => a.country.localeCompare(b.country));
   }, [records]);
 
+  // One role + country/branch dropdown in the top bar (narrows the rows already loaded; the server still scopes them).
+  const plbScope = useScopeFilter(records, (r) => r.countries?.name, (r) => r.city_branches?.name || r.country_branches?.name);
   const filteredRecords = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return records.filter((record) => {
+    return plbScope.filtered.filter((record) => {
       if (status !== "all" && record.loading_status !== status) return false;
       if (receivingFocus && !RECEIVABLE_STATUSES.has(String(record.loading_status || ""))) return false;
       if (!q) return true;
@@ -3011,7 +3014,7 @@ export function PurchaseLoadingRecordsView({ openRecordId }: { openRecordId?: st
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(q));
     });
-  }, [query, records, status, receivingFocus]);
+  }, [query, plbScope.filtered, status, receivingFocus]);
 
   // Lane state of every genuine loading row (Action column: Send to / Transfer / Track)
   const [listLane, setListLane] = useState<Record<string, LaneState>>({});
@@ -3336,31 +3339,9 @@ export function PurchaseLoadingRecordsView({ openRecordId }: { openRecordId?: st
         unitLabel={tt("uom.bags", "Bags")}
         toolbar={
           <>
-            <PapSearch value={query} onChange={setQuery} placeholder={tt("plr.search_ph", "Search container / loading no / PO")} />
-            <PapFilters label={tt("pap.filters", "Filters")} badge={[selectedInvoicePoNo, status !== "all" ? status : ""].filter(Boolean).length || undefined}>
-              <SearchableSelect
-                value={selectedInvoicePoNo}
-                onChange={(val) => setSelectedInvoicePoNo(val)}
-                options={[
-                  { label: tt("plr.all_invoices", "All Invoices / POs"), value: "" },
-                  ...uniqueInvoiceOptions
-                ]}
-                placeholder={tt("plr.sel_invoice", "Select Purchase Invoice / PO...")}
-                className="w-full text-xs font-semibold relative z-[45]"
-              />
-              <SearchableSelect
-                value={status}
-                onChange={(val) => setStatus(val as "all" | LoadingStatus)}
-                options={statusOptions.map(opt => ({ label: opt === "all" ? tt("common.all_status", "All Status") : translateOptionLabel(activeLang, opt.toUpperCase()), value: opt }))}
-                placeholder={tt("common.all_status", "All Status")}
-                className="w-full text-xs font-semibold relative z-[45]"
-              />
-            </PapFilters>
-            <PapRefresh title={tt("plr.apply_filter", "Apply Filter")} spinning={loading} onClick={() => void loadRecords()} />
-            <PapMenu
-              label={tt("common.actions", "Actions")}
-              items={[{ key: "print", label: tt("common.print", "Print"), icon: <Printer />, onClick: handlePrintReport }]}
-            />
+            {/* Owner-approved demo: the statement's search / filters / refresh / print are the page's ONE toolbar (in the top bar);
+                the older container search + invoice/status filter strip is no longer shown twice. */}
+            <ScopeFilter scope={plbScope.scope} choices={plbScope.choices} value={plbScope.value} onChange={plbScope.setValue} />
           </>
         }
       />

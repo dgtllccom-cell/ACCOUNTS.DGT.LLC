@@ -39,6 +39,8 @@ import { JournalPrintButton } from "@/components/reports/journal-print-button";
 import { apiGet, apiPatch, apiPost } from "@/lib/api/client";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { cn } from "@/lib/utils";
+import { TopBarTools, TopBarSelect } from "@/components/layout/top-bar-tools";
+import { KpiCards3 } from "@/components/ui/kpi-cards3";
 
 type TransferTab = "incoming" | "sent" | "pending" | "returned" | "accepted" | "completed";
 type TransferType =
@@ -214,32 +216,34 @@ export function TransferHandoverCenter({ lang: langProp }: { lang?: string | nul
 
   return (
     <div dir={s.dir} className="space-y-4">
-      {/* ── Standardized Page Header ── */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white px-4 py-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 border border-blue-100 dark:bg-blue-950/50 dark:border-blue-900 dark:text-blue-400">
-              <Repeat2 className="h-5 w-5" />
-            </span>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-semibold text-slate-400">
-                  {s.t("breadcrumb_dashboard", "Dashboard")} &gt;{" "}
-                  <span className="text-slate-700 dark:text-slate-300 font-bold">
-                    {s.t("title", "Transfer & Handover Center")}
-                  </span>
-                </span>
-              </div>
-              <h1 className="text-base font-black tracking-tight text-slate-900 dark:text-white">
-                {s.t("heading", "Transfer & Handover Center")}
-              </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {s.t("subtitle", "User-to-user task delegation and branch operational handovers across canonical ERP records.")}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
+      {/* ── ONE thin top bar (owner-approved demo): Back · title · search · domain · print · refresh · New Handover · ⋮ · ✕ ── */}
+      <TopBarTools title={s.t("heading", "Transfer & Handover Center")}>
+        <div className="relative">
+          <Search className="pointer-events-none absolute start-2 top-2 h-3 w-3 text-slate-400" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={s.t("search_ph", "Search transfers, orders, parties...")}
+            data-testid="thc-search"
+            className="h-7 w-60 rounded-lg border border-slate-200 bg-slate-50 pe-2 ps-7 text-[11.5px] font-medium outline-none focus:border-blue-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800"
+          />
+        </div>
+        <TopBarSelect
+          testId="thc-type"
+          label={s.t("filter_type", "Workflow Domain")}
+          value={typeFilter}
+          onChange={(v) => setTypeFilter(v as TransferType | "all")}
+          options={[
+            { value: "all", label: s.t("type_all", "All Types") },
+            { value: "shipping_handover", label: s.t("type_shipping_handover", "Shipping Handover") },
+            { value: "purchase_booking", label: s.t("type_purchase_booking", "Purchase Booking") },
+            { value: "truck_task", label: s.t("type_truck_task", "Truck Task") },
+            { value: "goods_verification", label: s.t("type_goods_verification", "Goods Verification") },
+            { value: "clearing_bill", label: s.t("type_clearing_bill", "Clearing Bill") },
+            { value: "other", label: s.t("type_other", "Other") }
+          ]}
+        />
             <JournalPrintButton
               title={s.t("heading", "Transfer & Handover Center")}
               subtitle={s.t(`tab_${tab}`, tab.charAt(0).toUpperCase() + tab.slice(1))}
@@ -278,7 +282,7 @@ export function TransferHandoverCenter({ lang: langProp }: { lang?: string | nul
               size="sm"
               onClick={() => void load()}
               disabled={loading}
-              className="gap-1.5 text-xs font-bold"
+              className="h-7 gap-1.5 rounded-lg px-2.5 text-[11px] font-bold"
             >
               <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
               <span>{s.t("refresh", "Refresh")}</span>
@@ -286,137 +290,19 @@ export function TransferHandoverCenter({ lang: langProp }: { lang?: string | nul
             <Button
               size="sm"
               onClick={() => setNewOpen(true)}
-              className="gap-1.5 bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-600/25 text-xs font-bold"
+              className="h-7 gap-1.5 rounded-lg bg-blue-600 px-2.5 text-[11px] font-bold text-white shadow-sm shadow-blue-600/25 hover:bg-blue-700"
             >
               <Plus className="h-4 w-4" />
               <span>{s.t("new_handover", "New Handover")}</span>
             </Button>
-          </div>
-        </div>
-      </div>
+      </TopBarTools>
 
-      {/* ── Summary / KPI Cards Grid ── */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        {/* 1. Incoming Pending */}
-        <div
-          onClick={() => setTab("incoming")}
-          className={cn(
-            "cursor-pointer rounded-2xl border bg-white p-3.5 shadow-sm transition hover:shadow-md dark:bg-slate-900",
-            tab === "incoming"
-              ? "border-blue-500 ring-2 ring-blue-100 dark:ring-blue-950"
-              : "border-slate-200/90 dark:border-slate-800"
-          )}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              {s.t("kpi_incoming", "Incoming Tasks")}
-            </span>
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
-              <Inbox className="h-3.5 w-3.5" />
-            </span>
-          </div>
-          <div className="mt-2 text-xl font-black text-slate-900 dark:text-white">{counts.incoming}</div>
-          <div className="mt-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400">
-            {s.t("kpi_action_required", "Action Required")}
-          </div>
-        </div>
-
-        {/* 2. Sent Handovers */}
-        <div
-          onClick={() => setTab("sent")}
-          className={cn(
-            "cursor-pointer rounded-2xl border bg-white p-3.5 shadow-sm transition hover:shadow-md dark:bg-slate-900",
-            tab === "sent"
-              ? "border-purple-500 ring-2 ring-purple-100 dark:ring-purple-950"
-              : "border-slate-200/90 dark:border-slate-800"
-          )}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              {s.t("kpi_sent", "Sent Handovers")}
-            </span>
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-50 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400">
-              <Send className="h-3.5 w-3.5" />
-            </span>
-          </div>
-          <div className="mt-2 text-xl font-black text-purple-600 dark:text-purple-400">{counts.sent}</div>
-          <div className="mt-1 text-[11px] font-semibold text-slate-500">
-            {s.t("kpi_delegated", "Delegated by you")}
-          </div>
-        </div>
-
-        {/* 3. Accepted Tasks */}
-        <div
-          onClick={() => setTab("accepted")}
-          className={cn(
-            "cursor-pointer rounded-2xl border bg-white p-3.5 shadow-sm transition hover:shadow-md dark:bg-slate-900",
-            tab === "accepted"
-              ? "border-emerald-500 ring-2 ring-emerald-100 dark:ring-emerald-950"
-              : "border-slate-200/90 dark:border-slate-800"
-          )}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              {s.t("kpi_accepted", "Accepted")}
-            </span>
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-            </span>
-          </div>
-          <div className="mt-2 text-xl font-black text-emerald-600 dark:text-emerald-400">{counts.accepted}</div>
-          <div className="mt-1 text-[11px] font-semibold text-slate-500">
-            {s.t("kpi_in_progress", "In Active Progress")}
-          </div>
-        </div>
-
-        {/* 4. Returned for Correction */}
-        <div
-          onClick={() => setTab("returned")}
-          className={cn(
-            "cursor-pointer rounded-2xl border bg-white p-3.5 shadow-sm transition hover:shadow-md dark:bg-slate-900",
-            tab === "returned"
-              ? "border-amber-500 ring-2 ring-amber-100 dark:ring-amber-950"
-              : "border-slate-200/90 dark:border-slate-800"
-          )}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              {s.t("kpi_returned", "Returned")}
-            </span>
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400">
-              <Undo2 className="h-3.5 w-3.5" />
-            </span>
-          </div>
-          <div className="mt-2 text-xl font-black text-amber-600 dark:text-amber-400">{counts.returned}</div>
-          <div className="mt-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-            {s.t("kpi_needs_review", "Needs Correction")}
-          </div>
-        </div>
-
-        {/* 5. Completed Tasks */}
-        <div
-          onClick={() => setTab("completed")}
-          className={cn(
-            "cursor-pointer rounded-2xl border bg-white p-3.5 shadow-sm transition hover:shadow-md dark:bg-slate-900",
-            tab === "completed"
-              ? "border-slate-500 ring-2 ring-slate-100 dark:ring-slate-950"
-              : "border-slate-200/90 dark:border-slate-800"
-          )}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              {s.t("kpi_completed", "Completed")}
-            </span>
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-              <CheckCheck className="h-3.5 w-3.5" />
-            </span>
-          </div>
-          <div className="mt-2 text-xl font-black text-slate-800 dark:text-slate-200">{counts.completed}</div>
-          <div className="mt-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-            {s.t("kpi_closed", "Successfully Closed")}
-          </div>
-        </div>
-      </div>
+      {/* ── Three flat cards: incoming · sent · completed (counts per tab, unchanged) ── */}
+      <KpiCards3 cards={[
+        { title: s.t("kpi_incoming", "Incoming Tasks"), sub: s.t("kpi_action_required", "Action Required"), value: counts.incoming, rows: [[s.t("tab_pending", "Pending"), counts.pending]] },
+        { title: s.t("tab_sent", "Sent"), value: counts.sent, rows: [[s.t("tab_accepted", "Accepted"), counts.accepted], [s.t("tab_returned", "Returned"), counts.returned]] },
+        { title: s.t("tab_completed", "Completed"), value: counts.completed, rows: [[s.t("all_handovers", "All handovers"), TAB_ORDER.reduce((n, tb) => n + (counts[tb] || 0), 0)]] }
+      ]} />
 
       {/* ── 3-Pane Unified Workspace ── */}
       <div className="flex h-[calc(100vh-16rem)] min-h-[580px] w-full overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
@@ -459,41 +345,10 @@ export function TransferHandoverCenter({ lang: langProp }: { lang?: string | nul
             })}
           </nav>
 
-          <div className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800">
-            <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              {s.t("filter_type", "Workflow Domain")}
-            </label>
-            <select
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value as TransferType | "all")}
-              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium dark:border-slate-700 dark:bg-slate-900"
-            >
-              <option value="all">{s.t("type_all", "All Types")}</option>
-              <option value="shipping_handover">{s.t("type_shipping_handover", "Shipping Handover")}</option>
-              <option value="purchase_booking">{s.t("type_purchase_booking", "Purchase Booking")}</option>
-              <option value="truck_task">{s.t("type_truck_task", "Truck Task")}</option>
-              <option value="goods_verification">{s.t("type_goods_verification", "Goods Verification")}</option>
-              <option value="clearing_bill">{s.t("type_clearing_bill", "Clearing Bill")}</option>
-              <option value="other">{s.t("type_other", "Other")}</option>
-            </select>
-          </div>
         </aside>
 
         {/* ── Middle List Pane ── */}
         <section className="flex w-84 shrink-0 flex-col border-e border-slate-200 dark:border-slate-800">
-          <div className="border-b border-slate-200 p-2.5 dark:border-slate-800">
-            <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={s.t("search_ph", "Search transfers, orders, parties...")}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-1.5 pl-8 pr-3 text-xs font-medium outline-none transition focus:border-blue-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800"
-              />
-            </div>
-          </div>
-
           <div className="flex-1 overflow-y-auto">
             {loading ? (
               <div className="flex items-center justify-center py-12">
