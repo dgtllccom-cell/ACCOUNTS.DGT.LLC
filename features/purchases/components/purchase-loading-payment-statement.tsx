@@ -535,7 +535,7 @@ export function PurchaseLoadingPaymentStatement({
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder={tt("pb_register.search_placeholder", "Search Bill, Loading, Container, Goods...")}
             data-testid="plb-search"
-            className="h-7 w-60 rounded-lg border border-slate-200 bg-slate-50 pe-2 ps-7 text-[11.5px] font-semibold text-slate-800 outline-none focus:border-blue-500 focus:bg-white dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
+            className="h-7 w-44 rounded-lg border border-slate-200 bg-slate-50 pe-2 ps-7 text-[11.5px] font-semibold text-slate-800 outline-none focus:border-blue-500 focus:bg-white dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
           />
         </div>
         <Button
@@ -793,7 +793,7 @@ export function PurchaseLoadingPaymentStatement({
                         {(() => {
                           const pct = r.contractQty > 0 ? Math.min(100, Math.round((r.loadedQty / r.contractQty) * 100)) : 0;
                           return (
-                            <div className="min-w-[230px]">
+                            <div className="min-w-[330px]">
                               <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-1.5 rounded-full bg-emerald-500" style={{ width: `${pct}%` }} /></div>
                               <div className="mt-1 grid grid-cols-3 gap-2 text-[10.5px]">
                                 <span className="text-slate-500">{label("TOTAL GOODS")}<b className="block font-mono text-slate-900 dark:text-white">{fmtQty(r.contractQty)} <span className="font-normal text-slate-400">{r.unit}</span></b><span className="block font-mono text-[9.5px] text-slate-400">GW {fmt(r.grossWeight, 0)} · NW {fmt(r.netWeight, 0)}</span></span>

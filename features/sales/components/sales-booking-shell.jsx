@@ -112,7 +112,7 @@ export function priceUnitText(pricing, lang) {
   if (pricing.basis === "custom") return `${qtyNum(pricing.divisor)} kg`;
   return pricing.unitName ? optionLabel(lang, "unit", pricing.unitName) : null;
 }
-const dividedText = (pricing, value, lang) => (value == null ? null : [qtyNum(value), pricing.basis === "custom" ? null : priceUnitText(pricing, lang)].filter(Boolean).join(" "));
+export const dividedText = (pricing, value, lang) => (value == null ? null : [qtyNum(value), pricing.basis === "custom" ? null : priceUnitText(pricing, lang)].filter(Boolean).join(" "));
 
 /* ───────────────────────────── account profile (company linked to the account only) ───────────────────────────── */
 const profileCache = new Map();
@@ -202,13 +202,13 @@ export function SbkTopBar({ lang, orderNo, isLocal = false, posted = false, busy
           </span>
         </div>
         <div className="-mx-1 flex max-w-full items-center gap-1.5 overflow-x-auto px-1 pb-0.5 sm:pb-0">
-          <button type="button" onClick={() => { setSearchOpen((v) => !v); setActionsOpen(false); }} className={btn}>
+          {onLoadBooking && <button type="button" onClick={() => { setSearchOpen((v) => !v); setActionsOpen(false); }} className={btn}>
             <Search className="h-3.5 w-3.5" aria-hidden="true" />{s("sbk.search_load")}
-          </button>
+          </button>}
           <button type="button" onClick={onRegister} className={btn}>{s("sbk.register")}</button>
           <button type="button" onClick={onNew} disabled={busy} className={btn}>+ {s("sbk.new")}</button>
-          <button type="button" onClick={onReport} className={btn}>{s("sbk.report")}</button>
-          <button type="button" onClick={onHandover} className={btn}>{s("sbk.handover")}</button>
+          {onReport && <button type="button" onClick={onReport} className={btn}>{s("sbk.report")}</button>}
+          {onHandover && <button type="button" onClick={onHandover} className={btn}>{s("sbk.handover")}</button>}
           <button type="button" aria-expanded={actionsOpen} onClick={() => { setActionsOpen((v) => !v); setSearchOpen(false); }} className={btn}>
             {s("sbk.actions")}<ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -239,26 +239,34 @@ export function SbkTopBar({ lang, orderNo, isLocal = false, posted = false, busy
 }
 
 /** Page grid: the open step's name, its entry form and the Lot Report on the left; the bill on the right. Phones stack them. */
-export function SbkFrame({ step, lang, goodsEntries, left, header, children, testId }) {
+export function BookingStepFrame({ step, name, lang, left, lotReport, children, testId }) {
   const s = useSbk(lang);
-  const ctx = React.useContext(SbkFormContext);
   return (
     <div data-testid={testId} className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(330px,24%)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-3 print:hidden">
         {/* overflow stays visible: the item search opens over the edge of the form */}
         <aside className={cn(bkCardClass, "overflow-visible")}>
           <h2 data-testid="sbk-step-name" className="rounded-t-2xl bg-blue-700 px-3 py-2.5 text-sm font-bold text-white">
-            {s("sbk.step_label").replace("{n}", String(step))} · {s(SBK_STEPS[step - 1].key)}
+            {s("sbk.step_label").replace("{n}", String(step))} · {name}
           </h2>
           <div className="space-y-3 p-3">{left}</div>
         </aside>
-        <SbkLotReport goodsEntries={goodsEntries} lang={lang} orderId={ctx?.orderId} posted={Boolean(ctx?.posted)} />
+        {lotReport}
       </div>
-      <div className="min-w-0 space-y-3">
-        {header}
-        {children}
-      </div>
+      <div className="min-w-0 space-y-3">{children}</div>
     </div>
+  );
+}
+
+export function SbkFrame({ step, lang, goodsEntries, left, header, children, testId }) {
+  const s = useSbk(lang);
+  const ctx = React.useContext(SbkFormContext);
+  return (
+    <BookingStepFrame testId={testId} step={step} name={s(SBK_STEPS[step - 1].key)} lang={lang} left={left}
+      lotReport={<SbkLotReport goodsEntries={goodsEntries} lang={lang} orderId={ctx?.orderId} posted={Boolean(ctx?.posted)} />}>
+      {header}
+      {children}
+    </BookingStepFrame>
   );
 }
 
