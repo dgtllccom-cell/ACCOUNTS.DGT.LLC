@@ -10,9 +10,13 @@ const [ORDER, P0, Y0, P1, Y1, CASH, E0, EP1, EP2, USER, COUNTRY, PAY1, PAY2] = [
 
 const mock = vi.hoisted(() => ({
   state: null as any, failOnPost: 0, closedPeriod: false, dates: [] as string[], downstream: false, loading: 0, history: [] as any[],
+  deniedLedger: null as string | null, inactiveLedger: null as string | null,
 }));
 
-vi.mock("@/lib/api/scope-middleware", () => ({ authorizeApiScope: () => {} }));
+vi.mock("@/lib/api/scope-middleware", () => ({
+  authorizeApiScope: () => {},
+  recordInHierarchyScope: (_session: unknown, ledger: { id: string }) => ledger.id !== mock.deniedLedger,
+}));
 vi.mock("@/lib/api/record-change-history", () => ({ writeRecordChangeHistory: async (row: unknown) => { mock.history.push(row); } }));
 vi.mock("@/lib/services/purchase-booking-transfer-routing", () => ({ canEditTransferredPurchaseBooking: (s: { admin?: boolean }) => s.admin === true }));
 vi.mock("@/lib/services/purchase-order-local-pg", () => ({ savePurchaseOrderTranslations: async () => {} }));
@@ -32,7 +36,8 @@ vi.mock("@/lib/db/local-postgres", () => ({
       if (q.includes("from public.stock_movements")) return [{ downstream: mock.downstream }];
       if (q.includes("from public.purchase_loading_records")) return [{ n: mock.loading }];
       if (q.includes("from public.ledgers")) {
-        return ids().map((id) => ({ id, code: `C-${id.slice(-2)}`, name: `Ledger ${id.slice(-2)}`, country_id: COUNTRY, enterprise_account_id: null }));
+        return ids().map((id) => ({ id, code: `C-${id.slice(-2)}`, name: `Ledger ${id.slice(-2)}`, country_id: COUNTRY, country_branch_id: null, city_branch_id: null,
+          enterprise_account_id: null, account_id: null, customer_id: null, is_active: id !== mock.inactiveLedger }));
       }
       if (q.includes("select id, type, country_id")) return [{ id: E0, type: "journal", country_id: COUNTRY, country_branch_id: null, city_branch_id: null, status: "posted", entry_date: "2026-03-05" }];
       if (q.includes("select id, status, entry_date::text as entry_date from public.roznamcha_entries where deleted_at is null and id = any")) return ids().map((id) => ({ id, status: "posted", entry_date: id === EP1 ? "2026-03-10" : "2026-03-20" }));
@@ -83,7 +88,7 @@ const run = (body: Record<string, unknown>, admin = true) => correctPurchaseBook
   body: { expectedUpdatedAt: "2026-12-18T10:00:00.000Z", reason: "Wrong accounts", ...body } as never });
 const net = (ledger: string) => mock.state.lines.filter((l: Line) => l.ledger_id === ledger).reduce((t: number, l: Line) => t + l.debit - l.credit, 0);
 
-beforeEach(() => { mock.state = fresh(); mock.failOnPost = 0; mock.closedPeriod = false; mock.dates = []; mock.downstream = false; mock.loading = 0; mock.history = []; });
+beforeEach(() => { mock.state = fresh(); mock.failOnPost = 0; mock.closedPeriod = false; mock.dates = []; mock.downstream = false; mock.loading = 0; mock.history = []; mock.deniedLedger = null; mock.inactiveLedger = null; });
 
 describe("correcting a posted booking that has posted payments", () => {
   it("DR-only: moves the purchase ledger with one entry and leaves the payments alone", async () => {
@@ -145,6 +150,22 @@ describe("correcting a posted booking that has posted payments", () => {
     mock.state.payments[2].posted_to_journal = false;
     await expect(run({ creditLedgerId: Y1 })).rejects.toThrow(/PAYMENT_NOT_IN_LEDGER/);
     await expect(run({ debitLedgerId: P1 })).resolves.toBeTruthy();
+  });
+
+  it("rejects an unauthorized new ledger before posting anything", async () => {
+    mock.deniedLedger = P1;
+    const before = structuredClone(mock.state);
+    await expect(run({ debitLedgerId: P1 })).rejects.toThrow(/outside your authorized branch scope/);
+    expect(mock.state).toEqual(before);
+    expect(mock.history).toEqual([]);
+  });
+
+  it("rejects an inactive new ledger before posting anything", async () => {
+    mock.inactiveLedger = Y1;
+    const before = structuredClone(mock.state);
+    await expect(run({ creditLedgerId: Y1 })).rejects.toThrow(/ledger is inactive/);
+    expect(mock.state).toEqual(before);
+    expect(mock.history).toEqual([]);
   });
 
   it("is still blocked by loading, stock, sales or transfer dependencies and for non-admins", async () => {
