@@ -37,6 +37,7 @@ import { JournalPrintButton } from "@/components/reports/journal-print-button";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { SimpleModal } from "@/components/ui/simple-modal";
+import { StepForm, StepPane } from "@/components/ui/step-form";
 import { cn } from "@/lib/utils";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { PersonPicker } from "@/components/erp/person-picker";
@@ -551,8 +552,8 @@ export function MoneyExchangeForm({ lang: _initialLang }: { lang: SupportedLangu
         </div>
       </div>
 
-      {/* 4 KPI cards */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* 3 KPI cards (Today's Purchases and Today's Sales share one card) */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-950">
           <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100 dark:border-slate-800">
             <span className="text-xs font-black text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
@@ -587,16 +588,13 @@ export function MoneyExchangeForm({ lang: _initialLang }: { lang: SupportedLangu
           </div>
           <div className="text-lg font-black text-blue-800 dark:text-blue-300"><CurrencyName code={branchCurrency} /> {fmtNum(kpis.todaysPurchases)}</div>
           <div className="text-[11px] text-slate-500">{kpis.todaysPurchasesCount} {tr("money_exchange.dash_transactions", "Transactions")}</div>
-        </div>
-
-        <div className="rounded-xl border border-purple-100 bg-purple-50/40 p-3.5 shadow-sm dark:border-purple-950 dark:bg-purple-950/20">
-          <div className="flex items-center justify-between pb-2 mb-2 border-b border-purple-100/70 dark:border-purple-900/40">
+          <div className="mt-2 flex items-center justify-between gap-2 border-t border-blue-100/70 pt-2 dark:border-blue-900/40">
             <span className="text-xs font-black text-purple-900 dark:text-purple-200 flex items-center gap-1.5">
               <ArrowUpCircle className="h-3.5 w-3.5 text-purple-600" /> {tr("money_exchange.dash_todays_sales", "Today's Sales")}
+              <span className="text-[11px] font-semibold text-slate-500">· {kpis.todaysSalesCount} {tr("money_exchange.dash_transactions", "Transactions")}</span>
             </span>
+            <span className="text-sm font-black text-purple-800 dark:text-purple-300"><CurrencyName code={branchCurrency} /> {fmtNum(kpis.todaysSales)}</span>
           </div>
-          <div className="text-lg font-black text-purple-800 dark:text-purple-300"><CurrencyName code={branchCurrency} /> {fmtNum(kpis.todaysSales)}</div>
-          <div className="text-[11px] text-slate-500">{kpis.todaysSalesCount} {tr("money_exchange.dash_transactions", "Transactions")}</div>
         </div>
       </div>
 
@@ -843,13 +841,17 @@ export function MoneyExchangeForm({ lang: _initialLang }: { lang: SupportedLangu
           className="max-w-6xl max-h-[92vh] overflow-y-auto"
         >
           <div className="grid grid-cols-1 gap-4 p-1 lg:grid-cols-[1fr_300px]">
-            <div className="space-y-4">
+            <StepForm storageKey="money-exchange" className="space-y-4" steps={[
+              { title: tr("money_exchange.section1_title", "1. Branch, User & Account Mapping") },
+              { title: tr("money_exchange.section2_title", "2. Transaction Type"), hint: tr("money_exchange.step_party", "Exchange & party") },
+            ]}>
               {formError && (
                 <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300">
                   {formError}
                 </div>
               )}
 
+              <StepPane index={0} paneKey="money-exchange" wide>
               {/* Section 1 */}
               <div className="rounded-xl border border-indigo-100 bg-slate-50/50 shadow-xs dark:border-indigo-900/50 dark:bg-slate-900/40">
                 <div className="flex items-center justify-between py-2.5 px-3.5 bg-gradient-to-r from-indigo-50 to-white dark:from-indigo-950/30 dark:to-slate-900 border-b border-indigo-100 dark:border-indigo-900/40 rounded-t-xl">
@@ -911,6 +913,8 @@ export function MoneyExchangeForm({ lang: _initialLang }: { lang: SupportedLangu
                 </div>
               </div>
 
+              </StepPane>
+              <StepPane index={1} paneKey="money-exchange" wide>
               {/* Section 2 */}
               <div className="rounded-xl border border-amber-200 bg-white shadow-xs dark:border-amber-900/50 dark:bg-slate-950">
                 <div className="py-2.5 px-3.5 bg-gradient-to-r from-amber-50 to-white dark:from-amber-950/30 dark:to-slate-900 border-b border-amber-100 dark:border-amber-900/40 rounded-t-xl">
@@ -1060,7 +1064,8 @@ export function MoneyExchangeForm({ lang: _initialLang }: { lang: SupportedLangu
                   </div>
                 </div>
               </div>
-            </div>
+              </StepPane>
+            </StepForm>
 
             {/* Right: Live Stock & Posting Preview */}
             <div className="space-y-3">

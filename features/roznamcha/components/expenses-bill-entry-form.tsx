@@ -27,6 +27,7 @@ import { JournalPrintButton } from "@/components/reports/journal-print-button";
 import { Th } from "@/components/ui/translated-th";
 import { useIntakeDraft } from "@/lib/document-intelligence/use-intake-draft";
 import { VoiceFormFill } from "@/components/voice-form-fill";
+import { StepForm, StepPane } from "@/components/ui/step-form";
 import { Sparkles, ArrowLeft, X } from "lucide-react";
 import { calculateExpenseLine, ExpenseCalcError, type TaxMode } from "@/lib/finance/expense-line-calculator";
 
@@ -1187,9 +1188,18 @@ export function ExpensesBillEntryForm({
               </span>
             </div>
           ) : null}
+          <StepForm storageKey="expenses-bill" steps={[
+            { title: linkedBill ? (linkedBill.sourceKind === "purchase" ? tt("ebl.card_src_purchase", "1. Purchase Bill") : linkedBill.sourceKind === "sales" ? tt("ebl.card_src_sales", "1. Sales Bill") : tt("ebl.card_src_other", "1. Source Bill")) : tt("exp.branch_session", "1. Branch & Session Details") },
+            { title: linkedBill ? tt("ebl.card_new_bill", "2. New Expense Bill") : tt("exp.bill_info", "2. Bill Info") },
+            { title: tt("exp.debit_account", "3. Debit Account") },
+            { title: tt("exp.credit_account", "4. Credit Account") },
+            { title: tt("exp.summary_card", "5. Summary") },
+            { title: tt("exp.add_new_entry", "Add New Entry"), hint: tt("exp.step_entries", "Bill lines") },
+          ]}>
           {/* TOP REPORTS ROW (5 Steps) */}
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3">
             
+            <StepPane index={0} paneKey="expenses-bill">
             {/* Linked mode — card 1 is the ORIGINAL bill (Purchase / Sales) this expense bill belongs to */}
             {linkedBill && (
               <Card data-testid="linked-source-card" className="shadow-sm border-t-4 border-t-indigo-500">
@@ -1310,6 +1320,8 @@ export function ExpensesBillEntryForm({
 
             )}
 
+            </StepPane>
+            <StepPane index={1} paneKey="expenses-bill">
             {/* Report 2: Bill Info */}
             <Card className={`shadow-sm border-t-4 transition-colors duration-300 opacity-90 hover:opacity-100 ${headerLocked ? "border-t-emerald-500 bg-emerald-50/10" : "border-t-amber-400"}`}>
               <CardHeader className="py-2 px-3 bg-slate-50 border-b border-slate-100">
@@ -1378,6 +1390,8 @@ export function ExpensesBillEntryForm({
               </CardContent>
             </Card>
 
+            </StepPane>
+            <StepPane index={2} paneKey="expenses-bill">
             {/* Report 3: Debit Account */}
             <Card className={`shadow-sm border-t-4 transition-colors duration-300 opacity-90 hover:opacity-100 flex flex-col ${headerLocked ? "border-t-emerald-500 bg-emerald-50/10" : "border-t-blue-500"}`}>
               <CardHeader className="py-2 px-3 bg-slate-50 border-b border-slate-100">
@@ -1428,6 +1442,8 @@ export function ExpensesBillEntryForm({
               </CardContent>
             </Card>
 
+            </StepPane>
+            <StepPane index={3} paneKey="expenses-bill">
             {/* Report 4: Credit Account */}
             <Card className={`shadow-sm border-t-4 transition-colors duration-300 opacity-90 hover:opacity-100 flex flex-col ${headerLocked ? "border-t-emerald-500 bg-emerald-50/10" : "border-t-emerald-500"}`}>
               <CardHeader className="py-2 px-3 bg-slate-50 border-b border-slate-100">
@@ -1476,6 +1492,8 @@ export function ExpensesBillEntryForm({
               </CardContent>
             </Card>
 
+            </StepPane>
+            <StepPane index={4} paneKey="expenses-bill">
             {/* Report 5: Summary & Action */}
             <Card className={`shadow-sm border-t-4 transition-colors duration-300 opacity-90 hover:opacity-100 ${headerLocked ? "border-t-emerald-500 bg-emerald-50/10" : "border-t-amber-400"}`}>
               <CardHeader className="py-2 px-3 bg-slate-50 border-b border-slate-100">
@@ -1516,8 +1534,10 @@ export function ExpensesBillEntryForm({
               </CardContent>
             </Card>
 
+            </StepPane>
           </div>
 
+      <StepPane index={5} paneKey="expenses-bill" wide>
       {/* ENTRY CARD */}
       <Card className={`shadow-sm transition-opacity duration-300 ${!headerLocked ? "opacity-50 pointer-events-none" : "opacity-100"}`}>
         <CardHeader className="pb-3 bg-slate-50 border-b border-slate-100">
@@ -1766,6 +1786,8 @@ export function ExpensesBillEntryForm({
           </div>
         )}
       </Card>
+      </StepPane>
+      </StepForm>
       </div>
       
       {/* ALWAYS SHOW HISTORY LIST AT THE BOTTOM */}
