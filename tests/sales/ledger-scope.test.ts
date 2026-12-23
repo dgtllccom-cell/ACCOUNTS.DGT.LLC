@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { accountInBookingScope, isCustomerAccount, isLocalSalesDebitAccount, canRepairMissingLocalSalesScope } from "@/lib/sales/ledger-scope";
+import { accountInBookingScope, isCustomerAccount, isLocalSalesDebitAccount, canRepairMissingLocalSalesScope, canFillMissingCityBranch } from "@/lib/sales/ledger-scope";
 
 const booking = { countryId: "ae", countryBranchId: "ae-main", cityBranchId: "deira" };
 
@@ -54,4 +54,13 @@ it("repairs only an unassigned, unpaid Local Sales draft for Super Admin", () =>
   expect(canRepairMissingLocalSalesScope(true, { ...draft, sales_status: "confirmed" })).toBe(false);
   expect(canRepairMissingLocalSalesScope(true, { ...draft, form_data: { form: { saleSource: "export" } } })).toBe(false);
   expect(canRepairMissingLocalSalesScope(true, { ...draft, form_data: { ...draft.form_data, workflow: { transferClaimAt: "in-progress" } } })).toBe(false);
+});
+
+it("fills a missing city branch once, never moving an assigned one", () => {
+  const draft = { sales_status: "draft", country_id: "ae", country_branch_id: "ae-b", city_branch_id: null, form_data: { form: { saleSource: "stock" } } };
+  expect(canFillMissingCityBranch(draft, { countryId: "ae", countryBranchId: "ae-b", cityBranchId: "dxb" })).toBe(true);
+  expect(canFillMissingCityBranch({ ...draft, city_branch_id: "x" }, { cityBranchId: "dxb" })).toBe(false);
+  expect(canFillMissingCityBranch(draft, { countryBranchId: "other", cityBranchId: "dxb" })).toBe(false);
+  expect(canFillMissingCityBranch(draft, { cityBranchId: null })).toBe(false);
+  expect(canFillMissingCityBranch({ ...draft, paid_amount: 1 }, { cityBranchId: "dxb" })).toBe(false);
 });
