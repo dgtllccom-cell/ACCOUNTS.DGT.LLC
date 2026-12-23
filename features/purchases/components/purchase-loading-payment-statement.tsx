@@ -33,6 +33,7 @@ import {
   X
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { TopBarTools } from "@/components/layout/top-bar-tools";
 import { ViewportActionMenu } from "@/components/ui/viewport-action-menu";
 import { cn } from "@/lib/utils";
 import { translateHeader } from "@/lib/i18n/table-headers";
@@ -74,6 +75,36 @@ const notRecorded = (v: unknown) => {
   const s = String(v).trim();
   return s === "" || s === "-" || s === "—" ? "Not Recorded" : s;
 };
+
+/** 🖨 Print ⋮ — the statement's print / PDF / Excel / download in one small menu. */
+function PrintMenuButton({ label, items }: { label: string; items: Array<{ key: string; label: string; icon?: React.ReactNode; onClick: () => void }> }) {
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef<HTMLDivElement | null>(null);
+  React.useEffect(() => {
+    if (!open) return;
+    const off = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", off);
+    return () => document.removeEventListener("mousedown", off);
+  }, [open]);
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" onClick={() => setOpen((o) => !o)} data-testid="plb-print-menu" aria-haspopup="menu" aria-expanded={open}
+        className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+        <Printer className="h-3.5 w-3.5" />{label}<MoreVertical className="h-3.5 w-3.5 text-slate-400" />
+      </button>
+      {open ? (
+        <div role="menu" className="absolute end-0 top-full z-50 mt-1 w-48 rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+          {items.map((it) => (
+            <button key={it.key} type="button" role="menuitem" onClick={() => { setOpen(false); it.onClick(); }}
+              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800">
+              {it.icon}{it.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 export function PurchaseLoadingPaymentStatement({
   records,
@@ -494,113 +525,48 @@ export function PurchaseLoadingPaymentStatement({
 
   return (
     <div className="space-y-6 pt-2">
-      {/* ── Heading & Actions Bar (Requirement 3) ── */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 md:flex-row md:items-center md:justify-between">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white shadow-xs">
-              <Ship className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-lg font-black tracking-tight text-slate-900 dark:text-white sm:text-xl">
-                Purchase Booking — Loading & Payment Statement
-              </h2>
-              <p className="text-xs font-semibold text-slate-500">
-                Independent tracking & statement of contracts, physical loading progress, container movements and multi-currency finances
-              </p>
-            </div>
-          </div>
+      {/* ── Toolbar in the ONE top bar: search · Filters · Refresh · 🖨 Print ⋮ (Print Report / Save as PDF / Export to Excel / Download) ── */}
+      <TopBarTools>
+        <div className="relative">
+          <Search className="pointer-events-none absolute start-2 top-2 h-3 w-3 text-slate-400" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder={tt("pb_register.search_placeholder", "Search Bill, Loading, Container, Goods...")}
+            data-testid="plb-search"
+            className="h-7 w-60 rounded-lg border border-slate-200 bg-slate-50 pe-2 ps-7 text-[11.5px] font-semibold text-slate-800 outline-none focus:border-blue-500 focus:bg-white dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
+          />
         </div>
-
-        {/* Global Toolbar Buttons */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Search Box */}
-          <div className="relative min-w-[240px] flex-1 sm:w-64">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder={tt("pb_register.search_placeholder", "Search Bill, Loading, Container, Goods...")}
-              className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs font-semibold text-slate-800 outline-none transition focus:border-blue-500 focus:bg-white dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
-            />
-          </div>
-
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => setShowFilters(!showFilters)}
-            className={cn(
-              "h-9 gap-1.5 text-xs font-bold",
-              showFilters ? "border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/40" : ""
-            )}
-          >
-            <Filter className="h-3.5 w-3.5" />
-            Filters
-            {Object.values(appliedFilters).some(v => v !== "all" && v !== "") && (
-              <span className="flex h-2 w-2 rounded-full bg-blue-600" />
-            )}
-          </Button>
-
-          {onRefresh && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={onRefresh}
-              className="h-9 gap-1.5 text-xs font-bold"
-              title={tt("common.refresh", "Refresh")}
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              {tt("common.refresh", "Refresh")}
-            </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => setShowFilters(!showFilters)}
+          className={cn("h-7 gap-1.5 rounded-lg px-2.5 text-[11px] font-bold", showFilters ? "border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/40" : "")}
+        >
+          <Filter className="h-3.5 w-3.5" />
+          {tt("pap.filters", "Filters")}
+          {Object.values(appliedFilters).some(v => v !== "all" && v !== "") && (
+            <span className="flex h-2 w-2 rounded-full bg-blue-600" />
           )}
-
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={handlePrint}
-            className="h-9 gap-1.5 text-xs font-bold"
-          >
-            <Printer className="h-3.5 w-3.5" />
-            Print Report
+        </Button>
+        {onRefresh && (
+          <Button type="button" size="sm" variant="outline" onClick={onRefresh} className="h-7 gap-1.5 rounded-lg px-2.5 text-[11px] font-bold" title={tt("common.refresh", "Refresh")}>
+            <RotateCcw className="h-3.5 w-3.5" />
+            {tt("common.refresh", "Refresh")}
           </Button>
-
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={handlePrint}
-            className="h-9 gap-1.5 text-xs font-bold"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Save as PDF
-          </Button>
-
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={handleExportCsv}
-            className="h-9 gap-1.5 text-xs font-bold"
-          >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-            Export to Excel
-          </Button>
-
-          <Button
-            type="button"
-            size="sm"
-            onClick={handleExportCsv}
-            className="h-9 gap-1.5 bg-blue-600 text-xs font-bold text-white hover:bg-blue-700"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Download
-          </Button>
-        </div>
-      </div>
+        )}
+        <PrintMenuButton
+          label={tt("common.print", "Print")}
+          items={[
+            { key: "print", label: tt("plr.print_report", "Print Report"), icon: <Printer className="h-3.5 w-3.5" />, onClick: handlePrint },
+            { key: "pdf", label: tt("plr.save_pdf", "Save as PDF"), icon: <Download className="h-3.5 w-3.5" />, onClick: handlePrint },
+            { key: "xls", label: tt("plr.export_excel", "Export to Excel"), icon: <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />, onClick: handleExportCsv },
+            { key: "dl", label: tt("common.download", "Download"), icon: <Download className="h-3.5 w-3.5" />, onClick: handleExportCsv }
+          ]}
+        />
+      </TopBarTools>
 
       {/* ── Expandable Filter Panel (Requirement 12) ── */}
       {showFilters && (
@@ -698,111 +664,19 @@ export function PurchaseLoadingPaymentStatement({
         </div>
       )}
 
-      {/* ── Five Summary Cards (Requirement 4) ── */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        {/* 1. Purchase Bookings */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">
-              Purchase Bookings
-            </span>
-            <span className="grid h-7 w-7 place-items-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-300">
-              <FileText className="h-4 w-4" />
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="font-mono text-2xl font-black text-slate-900 dark:text-white">
-              {summaryFigures.totalBookings}
-            </span>
-            <span className="text-[11px] font-bold text-slate-400">Contracts</span>
-          </div>
-        </div>
-
-        {/* 2. Contract Quantity */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">
-              Contract Quantity
-            </span>
-            <span className="grid h-7 w-7 place-items-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-              <Boxes className="h-4 w-4" />
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="font-mono text-2xl font-black text-slate-900 dark:text-white">
-              {fmtQty(summaryFigures.totalContractQty)}
-            </span>
-            <span className="text-[11px] font-bold text-slate-400">Units</span>
-          </div>
-        </div>
-
-        {/* 3. Loaded Quantity */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-              Loaded Quantity
-            </span>
-            <span className="grid h-7 w-7 place-items-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-300">
-              <Truck className="h-4 w-4" />
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="font-mono text-2xl font-black text-emerald-600 dark:text-emerald-400">
-              {fmtQty(summaryFigures.totalLoadedQty)}
-            </span>
-            <span className="text-[11px] font-bold text-emerald-500">
-              {summaryFigures.loadingPercentage.toFixed(1)}%
-            </span>
-          </div>
-        </div>
-
-        {/* 4. Remaining to Load */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-rose-600 dark:text-rose-400">
-              Remaining to Load
-            </span>
-            <span className="grid h-7 w-7 place-items-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-300">
-              <Clock className="h-4 w-4" />
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="font-mono text-2xl font-black text-rose-600 dark:text-rose-400">
-              {fmtQty(summaryFigures.totalRemainingQty)}
-            </span>
-            <span className="text-[11px] font-bold text-slate-400">Pending</span>
-          </div>
-        </div>
-
-        {/* 5. Financial Tracking (Multi-Currency Compliant) */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:col-span-2 lg:col-span-1">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400">
-              Financial Tracking
-            </span>
-            <span className="grid h-7 w-7 place-items-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-300">
-              <DollarSign className="h-4 w-4" />
-            </span>
-          </div>
-          <div className="mt-2 space-y-1.5 max-h-16 overflow-y-auto pr-1 text-[11px]">
-            {Object.keys(summaryFigures.currencyTotals).length === 0 ? (
-              <span className="text-slate-400">No active balance</span>
-            ) : (
-              Object.entries(summaryFigures.currencyTotals).map(([ccy, val]) => (
-                <div key={ccy} className="flex items-center justify-between border-b border-slate-100 pb-1 last:border-0 dark:border-slate-800">
-                  <span className="font-black text-slate-700 dark:text-slate-300"><CurrencyName code={ccy} /></span>
-                  <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
-                    Bal: {fmt(val.remaining, 0)}
-                  </span>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      </div>
-
+      {/* The five small cards are folded into the three header cards above (owner-approved demo: one row of 3 cards);
+          the purchase balance per currency now sits in the statement's list bar. */}
       {/* ── Main Statement Table ── */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-3 py-2.5 dark:border-slate-800" data-testid="plb-list-bar">
+          <h2 className="text-sm font-black uppercase tracking-wide text-slate-900 dark:text-slate-100">{tt("plr.statement_title", "Loading & Payment Statement")}</h2>
+          <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-300">{filteredRows.length}</span>
+          <span className="ms-auto flex flex-wrap items-center gap-3 text-[11px] font-bold text-slate-500">
+            {Object.entries(summaryFigures.currencyTotals).map(([ccy, val]) => (
+              <span key={ccy}><CurrencyName code={ccy} /> {tt("plr.balance_short", "Bal")}: <b className="font-mono text-rose-600 dark:text-rose-400" dir="ltr">{fmt(val.remaining, 0)}</b></span>
+            ))}
+          </span>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1240px] border-collapse text-left text-xs">
             {/* Sticky Compact Header */}
@@ -826,14 +700,9 @@ export function PurchaseLoadingPaymentStatement({
                 <th className="py-3 px-3 border-r border-amber-300 whitespace-nowrap">
                   {label("GOODS (BRAND / SIZE)")}
                 </th>
-                <th className="py-3 px-3 text-right border-r border-amber-300 whitespace-nowrap">
-                  {label("TOTAL GOODS")}
-                </th>
-                <th className="py-3 px-3 text-right border-r border-amber-300 whitespace-nowrap">
-                  {label("LOADED GOODS")}
-                </th>
-                <th className="py-3 px-3 text-right border-r border-amber-300 whitespace-nowrap">
-                  {label("BALANCE GOODS")}
+                <th className="py-3 px-3 border-r border-amber-300 whitespace-nowrap">
+                  {label("GOODS PROGRESS")}
+                  <span className="block text-[9.5px] font-bold normal-case text-slate-700">{label("TOTAL GOODS")} · {label("LOADED GOODS")} · {label("BALANCE GOODS")}</span>
                 </th>
                 <th className="py-3 px-2.5 text-center border-r border-amber-300 whitespace-nowrap">
                   {label("STATUS")}
@@ -848,7 +717,7 @@ export function PurchaseLoadingPaymentStatement({
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
               {filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="py-12 text-center text-slate-400">
+                  <td colSpan={9} className="py-12 text-center text-slate-400">
                     No matching purchase loading and statement records found.
                   </td>
                 </tr>
@@ -919,40 +788,22 @@ export function PurchaseLoadingPaymentStatement({
                         </div>
                       </td>
 
-                      {/* 7. Total Goods (Quantity + Gross Weight + Net Weight) */}
-                      <td className="py-3 px-3 text-right border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
-                        <div className="flex flex-col text-right">
-                          <span className="font-mono font-bold text-slate-900 dark:text-white">
-                            {fmtQty(r.contractQty)} <span className="text-[10px] text-slate-400 font-normal">{r.unit}</span>
-                          </span>
-                          <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                            GW: {fmt(r.grossWeight, 0)} | NW: {fmt(r.netWeight, 0)} kg
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* 8. Loaded Goods (Loaded Qty + Loading Gross Wt + Loading Net Wt) */}
-                      <td className="py-3 px-3 text-right border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
-                        <div className="flex flex-col text-right">
-                          <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                            {fmtQty(r.loadedQty)} <span className="text-[10px] text-emerald-500/70 font-normal">{r.unit}</span>
-                          </span>
-                          <span className="font-mono text-[10px] text-emerald-600/80 dark:text-emerald-400/80">
-                            GW: {fmt(r.loadedGrossWeight, 0)} | NW: {fmt(r.loadedNetWeight, 0)} kg
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* 9. Balance Goods (Remaining Qty + Balance Gross Wt + Balance Net Wt) */}
-                      <td className="py-3 px-3 text-right border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
-                        <div className="flex flex-col text-right">
-                          <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
-                            {fmtQty(r.remainingQty)} <span className="text-[10px] text-rose-500/70 font-normal">{r.unit}</span>
-                          </span>
-                          <span className="font-mono text-[10px] text-rose-600/80 dark:text-rose-400/80">
-                            GW: {fmt(r.remainingGrossWeight, 0)} | NW: {fmt(r.remainingNetWeight, 0)} kg
-                          </span>
-                        </div>
+                      {/* 7–9. Goods progress: total · loaded · balance in one cell (same figures as before) */}
+                      <td className="py-3 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
+                        {(() => {
+                          const pct = r.contractQty > 0 ? Math.min(100, Math.round((r.loadedQty / r.contractQty) * 100)) : 0;
+                          return (
+                            <div className="min-w-[230px]">
+                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-1.5 rounded-full bg-emerald-500" style={{ width: `${pct}%` }} /></div>
+                              <div className="mt-1 grid grid-cols-3 gap-2 text-[10.5px]">
+                                <span className="text-slate-500">{label("TOTAL GOODS")}<b className="block font-mono text-slate-900 dark:text-white">{fmtQty(r.contractQty)} <span className="font-normal text-slate-400">{r.unit}</span></b><span className="block font-mono text-[9.5px] text-slate-400">GW {fmt(r.grossWeight, 0)} · NW {fmt(r.netWeight, 0)}</span></span>
+                                <span className="text-slate-500">{label("LOADED GOODS")}<b className="block font-mono text-emerald-600 dark:text-emerald-400">{fmtQty(r.loadedQty)} <span className="font-normal text-emerald-500/70">{r.unit}</span></b><span className="block font-mono text-[9.5px] text-emerald-600/70">GW {fmt(r.loadedGrossWeight, 0)} · NW {fmt(r.loadedNetWeight, 0)}</span></span>
+                                <span className="text-slate-500">{label("BALANCE GOODS")}<b className="block font-mono text-rose-600 dark:text-rose-400">{fmtQty(r.remainingQty)} <span className="font-normal text-rose-500/70">{r.unit}</span></b><span className="block font-mono text-[9.5px] text-rose-600/70">GW {fmt(r.remainingGrossWeight, 0)} · NW {fmt(r.remainingNetWeight, 0)}</span></span>
+                              </div>
+                              <small className="text-[10px] font-bold text-slate-500">{pct}% {label("LOADED")}</small>
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       {/* 10. Status */}

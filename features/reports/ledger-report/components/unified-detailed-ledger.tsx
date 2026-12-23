@@ -623,15 +623,16 @@ export function UnifiedDetailedLedgerView() {
   return (
     <div className="w-full space-y-4 p-3 sm:p-5 lg:p-6" dir={isRtl ? "rtl" : "ltr"}>
       {/* ── Top Navigation & Page Actions Strip ── */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
-          <div className="flex items-center gap-3">
+      {/* Owner-approved demo: ONE thin bar — Back · small title · one role + country/branch dropdown · account search · view · dates · filter · Apply · Refresh · ⋮ */}
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 shadow-xs dark:border-slate-800 dark:bg-slate-900" data-testid="ledger-top-bar">
+        <div className="contents">
+          <div className="flex items-center gap-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => router.back()}
-              className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-bold shadow-xs hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="h-7 gap-1 rounded-lg px-2.5 text-[11px] font-bold shadow-xs hover:bg-slate-100 dark:hover:bg-slate-800"
               title={tr("Back to previous page")}
             >
               <ArrowLeft className="h-3.5 w-3.5" />
@@ -639,30 +640,15 @@ export function UnifiedDetailedLedgerView() {
             </Button>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-base font-black text-slate-900 dark:text-slate-100">
+                <h1 className="text-xs font-black text-slate-900 dark:text-slate-100 sm:text-sm">
                   {tr("Detailed Ledger Statement")}
                 </h1>
-                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-700/10 dark:bg-emerald-950/50 dark:text-emerald-300 whitespace-nowrap">
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                  {scope === "super_admin"
-                    ? centralT(lang, "dtl.scope_super", "Super Admin Scope")
-                    : scope === "country"
-                      ? centralT(lang, "dtl.scope_country", "Country Admin Scope")
-                      : centralT(lang, "dtl.scope_branch", "Branch Admin Scope")}
-                </span>
               </div>
-              <p className="text-[11px] text-slate-400 font-medium hidden sm:block">
-                {scope === "super_admin"
-                  ? centralT(lang, "dtl.subtitle_super", "Live multi-currency ledger drill-down for every country and branch (USD shown)")
-                  : scope === "country"
-                    ? centralT(lang, "dtl.subtitle_country", "Ledger drill-down across every branch in your country")
-                    : centralT(lang, "dtl.subtitle_branch", "Ledger drill-down for your branch only · amounts in {ccy}").replace("{ccy}", header?.ledgerCurrency || "local")}
-              </p>
             </div>
           </div>
 
-          {/* Quick Print / Export Tools */}
-          <div className="flex items-center gap-2">
+          {/* Quick Print / Export Tools (at the end of the one bar) */}
+          <div className="order-last ms-auto flex items-center gap-2">
             <div className="relative">
               <Button
                 type="button"
@@ -674,7 +660,7 @@ export function UnifiedDetailedLedgerView() {
                 aria-haspopup="menu"
                 aria-expanded={actionsOpen}
                 onClick={() => setActionsOpen((v) => !v)}
-                className="h-8 w-8 rounded-lg shadow-xs"
+                className="h-7 w-7 rounded-lg shadow-xs"
               >
                 <MoreVertical className="h-4 w-4" />
               </Button>
@@ -713,7 +699,7 @@ export function UnifiedDetailedLedgerView() {
               size="sm"
               onClick={() => loadStatement()}
               disabled={loading}
-              className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-bold shadow-xs"
+              className="h-7 gap-1.5 rounded-lg px-2.5 text-[11px] font-bold shadow-xs"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
               <span className="hidden sm:inline">{tr("Refresh")}</span>
@@ -721,10 +707,10 @@ export function UnifiedDetailedLedgerView() {
           </div>
         </div>
 
-        {/* ── Prominent Searchable Account Selector & Filters Bar ── */}
-        <div className="flex flex-wrap items-center gap-3 pt-1">
+        {/* ── Account search & filters (same bar) ── */}
+        <div className="contents">
           {/* Primary Account Combobox */}
-          <div className="flex-1 min-w-[280px] max-w-xl">
+          <div className="min-w-[240px] flex-1 max-w-md">
             <SearchSelect
               label=""
               options={visibleOptions}
@@ -759,41 +745,29 @@ export function UnifiedDetailedLedgerView() {
             </select>
           </label>
 
-          {/* 3-step scope: Admin (global) -> Country -> Branch, enabled by the signed-in role */}
-          <div className="flex flex-wrap items-center gap-1.5" data-testid="ledger-scope-steps">
-            <button
-              type="button"
-              disabled={scope !== "super_admin"}
-              onClick={() => { setScopeCountry(""); setScopeBranch(""); }}
-              className={`h-8 rounded-lg border px-2.5 text-xs font-bold shadow-xs disabled:cursor-not-allowed disabled:opacity-60 ${!effectiveCountry ? "border-emerald-600 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300" : "border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"}`}
-            >
-              1 · {L("lgdet.step_admin", "Admin (Global)")}
-            </button>
-            <span aria-hidden className="text-slate-300 rtl:rotate-180">›</span>
-            <select
-              data-testid="ledger-scope-country"
-              disabled={countryLocked}
-              value={effectiveCountry}
-              onChange={(e) => { setScopeCountry(e.target.value); setScopeBranch(""); }}
-              className="h-8 max-w-[10rem] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-900 shadow-xs disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-              aria-label={L("lgdet.step_country", "Country")}
-            >
-              {!countryLocked || countryChoices.length !== 1 ? <option value="">2 · {L("lgdet.all_countries", "All Countries")}</option> : null}
-              {countryChoices.map((c) => <option key={c.id} value={c.id}>2 · {c.name}</option>)}
-            </select>
-            <span aria-hidden className="text-slate-300 rtl:rotate-180">›</span>
-            <select
-              data-testid="ledger-scope-branch"
-              disabled={branchLocked}
-              value={effectiveBranch}
-              onChange={(e) => setScopeBranch(e.target.value)}
-              className="h-8 max-w-[10rem] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-900 shadow-xs disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-              aria-label={L("lgdet.step_branch", "Branch")}
-            >
-              {!branchLocked || branchChoices.length !== 1 ? <option value="">3 · {L("lgdet.all_branches", "All Branches")}</option> : null}
-              {branchChoices.map((b) => <option key={b.id} value={b.id}>3 · {b.name}</option>)}
-            </select>
-          </div>
+          {/* ONE dropdown: the signed-in role + All countries / a country / a branch (Super Admin 3 levels, Country Admin 2, Branch none) */}
+          <select
+            data-testid="ledger-scope"
+            disabled={countryLocked && branchLocked}
+            value={effectiveBranch ? `b:${effectiveBranch}` : effectiveCountry ? `c:${effectiveCountry}` : ""}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (!v) { setScopeCountry(""); setScopeBranch(""); }
+              else if (v.startsWith("c:")) { setScopeCountry(v.slice(2)); setScopeBranch(""); }
+              else if (v.startsWith("b:")) { setScopeBranch(v.slice(2)); }
+            }}
+            className="h-7 max-w-[17rem] rounded-lg border border-slate-200 bg-white px-2 text-[11.5px] font-bold text-slate-800 shadow-xs disabled:cursor-not-allowed disabled:opacity-80 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            aria-label={L("lgdet.scope_one", "Role and country / branch")}
+          >
+            {scope === "super_admin" ? <option value="">{L("lgdet.role_super", "Super Admin")} · {L("lgdet.all_countries_global", "All Countries (Global)")}</option> : null}
+            {!countryLocked ? countryChoices.map((c) => <option key={c.id} value={`c:${c.id}`}>{scope === "super_admin" ? L("lgdet.role_super", "Super Admin") : L("lgdet.role_country", "Country Admin")} · {c.name}</option>) : null}
+            {countryLocked && !branchLocked ? (
+              <option value={effectiveCountry ? `c:${effectiveCountry}` : ""}>{L("lgdet.role_country", "Country Admin")} · {L("lgdet.all_branches", "All Branches")}{countryChoices[0] ? ` — ${countryChoices[0].name}` : ""}</option>
+            ) : null}
+            {(effectiveCountry || scope !== "super_admin") ? branchChoices.map((b) => (
+              <option key={b.id} value={`b:${b.id}`}>{scope === "branch" ? L("lgdet.role_branch", "Branch Admin") : "  ↳"} · {b.name}</option>
+            )) : null}
+          </select>
 
           {/* Date range (universal picker) */}
           <div className="min-w-[15rem]">
@@ -843,7 +817,7 @@ export function UnifiedDetailedLedgerView() {
               size="sm"
               onClick={handleApply}
               disabled={loading}
-              className="h-8 gap-1.5 rounded-lg px-3.5 text-xs font-bold shadow-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+              className="h-7 gap-1.5 rounded-lg px-3 text-[11px] font-bold shadow-xs bg-emerald-600 hover:bg-emerald-700 text-white"
             >
               {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
               <span>{tr("Apply")}</span>
@@ -852,7 +826,7 @@ export function UnifiedDetailedLedgerView() {
               size="sm"
               variant="outline"
               onClick={handleReset}
-              className="h-8 rounded-lg px-3 text-xs font-semibold shadow-xs hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="h-7 rounded-lg px-3 text-[11px] font-semibold shadow-xs hover:bg-slate-100 dark:hover:bg-slate-800"
             >
               {tr("Reset")}
             </Button>
@@ -1180,46 +1154,7 @@ export function UnifiedDetailedLedgerView() {
               )}
             </tbody>
 
-            {calculatedTotals.lines.length > 0 && (
-              <tfoot>
-                <tr className="bg-amber-100/80 dark:bg-amber-950/70 font-bold border-t-2 border-amber-300 dark:border-amber-700">
-                  <td colSpan={7} className="px-2.5 py-2 text-end uppercase tracking-wider text-amber-950 dark:text-amber-100 font-black">
-                    {tr("Grand Totals")}
-                  </td>
-                  <td className="px-2.5 py-2 align-top text-end font-mono tabular-nums whitespace-nowrap min-w-[7rem] font-black text-rose-600 dark:text-rose-400">
-                    <bdi dir="ltr">{fmt(calculatedTotals.sumDr)}</bdi>
-                  </td>
-                  <td className="px-2.5 py-2 align-top text-end font-mono tabular-nums whitespace-nowrap min-w-[7rem] font-black text-emerald-600 dark:text-emerald-400">
-                    <bdi dir="ltr">{fmt(calculatedTotals.sumCr)}</bdi>
-                  </td>
-                  <td
-                    className={`px-2.5 py-2 text-end font-mono tabular-nums font-black whitespace-nowrap ${
-                      calculatedTotals.running < 0
-                        ? "text-rose-600 dark:text-rose-400"
-                        : calculatedTotals.running > 0
-                        ? "text-emerald-600 dark:text-emerald-400"
-                        : "text-slate-700 dark:text-slate-300"
-                    }`}
-                  >
-                    <bdi dir="ltr">{fmt(calculatedTotals.running)}</bdi>
-                  </td>
-                  {showUsd ? (
-                    <>
-                      <td className="px-2.5 py-2 text-center text-slate-400">—</td>
-                  <td className="px-2.5 py-2 align-top text-end font-mono tabular-nums whitespace-nowrap min-w-[7rem] font-bold text-blue-700 dark:text-blue-400">
-                    <bdi dir="ltr">{fmt(calculatedTotals.sumDrUsd)}</bdi>
-                  </td>
-                  <td className="px-2.5 py-2 align-top text-end font-mono tabular-nums whitespace-nowrap min-w-[7rem] font-bold text-amber-700 dark:text-amber-300">
-                    <bdi dir="ltr">{fmt(calculatedTotals.sumCrUsd)}</bdi>
-                  </td>
-                  <td className="px-2.5 py-2 align-top text-end font-mono tabular-nums whitespace-nowrap min-w-[7rem] font-black text-blue-700 dark:text-blue-300">
-                    <bdi dir="ltr">{fmt(calculatedTotals.runningUsd)}</bdi>
-                  </td>
-                    </>
-                  ) : null}
-                </tr>
-              </tfoot>
-            )}
+            {/* No Grand Totals row: the totals are already in the Ledger / Balance card above (owner-approved demo). */}
           </table>
         </HoverCellsArea>
       </div>

@@ -2,6 +2,71 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "tb.role_super_admin"
+  | "tb.role_country_admin"
+  | "tb.role_branch_admin"
+  | "tb.scope_all_countries"
+  | "tb.scope_all_branches"
+  | "tb.scope_country"
+  | "tb.scope_branch"
+  | "tb.view_as"
+  | "tb.country_wise"
+  | "tb.branch_wise"
+  | "tb.user_wise"
+  | "tb.more_actions"
+  | "tb.no_records_yet"
+  | "tpb.bills_and_totals"
+  | "tpb.totals_sub"
+  | "plr.print_report"
+  | "plr.save_pdf"
+  | "plr.export_excel"
+  | "plr.statement_title"
+  | "plr.balance_short"
+  | "lgdet.scope_one"
+  | "lgdet.role_super"
+  | "lgdet.role_country"
+  | "lgdet.role_branch"
+  | "lgdet.all_countries_global"
+  | "plane.movement_status"
+  | "audit.th_edits"
+  | "audit.edit_n"
+  | "mdev.live_now"
+  | "mdev.live_sub"
+  | "mdev.devices_by_status"
+  | "mdev.by_app"
+  | "mdev.all_devices"
+  | "mdev.devices"
+  | "mdev.col_user"
+  | "rc.hub.title"
+  | "rc.hub.country_desc"
+  | "rc.hub.branch_desc"
+  | "rc.hub.handover_desc"
+  | "rc.hub.payments_desc"
+  | "rc.hub.shipping_desc"
+  | "rc.hub.super_admin_desc"
+  | "rc.hub.audit_desc"
+  | "rc.hub.edit_history_desc"
+  | "rc.hub.deleted_desc"
+  | "rc.hub.forms_desc"
+  | "kycr.incomplete_kyc"
+  | "kycr.incomplete_sub"
+  | "kycr.missing_items"
+  | "kycr.missing_sub"
+  | "kycr.suspended"
+  | "tc.all_handovers"
+  | "fx.per_usd"
+  | "fx.missing_today"
+  | "fx.credit_rate"
+  | "fx.debit_rate"
+  | "lent.truck_mode_none"
+  | "lent.truck_mode_none_sub"
+  | "lent.truck_mode_temp"
+  | "lent.truck_mode_temp_sub"
+  | "lent.truck_mode_perm"
+  | "lent.truck_mode_perm_sub"
+  | "lent.pick_registered_truck"
+  | "lent.ph_registered_truck"
+  | "lent.no_registered_truck"
   | "sbk.step5_banner_subtitle"
   | "tbill.kpi_all_bills"
   | "stepform.step_by_step"
@@ -17669,6 +17734,71 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "tb.role_super_admin": "Super Admin",
+  "tb.role_country_admin": "Country Admin",
+  "tb.role_branch_admin": "Branch Admin",
+  "tb.scope_all_countries": "All Countries (Global)",
+  "tb.scope_all_branches": "All branches",
+  "tb.scope_country": "Country",
+  "tb.scope_branch": "Branch",
+  "tb.view_as": "View as",
+  "tb.country_wise": "Country-wise",
+  "tb.branch_wise": "Branch-wise",
+  "tb.user_wise": "User-wise",
+  "tb.more_actions": "More actions",
+  "tb.no_records_yet": "No records yet",
+  "tpb.bills_and_totals": "Bills and totals",
+  "tpb.totals_sub": "Bills, goods and transport",
+  "plr.print_report": "Print Report",
+  "plr.save_pdf": "Save as PDF",
+  "plr.export_excel": "Export to Excel",
+  "plr.statement_title": "Loading & Payment Statement",
+  "plr.balance_short": "Bal",
+  "lgdet.scope_one": "Role and country / branch",
+  "lgdet.role_super": "Super Admin",
+  "lgdet.role_country": "Country Admin",
+  "lgdet.role_branch": "Branch Admin",
+  "lgdet.all_countries_global": "All Countries (Global)",
+  "plane.movement_status": "Movement status",
+  "audit.th_edits": "Edits",
+  "audit.edit_n": "Edit",
+  "mdev.live_now": "Live now",
+  "mdev.live_sub": "Phones seen in the last 5 minutes",
+  "mdev.devices_by_status": "Devices by status",
+  "mdev.by_app": "By app",
+  "mdev.all_devices": "All registered phones",
+  "mdev.devices": "Devices",
+  "mdev.col_user": "User",
+  "rc.hub.title": "All Reports Hub",
+  "rc.hub.country_desc": "One country, all its branches",
+  "rc.hub.branch_desc": "One branch",
+  "rc.hub.handover_desc": "Journal / handover PDF",
+  "rc.hub.payments_desc": "Receipts, payments, settlements",
+  "rc.hub.shipping_desc": "Loads, customs, clearing",
+  "rc.hub.super_admin_desc": "All countries and branches",
+  "rc.hub.audit_desc": "Audit and monitoring",
+  "rc.hub.edit_history_desc": "Every edit, +1 +2 +3 …",
+  "rc.hub.deleted_desc": "Deleted records",
+  "rc.hub.forms_desc": "Every form in the ERP",
+  "kycr.incomplete_kyc": "Incomplete KYC",
+  "kycr.incomplete_sub": "Accounts with something missing",
+  "kycr.missing_items": "Missing items",
+  "kycr.missing_sub": "Most common first",
+  "kycr.suspended": "Suspended",
+  "tc.all_handovers": "All handovers",
+  "fx.per_usd": "per 1 USD",
+  "fx.missing_today": "Missing today",
+  "fx.credit_rate": "Credit rate",
+  "fx.debit_rate": "Debit rate",
+  "lent.truck_mode_none": "No truck",
+  "lent.truck_mode_none_sub": "Goods not on a truck",
+  "lent.truck_mode_temp": "Temporary truck",
+  "lent.truck_mode_temp_sub": "Arzi — type the details",
+  "lent.truck_mode_perm": "Permanent truck",
+  "lent.truck_mode_perm_sub": "From Truck Registration",
+  "lent.pick_registered_truck": "Search Truck Registration",
+  "lent.ph_registered_truck": "Truck number, driver, company…",
+  "lent.no_registered_truck": "No registered truck found.",
   "sbk.step5_banner_subtitle": "Please review all information below. If everything is correct, confirm the checks and click \"Confirm & Transfer\".",
   "tbill.kpi_all_bills": "All Bills",
   "stepform.step_by_step": "Step by step",
@@ -49713,6 +49843,71 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "tb.role_super_admin": "سپر ایڈمن",
+  "tb.role_country_admin": "کنٹری ایڈمن",
+  "tb.role_branch_admin": "برانچ ایڈمن",
+  "tb.scope_all_countries": "تمام ممالک (گلوبل)",
+  "tb.scope_all_branches": "تمام برانچیں",
+  "tb.scope_country": "ملک",
+  "tb.scope_branch": "برانچ",
+  "tb.view_as": "بطور دیکھیں",
+  "tb.country_wise": "ملک وار",
+  "tb.branch_wise": "برانچ وار",
+  "tb.user_wise": "یوزر وار",
+  "tb.more_actions": "مزید کارروائیاں",
+  "tb.no_records_yet": "ابھی کوئی ریکارڈ نہیں",
+  "tpb.bills_and_totals": "بل اور ٹوٹل",
+  "tpb.totals_sub": "بل، مال اور ٹرانسپورٹ",
+  "plr.print_report": "رپورٹ پرنٹ کریں",
+  "plr.save_pdf": "PDF کے طور پر محفوظ کریں",
+  "plr.export_excel": "ایکسل میں ایکسپورٹ",
+  "plr.statement_title": "لوڈنگ اور ادائیگی اسٹیٹمنٹ",
+  "plr.balance_short": "بیلنس",
+  "lgdet.scope_one": "رول اور ملک / برانچ",
+  "lgdet.role_super": "سپر ایڈمن",
+  "lgdet.role_country": "کنٹری ایڈمن",
+  "lgdet.role_branch": "برانچ ایڈمن",
+  "lgdet.all_countries_global": "تمام ممالک (گلوبل)",
+  "plane.movement_status": "نقل و حرکت کی صورتحال",
+  "audit.th_edits": "ترامیم",
+  "audit.edit_n": "ترمیم",
+  "mdev.live_now": "ابھی لائیو",
+  "mdev.live_sub": "پچھلے 5 منٹ میں نظر آنے والے فون",
+  "mdev.devices_by_status": "اسٹیٹس کے لحاظ سے ڈیوائسز",
+  "mdev.by_app": "ایپ کے لحاظ سے",
+  "mdev.all_devices": "تمام رجسٹرڈ فون",
+  "mdev.devices": "ڈیوائسز",
+  "mdev.col_user": "یوزر",
+  "rc.hub.title": "تمام رپورٹس ہب",
+  "rc.hub.country_desc": "ایک ملک، اس کی تمام برانچیں",
+  "rc.hub.branch_desc": "ایک برانچ",
+  "rc.hub.handover_desc": "جرنل / ہینڈ اوور PDF",
+  "rc.hub.payments_desc": "وصولیاں، ادائیگیاں، سیٹلمنٹ",
+  "rc.hub.shipping_desc": "لوڈ، کسٹمز، کلیئرنگ",
+  "rc.hub.super_admin_desc": "تمام ممالک اور برانچیں",
+  "rc.hub.audit_desc": "آڈٹ اور نگرانی",
+  "rc.hub.edit_history_desc": "ہر ترمیم، +1 +2 +3 …",
+  "rc.hub.deleted_desc": "حذف شدہ ریکارڈ",
+  "rc.hub.forms_desc": "ERP کا ہر فارم",
+  "kycr.incomplete_kyc": "نامکمل KYC",
+  "kycr.incomplete_sub": "وہ اکاؤنٹس جن میں کچھ کمی ہے",
+  "kycr.missing_items": "کمی والی چیزیں",
+  "kycr.missing_sub": "سب سے عام پہلے",
+  "kycr.suspended": "معطل",
+  "tc.all_handovers": "تمام ہینڈ اوور",
+  "fx.per_usd": "فی 1 امریکی ڈالر",
+  "fx.missing_today": "آج کا ریٹ نہیں",
+  "fx.credit_rate": "کریڈٹ ریٹ",
+  "fx.debit_rate": "ڈیبٹ ریٹ",
+  "lent.truck_mode_none": "ٹرک نہیں",
+  "lent.truck_mode_none_sub": "مال ٹرک پر نہیں",
+  "lent.truck_mode_temp": "عارضی ٹرک",
+  "lent.truck_mode_temp_sub": "عارضی — تفصیل خود لکھیں",
+  "lent.truck_mode_perm": "مستقل ٹرک",
+  "lent.truck_mode_perm_sub": "ٹرک رجسٹریشن سے",
+  "lent.pick_registered_truck": "ٹرک رجسٹریشن میں تلاش کریں",
+  "lent.ph_registered_truck": "ٹرک نمبر، ڈرائیور، کمپنی…",
+  "lent.no_registered_truck": "کوئی رجسٹرڈ ٹرک نہیں ملا۔",
   "sbk.step5_banner_subtitle": "نیچے دی گئی تمام معلومات چیک کریں۔ اگر سب درست ہے تو چیک لسٹ کی تصدیق کریں اور \"تصدیق اور منتقلی\" دبائیں۔",
   "tbill.kpi_all_bills": "تمام بل",
   "stepform.step_by_step": "مرحلہ وار",
@@ -81724,6 +81919,71 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "tb.role_super_admin": "المسؤول الأعلى",
+  "tb.role_country_admin": "مسؤول الدولة",
+  "tb.role_branch_admin": "مسؤول الفرع",
+  "tb.scope_all_countries": "جميع الدول (عالمي)",
+  "tb.scope_all_branches": "جميع الفروع",
+  "tb.scope_country": "الدولة",
+  "tb.scope_branch": "الفرع",
+  "tb.view_as": "عرض بصفة",
+  "tb.country_wise": "حسب الدولة",
+  "tb.branch_wise": "حسب الفرع",
+  "tb.user_wise": "حسب المستخدم",
+  "tb.more_actions": "إجراءات أخرى",
+  "tb.no_records_yet": "لا توجد سجلات بعد",
+  "tpb.bills_and_totals": "الفواتير والإجماليات",
+  "tpb.totals_sub": "الفواتير والبضائع والنقل",
+  "plr.print_report": "طباعة التقرير",
+  "plr.save_pdf": "حفظ بصيغة PDF",
+  "plr.export_excel": "تصدير إلى Excel",
+  "plr.statement_title": "كشف التحميل والدفع",
+  "plr.balance_short": "الرصيد",
+  "lgdet.scope_one": "الدور والدولة / الفرع",
+  "lgdet.role_super": "المسؤول الأعلى",
+  "lgdet.role_country": "مسؤول الدولة",
+  "lgdet.role_branch": "مسؤول الفرع",
+  "lgdet.all_countries_global": "جميع الدول (عالمي)",
+  "plane.movement_status": "حالة الحركة",
+  "audit.th_edits": "التعديلات",
+  "audit.edit_n": "تعديل",
+  "mdev.live_now": "مباشر الآن",
+  "mdev.live_sub": "الهواتف التي ظهرت خلال آخر 5 دقائق",
+  "mdev.devices_by_status": "الأجهزة حسب الحالة",
+  "mdev.by_app": "حسب التطبيق",
+  "mdev.all_devices": "جميع الهواتف المسجلة",
+  "mdev.devices": "الأجهزة",
+  "mdev.col_user": "المستخدم",
+  "rc.hub.title": "مركز جميع التقارير",
+  "rc.hub.country_desc": "دولة واحدة وجميع فروعها",
+  "rc.hub.branch_desc": "فرع واحد",
+  "rc.hub.handover_desc": "PDF اليومية / التسليم",
+  "rc.hub.payments_desc": "المقبوضات والمدفوعات والتسويات",
+  "rc.hub.shipping_desc": "الشحنات والجمارك والتخليص",
+  "rc.hub.super_admin_desc": "جميع الدول والفروع",
+  "rc.hub.audit_desc": "التدقيق والمراقبة",
+  "rc.hub.edit_history_desc": "كل تعديل، +1 +2 +3 …",
+  "rc.hub.deleted_desc": "السجلات المحذوفة",
+  "rc.hub.forms_desc": "كل نموذج في النظام",
+  "kycr.incomplete_kyc": "اعرف عميلك غير مكتمل",
+  "kycr.incomplete_sub": "حسابات ينقصها شيء",
+  "kycr.missing_items": "العناصر الناقصة",
+  "kycr.missing_sub": "الأكثر شيوعًا أولًا",
+  "kycr.suspended": "موقوف",
+  "tc.all_handovers": "جميع عمليات التسليم",
+  "fx.per_usd": "لكل 1 دولار أمريكي",
+  "fx.missing_today": "غير متوفر اليوم",
+  "fx.credit_rate": "سعر الدائن",
+  "fx.debit_rate": "سعر المدين",
+  "lent.truck_mode_none": "بدون شاحنة",
+  "lent.truck_mode_none_sub": "البضاعة ليست على شاحنة",
+  "lent.truck_mode_temp": "شاحنة مؤقتة",
+  "lent.truck_mode_temp_sub": "مؤقت — اكتب التفاصيل",
+  "lent.truck_mode_perm": "شاحنة دائمة",
+  "lent.truck_mode_perm_sub": "من سجل الشاحنات",
+  "lent.pick_registered_truck": "البحث في سجل الشاحنات",
+  "lent.ph_registered_truck": "رقم الشاحنة، السائق، الشركة…",
+  "lent.no_registered_truck": "لم يتم العثور على شاحنة مسجلة.",
   "sbk.step5_banner_subtitle": "يرجى مراجعة جميع المعلومات أدناه. إذا كان كل شيء صحيحاً، أكّد بنود التحقق ثم اضغط \"تأكيد وتحويل\".",
   "tbill.kpi_all_bills": "جميع الفواتير",
   "stepform.step_by_step": "خطوة بخطوة",
@@ -113736,6 +113996,71 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "tb.role_super_admin": "مدیر ارشد",
+  "tb.role_country_admin": "مدیر کشور",
+  "tb.role_branch_admin": "مدیر شعبه",
+  "tb.scope_all_countries": "همه کشورها (جهانی)",
+  "tb.scope_all_branches": "همه شعبه‌ها",
+  "tb.scope_country": "کشور",
+  "tb.scope_branch": "شعبه",
+  "tb.view_as": "مشاهده به عنوان",
+  "tb.country_wise": "به تفکیک کشور",
+  "tb.branch_wise": "به تفکیک شعبه",
+  "tb.user_wise": "به تفکیک کاربر",
+  "tb.more_actions": "اقدامات بیشتر",
+  "tb.no_records_yet": "هنوز رکوردی نیست",
+  "tpb.bills_and_totals": "صورتحساب‌ها و جمع‌ها",
+  "tpb.totals_sub": "صورتحساب‌ها، کالا و حمل",
+  "plr.print_report": "چاپ گزارش",
+  "plr.save_pdf": "ذخیره به صورت PDF",
+  "plr.export_excel": "خروجی به Excel",
+  "plr.statement_title": "صورت‌حساب بارگیری و پرداخت",
+  "plr.balance_short": "مانده",
+  "lgdet.scope_one": "نقش و کشور / شعبه",
+  "lgdet.role_super": "مدیر ارشد",
+  "lgdet.role_country": "مدیر کشور",
+  "lgdet.role_branch": "مدیر شعبه",
+  "lgdet.all_countries_global": "همه کشورها (جهانی)",
+  "plane.movement_status": "وضعیت جابجایی",
+  "audit.th_edits": "ویرایش‌ها",
+  "audit.edit_n": "ویرایش",
+  "mdev.live_now": "اکنون آنلاین",
+  "mdev.live_sub": "گوشی‌های دیده‌شده در ۵ دقیقه اخیر",
+  "mdev.devices_by_status": "دستگاه‌ها بر اساس وضعیت",
+  "mdev.by_app": "بر اساس برنامه",
+  "mdev.all_devices": "همه گوشی‌های ثبت‌شده",
+  "mdev.devices": "دستگاه‌ها",
+  "mdev.col_user": "کاربر",
+  "rc.hub.title": "مرکز همه گزارش‌ها",
+  "rc.hub.country_desc": "یک کشور، همه شعبه‌هایش",
+  "rc.hub.branch_desc": "یک شعبه",
+  "rc.hub.handover_desc": "PDF دفتر روزنامه / تحویل",
+  "rc.hub.payments_desc": "دریافت‌ها، پرداخت‌ها، تسویه‌ها",
+  "rc.hub.shipping_desc": "بارها، گمرک، ترخیص",
+  "rc.hub.super_admin_desc": "همه کشورها و شعبه‌ها",
+  "rc.hub.audit_desc": "حسابرسی و نظارت",
+  "rc.hub.edit_history_desc": "هر ویرایش، +1 +2 +3 …",
+  "rc.hub.deleted_desc": "رکوردهای حذف‌شده",
+  "rc.hub.forms_desc": "همه فرم‌های ERP",
+  "kycr.incomplete_kyc": "KYC ناقص",
+  "kycr.incomplete_sub": "حساب‌هایی که چیزی کم دارند",
+  "kycr.missing_items": "موارد ناقص",
+  "kycr.missing_sub": "پرتکرارترین اول",
+  "kycr.suspended": "معلق",
+  "tc.all_handovers": "همه تحویل‌ها",
+  "fx.per_usd": "به ازای ۱ دلار آمریکا",
+  "fx.missing_today": "امروز ثبت نشده",
+  "fx.credit_rate": "نرخ بستانکار",
+  "fx.debit_rate": "نرخ بدهکار",
+  "lent.truck_mode_none": "بدون کامیون",
+  "lent.truck_mode_none_sub": "کالا روی کامیون نیست",
+  "lent.truck_mode_temp": "کامیون موقت",
+  "lent.truck_mode_temp_sub": "موقت — جزئیات را بنویسید",
+  "lent.truck_mode_perm": "کامیون دائمی",
+  "lent.truck_mode_perm_sub": "از ثبت کامیون",
+  "lent.pick_registered_truck": "جستجو در ثبت کامیون",
+  "lent.ph_registered_truck": "شماره کامیون، راننده، شرکت…",
+  "lent.no_registered_truck": "کامیون ثبت‌شده‌ای پیدا نشد.",
   "sbk.step5_banner_subtitle": "لطفاً همه اطلاعات زیر را بررسی کنید. اگر همه چیز درست است، موارد بررسی را تأیید کرده و «تأیید و انتقال» را بزنید.",
   "tbill.kpi_all_bills": "همه صورتحساب‌ها",
   "stepform.step_by_step": "مرحله به مرحله",
@@ -145747,6 +146072,71 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "tb.role_super_admin": "لوړ اډمین",
+  "tb.role_country_admin": "د هېواد اډمین",
+  "tb.role_branch_admin": "د څانګې اډمین",
+  "tb.scope_all_countries": "ټول هېوادونه (نړیوال)",
+  "tb.scope_all_branches": "ټولې څانګې",
+  "tb.scope_country": "هېواد",
+  "tb.scope_branch": "څانګه",
+  "tb.view_as": "د دې په توګه وګورئ",
+  "tb.country_wise": "د هېواد له مخې",
+  "tb.branch_wise": "د څانګې له مخې",
+  "tb.user_wise": "د کارن له مخې",
+  "tb.more_actions": "نور کړنې",
+  "tb.no_records_yet": "تر اوسه هېڅ ریکارډ نشته",
+  "tpb.bills_and_totals": "بیلونه او ټولګې",
+  "tpb.totals_sub": "بیلونه، توکي او ټرانسپورټ",
+  "plr.print_report": "راپور چاپ کړئ",
+  "plr.save_pdf": "د PDF په توګه خوندي کړئ",
+  "plr.export_excel": "Excel ته صادر کړئ",
+  "plr.statement_title": "د بار او تادیې صورتحساب",
+  "plr.balance_short": "بیلانس",
+  "lgdet.scope_one": "رول او هېواد / څانګه",
+  "lgdet.role_super": "لوړ اډمین",
+  "lgdet.role_country": "د هېواد اډمین",
+  "lgdet.role_branch": "د څانګې اډمین",
+  "lgdet.all_countries_global": "ټول هېوادونه (نړیوال)",
+  "plane.movement_status": "د خوځښت حالت",
+  "audit.th_edits": "سمونونه",
+  "audit.edit_n": "سمون",
+  "mdev.live_now": "اوس ژوندی",
+  "mdev.live_sub": "هغه تلیفونونه چې په وروستیو ۵ دقیقو کې لیدل شوي",
+  "mdev.devices_by_status": "وسایل د حالت له مخې",
+  "mdev.by_app": "د اپ له مخې",
+  "mdev.all_devices": "ټول ثبت شوي تلیفونونه",
+  "mdev.devices": "وسایل",
+  "mdev.col_user": "کارن",
+  "rc.hub.title": "د ټولو راپورونو مرکز",
+  "rc.hub.country_desc": "یو هېواد، د هغه ټولې څانګې",
+  "rc.hub.branch_desc": "یوه څانګه",
+  "rc.hub.handover_desc": "د ژورنال / سپارلو PDF",
+  "rc.hub.payments_desc": "ترلاسې، تادیې، تصفیې",
+  "rc.hub.shipping_desc": "بارونه، ګمرک، کلیرنګ",
+  "rc.hub.super_admin_desc": "ټول هېوادونه او څانګې",
+  "rc.hub.audit_desc": "پلټنه او څارنه",
+  "rc.hub.edit_history_desc": "هر سمون، +1 +2 +3 …",
+  "rc.hub.deleted_desc": "ړنګ شوي ریکارډونه",
+  "rc.hub.forms_desc": "د ERP هر فورمه",
+  "kycr.incomplete_kyc": "نیمګړی KYC",
+  "kycr.incomplete_sub": "هغه حسابونه چې څه پکې کم دي",
+  "kycr.missing_items": "کم توکي",
+  "kycr.missing_sub": "تر ټولو عام لومړی",
+  "kycr.suspended": "ځنډول شوی",
+  "tc.all_handovers": "ټولې سپارنې",
+  "fx.per_usd": "د ۱ امریکايي ډالر په وړاندې",
+  "fx.missing_today": "نن نشته",
+  "fx.credit_rate": "د کرېډټ نرخ",
+  "fx.debit_rate": "د ډیبټ نرخ",
+  "lent.truck_mode_none": "لارۍ نشته",
+  "lent.truck_mode_none_sub": "توکي په لارۍ کې نه دي",
+  "lent.truck_mode_temp": "لنډمهاله لارۍ",
+  "lent.truck_mode_temp_sub": "لنډمهاله — جزئیات ولیکئ",
+  "lent.truck_mode_perm": "دایمي لارۍ",
+  "lent.truck_mode_perm_sub": "د لارۍ له ثبت څخه",
+  "lent.pick_registered_truck": "د لارۍ په ثبت کې لټون",
+  "lent.ph_registered_truck": "د لارۍ شمېره، چلوونکی، شرکت…",
+  "lent.no_registered_truck": "هېڅ ثبت شوې لارۍ ونه موندل شوه.",
   "sbk.step5_banner_subtitle": "لاندې ټول معلومات وګورئ. که هر څه سم وي، د کتنې توکي تایید کړئ او \"تایید او لیږد\" کېکاږئ.",
   "tbill.kpi_all_bills": "ټول بلونه",
   "stepform.step_by_step": "ګام په ګام",
