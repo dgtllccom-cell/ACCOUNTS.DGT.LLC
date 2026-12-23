@@ -267,9 +267,12 @@ export function SalesBookingGlobalRegisterView({
     const st = String(r?.status || "").toLowerCase();
     if (isLocalSalesPage) return ["posted", "transferred"].includes(String(r?.ledger_posting_status || "").toLowerCase())
       || r?.form_data?.workflow?.transferStatus === "transferred" || Boolean(form.transferAudit);
+    // Transferred = really posted to the ledger. A Confirmed/Completed booking that was never transferred stays red.
     return Boolean(
       r?.is_transferred || r?.isTransferred || form?.isTransferred || wf?.isTransferred || wf?.transferredAt
-      || ["transferred", "completed", "confirmed", "posted"].includes(st)
+      || ["posted", "transferred"].includes(String(r?.ledger_posting_status || "").toLowerCase())
+      || r?.form_data?.workflow?.transferStatus === "transferred" || Boolean(form.transferAudit)
+      || ["transferred", "posted"].includes(st)
     );
   }, [isLocalSalesPage]);
 

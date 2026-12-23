@@ -198,7 +198,7 @@ export async function GET(request: NextRequest) {
           so.payment_status, so.delivery_status, so.workflow_state, so.form_data, so.super_admin_serial_number,
           so.country_transaction_serial_number, so.branch_transaction_serial_number, so.created_at,
           (SELECT count(*)::int FROM public.record_change_history h WHERE h.record_table = 'sales_orders' AND h.record_id = so.id AND h.action = 'update') AS edit_count,
-          ${localSale ? sql`so.ledger_posting_status,` : sql``}
+          so.ledger_posting_status,
           ${page.enabled ? sql`to_char(so.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as register_cursor_timestamp,` : sql``}
           to_jsonb(c.*) as countries, to_jsonb(cb.*) as country_branches, to_jsonb(cib.*) as city_branches
         FROM public.sales_orders so
@@ -237,7 +237,7 @@ export async function GET(request: NextRequest) {
           currency_code, exchange_rate, order_total, paid_amount, remaining_amount, sales_status, payment_status,
           delivery_status, workflow_state, form_data, super_admin_serial_number, country_transaction_serial_number,
           branch_transaction_serial_number, created_at,
-          ${localSale ? "ledger_posting_status," : ""}
+          ledger_posting_status,
           countries(id, name, iso2, currency_code),
           country_branches(id, name, code),
           city_branches(id, name, code, city_name)
