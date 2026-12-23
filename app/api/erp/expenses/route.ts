@@ -43,13 +43,17 @@ const expensesBillPayloadSchema = z.object({
     creditLedgerId: z.string().uuid().nullable().optional(),
     // linked mode (Purchase / Sales Expenses → Add Bill): the debit account is resolved server-side from the linked bill
     billExpenseId: z.string().uuid().nullable().optional(),
-    expenseKind: z.enum(["customs", "clearing_agent", "truck", "shipping_line", "other"]).nullable().optional()
+    expenseKind: z.enum(EXPENSE_KINDS).nullable().optional(),
+    // the transfer form's pending bill type this save completes (owner 23-Dec-2026)
+    pendingBillId: z.string().uuid().nullable().optional()
   }).refine((h) => !h.billExpenseId || !!h.expenseKind, { message: "expenseKind is required with a linked bill", path: ["expenseKind"] })
     .refine((h) => !h.billExpenseId || !!h.creditLedgerId, { message: "choose the credit (cash / bank) account", path: ["creditLedgerId"] }),
   entries: z.array(expensesBillLineSchema).min(1)
 });
 
 import { resolveLinkedBill } from "@/lib/expenses/linked-expense-bill";
+import { EXPENSE_KINDS } from "@/lib/expenses/linked-expense-kinds";
+import { completePendingExpenseBill } from "@/lib/expenses/pending-expense-bills";
 import { acquireIdempotencyLock, commitIdempotencySuccess, releaseIdempotencyLock, buildReplayedResponse } from "@/lib/api/idempotency";
 import { translateMasterRecord } from "@/lib/services/translation-trigger-service";
 import { NextRequest } from "next/server";
@@ -217,6 +221,7 @@ export async function POST(req: NextRequest) {
 
         if (linked) {
           await tx`update public.expenses_bills set bill_expense_id = ${linked.billExpenseId}::uuid, expense_kind = ${linked.expenseKind} where id = ${billId}::uuid`;
+          if (header.pendingBillId) await completePendingExpenseBill(tx, header.pendingBillId, linked.billExpenseId, billId as string);
         }
 
         for (const c of calculated) {

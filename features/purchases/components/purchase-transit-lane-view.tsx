@@ -54,7 +54,6 @@ import { apiGet, apiPatch, apiPost } from "@/lib/api/client";
 import {
   destinationRoute,
   defaultLaneTransferDestination,
-  isModuleDestination,
   LANE_STATUSES,
   LANE_STATUS_LABEL,
   MODULE_DESTINATIONS,
@@ -80,6 +79,8 @@ import { SimpleModal } from "@/components/ui/simple-modal";
 import { printStore } from "@/lib/store/print-store";
 import { escapeHtml } from "@/lib/reports/erp-report-template-builder";
 import { LanePaymentPreview } from "./lane-payment-preview";
+import { TransferMasterSelect, isCustomValue, customName } from "@/features/purchases/components/transfer-master-select";
+import type { TransferHistoryLine } from "@/features/purchases/components/lane-payment-preview";
 import { LaneExpenseBillsPanel } from "./lane-expense-bills-panel";
 import { JournalCards, TxChip, TxCurtain, buildTxEntries, expenseDestinationOf, laneBillsOf, laneUnpaid, type TxEntry } from "./transfer-journal-parts";
 import { AddExpenseBillModal } from "./lane-add-expense-bill-modal";
@@ -1020,7 +1021,12 @@ function CenterTransferConfirmationModal({
   const defaultDest = defaultLaneTransferDestination(primarySource);
 
   const [type, setType] = useState<TransferType>(defaultDest);
+  // A destination / next action added with "+ New" (Settings → Option Masters) — owner 23-Dec-2026.
+  // An added destination is recorded as a self-managed hand-over at that named place; an added next action goes into the note.
+  const [customDest, setCustomDest] = useState("");
   const [afterView, setAfterView] = useState("destination");
+  const [customNext, setCustomNext] = useState("");
+  const [expenseLines, setExpenseLines] = useState<TransferHistoryLine[]>([]);
   const [paymentReviewReady, setPaymentReviewReady] = useState(false);
   const [countryId, setCountryId] = useState("");
   const [countryBranchId, setCountryBranchId] = useState("");
@@ -1028,7 +1034,6 @@ function CenterTransferConfirmationModal({
   const [agentId, setAgentId] = useState("");
   const [agentName, setAgentName] = useState("");
   const [userId, setUserId] = useState("");
-  const [expectedLocation, setExpectedLocation] = useState("");
   const [responsibility, setResponsibility] = useState("custody");
   const [note, setNote] = useState("");
   const [countries, setCountries] = useState<Row[]>([]);
@@ -1094,6 +1099,15 @@ function CenterTransferConfirmationModal({
       .catch(() => setUsers([]));
   }, [type, countryId, countryBranchId, cityBranchId]);
 
+  function derivedLocation(): string {
+    if (customDest) return customDest;
+    const nameOf = (list: Row[], id: string) => String(list.find((x) => String(x.id) === id)?.name ?? "");
+    if (type === "own_branch" || type === "other_branch") return nameOf(cities, cityBranchId) || nameOf(mains, countryBranchId) || nameOf(countries, countryId) || destinationName(type, T);
+    if (type === "internal_agent" || type === "external_agent") return agentName || nameOf(agents, agentId) || destinationName(type, T);
+    if (type === "other_user") return nameOf(users, userId) || destinationName(type, T);
+    return destinationName(type, T);
+  }
+
   const req: TransferRequest = {
     type,
     countryId: countryId || null,
@@ -1102,9 +1116,10 @@ function CenterTransferConfirmationModal({
     agentId: agentId || null,
     agentName: agentName || null,
     userId: userId || null,
-    expectedLocation: expectedLocation || null,
+    // "Expected location" is no longer asked (owner 23-Dec-2026): the place is the chosen destination itself.
+    expectedLocation: derivedLocation() || null,
     responsibility: responsibility || "custody",
-    note: note || null,
+    note: [customNext ? `${T("open_after_transfer", "Open After Transfer")}: ${customNext}` : "", note].filter(Boolean).join(" · ") || null,
   };
 
   const submit = async () => {
@@ -1155,7 +1170,6 @@ function CenterTransferConfirmationModal({
     <label className="mb-1 block text-[11px] font-bold text-slate-700 dark:text-slate-300">{t}</label>
   );
 
-  const isMod = isModuleDestination(type);
   const isSalesSource = primarySource === "sales_booking" || primarySource === "local_sales";
   // Branch / agent hand-overs also name the responsible user at the receiving end (optional, from real eligible users).
   const wantsResponsibleUser = ["own_branch", "other_branch", "internal_agent", "external_agent"].includes(type);
@@ -1209,7 +1223,7 @@ function CenterTransferConfirmationModal({
 
         <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_minmax(360px,440px)] lg:overflow-hidden" dir="ltr">
           <div className="overflow-y-auto bg-slate-100 p-3 sm:p-5 dark:bg-slate-950" dir={s.dir}>
-            <LanePaymentPreview loads={loads.map(l => ({ ...l, id: String(l.id) }))} lang={s.lang} onReady={setPaymentReviewReady} />
+            <LanePaymentPreview loads={loads.map(l => ({ ...l, id: String(l.id) }))} lang={s.lang} onReady={setPaymentReviewReady} transferLines={expenseLines} />
           </div>
           <div className="flex min-h-0 flex-col border-l border-slate-200 dark:border-slate-800" dir={s.dir}>
         {/* Scrollable controls remain on the physical right in every language. */}
@@ -1249,37 +1263,40 @@ function CenterTransferConfirmationModal({
           {/* Destination Selector */}
           <div>
             {lbl(T("confirm_destination_select", "Select Applicable Destination") + " *")}
-            <select
-              value={type}
-              onChange={(e) => setType(e.target.value as TransferType)}
+            <TransferMasterSelect
+              kind="transfer_destination"
+              T={T}
+              value={customDest ? `custom:${customDest}` : type}
+              onChange={(v) => {
+                if (isCustomValue(v)) { setCustomDest(customName(v)); setType("self_managed"); return; }
+                setCustomDest(""); setType(v as TransferType);
+              }}
               className={`${inputCls} font-bold text-indigo-700 dark:text-indigo-400`}
-              data-testid="tr-type"
-            >
-              <optgroup label={T("group_erp_modules", "ERP Business Modules")}>
-                <option value={isSalesSource ? "general_sales_expenses" : "general_purchase_expenses"}>
-                  {T("act_transfer_to_general_expenses", "Transfer to General Expenses Journal")}
-                </option>
-                {/* Remaining Payment opens the Remaining journal on the original bill — only once the bill is verified. */}
-                <option value="remaining_payment" disabled={!paymentReviewReady}>
-                  {destinationName("remaining_payment", T)}{paymentReviewReady ? "" : ` (${T("needs_verified_bill", "needs a verified bill")})`}
-                </option>
-                <option value="jc_journal_voucher">{destinationName("jc_journal_voucher", T)}</option>
-                <option value="pc_petty_cash">{destinationName("pc_petty_cash", T)}</option>
-              </optgroup>
-              <optgroup label={T("group_handover", "Hand over the bill (responsibility)")}>
-                <option value="own_branch">{destinationName("own_branch", T)}</option>
-                <option value="other_branch">{destinationName("other_branch", T)}</option>
-                <option value="internal_agent">{destinationName("internal_agent", T)}</option>
-                <option value="external_agent">{destinationName("external_agent", T)}</option>
-                <option value="other_user">{destinationName("other_user", T)}</option>
-                <option value="self_managed">{destinationName("self_managed", T)}</option>
-              </optgroup>
-            </select>
+              testId="tr-type"
+              addedGroupLabel={T("tms_added_dest", "Added destinations")}
+              groups={[
+                { label: T("group_erp_modules", "ERP Business Modules"), options: [
+                  { value: isSalesSource ? "general_sales_expenses" : "general_purchase_expenses", label: T("act_transfer_to_general_expenses", "Transfer to General Expenses Journal") },
+                  // Remaining Payment opens the Remaining journal on the original bill — only once the bill is verified.
+                  { value: "remaining_payment", disabled: !paymentReviewReady, label: `${destinationName("remaining_payment", T)}${paymentReviewReady ? "" : ` (${T("needs_verified_bill", "needs a verified bill")})`}` },
+                  { value: "jc_journal_voucher", label: destinationName("jc_journal_voucher", T) },
+                  { value: "pc_petty_cash", label: destinationName("pc_petty_cash", T) },
+                ] },
+                { label: T("group_handover", "Hand over the bill (responsibility)"), options: [
+                  { value: "own_branch", label: destinationName("own_branch", T) },
+                  { value: "other_branch", label: destinationName("other_branch", T) },
+                  { value: "internal_agent", label: destinationName("internal_agent", T) },
+                  { value: "external_agent", label: destinationName("external_agent", T) },
+                  { value: "other_user", label: destinationName("other_user", T) },
+                  { value: "self_managed", label: destinationName("self_managed", T) },
+                ] },
+              ]}
+            />
           </div>
 
           {/* General Expenses → one dropdown of expense bill types; each bill is completed & saved, then the next (owner 14-Dec-2026). */}
           {(type === "general_purchase_expenses" || type === "general_sales_expenses") && loads.length === 1 && (
-            <LaneExpenseBillsPanel T={T} s={s} load={loads[0]} onRouted={(id) => setRoutedBillExpenseId(id)} />
+            <LaneExpenseBillsPanel T={T} s={s} load={loads[0]} onRouted={(id) => setRoutedBillExpenseId(id)} onLinesChange={setExpenseLines} />
           )}
           {(type === "general_purchase_expenses" || type === "general_sales_expenses") && loads.length > 1 && (
             <p className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
@@ -1290,11 +1307,23 @@ function CenterTransferConfirmationModal({
           <div>
             {/* Only page navigation after the transfer — the workflow destination is chosen above. */}
             {lbl(T("open_after_transfer", "Open After Transfer"))}
-            <select value={afterView} onChange={(e) => setAfterView(e.target.value)} className={inputCls} data-testid="tr-after-view">
-              <option value="destination">{T("open_destination", "Open in Destination Module")}</option>
-              <option value="expenses">{s.tGlobal("utask.mod_journal", "Journal")} · {s.tGlobal("expenses", "Expenses")}</option>
-              <option value="tracking">{s.tGlobal("log.seg_tracking", "Tracking")}</option>
-            </select>
+            <TransferMasterSelect
+              kind="next_action"
+              T={T}
+              value={customNext ? `custom:${customNext}` : afterView}
+              onChange={(v) => {
+                if (isCustomValue(v)) { setCustomNext(customName(v)); setAfterView("destination"); return; }
+                setCustomNext(""); setAfterView(v);
+              }}
+              className={inputCls}
+              testId="tr-after-view"
+              addedGroupLabel={T("tms_added_next", "Added next actions")}
+              groups={[{ options: [
+                { value: "destination", label: T("open_destination", "Open in Destination Module") },
+                { value: "expenses", label: `${s.tGlobal("utask.mod_journal", "Journal")} · ${s.tGlobal("expenses", "Expenses")}` },
+                { value: "tracking", label: s.tGlobal("log.seg_tracking", "Tracking") },
+              ] }]}
+            />
           </div>
 
           {/* Conditional Branch Hand-over Fields */}
@@ -1419,43 +1448,27 @@ function CenterTransferConfirmationModal({
             </div>
           )}
 
-          {/* Location & Responsibility */}
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <div>
-              {lbl(
-                T("expected_location", "Expected location") +
-                  (isMod || type === "self_managed" ? "" : " *")
-              )}
-              <input
-                value={expectedLocation}
-                onChange={(e) => setExpectedLocation(e.target.value)}
-                placeholder={isMod ? destinationName(type, T) : ""}
-                className={`${inputCls} ${bad("expectedLocation") ? "!border-rose-400" : ""}`}
-                data-testid="tr-location"
-                dir="auto"
-              />
-            </div>
-            <div>
-              {lbl(T("responsibility", "Responsibility"))}
-              <select
-                value={responsibility}
-                onChange={(e) => setResponsibility(e.target.value)}
-                className={`${inputCls} ${bad("responsibility") ? "!border-rose-400" : ""}`}
-                data-testid="tr-resp"
-              >
-                {RESPONSIBILITIES.map((r) => (
-                  <option key={r} value={r}>
-                    {r === "custody"
-                      ? T("resp_custody", "Custody of the load")
-                      : r === "transport"
-                      ? T("resp_transport", "Transport")
-                      : r === "customs_clearance"
-                      ? T("resp_customs", "Customs clearance")
-                      : T("resp_full", "Full handling")}
-                  </option>
-                ))}
-              </select>
-            </div>
+          {/* Responsibility ("Expected location" removed — owner 23-Dec-2026: the place is the chosen destination) */}
+          <div>
+            {lbl(T("responsibility", "Responsibility"))}
+            <select
+              value={responsibility}
+              onChange={(e) => setResponsibility(e.target.value)}
+              className={`${inputCls} ${bad("responsibility") ? "!border-rose-400" : ""}`}
+              data-testid="tr-resp"
+            >
+              {RESPONSIBILITIES.map((r) => (
+                <option key={r} value={r}>
+                  {r === "custody"
+                    ? T("resp_custody", "Custody of the load")
+                    : r === "transport"
+                    ? T("resp_transport", "Transport")
+                    : r === "customs_clearance"
+                    ? T("resp_customs", "Customs clearance")
+                    : T("resp_full", "Full handling")}
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* Notes */}

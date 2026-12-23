@@ -240,6 +240,10 @@ export type LinkedExpenseBill = {
   sourceRows: Array<{ key: string; value: string }>;
   /** when set, the form opens on this saved (not yet transferred) bill for editing */
   editBill?: any | null;
+  /** the transfer form's pending bill type (saved without an amount) that this bill completes — owner 23-Dec-2026 */
+  pendingBillId?: string | null;
+  /** that pending type's own name (a name added in Settings → Option Masters), shown beside the kind */
+  typeLabel?: string | null;
 };
 
 export function ExpensesBillEntryForm({
@@ -1007,7 +1011,7 @@ export function ExpensesBillEntryForm({
           referenceNo: referenceNo || undefined,
           debitLedgerId: formDebitLedgerId || undefined,
           creditLedgerId: formCreditLedgerId || undefined,
-          ...(linkedBill ? { billExpenseId: linkedBill.billExpenseId, expenseKind: linkedBill.kind } : {})
+          ...(linkedBill ? { billExpenseId: linkedBill.billExpenseId, expenseKind: linkedBill.kind, ...(linkedBill.pendingBillId && !linkedBill.editBill ? { pendingBillId: linkedBill.pendingBillId } : {}) } : {})
         },
         entries: rows.map(r => ({
           rowSerial: Number(r.rowSerial),

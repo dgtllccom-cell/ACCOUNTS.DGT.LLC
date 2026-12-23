@@ -60,6 +60,15 @@ export async function GET(request: NextRequest) {
     const limit = Math.min(Math.max(Number(sp.get("limit") || 500), 1), 2000);
 
     const rows = await withLocalPg(async (sql) => {
+      // bill types saved from the transfer form without an amount (migration 20261290) — skipped until it is applied
+      const [pt] = await sql`select to_regclass('public.bill_expense_pending_bills') is not null as ok`;
+      const pendingJoin = pt?.ok
+        ? sql`left join lateral (
+            select coalesce(jsonb_agg(jsonb_build_object('id', pb.id, 'seq', pb.seq, 'kind', pb.expense_kind, 'typeLabel', pb.type_label,
+                     'partyMode', pb.party_mode, 'partyLabel', pb.party_label, 'createdAt', pb.created_at) order by pb.seq), '[]'::jsonb) as items
+            from public.bill_expense_pending_bills pb where pb.bill_expense_id = be.id and pb.status = 'pending'
+          ) pd on true`
+        : sql`left join lateral (select '[]'::jsonb as items) pd on true`;
       return sql`
         select
           be.id, be.source_module, be.source_id, be.source_table,
@@ -69,7 +78,7 @@ export async function GET(request: NextRequest) {
           be.party_account_no, be.party_name, be.party_company_id,
           be.currency, be.original_bill_amount,
           be.expense_total + lb.total as expense_total, be.expense_count + lb.bills as expense_count,
-          lk.items as linked_bills, gd.goods_name, gd.goods_qty, gd.goods_unit, gd.own_account_name, gd.own_account_no,
+          lk.items as linked_bills, pd.items as pending_bills, gd.goods_name, gd.goods_qty, gd.goods_unit, gd.own_account_name, gd.own_account_no,
           src.local_total as source_local_total, src.original_total as source_original_total, src.rate as source_rate,
           be.eligibility, be.source_status, be.status, be.created_at, be.updated_at,
           c.name  as country_name, c.iso2 as country_code,
@@ -100,6 +109,7 @@ export async function GET(request: NextRequest) {
           from public.expenses_bills eb
           where eb.bill_expense_id = be.id and eb.deleted_at is null
         ) lk on true
+        ${pendingJoin}
         left join lateral (
           -- goods, quantity and the bill's own purchase / sales account (display only)
           select
@@ -200,6 +210,10 @@ export async function GET(request: NextRequest) {
         id: String(b.id), serialNo: String(b.serialNo ?? ""), kind: b.kind ?? null,
         billDate: b.billDate ?? null, createdAt: b.createdAt ?? null, currency: b.currency ?? null, posted: !!b.posted,
         total: Number(b.total || 0), toName: b.toName ?? null, branchName: b.branchName ?? null
+      })),
+      pendingBills: (Array.isArray(r.pending_bills) ? r.pending_bills : []).map((b: any) => ({
+        id: String(b.id), seq: Number(b.seq || 0), kind: b.kind ?? "other", typeLabel: String(b.typeLabel ?? ""),
+        partyMode: b.partyMode ?? "direct", partyLabel: b.partyLabel ?? null, createdAt: b.createdAt ?? null
       })),
       goodsName: r.goods_name ?? null,
       goodsQty: r.goods_qty == null ? null : Number(r.goods_qty),
