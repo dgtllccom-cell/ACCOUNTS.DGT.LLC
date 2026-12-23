@@ -62,7 +62,7 @@ export function StepForm({
                 const on = mode === "steps" && i === cur;
                 const done = mode === "steps" && i < cur;
                 return (
-                  <li key={i} className="flex min-w-0 flex-1 items-center gap-1 last:flex-none">
+                  <li key={i} className="flex flex-auto shrink-0 items-center gap-1 last:flex-none">
                     <button
                       type="button"
                       onClick={() => {
