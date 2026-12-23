@@ -58,8 +58,10 @@ export function SalesBookingStep3({
     // flat keys kept for older readers (first stop)
     transitCountry: list[0]?.countryName || "", transitCountryId: list[0]?.countryId || "",
     transitPort: list[0]?.locationName || "", transitLocationId: list[0]?.locationId || "", transitMode: list[0]?.mode || "",
+    transitEntryPort: list[0]?.locationName || "",
+    transitExitPort: list[0]?.exitLocationName || "", transitExitLocationId: list[0]?.exitLocationId || "",
   }));
-  const addStop = () => writeStops([...stops, { mode: mode === "By Road" ? "By Sea" : "By Road", countryId: "", countryName: "", locationId: "", locationName: "", date: "" }]);
+  const addStop = () => writeStops([...stops, { mode: mode === "By Road" ? "By Sea" : "By Road", countryId: "", countryName: "", locationId: "", locationName: "", exitLocationId: "", exitLocationName: "", date: "" }]);
   const removeStop = (i) => writeStops(stops.filter((_, j) => j !== i));
   const setStop = (i, patch) => writeStops(stops.map((t, j) => (j === i ? { ...t, ...patch } : t)));
 
@@ -143,9 +145,22 @@ export function SalesBookingStep3({
                   </SbkField>
                 </div>
                 <BookingRouteFields side="loading" testId={`sbk-transit-route-${i}`} className="grid grid-cols-2 gap-2"
-                  shippingMode={stop.mode || "By Sea"} countryLabel={`${s("sbk.transit_country")} *`} locationLabel={s("sbk.transit_port")} autoPickLocation
+                  shippingMode={stop.mode || "By Sea"} countryLabel={`${s("sbk.transit_country")} *`} locationLabel={s("pbk.transit_entry_port")} autoPickLocation
                   value={{ countryId: stop.countryId || "", countryName: stop.countryName || "", locationId: stop.locationId || "", locationName: stop.locationName || "" }}
-                  onChange={(leg) => setStop(i, { countryId: leg.countryId, countryName: leg.countryName, locationId: leg.locationId, locationName: leg.locationName })} />
+                  onChange={(leg) => {
+                    const countryChanged = (stop.countryId || "") !== (leg.countryId || "");
+                    setStop(i, {
+                      countryId: leg.countryId, countryName: leg.countryName,
+                      locationId: leg.locationId, locationName: leg.locationName,
+                      ...(countryChanged ? { exitLocationId: "", exitLocationName: "" } : {}),
+                    });
+                  }} />
+                {stop.countryId && (
+                  <BookingRouteFields side="receiving" testId={`sbk-transit-exit-route-${i}`} className="grid grid-cols-1 gap-2"
+                    shippingMode={stop.mode || "By Sea"} hideCountry locationLabel={s("pbk.transit_exit_port")}
+                    value={{ countryId: stop.countryId || "", countryName: stop.countryName || "", locationId: stop.exitLocationId || "", locationName: stop.exitLocationName || "" }}
+                    onChange={(leg) => setStop(i, { exitLocationId: leg.locationId, exitLocationName: leg.locationName })} />
+                )}
               </div>
             ))}
           </div>

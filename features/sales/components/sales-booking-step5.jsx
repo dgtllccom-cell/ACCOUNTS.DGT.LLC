@@ -1,14 +1,17 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowLeftRight, CheckSquare, ChevronLeft, Download, Eye, FileCheck2, Printer, RotateCcw, Search, Trash2, XCircle } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeftRight, BookOpen, CheckCircle2, ChevronLeft, Clock, Download, ExternalLink, Eye, FileCheck2, FileText, Printer, RotateCcw, Search, Trash2, XCircle } from "lucide-react";
+import { t } from "@/lib/i18n/ui";
+import { StepBanner } from "@/features/purchases/components/purchase-booking-step-shared";
 import { getBookingCurrencies } from "@/lib/sales/booking-currencies";
 import { printDomFragmentViaModal } from "@/lib/reports/print-dom-fragment";
 import { InvoiceDocumentView } from "@/components/invoices/invoice-document-view";
 import { cn } from "@/lib/utils";
 import { SalesBookingDocumentView } from "./sales-booking-document-view";
 import {
-  SbkCard, SbkField, SbkFrame, SbkPanelTitle, SbkReportBox, SbkRightSide, SbkRows, SbkSection, optionLabel, sbkInput, sbkMoney, sbkTotals, useAccountScopeIssues, useSbk,
+  SbkCard, SbkFrame, SbkPanelTitle, SbkReportBox, SbkRightSide, SbkRows, SbkSection, optionLabel, sbkMoney, sbkTotals, useAccountScopeIssues, useSbk,
 } from "./sales-booking-shell";
 import { salesBookingStep3Missing } from "./sales-booking-step3";
 
@@ -88,6 +91,7 @@ export function SalesBookingStep5({
   const documentOrder = { sales_order_no: form.salesOrderNo, form_data: { form, goodsEntries } };
   const reviewLabel = form.reviewStatus === "sent_back" ? s("sbk.review_sent_back") : form.reviewStatus === "changes_requested" ? s("sbk.review_changes_requested") : null;
 
+  const sideCard = "rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900";
   const left = (
     <>
       <SbkPanelTitle icon={FileCheck2}>{s("sbk.panel_verify")}</SbkPanelTitle>
@@ -101,6 +105,47 @@ export function SalesBookingStep5({
           <Eye className="h-4 w-4" aria-hidden="true" />{s("sbk.view")}
         </button>
       </div>
+
+      {/* Same order as Purchase Booking step 5: status (when / where / by), then the Business Roznamcha numbers */}
+      <section data-testid="sbk-step5-status" className={sideCard}>
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{t(lang, "bk.status", "Status")}</p>
+        <p className="mt-0.5 flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-slate-100">
+          {isTransferred ? <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" /> : <Clock className="h-4 w-4 text-amber-600" aria-hidden="true" />}
+          {isTransferred ? t(lang, "pbrep.transferred_and_posted", "Transferred & Posted") : reviewLabel || t(lang, "pbrep.status_pending", "Pending")}
+        </p>
+        <dl className="mt-2 divide-y divide-dashed divide-slate-200 text-[13px] dark:divide-slate-700">
+          {[
+            [t(lang, "bk.when", "When"), isTransferred ? fmtDate(rz?.entryDate || rz?.postedAt) : null, true],
+            [t(lang, "bk.where", "Where"), isTransferred ? [form.cityBranchName || form.branchName, form.countryName].filter(Boolean).join(" · ") : null, false],
+            [t(lang, "bk.by", "By"), isTransferred ? rz?.userName : null, false],
+          ].map(([label, value, mono]) => (
+            <div key={label} className="grid grid-cols-[70px_minmax(0,1fr)] gap-2 py-1.5">
+              <dt className="text-slate-500">{label}</dt>
+              <dd className={cn("font-semibold text-slate-900 dark:text-slate-100", mono && "font-mono")}><bdi>{value || "—"}</bdi></dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section data-testid="sbk-transfer-block" className={sideCard}>
+        <p className="mb-2 flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-slate-100"><BookOpen className="h-4 w-4 text-blue-700" aria-hidden="true" />{t(lang, "pbrep.business_roznamcha_title", "Business Roznamcha")}</p>
+        <div className="space-y-2">
+          {[["DR", "sbk-dr-serial", s("sbk.dr_serial"), rz?.debitSerial ?? "", form.customerAccountName], ["CR", "sbk-cr-serial", s("sbk.cr_serial"), rz?.creditSerial ?? "", form.salesAccountName]].map(([tag, testId, label, serial, who]) => (
+            <div key={tag} className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800/60">
+              <span className="rounded-md bg-blue-700 px-1.5 py-0.5 text-[10px] font-bold text-white">{tag}</span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1">
+                  <input readOnly dir="ltr" data-testid={testId} value={serial} placeholder="—" aria-label={label}
+                    className="w-full min-w-0 border-0 bg-transparent p-0 font-mono text-sm font-bold text-blue-700 outline-none placeholder:text-slate-400 dark:text-blue-300" />
+                  {serial ? <Link href={`/dashboard/roznamcha/reports/business?search=${encodeURIComponent(serial)}`} aria-label={label} className="shrink-0 text-blue-700"><ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></Link> : null}
+                </div>
+                <span className="block break-words text-[11px] text-slate-500"><bdi>{who || "—"}</bdi></span>
+              </div>
+            </div>
+          ))}
+          {!isTransferred && <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">{t(lang, "pbrep.numbers_after_transfer", "The DR and CR Roznamcha numbers are made when the bill is transferred and posted.")}</p>}
+        </div>
+      </section>
 
       <SbkSection icon={FileCheck2} tone="indigo">{s("sbk.booking_details")}</SbkSection>
       <SbkRows rows={[
@@ -139,16 +184,6 @@ export function SalesBookingStep5({
         </p>
       )}
 
-      <SbkSection icon={ArrowLeftRight} tone="green">{s("sbk.transfer_roznamcha")}</SbkSection>
-      <div data-testid="sbk-transfer-block" className="grid grid-cols-2 gap-2">
-        <SbkField label={s("sbk.roznamcha")} className="col-span-2"><input readOnly value={s("sbk.business_roznamcha")} aria-label={s("sbk.roznamcha")} className={sbkInput} /></SbkField>
-        <SbkField label={s("sbk.dr_serial")}><input readOnly dir="ltr" data-testid="sbk-dr-serial" value={rz?.debitSerial ?? ""} placeholder="—" aria-label={s("sbk.dr_serial")} className={sbkInput} /></SbkField>
-        <SbkField label={s("sbk.cr_serial")}><input readOnly dir="ltr" data-testid="sbk-cr-serial" value={rz?.creditSerial ?? ""} placeholder="—" aria-label={s("sbk.cr_serial")} className={sbkInput} /></SbkField>
-        <SbkField label={s("sbk.transfer_date")}><input readOnly dir="ltr" value={fmtDate(rz?.entryDate || rz?.postedAt) ?? ""} placeholder="—" aria-label={s("sbk.transfer_date")} className={sbkInput} /></SbkField>
-        <SbkField label={s("sbk.user_name")}><input readOnly value={rz?.userName ?? ""} placeholder="—" aria-label={s("sbk.user_name")} className={sbkInput} /></SbkField>
-      </div>
-      <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-600 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300">{s("sbk.serials_after_transfer")}</p>
-
       {error && <p role="alert" data-testid="sbk-transfer-error" className="rounded-lg border border-red-200 bg-red-50 p-2 text-[11px] font-semibold text-red-700">{error}</p>}
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={onBack} className="inline-flex h-10 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
@@ -162,7 +197,6 @@ export function SalesBookingStep5({
     </>
   );
 
-  const actionCard = "flex min-w-0 flex-col gap-2 rounded-xl border bg-white p-3 shadow-sm dark:bg-slate-900";
   const th = "whitespace-nowrap px-2 py-2 text-start font-semibold";
   const td = "whitespace-nowrap px-2 py-2";
   const debitTotal = lines.reduce((sum, l) => sum + (Number(l.debit) || 0), 0);
@@ -171,32 +205,35 @@ export function SalesBookingStep5({
   const total = (value) => (lines.length ? sbkMoney(value, currencyOf.length === 1 ? currencyOf[0] : "") : null);
 
   return (
-    <SbkFrame testId="sbk-step-5" left={left} header={stepHeader}>
+    <SbkFrame testId="sbk-step-5" left={left} header={<>{stepHeader}<StepBanner
+      icon={<CheckCircle2 className="h-5 w-5" />}
+      title={t(lang, "pbrep.step5_banner_title", "Step 5 – Final Verification")}
+      subtitle={t(lang, "sbk.step5_banner_subtitle", "Please review all information below. If everything is correct, confirm the checks and click \"Confirm & Transfer\".")}
+    /></>}>
       <SbkRightSide form={form} goodsEntries={goodsEntries} lang={lang} reports={{ mode: "view" }}>
+        <SbkCard testId="sbk-final-booking-report-view" title={s("sbk.final_booking_report")} icon={FileText} tone="amber">
+          <p dir="auto" className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800 dark:text-slate-100">{form.finalBookingReport || "—"}</p>
+        </SbkCard>
+
         <SbkCard testId="sbk-reviewer-report" title={s("sbk.reviewer_summary")} icon={FileCheck2} tone="amber">
           <SbkReportBox lang={lang} value={form.reviewerReport} rows={3} readOnly={isTransferred} placeholder={s("sbk.reviewer_ph")}
             onChange={(value) => setForm((p) => ({ ...p, reviewerReport: value }))} />
         </SbkCard>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3 print:hidden">
-          <div className={cn(actionCard, "border-emerald-200")}>
-            <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-800"><CheckSquare className="h-4 w-4" aria-hidden="true" />{s("sbk.approve_transfer")}</p>
-            <p className="text-[11px] text-slate-500">{s("sbk.approve_hint")}</p>
-            <button type="button" data-testid="sbk-approve-transfer" disabled={!canTransfer} onClick={transfer}
-              className="mt-auto h-10 rounded-lg bg-emerald-700 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">{s("sbk.approve_transfer")}</button>
-          </div>
-          <div className={cn(actionCard, "border-amber-200")}>
-            <p className="flex items-center gap-1.5 text-xs font-bold text-amber-800"><RotateCcw className="h-4 w-4" aria-hidden="true" />{s("sbk.send_back")}</p>
-            <p className="text-[11px] text-slate-500">{s("sbk.send_back_hint")}</p>
-            <button type="button" data-testid="sbk-send-back" disabled={isTransferred || savingOrder || !onSendBack} onClick={onSendBack}
-              className="mt-auto h-10 rounded-lg border border-amber-300 bg-amber-50 text-sm font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50">{s("sbk.send_back")}</button>
-          </div>
-          <div className={cn(actionCard, "border-red-200")}>
-            <p className="flex items-center gap-1.5 text-xs font-bold text-red-700"><XCircle className="h-4 w-4" aria-hidden="true" />{s("sbk.request_changes_cancel")}</p>
-            <p className="text-[11px] text-slate-500">{s("sbk.request_changes_hint")}</p>
-            <button type="button" data-testid="sbk-request-changes" disabled={isTransferred || savingOrder || !onRequestChanges} onClick={onRequestChanges}
-              className="mt-auto h-10 rounded-lg border border-red-200 bg-red-50 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50">{s("sbk.request_changes")}</button>
-          </div>
+        {/* One action bar, like Purchase Booking step 5 */}
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm dark:border-slate-800 dark:bg-slate-900 print:hidden">
+          <button type="button" onClick={onBack} className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+            <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />{s("sbk.back")}
+          </button>
+          <span className="me-auto" />
+          <button type="button" data-testid="sbk-send-back" title={s("sbk.send_back_hint")} disabled={isTransferred || savingOrder || !onSendBack} onClick={onSendBack}
+            className="inline-flex h-9 items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-3 text-sm font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"><RotateCcw className="h-4 w-4" aria-hidden="true" />{s("sbk.send_back")}</button>
+          <button type="button" data-testid="sbk-request-changes" title={s("sbk.request_changes_hint")} disabled={isTransferred || savingOrder || !onRequestChanges} onClick={onRequestChanges}
+            className="inline-flex h-9 items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"><XCircle className="h-4 w-4" aria-hidden="true" />{s("sbk.request_changes")}</button>
+          <button type="button" onClick={() => setDocumentOpen(true)} className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+            <Eye className="h-4 w-4" aria-hidden="true" />{t(lang, "pbrep.view_booking_bill", "View (Booking / Bill)")}</button>
+          <button type="button" data-testid="sbk-approve-transfer" title={s("sbk.approve_hint")} disabled={!canTransfer} onClick={transfer}
+            className="inline-flex h-9 items-center gap-1 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"><ArrowLeftRight className="h-4 w-4" aria-hidden="true" />{isTransferred ? s("sbk.transferred") : s("sbk.approve_transfer")}</button>
         </div>
 
         {savedReports.length > 0 && (

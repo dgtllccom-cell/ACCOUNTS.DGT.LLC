@@ -2,6 +2,7 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "sbk.step5_banner_subtitle"
   | "tbill.kpi_all_bills"
   | "stepform.step_by_step"
   | "stepform.one_page"
@@ -17633,6 +17634,7 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "sbk.step5_banner_subtitle": "Please review all information below. If everything is correct, confirm the checks and click \"Confirm & Transfer\".",
   "tbill.kpi_all_bills": "All Bills",
   "stepform.step_by_step": "Step by step",
   "stepform.one_page": "One page",
@@ -49641,6 +49643,7 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "sbk.step5_banner_subtitle": "نیچے دی گئی تمام معلومات چیک کریں۔ اگر سب درست ہے تو چیک لسٹ کی تصدیق کریں اور \"تصدیق اور منتقلی\" دبائیں۔",
   "tbill.kpi_all_bills": "تمام بل",
   "stepform.step_by_step": "مرحلہ وار",
   "stepform.one_page": "ایک صفحہ",
@@ -81616,6 +81619,7 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "sbk.step5_banner_subtitle": "يرجى مراجعة جميع المعلومات أدناه. إذا كان كل شيء صحيحاً، أكّد بنود التحقق ثم اضغط \"تأكيد وتحويل\".",
   "tbill.kpi_all_bills": "جميع الفواتير",
   "stepform.step_by_step": "خطوة بخطوة",
   "stepform.one_page": "صفحة واحدة",
@@ -113592,6 +113596,7 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "sbk.step5_banner_subtitle": "لطفاً همه اطلاعات زیر را بررسی کنید. اگر همه چیز درست است، موارد بررسی را تأیید کرده و «تأیید و انتقال» را بزنید.",
   "tbill.kpi_all_bills": "همه صورتحساب‌ها",
   "stepform.step_by_step": "مرحله به مرحله",
   "stepform.one_page": "یک صفحه",
@@ -145567,6 +145572,7 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "sbk.step5_banner_subtitle": "لاندې ټول معلومات وګورئ. که هر څه سم وي، د کتنې توکي تایید کړئ او \"تایید او لیږد\" کېکاږئ.",
   "tbill.kpi_all_bills": "ټول بلونه",
   "stepform.step_by_step": "ګام په ګام",
   "stepform.one_page": "یو مخ",
