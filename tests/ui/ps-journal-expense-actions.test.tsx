@@ -39,7 +39,7 @@ it("Add Expense Bill opens one modal: where the bills stand and the bill type li
   const modal = await screen.findByTestId("add-expense-bill-modal");
   expect(within(modal).getByTestId("add-expense-dest").textContent).toContain("Sales Expenses");
   const kinds = within(modal).getByTestId("lane-expense-kind") as HTMLSelectElement;
-  expect(kinds.options.length).toBe(13); // placeholder + 12 charge types
+  expect(kinds.options.length).toBe(14); // placeholder + 12 charge types + "+ New" (owner 23-Dec-2026)
   expect(state.post).not.toHaveBeenCalled();
 });
 it("a purchase bill that is not fully paid shows the lock with the unpaid amount and Open Payment, and saves nothing", async () => {

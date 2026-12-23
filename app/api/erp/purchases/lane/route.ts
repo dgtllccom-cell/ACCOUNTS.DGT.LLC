@@ -11,6 +11,7 @@ import { requireErpSession } from "@/lib/auth/session";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { TRANSFER_TYPES } from "@/lib/purchases/lane-rules";
 import { getRequestLanguage } from "@/lib/i18n/server";
+import { insertPendingExpenseBill } from "@/lib/expenses/pending-expense-bills";
 import {
   ensureLaneSchema, ensureLaneFromLoadingRecord, ensureLaneFromLocalPurchase, ensureLaneFromSalesOrder, ensureLaneFromLocalSale, ensureLaneFromSalesLoadingRecord,
   laneStatesForLoadingRecords, listLaneLoads, routeLaneToBillExpenses, transferFromSources, transferLoads,
@@ -58,6 +59,16 @@ const transferSchema = z.object({
 });
 const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("route_bill_expenses"), laneId: uuid }),
+  // Transfer form → "Save to Expenses": an expense bill type without an amount (owner 23-Dec-2026). The amount is entered when
+  // the bill is opened in Purchase / Sales Expenses. Routing, payment rule, scope and audit are those of route_bill_expenses.
+  z.object({
+    action: z.literal("add_pending_expense_bill"), laneId: uuid,
+    bill: z.object({
+      kind: z.string().trim().min(1).max(60), typeLabel: z.string().trim().min(1).max(120),
+      partyMode: z.enum(["direct", "own_office", "others"]).optional(), partyLabel: z.string().trim().max(240).nullish(),
+      countryId: uuid.nullish(), countryBranchId: uuid.nullish(), cityBranchId: uuid.nullish(), agentUserId: uuid.nullish(), accountId: uuid.nullish(),
+    }),
+  }),
   z.object({ action: z.literal("ensure"), loadingRecordId: uuid.optional(), localPurchaseId: uuid.optional(), salesOrderId: uuid.optional() }),
   // "Send to P/S Journal" from the Local Purchase / Local Sales loading screens: only a LOADED bill in the caller's scope.
   z.object({ action: z.literal("send_loaded"), localPurchaseId: uuid.optional(), salesLoadingRecordIds: z.array(uuid).min(1).max(100).optional() }),
@@ -76,6 +87,12 @@ export async function POST(request: NextRequest) {
     authorizeLogistics(session, { action: "update" });
     const body = bodySchema.parse(await request.json());
     if (body.action === "route_bill_expenses") return apiOk(await routeLaneToBillExpenses(session, body.laneId));
+    if (body.action === "add_pending_expense_bill") {
+      const { billExpenseId } = await routeLaneToBillExpenses(session, body.laneId);
+      const pending = await withLocalPg((sql) => insertPendingExpenseBill(sql, billExpenseId, body.laneId, body.bill, session.userId || null));
+      await writeAuditLog({ action: "create", entityTable: "bill_expense_pending_bills", entityId: pending?.id ?? null, before: null, after: { laneId: body.laneId, billExpenseId, bill: body.bill }, ipAddress: request.headers.get("x-forwarded-for") ?? null });
+      return apiOk({ billExpenseId, pending });
+    }
     if (body.action === "ensure") {
       const out = await withLocalPg(async (sql) => {
         await ensureLaneSchema(sql);
