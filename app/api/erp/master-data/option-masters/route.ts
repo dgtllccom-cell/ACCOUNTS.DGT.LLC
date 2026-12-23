@@ -1,12 +1,15 @@
 import { NextRequest } from "next/server";
 import { requireErpSession } from "@/lib/auth/session";
-import { authorizeApiScope } from "@/lib/api/scope-middleware";
+import { authorizeApiScope, authorizeLogistics } from "@/lib/api/scope-middleware";
 import { apiOk, handleApiError } from "@/lib/api/response";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { SALES_OPTION_KINDS } from "@/lib/sales/booking-options";
 
 const KINDS = ["quantity_name", "divide_type", "price_type", "quality_detail",
-  "sales_payment_type", "sales_payment_method", "sales_payment_condition", "container_type", "container_size", "sales_unit"] as const;
+  "sales_payment_type", "sales_payment_method", "sales_payment_condition", "container_type", "container_size", "sales_unit",
+  // P/S Journal → Transfer form lists (owner 23-Dec-2026, migration 20261290)
+  "transfer_destination", "expense_bill_type", "next_action"] as const;
+const TRANSFER_OPTION_KINDS: readonly string[] = ["transfer_destination", "expense_bill_type", "next_action"];
 type Kind = (typeof KINDS)[number];
 const isKind = (v: unknown): v is Kind => KINDS.includes(v as Kind);
 
@@ -14,6 +17,10 @@ const isKind = (v: unknown): v is Kind => KINDS.includes(v as Kind);
 function authorizeOptions(session: Awaited<ReturnType<typeof requireErpSession>>, kind: Kind | null, action: "read" | "create") {
   if (kind && SALES_OPTION_KINDS.includes(kind)) {
     try { authorizeApiScope(session, { resource: "sales", action: action === "read" ? "read" : "update" }); return; } catch { /* settings permission below */ }
+  }
+  // The transfer form's lists may be read and added to by the users who transfer loads in the P/S Journal.
+  if (kind && TRANSFER_OPTION_KINDS.includes(kind)) {
+    try { authorizeLogistics(session, { action: action === "read" ? "read" : "update" }); return; } catch { /* settings permission below */ }
   }
   authorizeApiScope(session, { resource: "product_units", action });
 }

@@ -8,7 +8,8 @@ import { getLanguageDirection } from "@/lib/i18n/languages";
 import type { OptionKind, OptionMaster } from "@/lib/master-data/option-masters-client";
 
 const TABS: { kind: OptionKind; key: "om.tab_quantity" | "om.tab_divide" | "om.tab_price" | "om.tab_quality"
-  | "om.tab_pay_type" | "om.tab_pay_method" | "om.tab_pay_condition" | "om.tab_container_type" | "om.tab_container_size" | "om.tab_sales_unit"; fallback: string }[] = [
+  | "om.tab_pay_type" | "om.tab_pay_method" | "om.tab_pay_condition" | "om.tab_container_type" | "om.tab_container_size" | "om.tab_sales_unit"
+  | "om.tab_transfer_destination" | "om.tab_expense_bill_type" | "om.tab_next_action"; fallback: string }[] = [
   { kind: "quantity_name", key: "om.tab_quantity", fallback: "Quantity Names" },
   { kind: "divide_type", key: "om.tab_divide", fallback: "Divide Types" },
   { kind: "price_type", key: "om.tab_price", fallback: "Price Types" },
@@ -19,7 +20,12 @@ const TABS: { kind: OptionKind; key: "om.tab_quantity" | "om.tab_divide" | "om.t
   { kind: "container_type", key: "om.tab_container_type", fallback: "Container Types" },
   { kind: "container_size", key: "om.tab_container_size", fallback: "Container Sizes" },
   { kind: "sales_unit", key: "om.tab_sales_unit", fallback: "Units with Weight" },
+  // P/S Journal → Transfer form (owner 23-Dec-2026): "+ New" in each dropdown saves here
+  { kind: "transfer_destination", key: "om.tab_transfer_destination", fallback: "Transfer Destinations" },
+  { kind: "expense_bill_type", key: "om.tab_expense_bill_type", fallback: "Expense Bill Types" },
+  { kind: "next_action", key: "om.tab_next_action", fallback: "Next Actions" },
 ];
+const TRANSFER_TABS: OptionKind[] = ["transfer_destination", "expense_bill_type", "next_action"];
 
 export function OptionMastersManagementView({ lang }: { lang: SupportedLanguage }) {
   const dir = getLanguageDirection(lang);
@@ -87,6 +93,11 @@ export function OptionMastersManagementView({ lang }: { lang: SupportedLanguage 
       <div>
         <h1 className="text-xl font-black text-slate-900 dark:text-white">{t(lang, "om.title", "Option Masters")}</h1>
         <p className="mt-1 text-xs text-slate-500">{t(lang, "om.hint", "Write a name once here, or on any booking form. It is saved for the whole ERP and offered on every screen.")}</p>
+        {TRANSFER_TABS.includes(kind) && (
+          <p className="mt-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300" data-testid="om-transfer-hint">
+            {t(lang, "om.transfer_hint", "Used in the P/S Journal transfer form (and Expenses). The form's own choices stay; the names added here are listed under them.")}
+          </p>
+        )}
       </div>
       <div className="flex flex-wrap gap-1.5">
         {TABS.map((tab) => (
