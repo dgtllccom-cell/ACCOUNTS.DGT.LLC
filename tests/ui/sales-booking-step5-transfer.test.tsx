@@ -29,7 +29,7 @@ const readyForm = {
   salesOrderNo: "SB-42", customerAccountNo: "CUS-1", customerAccountName: "Customer DR", salesAccountNo: "SAL-1", salesAccountName: "Sales CR",
   salesCurrency: "USD", secondaryCurrency: "AED", exchangeRate: 3.673, operator: "*", paymentType: "Credit",
   shippingMode: "By Sea", loadingDate: "2026-12-01", receivedDate: "2026-12-20", loadingCountry: "United Arab Emirates", loadingPort: "Jebel Ali Port",
-  receivedCountry: "Pakistan", receivedPort: "Karachi Port", destinationBranchName: "Karachi", paymentCondition: "Advance", paymentQtyType: "Full",
+  receivedCountry: "Pakistan", receivedPort: "Karachi Port", destinationBranchName: "Karachi", paymentCondition: "Advance",
 };
 const goods = [{ goodsName: "Walnut", lotNo: "LOT-1", qtyNo: 100, totalAmount: 1250, finalAmount: 4591.25, salesCurrency: "USD", secondaryCurrency: "AED" }];
 
@@ -42,7 +42,6 @@ it("only lets items be confirmed when the saved data is ready", () => {
   expect((screen.getByTestId("sbk-check-accounts") as HTMLInputElement).disabled).toBe(true);
   expect((screen.getByTestId("sbk-check-goods") as HTMLInputElement).disabled).toBe(true);
   expect((screen.getByTestId("sbk-transfer") as HTMLButtonElement).disabled).toBe(true);
-  expect((screen.getByTestId("sbk-confirm-transfer") as HTMLButtonElement).disabled).toBe(true);
 });
 
 it("transfers once after every check is confirmed, then shows the real DR/CR rows and blocks a second transfer", async () => {
@@ -55,19 +54,17 @@ it("transfers once after every check is confirmed, then shows the real DR/CR row
   expect(fetched.some((u) => u.includes("posting-history"))).toBe(false);
 
   for (const key of ["accounts", "goods", "currency", "shipping"]) fireEvent.click(screen.getByTestId(`sbk-check-${key}`));
-  expect((screen.getByTestId("sbk-confirm-transfer") as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByTestId("sbk-transfer") as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByTestId("sbk-check-reports"));
-  expect((screen.getByTestId("sbk-confirm-transfer") as HTMLButtonElement).disabled).toBe(false);
+  expect((screen.getByTestId("sbk-transfer") as HTMLButtonElement).disabled).toBe(false);
 
-  fireEvent.click(screen.getByTestId("sbk-confirm-transfer"));
+  fireEvent.click(screen.getByTestId("sbk-transfer"));
   await waitFor(() => expect(transfer).toHaveBeenCalledTimes(1));
 
   rerender(<SalesBookingStep5 {...props} isTransferred />);
-  for (const id of ["sbk-transfer", "sbk-confirm-transfer", "sbk-approve-transfer"]) {
-    const button = screen.getByTestId(id) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    fireEvent.click(button);
-  }
+  const button = screen.getByTestId("sbk-transfer") as HTMLButtonElement;
+  expect(button.disabled).toBe(true);
+  fireEvent.click(button);
   expect(transfer).toHaveBeenCalledTimes(1);
 
   await waitFor(() => expect((screen.getByTestId("sbk-dr-serial") as HTMLInputElement).value).toBe("DR-42"));
@@ -79,24 +76,22 @@ it("transfers once after every check is confirmed, then shows the real DR/CR row
   expect(within(rows[1]).getByText("Sales CR")).toBeTruthy();
 });
 
-it("sends back or requests changes without posting", () => {
-  const transfer = vi.fn();
-  const sendBack = vi.fn();
-  const changes = vi.fn();
-  render(<SalesBookingStep5 lang="en" form={readyForm} goodsEntries={goods} savedSteps={[1, 2, 3, 4]}
-    onConfirmTransfer={transfer} onSendBack={sendBack} onRequestChanges={changes} />);
-  fireEvent.click(screen.getByTestId("sbk-send-back"));
-  fireEvent.click(screen.getByTestId("sbk-request-changes"));
-  expect(sendBack).toHaveBeenCalledTimes(1);
-  expect(changes).toHaveBeenCalledTimes(1);
-  expect(transfer).not.toHaveBeenCalled();
+it("has one Transfer button, a Save button, and a right side nobody can edit", () => {
+  const save = vi.fn();
+  render(<SalesBookingStep5 lang="en" form={{ ...readyForm, loadingReport: "Loaded in two trucks" }} setForm={vi.fn()} goodsEntries={goods} savedSteps={[1, 2, 3, 4]}
+    onConfirmTransfer={vi.fn()} onSave={save} />);
+  expect(screen.getAllByRole("button", { name: /transfer/i })).toHaveLength(1);
+  fireEvent.click(screen.getByTestId("sbk-save"));
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(screen.getByTestId("sbk-report-loadingReport").textContent).toContain("Loaded in two trucks");
+  const bill = screen.getByTestId("sbk-goods-table").parentElement!;
+  expect(bill.querySelectorAll("textarea, input, select")).toHaveLength(0);
 });
 
 it("opens a read-only two-page Sales Booking preview with its document actions", () => {
   const post = vi.fn();
   render(<SalesBookingStep5 lang="en" form={{ salesOrderNo: "SB-42", branchCompanyName: "QA Trading" }}
-    onConfirmTransfer={post} useTransferReport />);
-  fireEvent.click(screen.getByTestId("sbk-view"));
+    onConfirmTransfer={post} useTransferReport documentOpen />);
   const view = within(screen.getByRole("dialog", { name: "Sales Booking – View / PDF Preview" }));
   expect(view.getByRole("heading", { name: "Sales Contract / Booking Report" })).toBeTruthy();
   expect(view.getByRole("heading", { name: "Contract Report & Annexure" })).toBeTruthy();

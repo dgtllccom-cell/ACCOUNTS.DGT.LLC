@@ -144,6 +144,8 @@ export type BookingRouteFieldsProps = {
   onModeChange?: (mode: ShipType) => void;
   /** the "How will it go?" field takes the whole row (default) or one column of a two-column form */
   modeSpan?: boolean;
+  /** Only the port / border: the country was already asked by another field of the same stop. */
+  hideCountry?: boolean;
   countryLabel?: string;
   locationLabel?: string;
   disabled?: boolean;
@@ -163,6 +165,7 @@ export function BookingRouteFields({
   onChange,
   onModeChange,
   modeSpan = true,
+  hideCountry = false,
   countryLabel,
   locationLabel,
   disabled,
@@ -259,7 +262,7 @@ export function BookingRouteFields({
           </select>
         </label>
       )}
-      <div data-testid={testId ? `${testId}-country` : undefined} className="min-w-0">
+      {!hideCountry && <div data-testid={testId ? `${testId}-country` : undefined} className="min-w-0">
         <SearchSelect
           label={countryLabel ?? t(lang, sideCountry[0], sideCountry[1])}
           value={countryValue}
@@ -278,7 +281,7 @@ export function BookingRouteFields({
             choose({ countryId: picked?.id || "", countryName: picked?.name || "", locationId: "", locationName: "" });
           }}
         />
-      </div>
+      </div>}
       <div className="min-w-0">
         <LocationPicker
           testId={testId ? `${testId}-location` : undefined}

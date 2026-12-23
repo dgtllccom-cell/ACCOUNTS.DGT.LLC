@@ -3,10 +3,20 @@ import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { apiOk, handleApiError } from "@/lib/api/response";
 import { withLocalPg } from "@/lib/db/local-postgres";
+import { SALES_OPTION_KINDS } from "@/lib/sales/booking-options";
 
-const KINDS = ["quantity_name", "divide_type", "price_type", "quality_detail"] as const;
+const KINDS = ["quantity_name", "divide_type", "price_type", "quality_detail",
+  "sales_payment_type", "sales_payment_method", "sales_payment_condition", "container_type", "container_size", "sales_unit"] as const;
 type Kind = (typeof KINDS)[number];
 const isKind = (v: unknown): v is Kind => KINDS.includes(v as Kind);
+
+/** The Sales Booking lists may also be read and added to by the users who write sales bookings. */
+function authorizeOptions(session: Awaited<ReturnType<typeof requireErpSession>>, kind: Kind | null, action: "read" | "create") {
+  if (kind && SALES_OPTION_KINDS.includes(kind)) {
+    try { authorizeApiScope(session, { resource: "sales", action: action === "read" ? "read" : "update" }); return; } catch { /* settings permission below */ }
+  }
+  authorizeApiScope(session, { resource: "product_units", action });
+}
 
 const mapRow = (r: any) => ({
   id: r.id, kind: r.kind, code: r.code, name: r.name,
@@ -18,8 +28,8 @@ const mapRow = (r: any) => ({
 export async function GET(request: NextRequest) {
   try {
     const session = await requireErpSession();
-    authorizeApiScope(session, { resource: "product_units", action: "read" });
     const kind = request.nextUrl.searchParams.get("kind");
+    authorizeOptions(session, isKind(kind) ? kind : null, "read");
     const all = request.nextUrl.searchParams.get("all") === "1";
     if (kind && !isKind(kind)) return apiOk({ options: [] });
     const rows = await withLocalPg(async (sql) => sql`
@@ -40,8 +50,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const session = await requireErpSession();
-    authorizeApiScope(session, { resource: "product_units", action: "create" });
     const body = await request.json();
+    authorizeOptions(session, isKind(body?.kind) ? body.kind : null, "create");
     if (!isKind(body.kind)) return new Response(JSON.stringify({ error: "Invalid kind" }), { status: 400, headers: { "Content-Type": "application/json" } });
     const name = String(body.name ?? "").trim();
     const code = String(body.code ?? name).trim();
