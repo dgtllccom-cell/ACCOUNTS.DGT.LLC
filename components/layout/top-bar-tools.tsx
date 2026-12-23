@@ -195,6 +195,7 @@ export function ScopeFilter({ scope, choices, value, onChange, viewAs, roleText 
       : scope.branchDisplayName || scope.cityBranchName || "—";
   const current = value ? value : allLabel;
   const dot = lv === "super_admin" ? "bg-indigo-600" : lv === "country" ? "bg-emerald-600" : "bg-amber-500";
+  if (scope.loading) return <span className="inline-block h-7 w-44 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" aria-hidden />;
   const canChoose = lv !== "branch" || Boolean(viewAs && viewAs.options.some((o) => o.enabled && o.key !== viewAs.value));
   return (
     <div ref={ref} className="relative" data-testid="tb-scope">
