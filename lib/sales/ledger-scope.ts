@@ -56,3 +56,17 @@ export function canRepairMissingLocalSalesScope(superAdmin: boolean, before: Par
     && String(before.sales_status || "").toLowerCase() === "draft"
     && isLocalSalesFormData(before.form_data) && !isSalesBookingEditLocked(before);
 }
+
+/** A draft saved with its country and country branch but no city branch (e.g. before the branch existed) may be given that missing
+ * city branch once. It never moves an assigned branch: the route verifies in the database that the city branch belongs to the
+ * booking's own country branch. */
+export function canFillMissingCityBranch(before: Parameters<typeof isSalesBookingEditLocked>[0] & {
+  country_id?: string | null; country_branch_id?: string | null; city_branch_id?: string | null;
+}, incoming: { countryId?: string | null; countryBranchId?: string | null; cityBranchId?: string | null }): boolean {
+  return !!before.country_id && !!before.country_branch_id && !before.city_branch_id
+    && !!incoming.cityBranchId
+    && (incoming.countryId === undefined || incoming.countryId === before.country_id)
+    && (incoming.countryBranchId === undefined || incoming.countryBranchId === before.country_branch_id)
+    && String(before.sales_status || "").toLowerCase() === "draft"
+    && !isSalesBookingEditLocked(before);
+}
