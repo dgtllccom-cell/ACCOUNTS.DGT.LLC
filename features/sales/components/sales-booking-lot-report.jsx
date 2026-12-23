@@ -16,7 +16,7 @@ export function lotsOfBill(goodsEntries = []) {
   for (const item of goodsEntries) {
     const no = item.lotNo || item.itemId;
     if (!no) continue;
-    const row = lots.get(no) || { no, goods: item.goodsName || item.productName || "", unit: item.qtyName || item.unit || "", group: GROUP_SOURCES[item.stockGroup] ? item.stockGroup : "warehouse", own: 0, leftAtPick: null };
+    const row = lots.get(no) || { no, goods: item.goodsName || item.productName || "", unit: item.qtyName || item.unit || "", group: GROUP_SOURCES[item.stockGroup] ? item.stockGroup : "warehouse", source: item.lotSource || "", own: 0, leftAtPick: null };
     row.own += Number(item.qtyNo ?? item.quantity) || 0;
     if (Number(item.lotAvailableQty) > 0) row.leftAtPick = Number(item.lotAvailableQty);
     lots.set(no, row);
@@ -25,7 +25,8 @@ export function lotsOfBill(goodsEntries = []) {
 }
 
 async function readLot(row, orderId, lang) {
-  for (const source of GROUP_SOURCES[row.group]) {
+  // a Local Sales line knows the exact list its lot came from
+  for (const source of row.source ? [row.source] : GROUP_SOURCES[row.group]) {
     const qs = new URLSearchParams({ source, q: row.no, limit: "50", lang });
     if (orderId) qs.set("excludeOrderId", orderId);
     const res = await fetch(`/api/erp/sales/available-lots?${qs}`, { credentials: "same-origin" });
@@ -38,7 +39,7 @@ async function readLot(row, orderId, lang) {
 
 export function SbkLotReport({ goodsEntries = [], lang, orderId = "", posted = false }) {
   const lots = useMemo(() => lotsOfBill(goodsEntries), [goodsEntries]);
-  const key = lots.map((l) => `${l.group}:${l.no}`).join("|");
+  const key = lots.map((l) => `${l.source || l.group}:${l.no}`).join("|");
   const [stock, setStock] = useState({});
   useEffect(() => {
     if (!key) return undefined;

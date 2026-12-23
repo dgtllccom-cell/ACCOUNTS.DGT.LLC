@@ -21,7 +21,11 @@ const FIELDS = [
   { field: "finalBookingReport", kind: "final", title: "sbk.final_booking_report", ph: "sbk.goods_report_long_ph", icon: FileText, limit: 5000 },
 ];
 
-export function SbkReportCards({ form, goodsEntries, lang, setField, onSave, readOnly = false, busy = false, notice = null, onPrint, onDownloadPdf }) {
+/**
+ * labels ({ field: { title, ph } }), facts ({ field: rows }) and saved ({ field: text }) let Local Sales use the same cards
+ * with its own names and figures; without them the cards are those of Sales Booking.
+ */
+export function SbkReportCards({ form, goodsEntries, lang, labels, facts: givenFacts, saved, setField, onSave, readOnly = false, busy = false, notice = null, onPrint, onDownloadPdf }) {
   const s = useSbk(lang);
   const text = (field) => String(form[field] ?? "");
   // every step is saved before the next one opens, so the texts found here are the saved ones
@@ -29,13 +33,16 @@ export function SbkReportCards({ form, goodsEntries, lang, setField, onSave, rea
   const [opened, setOpened] = useState(null);
   const [wide, setWide] = useState(false);
   const finalRef = useRef(null);
-  const isSaved = (field) => Boolean(text(field).trim()) && text(field) === savedText[field];
+  const kept = saved || savedText;
+  const isSaved = (field) => Boolean(text(field).trim()) && text(field) === String(kept[field] ?? "");
+  const titleOf = (def) => labels?.[def.field]?.title ?? s(def.title);
+  const phOf = (def) => labels?.[def.field]?.ph ?? s(def.ph);
   // one save writes the whole booking draft, so every report of the bill is saved with it
   const save = async () => {
     const now = Object.fromEntries(FIELDS.map(({ field }) => [field, text(field)]));
     if ((await onSave?.()) === false) return;
     setSavedText(now);
-    for (const { field, kind } of FIELDS) if (now[field].trim() && now[field] !== savedText[field]) void keepBillReportText(kind, now[field]);
+    for (const { field, kind } of FIELDS) if (now[field].trim() && now[field] !== String(kept[field] ?? "")) void keepBillReportText(kind, now[field]);
   };
   const write = ({ field, limit }, value) => setField(field, value.slice(0, limit));
   const count = ({ field, limit }) => <p className="text-end text-[11px] font-semibold text-slate-500 dark:text-slate-400">{t(lang, "pbrep.characters_count")}: <bdi>{text(field).length.toLocaleString("en-US")} / {limit.toLocaleString("en-US")}</bdi></p>;
@@ -48,7 +55,7 @@ export function SbkReportCards({ form, goodsEntries, lang, setField, onSave, rea
       <button type="button" disabled={readOnly} onClick={() => setField(def.field, "")} className={plainBtn}><Trash2 className="h-3.5 w-3.5" aria-hidden="true" />{t(lang, "pbrep.clear")}</button>
     </>
   );
-  const facts = {
+  const facts = givenFacts || {
     loadingReport: shippingFactRows(form, lang),
     paymentReport: paymentRows(form, goodsEntries, lang),
     orderReportRemarks: goodsSummaryRows(form, goodsEntries, lang),
@@ -72,17 +79,17 @@ export function SbkReportCards({ form, goodsEntries, lang, setField, onSave, rea
         {FIELDS.map(({ field, title }) => (
           <span key={field} data-testid={`sbk-status-${field}`} className={cn("inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold",
             isSaved(field) ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" : "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300")}>
-            {isSaved(field) && <CheckCircle2 className="h-3 w-3" aria-hidden="true" />}{s(title)} · {t(lang, isSaved(field) ? "pbrep.badge_saved" : "pbrep.badge_not_saved")}
+            {isSaved(field) && <CheckCircle2 className="h-3 w-3" aria-hidden="true" />}{titleOf({ field, title })} · {t(lang, isSaved(field) ? "pbrep.badge_saved" : "pbrep.badge_not_saved")}
           </span>
         ))}
       </div>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         {FIELDS.slice(0, 3).map((def) => (
-          <SbkCard key={def.field} testId={`sbk-report-${def.field}`} title={s(def.title)} icon={def.icon} actions={picker(def)}>
+          <SbkCard key={def.field} testId={`sbk-report-${def.field}`} title={titleOf(def)} icon={def.icon} actions={picker(def)}>
             <SbkRows rows={facts[def.field]} />
             <div className="-mx-4 mt-auto space-y-2 border-t border-slate-100 px-4 pt-3 dark:border-slate-800">
-              <textarea rows={5} maxLength={def.limit} value={text(def.field)} readOnly={readOnly} placeholder={s(def.ph)} aria-label={s(def.title)} onChange={(e) => write(def, e.target.value)} className={boxClass} />
+              <textarea rows={5} maxLength={def.limit} value={text(def.field)} readOnly={readOnly} placeholder={phOf(def)} aria-label={titleOf(def)} onChange={(e) => write(def, e.target.value)} className={boxClass} />
               {count(def)}
               <div className="grid grid-cols-3 gap-1.5">{buttons(def)}</div>
             </div>
@@ -90,7 +97,7 @@ export function SbkReportCards({ form, goodsEntries, lang, setField, onSave, rea
         ))}
       </div>
 
-      <SbkCard testId="sbk-final-booking-report" title={s(finalDef.title)} icon={finalDef.icon} actions={picker(finalDef)}>
+      <SbkCard testId="sbk-final-booking-report" title={titleOf(finalDef)} icon={finalDef.icon} actions={picker(finalDef)}>
         <div className="-mx-4 -mt-3 flex flex-wrap items-center gap-1 border-b border-slate-100 bg-slate-50 px-3 py-1 text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300">
           {tools.map(([label, Icon, before, after]) => (
             <button key={label} type="button" disabled={readOnly} title={t(lang, label)} aria-label={t(lang, label)} onClick={() => insert(before, after)} className="rounded p-1.5 hover:bg-slate-200 disabled:opacity-50 dark:hover:bg-slate-700"><Icon className="h-3.5 w-3.5" aria-hidden="true" /></button>
@@ -98,7 +105,7 @@ export function SbkReportCards({ form, goodsEntries, lang, setField, onSave, rea
           <button type="button" aria-pressed={wide} title={t(lang, wide ? "pbrep.fmt_collapse" : "pbrep.fmt_expand")} aria-label={t(lang, wide ? "pbrep.fmt_collapse" : "pbrep.fmt_expand")} onClick={() => setWide((v) => !v)} className="ms-auto rounded p-1.5 hover:bg-slate-200 dark:hover:bg-slate-700"><Maximize2 className="h-3.5 w-3.5" aria-hidden="true" /></button>
         </div>
         <div className="flex flex-col gap-3 lg:flex-row">
-          <textarea ref={finalRef} rows={wide ? 18 : 6} maxLength={finalDef.limit} value={text(finalDef.field)} readOnly={readOnly} placeholder={s(finalDef.ph)} aria-label={s(finalDef.title)} onChange={(e) => write(finalDef, e.target.value)} className={cn(boxClass, "lg:flex-1")} />
+          <textarea ref={finalRef} rows={wide ? 18 : 6} maxLength={finalDef.limit} value={text(finalDef.field)} readOnly={readOnly} placeholder={phOf(finalDef)} aria-label={titleOf(finalDef)} onChange={(e) => write(finalDef, e.target.value)} className={cn(boxClass, "lg:flex-1")} />
           <div className="flex shrink-0 flex-col gap-1.5 lg:w-[150px]">{count(finalDef)}{buttons(finalDef)}</div>
         </div>
       </SbkCard>
@@ -110,7 +117,7 @@ export function SbkReportCards({ form, goodsEntries, lang, setField, onSave, rea
         <button type="button" data-testid="sbk-save-all-reports" disabled={readOnly || busy} onClick={() => void save()} className={cn(saveBtn, "px-4")}><Save className="h-3.5 w-3.5" aria-hidden="true" />{t(lang, "pbrep.save_all_reports")}</button>
       </div>
 
-      {current && <ReportTextWindow lang={lang} title={s(current.title)} kind={current.kind} value={text(current.field)} placeholder={s(current.ph)} limit={current.limit} readOnly={readOnly} saving={busy} notice={notice}
+      {current && <ReportTextWindow lang={lang} title={titleOf(current)} kind={current.kind} value={text(current.field)} placeholder={phOf(current)} limit={current.limit} readOnly={readOnly} saving={busy} notice={notice}
         onChange={(value) => write(current, value)} onSave={() => void save()} onClose={() => setOpened(null)} />}
     </>
   );
