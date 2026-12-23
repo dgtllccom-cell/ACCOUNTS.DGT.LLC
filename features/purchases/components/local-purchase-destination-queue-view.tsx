@@ -1843,6 +1843,7 @@ export function LocalPurchaseDestinationQueueView({
         });
         return (
           <LoadingEntryPanel
+            stepped
             key={editingEntry?.id ? `edit-${editingEntry.id}` : "new"}
             exportDetailsOptional
             titleText={editingEntry ? tt("lent.title_edit", "Edit Loading Entry") : undefined}

@@ -570,3 +570,31 @@ describe("purchase loading (export details optional) — truck and warehouse mob
     expect(relaxed.errors["warehouse.mobile"]).toBeUndefined();
   });
 });
+
+describe("stepped By Road layout (Local Purchase / Local Sales truck entry, owner 23-Dec-2026)", () => {
+  const base: LoadingEntryPanelProps = {
+    open: true, onClose: () => {}, header: { billNo: "LP-JRN-00000001", goodsName: "Walnut Kernel", unit: "Bags" },
+    booked: 2100, loaded: 0, entries: [], stepped: true, onSubmit: async () => ({ ok: true }),
+  };
+  it("shows Step 1 (By Road truck) first, then Step 2 (load, destination) with Back; Confirm only on Step 2", async () => {
+    render(<LoadingEntryPanel {...base} />);
+    expect(screen.getByTestId("lent-step-banner").textContent).toContain("Step 1 of 2");
+    expect(screen.getByTestId("lent-step1").className).not.toContain("hidden");
+    expect(screen.getByTestId("lent-step2").className).toContain("hidden");
+    expect(screen.getByTestId("lent-submit").className).toContain("hidden");
+    expect(screen.getByTestId("lent-step1").textContent).toContain("By Road (Truck / Trailer)");
+    fireEvent.change(screen.getByTestId("lent-truck-no"), { target: { value: "DXB 12345" } });
+    await act(async () => { fireEvent.click(screen.getByTestId("lent-step-next")); });
+    expect(screen.getByTestId("lent-step-banner").textContent).toContain("Step 2 of 2");
+    expect(screen.getByTestId("lent-step2").className).not.toContain("hidden");
+    expect(screen.getByTestId("lent-submit").className).not.toContain("hidden");
+    await act(async () => { fireEvent.click(screen.getByTestId("lent-step-back")); });
+    expect((screen.getByTestId("lent-truck-no") as HTMLInputElement).value).toBe("DXB 12345");
+  });
+  it("the plain (non-stepped) panel is unchanged", () => {
+    render(<LoadingEntryPanel {...base} stepped={false} />);
+    expect(screen.queryByTestId("lent-step-banner")).toBeNull();
+    expect(screen.queryByTestId("lent-step-next")).toBeNull();
+    expect(screen.getByTestId("lent-submit").className).not.toContain("hidden");
+  });
+});
