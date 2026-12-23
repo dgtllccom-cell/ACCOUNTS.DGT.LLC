@@ -18,9 +18,18 @@ import type {
   TradeDocumentInput, TradeDocType, TradeLineItem, TradeParty, TradeScope, BeneficiaryBank,
 } from "./types";
 import { isShippingDocType } from "./loading-documents";
+import { buildSalesPaymentTerms } from "./payment-terms";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 
 type AnyRec = Record<string, any>;
+
+/** An address saved from the map picker is "City, Country | lat, lng | https://maps…": print only the readable part. */
+function cleanPrintAddress(v: unknown): string | undefined {
+  if (v === undefined || v === null) return undefined;
+  const kept = String(v).split("|").map((x) => x.trim())
+    .filter((x) => x && !/^https?:\/\//i.test(x) && !/^-?\d{1,3}(\.\d+)?\s*,\s*-?\d{1,3}(\.\d+)?$/.test(x));
+  return kept.join(", ") || undefined;
+}
 
 const pick = (obj: AnyRec, ...keys: string[]): any => {
   for (const k of keys) {
@@ -196,7 +205,7 @@ function baseFromForm(rec: AnyRec, kind: "purchase" | "sales", opts: MapOptions)
     accountCode: companyField(form.customerAccountNo || form.customerAccountCode) || invoiceBuyer?.accountCode || companyField(rec.account_number),
     accountName: companyField(form.customerAccountName) || invoiceBuyer?.accountName || customer,
     accountNumber: invoiceBuyer?.accountNumber,
-    address: companyField(form.customerCompanyAddress || form.customerAddress) || invoiceBuyer?.address,
+    address: cleanPrintAddress(companyField(form.customerCompanyAddress || form.customerAddress) || invoiceBuyer?.address),
     phone: companyField(form.customerCompanyPhone || form.customerAccountPhone || form.customerAccountMobile || form.customerContact || form.customerMobile) || invoiceBuyer?.phone,
     email: companyField(form.customerCompanyEmail || form.customerAccountEmail || form.customerEmail) || invoiceBuyer?.email,
     taxId: companyField(form.customerGstTrn || form.customerTrn || form.customerTaxId) || invoiceBuyer?.taxId,
@@ -276,7 +285,7 @@ function baseFromForm(rec: AnyRec, kind: "purchase" | "sales", opts: MapOptions)
     delivery: {
       incoterms: pick(form, "incoterms", "deliveryTerms"),
       deliveryTerms: pick(form, "deliveryTerms"),
-      paymentTerms: pick(form, "paymentDaysAndMethodDetails", "paymentTerms", "paymentType"),
+      paymentTerms: (kind === "sales" ? buildSalesPaymentTerms(form, opts.lang) : undefined) ?? pick(form, "paymentDaysAndMethodDetails", "paymentTerms", "paymentType"),
       ...(opts.overrides?.delivery || {}),
     },
     transport,

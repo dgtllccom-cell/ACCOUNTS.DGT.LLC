@@ -201,6 +201,11 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
   const [costPaidBy, setCostPaidBy] = useState("seller");
   const [paymentCondition, setPaymentCondition] = useState("cash");
   const [payBy, setPayBy] = useState("cash");
+  const [payBankName, setPayBankName] = useState("");
+  const [payRef, setPayRef] = useState("");
+  const [chequeNo, setChequeNo] = useState("");
+  const [chequeDate, setChequeDate] = useState("");
+  const [chequeBank, setChequeBank] = useState("");
   const [cashPayDate, setCashPayDate] = useState(todayIso());
   const [creditDays, setCreditDays] = useState(30);
   const [creditFrom, setCreditFrom] = useState(todayIso());
@@ -569,6 +574,11 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
     const pc = String(f.paymentCondition || f.paymentType || "").toLowerCase();
     if (["cash", "credit", "advance", "invoice"].includes(pc)) setPaymentCondition(pc);
     if (f.payBy) setPayBy(f.payBy);
+    setPayBankName(String(f.payBankName || ""));
+    setPayRef(String(f.payRef || ""));
+    setChequeNo(String(f.chequeNo || ""));
+    setChequeDate(String(f.chequeDate || "").slice(0, 10));
+    setChequeBank(String(f.chequeBank || ""));
     if (f.creditDays) setCreditDays(Number(f.creditDays) || 30);
     if (f.creditFrom) setCreditFrom(String(f.creditFrom).slice(0, 10));
     if (f.advancePercent) setAdvancePct(Number(f.advancePercent) || 0);
@@ -641,6 +651,8 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
         salesAccountNo: salesAcc?.accountCode || "", salesAccountName: salesAcc?.accountName || "",
         salesAccountId: salesAcc?.id || null, salesAccountLedgerId: salesAcc?.id || null,
         paymentType: paymentCondition, paymentCondition, payBy,
+        payBankName: payBy === "bank" ? payBankName.trim() : "", payRef: payBy === "bank" || payBy === "cheque" ? payRef.trim() : "",
+        chequeNo: payBy === "cheque" ? chequeNo.trim() : "", chequeDate: payBy === "cheque" ? chequeDate : "", chequeBank: payBy === "cheque" ? chequeBank.trim() : "",
         deliveryType, deliveryDate, deliverTo, costPaidBy,
         creditDays, creditFrom, creditToDate, advancePercent: advancePct, advanceAmount, remainingAmount,
         brokerUsed: brokerYes, broker: brokerYes ? (brokerAcc?.accountName || "") : "",
@@ -652,7 +664,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
       reports: { delivery: deliveryReport, payment: paymentReport, goods: goodsReport, bill: billReport },
       saleSource: "local", saleMode: "local",
     };
-  }, [items, customerAcc, salesAcc, paymentCondition, payBy, deliveryType, deliveryDate, deliverTo, costPaidBy, creditDays, creditFrom, creditToDate, advancePct, advanceAmount, remainingAmount, brokerYes, brokerAcc, remarks, billReport, totals, deliveryReport, paymentReport, goodsReport]);
+  }, [items, customerAcc, salesAcc, paymentCondition, payBy, payBankName, payRef, chequeNo, chequeDate, chequeBank, deliveryType, deliveryDate, deliverTo, costPaidBy, creditDays, creditFrom, creditToDate, advancePct, advanceAmount, remainingAmount, brokerYes, brokerAcc, remarks, billReport, totals, deliveryReport, paymentReport, goodsReport]);
 
   const buildOrderPayload = useCallback((forPost: boolean) => ({
     ...((!editLoaded?.order || (!editLoaded.order.country_id && !editLoaded.order.country_branch_id && !editLoaded.order.city_branch_id)) ? {
@@ -1121,6 +1133,20 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
                         ]} />
                       </Field>
                     </div>
+                    {payBy === "bank" && (
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <Field label={tt("ls.pay_bank_name", "Bank name")}><Input value={payBankName} onChange={(e) => setPayBankName(e.target.value)} className="h-10 rounded-xl" /></Field>
+                        <Field label={tt("ls.pay_ref", "Reference no.")}><Input value={payRef} onChange={(e) => setPayRef(e.target.value)} className="h-10 rounded-xl" /></Field>
+                      </div>
+                    )}
+                    {payBy === "cheque" && (
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <Field label={tt("ls.pay_cheque_no", "Cheque no.")}><Input value={chequeNo} onChange={(e) => setChequeNo(e.target.value)} className="h-10 rounded-xl" /></Field>
+                        <Field label={tt("ls.pay_cheque_date", "Cheque date")}><ErpDatePicker mode="single" lang={lang as any} size="sm" value={{ from: chequeDate }} onApply={(v: any) => setChequeDate(v.from ?? "")} /></Field>
+                        <Field label={tt("ls.pay_cheque_bank", "Cheque bank")}><Input value={chequeBank} onChange={(e) => setChequeBank(e.target.value)} className="h-10 rounded-xl" /></Field>
+                        <Field label={tt("ls.pay_ref", "Reference no.")}><Input value={payRef} onChange={(e) => setPayRef(e.target.value)} className="h-10 rounded-xl" /></Field>
+                      </div>
+                    )}
                     {paymentCondition === "cash" && (
                       <Field label={tt("ls.pay_by_date", "Pay by date") + " *"}>
                         <ErpDatePicker mode="single" lang={lang as any} size="sm" value={{ from: cashPayDate }} onApply={(v: any) => setCashPayDate(v.from ?? "")} />
