@@ -1294,6 +1294,11 @@ export type UiKey =
   | "ls.pb_cash"
   | "ls.pb_cheque"
   | "ls.pb_invoice"
+  | "ls.pay_bank_name"
+  | "ls.pay_ref"
+  | "ls.pay_cheque_no"
+  | "ls.pay_cheque_date"
+  | "ls.pay_cheque_bank"
   | "ls.pc_advance"
   | "ls.pc_cash"
   | "ls.pc_credit"
@@ -24652,6 +24657,11 @@ const en: Dict = {
   "ls.pb_cash": "Cash",
   "ls.pb_cheque": "Cheque",
   "ls.pb_invoice": "Invoice payment",
+  "ls.pay_bank_name": "Bank name",
+  "ls.pay_ref": "Reference no.",
+  "ls.pay_cheque_no": "Cheque no.",
+  "ls.pay_cheque_date": "Cheque date",
+  "ls.pay_cheque_bank": "Cheque bank",
   "ls.pc_advance": "Advance pay",
   "ls.pc_cash": "Cash pay",
   "ls.pc_credit": "Credit pay",
@@ -80436,6 +80446,11 @@ const ur: Dict = {
   "ls.pb_cash": "کیش",
   "ls.pb_cheque": "چیک",
   "ls.pb_invoice": "انوائس ادائیگیاں",
+  "ls.pay_bank_name": "بینک کا نام",
+  "ls.pay_ref": "ریفرنس نمبر",
+  "ls.pay_cheque_no": "چیک نمبر",
+  "ls.pay_cheque_date": "چیک کی تاریخ",
+  "ls.pay_cheque_bank": "چیک کا بینک",
   "ls.pc_advance": "ادوانکی پای",
   "ls.pc_credit": "کریدیت پای",
   "ls.print": "پرینت",
@@ -112390,6 +112405,11 @@ const ar: Dict = {
   "ls.pb_cash": "النقد",
   "ls.pb_cheque": "شيك",
   "ls.pb_invoice": "فاتورة المدفوعات",
+  "ls.pay_bank_name": "اسم البنك",
+  "ls.pay_ref": "رقم المرجع",
+  "ls.pay_cheque_no": "رقم الشيك",
+  "ls.pay_cheque_date": "تاريخ الشيك",
+  "ls.pay_cheque_bank": "بنك الشيك",
   "ls.pc_advance": "ادوانکی معی",
   "ls.pc_credit": "کریدیت معی",
   "ls.print": "برینت",
@@ -144343,6 +144363,11 @@ const fa: Dict = {
   "ls.pb_cash": "نقد",
   "ls.pb_cheque": "چک",
   "ls.pb_invoice": "فاکتور پرداخت‌ها",
+  "ls.pay_bank_name": "نام بانک",
+  "ls.pay_ref": "شماره مرجع",
+  "ls.pay_cheque_no": "شماره چک",
+  "ls.pay_cheque_date": "تاریخ چک",
+  "ls.pay_cheque_bank": "بانک چک",
   "ls.pc_advance": "ادوانکی پای",
   "ls.pc_credit": "کریدیت پای",
   "ls.print": "پرینت",
@@ -176301,6 +176326,11 @@ const ps: Dict = {
   "ls.pb_cash": "نغدې پیسې",
   "ls.pb_cheque": "چک",
   "ls.pb_invoice": "انوایس تادیات",
+  "ls.pay_bank_name": "د بانک نوم",
+  "ls.pay_ref": "د حوالې شمېره",
+  "ls.pay_cheque_no": "د چک شمېره",
+  "ls.pay_cheque_date": "د چک نېټه",
+  "ls.pay_cheque_bank": "د چک بانک",
   "ls.pc_advance": "ادوانکی پای",
   "ls.pc_credit": "کریدیت پای",
   "ls.print": "پرینت",
