@@ -3414,6 +3414,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                 step={stepOfTab(activeTab)}
                 orderNo={form.salesOrderNo || savedOrderNo}
                 isLocal={isLocalSale}
+                posted={isTransferred}
                 busy={savingOrder}
                 onLoadBooking={(no) => router.push(`/dashboard/sales/new-sales-booking-order?${isLocalSale ? "source=local&" : ""}salesOrderNo=${encodeURIComponent(no)}`)}
                 onRegister={() => router.push(isLocalSale ? "/dashboard/sales/local-sales" : "/dashboard/sales/new-sales-booking-order")}
