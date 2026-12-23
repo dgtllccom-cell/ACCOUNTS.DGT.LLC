@@ -8,7 +8,9 @@ BEGIN
     ALTER TABLE public.erp_option_masters
       ADD CONSTRAINT erp_option_masters_kind_check
       CHECK (kind IN ('quantity_name', 'divide_type', 'price_type', 'quality_detail',
-        'sales_payment_type', 'sales_payment_method', 'sales_payment_condition', 'container_type', 'container_size', 'sales_unit'));
+        'sales_payment_type', 'sales_payment_method', 'sales_payment_condition', 'container_type', 'container_size', 'sales_unit',
+        -- kinds of the open trade option masters work (PR #951): kept valid here, so either migration may already have run
+        'payment_condition', 'payment_method', 'send_receive_term', 'ship_type', 'truck_name', 'print_currency'));
 
     INSERT INTO public.erp_option_masters (kind, code, name, sort_order, is_system) VALUES
       ('sales_payment_type', 'Invoice', 'Invoice', 10, true),
