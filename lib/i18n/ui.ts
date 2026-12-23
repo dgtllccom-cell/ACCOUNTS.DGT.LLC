@@ -16664,6 +16664,7 @@ export type UiKey =
   | "creg.serial"
   | "creg.no_serial"
   | "creg.own_company"
+  | "creg.owner_missing"
   | "creg.view"
   | "creg.menu_view"
   | "creg.menu_edit"
@@ -48665,6 +48666,7 @@ const en: Dict = {
   "creg.serial": "Serial",
   "creg.no_serial": "No serial yet",
   "creg.own_company": "Own company",
+  "creg.owner_missing": "Owner missing",
   "creg.view": "View",
   "creg.menu_view": "View company profile",
   "creg.menu_edit": "Edit company",
@@ -80609,6 +80611,7 @@ const ur: Dict = {
   "creg.serial": "سیریل",
   "creg.no_serial": "ابھی سیریل نہیں",
   "creg.own_company": "اپنی کمپنی",
+  "creg.owner_missing": "مالک درج نہیں",
   "creg.view": "دیکھیں",
   "creg.menu_view": "کمپنی پروفائل دیکھیں",
   "creg.menu_edit": "کمپنی میں ترمیم",
@@ -112555,6 +112558,7 @@ const ar: Dict = {
   "creg.serial": "تسلسلي",
   "creg.no_serial": "لا يوجد رقم تسلسلي بعد",
   "creg.own_company": "شركتنا",
+  "creg.owner_missing": "المالك غير مسجل",
   "creg.view": "عرض",
   "creg.menu_view": "عرض ملف الشركة",
   "creg.menu_edit": "تعديل الشركة",
@@ -144500,6 +144504,7 @@ const fa: Dict = {
   "creg.serial": "سریال",
   "creg.no_serial": "هنوز سریال ندارد",
   "creg.own_company": "شرکت خودمان",
+  "creg.owner_missing": "مالک ثبت نشده",
   "creg.view": "مشاهده",
   "creg.menu_view": "مشاهده پروفایل شرکت",
   "creg.menu_edit": "ویرایش شرکت",
@@ -176452,6 +176457,7 @@ const ps: Dict = {
   "creg.serial": "سریال",
   "creg.no_serial": "تر اوسه سریال نشته",
   "creg.own_company": "خپل شرکت",
+  "creg.owner_missing": "مالک نه دی ثبت",
   "creg.view": "وګورئ",
   "creg.menu_view": "د شرکت پروفایل وګورئ",
   "creg.menu_edit": "شرکت سم کړئ",

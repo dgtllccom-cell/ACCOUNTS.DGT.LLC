@@ -128,9 +128,8 @@ export async function findCompanyDuplicates(
 // ─── Type rules ──────────────────────────────────────────────────────────────
 
 export function assertCompanyTypeRules(input: { companyType?: string | null; ownerPersonId?: string | null; countryId?: string | null }) {
-  if (input.companyType === "customer" && !input.ownerPersonId) {
-    throw new ApiClientError("A Customer Company must be linked to an existing Customer / Owner.", { status: 400, code: "OWNER_REQUIRED" });
-  }
+  // A Customer Company may be saved before its owner is known (owner_person_id stays NULL); the registry shows it in red
+  // as "Owner missing" until the owner is linked later (KYC). Nothing else about the record is guessed.
   if (input.companyType === "internal" && !input.countryId) {
     throw new ApiClientError("An Internal / Branch Company must have a country.", { status: 400, code: "COUNTRY_REQUIRED" });
   }
