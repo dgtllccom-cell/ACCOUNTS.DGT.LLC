@@ -85,7 +85,7 @@ export function PurchaseBookingGlobalRegisterView({
 }: PurchaseBookingGlobalRegisterViewProps) {
   const activeLang = useActiveLanguage();
   const lang = propLang || activeLang || "en";
-  const tr = useCallback((key: string) => translateHeader(lang, key), [lang]);
+  const tr = useCallback((key: string) => (key === "Ex. Rate" ? t(normalizeSupportedLanguage(lang), "purchase.ex_rate", "Ex. Rate") : translateHeader(lang, key)), [lang]);
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
   const unknownCountry = t(normalizeSupportedLanguage(lang), "acct.agrv_unknown_country", "Unknown Country");
 
@@ -949,7 +949,7 @@ export function PurchaseBookingGlobalRegisterView({
                   ["#", ""], ["Purchase Booking", "Bill No. / Date"], ["Location", "Branch"],
                   ["User Name", ""], ["Purchase Account", "Sales Account"],
                   ["Goods Name", "Brand / Size"], ["Lot Name", ""], ["Qty (Unit)", ""],
-                  ["Gross Wt", "Net Wt (Kg)"], ["Exchange Rate", ""], ["Amount", "Purchase / Final"],
+                  ["Gross Wt", "Net Wt (Kg)"], ["Ex. Rate", ""], ["Amount", "Purchase / Final"],
                   ["Payment / Status", ""], ["Loading", "Country / Port"], ["Receiving", "Country / Port"],
                   ["Dates", "Loading / Receiving"], ["Actions", ""],
                 ].map(([label, detail], index) => (

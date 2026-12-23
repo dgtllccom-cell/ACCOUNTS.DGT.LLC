@@ -31,6 +31,9 @@ const TYPES_BY_MODE: Record<LegTransportMode, string[]> = {
   by_rail: ["railway_terminal"]
 };
 
+/** A transit exit can be a seaport or a land border, whatever mode the transit leg came in by. */
+const SEA_AND_BORDER_TYPES = ["seaport", "free_zone", "land_border"];
+
 type LocationOption = {
   id: string;
   name: string;
@@ -41,6 +44,8 @@ type LocationOption = {
 export type LocationPickerProps = {
   countryId: string | null | undefined;
   transportMode: LegTransportMode | "" | null | undefined;
+  /** List seaports AND land borders together (transit exit: either a port or a border). */
+  anyPortOrBorder?: boolean;
   value?: string;
   onChange: (locationId: string, name: string) => void;
   label?: string;
@@ -70,6 +75,7 @@ const norm = (v: string | null | undefined) => String(v ?? "").trim().toLowerCas
 export function LocationPicker({
   countryId,
   transportMode,
+  anyPortOrBorder = false,
   value,
   onChange,
   label,
@@ -104,7 +110,7 @@ export function LocationPicker({
       }
       setLoading(true);
       try {
-        const types = TYPES_BY_MODE[transportMode as LegTransportMode] || [];
+        const types = anyPortOrBorder ? SEA_AND_BORDER_TYPES : TYPES_BY_MODE[transportMode as LegTransportMode] || [];
         const fetchType = async (type: string, raw: boolean) => {
           const res = await fetch(`/api/erp/location-master?type=${type}&countryId=${countryId}&status=active${raw ? "&raw=1" : ""}`);
           const json = await res.json();
@@ -142,7 +148,7 @@ export function LocationPicker({
     return () => {
       cancelled = true;
     };
-  }, [countryId, transportMode, includeCities, refreshKey, localRefresh, canonicalNames, lang]);
+  }, [countryId, transportMode, anyPortOrBorder, includeCities, refreshKey, localRefresh, canonicalNames, lang]);
 
   const nameOf = (o: LocationOption) => (canonicalNames ? rawNames[o.id] || o.name : o.name);
   const legacyName = !value && valueName ? valueName.trim() : "";
