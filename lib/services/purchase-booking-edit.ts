@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { TransactionSql } from "postgres";
 import type { z } from "zod";
 import { ApiClientError } from "@/lib/api/response";
-import { authorizeApiScope } from "@/lib/api/scope-middleware";
+import { authorizeApiScope, recordInHierarchyScope } from "@/lib/api/scope-middleware";
 import type { purchaseOrderUpdateSchema } from "@/lib/api/erp-validation";
 import type { ErpSession } from "@/lib/auth/session";
 import { withLocalPg } from "@/lib/db/local-postgres";
@@ -12,6 +12,7 @@ import { purchaseOrderTranslationFields } from "@/lib/i18n/purchase-order-transl
 import { calculateBookingEditTotals, bookingAdjustmentLines, roundBookingAmount } from "@/lib/purchases/booking-edit-totals";
 import { BOOKING_REPORT_REMARK_FIELDS } from "@/lib/purchases/booking-report";
 import { accountCorrectionBlockers, accountCorrectionLines, paymentMoveLines } from "@/lib/purchases/account-correction";
+import { postedBookingLedgerSelection, resolvePostedBookingLedger, type BookingLedgerSelection, type BookingLedgerCandidate } from "@/lib/purchases/posted-booking-ledger";
 import { billFxOperator, effectiveFxRate } from "@/lib/purchases/fx-operator";
 import { isLedgerPosted, paymentInPurchaseCurrency, verifiedPaid } from "@/lib/purchases/loaded-payable";
 import { canEditTransferredPurchaseBooking } from "./purchase-booking-transfer-routing";
@@ -41,7 +42,7 @@ const scopeColumns = {
 /** Form keys that follow the Purchase (DR) / Payable (CR) ledger: a posted edit may change them only through the account correction. */
 const ledgerBoundFields = ["purchaseAccountId", "purchaseAccountNo", "purchaseAccountName", "purchaseAccountLedgerId",
   "salesAccountId", "salesAccountNo", "salesAccountName", "salesAccountLedgerId",
-  "supplierId", "supplierAccountId", "supplierAccountNo"];
+  "supplierId", "supplierName", "supplierAccountId", "supplierAccountNo", "customerId", "customerName"];
 const postedAccountFields = ["purchaseAccountId", "purchaseAccountNo", "purchaseAccountLedgerId",
   "salesAccountId", "salesAccountNo", "salesAccountLedgerId", "supplierId", "supplierAccountId",
   "supplierAccountNo", "customerId", "paymentType"];
@@ -188,37 +189,24 @@ export async function editPurchaseBooking({ session, orderId, body, ipAddress }:
     if (posted && postedAccountFields.some((key) => String(nextForm[key] || "") !== String(previousForm[key] || ""))) {
       // Only a Purchase (DR) / Payable (CR) ledger change can be done here: it runs the account correction (booking and its
       // payments, dated on their original dates) in this same transaction. Any other account or term still needs its own correction.
-      let debitLedgerId = String(nextForm.purchaseAccountLedgerId || "") !== String(previousForm.purchaseAccountLedgerId || "") ? String(nextForm.purchaseAccountLedgerId || "") : "";
-      let creditLedgerId = String(nextForm.salesAccountLedgerId || "") !== String(previousForm.salesAccountLedgerId || "") ? String(nextForm.salesAccountLedgerId || "") : "";
-      if (!debitLedgerId && String(nextForm.purchaseAccountId || "") && String(nextForm.purchaseAccountId || "") !== String(previousForm.purchaseAccountId || "")) {
-        const [dl] = await tx`
-          select id::text as id from public.ledgers
-          where enterprise_account_id = ${String(nextForm.purchaseAccountId)}::uuid
-            and deleted_at is null and is_active is not false
-          order by created_at asc limit 1
-        `;
-        if (dl?.id) debitLedgerId = dl.id;
-      }
-      if (!creditLedgerId && String(nextForm.salesAccountId || "") && String(nextForm.salesAccountId || "") !== String(previousForm.salesAccountId || "")) {
-        const [cl] = await tx`
-          select id::text as id from public.ledgers
-          where enterprise_account_id = ${String(nextForm.salesAccountId)}::uuid
-            and deleted_at is null and is_active is not false
-          order by created_at asc limit 1
-        `;
-        if (cl?.id) creditLedgerId = cl.id;
-      }
-      const otherChanged = postedAccountFields.filter((key) => !ledgerBoundFields.includes(key))
-        .some((key) => String(nextForm[key] || "") !== String(previousForm[key] || ""));
-      if (otherChanged || (!debitLedgerId && !creditLedgerId)) {
+      const debitSelection = postedBookingLedgerSelection(previousForm, nextForm, "purchase");
+      const creditSelection = postedBookingLedgerSelection(previousForm, nextForm, "sales");
+      const changed = (key: string) => String(nextForm[key] || "") !== String(previousForm[key] || "");
+      const otherChanged = postedAccountFields.filter((key) => !ledgerBoundFields.includes(key)).some(changed);
+      // Party IDs in this form are derived from their respective account pickers, not
+      // independent instructions to change a posted bill's party or payment terms.
+      if (otherChanged || (!debitSelection && !creditSelection) ||
+        (changed("supplierId") && !debitSelection) || (changed("customerId") && !creditSelection)) {
         conflict("Changing the accounts or terms of a posted booking requires a separate accounting correction.");
       }
-      accountCorrection = await applyAccountCorrection(tx, { session, orderId, ipAddress,
+      const debitLedgerId = debitSelection ? await resolveEditLedger(tx, debitSelection, "Purchase (DR)") : null;
+      const creditLedgerId = creditSelection ? await resolveEditLedger(tx, creditSelection, "Payable (CR)") : null;
+      accountCorrection = await applyAccountCorrection(tx, { session, orderId, ipAddress, allowNoChange: true,
         body: {
           expectedUpdatedAt: body.expectedUpdatedAt,
           reason: (body.editReason && body.editReason.trim().length >= 3) ? body.editReason.trim() : "Purchase and Sales account updated on Purchase Booking",
-          debitLedgerId: debitLedgerId || null,
-          creditLedgerId: creditLedgerId || null,
+          debitLedgerId,
+          creditLedgerId,
         } });
       // Continue the edit on top of the corrected booking (new version, corrected account fields).
       [order] = await tx`
@@ -469,9 +457,30 @@ async function postDatedCorrection(tx: TransactionSql, entry: Row, entryDate: st
 
 type CorrectionBody = { expectedUpdatedAt: string; reason: string; debitLedgerId?: string | null; creditLedgerId?: string | null };
 
+/** Resolve a normal Edit/Update selector against the existing live ledger link, never by name or code. */
+async function resolveEditLedger(tx: TransactionSql, selection: BookingLedgerSelection, label: string): Promise<string> {
+  const ids = [...new Set([selection.accountId, selection.ledgerReference].filter(Boolean))];
+  const candidates = ids.length ? await tx<BookingLedgerCandidate[]>`
+    select id::text as id, account_id::text as account_id, enterprise_account_id::text as enterprise_account_id, is_active
+    from public.ledgers
+    where deleted_at is null and (id = any(${ids}::uuid[]) or account_id = any(${ids}::uuid[])
+      or enterprise_account_id = any(${ids}::uuid[]))` : [];
+  const resolved = resolvePostedBookingLedger(selection, candidates);
+  if (!resolved.ok) {
+    const explanation = {
+      MISSING: "has no linked ledger. Check Account Setup and select the account again.",
+      AMBIGUOUS: "has multiple active ledgers. Select its exact ledger using Correct accounts.",
+      MISMATCH: "does not match the selected ledger. Select the account again.",
+      INACTIVE: "has an inactive ledger. Select an active account.",
+    }[resolved.reason];
+    conflict(`The selected ${label} account ${explanation}`, `BOOKING_EDIT_LEDGER_${resolved.reason}`);
+  }
+  return resolved.ledgerId;
+}
+
 /** The correction itself, inside the caller's transaction (also used by a posted-booking edit that changes the accounts). */
-async function applyAccountCorrection(tx: TransactionSql, { session, orderId, body, ipAddress }: {
-  session: ErpSession; orderId: string; ipAddress: string | null; body: CorrectionBody;
+async function applyAccountCorrection(tx: TransactionSql, { session, orderId, body, ipAddress, allowNoChange = false }: {
+  session: ErpSession; orderId: string; ipAddress: string | null; body: CorrectionBody; allowNoChange?: boolean;
 }) {
   {
     const [order] = await tx`
@@ -496,6 +505,9 @@ async function applyAccountCorrection(tx: TransactionSql, { session, orderId, bo
     }
     const current = currentBookingLedgers(original, data);
     const next = { debit: body.debitLedgerId || current.debit, credit: body.creditLedgerId || current.credit };
+    // A legacy selector may be normalized back to the already posted ledger. Normal edits
+    // must continue without writing an empty correction journal; the dedicated action still rejects no-op corrections.
+    if (allowNoChange && next.debit === current.debit && next.credit === current.credit) return null;
 
     const [dependencies] = await tx`
       select exists (select 1 from public.stock_movements where purchase_order_id = ${orderId}::uuid)
@@ -513,13 +525,20 @@ async function applyAccountCorrection(tx: TransactionSql, { session, orderId, bo
     if (blockers.length) conflict(`The accounts of this booking cannot be corrected here (${blockers.join(", ")}).`, `BOOKING_ACCOUNT_CORRECTION_${blockers[0]}`);
 
     const targets = await tx`
-      select id, code, name, country_id, enterprise_account_id from public.ledgers
-      where id = any(${[next.debit, next.credit]}::uuid[]) and deleted_at is null`;
-    for (const id of [next.debit, next.credit]) {
+      select l.id, l.code, l.name, l.country_id, l.country_branch_id, l.city_branch_id,
+        l.enterprise_account_id, l.account_id, l.is_active, ea.customer_id
+      from public.ledgers l
+      left join public.enterprise_accounts ea on ea.id = l.enterprise_account_id and ea.deleted_at is null
+      where l.id = any(${[next.debit, next.credit]}::uuid[]) and l.deleted_at is null`;
+    for (const side of ["debit", "credit"] as const) {
+      const id = next[side];
       const ledger = targets.find((row) => row.id === id);
-      if (!ledger) conflict("The selected ledger was not found.", "LEDGER_NOT_FOUND");
-      if (id !== current.debit && id !== current.credit && ledger.country_id !== order.country_id) {
-        conflict("The selected ledger belongs to another country.", "LEDGER_COUNTRY_MISMATCH");
+      const label = side === "debit" ? "Purchase (DR)" : "Payable (CR)";
+      if (!ledger) conflict(`The ${label} ledger was not found. Check the selected account and original booking journal.`, "LEDGER_NOT_FOUND");
+      if (id !== current.debit && id !== current.credit) {
+        if (ledger.country_id !== order.country_id) conflict("The selected ledger belongs to another country.", "LEDGER_COUNTRY_MISMATCH");
+        if (ledger.is_active === false) conflict(`The selected ${label} ledger is inactive.`, "LEDGER_INACTIVE");
+        if (!recordInHierarchyScope(session, ledger)) conflict("The selected ledger is outside your authorized branch scope.", "LEDGER_SCOPE_MISMATCH");
       }
     }
 
@@ -630,10 +649,14 @@ async function applyAccountCorrection(tx: TransactionSql, { session, orderId, bo
     const workflow = object(data.workflow);
     const formData = { ...data,
       form: { ...form,
-        ...(next.debit !== current.debit ? { purchaseAccountLedgerId: next.debit, purchaseAccountId: debitLedger.enterprise_account_id ?? form.purchaseAccountId,
-          purchaseAccountNo: debitLedger.code, purchaseAccountName: debitLedger.name } : {}),
-        ...(next.credit !== current.credit ? { salesAccountLedgerId: next.credit, salesAccountId: creditLedger.enterprise_account_id ?? form.salesAccountId,
-          salesAccountNo: creditLedger.code, salesAccountName: creditLedger.name } : {}) },
+        ...(next.debit !== current.debit ? { purchaseAccountLedgerId: next.debit, purchaseAccountId: debitLedger.enterprise_account_id ?? debitLedger.account_id ?? null,
+          purchaseAccountNo: debitLedger.code, purchaseAccountName: debitLedger.name,
+          supplierId: debitLedger.customer_id ?? debitLedger.enterprise_account_id ?? debitLedger.account_id ?? debitLedger.id,
+          supplierName: debitLedger.name } : {}),
+        ...(next.credit !== current.credit ? { salesAccountLedgerId: next.credit, salesAccountId: creditLedger.enterprise_account_id ?? creditLedger.account_id ?? null,
+          salesAccountNo: creditLedger.code, salesAccountName: creditLedger.name,
+          customerId: creditLedger.customer_id ?? creditLedger.enterprise_account_id ?? creditLedger.account_id ?? creditLedger.id,
+          customerName: creditLedger.name } : {}) },
       workflow: { ...workflow, accountCorrections: [...(Array.isArray(workflow.accountCorrections) ? workflow.accountCorrections : []), correction] } };
     await tx`update public.purchase_order_payments set debit_ledger_id = ${next.debit}::uuid, credit_ledger_id = ${next.credit}::uuid
       where id = ${original.id}::uuid`;
