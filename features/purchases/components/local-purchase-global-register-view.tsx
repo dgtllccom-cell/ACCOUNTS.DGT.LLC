@@ -1114,7 +1114,7 @@ export function LocalPurchaseGlobalRegisterView({
                   return (
                     <tr
                       key={rowKey}
-                      className="divide-x divide-slate-200/80 dark:divide-slate-800 hover:bg-blue-50/40 dark:hover:bg-slate-800/50 transition-colors"
+                      className={cn("divide-x divide-slate-200/80 dark:divide-slate-800 hover:bg-blue-50/40 dark:hover:bg-slate-800/50 transition-colors", !isRowTransferred && "text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/30 shadow-[inset_4px_0_0_0_#e11d48]")}
                     >
                       {/* Col 1: # */}
                       <td className="py-2.5 px-2 text-center font-mono text-slate-400 text-[11px]">
