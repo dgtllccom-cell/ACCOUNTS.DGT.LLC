@@ -710,7 +710,7 @@ export function UnifiedDetailedLedgerView() {
         {/* ── Account search & filters (same bar) ── */}
         <div className="contents">
           {/* Primary Account Combobox */}
-          <div className="min-w-[240px] flex-1 max-w-md">
+          <div className="w-64 min-w-[200px]">
             <SearchSelect
               label=""
               options={visibleOptions}
@@ -756,7 +756,7 @@ export function UnifiedDetailedLedgerView() {
               else if (v.startsWith("c:")) { setScopeCountry(v.slice(2)); setScopeBranch(""); }
               else if (v.startsWith("b:")) { setScopeBranch(v.slice(2)); }
             }}
-            className="h-7 max-w-[17rem] rounded-lg border border-slate-200 bg-white px-2 text-[11.5px] font-bold text-slate-800 shadow-xs disabled:cursor-not-allowed disabled:opacity-80 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            className="h-7 rounded-lg border border-slate-200 bg-white px-2 text-[11.5px] font-bold text-slate-800 shadow-xs disabled:cursor-not-allowed disabled:opacity-80 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             aria-label={L("lgdet.scope_one", "Role and country / branch")}
           >
             {scope === "super_admin" ? <option value="">{L("lgdet.role_super", "Super Admin")} · {L("lgdet.all_countries_global", "All Countries (Global)")}</option> : null}
