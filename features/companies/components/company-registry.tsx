@@ -309,7 +309,7 @@ export function CompanyRegistry({
                           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-[10px] font-bold text-emerald-700">{r.owner_name.slice(0, 1).toUpperCase()}</span>
                           <span><span className="block font-semibold">{r.owner_name}</span>{r.owner_code && <span className="block font-mono text-[10px] text-slate-400">{r.owner_code}</span>}</span>
                         </span>
-                      ) : "—"}
+                      ) : <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-600 dark:bg-red-950/40 dark:text-red-400">{s.t("owner_missing", "Owner missing")}</span>}
                     </td>
                     <td className="px-3 py-2 font-mono text-[11px]">
                       {(() => {
