@@ -16254,6 +16254,22 @@ export type UiKey =
   | "ebl.kind_insurance"
   | "ebl.kind_inspection"
   | "ebl.kind_commission"
+  | "bexp.col_customer"
+  | "bexp.col_supplier"
+  | "bexp.col_sales_account"
+  | "bexp.col_purchase_account"
+  | "bexp.col_goods_qty"
+  | "bexp.col_tx_bills"
+  | "bexp.card_tx_title"
+  | "bexp.tx_total"
+  | "bexp.tx_time_1"
+  | "bexp.tx_times_n"
+  | "bexp.tx_went_to"
+  | "bexp.tx_open_bill"
+  | "bexp.tx_agent"
+  | "bexp.tx_posted"
+  | "bexp.tx_saved"
+  | "bexp.tx_click_number"
   | "sbr.edited_times"
   | "sbr.title_short"
   | "sbr.search"
@@ -45670,6 +45686,22 @@ const en: Dict = {
   "sbr.more": "More reports",
   "sbr.filters": "Filters",
   "sbr.search_ph": "Search purchase bill, goods, lot, brand, origin…",
+  "bexp.col_customer": "Customer",
+  "bexp.col_supplier": "Supplier",
+  "bexp.col_sales_account": "Sales Account",
+  "bexp.col_purchase_account": "Purchase Account",
+  "bexp.col_goods_qty": "Goods · Qty",
+  "bexp.col_tx_bills": "Expense Bills (TX)",
+  "bexp.card_tx_title": "Expense bills (TX)",
+  "bexp.tx_total": "Total",
+  "bexp.tx_time_1": "1 time",
+  "bexp.tx_times_n": "{n} times",
+  "bexp.tx_went_to": "expense bills — went to:",
+  "bexp.tx_open_bill": "Open this expense bill",
+  "bexp.tx_agent": "Agent",
+  "bexp.tx_posted": "Posted ✓",
+  "bexp.tx_saved": "Saved",
+  "bexp.tx_click_number": "Click a number → opens that expense bill",
   "plane.tx_title2": "Expense Bills",
   "plane.tx_bills_n": "{n} bills",
   "plane.tx_no_bill_yet": "No expense bill yet",
@@ -77395,6 +77427,22 @@ const ur: Dict = {
   "sbr.more": "مزید رپورٹس",
   "sbr.filters": "فلٹرز",
   "sbr.search_ph": "پرچیز بل، مال، لاٹ، برانڈ، منشا تلاش کریں…",
+  "bexp.col_customer": "خریدار",
+  "bexp.col_supplier": "سپلائر",
+  "bexp.col_sales_account": "فروخت کھاتہ",
+  "bexp.col_purchase_account": "خریداری کھاتہ",
+  "bexp.col_goods_qty": "سامان · مقدار",
+  "bexp.col_tx_bills": "اخراجات بل (TX)",
+  "bexp.card_tx_title": "اخراجات بل (TX)",
+  "bexp.tx_total": "کُل",
+  "bexp.tx_time_1": "1 بار",
+  "bexp.tx_times_n": "{n} بار",
+  "bexp.tx_went_to": "اخراجات بل — کس کے پاس گیا:",
+  "bexp.tx_open_bill": "یہ اخراجات بل کھولیں",
+  "bexp.tx_agent": "ایجنٹ",
+  "bexp.tx_posted": "پوسٹ ہو گیا ✓",
+  "bexp.tx_saved": "محفوظ",
+  "bexp.tx_click_number": "نمبر پر کلک کریں ← وہ اخراجات بل کھلے گا",
   "plane.tx_title2": "اخراجات بل",
   "plane.tx_bills_n": "{n} بل",
   "plane.tx_no_bill_yet": "ابھی کوئی اخراجات بل نہیں",
@@ -109354,6 +109402,22 @@ const ar: Dict = {
   "sbr.more": "المزيد من التقارير",
   "sbr.filters": "عوامل التصفية",
   "sbr.search_ph": "ابحث عن فاتورة الشراء أو البضاعة أو الدفعة أو العلامة أو المنشأ…",
+  "bexp.col_customer": "العميل",
+  "bexp.col_supplier": "المورّد",
+  "bexp.col_sales_account": "حساب المبيعات",
+  "bexp.col_purchase_account": "حساب المشتريات",
+  "bexp.col_goods_qty": "البضاعة · الكمية",
+  "bexp.col_tx_bills": "فواتير المصاريف (TX)",
+  "bexp.card_tx_title": "فواتير المصاريف (TX)",
+  "bexp.tx_total": "الإجمالي",
+  "bexp.tx_time_1": "مرة واحدة",
+  "bexp.tx_times_n": "{n} مرات",
+  "bexp.tx_went_to": "فواتير المصاريف — ذهبت إلى:",
+  "bexp.tx_open_bill": "افتح فاتورة المصاريف هذه",
+  "bexp.tx_agent": "الوكيل",
+  "bexp.tx_posted": "مرحّل ✓",
+  "bexp.tx_saved": "محفوظ",
+  "bexp.tx_click_number": "انقر على رقم ← تُفتح فاتورة المصاريف",
   "plane.tx_title2": "فواتير المصاريف",
   "plane.tx_bills_n": "{n} فواتير",
   "plane.tx_no_bill_yet": "لا توجد فاتورة مصاريف بعد",
@@ -141312,6 +141376,22 @@ const fa: Dict = {
   "sbr.more": "گزارش‌های بیشتر",
   "sbr.filters": "فیلترها",
   "sbr.search_ph": "جستجوی بل خرید، کالا، لات، برند، مبدأ…",
+  "bexp.col_customer": "مشتری",
+  "bexp.col_supplier": "تأمین‌کننده",
+  "bexp.col_sales_account": "حساب فروش",
+  "bexp.col_purchase_account": "حساب خرید",
+  "bexp.col_goods_qty": "کالا · مقدار",
+  "bexp.col_tx_bills": "صورت‌حساب‌های هزینه (TX)",
+  "bexp.card_tx_title": "صورت‌حساب‌های هزینه (TX)",
+  "bexp.tx_total": "مجموع",
+  "bexp.tx_time_1": "1 بار",
+  "bexp.tx_times_n": "{n} بار",
+  "bexp.tx_went_to": "صورت‌حساب‌های هزینه — رفت به:",
+  "bexp.tx_open_bill": "این صورت‌حساب هزینه را باز کنید",
+  "bexp.tx_agent": "نماینده",
+  "bexp.tx_posted": "ثبت شد ✓",
+  "bexp.tx_saved": "ذخیره شد",
+  "bexp.tx_click_number": "روی شماره کلیک کنید ← آن صورت‌حساب هزینه باز می‌شود",
   "plane.tx_title2": "صورت‌حساب‌های هزینه",
   "plane.tx_bills_n": "{n} صورت‌حساب",
   "plane.tx_no_bill_yet": "هنوز صورت‌حساب هزینه‌ای نیست",
@@ -173275,6 +173355,22 @@ const ps: Dict = {
   "sbr.more": "نور راپورونه",
   "sbr.filters": "فلټرونه",
   "sbr.search_ph": "د پیرود بل، توکو، لاټ، برانډ، اصل لټون…",
+  "bexp.col_customer": "پېرودونکی",
+  "bexp.col_supplier": "عرضه‌کوونکی",
+  "bexp.col_sales_account": "د پلور حساب",
+  "bexp.col_purchase_account": "د پیرود حساب",
+  "bexp.col_goods_qty": "توکي · مقدار",
+  "bexp.col_tx_bills": "د لګښت بلونه (TX)",
+  "bexp.card_tx_title": "د لګښت بلونه (TX)",
+  "bexp.tx_total": "ټول",
+  "bexp.tx_time_1": "1 ځل",
+  "bexp.tx_times_n": "{n} ځله",
+  "bexp.tx_went_to": "د لګښت بلونه — چاته ولاړل:",
+  "bexp.tx_open_bill": "دا د لګښت بل خلاص کړئ",
+  "bexp.tx_agent": "اجنټ",
+  "bexp.tx_posted": "پوسټ شو ✓",
+  "bexp.tx_saved": "خوندي شو",
+  "bexp.tx_click_number": "په شمېره کلیک وکړئ ← هغه د لګښت بل خلاصیږي",
   "plane.tx_title2": "د لګښت بلونه",
   "plane.tx_bills_n": "{n} بلونه",
   "plane.tx_no_bill_yet": "تر اوسه د لګښت بل نشته",

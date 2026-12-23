@@ -69,7 +69,7 @@ export async function GET(request: NextRequest) {
           be.party_account_no, be.party_name, be.party_company_id,
           be.currency, be.original_bill_amount,
           be.expense_total + lb.total as expense_total, be.expense_count + lb.bills as expense_count,
-          lk.items as linked_bills,
+          lk.items as linked_bills, gd.goods_name, gd.goods_qty, gd.goods_unit, gd.own_account_name, gd.own_account_no,
           src.local_total as source_local_total, src.original_total as source_original_total, src.rate as source_rate,
           be.eligibility, be.source_status, be.status, be.created_at, be.updated_at,
           c.name  as country_name, c.iso2 as country_code,
@@ -88,10 +88,36 @@ export async function GET(request: NextRequest) {
         ) lb on true
         left join lateral (
           -- each linked expense bill (Clearing Agent / Truck / Customs / …) listed under the row's "Expenses" column
-          select coalesce(jsonb_agg(jsonb_build_object('id', eb.id, 'serialNo', eb.serial_no, 'kind', eb.expense_kind) order by eb.created_at), '[]'::jsonb) as items
+          -- owner 23-Dec-2026: 1 2 3 … per bill; a click shows where each went (credit account), date, amount, posted or not
+          select coalesce(jsonb_agg(jsonb_build_object(
+                   'id', eb.id, 'serialNo', eb.serial_no, 'kind', eb.expense_kind, 'billDate', eb.bill_date, 'createdAt', eb.created_at,
+                   'currency', eb.base_currency, 'posted', coalesce(eb.transferred_to_roznamcha, false),
+                   'total', (select coalesce(sum(x.grand_amount), 0) from public.expenses_bill_lines x where x.bill_id = eb.id),
+                   'toName', (select coalesce(ea.name, l.name) from public.ledgers l left join public.enterprise_accounts ea on ea.id = l.enterprise_account_id where l.id = eb.credit_ledger_id),
+                   'branchName', case when eb.branch_id is distinct from be.city_branch_id::text
+                                      then (select cb2.city_name from public.city_branches cb2 where cb2.id::text = eb.branch_id) end
+                 ) order by eb.created_at, eb.id), '[]'::jsonb) as items
           from public.expenses_bills eb
           where eb.bill_expense_id = be.id and eb.deleted_at is null
         ) lk on true
+        left join lateral (
+          -- goods, quantity and the bill's own purchase / sales account (display only)
+          select
+            coalesce(po.form_data->'goodsEntries'->0->>'goodsName', so.form_data->'goodsEntries'->0->>'goodsName', lp.goods_name) as goods_name,
+            coalesce(
+              (select sum(nullif(g->>'qtyNo', '')::numeric) from jsonb_array_elements(case when jsonb_typeof(po.form_data->'goodsEntries') = 'array' then po.form_data->'goodsEntries' else '[]'::jsonb end) g where (g->>'qtyNo') ~ '^-?[0-9.]+$'),
+              (select sum(nullif(g->>'qtyNo', '')::numeric) from jsonb_array_elements(case when jsonb_typeof(so.form_data->'goodsEntries') = 'array' then so.form_data->'goodsEntries' else '[]'::jsonb end) g where (g->>'qtyNo') ~ '^-?[0-9.]+$'),
+              lp.numbers) as goods_qty,
+            coalesce(po.form_data->'goodsEntries'->0->>'qtyName', so.form_data->'goodsEntries'->0->>'qtyName', lp.quantity_name) as goods_unit,
+            coalesce(nullif(po.form_data->'form'->>'purchaseAccountName', ''), nullif(so.form_data->'form'->>'salesAccountName', ''), lp_acc.name) as own_account_name,
+            coalesce(nullif(po.form_data->'form'->>'purchaseAccountNo', ''), nullif(so.form_data->'form'->>'salesAccountNo', ''), nullif(lp.purchase_account_no, '')) as own_account_no
+          from (select 1) one
+          left join public.purchase_orders po on be.source_table = 'purchase_orders' and po.id = be.source_id
+          left join public.sales_orders so on be.source_table = 'sales_orders' and so.id = be.source_id
+          left join public.local_purchases lp on be.source_table = 'local_purchases' and lp.id = be.source_id
+          left join lateral (select ea.name from public.enterprise_accounts ea
+            where nullif(lp.purchase_account_no, '') is not null and (ea.code = lp.purchase_account_no or ea.account_number = lp.purchase_account_no) limit 1) lp_acc on true
+        ) gd on true
         left join lateral (
           select po.order_total as local_total, po.total_goods_original as original_total, po.exchange_rate as rate
           from public.purchase_orders po where be.source_table = 'purchase_orders' and po.id = be.source_id
@@ -170,7 +196,16 @@ export async function GET(request: NextRequest) {
       finalTotal: billTotal == null ? null : +(billTotal + Number(r.expense_total || 0)).toFixed(2),
       expenseTotal: Number(r.expense_total || 0),
       expenseCount: Number(r.expense_count || 0),
-      linkedBills: (Array.isArray(r.linked_bills) ? r.linked_bills : []).map((b: any) => ({ id: String(b.id), serialNo: String(b.serialNo ?? ""), kind: b.kind ?? null })),
+      linkedBills: (Array.isArray(r.linked_bills) ? r.linked_bills : []).map((b: any) => ({
+        id: String(b.id), serialNo: String(b.serialNo ?? ""), kind: b.kind ?? null,
+        billDate: b.billDate ?? null, createdAt: b.createdAt ?? null, currency: b.currency ?? null, posted: !!b.posted,
+        total: Number(b.total || 0), toName: b.toName ?? null, branchName: b.branchName ?? null
+      })),
+      goodsName: r.goods_name ?? null,
+      goodsQty: r.goods_qty == null ? null : Number(r.goods_qty),
+      goodsUnit: r.goods_unit ?? null,
+      ownAccountName: r.own_account_name ?? null,
+      ownAccountNo: r.own_account_no ?? null,
       eligibility: r.eligibility,
       sourceStatus: r.source_status,
       status: r.status,
