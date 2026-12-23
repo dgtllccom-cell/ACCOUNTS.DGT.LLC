@@ -7,6 +7,7 @@ import { authorizeApiScope, getScopeFromSearchParams } from "@/lib/api/scope-mid
 import { sessionDomainFilter } from "@/lib/permissions/domain-scope";
 import { requireErpSession } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { withLocalPg } from "@/lib/db/local-postgres";
 import type { EnterpriseRole } from "@/lib/permissions/enterprise-roles";
 import { enterpriseRolePermissions } from "@/lib/permissions/enterprise-roles";
 import { getRequestLanguage } from "@/lib/i18n/server";
@@ -228,6 +229,18 @@ export async function GET(request: NextRequest) {
     for (const u of authUsers) {
       if (u?.id) {
         if (u?.email) emailLookup.set(u.id, u.email);
+      }
+    }
+    if (emailLookup.size === 0) {
+      try {
+        const pgEmails = await withLocalPg(async (sql) =>
+          sql<{ id: string; email: string }[]>`SELECT id::text AS id, email FROM auth.users WHERE email IS NOT NULL`
+        );
+        for (const row of pgEmails ?? []) {
+          if (row?.id && row?.email) emailLookup.set(row.id, row.email);
+        }
+      } catch {
+        // Non-blocking fallback
       }
     }
 
