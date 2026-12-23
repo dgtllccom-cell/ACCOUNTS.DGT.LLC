@@ -1,11 +1,13 @@
 "use client";
 import React, { useRef, useState } from "react";
-import { CreditCard, Plus, Ship, Trash2, Truck } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Container, CreditCard, Plus, Ship, Trash2, Truck } from "lucide-react";
+import { t } from "@/lib/i18n/ui";
 import { legMode } from "@/lib/purchases/booking-steps";
 import { BookingRouteFields } from "@/features/location-master/components/booking-route-fields";
 import {
-  SbkField, SbkFrame, SbkPanelTitle, SbkRightSide, SbkSection, SbkSelect, SbkShipType, SbkStepNav, sbkInput, sbkTotals, useSbk, useSbkTopActionsSlot,
+  SbkField, SbkFrame, SbkPanelTitle, SbkRightSide, SbkSection, SbkSelect, SbkShipType, SbkStepNav, sbkInput, sbkTotals, useSbk,
 } from "./sales-booking-shell";
+import { SbkOptionSelect } from "./sales-booking-options";
 
 const SHIPPING_LINES = ["MSC", "Maersk", "CMA CGM", "Hapag-Lloyd", "COSCO", "ONE", "Evergreen", "PIL", "Emirates Shipping Line"];
 
@@ -26,10 +28,9 @@ export function salesBookingStep3Missing(form, isLocalSale = false) {
     if (!(form.loadingPort || form.loadingBorder || form.airportName)) missing.push("sbk.loading_port");
     if (!(form.receivedCountry || form.receivingCountry)) missing.push("sbk.receiving_country");
     if (!(form.receivedPort || form.receivingPort)) missing.push("sbk.receiving_port");
-    if (salesTransitStops(form).some((t) => !t.mode || !t.countryName)) missing.push("sbk.transit_stage");
+    if (salesTransitStops(form).some((stop) => !stop.mode || !stop.countryName)) missing.push("sbk.transit_stage");
   }
   if (!form.paymentCondition) missing.push("sbk.payment_condition");
-  if (!form.paymentQtyType) missing.push("sbk.quantity_type");
   return missing;
 }
 
@@ -45,7 +46,6 @@ export function SalesBookingStep3({
   const s = useSbk(lang);
   const [showMissing, setShowMissing] = useState(false);
   const missingRef = useRef(null);
-  const topSlot = useSbkTopActionsSlot();
   const set = (patch) => setForm((p) => ({ ...p, ...patch }));
   const totals = sbkTotals(form, goodsEntries);
   const salesAmount = totals.salesSingle?.[1] ?? null;
@@ -63,7 +63,7 @@ export function SalesBookingStep3({
   }));
   const addStop = () => writeStops([...stops, { mode: mode === "By Road" ? "By Sea" : "By Road", countryId: "", countryName: "", locationId: "", locationName: "", exitLocationId: "", exitLocationName: "", date: "" }]);
   const removeStop = (i) => writeStops(stops.filter((_, j) => j !== i));
-  const setStop = (i, patch) => writeStops(stops.map((t, j) => (j === i ? { ...t, ...patch } : t)));
+  const setStop = (i, patch) => writeStops(stops.map((stop, j) => (j === i ? { ...stop, ...patch } : stop)));
 
   const setAdvancePercent = (value) => {
     const pct = value === "" ? "" : Number(value);
@@ -83,6 +83,12 @@ export function SalesBookingStep3({
     onNext?.();
   };
 
+  const dateField = (labelKey, id, field) => (
+    <SbkField label={s(labelKey)} required htmlFor={id}>
+      <input id={id} data-testid={id} type="date" value={form[field] || ""} onChange={(e) => set({ [field]: e.target.value })} className={sbkInput} />
+    </SbkField>
+  );
+
   const left = (
     <>
       <SbkPanelTitle icon={Ship}>{s("sbk.panel_shipping")}</SbkPanelTitle>
@@ -93,20 +99,13 @@ export function SalesBookingStep3({
           {[...new Set([...SHIPPING_LINES, form.shippingLine].filter(Boolean))].map((name) => <option key={name} value={name}>{name}</option>)}
         </select>
       </SbkField>
-      <div className="grid grid-cols-2 gap-2">
-        <SbkField label={s("sbk.loading_date")} required htmlFor="sbk-loading-date">
-          <input id="sbk-loading-date" data-testid="sbk-loading-date" type="date" value={form.loadingDate || ""} onChange={(e) => set({ loadingDate: e.target.value })} className={sbkInput} />
-        </SbkField>
-        <SbkField label={s("sbk.receiving_date")} required htmlFor="sbk-receiving-date">
-          <input id="sbk-receiving-date" data-testid="sbk-receiving-date" type="date" value={form.receivedDate || ""} onChange={(e) => set({ receivedDate: e.target.value })} className={sbkInput} />
-        </SbkField>
-        <SbkField label={s("sbk.ship_type")} required htmlFor="sbk-ship-type" className="col-span-2">
-          <SbkShipType lang={lang} id="sbk-ship-type" form={form} setForm={setForm} />
-        </SbkField>
-      </div>
-
+      <SbkField label={s("sbk.ship_type")} required htmlFor="sbk-ship-type">
+        <SbkShipType lang={lang} id="sbk-ship-type" form={form} setForm={setForm} />
+      </SbkField>
       {!isLocalSale && (
         <>
+          <SbkSection icon={ArrowUpRight}>{t(lang, "pbk.leg_loading")}</SbkSection>
+          {dateField("sbk.loading_date", "sbk-loading-date", "loadingDate")}
           <BookingRouteFields side="loading" testId="sales-booking-loading-route" className="grid grid-cols-2 gap-2"
             shippingMode={legMode(form, "loading")} onModeChange={(v) => set({ loadingMode: v })} countryLabel={`${s("sbk.loading_country")} *`} autoPickLocation
             value={{ countryId: form.loadingCountryId || "", countryName: form.loadingCountry || "", locationId: form.loadingLocationId || "",
@@ -120,17 +119,16 @@ export function SalesBookingStep3({
                 ...(m === "By Road" ? { loadingBorder: leg.locationName } : {}),
               };
             })} />
-          <div data-testid="sbk-transit" className="space-y-2 rounded-lg border border-violet-200 bg-violet-50/50 p-2 dark:border-violet-900 dark:bg-violet-950/20">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-black uppercase tracking-wide text-violet-800 dark:text-violet-200">{s("sbk.transit_stage")}</span>
-              <button type="button" data-testid="sbk-transit-add" onClick={addStop}
-                className="inline-flex items-center gap-1 rounded-md border border-violet-300 bg-white px-2 py-1 text-[11px] font-bold text-violet-800 hover:bg-violet-100 dark:border-violet-800 dark:bg-slate-900 dark:text-violet-200">
-                <Plus className="h-3 w-3" aria-hidden="true" />{s("sbk.transit_add")}
-              </button>
-            </div>
-            {stops.length === 0 && <p className="text-[11px] text-violet-700/80 dark:text-violet-300/80">{s("sbk.transit_none")}</p>}
+          <SbkSection icon={ArrowLeftRight} actions={(
+            <button type="button" data-testid="sbk-transit-add" onClick={addStop}
+              className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-bold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+              <Plus className="h-3 w-3" aria-hidden="true" />{s("sbk.transit_add")}
+            </button>
+          )}>{s("sbk.transit_stage")}</SbkSection>
+          <div data-testid="sbk-transit" className="space-y-3">
+            {stops.length === 0 && <p className="text-[11px] text-slate-600 dark:text-slate-300">{s("sbk.transit_none")}</p>}
             {stops.map((stop, i) => (
-              <div key={i} data-testid={`sbk-transit-${i}`} className="space-y-1.5 rounded-md border border-violet-200 bg-white p-2 dark:border-violet-900 dark:bg-slate-950">
+              <div key={i} data-testid={`sbk-transit-${i}`} className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">{s("sbk.transit_stop")} {i + 1}</span>
                   <button type="button" data-testid={`sbk-transit-remove-${i}`} onClick={() => removeStop(i)} aria-label={s("sbk.transit_remove")}
@@ -144,7 +142,7 @@ export function SalesBookingStep3({
                     <input id={`sbk-transit-date-${i}`} type="date" value={stop.date || ""} onChange={(e) => setStop(i, { date: e.target.value })} className={sbkInput} />
                   </SbkField>
                 </div>
-                <BookingRouteFields side="loading" testId={`sbk-transit-route-${i}`} className="grid grid-cols-2 gap-2"
+                <BookingRouteFields side="loading" testId={`sbk-transit-route-${i}`} className="grid grid-cols-1 gap-2"
                   shippingMode={stop.mode || "By Sea"} countryLabel={`${s("sbk.transit_country")} *`} locationLabel={s("pbk.transit_entry_port")} autoPickLocation
                   value={{ countryId: stop.countryId || "", countryName: stop.countryName || "", locationId: stop.locationId || "", locationName: stop.locationName || "" }}
                   onChange={(leg) => {
@@ -155,15 +153,15 @@ export function SalesBookingStep3({
                       ...(countryChanged ? { exitLocationId: "", exitLocationName: "" } : {}),
                     });
                   }} />
-                {stop.countryId && (
-                  <BookingRouteFields side="receiving" testId={`sbk-transit-exit-route-${i}`} className="grid grid-cols-1 gap-2"
+                <BookingRouteFields side="receiving" testId={`sbk-transit-exit-route-${i}`} className="grid grid-cols-1 gap-2"
                     shippingMode={stop.mode || "By Sea"} hideCountry locationLabel={s("pbk.transit_exit_port")}
                     value={{ countryId: stop.countryId || "", countryName: stop.countryName || "", locationId: stop.exitLocationId || "", locationName: stop.exitLocationName || "" }}
                     onChange={(leg) => setStop(i, { exitLocationId: leg.locationId, exitLocationName: leg.locationName })} />
-                )}
               </div>
             ))}
           </div>
+          <SbkSection icon={ArrowDownLeft}>{t(lang, "pbk.leg_receiving")}</SbkSection>
+          {dateField("sbk.receiving_date", "sbk-receiving-date", "receivedDate")}
           <BookingRouteFields side="receiving" testId="sales-booking-receiving-route" className="grid grid-cols-2 gap-2"
             shippingMode={legMode(form, "receiving")} onModeChange={(v) => set({ receivingMode: v })} countryLabel={`${s("sbk.receiving_country")} *`} autoPickLocation
             value={{ countryId: form.receivedCountryId || "", countryName: form.receivedCountry || form.destinationCountry || "",
@@ -183,22 +181,27 @@ export function SalesBookingStep3({
         </>
       )}
 
+      {isLocalSale && (
+        <div className="grid grid-cols-2 gap-2">
+          {dateField("sbk.loading_date", "sbk-loading-date", "loadingDate")}
+          {dateField("sbk.receiving_date", "sbk-receiving-date", "receivedDate")}
+        </div>
+      )}
+
+      <SbkSection icon={Container}>{s("sbk.container")}</SbkSection>
       <div className="grid grid-cols-2 gap-2">
         <SbkField label={s("sbk.container_type")} htmlFor="sbk-container-type">
-          <SbkSelect lang={lang} list="ctype" id="sbk-container-type" value={form.containerType} onChange={(v) => set({ containerType: v })} />
+          <SbkOptionSelect lang={lang} list="ctype" id="sbk-container-type" value={form.containerType} onChange={(v) => set({ containerType: v })} />
         </SbkField>
         <SbkField label={s("sbk.container_size")} htmlFor="sbk-container-size">
-          <SbkSelect lang={lang} list="csize" id="sbk-container-size" value={form.containerSize} onChange={(v) => set({ containerSize: v })} />
+          <SbkOptionSelect lang={lang} list="csize" id="sbk-container-size" value={form.containerSize} onChange={(v) => set({ containerSize: v })} />
         </SbkField>
       </div>
       <SbkSection icon={CreditCard} tone="indigo">{s("sbk.payment_info")}</SbkSection>
       <div className="grid grid-cols-2 gap-2">
-        <SbkField label={s("sbk.payment_condition")} required htmlFor="sbk-payment-condition">
-          <SbkSelect lang={lang} list="cond" id="sbk-payment-condition" testId="sbk-payment-condition" value={form.paymentCondition}
+        <SbkField label={s("sbk.payment_condition")} required htmlFor="sbk-payment-condition" className="col-span-2">
+          <SbkOptionSelect lang={lang} list="cond" id="sbk-payment-condition" testId="sbk-payment-condition" value={form.paymentCondition}
             onChange={(v) => set(isCreditCondition(v) ? { paymentCondition: v, advancePercent: "", advanceAmount: "", advancePaymentDate: "" } : { paymentCondition: v })} />
-        </SbkField>
-        <SbkField label={s("sbk.quantity_type")} required htmlFor="sbk-qty-type">
-          <SbkSelect lang={lang} list="qtytype" id="sbk-qty-type" testId="sbk-qty-type" value={form.paymentQtyType} onChange={(v) => set({ paymentQtyType: v })} />
         </SbkField>
         {!credit && (
           <>
@@ -231,12 +234,12 @@ export function SalesBookingStep3({
           <p>{missing.map((key) => s(key)).join(" · ")}</p>
         </div>
       )}
-      <SbkStepNav lang={lang} slot={topSlot} onBack={onBack} onNext={next} busy={busy} />
+      <SbkStepNav lang={lang} onBack={onBack} onNext={next} busy={busy} />
     </>
   );
 
   return (
-    <SbkFrame testId="sbk-step-3" left={left} header={stepHeader}>
+    <SbkFrame testId="sbk-step-3" step={3} lang={lang} goodsEntries={goodsEntries} left={left} header={stepHeader}>
       <SbkRightSide form={form} goodsEntries={goodsEntries} lang={lang} />
     </SbkFrame>
   );

@@ -7,11 +7,18 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { getLanguageDirection } from "@/lib/i18n/languages";
 import type { OptionKind, OptionMaster } from "@/lib/master-data/option-masters-client";
 
-const TABS: { kind: OptionKind; key: "om.tab_quantity" | "om.tab_divide" | "om.tab_price" | "om.tab_quality"; fallback: string }[] = [
+const TABS: { kind: OptionKind; key: "om.tab_quantity" | "om.tab_divide" | "om.tab_price" | "om.tab_quality"
+  | "om.tab_pay_type" | "om.tab_pay_method" | "om.tab_pay_condition" | "om.tab_container_type" | "om.tab_container_size" | "om.tab_sales_unit"; fallback: string }[] = [
   { kind: "quantity_name", key: "om.tab_quantity", fallback: "Quantity Names" },
   { kind: "divide_type", key: "om.tab_divide", fallback: "Divide Types" },
   { kind: "price_type", key: "om.tab_price", fallback: "Price Types" },
   { kind: "quality_detail", key: "om.tab_quality", fallback: "Quality / Extra Details" },
+  { kind: "sales_payment_type", key: "om.tab_pay_type", fallback: "Payment Types" },
+  { kind: "sales_payment_method", key: "om.tab_pay_method", fallback: "Payment Methods" },
+  { kind: "sales_payment_condition", key: "om.tab_pay_condition", fallback: "Payment Conditions" },
+  { kind: "container_type", key: "om.tab_container_type", fallback: "Container Types" },
+  { kind: "container_size", key: "om.tab_container_size", fallback: "Container Sizes" },
+  { kind: "sales_unit", key: "om.tab_sales_unit", fallback: "Units with Weight" },
 ];
 
 export function OptionMastersManagementView({ lang }: { lang: SupportedLanguage }) {

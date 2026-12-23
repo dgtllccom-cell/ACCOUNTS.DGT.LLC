@@ -40,7 +40,7 @@ it("keeps existing shipping references, links advance % and amount, and blocks N
   expect(screen.getByTestId("sbk-step3-missing").textContent).toMatch(/Ship Type/);
 
   const table = within(screen.getByTestId("sbk-goods-table")).getByRole("table");
-  expect(within(table).getByText("LOT-TEST")).toBeTruthy();
+  expect(within(screen.getByTestId("sbk-lot-report")).getByText("LOT-TEST")).toBeTruthy();
   expect(within(table).getAllByText("AED 4,591.25").length).toBeGreaterThan(0);
 });
 
@@ -48,7 +48,7 @@ it("lists exactly what a booking still owes and lets a complete one through", ()
   const complete = {
     shippingMode: "By Sea", loadingDate: "2026-12-01", receivedDate: "2026-12-20",
     loadingCountry: "United Arab Emirates", loadingPort: "Jebel Ali Port", receivedCountry: "Pakistan", receivedPort: "Karachi Port",
-    destinationBranchName: "Karachi", paymentCondition: "Advance", paymentQtyType: "Full",
+    destinationBranchName: "Karachi", paymentCondition: "Advance",
     salesCurrency: "USD", secondaryCurrency: "AED", exchangeRate: 3.673, operator: "*",
   };
   expect(salesBookingStep3Missing(complete)).toEqual([]);
@@ -75,7 +75,9 @@ it("puts Shipping Line first, drops Destination Branch / currency fields, and as
   expect(container.querySelector("#sbk-s3-rate")).toBeNull();
   expect(screen.getByTestId("sbk-advance-pct")).toBeTruthy();
 
-  fireEvent.change(container.querySelector("#sbk-payment-condition")!, { target: { value: "Credit Terms" } });
+  expect(screen.queryByText("Quantity Type")).toBeNull();
+  fireEvent.click(screen.getByTestId("sbk-payment-condition"));
+  fireEvent.click(screen.getByRole("option", { name: "Credit Terms" }));
   expect(latest.paymentCondition).toBe("Credit Terms");
   expect(latest.advancePercent).toBe("");
   expect(screen.queryByTestId("sbk-advance-pct")).toBeNull();
@@ -94,10 +96,14 @@ it("adds a transit leg (e.g. By Road to the port, then By Sea) between loading a
   fireEvent.click(screen.getByTestId("sbk-transit-add"));
   expect(latest.transitStops).toHaveLength(1);
   expect(latest.transitStops[0].mode).toBe("By Sea");
+  // one country, then entry and exit port side by side from the start
+  expect(screen.getByTestId("sbk-transit-route-0-country")).toBeTruthy();
+  expect(screen.getByTestId("sbk-transit-exit-route-0")).toBeTruthy();
+  expect(screen.queryByTestId("sbk-transit-exit-route-0-country")).toBeNull();
   expect(latest.hasTransit).toBe(true);
   // a transit leg without its country is reported as missing
   const complete = { shippingMode: "By Road", loadingDate: "2026-12-01", receivedDate: "2026-12-20", loadingCountry: "Afghanistan", loadingBorder: "Torkham",
-    receivedCountry: "United Arab Emirates", receivedPort: "Jebel Ali Port", paymentCondition: "Credit Terms", paymentQtyType: "Full" };
+    receivedCountry: "United Arab Emirates", receivedPort: "Jebel Ali Port", paymentCondition: "Credit Terms" };
   expect(salesBookingStep3Missing({ ...complete, transitStops: [{ mode: "By Sea", countryName: "" }] })).toEqual(["sbk.transit_stage"]);
   expect(salesBookingStep3Missing({ ...complete, transitStops: [{ mode: "By Sea", countryName: "Pakistan" }] })).toEqual([]);
   fireEvent.click(screen.getByTestId("sbk-transit-remove-0"));

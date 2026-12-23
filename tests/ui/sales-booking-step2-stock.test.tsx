@@ -117,7 +117,7 @@ describe("Sales Booking step 2 — stock first, then item search", () => {
     expect(within(modal).getAllByText("× 3.5")).toHaveLength(2);
   });
 
-  it("shows the lot and both currency amounts with a Total row (5-step design)", async () => {
+  it("shows both currency amounts without a Total row, and the lot in the Lot Report", async () => {
     render(<Harness />);
     const search = screen.getByTestId("sales-item-search");
     fireEvent.focus(search);
@@ -130,11 +130,11 @@ describe("Sales Booking step 2 — stock first, then item search", () => {
 
     const table = within(screen.getByTestId("sbk-goods-table")).getByRole("table");
     const row = within(table).getByText("Walnut Kernels").closest("tr")!;
-    expect(within(row).getByText("LOT-WAL-001")).toBeTruthy();
+    expect(within(table).queryByText("LOT-WAL-001")).toBeNull();
+    expect(within(screen.getByTestId("sbk-lot-report")).getByText("LOT-WAL-001")).toBeTruthy();
     expect(within(row).getByText("USD 1,250.00")).toBeTruthy();
     expect(within(row).getByText("AED 4,591.25")).toBeTruthy();
-    const total = screen.getByTestId("sbk-goods-total");
-    expect(total.textContent).toContain("AED 4,591.25");
+    expect(table.querySelector("tfoot")).toBeNull();
   });
 
   it("the same lot cannot be added twice", async () => {
@@ -143,17 +143,14 @@ describe("Sales Booking step 2 — stock first, then item search", () => {
     fireEvent.focus(search);
     fireEvent.change(search, { target: { value: "wal" } });
     fireEvent.click(await within(await screen.findByTestId("sales-item-suggestions")).findByText("Walnut Kernels"));
-    const qty = document.querySelectorAll('input[type="number"]');
-    // quantity field: set 100 on whichever number input carries qtyNo
-    const qtyInput = Array.from(qty).find((el) => (el as HTMLInputElement).closest("div")?.textContent?.match(/quantity/i)) as HTMLInputElement;
-    fireEvent.change(qtyInput, { target: { value: "100" } });
+    fireEvent.change(screen.getByTestId("sbk-qty"), { target: { value: "100" } });
     fireEvent.click(screen.getByText("Add Goods Item to Table"));
     expect(screen.getAllByText("Walnut Kernels").length).toBeGreaterThan(0);
     // pick the same lot again and try to add it
     fireEvent.focus(search);
     fireEvent.change(search, { target: { value: "wal" } });
     fireEvent.click(await within(await screen.findByTestId("sales-item-suggestions")).findByText("Walnut Kernels"));
-    fireEvent.change(qtyInput, { target: { value: "50" } });
+    fireEvent.change(screen.getByTestId("sbk-qty"), { target: { value: "50" } });
     fireEvent.click(screen.getByText("Add Goods Item to Table"));
     expect(document.body.textContent).toContain("already in the table");
   });

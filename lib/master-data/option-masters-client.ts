@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-export type OptionKind = "quantity_name" | "divide_type" | "price_type" | "quality_detail";
+export type OptionKind = "quantity_name" | "divide_type" | "price_type" | "quality_detail"
+  // Sales Booking lists (lib/sales/booking-options.ts); the form shows its built-in choices while a list is empty
+  | "sales_payment_type" | "sales_payment_method" | "sales_payment_condition" | "container_type" | "container_size" | "sales_unit";
 export type OptionMaster = { id?: string; kind: OptionKind; code: string; name: string; kgPerUnit: number | null; isSystem?: boolean; isActive?: boolean };
 
 /** Used only while the master is loading or unreachable, so a form is never left without choices. */
@@ -17,6 +19,7 @@ export const FALLBACK_OPTIONS: Record<OptionKind, OptionMaster[]> = {
   ],
   price_type: ["P/KGs", "P/MT", "P/Qty", "P/LBs"].map((c) => ({ kind: "price_type", code: c, name: c, kgPerUnit: null })),
   quality_detail: [],
+  sales_payment_type: [], sales_payment_method: [], sales_payment_condition: [], container_type: [], container_size: [], sales_unit: [],
 };
 
 const cache = new Map<OptionKind, Promise<OptionMaster[]>>();
