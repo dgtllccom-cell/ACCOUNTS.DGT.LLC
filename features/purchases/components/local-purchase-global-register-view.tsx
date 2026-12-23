@@ -1030,7 +1030,7 @@ export function LocalPurchaseGlobalRegisterView({
                 <th className="py-2.5 px-2.5 text-start">{tr("Origin")}</th>
                 <th className="py-2.5 px-2.5 text-start">{tr("Loading")}</th>
                 <th className="py-2.5 px-2.5 text-start">{tr("Receiving")}</th>
-                <th className="py-2.5 px-2 text-end">{tr("Purchase Amount")}</th>
+                <th className="py-2.5 px-2 text-center">{tr("Payment Condition")}</th>
                 <th className="py-2.5 px-2 text-end">{tr("Final Amount")}</th>
                 <th className="py-2.5 px-2 text-end">{tr("Paid Amount")}</th>
                 <th className="py-2.5 px-2 text-end">{tr("Balance")}</th>
@@ -1109,6 +1109,16 @@ export function LocalPurchaseGlobalRegisterView({
                     ? Number(r.posted_paid_amount || r.paid_amount || r.advance_amount || 0)
                     : Number(r.posted_paid_amount || r.paid_amount || 0);
                   const balanceAmt = Math.max(0, purchAmt - paidAmt);
+                  const isFullyPaid = finalAmt > 0 && balanceAmt <= 0.05;
+                  // Payment condition as booked (payment_mode reads e.g. "Final Payment (Cash on …)" or "Credit (Due: …)")
+                  const rawCondition = String(r.payment_mode || r.payment_condition || r.paymentCondition || "").trim();
+                  const paymentConditionLabel = /advance/i.test(rawCondition)
+                    ? "Advance"
+                    : /credit/i.test(rawCondition)
+                      ? "Credit"
+                      : /final/i.test(rawCondition)
+                        ? "Final Payment"
+                        : rawCondition.replace(/\s*\(.*$/, "");
                   const rowKey = r.id || `row-${idx}`;
 
                   return (
@@ -1287,9 +1297,9 @@ export function LocalPurchaseGlobalRegisterView({
                         <div className="text-[10px] text-slate-500 font-medium mt-0.5">{receivingDate}</div>
                       </td>
 
-                      {/* Col 11: Purchase Amount */}
-                      <td className="py-2.5 px-2 text-end font-mono font-bold text-slate-800 dark:text-slate-200">
-                        {purchCur} {fmt(purchAmt)}
+                      {/* Col 11: Payment Condition (Credit / Final Payment / Advance) */}
+                      <td className="py-2.5 px-2 text-center text-xs font-bold text-slate-800 dark:text-slate-200" data-testid="lp-payment-condition">
+                        {paymentConditionLabel ? tr(paymentConditionLabel) : "—"}
                       </td>
 
                       {/* Col 12: Final Amount */}
@@ -1299,7 +1309,11 @@ export function LocalPurchaseGlobalRegisterView({
 
                       {/* Col 13: Paid Amount */}
                       <td className="py-2.5 px-2 text-end font-mono font-bold text-slate-800 dark:text-slate-200">
-                        {purchCur} {fmt(paidAmt)}
+                        {isFullyPaid ? (
+                          <span className="text-emerald-600" data-testid="lp-paid-ok">{tr("Paid")}</span>
+                        ) : (
+                          <>{purchCur} {fmt(paidAmt)}</>
+                        )}
                       </td>
 
                       {/* Col 14: Balance (Green if 0, bold red if > 0) */}
