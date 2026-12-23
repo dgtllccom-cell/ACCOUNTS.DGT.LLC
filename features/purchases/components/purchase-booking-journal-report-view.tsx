@@ -2943,7 +2943,7 @@ export function PurchaseBookingJournalReportView({
                 "Purchase Account (DR)",
                 "Sales Account (CR)",
                 "Booking Date",
-                "Total Amount (AED)",
+                "Total Amount",
                 "Status",
                 "User",
                 "Actions"
@@ -2962,7 +2962,11 @@ export function PurchaseBookingJournalReportView({
                   const purchaseAcc = report.purchaseAccountNumber || report.form_data?.form?.purchaseAccountNo || (report as any).purchaseAccountCode || "-";
                   const salesAcc = report.salesAccountNumber || report.form_data?.form?.salesAccountNo || (report as any).salesAccountCode || "-";
                   const bookingDateStr = formatShortDate(report.bookingDate || report.purchaseDate, activeLang);
-                  const totalAmountNum = Number(report.totalPurchaseAmount || report.purchaseAmount || 0);
+                  // Final (branch) currency amount; old rows without one keep the purchase amount in the purchase currency.
+                  const regFinalCur = String(report.finalCurrency || report.form_data?.form?.secondaryCurrency?.split(" ")[0] || "").toUpperCase();
+                  const regHasFinal = Number(report.finalAmount) > 0 && Boolean(regFinalCur);
+                  const totalAmountNum = regHasFinal ? Number(report.finalAmount) : Number(report.totalPurchaseAmount || report.purchaseAmount || 0);
+                  const totalAmountCur = regHasFinal ? regFinalCur : String(report.currency || "").toUpperCase();
 
                   const isPosted = 
                     String(report.status || "").toLowerCase() === "posted"
@@ -3014,7 +3018,7 @@ export function PurchaseBookingJournalReportView({
                       <Td className={cn("font-mono text-[11px] whitespace-nowrap", rowTextColor)}>{purchaseAcc}</Td>
                       <Td className={cn("font-mono text-[11px] whitespace-nowrap", rowTextColor)}>{salesAcc}</Td>
                       <Td center className={cn("font-semibold whitespace-nowrap text-[11px]", rowTextColor)}>{bookingDateStr}</Td>
-                      <Td right className={cn("font-mono font-bold text-[11px]", !isPosted ? "text-red-600 font-black" : "text-slate-900 dark:text-slate-100")}>{formatMoney(totalAmountNum)}</Td>
+                      <Td right className={cn("font-mono font-bold text-[11px]", !isPosted ? "text-red-600 font-black" : "text-slate-900 dark:text-slate-100")}>{totalAmountCur ? `${totalAmountCur} ` : ""}{formatMoney(totalAmountNum)}</Td>
                       <Td center>
                         <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] uppercase tracking-wider ${statusBadgeClass}`}>
                           {statusLabel}
