@@ -41,8 +41,8 @@ export function billPaymentRow(r: any, finalCurrency: string) {
   };
 }
 
-export function BillPaymentTable({ rows, lang, markedBill = "", finalCurrencyOf, postedByKey, onPay, onView, onFullBill, onInvoice, onEdit }: {
-  rows: any[]; lang: string; markedBill?: string; finalCurrencyOf?: (row: any) => string; postedByKey?: ReadonlyMap<string,PostedBill>;
+export function BillPaymentTable({ rows, lang, markedBill = "", finalCurrencyOf, postedByKey, showUsd = false, onPay, onView, onFullBill, onInvoice, onEdit }: {
+  rows: any[]; lang: string; markedBill?: string; finalCurrencyOf?: (row: any) => string; postedByKey?: ReadonlyMap<string,PostedBill>; /** the register says this user may see USD */ showUsd?: boolean;
   onPay: (row: any) => void; onView: (row: any) => void; onFullBill?: (row: any) => void; onInvoice?: (row: any) => void; onEdit?: (row: any) => void;
 }) {
   const s = useErpScreen("btr", lang);
@@ -52,14 +52,15 @@ export function BillPaymentTable({ rows, lang, markedBill = "", finalCurrencyOf,
   const sub = "block text-[11.5px] font-medium text-slate-600 dark:text-slate-300";
   const two = (x: ReturnType<typeof billPaymentRow>, v: number, fc: string, cls = "") => <><b className={cls}>{money(v)} <CurrencyName code={x.currency} /></b>{x.final(v) != null && <span className={sub}>{money(x.final(v)!)} <CurrencyName code={fc} /></span>}</>;
   return (
-    <table className="w-full min-w-[1420px] border-collapse" data-testid="bill-payment-table">
-      <thead><tr>{[s.t("bill", "Bill"), s.t("sales_account", "Sales account"), s.t("goods", "Goods"), s.t("quantity", "Quantity"), s.t("gross_net", "Gross / Net (KG)"), s.t("st_loading", "Loading"), `${s.t("purchase_amount", "Purchase amount")} / ${s.t("final_amount", "Final amount")}`, s.t("paid", "Paid"), s.t("balance_left", "Balance left"), s.t("where", "Where is this bill now?"), s.t("action", "Action")].map((h, i) => <th key={h} scope="col" className={`${th} ${[3, 4, 6, 7, 8].includes(i) ? "!text-end" : ""}`}>{h}</th>)}</tr></thead>
+    <table className={`w-full border-collapse ${showUsd ? "min-w-[1600px]" : "min-w-[1420px]"}`} data-testid="bill-payment-table">
+      <thead><tr>{[s.t("bill", "Bill"), s.t("sales_account", "Sales account"), s.t("goods", "Goods"), s.t("quantity", "Quantity"), s.t("gross_net", "Gross / Net (KG)"), s.t("st_loading", "Loading"), `${s.t("purchase_amount", "Purchase amount")} / ${s.t("final_amount", "Final amount")}`, s.t("paid", "Paid"), s.t("balance_left", "Balance left"), ...(showUsd ? [s.t("usd_col", "US dollars (USD)")] : []), s.t("where", "Where is this bill now?"), s.t("action", "Action")].map((h, i) => <th key={h} scope="col" className={`${th} ${(showUsd ? [3, 4, 6, 7, 8, 9] : [3, 4, 6, 7, 8]).includes(i) ? "!text-end" : ""}`}>{h}</th>)}</tr></thead>
       <tbody>{rows.map((r, i) => {
         const fc = String(finalCurrencyOf?.(r) || "").toUpperCase();
         const x = billPaymentRow(r, fc), f = x.form;
         const marked = isMarkedBill(r, markedBill);
         const due = resolveAgreedDueDate(r);
-        const verified = postedByKey ? postedBillFigures(postedByKey.get(postedBillKey(r.id, x.local ? "local" : "booking"))) : null;
+        const postedBill = postedByKey?.get(postedBillKey(r.id, x.local ? "local" : "booking"));
+        const verified = postedByKey ? postedBillFigures(postedBill) : null;
         const open = verified ? verified.due !== null && verified.due > 0.05 : x.money.remaining > 0.05;
         const show = (original: number | null, final: number | null, cls = "") => {
           const same = !verified?.originalCurrency || verified.originalCurrency === verified.currency;
@@ -78,6 +79,7 @@ export function BillPaymentTable({ rows, lang, markedBill = "", finalCurrencyOf,
             <td className={end}>{verified ? show(verified.originalTotal,verified.total) : two(x, x.money.total, fc)}{x.final(1) != null && <span className={sub}><bdi dir="ltr">{x.op === "/" ? "÷" : "×"} {x.rate}</bdi></span>}</td>
             <td className={end}>{verified ? show(verified.paidOriginal,verified.paid,(verified.paid ?? 0) > 0 ? "text-green-800 dark:text-green-300" : "") : two(x, x.money.paid, fc, x.money.paid > 0 ? "text-green-800 dark:text-green-300" : "")}</td>
             <td className={end}>{verified ? show(verified.dueOriginal,verified.due,open ? "text-red-700 dark:text-red-300" : "") : two(x, x.money.remaining, fc, open ? "text-red-700 dark:text-red-300" : "text-green-800 dark:text-green-300")}{verified?.status === "review" && <span className={sub}>{translateHeader(s.lang,"Requires review")}</span>}{open && due && <span className={sub}>{s.t("pay_by", "Pay by")} <bdi dir="ltr">{day(due)}</bdi></span>}</td>
+            {showUsd && <td className={end} data-testid="bill-usd-cell">{postedBill?.totalUsd != null ? <><b>{s.t("usd_total", "Total")} {money(postedBill.totalUsd)}</b><span className={`${sub} text-green-800 dark:text-green-300`}>{s.t("paid", "Paid")} {money(postedBill.paidUsd ?? 0)}</span><span className={`${sub} ${(postedBill.dueUsd ?? 0) > 0.05 ? "text-red-700 dark:text-red-300" : "text-green-800 dark:text-green-300"}`}>{s.t("usd_balance", "Balance")} {money(postedBill.dueUsd ?? 0)}</span></> : "—"}</td>}
             <td className={`${td} max-w-[210px]`}>{place ? <span data-testid="bill-place" data-place={place} className={`inline-block rounded-md px-2 py-1 text-[12px] font-bold leading-4 ${PLACE_TONE[place]}`}>{placeSentence(s.lang, place, { loadings: 0, loaded: 0, ordered: 0, unit: "" })}</span> : "—"}{x.loaded > 0 && <span className={sub}><bdi dir="ltr">{figure(x.loaded)} / {figure(x.ordered)}</bdi> <bdi>{localizeUom(s.lang, x.unit)}</bdi></span>}</td>
             <td className={td}><span className="flex items-center gap-2">{open && <button type="button" data-testid="pay-now" onClick={() => onPay(r)} className={`inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[12.5px] font-bold text-white ${marked ? "bg-red-700 hover:bg-red-800" : "bg-blue-700 hover:bg-blue-800"}`}><CreditCard className="h-4 w-4" aria-hidden />{s.t("pay_now", "Pay now")}</button>}<JournalRowMenu lang={lang} onJournal={() => onPay(r)} onView={() => onView(r)} onFullBill={onFullBill && !x.local ? () => onFullBill(r) : undefined} onInvoice={onInvoice ? () => onInvoice(r) : undefined} onEdit={onEdit ? () => onEdit(r) : undefined} /></span></td>
           </tr>);
