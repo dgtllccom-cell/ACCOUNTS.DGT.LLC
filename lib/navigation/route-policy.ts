@@ -342,7 +342,7 @@ export const SHIPPING_ONLY_ROUTE_PREFIXES: readonly string[] = [
 export const BUSINESS_ONLY_ROUTE_PREFIXES: readonly string[] = [
   "/dashboard/purchase", "/dashboard/sales", "/dashboard/temp-bills", "/dashboard/consignment", "/dashboard/journal",
   "/dashboard/business-edit-invoice", "/dashboard/bill-cost-profit", "/dashboard/inventory",
-  "/dashboard/tax-einvoicing", "/dashboard/tax",
+  "/dashboard/tax-einvoicing", "/dashboard/tax", "/dashboard/settings/tax",
   "/dashboard/general-office/payroll", "/dashboard/general-office/wps-sif", "/dashboard/general-office/gratuity",
   // Daily exchange rates are shared by Business and Shipping Roznamcha.
   "/dashboard/investment-accounts", "/dashboard/reports/payments", "/dashboard/reports/financial-statements", "/dashboard/reports/journal"
