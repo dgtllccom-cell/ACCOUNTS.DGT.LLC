@@ -38,15 +38,21 @@ export function WhatsAppInbox({ session, fill }: Props) {
       .catch((err) => console.error("Error loading accounts:", err));
   }, []);
 
-  async function handleNewChat(given?: string) {
-    const phone = given ?? prompt("Enter customer phone number (with country code, e.g. +971501234567):");
+  const [chatError, setChatError] = useState<string | null>(null);
+
+  // New Chat opens the account list (name + account number); a chat started from an account carries its name.
+  async function handleNewChat(phone: string, name?: string) {
     if (!phone) return;
+    setChatError(null);
     try {
-      const res = await startNewConversation(phone);
+      const res = await startNewConversation(phone, name);
       setActiveConversationId(res.conversationId);
       refreshConversations();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to start new conversation");
+      const code = (err as { code?: string })?.code;
+      setChatError(code === "NO_WHATSAPP_NUMBER"
+        ? tt("wai.no_number", "No WhatsApp Business number is connected yet, so messages cannot be sent. Open WhatsApp Setup → Connect Account.")
+        : err instanceof Error ? err.message : tt("wai.start_failed", "Could not start the chat."));
     }
   }
 
@@ -129,7 +135,7 @@ export function WhatsAppInbox({ session, fill }: Props) {
           </div>
           <div className="flex items-center gap-1">
             <button
-              onClick={() => handleNewChat()}
+              onClick={() => setAccountsOpen(true)}
               title={tt("wai.new_chat", "New Chat")}
               className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#25D366]/10 text-[#25D366] hover:bg-[#25D366]/20 transition-colors"
             >
@@ -166,6 +172,12 @@ export function WhatsAppInbox({ session, fill }: Props) {
           </div>
         </div>
 
+        {chatError ? (
+          <div role="alert" className="border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
+            {chatError}{" "}
+            <Link href="/dashboard/messages/whatsapp/setup" className="font-semibold underline">{tt("wai.open_setup", "Open setup")}</Link>
+          </div>
+        ) : null}
         <ConversationList
           conversations={conversations}
           activeId={activeConversationId}
@@ -217,7 +229,7 @@ export function WhatsAppInbox({ session, fill }: Props) {
         </div>
       )}
 
-      <AccountCardsDialog open={accountsOpen} onClose={() => setAccountsOpen(false)} onChat={(phone) => handleNewChat(phone)} />
+      <AccountCardsDialog open={accountsOpen} onClose={() => setAccountsOpen(false)} onChat={(phone, name) => handleNewChat(phone, name)} />
       <BroadcastDialog open={broadcastOpen} onClose={() => setBroadcastOpen(false)} onSent={() => refreshConversations()} />
     </div>
   );

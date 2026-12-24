@@ -2,6 +2,11 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "wai.no_number"
+  | "wai.start_failed"
+  | "wai.open_setup"
+  | "wa.acc_msg_number"
+  | "wa.acc_search2"
   | "brl.title_short"
   | "brl.search_texts"
   | "brl.how"
@@ -17790,6 +17795,11 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "wai.no_number": "No WhatsApp Business number is connected yet, so messages cannot be sent. Open WhatsApp Setup → Connect Account.",
+  "wai.start_failed": "Could not start the chat.",
+  "wai.open_setup": "Open setup",
+  "wa.acc_msg_number": "Message this number",
+  "wa.acc_search2": "Search by name, account number or phone",
   "brl.title_short": "Bill Reports",
   "brl.search_texts": "Search report texts…",
   "brl.how": "How it works: write or save a report on any bill → it is kept here → on another bill press ✎ and pick it.",
@@ -49955,6 +49965,11 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "wai.no_number": "ابھی کوئی واٹس ایپ بزنس نمبر منسلک نہیں، اس لیے پیغام نہیں جا سکتا۔ واٹس ایپ سیٹ اپ ← اکاؤنٹ منسلک کریں کھولیں۔",
+  "wai.start_failed": "چیٹ شروع نہیں ہو سکی۔",
+  "wai.open_setup": "سیٹ اپ کھولیں",
+  "wa.acc_msg_number": "اس نمبر پر پیغام بھیجیں",
+  "wa.acc_search2": "نام، اکاؤنٹ نمبر یا فون سے تلاش کریں",
   "brl.title_short": "بل رپورٹس",
   "brl.search_texts": "رپورٹ کی تحریریں تلاش کریں…",
   "brl.how": "طریقہ: کسی بھی بل پر رپورٹ لکھیں یا محفوظ کریں ← یہ یہاں محفوظ ہو جاتی ہے ← دوسرے بل پر ✎ دبا کر اسے چن لیں۔",
@@ -82087,6 +82102,11 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "wai.no_number": "لم يتم ربط أي رقم واتساب للأعمال بعد، لذلك لا يمكن إرسال الرسائل. افتح إعداد واتساب ← ربط حساب.",
+  "wai.start_failed": "تعذر بدء المحادثة.",
+  "wai.open_setup": "افتح الإعداد",
+  "wa.acc_msg_number": "راسل هذا الرقم",
+  "wa.acc_search2": "ابحث بالاسم أو رقم الحساب أو الهاتف",
   "brl.title_short": "تقارير الفواتير",
   "brl.search_texts": "ابحث في نصوص التقارير…",
   "brl.how": "طريقة العمل: اكتب أو احفظ تقريرًا على أي فاتورة ← يُحفظ هنا ← في فاتورة أخرى اضغط ✎ واختره.",
@@ -114220,6 +114240,11 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "wai.no_number": "هنوز هیچ شماره واتساپ بیزینس وصل نشده، بنابراین پیام ارسال نمی‌شود. تنظیمات واتساپ ← اتصال حساب را باز کنید.",
+  "wai.start_failed": "گفتگو شروع نشد.",
+  "wai.open_setup": "باز کردن تنظیمات",
+  "wa.acc_msg_number": "به این شماره پیام دهید",
+  "wa.acc_search2": "جستجو با نام، شماره حساب یا تلفن",
   "brl.title_short": "گزارش‌های صورتحساب",
   "brl.search_texts": "جستجوی متن گزارش‌ها…",
   "brl.how": "روش کار: روی هر صورتحساب گزارشی بنویسید یا ذخیره کنید ← اینجا نگه داشته می‌شود ← در صورتحساب دیگر ✎ را بزنید و آن را انتخاب کنید.",
@@ -146352,6 +146377,11 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "wai.no_number": "تر اوسه هېڅ واټس اپ بزنس نمبر نه دی تړل شوی، نو پیغام نشي لېږل کېدای. د واټس اپ تنظیمات ← حساب وصل کړئ پرانیزئ.",
+  "wai.start_failed": "چټ پیل نه شو.",
+  "wai.open_setup": "تنظیمات پرانیزئ",
+  "wa.acc_msg_number": "دې نمبر ته پیغام ولېږئ",
+  "wa.acc_search2": "د نوم، حساب نمبر یا تلیفون له مخې ولټوئ",
   "brl.title_short": "د بیل راپورونه",
   "brl.search_texts": "د راپور متنونه ولټوئ…",
   "brl.how": "کار څنګه کوي: په هر بیل راپور ولیکئ یا خوندي یې کړئ ← دلته ساتل کیږي ← په بل بیل ✎ کېکاږئ او غوره یې کړئ.",
