@@ -78,7 +78,7 @@ export function StandardizedDailyPaymentForm({
   orderType,
   order,
   condition,
-  ledgers = [],
+  ledgers: ledgersProp = [],
   countryId,
   countryName = "United Arab Emirates",
   branchId,
@@ -88,6 +88,18 @@ export function StandardizedDailyPaymentForm({
   onCancel,
   className
 }: StandardizedDailyPaymentFormProps) {
+  // The ledger-report API returns ledgerId / ledgerCode / ledgerName / ledgerCurrency (camelCase, no `id`),
+  // while this form reads id / code / name / currency. Without this mapping the DR receiving-account list is
+  // always empty and no sales receipt can be entered.
+  const ledgers = useMemo(() => (Array.isArray(ledgersProp) ? ledgersProp : []).map((l: any) => ({
+    ...l,
+    id: l?.id ?? l?.ledgerId,
+    code: l?.code ?? l?.ledgerCode ?? l?.accountCode,
+    name: l?.name ?? l?.ledgerName ?? l?.accountName,
+    currency: l?.currency ?? l?.ledgerCurrency,
+    country_id: l?.country_id ?? l?.countryId,
+    city_branch_id: l?.city_branch_id ?? l?.cityBranchId,
+  })), [ledgersProp]);
   const currentLang = useActiveLanguage();
   const isRTL = (rtlLanguages as any).includes ? (rtlLanguages as any).includes(currentLang) : Boolean((rtlLanguages as any)?.has?.(currentLang));
   const th = (key: string) => translateHeader(currentLang, key);
