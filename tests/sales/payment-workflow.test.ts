@@ -156,7 +156,7 @@ describe("reviewed Sales receipt minor units", () => {
 });
 
 describe("Local Sales derived settlement", () => {
-  const bill = (over: Record<string, unknown> = {}) => ({
+  const bill = (over: Record<string, unknown> = {}): any => ({
     ledger_posting_status: "posted", payment_status: "pending", currency_code: "AED", exchange_rate: 1, order_total: 367500, paid_amount: 0, remaining_amount: 367500,
     form_data: { form: { saleSource: "local", paymentType: "credit" }, transferTrace: { debitLedgerId: "led-1" } }, ...over,
   });
