@@ -2,6 +2,47 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "otd.d_customer"
+  | "otd.d_truck"
+  | "otd.d_truck_freight"
+  | "otd.d_customs"
+  | "otd.d_other"
+  | "otd.d_agent"
+  | "otd.sent"
+  | "otd.send_failed"
+  | "otd.f_order"
+  | "otd.f_transfer"
+  | "otd.f_tracking"
+  | "otd.f_note"
+  | "otd.k_total"
+  | "otd.k_total_sub"
+  | "otd.k_road"
+  | "otd.k_sea"
+  | "otd.k_no_bill"
+  | "otd.k_bills"
+  | "otd.k_bills_sub"
+  | "otd.t_title"
+  | "otd.search"
+  | "otd.c_order"
+  | "otd.c_customer"
+  | "otd.c_goods"
+  | "otd.c_route"
+  | "otd.c_mode"
+  | "otd.c_truck"
+  | "otd.c_received"
+  | "otd.c_bills"
+  | "otd.c_bills_sub"
+  | "otd.loading"
+  | "otd.load_failed"
+  | "otd.empty"
+  | "otd.send_to_bill"
+  | "cotr.tracking_desk_one"
+  | "cotr.truck_freight_bill_one"
+  | "cotr.tracking_memo"
+  | "cotr.tracking_sent_toast"
+  | "cotr.tracking_desc"
+  | "cotr.tracking_sent"
+  | "cotr.tracking_send"
   | "wai.no_number"
   | "wai.start_failed"
   | "wai.open_setup"
@@ -17795,6 +17836,47 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "otd.d_customer": "Customer Bill",
+  "otd.d_truck": "Truck Expenses",
+  "otd.d_truck_freight": "Truck Freight / Rent",
+  "otd.d_customs": "Custom Bills",
+  "otd.d_other": "Other Expenses",
+  "otd.d_agent": "Agent Bill",
+  "otd.sent": "{no} sent to {desk}.",
+  "otd.send_failed": "Could not send. Nothing was changed — please try again.",
+  "otd.f_order": "New Customer Order",
+  "otd.f_transfer": "Customer Order Transfer",
+  "otd.f_tracking": "Container & Vessel Tracking",
+  "otd.f_note": "Shipping & Clearing only. Orders here are not linked to Purchase / Sales and never go to the P/S Journal transfer.",
+  "otd.k_total": "Total Shipments",
+  "otd.k_total_sub": "Received from Customer Order Transfer",
+  "otd.k_road": "By road",
+  "otd.k_sea": "By sea",
+  "otd.k_no_bill": "No bill yet",
+  "otd.k_bills": "Sent to bills",
+  "otd.k_bills_sub": "Bill desk · orders",
+  "otd.t_title": "Orders from Customer Order Transfer",
+  "otd.search": "Search order, customer, truck…",
+  "otd.c_order": "Order",
+  "otd.c_customer": "Customer",
+  "otd.c_goods": "Goods",
+  "otd.c_route": "Route",
+  "otd.c_mode": "Mode",
+  "otd.c_truck": "Truck",
+  "otd.c_received": "Received",
+  "otd.c_bills": "Bills",
+  "otd.c_bills_sub": "Sent to bill desks",
+  "otd.loading": "Loading…",
+  "otd.load_failed": "Could not load the orders.",
+  "otd.empty": "No orders received from Customer Order Transfer yet.",
+  "otd.send_to_bill": "Send to bill",
+  "cotr.tracking_desk_one": "Container & Vessel Tracking",
+  "cotr.truck_freight_bill_one": "Truck Freight / Rent Bill",
+  "cotr.tracking_memo": "Sent to Container & Vessel Tracking.",
+  "cotr.tracking_sent_toast": "Order {orderNo} sent to Container & Vessel Tracking.",
+  "cotr.tracking_desc": "Track the container / vessel, then make the bills from there",
+  "cotr.tracking_sent": "Sent — open",
+  "cotr.tracking_send": "Send to Tracking",
   "wai.no_number": "No WhatsApp Business number is connected yet, so messages cannot be sent. Open WhatsApp Setup → Connect Account.",
   "wai.start_failed": "Could not start the chat.",
   "wai.open_setup": "Open setup",
@@ -49965,6 +50047,47 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "otd.d_customer": "کسٹمر بل",
+  "otd.d_truck": "ٹرک اخراجات",
+  "otd.d_truck_freight": "ٹرک کرایہ / فریٹ",
+  "otd.d_customs": "کسٹم بل",
+  "otd.d_other": "دیگر اخراجات",
+  "otd.d_agent": "ایجنٹ بل",
+  "otd.sent": "{no} کو {desk} میں بھیج دیا گیا۔",
+  "otd.send_failed": "نہیں بھیجا جا سکا۔ کچھ نہیں بدلا — دوبارہ کوشش کریں۔",
+  "otd.f_order": "نیا کسٹمر آرڈر",
+  "otd.f_transfer": "کسٹمر آرڈر ٹرانسفر",
+  "otd.f_tracking": "کنٹینر اور جہاز ٹریکنگ",
+  "otd.f_note": "صرف شپنگ اور کلیئرنگ۔ یہاں کے آرڈر خرید / فروخت سے منسلک نہیں اور کبھی P/S جرنل ٹرانسفر میں نہیں جاتے۔",
+  "otd.k_total": "کل شپمنٹس",
+  "otd.k_total_sub": "کسٹمر آرڈر ٹرانسفر سے موصول",
+  "otd.k_road": "سڑک کے ذریعے",
+  "otd.k_sea": "سمندر کے ذریعے",
+  "otd.k_no_bill": "ابھی کوئی بل نہیں",
+  "otd.k_bills": "بلوں میں بھیجے گئے",
+  "otd.k_bills_sub": "بل ڈیسک · آرڈر",
+  "otd.t_title": "کسٹمر آرڈر ٹرانسفر سے آئے آرڈر",
+  "otd.search": "آرڈر، کسٹمر، ٹرک تلاش کریں…",
+  "otd.c_order": "آرڈر",
+  "otd.c_customer": "کسٹمر",
+  "otd.c_goods": "مال",
+  "otd.c_route": "راستہ",
+  "otd.c_mode": "ذریعہ",
+  "otd.c_truck": "ٹرک",
+  "otd.c_received": "موصول",
+  "otd.c_bills": "بل",
+  "otd.c_bills_sub": "بل ڈیسکوں میں بھیجے گئے",
+  "otd.loading": "لوڈ ہو رہا ہے…",
+  "otd.load_failed": "آرڈر لوڈ نہیں ہو سکے۔",
+  "otd.empty": "ابھی کسٹمر آرڈر ٹرانسفر سے کوئی آرڈر نہیں آیا۔",
+  "otd.send_to_bill": "بل میں بھیجیں",
+  "cotr.tracking_desk_one": "کنٹینر اور جہاز ٹریکنگ",
+  "cotr.truck_freight_bill_one": "ٹرک کرایہ / فریٹ بل",
+  "cotr.tracking_memo": "کنٹینر اور جہاز ٹریکنگ میں بھیجا گیا۔",
+  "cotr.tracking_sent_toast": "آرڈر {orderNo} کنٹینر اور جہاز ٹریکنگ میں بھیج دیا گیا۔",
+  "cotr.tracking_desc": "کنٹینر / جہاز ٹریک کریں، پھر وہیں سے بل بنائیں",
+  "cotr.tracking_sent": "بھیج دیا — کھولیں",
+  "cotr.tracking_send": "ٹریکنگ میں بھیجیں",
   "wai.no_number": "ابھی کوئی واٹس ایپ بزنس نمبر منسلک نہیں، اس لیے پیغام نہیں جا سکتا۔ واٹس ایپ سیٹ اپ ← اکاؤنٹ منسلک کریں کھولیں۔",
   "wai.start_failed": "چیٹ شروع نہیں ہو سکی۔",
   "wai.open_setup": "سیٹ اپ کھولیں",
@@ -82102,6 +82225,47 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "otd.d_customer": "فاتورة العميل",
+  "otd.d_truck": "مصاريف الشاحنة",
+  "otd.d_truck_freight": "أجرة / شحن الشاحنة",
+  "otd.d_customs": "فواتير الجمارك",
+  "otd.d_other": "مصاريف أخرى",
+  "otd.d_agent": "فاتورة الوكيل",
+  "otd.sent": "تم إرسال {no} إلى {desk}.",
+  "otd.send_failed": "تعذر الإرسال. لم يتغير شيء — حاول مرة أخرى.",
+  "otd.f_order": "طلب عميل جديد",
+  "otd.f_transfer": "تحويل طلب العميل",
+  "otd.f_tracking": "تتبع الحاويات والسفن",
+  "otd.f_note": "الشحن والتخليص فقط. الطلبات هنا غير مرتبطة بالشراء / البيع ولا تذهب أبدًا إلى تحويل دفتر P/S.",
+  "otd.k_total": "إجمالي الشحنات",
+  "otd.k_total_sub": "مستلمة من تحويل طلب العميل",
+  "otd.k_road": "برًا",
+  "otd.k_sea": "بحرًا",
+  "otd.k_no_bill": "لا توجد فاتورة بعد",
+  "otd.k_bills": "أُرسلت إلى الفواتير",
+  "otd.k_bills_sub": "مكتب الفواتير · الطلبات",
+  "otd.t_title": "الطلبات من تحويل طلب العميل",
+  "otd.search": "ابحث عن طلب أو عميل أو شاحنة…",
+  "otd.c_order": "الطلب",
+  "otd.c_customer": "العميل",
+  "otd.c_goods": "البضاعة",
+  "otd.c_route": "المسار",
+  "otd.c_mode": "الوسيلة",
+  "otd.c_truck": "الشاحنة",
+  "otd.c_received": "تاريخ الاستلام",
+  "otd.c_bills": "الفواتير",
+  "otd.c_bills_sub": "أُرسلت إلى مكاتب الفواتير",
+  "otd.loading": "جارٍ التحميل…",
+  "otd.load_failed": "تعذر تحميل الطلبات.",
+  "otd.empty": "لم تصل أي طلبات من تحويل طلب العميل بعد.",
+  "otd.send_to_bill": "إرسال إلى الفاتورة",
+  "cotr.tracking_desk_one": "تتبع الحاويات والسفن",
+  "cotr.truck_freight_bill_one": "فاتورة أجرة / شحن الشاحنة",
+  "cotr.tracking_memo": "أُرسل إلى تتبع الحاويات والسفن.",
+  "cotr.tracking_sent_toast": "تم إرسال الطلب {orderNo} إلى تتبع الحاويات والسفن.",
+  "cotr.tracking_desc": "تتبع الحاوية / السفينة ثم أنشئ الفواتير من هناك",
+  "cotr.tracking_sent": "أُرسل — افتح",
+  "cotr.tracking_send": "إرسال إلى التتبع",
   "wai.no_number": "لم يتم ربط أي رقم واتساب للأعمال بعد، لذلك لا يمكن إرسال الرسائل. افتح إعداد واتساب ← ربط حساب.",
   "wai.start_failed": "تعذر بدء المحادثة.",
   "wai.open_setup": "افتح الإعداد",
@@ -114240,6 +114404,47 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "otd.d_customer": "صورتحساب مشتری",
+  "otd.d_truck": "هزینه‌های کامیون",
+  "otd.d_truck_freight": "کرایه / حمل کامیون",
+  "otd.d_customs": "صورتحساب‌های گمرکی",
+  "otd.d_other": "هزینه‌های دیگر",
+  "otd.d_agent": "صورتحساب نماینده",
+  "otd.sent": "{no} به {desk} فرستاده شد.",
+  "otd.send_failed": "ارسال نشد. چیزی تغییر نکرد — دوباره تلاش کنید.",
+  "otd.f_order": "سفارش جدید مشتری",
+  "otd.f_transfer": "انتقال سفارش مشتری",
+  "otd.f_tracking": "ردیابی کانتینر و کشتی",
+  "otd.f_note": "فقط حمل و ترخیص. سفارش‌های اینجا به خرید / فروش وصل نیستند و هرگز به انتقال دفتر P/S نمی‌روند.",
+  "otd.k_total": "کل محموله‌ها",
+  "otd.k_total_sub": "دریافت‌شده از انتقال سفارش مشتری",
+  "otd.k_road": "زمینی",
+  "otd.k_sea": "دریایی",
+  "otd.k_no_bill": "هنوز صورتحسابی نیست",
+  "otd.k_bills": "به صورتحساب‌ها فرستاده شد",
+  "otd.k_bills_sub": "میز صورتحساب · سفارش‌ها",
+  "otd.t_title": "سفارش‌ها از انتقال سفارش مشتری",
+  "otd.search": "جستجوی سفارش، مشتری، کامیون…",
+  "otd.c_order": "سفارش",
+  "otd.c_customer": "مشتری",
+  "otd.c_goods": "کالا",
+  "otd.c_route": "مسیر",
+  "otd.c_mode": "نوع حمل",
+  "otd.c_truck": "کامیون",
+  "otd.c_received": "دریافت",
+  "otd.c_bills": "صورتحساب‌ها",
+  "otd.c_bills_sub": "به میزهای صورتحساب فرستاده شد",
+  "otd.loading": "در حال بارگیری…",
+  "otd.load_failed": "سفارش‌ها بارگیری نشد.",
+  "otd.empty": "هنوز سفارشی از انتقال سفارش مشتری نرسیده است.",
+  "otd.send_to_bill": "ارسال به صورتحساب",
+  "cotr.tracking_desk_one": "ردیابی کانتینر و کشتی",
+  "cotr.truck_freight_bill_one": "صورتحساب کرایه / حمل کامیون",
+  "cotr.tracking_memo": "به ردیابی کانتینر و کشتی فرستاده شد.",
+  "cotr.tracking_sent_toast": "سفارش {orderNo} به ردیابی کانتینر و کشتی فرستاده شد.",
+  "cotr.tracking_desc": "کانتینر / کشتی را ردیابی کنید، سپس صورتحساب‌ها را از آنجا بسازید",
+  "cotr.tracking_sent": "فرستاده شد — باز کنید",
+  "cotr.tracking_send": "ارسال به ردیابی",
   "wai.no_number": "هنوز هیچ شماره واتساپ بیزینس وصل نشده، بنابراین پیام ارسال نمی‌شود. تنظیمات واتساپ ← اتصال حساب را باز کنید.",
   "wai.start_failed": "گفتگو شروع نشد.",
   "wai.open_setup": "باز کردن تنظیمات",
@@ -146377,6 +146582,47 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "otd.d_customer": "د پیرودونکي بیل",
+  "otd.d_truck": "د ټرک لګښتونه",
+  "otd.d_truck_freight": "د ټرک کرایه / بار",
+  "otd.d_customs": "ګمرکي بیلونه",
+  "otd.d_other": "نور لګښتونه",
+  "otd.d_agent": "د اجنټ بیل",
+  "otd.sent": "{no} {desk} ته ولېږل شو.",
+  "otd.send_failed": "ونه لېږل شو. هیڅ بدلون نه دی راغلی — بیا هڅه وکړئ.",
+  "otd.f_order": "د پیرودونکي نوی امر",
+  "otd.f_transfer": "د پیرودونکي امر لېږد",
+  "otd.f_tracking": "د کانټینر او بېړۍ تعقیب",
+  "otd.f_note": "یوازې لېږد او ګمرکي پاکول. دلته امرونه له پیرود / پلور سره تړلي نه دي او هېڅکله د P/S ژورنال لېږد ته نه ځي.",
+  "otd.k_total": "ټول بارونه",
+  "otd.k_total_sub": "د پیرودونکي امر لېږد څخه ترلاسه شوي",
+  "otd.k_road": "د سړک له لارې",
+  "otd.k_sea": "د سمندر له لارې",
+  "otd.k_no_bill": "تر اوسه بیل نشته",
+  "otd.k_bills": "بیلونو ته لېږل شوي",
+  "otd.k_bills_sub": "د بیل میز · امرونه",
+  "otd.t_title": "د پیرودونکي امر لېږد څخه امرونه",
+  "otd.search": "امر، پیرودونکی، ټرک ولټوئ…",
+  "otd.c_order": "امر",
+  "otd.c_customer": "پیرودونکی",
+  "otd.c_goods": "توکي",
+  "otd.c_route": "لار",
+  "otd.c_mode": "ډول",
+  "otd.c_truck": "ټرک",
+  "otd.c_received": "ترلاسه شو",
+  "otd.c_bills": "بیلونه",
+  "otd.c_bills_sub": "د بیل میزونو ته لېږل شوي",
+  "otd.loading": "پورته کېږي…",
+  "otd.load_failed": "امرونه پورته نه شول.",
+  "otd.empty": "تر اوسه د پیرودونکي امر لېږد څخه هېڅ امر نه دی راغلی.",
+  "otd.send_to_bill": "بیل ته ولېږئ",
+  "cotr.tracking_desk_one": "د کانټینر او بېړۍ تعقیب",
+  "cotr.truck_freight_bill_one": "د ټرک کرایې / بار بیل",
+  "cotr.tracking_memo": "د کانټینر او بېړۍ تعقیب ته ولېږل شو.",
+  "cotr.tracking_sent_toast": "امر {orderNo} د کانټینر او بېړۍ تعقیب ته ولېږل شو.",
+  "cotr.tracking_desc": "کانټینر / بېړۍ تعقیب کړئ، بیا له هماغه ځایه بیلونه جوړ کړئ",
+  "cotr.tracking_sent": "ولېږل شو — پرانیزئ",
+  "cotr.tracking_send": "تعقیب ته ولېږئ",
   "wai.no_number": "تر اوسه هېڅ واټس اپ بزنس نمبر نه دی تړل شوی، نو پیغام نشي لېږل کېدای. د واټس اپ تنظیمات ← حساب وصل کړئ پرانیزئ.",
   "wai.start_failed": "چټ پیل نه شو.",
   "wai.open_setup": "تنظیمات پرانیزئ",

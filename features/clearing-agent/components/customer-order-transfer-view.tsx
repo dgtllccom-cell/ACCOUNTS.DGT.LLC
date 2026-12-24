@@ -111,7 +111,7 @@ interface CustomerOrder {
   general_received?: boolean;
 }
 
-type TransferTarget = "customs" | "truck" | "customer" | "other" | "clearing_agent";
+type TransferTarget = "customs" | "truck" | "customer" | "other" | "clearing_agent" | "tracking" | "truck_freight";
 
 interface TransferRecord {
   date: string;
@@ -173,6 +173,8 @@ export function CustomerOrderTransferView() {
     : target === "truck" ? tt("cotr.truck_expenses_bill_one", "Truck Expenses Bill")
     : target === "customer" ? tt("cotr.customer_expenses_bill_one", "Customer Expenses Bill")
     : target === "other" ? tt("cotr.other_expenses_bill_one", "Other Expenses Bill")
+    : target === "tracking" ? tt("cotr.tracking_desk_one", "Container & Vessel Tracking")
+    : target === "truck_freight" ? tt("cotr.truck_freight_bill_one", "Truck Freight / Rent Bill")
     : "";
   const transferDestLabel = (rec: TransferRecord) => (rec.target ? billLabel(rec.target) : rec.destination);
   const kg = tt("cotr.unit_kg", "kg");
@@ -493,6 +495,27 @@ export function CustomerOrderTransferView() {
     setToastMessage(
       tt("cotr.tuck_transferred_toast", "Tuck! Order {orderNo} transferred to Clearing Agent General Received Bills.").replace("{orderNo}", order.order_no)
     );
+  };
+
+  // Send the order on to Container & Vessel Tracking (the bills are made from there)
+  const [trackingSentIds, setTrackingSentIds] = useState<string[]>([]);
+  const handleSendToTracking = async (order: CustomerOrder) => {
+    const date = transferDate || new Date().toISOString().split("T")[0];
+    try {
+      await persistTransfer(order.id, {
+        destination: "tracking",
+        assignedUser: userContext?.userName || "",
+        assignedBranch: userContext?.branchName || null,
+        date,
+        memo: tt("cotr.tracking_memo", "Sent to Container & Vessel Tracking."),
+      });
+    } catch {
+      setToastMessage(tt("obill.transfer_failed", "The transfer could not be saved. Nothing was changed — please try again."));
+      return;
+    }
+    setTrackingSentIds((prev) => Array.from(new Set([...prev, order.id])));
+    setTransferHistory((prev) => ({ ...prev, [order.id]: { date, user: userContext?.userName || "", destination: "Container & Vessel Tracking", target: "tracking", memo: tt("cotr.tracking_memo", "Sent to Container & Vessel Tracking.") } }));
+    setToastMessage(tt("cotr.tracking_sent_toast", "Order {orderNo} sent to Container & Vessel Tracking.").replace("{orderNo}", order.order_no));
   };
 
   const getStatusBadge = (status: string, stage?: string, orderId?: string) => {
@@ -1141,6 +1164,28 @@ export function CustomerOrderTransferView() {
                   );
                 }
                 return null;
+              })()}
+
+              {/* Container & Vessel Tracking: the order goes here after the transfer; the bills are made from there */}
+              {(() => {
+                const sent = trackingSentIds.includes(selectedOrder.id) || ((selectedOrder as any).expense_destinations ?? []).includes("tracking") || transferHistory[selectedOrder.id]?.target === "tracking";
+                return (
+                  <div data-testid="cotr-tracking-card" className={`rounded-xl border p-3 shadow-2xs transition ${sent ? "border-violet-400 bg-violet-50/50 dark:border-violet-800 dark:bg-violet-950/20" : "border-slate-200 bg-white hover:border-violet-400 dark:border-slate-800 dark:bg-slate-900"}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <h4 className="font-bold text-xs text-slate-900 dark:text-white leading-tight">{tt("cotr.tracking_desk_one", "Container & Vessel Tracking")}</h4>
+                        <p className="text-[11px] text-slate-400">{tt("cotr.tracking_desc", "Track the container / vessel, then make the bills from there")}</p>
+                      </div>
+                      {sent ? (
+                        <a href="/dashboard/shipping-line/tracking" className="shrink-0 rounded px-2 py-0.5 text-[11px] font-bold bg-violet-200 text-violet-800 dark:bg-violet-900 dark:text-violet-200 whitespace-nowrap">✓ {tt("cotr.tracking_sent", "Sent — open")}</a>
+                      ) : (
+                        <button type="button" onClick={() => handleSendToTracking(selectedOrder)} className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white font-bold px-2.5 py-1 text-[11px] shadow-2xs transition">
+                          <ArrowRightLeft className="h-3 w-3" />{tt("cotr.tracking_send", "Send to Tracking")}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
               })()}
 
               {/* Destination 0: Clearing Agent Transfer (General Received Bill) with 1-Click Fast Tuck Transfer */}
@@ -1954,6 +1999,8 @@ export function CustomerOrderTransferView() {
                   // form attached to it; the Clearing Agent desk opens the General Received Bills with this order first.
                   if (transferTarget === "clearing_agent") {
                     router.push(`${GENERAL_RECEIVED_BILLS_HREF}?orderId=${encodeURIComponent(selectedOrder.id)}` as never);
+                  } else if (transferTarget === "tracking" || transferTarget === "truck_freight") {
+                    router.push((transferTarget === "tracking" ? "/dashboard/shipping-line/tracking" : "/dashboard/clearing-agent/truck-freight-bill") as never);
                   } else if (transferTarget) {
                     router.push(orderBillHref(transferTarget, {
                       orderId: selectedOrder.id,

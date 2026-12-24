@@ -8,12 +8,17 @@ import { withLocalPg, withReadPg } from "@/lib/db/local-postgres";
  * needs no new table. The order's own scope columns are copied onto the event, so the log reads under the same branch rules.
  */
 export const EXPENSE_TRANSFER_ACTION = "expense_transfer";
-export const EXPENSE_TRANSFER_DESTINATIONS = ["customs", "truck", "customer", "other", "clearing_agent"] as const;
+/** "tracking" = Container & Vessel Tracking (after Order Transfer, before the bills); "truck_freight" = Truck Freight / Rent Bill.
+ * Shipping & Clearing only: none of these touches Purchase / Sales or the P/S Journal. */
+export const EXPENSE_TRANSFER_DESTINATIONS = ["customs", "truck", "customer", "other", "clearing_agent", "tracking", "truck_freight"] as const;
 export type ExpenseTransferDestination = (typeof EXPENSE_TRANSFER_DESTINATIONS)[number];
 
 /** the destination text Order Transfer shows ("… (General Received Bill)" is what its received checks look for) */
 export function destinationLabel(d: ExpenseTransferDestination): string {
-  return d === "clearing_agent" ? "Clearing Agent (General Received Bill)" : `${d.toUpperCase()} Bill`;
+  if (d === "clearing_agent") return "Clearing Agent (General Received Bill)";
+  if (d === "tracking") return "Container & Vessel Tracking";
+  if (d === "truck_freight") return "TRUCK FREIGHT Bill";
+  return `${d.toUpperCase()} Bill`;
 }
 
 export type ExpenseTransferRecord = {
@@ -35,6 +40,10 @@ export type OrderTransferSummary = {
   latest: ExpenseTransferRecord | null;
   /** the order was received at the Clearing Agent General Received Bills desk */
   generalReceived: boolean;
+  /** every desk the order was ever sent to (Container & Vessel Tracking shows which bills are done) */
+  destinations: ExpenseTransferDestination[];
+  /** when the order reached Container & Vessel Tracking (latest), or null */
+  trackingAt: string | null;
 };
 
 function mapRow(r: any): ExpenseTransferRecord {
@@ -68,10 +77,12 @@ export async function transferSummaries(orderIds: string[]): Promise<Map<string,
     order by e.created_at desc`);
   for (const r of (rows ?? []) as any[]) {
     const id = String(r.record_id);
-    const cur = out.get(id) ?? { latest: null, generalReceived: false };
+    const cur = out.get(id) ?? { latest: null, generalReceived: false, destinations: [], trackingAt: null };
     const rec = mapRow(r);
     if (!cur.latest) cur.latest = rec; // rows are newest first
     if (rec.destination === "clearing_agent") cur.generalReceived = true;
+    if (!cur.destinations.includes(rec.destination)) cur.destinations.push(rec.destination);
+    if (rec.destination === "tracking" && !cur.trackingAt) cur.trackingAt = rec.date;
     out.set(id, cur);
   }
   return out;

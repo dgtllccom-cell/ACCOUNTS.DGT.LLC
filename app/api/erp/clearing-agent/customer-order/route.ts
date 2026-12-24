@@ -80,7 +80,7 @@ export async function GET(req: NextRequest) {
     const transfers = await transferSummaries((data as any[]).map((o) => o.id)).catch(() => new Map());
     const withTransfers = (data as any[]).map((o) => {
       const s = transfers.get(String(o.id));
-      return { ...o, expense_transfer: s?.latest ?? null, general_received: Boolean(s?.generalReceived) };
+      return { ...o, expense_transfer: s?.latest ?? null, general_received: Boolean(s?.generalReceived), expense_destinations: s?.destinations ?? [], tracking_at: s?.trackingAt ?? null };
     });
     return NextResponse.json({ success: true, data: withTransfers });
   } catch (error: any) {
