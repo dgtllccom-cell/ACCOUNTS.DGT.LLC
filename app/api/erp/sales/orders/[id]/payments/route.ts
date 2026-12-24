@@ -2,7 +2,7 @@ import { entryNarration, paymentEntrySchema, roznamchaCategoryOf } from "@/lib/p
 import { loadPaymentEntries, reversePaymentJournal, savePaymentEntry } from "@/lib/payments/entry-store";
 import { assertBankRecordNotDemo, assertPayableBankId } from "@/lib/services/payment-bank-guard";
 import { issuedSalesPaymentReceipt } from "@/lib/sales/payment-receipt";
-import { convertReviewedSalesReceipt, linkedSalesAdvanceReceipt, linkedSalesBalanceReceipt, matchesSalesReceiptQueue, planSalesWorkflowReceipt, reviewedSalesSettlement, salesReceiptPaymentKind, SALES_RECEIPT_INVOICE_TYPES } from "@/lib/sales/payment-workflow";
+import { convertReviewedSalesReceipt, linkedSalesAdvanceReceipt, linkedSalesBalanceReceipt, matchesSalesReceiptQueue, planSalesWorkflowReceipt, reviewedSalesSettlement, salesReceiptPaymentKind, SALES_RECEIPT_INVOICE_TYPES, withEffectiveSalesSettlement, withoutDerivedSettlement } from "@/lib/sales/payment-workflow";
 import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
 import { NextRequest } from "next/server";
 import { z } from "zod";
@@ -331,7 +331,7 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
         from sales_orders where id = ${params.id}::uuid and deleted_at is null
         limit 1
       `;
-      return rows[0] ?? null;
+      return rows[0] ? withEffectiveSalesSettlement(rows[0] as any) : null;
     });
 
     authorizeApiScope(session, {
@@ -502,8 +502,9 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
     // of 6,000 against 9,000 all posted). If anything fails the whole receipt rolls back - no half-posted voucher.
     const { paymentId, paymentRecord, journalRecord, journalLines, inputConversion, postedNarration } = await withLocalPg((sqlConn) => sqlConn.begin(async (sql: any) => {
       const lockedRows = await sql`
-        select paid_amount, remaining_amount, form_data, payment_status, ledger_posting_status from sales_orders where id = ${params.id}::uuid and deleted_at is null for update
+        select paid_amount, remaining_amount, form_data, payment_status, ledger_posting_status, currency_code, exchange_rate, order_total from sales_orders where id = ${params.id}::uuid and deleted_at is null for update
       `;
+      if (lockedRows[0]) lockedRows[0] = withEffectiveSalesSettlement(lockedRows[0] as any) as any;
       if (body.replacePaymentId && lockedRows[0]) {
         const old = await readReplacedReceipt(sql, params.id, body.replacePaymentId, true);
         lockedRows[0] = withoutReceipt(lockedRows[0], old);
@@ -714,7 +715,7 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
     // Update order row details
     await withLocalPg(async (sql) => {
       const nextFormData = {
-        ...(orderRow.form_data || {}),
+        ...(withoutDerivedSettlement(orderRow.form_data) || {}),
         workflow: postedWorkflow,
         lastPaymentTrace: {
           paymentId,
