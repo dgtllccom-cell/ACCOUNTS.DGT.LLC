@@ -28,7 +28,10 @@ const fields = {
   entryType: text(40),
   bankId: z.string().uuid().optional(),
   bankName: text(160),
-  transferType: z.enum(TRANSFER_TYPES).optional(),
+  /** A Transfer Mode from Settings (the same list Roznamcha uses); the old codes bank / mobile / cheque stay valid. */
+  transferType: text(80),
+  /** Payment date (ادائیگی کی تاریخ), YYYY-MM-DD. */
+  paymentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   number: text(80),
   receiverName: text(160),
   receiverMobile: text(40),
@@ -64,7 +67,7 @@ export type PaymentEntryDetails = z.infer<typeof paymentEntrySchema>;
 
 /** Fields that belong to the chosen category; a leftover of another category is never saved. */
 const FIELDS_OF: Record<PaymentCategory, string[]> = {
-  bank: ["bankId", "bankName", "transferType", "number"],
+  bank: ["bankId", "bankName", "transferType", "number", "paymentDate"],
   cash: ["receiverName", "receiverMobile", "idType", "idNumber"],
   exchange: ["senderName", "senderMobile", "through", "number", "receiverName", "receiverMobile", "packageDetails"],
   business: ["customerName", "customerMobile", "number"],
@@ -82,7 +85,7 @@ export function entryNarration(entry: PaymentEntryDetails): string {
   const safe = (value?: string) => (value || "").replace(/[|\s]+/g, " ").trim();
   const part = (label: string, value?: string) => (safe(value) ? `${label}: ${safe(value)}` : "");
   const bits = entry.category === "bank"
-    ? [part("Bank", entry.bankName), part("Transfer Type", entry.transferType && TRANSFER[entry.transferType]), part("No", entry.number)]
+    ? [part("Bank", entry.bankName), part("Transfer Type", entry.transferType && (TRANSFER[entry.transferType as keyof typeof TRANSFER] ?? entry.transferType)), part("No", entry.number), part("Date", entry.paymentDate)]
     : entry.category === "cash"
       ? ["Cash", part("Receiver", entry.receiverName), part("Mobile", entry.receiverMobile), entry.idNumber ? `ID: •••• ${safe(entry.idNumber).slice(-4)}` : ""]
       : entry.category === "exchange"

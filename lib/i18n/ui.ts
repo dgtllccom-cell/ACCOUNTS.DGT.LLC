@@ -2,6 +2,15 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "bpe.add"
+  | "bpe.f_pay_date"
+  | "bpe.new_bank"
+  | "bpe.new_transfer_type"
+  | "bpe.new_name_needed"
+  | "bpe.new_failed"
+  | "bpe.new_bank_name"
+  | "bpe.new_transfer_name"
+  | "bpe.new_bank_branch"
   | "otd.d_customer"
   | "otd.d_truck"
   | "otd.d_truck_freight"
@@ -17836,6 +17845,15 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "bpe.add": "Add",
+  "bpe.f_pay_date": "Payment date",
+  "bpe.new_bank": "New bank",
+  "bpe.new_transfer_type": "New transfer type",
+  "bpe.new_name_needed": "Write the name first.",
+  "bpe.new_failed": "Could not add it. Try again.",
+  "bpe.new_bank_name": "New bank name",
+  "bpe.new_transfer_name": "New transfer type name",
+  "bpe.new_bank_branch": "Branch name",
   "otd.d_customer": "Customer Bill",
   "otd.d_truck": "Truck Expenses",
   "otd.d_truck_freight": "Truck Freight / Rent",
@@ -50047,6 +50065,15 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "bpe.add": "شامل کریں",
+  "bpe.f_pay_date": "ادائیگی کی تاریخ",
+  "bpe.new_bank": "نیا بینک",
+  "bpe.new_transfer_type": "نئی ٹرانسفر قسم",
+  "bpe.new_name_needed": "پہلے نام لکھیں۔",
+  "bpe.new_failed": "شامل نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
+  "bpe.new_bank_name": "نئے بینک کا نام",
+  "bpe.new_transfer_name": "نئی ٹرانسفر قسم کا نام",
+  "bpe.new_bank_branch": "برانچ کا نام",
   "otd.d_customer": "کسٹمر بل",
   "otd.d_truck": "ٹرک اخراجات",
   "otd.d_truck_freight": "ٹرک کرایہ / فریٹ",
@@ -82225,6 +82252,15 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "bpe.add": "إضافة",
+  "bpe.f_pay_date": "تاريخ الدفع",
+  "bpe.new_bank": "بنك جديد",
+  "bpe.new_transfer_type": "نوع تحويل جديد",
+  "bpe.new_name_needed": "اكتب الاسم أولًا.",
+  "bpe.new_failed": "تعذرت الإضافة. حاول مرة أخرى.",
+  "bpe.new_bank_name": "اسم البنك الجديد",
+  "bpe.new_transfer_name": "اسم نوع التحويل الجديد",
+  "bpe.new_bank_branch": "اسم الفرع",
   "otd.d_customer": "فاتورة العميل",
   "otd.d_truck": "مصاريف الشاحنة",
   "otd.d_truck_freight": "أجرة / شحن الشاحنة",
@@ -114404,6 +114440,15 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "bpe.add": "افزودن",
+  "bpe.f_pay_date": "تاریخ پرداخت",
+  "bpe.new_bank": "بانک جدید",
+  "bpe.new_transfer_type": "نوع انتقال جدید",
+  "bpe.new_name_needed": "اول نام را بنویسید.",
+  "bpe.new_failed": "افزوده نشد. دوباره تلاش کنید.",
+  "bpe.new_bank_name": "نام بانک جدید",
+  "bpe.new_transfer_name": "نام نوع انتقال جدید",
+  "bpe.new_bank_branch": "نام شعبه",
   "otd.d_customer": "صورتحساب مشتری",
   "otd.d_truck": "هزینه‌های کامیون",
   "otd.d_truck_freight": "کرایه / حمل کامیون",
@@ -146582,6 +146627,15 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "bpe.add": "اضافه کړئ",
+  "bpe.f_pay_date": "د تادیې نېټه",
+  "bpe.new_bank": "نوی بانک",
+  "bpe.new_transfer_type": "د لېږد نوی ډول",
+  "bpe.new_name_needed": "لومړی نوم ولیکئ.",
+  "bpe.new_failed": "اضافه نه شو. بیا هڅه وکړئ.",
+  "bpe.new_bank_name": "د نوي بانک نوم",
+  "bpe.new_transfer_name": "د لېږد د نوي ډول نوم",
+  "bpe.new_bank_branch": "د څانګې نوم",
   "otd.d_customer": "د پیرودونکي بیل",
   "otd.d_truck": "د ټرک لګښتونه",
   "otd.d_truck_freight": "د ټرک کرایه / بار",
