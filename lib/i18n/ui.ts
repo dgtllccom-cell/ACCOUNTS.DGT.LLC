@@ -4916,6 +4916,7 @@ export type UiKey =
   | "so.posted_edit_account"
   | "so.posted_edit_scope"
   | "so.posted_edit_currency"
+  | "so.posted_edit_window"
   | "so.posted_edit_number"
   | "so.posted_edit_stock"
   | "so.posted_edit_paid_above_total"
@@ -38106,6 +38107,7 @@ const en: Dict = {
   "so.posted_edit_account": "The customer or sales account of a posted bill cannot be changed here. Cancel it with a reversal and enter a new bill.",
   "so.posted_edit_scope": "The country or branch of a posted bill cannot be changed here.",
   "so.posted_edit_currency": "The currency of a posted bill cannot be changed here.",
+  "so.posted_edit_window": "A country admin can edit a posted bill only within 2 days of posting. Ask an admin.",
   "so.posted_edit_number": "The original bill number cannot be changed.",
   "so.posted_edit_stock": "The goods, quantity or stock source of a posted bill cannot be changed here, because its stock has already moved. Cancel it with a reversal and enter a new bill.",
   "so.posted_edit_paid_above_total": "The new total is below what has already been received. Use the settlement correction first.",
@@ -69786,6 +69788,7 @@ const ur: Dict = {
   "so.posted_edit_account": "پوسٹ شدہ بل کا کسٹمر یا سیلز اکاؤنٹ یہاں نہیں بدلا جا سکتا۔ اسے الٹی انٹری سے منسوخ کر کے نیا بل بنائیں۔",
   "so.posted_edit_scope": "پوسٹ شدہ بل کا ملک یا برانچ یہاں نہیں بدلی جا سکتی۔",
   "so.posted_edit_currency": "پوسٹ شدہ بل کی کرنسی یہاں نہیں بدلی جا سکتی۔",
+  "so.posted_edit_window": "کنٹری ایڈمن پوسٹ شدہ بل صرف پوسٹ کے 2 دن کے اندر ایڈٹ کر سکتا ہے۔ ایڈمن سے کہیں۔",
   "so.posted_edit_number": "بل کا اصل نمبر نہیں بدلا جا سکتا۔",
   "so.posted_edit_stock": "پوسٹ شدہ بل کا مال، مقدار یا اسٹاک کا ذریعہ یہاں نہیں بدلا جا سکتا، کیونکہ اس کا اسٹاک پہلے ہی نکل چکا ہے۔ اسے الٹی انٹری سے منسوخ کر کے نیا بل بنائیں۔",
   "so.posted_edit_paid_above_total": "نئی کل رقم وصول شدہ رقم سے کم ہے۔ پہلے سیٹلمنٹ کی درستی کریں۔",
@@ -101867,6 +101870,7 @@ const ar: Dict = {
   "so.posted_edit_account": "لا يمكن تغيير حساب العميل أو المبيعات في فاتورة مرحّلة هنا. ألغِها بقيد عكسي وأنشئ فاتورة جديدة.",
   "so.posted_edit_scope": "لا يمكن تغيير الدولة أو الفرع في فاتورة مرحّلة هنا.",
   "so.posted_edit_currency": "لا يمكن تغيير عملة فاتورة مرحّلة هنا.",
+  "so.posted_edit_window": "يمكن لمسؤول الدولة تعديل فاتورة مرحّلة خلال يومين فقط من الترحيل. اطلب من المسؤول.",
   "so.posted_edit_number": "لا يمكن تغيير رقم الفاتورة الأصلي.",
   "so.posted_edit_stock": "لا يمكن تغيير البضاعة أو الكمية أو مصدر المخزون في فاتورة مرحّلة هنا لأن مخزونها خرج بالفعل. ألغِها بقيد عكسي وأنشئ فاتورة جديدة.",
   "so.posted_edit_paid_above_total": "الإجمالي الجديد أقل من المبلغ المستلم بالفعل. استخدم تصحيح التسوية أولاً.",
@@ -133998,6 +134002,7 @@ const fa: Dict = {
   "so.posted_edit_account": "حساب مشتری یا فروش در صورتحساب ثبت‌شده اینجا قابل تغییر نیست. آن را با سند معکوس لغو کنید و صورتحساب تازه بسازید.",
   "so.posted_edit_scope": "کشور یا شعبه صورتحساب ثبت‌شده اینجا قابل تغییر نیست.",
   "so.posted_edit_currency": "ارز صورتحساب ثبت‌شده اینجا قابل تغییر نیست.",
+  "so.posted_edit_window": "مدیر کشور فقط تا ۲ روز پس از ثبت می‌تواند صورتحساب ثبت‌شده را ویرایش کند. از مدیر بخواهید.",
   "so.posted_edit_number": "شماره اصلی صورتحساب قابل تغییر نیست.",
   "so.posted_edit_stock": "کالا، مقدار یا منبع موجودی صورتحساب ثبت‌شده اینجا قابل تغییر نیست زیرا موجودی آن خارج شده است. آن را با سند معکوس لغو کنید و صورتحساب تازه بسازید.",
   "so.posted_edit_paid_above_total": "مبلغ کل جدید کمتر از مبلغ دریافت‌شده است. ابتدا اصلاح تسویه را انجام دهید.",
@@ -166125,6 +166130,7 @@ const ps: Dict = {
   "so.posted_edit_account": "د پوسټ شوي بل د پېرودونکي یا پلور حساب دلته نه شي بدلېدای. دا په معکوس ثبت لغوه کړئ او نوی بل جوړ کړئ.",
   "so.posted_edit_scope": "د پوسټ شوي بل هېواد یا څانګه دلته نه شي بدلېدای.",
   "so.posted_edit_currency": "د پوسټ شوي بل اسعار دلته نه شي بدلېدای.",
+  "so.posted_edit_window": "د هېواد مدیر کولی شي پوسټ شوی بل یوازې د پوسټ کېدو په ۲ ورځو کې سمون کړي. له مدیر وغواړئ.",
   "so.posted_edit_number": "د بل اصلي شمېره نه شي بدلېدای.",
   "so.posted_edit_stock": "د پوسټ شوي بل توکي، اندازه یا د زېرمې سرچینه دلته نه شي بدلېدای، ځکه زېرمه یې دمخه وتلې ده. دا په معکوس ثبت لغوه کړئ او نوی بل جوړ کړئ.",
   "so.posted_edit_paid_above_total": "نوې ټوله پیسې له تر اوسه ترلاسه شوې پیسو کمې دي. لومړی د تسویې سمون وکړئ.",

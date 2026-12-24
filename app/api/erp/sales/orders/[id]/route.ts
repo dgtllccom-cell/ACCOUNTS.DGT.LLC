@@ -25,7 +25,7 @@ import { loadSalesDeleteImpact, salesDeleteBlockers } from "@/lib/sales/booking-
 import { readSalesTransferProof, readSalesTransferReceipts } from "@/lib/sales/sales-transfer-proof";
 import { readSalesInvoiceBuyer } from "@/lib/sales/invoice-buyer";
 import { readSalesTransferContext } from "@/lib/sales/sales-transfer-context";
-import { canEditPostedSalesBooking, isPostedEditCandidate, mergePostedFormData, paymentStateAfterEdit, postedEditBlockers } from "@/lib/sales/posted-booking-edit";
+import { canEditPostedSalesBooking, isPostedEditCandidate, postedEditWindowOpen, mergePostedFormData, paymentStateAfterEdit, postedEditBlockers } from "@/lib/sales/posted-booking-edit";
 import { postSalesBookingAdjustment } from "@/lib/services/sales-booking-adjustment";
 
 const paramsSchema = z.object({
@@ -194,6 +194,10 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     // A posted bill may be edited by an authorised editor: the amount difference is posted as an adjustment (below).
     const postedEdit = changesSalesBookingContent(body as Record<string, unknown>) && isPostedEditCandidate(before)
       && canEditPostedSalesBooking({ isSuperAdmin: session.isSuperAdmin, roles: (session as any).roles });
+    if (postedEdit && !postedEditWindowOpen({ isSuperAdmin: session.isSuperAdmin, roles: (session as any).roles }, before as any)) {
+      throw new ApiClientError(t(session.preferredLanguage, "so.posted_edit_window" as any, "A country admin can edit a posted bill only within 2 days of posting. Ask an admin."),
+        { status: 403, code: "SALES_POSTED_EDIT_WINDOW_CLOSED" });
+    }
     if (postedEdit) {
       const blockers = postedEditBlockers(before, body as Record<string, unknown>);
       if (blockers.length) {
