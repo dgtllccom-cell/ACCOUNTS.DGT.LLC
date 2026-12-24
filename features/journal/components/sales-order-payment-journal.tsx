@@ -3875,6 +3875,11 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
   const sharedReceiptPage = Boolean(receiptQueue || invoiceReceipt || activeMode === "credit" || activeMode === "remaining" || activeMode === "final");
   function mayOpenPayment(row: PurchaseOrderRow) {
     if (activeMode === "advance_completed" || activeMode === "history") return false;
+    // A verified, cleared posted bill must not offer a new receipt even if the order cache is stale.
+    if (!receiptQueue && !invoiceReceipt && (activeMode === "credit" || activeMode === "final")) {
+      const verifiedBill = postedByKey.get(postedBillKey(row.id, (row as any).order_type === "local_sales" ? "local" : "booking"));
+      if (verifiedBillStatus(verifiedBill) === "paid") return false;
+    }
     const approved = reviewedSalesSettlement(row.form_data?.transferTrace?.settlement);
     if (approved) {
       // a settled bill has no payment button; "Edit" on one of its entries still opens it (openedBillId)
