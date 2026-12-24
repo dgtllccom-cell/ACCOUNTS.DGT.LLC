@@ -4,10 +4,6 @@ import { translateHeader } from "@/lib/i18n/table-headers";
 import { usePostedPaymentRegister } from "@/lib/journal/use-posted-payment-register";
 import { postedSummary, type PaymentArea, type PaymentSource } from "@/lib/journal/posted-payment-summary";
 
-const OPTIONS = [
-  { value: "purchase:booking", label: "Purchase Booking" }, { value: "sales:booking", label: "Sales Booking" },
-  { value: "purchase:local", label: "Local Purchase" }, { value: "sales:local", label: "Local Sales" }
-] as const;
 const fmt = (n: number | null | undefined, decimals = 2) => n == null ? "—" : n.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 const money = (n: number | null | undefined, c: string) => n == null ? "—" : `${fmt(n)} ${c}`;
 // Spreadsheet-safe: do not execute user-supplied references/account labels as formulas.
@@ -19,10 +15,14 @@ const cell = (v: unknown) => {
 
 export function PostedPaymentSpreadsheet({ lang, initialArea, initialSource }: { lang: string; initialArea: PaymentArea; initialSource: PaymentSource }) {
   const t = (label: string) => translateHeader(lang, label);
+  const options = [
+    { value: "purchase:booking", label: t("Purchase Booking") }, { value: "sales:booking", label: t("Sales Booking") },
+    { value: "purchase:local", label: t("Local Purchase") }, { value: "sales:local", label: t("Local Sales") },
+  ] as const;
   const [option, setOption] = useState<`${PaymentArea}:${PaymentSource}`>(`${initialArea}:${initialSource}`);
   const [area, source] = option.split(":") as [PaymentArea, PaymentSource];
   const [refresh, setRefresh] = useState(0);
-  const register = usePostedPaymentRegister(area, source, refresh);
+  const register = usePostedPaymentRegister(area, source, refresh, lang);
   const [country, setCountry] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -35,7 +35,7 @@ export function PostedPaymentSpreadsheet({ lang, initialArea, initialSource }: {
   const countries = [...new Set(all.map(r => r.country))].sort();
   const rows = useMemo(() => all.filter(r => (!country || r.country === country) &&
     (!from || !r.postingDate || r.postingDate >= from) && (!to || !r.postingDate || r.postingDate <= to) &&
-    (!reviewOnly || r.issues.length > 0) && (!search || [r.billNo,r.country,r.branch,r.voucherNo].join(" ").toLowerCase().includes(search.toLowerCase()))), [all,country,from,to,reviewOnly,search]);
+    (!reviewOnly || r.issues.length > 0) && (!search || [r.billNo,r.country,r.branch,r.countryDisplay,r.branchDisplay,r.voucherNo].join(" ").toLowerCase().includes(search.toLowerCase()))), [all,country,from,to,reviewOnly,search]);
   const summary = postedSummary(rows, showUsd);
   const pageSize=50, pageCount = Math.max(1,Math.ceil(rows.length/pageSize)), index=Math.min(page,pageCount-1);
   const paidLabel = area === "purchase" ? "Paid Amount" : "Received Amount";
@@ -47,7 +47,7 @@ export function PostedPaymentSpreadsheet({ lang, initialArea, initialSource }: {
       ...(showUsd ? ["DR Rate","CR Rate","Rate ID","Rate Effective From","USD Equivalent","Paid (bill-date USD)","Remaining (bill-date USD)"] : []), paidLabel,"Remaining Balance","Status"];
     const data = rows.map(r => {
       const b = r.vouchers.find(v=>v.role==="bill");
-      return [r.billNo,r.country,r.branch,r.postingDate,r.voucherNo,r.originalCurrency,r.originalTotal,r.currency,r.total,
+      return [r.billNo,r.countryDisplay??r.country,r.branchDisplay??r.branch,r.postingDate,r.voucherNo,r.originalCurrency,r.originalTotal,r.currency,r.total,
         ...(showUsd ? [b?.debitRate,b?.creditRate,b?.rateId,b?.rateEffectiveFrom,r.totalUsd,r.paidUsd,r.dueUsd] : []),
         r.paid,r.due,r.issues.join("; ") || "Verified"];
     });
@@ -70,8 +70,8 @@ export function PostedPaymentSpreadsheet({ lang, initialArea, initialSource }: {
       </div>
     </div>
     <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
-      <label className="flex flex-col gap-1 text-xs">{t("Payment Option")}<select className={control} value={option} onChange={e=>{setOption(e.target.value as typeof option);setCountry("");setPage(0);setExpanded(null)}}>{OPTIONS.map(o=><option key={o.value} value={o.value}>{t(o.label)}</option>)}</select></label>
-      <label className="flex flex-col gap-1 text-xs">{t("Country")}<select className={control} value={country} onChange={e=>{setCountry(e.target.value);setPage(0)}}><option value="">{t("All Countries")}</option>{countries.map(c=><option key={c}>{c}</option>)}</select></label>
+      <label className="flex flex-col gap-1 text-xs">{t("Payment Option")}<select className={control} value={option} onChange={e=>{setOption(e.target.value as typeof option);setCountry("");setPage(0);setExpanded(null)}}>{options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
+      <label className="flex flex-col gap-1 text-xs">{t("Country")}<select className={control} value={country} onChange={e=>{setCountry(e.target.value);setPage(0)}}><option value="">{t("All Countries")}</option>{countries.map(c=><option key={c} value={c}>{all.find(row=>row.country===c)?.countryDisplay ?? c}</option>)}</select></label>
       <label className="flex flex-col gap-1 text-xs">{t("From Date")}<input type="date" className={control} value={from} onChange={e=>{setFrom(e.target.value);setPage(0)}}/></label>
       <label className="flex flex-col gap-1 text-xs">{t("To Date")}<input type="date" className={control} value={to} onChange={e=>{setTo(e.target.value);setPage(0)}}/></label>
       <label className="flex flex-col gap-1 text-xs">{t("Search")}<input className={control} value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}} placeholder={t("Bill No.")}/></label>
@@ -88,7 +88,7 @@ export function PostedPaymentSpreadsheet({ lang, initialArea, initialSource }: {
           <tbody>{rows.slice(index*pageSize,(index+1)*pageSize).map(r=>{
             const b=r.vouchers.find(v=>v.role==="bill");
             return <Row key={r.id} expanded={expanded===r.id} toggle={()=>setExpanded(expanded===r.id?null:r.id)} values={[
-              r.billNo,r.country,r.branch,r.postingDate??"—",r.voucherNo??"—",money(r.originalTotal,r.originalCurrency),money(r.total,r.currency),
+              r.billNo,r.countryDisplay??r.country,r.branchDisplay??r.branch,r.postingDate??"—",r.voucherNo??"—",money(r.originalTotal,r.originalCurrency),money(r.total,r.currency),
               ...(showUsd?[fmt(r.currency==="USD"?1:b?.debitRate,6),fmt(r.currency==="USD"?1:b?.creditRate,6),money(r.totalUsd,"USD")]:[]),
               showUsd?money(r.paidUsd,"USD"):money(r.paid,r.currency),showUsd?money(r.dueUsd,"USD"):money(r.due,r.currency),
               r.issues.length?r.issues.map(t).join("; "):t("Verified")

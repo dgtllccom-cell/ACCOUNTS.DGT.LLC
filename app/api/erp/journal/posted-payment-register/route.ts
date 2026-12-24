@@ -1,5 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
+import { getRequestLanguage } from "@/lib/i18n/server";
+import { localizeJoinedNames } from "@/lib/i18n/localize-records";
 import { apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope, sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
@@ -104,7 +106,7 @@ export async function GET(request: NextRequest) {
                 where l.roznamcha_entry_id in (orig.id, rev.id)
                 group by l.ledger_id,l.currency having abs(sum(coalesce(l.debit,0)-coalesce(l.credit,0)))>0.005))
         )
-        select b.id::text,b.source,b.bill_no,b.country_id::text,c.name as country,
+        select b.id::text,b.source,b.bill_no,b.country_id::text,c.name as country, b.city_branch_id::text, b.country_branch_id::text, cb.name as city_branch_name, mb.name as country_branch_name,
           coalesce(cb.name,mb.name,'—') as branch, c.currency_code as final_currency,
           b.original_currency,b.original_total,b.is_posted,
           coalesce(b.form_data #>> '{form,paymentType}',b.form_data #>> '{form,paymentCondition}','') as condition,
@@ -151,7 +153,17 @@ export async function GET(request: NextRequest) {
       `;
     });
     // Do not return a plausible zero if the authoritative SQL data source is unavailable.
-    if (result === null) return Response.json({ ok: false, error: { message: "Posted payment register unavailable" } }, { status: 503 });
+    if (result === null) return Response.json({ ok: false, error: { code: "POSTED_PAYMENT_REGISTER_UNAVAILABLE" } }, { status: 503 });
+    const lang = await getRequestLanguage(request.nextUrl.searchParams.get("lang"));
+    // Only localise names already returned by the scoped query; keep original names for stable filters.
+    const nameRows = await localizeJoinedNames(result, lang, [
+      { idField: "country_id", nameField: "country", table: "countries" },
+      { idField: "city_branch_id", nameField: "city_branch_name", table: "city_branches" },
+      { idField: "country_branch_id", nameField: "country_branch_name", table: "country_branches" },
+    ]).catch(() => result);
+    const names = new Map(nameRows.map(r => [String(r.source) + ":" + String(r.id), {
+      countryDisplay: String(r.country ?? "—"), branchDisplay: String(r.city_branch_name ?? r.country_branch_name ?? "—"),
+    }]));
     const grouped = new Map<string, PostedBillInput>();
     for (const r of result) {
       const key = r.source + ":" + r.id;
@@ -174,7 +186,7 @@ export async function GET(request: NextRequest) {
         verified: Boolean(r.verified) };
       bill.vouchers.push(v);
     }
-    return apiOk({ showUsd, rows: [...grouped.values()].map(b => reconcilePostedBill(b, showUsd)) });
+    return apiOk({ showUsd, rows: [...grouped.values()].map(b => ({ ...reconcilePostedBill(b, showUsd), ...names.get(b.source + ":" + b.id) })) });
   } catch (error) {
     return handleApiError(error);
   }

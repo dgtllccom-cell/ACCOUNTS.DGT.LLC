@@ -20,6 +20,8 @@ vi.mock("@/lib/api/scope-middleware",async()=>({
   ...(await vi.importActual<any>("@/lib/api/scope-middleware")),
   authorizeApiScope:()=>undefined // auth tested separately; exercise the real SQL scope predicates.
 }));
+vi.mock("@/lib/i18n/server",()=>({ getRequestLanguage: async()=>"en" }));
+vi.mock("@/lib/i18n/localize-records",()=>({ localizeJoinedNames: async(rows:unknown[])=>rows }));
 vi.mock("@/lib/api/response",()=>({
   apiOk:(data:unknown)=>Response.json({ok:true,data}),
   handleApiError:(error:unknown)=>{throw error;}
@@ -34,7 +36,7 @@ const payJ=(n:number)=>uuid(200+n);
 const payId=(n:number)=>uuid(300+n);
 async function seedEntry(id:string,bill:string,country:string,branch:string,type:string,amount:number,ccy:string) {
   await fixture.db.query(`insert into roznamcha_entries(id,source_transaction_id,source_transaction_type,country_id,city_branch_id,status,entry_date,posted_at,voucher_no)
-      values($1,$2,$3,$4,$5,'posted','2026-12-22','2026-12-22T10:00:00Z',$1::text)`,[id,bill,type,country,branch]);
+      values($1,$2,$3,$4,$5,'posted','2026-12-22','2026-12-22T10:00:00Z',$1::uuid::text)`,[id,bill,type,country,branch]);
   await fixture.db.query(`insert into roznamcha_lines(roznamcha_entry_id,currency,debit,credit,usd_rate,usd_amount)
       values($1,$2,$3,0,1,$3),($1,$2,0,$3,1,$3)`,[id,ccy,amount]);
 }
