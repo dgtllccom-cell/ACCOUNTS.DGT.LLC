@@ -396,7 +396,9 @@ describe.each(["SB", "LS"] as const)("existing %s payment routes", source => {
     const bill = await screen.findByRole("button", { name: `S#${source}-OLD` });
     fireEvent.click(within(bill.closest("tr")!).getByRole("button", { name: "Row actions" }));
     fireEvent.click(await screen.findByRole("button", { name: /^Payment Entry$/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Open Existing Payment Form" }));
+    // Local Sales bills have no booking settlement: Payment Entry opens the payment form directly.
+    if (source === "SB") fireEvent.click(await screen.findByRole("button", { name: "Open Existing Payment Form" }));
+    else expect(screen.queryByRole("button", { name: "Open Existing Payment Form" })).toBeNull();
     if (stage === "Remaining Payment") fireEvent.click(await screen.findByRole("button", { name: /Container #QA-01/ }));
     const channel = await screen.findByLabelText("Payment Type / Channel") as HTMLSelectElement;
     fireEvent.change(channel, { target: { value: "bank_transfer" } });
