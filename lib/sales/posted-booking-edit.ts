@@ -15,6 +15,18 @@ export function canEditPostedSalesBooking(session: { isSuperAdmin?: boolean | nu
   return Boolean(session.isSuperAdmin || roles.includes("super_admin") || roles.includes("admin") || roles.includes("country_admin"));
 }
 
+/** A country admin may correct a posted bill only for this long after it was posted; admin and super admin have no limit. */
+export const COUNTRY_ADMIN_POSTED_EDIT_DAYS = 2;
+
+export function postedEditWindowOpen(session: { isSuperAdmin?: boolean | null; roles?: string[] | null }, order: Row, now: Date = new Date()): boolean {
+  const roles = session.roles ?? [];
+  if (session.isSuperAdmin || roles.includes("super_admin") || roles.includes("admin")) return true;
+  if (!roles.includes("country_admin")) return false;
+  const postedAt = new Date(order.transfer_date ?? order.transferred_at ?? order.updated_at ?? 0).getTime();
+  if (!Number.isFinite(postedAt) || postedAt <= 0) return false;
+  return now.getTime() - postedAt <= COUNTRY_ADMIN_POSTED_EDIT_DAYS * 24 * 3600 * 1000;
+}
+
 /** A booking whose journal exists, and that is not cancelled. Anything else keeps the normal lock. */
 export function isPostedEditCandidate(order: Row): boolean {
   const posted = String(order.ledger_posting_status ?? "").trim().toLowerCase() === "posted";
