@@ -37,6 +37,15 @@ describe("editing a posted sales bill", () => {
     expect(postedEditBlockers(posted(), { formData: { goodsEntries: [goods(), goods()] } })).toContain("STOCK");
   });
 
+  it("lets the quantity of a line sold off a purchase booking change: no stock moved for it", () => {
+    const line = (over: Record<string, unknown> = {}) => ({ goodsId: "g1", goodsName: "Black Matpe", qtyNo: 580, saleSource: "booking", coursePrice: 1000, totalAmount: 29000, ...over });
+    const order = posted({ quantity: 580, form_data: { form: { customerAccountId: "c1" }, goodsEntries: [line()] } });
+    expect(postedEditBlockers(order, { quantity: 1080, orderTotal: 198450, formData: { goodsEntries: [line({ qtyNo: 1080, totalAmount: 54000 })] } })).toEqual([]);
+    expect(postedEditBlockers(order, { formData: { goodsEntries: [line({ goodsName: "Other" })] } })).toContain("STOCK");
+    expect(postedEditBlockers(order, { formData: { goodsEntries: [line({ saleSource: "warehouse", qtyNo: 1080 })] } })).toContain("STOCK");
+    expect(postedEditBlockers(order, { formData: { goodsEntries: [line(), line()] } })).toContain("STOCK");
+  });
+
   it("blocks a total below what was already received", () => {
     expect(postedEditBlockers(posted({ paid_amount: 100000 }), { orderTotal: 90000 })).toContain("PAID_ABOVE_TOTAL");
     expect(postedEditBlockers(posted({ paid_amount: 100000 }), { orderTotal: 150000 })).toEqual([]);

@@ -29,6 +29,17 @@ const sameId = (incoming: unknown, saved: unknown) => incoming === undefined || 
 /** The fields of a goods line that decide which stock it took. */
 const STOCK_KEYS = ["qtyNo", "quantity", "goodsId", "goodsName", "selectedLotId", "stockLotNo", "lotNo", "warehouseId", "managedLotId", "saleSource", "stockSource"] as const;
 
+/**
+ * A line sold straight off a Purchase Booking lot ("booking" source, no managed or reserved lot). Its quantity is only a
+ * booked quantity against the purchase booking: nothing physical is deducted at transfer (the transfer route moves stock
+ * only for warehouse / local / in-transit / managed lots), so changing it needs a money adjustment and no stock movement.
+ */
+export function isBookingOnlyLine(line: Row | null | undefined): boolean {
+  if (!line) return false;
+  const source = String(line.saleSource ?? line.stockSource ?? "").trim().toLowerCase();
+  return source === "booking" && !norm(line.managedLotId) && !norm(line.selectedLotId);
+}
+
 export type PostedEditBlocker = "ACCOUNT" | "SCOPE" | "CURRENCY" | "NUMBER" | "STOCK" | "PAID_ABOVE_TOTAL";
 
 /** What this edit would change that cannot be done by a money adjustment alone. Empty = the edit is allowed. */
@@ -51,14 +62,17 @@ export function postedEditBlockers(before: Row, body: Row): PostedEditBlocker[] 
   if (next) {
     if (next.length !== saved.length) out.add("STOCK");
     else next.forEach((line, i) => {
+      const quantityMayChange = isBookingOnlyLine(saved[i]) && isBookingOnlyLine(line);
       for (const key of STOCK_KEYS) {
+        if (quantityMayChange && (key === "qtyNo" || key === "quantity")) continue;
         const a = key === "qtyNo" || key === "quantity" ? (line?.[key] === undefined ? null : Number(line[key])) : norm(line?.[key]);
         const b = key === "qtyNo" || key === "quantity" ? (saved[i]?.[key] === undefined ? null : Number(saved[i][key])) : norm(saved[i]?.[key]);
         if (a !== b) out.add("STOCK");
       }
     });
   }
-  if (body.quantity !== undefined && Number(body.quantity) !== Number(before.quantity)) out.add("STOCK");
+  const onlyBookingLines = saved.length > 0 && saved.every(isBookingOnlyLine);
+  if (body.quantity !== undefined && Number(body.quantity) !== Number(before.quantity) && !onlyBookingLines) out.add("STOCK");
 
   const total = body.orderTotal === undefined ? Number(before.order_total) : Number(body.orderTotal);
   if (Number(before.paid_amount || 0) > total + 0.005) out.add("PAID_ABOVE_TOTAL");
