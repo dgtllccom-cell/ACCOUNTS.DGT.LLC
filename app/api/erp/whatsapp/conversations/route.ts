@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { apiOk, handleApiError } from "@/lib/api/response";
+import { apiError, apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { matchCustomerByPhone } from "@/lib/whatsapp/customer-match";
@@ -110,7 +110,7 @@ export async function POST(request: NextRequest) {
     authorizeApiScope(session, { resource: "whatsapp", action: "create" });
 
     const body = await request.json();
-    const { phone } = z.object({ phone: z.string().min(7).max(25) }).parse(body);
+    const { phone, name } = z.object({ phone: z.string().min(7).max(25), name: z.string().trim().max(200).optional() }).parse(body);
 
     const supabase = createSupabaseAdminClient();
 
@@ -128,7 +128,8 @@ export async function POST(request: NextRequest) {
     const account = (session.isSuperAdmin ? accounts?.find((a: any) => a.scope === "super_admin") : null)
       ?? accounts?.find((a: any) => a.is_default) ?? accounts?.[0] ?? null;
     if (!account) {
-      throw new Error("No active WhatsApp account found for your branch scope.");
+      // Nothing can be sent until a WhatsApp Business number is connected (Messages → WhatsApp → Setup → Connect Account).
+      return apiError("NO_WHATSAPP_NUMBER", "No WhatsApp Business number is connected for your scope yet. Open WhatsApp Setup → Connect Account.", 409);
     }
 
     // 2. Normalize and check if contact exists
@@ -137,7 +138,7 @@ export async function POST(request: NextRequest) {
 
     let { data: contact } = await (supabase as any)
       .from("whatsapp_contacts")
-      .select("id, customer_id")
+      .select("id, customer_id, display_name")
       .eq("whatsapp_account_id", account.id)
       .ilike("phone_number", `%${digits}`)
       .is("deleted_at", null)
@@ -153,14 +154,17 @@ export async function POST(request: NextRequest) {
         .insert({
           whatsapp_account_id: account.id,
           phone_number: normalizedPhone,
-          wa_profile_name: erpCustomer ? erpCustomer.customer_name : normalizedPhone,
-          display_name: erpCustomer ? erpCustomer.customer_name : normalizedPhone,
+          wa_profile_name: erpCustomer ? erpCustomer.customer_name : (name || normalizedPhone),
+          display_name: erpCustomer ? erpCustomer.customer_name : (name || normalizedPhone),
           customer_id: erpCustomer ? erpCustomer.id : null
         })
         .select("id")
         .single();
       if (createContactErr) throw new Error(createContactErr.message);
       contact = newContact;
+    } else if (name && (!contact.display_name || contact.display_name.replace(/\D/g, "") === normalizedPhone.replace(/\D/g, ""))) {
+      // The chat was started from a bare number earlier: show the ERP account's name now that it is known.
+      await (supabase as any).from("whatsapp_contacts").update({ display_name: name }).eq("id", contact.id);
     }
 
     // 3. Create or find conversation
