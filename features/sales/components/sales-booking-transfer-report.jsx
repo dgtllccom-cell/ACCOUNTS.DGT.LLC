@@ -81,7 +81,13 @@ export function SalesBookingTransferReport({
   const journalScope = order.city_branch_id || form.cityBranchId ? "branch"
     : order.country_branch_id || order.country_id || form.countryBranchId || form.countryId ? "country" : "super-admin";
   const journalUrl = posted && journalId ? `/dashboard/roznamcha/${journalScope}?entryId=${encodeURIComponent(journalId)}` : null;
-  const { sales, final, rate } = getBookingCurrencies(form);
+  const cur = getBookingCurrencies(form);
+  const sales = cur.sales || order.currency_code || trace.debitCurrency || "";
+  const final = cur.final || trace.debitCurrency || order.final_currency || order.currency_code || "";
+  const rate = cur.rate;
+  // the bill is still being read: show that instead of a report full of dashes
+  const loadingOrder = open && !order.id && !confirmation && !error;
+  const shortDate = (value) => { const v = String(value || ""); return /^\d{4}-\d{2}-\d{2}T/.test(v) ? v.slice(0, 10) : v || null; };
   const number = (value, digits = 2) => value == null || value === "" || !Number.isFinite(Number(value))
     ? "—" : new Intl.NumberFormat(lang, { maximumFractionDigits: digits }).format(Number(value));
   const money = (value, currency) => value == null ? "—" : `${currency} ${number(value)}`;
@@ -94,6 +100,7 @@ export function SalesBookingTransferReport({
       const code = <code className="break-all font-mono text-[10px] font-semibold">{serial}</code>;
       return [label, journalUrl ? <a href={journalUrl} className="text-blue-700 underline decoration-blue-200" target="_blank" rel="noreferrer">{code}</a> : code];
     });
+  const transferredAt = (trace.postedAt || audit.transferDate) ? new Date(trace.postedAt || audit.transferDate) : null;
   const booking = confirmation?.salesOrderNo || order.sales_order_no || form.salesOrderNo;
   const destination = posted ? salesWorkflowDestination(form.paymentType || form.paymentCondition, {
     orderId: confirmation?.salesOrderId || order.id,
@@ -141,6 +148,7 @@ export function SalesBookingTransferReport({
           <span className={`rounded-full px-2 py-1 text-center text-xs font-bold ${posted ? "bg-emerald-100 text-emerald-950" : "bg-amber-100 text-amber-950"}`}>{status}</span>
         </div>
         {error && <p role="alert" className="bg-red-50 px-4 py-2 text-sm text-red-800">{tr(error)}</p>}
+        {loadingOrder && <p role="status" data-testid="sbtr-loading" className="bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-900">{tr("Loading the bill…")}</p>}
         {confirmation && <div role="status" className="space-y-0.5 bg-emerald-50 px-4 py-2 text-sm text-emerald-900">
           <p className="font-bold">{fill("Transferred successfully. Roznamcha voucher {voucher}.", { voucher: trace.voucherNo || "—" })}</p>
           {goods.map((item, i) => <p key={i}><bdi>{fill("Stock left {warehouse} (Lot {lot}): {qty} {goods}.", {
@@ -166,7 +174,7 @@ export function SalesBookingTransferReport({
           <p><bdi>{fill("{customer} will be debited {amount}; {sales} will be credited.", { customer: debit || "—", amount: money(finalAmount, final), sales: credit || "—" })}</bdi></p>
         </div>}
         <div className="min-h-0 flex-1 overflow-auto bg-slate-100 p-2.5 sm:p-4 dark:bg-slate-950">
-          <dl className="mx-auto mb-3 grid max-w-6xl grid-cols-2 gap-2 lg:grid-cols-3">
+          <dl className="mx-auto mb-3 grid max-w-[88rem] grid-cols-2 gap-2 lg:grid-cols-3">
             {previewSummary.map(([Icon, label, value, detail, tint]) => (
               <div key={label} className="min-w-0 rounded-lg border bg-card px-3 py-2 last:col-span-2 lg:last:col-span-1">
                 <dt className={`flex items-center gap-1.5 text-xs font-bold ${tint}`}><Icon className="size-4 shrink-0" aria-hidden="true" />{tr(label)}</dt>
@@ -175,7 +183,7 @@ export function SalesBookingTransferReport({
               </div>
             ))}
           </dl>
-          <div id={printId} className="mx-auto max-w-6xl space-y-3 text-xs text-slate-900" dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"}>
+          <div id={printId} className="mx-auto max-w-[88rem] space-y-3 text-xs text-slate-900" dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"}>
             <header className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white p-3">
               <strong className="text-lg text-blue-950">{form.branchCompanyName || form.salesCompanyName || order.branch_name || form.branchName || "—"}</strong>
               <div className="text-end"><div>{order.branch_name || form.branchName || "—"}</div><div>{order.country_name || form.countryName || form.country || "—"}</div></div>
@@ -185,9 +193,24 @@ export function SalesBookingTransferReport({
               <bdi>{booking || "—"} · {form.salesDate || order.order_date || "—"}</bdi>
               <strong className={posted ? "rounded bg-emerald-700 px-2 py-1" : "rounded bg-slate-700 px-2 py-1"}>{status}</strong>
             </div>
-            <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <div className="grid items-start gap-3 lg:grid-cols-[minmax(18rem,22rem)_minmax(0,1fr)]">
+              {/* Left side, as on Step 5: verify the booking and see its transfer to the Business Roznamcha */}
+              <aside data-testid="sbtr-left" className="grid gap-3 lg:sticky lg:top-0">
+                {section("Booking Details", [["Booking No.", booking], ["Bill No.", form.billNo || booking], ["Customer (DR)", debit], ["Sales Account (CR)", credit], ["Payment Type", form.paymentType], ["Final Amount", money(finalAmount, final)], ["Status", status]])}
+                {section("Transfer & Posting Details", [
+                  ["Roznamcha", tr("Business Roznamcha")],
+                  ["Business Ledger", posted ? tr("Posted") : "—"], ["Business Roznamcha", posted ? tr("Posted") : "—"],
+                  ...postingReferences,
+                  ["Transfer Date", transferredAt ? transferredAt.toLocaleDateString(lang, { timeZone: "Asia/Dubai" }) : null],
+                  ["Transfer Time", transferredAt ? transferredAt.toLocaleTimeString(lang, { timeZone: "Asia/Dubai", hour: "2-digit", minute: "2-digit" }) : null],
+                  ["Transferred By", trace.userName || audit.userName], ["Final Status", status, true],
+                ], { green: true })}
+                {!posted && <p className="px-1 text-[11px] text-slate-600">{tr("Serial numbers, date, time and user fill in automatically after Transfer.")}</p>}
+                <SalesTransferScopeSerials serials={trace.scopeSerials} booking={bookingScopeSerials(order, form)} lang={lang} />
+                {section("Posting Summary", [["Debit Account", debitCode], ["Debit Amount", debitAmount], ["Credit Account", creditCode], ["Credit Amount", creditAmount], ["Final Currency", final], ...taxLines, ["Final Amount", money(finalAmount, final)]])}
+              </aside>
               <div className="grid gap-3 sm:grid-cols-2">
-                {section("Booking Information", [["Sales Booking No.", booking, true], ["Booking Date", form.salesDate || order.order_date], ["Booking Type", tr(localSale ? "Local Sales" : "Sales Booking")], ["Sales Order Ref", form.salesContractNo || form.billNo]])}
+                {section("Booking Information", [["Sales Booking No.", booking, true], ["Booking Date", shortDate(form.salesDate || order.order_date)], ["Booking Type", tr(localSale ? "Local Sales" : "Sales Booking")], ["Sales Order Ref", form.salesContractNo || form.billNo]])}
                 {section("Accounts (DR / CR)", [["Customer Account (DR)", debit], ["Account No. (DR)", debitCode], ["Sales Account (CR)", credit], ["Account No. (CR)", creditCode]])}
                 {section("Customer / Sender (DR)", [["Account Name", debit], ["Country / Branch", [form.customerAccountCountry, form.customerAccountBranch].filter(Boolean).join(" / ")], ["Contact Person", form.customerContactPerson], ["Contact No.", form.customerPhone]])}
                 {section("Receiver / Sales (CR)", [["Account Name", credit], ["Country / Branch", [form.salesAccountCountry, form.salesAccountBranch].filter(Boolean).join(" / ")], ["Contact Person", form.salesContactPerson], ["Contact No.", form.salesPhone]])}
@@ -216,9 +239,7 @@ export function SalesBookingTransferReport({
                       <tbody>{goods.map((item, i) => (
                         <tr key={i}>{[i + 1, item.goodsName || item.productName, goodsLotNo(item), item.brand, item.origin, item.hsCode, item.packType, [item.size, item.grade].filter(Boolean).join(" / "), `${number(item.qtyNo ?? item.quantity, 3)} ${item.qtyName || item.unit || ""}`, number(item.grossWeight, 3), number(item.netWeight, 3), item.unitPrice ?? item.coursePrice ?? null, item.exchangeRate ? `${(item.op || item.operator) === "/" ? "÷" : "×"} ${item.exchangeRate}` : "—", money(item.totalAmount, item.salesCurrency || sales), money(item.finalAmount, item.secondaryCurrency || final)].map((value, col) => <td className={cell} key={col}><bdi>{value || value === 0 ? (col === 11 ? number(value, 4) : value) : "—"}</bdi></td>)}</tr>
                       ))}</tbody>
-                      {goods.length > 0 && <tfoot className="bg-amber-50 font-bold">
-                        <tr><th colSpan={9} className={cell} scope="row">{tr("Total")}</th><td className={cell}>{number(sum("grossWeight"), 3)}</td><td className={cell}>{number(sum("netWeight"), 3)}</td><td className={cell}>—</td><td className={cell}>—</td><td className={cell}>{money(order.total_goods_original ?? sum("totalAmount"), sales)}</td><td className={cell}>{money(finalAmount, final)}</td></tr>
-                      </tfoot>}
+                      
                     </table>
                   </div>
                 </ReportSection>
@@ -239,15 +260,6 @@ export function SalesBookingTransferReport({
                 {section("Accounting Posting (Transfer Result)", [["Debit", debitAmount], ["Credit", creditAmount]])}
                 <ReportSection title={tr("Remarks")}><p className="whitespace-pre-wrap break-words p-3">{form.salesReportRemarks || form.remarks || "—"}</p></ReportSection>
               </div>
-              <aside className="grid gap-3">
-                {section("Transfer & Posting Details", [
-                  ["Business Ledger", posted ? tr("Posted") : "—"], ["Business Roznamcha", posted ? tr("Posted") : "—"],
-                  ...postingReferences,
-                  ["Transfer Date & Time", (trace.postedAt || audit.transferDate) && new Date(trace.postedAt || audit.transferDate).toLocaleString(lang, { timeZone: "Asia/Dubai" })], ["Transferred By", trace.userName || audit.userName], ["Final Status", status, true],
-                ], { green: true })}
-                <SalesTransferScopeSerials serials={trace.scopeSerials} booking={bookingScopeSerials(order, form)} lang={lang} />
-                {section("Posting Summary", [["Debit Account", debitCode], ["Debit Amount", debitAmount], ["Credit Account", creditCode], ["Credit Amount", creditAmount], ["Final Currency", final], ...taxLines, ["Final Amount", money(finalAmount, final)]])}
-              </aside>
             </div>
           </div>
         </div>

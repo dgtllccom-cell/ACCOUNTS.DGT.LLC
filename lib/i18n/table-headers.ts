@@ -5,6 +5,8 @@ import { HEADER_EXTRA, HEADER_EN_SHORT } from "@/lib/i18n/table-headers-extra";
 type Row = { ur: string; ar: string; fa: string; ps: string };
 
 export const HEADER_TRANSLATIONS: Record<string, Row> = {
+  "SERIAL NUMBERS, DATE, TIME AND USER FILL IN AUTOMATICALLY AFTER TRANSFER.": { ur: "سیریل نمبر، تاریخ، وقت اور یوزر ٹرانسفر کے بعد خود بھر جاتے ہیں۔", ar: "تُملأ الأرقام التسلسلية والتاريخ والوقت والمستخدم تلقائيًا بعد التحويل.", fa: "شماره‌های سریال، تاریخ، زمان و کاربر پس از انتقال خودکار پر می‌شوند.", ps: "سریال شمېرې، نېټه، وخت او کارن له لېږد وروسته پخپله ډکېږي." },
+  "LOADING THE BILL…": { ur: "بل لوڈ ہو رہا ہے…", ar: "جارٍ تحميل الفاتورة…", fa: "در حال بارگیری صورتحساب…", ps: "بیل پورته کېږي…" },
   "TRANSFER MODES": { ur: "ٹرانسفر کی اقسام", ar: "طرق التحويل", fa: "روش‌های انتقال", ps: "د لېږد ډولونه" },
   "ALL POSTED ENTRIES": { ur: "تمام پوسٹ شدہ انٹریاں", ar: "جميع القيود المرحلة", fa: "همه ثبت‌های انجام‌شده", ps: "ټولې ثبت شوې ننوتنې" },
   "EXPORT CSV (PAGE)": { ur: "CSV ایکسپورٹ (صفحہ)", ar: "تصدير CSV (الصفحة)", fa: "خروجی CSV (صفحه)", ps: "CSV صادرول (پاڼه)" },
