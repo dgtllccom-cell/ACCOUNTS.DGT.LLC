@@ -30,6 +30,7 @@ import { VoiceFormFill } from "@/components/voice-form-fill";
 import { StepForm, StepPane } from "@/components/ui/step-form";
 import { Sparkles, ArrowLeft, X } from "lucide-react";
 import { calculateExpenseLine, ExpenseCalcError, type TaxMode } from "@/lib/finance/expense-line-calculator";
+import { newUuid } from "@/lib/client/new-uuid";
 
 type TaxCodeRow = {
   id: string;
@@ -698,7 +699,7 @@ export function ExpensesBillEntryForm({
     // Map lines
     if (bill.expenses_bill_lines) {
       setRows(bill.expenses_bill_lines.map((l: any) => ({
-        id: crypto.randomUUID(),
+        id: newUuid(),
         rowSerial: l.row_serial,
         details: l.details,
         qty: l.qty,
@@ -936,7 +937,7 @@ export function ExpensesBillEntryForm({
     }
 
     const newRow: any = {
-      id: crypto.randomUUID(),
+      id: newUuid(),
       rowSerial: String(rows.length + 1),
       serial: billSerial,
       branch,

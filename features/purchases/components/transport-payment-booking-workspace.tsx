@@ -36,6 +36,7 @@ import { Th } from "@/components/ui/translated-th";
 import { BankPicker } from "@/features/banks/components/bank-picker";
 import { printStore } from "@/lib/store/print-store";
 import { translateHeader } from "@/lib/i18n/table-headers";
+import { newUuid } from "@/lib/client/new-uuid";
 
 export type TransportBookingRecord = {
   id: string;
@@ -173,7 +174,7 @@ export function TransportPaymentBookingWorkspace() {
     setPaymentAmount(r.transportBalance > 0 ? String(r.transportBalance) : "");
     setPaymentCurrency(r.transportCurrency || "USD");
     setPaymentRate("");
-    setPaymentRequestId(crypto.randomUUID());
+    setPaymentRequestId(newUuid());
     setPaymentDate(new Date().toISOString().slice(0, 10));
     setPaymentMethod("Bank Transfer");
     setBankOrCashAccount("");

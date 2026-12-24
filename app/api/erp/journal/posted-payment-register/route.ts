@@ -56,11 +56,11 @@ export async function GET(request: NextRequest) {
           so.country_id, so.country_branch_id, so.city_branch_id, so.sales_order_no::text as bill_no, so.form_data,
           coalesce(so.form_data #>> '{form,salesCurrency}', to_jsonb(so)->>'original_currency_code', so.currency_code) as original_currency,
           coalesce(so.form_data #>> '{transferTrace,settlement,original}', to_jsonb(so)->>'total_goods_original') as original_total,
-          (lower(coalesce(so.ledger_posting_status::text,'')) in ('posted','transferred') or lower(coalesce(so.status::text,''))='posted') as is_posted,
+          (lower(coalesce(so.ledger_posting_status::text,'')) in ('posted','transferred') or lower(coalesce(to_jsonb(so)->>'sales_status', to_jsonb(so)->>'status',''))='posted') as is_posted,
           so.form_data #>> '{transferTrace,roznamchaEntryId}' as direct_journal_id,
           coalesce(so.form_data #>> '{transferTrace,paymentId}', so.form_data #>> '{workflow,transferPostedPaymentId}') as transfer_payment_id
         from public.sales_orders so where so.deleted_at is null and ${sqlScopeCondition(sql, scope, "so")}
-          and lower(coalesce(so.status::text,'')) not in ('cancelled','canceled','void')
+          and lower(coalesce(to_jsonb(so)->>'sales_status', to_jsonb(so)->>'status','')) not in ('cancelled','canceled','void')
           and (${source === "all"} or (case when ${localSales} then 'local' else 'booking' end) = ${source})
       `;
       const billTypes = area === "purchase" ? ["purchase_booking_transfer","local_purchase_transfer"] : ["sales_transfer_to_payment","sales_booking_transfer"];
