@@ -1,0 +1,109 @@
+/** Read-only payment register. Bill postings are accruals, never cash payments.
+ * Monetary values below are derived from verified, balanced Roznamcha vouchers.
+ * USD is a reporting value at the bill's original dated DR/CR rate, not a new ledger entry.
+ */
+export type PaymentArea = "purchase" | "sales";
+export type PaymentSource = "booking" | "local";
+export type AuditVoucher = {
+  id: string; journalId: string | null; role: "bill" | "payment" | "unknown";
+  kind: string; date: string | null; postedAt: string | null;
+  currency: string | null; debit: number | null; credit: number | null; rate: number | null;
+  rateId: string | null; rateEffectiveFrom: string | null; savedRate: number | null; savedUsd: number | null;
+  debitRate: number | null; creditRate: number | null;
+  voucherNo: string | null; appliedOriginal: number | null; paymentAmount: number | null;
+  paymentCurrency: string | null; verified: boolean;
+};
+export type PostedBillInput = {
+  id: string; source: PaymentSource; area: PaymentArea; billNo: string; countryId: string | null;
+  country: string; branch: string; currency: string; originalCurrency: string;
+  originalTotal: number | null; posted: boolean; endorsement: boolean; vouchers: AuditVoucher[];
+};
+export type PostedBill = PostedBillInput & {
+  postingDate: string | null; postedAt: string | null; voucherNo: string | null; rate: number | null;
+  total: number | null; paid: number | null; due: number | null;
+  totalUsd: number | null; paidUsd: number | null; dueUsd: number | null;
+  issues: string[]; payments: (AuditVoucher & { local: number | null; usd: number | null; appliedLocal: number | null })[];
+};
+const round4 = (n: number) => Math.round((n + Number.EPSILON) * 10000) / 10000;
+const close = (a: number, b: number) => Math.abs(a - b) <= 0.005;
+const positive = (n: number | null) => n !== null && Number.isFinite(n) && n > 0;
+export const usdAtPosting = (amount: number | null, currency: string, rate: number | null) =>
+  amount === null || !Number.isFinite(amount) ? null : amount === 0 || currency === "USD" ? amount :
+    positive(rate) ? round4(amount / rate!) : null;
+
+/** Both sides must balance in the SAME posted final currency; never count DR + CR. */
+export function voucherLocal(v: AuditVoucher, currency: string): number | null {
+  if (!v.verified || !v.journalId || !v.postedAt || v.currency !== currency ||
+      v.debit === null || v.credit === null || !positive(v.debit) || !positive(v.credit) || !close(v.debit, v.credit)) return null;
+  return round4(v.debit);
+}
+export function reconcilePostedBill(input: PostedBillInput, showUsd: boolean): PostedBill {
+  const issues = new Set<string>();
+  const seen = new Map<string, AuditVoucher>();
+  for (const v of input.vouchers) {
+    const key = v.journalId || v.id;
+    const old = seen.get(key);
+    if (old && (old.role !== v.role || old.role === "payment")) issues.add("Unverified voucher");
+    if (!old || (!old.verified && v.verified)) seen.set(key, v);
+  }
+  const vouchers = [...seen.values()];
+  const billVouchers = vouchers.filter(v => v.role === "bill");
+  const bill = billVouchers.length === 1 ? billVouchers[0] : null;
+  const total = bill ? voucherLocal(bill, input.currency) : null;
+  if (total === null) issues.add("Unverified bill posting");
+  if (vouchers.some(v => v.role === "unknown")) issues.add("Unverified voucher");
+  const paymentVouchers = vouchers.filter(v => v.role === "payment");
+  const payments = paymentVouchers.map(v => {
+    const local = voucherLocal(v, input.currency);
+    let appliedLocal = local;
+    // Exact purchase allocations use original bill currency. Do not substitute the
+    // tender amount when a payment agreed at a different FX rate settles the bill.
+    if (local !== null && input.originalCurrency && input.originalCurrency !== input.currency && input.area === "purchase") {
+      if (positive(v.appliedOriginal) && positive(input.originalTotal) && total !== null) {
+        appliedLocal = round4(v.appliedOriginal! * total / input.originalTotal!);
+      } else if (v.paymentCurrency === input.originalCurrency && positive(v.paymentAmount) && positive(input.originalTotal) && total !== null) {
+        appliedLocal = round4(v.paymentAmount! * total / input.originalTotal!);
+      } else {
+        appliedLocal = null; // legacy foreign bill; allocation cannot be verified
+      }
+    }
+    if (local === null || appliedLocal === null) issues.add("Unverified payment allocation");
+    return { ...v, local, usd: showUsd ? usdAtPosting(local, input.currency, v.rate) : null, appliedLocal };
+  });
+  const paymentKnown = !issues.has("Unverified voucher") && payments.every(v => v.appliedLocal !== null);
+  let paid = paymentKnown ? round4(payments.reduce((sum, v) => sum + v.appliedLocal!, 0)) : null;
+  let due = total !== null && paid !== null ? round4(total - paid) : null;
+  if (due !== null && due < -0.005) {
+    issues.add("Payment exceeds bill"); paid = null; due = null;
+  } else if (due !== null && Math.abs(due) <= 0.005) {
+    due = 0; if (total !== null) paid = total;
+  }
+  const rate = bill && input.currency === "USD" ? 1 : bill?.rate ?? null;
+  const totalUsd = showUsd ? usdAtPosting(total, input.currency, rate) : null;
+  const paidUsd = showUsd ? usdAtPosting(paid, input.currency, rate) : null;
+  // Difference of already rounded amounts so the cards reconcile exactly.
+  const dueUsd = showUsd && due !== null && totalUsd !== null && paidUsd !== null ? round4(totalUsd - paidUsd) : null;
+  if (showUsd && (totalUsd === null || payments.some(v => v.usd === null))) issues.add("Missing posting rate");
+  if (showUsd && bill && totalUsd !== null && bill.savedUsd !== null && !close(bill.savedUsd, totalUsd)) issues.add("Saved USD differs from posting rate");
+  return { ...input, vouchers: showUsd ? vouchers : vouchers.map(redactVoucherUsd), postingDate: bill?.date ?? null,
+    postedAt: bill?.postedAt ?? null, voucherNo: bill?.voucherNo ?? null, rate: showUsd ? rate : null,
+    total, paid, due, totalUsd, paidUsd, dueUsd, issues: [...issues],
+    payments: showUsd ? payments : payments.map(p => ({ ...p, ...redactVoucherUsd(p), usd: null })) };
+}
+function redactVoucherUsd(v: AuditVoucher): AuditVoucher {
+  return { ...v, rate: null, rateId: null, rateEffectiveFrom: null, savedRate: null, savedUsd: null, debitRate: null, creditRate: null };
+}
+export function sumVerified(values: readonly (number | null)[]): number | null {
+  return values.some(v => v === null || !Number.isFinite(v)) ? null : round4(values.reduce<number>((a, b) => a + b!, 0));
+}
+export function postedSummary(rows: readonly PostedBill[], showUsd: boolean) {
+  // Advance receipts may be posted before the contract itself is transferred. Include
+  // them in payment-type totals/history, but not in a posted-bill balance.
+  const bills = rows.filter(r => r.posted || r.vouchers.some(v => v.role === "bill"));
+  const currencies = new Set(bills.map(r => r.currency).filter(Boolean));
+  const currency = showUsd ? "USD" : currencies.size === 1 ? [...currencies][0] : null;
+  const total = currency ? sumVerified(bills.map(r => showUsd ? r.totalUsd : r.total)) : null;
+  const paid = currency ? sumVerified(bills.map(r => showUsd ? r.paidUsd : r.paid)) : null;
+  const due = currency ? sumVerified(bills.map(r => showUsd ? r.dueUsd : r.due)) : null;
+  return { currency, total, paid, due, issues: rows.filter(r => r.issues.length).length };
+}

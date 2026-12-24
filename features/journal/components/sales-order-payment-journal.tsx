@@ -4445,6 +4445,11 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
         title={translateHeader(currentLanguage, receiptQueue ? (receiptQueue === "cash" ? "Cash Payment" : "Account Transfer") : ({ advance: "Advance Payment / Receipt", advance_completed: "Advance Payment / Receipt", credit: "Credit Payment / Receipt", charges: "Credit Payment / Receipt", remaining: "Remaining Payment / Recovery", history: "Sales Payment History", final: "Final Payment" } as Record<string, string>)[activeMode] ?? "Sales Payments")}
         activeKey={activeMode === "credit" ? "credit" : activeMode === "advance_completed" ? "advance" : activeMode}
         rows={moduleRows}
+        source={source ?? (sourceFilter === "sales_booking" ? "booking" : sourceFilter === "local_sales" ? "local" : undefined)}
+        refreshOn={orders}
+        scopeBranch={branchFilter}
+        fromDate={startDateFilter}
+        toDate={endDateFilter}
         payments={modulePayments}
         rates={dailyUsdRates}
         scopeCountry={countryFilter && countryFilter !== "All Countries" ? countryFilter : undefined}

@@ -3672,7 +3672,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   const isSettledRow = (r: any) => {
     const status = String(r.payment_status || "").toLowerCase();
     const total = orderTotal(r);
-    const paid = Number(r.advance_paid || 0) + Number(r.remaining_paid || 0) + Number(r.credit_amount || 0);
+    const paid = Number(r.advance_paid || 0) + Number(r.remaining_paid || 0) + (r.order_type === "local_purchase" ? 0 : Number(r.credit_amount || 0));
     const rawDue = r.remaining_due;
     const due = rawDue === null || rawDue === undefined ? Math.max(0, total - paid) : Math.max(0, Number(rawDue) || 0);
     return status === "paid" || status === "completed" || (total > 0 && isPurchaseBalanceCleared(due));
@@ -3762,7 +3762,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     .map((row) => {
       const total = orderTotal(row);
       const r: any = row;
-      const paid = Number(r.advance_paid || 0) + Number(r.remaining_paid || 0) + Number(r.credit_amount || 0);
+      const paid = Number(r.advance_paid || 0) + Number(r.remaining_paid || 0) + (r.order_type === "local_purchase" ? 0 : Number(r.credit_amount || 0));
       const rawDue = r.remaining_due;
       const due = rawDue === null || rawDue === undefined ? Math.max(0, total - paid) : Math.max(0, Number(rawDue) || 0);
       const status = String(r.payment_status || "").toLowerCase();
@@ -5204,7 +5204,8 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
           lang={currentLanguage}
           session={session}
           isSuperAdmin={isSuperAdmin}
-          orders={orders}
+          orders={source ? orders.filter((r) => source === "local" ? isLocalPurchaseRecord(r) : !isLocalPurchaseRecord(r)) : orders}
+          source={source}
           ledgers={ledgers}
           baseCurrency={baseCurrency}
           countryOptions={countryOptions}
@@ -5238,6 +5239,11 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
         title={translateHeader(currentLanguage, ({ advance: "Advance Payment", advance_completed: "Advance Payment", endorsement: "Endorsement Payment", credit: "Credit Payment", charges: "Credit Payment", remaining: "Remaining Payment", history: "Purchase Payment History", final: "Final Payment" } as Record<string, string>)[activeMode] ?? "Purchase Payments")}
         activeKey={activeMode === "credit" ? "credit" : activeMode === "advance_completed" ? "advance" : activeMode}
         rows={moduleRows}
+        source={source ?? (sourceFilter === "purchase_booking" ? "booking" : sourceFilter === "local_purchase" ? "local" : undefined)}
+        refreshOn={orders}
+        scopeBranch={branchFilter}
+        fromDate={startDateFilter}
+        toDate={endDateFilter}
         payments={modulePayments}
         rates={dailyUsdRates}
         scopeCountry={countryFilter && countryFilter !== "All Countries" ? countryFilter : undefined}

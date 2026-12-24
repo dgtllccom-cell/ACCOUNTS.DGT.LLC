@@ -3,10 +3,12 @@
 import { paymentSourceParam, withPaymentSource } from "@/lib/journal/payment-options";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { PurchaseApprovedHeader, type PapCountryRow, type PapStageRow, type PapAdvanceCardsData, type PapTwoCurrencyRow } from "@/components/purchase-ui/purchase-approved-header";
+import { PurchaseApprovedHeader, type PapCountryRow, type PapStageRow, type PapAdvanceCardsData } from "@/components/purchase-ui/purchase-approved-header";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { countryLabel } from "@/lib/purchase-ui/country-name";
-import { fmtInt, fmtMoney, fmtPct, unitFor, valueIn } from "@/lib/purchase-ui/money-unit";
+import { fmtInt, fmtMoney, fmtPct, type MoneyUnit } from "@/lib/purchase-ui/money-unit";
+import { postedSummary, sumVerified, type PaymentSource } from "@/lib/journal/posted-payment-summary";
+import { usePostedPaymentRegister } from "@/lib/journal/use-posted-payment-register";
 
 /**
  * Approved header (yellow summary · blue payment types · green countries) for the ten Journal payment pages:
@@ -84,8 +86,8 @@ const SALES_TYPES: TypeDef[] = [
 ];
 
 export function PaymentModuleHeader({
-  module, title, activeKey, rows, payments, rates, scopeCountry, toolbar, onCountryOpen, translateLabel,
-  summaryBillCounts, branchScopeInfo, advanceCards,
+  module, title, activeKey, scopeCountry, scopeBranch, fromDate, toDate, source, refreshOn, toolbar, onCountryOpen, translateLabel,
+  branchScopeInfo,
 }: {
   module: PayModule;
   /** page title, already translated */
@@ -96,6 +98,11 @@ export function PaymentModuleHeader({
   payments: ModulePayment[] | null;
   rates?: Record<string, number>;
   scopeCountry?: string;
+  scopeBranch?: string;
+  fromDate?: string | null;
+  toDate?: string | null;
+  source?: PaymentSource;
+  refreshOn?: unknown;
   toolbar: ReactNode;
   onCountryOpen?: (country: string) => void;
   /** translates a menu/page label with the ERP's existing header/menu dictionary (the same words as the sidebar) */
@@ -118,46 +125,57 @@ export function PaymentModuleHeader({
   const router = useRouter();
   const types = module === "purchase" ? PURCHASE_TYPES : SALES_TYPES;
 
+  // The four options share this report, not the cached order totals or today's FX.
+  // A missing/unverified register must never fall back to credit_amount or a fabricated zero.
+  const register = usePostedPaymentRegister(module, source, refreshOn);
+  const norm = (value: string) => value.trim().toLowerCase();
   const m = useMemo(() => {
-    const rateOf = (c: string) => rates?.[c];
-    const unit = unitFor(rows, (r) => r.currency, (r) => r.total || r.paid || r.due, rateOf);
-    const sum = (list: readonly ModuleRow[], pick: (r: ModuleRow) => number) => valueIn(unit, list, (r) => r.currency, pick, rateOf);
-    const total = sum(rows, (r) => r.total);
-    const paid = sum(rows, (r) => r.paid);
-    const due = sum(rows, (r) => r.due);
-
-    const ctx = {
-      endorsement: new Set(rows.filter((r) => r.endorsement).map((r) => r.id)),
-      settled: new Set(rows.filter((r) => r.settled).map((r) => r.id)),
+    const showUsd = register.data?.showUsd === true;
+    const billRows = (register.data?.rows ?? []).filter(r =>
+      (!scopeCountry || scopeCountry === "All Countries" || norm(r.country) === norm(scopeCountry)) &&
+      (!scopeBranch || scopeBranch === "All Branches" || norm(r.branch) === norm(scopeBranch)) &&
+      (!fromDate || !r.postingDate || r.postingDate >= fromDate) &&
+      (!toDate || !r.postingDate || r.postingDate <= toDate));
+    const summarized = postedSummary(billRows, showUsd);
+    const known = register.data !== null;
+    const unit: MoneyUnit = !known ? { kind: "none" } : summarized.currency === "USD" && showUsd ? { kind: "usd" } :
+      summarized.currency ? { kind: "native", cur: summarized.currency } : { kind: "none" };
+    const context = {
+      endorsement: new Set(billRows.filter(r => r.endorsement).map(r => r.id)),
+      settled: new Set(billRows.filter(r => r.due === 0 && r.total !== null).map(r => r.id)),
     };
-    const visible = new Set(rows.map((r) => r.id));
-    const mine = (payments ?? []).filter((p) => !p.orderId || visible.has(p.orderId));
-    const pUnit = unitFor(mine, (p) => p.currency, (p) => p.amount, rateOf);
-    const typeTotals = types.map((t) => {
-      const list = mine.filter((p) => t.pick(p, ctx));
-      return { def: t, count: list.length, value: payments === null ? null : valueIn(pUnit, list, (p) => p.currency, (p) => p.amount, rateOf) };
+    const mine = billRows.flatMap(bill => bill.payments.map(p => ({ ...p, orderId: bill.id,
+      amount: (showUsd ? p.usd : p.local) ?? 0, currency: showUsd ? "USD" : bill.currency,
+      verifiedAmount: showUsd ? p.usd : p.local })));
+    const uncertain = billRows.some(r => r.issues.includes("Unverified voucher"));
+    const pUnit: MoneyUnit = unit;
+    const typeTotals = types.map(def => {
+      const list = mine.filter(p => def.pick(p, context));
+      return { def, count: known && !uncertain ? list.length : null,
+        value: known && !uncertain && pUnit.kind !== "none" ? sumVerified(list.map(p => p.verifiedAmount)) : null };
     });
-
-    const byCountry = new Map<string, ModuleRow[]>();
-    rows.forEach((r) => { (byCountry.get(r.country) ?? byCountry.set(r.country, []).get(r.country)!).push(r); });
+    const byCountry = new Map<string, typeof billRows>();
+    billRows.forEach(r => { (byCountry.get(r.country) ?? byCountry.set(r.country, []).get(r.country)!).push(r); });
     const countries = Array.from(byCountry.entries()).map(([name, list]) => {
-      const u = unitFor(list, (r) => r.currency, (r) => r.total || r.paid || r.due, rateOf);
-      return { name, count: list.length, text: fmtMoney(u, valueIn(u, list, (r) => r.currency, (r) => r.total, rateOf)) };
-    }).sort((a, b) => b.count - a.count);
-    return { unit, total, paid, due, pUnit, typeTotals, countries };
-  }, [rows, payments, rates, types]);
+      const v = postedSummary(list, showUsd);
+      const u: MoneyUnit = showUsd ? { kind: "usd" } : v.currency ? { kind: "native", cur: v.currency } : { kind: "none" };
+      return { name, count: list.length, text: fmtMoney(u, v.total) };
+    }).sort((a,b) => b.count-a.count);
+    return { unit, total: known ? summarized.total : null, paid: known ? summarized.paid : null,
+      due: known ? summarized.due : null, pUnit, typeTotals, countries, count: billRows.length, issues: summarized.issues };
+  }, [register.data, scopeCountry, scopeBranch, fromDate, toDate, types]);
 
   const scope = (scopeCountry ? countryLabel(scopeCountry, s.t) : "") ||
     (m.countries.length === 1 && m.countries[0].name !== "—" ? countryLabel(m.countries[0].name, s.t) : "") || s.t("allCountries", "All Countries");
   const f = (v: number | null) => fmtMoney(m.unit, v);
   const isPurchase = module === "purchase";
-  const note = m.unit.kind === "none" && rows.length > 0 ? s.t("mixedCurrencies", "Mixed currencies — no exchange rate") : `${fmtInt(rows.length)} ${s.t("records", "Records")}`;
+  const note = register.failed ? translateLabel("Report unavailable") : !register.data ? translateLabel("Loading") : m.issues ? `${fmtInt(m.issues)} ${translateLabel("Requires review")}` : `${fmtInt(m.count)} ${s.t("records", "Records")}`;
 
   const stageRows: PapStageRow[] = m.typeTotals.map(({ def, count, value }) => ({
     key: def.key,
     label: translateLabel(def.labelEn),
     value: fmtMoney(m.pUnit, value),
-    count: fmtInt(count),
+    count: count === null ? "—" : fmtInt(count),
     tone: def.tone,
     valueTone: def.valueTone,
     onClick: def.key === activeKey ? undefined : () => router.push(keepPaymentOption(def.route)),
@@ -167,93 +185,13 @@ export function PaymentModuleHeader({
     onClick: onCountryOpen && c.name !== "—" ? () => onCountryOpen(c.name) : undefined,
   }));
 
-  const twoCurrencyRows: PapTwoCurrencyRow[] | undefined = useMemo(() => {
-    if (module !== "purchase") return undefined;
-    const rateUSD = rates?.["AED"] ?? 3.6725;
-    const fmt = (curr: string, amt: number) => `${curr} ${amt.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-    let advPurch = 0;
-    let remPurch = 0;
-    let creditPurch = 0;
-    let totalPurch = 0;
-
-    rows.forEach((r: any) => {
-      advPurch += Number(r.advance_paid || 0);
-      remPurch += Number(r.remaining_paid || 0);
-      creditPurch += Number(r.credit_amount || 0);
-      totalPurch += Number(r.total || 0);
-    });
-
-    if (payments && payments.length > 0) {
-      let pAdv = 0;
-      let pRem = 0;
-      let pCred = 0;
-      payments.forEach((p) => {
-        const amt = Number(p.amount || 0);
-        if (p.kind === "advance") pAdv += amt;
-        else if (p.kind === "remaining") pRem += amt;
-        else if (p.kind === "credit") pCred += amt;
-      });
-      if (pAdv > 0) advPurch = pAdv;
-      if (pRem > 0) remPurch = pRem;
-      if (pCred > 0) creditPurch = pCred;
-    }
-
-    const totalFinal = totalPurch * rateUSD;
-
-    return [
-      {
-        key: "advance",
-        label: translateLabel("Advance Payment"),
-        purchAmt: fmt("USD", advPurch),
-        finalAmt: fmt("AED", advPurch * rateUSD),
-        onClick: activeKey === "advance" ? undefined : () => router.push(keepPaymentOption("/dashboard/journal/purchase-order-payment/advance")),
-      },
-      {
-        key: "remaining",
-        label: translateLabel("Remaining Payment"),
-        purchAmt: fmt("USD", remPurch),
-        finalAmt: fmt("AED", remPurch * rateUSD),
-        onClick: activeKey === "remaining" ? undefined : () => router.push(keepPaymentOption("/dashboard/journal/purchase-order-payment/remaining")),
-      },
-      {
-        key: "endorsement",
-        label: translateLabel("Endorsement Payment"),
-        purchAmt: fmt("USD", 0),
-        finalAmt: fmt("AED", 0),
-        onClick: activeKey === "endorsement" ? undefined : () => router.push(keepPaymentOption("/dashboard/journal/purchase-order-payment/endorsement")),
-      },
-      {
-        key: "credit",
-        label: translateLabel("Credit Payment"),
-        purchAmt: fmt("USD", 0),
-        finalAmt: fmt("AED", 0),
-        onClick: activeKey === "credit" ? undefined : () => router.push(keepPaymentOption("/dashboard/journal/purchase-order-payment/credit")),
-      },
-      {
-        key: "total",
-        label: translateLabel("Total Purchase Payment"),
-        purchAmt: fmt("USD", totalPurch),
-        finalAmt: fmt("AED", totalFinal),
-        isTotal: true,
-      },
-    ];
-  }, [module, m, rates, translateLabel, activeKey, router]);
-
-  const summaryRows = summaryBillCounts ? [
-      { key: "total", label: translateLabel("Total Purchase"), ...summaryBillCounts.total },
-      { key: "booking", label: translateLabel("Purchase Booking"), ...summaryBillCounts.booking },
-      { key: "local", label: translateLabel("Local Purchase"), ...summaryBillCounts.local },
-    ] : undefined;
-
-    const showTables = false;
     const isGlobalViewer = !branchScopeInfo || /SUPER/i.test(String(branchScopeInfo.role ?? "")) || branchScopeInfo.countryCode === "ALL";
     return (
       <PurchaseApprovedHeader
         page="payment-module"
         title={title}
         crumbModule={isPurchase ? s.t("purchase", "Purchase") : s.t("sales", "Sales")}
-        toolbar={toolbar}
+        toolbar={<>{toolbar}<a className="dgt-pa-ctrl" href={"/dashboard/journal/posted-payment-spreadsheet?" + new URLSearchParams({ area: module, source: source || "all" })}>{translateLabel("Posting Spreadsheet")}</a></>}
         summary={{
           title: `${isPurchase ? s.t("paymentSummary", "Purchase Summary") : s.t("salesSummary", "Sales Summary")} (${scope})`,
           subtitle: s.t("currentPeriod", "Current period"),
@@ -263,13 +201,13 @@ export function PaymentModuleHeader({
             { label: isPurchase ? s.t("remainingBalance", "Remaining Balance") : s.t("receivableBalance", "Receivable Balance"), value: f(m.due), note: fmtPct(m.due, m.total) ? `${fmtPct(m.due, m.total)} ${s.t("outstanding", "Outstanding")}` : undefined, tone: "red" },
           ],
           // Owner-approved flat design (Dec 2026): the summary card shows the three totals only — no table inside the card.
-          summaryRows: showTables ? summaryRows : undefined,
+          summaryRows: undefined,
         }}
         // Payment Type = one flat row per payment page with its real total and count (no nested two-currency table).
-        stages={{ title: `${s.t("paymentType", "Payment Type")} (${scope})`, subtitle: s.t("currentPeriod", "Current period"), rows: stageRows, twoCurrencyRows: showTables ? twoCurrencyRows : undefined }}
+        stages={{ title: `${s.t("paymentType", "Payment Type")} (${scope})`, subtitle: s.t("currentPeriod", "Current period"), rows: stageRows }}
         // Third card follows the role: Super Admin sees the countries list, everyone else sees their own branch / user.
         countries={{ title: `${s.t("countries", "Countries")} (${countryRows.length})`, subtitle: scope, rows: countryRows, emptyLabel: "—", branchScopeInfo: isGlobalViewer ? undefined : branchScopeInfo }}
-        advanceCards={showTables ? advanceCards : undefined}
+        advanceCards={undefined}
       />
     );
 }
@@ -278,7 +216,7 @@ export function PaymentModuleHeader({
 export function purchaseOrdersToModuleRows(orders: readonly any[]): ModuleRow[] {
   return orders.map((o) => {
     const total = num(o.order_total);
-    const paid = num(o.advance_paid) + num(o.remaining_paid) + num(o.credit_amount);
+    const paid = num(o.advance_paid) + num(o.remaining_paid) + (o.order_type === "local_purchase" ? 0 : num(o.credit_amount));
     const due = o.remaining_due === null || o.remaining_due === undefined ? Math.max(0, total - paid) : Math.max(0, num(o.remaining_due));
     const status = String(o.payment_status || "").toLowerCase();
     const form = o.form_data?.form || {};
