@@ -31,3 +31,19 @@ it("a credit local purchase is unpaid, not paid by its own credit", () => {
   const x = billPaymentRow(local, "AED");
   expect([x.money.paid, x.money.remaining, x.final(1), x.place]).toEqual([0, 500, null, null]);
 });
+
+const posted = (totalUsd: number | null) => new Map<string, any>([["booking:1", { id: "1", source: "booking", area: "purchase", billNo: "AE-001-0007", currency: "AED", originalCurrency: "PKR", originalTotal: 10597500, total: 135000, paid: 25000, due: 110000, totalUsd, paidUsd: totalUsd === null ? null : 6802.7211, dueUsd: totalUsd === null ? null : 29931.7006, vouchers: [], payments: [], issues: [], posted: true, endorsement: false, countryId: "ae", country: "UAE", branch: "Dubai", postingDate: null, postedAt: null, voucherNo: null, rate: 3.675 }]]);
+
+it("adds a USD column (total, paid, balance) only when the register allows USD", () => {
+  const { unmount } = render(<BillPaymentTable rows={[booking]} lang="en" finalCurrencyOf={() => "AED"} postedByKey={posted(36734.6939)} showUsd onPay={vi.fn()} onView={vi.fn()} />);
+  const cell = screen.getByTestId("bill-usd-cell").textContent || "";
+  for (const x of ["36,734.69", "6,802.72", "29,931.70"]) expect(cell).toContain(x);
+  unmount();
+  render(<BillPaymentTable rows={[booking]} lang="en" finalCurrencyOf={() => "AED"} postedByKey={posted(36734.6939)} onPay={vi.fn()} onView={vi.fn()} />);
+  expect(screen.queryByTestId("bill-usd-cell")).toBeNull();
+});
+
+it("shows a dash, not an invented number, when the dated rate is missing", () => {
+  render(<BillPaymentTable rows={[booking]} lang="en" finalCurrencyOf={() => "AED"} postedByKey={posted(null)} showUsd onPay={vi.fn()} onView={vi.fn()} />);
+  expect(screen.getByTestId("bill-usd-cell").textContent).toBe("—");
+});

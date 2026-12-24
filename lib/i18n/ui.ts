@@ -15822,6 +15822,9 @@ export type UiKey =
   | "btr.action"
   | "btr.address"
   | "btr.balance_left"
+  | "btr.usd_col"
+  | "btr.usd_total"
+  | "btr.usd_balance"
   | "btr.booking"
   | "btr.branch"
   | "btr.branch_serial"
@@ -46737,6 +46740,9 @@ const en: Dict = {
   "btr.action": "Action",
   "btr.address": "Address",
   "btr.balance_left": "Balance left",
+  "btr.usd_col": "US dollars (USD)",
+  "btr.usd_total": "Total",
+  "btr.usd_balance": "Balance",
   "btr.booking": "Booking",
   "btr.branch": "Branch",
   "btr.branch_serial": "Branch serial",
@@ -78703,6 +78709,9 @@ const ur: Dict = {
   "btr.action": "کارروائی",
   "btr.address": "پتہ",
   "btr.balance_left": "باقی بیلنس",
+  "btr.usd_col": "ڈالر (USD)",
+  "btr.usd_total": "کل",
+  "btr.usd_balance": "بقایا",
   "btr.booking": "بکنگ",
   "btr.branch": "برانچ",
   "btr.branch_serial": "برانچ سیریل",
@@ -110903,6 +110912,9 @@ const ar: Dict = {
   "btr.action": "إجراء",
   "btr.address": "العنوان",
   "btr.balance_left": "الرصيد المتبقي",
+  "btr.usd_col": "الدولار (USD)",
+  "btr.usd_total": "الإجمالي",
+  "btr.usd_balance": "الرصيد",
   "btr.booking": "حجز",
   "btr.branch": "الفرع",
   "btr.branch_serial": "تسلسل الفرع",
@@ -143102,6 +143114,9 @@ const fa: Dict = {
   "btr.action": "اقدام",
   "btr.address": "نشانی",
   "btr.balance_left": "مانده باقی",
+  "btr.usd_col": "دلار (USD)",
+  "btr.usd_total": "جمع کل",
+  "btr.usd_balance": "مانده",
   "btr.booking": "رزرو",
   "btr.branch": "شعبه",
   "btr.branch_serial": "سریال شعبه",
@@ -175306,6 +175321,9 @@ const ps: Dict = {
   "btr.action": "کړنه",
   "btr.address": "پته",
   "btr.balance_left": "پاتې بیلانس",
+  "btr.usd_col": "ډالر (USD)",
+  "btr.usd_total": "ټول",
+  "btr.usd_balance": "پاتې",
   "btr.booking": "بکنګ",
   "btr.branch": "څانګه",
   "btr.branch_serial": "د څانګې سریال",
