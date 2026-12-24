@@ -73,6 +73,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
+import { usePostedPaymentRegister } from "@/lib/journal/use-posted-payment-register";
+import { postedBillIndex, postedBillKey, postedBillFigures, verifiedBillStatus } from "@/lib/journal/posted-payment-summary";
 import { salesSourceFilter, type PaymentSource } from "@/lib/journal/payment-options";
 import { convertReviewedSalesReceipt, reviewedSalesReceiptCurrencies, linkedSalesAdvanceReceipt, linkedSalesBalanceReceipt, matchesSalesReceiptQueue, reviewedSalesPayableAmount, reviewedSalesSettlement, salesInvoiceReceiptHref, salesReceiptPaymentKind, salesWorkflowDestination, type SalesReceiptQueue } from "@/lib/sales/payment-workflow";
 import { useRouter } from "next/navigation";
@@ -2834,6 +2836,9 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
   const [processingPayment, setProcessingPayment] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState("");
   const [paymentsTick, setPaymentsTick] = useState(0);
+  const registerRefresh = useMemo(() => ({ orders, paymentsTick }), [orders, paymentsTick]);
+  const postedRegister = usePostedPaymentRegister("sales", source ?? (sourceFilter === "sales_booking" ? "booking" : sourceFilter === "local_sales" ? "local" : undefined), registerRefresh);
+  const postedByKey = useMemo(() => postedBillIndex(postedRegister.data?.rows ?? []), [postedRegister.data]);
   /** "new", the id of the receipt being edited, or null */
   const [entryWindow, setEntryWindow] = useState<string | null>(null);
   const [loadingAmount, setLoadingAmount] = useState<number | null>(null);
@@ -3170,7 +3175,8 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
       const reviewedBalanceStage = approved ? linkedSalesBalanceReceipt(row) : null;
       const reviewedAdvanceStage = approved ? linkedSalesAdvanceReceipt(row) : null;
       const isRemainingCleared = approved ? payable === 0 : remainingDue <= 0.01;
-      const isCreditPaid = /^(posted|paid|completed)$/i.test(row.payment_status ?? "") && isRemainingCleared;
+      const verifiedBill = postedByKey.get(postedBillKey(row.id, (row as any).order_type === "local_sales" ? "local" : "booking"));
+      const isCreditPaid = verifiedBillStatus(verifiedBill) === "paid";
       const isAdvanceCleared = advancePercent > 0 ? (approved ? payable !== null && !reviewedAdvanceStage : remainingAdvance <= 0.01) : paidAdvance > 0;
 
       if (receiptQueue) {
@@ -3226,7 +3232,8 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
       } else if (activeMode === "credit") {
         // Strict Business Rule: ONLY show Credit bills in Credit Payment Journal
         if (!isCreditBill) return false;
-        if (approved ? !(Number(payable) > 0) || reviewedBalanceStage?.kind !== "credit" : isCreditPaid) return false;
+        // Keep inconsistent legacy credit receipts visible for reconciliation. Existing receipt/posting authorization is unchanged.
+        if (isCreditPaid) return false;
       } else if (activeMode === "history") {
         // Show in history if fully cleared
         const isFullyCleared = isCreditBill ? isCreditPaid : ((advancePercent > 0 ? isAdvanceCleared : true) && isRemainingCleared);
@@ -3269,7 +3276,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(needle));
     });
-  }, [activeMode, branchFilter, countryFilter, currencyFilter, draftFilter, orders, query, startDateFilter, endDateFilter, cityFilter, partyFilter, sourceFilter, paymentSearchRows, advancedPaymentFilters, receiptQueue, invoiceReceipt?.orderId, invoiceReceiptKey, verifiedInvoiceReceiptKey]);
+  }, [activeMode, branchFilter, countryFilter, currencyFilter, draftFilter, orders, query, startDateFilter, endDateFilter, cityFilter, partyFilter, sourceFilter, paymentSearchRows, advancedPaymentFilters, receiptQueue, invoiceReceipt?.orderId, invoiceReceiptKey, verifiedInvoiceReceiptKey, postedByKey]);
 
   // ── Approved header data: this page's RBAC-scoped orders (narrowed by the Country / Branch filters) + the real payment records ──
   const modulePayments = useModulePayments("sales");
@@ -4069,8 +4076,12 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
     );
   }
 
+  const verifiedReportView = !receiptQueue && !invoiceReceipt && (activeMode === "credit" || activeMode === "history" || activeMode === "final");
   const renderRow = (row: PurchaseOrderRow, index: number) => {
     const calcs = resolvePurchaseCalculations(row);
+    const verified = verifiedReportView ? postedBillFigures(postedByKey.get(postedBillKey(row.id,(row as any).order_type === "local_sales" ? "local" : "booking"))) : null;
+    const fmtVerified = (amount: number | null | undefined, currency: string) => amount == null ? "—" : `${currency} ${amount.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+    const actualFigures = (original: number | null, final: number | null, tone: string) => <><div className={`font-bold ${tone}`}>{fmtVerified(verified!.originalCurrency === verified!.currency ? final : original,verified!.originalCurrency || verified!.currency)}</div>{verified!.originalCurrency && verified!.originalCurrency !== verified!.currency && <div className="font-semibold text-[11px]">{fmtVerified(final,verified!.currency)}</div>}</>;
     const form = row.form_data?.form || {};
     const goods = row.form_data?.goodsEntries || [];
     const transport = (row.form_data?.transportDetails || row.form_data?.transport || {}) as any;
@@ -4226,7 +4237,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
           </td>
 
           {/* 9. TOTAL SALES (PC / FC) */}
-          <td className="py-3 px-2.5 text-right font-mono whitespace-nowrap">
+          <td className="py-3 px-2.5 text-right font-mono whitespace-nowrap">{verified ? actualFigures(verified.originalTotal, verified.total, "text-blue-700 dark:text-blue-400") : <>
             <div className="font-bold text-blue-700 dark:text-blue-400">
               <span className="text-[10px] text-blue-500/70 font-semibold mr-1">{calcs.purchCurr}</span>
               {calcs.totalPurchaseFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -4235,7 +4246,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
               <span className="text-[10px] text-slate-400 font-semibold mr-1">{calcs.finalCurr}</span>
               {(calcs.totalPurchaseFC * calcs.exRate).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
-          </td>
+          </>}</td>
 
           {/* 10. ADV % */}
           <td className="py-3 px-2 text-center font-mono font-bold">
@@ -4243,7 +4254,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
           </td>
 
           {/* 11. ADVANCE AMOUNT (PC / FC) */}
-          <td className="py-3 px-2.5 text-right font-mono whitespace-nowrap">
+          <td className="py-3 px-2.5 text-right font-mono whitespace-nowrap">{verified ? actualFigures(verified.paidOriginal, verified.paid, "text-emerald-600 dark:text-emerald-400") : <>
             <div className="font-bold text-emerald-600 dark:text-emerald-400">
               <span className="text-[10px] text-emerald-500/70 font-semibold mr-1">{calcs.purchCurr}</span>
               {calcs.advanceAmountFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -4252,10 +4263,10 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
               <span className="text-[10px] text-emerald-500/70 font-semibold mr-1">{calcs.finalCurr}</span>
               {calcs.advanceAmountLC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
-          </td>
+          </>}</td>
 
           {/* 12. REMAINING AMOUNT (PC / FC) */}
-          <td className="py-3 px-2.5 text-right font-mono whitespace-nowrap">
+          <td className="py-3 px-2.5 text-right font-mono whitespace-nowrap">{verified ? actualFigures(verified.dueOriginal, verified.due, "text-rose-600 dark:text-rose-400") : <>
             <div className="font-bold text-rose-600 dark:text-rose-400">
               <span className="text-[10px] text-rose-500/70 font-semibold mr-1">{calcs.purchCurr}</span>
               {calcs.remainingPurchaseFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -4264,7 +4275,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
               <span className="text-[10px] text-rose-500/70 font-semibold mr-1">{calcs.finalCurr}</span>
               {(calcs.remainingPurchaseFC * calcs.exRate).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
-          </td>
+          </>}{verified?.status === "review" && <div className="text-xs">{translateHeader(currentLanguage,"Requires review")}</div>}</td>
 
           {/* 13. LOADING / RECEIVE DATE */}
           <td className="py-2.5 px-2 text-center font-mono text-[10px] whitespace-nowrap">
@@ -4284,7 +4295,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                 {dueDateStr}
               </span>
               <div className="flex items-center gap-1 flex-wrap mt-0.5">
-                {dueTracking.isDueToday ? (
+                {(!verified || (verified.status !== "paid" && verified.status !== "review")) && (dueTracking.isDueToday ? (
                   <span className="px-1.5 py-0.5 rounded text-[11px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 whitespace-nowrap">
                     {tGlobal(currentLanguage, "paytrack.due_today", "Due Today")}
                   </span>
@@ -4296,9 +4307,9 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                   <span className="px-1.5 py-0.5 rounded text-[11px] font-bold bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 whitespace-nowrap">
                     {dueTracking.daysRemaining}d {tGlobal(currentLanguage, "paytrack.days_remaining", "Remaining")}
                   </span>
-                ) : null}
+                ) : null)}
 
-                <span className={cn(
+                {verified ? <span className={cn("px-1.5 py-0.5 rounded text-[11px] font-bold",verified.status === "paid" ? "text-emerald-700" : verified.status === "review" ? "text-amber-700" : "text-rose-700")}>{verified.status === "partial" ? tGlobal(currentLanguage,"paytrack.status_partially_paid","Partially Paid") : translateHeader(currentLanguage,verified.status === "paid" ? "Fully Paid" : verified.status === "unpaid" ? "Unpaid" : "Requires review")}</span> : <span className={cn(
                   "px-1.5 py-0.5 rounded text-[11px] font-bold",
                   dueTracking.statusBadgeVariant === "emerald" && "bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300",
                   dueTracking.statusBadgeVariant === "amber" && "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300",
@@ -4315,7 +4326,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                     dueTracking.paymentStatus === "Fully Paid" ? "paytrack.status_fully_paid" : "paytrack.due_date_not_set",
                     dueTracking.paymentStatus
                   )}
-                </span>
+                </span>}
               </div>
             </div>
           </td>
@@ -4447,6 +4458,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
         rows={moduleRows}
         source={source ?? (sourceFilter === "sales_booking" ? "booking" : sourceFilter === "local_sales" ? "local" : undefined)}
         refreshOn={orders}
+        postedRegister={postedRegister}
         scopeBranch={branchFilter}
         fromDate={startDateFilter}
         toDate={endDateFilter}
@@ -4603,7 +4615,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                   { label: "CURRENCY / FX RATE", tip: "Currency and Exchange Rate" },
                   { label: "TOTAL SALES (PC / FC)", tip: "Total Sales Amount" },
                   { label: "ADV %", tip: "Advance Percentage" },
-                  { label: "ADVANCE AMOUNT (PC / FC)", tip: "Sales Advance Amount" },
+                  { label: verifiedReportView ? translateHeader(currentLanguage,"Paid") : "ADVANCE AMOUNT (PC / FC)", tip: verifiedReportView ? translateHeader(currentLanguage,"Paid Amount") : "Sales Advance Amount" },
                   { label: "REMAINING AMOUNT (PC / FC)", tip: "Remaining Sales Amount" },
                   { label: "LOADING / RECEIVE DATE", tip: "Loading and Receiving Date" },
                   { label: "DUE DATE", tip: "Payment Due Date & Status" },

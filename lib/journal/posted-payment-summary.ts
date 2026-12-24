@@ -136,3 +136,28 @@ export function paymentScopeGroups(rows: readonly PostedBill[], mode: PaymentSco
       count: list.length, total: summary.total, currency: summary.currency };
   }).sort((a,b) => b.count - a.count || a.name.localeCompare(b.name));
 }
+
+/** Same stable identity used in the server register and existing Daily Payment tables. */
+export const postedBillKey = (id: unknown, source: PaymentSource) => source + ":" + String(id ?? "");
+export function postedBillIndex(rows: readonly PostedBill[]) {
+  return new Map(rows.map(row => [postedBillKey(row.id,row.source),row]));
+}
+export function verifiedBillStatus(row: PostedBill | undefined): "paid" | "partial" | "unpaid" | "review" {
+  if (!row || row.total === null || row.paid === null || row.due === null || row.total <= 0) return "review";
+  if (row.due === 0) return "paid";
+  return row.paid > 0 ? "partial" : "unpaid";
+}
+/** Read-only table projection. Do not infer money from planned advances or a cached payment_status. */
+export function postedBillFigures(row: PostedBill | undefined) {
+  const known = row?.total != null && row.paid != null && row.due != null;
+  const originalCurrency = row?.originalCurrency || row?.currency || "";
+  const originalTotal = originalCurrency === row?.currency ? row?.total ?? null : row?.originalTotal ?? null;
+  const factor = row?.total && originalTotal !== null ? originalTotal / row.total : null;
+  return {
+    currency: row?.currency || "", originalCurrency, originalTotal,
+    total: row?.total ?? null, paid: known ? row!.paid : null, due: known ? row!.due : null,
+    paidOriginal: known && factor !== null ? round4(row!.paid! * factor) : null,
+    dueOriginal: known && factor !== null ? round4(row!.due! * factor) : null,
+    status: verifiedBillStatus(row),
+  };
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { reconcilePostedBill, postedSummary, usdAtPosting, paymentScopeCard, paymentScopeGroups, type AuditVoucher, type PostedBillInput } from "@/lib/journal/posted-payment-summary";
+import { reconcilePostedBill, postedSummary, usdAtPosting, paymentScopeCard, paymentScopeGroups, postedBillFigures, postedBillIndex, postedBillKey, verifiedBillStatus, type AuditVoucher, type PostedBillInput } from "@/lib/journal/posted-payment-summary";
 const voucher = (v: Partial<AuditVoucher> = {}): AuditVoucher => ({
   id: "posting", journalId:"j1", role:"bill", kind:"booking", date:"2026-12-22",
   postedAt:"2026-12-22T10:00:00Z", currency:"AED", debit:278522.73, credit:278522.73,
@@ -98,5 +98,22 @@ describe("compact role-specific Daily Payment third card", () => {
     expect(branches).toHaveLength(2);
     expect(branches[0]).toMatchObject({count:1,currency:"AED",total:278522.73});
     expect(paymentScopeGroups([a],"branch")).toEqual([]);
+  });
+});
+
+describe("existing payment rows match authoritative posted register",()=>{
+  it("does not show a cached credit bill as paid and projects its original/final balance without applying today's rate",()=>{
+    const row = reconcilePostedBill(bill(),true);
+    expect(verifiedBillStatus(row)).toBe("unpaid");
+    expect(postedBillFigures(row)).toMatchObject({currency:"AED",originalCurrency:"PKR",total:278522.73,paid:0,due:278522.73,dueOriginal:22059000,paidOriginal:0});
+    expect(postedBillFigures(undefined)).toMatchObject({status:"review",paid:null,due:null,total:null});
+  });
+  it("keeps bill identifiers source-specific and does not cut summaries off at the old 200 / 500 limits",()=>{
+    const rows = Array.from({length:1201},(_,i)=>reconcilePostedBill(bill({id:"b"+i,originalCurrency:"AED",originalTotal:100,vouchers:[voucher({debit:100,credit:100,rate:4,savedUsd:25})]}),true));
+    const local = reconcilePostedBill(bill({id:"b0",source:"local",originalCurrency:"AED",originalTotal:100,vouchers:[voucher({debit:100,credit:100,rate:4,savedUsd:25})]}),true);
+    const index=postedBillIndex([...rows,local]);
+    expect(index.size).toBe(1202);
+    expect(index.get(postedBillKey("b0","local"))?.source).toBe("local");
+    expect(postedSummary([...index.values()],true)).toMatchObject({total:30050,paid:0,due:30050});
   });
 });

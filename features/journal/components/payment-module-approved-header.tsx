@@ -9,7 +9,7 @@ import { useErpScope } from "@/lib/hooks/use-erp-scope";
 import { countryLabel } from "@/lib/purchase-ui/country-name";
 import { fmtInt, fmtMoney, fmtPct, type MoneyUnit } from "@/lib/purchase-ui/money-unit";
 import { postedSummary, sumVerified, paymentScopeGroups, type PaymentSource } from "@/lib/journal/posted-payment-summary";
-import { usePostedPaymentRegister } from "@/lib/journal/use-posted-payment-register";
+import { usePostedPaymentRegister, type PostedPaymentRegisterResult } from "@/lib/journal/use-posted-payment-register";
 
 /**
  * Approved header (yellow summary · blue payment types · green countries) for the ten Journal payment pages:
@@ -88,7 +88,7 @@ const SALES_TYPES: TypeDef[] = [
 
 export function PaymentModuleHeader({
   module, title, activeKey, scopeCountry, scopeBranch, fromDate, toDate, source, refreshOn, toolbar, onCountryOpen, translateLabel,
-  branchScopeInfo,
+  branchScopeInfo, postedRegister,
 }: {
   module: PayModule;
   /** page title, already translated */
@@ -104,6 +104,7 @@ export function PaymentModuleHeader({
   toDate?: string | null;
   source?: PaymentSource;
   refreshOn?: unknown;
+  postedRegister?: PostedPaymentRegisterResult;
   toolbar: ReactNode;
   onCountryOpen?: (country: string) => void;
   /** translates a menu/page label with the ERP's existing header/menu dictionary (the same words as the sidebar) */
@@ -129,7 +130,8 @@ export function PaymentModuleHeader({
 
   // The four options share this report, not the cached order totals or today's FX.
   // A missing/unverified register must never fall back to credit_amount or a fabricated zero.
-  const register = usePostedPaymentRegister(module, source, refreshOn);
+  const ownRegister = usePostedPaymentRegister(module, source, refreshOn, undefined, !postedRegister);
+  const register = postedRegister ?? ownRegister;
   const scopeCard = register.data?.scopeCard ?? "none";
   const norm = (value: string) => value.trim().toLowerCase();
   const m = useMemo(() => {
