@@ -8,6 +8,7 @@ import { entryProblems, factorOf, parseAmount, typedRate, type BillAccount, type
 import { ID_TYPES, missingEntryFields, PAYMENT_CATEGORIES, TRANSFER_TYPES, type PaymentCategory, type PaymentEntryDetails, type PaymentEntryFile } from "@/lib/payments/entry-details";
 import { bookText, idText, kindText, money2, shownRate, Tag, transferText } from "./bill-payment-screen";
 import { PaymentWindow } from "./payment-window";
+import { listTransferModes, createTransferMode, type TransferMode } from "@/features/settings/transfer-mode-api";
 
 export type PickAccount = BillAccount & { id: string };
 type Draft = Partial<Omit<PaymentEntryDetails, "files">> & { files: PaymentEntryFile[] };
@@ -104,6 +105,13 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
   const [tried, setTried] = useState(false);
   const [banks, setBanks] = useState<Bank[]>([]);
   const [otherBank, setOtherBank] = useState(false);
+  // Transfer types come from Settings → Transfer Modes (the same list Roznamcha uses); + New adds one there.
+  const [modes, setModes] = useState<TransferMode[]>([]);
+  const [newWhat, setNewWhat] = useState<"bank" | "mode" | null>(null);
+  const [newName, setNewName] = useState("");
+  const [newBranch, setNewBranch] = useState("");
+  const [newBusy, setNewBusy] = useState(false);
+  const [newError, setNewError] = useState("");
   const [uploading, setUploading] = useState<"slip" | "id" | null>(null);
   const [fileError, setFileError] = useState("");
   const [local, setLocal] = useState<Record<string, string>>({});
@@ -117,8 +125,37 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
     const query = new URLSearchParams({ limit: "500", status: "Active", excludeDemo: "1", ...(countryId ? { countryId } : {}) });
     fetch(`/api/erp/banks?${query}`, { credentials: "include" }).then((res) => res.json())
       .then((body) => { const list = body?.data?.banks ?? body?.banks; if (!gone && Array.isArray(list)) setBanks(list); }).catch(() => {});
+    listTransferModes().then((list) => { if (!gone && Array.isArray(list)) setModes(list.filter((m) => m && m.name)); }).catch(() => {});
     return () => { gone = true; };
   }, [category, countryId]);
+  // a new bank payment starts on today's date
+  useEffect(() => {
+    if (category === "bank" && !draft.paymentDate) set({ paymentDate: new Date().toISOString().slice(0, 10) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [category]);
+
+  async function saveNew() {
+    const name = newName.trim().replace(/\s+/g, " ");
+    if (!name) { setNewError(s.t("new_name_needed", "Write the name first.")); return; }
+    setNewBusy(true); setNewError("");
+    try {
+      if (newWhat === "mode") {
+        const created = await createTransferMode({ name, referenceLabel: "Transaction Reference", referencePlaceholder: "Reference / number" });
+        setModes(await listTransferModes().catch(() => modes));
+        set({ transferType: created?.name || name });
+      } else {
+        const res = await fetch("/api/erp/banks", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ bankName: name, isActive: true, ...(newBranch.trim() ? { branchName: newBranch.trim() } : {}), ...(countryId ? { countryId } : {}) }) });
+        const body = await res.json().catch(() => null);
+        if (!res.ok || body?.success === false || body?.ok === false) throw new Error(body?.error?.message || body?.error || String(res.status));
+        const bank = body?.data?.bank ?? body?.data ?? body?.bank;
+        if (bank?.id) { setBanks((now) => [...now.filter((b) => b.id !== bank.id), bank]); set({ bankId: bank.id, bankName: bank.bank_name || name }); setOtherBank(false); }
+        else set({ bankId: undefined, bankName: name });
+      }
+      setNewWhat(null); setNewName(""); setNewBranch("");
+    } catch (problem) {
+      setNewError((problem instanceof Error && problem.message) || s.t("new_failed", "Could not add it. Try again."));
+    } finally { setNewBusy(false); }
+  }
 
   const list = useMemo(() => accounts(category), [accounts, category]);
   const picked = list.find((account) => account.id === accountId);
@@ -185,7 +222,7 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
       </div>
     );
   };
-  const grid = "grid gap-3 sm:grid-cols-2 xl:grid-cols-3";
+  const grid = category === "bank" ? "grid gap-3 sm:grid-cols-2 xl:grid-cols-4" : "grid gap-3 sm:grid-cols-2 xl:grid-cols-3";
   const accountRows = (account?: BillAccount, balance?: boolean): Array<[string, React.ReactNode]> => [
     [s.t("account_name", "Account name"), account?.name], [s.t("account_no", "Account no."), account?.no], [s.t("account_type", "Account type"), account?.type], [s.t("branch", "Branch"), account?.branch],
     balance ? [s.t("current_balance", "Current balance"), account?.balance == null ? "" : `${money2(account.balance)} ${account.currency ?? ""}`] : [s.t("company", "Company"), account?.company],
@@ -240,21 +277,43 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
                     ? <input data-testid="bpe-bankName" autoFocus={otherBank} value={draft.bankName ?? ""} onChange={(event) => set({ bankName: event.target.value, bankId: undefined })} className={cn(INPUT, red("bankName"))} dir="auto" />
                     : <select data-testid="bpe-bank" value={draft.bankId ?? ""} className={cn(INPUT, red("bankName"))} onChange={(event) => {
                         if (event.target.value === "other") { setOtherBank(true); set({ bankId: undefined, bankName: "" }); return; }
+                        if (event.target.value === "__new") { setNewWhat("bank"); setNewName(""); setNewBranch(""); setNewError(""); return; }
                         set({ bankId: event.target.value || undefined, bankName: banks.find((bank) => bank.id === event.target.value)?.bank_name });
                       }}>
                         <option value="">{s.t("choose_bank", "Choose bank")}</option>
                         {draft.bankId && !banks.some((bank) => bank.id === draft.bankId) && <option value={draft.bankId}>{draft.bankName}</option>}
                         {banks.map((bank) => { const end = String(bank.account_number || bank.iban || "").slice(-4); return <option key={bank.id} value={bank.id}>{bank.bank_name}{end ? ` (••${end})` : ""}</option>; })}
                         {!masterBankOnly && <option value="other">{s.t("other_bank", "Write another bank name")}</option>}
+                        <option value="__new">＋ {s.t("new_bank", "New bank")}</option>
                       </select>}
                 </Field>
                 <Field label={s.t("f_transfer", "Transfer type")} required>
-                  <select data-testid="bpe-transferType" value={draft.transferType ?? ""} className={cn(INPUT, red("transferType"))} onChange={(event) => set({ transferType: (event.target.value || undefined) as Draft["transferType"] })}>
-                    <option value="">{s.t("choose", "Choose")}</option>{TRANSFER_TYPES.map((type) => <option key={type} value={type}>{transferText(s.t, type)}</option>)}
+                  <select data-testid="bpe-transferType" value={draft.transferType ?? ""} className={cn(INPUT, red("transferType"))} onChange={(event) => {
+                    if (event.target.value === "__new") { setNewWhat("mode"); setNewName(""); setNewError(""); return; }
+                    set({ transferType: event.target.value || undefined });
+                  }}>
+                    <option value="">{s.t("choose", "Choose")}</option>
+                    {modes.length
+                      ? modes.map((mode) => <option key={mode.id} value={mode.name}>{mode.name}</option>)
+                      : TRANSFER_TYPES.map((type) => <option key={type} value={type}>{transferText(s.t, type)}</option>)}
+                    {draft.transferType && !modes.some((m) => m.name === draft.transferType) && !(TRANSFER_TYPES as readonly string[]).includes(draft.transferType) && <option value={draft.transferType}>{draft.transferType}</option>}
+                    <option value="__new">＋ {s.t("new_transfer_type", "New transfer type")}</option>
                   </select>
                 </Field>
                 {text("number", numberLabel, { required: true })}
+                {text("paymentDate", s.t("f_pay_date", "Payment date"), { required: true, type: "date" })}
               </div>
+              {newWhat && (
+                <div data-testid="bpe-new" className="flex flex-wrap items-end gap-2 rounded-lg border border-blue-200 bg-blue-50/60 p-3 dark:border-blue-900 dark:bg-blue-950/30">
+                  <Field label={newWhat === "bank" ? s.t("new_bank_name", "New bank name") : s.t("new_transfer_name", "New transfer type name")} required className="min-w-[180px] flex-1">
+                    <input autoFocus value={newName} onChange={(event) => setNewName(event.target.value)} className={INPUT} dir="auto" data-testid="bpe-new-name" />
+                  </Field>
+                  {newWhat === "bank" && <Field label={s.t("new_bank_branch", "Branch name")} className="min-w-[160px] flex-1"><input value={newBranch} onChange={(event) => setNewBranch(event.target.value)} className={INPUT} dir="auto" /></Field>}
+                  <button type="button" onClick={() => { setNewWhat(null); setNewError(""); }} className={OUTLINE}>{s.t("cancel", "Cancel")}</button>
+                  <button type="button" onClick={() => void saveNew()} disabled={newBusy} className={cn(OUTLINE, "border-blue-700 bg-blue-700 text-white hover:bg-blue-800")} data-testid="bpe-new-save">{newBusy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Plus className="h-5 w-5" />}{s.t("add", "Add")}</button>
+                  {newError && <p role="alert" className="basis-full text-sm font-semibold text-red-700">{newError}</p>}
+                </div>
+              )}
               {fileRow("slip", s.t("slip_bank", "Transfer slip"))}
             </>}
             {category === "cash" && <>
