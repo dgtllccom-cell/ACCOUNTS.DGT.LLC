@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { reconcilePostedBill, postedSummary, usdAtPosting, type AuditVoucher, type PostedBillInput } from "@/lib/journal/posted-payment-summary";
+import { reconcilePostedBill, postedSummary, usdAtPosting, paymentScopeCard, paymentScopeGroups, type AuditVoucher, type PostedBillInput } from "@/lib/journal/posted-payment-summary";
 const voucher = (v: Partial<AuditVoucher> = {}): AuditVoucher => ({
   id: "posting", journalId:"j1", role:"bill", kind:"booking", date:"2026-12-22",
   postedAt:"2026-12-22T10:00:00Z", currency:"AED", debit:278522.73, credit:278522.73,
@@ -76,5 +76,27 @@ describe("posted payment register — no invented payment / historical FX", () =
     expect(reconcilePostedBill(bill({originalCurrency:"AED",vouchers:[voucher(),voucher({id:"p",journalId:"j2",role:"payment",debit:300000,credit:300000})]}),true).due).toBeNull();
     const p=voucher({id:"p",journalId:"j2",role:"payment",debit:100,credit:100});
     expect(reconcilePostedBill(bill({originalCurrency:"AED",vouchers:[voucher(),p,{...p,id:"p2"}]}),true).paid).toBeNull();
+  });
+});
+
+describe("compact role-specific Daily Payment third card", () => {
+  it("uses server scope, never guesses global from missing client details", () => {
+    expect(paymentScopeCard(true,"all")).toBe("countries");
+    expect(paymentScopeCard(false,"country")).toBe("branches");
+    expect(paymentScopeCard(false,"countryBranch")).toBe("branch");
+    expect(paymentScopeCard(false,"cityBranch")).toBe("branch");
+    expect(paymentScopeCard(false,"none")).toBe("none");
+  });
+  it("groups only posted bills by distinct country or branch and does not invent USD for country administrators", () => {
+    const a = reconcilePostedBill(bill({branchId:"dubai1",originalCurrency:"AED"}),true);
+    const b = reconcilePostedBill(bill({id:"b2",branchId:"dubai2",originalCurrency:"AED"}),true);
+    const advance = reconcilePostedBill(bill({id:"advance",posted:false,branchId:"dubai1",originalCurrency:"AED",vouchers:[voucher({id:"p",role:"payment",kind:"advance",journalId:"j2",debit:10,credit:10})]}),true);
+    const countries = paymentScopeGroups([a,b,advance],"countries");
+    expect(countries).toHaveLength(1);
+    expect(countries[0]).toMatchObject({count:2,currency:"USD"});
+    const branches = paymentScopeGroups([a,b,advance],"branches");
+    expect(branches).toHaveLength(2);
+    expect(branches[0]).toMatchObject({count:1,currency:"AED",total:278522.73});
+    expect(paymentScopeGroups([a],"branch")).toEqual([]);
   });
 });

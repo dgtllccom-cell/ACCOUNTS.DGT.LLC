@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import type { PaymentArea, PaymentSource, PostedBill } from "@/lib/journal/posted-payment-summary";
+import type { PaymentArea, PaymentSource, PostedBill, PaymentScopeCard } from "@/lib/journal/posted-payment-summary";
 
-type Data = { rows: Array<PostedBill & { countryDisplay?: string; branchDisplay?: string }>; showUsd: boolean };
+type Data = { rows: Array<PostedBill & { countryDisplay?: string; branchDisplay?: string }>; showUsd: boolean; scopeCard: PaymentScopeCard };
 export function usePostedPaymentRegister(area: PaymentArea, source?: PaymentSource, refreshOn?: unknown, lang?: string) {
   const key = area + ":" + (source || "all") + ":" + (lang || "");
   const [state, setState] = useState<{ key: string; data: Data | null; failed: boolean }>({ key: "", data: null, failed: false });

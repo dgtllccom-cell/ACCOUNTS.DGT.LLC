@@ -99,7 +99,7 @@ afterAll(async()=>{await fixture.db?.close()});
 describe("posted register real SQL fixture (four sources / historical rates / scopes)",()=>{
   it("isolates purchase booking and local bills; historical rate from same country & posting date, never later correction",async()=>{
     const booking=await read("purchase","booking"), local=await read("purchase","local");
-    expect(booking.rows).toHaveLength(2); expect(local.rows).toHaveLength(1);
+    expect(booking.scopeCard).toBe("countries"); expect(booking.rows).toHaveLength(2); expect(local.rows).toHaveLength(1);
     expect(booking.rows.find((r:any)=>r.id===PB)).toMatchObject({paid:0,total:100,totalUsd:25,rate:4,due:100});
     expect(booking.rows.find((r:any)=>r.id===PKB)).toMatchObject({paid:0,totalUsd:100,rate:280});
     expect(local.rows[0]).toMatchObject({id:LP,total:400,paid:0,due:400,totalUsd:100});
@@ -111,9 +111,14 @@ describe("posted register real SQL fixture (four sources / historical rates / sc
     expect(local.rows[0]).toMatchObject({id:LS,total:1000,paid:100,due:900,totalUsd:200,paidUsd:20,dueUsd:180});
     expect(local.rows[0].payments[0].usd).toBe(25); // receipt's own DR rate
   });
+  it("country admin gets only the country's posted bills with branch-card mode and no USD",async()=>{
+    fixture.session={...fixture.session,isSuperAdmin:false,roles:["country_admin"],countryIds:[AE],cityBranchIds:[DUBAI]};
+    try { const data=await read("purchase","booking");expect(data.scopeCard).toBe("branches");expect(data.showUsd).toBe(false);expect(data.rows).toHaveLength(1);expect(data.rows[0]).toMatchObject({id:PB,branchId:DUBAI,total:100,totalUsd:null}); }
+    finally{fixture.session={...fixture.session,isSuperAdmin:true,roles:["super_admin"],countryIds:[],cityBranchIds:[]}}
+  });
   it("real scope SQL filters to the branch; USD values redacted from country/branch viewer",async()=>{
     fixture.session={...fixture.session,isSuperAdmin:false,roles:["accountant"],countryIds:[AE],cityBranchIds:[DUBAI]};
-    try {const data=await read("purchase","booking");expect(data.showUsd).toBe(false);expect(data.rows).toHaveLength(1);expect(data.rows[0]).toMatchObject({id:PB,totalUsd:null,rate:null,total:100,paid:0});}
+    try {const data=await read("purchase","booking");expect(data.showUsd).toBe(false);expect(data.scopeCard).toBe("branch");expect(data.rows).toHaveLength(1);expect(data.rows[0]).toMatchObject({id:PB,totalUsd:null,rate:null,total:100,paid:0});}
     finally{fixture.session={...fixture.session,isSuperAdmin:true,roles:["super_admin"],countryIds:[],cityBranchIds:[]}}
   });
 });

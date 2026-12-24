@@ -15,7 +15,7 @@ export type AuditVoucher = {
 };
 export type PostedBillInput = {
   id: string; source: PaymentSource; area: PaymentArea; billNo: string; countryId: string | null;
-  country: string; branch: string; currency: string; originalCurrency: string;
+  country: string; branch: string; branchId?: string | null; currency: string; originalCurrency: string;
   originalTotal: number | null; posted: boolean; endorsement: boolean; vouchers: AuditVoucher[];
 };
 export type PostedBill = PostedBillInput & {
@@ -106,4 +106,33 @@ export function postedSummary(rows: readonly PostedBill[], showUsd: boolean) {
   const paid = currency ? sumVerified(bills.map(r => showUsd ? r.paidUsd : r.paid)) : null;
   const due = currency ? sumVerified(bills.map(r => showUsd ? r.dueUsd : r.due)) : null;
   return { currency, total, paid, due, issues: rows.filter(r => r.issues.length).length };
+}
+
+/** Scope for the third, compact card. Never infer global access from missing client metadata. */
+export type PaymentScopeCard = "countries" | "branches" | "branch" | "none";
+export function paymentScopeCard(showUsd: boolean, scopeKind: string): PaymentScopeCard {
+  if (scopeKind === "none") return "none";
+  if (showUsd) return "countries";
+  return scopeKind === "country" ? "branches" : scopeKind === "countryBranch" || scopeKind === "cityBranch" ? "branch" : "none";
+}
+
+/** Counts and totals use exactly the same posted-bill population as the first card.
+ * Advances before bill posting stay in the second card, not in the bill count.
+ * Distinct branch identities are retained even if branches share a display name.
+ */
+export function paymentScopeGroups(rows: readonly PostedBill[], mode: PaymentScopeCard) {
+  if (mode !== "countries" && mode !== "branches") return [];
+  const byId = new Map<string, PostedBill[]>();
+  for (const row of rows) {
+    if (!row.posted && !row.vouchers.some(v => v.role === "bill")) continue;
+    const country = row.countryId ?? row.country;
+    const key = mode === "countries" ? country : country + ":" + (row.branchId ?? row.branch);
+    (byId.get(key) ?? byId.set(key, []).get(key)!).push(row);
+  }
+  return [...byId.entries()].map(([key, list]) => {
+    const first = list[0];
+    const summary = postedSummary(list, mode === "countries");
+    return { key, name: mode === "countries" ? first.country : first.branch, country: first.country,
+      count: list.length, total: summary.total, currency: summary.currency };
+  }).sort((a,b) => b.count - a.count || a.name.localeCompare(b.name));
 }

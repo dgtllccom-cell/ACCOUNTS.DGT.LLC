@@ -5,9 +5,10 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { PurchaseApprovedHeader, type PapCountryRow, type PapStageRow, type PapAdvanceCardsData } from "@/components/purchase-ui/purchase-approved-header";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import { useErpScope } from "@/lib/hooks/use-erp-scope";
 import { countryLabel } from "@/lib/purchase-ui/country-name";
 import { fmtInt, fmtMoney, fmtPct, type MoneyUnit } from "@/lib/purchase-ui/money-unit";
-import { postedSummary, sumVerified, type PaymentSource } from "@/lib/journal/posted-payment-summary";
+import { postedSummary, sumVerified, paymentScopeGroups, type PaymentSource } from "@/lib/journal/posted-payment-summary";
 import { usePostedPaymentRegister } from "@/lib/journal/use-posted-payment-register";
 
 /**
@@ -123,11 +124,13 @@ export function PaymentModuleHeader({
 }) {
   const s = useErpScreen("pap");
   const router = useRouter();
+  const viewer = useErpScope();
   const types = module === "purchase" ? PURCHASE_TYPES : SALES_TYPES;
 
   // The four options share this report, not the cached order totals or today's FX.
   // A missing/unverified register must never fall back to credit_amount or a fabricated zero.
   const register = usePostedPaymentRegister(module, source, refreshOn);
+  const scopeCard = register.data?.scopeCard ?? "none";
   const norm = (value: string) => value.trim().toLowerCase();
   const m = useMemo(() => {
     const showUsd = register.data?.showUsd === true;
@@ -156,19 +159,18 @@ export function PaymentModuleHeader({
       return { def, count: known && !uncertain ? list.length : null,
         value: known && !uncertain && pUnit.kind !== "none" ? sumVerified(list.map(p => p.verifiedAmount)) : null };
     });
-    const byCountry = new Map<string, typeof billRows>();
-    billRows.forEach(r => { (byCountry.get(r.country) ?? byCountry.set(r.country, []).get(r.country)!).push(r); });
-    const countries = Array.from(byCountry.entries()).map(([name, list]) => {
-      const v = postedSummary(list, showUsd);
-      const u: MoneyUnit = showUsd ? { kind: "usd" } : v.currency ? { kind: "native", cur: v.currency } : { kind: "none" };
-      return { name, count: list.length, text: fmtMoney(u, v.total) };
-    }).sort((a,b) => b.count-a.count);
+    const groups = paymentScopeGroups(billRows, scopeCard).map(g => ({
+      ...g, text: fmtMoney(showUsd ? { kind: "usd" } : g.currency ? { kind: "native", cur: g.currency } : { kind: "none" }, g.total),
+    }));
+    const postedBillCount = billRows.filter(r => r.posted || r.vouchers.some(v => v.role === "bill")).length;
     return { unit, total: known ? summarized.total : null, paid: known ? summarized.paid : null,
-      due: known ? summarized.due : null, pUnit, typeTotals, countries, count: billRows.length, issues: summarized.issues };
-  }, [register.data, scopeCountry, scopeBranch, fromDate, toDate, types]);
+      due: known ? summarized.due : null, pUnit, typeTotals, groups, count: postedBillCount, issues: summarized.issues };
+  }, [register.data, scopeCountry, scopeBranch, fromDate, toDate, types, scopeCard]);
 
-  const scope = (scopeCountry ? countryLabel(scopeCountry, s.t) : "") ||
-    (m.countries.length === 1 && m.countries[0].name !== "—" ? countryLabel(m.countries[0].name, s.t) : "") || s.t("allCountries", "All Countries");
+  const scope = (scopeCountry && scopeCountry !== "All Countries" ? countryLabel(scopeCountry, s.t) : "") ||
+    (scopeCard === "branch" ? viewer.branchDisplayName : scopeCard === "branches" ? viewer.countryName : null) ||
+    (scopeCard === "countries" && m.groups.length === 1 && m.groups[0].name !== "—" ? countryLabel(m.groups[0].name, s.t) : "") ||
+    (scopeCard === "countries" ? s.t("allCountries", "All Countries") : translateLabel("Scope"));
   const f = (v: number | null) => fmtMoney(m.unit, v);
   const isPurchase = module === "purchase";
   const note = register.failed ? translateLabel("Report unavailable") : !register.data ? translateLabel("Loading") : m.issues ? `${fmtInt(m.issues)} ${translateLabel("Requires review")}` : `${fmtInt(m.count)} ${s.t("records", "Records")}`;
@@ -182,12 +184,25 @@ export function PaymentModuleHeader({
     valueTone: def.valueTone,
     onClick: def.key === activeKey ? undefined : () => router.push(keepPaymentOption(def.route)),
   }));
-  const countryRows: PapCountryRow[] = m.countries.map((c) => ({
-    key: c.name, name: /^unknown country$/i.test(c.name) ? translateLabel("Unknown Country") : countryLabel(c.name, s.t), value: c.text, count: fmtInt(c.count),
-    onClick: onCountryOpen && c.name !== "—" ? () => onCountryOpen(c.name) : undefined,
+  const countryRows: PapCountryRow[] = m.groups.map(g => ({
+    key: g.key,
+    name: scopeCard === "countries" ? countryLabel(g.name, s.t) : g.name,
+    value: g.text, count: fmtInt(g.count),
+    onClick: scopeCard === "countries" && onCountryOpen && g.name !== "—" ? () => onCountryOpen(g.name) : undefined,
   }));
+  const cardTitle = scopeCard === "countries" ? `${translateLabel("Countries")} (${countryRows.length})` :
+    scopeCard === "branches" ? `${translateLabel("Branches")} (${countryRows.length})` :
+    scopeCard === "branch" ? translateLabel("Branch & User Details") : translateLabel("Scope");
+  const ownScope = scopeCard === "branch" ? {
+    countryName: viewer.countryName ?? undefined,
+    branchName: viewer.branchDisplayName ?? undefined,
+    countryCode: branchScopeInfo?.countryCode,
+    branchCode: branchScopeInfo?.branchCode,
+    userCode: branchScopeInfo?.userCode ?? (viewer.userId ? viewer.userId.slice(0,8).toUpperCase() : undefined),
+    userName: viewer.userName ?? branchScopeInfo?.userName,
+    role: viewer.role ?? branchScopeInfo?.role,
+  } : undefined;
 
-    const isGlobalViewer = !branchScopeInfo || /SUPER/i.test(String(branchScopeInfo.role ?? "")) || branchScopeInfo.countryCode === "ALL";
     return (
       <PurchaseApprovedHeader
         page="payment-module"
@@ -207,8 +222,8 @@ export function PaymentModuleHeader({
         }}
         // Payment Type = one flat row per payment page with its real total and count (no nested two-currency table).
         stages={{ title: `${s.t("paymentType", "Payment Type")} (${scope})`, subtitle: s.t("currentPeriod", "Current period"), rows: stageRows }}
-        // Third card follows the role: Super Admin sees the countries list, everyone else sees their own branch / user.
-        countries={{ title: `${s.t("countries", "Countries")} (${countryRows.length})`, subtitle: scope, rows: countryRows, emptyLabel: "—", branchScopeInfo: isGlobalViewer ? undefined : branchScopeInfo }}
+        // Third card follows authenticated scope: countries, branches, or own branch / user.
+        countries={{ title: cardTitle, subtitle: scope, rows: countryRows, emptyLabel: note, branchScopeInfo: ownScope }}
         advanceCards={undefined}
       />
     );

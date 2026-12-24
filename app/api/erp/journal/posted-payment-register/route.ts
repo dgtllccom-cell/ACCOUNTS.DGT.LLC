@@ -8,7 +8,7 @@ import { authorizeApiScope, sessionSqlScope, sqlScopeCondition } from "@/lib/api
 import { withReadPg } from "@/lib/db/local-postgres";
 import { canViewUsd } from "@/lib/roznamcha/can-view-usd";
 import { sqlLocalSalesSource } from "@/lib/sales/local-sales-source";
-import { reconcilePostedBill, type AuditVoucher, type PostedBillInput } from "@/lib/journal/posted-payment-summary";
+import { reconcilePostedBill, paymentScopeCard, type AuditVoucher, type PostedBillInput } from "@/lib/journal/posted-payment-summary";
 
 export const dynamic = "force-dynamic";
 const schema = z.object({ area: z.enum(["purchase", "sales"]), source: z.enum(["booking", "local", "all"]).default("all") });
@@ -170,7 +170,7 @@ export async function GET(request: NextRequest) {
       let bill = grouped.get(key);
       if (!bill) {
         bill = { id: String(r.id), area, source: r.source === "local" ? "local" : "booking", billNo: String(r.bill_no ?? r.id),
-          countryId: str(r.country_id), country: String(r.country ?? "—"), branch: String(r.branch ?? "—"),
+          countryId: str(r.country_id), branchId: str(r.city_branch_id ?? r.country_branch_id), country: String(r.country ?? "—"), branch: String(r.branch ?? "—"),
           currency: upper(r.final_currency), originalCurrency: upper(r.original_currency), originalTotal: numeric(r.original_total),
           posted: Boolean(r.is_posted), endorsement: /endorsement/i.test(String(r.condition)), vouchers: [] };
         grouped.set(key, bill);
@@ -186,7 +186,7 @@ export async function GET(request: NextRequest) {
         verified: Boolean(r.verified) };
       bill.vouchers.push(v);
     }
-    return apiOk({ showUsd, rows: [...grouped.values()].map(b => ({ ...reconcilePostedBill(b, showUsd), ...names.get(b.source + ":" + b.id) })) });
+    return apiOk({ showUsd, scopeCard: paymentScopeCard(showUsd, scope.kind), rows: [...grouped.values()].map(b => ({ ...reconcilePostedBill(b, showUsd), ...names.get(b.source + ":" + b.id) })) });
   } catch (error) {
     return handleApiError(error);
   }
