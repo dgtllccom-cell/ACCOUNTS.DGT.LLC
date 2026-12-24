@@ -86,3 +86,30 @@ export async function DELETE(request: NextRequest) {
     return handleApiError(error);
   }
 }
+
+/** PATCH { id, text } — correct a kept text (Super Admin, or the user who kept it). The bills already saved keep their own copy. */
+export async function PATCH(request: NextRequest) {
+  try {
+    const session = await requireErpSession();
+    const body = await request.json().catch(() => ({}));
+    const id = typeof body?.id === "string" ? body.id : "";
+    if (!id) return apiError("MISSING_ID", "id is required.", 400);
+    const text = normalizeReportText(body?.text);
+    if (!text) return apiError("EMPTY_TEXT", "Report text is empty.", 400);
+    const supabase = createSupabaseAdminClient() as any;
+    const list = await readLibrary(supabase);
+    const target = list.find((e) => e.id === id);
+    if (!target) return apiError("NOT_FOUND", "This saved text no longer exists.", 404);
+    if (!session.isSuperAdmin && target.createdBy !== session.userId) {
+      return apiError("FORBIDDEN", "Only Super Admin or the user who saved this text can edit it.", 403);
+    }
+    const key = (t: string) => t.replace(/\s+/g, " ").trim().toLowerCase();
+    if (list.some((e) => e.id !== id && e.kind === target.kind && key(e.text) === key(text))) {
+      return apiError("DUPLICATE", "This text is already saved in this report.", 409);
+    }
+    await writeLibrary(supabase, list.map((e) => (e.id === id ? { ...e, text } : e)));
+    return apiOk({ updated: true });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
