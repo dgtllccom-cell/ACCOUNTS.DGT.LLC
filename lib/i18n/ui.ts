@@ -2,6 +2,31 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "brl.title_short"
+  | "brl.search_texts"
+  | "brl.how"
+  | "brl.in_packets"
+  | "brl.linked_bills"
+  | "brl.linked_sub"
+  | "brl.linked"
+  | "brl.linked_purchase_booking"
+  | "brl.linked_sales_booking"
+  | "brl.linked_local_purchase"
+  | "brl.linked_local_sales"
+  | "brl.saved_by_card"
+  | "brl.saved_by_sub"
+  | "brl.sub_loading"
+  | "brl.sub_receiving"
+  | "brl.sub_payment"
+  | "brl.sub_goods"
+  | "brl.sub_final"
+  | "brl.updated"
+  | "brl.edit"
+  | "brl.cancel"
+  | "brl.save"
+  | "brl.show_all"
+  | "brl.show_less"
+  | "brl.new_text_ph"
   | "tb.role_super_admin"
   | "tb.role_country_admin"
   | "tb.role_branch_admin"
@@ -17764,6 +17789,31 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "brl.title_short": "Bill Reports",
+  "brl.search_texts": "Search report texts…",
+  "brl.how": "How it works: write or save a report on any bill → it is kept here → on another bill press ✎ and pick it.",
+  "brl.in_packets": "In 5 packets",
+  "brl.linked_bills": "Linked bills",
+  "brl.linked_sub": "Every packet opens from the ✎ button on these bills",
+  "brl.linked": "Linked",
+  "brl.linked_purchase_booking": "Purchase Booking",
+  "brl.linked_sales_booking": "Sales Booking",
+  "brl.linked_local_purchase": "Local Purchase",
+  "brl.linked_local_sales": "Local Sales",
+  "brl.saved_by_card": "Saved by",
+  "brl.saved_by_sub": "User-wise",
+  "brl.sub_loading": "Loading, transit and shipping details",
+  "brl.sub_receiving": "Receiving and customs at the destination",
+  "brl.sub_payment": "Advance, balance and payment terms",
+  "brl.sub_goods": "Quantity, weight and quality notes",
+  "brl.sub_final": "Final booking / contract remarks",
+  "brl.updated": "Changes saved.",
+  "brl.edit": "Edit",
+  "brl.cancel": "Cancel",
+  "brl.save": "Save",
+  "brl.show_all": "Show all",
+  "brl.show_less": "Show newest 10",
+  "brl.new_text_ph": "New report text…",
   "tb.role_super_admin": "Super Admin",
   "tb.role_country_admin": "Country Admin",
   "tb.role_branch_admin": "Branch Admin",
@@ -49903,6 +49953,31 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "brl.title_short": "بل رپورٹس",
+  "brl.search_texts": "رپورٹ کی تحریریں تلاش کریں…",
+  "brl.how": "طریقہ: کسی بھی بل پر رپورٹ لکھیں یا محفوظ کریں ← یہ یہاں محفوظ ہو جاتی ہے ← دوسرے بل پر ✎ دبا کر اسے چن لیں۔",
+  "brl.in_packets": "5 پیکٹس میں",
+  "brl.linked_bills": "منسلک بل",
+  "brl.linked_sub": "ہر پیکٹ ان بلوں پر ✎ بٹن سے کھلتا ہے",
+  "brl.linked": "منسلک",
+  "brl.linked_purchase_booking": "پرچیز بکنگ",
+  "brl.linked_sales_booking": "سیلز بکنگ",
+  "brl.linked_local_purchase": "لوکل پرچیز",
+  "brl.linked_local_sales": "لوکل سیلز",
+  "brl.saved_by_card": "محفوظ کرنے والا",
+  "brl.saved_by_sub": "یوزر وار",
+  "brl.sub_loading": "لوڈنگ، ٹرانزٹ اور شپنگ کی تفصیل",
+  "brl.sub_receiving": "منزل پر وصولی اور کسٹمز",
+  "brl.sub_payment": "ایڈوانس، بقایا اور ادائیگی کی شرائط",
+  "brl.sub_goods": "مقدار، وزن اور کوالٹی کے نوٹس",
+  "brl.sub_final": "آخری بکنگ / معاہدے کے ریمارکس",
+  "brl.updated": "تبدیلیاں محفوظ ہو گئیں۔",
+  "brl.edit": "ترمیم",
+  "brl.cancel": "منسوخ",
+  "brl.save": "محفوظ کریں",
+  "brl.show_all": "سب دکھائیں",
+  "brl.show_less": "تازہ ترین 10 دکھائیں",
+  "brl.new_text_ph": "نئی رپورٹ کی تحریر…",
   "tb.role_super_admin": "سپر ایڈمن",
   "tb.role_country_admin": "کنٹری ایڈمن",
   "tb.role_branch_admin": "برانچ ایڈمن",
@@ -82009,6 +82084,31 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "brl.title_short": "تقارير الفواتير",
+  "brl.search_texts": "ابحث في نصوص التقارير…",
+  "brl.how": "طريقة العمل: اكتب أو احفظ تقريرًا على أي فاتورة ← يُحفظ هنا ← في فاتورة أخرى اضغط ✎ واختره.",
+  "brl.in_packets": "في 5 حزم",
+  "brl.linked_bills": "الفواتير المرتبطة",
+  "brl.linked_sub": "تُفتح كل حزمة من زر ✎ في هذه الفواتير",
+  "brl.linked": "مرتبط",
+  "brl.linked_purchase_booking": "حجز الشراء",
+  "brl.linked_sales_booking": "حجز المبيعات",
+  "brl.linked_local_purchase": "الشراء المحلي",
+  "brl.linked_local_sales": "المبيعات المحلية",
+  "brl.saved_by_card": "حُفظ بواسطة",
+  "brl.saved_by_sub": "حسب المستخدم",
+  "brl.sub_loading": "تفاصيل التحميل والعبور والشحن",
+  "brl.sub_receiving": "الاستلام والجمارك في الوجهة",
+  "brl.sub_payment": "الدفعة المقدمة والرصيد وشروط الدفع",
+  "brl.sub_goods": "ملاحظات الكمية والوزن والجودة",
+  "brl.sub_final": "ملاحظات الحجز / العقد النهائية",
+  "brl.updated": "تم حفظ التغييرات.",
+  "brl.edit": "تعديل",
+  "brl.cancel": "إلغاء",
+  "brl.save": "حفظ",
+  "brl.show_all": "عرض الكل",
+  "brl.show_less": "عرض أحدث 10",
+  "brl.new_text_ph": "نص تقرير جديد…",
   "tb.role_super_admin": "المسؤول الأعلى",
   "tb.role_country_admin": "مسؤول الدولة",
   "tb.role_branch_admin": "مسؤول الفرع",
@@ -114116,6 +114216,31 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "brl.title_short": "گزارش‌های صورتحساب",
+  "brl.search_texts": "جستجوی متن گزارش‌ها…",
+  "brl.how": "روش کار: روی هر صورتحساب گزارشی بنویسید یا ذخیره کنید ← اینجا نگه داشته می‌شود ← در صورتحساب دیگر ✎ را بزنید و آن را انتخاب کنید.",
+  "brl.in_packets": "در ۵ بسته",
+  "brl.linked_bills": "صورتحساب‌های پیوندشده",
+  "brl.linked_sub": "هر بسته از دکمه ✎ روی این صورتحساب‌ها باز می‌شود",
+  "brl.linked": "پیوندشده",
+  "brl.linked_purchase_booking": "رزرو خرید",
+  "brl.linked_sales_booking": "رزرو فروش",
+  "brl.linked_local_purchase": "خرید محلی",
+  "brl.linked_local_sales": "فروش محلی",
+  "brl.saved_by_card": "ذخیره‌شده توسط",
+  "brl.saved_by_sub": "به تفکیک کاربر",
+  "brl.sub_loading": "جزئیات بارگیری، ترانزیت و حمل",
+  "brl.sub_receiving": "دریافت و گمرک در مقصد",
+  "brl.sub_payment": "پیش‌پرداخت، مانده و شرایط پرداخت",
+  "brl.sub_goods": "یادداشت‌های مقدار، وزن و کیفیت",
+  "brl.sub_final": "ملاحظات نهایی رزرو / قرارداد",
+  "brl.updated": "تغییرات ذخیره شد.",
+  "brl.edit": "ویرایش",
+  "brl.cancel": "لغو",
+  "brl.save": "ذخیره",
+  "brl.show_all": "نمایش همه",
+  "brl.show_less": "نمایش ۱۰ مورد جدید",
+  "brl.new_text_ph": "متن گزارش جدید…",
   "tb.role_super_admin": "مدیر ارشد",
   "tb.role_country_admin": "مدیر کشور",
   "tb.role_branch_admin": "مدیر شعبه",
@@ -146222,6 +146347,31 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "brl.title_short": "د بیل راپورونه",
+  "brl.search_texts": "د راپور متنونه ولټوئ…",
+  "brl.how": "کار څنګه کوي: په هر بیل راپور ولیکئ یا خوندي یې کړئ ← دلته ساتل کیږي ← په بل بیل ✎ کېکاږئ او غوره یې کړئ.",
+  "brl.in_packets": "په ۵ بستو کې",
+  "brl.linked_bills": "تړل شوي بیلونه",
+  "brl.linked_sub": "هره بسته په دې بیلونو کې د ✎ تڼۍ څخه پرانیستل کیږي",
+  "brl.linked": "تړل شوی",
+  "brl.linked_purchase_booking": "د پیرود بکنګ",
+  "brl.linked_sales_booking": "د پلور بکنګ",
+  "brl.linked_local_purchase": "محلي پیرود",
+  "brl.linked_local_sales": "محلي پلور",
+  "brl.saved_by_card": "خوندي کوونکی",
+  "brl.saved_by_sub": "د کارن له مخې",
+  "brl.sub_loading": "د بار، ترانزیټ او لېږد جزئیات",
+  "brl.sub_receiving": "په منزل کې ترلاسه کول او ګمرک",
+  "brl.sub_payment": "مخکې تادیه، پاتې او د تادیې شرطونه",
+  "brl.sub_goods": "د مقدار، وزن او کیفیت یادښتونه",
+  "brl.sub_final": "وروستی بکنګ / تړون څرګندونې",
+  "brl.updated": "بدلونونه خوندي شول.",
+  "brl.edit": "سمون",
+  "brl.cancel": "لغوه",
+  "brl.save": "خوندي کول",
+  "brl.show_all": "ټول وښایاست",
+  "brl.show_less": "تازه ۱۰ وښایاست",
+  "brl.new_text_ph": "د راپور نوی متن…",
   "tb.role_super_admin": "لوړ اډمین",
   "tb.role_country_admin": "د هېواد اډمین",
   "tb.role_branch_admin": "د څانګې اډمین",
