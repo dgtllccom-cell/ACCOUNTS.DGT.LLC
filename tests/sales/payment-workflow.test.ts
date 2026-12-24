@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { convertReviewedSalesReceipt, linkedSalesAdvanceReceipt, linkedSalesBalanceReceipt, salesInvoiceReceiptHref, matchesSalesReceiptQueue, planSalesWorkflowReceipt, reviewedSalesSettlement, salesWorkflowDestination, salesWorkflowPayment } from "@/lib/sales/payment-workflow";
+import { convertReviewedSalesReceipt, linkedSalesAdvanceReceipt, linkedSalesBalanceReceipt, salesInvoiceReceiptHref, matchesSalesReceiptQueue, planSalesWorkflowReceipt, reviewedSalesSettlement, salesWorkflowDestination, salesWorkflowPayment, withEffectiveSalesSettlement, withoutDerivedSettlement } from "@/lib/sales/payment-workflow";
 
 describe.each([{ label: "Sales Booking", local: false }, { label: "Local Sale", local: true }])("$label payment routing", ({ local }) => {
   const original = { local, billNo: "SB / 001", orderId: "e73b8a60-042e-4ff5-a7e1-fce71c64a502" };
@@ -152,5 +152,46 @@ describe("reviewed Sales receipt minor units", () => {
       currency: "AED", postingAmount: 1.01, paid: 100, remaining: 0,
     });
     expect(planSalesWorkflowReceipt(fx, { ...balance, amount: 1.02 })).toBeNull();
+  });
+});
+
+describe("Local Sales derived settlement", () => {
+  const bill = (over: Record<string, unknown> = {}): any => ({
+    ledger_posting_status: "posted", payment_status: "pending", currency_code: "AED", exchange_rate: 1, order_total: 367500, paid_amount: 0, remaining_amount: 367500,
+    form_data: { form: { saleSource: "local", paymentType: "credit" }, transferTrace: { debitLedgerId: "led-1" } }, ...over,
+  });
+  it("gives a posted single-currency Local Sales bill the equivalent AED to AED settlement", () => {
+    const order = withEffectiveSalesSettlement(bill()) as any;
+    expect(reviewedSalesSettlement(order.form_data.transferTrace.settlement)).toEqual({ currency: "AED", original: 367500, final: 367500 });
+    expect(order.form_data.transferTrace.debitLedgerId).toBe("led-1");
+    expect(linkedSalesBalanceReceipt(order)).toEqual({ kind: "credit", queue: undefined });
+    expect(planSalesWorkflowReceipt(order.form_data.transferTrace.settlement, { currency: "AED", amount: 48175, paidOriginal: 0, remainingOriginal: 367500 }))
+      .toEqual({ currency: "AED", postingAmount: 48175, paid: 48175, remaining: 319325 });
+    expect(planSalesWorkflowReceipt(order.form_data.transferTrace.settlement, { currency: "AED", amount: 367500.01, paidOriginal: 0, remainingOriginal: 367500 })).toBeNull();
+  });
+  it("tracks a part-paid bill and never lets the receipt exceed what is still due", () => {
+    const order = withEffectiveSalesSettlement(bill({ paid_amount: 100000, remaining_amount: 267500 })) as any;
+    expect(planSalesWorkflowReceipt(order.form_data.transferTrace.settlement, { currency: "AED", amount: 267500.01, paidOriginal: 100000, remainingOriginal: 267500 })).toBeNull();
+    expect(planSalesWorkflowReceipt(order.form_data.transferTrace.settlement, { currency: "AED", amount: 267500, paidOriginal: 100000, remainingOriginal: 267500 })?.remaining).toBe(0);
+  });
+  it.each([
+    ["not posted", { ledger_posting_status: "draft" }],
+    ["foreign rate", { exchange_rate: 3.67 }],
+    ["balances do not add up", { remaining_amount: 300000 }],
+    ["no currency", { currency_code: null }],
+    ["no total", { order_total: 0 }],
+    ["Sales Booking", { form_data: { form: { saleSource: "booking" } } }],
+    ["bill converted at a form rate", { form_data: { form: { saleSource: "local", exchangeRate: 3.67 } } }],
+  ])("derives nothing when %s", (_label, over) => {
+    const order = bill(over as Record<string, unknown>);
+    expect(withEffectiveSalesSettlement(order)).toBe(order);
+  });
+  it("keeps a settlement the bill already has, and never stores a derived one", () => {
+    const own = { finalCurrency: "AED", originalCurrency: "USD", originalAmount: 100, finalAmount: 367, exchangeRate: 3.67, operator: "*" };
+    const booked = bill({ form_data: { form: { saleSource: "local" }, transferTrace: { settlement: own } } });
+    expect(withEffectiveSalesSettlement(booked)).toBe(booked);
+    const derived = withEffectiveSalesSettlement(bill()) as any;
+    expect(withoutDerivedSettlement(derived.form_data)).toEqual({ form: { saleSource: "local", paymentType: "credit" }, transferTrace: { debitLedgerId: "led-1" } });
+    expect(withoutDerivedSettlement(booked.form_data)).toBe(booked.form_data);
   });
 });
