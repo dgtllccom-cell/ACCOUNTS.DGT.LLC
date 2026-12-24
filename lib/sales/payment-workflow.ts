@@ -1,3 +1,5 @@
+import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
+
 export type SalesWorkflowPayment = "invoice" | "credit" | "cash" | "account-transfer";
 export type SalesReceiptQueue = "cash" | "account-transfer";
 
@@ -47,7 +49,7 @@ export function matchesSalesReceiptQueue(row: {
 
 type ReviewedSalesSettlement = {
   finalCurrency?: unknown; originalCurrency?: unknown; originalAmount?: unknown; finalAmount?: unknown;
-  exchangeRate?: unknown; operator?: unknown;
+  exchangeRate?: unknown; operator?: unknown; derived?: unknown;
 };
 
 export function reviewedSalesSettlement(settlement: ReviewedSalesSettlement | null | undefined) {
@@ -138,6 +140,41 @@ type SalesReceiptOrder = {
     transferTrace?: { settlement?: ReviewedSalesSettlement | null };
   } | null;
 };
+
+/**
+ * Local Sales bills are posted in one currency at rate 1, so they never get a booking "settlement" at transfer.
+ * The shared payment screen and the receipt API both work from a settlement, so for such a bill the equivalent
+ * single-currency settlement (bill currency -> same currency, same amount) is derived from the posted bill itself.
+ * Nothing is stored: a bill that already carries a settlement is returned untouched, and a bill that is not a
+ * posted, single-currency, fully reconciled Local Sales bill gets none (it keeps the existing "paused" behaviour).
+ */
+type DerivableSalesOrder = SalesReceiptOrder & { currency_code?: unknown; exchange_rate?: unknown; order_total?: unknown };
+
+/** form_data as it must be stored: a settlement that was only derived for this request is never written to the bill. */
+export function withoutDerivedSettlement<T extends { transferTrace?: { settlement?: ReviewedSalesSettlement | null } | null } | null | undefined>(formData: T): T {
+  const trace = formData?.transferTrace;
+  if (!formData || !trace || (trace.settlement as { derived?: unknown } | null | undefined)?.derived !== true) return formData;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { settlement: _derived, ...rest } = trace;
+  return { ...formData, transferTrace: rest } as T;
+}
+
+export function withEffectiveSalesSettlement<T extends DerivableSalesOrder>(order: T): T {
+  if (!order || reviewedSalesSettlement(order.form_data?.transferTrace?.settlement)) return order;
+  if (!isLocalSalesFormData(order.form_data) || !/^(posted|transferred)$/i.test(String(order.ledger_posting_status ?? ""))) return order;
+  const currency = String(order.currency_code ?? "").trim().toUpperCase();
+  const total = Number(order.order_total);
+  const rate = order.exchange_rate == null || order.exchange_rate === "" ? 1 : Number(order.exchange_rate);
+  const formRate = Number((order.form_data?.form as unknown as { exchangeRate?: unknown } | undefined)?.exchangeRate ?? 1);
+  const paid = Number(order.paid_amount);
+  const due = Number(order.remaining_amount);
+  if (!/^[A-Z]{3}$/.test(currency) || !Number.isFinite(total) || total <= 0 || Math.abs(rate - 1) > 1e-9
+      || (Number.isFinite(formRate) && formRate > 1) || ![paid, due].every(n => Number.isFinite(n) && n >= 0)
+      || Math.abs(paid + due - total) > 0.01) return order;
+  const settlement = { originalCurrency: currency, originalAmount: total, finalCurrency: currency, finalAmount: total, exchangeRate: 1, operator: "*" as const, derived: true as const };
+  const form_data = { ...(order.form_data ?? {}), transferTrace: { ...(order.form_data?.transferTrace ?? {}), settlement } };
+  return { ...order, form_data } as T;
+}
 
 /** Amount payable in the verified final currency; null means the saved balances cannot be verified. */
 export function reviewedSalesPayableAmount(order: SalesReceiptOrder): number | null {

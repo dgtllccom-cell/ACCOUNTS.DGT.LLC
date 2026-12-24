@@ -76,7 +76,7 @@ import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
 import { usePostedPaymentRegister } from "@/lib/journal/use-posted-payment-register";
 import { postedBillIndex, postedBillKey, postedBillFigures, verifiedBillStatus } from "@/lib/journal/posted-payment-summary";
 import { salesSourceFilter, type PaymentSource } from "@/lib/journal/payment-options";
-import { convertReviewedSalesReceipt, reviewedSalesReceiptCurrencies, linkedSalesAdvanceReceipt, linkedSalesBalanceReceipt, matchesSalesReceiptQueue, reviewedSalesPayableAmount, reviewedSalesSettlement, salesInvoiceReceiptHref, salesReceiptPaymentKind, salesWorkflowDestination, type SalesReceiptQueue } from "@/lib/sales/payment-workflow";
+import { convertReviewedSalesReceipt, reviewedSalesReceiptCurrencies, linkedSalesAdvanceReceipt, linkedSalesBalanceReceipt, matchesSalesReceiptQueue, reviewedSalesPayableAmount, reviewedSalesSettlement, withEffectiveSalesSettlement, salesInvoiceReceiptHref, salesReceiptPaymentKind, salesWorkflowDestination, type SalesReceiptQueue } from "@/lib/sales/payment-workflow";
 import { useRouter } from "next/navigation";
 import { SearchSelect, type SearchSelectOption } from "@/components/ui/search-select";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -3032,8 +3032,9 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
       const rawRows = loaded.rows;
       const rows: PurchaseOrderRow[] = rawRows.map((r: any) => {
         const isLocal = isLocalSalesFormData(r.form_data) || r.order_type === "local_sales" || r.sale_source === "local";
+        // A posted single-currency Local Sales bill gets the equivalent settlement, so it uses the same payment screen as Purchase.
         return {
-          ...r,
+          ...withEffectiveSalesSettlement(r),
           order_type: isLocal ? "local_sales" : "sales_booking"
         };
       });
