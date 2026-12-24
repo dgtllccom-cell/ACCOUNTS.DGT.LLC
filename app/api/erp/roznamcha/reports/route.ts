@@ -1,5 +1,6 @@
 import { sqlInvestmentEntryVisible, filterInvestmentRows } from "@/lib/investment/access";
 import { attachLocalPurchaseSource } from "@/lib/roznamcha/local-purchase-source";
+import { bankReportPgCondition, BANK_REPORT_PAGE_SIZE, filterBankReportEntries, readBankReportPages, type BankAccountClient } from "@/lib/roznamcha/bank-report-filter";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { resolveReportScope } from "@/lib/permissions/middleware";
 import { applyDailyUsdRates, canViewUsd } from "@/lib/roznamcha/daily-usd-rate";
@@ -113,28 +114,7 @@ export async function GET(request: NextRequest) {
           )`;
           break;
         case "bank":
-          categoryCondPg = sql`(
-            (
-              e.entry_category = 'bank'
-              or e.journal_no ilike 'BNK-%'
-              or e.voucher_no ilike 'BR-%'
-              or e.voucher_no ilike 'BP-%'
-              or exists (
-                select 1 from public.roznamcha_lines bkl
-                join public.ledgers bklg on bklg.id = bkl.ledger_id
-                where bkl.roznamcha_entry_id = e.id and (bklg.name ilike '%bank%' or bklg.code ilike '%bank%' or bklg.code ilike '%bnk%')
-              )
-              -- a payment that moves money through a Bank-category account (Account Master category 'B'),
-              -- e.g. a Purchase / Sales payment paid from the company's bank account
-              or exists (
-                select 1 from public.roznamcha_lines bkl2
-                join public.enterprise_accounts bkea on bkea.code = bkl2.account_number and bkea.deleted_at is null
-                where bkl2.roznamcha_entry_id = e.id and bkea.category in ('B', 'B/C')
-              )
-            )
-            and e.source_module is distinct from 'cash_entry'
-            and e.entry_category is distinct from 'shipping'
-          )`;
+          categoryCondPg = bankReportPgCondition((strings) => sql(strings));
           break;
         case "business":
           categoryCondPg = sql`(
@@ -244,7 +224,10 @@ export async function GET(request: NextRequest) {
       rows = viaPg;
     } else {
       const supabase = await createApiSupabaseClient();
-      let query = supabase.from("roznamcha_entries").select(SELECT_COLUMNS).is("deleted_at", null) as any;
+      const entries = supabase.from("roznamcha_entries") as any;
+      let query = (entryCategory === "bank"
+        ? entries.select(SELECT_COLUMNS, { count: "exact" })
+        : entries.select(SELECT_COLUMNS)).is("deleted_at", null);
 
       // Mirror the direct-Postgres category resolution (see categoryCondPg above): resolve each
       // report category from the reliable source_module / source_transaction_type signals, not the
@@ -260,7 +243,11 @@ export async function GET(request: NextRequest) {
           query = query.or("entry_category.eq.transfer,source_transaction_type.ilike.*transfer*").not("entry_category", "eq", "shipping");
           break;
         case "bank":
-          query = query.or("entry_category.eq.bank,journal_no.ilike.BNK-*,voucher_no.ilike.BR-*,voucher_no.ilike.BP-*").not("entry_category", "eq", "shipping");
+          // Do not require bank-tagged headers: Purchase/Sales vouchers can be
+          // identified only by their ledger or Account Master code. Preserve
+          // SQL's null-safe exclusions and classify the scoped rows below.
+          query = query.or("source_module.is.null,source_module.neq.cash_entry")
+            .or("entry_category.is.null,entry_category.neq.shipping");
           break;
         case "business":
           query = query.or("entry_category.eq.business,entry_category.is.null,source_module.in.(sales,purchase,local_purchase,goods_transfer,bill_expenses,cash_entry)").not("entry_category", "eq", "shipping");
@@ -310,11 +297,34 @@ export async function GET(request: NextRequest) {
         query = orConditions.length ? query.or(orConditions.join(",")) : query.eq("id", "00000000-0000-0000-0000-000000000000");
       }
 
-      const { data, error } = await query.order(sortBy, { ascending: sortDir === "asc" });
-      if (error) throw new Error(error.message);
-      // Same matched-reversal-pair rule as the direct-Postgres path (lib/roznamcha/reversal-pairs.ts).
+      const ordered = query.order(sortBy, { ascending: sortDir === "asc" });
+      // The old fallback's single Data API response can be capped at 1,000
+      // entries. Bank classification must run over the complete scoped result
+      // before totals and report pagination are calculated.
+      let candidates: any[];
+      if (entryCategory === "bank") {
+        const bankQuery = ordered.order("id", { ascending: true });
+        candidates = await readBankReportPages<any>((from, to) => bankQuery.range(from, to));
+      } else {
+        const { data, error } = await ordered;
+        if (error) throw new Error(error.message);
+        candidates = data ?? [];
+      }
+
+      // Preserve the existing investment access and matched-reversal exclusions.
       const pairIds = await matchedReversalPairEntryIds(createSupabaseAdminClient());
-      rows = (await filterInvestmentRows(session, "entry", data as any[], (r: any) => r.id)).filter((r: any) => !pairIds.has(String(r.id)));
+      if (entryCategory === "bank") {
+        const visibleRows: any[] = [];
+        for (let i = 0; i < candidates.length; i += BANK_REPORT_PAGE_SIZE) {
+          const visible = await filterInvestmentRows(session, "entry", candidates.slice(i, i + BANK_REPORT_PAGE_SIZE), (r: any) => r.id);
+          visibleRows.push(...visible.filter((r: any) => !pairIds.has(String(r.id))));
+        }
+        // Same account-code/ledger/header rule as the direct PostgreSQL query.
+        // Never classify or look up accounts for rows excluded by permissions.
+        rows = await filterBankReportEntries(visibleRows, supabase as unknown as BankAccountClient);
+      } else {
+        rows = (await filterInvestmentRows(session, "entry", candidates, (r: any) => r.id)).filter((r: any) => !pairIds.has(String(r.id)));
+      }
     }
 
     const lang = await getRequestLanguage(params.get("lang"));
