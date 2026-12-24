@@ -78,6 +78,7 @@ import { postedBillIndex, postedBillKey, postedBillFigures, verifiedBillStatus }
 import { salesSourceFilter, type PaymentSource } from "@/lib/journal/payment-options";
 import { convertReviewedSalesReceipt, reviewedSalesReceiptCurrencies, linkedSalesAdvanceReceipt, linkedSalesBalanceReceipt, matchesSalesReceiptQueue, reviewedSalesPayableAmount, reviewedSalesSettlement, withEffectiveSalesSettlement, salesInvoiceReceiptHref, salesReceiptPaymentKind, salesWorkflowDestination, type SalesReceiptQueue } from "@/lib/sales/payment-workflow";
 import { useRouter } from "next/navigation";
+import { newUuid } from "@/lib/client/new-uuid";
 import { SearchSelect, type SearchSelectOption } from "@/components/ui/search-select";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { SimpleModal } from "@/components/ui/simple-modal";
@@ -3948,7 +3949,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
     setProcessingPayment(true);
     setPaymentSuccess("");
     setPaymentError("");
-    if (!paymentIdempotencyKeyRef.current) paymentIdempotencyKeyRef.current = crypto.randomUUID();
+    if (!paymentIdempotencyKeyRef.current) paymentIdempotencyKeyRef.current = newUuid();
     try {
       const receiptInput = { currency: context.bill.billCurrency, amount: values.amount };
       const converted = convertReviewedSalesReceipt(reviewedSettlement, receiptInput);
