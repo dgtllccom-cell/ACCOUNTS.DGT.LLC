@@ -5435,6 +5435,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
         dueBills={registryDueBills}
         invoiceRefresh={paymentsTick}
         postedByKey={postedByKey}
+        showUsd={postedRegister.data?.showUsd === true}
         invoiceFinalCurrency={rowInvoiceOfficeCurrency}
         onSelectLoading={(id, loadingId) => { pendingLoadingPick.current = loadingId; selectOrder(id); }}
         session={session}

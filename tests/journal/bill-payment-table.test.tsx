@@ -3,6 +3,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { BillPaymentTable, billPaymentRow } from "@/features/journal/components/bill-payment-table";
+import { postedBillIndex, reconcilePostedBill, type PostedBillInput } from "@/lib/journal/posted-payment-summary";
 
 vi.mock("@/lib/i18n/use-active-language", () => ({ useActiveLanguage: () => "en" }));
 beforeEach(() => { vi.stubGlobal("React", React); });
@@ -30,4 +31,18 @@ it("shows amount, paid and balance in both currencies, weights, loadings and whe
 it("a credit local purchase is unpaid, not paid by its own credit", () => {
   const x = billPaymentRow(local, "AED");
   expect([x.money.paid, x.money.remaining, x.final(1), x.place]).toEqual([0, 500, null, null]);
+});
+
+it("shows the validated bill-date USD below final currency only when the server authorizes USD", () => {
+  const input: PostedBillInput = {id:booking.id,source:"booking",area:"purchase",billNo:"TEST-BILL",countryId:"ae",country:"UAE",branch:"Dubai",currency:"AED",originalCurrency:"PKR",originalTotal:10000,posted:true,endorsement:false,
+    vouchers:[{id:"v1",journalId:"j1",role:"bill",kind:"booking",date:"2026-12-23",postedAt:"2026-12-23T08:00:00Z",currency:"AED",debit:735,credit:735,rate:null,rateId:null,rateEffectiveFrom:null,savedRate:3.675,savedUsd:200,savedSnapshotVerified:true,debitRate:null,creditRate:null,voucherNo:"J1",appliedOriginal:null,paymentAmount:null,paymentCurrency:null,verified:true}]};
+  const postedByKey=postedBillIndex([reconcilePostedBill(input,true)]);
+  const props={rows:[booking],lang:"en",finalCurrencyOf:()=>"AED",postedByKey,onPay:vi.fn(),onView:vi.fn()};
+  const view=render(<BillPaymentTable {...props} showUsd />);
+  const row=screen.getByTestId("bill-payment-row");
+  expect(row.textContent).toContain("735.00");
+  expect(row.textContent).toContain("200.00 USD");
+  expect(row.textContent).toContain("0.00 USD");
+  view.rerender(<BillPaymentTable {...props} showUsd={false} />);
+  expect(screen.getByTestId("bill-payment-row").textContent).not.toContain(" USD");
 });

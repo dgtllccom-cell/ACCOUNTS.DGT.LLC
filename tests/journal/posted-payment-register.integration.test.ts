@@ -111,6 +111,23 @@ describe("posted register real SQL fixture (four sources / historical rates / sc
     expect(local.rows[0]).toMatchObject({id:LS,total:1000,paid:100,due:900,totalUsd:200,paidUsd:20,dueUsd:180});
     expect(local.rows[0].payments[0].usd).toBe(25); // receipt's own DR rate
   });
+  it("uses a complete stored voucher snapshot for missing history, but never partially valid lines",async()=>{
+    await fixture.db.exec("begin");
+    try {
+      await fixture.db.query("update roznamcha_entries set entry_date='2026-12-23',posted_at='2026-12-23T06:00Z' where id=$1",[billJ(11)]);
+      await fixture.db.query("update roznamcha_lines set usd_rate=4,usd_amount=25 where roznamcha_entry_id=$1",[billJ(11)]);
+      let row=(await read("purchase","booking")).rows.find((r:any)=>r.id===PB);
+      expect(row).toMatchObject({total:100,paid:0,totalUsd:25,paidUsd:0,dueUsd:25});
+      expect(row.vouchers[0]).toMatchObject({rateSource:"saved",savedSnapshotVerified:true});
+      // Split the debit side; one line's snapshot is missing. Aggregate must not mask the incomplete data.
+      await fixture.db.query("update roznamcha_lines set debit=50,usd_amount=25 where roznamcha_entry_id=$1 and debit>0",[billJ(11)]);
+      await fixture.db.query("insert into roznamcha_lines(roznamcha_entry_id,currency,debit,credit,usd_rate,usd_amount) values($1,'AED',50,0,null,null)",[billJ(11)]);
+      row=(await read("purchase","booking")).rows.find((r:any)=>r.id===PB);
+      expect(row).toMatchObject({total:100,paid:0,totalUsd:null,dueUsd:null});
+      expect(row.vouchers[0].savedSnapshotVerified).toBe(false);
+      expect(row.issues).toContain("Missing posting rate");
+    } finally {await fixture.db.exec("rollback");}
+  });
   it("country admin gets only the country's posted bills with branch-card mode and no USD",async()=>{
     fixture.session={...fixture.session,isSuperAdmin:false,roles:["country_admin"],countryIds:[AE],cityBranchIds:[DUBAI]};
     try { const data=await read("purchase","booking");expect(data.scopeCard).toBe("branches");expect(data.showUsd).toBe(false);expect(data.rows).toHaveLength(1);expect(data.rows[0]).toMatchObject({id:PB,branchId:DUBAI,total:100,totalUsd:null}); }
