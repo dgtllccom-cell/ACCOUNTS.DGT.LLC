@@ -78,6 +78,7 @@ import {
   X,
   XCircle
 } from "lucide-react";
+import { newUuid } from "@/lib/client/new-uuid";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
@@ -4737,7 +4738,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     setProcessingPayment(true);
     setPaymentError("");
     setPaymentSuccess("");
-    if (!paymentIdempotencyKeyRef.current) paymentIdempotencyKeyRef.current = crypto.randomUUID();
+    if (!paymentIdempotencyKeyRef.current) paymentIdempotencyKeyRef.current = newUuid();
     try {
       const sameCurrency = bill.billCurrency === bill.finalCurrency;
       const exact = !sameCurrency && !isLocalSelected ? exactPurchaseAllocation({
@@ -5435,7 +5436,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
         dueBills={registryDueBills}
         invoiceRefresh={paymentsTick}
         postedByKey={postedByKey}
-        showUsd={postedRegister.data?.showUsd === true}
+        showUsd={Boolean(postedRegister.data?.showUsd)}
         invoiceFinalCurrency={rowInvoiceOfficeCurrency}
         onSelectLoading={(id, loadingId) => { pendingLoadingPick.current = loadingId; selectOrder(id); }}
         session={session}

@@ -2,6 +2,27 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "bpe.f_invoice_name"
+  | "bpe.f_invoice_no"
+  | "otd.form_title"
+  | "otd.close"
+  | "otd.f_bill"
+  | "otd.f_user"
+  | "otd.choose_user"
+  | "otd.user_needed"
+  | "otd.f_date"
+  | "otd.f_memo"
+  | "otd.cancel"
+  | "otd.transfer"
+  | "bpe.add"
+  | "bpe.f_pay_date"
+  | "bpe.new_bank"
+  | "bpe.new_transfer_type"
+  | "bpe.new_name_needed"
+  | "bpe.new_failed"
+  | "bpe.new_bank_name"
+  | "bpe.new_transfer_name"
+  | "bpe.new_bank_branch"
   | "otd.d_customer"
   | "otd.d_truck"
   | "otd.d_truck_freight"
@@ -15801,6 +15822,9 @@ export type UiKey =
   | "btr.action"
   | "btr.address"
   | "btr.balance_left"
+  | "btr.usd_col"
+  | "btr.usd_total"
+  | "btr.usd_balance"
   | "btr.booking"
   | "btr.branch"
   | "btr.branch_serial"
@@ -17836,6 +17860,27 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "bpe.f_invoice_name": "Invoice name",
+  "bpe.f_invoice_no": "Invoice number",
+  "otd.form_title": "Transfer to bill",
+  "otd.close": "Close",
+  "otd.f_bill": "Bill",
+  "otd.f_user": "Transfer to user",
+  "otd.choose_user": "Choose user",
+  "otd.user_needed": "Choose the user who will make this bill.",
+  "otd.f_date": "Date",
+  "otd.f_memo": "Note",
+  "otd.cancel": "Cancel",
+  "otd.transfer": "Transfer",
+  "bpe.add": "Add",
+  "bpe.f_pay_date": "Payment date",
+  "bpe.new_bank": "New bank",
+  "bpe.new_transfer_type": "New transfer type",
+  "bpe.new_name_needed": "Write the name first.",
+  "bpe.new_failed": "Could not add it. Try again.",
+  "bpe.new_bank_name": "New bank name",
+  "bpe.new_transfer_name": "New transfer type name",
+  "bpe.new_bank_branch": "Branch name",
   "otd.d_customer": "Customer Bill",
   "otd.d_truck": "Truck Expenses",
   "otd.d_truck_freight": "Truck Freight / Rent",
@@ -46695,6 +46740,9 @@ const en: Dict = {
   "btr.action": "Action",
   "btr.address": "Address",
   "btr.balance_left": "Balance left",
+  "btr.usd_col": "US dollars (USD)",
+  "btr.usd_total": "Total",
+  "btr.usd_balance": "Balance",
   "btr.booking": "Booking",
   "btr.branch": "Branch",
   "btr.branch_serial": "Branch serial",
@@ -50047,6 +50095,27 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "bpe.f_invoice_name": "انوائس کا نام",
+  "bpe.f_invoice_no": "انوائس نمبر",
+  "otd.form_title": "بل میں ٹرانسفر",
+  "otd.close": "بند کریں",
+  "otd.f_bill": "بل",
+  "otd.f_user": "یوزر کو ٹرانسفر",
+  "otd.choose_user": "یوزر چنیں",
+  "otd.user_needed": "وہ یوزر چنیں جو یہ بل بنائے گا۔",
+  "otd.f_date": "تاریخ",
+  "otd.f_memo": "نوٹ",
+  "otd.cancel": "منسوخ",
+  "otd.transfer": "ٹرانسفر",
+  "bpe.add": "شامل کریں",
+  "bpe.f_pay_date": "ادائیگی کی تاریخ",
+  "bpe.new_bank": "نیا بینک",
+  "bpe.new_transfer_type": "نئی ٹرانسفر قسم",
+  "bpe.new_name_needed": "پہلے نام لکھیں۔",
+  "bpe.new_failed": "شامل نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
+  "bpe.new_bank_name": "نئے بینک کا نام",
+  "bpe.new_transfer_name": "نئی ٹرانسفر قسم کا نام",
+  "bpe.new_bank_branch": "برانچ کا نام",
   "otd.d_customer": "کسٹمر بل",
   "otd.d_truck": "ٹرک اخراجات",
   "otd.d_truck_freight": "ٹرک کرایہ / فریٹ",
@@ -78640,6 +78709,9 @@ const ur: Dict = {
   "btr.action": "کارروائی",
   "btr.address": "پتہ",
   "btr.balance_left": "باقی بیلنس",
+  "btr.usd_col": "ڈالر (USD)",
+  "btr.usd_total": "کل",
+  "btr.usd_balance": "بقایا",
   "btr.booking": "بکنگ",
   "btr.branch": "برانچ",
   "btr.branch_serial": "برانچ سیریل",
@@ -82225,6 +82297,27 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "bpe.f_invoice_name": "اسم الفاتورة",
+  "bpe.f_invoice_no": "رقم الفاتورة",
+  "otd.form_title": "تحويل إلى الفاتورة",
+  "otd.close": "إغلاق",
+  "otd.f_bill": "الفاتورة",
+  "otd.f_user": "تحويل إلى المستخدم",
+  "otd.choose_user": "اختر المستخدم",
+  "otd.user_needed": "اختر المستخدم الذي سينشئ هذه الفاتورة.",
+  "otd.f_date": "التاريخ",
+  "otd.f_memo": "ملاحظة",
+  "otd.cancel": "إلغاء",
+  "otd.transfer": "تحويل",
+  "bpe.add": "إضافة",
+  "bpe.f_pay_date": "تاريخ الدفع",
+  "bpe.new_bank": "بنك جديد",
+  "bpe.new_transfer_type": "نوع تحويل جديد",
+  "bpe.new_name_needed": "اكتب الاسم أولًا.",
+  "bpe.new_failed": "تعذرت الإضافة. حاول مرة أخرى.",
+  "bpe.new_bank_name": "اسم البنك الجديد",
+  "bpe.new_transfer_name": "اسم نوع التحويل الجديد",
+  "bpe.new_bank_branch": "اسم الفرع",
   "otd.d_customer": "فاتورة العميل",
   "otd.d_truck": "مصاريف الشاحنة",
   "otd.d_truck_freight": "أجرة / شحن الشاحنة",
@@ -110819,6 +110912,9 @@ const ar: Dict = {
   "btr.action": "إجراء",
   "btr.address": "العنوان",
   "btr.balance_left": "الرصيد المتبقي",
+  "btr.usd_col": "الدولار (USD)",
+  "btr.usd_total": "الإجمالي",
+  "btr.usd_balance": "الرصيد",
   "btr.booking": "حجز",
   "btr.branch": "الفرع",
   "btr.branch_serial": "تسلسل الفرع",
@@ -114404,6 +114500,27 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "bpe.f_invoice_name": "نام فاکتور",
+  "bpe.f_invoice_no": "شماره فاکتور",
+  "otd.form_title": "انتقال به صورتحساب",
+  "otd.close": "بستن",
+  "otd.f_bill": "صورتحساب",
+  "otd.f_user": "انتقال به کاربر",
+  "otd.choose_user": "کاربر را انتخاب کنید",
+  "otd.user_needed": "کاربری را که این صورتحساب را می‌سازد انتخاب کنید.",
+  "otd.f_date": "تاریخ",
+  "otd.f_memo": "یادداشت",
+  "otd.cancel": "لغو",
+  "otd.transfer": "انتقال",
+  "bpe.add": "افزودن",
+  "bpe.f_pay_date": "تاریخ پرداخت",
+  "bpe.new_bank": "بانک جدید",
+  "bpe.new_transfer_type": "نوع انتقال جدید",
+  "bpe.new_name_needed": "اول نام را بنویسید.",
+  "bpe.new_failed": "افزوده نشد. دوباره تلاش کنید.",
+  "bpe.new_bank_name": "نام بانک جدید",
+  "bpe.new_transfer_name": "نام نوع انتقال جدید",
+  "bpe.new_bank_branch": "نام شعبه",
   "otd.d_customer": "صورتحساب مشتری",
   "otd.d_truck": "هزینه‌های کامیون",
   "otd.d_truck_freight": "کرایه / حمل کامیون",
@@ -142997,6 +143114,9 @@ const fa: Dict = {
   "btr.action": "اقدام",
   "btr.address": "نشانی",
   "btr.balance_left": "مانده باقی",
+  "btr.usd_col": "دلار (USD)",
+  "btr.usd_total": "جمع کل",
+  "btr.usd_balance": "مانده",
   "btr.booking": "رزرو",
   "btr.branch": "شعبه",
   "btr.branch_serial": "سریال شعبه",
@@ -146582,6 +146702,27 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "bpe.f_invoice_name": "د انوایس نوم",
+  "bpe.f_invoice_no": "د انوایس شمېره",
+  "otd.form_title": "بیل ته لېږد",
+  "otd.close": "بندول",
+  "otd.f_bill": "بیل",
+  "otd.f_user": "کارن ته لېږد",
+  "otd.choose_user": "کارن وټاکئ",
+  "otd.user_needed": "هغه کارن وټاکئ چې دا بیل جوړوي.",
+  "otd.f_date": "نېټه",
+  "otd.f_memo": "یادښت",
+  "otd.cancel": "لغوه",
+  "otd.transfer": "لېږد",
+  "bpe.add": "اضافه کړئ",
+  "bpe.f_pay_date": "د تادیې نېټه",
+  "bpe.new_bank": "نوی بانک",
+  "bpe.new_transfer_type": "د لېږد نوی ډول",
+  "bpe.new_name_needed": "لومړی نوم ولیکئ.",
+  "bpe.new_failed": "اضافه نه شو. بیا هڅه وکړئ.",
+  "bpe.new_bank_name": "د نوي بانک نوم",
+  "bpe.new_transfer_name": "د لېږد د نوي ډول نوم",
+  "bpe.new_bank_branch": "د څانګې نوم",
   "otd.d_customer": "د پیرودونکي بیل",
   "otd.d_truck": "د ټرک لګښتونه",
   "otd.d_truck_freight": "د ټرک کرایه / بار",
@@ -175180,6 +175321,9 @@ const ps: Dict = {
   "btr.action": "کړنه",
   "btr.address": "پته",
   "btr.balance_left": "پاتې بیلانس",
+  "btr.usd_col": "ډالر (USD)",
+  "btr.usd_total": "ټول",
+  "btr.usd_balance": "پاتې",
   "btr.booking": "بکنګ",
   "btr.branch": "څانګه",
   "btr.branch_serial": "د څانګې سریال",

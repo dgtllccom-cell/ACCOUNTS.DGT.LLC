@@ -77,7 +77,7 @@ export function SourceFilteredTable({
   invoiceRefresh = 0,
   invoiceFinalCurrency,
   postedByKey,
-  showUsd = false,
+  showUsd,
 }: SourceFilteredTableProps) {
   // Format numbers helper
   const fmt = (n: any, decimals = 2) => {
@@ -1701,13 +1701,13 @@ export function SourceFilteredTable({
           /* ========================================================================= */
           <>
             {/* VIEW 1: ALL SOURCES (JOURNAL) */}
-            {sourceFilter === "all" && <BillPaymentTable rows={generalRows} lang={lang} markedBill={markedBill} finalCurrencyOf={invoiceFinalCurrency} postedByKey={verifiedRows} showUsd={showUsd} onPay={(r) => onSelectOrder(r.id)} onView={onOpenFullBill} onFullBill={onFullBill} onInvoice={onInvoice} onEdit={onEditBill} />}
+            {sourceFilter === "all" && <BillPaymentTable rows={generalRows} lang={lang} markedBill={markedBill} finalCurrencyOf={invoiceFinalCurrency} postedByKey={verifiedRows} showUsd={Boolean(showUsd)} onPay={(r) => onSelectOrder(r.id)} onView={onOpenFullBill} onFullBill={onFullBill} onInvoice={onInvoice} onEdit={onEditBill} />}
 
             {/* VIEW 2: PURCHASE BOOKING */}
             {sourceFilter === "purchase_booking" && activeMode === "remaining" && (
               <RemainingBookingTable rows={rows} loadingRecords={loadingRecords} dueBills={dueBills} lang={lang} onSelectOrder={onSelectOrder} onSelectLoading={onSelectLoading} />
             )}
-            {sourceFilter === "purchase_booking" && activeMode !== "remaining" && <BillPaymentTable rows={rows} lang={lang} markedBill={markedBill} finalCurrencyOf={invoiceFinalCurrency} postedByKey={verifiedRows} showUsd={showUsd} onPay={(r) => onSelectOrder(r.id)} onView={onOpenFullBill} onFullBill={onFullBill} onInvoice={onInvoice} onEdit={onEditBill} />}
+            {sourceFilter === "purchase_booking" && activeMode !== "remaining" && <BillPaymentTable rows={rows} lang={lang} markedBill={markedBill} finalCurrencyOf={invoiceFinalCurrency} postedByKey={verifiedRows} showUsd={Boolean(showUsd)} onPay={(r) => onSelectOrder(r.id)} onView={onOpenFullBill} onFullBill={onFullBill} onInvoice={onInvoice} onEdit={onEditBill} />}
 
             {/* VIEW 3: LOCAL PURCHASE */}
             {sourceFilter === "local_purchase" && (

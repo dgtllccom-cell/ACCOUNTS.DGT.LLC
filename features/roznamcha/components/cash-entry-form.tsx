@@ -4304,8 +4304,8 @@ export function CashEntryForm({
                             {(paymentType === "business" || paymentType === "invoice") && <Check className="h-3.5 w-3.5 text-white" />}
                           </button>
 
-                          {/* Transfer */}
-                          <button
+                          {/* Transfer — removed from new entries (owner, 24 Dec); still shown when an old Transfer entry is being edited */}
+                          {paymentType === "transfer" && <button
                             type="button"
                             onClick={() => {
                               setPaymentType("transfer");
@@ -4326,7 +4326,7 @@ export function CashEntryForm({
                               <span>{tr("cef.opt_transfer", "Transfer")}</span>
                             </div>
                             {paymentType === "transfer" && <Check className="h-3.5 w-3.5 text-white" />}
-                          </button>
+                          </button>}
                         </div>
                       )}
 

@@ -200,7 +200,7 @@ it.each([
     const form = within(await screen.findByRole("dialog", { name: "New Roznamcha entry" }));
     const category = form.getByTestId("bpe-category") as HTMLSelectElement;
     // a Cash / Account Transfer bill can only be received that way; the others may choose
-    expect([...category.options].map((option) => option.value)).toEqual(lane === "cash" ? ["cash"] : lane === "account-transfer" ? ["bank", "exchange"] : ["bank", "cash", "exchange", "business"]);
+    expect([...category.options].map((option) => option.value)).toEqual(lane === "cash" ? ["cash"] : lane === "account-transfer" ? ["bank"] : ["bank", "cash", "business"]);
     expect(form.getByTestId("bpe-currency").textContent).toBe(source === "LS" ? "USD" : "AED");
     expect(Boolean(form.queryByTestId("bpe-receiverName"))).toBe(lane === "cash");
     expect(Boolean(form.queryByTestId("bpe-transferType"))).toBe(lane !== "cash");
