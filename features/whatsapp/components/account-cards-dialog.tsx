@@ -13,7 +13,7 @@ type AccountCard = { id: string; name: string; accountNumber: string; contacts: 
 const isPhone = (type: string) => !/^email$/i.test(type);
 
 /** Accounts with their numbers, owner and contracts. Pick a number to message it; admins can add or change numbers. */
-export function AccountCardsDialog({ open, onClose, onChat }: { open: boolean; onClose: () => void; onChat: (phone: string) => void }) {
+export function AccountCardsDialog({ open, onClose, onChat }: { open: boolean; onClose: () => void; onChat: (phone: string, name?: string) => void }) {
   const lang = useActiveLanguage();
   const tt = (key: string, fallback: string) => t(lang, key as never, fallback);
   const [q, setQ] = useState("");
@@ -76,7 +76,7 @@ export function AccountCardsDialog({ open, onClose, onChat }: { open: boolean; o
   }
 
   const chatButton = (phone: string) => (
-    <button type="button" onClick={() => { onChat(phone); onClose(); }} title={tt("wa.acc_chat", "Message")} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#25D366]/10 text-[#25D366]">
+    <button type="button" onClick={() => { onChat(phone, selected ? (selected.accountNumber ? `${selected.name} (${selected.accountNumber})` : selected.name) : undefined); onClose(); }} title={tt("wa.acc_chat", "Message")} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#25D366]/10 text-[#25D366]">
       <MessageSquare className="h-4 w-4" />
     </button>
   );
@@ -95,9 +95,14 @@ export function AccountCardsDialog({ open, onClose, onChat }: { open: boolean; o
         {!selected ? (
           <div className="flex min-h-0 flex-1 flex-col">
             <div className="p-3">
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tt("wa.acc_search", "Search by name or account number")} className="h-10 w-full rounded-lg border border-border bg-transparent px-3 text-sm" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tt("wa.acc_search2", "Search by name, account number or phone")} className="h-10 w-full rounded-lg border border-border bg-transparent px-3 text-sm" />
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
+              {/^\+?[\d\s-]{7,}$/.test(q.trim()) ? (
+                <button type="button" onClick={() => { onChat(q.replace(/[\s-]/g, "")); onClose(); }} className="flex w-full items-center gap-2 px-4 py-2 text-start text-sm text-[#128C7E] hover:bg-muted/50" dir="auto">
+                  <MessageSquare className="h-4 w-4" /> {tt("wa.acc_msg_number", "Message this number")} <span dir="ltr" className="font-semibold">{q.trim()}</span>
+                </button>
+              ) : null}
               {failed ? <p className="p-4 text-sm text-red-600">{tt("wa.bc_failed", "Failed")}</p> : null}
               {!accounts && !failed ? <Loader2 className="m-6 h-5 w-5 animate-spin" /> : null}
               {accounts?.length === 0 ? <p className="p-4 text-sm text-muted-foreground">{tt("wa.acc_no_results", "No accounts found")}</p> : null}

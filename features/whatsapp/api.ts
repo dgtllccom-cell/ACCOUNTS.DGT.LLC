@@ -20,7 +20,9 @@ async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
   });
   const json = await res.json();
   if (!res.ok || !json.ok) {
-    throw new Error(json.error?.message ?? "API error");
+    const err = new Error(json.error?.message ?? "API error") as Error & { code?: string };
+    err.code = json.error?.code;
+    throw err;
   }
   return fromServer<T>(json.data);
 }
@@ -148,9 +150,9 @@ export async function fetchContactByPhone(phone: string, countryId?: string) {
   return apiFetch(`${BASE}/contacts?${params.toString()}`);
 }
 
-export async function startNewConversation(phone: string): Promise<{ conversationId: string }> {
+export async function startNewConversation(phone: string, name?: string): Promise<{ conversationId: string }> {
   return apiFetch(`${BASE}/conversations`, {
     method: "POST",
-    body: JSON.stringify({ phone })
+    body: JSON.stringify(name ? { phone, name } : { phone })
   });
 }
