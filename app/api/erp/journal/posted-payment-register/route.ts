@@ -98,7 +98,11 @@ export async function GET(request: NextRequest) {
           select x.* from candidates x
           where not exists(select 1 from public.roznamcha_reversals rv
             join public.roznamcha_entries rev on rev.id=rv.reversal_roznamcha_entry_id and rev.deleted_at is null and rev.status='posted'
-            where x.journal_id in (rv.original_roznamcha_entry_id,rv.reversal_roznamcha_entry_id))
+            join public.roznamcha_entries orig on orig.id=rv.original_roznamcha_entry_id and orig.deleted_at is null
+            where x.journal_id in (rv.original_roznamcha_entry_id,rv.reversal_roznamcha_entry_id)
+              and not exists (select 1 from public.roznamcha_lines l
+                where l.roznamcha_entry_id in (orig.id, rev.id)
+                group by l.ledger_id,l.currency having abs(sum(coalesce(l.debit,0)-coalesce(l.credit,0)))>0.005))
         )
         select b.id::text,b.source,b.bill_no,b.country_id::text,c.name as country,
           coalesce(cb.name,mb.name,'—') as branch, c.currency_code as final_currency,

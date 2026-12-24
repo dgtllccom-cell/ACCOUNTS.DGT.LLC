@@ -131,9 +131,10 @@ export function PaymentModuleHeader({
   const norm = (value: string) => value.trim().toLowerCase();
   const m = useMemo(() => {
     const showUsd = register.data?.showUsd === true;
-    const billRows = (register.data?.rows ?? []).filter(r =>
+    const scopeRows = (register.data?.rows ?? []).filter(r =>
       (!scopeCountry || scopeCountry === "All Countries" || norm(r.country) === norm(scopeCountry)) &&
-      (!scopeBranch || scopeBranch === "All Branches" || norm(r.branch) === norm(scopeBranch)) &&
+      (!scopeBranch || scopeBranch === "All Branches" || norm(r.branch) === norm(scopeBranch)));
+    const billRows = scopeRows.filter(r =>
       (!fromDate || !r.postingDate || r.postingDate >= fromDate) &&
       (!toDate || !r.postingDate || r.postingDate <= toDate));
     const summarized = postedSummary(billRows, showUsd);
@@ -141,14 +142,15 @@ export function PaymentModuleHeader({
     const unit: MoneyUnit = !known ? { kind: "none" } : summarized.currency === "USD" && showUsd ? { kind: "usd" } :
       summarized.currency ? { kind: "native", cur: summarized.currency } : { kind: "none" };
     const context = {
-      endorsement: new Set(billRows.filter(r => r.endorsement).map(r => r.id)),
-      settled: new Set(billRows.filter(r => r.due === 0 && r.total !== null).map(r => r.id)),
+      endorsement: new Set(scopeRows.filter(r => r.endorsement).map(r => r.id)),
+      settled: new Set(scopeRows.filter(r => r.due === 0 && r.total !== null).map(r => r.id)),
     };
-    const mine = billRows.flatMap(bill => bill.payments.map(p => ({ ...p, orderId: bill.id,
+    const mine = scopeRows.flatMap(bill => bill.payments.filter(p => (!fromDate || !p.date || p.date >= fromDate) && (!toDate || !p.date || p.date <= toDate)).map(p => ({ ...p, orderId: bill.id,
       amount: (showUsd ? p.usd : p.local) ?? 0, currency: showUsd ? "USD" : bill.currency,
       verifiedAmount: showUsd ? p.usd : p.local })));
-    const uncertain = billRows.some(r => r.issues.includes("Unverified voucher"));
-    const pUnit: MoneyUnit = unit;
+    const uncertain = scopeRows.some(r => r.issues.includes("Unverified voucher"));
+    const stageCurrencies = new Set(mine.map(p => p.currency).filter(Boolean));
+    const pUnit: MoneyUnit = known && stageCurrencies.size === 1 && !showUsd ? { kind: "native", cur: [...stageCurrencies][0] } : unit;
     const typeTotals = types.map(def => {
       const list = mine.filter(p => def.pick(p, context));
       return { def, count: known && !uncertain ? list.length : null,

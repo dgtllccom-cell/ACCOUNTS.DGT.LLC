@@ -44,17 +44,17 @@ export function PostedPaymentSpreadsheet({ lang, initialArea, initialSource }: {
   function download() {
     if (!register.data) return;
     const header = ["Bill No.","Country","Branch","Posting Date","Voucher No.","Original Currency","Original Amount","Final Currency","Final Amount",
-      ...(showUsd ? ["DR Rate","CR Rate","Rate Effective From","USD Equivalent","Paid (bill-date USD)","Remaining (bill-date USD)"] : []), paidLabel,"Remaining Balance","Status"];
+      ...(showUsd ? ["DR Rate","CR Rate","Rate ID","Rate Effective From","USD Equivalent","Paid (bill-date USD)","Remaining (bill-date USD)"] : []), paidLabel,"Remaining Balance","Status"];
     const data = rows.map(r => {
       const b = r.vouchers.find(v=>v.role==="bill");
       return [r.billNo,r.country,r.branch,r.postingDate,r.voucherNo,r.originalCurrency,r.originalTotal,r.currency,r.total,
-        ...(showUsd ? [b?.debitRate,b?.creditRate,b?.rateEffectiveFrom,r.totalUsd,r.paidUsd,r.dueUsd] : []),
+        ...(showUsd ? [b?.debitRate,b?.creditRate,b?.rateId,b?.rateEffectiveFrom,r.totalUsd,r.paidUsd,r.dueUsd] : []),
         r.paid,r.due,r.issues.join("; ") || "Verified"];
     });
     const paymentHeader = ["Bill No.","Payment Type","Voucher No.","Posting Date","Final Currency","Payment Amount","Applied Amount",
-      ...(showUsd ? ["DR Rate","CR Rate","Payment-date USD","Rate Effective From"] : [])];
+      ...(showUsd ? ["DR Rate","CR Rate","Payment-date USD","Rate ID","Rate Effective From"] : [])];
     const paymentData = rows.flatMap(r => r.payments.map(p => [r.billNo,p.kind,p.voucherNo,p.date,r.currency,p.local,p.appliedLocal,
-      ...(showUsd ? [p.debitRate,p.creditRate,p.usd,p.rateEffectiveFrom] : [])]));
+      ...(showUsd ? [p.debitRate,p.creditRate,p.usd,p.rateId,p.rateEffectiveFrom] : [])]));
     const csv = "\uFEFF" + [header,...data,[],paymentHeader,...paymentData].map(r=>r.map(cell).join(",")).join("\r\n");
     const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
     const a=document.createElement("a"); a.href=url; a.download=`posted-payment-${area}-${source}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);

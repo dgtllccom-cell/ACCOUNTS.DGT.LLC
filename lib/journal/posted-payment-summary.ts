@@ -100,7 +100,7 @@ export function postedSummary(rows: readonly PostedBill[], showUsd: boolean) {
   // Advance receipts may be posted before the contract itself is transferred. Include
   // them in payment-type totals/history, but not in a posted-bill balance.
   const bills = rows.filter(r => r.posted || r.vouchers.some(v => v.role === "bill"));
-  const currencies = new Set(bills.map(r => r.currency).filter(Boolean));
+  const currencies = new Set(rows.map(r => r.currency).filter(Boolean));
   const currency = showUsd ? "USD" : currencies.size === 1 ? [...currencies][0] : null;
   const total = currency ? sumVerified(bills.map(r => showUsd ? r.totalUsd : r.total)) : null;
   const paid = currency ? sumVerified(bills.map(r => showUsd ? r.paidUsd : r.paid)) : null;
