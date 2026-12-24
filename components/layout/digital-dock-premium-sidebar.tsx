@@ -491,7 +491,6 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
     label: nt("Finance"),
     icon: ShieldCheck,
     children: [
-      { label: nt("Banks & Bank Accounts"), href: "/dashboard/settings/bank", icon: Landmark },
       { label: nt("Bank Cheque Roznamcha"), href: "/dashboard/roznamcha/reports/bank", icon: Receipt },
       { label: nt("Investment Accounts"), href: "/dashboard/investment-accounts", icon: TrendingUp },
       { label: nt("Country Investments"), href: "/dashboard/super-admin/investments", icon: TrendingUp, roles: ["super_admin"] },
@@ -718,6 +717,9 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
       { label: nt("System Settings Hub"), href: "/dashboard/settings", icon: Settings },
       { label: nt("Dashboard Settings"), href: "/dashboard/settings/dashboard-settings", icon: Sliders },
       { label: nt("Bill Report Details"), href: "/dashboard/settings/bill-report-details", icon: FileText },
+      // payment options used on every Bank payment (Payment entry dialog and Roznamcha): their lists are kept here
+      { label: nt("Transfer Modes"), href: "/dashboard/settings/transfer-modes", icon: Sliders },
+      { label: nt("Banks & Bank Accounts"), href: "/dashboard/settings/bank", icon: Landmark },
       { label: nt("Loading Types"), href: "/dashboard/settings/loading-types", icon: Truck },
       { label: nt("Reusable Route Templates"), href: "/dashboard/settings/route-templates", icon: Route },
       { label: nt("Account Types Setup"), href: "/dashboard/settings/account-type", icon: BookOpen },
