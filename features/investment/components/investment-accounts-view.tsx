@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
+import { newUuid } from "@/lib/client/new-uuid";
 
 type PostingBranch = { id: string; code: string; name: string; domain: string; debit: boolean; credit: boolean };
 type Account = {
@@ -198,7 +199,7 @@ function PostEntry({ s, account, onPosted }: { s: Screen; account: Account; onPo
     if (busy || !current) return;
     setBusy(true);
     setResult(null);
-    requestKey.current ??= crypto.randomUUID(); // the same key on a retry: one entry, never two
+    requestKey.current ??= newUuid(); // the same key on a retry: one entry, never two
     try {
       const out = await call<{ voucherNo: string }>(`/api/erp/investment-accounts/${account.id}/post`, {
         method: "POST",
