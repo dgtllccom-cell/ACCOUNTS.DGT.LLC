@@ -114,8 +114,10 @@ it("opens the New Roznamcha entry window for a payable loading: bill currency lo
   fireEvent.change(within(dialog).getByTestId("bpe-category"), { target: { value: "cash" } });
   expect(within(dialog).queryByTestId("bpe-transferType")).toBeNull();
   for (const field of ["receiverName", "receiverMobile", "idType", "idNumber", "file-id"]) expect(within(dialog).getByTestId(`bpe-${field}`)).toBeTruthy();
-  fireEvent.change(within(dialog).getByTestId("bpe-category"), { target: { value: "exchange" } });
-  for (const field of ["senderName", "through", "number", "receiverName", "packageDetails"]) expect(within(dialog).getByTestId(`bpe-${field}`)).toBeTruthy();
+  // Exchange is no longer offered for a new entry (owner, 24 Dec); Business asks the invoice name and number
+  expect([...(within(dialog).getByTestId("bpe-category") as HTMLSelectElement).options].map((o) => o.value)).not.toContain("exchange");
+  fireEvent.change(within(dialog).getByTestId("bpe-category"), { target: { value: "business" } });
+  for (const field of ["customerName", "number"]) expect(within(dialog).getByTestId(`bpe-${field}`)).toBeTruthy();
   fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByTestId("ppe-selected-loading-summary")).toBeTruthy();

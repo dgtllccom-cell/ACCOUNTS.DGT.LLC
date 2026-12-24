@@ -2,6 +2,8 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "bpe.f_invoice_name"
+  | "bpe.f_invoice_no"
   | "otd.form_title"
   | "otd.close"
   | "otd.f_bill"
@@ -17855,6 +17857,8 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "bpe.f_invoice_name": "Invoice name",
+  "bpe.f_invoice_no": "Invoice number",
   "otd.form_title": "Transfer to bill",
   "otd.close": "Close",
   "otd.f_bill": "Bill",
@@ -50085,6 +50089,8 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "bpe.f_invoice_name": "انوائس کا نام",
+  "bpe.f_invoice_no": "انوائس نمبر",
   "otd.form_title": "بل میں ٹرانسفر",
   "otd.close": "بند کریں",
   "otd.f_bill": "بل",
@@ -82282,6 +82288,8 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "bpe.f_invoice_name": "اسم الفاتورة",
+  "bpe.f_invoice_no": "رقم الفاتورة",
   "otd.form_title": "تحويل إلى الفاتورة",
   "otd.close": "إغلاق",
   "otd.f_bill": "الفاتورة",
@@ -114480,6 +114488,8 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "bpe.f_invoice_name": "نام فاکتور",
+  "bpe.f_invoice_no": "شماره فاکتور",
   "otd.form_title": "انتقال به صورتحساب",
   "otd.close": "بستن",
   "otd.f_bill": "صورتحساب",
@@ -146677,6 +146687,8 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "bpe.f_invoice_name": "د انوایس نوم",
+  "bpe.f_invoice_no": "د انوایس شمېره",
   "otd.form_title": "بیل ته لېږد",
   "otd.close": "بندول",
   "otd.f_bill": "بیل",
