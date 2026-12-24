@@ -220,6 +220,8 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     }
     const sameScope = (incoming: unknown, saved: unknown) => incoming === undefined || (incoming || null) === (saved || null);
     let repairsMissingLocalScope = false;
+    // True when only the city branch was missing (country and country branch already saved) and it is being filled once.
+    let fillsMissingCityBranchOnly = false;
     if (!sameScope(body.countryId, before.country_id) || !sameScope(body.countryBranchId, before.country_branch_id)
       || !sameScope(body.cityBranchId, before.city_branch_id)) {
       // Legacy Local Sales from a global login could be saved with all three location levels absent.
@@ -273,6 +275,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
           return rows.length === 1;
         });
         repairsMissingLocalScope = belongs === true;
+        fillsMissingCityBranchOnly = repairsMissingLocalScope;
       }
       if (!repairsMissingLocalScope) {
         throw new ApiClientError(t(session.preferredLanguage, "so.bill_scope_immutable", "The issuing country and branches cannot be changed on an existing sales booking."), {
@@ -456,11 +459,16 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     const viaPgUpdate = postedEdit ? updated : await withLocalPg(async (sql) => {
       const rows = repairsMissingLocalScope
         ? await sql`UPDATE public.sales_orders SET ${sql(patch as any)} WHERE id = ${params.id}
-            AND country_id IS NULL AND country_branch_id IS NULL AND city_branch_id IS NULL
+            AND (
+              (country_id IS NULL AND country_branch_id IS NULL AND city_branch_id IS NULL)
+              OR (${fillsMissingCityBranchOnly}::boolean AND city_branch_id IS NULL
+                AND country_id IS NOT DISTINCT FROM ${before.country_id ?? null}::uuid
+                AND country_branch_id IS NOT DISTINCT FROM ${before.country_branch_id ?? null}::uuid)
+            )
             AND lower(sales_status) = 'draft' AND coalesce(paid_amount, 0) = 0
             AND coalesce(ledger_posting_status, '') NOT IN ('posted', 'transferred')
             AND coalesce(form_data->'workflow'->>'transferClaimAt', '') = ''
-            AND updated_at IS NOT DISTINCT FROM ${before.updated_at}::timestamptz
+            AND date_trunc('milliseconds', updated_at) IS NOT DISTINCT FROM date_trunc('milliseconds', ${before.updated_at}::timestamptz) -- JS Dates carry milliseconds; rows may hold microseconds
             RETURNING *`
         : await sql`UPDATE public.sales_orders SET ${sql(patch as any)} WHERE id = ${params.id} RETURNING *`;
       if (repairsMissingLocalScope && rows.length !== 1) {
