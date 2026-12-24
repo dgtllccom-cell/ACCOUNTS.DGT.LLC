@@ -3904,11 +3904,14 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
   const reviewedSettlement = selected?.form_data?.transferTrace?.settlement;
   const useSharedReceiptFor = (row: PurchaseOrderRow) => sharedReceiptPage ||
     (activeMode === "advance" && Boolean(row.form_data?.transferTrace?.settlement));
-  const useReviewedReceiptForm = Boolean(selected && useSharedReceiptFor(selected) && classicPaymentId !== selected.id);
   const hasClassicReceipt = Boolean(selected && !selected.form_data?.transferTrace?.settlement && !receiptQueue &&
     !invoiceReceipt && [null, "credit"].includes(salesReceiptPaymentKind(selected)) &&
     // The classic path was already available in the Credit, Remaining and Final journals.
     (activeMode === "credit" || activeMode === "remaining" || activeMode === "final"));
+  // Local Sales bills never get a booking settlement, so the settlement-based receipt screen is always paused for
+  // them. For those bills "Payment Entry" opens the original payment form directly, as it always did.
+  const localSalesClassicDefault = Boolean(selected && hasClassicReceipt && isLocalSalesFormData(selected.form_data));
+  const useReviewedReceiptForm = Boolean(selected && useSharedReceiptFor(selected) && classicPaymentId !== selected.id && !localSalesClassicDefault);
   const advanceReceipt = Boolean(selected && !receiptQueue && activeMode === "advance" && !salesReceiptPaymentKind(selected));
   const selectedAdvanceStage = advanceReceipt && selected ? linkedSalesAdvanceReceipt(selected) : null;
   const selectedLinkedStage = selected ? (advanceReceipt ? selectedAdvanceStage : linkedSalesBalanceReceipt(selected)) : null;
