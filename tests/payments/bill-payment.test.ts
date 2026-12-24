@@ -17,7 +17,9 @@ describe("payment entry details", () => {
     expect(missingEntryFields({ category: "cash", receiverName: " " })).toEqual(["receiverName"]);
     expect(missingEntryFields({ category: "exchange", senderName: "A" })).toEqual(["receiverName"]);
     expect(missingEntryFields({ category: "business", customerName: "A" })).toEqual([]);
-    expect(paymentEntrySchema.safeParse({ category: "bank", bankName: "A", transferType: "wire", number: "1" }).success).toBe(false);
+    // a Transfer Mode from Settings (any name) is accepted; a wrong date is not
+    expect(paymentEntrySchema.safeParse({ category: "bank", bankName: "A", transferType: "Wire transfer", number: "1" }).success).toBe(true);
+    expect(paymentEntrySchema.safeParse({ category: "bank", bankName: "A", transferType: "bank", number: "1", paymentDate: "24-12-2026" }).success).toBe(false);
   });
   it("drops what was typed for another category and shortens the ID in the narration", () => {
     const entry = paymentEntrySchema.parse({ category: "cash", receiverName: "A | B", idNumber: "784-1990-1234567-1", bankName: "Old bank", files: [] });
