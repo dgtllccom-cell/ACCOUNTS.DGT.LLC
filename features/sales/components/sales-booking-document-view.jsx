@@ -11,10 +11,10 @@ import { getBookingCurrencies } from "@/lib/sales/booking-currencies";
 function DocumentSection({ title, children, rows }) {
   return (
     <section className="break-inside-avoid rounded border border-blue-300">
-      <h3 className="bg-blue-950 px-2 py-1 font-bold text-white">{title}</h3>
+      <h3 className="bg-blue-950 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-white">{title}</h3>
       {rows && <dl className="divide-y divide-blue-100 px-2 py-1">
-        {rows.map(([label, value]) => <div key={label} className="grid grid-cols-2 gap-2 py-0.5">
-          <dt className="font-semibold">{label}</dt><dd className="break-words"><bdi>{value ?? "—"}</bdi></dd>
+        {rows.map(([label, value], i) => <div key={`${label}-${i}`} className="grid grid-cols-[2fr_3fr] gap-2 py-0.5">
+          <dt className="font-semibold text-slate-600">{label}</dt><dd className="break-words"><bdi>{value ?? "—"}</bdi></dd>
         </div>)}
       </dl>}
       {children}
@@ -47,6 +47,7 @@ export function SalesBookingDocumentView({ open, onClose, onInvoice, order = {},
   const finalAmount = order.order_total ?? total("finalAmount");
   const company = form.branchCompanyName || form.salesCompanyName || form.salesAccountName || order.branch_name || form.branchName;
   const pad = value => value || "—";
+  const transit = (Array.isArray(form.transitStops) ? form.transitStops : []).filter(stop => stop && (stop.countryName || stop.locationName));
   const section = (heading, rows) => <DocumentSection title={tr(heading)} rows={rows.map(([label, value]) => [tr(label), value === "" ? null : value])} />;
   const refs = [["Contract No.", form.salesContractNo || order.sales_contract_no], ["Invoice No.", form.invoiceNo || form.billNo], ["Booking No.", booking], ["Serial No.", order.branch_transaction_serial_number || form.bookingSerials?.branchTransactionSerialNumber], ["Date", form.salesDate || order.order_date]];
   const header = heading => (
@@ -57,8 +58,8 @@ export function SalesBookingDocumentView({ open, onClose, onInvoice, order = {},
         <div>{[form.branchCompanyAddress || form.salesCompanyAddress, form.branchPhone, form.branchEmail].filter(Boolean).join(" · ")}</div>
       </div>
       <h2 className="rounded bg-blue-100 px-2 py-1 text-base font-black uppercase text-blue-950">{tr(heading)}</h2>
-      <dl className="grid grid-cols-5 divide-x rounded border border-blue-200 bg-blue-50 p-1">
-        {refs.map(([label, value]) => <div key={label} className="break-words px-1"><dt className="font-semibold">{tr(label)}</dt><dd className="font-bold"><bdi>{pad(value)}</bdi></dd></div>)}
+      <dl className="grid grid-cols-3 gap-px overflow-hidden rounded border border-blue-200 bg-blue-200 text-start">
+        {refs.map(([label, value]) => <div key={label} className="min-w-0 bg-blue-50 px-2 py-1"><dt className="text-[9px] font-semibold uppercase tracking-wide text-blue-900">{tr(label)}</dt><dd className="whitespace-nowrap text-[11px] font-bold"><bdi>{pad(value)}</bdi></dd></div>)}
       </dl>
     </div>
   );
@@ -115,12 +116,12 @@ export function SalesBookingDocumentView({ open, onClose, onInvoice, order = {},
       <DialogContent aria-describedby={undefined} className="flex h-[100dvh] w-[100vw] max-w-none flex-col gap-0 overflow-hidden rounded-none bg-slate-200 p-0 [&>button]:text-white">
         <div dir={dir} className="flex flex-wrap items-center justify-between gap-2 bg-slate-900 px-4 py-3 pe-12 text-white">
           <DialogTitle className="flex items-center gap-2 text-base"><FileText className="h-5 w-5" />{title}</DialogTitle>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" disabled={!hasDocument || busy} onClick={print}><Printer />{tr("Print")}</Button>
-            <Button size="sm" variant="secondary" disabled={!hasDocument || busy || exporting} onClick={() => void exportPdf()}><Download />{tr("Download PDF")}</Button>
-            {onInvoice && <Button size="sm" variant="secondary" disabled={busy} onClick={onInvoice}><FileText />{tr("Invoice")}</Button>}
-            <Button size="sm" variant="secondary" disabled={!hasDocument || busy || exporting} onClick={() => void exportPdf("email")}><Mail />{tr("Email")}</Button>
-            <Button size="sm" variant="secondary" className="text-emerald-800" disabled={!hasDocument || busy || exporting} onClick={() => void exportPdf("whatsapp")}><Share2 />WhatsApp</Button>
+          <div className="flex flex-wrap gap-1.5">
+            <Button size="sm" variant="secondary" aria-label={tr("Print")} disabled={!hasDocument || busy} onClick={print}><Printer /><span className="hidden sm:inline">{tr("Print")}</span></Button>
+            <Button size="sm" variant="secondary" aria-label={tr("Download PDF")} disabled={!hasDocument || busy || exporting} onClick={() => void exportPdf()}><Download /><span className="hidden sm:inline">{tr("Download PDF")}</span></Button>
+            {onInvoice && <Button size="sm" variant="secondary" aria-label={tr("Invoice")} disabled={busy} onClick={onInvoice}><FileText /><span className="hidden sm:inline">{tr("Invoice")}</span></Button>}
+            <Button size="sm" variant="secondary" aria-label={tr("Email")} disabled={!hasDocument || busy || exporting} onClick={() => void exportPdf("email")}><Mail /><span className="hidden sm:inline">{tr("Email")}</span></Button>
+            <Button size="sm" variant="secondary" aria-label="WhatsApp" className="text-emerald-800" disabled={!hasDocument || busy || exporting} onClick={() => void exportPdf("whatsapp")}><Share2 /><span className="hidden sm:inline">WhatsApp</span></Button>
           </div>
         </div>
         {(error || exportError) && <p role="alert" className="bg-red-50 p-3 text-red-800">{error || exportError}</p>}
@@ -149,12 +150,11 @@ export function SalesBookingDocumentView({ open, onClose, onInvoice, order = {},
             <article className={box}>
               {header("Contract Report & Annexure")}
               <div className="grid grid-cols-2 gap-2">
-                {section("Loading & Shipping Report", [["Loading Country", form.loadingCountry], ["Loading Port", form.loadingPort], ["Loading Date", form.loadingDate], ["Shipping Line", form.shippingLine], ["Vessel Name", form.vesselName], ["Voyage No.", form.voyageNo]])}
+                {section("Loading & Shipping Report", [["Loading Country", form.loadingCountry], ["Loading Port", form.loadingPort || form.loadingBorder], ["Loading Date", form.loadingDate], ...transit.flatMap(stop => [["Transit Country", stop.countryName], ["Transit Entry / Exit", [stop.locationName, stop.exitLocationName].filter((v, i, a) => v && a.indexOf(v) === i).join(" → ")], ["Transit Date", stop.date]]), ["Receiving Country", form.receivingCountry || form.receivedCountry], ["Receiving Port", form.receivingPort || form.receivedPort], ["Receiving Date", form.receivingDate || form.receivedDate], ["Shipping Line", form.shippingLine], ["Vessel Name", form.vesselName], ["Voyage No.", form.voyageNo]])}
                 {section("Goods Summary Report", [["Total Items", goods.length], ["Total Quantity", quantity], ["Total Gross Weight", `${number(total("grossWeight"))} kg`], ["Total Net Weight", `${number(total("netWeight"))} kg`], ["Total Amount", money(originalAmount, sales)], ["Final Amount", money(finalAmount, final)]])}
                 {section("Payment & Settlement Report", [["Payment Type", form.paymentType], ["Advance Percentage", form.advancePercent == null ? null : `${form.advancePercent}%`], ["Advance Amount", money(form.advanceAmount, final)], ["Advance Date", form.advancePaymentDate], ["Final Payment Date", form.paymentDate], ["Remaining Amount", money(order.remaining_amount, final)]])}
-                <DocumentSection title={tr("Final Report / Journal Narration")}><p className="whitespace-pre-wrap break-words p-2">{pad(form.salesReportRemarks || form.orderReportRemarks)}</p></DocumentSection>
-              </div>
-              <DocumentSection title={tr("Report / Remarks")}><p className="whitespace-pre-wrap break-words p-2">{[form.loadingReport, form.paymentReport, form.notifyPartyReport].filter(Boolean).join("\n\n") || "—"}</p></DocumentSection>
+                </div>
+              {[["Loading Report", form.loadingReport], ["Payment Report", form.paymentReport], ["Goods Quality Report", form.orderReportRemarks || form.qualityReport], ["Final Booking Report", form.finalBookingReport || form.salesReportRemarks]].map(([label, text]) => <DocumentSection key={label} title={tr(label)}><p className="whitespace-pre-wrap break-words p-2">{pad(text)}</p></DocumentSection>)}
               <div className="grid grid-cols-2 gap-2">
                 {["Buyer Signature", "Seller Signature & Stamp"].map(label => <DocumentSection key={label} title={tr(label)}><div className="min-h-24 p-2"><p>{tr("Name")} ____________________</p><p className="mt-2">{tr("Date")} ____________________</p></div></DocumentSection>)}
               </div>
