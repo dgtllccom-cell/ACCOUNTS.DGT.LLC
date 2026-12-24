@@ -219,6 +219,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
           { label: nt("Business Report"), href: "/dashboard/roznamcha/reports/business", icon: FileBarChart },
         ],
       },
+      { label: nt("Posting Spreadsheet"), href: "/dashboard/journal/posted-payment-spreadsheet", icon: FileSpreadsheet },
       // Daily Payment Entry — the four Payment Options (lib/journal/payment-options.ts). Same journal pages; `source` fixes the option.
       {
         key: "sub-sales-booking-payments",

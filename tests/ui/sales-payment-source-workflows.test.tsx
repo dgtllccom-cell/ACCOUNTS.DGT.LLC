@@ -6,6 +6,7 @@ import AdvancePage from "@/app/dashboard/journal/sales-order-payment/advance/pag
 import CreditPage from "@/app/dashboard/journal/sales-order-payment/credit/page";
 import RemainingPage from "@/app/dashboard/journal/sales-order-payment/remaining/page";
 import FinalPage from "@/app/dashboard/journal/sales-order-payment/final/page";
+import { reconcilePostedBill, type AuditVoucher, type PostedBill } from "@/lib/journal/posted-payment-summary";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/i18n/use-active-language", () => ({ useActiveLanguage: () => "en" }));
@@ -50,6 +51,36 @@ vi.mock("@/lib/reports/sales-payment-receipt", () => ({
 const fetchMock = vi.fn();
 const body = (data: unknown) => Promise.resolve({ ok: true, json: async () => ({ ok: true, data }) } as Response);
 
+// The source list is an order cache, not the ledger. Model the new reporting
+// endpoint independently with balanced, posted vouchers, including a verified zero.
+function postedSale(record: ReturnType<typeof order>, actualPaid: number): PostedBill {
+  const settlement = record.form_data.transferTrace.settlement;
+  const voucher = (role: "bill" | "payment", amount: number): AuditVoucher => ({
+    id: record.id + "-" + role, journalId: record.id + "-journal-" + role,
+    role, kind: role === "bill" ? "booking" : "credit", date: "2026-11-25",
+    postedAt: "2026-11-25T12:00:00Z", currency: settlement.finalCurrency,
+    debit: amount, credit: amount, rate: 3.67, rateId: "qa-rate",
+    rateEffectiveFrom: "2026-11-25T00:00:00Z", savedRate: null, savedUsd: null,
+    debitRate: 3.67, creditRate: 3.67, voucherNo: record.id + "-" + role,
+    appliedOriginal: null, paymentAmount: role === "payment" ? amount : null,
+    paymentCurrency: settlement.finalCurrency, verified: true,
+  });
+  return reconcilePostedBill({
+    id: record.id, source: record.id.startsWith("LS-") ? "local" : "booking",
+    area: "sales", billNo: record.sales_order_no, countryId: "AE",
+    country: "United Arab Emirates", branch: "Dubai", currency: settlement.finalCurrency,
+    originalCurrency: settlement.originalCurrency, originalTotal: settlement.originalAmount,
+    posted: true, endorsement: false,
+    vouchers: [voucher("bill", settlement.finalAmount), ...(actualPaid > 0 ? [voucher("payment", actualPaid)] : [])],
+  }, true);
+}
+const baselineRegister = rows.map(r => postedSale(r, r.id.endsWith("-CL") ? 367 : r.id.endsWith("-RE") ? 110.1 : 0));
+function registerBody(url: string, reportRows: PostedBill[]) {
+  const source = new URLSearchParams(url.split("?")[1]).get("source");
+  return body({ rows: reportRows.filter(r => !source || source === "all" || r.source === source), showUsd: true, scopeCard: "countries" });
+}
+const isRegister = (url: string) => url.startsWith("/api/erp/journal/posted-payment-register?");
+
 beforeEach(() => {
   printCopies.mockClear();
   moduleHeader.mockClear();
@@ -58,7 +89,7 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() })));
   window.history.replaceState({}, "", "/");
   fetchMock.mockReset().mockImplementation((url: string) =>
-    url.startsWith("/api/erp/sales/orders?") ? body({ salesOrders: rows, nextCursor: null }) : body([]));
+    url.startsWith("/api/erp/sales/orders?") ? body({ salesOrders: rows, nextCursor: null }) : isRegister(url) ? registerBody(url, baselineRegister) : body([]));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -74,10 +105,10 @@ describe("Four Sales payment journal entrypoints with both source types", () => 
     expect(screen.getByText(`S#LS-${included[0]}`)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /^Sales Booking \(/i }));
     await waitFor(() => expect(screen.queryByText(`S#LS-${included[0]}`)).toBeNull());
-    for (const tag of tags) expect(Boolean(screen.queryByText(`S#SB-${tag}`))).toBe((included as readonly string[]).includes(tag));
+    await waitFor(() => { for (const tag of tags) expect(Boolean(screen.queryByText(`S#SB-${tag}`))).toBe((included as readonly string[]).includes(tag)); });
     fireEvent.click(screen.getByRole("button", { name: /^Local Sales \(/i }));
     await waitFor(() => expect(screen.queryByText(`S#SB-${included[0]}`)).toBeNull());
-    for (const tag of tags) expect(Boolean(screen.queryByText(`S#LS-${tag}`))).toBe((included as readonly string[]).includes(tag));
+    await waitFor(() => { for (const tag of tags) expect(Boolean(screen.queryByText(`S#LS-${tag}`))).toBe((included as readonly string[]).includes(tag)); });
   });
 });
 
@@ -152,13 +183,14 @@ it.each([
   ["Credit", "credit"],
 ] as const)("%s keeps a payable final cent on both Sales sources and removes zero", async (method, lane) => {
   const fixtureOrders = (["SB", "LS"] as const).flatMap(source => [cents(source, "CENT", method), cents(source, "ZERO", method, false)]);
+  const fixtureRegister = fixtureOrders.map(r => postedSale(r, r.form_data.transferTrace.settlement.finalAmount - (r.id.endsWith("-CENT") ? 0.01 : 0)));
   fetchMock.mockImplementation((url: string) => url.startsWith("/api/erp/sales/orders?")
-    ? body({ salesOrders: fixtureOrders, nextCursor: null }) : body([]));
+    ? body({ salesOrders: fixtureOrders, nextCursor: null }) : isRegister(url) ? registerBody(url, fixtureRegister) : body([]));
   render(lane === "remaining" ? await RemainingPage({ searchParams: Promise.resolve({}) }) :
     lane === "credit" ? await CreditPage({ searchParams: Promise.resolve({}) }) : await AdvancePage({ searchParams: Promise.resolve({ payment: lane }) }));
   await screen.findByRole("button", { name: "S#SB-CENT" });
   for (const source of ["SB", "LS"]) {
-    expect(screen.queryByRole("button", { name: `S#${source}-ZERO` })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("button", { name: `S#${source}-ZERO` })).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: `Payment Entry ${source}-CENT` }));
     const bill = await screen.findByTestId("bill-payment-screen");
     expect(within(bill).getByRole("heading", { level: 1 }).textContent).toContain(`${source}-CENT`);
@@ -182,6 +214,36 @@ it.each([
     expect.objectContaining({ id: "LS-ZERO", due: 0, settled: true }),
     expect.objectContaining({ id: "SB-ZERO", due: 0, settled: true }),
   ]));
+  expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+});
+
+it("reconciles a false cached paid flag and excludes only a verified fully paid credit bill", async () => {
+  const stale = order("SB", "STALE", "Credit", 0, 100); // cache claims paid, no actual receipt
+  const paid = order("LS", "REALPAID", "Credit", 0, 0); // cache claims unpaid, actual receipt exists
+  const unknown = order("SB", "UNKNOWN", "Credit", 0, 100); // no verified financial proof
+  const records = [stale, paid, unknown];
+  const report = [postedSale(stale, 0), postedSale(paid, 367)];
+  fetchMock.mockImplementation((url: string) => url.startsWith("/api/erp/sales/orders?")
+    ? body({ salesOrders: records, nextCursor: null }) : isRegister(url) ? registerBody(url, report) : body([]));
+  render(await CreditPage({ searchParams: Promise.resolve({}) }));
+  const staleRow = (await screen.findByRole("button", { name: "S#SB-STALE" })).closest("tr")!;
+  expect(await within(staleRow).findByText("AED 0.00")).toBeTruthy();
+  expect(within(staleRow).getByText("Unpaid")).toBeTruthy();
+  const unknownRow = (await screen.findByRole("button", { name: "S#SB-UNKNOWN" })).closest("tr")!;
+  expect(within(unknownRow).getAllByText("Requires review").length).toBeGreaterThan(0);
+  await waitFor(() => expect(screen.queryByRole("button", { name: "S#LS-REALPAID" })).toBeNull());
+  // Reconciliation is read-only; it must not mutate cached balances or create receipts.
+  expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+});
+
+it("does not offer a new receipt in Final when the authoritative register proves the credit is fully paid", async () => {
+  const stale = order("LS", "REALPAID", "Credit", 0, 0);
+  fetchMock.mockImplementation((url: string) => url.startsWith("/api/erp/sales/orders?")
+    ? body({ salesOrders: [stale], nextCursor: null }) : isRegister(url) ? registerBody(url, [postedSale(stale, 367)]) : body([]));
+  render(await FinalPage({ searchParams: Promise.resolve({}) }));
+  const row = (await screen.findByRole("button", { name: "S#LS-REALPAID" })).closest("tr")!;
+  expect(await within(row).findByText("Fully Paid")).toBeTruthy();
+  expect(within(row).queryByRole("button", { name: "Payment Entry LS-REALPAID" })).toBeNull();
   expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
 });
 

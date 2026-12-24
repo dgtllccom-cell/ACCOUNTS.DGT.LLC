@@ -19,6 +19,7 @@ import { PurchaseInvoiceSection } from "./purchase-invoice-summary";
 import { usePurchaseInvoiceHistory } from "./use-purchase-invoice-history";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { loadingOutstanding, loadingPaidTotal } from "@/lib/journal/loading-paid-remaining";
+import { postedBillKey, postedBillFigures, type PostedBill } from "@/lib/journal/posted-payment-summary";
 import { BillPaymentTable } from "./bill-payment-table";
 import { JournalRowMenu } from "./journal-row-menu";
 type LanguageCode = string;
@@ -44,6 +45,7 @@ export interface SourceFilteredTableProps {
   /** bill number to show in red (opened from that bill) */
   markedBill?: string;
   invoiceRefresh?: number;
+  postedByKey?: ReadonlyMap<string,PostedBill>;
   invoiceFinalCurrency?: (row: any) => string;
   loadingRecords?: any[];
   dueBills?: any[];
@@ -73,6 +75,7 @@ export function SourceFilteredTable({
   session,
   invoiceRefresh = 0,
   invoiceFinalCurrency,
+  postedByKey,
 }: SourceFilteredTableProps) {
   // Format numbers helper
   const fmt = (n: any, decimals = 2) => {
@@ -86,14 +89,13 @@ export function SourceFilteredTable({
   };
 
   const isLocalPurchase = (row: any) => row.is_local_purchase || row.order_type === "local_purchase" || row.source_type === "local_purchase" || Boolean(row.local_purchase_id);
-  // Strict deduplication: deduplicate by genuine purchase order / bill number so multiple
-  // joined versions or state updates never cause duplicate rows on the page.
+  // Deduplicate by actual scoped bill identity, never by a display bill number shared across countries.
   const uniqueRows = useMemo(() => {
     const map = new Map<string, any>();
     for (const row of rows) {
       const billNo = String(row.purchase_order_no || row.bill_no || row.form_data?.form?.billNo || row.form_data?.form?.contractNo || "").trim();
       const kind = isLocalPurchase(row) ? "local" : "booking";
-      const key = billNo && billNo !== "-" ? `${kind}:${billNo}` : `${kind}:${String(row.id)}`;
+      const key = row.id ? postedBillKey(row.id,kind) : `${kind}:${row.country_id ?? row.country_name}:${row.country_branch_id ?? ""}:${row.city_branch_id ?? row.branch_name}:${billNo}`;
       if (!map.has(key)) {
         map.set(key, row);
       }
@@ -101,6 +103,7 @@ export function SourceFilteredTable({
     return Array.from(map.values());
   }, [rows]);
 
+  const verifiedRows = activeMode === "credit" || activeMode === "history" ? postedByKey : undefined;
   const dueByOrderId = useMemo(() => new Map(dueBills.map(bill => [String(bill.id), bill])), [dueBills]);
   const generalRows = useMemo(() => {
     return uniqueRows.filter(row => {
@@ -1696,13 +1699,13 @@ export function SourceFilteredTable({
           /* ========================================================================= */
           <>
             {/* VIEW 1: ALL SOURCES (JOURNAL) */}
-            {sourceFilter === "all" && <BillPaymentTable rows={generalRows} lang={lang} markedBill={markedBill} finalCurrencyOf={invoiceFinalCurrency} onPay={(r) => onSelectOrder(r.id)} onView={onOpenFullBill} onFullBill={onFullBill} onInvoice={onInvoice} onEdit={onEditBill} />}
+            {sourceFilter === "all" && <BillPaymentTable rows={generalRows} lang={lang} markedBill={markedBill} finalCurrencyOf={invoiceFinalCurrency} postedByKey={verifiedRows} onPay={(r) => onSelectOrder(r.id)} onView={onOpenFullBill} onFullBill={onFullBill} onInvoice={onInvoice} onEdit={onEditBill} />}
 
             {/* VIEW 2: PURCHASE BOOKING */}
             {sourceFilter === "purchase_booking" && activeMode === "remaining" && (
               <RemainingBookingTable rows={rows} loadingRecords={loadingRecords} dueBills={dueBills} lang={lang} onSelectOrder={onSelectOrder} onSelectLoading={onSelectLoading} />
             )}
-            {sourceFilter === "purchase_booking" && activeMode !== "remaining" && <BillPaymentTable rows={rows} lang={lang} markedBill={markedBill} finalCurrencyOf={invoiceFinalCurrency} onPay={(r) => onSelectOrder(r.id)} onView={onOpenFullBill} onFullBill={onFullBill} onInvoice={onInvoice} onEdit={onEditBill} />}
+            {sourceFilter === "purchase_booking" && activeMode !== "remaining" && <BillPaymentTable rows={rows} lang={lang} markedBill={markedBill} finalCurrencyOf={invoiceFinalCurrency} postedByKey={verifiedRows} onPay={(r) => onSelectOrder(r.id)} onView={onOpenFullBill} onFullBill={onFullBill} onInvoice={onInvoice} onEdit={onEditBill} />}
 
             {/* VIEW 3: LOCAL PURCHASE */}
             {sourceFilter === "local_purchase" && (
@@ -1737,10 +1740,12 @@ export function SourceFilteredTable({
                     const unit = form.quantityUnit || "Cartons";
                     const grossKg = r.gross_weight || form.grossWeight || 0;
                     const netKg = r.net_weight || form.netWeight || 0;
-                    const total = Number(r.order_total || form.totalAmount || 0);
-                    const paid = Number(r.advance_paid || 0) + Number(r.remaining_paid || 0);
-                    const bal = Math.max(0, Number(r.remaining_due ?? (total - paid)));
-                    const ccy = r.currency_code || form.currency || "—";
+                    const verified = verifiedRows ? postedBillFigures(verifiedRows.get(postedBillKey(r.id, isLocalPurchase(r) ? "local" : "booking"))) : null;
+                    const total = verified ? verified.total : Number(r.order_total || form.totalAmount || 0);
+                    const paid = verified ? verified.paid : Number(r.advance_paid || 0) + Number(r.remaining_paid || 0);
+                    const bal = verified ? verified.due : Math.max(0, Number(r.remaining_due ?? ((total ?? 0) - (paid ?? 0))));
+                    const ccy = verified?.currency || r.currency_code || form.currency || "—";
+                    const amount = (v: number | null) => v === null ? "—" : <>{fmt(v)} <CurrencyName code={ccy} /></>;
 
                     return (
                       <tr key={r.id || i} data-marked-bill={isMarkedBill(r, markedBill) || undefined} className={isMarkedBill(r, markedBill) ? MARKED_ROW : "hover:bg-slate-50 dark:hover:bg-slate-800/50"}>
@@ -1756,9 +1761,9 @@ export function SourceFilteredTable({
                         <td className="py-2.5 px-3 bg-slate-50/70 dark:bg-slate-900/60 border-r border-slate-200 dark:border-slate-800 align-top">
                           <LoadingReceivingCell row={r} loadingRecords={loadingRecords} lang={lang} />
                         </td>
-                        <td className="py-3 px-3 text-right font-mono font-black">{fmt(total)} <CurrencyName code={ccy} /></td>
-                        <td className="py-3 px-2.5 text-right font-mono font-bold text-emerald-600">{fmt(paid)} <CurrencyName code={ccy} /></td>
-                        <td className="py-3 px-2.5 text-right font-mono font-bold text-rose-600">{fmt(bal)} <CurrencyName code={ccy} /></td>
+                        <td className="py-3 px-3 text-right font-mono font-black">{amount(total)}</td>
+                        <td className="py-3 px-2.5 text-right font-mono font-bold text-emerald-600">{amount(paid)}</td>
+                        <td className="py-3 px-2.5 text-right font-mono font-bold text-rose-600">{amount(bal)}{verified?.status === "review" && <span className="block text-xs">{label("Requires review")}</span>}</td>
                         <td className="py-3 px-3 text-center">
                           <JournalRowMenu lang={lang} onJournal={() => onSelectOrder(r.id)} onView={() => onOpenFullBill(r)} onInvoice={onInvoice ? () => onInvoice(r) : undefined} onEdit={onEditBill ? () => onEditBill(r) : undefined} />
                         </td>

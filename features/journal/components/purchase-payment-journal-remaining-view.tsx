@@ -47,12 +47,14 @@ import { useUsdRates } from "@/lib/purchase-ui/use-usd-rates";
 import { PaymentApprovedHeader, ordersToPayRows } from "@/features/purchases/components/purchase-payments-approved-header";
 import { PaymentModuleHeader, purchaseOrdersToModuleRows, useModulePayments } from "./payment-module-approved-header";
 import { translateHeader } from "@/lib/i18n/table-headers";
+import type { PaymentSource } from "@/lib/journal/payment-options";
 import { RemainingDueBills } from "./remaining-due-bills";
 
 type FlatPayment = {
   id: string;
   purchase_order_id: string;
   local_purchase_id?: string | null;
+  source_type?: string | null;
   kind: string;
   entry_date: string | null;
   amount: number | string | null;
@@ -91,6 +93,7 @@ export type PurchasePaymentJournalRemainingViewProps = {
   session: any;
   isSuperAdmin: boolean;
   orders: any[];
+  source?: PaymentSource;
   ledgers: any[];
   baseCurrency: string;
   countryOptions: string[];
@@ -163,6 +166,7 @@ export function PurchasePaymentJournalRemainingView({
   session,
   isSuperAdmin,
   orders,
+  source,
   ledgers,
   baseCurrency,
   countryOptions,
@@ -203,12 +207,12 @@ export function PurchasePaymentJournalRemainingView({
     try {
       // The Remaining Payment page lists Remaining payments only — an Advance bill whose required advance is not yet paid has none, so it does
       // not appear here (before, every Advance / Credit payment row was listed under "Remaining Payment")
-      const res = await fetch(`/api/erp/purchases/payments?lang=${lang}&limit=200${headerKind === "module" ? "&kind=remaining" : ""}`, { credentials: "include" });
+      const res = await fetch(`/api/erp/purchases/payments?lang=${lang}&limit=200${headerKind === "module" ? "&kind=remaining" : ""}${source ? `&source=${source}` : ""}`, { credentials: "include" });
       const body = await res.json();
       if (!body?.ok) throw new Error(body?.error?.message || "Failed to load payments");
       // Local Purchase uses a different FK in the flat API. Use the actual
       // source record ID for lookups, receipt links, and scope filters.
-      setPayments((body.data.payments || []).map((payment: FlatPayment) => ({
+      setPayments((body.data.payments || []).filter((payment: FlatPayment) => !source || (source === "local" ? Boolean(payment.local_purchase_id) : !payment.local_purchase_id)).map((payment: FlatPayment) => ({
         ...payment, purchase_order_id: payment.purchase_order_id || payment.local_purchase_id || "",
       })));
     } catch (e: any) {
@@ -219,9 +223,10 @@ export function PurchasePaymentJournalRemainingView({
   }
 
   useEffect(() => {
+    setPayments([]);
     void loadPayments();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [source]);
 
   const orderById = useMemo(() => {
     const m = new Map<string, any>();
@@ -346,6 +351,11 @@ export function PurchasePaymentJournalRemainingView({
         title={translateHeader(lang, "Remaining Payment")}
         activeKey="remaining"
         rows={purchaseOrdersToModuleRows(orders.filter((o) => (!countryFilter || (o.countryName || o.country_name || "") === countryFilter) && (!branchFilter || (o.branchName || o.branch_name || "") === branchFilter)))}
+        source={source}
+        refreshOn={payments}
+        scopeBranch={branchFilter}
+        fromDate={dateRange.from}
+        toDate={dateRange.to}
         payments={modulePayments}
         rates={usdRates}
         scopeCountry={countryFilter || undefined}
@@ -613,7 +623,7 @@ export function PurchasePaymentJournalRemainingView({
       )}
 
       {/* The Remaining Payment page: first the loaded bills that can be paid now (what is payable per loading), then the register of Remaining payments */}
-      {headerKind === "module" && (
+      {headerKind === "module" && source !== "local" && (
         <RemainingDueBills
           lang={lang}
           search={query}
