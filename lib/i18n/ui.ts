@@ -2,6 +2,18 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "bpe.f_invoice_name"
+  | "bpe.f_invoice_no"
+  | "otd.form_title"
+  | "otd.close"
+  | "otd.f_bill"
+  | "otd.f_user"
+  | "otd.choose_user"
+  | "otd.user_needed"
+  | "otd.f_date"
+  | "otd.f_memo"
+  | "otd.cancel"
+  | "otd.transfer"
   | "bpe.add"
   | "bpe.f_pay_date"
   | "bpe.new_bank"
@@ -17845,6 +17857,18 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "bpe.f_invoice_name": "Invoice name",
+  "bpe.f_invoice_no": "Invoice number",
+  "otd.form_title": "Transfer to bill",
+  "otd.close": "Close",
+  "otd.f_bill": "Bill",
+  "otd.f_user": "Transfer to user",
+  "otd.choose_user": "Choose user",
+  "otd.user_needed": "Choose the user who will make this bill.",
+  "otd.f_date": "Date",
+  "otd.f_memo": "Note",
+  "otd.cancel": "Cancel",
+  "otd.transfer": "Transfer",
   "bpe.add": "Add",
   "bpe.f_pay_date": "Payment date",
   "bpe.new_bank": "New bank",
@@ -50065,6 +50089,18 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "bpe.f_invoice_name": "انوائس کا نام",
+  "bpe.f_invoice_no": "انوائس نمبر",
+  "otd.form_title": "بل میں ٹرانسفر",
+  "otd.close": "بند کریں",
+  "otd.f_bill": "بل",
+  "otd.f_user": "یوزر کو ٹرانسفر",
+  "otd.choose_user": "یوزر چنیں",
+  "otd.user_needed": "وہ یوزر چنیں جو یہ بل بنائے گا۔",
+  "otd.f_date": "تاریخ",
+  "otd.f_memo": "نوٹ",
+  "otd.cancel": "منسوخ",
+  "otd.transfer": "ٹرانسفر",
   "bpe.add": "شامل کریں",
   "bpe.f_pay_date": "ادائیگی کی تاریخ",
   "bpe.new_bank": "نیا بینک",
@@ -82252,6 +82288,18 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "bpe.f_invoice_name": "اسم الفاتورة",
+  "bpe.f_invoice_no": "رقم الفاتورة",
+  "otd.form_title": "تحويل إلى الفاتورة",
+  "otd.close": "إغلاق",
+  "otd.f_bill": "الفاتورة",
+  "otd.f_user": "تحويل إلى المستخدم",
+  "otd.choose_user": "اختر المستخدم",
+  "otd.user_needed": "اختر المستخدم الذي سينشئ هذه الفاتورة.",
+  "otd.f_date": "التاريخ",
+  "otd.f_memo": "ملاحظة",
+  "otd.cancel": "إلغاء",
+  "otd.transfer": "تحويل",
   "bpe.add": "إضافة",
   "bpe.f_pay_date": "تاريخ الدفع",
   "bpe.new_bank": "بنك جديد",
@@ -114440,6 +114488,18 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "bpe.f_invoice_name": "نام فاکتور",
+  "bpe.f_invoice_no": "شماره فاکتور",
+  "otd.form_title": "انتقال به صورتحساب",
+  "otd.close": "بستن",
+  "otd.f_bill": "صورتحساب",
+  "otd.f_user": "انتقال به کاربر",
+  "otd.choose_user": "کاربر را انتخاب کنید",
+  "otd.user_needed": "کاربری را که این صورتحساب را می‌سازد انتخاب کنید.",
+  "otd.f_date": "تاریخ",
+  "otd.f_memo": "یادداشت",
+  "otd.cancel": "لغو",
+  "otd.transfer": "انتقال",
   "bpe.add": "افزودن",
   "bpe.f_pay_date": "تاریخ پرداخت",
   "bpe.new_bank": "بانک جدید",
@@ -146627,6 +146687,18 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "bpe.f_invoice_name": "د انوایس نوم",
+  "bpe.f_invoice_no": "د انوایس شمېره",
+  "otd.form_title": "بیل ته لېږد",
+  "otd.close": "بندول",
+  "otd.f_bill": "بیل",
+  "otd.f_user": "کارن ته لېږد",
+  "otd.choose_user": "کارن وټاکئ",
+  "otd.user_needed": "هغه کارن وټاکئ چې دا بیل جوړوي.",
+  "otd.f_date": "نېټه",
+  "otd.f_memo": "یادښت",
+  "otd.cancel": "لغوه",
+  "otd.transfer": "لېږد",
   "bpe.add": "اضافه کړئ",
   "bpe.f_pay_date": "د تادیې نېټه",
   "bpe.new_bank": "نوی بانک",

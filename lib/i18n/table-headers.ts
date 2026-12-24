@@ -5,6 +5,7 @@ import { HEADER_EXTRA, HEADER_EN_SHORT } from "@/lib/i18n/table-headers-extra";
 type Row = { ur: string; ar: string; fa: string; ps: string };
 
 export const HEADER_TRANSLATIONS: Record<string, Row> = {
+  "TRANSFER MODES": { ur: "ٹرانسفر کی اقسام", ar: "طرق التحويل", fa: "روش‌های انتقال", ps: "د لېږد ډولونه" },
   "ALL POSTED ENTRIES": { ur: "تمام پوسٹ شدہ انٹریاں", ar: "جميع القيود المرحلة", fa: "همه ثبت‌های انجام‌شده", ps: "ټولې ثبت شوې ننوتنې" },
   "EXPORT CSV (PAGE)": { ur: "CSV ایکسپورٹ (صفحہ)", ar: "تصدير CSV (الصفحة)", fa: "خروجی CSV (صفحه)", ps: "CSV صادرول (پاڼه)" },
   "POSTING SPREADSHEET": {"ur":"پوسٹنگ اسپریڈشیٹ","ar":"جدول الترحيلات","fa":"جدول ثبت‌های مالی","ps":"د ثبتونو جدول"},

@@ -76,7 +76,7 @@ function AccountPicker({ label, accounts, value, bad, onPick, placeholder, none 
 }
 
 /** New / Edit payment entry: the same window for Advance, Remaining and Credit of Purchase Booking, Local Purchase, Sales Booking and Local Sales. */
-export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, countryId, categories = PAYMENT_CATEGORIES, masterBankOnly, mobileRequired, rateLocked, limit: stageLimit, startAmount, editing, busy, error, saved, onClose, onSave }: {
+export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, countryId, categories: allCategories = PAYMENT_CATEGORIES, masterBankOnly, mobileRequired, rateLocked, limit: stageLimit, startAmount, editing, busy, error, saved, onClose, onSave }: {
   lang: string; bill: BillPaymentBill;
   /** the accounts the money can leave from (purchase) or arrive in (sales) */
   accounts: (category: PaymentCategory) => PickAccount[];
@@ -92,6 +92,8 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
   onClose: () => void; onSave: (values: PaymentEntryValues, another: boolean) => Promise<boolean>;
 }) {
   const s = useErpScreen("bpe", lang);
+  // Exchange is no longer offered for new entries (owner, 24 Dec); an old Exchange entry still opens as it was saved.
+  const categories = allCategories.filter((c) => c !== "exchange" || editing?.entry?.category === "exchange");
   const twoCurrencies = bill.billCurrency !== bill.finalCurrency;
   const blank = (category: PaymentCategory = categories[0]): Draft => ({ category, files: [] });
   const [draft, setDraft] = useState<Draft>(() => {
@@ -109,7 +111,6 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
   const [modes, setModes] = useState<TransferMode[]>([]);
   const [newWhat, setNewWhat] = useState<"bank" | "mode" | null>(null);
   const [newName, setNewName] = useState("");
-  const [newBranch, setNewBranch] = useState("");
   const [newBusy, setNewBusy] = useState(false);
   const [newError, setNewError] = useState("");
   const [uploading, setUploading] = useState<"slip" | "id" | null>(null);
@@ -144,14 +145,14 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
         setModes(await listTransferModes().catch(() => modes));
         set({ transferType: created?.name || name });
       } else {
-        const res = await fetch("/api/erp/banks", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ bankName: name, isActive: true, ...(newBranch.trim() ? { branchName: newBranch.trim() } : {}), ...(countryId ? { countryId } : {}) }) });
+        const res = await fetch("/api/erp/banks", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ bankName: name, isActive: true, ...(countryId ? { countryId } : {}) }) });
         const body = await res.json().catch(() => null);
         if (!res.ok || body?.success === false || body?.ok === false) throw new Error(body?.error?.message || body?.error || String(res.status));
         const bank = body?.data?.bank ?? body?.data ?? body?.bank;
         if (bank?.id) { setBanks((now) => [...now.filter((b) => b.id !== bank.id), bank]); set({ bankId: bank.id, bankName: bank.bank_name || name }); setOtherBank(false); }
         else set({ bankId: undefined, bankName: name });
       }
-      setNewWhat(null); setNewName(""); setNewBranch("");
+      setNewWhat(null); setNewName("");
     } catch (problem) {
       setNewError((problem instanceof Error && problem.message) || s.t("new_failed", "Could not add it. Try again."));
     } finally { setNewBusy(false); }
@@ -253,14 +254,13 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
           {editing && <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">{s.t("edit_note", "When you save, the old entry is reversed and the corrected entry is posted. Both stay in the record.")}</p>}
 
           <Part number={1} icon={<Layers className="h-5 w-5" />} title={s.t("s_category", "Category and entry setup")}>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-3">
               <Field label={s.t("category", "Category")} required>
                 <select data-testid="bpe-category" value={category} className={INPUT} onChange={(event) => { const next = event.target.value as PaymentCategory; setDraft((now) => ({ ...blank(next), reference: now.reference, remarks: now.remarks, files: now.files.filter((file) => file.slot === "slip") })); if (!accounts(next).some((account) => account.id === accountId)) setAccountId(""); }}>
                   {categories.map((item) => <option key={item} value={item}>{bookText(s.t, item)}</option>)}
                 </select>
               </Field>
               {text("reference", s.t("f_reference", "Reference no."))}
-              <Field label={s.t("entry_type", "Entry type")}><input readOnly value={kindText(s.t, bill.side, bill.kind)} className={cn(INPUT, "bg-slate-200 font-semibold dark:bg-slate-800")} /></Field>
               <Field label={s.t("bill_currency", "Bill currency")}><span className={cn(INPUT, "flex items-center gap-2 bg-slate-200 font-bold dark:bg-slate-800")} data-testid="bpe-currency"><Lock className="h-4 w-4" />{bill.billCurrency}</span></Field>
             </div>
           </Part>
@@ -277,7 +277,7 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
                     ? <input data-testid="bpe-bankName" autoFocus={otherBank} value={draft.bankName ?? ""} onChange={(event) => set({ bankName: event.target.value, bankId: undefined })} className={cn(INPUT, red("bankName"))} dir="auto" />
                     : <select data-testid="bpe-bank" value={draft.bankId ?? ""} className={cn(INPUT, red("bankName"))} onChange={(event) => {
                         if (event.target.value === "other") { setOtherBank(true); set({ bankId: undefined, bankName: "" }); return; }
-                        if (event.target.value === "__new") { setNewWhat("bank"); setNewName(""); setNewBranch(""); setNewError(""); return; }
+                        if (event.target.value === "__new") { setNewWhat("bank"); setNewName(""); setNewError(""); return; }
                         set({ bankId: event.target.value || undefined, bankName: banks.find((bank) => bank.id === event.target.value)?.bank_name });
                       }}>
                         <option value="">{s.t("choose_bank", "Choose bank")}</option>
@@ -308,7 +308,6 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
                   <Field label={newWhat === "bank" ? s.t("new_bank_name", "New bank name") : s.t("new_transfer_name", "New transfer type name")} required className="min-w-[180px] flex-1">
                     <input autoFocus value={newName} onChange={(event) => setNewName(event.target.value)} className={INPUT} dir="auto" data-testid="bpe-new-name" />
                   </Field>
-                  {newWhat === "bank" && <Field label={s.t("new_bank_branch", "Branch name")} className="min-w-[160px] flex-1"><input value={newBranch} onChange={(event) => setNewBranch(event.target.value)} className={INPUT} dir="auto" /></Field>}
                   <button type="button" onClick={() => { setNewWhat(null); setNewError(""); }} className={OUTLINE}>{s.t("cancel", "Cancel")}</button>
                   <button type="button" onClick={() => void saveNew()} disabled={newBusy} className={cn(OUTLINE, "border-blue-700 bg-blue-700 text-white hover:bg-blue-800")} data-testid="bpe-new-save">{newBusy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Plus className="h-5 w-5" />}{s.t("add", "Add")}</button>
                   {newError && <p role="alert" className="basis-full text-sm font-semibold text-red-700">{newError}</p>}
@@ -335,7 +334,7 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
               {text("packageDetails", s.t("f_package", "Package details"))}{fileRow("slip", s.t("slip_exchange", "Exchange slip"))}
             </>}
             {category === "business" && <>
-              <div className={grid}>{text("customerName", s.t("f_customer", "Customer name"), { required: true })}{text("customerMobile", s.t("f_customer_mobile", "Customer mobile"), { type: "tel" })}{text("number", numberLabel)}</div>
+              <div className={grid}>{text("customerName", s.t("f_invoice_name", "Invoice name"), { required: true })}{text("number", s.t("f_invoice_no", "Invoice number"))}</div>
               {fileRow("slip", s.t("slip_business", "Document"))}
             </>}
             {fileError && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{fileError}</p>}

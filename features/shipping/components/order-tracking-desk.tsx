@@ -9,7 +9,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Send } from "lucide-react";
+import { Loader2, Send, X } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { useErpScope } from "@/lib/hooks/use-erp-scope";
 import { KpiCards3 } from "@/components/ui/kpi-cards3";
@@ -50,6 +50,13 @@ export function OrderTrackingDesk() {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  // Send to bill opens a transfer form first (like the Purchase / Local Purchase loading transfer): bill desk, the user it goes to, date, note.
+  type AssignUser = { id: string; name: string; cityBranchName?: string; countryBranchName?: string; countryName?: string };
+  const [users, setUsers] = useState<AssignUser[]>([]);
+  const [form, setForm] = useState<{ order: Order; desk: Dest; userId: string; date: string; memo: string; tried: boolean } | null>(null);
+  useEffect(() => {
+    fetch("/api/erp/users/eligible-assignees", { credentials: "include" }).then((r) => r.json()).then((j) => { if (Array.isArray(j?.users)) setUsers(j.users); }).catch(() => {});
+  }, []);
 
   const deskLabel = (d: Dest) =>
     d === "customer" ? s.t("d_customer", "Customer Bill")
@@ -73,7 +80,12 @@ export function OrderTrackingDesk() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  const send = async (o: Order, d: Dest) => {
+  const openForm = (o: Order, d: Dest) => setForm({ order: o, desk: d, userId: "", date: new Date().toISOString().slice(0, 10), memo: "", tried: false });
+  const send = async () => {
+    if (!form) return;
+    if (!form.userId) { setForm({ ...form, tried: true }); return; }
+    const o = form.order, d = form.desk;
+    const u = users.find((x) => x.id === form.userId);
     setBusy(o.id + d);
     setNotice(null);
     try {
@@ -81,11 +93,20 @@ export function OrderTrackingDesk() {
         method: "POST",
         credentials: "include",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ destination: d, memo: "Sent from Container & Vessel Tracking", routingStage: "tracking" }),
+        body: JSON.stringify({
+          destination: d,
+          assignedUserId: u?.id ?? null,
+          assignedUser: u?.name ?? "",
+          assignedBranch: u?.cityBranchName || u?.countryBranchName || null,
+          date: form.date,
+          memo: form.memo.trim() || "Sent from Container & Vessel Tracking",
+          routingStage: "tracking",
+        }),
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.success) throw new Error(json?.error || String(res.status));
       setNotice({ ok: true, text: s.t("sent", "{no} sent to {desk}.").replace("{no}", o.order_no).replace("{desk}", deskLabel(d)) });
+      setForm(null);
       await load();
     } catch {
       setNotice({ ok: false, text: s.t("send_failed", "Could not send. Nothing was changed — please try again.") });
@@ -179,7 +200,7 @@ export function OrderTrackingDesk() {
                   <td className="px-3 py-2 text-end">
                     <RowMoreMenu label={s.t("send_to_bill", "Send to bill")}>
                       {DESKS.map((d) => (
-                        <button key={d.key} type="button" role="menuitem" disabled={busy !== null} onClick={() => send(o, d.key)} title={deskLabel(d.key)}>
+                        <button key={d.key} type="button" role="menuitem" disabled={busy !== null} onClick={() => openForm(o, d.key)} title={deskLabel(d.key)}>
                           {busy === o.id + d.key ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
                           {deskLabel(d.key)}{has(o, d.key) ? " ✓" : ""}
                         </button>
@@ -192,6 +213,51 @@ export function OrderTrackingDesk() {
           </table>
         </div>
       </div>
+      {form ? (
+        <div role="dialog" aria-modal="true" aria-label={s.t("form_title", "Transfer to bill")} className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" data-testid="otd-form">
+          <div className="w-full max-w-lg overflow-hidden rounded-t-2xl bg-white shadow-xl dark:bg-slate-900 sm:rounded-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+              <b className="text-sm font-black text-slate-900 dark:text-white">{s.t("form_title", "Transfer to bill")}</b>
+              <button type="button" onClick={() => setForm(null)} aria-label={s.t("close", "Close")} className="rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-4 w-4" /></button>
+            </div>
+            <div className="space-y-3 p-4">
+              <div className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg bg-slate-50 p-3 text-xs dark:bg-slate-800/60">
+                <span className="text-slate-500">{s.t("c_order", "Order")}</span><b className="font-mono text-end" dir="ltr">{form.order.order_no}</b>
+                <span className="text-slate-500">{s.t("c_customer", "Customer")}</span><b className="text-end">{form.order.customer_name || "—"}</b>
+                <span className="text-slate-500">{s.t("c_goods", "Goods")}</span><b className="text-end">{form.order.goods_name || "—"}</b>
+                <span className="text-slate-500">{s.t("c_route", "Route")}</span><b className="text-end">{form.order.route_name || [form.order.loading_country_name, form.order.receiving_country_name].filter(Boolean).join(" → ") || "—"}</b>
+              </div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">{s.t("f_bill", "Bill")} <span className="text-red-600">*</span>
+                <select value={form.desk} onChange={(e) => setForm({ ...form, desk: e.target.value as Dest })} className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-950" data-testid="otd-form-desk">
+                  {DESKS.map((d) => <option key={d.key} value={d.key}>{deskLabel(d.key)}{has(form.order, d.key) ? " ✓" : ""}</option>)}
+                </select>
+              </label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">{s.t("f_user", "Transfer to user")} <span className="text-red-600">*</span>
+                <select value={form.userId} onChange={(e) => setForm({ ...form, userId: e.target.value, tried: false })} aria-invalid={form.tried && !form.userId} aria-describedby="otd-user-err"
+                  className={`mt-1 h-10 w-full rounded-lg border bg-white px-2 text-sm dark:bg-slate-950 ${form.tried && !form.userId ? "border-red-500 bg-red-50" : "border-slate-300 dark:border-slate-700"}`} data-testid="otd-form-user">
+                  <option value="">{s.t("choose_user", "Choose user")}</option>
+                  {users.map((u) => <option key={u.id} value={u.id}>{u.name}{u.cityBranchName || u.countryBranchName ? ` — ${u.cityBranchName || u.countryBranchName}` : ""}</option>)}
+                </select>
+                <span id="otd-user-err" aria-live="polite" className="mt-0.5 block text-[11px] font-semibold text-red-600">{form.tried && !form.userId ? s.t("user_needed", "Choose the user who will make this bill.") : ""}</span>
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">{s.t("f_date", "Date")}
+                  <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-950" />
+                </label>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">{s.t("f_memo", "Note")}
+                  <input value={form.memo} onChange={(e) => setForm({ ...form, memo: e.target.value })} className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-950" dir="auto" />
+                </label>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 border-t border-slate-100 px-4 py-3 dark:border-slate-800">
+              <button type="button" onClick={() => setForm(null)} className="h-9 rounded-lg border border-slate-300 px-4 text-sm font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200">{s.t("cancel", "Cancel")}</button>
+              <button type="button" onClick={() => void send()} disabled={busy !== null} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-4 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50" data-testid="otd-form-send">
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{s.t("transfer", "Transfer")}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
