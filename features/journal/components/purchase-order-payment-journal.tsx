@@ -16,6 +16,8 @@ import { purchaseSourceFilter, withPaymentSource, type PaymentSource } from "@/l
 import { localPurchaseBillNo } from "@/lib/purchases/local-purchase-number";
 import { SourceFilteredTable } from "./source-filtered-table";
 import { isActualInvoicePayment } from "@/lib/journal/purchase-invoice-summary";
+import { usePostedPaymentRegister } from "@/lib/journal/use-posted-payment-register";
+import { postedBillIndex, postedBillKey, verifiedBillStatus } from "@/lib/journal/posted-payment-summary";
 import { purchasePaymentRegisterUrl } from "@/lib/journal/after-purchase-payment";
 import { payableRemainingLoadings, remainingLoadingEntry, type RemainingDueBill } from "@/lib/journal/remaining-loading-entry";
  
@@ -3038,6 +3040,9 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   const [] = useState(() => new Date().toISOString().slice(0, 10));
   const [processingPayment, setProcessingPayment] = useState(false);
   const [paymentsTick, setPaymentsTick] = useState(0);
+  const registerRefresh = useMemo(() => ({ orders, paymentsTick }), [orders, paymentsTick]);
+  const postedRegister = usePostedPaymentRegister("purchase", source ?? (sourceFilter === "purchase_booking" ? "booking" : sourceFilter === "local_purchase" ? "local" : undefined), registerRefresh);
+  const postedByKey = useMemo(() => postedBillIndex(postedRegister.data?.rows ?? []), [postedRegister.data]);
   // the order's supplier company (name / code / country / contacts) for the payment document's Supplier Details card — the list API does not carry it
   const [, setSupplierRecord] = useState<{ orderId: string; company: any } | null>(null);
   const [paymentSuccess, setPaymentSuccess] = useState("");
@@ -3565,11 +3570,9 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
         remainingDue = finalAmount - paidAdvance - remPaid;
       }
       
-      const rawPaymentStatus = (row.payment_status || "").toLowerCase().trim();
-      const isCreditPaid = rawPaymentStatus === "paid" || 
-                           rawPaymentStatus === "completed" || 
-                           rawPaymentStatus === "fully_paid" || 
-                           (isPurchaseBalanceCleared(remainingDue) && finalAmount > 0 && rawPaymentStatus !== "unpaid" && rawPaymentStatus !== "pending");
+      const verifiedBill = postedByKey.get(postedBillKey(row.id, isLocalRow(row) ? "local" : "booking"));
+      // A cached status never hides an unpaid credit bill. Unknown links remain visible for review.
+      const isCreditPaid = verifiedBillStatus(verifiedBill) === "paid";
 
       const isAdvanceCleared = advancePercent > 0 ? paidAdvance > 0 && isAdvanceShortfallCleared(remainingAdvance) : paidAdvance > 0;
       const isRemainingCleared = isPurchaseBalanceCleared(remainingDue);
@@ -3667,16 +3670,9 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(needle));
     });
-  }, [activeMode, branchFilter, countryFilter, currencyFilter, draftFilter, orders, query, startDateFilter, endDateFilter]);
+  }, [activeMode, branchFilter, countryFilter, currencyFilter, draftFilter, orders, query, startDateFilter, endDateFilter, postedByKey]);
 
-  const isSettledRow = (r: any) => {
-    const status = String(r.payment_status || "").toLowerCase();
-    const total = orderTotal(r);
-    const paid = Number(r.advance_paid || 0) + Number(r.remaining_paid || 0) + Number(r.credit_amount || 0);
-    const rawDue = r.remaining_due;
-    const due = rawDue === null || rawDue === undefined ? Math.max(0, total - paid) : Math.max(0, Number(rawDue) || 0);
-    return status === "paid" || status === "completed" || (total > 0 && isPurchaseBalanceCleared(due));
-  };
+  const isSettledRow = (r: any) => verifiedBillStatus(postedByKey.get(postedBillKey(r.id, isLocalRow(r) ? "local" : "booking"))) === "paid";
 
   const isLocalPurchaseRecord = (r: any) => Boolean(
     r && (
@@ -3729,7 +3725,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
         onFilterRemaining: () => { setSourceFilter("local_purchase"); setSettlementFilter("remaining"); setPageIndex(0); }
       }
     };
-  }, [modeFilteredAll]);
+  }, [modeFilteredAll, postedByKey]);
 
   const sourceCounts = useMemo(() => ({
     all: modeFilteredAll.length,
@@ -3751,7 +3747,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
       rows = rows.filter((r) => !isSettledRow(r));
     }
     return markFirst(rows, markedBill);
-  }, [modeFilteredAll, sourceFilter, settlementFilter, markedBill]);
+  }, [modeFilteredAll, sourceFilter, settlementFilter, markedBill, postedByKey]);
 
   // ── Approved header data: this page's RBAC-scoped orders (narrowed by the Country / Branch filters) + the real payment records ──
   const modulePayments = useModulePayments("purchase");
@@ -3762,7 +3758,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     .map((row) => {
       const total = orderTotal(row);
       const r: any = row;
-      const paid = Number(r.advance_paid || 0) + Number(r.remaining_paid || 0) + Number(r.credit_amount || 0);
+      const paid = Number(r.advance_paid || 0) + Number(r.remaining_paid || 0) + (r.order_type === "local_purchase" ? 0 : Number(r.credit_amount || 0));
       const rawDue = r.remaining_due;
       const due = rawDue === null || rawDue === undefined ? Math.max(0, total - paid) : Math.max(0, Number(rawDue) || 0);
       const status = String(r.payment_status || "").toLowerCase();
@@ -5204,7 +5200,8 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
           lang={currentLanguage}
           session={session}
           isSuperAdmin={isSuperAdmin}
-          orders={orders}
+          orders={source ? orders.filter((r) => source === "local" ? isLocalPurchaseRecord(r) : !isLocalPurchaseRecord(r)) : orders}
+          source={source}
           ledgers={ledgers}
           baseCurrency={baseCurrency}
           countryOptions={countryOptions}
@@ -5238,6 +5235,12 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
         title={translateHeader(currentLanguage, ({ advance: "Advance Payment", advance_completed: "Advance Payment", endorsement: "Endorsement Payment", credit: "Credit Payment", charges: "Credit Payment", remaining: "Remaining Payment", history: "Purchase Payment History", final: "Final Payment" } as Record<string, string>)[activeMode] ?? "Purchase Payments")}
         activeKey={activeMode === "credit" ? "credit" : activeMode === "advance_completed" ? "advance" : activeMode}
         rows={moduleRows}
+        source={source ?? (sourceFilter === "purchase_booking" ? "booking" : sourceFilter === "local_purchase" ? "local" : undefined)}
+        refreshOn={orders}
+        postedRegister={postedRegister}
+        scopeBranch={branchFilter}
+        fromDate={startDateFilter}
+        toDate={endDateFilter}
         payments={modulePayments}
         rates={dailyUsdRates}
         scopeCountry={countryFilter && countryFilter !== "All Countries" ? countryFilter : undefined}
@@ -5431,6 +5434,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
         loadingRecords={registryLoadingRecords}
         dueBills={registryDueBills}
         invoiceRefresh={paymentsTick}
+        postedByKey={postedByKey}
         invoiceFinalCurrency={rowInvoiceOfficeCurrency}
         onSelectLoading={(id, loadingId) => { pendingLoadingPick.current = loadingId; selectOrder(id); }}
         session={session}

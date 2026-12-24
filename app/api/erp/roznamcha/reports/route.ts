@@ -3,6 +3,7 @@ import { attachLocalPurchaseSource } from "@/lib/roznamcha/local-purchase-source
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { resolveReportScope } from "@/lib/permissions/middleware";
 import { applyDailyUsdRates, canViewUsd } from "@/lib/roznamcha/daily-usd-rate";
+import { addPostedRateAudit } from "@/lib/journal/posted-rate-audit";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { matchedReversalPairEntryIds } from "@/lib/roznamcha/reversal-pairs";
 import { NextRequest } from "next/server";
@@ -45,7 +46,8 @@ export async function GET(request: NextRequest) {
     const currency = params.get("currency")?.trim();
     const referenceNo = params.get("referenceNo")?.trim();
     const billNo = params.get("billNo")?.trim();
-    const status = params.get("status")?.trim();
+    const postedSnapshot = params.get("postedSnapshot") === "1";
+    const status = postedSnapshot ? "posted" : params.get("status")?.trim();
     const q = params.get("q")?.trim();
     const sortBy = params.get("sortBy")?.trim() || "entry_date";
     const sortDir = params.get("sortDir")?.trim() === "asc" ? "asc" : "desc";
@@ -396,7 +398,7 @@ export async function GET(request: NextRequest) {
     const showUsd = canViewUsd(session);
     const slice = rows.slice(offset, offset + pageSize);
     const pageRows = showUsd
-      ? await applyDailyUsdRates(slice)
+      ? postedSnapshot ? await addPostedRateAudit(slice) : await applyDailyUsdRates(slice)
       : slice.map((row) => ({ ...row, roznamcha_lines: (row.roznamcha_lines ?? []).map((l: any) => ({ ...l, usd_rate: null, usd_amount: null })) }));
 
     return apiOk({

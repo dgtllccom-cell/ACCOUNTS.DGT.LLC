@@ -54,6 +54,7 @@ const BASE_ROUTE_PERMISSION_MAP: Record<string, string[]> = {
   "/dashboard/ledger/general-report": ["ledgers:read", "reports:read", "route:/dashboard/ledger/general-report"],
   "/dashboard/ledger/outstanding": ["ledgers:read", "reports:read", "route:/dashboard/ledger/outstanding"],
   "/dashboard/roznamcha/cash-entry": ["roznamcha:read", "roznamcha:create", "route:/dashboard/roznamcha/cash-entry"],
+  "/dashboard/journal/posted-payment-spreadsheet": ["purchases:read", "sales:read", "roznamcha:read", "route:/dashboard/journal/posted-payment-spreadsheet"],
   "/dashboard/journal/purchase-order-payment/advance": ["transactions:read", "purchases:read", "route:/dashboard/journal/purchase-order-payment/advance"],
   "/dashboard/journal/purchase-order-payment/endorsement": ["transactions:read", "purchases:read", "route:/dashboard/journal/purchase-order-payment/endorsement"],
   "/dashboard/journal/purchase-order-payment/charges": ["transactions:read", "purchases:read", "route:/dashboard/journal/purchase-order-payment/charges"],

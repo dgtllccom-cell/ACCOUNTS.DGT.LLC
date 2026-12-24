@@ -533,3 +533,13 @@ button.dgt-pa-country:hover{background:#fff;border-color:#8ae0b0;box-shadow:0 1p
 .dark .dgt-pa-kp,.dark .dgt-pa-row,.dark .dgt-pa-country{border-color:#1e293b}
 @media (max-width:1023px){.dgt-pa-cards{grid-template-columns:1fr}}
 .dgt-pa-scope-card{gap:0}.dgt-pa-scope-item{border-top:1px solid #f1f5f9;padding:6px 0;font-size:12.5px;gap:10px;align-items:flex-start}.dgt-pa-scope-item:first-child{border-top:0}.dgt-pa-scope-val{text-align:end;overflow-wrap:anywhere}.dark .dgt-pa-scope-item{border-color:#1e293b}
+
+/* Payment cards only: retain the three-card approved layout, shorten the header and rows. */
+.dgt-pa[data-dgt-page="payment-module"] .dgt-pa-cards{gap:8px;margin:3px 0 7px}
+.dgt-pa[data-dgt-page="payment-module"] .dgt-pa-card-head{padding:6px 10px 3px;gap:7px}
+.dgt-pa[data-dgt-page="payment-module"] .dgt-pa-symbol{height:26px;width:26px}
+.dgt-pa[data-dgt-page="payment-module"] .dgt-pa-kps{padding:3px 10px 8px}
+.dgt-pa[data-dgt-page="payment-module"] .dgt-pa-rows,.dgt-pa[data-dgt-page="payment-module"] .dgt-pa-scope-card{padding:1px 10px 6px}
+.dgt-pa[data-dgt-page="payment-module"] .dgt-pa-row,.dgt-pa[data-dgt-page="payment-module"] .dgt-pa-country{min-height:24px;padding:3px 0}
+.dgt-pa[data-dgt-page="payment-module"] .dgt-pa-scope-item{padding:4px 0}
+.dgt-pa[data-dgt-page="payment-module"] .dgt-pa-scroll{max-height:156px}

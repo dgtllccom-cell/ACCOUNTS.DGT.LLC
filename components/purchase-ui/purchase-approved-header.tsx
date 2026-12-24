@@ -96,6 +96,8 @@ export interface PapAdvanceCardsData {
 export interface ScopeUserInfo {
   countryCode?: string;
   branchCode?: string;
+  countryName?: string;
+  branchName?: string;
   userCode?: string;
   userName?: string;
   role?: string;
@@ -411,8 +413,8 @@ export function PurchaseApprovedHeader({ page, title: titleOverride, crumbModule
               </div>
               {countries.branchScopeInfo ? (
                 <div className="dgt-pa-scope-card">
-                  <div className="dgt-pa-scope-item"><span className="dgt-pa-scope-key">{s.t("countryCode", "Country Code")}:</span><span className="dgt-pa-scope-val">{scopeValue(s.lang, countries.branchScopeInfo.countryCode)}</span></div>
-                  <div className="dgt-pa-scope-item"><span className="dgt-pa-scope-key">{s.t("branchCode", "Branch Code")}:</span><span className="dgt-pa-scope-val">{scopeValue(s.lang, countries.branchScopeInfo.branchCode)}</span></div>
+                  <div className="dgt-pa-scope-item"><span className="dgt-pa-scope-key">{countries.branchScopeInfo.countryName ? s.t("country", "Country") : s.t("countryCode", "Country Code")}:</span><span className="dgt-pa-scope-val">{scopeValue(s.lang, countries.branchScopeInfo.countryName ?? countries.branchScopeInfo.countryCode)}</span></div>
+                  <div className="dgt-pa-scope-item"><span className="dgt-pa-scope-key">{countries.branchScopeInfo.branchName ? s.t("branch", "Branch") : s.t("branchCode", "Branch Code")}:</span><span className="dgt-pa-scope-val">{scopeValue(s.lang, countries.branchScopeInfo.branchName ?? countries.branchScopeInfo.branchCode)}</span></div>
                   <div className="dgt-pa-scope-item"><span className="dgt-pa-scope-key">{s.t("userCode", "User Code")}:</span><span className="dgt-pa-scope-val">{countries.branchScopeInfo.userCode || "—"}</span></div>
                   <div className="dgt-pa-scope-item"><span className="dgt-pa-scope-key">{s.t("userName", "User Name")}:</span><span className="dgt-pa-scope-val truncate max-w-[130px]" title={countries.branchScopeInfo.userName}>{scopeValue(s.lang, countries.branchScopeInfo.userName)}</span></div>
                   <div className="dgt-pa-scope-item"><span className="dgt-pa-scope-key">{s.t("role", "Role")}:</span><span className="dgt-pa-scope-val text-blue-600 dark:text-blue-400 font-bold uppercase">{scopeValue(s.lang, countries.branchScopeInfo.role)}</span></div>
@@ -426,7 +428,7 @@ export function PurchaseApprovedHeader({ page, title: titleOverride, crumbModule
                         <span className="dgt-pa-country-name">{localizeCountryName(c.name, s.lang)}</span>
                         <span className="dgt-pa-country-money" dir="auto">{c.value || "—"}</span>
                         {c.count !== undefined && <span className="dgt-pa-country-count" dir="auto">{c.count}</span>}
-                        <Go />
+                        {c.onClick ? <Go /> : null}
                       </>
                     );
                     return c.onClick

@@ -23,6 +23,7 @@ const listQuerySchema = z.object({
   countryBranchId: uuidSchema.optional(),
   cityBranchId: uuidSchema.optional(),
   status: z.string().optional(),
+  source: z.enum(["booking", "local"]).optional(),
   /** only this kind of payment (advance | remaining | credit …); the Remaining Payment page asks for 'remaining' */
   kind: z.string().regex(/^[a-z_]{3,24}$/).optional(),
   q: z.string().optional(),
@@ -38,6 +39,7 @@ export async function GET(request: NextRequest) {
       countryBranchId: searchParams.get("countryBranchId") || undefined,
       cityBranchId: searchParams.get("cityBranchId") || undefined,
       status: searchParams.get("status") || undefined,
+      source: searchParams.get("source") || undefined,
       kind: searchParams.get("kind") || undefined,
       q: searchParams.get("q") || searchParams.get("search") || undefined,
       limit: searchParams.get("limit") || undefined
@@ -59,6 +61,7 @@ export async function GET(request: NextRequest) {
     const scopedCountryBranchIds = !session.isSuperAdmin && session.countryBranchIds.length > 0 ? session.countryBranchIds : null;
     const scopedCityBranchIds = !session.isSuperAdmin && session.cityBranchIds.length > 0 ? session.cityBranchIds : null;
 
+    const noScope = !session.isSuperAdmin && !scopedCountryIds && !scopedCountryBranchIds && !scopedCityBranchIds;
     const rows = await withLocalPg(async (sql) => {
       return sql`
         select
@@ -89,12 +92,14 @@ export async function GET(request: NextRequest) {
         left join public.payment_methods pm on pm.id = re.payment_method_id
         left join public.profiles pr on pr.id = re.created_by
         where p.deleted_at is null
+          and ${noScope ? sql`false` : sql`true`}
           and (po.id is not null or lp.id is not null)
           -- Exclude the system-generated initial booking-transfer entry (kind='booking') —
           -- matches the existing filter already applied to payment history elsewhere
           -- (handleOpenA4PDF's paymentHistory.filter on "initial booking transfer"
           -- narration in purchase-order-payment-journal.tsx): it is not a user payment.
           and p.kind != 'booking'
+          and (${query.source === "local" ? sql`p.local_purchase_id is not null` : query.source === "booking" ? sql`p.local_purchase_id is null and p.purchase_order_id is not null` : sql`true`})
           and (${scopedCityBranchIds ? sql`coalesce(po.city_branch_id, lp.city_branch_id) = any(${scopedCityBranchIds}::uuid[])` : sql`true`})
           and (${!scopedCityBranchIds && scopedCountryBranchIds ? sql`coalesce(po.country_branch_id, lp.country_branch_id) = any(${scopedCountryBranchIds}::uuid[])` : sql`true`})
           and (${!scopedCityBranchIds && !scopedCountryBranchIds && scopedCountryIds ? sql`coalesce(po.country_id, lp.country_id) = any(${scopedCountryIds}::uuid[])` : sql`true`})

@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { t } from "@/lib/i18n/ui";
 
 const state = vi.hoisted(() => ({ highlight: "", lang: "en" as any }));
@@ -56,14 +56,33 @@ describe("Transfer Payment review", { timeout: 20000 }, () => {
     expect(fetchMock.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
   });
   it("opens the transferred bill, requires review, and posts it only once", async () => {
+    // Keep the response pending until both clicks have happened, so the test
+    // exercises the in-flight lock instead of depending on scheduler timing.
+    const originalFetch = fetchMock.getMockImplementation()!;
+    let releasePost!: () => void;
+    const postGate = new Promise<void>(resolve => { releasePost = resolve; });
+    fetchMock.mockImplementation(async (url: string, options?: RequestInit) => {
+      if (options?.method === "POST") await postGate;
+      return originalFetch(url, options);
+    });
     const modal = within(await openQueued());
     const post = modal.getByRole("button", { hidden: true, name: "Transfer & Post" }) as HTMLButtonElement;
     expect(post.disabled).toBe(true);
     fireEvent.click(modal.getByRole("checkbox", { hidden: true }));
-    fireEvent.click(post);
-    fireEvent.click(post);
-    await modal.findByText("Posted to Business Roznamcha and Ledgers", {}, WAIT);
-    expect(modal.queryByRole("button", { hidden: true, name: "Transfer & Post" })).toBeNull();
+    expect(post.disabled).toBe(false);
+    try {
+      fireEvent.click(post);
+      fireEvent.click(post);
+      expect(fetchMock.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(1);
+      expect(post.disabled).toBe(true);
+    } finally {
+      // Flush the asynchronous post + list refresh in React before querying the
+      // current dialog; don't hold a stale DOM node across a re-render.
+      await act(async () => { releasePost(); await postGate; });
+    }
+    const updated = within(await screen.findByRole("dialog", { hidden: true }, WAIT));
+    await updated.findByText("Posted to Business Roznamcha and Ledgers", {}, WAIT);
+    expect(updated.queryByRole("button", { hidden: true, name: "Transfer & Post" })).toBeNull();
     const posts = fetchMock.mock.calls.filter(([, options]) => options?.method === "POST");
     expect(posts).toHaveLength(1);
     expect(JSON.parse(posts[0][1]!.body as string)).toEqual({ purchaseId: "queued", reviewed: true });
