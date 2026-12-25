@@ -48,7 +48,10 @@ import { ColumnsButton, useColumnPrefs, type ColumnDef } from "@/components/desi
 import { demoListBtn } from "@/components/design/demo-kit";
 import "@/components/purchase-ui/purchase-table-skin.css";
 import { useUsdRates } from "@/lib/purchase-ui/use-usd-rates";
-import { PaymentApprovedHeader, ordersToPayRows } from "@/features/purchases/components/purchase-payments-approved-header";
+import { PaymentApprovedHeader, computePayTotals, ordersToPayRows } from "@/features/purchases/components/purchase-payments-approved-header";
+import type { PapCountryRow, ScopeUserInfo } from "@/components/purchase-ui/purchase-approved-header";
+import { useErpScope } from "@/lib/hooks/use-erp-scope";
+import { fmtInt, fmtMoney } from "@/lib/purchase-ui/money-unit";
 import { PaymentModuleHeader, purchaseOrdersToModuleRows, useModulePayments } from "./payment-module-approved-header";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import type { PaymentSource } from "@/lib/journal/payment-options";
@@ -287,6 +290,8 @@ export function PurchasePaymentJournalRemainingView({
     { key: "payno", label: tt("payment_no", "Payment No.") },
     { key: "paydate", label: tt("payment_date", "Payment Date") },
     { key: "po", label: tt("purchase_order_no", "Purchase Order No.") },
+    // role-wise place of the bill: Super Admin → Country (with its branch), Country Admin → Branch, Branch → none (one branch only)
+    ...(filterLevel === "super" ? [{ key: "country", label: centralT(lang, "tblt.country", "Country") }] : filterLevel === "country" ? [{ key: "branch", label: centralT(lang, "tblt.branch", "Branch") }] : []),
     { key: "vendor", label: tt("vendor", "Vendor") },
     { key: "amount", label: tt("amount", "Amount") },
     { key: "method", label: tt("payment_method", "Payment Method") },
@@ -296,12 +301,52 @@ export function PurchasePaymentJournalRemainingView({
   ];
   const cols = useColumnPrefs("purchase-payments", colDefs.filter((c) => c.key !== "check"));
 
+  // Where each payment's bill belongs (country / branch of its purchase order) — read from the orders the parent already loaded.
+  const placeOf = (p: FlatPayment) => {
+    const o = orderById.get(p.purchase_order_id);
+    return { country: String(o?.countryName || o?.country_name || "").trim(), branch: String(o?.branchName || o?.branch_name || o?.cityBranchName || "").trim() };
+  };
+  // Payment method: the method saved on the payment's journal entry; when none was saved, the payment type (Advance / Remaining / Credit)
+  // and the account it was paid from (the payment's credit ledger, e.g. Cash / Bank). Display only.
+  const kindLabel = (k: string) => {
+    const v = String(k || "").toLowerCase();
+    if (v === "advance") return centralT(lang, "pap.advancePayment", "Advance Payment");
+    if (v === "remaining") return centralT(lang, "pap.remainingPayment", "Remaining Payment");
+    if (v === "credit") return centralT(lang, "pap.creditPayment", "Credit Payment");
+    return translateHeader(lang, k || "—");
+  };
+
   // Orders behind the approved header cards: the parent's RBAC-scoped orders, narrowed by the Country / Branch filters only.
   const headerRows = useMemo(() => ordersToPayRows(orders.filter((o) => {
     if (countryFilter && (o.countryName || o.country_name || "") !== countryFilter) return false;
     if (branchFilter && (o.branchName || o.branch_name || "") !== branchFilter) return false;
     return true;
   })), [orders, countryFilter, branchFilter]);
+
+  // 3rd card, role-wise: Super Admin → country-wise (the header's default), Country Admin → branch-wise, Branch → branch & user details.
+  const erpScope = useErpScope();
+  const roleCard = useMemo(() => {
+    if (filterLevel === "super") return undefined;
+    const scoped = orders.filter((o) => (!countryFilter || (o.countryName || o.country_name || "") === countryFilter) && (!branchFilter || (o.branchName || o.branch_name || "") === branchFilter));
+    const countryName = erpScope.countryName || session?.scopes?.summary?.countryName || String(scoped[0]?.countryName || scoped[0]?.country_name || "—");
+    if (filterLevel === "branch") {
+      const info: ScopeUserInfo = {
+        countryCode: countryName,
+        branchCode: erpScope.branchDisplayName || session?.scopes?.summary?.branchDisplayName || String(scoped[0]?.branchName || scoped[0]?.branch_name || "—"),
+        userCode: session?.user?.id ? String(session.user.id).slice(0, 8).toUpperCase() : (erpScope.userId ? String(erpScope.userId).slice(0, 8).toUpperCase() : "—"),
+        userName: erpScope.userName || session?.user?.fullName || "—",
+        role: String(erpScope.role || session?.roles?.[0] || "—").replace(/_/g, " ").toUpperCase(),
+      };
+      return { title: centralT(lang, "pap.branch", "Branch"), subtitle: countryName, rows: [] as PapCountryRow[], branchScopeInfo: info };
+    }
+    const byBranch = new Map<string, any[]>();
+    scoped.forEach((o) => { const k = String(o.branchName || o.branch_name || "—"); (byBranch.get(k) ?? byBranch.set(k, []).get(k)!).push(o); });
+    const rows: PapCountryRow[] = Array.from(byBranch.entries()).sort((a, b) => b[1].length - a[1].length).map(([name, list]) => {
+      const m = computePayTotals(ordersToPayRows(list), usdRates);
+      return { key: name, name, value: fmtMoney(m.unit, m.total), count: fmtInt(list.length), onClick: name !== "—" ? () => setBranchFilter(name) : undefined };
+    });
+    return { title: `${centralT(lang, "pap.allBranches", "All Branches")} (${rows.length})`, subtitle: countryName, rows, emptyLabel: "—" };
+  }, [filterLevel, orders, countryFilter, branchFilter, erpScope, session, usdRates, lang]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pageRows = useMemo(() => {
@@ -420,6 +465,7 @@ export function PurchasePaymentJournalRemainingView({
       <PaymentApprovedHeader
         variant="payments"
         rows={headerRows}
+        roleCard={roleCard}
         rates={usdRates}
         scopeCountry={countryFilter || undefined}
         onCountryOpen={(name) => setCountryFilter(name)}
@@ -617,6 +663,8 @@ export function PurchasePaymentJournalRemainingView({
               {cols.isOn("payno") && <Th className="px-2.5 py-2 text-start">{tt("payment_no", "Payment No.")}</Th>}
               {cols.isOn("paydate") && <Th className="px-2.5 py-2 text-start">{tt("payment_date", "Payment Date")}</Th>}
               {cols.isOn("po") && <Th className="px-2.5 py-2 text-start">{tt("purchase_order_no", "Purchase Order No.")}</Th>}
+              {filterLevel === "super" && cols.isOn("country") && <Th className="px-2.5 py-2 text-start">{centralT(lang, "tblt.country", "Country")}</Th>}
+              {filterLevel === "country" && cols.isOn("branch") && <Th className="px-2.5 py-2 text-start">{centralT(lang, "tblt.branch", "Branch")}</Th>}
               {cols.isOn("vendor") && <Th className="px-2.5 py-2 text-start">{tt("vendor", "Vendor")}</Th>}
               {cols.isOn("amount") && <Th className="px-2.5 py-2 text-end">{tt("amount", "Amount")} (<CurrencyName code={baseCurrency} />)</Th>}
               {cols.isOn("method") && <Th className="px-2.5 py-2 text-start">{tt("payment_method", "Payment Method")}</Th>}
@@ -659,7 +707,12 @@ export function PurchasePaymentJournalRemainingView({
                         {p.purchase_order_no || "—"}
                       </button>
                     </td>}
-                    {cols.isOn("vendor") && <td className="px-2.5 py-2 font-semibold whitespace-nowrap" onClick={(e) => { e.stopPropagation(); if (p.purchase_order_id) onOpenFullDetails(p.purchase_order_id, "overview"); }}>
+                    {filterLevel === "super" && cols.isOn("country") && <td className="px-2.5 py-2 min-w-[150px]" data-testid="ppj-country">
+                      <span className="block font-bold text-slate-800 dark:text-slate-100">{placeOf(p).country || "—"}</span>
+                      {placeOf(p).branch ? <span className="block text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">{placeOf(p).branch}</span> : null}
+                    </td>}
+                    {filterLevel === "country" && cols.isOn("branch") && <td className="px-2.5 py-2 min-w-[140px] font-bold text-slate-800 dark:text-slate-100" data-testid="ppj-branch">{placeOf(p).branch || "—"}</td>}
+                    {cols.isOn("vendor") && <td className="px-2.5 py-2 font-semibold min-w-[170px]" onClick={(e) => { e.stopPropagation(); if (p.purchase_order_id) onOpenFullDetails(p.purchase_order_id, "overview"); }}>
                       <button
                         type="button"
                         className="text-slate-800 hover:text-blue-600 dark:text-slate-200 dark:hover:text-blue-400 hover:underline text-left cursor-pointer"
@@ -669,7 +722,10 @@ export function PurchasePaymentJournalRemainingView({
                       </button>
                     </td>}
                     {cols.isOn("amount") && <td className="px-2.5 py-2 text-end font-mono font-bold text-slate-900 dark:text-white">{money(p.amount)}</td>}
-                    {cols.isOn("method") && <td className="px-2.5 py-2 text-slate-600 dark:text-slate-300 whitespace-nowrap">{p.payment_method_name || "—"}</td>}
+                    {cols.isOn("method") && <td className="px-2.5 py-2 min-w-[170px] text-slate-700 dark:text-slate-200" data-testid="ppj-method">
+                      <span className="block font-bold">{p.payment_method_name || kindLabel(p.kind)}</span>
+                      {!p.payment_method_name && p.credit_ledger_name ? <span className="block text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">{p.credit_ledger_name}</span> : null}
+                    </td>}
                     {cols.isOn("status") && <td className="px-2.5 py-2">
                       <span className={cn("inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-extrabold border", statusBadgeClass(p.status))}>
                         {statusLabel(p.status, lang)}

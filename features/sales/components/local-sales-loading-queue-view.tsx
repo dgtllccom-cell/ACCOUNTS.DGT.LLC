@@ -17,6 +17,7 @@ import {
 import { laneReportHref, sendLoadedToJournal } from "@/lib/purchases/lane-client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Th } from "@/components/ui/translated-th";
+import { ColumnsButton, GoodsLine, useColumnPrefs } from "@/components/design/table-tools";
 import { JournalPrintButton } from "@/components/reports/journal-print-button";
 import {
   UnifiedErpRegisterBar,
@@ -40,6 +41,9 @@ import {
 import type { LoadingText } from "./sales-loading-entry";
 import { LoadingDocumentsDialog, LoadingDocumentsMenuItems, type LoadingDocRequest } from "@/components/invoices/loading-documents";
 import { combineLoadingOverrides, salesLoadingOverride } from "@/lib/reports/trade-documents/loading-documents";
+
+// ⚙ Columns of the Local Sales Loading queue table (keys; labels go through translateHeader).
+const LQ_COLUMNS = ["Expand", "BILL NO. / DATE", "COUNTRY", "BRANCH NAME", "Purchase / Sales Accounts", "GOODS NAME (BRAND / SIZE)", "Origin", "ORIGINAL SALES", "TOTAL LOADED", "REMAINING TO LOAD", "LOADING STATUS", "ACTIONS"];
 
 /** A loading recorded without a truck keeps a LOAD-… row key; it is never shown as a truck number. */
 const truckLabel = (containerNumber?: string | null) => (!containerNumber || String(containerNumber).startsWith(NO_TRUCK_PREFIX) ? "—" : containerNumber);
@@ -134,6 +138,10 @@ export function LocalSalesLoadingQueueView({
   detailDialog,
 }: LocalSalesLoadingQueueViewProps) {
   const th = (label: string) => translateHeader(lang, label);
+  // ⚙ Columns (owner 25-Dec-2026: same table tools as the other Sales / Purchase registers) — expand toggle and Actions always shown.
+  const lqColDefs = useMemo(() => LQ_COLUMNS.map((c, i) => ({ key: c, label: i === 0 ? "#" : th(c), locked: i === 0 || i === LQ_COLUMNS.length - 1 })), [lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lqCols = useColumnPrefs("local-sales-loading-queue", lqColDefs);
+  const lqOn = (index: number) => lqCols.isOn(LQ_COLUMNS[index]);
 
   const [selectedCountry, setSelectedCountry] = useState("");
   const [selectedBranch, setSelectedBranch] = useState("");
@@ -566,6 +574,7 @@ export function LocalSalesLoadingQueueView({
                   orientation="landscape"
                 />
               )}
+              <ColumnsButton prefs={lqCols} testId="local-sales-loading-columns" buttonClassName="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200" />
               <span className="font-mono text-[11px] font-bold text-slate-500">
                 Total Scoped Entries: {filteredRows.length}
               </span>
@@ -578,55 +587,55 @@ export function LocalSalesLoadingQueueView({
             <table className="w-full border-collapse text-left text-xs whitespace-nowrap">
               <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-100 text-[11px] font-extrabold uppercase tracking-wider text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                 <tr>
-                  <Th className="w-8 border-r border-slate-200 p-2.5 text-center dark:border-slate-700"></Th>
-                  <Th className="border-r border-slate-200 p-2.5 text-start dark:border-slate-700">
+                  {lqOn(0) && <Th className="w-8 border-r border-slate-200 p-2.5 text-center dark:border-slate-700"></Th>}
+                  {lqOn(1) && <Th className="border-r border-slate-200 p-2.5 text-start dark:border-slate-700">
                     {th("BILL NO. / DATE")}
-                  </Th>
-                  <Th className="border-r border-slate-200 p-2.5 text-center dark:border-slate-700">
+                  </Th>}
+                  {lqOn(2) && <Th className="border-r border-slate-200 p-2.5 text-center dark:border-slate-700">
                     {th("COUNTRY")}
-                  </Th>
-                  <Th className="border-r border-slate-200 p-2.5 text-start dark:border-slate-700">
+                  </Th>}
+                  {lqOn(3) && <Th className="border-r border-slate-200 p-2.5 text-start dark:border-slate-700">
                     {th("BRANCH NAME")}
-                  </Th>
-                  <Th className="border-r border-slate-200 p-2.5 text-start dark:border-slate-700">
+                  </Th>}
+                  {lqOn(4) && <Th className="border-r border-slate-200 p-2.5 text-start dark:border-slate-700">
                     {th("Purchase / Sales Accounts")}
-                  </Th>
-                  <Th className="border-r border-slate-200 p-2.5 text-start dark:border-slate-700">
+                  </Th>}
+                  {lqOn(5) && <Th className="border-r border-slate-200 p-2.5 text-start dark:border-slate-700">
                     {th("GOODS NAME (BRAND / SIZE)")}
-                  </Th>
-                  <Th className="border-r border-slate-200 p-2.5 text-start dark:border-slate-700">
+                  </Th>}
+                  {lqOn(6) && <Th className="border-r border-slate-200 p-2.5 text-start dark:border-slate-700">
                     {th("Origin")}
-                  </Th>
-                  <Th className="border-r border-slate-200 p-2.5 text-end dark:border-slate-700">
+                  </Th>}
+                  {lqOn(7) && <Th className="border-r border-slate-200 p-2.5 text-end dark:border-slate-700">
                     <div>{th("ORIGINAL SALES")}</div>
-                    <div className="text-[9.5px] font-normal text-slate-400">Qty · G.W. · N.W.</div>
-                  </Th>
-                  <Th className="border-r border-slate-200 p-2.5 text-end text-teal-700 dark:border-slate-700 dark:text-teal-400">
+                    <div className="text-[11px] font-normal text-slate-400">Qty · G.W. · N.W.</div>
+                  </Th>}
+                  {lqOn(8) && <Th className="border-r border-slate-200 p-2.5 text-end text-teal-700 dark:border-slate-700 dark:text-teal-400">
                     <div>{th("TOTAL LOADED")}</div>
-                    <div className="text-[9.5px] font-normal text-teal-600/70">Qty · G.W. · N.W.</div>
-                  </Th>
-                  <Th className="border-r border-slate-200 p-2.5 text-end text-rose-700 dark:border-slate-700 dark:text-rose-400">
+                    <div className="text-[11px] font-normal text-teal-600/70">Qty · G.W. · N.W.</div>
+                  </Th>}
+                  {lqOn(9) && <Th className="border-r border-slate-200 p-2.5 text-end text-rose-700 dark:border-slate-700 dark:text-rose-400">
                     <div>{th("REMAINING TO LOAD")}</div>
-                    <div className="text-[9.5px] font-normal text-rose-600/70">Qty · G.W. · N.W.</div>
-                  </Th>
-                  <Th className="border-r border-slate-200 p-2.5 text-center dark:border-slate-700">
+                    <div className="text-[11px] font-normal text-rose-600/70">Qty · G.W. · N.W.</div>
+                  </Th>}
+                  {lqOn(10) && <Th className="border-r border-slate-200 p-2.5 text-center dark:border-slate-700">
                     {th("LOADING STATUS")}
-                  </Th>
-                  <Th className="w-12 p-2.5 text-center">{th("ACTIONS")}</Th>
+                  </Th>}
+                  {lqOn(11) && <Th className="w-12 p-2.5 text-center">{th("ACTIONS")}</Th>}
                 </tr>
               </thead>
 
               <tbody className="divide-y divide-slate-200 text-[11px] dark:divide-slate-800">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={12} className="p-8 text-center font-mono text-slate-400">
+                    <td colSpan={lqCols.shownCount} className="p-8 text-center font-mono text-slate-400">
                       <Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin text-blue-600" />
                       {tt("sales_loading.wait", "Loading sales bookings…")}
                     </td>
                   </tr>
                 ) : filteredRows.length === 0 ? (
                   <tr>
-                    <td colSpan={12} className="p-12 text-center font-sans text-slate-400">
+                    <td colSpan={lqCols.shownCount} className="p-12 text-center font-sans text-slate-400">
                       <Package className="mx-auto mb-3 h-10 w-10 text-slate-300 dark:text-slate-700" />
                       <p className="font-bold text-slate-700 dark:text-slate-300">
                         {th("NO LOCAL SALES TRANSACTIONS FOUND")}
@@ -642,7 +651,7 @@ export function LocalSalesLoadingQueueView({
                       {/* Country Group Header Row */}
                       <tr className="bg-slate-100 text-[11px] font-black text-slate-800 dark:bg-slate-800/80 dark:text-slate-200">
                         <td
-                          colSpan={12}
+                          colSpan={lqCols.shownCount}
                           className="border-y border-slate-200 px-4 py-2 uppercase tracking-wider dark:border-slate-700"
                         >
                           <div className="flex items-center justify-between">
@@ -720,7 +729,7 @@ export function LocalSalesLoadingQueueView({
                           <Fragment key={order.id}>
                             <tr className="transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/50">
                               {/* 1. Expand toggle */}
-                              <td className="w-8 border-r border-slate-150 p-2 text-center dark:border-slate-800">
+                              {lqOn(0) && <td className="w-8 border-r border-slate-150 p-2 text-center dark:border-slate-800">
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -737,10 +746,10 @@ export function LocalSalesLoadingQueueView({
                                     <ChevronRight className="h-3.5 w-3.5" />
                                   )}
                                 </button>
-                              </td>
+                              </td>}
 
                               {/* 2. Bill No. / Date */}
-                              <td className="border-r border-slate-150 p-2 font-mono whitespace-nowrap dark:border-slate-800">
+                              {lqOn(1) && <td className="border-r border-slate-150 p-2 font-mono whitespace-nowrap dark:border-slate-800">
                                 <button
                                   type="button"
                                   onClick={() => onOpenView(order.id)}
@@ -751,17 +760,17 @@ export function LocalSalesLoadingQueueView({
                                 <div className="mt-0.5 text-[10px] font-medium text-slate-500">
                                   {formatBillDate(order.orderDate)}
                                 </div>
-                              </td>
+                              </td>}
 
                               {/* 3. Country (short code) */}
-                              <td className="border-r border-slate-150 p-2 text-center whitespace-nowrap dark:border-slate-800">
+                              {lqOn(2) && <td className="border-r border-slate-150 p-2 text-center whitespace-nowrap dark:border-slate-800">
                                 <span className="inline-block rounded bg-blue-100 px-1.5 py-0.5 font-mono text-[10px] font-black text-blue-800 dark:bg-blue-950 dark:text-blue-200">
                                   {deriveCountryShort(order.country)}
                                 </span>
-                              </td>
+                              </td>}
 
                               {/* 4. Branch Name (Main Branch above, City Branch below) */}
-                              <td className="border-r border-slate-150 p-2 whitespace-nowrap dark:border-slate-800">
+                              {lqOn(3) && <td className="border-r border-slate-150 p-2 whitespace-nowrap dark:border-slate-800">
                                 <div
                                   className="max-w-[130px] truncate text-xs font-bold text-slate-800 dark:text-slate-100"
                                   title={order.mainBranch}
@@ -771,10 +780,10 @@ export function LocalSalesLoadingQueueView({
                                 <div className="mt-0.5 max-w-[130px] truncate text-[10px] font-medium text-slate-500 dark:text-slate-400">
                                   {order.cityBranch || "City Branch"}
                                 </div>
-                              </td>
+                              </td>}
 
                               {/* 5. Accounts (Account No above, Customer / Counterparty below) */}
-                              <td className="border-r border-slate-150 p-2 whitespace-nowrap dark:border-slate-800">
+                              {lqOn(4) && <td className="border-r border-slate-150 p-2 whitespace-nowrap dark:border-slate-800">
                                 <div
                                   className="max-w-[140px] truncate text-xs leading-tight font-bold text-slate-900 dark:text-slate-100"
                                   title={topAccount}
@@ -787,10 +796,10 @@ export function LocalSalesLoadingQueueView({
                                 >
                                   {subAccount}
                                 </div>
-                              </td>
+                              </td>}
 
                               {/* 6. Goods Name (Brand / Size) */}
-                              <td className="border-r border-slate-150 p-2 whitespace-nowrap dark:border-slate-800">
+                              {lqOn(5) && <td className="border-r border-slate-150 p-2 whitespace-nowrap dark:border-slate-800">
                                 <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
                                   {primaryGoods}
                                 </div>
@@ -801,54 +810,30 @@ export function LocalSalesLoadingQueueView({
                                     {sizes ? `Size: ${sizes}` : ""}
                                   </div>
                                 )}
-                              </td>
+                              </td>}
 
                               {/* 7. Origin */}
-                              <td className="border-r border-slate-150 p-2 text-xs font-medium text-slate-700 whitespace-nowrap dark:border-slate-800 dark:text-slate-300">
+                              {lqOn(6) && <td className="border-r border-slate-150 p-2 text-xs font-medium text-slate-700 whitespace-nowrap dark:border-slate-800 dark:text-slate-300">
                                 {order.loadingCountry || "Local"}
-                              </td>
+                              </td>}
 
                               {/* 8. Stock Position 1: Original Sales */}
-                              <td className="border-r border-slate-150 p-2 text-end font-mono whitespace-nowrap dark:border-slate-800">
-                                <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                                  {booked.toLocaleString()} {unit}
-                                </div>
-                                <div className="mt-0.5 text-[10px] text-slate-500">
-                                  G.W. {totalGross.toLocaleString()} kg
-                                </div>
-                                <div className="text-[10px] text-slate-400">
-                                  N.W. {totalNet.toLocaleString()} kg
-                                </div>
-                              </td>
+                              {lqOn(7) && <td className="border-r border-slate-150 p-2 text-end font-mono whitespace-nowrap dark:border-slate-800">
+                                <GoodsLine qty={booked} unit={unit} gross={totalGross} net={totalNet} tone="slate" />
+                              </td>}
 
                               {/* 9. Stock Position 2: Total Loaded */}
-                              <td className="border-r border-slate-150 bg-teal-50/40 p-2 text-end font-mono whitespace-nowrap dark:border-slate-800 dark:bg-teal-950/20">
-                                <div className="text-xs font-bold text-teal-700 dark:text-teal-400">
-                                  {loaded.toLocaleString()} {unit}
-                                </div>
-                                <div className="mt-0.5 text-[10px] text-teal-600/80 dark:text-teal-400/80">
-                                  G.W. {loadedGross.toLocaleString(undefined, { maximumFractionDigits: 1 })} kg
-                                </div>
-                                <div className="text-[10px] text-teal-600/70 dark:text-teal-400/70">
-                                  N.W. {loadedNet.toLocaleString(undefined, { maximumFractionDigits: 1 })} kg
-                                </div>
-                              </td>
+                              {lqOn(8) && <td className="border-r border-slate-150 bg-teal-50/40 p-2 text-end font-mono whitespace-nowrap dark:border-slate-800 dark:bg-teal-950/20">
+                                <GoodsLine qty={loaded} unit={unit} gross={loadedGross} net={loadedNet} tone="emerald" />
+                              </td>}
 
                               {/* 10. Stock Position 3: Remaining to Load */}
-                              <td className="border-r border-slate-150 bg-rose-50/40 p-2 text-end font-mono whitespace-nowrap dark:border-slate-800 dark:bg-rose-950/20">
-                                <div className="text-xs font-bold text-rose-600 dark:text-rose-400">
-                                  {remaining.toLocaleString()} {unit}
-                                </div>
-                                <div className="mt-0.5 text-[10px] text-rose-500/80">
-                                  G.W. {remainingGross.toLocaleString(undefined, { maximumFractionDigits: 1 })} kg
-                                </div>
-                                <div className="text-[10px] text-rose-500/70">
-                                  N.W. {remainingNet.toLocaleString(undefined, { maximumFractionDigits: 1 })} kg
-                                </div>
-                              </td>
+                              {lqOn(9) && <td className="border-r border-slate-150 bg-rose-50/40 p-2 text-end font-mono whitespace-nowrap dark:border-slate-800 dark:bg-rose-950/20">
+                                <GoodsLine qty={remaining} unit={unit} gross={remainingGross} net={remainingNet} tone="rose" />
+                              </td>}
 
                               {/* 11. Loading Status */}
-                              <td className="border-r border-slate-150 p-2 text-center whitespace-nowrap dark:border-slate-800">
+                              {lqOn(10) && <td className="border-r border-slate-150 p-2 text-center whitespace-nowrap dark:border-slate-800">
                                 {isFullyLoaded ? (
                                   <span className="inline-flex items-center rounded-full bg-slate-900 px-2.5 py-0.5 text-[10px] font-black uppercase text-white dark:bg-black">
                                     {th("FULLY LOADED")}
@@ -862,10 +847,10 @@ export function LocalSalesLoadingQueueView({
                                     {th("PENDING LOADING")}
                                   </span>
                                 )}
-                              </td>
+                              </td>}
 
                               {/* 12. Actions (Clean three-dot ⋮ menu) */}
-                              <td className="relative p-2 text-center" data-row-menu>
+                              {lqOn(11) && <td className="relative p-2 text-center" data-row-menu>
                                 <button
                                   type="button"
                                   aria-label={tt("sales_loading.actions", "Actions")}
@@ -945,14 +930,14 @@ export function LocalSalesLoadingQueueView({
                                     )}
                                   </div>
                                 )}
-                              </td>
+                              </td>}
                             </tr>
 
                             {/* 13. Expandable Bill Detail: Clean nested dispatch table */}
                             {isExpanded && (
                               <tr className="bg-slate-50/90 dark:bg-slate-900/60">
                                 <td
-                                  colSpan={12}
+                                  colSpan={lqCols.shownCount}
                                   className="border-r border-b border-slate-200 p-3 dark:border-slate-800"
                                 >
                                   {records.length === 0 ? (
@@ -969,7 +954,7 @@ export function LocalSalesLoadingQueueView({
                                       </div>
                                       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
                                         <table className="w-full border-collapse text-left text-xs">
-                                          <thead className="border-b border-slate-200 bg-slate-100 text-[10.5px] font-bold uppercase text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                                          <thead className="border-b border-slate-200 bg-slate-100 text-[11px] font-bold uppercase text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
                                             <tr>
                                               <th className="w-8 px-3 py-2 text-center">#</th>
                                               <th className="px-3 py-2">{th("Date")}</th>

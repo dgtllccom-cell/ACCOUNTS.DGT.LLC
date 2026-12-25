@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, type ReactNode } from "react";
-import { PurchaseApprovedHeader, type ApprovedPurchasePage, type PapCountryRow, type PapStageRow } from "@/components/purchase-ui/purchase-approved-header";
+import { PurchaseApprovedHeader, type ApprovedPurchasePage, type PurchaseApprovedHeaderProps, type PapCountryRow, type PapStageRow } from "@/components/purchase-ui/purchase-approved-header";
 import { countryLabel, normalizeCanonicalCountryName } from "@/lib/purchase-ui/country-name";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { fmtInt, fmtMoney, fmtPct, unitFor, valueIn } from "@/lib/purchase-ui/money-unit";
@@ -93,9 +93,11 @@ export function computePayTotals(rows: PayRow[], rates?: Record<string, number>)
 }
 
 export function PaymentApprovedHeader({
-  variant, rows, rates, scopeCountry, toolbar, onCountryOpen,
+  variant, rows, rates, scopeCountry, toolbar, onCountryOpen, roleCard,
 }: {
   variant: PaymentVariant; rows: PayRow[]; rates?: Record<string, number>; scopeCountry?: string; toolbar: ReactNode; onCountryOpen?: (country: string) => void;
+  /** Role-wise 3rd card (Country Admin: branch-wise; Branch: branch & user details). Omitted → country-wise (Super Admin). */
+  roleCard?: PurchaseApprovedHeaderProps["countries"];
 }) {
   const s = useErpScreen("pap");
   const m = useMemo(() => computePayTotals(rows, rates), [rows, rates]);
@@ -148,7 +150,7 @@ export function PaymentApprovedHeader({
         ],
       }}
       stages={{ title: `${cfg.stageTitle} (${scope})`, subtitle: s.t("currentPeriod", "Current period"), rows: cfg.stages }}
-      countries={{ title: `${s.t("countries", "Countries")} (${countryRows.length})`, subtitle: scope, rows: countryRows, emptyLabel: "—" }}
+      countries={roleCard ?? { title: `${s.t("countries", "Countries")} (${countryRows.length})`, subtitle: scope, rows: countryRows, emptyLabel: "—" }}
     />
   );
 }

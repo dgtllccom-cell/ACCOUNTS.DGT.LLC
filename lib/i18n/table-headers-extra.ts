@@ -11,6 +11,9 @@ const r = (ur: string, ar: string, fa: string, ps: string): Row => ({ ur, ar, fa
 
 export const HEADER_EXTRA: Record<string, Row> = {
 
+  // Sales Booking menu — Sales counterparts of the Purchase Booking pages (Dec 2026)
+  "FINALIZED SALES ORDERS": r("حتمی سیلز آرڈرز", "أوامر البيع النهائية", "سفارش‌های فروش نهایی", "وروستي د پلور امرونه"),
+
   // Local Purchase payment center + A4 Payment Statement (Dec 2026)
   "ALL SUPPLIERS": r("تمام سپلائرز", "جميع الموردين", "همه تأمین‌کنندگان", "ټول عرضه کوونکي"),
   "ARE YOU SURE YOU WANT TO DELETE THIS PURCHASE ENTRY?": r("کیا آپ واقعی یہ خریداری انٹری حذف کرنا چاہتے ہیں؟", "هل أنت متأكد من حذف قيد الشراء هذا؟", "آیا مطمئن هستید که می‌خواهید این ثبت خرید را حذف کنید؟", "ایا تاسو ډاډه یاست چې دا د پېرود ثبت ړنګ کړئ؟"),
