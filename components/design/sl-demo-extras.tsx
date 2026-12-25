@@ -29,6 +29,10 @@ export function DemoCardsGrid({ cols = 3, children, className }: { cols?: 1 | 2 
   );
 }
 
+/** Small outline button for actions on a <DemoListBar> (same shape as <DemoChip>). */
+export const demoListBtn =
+  "inline-flex h-[30px] items-center gap-1.5 whitespace-nowrap rounded-full border border-white/35 bg-white/[0.08] px-3 text-xs font-bold text-white hover:bg-white/20 cursor-pointer disabled:opacity-50";
+
 /** Colour for card number `i` (0-based) in page order. */
 export const demoColor = (i: number) => DEMO_CARD_COLORS[i % DEMO_CARD_COLORS.length];
 
