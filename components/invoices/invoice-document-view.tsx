@@ -116,6 +116,15 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
   const invoicePaper = isInvoicePaper(type, nameId);
   const templateId = invoicePaper && layout === "dgt" ? DGT_TEMPLATE_ID : OFFICE_TEMPLATE_ID;
   const { design } = form;
+  // the designs and colours (Classic, Modern blue, Black and gold ...) belong to the Office layout: choosing one on
+  // screen shows it at once, so the paper switches to the Office layout (owner 25-Dec-2026)
+  const lookRef = useRef<string | null>(null);
+  const look = `${design.design}|${design.accent ?? ""}|${design.pageColour ?? ""}`;
+  useEffect(() => { lookRef.current = null; }, [isOpen, nameId]);
+  useEffect(() => {
+    if (lookRef.current !== null && lookRef.current !== look) setLayout("office");
+    lookRef.current = look;
+  }, [look]);
 
   useEffect(() => {
     if (!isOpen) return;
