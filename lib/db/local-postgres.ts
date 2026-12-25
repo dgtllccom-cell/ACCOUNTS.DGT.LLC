@@ -72,7 +72,19 @@ export function getSharedPg(): ReturnType<typeof postgres> | null {
 export async function withReadPg<T>(fn: (sql: ReturnType<typeof postgres>) => Promise<T>): Promise<T | null> {
   const sql = getSharedPg();
   if (!sql) return null;
-  return await fn(sql);
+  // Production showed ~30% of parallel reads failing with 42P01 "relation ... does not exist" for tables that exist:
+  // some pooled backends answer with the wrong schema. The read is idempotent, so retry on another pooled connection
+  // instead of surfacing a 500 (a saved booking then opened as "not found").
+  const MAX_ATTEMPTS = 4;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fn(sql);
+    } catch (error: any) {
+      if (error?.code !== "42P01" || attempt >= MAX_ATTEMPTS) throw error;
+      console.warn(`[withReadPg] 42P01 undefined_table, retrying (${attempt}/${MAX_ATTEMPTS - 1}): ${error?.message}`);
+      await new Promise((resolve) => setTimeout(resolve, 40 * attempt));
+    }
+  }
 }
 
 /**
