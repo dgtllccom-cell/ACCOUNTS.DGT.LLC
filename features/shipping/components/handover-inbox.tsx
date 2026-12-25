@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Inbox, CheckCircle2, XCircle, RefreshCw, ChevronLeft, Ship, Package } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -159,12 +160,11 @@ export function ShippingHandoverInbox({ lang }: { lang?: string }) {
   return (
     <section dir={s.dir} className="min-h-screen bg-slate-50/50 dark:bg-slate-950/50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-screen-xl space-y-4">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div className={s.textStart}>
-            <h1 className="inline-flex items-center gap-2 text-lg font-black text-slate-900 dark:text-slate-50"><Inbox className="h-5 w-5 text-slate-400" />{s.t("hi_title", "Shipping Handover Inbox")}</h1>
-            <p className="mt-0.5 max-w-2xl text-xs text-slate-500">{s.t("hi_blurb", "Handovers that a business team has authorized to your agency. Accept one to bring it into the shipment / BL workflow.")}</p>
-          </div>
-          <div className="flex items-center gap-2">
+        <DemoTopBar
+          icon={<Inbox />}
+          title={s.t("hi_title", "Shipping Handover Inbox")}
+          below={<span className="text-[11px] font-semibold text-indigo-100">{s.t("hi_blurb", "Handovers that a business team has authorized to your agency. Accept one to bring it into the shipment / BL workflow.")}</span>}
+        >
           <JournalPrintButton
             title={s.t("hi_title", "Shipping Handover Inbox")}
             columns={[
@@ -178,11 +178,10 @@ export function ShippingHandoverInbox({ lang }: { lang?: string }) {
             filters={[{ label: s.t("hi_c_status", "Status"), value: s.t(`hi_st_${status || "all"}`, status || "All") }]}
             orientation="landscape"
           />
-          <button type="button" onClick={() => void load()} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+          <button type="button" onClick={() => void load()} className={demoGhostBtn}>
             <RefreshCw className="h-3.5 w-3.5" />{s.t("refresh", "Refresh")}
           </button>
-          </div>
-        </header>
+        </DemoTopBar>
 
         {error ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p> : null}
 

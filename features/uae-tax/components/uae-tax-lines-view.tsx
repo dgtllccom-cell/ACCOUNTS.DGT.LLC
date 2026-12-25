@@ -1,17 +1,18 @@
 "use client";
 
 import { useGmailPage } from "@/components/ui/use-gmail-page";
-import { ListBar } from "@/components/ui/list-bar";
+import { DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
+import { DemoListPanel } from "@/features/settings/components/demo-list-helpers";
 import { KpiThreeCards } from "@/components/ui/kpi-three-cards";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowRightLeft,
+  Calculator,
   ExternalLink,
   FileWarning,
   Loader2,
   RefreshCw,
-  Search,
   SlidersHorizontal,
   X,
 } from "lucide-react";
@@ -192,38 +193,34 @@ export function UaeTaxLinesView({
   return (
     <section dir={s.dir} className="min-h-screen bg-slate-50/50 dark:bg-slate-950/50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-screen-2xl space-y-5">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div className={s.textStart}>
-            <h1 className="text-lg font-black tracking-tight text-slate-900 dark:text-slate-50">
-              {s.t(titleKey.replace(/^tax_einv\./, ""), "")}
-            </h1>
-            <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              {s.t("uae", "United Arab Emirates")} · {total} {s.t("ln_records", "records")}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <UniversalPrintActionButton reportConfig={printConfig} />
-            <button
-              type="button"
-              onClick={() => void load()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              {s.t("cc_refresh", "Refresh")}
+        <DemoTopBar
+          testId="uae-tax-lines-top"
+          icon={<Calculator />}
+          title={s.t(titleKey.replace(/^tax_einv\./, ""), "")}
+          chips={[s.t("uae", "United Arab Emirates"), <>{total} {s.t("ln_records", "records")}</>]}
+          search={search}
+          onSearch={setSearch}
+          searchPlaceholder={s.t("ln_search", "Search bill no, party, description…")}
+          below={
+            <div className="min-w-[15rem] rounded-[9px] bg-white">
+              <ErpDatePicker mode="range" lang={s.lang} size="sm"
+                value={{ from: fromDate || null, to: toDate || null }}
+                onApply={(v) => { setFromDate(v.from ?? ""); setToDate(v.to ?? ""); }} />
+            </div>
+          }
+        >
+          <UniversalPrintActionButton reportConfig={printConfig} />
+          <button type="button" onClick={() => void load()} className={demoGhostBtn}>
+            <RefreshCw className="h-3.5 w-3.5" />
+            {s.t("cc_refresh", "Refresh")}
+          </button>
+          {showSync ? (
+            <button type="button" onClick={() => void runSync()} disabled={syncing} className={demoNewBtn}>
+              {syncing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowRightLeft className="h-3.5 w-3.5" />}
+              {syncing ? s.t("cc_syncing", "Syncing…") : s.t("cc_run_sync", "Sync from ERP")}
             </button>
-            {showSync ? (
-              <button
-                type="button"
-                onClick={() => void runSync()}
-                disabled={syncing}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 disabled:opacity-50"
-              >
-                {syncing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowRightLeft className="h-3.5 w-3.5" />}
-                {syncing ? s.t("cc_syncing", "Syncing…") : s.t("cc_run_sync", "Sync from ERP")}
-              </button>
-            ) : null}
-          </div>
-        </header>
+          ) : null}
+        </DemoTopBar>
 
         {/* Totals */}
         <KpiThreeCards items={[
@@ -233,30 +230,11 @@ export function UaeTaxLinesView({
           { label: s.t("cc_k_missing_documents", "Missing Documents"), value: <span className="text-rose-600">{String(totals.missing)}</span> },
         ]} />
 
-        {/* Filters */}
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-1 items-center gap-1.5 rounded-lg border border-slate-200 px-2 dark:border-slate-700">
-            <Search className="h-3.5 w-3.5 text-slate-400" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={s.t("ln_search", "Search bill no, party, description…")}
-              className="flex-1 bg-transparent py-1.5 text-xs outline-none"
-            />
-          </div>
-          <div className="min-w-[15rem]">
-            <ErpDatePicker mode="range" lang={s.lang} size="sm"
-              value={{ from: fromDate || null, to: toDate || null }}
-              onApply={(v) => { setFromDate(v.from ?? ""); setToDate(v.to ?? ""); }} />
-          </div>
-        </div>
-
         {error ? (
           <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p>
         ) : null}
 
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <ListBar title={s.t(titleKey.replace(/^tax_einv\./, ""), "")} count={rows.length} pager={gp.pager} />
+        <DemoListPanel title={s.t(titleKey.replace(/^tax_einv\./, ""), "")} count={rows.length} pager={gp.pager}>
           <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60">
@@ -340,7 +318,7 @@ export function UaeTaxLinesView({
             </tbody>
           </table>
           </div>
-        </div>
+        </DemoListPanel>
       </div>
 
       {editing ? (

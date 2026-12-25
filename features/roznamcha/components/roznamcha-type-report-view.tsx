@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoCard, DemoCards, DEMO_CARD_COLORS, DemoListBar, DemoTablePanel } from "@/components/design/demo-kit";
 import { GmailPagination } from "@/components/ui/gmail-pagination";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import { useEffect, useMemo, useState } from "react";
@@ -18,7 +19,8 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  X
+  X,
+  ListChecks
 } from "lucide-react";
 import { DownloadActionIcon } from "@/components/ui/download-action-icon";
 import { Button } from "@/components/ui/button";
@@ -782,26 +784,23 @@ export function RoznamchaTypeReportView({
         }
         const cell = "bg-white px-3 py-2.5 text-start dark:bg-slate-900";
         const lab = "flex items-start gap-1.5 break-words text-[10px] font-extrabold uppercase leading-tight tracking-wide text-slate-500";
-        const card = "flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_12px_28px_-18px_rgba(15,23,42,.35)] dark:border-slate-800 dark:bg-slate-900";
         return (
-          <div className="grid gap-3 lg:grid-cols-3">
-            <div className={card} style={{ borderTop: "3px solid #2563eb" }}>
-              <h4 className="mb-2 text-sm font-extrabold text-slate-900 dark:text-slate-100">{tt("rozrep.global_financial_summary", "GLOBAL FINANCIAL SUMMARY")}</h4>
+          <DemoCards>
+            <DemoCard color={DEMO_CARD_COLORS[0]} icon={<DollarSign />} title={tt("rozrep.global_financial_summary", "GLOBAL FINANCIAL SUMMARY")}>
               <div className="mb-3 flex items-baseline gap-2">
                 <span className="text-xs font-bold text-slate-500">{tt("jrn.net_balance", "Net Balance")} (AED)</span>
                 <b className="font-mono text-2xl font-extrabold text-blue-600">{fmtNumber(Math.abs(data?.netBalance ?? 0))}</b>
                 {data?.netBalance ? <span className="text-xs font-black text-slate-500">{data.netBalance > 0 ? "DR" : "CR"}</span> : null}
               </div>
-              <div className="grid grid-cols-3 gap-px overflow-hidden border-y border-slate-100 bg-slate-100 dark:border-slate-800 dark:bg-slate-800">
+              <div className="-mx-px grid grid-cols-3 gap-px border-y border-[#e9eef5] bg-[#e9eef5] dark:border-slate-800 dark:bg-slate-800">
                 <div className={cell}><span className={lab}>{tt("rozrep.total_global_entries", "TOTAL GLOBAL ENTRIES:")}</span><b className="block text-lg font-extrabold">{data?.totalCount ?? 0}</b></div>
                 <div className={cell}><span className={lab}><i className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{tt("bankroz.total_credit", "Total Credit")}</span><b className="block font-mono text-base font-extrabold text-emerald-600">{fmtNumber(data?.totalCredit ?? 0)}</b></div>
                 <div className={cell}><span className={lab}><i className="h-1.5 w-1.5 rounded-full bg-rose-500" />{tt("bankroz.total_debit", "Total Debit")}</span><b className="block font-mono text-base font-extrabold text-rose-600">{fmtNumber(data?.totalDebit ?? 0)}</b></div>
               </div>
-            </div>
+            </DemoCard>
 
-            <div className={card} style={{ borderTop: "3px solid #7c3aed" }}>
-              <h4 className="mb-2 text-sm font-extrabold text-slate-900 dark:text-slate-100">{tt("report.bill_entries_summary", "BILL ENTRIES SUMMARY")}</h4>
-              <div className="grid grid-cols-3 gap-px overflow-hidden border-y border-slate-100 bg-slate-100 dark:border-slate-800 dark:bg-slate-800">
+            <DemoCard color={DEMO_CARD_COLORS[1]} icon={<ListChecks />} title={tt("report.bill_entries_summary", "BILL ENTRIES SUMMARY")}>
+              <div className="-mx-px grid grid-cols-3 gap-px border-y border-[#e9eef5] bg-[#e9eef5] dark:border-slate-800 dark:bg-slate-800">
                 <div className={cell}><span className={lab}>{tt("rozrep.total_bill_entries", "TOTAL BILL ENTRIES:")}</span><b className="block text-lg font-extrabold">{data?.totalCount ?? 0}</b></div>
                 <div className={cell}><span className={lab}><i className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{tt("rozrep.cleared_entries", "CLEARED ENTRIES:")}</span><b className="block text-lg font-extrabold text-emerald-600">{data?.postedCount ?? 0}</b></div>
                 <div className={cell}><span className={lab}><i className="h-1.5 w-1.5 rounded-full bg-rose-500" />{tt("rozrep.remaining_entries", "REMAINING ENTRIES:")}</span><b className="block text-lg font-extrabold text-rose-600">{data?.pendingCount ?? 0}</b></div>
@@ -814,12 +813,16 @@ export function RoznamchaTypeReportView({
                   </button>
                 ))}
               </div>
-            </div>
+            </DemoCard>
 
-            <div className={card} style={{ borderTop: "3px solid #d97706" }}>
+            <DemoCard
+              color={DEMO_CARD_COLORS[2]}
+              icon={<Globe2 />}
+              title={isBranchUser || !groups.size ? tt("rozrep.branch_user_details", "BRANCH & USER DETAILS") : isGlobal ? tt("rpb.countries", "Countries") : tt("rpb.branches", "Branches")}
+              sub={isBranchUser || !groups.size ? undefined : tt("rozrep.in_this_list", "Entries in this list")}
+            >
               {isBranchUser || !groups.size ? (
                 <>
-                  <h4 className="mb-2 text-sm font-extrabold text-slate-900 dark:text-slate-100">{tt("rozrep.branch_user_details", "BRANCH & USER DETAILS")}</h4>
                   <dl className="divide-y divide-slate-100 text-xs dark:divide-slate-800">
                     <div className="flex justify-between py-1.5"><dt className="text-slate-500">{tt("rozrep.country_label", "COUNTRY:")}</dt><dd className="font-bold">{sessionInfo?.scopes?.summary?.countryName ?? "—"}</dd></div>
                     <div className="flex justify-between py-1.5"><dt className="text-slate-500">{tt("rozrep.branch_name_label", "BRANCH NAME:")}</dt><dd className="font-bold">{sessionInfo?.scopes?.summary?.branchDisplayName ?? sessionInfo?.scopes?.summary?.branchName ?? "—"}</dd></div>
@@ -829,8 +832,6 @@ export function RoznamchaTypeReportView({
                 </>
               ) : (
                 <>
-                  <h4 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">{isGlobal ? tt("rpb.countries", "Countries") : tt("rpb.branches", "Branches")}</h4>
-                  <p className="mb-2 text-xs text-slate-500">{tt("rozrep.in_this_list", "Entries in this list")}</p>
                   <ul className="max-h-44 divide-y divide-slate-100 overflow-auto dark:divide-slate-800">
                     {[...groups.entries()].sort((a, b) => b[1] - a[1]).map(([name, n]) => (
                       <li key={name} className="flex items-center gap-2 py-1.5 text-sm"><span className="min-w-0 flex-1 font-bold text-slate-800 dark:text-slate-200">{name}</span><span className="rounded-full bg-indigo-50 px-2 text-[11px] font-extrabold text-indigo-600">{n}</span></li>
@@ -838,8 +839,8 @@ export function RoznamchaTypeReportView({
                   </ul>
                 </>
               )}
-            </div>
-          </div>
+            </DemoCard>
+          </DemoCards>
         );
       })()}
 
@@ -970,19 +971,15 @@ export function RoznamchaTypeReportView({
       ) : null}
 
       {/* Data Table */}
-      <Card className="border-slate-200/80 shadow-xs">
-        <CardHeader className="py-2 px-3 flex flex-row items-center justify-between border-b border-slate-100 dark:border-slate-800">
-          <CardTitle className="text-xs font-bold text-slate-700 dark:text-slate-300">
-            {tt("rozrep.total_entries", "Total Entries")}: <span className="font-extrabold text-blue-600 dark:text-blue-400">{data?.totalCount ?? 0}</span>
-            {displayRows.length > (rows.length || 0) && (
-              <span className="ms-2 text-slate-400 font-normal">
-                ({displayRows.length} lines)
-              </span>
-            )}
-          </CardTitle>
-          <GmailPagination total={data?.totalCount ?? 0} page={page - 1} pageSize={pageSize} onPageChange={(p) => setPage(p + 1)} onPageSizeChange={(sz) => { setPageSize(sz); setPage(1); }} />
-        </CardHeader>
-        <CardContent className="p-0">
+      <DemoTablePanel>
+        <DemoListBar
+          title={tt("rozrep.total_entries", "Total Entries")}
+          count={data?.totalCount ?? 0}
+          suffix={displayRows.length > (rows.length || 0) ? `${displayRows.length} lines` : undefined}
+        >
+          <span className="rounded-full bg-white px-1.5 text-slate-900"><GmailPagination total={data?.totalCount ?? 0} page={page - 1} pageSize={pageSize} onPageChange={(p) => setPage(p + 1)} onPageSizeChange={(sz) => { setPageSize(sz); setPage(1); }} /></span>
+        </DemoListBar>
+        <div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1400px] border-collapse text-xs">
               <thead className="bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700">
@@ -1111,8 +1108,8 @@ export function RoznamchaTypeReportView({
           </div>
 
 
-        </CardContent>
-      </Card>
+        </div>
+      </DemoTablePanel>
     </div>
   );
 }

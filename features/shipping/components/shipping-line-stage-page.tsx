@@ -1,5 +1,7 @@
 "use client";
 
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
+import { DemoCardsGrid, DemoStatCard } from "@/components/design/sl-demo-extras";
 import { useEffect, useMemo, useState } from "react";
 import { 
   Anchor, 
@@ -320,19 +322,15 @@ export function ShippingLineStagePage({
     <div className="mx-auto max-w-[1680px] space-y-6 text-foreground p-4 lg:p-6">
       
       {/* Header bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between border-b border-border/60 pb-5 gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-cyan-500 animate-pulse" />
-            <p className="text-[11px] font-bold uppercase tracking-widest text-cyan-600 dark:text-cyan-400">{displayEyebrow}</p>
-          </div>
-          <h1 className="text-2xl lg:text-3xl font-extrabold tracking-tight text-foreground mt-1.5">{displayTitle}</h1>
-          <p className="text-xs text-muted-foreground mt-1 max-w-2xl">{displayDescription}</p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative w-64 md:w-72">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <DemoTopBar
+        icon={<Ship />}
+        title={displayTitle}
+        chips={[displayEyebrow]}
+        below={<span className="text-[11px] font-semibold text-indigo-100">{displayDescription}</span>}
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="relative w-56">
+            <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
             <input
               type="text"
               value={query}
@@ -341,93 +339,45 @@ export function ShippingLineStagePage({
                 if (e.key === "Enter") void loadRecords(query);
               }}
               placeholder={tt("slstage.search_bl_vessel", "Search B/L, vessel, container...")}
-              className="w-full bg-card/80 border border-border/80 rounded-xl pl-9 pr-4 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500 text-foreground placeholder:text-muted-foreground shadow-sm transition-all"
+              className="h-8 w-full rounded-[9px] border-0 bg-white ps-8 pe-3 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-white/60"
             />
           </div>
-          <Button
+          <button
+            type="button"
             onClick={() => void loadRecords(query)}
             disabled={loading}
-            variant="outline"
-            className="border-border/80 bg-card hover:bg-muted text-foreground h-9 px-3 rounded-xl shadow-sm"
+            className={demoGhostBtn}
           >
-            <RefreshCcw className={cn("h-4 w-4", loading ? "animate-spin text-cyan-600" : "")} />
-          </Button>
+            <RefreshCcw className={cn("h-3.5 w-3.5", loading ? "animate-spin" : "")} />
+          </button>
           {activeStage === "report" && (
             <>
-              <Button
+              <button
+                type="button"
                 onClick={printReport}
-                variant="outline"
-                className="border-border/80 bg-card hover:bg-muted text-foreground h-9 rounded-xl shadow-sm"
+                className={demoGhostBtn}
               >
-                <Printer className="h-4 w-4 mr-2 text-muted-foreground" /> {tt("common.print", "Print")}
-              </Button>
-              <Button
+                <Printer className="h-3.5 w-3.5" /> {tt("common.print", "Print")}
+              </button>
+              <button
+                type="button"
                 onClick={exportCsv}
                 disabled={records.length === 0}
-                variant="outline"
-                className="border-border/80 bg-card hover:bg-muted text-foreground h-9 rounded-xl shadow-sm"
+                className={demoGhostBtn}
               >
-                <Download className="h-4 w-4 mr-2 text-muted-foreground" /> {tt("common.export", "Export")}
-              </Button>
+                <Download className="h-3.5 w-3.5" /> {tt("common.export", "Export")}
+              </button>
             </>
           )}
         </div>
-      </div>
+      </DemoTopBar>
 
-      {/* Aggregate metrics grid - Sleek cards with gradient top border */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="relative overflow-hidden bg-card text-card-foreground p-4 rounded-2xl border border-border/60 shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-cyan-500 to-blue-500" />
-          <div className="flex items-center justify-between">
-            <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">{tt("slstage.total_shipments", "Total Shipments")}</span>
-              <span className="text-2xl font-black text-foreground mt-1 block">{stats.total}</span>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-cyan-500/10 dark:bg-cyan-500/20 text-cyan-600 dark:text-cyan-400 flex items-center justify-center shrink-0">
-              <FileText className="h-5 w-5" />
-            </div>
-          </div>
-        </div>
-
-        <div className="relative overflow-hidden bg-card text-card-foreground p-4 rounded-2xl border border-border/60 shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 to-indigo-500" />
-          <div className="flex items-center justify-between">
-            <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">{tt("slstage.in_transit", "In Transit")}</span>
-              <span className="text-2xl font-black text-foreground mt-1 block">{stats.inTransit}</span>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-blue-500/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-              <Truck className="h-5 w-5" />
-            </div>
-          </div>
-        </div>
-
-        <div className="relative overflow-hidden bg-card text-card-foreground p-4 rounded-2xl border border-border/60 shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-500 to-orange-500" />
-          <div className="flex items-center justify-between">
-            <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">{tt("slstage.arrived", "Arrived at Port")}</span>
-              <span className="text-2xl font-black text-foreground mt-1 block">{stats.arrived}</span>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-amber-500/10 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-              <Clock className="h-5 w-5" />
-            </div>
-          </div>
-        </div>
-
-        <div className="relative overflow-hidden bg-card text-card-foreground p-4 rounded-2xl border border-border/60 shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-500" />
-          <div className="flex items-center justify-between">
-            <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">{tt("slstage.delivered", "Delivered")}</span>
-              <span className="text-2xl font-black text-foreground mt-1 block">{stats.delivered}</span>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-              <CheckCircle className="h-5 w-5" />
-            </div>
-          </div>
-        </div>
-      </div>
+      <DemoCardsGrid cols={4}>
+        <DemoStatCard index={0} icon={<FileText />} label={tt("slstage.total_shipments", "Total Shipments")} value={stats.total} />
+        <DemoStatCard index={1} icon={<Truck />} label={tt("slstage.in_transit", "In Transit")} value={stats.inTransit} />
+        <DemoStatCard index={2} icon={<Clock />} label={tt("slstage.arrived", "Arrived at Port")} value={stats.arrived} />
+        <DemoStatCard index={3} icon={<CheckCircle />} label={tt("slstage.delivered", "Delivered")} value={stats.delivered} />
+      </DemoCardsGrid>
 
       {activeStage === "shipment" ? (
         /* STAGE: SHIPMENT DETAILS INPUT */

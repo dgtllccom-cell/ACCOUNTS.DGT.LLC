@@ -1,4 +1,5 @@
 "use client";
+import { DemoTopBar, demoGhostBtn, demoNewBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 
 /**
  * Company Setup — the ONE Company Master home (route /dashboard/settings/company-setup):
@@ -91,9 +92,9 @@ export function CompanySetupManager({ initialCompanyId, initialAction, lang: ini
         type="button"
         data-testid="csm-directory"
         onClick={toTable}
-        className={cn(
+        className={!compact ? (view === "table" ? demoWhiteBtn : demoGhostBtn) : cn(
           "inline-flex items-center gap-1.5 rounded-lg border font-bold",
-          compact ? "h-7 px-2.5 text-[11px]" : "rounded-xl px-3.5 py-2 text-xs",
+          "h-7 px-2.5 text-[11px]",
           view === "table" ? "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
         )}
       >
@@ -103,7 +104,7 @@ export function CompanySetupManager({ initialCompanyId, initialAction, lang: ini
         type="button"
         data-testid="csm-new"
         onClick={() => toNew()}
-        className={cn("inline-flex items-center gap-1.5 bg-blue-600 font-bold text-white hover:bg-blue-700", compact ? "h-7 rounded-lg px-2.5 text-[11px]" : "rounded-xl px-4 py-2 text-xs")}
+        className={compact ? "inline-flex items-center gap-1.5 bg-blue-600 font-bold text-white hover:bg-blue-700 h-7 rounded-lg px-2.5 text-[11px]" : demoNewBtn}
       >
         <Plus className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} /> {s.t("register_new", "Register New Company")}
       </button>
@@ -116,18 +117,14 @@ export function CompanySetupManager({ initialCompanyId, initialAction, lang: ini
       {slots.actions ? (
         createPortal(<div className="order-2 flex flex-wrap items-center gap-1.5">{navButtons(true)}</div>, slots.actions)
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
-              <Building2 className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">{s.t("title", "Company Setup")}</h1>
-              <p className="text-xs text-slate-500">{s.t("subtitle", "Company Master — legal companies of customers and our own registered entities.")}</p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">{navButtons(false)}</div>
-        </div>
+        <DemoTopBar
+          testId="company-setup-top"
+          icon={<Building2 />}
+          title={s.t("title", "Company Setup")}
+          below={<p className="m-0 text-xs font-medium text-indigo-100">{s.t("subtitle", "Company Master — legal companies of customers and our own registered entities.")}</p>}
+        >
+          {navButtons(false)}
+        </DemoTopBar>
       )}
 
       {view === "table" && <CompanySetupDashboard lang={s.lang} companiesTab={({ usage, showWhereUsed }) => <CompanyRegistry onRegisterNew={toNew} onEditCompany={toEdit} onOpen360={to360} usage={usage} onWhereUsed={showWhereUsed} />} />}

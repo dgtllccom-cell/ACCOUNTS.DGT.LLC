@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, ExternalLink, FileWarning, FolderTree, Loader2, RefreshCw } from "lucide-react";
+import { CheckCircle2, ExternalLink, FileText, FileWarning, FolderTree, Loader2, RefreshCw } from "lucide-react";
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
+import { DemoKpiCards, DemoListPanel } from "@/features/settings/components/demo-list-helpers";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { apiGet } from "@/lib/api/client";
@@ -63,50 +65,46 @@ export function UaeTaxDocumentationView({ lang: langProp }: { lang?: SupportedLa
   return (
     <section dir={s.dir} className="min-h-screen bg-slate-50/50 dark:bg-slate-950/50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-screen-2xl space-y-5">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div className={s.textStart}>
-            <h1 className="text-lg font-black tracking-tight text-slate-900 dark:text-slate-50">{s.t("nav_tax_documentation", "Tax Documentation")}</h1>
-            <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              {s.t("uae", "United Arab Emirates")} · {s.t("doc_folder_hint", "Documentation → Tax & e-Invoicing → UAE → Entity → Year → Period")}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Link
-              href="/dashboard/documents?module=Tax%20%26%20e-Invoicing"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-            >
-              <FolderTree className="h-3.5 w-3.5" />
-              {s.t("doc_open_tree", "Open Document Tree")}
-            </Link>
-            <button
-              type="button"
-              onClick={() => void load()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              {s.t("cc_refresh", "Refresh")}
-            </button>
-          </div>
-        </header>
+        <DemoTopBar
+          testId="uae-tax-doc-top"
+          icon={<FolderTree />}
+          title={s.t("nav_tax_documentation", "Tax Documentation")}
+          chips={[s.t("uae", "United Arab Emirates")]}
+          below={
+            <>
+              <FilterBar
+                {...f}
+                variant="bar"
+                entityLabel={s.t("cc_entity", "Tax Entity")}
+                periodLabel={s.t("cc_period", "Tax Period")}
+                allEntities={s.t("cc_all_entities", "All Entities")}
+                allPeriods={s.t("cc_all_periods", "All Periods")}
+              />
+              <span className="ms-auto text-[11px] font-semibold text-indigo-100">{s.t("doc_folder_hint", "Documentation → Tax & e-Invoicing → UAE → Entity → Year → Period")}</span>
+            </>
+          }
+        >
+          <Link href="/dashboard/documents?module=Tax%20%26%20e-Invoicing" className={demoGhostBtn}>
+            <FolderTree className="h-3.5 w-3.5" />
+            {s.t("doc_open_tree", "Open Document Tree")}
+          </Link>
+          <button type="button" onClick={() => void load()} className={demoGhostBtn}>
+            <RefreshCw className="h-3.5 w-3.5" />
+            {s.t("cc_refresh", "Refresh")}
+          </button>
+        </DemoTopBar>
 
-        <FilterBar
-          {...f}
-          entityLabel={s.t("cc_entity", "Tax Entity")}
-          periodLabel={s.t("cc_period", "Tax Period")}
-          allEntities={s.t("cc_all_entities", "All Entities")}
-          allPeriods={s.t("cc_all_periods", "All Periods")}
-        />
-
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Card label={s.t("doc_expected", "Expected Documents")} value={String(totals.expected)} />
-          <Card label={s.t("doc_attached", "Documents Attached")} value={String(totals.attached)} tone="text-emerald-600" />
-          <Card label={s.t("doc_missing_c", "Documents Missing")} value={String(totals.missing)} tone="text-rose-600" />
-          <Card label={s.t("doc_vat_no_evidence", "VAT without evidence (AED)")} value={fmtAed(totals.vatNoEvidence)} tone="text-amber-600" />
-        </div>
+        <DemoKpiCards items={[
+          { label: s.t("doc_expected", "Expected Documents"), value: String(totals.expected), icon: <FileText /> },
+          { label: s.t("doc_attached", "Documents Attached"), value: <span className="text-emerald-600">{String(totals.attached)}</span>, icon: <CheckCircle2 /> },
+          { label: s.t("doc_missing_c", "Documents Missing"), value: <span className="text-rose-600">{String(totals.missing)}</span>, icon: <FileWarning /> },
+          { label: s.t("doc_vat_no_evidence", "VAT without evidence (AED)"), value: <span className="text-amber-600">{fmtAed(totals.vatNoEvidence)}</span> },
+        ]} />
 
         {error ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p> : null}
 
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <DemoListPanel title={s.t("nav_tax_documentation", "Tax Documentation")} count={rows.length}>
+          <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60">
               <tr className="text-left">
@@ -159,16 +157,8 @@ export function UaeTaxDocumentationView({ lang: langProp }: { lang?: SupportedLa
             </tbody>
           </table>
         </div>
+        </DemoListPanel>
       </div>
     </section>
-  );
-}
-
-function Card({ label, value, tone }: { label: string; value: string; tone?: string }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-      <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">{label}</p>
-      <p className={`mt-1 text-base font-black tabular-nums ${tone ?? "text-slate-800 dark:text-slate-100"}`}>{value}</p>
-    </div>
   );
 }

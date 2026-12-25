@@ -1,5 +1,7 @@
 "use client";
 
+import { DemoListPanel } from "@/features/settings/components/demo-list-helpers";
+
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { goodsRegistryText } from "@/lib/i18n/goods-registry";
 import { formatGoodsCodeInput } from "@/lib/goods/code-input";
@@ -39,7 +41,6 @@ import { Th } from "@/components/ui/translated-th";
 import { UniversalReportModal } from "@/components/ui/universal-report-modal";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { translateHeader } from "@/lib/i18n/table-headers";
-import { ListBar } from "@/components/ui/list-bar";
 import { t as uiT } from "@/lib/i18n/ui";
 import { GoodsHierarchyTree } from "./goods-hierarchy-tree";
 
@@ -823,20 +824,7 @@ export function GoodsMasterRegistry() {
               <p className="text-xs text-slate-500 font-medium">Loading Goods Master catalog...</p>
             </div>
           ) : (
-            <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm">
-              <ListBar
-                title={translateHeader(lang, "GOODS MASTER")}
-                count={filteredGoods.length}
-                countLabel={uiT(lang, "gm.records" as never, "records")}
-                chips={[
-                  { key: "all", label: uiT(lang, "wh.chip_all" as never, "All"), on: statusFilter === "all", onClick: () => setStatusFilter("all") },
-                  { key: "active", label: uiT(lang, "common.active" as never, "Active"), dot: "bg-emerald-500", on: statusFilter === "active", onClick: () => setStatusFilter("active") },
-                  { key: "inactive", label: uiT(lang, "common.inactive" as never, "Inactive"), dot: "bg-slate-400", on: statusFilter === "inactive", onClick: () => setStatusFilter("inactive") },
-                ]}
-                search={searchQuery}
-                onSearch={setSearchQuery}
-                searchPlaceholder={uiT(lang, "wh.search_short" as never, "Search…")}
-              />
+            <DemoListPanel title={translateHeader(lang, "GOODS MASTER")} count={filteredGoods.length} countLabel={uiT(lang, "gm.records" as never, "records")} chips={[ { key: "all", label: uiT(lang, "wh.chip_all" as never, "All"), on: statusFilter === "all", onClick: () => setStatusFilter("all") }, { key: "active", label: uiT(lang, "common.active" as never, "Active"), dot: "bg-emerald-500", on: statusFilter === "active", onClick: () => setStatusFilter("active") }, { key: "inactive", label: uiT(lang, "common.inactive" as never, "Inactive"), dot: "bg-slate-400", on: statusFilter === "inactive", onClick: () => setStatusFilter("inactive") }, ]} search={searchQuery} onSearch={setSearchQuery} searchPlaceholder={uiT(lang, "wh.search_short" as never, "Search…")}>
               <table className="w-full text-sm border-collapse">
                 <thead>
                   <tr className="bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider">
@@ -1124,7 +1112,7 @@ export function GoodsMasterRegistry() {
                   )}
                 </tbody>
               </table>
-            </div>
+            </DemoListPanel>
           )}
         </CardContent>
       </Card>

@@ -1,6 +1,7 @@
 "use client";
 
-import { DEMO_CARD_COLORS, DemoBigFigure, DemoCard, DemoTopBar } from "@/components/design/demo-kit";
+import { DemoCard, DemoTopBar, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
+import { DemoCardsGrid, DemoStatCard } from "@/components/design/sl-demo-extras";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -465,27 +466,25 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
           )}
 
         <DemoTopBar
-          title={pageTitle}
           icon={<Receipt />}
+          title={pageTitle}
           chips={[roleLabel, scopeArea]}
-          below={<p className="m-0 max-w-3xl text-xs font-medium text-indigo-100">{pageSubtitle}</p>}
+          below={<span className="text-[11px] font-semibold text-indigo-100">{pageSubtitle}</span>}
         />
 
         {/* Summary cards */}
         {moduleTab === "general_expenses" ? (
-          <div className="grid grid-cols-2 gap-3 rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] md:grid-cols-3 lg:grid-cols-5 dark:border-slate-800 dark:bg-slate-900">
-            {generalSummaryCards.map((c, ci) => (
-              <DemoCard key={c.label} title={c.label} icon={<c.icon />} color={DEMO_CARD_COLORS[ci % DEMO_CARD_COLORS.length]}>
-                <DemoBigFigure value={c.value} />
-                {c.sub && <div className="-mt-1 text-[11px] text-slate-400">{c.sub}</div>}
-              </DemoCard>
+          <DemoCardsGrid cols={5}>
+            {generalSummaryCards.map((c, i) => (
+              <DemoStatCard key={c.label} index={i} icon={<c.icon />} label={c.label} sub={c.sub || undefined} value={c.value} />
             ))}
-          </div>
+          </DemoCardsGrid>
         ) : (
           /* Prototype analytic header (3 cards; + Branch & User details for Country/Branch roles) */
-          <div className={`grid grid-cols-1 gap-3 rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900 ${showBranchUserCard ? "md:grid-cols-2 xl:grid-cols-4" : "lg:grid-cols-3"}`}>
+          <DemoCardsGrid cols={showBranchUserCard ? 4 : 3}>
             {/* 1. Summary */}
-            <DemoCard title={<>{s.t("summary_title", "Summary")}</>} icon={<Receipt />} color={DEMO_CARD_COLORS[0]}>
+            <DemoCard color={DEMO_CARD_COLORS[0]} icon={<Receipt />} title={s.t("summary_title", "Summary")}>
+              <div>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
                   <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("summary_total_bills", "Total bills")}</span><span className="font-black text-slate-800 dark:text-white">{expAnalytics.totalBills}</span></div>
                   <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("summary_completed", "Completed")}</span><span className="font-black text-emerald-600 dark:text-emerald-400">{expAnalytics.completed}</span></div>
@@ -496,9 +495,11 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
                   <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("summary_original", "Original Total")}</span><span className="font-mono font-bold text-slate-700 dark:text-slate-200">{summary?.mixedCurrency || summary?.originalTotal === null ? formatCurrencyTotals(summary?.originalByCurrency) : `${summary?.currency ? summary.currency + " " : ""}${money(summary?.originalTotal)}`}</span></div>
                   <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("summary_expenses", "Expenses Total")}</span><span className="font-mono font-black text-rose-600 dark:text-rose-400">{summary?.mixedCurrency || summary?.expenseTotal === null ? formatCurrencyTotals(summary?.expenseByCurrency) : `${summary?.currency ? summary.currency + " " : ""}${money(summary?.expenseTotal)}`}</span></div>
                 </div>
-              </DemoCard>
+              </div>
+            </DemoCard>
             {/* 2. Country-wise bills */}
-            <DemoCard title={<>{s.t("country_wise_bills", "Country-wise bills")}</>} icon={<Building2 />} color={DEMO_CARD_COLORS[1]}>
+            <DemoCard color={DEMO_CARD_COLORS[1]} icon={<Building2 />} title={s.t("country_wise_bills", "Country-wise bills")}>
+              <div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-[11px]">
                     <thead><tr className="text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800">
@@ -521,9 +522,11 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
                     </tbody>
                   </table>
                 </div>
-              </DemoCard>
+              </div>
+            </DemoCard>
             {/* 3. Expense bills by type */}
-            <DemoCard title={<>{s.t("exp_bills_by_type", "Expense bills by type")}</>} icon={<Calculator />} color={DEMO_CARD_COLORS[2]}>
+            <DemoCard color={DEMO_CARD_COLORS[2]} icon={<Calculator />} title={s.t("exp_bills_by_type", "Expense bills by type")}>
+              <div>
                 {/* owner 23-Dec-2026: each bill with its expense bills 1 2 3 … and "n times"; bill no. and numbers are links */}
                 {txRows.length > 0 && (
                   <div className="border-b border-slate-100 px-3 pb-2 dark:border-slate-800" data-testid="card-tx-list">
@@ -565,10 +568,12 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
                     </tbody>
                   </table>
                 </div>
-              </DemoCard>
+              </div>
+            </DemoCard>
             {/* 4. Branch & User details (Country / Branch roles only — real session data, no sensitive fields) */}
             {showBranchUserCard && (
-              <DemoCard title={<>{s.t("branch_user_details", "Branch & user details")}</>} icon={<Building2 />} color={DEMO_CARD_COLORS[3]}>
+              <DemoCard color={DEMO_CARD_COLORS[3]} icon={<Building2 />} title={s.t("branch_user_details", "Branch & user details")}>
+                <div>
                   <div className="space-y-1.5 text-xs">
                     <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("detail_role", "Role")}</span><span className="font-bold text-slate-800 dark:text-slate-200">{roleLabel}</span></div>
                     {scope.countryName && <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("col_country", "Country")}</span><span className="font-bold text-slate-800 dark:text-slate-200">{scope.countryName}</span></div>}
@@ -576,9 +581,10 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
                     {scope.userName && <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("detail_user", "User")}</span><span className="font-bold text-slate-800 dark:text-slate-200">{scope.userName}</span></div>}
                   </div>
                   <p className="mt-2 border-t border-slate-100 pt-2 text-[10px] text-slate-400 dark:border-slate-800">{s.t("scope_note", "You see only your own country/branch bills. Amounts stay in each bill's own currency.")}</p>
-                </DemoCard>
+                </div>
+              </DemoCard>
             )}
-          </div>
+          </DemoCardsGrid>
         )}
 
         {/* Filter bar */}

@@ -1,5 +1,8 @@
 "use client";
 
+import { DemoListPanel } from "@/features/settings/components/demo-list-helpers";
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
+
 /**
  * Central Route & Location Master Management Console
  * 5-Tier Master Hierarchy:
@@ -18,7 +21,6 @@ import {
 } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { MasterDemoCards, countBy } from "@/components/ui/master-demo-cards";
-import { ListBar } from "@/components/ui/list-bar";
 import { Th } from "@/components/ui/translated-th";
 import { SearchSelect } from "@/components/ui/search-select";
 import { JournalPrintButton } from "@/components/reports/journal-print-button";
@@ -477,25 +479,12 @@ export function LocationMasterView({ lang: langProp, start }: { lang?: string; s
         />
 
         {/* Header Console */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-800">
-          <div>
-            <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-600 text-white shadow-xs">
-                <MapPin className="h-4 w-4" />
-              </div>
-              <h1 className="text-base font-black uppercase tracking-tight text-slate-900 dark:text-slate-100">
-                {s.t("title", "Central Location Master")}
-              </h1>
-              <span className="rounded-full bg-cyan-100 px-2 py-0.5 text-[11px] font-bold text-cyan-800 dark:bg-cyan-950/60 dark:text-cyan-300 whitespace-nowrap">
-                {s.t("tab_locations", "Location Master")}
-              </span>
-            </div>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {s.t("subtitle", "Seaports, Airports, Land Borders, Railway Terminals, Warehouses and Cross-Stuffing locations used across Shipping, Clearing and Route Management")}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
+        <DemoTopBar
+          icon={<MapPin />}
+          title={s.t("title", "Central Location Master")}
+          chips={[s.t("tab_locations", "Location Master")]}
+          below={<p className="m-0 text-xs font-medium text-indigo-100">{s.t("subtitle", "Seaports, Airports, Land Borders, Railway Terminals, Warehouses and Cross-Stuffing locations used across Shipping, Clearing and Route Management")}</p>}
+        >
             <JournalPrintButton
               title={s.t("title", "Central Location Master")}
               columns={[
@@ -518,12 +507,11 @@ export function LocationMasterView({ lang: langProp, start }: { lang?: string; s
                 else if (activeTab === "terminals") void loadTerminals();
                 else if (activeTab === "customs") void loadCustoms();
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+              className={demoGhostBtn}
             >
               <RefreshCcw className="h-3.5 w-3.5" /> {s.t("refresh", "Refresh")}
             </button>
-          </div>
-        </div>
+        </DemoTopBar>
 
         {/* 5-Tier Master Navigation Tabs */}
         <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100/70 p-1 dark:border-slate-800 dark:bg-slate-900/60">
@@ -664,18 +652,7 @@ export function LocationMasterView({ lang: langProp, start }: { lang?: string; s
               </button>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-              <ListBar
-                title={s.t("cards_title", "Central Location Master")}
-                count={locationRows.length}
-                countLabel={s.t("cards_records", "records")}
-                chips={[
-                  { key: "all", label: s.t("chip_all", "All"), on: statusFilter === "", onClick: () => setStatusFilter("") },
-                  { key: "active", label: s.t("status_active", "Active"), dot: "bg-emerald-500", on: statusFilter === "active", onClick: () => setStatusFilter("active") },
-                  { key: "inactive", label: s.t("status_inactive", "Inactive"), dot: "bg-slate-400", on: statusFilter === "inactive", onClick: () => setStatusFilter("inactive") },
-                  { key: "pending", label: s.t("status_pending_approval", "Pending"), dot: "bg-amber-500", on: statusFilter === "pending_approval", onClick: () => setStatusFilter("pending_approval") },
-                ]}
-              />
+            <DemoListPanel title={s.t("cards_title", "Central Location Master")} count={locationRows.length} countLabel={s.t("cards_records", "records")} chips={[ { key: "all", label: s.t("chip_all", "All"), on: statusFilter === "", onClick: () => setStatusFilter("") }, { key: "active", label: s.t("status_active", "Active"), dot: "bg-emerald-500", on: statusFilter === "active", onClick: () => setStatusFilter("active") }, { key: "inactive", label: s.t("status_inactive", "Inactive"), dot: "bg-slate-400", on: statusFilter === "inactive", onClick: () => setStatusFilter("inactive") }, { key: "pending", label: s.t("status_pending_approval", "Pending"), dot: "bg-amber-500", on: statusFilter === "pending_approval", onClick: () => setStatusFilter("pending_approval") }, ]}>
               <table className="w-full min-w-[640px] border-separate border-spacing-0 text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-900">
                   <tr>
@@ -742,7 +719,7 @@ export function LocationMasterView({ lang: langProp, start }: { lang?: string; s
                   )}
                 </tbody>
               </table>
-            </div>
+            </DemoListPanel>
 
             {/* Modal: New Location */}
             {creatingLoc && (

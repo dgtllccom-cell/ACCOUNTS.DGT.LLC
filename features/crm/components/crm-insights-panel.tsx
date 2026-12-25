@@ -8,6 +8,7 @@
  * recommendation computed from the row's own fields, never a fabricated AI claim.
  * A category with zero real matches shows an honest empty state.
  */
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -62,12 +63,11 @@ export function CrmInsightsPanel({ lang }: { lang?: string }) {
 
   return (
     <section dir={s.dir} className="space-y-3" data-testid="cinsights-panel">
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-black text-slate-900 dark:text-slate-100">{s.t("title", "CRM Insights")}</h2>
-        <button type="button" onClick={() => void load()} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold dark:border-slate-700">
+      <DemoTopBar title={s.t("title", "CRM Insights")}>
+        <button type="button" onClick={() => void load()} className={demoGhostBtn}>
           <RefreshCw className="h-3.5 w-3.5" />{s.tGlobal("common.refresh", "Refresh")}
         </button>
-      </div>
+      </DemoTopBar>
       {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p>}
       {groups === null ? (
         <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-slate-500" /></div>

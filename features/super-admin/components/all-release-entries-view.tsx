@@ -1,4 +1,7 @@
 "use client";
+import { DemoListBar, DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
+import { DemoKpiCards } from "@/features/settings/components/demo-list-helpers";
+import { Activity, ArrowDownUp, Globe2, Layers } from "lucide-react";
 
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -317,27 +320,22 @@ export function AllReleaseEntriesView({ lang: langProp = "en" }: { lang?: string
 
   return (
     <div className="space-y-4 text-slate-900 dark:text-slate-100" dir={isRtl ? "rtl" : "ltr"}>
-      {/* Hero */}
-      <div className="rounded-2xl bg-gradient-to-br from-slate-900 to-blue-900 p-5 text-white flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-black">{tt("sae.title", "Super Admin — All Release Entries")}</h1>
-          <p className="text-xs text-slate-300 mt-1 max-w-2xl">{tt("sae.subtitle", "One live control center for all ERP modules, all countries, all branches — latest activity, debit/credit movement and full entry drill-down.")}</p>
-        </div>
-        <button onClick={() => void load()} className="rounded-lg bg-white/15 px-3 py-2 text-xs font-bold hover:bg-white/25">↻ {tt("sae.refresh", "Refresh")}</button>
-      </div>
+      {/* Thin demo top bar (owner-approved design) */}
+      <DemoTopBar
+        testId="sae-top"
+        icon={<Layers />}
+        title={tt("sae.title", "Super Admin — All Release Entries")}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{tt("sae.subtitle", "One live control center for all ERP modules, all countries, all branches — latest activity, debit/credit movement and full entry drill-down.")}</p>}
+      >
+        <button type="button" onClick={() => void load()} className={demoGhostBtn}>↻ {tt("sae.refresh", "Refresh")}</button>
+      </DemoTopBar>
 
       {/* Summary cards (real data) */}
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6">
-        {loading && !summary ? (
-          Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-20 rounded-xl border border-slate-200 bg-slate-50 animate-pulse dark:border-slate-800 dark:bg-slate-900" />)
-        ) : cards.map((c, i) => (
-          <div key={i} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="text-[11px] font-bold uppercase text-slate-500">{c.k}</div>
-            <div className="mt-1 text-xl font-black">{c.v}</div>
-            <div className="text-[11px] text-slate-400">{c.s}</div>
-          </div>
-        ))}
-      </div>
+      {loading && !summary ? (
+        <div className="h-28 rounded-[18px] border border-slate-200 bg-slate-50 animate-pulse dark:border-slate-800 dark:bg-slate-900" />
+      ) : (
+        <DemoKpiCards items={cards.map((c, i) => ({ label: c.k, value: c.v, sub: c.s, icon: [<Globe2 key="a" />, null, <Activity key="c" />, null, <ArrowDownUp key="e" />, null][i] ?? undefined }))} />
+      )}
 
       {/* Filters */}
       <div className="flex flex-wrap items-end gap-2.5 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -389,11 +387,10 @@ export function AllReleaseEntriesView({ lang: langProp = "en" }: { lang?: string
       {error && <div className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/30 dark:text-rose-300">{error}</div>}
 
       {/* Feed table (real data) */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-          <h2 className="text-sm font-black">{tt("sae.latest_entries", "Latest ERP Entries — All Countries & Branches")}</h2>
-          <span className="text-[11px] text-slate-500">{tt("sae.click_row", "Click any row to open full detail")} · {tt("sae.total_records", "Total")}: {total.toLocaleString()}</span>
-        </div>
+      <div className="overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
+        <DemoListBar title={tt("sae.latest_entries", "Latest ERP Entries — All Countries & Branches")} count={total.toLocaleString()}>
+          <span className="text-[11px] font-semibold text-indigo-100">{tt("sae.click_row", "Click any row to open full detail")} · {tt("sae.total_records", "Total")}: {total.toLocaleString()}</span>
+        </DemoListBar>
         <div className="w-full overflow-x-auto">
           <table className="w-full min-w-[1280px] text-xs">
             <thead className="bg-slate-50 dark:bg-slate-950/50">

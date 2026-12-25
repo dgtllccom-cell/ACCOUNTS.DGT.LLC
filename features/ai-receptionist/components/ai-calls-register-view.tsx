@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 import { useCallback, useEffect, useState } from "react";
 import { Phone, PhoneIncoming, PhoneOutgoing, RefreshCw, ExternalLink, AlertTriangle, ShieldAlert, ShieldCheck, ShieldQuestion, Sparkles } from "lucide-react";
 import Link from "next/link";
@@ -78,29 +79,28 @@ export function AiCallsRegisterView({ lang }: { lang?: string }) {
   const shownRows = (data?.rows ?? []).filter((r) => (!dirFilter || r.direction === dirFilter) && (!stFilter || r.status === stFilter) && (!q.trim() || `${r.from_e164 ?? ""} ${r.to_e164 ?? ""} ${r.intent ?? ""} ${r.status}`.toLowerCase().includes(q.trim().toLowerCase())));
   return (
     <section dir={s.dir} className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
-            <Phone className="h-5 w-5 text-primary" />
-            {s.t("title", "AI Receptionist Calls")}
-          </h1>
-          <p className="text-sm text-muted-foreground">
+      <DemoTopBar
+        icon={<Phone />}
+        title={s.t("title", "AI Receptionist Calls")}
+        below={
+          <span className="text-[11px] font-semibold text-indigo-100">
             {s.t(
               "subtitle",
               "Inbound and outbound AI calls. Every call that leaves a message or requirement is filed into the Customer Inquiry Register.",
             )}
-          </p>
-        </div>
+          </span>
+        }
+      >
         <button
           type="button"
           onClick={() => void load()}
           disabled={loading}
-          className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm"
+          className={demoGhostBtn}
         >
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           {s.t("refresh", "Refresh")}
         </button>
-      </div>
+      </DemoTopBar>
 
       {data && !data.telephony.configured ? (
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">

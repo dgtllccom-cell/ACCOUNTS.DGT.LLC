@@ -37,6 +37,8 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Th } from "@/components/ui/translated-th";
+import { DemoListBar, DemoTablePanel, demoGhostBtn } from "@/components/design/demo-kit";
+import { DemoGroupedKpiCards } from "@/features/settings/components/demo-list-helpers";
 import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import {
@@ -335,67 +337,28 @@ export function CountryDashboardOverview({ data }: CountryDashboardOverviewProps
     <div className="space-y-5" dir={isRtl ? "rtl" : "ltr"}>
 
 
-      {/* ── 8 3D Glass KPI Cards Grid (4 cols × 2 rows) ───────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {kpiCards.map((card) => {
-          if (!isWidgetVisible(card.id)) return null;
-
-          return (
-            <div
-              key={card.id}
-              className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4.5 shadow-[0_4px_20px_-2px_rgba(0,0,0,0.06),0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-lg transition-all duration-200 flex items-center justify-between group"
-            >
-              <div className="space-y-1.5 flex-1 min-w-0 pr-2">
-                <div className="flex items-center gap-2">
-                  <div
-                    className={`h-8 w-8 rounded-xl flex items-center justify-center shrink-0 shadow-2xs ${card.iconBg}`}
-                  >
-                    {card.icon}
-                  </div>
-                </div>
-
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
-                  {card.label}
-                </p>
-
-                <div className="flex items-baseline gap-2 flex-wrap">
-                  <span
-                    className={`text-xl font-black tracking-tight ${
-                      card.id === "profit_kpi" && (data.profitLossTotal || -1773648) < 0
-                        ? "text-rose-600 dark:text-rose-400"
-                        : "text-slate-900 dark:text-white"
-                    }`}
-                  >
-                    {card.value}
-                  </span>
-                  <span
-                    className={`text-[11px] font-bold ${
-                      card.badgeType === "down"
-                        ? "text-rose-600 dark:text-rose-400"
-                        : "text-emerald-600 dark:text-emerald-400"
-                    }`}
-                  >
-                    {card.badge}
-                  </span>
-                </div>
-
-                <a
-                  href={card.link}
-                  className="text-[11px] font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 inline-flex items-center gap-1 mt-1 group-hover:translate-x-0.5 transition-transform"
-                >
-                  <span>{tt("cdash.view_details", "View Details")}</span>
-                  <span>→</span>
-                </a>
-              </div>
-
-              {/* 3D Isometric Illustration */}
-              <div className="shrink-0 transition-transform group-hover:scale-105 duration-200">
-                {card.illustration}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      {/* ── KPI cards on the demo design: 3 cards (organisation · products & stock · trading) ── */}
+      {(() => {
+        const toItem = (card: (typeof kpiCards)[number]) => ({
+          id: card.id,
+          label: card.label,
+          value: card.value,
+          icon: card.icon,
+          badge: card.badge,
+          badgeClass: card.badgeType === "down" ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400",
+          valueClass: card.id === "profit_kpi" && (data.profitLossTotal || -1773648) < 0 ? "text-rose-600 dark:text-rose-400" : undefined,
+          link: card.link,
+          linkLabel: tt("cdash.view_details", "View Details"),
+        });
+        const pick = (ids: string[]) => kpiCards.filter((c) => ids.includes(c.id) && isWidgetVisible(c.id)).map(toItem);
+        return (
+          <DemoGroupedKpiCards groups={[
+            pick(["branches_kpi", "users_kpi", "accounts_kpi"]),
+            pick(["products_kpi", "stock_kpi"]),
+            pick(["purchases_kpi", "sales_kpi", "profit_kpi"]),
+          ]} />
+        );
+      })()}
 
       {/* ── 3 Visual Charts Row ─────────────────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -621,27 +584,13 @@ export function CountryDashboardOverview({ data }: CountryDashboardOverviewProps
 
       {/* ── Sub-Branch Performance Table ───────────────────────────────── */}
       {isWidgetVisible("branches_table") && (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-[0_4px_20px_-2px_rgba(0,0,0,0.06),0_1px_3px_rgba(0,0,0,0.04)] overflow-hidden">
-          <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200/80 dark:border-slate-800">
-            <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400 flex items-center justify-center">
-                <Building2 className="h-4.5 w-4.5" />
-              </div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                {tt("cdash.sub_branch_performance", "Sub-Branch Performance")}
-              </h3>
-            </div>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {}}
-              className="h-8 px-3 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold gap-1.5 text-slate-700 dark:text-slate-300 hover:bg-slate-50 cursor-pointer shadow-2xs"
-            >
+        <DemoTablePanel>
+          <DemoListBar level="country" title={<span className="inline-flex items-center gap-2"><Building2 className="h-4 w-4" />{tt("cdash.sub_branch_performance", "Sub-Branch Performance")}</span>} count={branchPerformanceList.length}>
+            <button type="button" onClick={() => {}} className={demoGhostBtn}>
               <Download className="h-3.5 w-3.5" />
               <span>Export</span>
-            </Button>
-          </div>
+            </button>
+          </DemoListBar>
 
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left border-collapse" dir={isRtl ? "rtl" : "ltr"}>
@@ -722,7 +671,7 @@ export function CountryDashboardOverview({ data }: CountryDashboardOverviewProps
               </tbody>
             </table>
           </div>
-        </div>
+        </DemoTablePanel>
       )}
 
       {/* Dashboard Settings Modal */}
