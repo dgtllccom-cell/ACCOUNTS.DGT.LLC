@@ -351,7 +351,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
       {/* WhatsApp Business API Live Channel Action Banner */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-[#071d18] to-slate-950 p-5 text-white shadow-xl border border-emerald-500/20">
         {/* Glow backdrop effect */}
-        <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-emerald-500/10 blur-2xl"></div>
+        <div className="pointer-events-none absolute -end-10 -top-10 h-40 w-40 rounded-full bg-emerald-500/10 blur-2xl"></div>
 
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
@@ -439,10 +439,10 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
       </div>
 
       {/* Main Split View: Left List + Right Chat */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 h-[calc(100vh-220px)] min-h-[550px]">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:h-[calc(100vh-220px)] lg:min-h-[550px]">
         
         {/* Left Column: Conversation List */}
-        <div className="lg:col-span-4 rounded-3xl border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-800 flex flex-col overflow-hidden shadow-sm">
+        <div className="lg:col-span-4 rounded-3xl max-lg:h-[70vh] max-lg:min-h-[420px] border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-800 flex flex-col overflow-hidden shadow-sm">
           
           {/* Search bar */}
           <div className="p-3 border-b dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50">
@@ -532,7 +532,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
         </div>
 
         {/* Right Column: Chat Window & AI Assistant */}
-        <div className="lg:col-span-8 rounded-3xl border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-800 flex flex-col overflow-hidden shadow-sm">
+        <div className="lg:col-span-8 rounded-3xl max-lg:h-[70vh] max-lg:min-h-[420px] border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-800 flex flex-col overflow-hidden shadow-sm">
           {!selectedConv ? (
             <div className="flex flex-col items-center justify-center flex-1 p-8 text-center text-slate-400">
               <Bot className="h-12 w-12 text-slate-300 dark:text-slate-700 mb-3" />

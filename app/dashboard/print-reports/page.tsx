@@ -1089,7 +1089,7 @@ export default function PrintReportsHubPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-center gap-2.5 flex-1">
           <div className="relative min-w-[240px] flex-1 max-w-md">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder={tp("prep.search_ph", "Search report name, category, or description...")} className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 ps-9 pe-3 text-xs font-medium text-slate-900 outline-none focus:border-blue-500 focus:bg-white dark:border-slate-800 dark:bg-slate-950 dark:text-white transition" />
           </div>
 
@@ -1210,7 +1210,7 @@ export default function PrintReportsHubPage() {
                             <MoreVertical className="h-4 w-4" />
                           </Button>
                           {isMenuOpen && (
-                            <div className="absolute right-4 top-12 z-[120] w-56 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-1.5 text-start animate-in fade-in zoom-in-95 duration-100">
+                            <div className="absolute end-4 top-12 z-[120] w-56 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-1.5 text-start animate-in fade-in zoom-in-95 duration-100">
                               <div className="px-2.5 py-1 text-[11px] font-black uppercase text-slate-400 border-b border-slate-100 dark:border-slate-800 mb-1">{tp("prep.report_actions", "Report Actions")}</div>
                               <button
                                 type="button"

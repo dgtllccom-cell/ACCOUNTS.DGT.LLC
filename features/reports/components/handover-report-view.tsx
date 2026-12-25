@@ -278,7 +278,7 @@ export function HandoverReportView({ privileged = false }: { privileged?: boolea
           {/* Search & Filters */}
           <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row gap-3 items-center justify-between">
             <div className="relative w-full sm:w-80">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <Search className="absolute start-3 top-2.5 h-4 w-4 text-slate-400" />
               <input
                 type="text"
                 placeholder={th("Search Country, Branch, Person, Vault ID...")}

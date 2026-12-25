@@ -684,7 +684,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                 <div className="space-y-1">
                   <Label className="text-[11px] text-muted-foreground">{tt("common.search", "Search")}</Label>
                   <div className="relative">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                    <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
                     <Input className="h-9 ps-9 text-xs" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tt("email_mgmt.search_ph", "Search subject, sender, branch, label...")} />
                   </div>
                 </div>
@@ -996,7 +996,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                 <div className="border-b px-4 py-3">
                   <div className="flex items-center gap-3">
                     <div className="relative flex-1">
-                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                      <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                       <Input
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
@@ -1658,7 +1658,7 @@ function EmailActionsMenu({
         <MoreVertical className="h-4 w-4" aria-hidden />
       </Button>
       {open ? (
-        <div className="absolute right-0 top-full z-30 mt-2 w-64 overflow-hidden rounded-lg border bg-background shadow-lg">
+        <div className="absolute end-0 top-full z-30 mt-2 w-64 overflow-hidden rounded-lg border bg-background shadow-lg">
           <ActionRow icon={Reply} label={tt("email_mgmt.reply", "Reply")} onClick={() => action(onReply)} />
           <ActionRow icon={ReplyAll} label={tt("email_mgmt.reply_all", "Reply All")} onClick={() => action(onReplyAll)} />
           <ActionRow icon={ArrowLeftRight} label={tt("email_mgmt.forward", "Forward")} onClick={() => action(onForward)} />

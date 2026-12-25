@@ -406,7 +406,7 @@ export function VoiceTextEntryView({ lang: langProp }: { lang?: SupportedLanguag
         </div>
       )}
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Button onClick={handleSubmit} disabled={!canSubmit} className="gap-2">
           {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           {submitting ? s.t("processing", "Submitting…") : s.t("submit", "Submit for AI review")}
@@ -438,10 +438,10 @@ export function VoiceTextEntryView({ lang: langProp }: { lang?: SupportedLanguag
                 <span className="text-[11px] rounded px-1.5 py-0.5 bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 font-semibold whitespace-nowrap">{h.status}</span>
                 <span className="text-[11px] text-slate-400">{new Date(h.created_at).toLocaleString(s.lang)}</span>
               </div>
-              <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 line-clamp-2" dir={isRtlLang(h.original_language) ? "rtl" : "ltr"}>
+              <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 break-words" dir={isRtlLang(h.original_language) ? "rtl" : "ltr"}>
                 {h.transcript}
               </p>
-              <div className="mt-1 flex items-center gap-3">
+              <div className="mt-1 flex flex-wrap items-center gap-3">
                 {h.has_audio && (
                   <audio controls src={`/api/erp/voice-messages/${h.id}/audio`} className="h-7 max-w-[220px]" preload="none" />
                 )}

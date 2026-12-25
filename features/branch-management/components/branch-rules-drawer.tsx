@@ -375,7 +375,7 @@ export function BranchRulesDrawer({
 
                 <div className="flex items-center gap-2">
                   <div className="relative w-48">
-                    <Search className="h-3.5 w-3.5 absolute left-2.5 top-2.5 text-slate-400" />
+                    <Search className="h-3.5 w-3.5 absolute start-2.5 top-2.5 text-slate-400" />
                     <Input
                       type="text"
                       placeholder="Search modules..."

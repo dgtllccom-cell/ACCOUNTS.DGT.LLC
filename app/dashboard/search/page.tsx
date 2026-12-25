@@ -271,7 +271,7 @@ export default function SearchPage() {
       <div className="grid gap-6 md:grid-cols-3">
         <div className="md:col-span-2 space-y-3">
           <div className="relative">
-            <Search className="absolute left-3.5 top-3.5 h-5 w-5 text-slate-400" />
+            <Search className="absolute start-3.5 top-3.5 h-5 w-5 text-slate-400" />
             <Input
               type="text"
               placeholder={th("Search by name, serial no., voucher no., NTN, reference, mobile") + "..."}
@@ -281,7 +281,7 @@ export default function SearchPage() {
               className="ps-11 pe-24 h-12 bg-white text-slate-900 border-slate-200 text-sm rounded-xl shadow-sm focus-visible:ring-teal-505"
             />
             <Button
-              className="absolute right-1.5 top-1.5 h-9 bg-teal-600 hover:bg-teal-700 text-xs font-bold px-4 rounded-lg"
+              className="absolute end-1.5 top-1.5 h-9 bg-teal-600 hover:bg-teal-700 text-xs font-bold px-4 rounded-lg"
               onClick={handleSearch}
               disabled={loading}
             >

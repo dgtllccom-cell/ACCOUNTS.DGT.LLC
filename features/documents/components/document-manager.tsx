@@ -1107,7 +1107,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
         <div className="flex flex-1 flex-wrap items-center gap-2 max-w-2xl">
           {/* 1. Spacious Search Input */}
           <div className="relative flex-1 min-w-[200px]">
-            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               type="text"
               value={searchQuery}
@@ -1153,7 +1153,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
             </button>
 
             {isDateMenuOpen && (
-              <div className="absolute left-0 mt-1.5 w-72 rounded-2xl bg-white text-slate-800 dark:text-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-2xl p-3 z-50 text-xs space-y-3 font-sans">
+              <div className="absolute start-0 mt-1.5 w-72 rounded-2xl bg-white text-slate-800 dark:text-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-2xl p-3 z-50 text-xs space-y-3 font-sans">
                 <div>
                   <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">{th("Quick Presets")}</span>
                   <div className="grid grid-cols-2 gap-1 mt-1.5">
@@ -1272,7 +1272,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
             </Button>
 
             {isActionsMenuOpen && (
-              <div className="absolute right-0 mt-1.5 w-56 rounded-2xl bg-white text-slate-800 dark:text-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-2xl p-1.5 z-50 text-xs font-semibold space-y-1">
+              <div className="absolute end-0 mt-1.5 w-56 rounded-2xl bg-white text-slate-800 dark:text-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-2xl p-1.5 z-50 text-xs font-semibold space-y-1">
                 {/* 1. Camera Capture */}
                 <button
                   type="button"
@@ -1350,7 +1350,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
             </button>
 
             {isScopeMenuOpen && (
-              <div className="absolute right-0 mt-1.5 w-48 rounded-xl bg-white text-slate-800 dark:text-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-xl p-1 z-50 text-xs font-semibold space-y-0.5">
+              <div className="absolute end-0 mt-1.5 w-48 rounded-xl bg-white text-slate-800 dark:text-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-xl p-1 z-50 text-xs font-semibold space-y-0.5">
                 {allowedScopes.includes("super_admin") && (
                 <button
                   type="button"
@@ -2573,7 +2573,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                       <button
                         type="button"
                         onClick={() => setCapturedShots((p) => p.filter((_, idx) => idx !== i))}
-                        className="absolute top-0 right-0 bg-red-600 text-white h-4 w-4 flex items-center justify-center text-[11px] leading-none"
+                        className="absolute top-0 end-0 bg-red-600 text-white h-4 w-4 flex items-center justify-center text-[11px] leading-none"
                         aria-label={t("remove", "Remove")}
                       >
                         ×

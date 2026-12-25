@@ -826,7 +826,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
             </button>
             {actionsMenuOpen && (
               <div
-                className="absolute left-0 top-full mt-1.5 z-30 w-48 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl py-1 text-xs"
+                className="absolute start-0 top-full mt-1.5 z-30 w-48 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl py-1 text-xs"
                 onClick={() => setActionsMenuOpen(false)}
               >
                 <button

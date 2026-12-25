@@ -289,7 +289,7 @@ export function AllReportsView() {
 
           {/* Search Box */}
           <div className="relative min-w-[220px]">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <Search className="absolute start-3 top-2.5 h-4 w-4 text-slate-400" />
             <input
               type="text"
               placeholder={t(lang, "arv.arv_search_reports_ph", "Search reports by title...")}

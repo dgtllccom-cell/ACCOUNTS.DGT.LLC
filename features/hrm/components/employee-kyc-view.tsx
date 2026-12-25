@@ -284,7 +284,7 @@ export function EmployeeKycView({ lang }: { lang?: string }) {
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Search Input */}
             <div className="relative min-w-[240px] flex-1">
-              <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Search className="absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 placeholder={s.t("kyc_search_placeholder", "Search by employee name, ID or country...")}

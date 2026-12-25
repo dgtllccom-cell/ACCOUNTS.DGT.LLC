@@ -380,7 +380,7 @@ export function VipRegisterEmployeeView() {
       <div className="flex flex-wrap items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-2.5 rounded-2xl shadow-xs">
         {/* Search Employee Input */}
         <div className="relative flex-1 min-w-[240px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
           <input
             type="text"
             value={searchQuery}
@@ -408,8 +408,8 @@ export function VipRegisterEmployeeView() {
               <option key={c} value={c}>{c}</option>
             ))}
           </select>
-          <Globe className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
-          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 pointer-events-none">▼</span>
+          <Globe className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+          <span className="absolute end-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 pointer-events-none">▼</span>
         </div>
 
         {/* All Branches Select */}
@@ -427,8 +427,8 @@ export function VipRegisterEmployeeView() {
               <option key={b} value={b}>{b}</option>
             ))}
           </select>
-          <Building2 className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
-          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 pointer-events-none">▼</span>
+          <Building2 className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+          <span className="absolute end-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 pointer-events-none">▼</span>
         </div>
 
         {/* All Departments Select */}
@@ -446,8 +446,8 @@ export function VipRegisterEmployeeView() {
               <option key={d} value={d}>{d}</option>
             ))}
           </select>
-          <Layers className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
-          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 pointer-events-none">▼</span>
+          <Layers className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+          <span className="absolute end-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 pointer-events-none">▼</span>
         </div>
 
         {/* All Statuses Select */}
@@ -465,8 +465,8 @@ export function VipRegisterEmployeeView() {
             <option value="On Leave">{T("common.on_leave", "On Leave")}</option>
             <option value="Inactive">{T("common.inactive", "Inactive")}</option>
           </select>
-          <Users className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
-          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 pointer-events-none">▼</span>
+          <Users className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+          <span className="absolute end-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 pointer-events-none">▼</span>
         </div>
 
         {/* Date Range Box */}
@@ -701,7 +701,7 @@ export function VipRegisterEmployeeView() {
                         {isMobileOpen && (
                           <div
                             onClick={e => e.stopPropagation()}
-                            className="absolute z-40 left-4 top-10 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-1.5 space-y-0.5 text-xs animate-in zoom-in-95 duration-150"
+                            className="absolute z-40 start-4 top-10 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-1.5 space-y-0.5 text-xs animate-in zoom-in-95 duration-150"
                           >
                             <a
                               href={`https://wa.me/${emp.whatsapp.replace(/\D/g, "")}`}
@@ -776,7 +776,7 @@ export function VipRegisterEmployeeView() {
                         {isActionOpen && (
                           <div
                             onClick={e => e.stopPropagation()}
-                            className="absolute z-40 right-4 top-10 w-32 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-1.5 space-y-0.5 text-xs text-start animate-in zoom-in-95 duration-150"
+                            className="absolute z-40 end-4 top-10 w-32 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-1.5 space-y-0.5 text-xs text-start animate-in zoom-in-95 duration-150"
                           >
                             <button
                               type="button"

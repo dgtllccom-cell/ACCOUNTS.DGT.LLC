@@ -594,7 +594,7 @@ export default function AiAssistantPage() {
                   className="w-full bg-slate-900 border border-slate-800 rounded-xl p-3 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-cyan-500 transition"
                   placeholder="Notes, Narration, Description, or Handover instructions..."
                 />
-                <div className="absolute bottom-3 right-3">
+                <div className="absolute bottom-3 end-3">
                   <VoiceRemarksMic
                     onTranscribed={(transcript, mode) => {
                       if (mode === "replace") {
