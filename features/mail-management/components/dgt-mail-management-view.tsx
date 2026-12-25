@@ -678,7 +678,7 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search mailboxes by email or display name..."
+              placeholder={s.t('search_mailboxes', 'Search mailboxes by email or display name...')}
               className={`${demoInput} w-full ps-8`}
             />
           </label>
