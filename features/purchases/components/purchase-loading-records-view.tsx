@@ -13,7 +13,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { PapFilters, PapMenu, PapRefresh, PapSearch } from "@/components/purchase-ui/purchase-approved-header";
 import "@/components/purchase-ui/purchase-table-skin.css";
-import { LoadingApprovedHeader } from "./purchase-loading-approved-header";
+import { useErpPageNav } from "@/components/layout/erp-page-actions";
 import { DEMO_CARD_COLORS, DemoCard, DemoRows } from "@/components/design/demo-kit";
 import { ScopeFilter, useScopeFilter } from "@/components/layout/top-bar-tools";
 import { PurchaseLoadingPaymentStatement } from "./purchase-loading-payment-statement";
@@ -2801,6 +2801,7 @@ export function PurchaseLoadingRecordsView({ openRecordId }: { openRecordId?: st
   const tt = buildTt(activeLang);
   const th = (key: string) => translateHeader(activeLang, key);
   const searchParams = useSearchParams();
+  const pageNav = useErpPageNav();
   // Country Receiving nav entry links here with ?focus=receiving — same page, same data,
   // just pre-filtered to the records that still have something left to receive, instead of
   // building a second, parallel "receiving" system.
@@ -3325,28 +3326,31 @@ export function PurchaseLoadingRecordsView({ openRecordId }: { openRecordId?: st
   };
 
   return (
-    <div className="w-full max-w-none space-y-4 px-2 py-3 text-slate-900 dark:text-slate-100 sm:px-4">
+    <div className="w-full max-w-none space-y-3 px-2 py-3 text-slate-900 dark:text-slate-100 sm:px-4">
       {selectedLoadDetailsRecord && (
         <LoadDetailsModal record={selectedLoadDetailsRecord} onClose={() => setSelectedLoadDetailsRecord(null)} onSaved={() => void loadRecords()} />
       )}
       {receivingRecord && (
         <ReceivingModal record={receivingRecord} onClose={() => setReceivingRecord(null)} onReceived={() => void loadRecords()} />
       )}
-      {/* Approved Purchase header (title, page toolbar, yellow / blue / green cards). The toolbar wraps this page's EXISTING invoice select,
-          search, status filter, refresh and print handlers; the loading-records table below keeps every column, row and action (CSS skin only). */}
-      <LoadingApprovedHeader
-        summaryRows={loadingSummaryRows}
+      <PurchaseLoadingPaymentStatement
         records={records}
-        unitLabel={tt("uom.bags", "Bags")}
-        toolbar={
-          <>
-            {/* Owner-approved demo: the statement's search / filters / refresh / print are the page's ONE toolbar (in the top bar);
-                the older container search + invoice/status filter strip is no longer shown twice. */}
-            <ScopeFilter scope={plbScope.scope} choices={plbScope.choices} value={plbScope.value} onChange={plbScope.setValue} />
-          </>
-        }
-      />
-
+        poGroups={poGroups}
+        loadingSummaryRows={loadingSummaryRows}
+        isSuperAdmin={isSuperAdmin}
+        isCountryAdmin={isCountryAdmin}
+        isBranchUser={isBranchUser}
+        apiSession={apiSession}
+        apiScope={apiScope}
+        activeLang={activeLang}
+        loading={loading}
+        onEditRecord={(rec) => setSelectedLoadDetailsRecord(rec)}
+        onReceiveRecord={(rec) => setReceivingRecord(rec)}
+        onRefresh={() => void loadRecords()}
+        onBack={pageNav.back}
+        onClose={pageNav.close}
+        scopeSlot={<ScopeFilter scope={plbScope.scope} choices={plbScope.choices} value={plbScope.value} onChange={plbScope.setValue} />}
+        notices={<>
       {/* Selected Purchase Invoice / Approved Contract Summary Card (Requirement 2) */}
       {activeInvoiceRecord && (() => {
         const poRow = (Array.isArray(activeInvoiceRecord.purchase_orders) ? activeInvoiceRecord.purchase_orders[0] : activeInvoiceRecord.purchase_orders) || {};
@@ -3409,21 +3413,7 @@ export function PurchaseLoadingRecordsView({ openRecordId }: { openRecordId?: st
           {message}
         </div>
       ) : null}
-
-      <PurchaseLoadingPaymentStatement
-        records={records}
-        poGroups={poGroups}
-        loadingSummaryRows={loadingSummaryRows}
-        isSuperAdmin={isSuperAdmin}
-        isCountryAdmin={isCountryAdmin}
-        isBranchUser={isBranchUser}
-        apiSession={apiSession}
-        apiScope={apiScope}
-        activeLang={activeLang}
-        loading={loading}
-        onEditRecord={(rec) => setSelectedLoadDetailsRecord(rec)}
-        onReceiveRecord={(rec) => setReceivingRecord(rec)}
-        onRefresh={() => void loadRecords()}
+        </>}
       />
 
     </div>

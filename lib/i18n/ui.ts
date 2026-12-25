@@ -17996,6 +17996,62 @@ export type UiKey =
   | "pcc.users_rules"
   | "pcc.users_rules_note"
   | "rozrep.in_this_list"
+  | "lsx.advance"
+  | "lsx.bills"
+  | "lsx.bills_cap"
+  | "lsx.booked"
+  | "lsx.bookings"
+  | "lsx.bookings_cap"
+  | "lsx.branches"
+  | "lsx.col_accounts"
+  | "lsx.col_accounts_sub"
+  | "lsx.col_bl_no"
+  | "lsx.col_booking_no"
+  | "lsx.col_branch"
+  | "lsx.col_date"
+  | "lsx.col_final"
+  | "lsx.col_goods"
+  | "lsx.col_goods_sub"
+  | "lsx.col_gross"
+  | "lsx.col_loading_country"
+  | "lsx.col_loading_date"
+  | "lsx.col_loading_no"
+  | "lsx.col_loading_port_date"
+  | "lsx.col_net_kg"
+  | "lsx.col_packing"
+  | "lsx.col_packing_loaded"
+  | "lsx.col_purchase"
+  | "lsx.col_quantity"
+  | "lsx.col_received_country"
+  | "lsx.col_received_port_date"
+  | "lsx.col_remaining"
+  | "lsx.col_shipping_line"
+  | "lsx.col_sr"
+  | "lsx.col_status_containers"
+  | "lsx.col_status_sub"
+  | "lsx.col_vessel"
+  | "lsx.containers"
+  | "lsx.containers_cap"
+  | "lsx.final_currency"
+  | "lsx.g_amount"
+  | "lsx.g_balance"
+  | "lsx.g_loaded"
+  | "lsx.g_route"
+  | "lsx.g_shipping"
+  | "lsx.g_total"
+  | "lsx.last"
+  | "lsx.ld_title"
+  | "lsx.loadings"
+  | "lsx.loadings_month"
+  | "lsx.pct_loaded"
+  | "lsx.pct_pending"
+  | "lsx.press_plus"
+  | "lsx.purchase_currency"
+  | "lsx.st_full"
+  | "lsx.st_not"
+  | "lsx.st_part"
+  | "lsx.your_branch"
+  | "lsx.st_pending_loading"
   | (string & {});
 
 type Dict = Record<string, string>;
@@ -50400,6 +50456,62 @@ const en: Dict = {
   "pcc.users_rules": "Users & their rules",
   "pcc.users_rules_note": "This page sets what each user is allowed to do. The order is Super Admin → Country → Main Branch → City Branch → User. Click Rules on a user to see or change the forms and actions they can use.",
   "rozrep.in_this_list": "Entries in this list",
+  "lsx.advance": "Advance",
+  "lsx.bills": "bills",
+  "lsx.bills_cap": "Bills",
+  "lsx.booked": "Booked",
+  "lsx.bookings": "bookings",
+  "lsx.bookings_cap": "Bookings",
+  "lsx.branches": "Branches",
+  "lsx.col_accounts": "Accounts",
+  "lsx.col_accounts_sub": "P: Purchase · S: Sales",
+  "lsx.col_bl_no": "B/L no.",
+  "lsx.col_booking_no": "Booking no.",
+  "lsx.col_branch": "Branch",
+  "lsx.col_date": "Date",
+  "lsx.col_final": "Final",
+  "lsx.col_goods": "Goods",
+  "lsx.col_goods_sub": "Brand · Size",
+  "lsx.col_gross": "Gross weight",
+  "lsx.col_loading_country": "Loading country",
+  "lsx.col_loading_date": "Loading date",
+  "lsx.col_loading_no": "Loading no.",
+  "lsx.col_loading_port_date": "Loading port · Loading date",
+  "lsx.col_net_kg": "Net weight (kg)",
+  "lsx.col_packing": "Packing",
+  "lsx.col_packing_loaded": "Packing · Loaded",
+  "lsx.col_purchase": "Purchase",
+  "lsx.col_quantity": "Quantity",
+  "lsx.col_received_country": "Received country",
+  "lsx.col_received_port_date": "Received port · Received date",
+  "lsx.col_remaining": "Remaining",
+  "lsx.col_shipping_line": "Shipping line",
+  "lsx.col_sr": "SR#",
+  "lsx.col_status_containers": "Progress · containers",
+  "lsx.col_status_sub": "Progress · loadings",
+  "lsx.col_vessel": "Vessel",
+  "lsx.containers": "containers",
+  "lsx.containers_cap": "Containers",
+  "lsx.final_currency": "Final currency",
+  "lsx.g_amount": "Amount",
+  "lsx.g_balance": "Balance",
+  "lsx.g_loaded": "Loaded",
+  "lsx.g_route": "Route",
+  "lsx.g_shipping": "Shipping",
+  "lsx.g_total": "Total",
+  "lsx.last": "Last",
+  "lsx.ld_title": "Loading & Dispatch",
+  "lsx.loadings": "loadings",
+  "lsx.loadings_month": "Loadings this month",
+  "lsx.pct_loaded": "loaded",
+  "lsx.pct_pending": "pending",
+  "lsx.press_plus": "Press + to see containers",
+  "lsx.purchase_currency": "Purchase currency",
+  "lsx.st_full": "full",
+  "lsx.st_not": "not",
+  "lsx.st_part": "part",
+  "lsx.your_branch": "Your branch",
+  "lsx.st_pending_loading": "Pending loading",
 };
 
 const ur: Dict = {
@@ -82770,6 +82882,62 @@ const ur: Dict = {
   "pcc.users_rules": "صارفین اور ان کے اصول",
   "pcc.users_rules_note": "یہ صفحہ طے کرتا ہے کہ ہر صارف کیا کر سکتا ہے۔ ترتیب یہ ہے: سپر ایڈمن ← ملک ← مین برانچ ← سٹی برانچ ← صارف۔ کسی صارف کے فارم اور کام دیکھنے یا بدلنے کے لیے Rules پر کلک کریں۔",
   "rozrep.in_this_list": "اس فہرست میں اندراجات",
+  "lsx.advance": "ایڈوانس",
+  "lsx.bills": "بل",
+  "lsx.bills_cap": "بل",
+  "lsx.booked": "بک شدہ",
+  "lsx.bookings": "بکنگ",
+  "lsx.bookings_cap": "بکنگ",
+  "lsx.branches": "برانچیں",
+  "lsx.col_accounts": "اکاؤنٹس",
+  "lsx.col_accounts_sub": "P: خرید · S: فروخت",
+  "lsx.col_bl_no": "بی/ایل نمبر",
+  "lsx.col_booking_no": "بکنگ نمبر",
+  "lsx.col_branch": "برانچ",
+  "lsx.col_date": "تاریخ",
+  "lsx.col_final": "فائنل",
+  "lsx.col_goods": "مال",
+  "lsx.col_goods_sub": "برانڈ · سائز",
+  "lsx.col_gross": "مجموعی وزن",
+  "lsx.col_loading_country": "لوڈنگ ملک",
+  "lsx.col_loading_date": "لوڈنگ تاریخ",
+  "lsx.col_loading_no": "لوڈنگ نمبر",
+  "lsx.col_loading_port_date": "لوڈنگ پورٹ · لوڈنگ تاریخ",
+  "lsx.col_net_kg": "خالص وزن (کلو)",
+  "lsx.col_packing": "پیکنگ",
+  "lsx.col_packing_loaded": "پیکنگ · لوڈ شدہ",
+  "lsx.col_purchase": "خرید",
+  "lsx.col_quantity": "مقدار",
+  "lsx.col_received_country": "وصولی ملک",
+  "lsx.col_received_port_date": "وصولی پورٹ · وصولی تاریخ",
+  "lsx.col_remaining": "باقی",
+  "lsx.col_shipping_line": "شپنگ لائن",
+  "lsx.col_sr": "نمبر شمار",
+  "lsx.col_status_containers": "پیش رفت · کنٹینر",
+  "lsx.col_status_sub": "پیش رفت · لوڈنگز",
+  "lsx.col_vessel": "جہاز",
+  "lsx.containers": "کنٹینر",
+  "lsx.containers_cap": "کنٹینرز",
+  "lsx.final_currency": "فائنل کرنسی",
+  "lsx.g_amount": "رقم",
+  "lsx.g_balance": "بیلنس",
+  "lsx.g_loaded": "لوڈ شدہ",
+  "lsx.g_route": "روٹ",
+  "lsx.g_shipping": "شپنگ",
+  "lsx.g_total": "کل",
+  "lsx.last": "آخری",
+  "lsx.ld_title": "لوڈنگ اور ڈسپیچ",
+  "lsx.loadings": "لوڈنگز",
+  "lsx.loadings_month": "اس مہینے کی لوڈنگز",
+  "lsx.pct_loaded": "لوڈ شدہ",
+  "lsx.pct_pending": "زیر التوا",
+  "lsx.press_plus": "کنٹینر دیکھنے کے لیے + دبائیں",
+  "lsx.purchase_currency": "خرید کرنسی",
+  "lsx.st_full": "مکمل",
+  "lsx.st_not": "نہیں",
+  "lsx.st_part": "جزوی",
+  "lsx.your_branch": "آپ کی برانچ",
+  "lsx.st_pending_loading": "لوڈنگ زیر التوا",
 };
 
 const ar: Dict = {
@@ -115141,6 +115309,62 @@ const ar: Dict = {
   "pcc.users_rules": "المستخدمون وقواعدهم",
   "pcc.users_rules_note": "تحدد هذه الصفحة ما يُسمح لكل مستخدم بفعله. الترتيب: المشرف العام ← الدولة ← الفرع الرئيسي ← فرع المدينة ← المستخدم. انقر على القواعد لعرض أو تغيير النماذج والإجراءات المتاحة له.",
   "rozrep.in_this_list": "القيود في هذه القائمة",
+  "lsx.advance": "الدفعة المقدمة",
+  "lsx.bills": "فواتير",
+  "lsx.bills_cap": "الفواتير",
+  "lsx.booked": "المحجوز",
+  "lsx.bookings": "حجوزات",
+  "lsx.bookings_cap": "الحجوزات",
+  "lsx.branches": "الفروع",
+  "lsx.col_accounts": "الحسابات",
+  "lsx.col_accounts_sub": "P: شراء · S: بيع",
+  "lsx.col_bl_no": "رقم بوليصة الشحن",
+  "lsx.col_booking_no": "رقم الحجز",
+  "lsx.col_branch": "الفرع",
+  "lsx.col_date": "التاريخ",
+  "lsx.col_final": "النهائي",
+  "lsx.col_goods": "البضائع",
+  "lsx.col_goods_sub": "العلامة · الحجم",
+  "lsx.col_gross": "الوزن الإجمالي",
+  "lsx.col_loading_country": "بلد التحميل",
+  "lsx.col_loading_date": "تاريخ التحميل",
+  "lsx.col_loading_no": "رقم التحميل",
+  "lsx.col_loading_port_date": "ميناء التحميل · تاريخ التحميل",
+  "lsx.col_net_kg": "الوزن الصافي (كغ)",
+  "lsx.col_packing": "التعبئة",
+  "lsx.col_packing_loaded": "التعبئة · المحمّل",
+  "lsx.col_purchase": "الشراء",
+  "lsx.col_quantity": "الكمية",
+  "lsx.col_received_country": "بلد الاستلام",
+  "lsx.col_received_port_date": "ميناء الاستلام · تاريخ الاستلام",
+  "lsx.col_remaining": "المتبقي",
+  "lsx.col_shipping_line": "خط الشحن",
+  "lsx.col_sr": "م",
+  "lsx.col_status_containers": "التقدم · الحاويات",
+  "lsx.col_status_sub": "التقدم · عمليات التحميل",
+  "lsx.col_vessel": "السفينة",
+  "lsx.containers": "حاويات",
+  "lsx.containers_cap": "الحاويات",
+  "lsx.final_currency": "العملة النهائية",
+  "lsx.g_amount": "المبلغ",
+  "lsx.g_balance": "الرصيد",
+  "lsx.g_loaded": "المحمّل",
+  "lsx.g_route": "المسار",
+  "lsx.g_shipping": "الشحن",
+  "lsx.g_total": "الإجمالي",
+  "lsx.last": "آخر",
+  "lsx.ld_title": "التحميل والإرسال",
+  "lsx.loadings": "عمليات تحميل",
+  "lsx.loadings_month": "عمليات التحميل هذا الشهر",
+  "lsx.pct_loaded": "محمّل",
+  "lsx.pct_pending": "معلّق",
+  "lsx.press_plus": "اضغط + لعرض الحاويات",
+  "lsx.purchase_currency": "عملة الشراء",
+  "lsx.st_full": "كامل",
+  "lsx.st_not": "لا",
+  "lsx.st_part": "جزئي",
+  "lsx.your_branch": "فرعك",
+  "lsx.st_pending_loading": "بانتظار التحميل",
 };
 
 const fa: Dict = {
@@ -147511,6 +147735,62 @@ const fa: Dict = {
   "pcc.users_rules": "کاربران و قوانین آن‌ها",
   "pcc.users_rules_note": "این صفحه تعیین می‌کند هر کاربر چه کاری مجاز است. ترتیب: مدیر ارشد ← کشور ← شعبه اصلی ← شعبه شهر ← کاربر. برای دیدن یا تغییر فرم‌ها و اقدامات یک کاربر روی قوانین کلیک کنید.",
   "rozrep.in_this_list": "ثبت‌ها در این فهرست",
+  "lsx.advance": "پیش‌پرداخت",
+  "lsx.bills": "صورت‌حساب",
+  "lsx.bills_cap": "صورت‌حساب‌ها",
+  "lsx.booked": "رزرو شده",
+  "lsx.bookings": "رزرو",
+  "lsx.bookings_cap": "رزروها",
+  "lsx.branches": "شعبه‌ها",
+  "lsx.col_accounts": "حساب‌ها",
+  "lsx.col_accounts_sub": "P: خرید · S: فروش",
+  "lsx.col_bl_no": "شماره بارنامه",
+  "lsx.col_booking_no": "شماره رزرو",
+  "lsx.col_branch": "شعبه",
+  "lsx.col_date": "تاریخ",
+  "lsx.col_final": "نهایی",
+  "lsx.col_goods": "کالا",
+  "lsx.col_goods_sub": "برند · اندازه",
+  "lsx.col_gross": "وزن ناخالص",
+  "lsx.col_loading_country": "کشور بارگیری",
+  "lsx.col_loading_date": "تاریخ بارگیری",
+  "lsx.col_loading_no": "شماره بارگیری",
+  "lsx.col_loading_port_date": "بندر بارگیری · تاریخ بارگیری",
+  "lsx.col_net_kg": "وزن خالص (کیلو)",
+  "lsx.col_packing": "بسته‌بندی",
+  "lsx.col_packing_loaded": "بسته‌بندی · بارگیری شده",
+  "lsx.col_purchase": "خرید",
+  "lsx.col_quantity": "مقدار",
+  "lsx.col_received_country": "کشور دریافت",
+  "lsx.col_received_port_date": "بندر دریافت · تاریخ دریافت",
+  "lsx.col_remaining": "باقی‌مانده",
+  "lsx.col_shipping_line": "خط کشتیرانی",
+  "lsx.col_sr": "ردیف",
+  "lsx.col_status_containers": "پیشرفت · کانتینرها",
+  "lsx.col_status_sub": "پیشرفت · بارگیری‌ها",
+  "lsx.col_vessel": "کشتی",
+  "lsx.containers": "کانتینر",
+  "lsx.containers_cap": "کانتینرها",
+  "lsx.final_currency": "ارز نهایی",
+  "lsx.g_amount": "مبلغ",
+  "lsx.g_balance": "مانده",
+  "lsx.g_loaded": "بارگیری شده",
+  "lsx.g_route": "مسیر",
+  "lsx.g_shipping": "حمل و نقل",
+  "lsx.g_total": "مجموع",
+  "lsx.last": "آخرین",
+  "lsx.ld_title": "بارگیری و ارسال",
+  "lsx.loadings": "بارگیری",
+  "lsx.loadings_month": "بارگیری‌های این ماه",
+  "lsx.pct_loaded": "بارگیری شده",
+  "lsx.pct_pending": "در انتظار",
+  "lsx.press_plus": "برای دیدن کانتینرها + را بزنید",
+  "lsx.purchase_currency": "ارز خرید",
+  "lsx.st_full": "کامل",
+  "lsx.st_not": "نه",
+  "lsx.st_part": "جزئی",
+  "lsx.your_branch": "شعبه شما",
+  "lsx.st_pending_loading": "در انتظار بارگیری",
 };
 
 const ps: Dict = {
@@ -179888,6 +180168,62 @@ const ps: Dict = {
   "pcc.users_rules": "کارنان او د هغوی قواعد",
   "pcc.users_rules_note": "دا پاڼه ټاکي چې هر کارن څه کولی شي. ترتیب: سوپر اډمین ← هېواد ← اصلي څانګه ← د ښار څانګه ← کارن. د یو کارن د فورمو او کړنو د لیدو یا بدلولو لپاره په قواعدو کلیک وکړئ.",
   "rozrep.in_this_list": "په دې لېست کې ثبتونه",
+  "lsx.advance": "پېشکي",
+  "lsx.bills": "بلونه",
+  "lsx.bills_cap": "بلونه",
+  "lsx.booked": "بک شوی",
+  "lsx.bookings": "بکنګونه",
+  "lsx.bookings_cap": "بکنګونه",
+  "lsx.branches": "څانګې",
+  "lsx.col_accounts": "حسابونه",
+  "lsx.col_accounts_sub": "P: پېرود · S: پلور",
+  "lsx.col_bl_no": "د بارنامې شمېره",
+  "lsx.col_booking_no": "د بکنګ شمېره",
+  "lsx.col_branch": "څانګه",
+  "lsx.col_date": "نېټه",
+  "lsx.col_final": "نهايي",
+  "lsx.col_goods": "توکي",
+  "lsx.col_goods_sub": "برانډ · اندازه",
+  "lsx.col_gross": "ټول وزن",
+  "lsx.col_loading_country": "د بار وړلو هېواد",
+  "lsx.col_loading_date": "د بار وړلو نېټه",
+  "lsx.col_loading_no": "د بار وړلو شمېره",
+  "lsx.col_loading_port_date": "د بار وړلو بندر · د بار وړلو نېټه",
+  "lsx.col_net_kg": "خالص وزن (کیلو)",
+  "lsx.col_packing": "بسته بندي",
+  "lsx.col_packing_loaded": "بسته بندي · بار شوی",
+  "lsx.col_purchase": "پېرود",
+  "lsx.col_quantity": "مقدار",
+  "lsx.col_received_country": "د ترلاسه کولو هېواد",
+  "lsx.col_received_port_date": "د ترلاسه کولو بندر · د ترلاسه کولو نېټه",
+  "lsx.col_remaining": "پاتې",
+  "lsx.col_shipping_line": "د بار وړلو کرښه",
+  "lsx.col_sr": "شمېره",
+  "lsx.col_status_containers": "پرمختګ · کانتینرونه",
+  "lsx.col_status_sub": "پرمختګ · بارونه",
+  "lsx.col_vessel": "بېړۍ",
+  "lsx.containers": "کانتینرونه",
+  "lsx.containers_cap": "کانتینرونه",
+  "lsx.final_currency": "نهايي اسعار",
+  "lsx.g_amount": "مبلغ",
+  "lsx.g_balance": "بیلانس",
+  "lsx.g_loaded": "بار شوی",
+  "lsx.g_route": "لار",
+  "lsx.g_shipping": "بار وړل",
+  "lsx.g_total": "ټول",
+  "lsx.last": "وروستی",
+  "lsx.ld_title": "بار وړل او لېږل",
+  "lsx.loadings": "بارونه",
+  "lsx.loadings_month": "د دې میاشتې بارونه",
+  "lsx.pct_loaded": "بار شوی",
+  "lsx.pct_pending": "پاتې",
+  "lsx.press_plus": "د کانتینرونو لیدلو لپاره + کېکاږئ",
+  "lsx.purchase_currency": "د پېرود اسعار",
+  "lsx.st_full": "بشپړ",
+  "lsx.st_not": "نه",
+  "lsx.st_part": "برخه",
+  "lsx.your_branch": "ستاسو څانګه",
+  "lsx.st_pending_loading": "د بار وړلو په تمه",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {
