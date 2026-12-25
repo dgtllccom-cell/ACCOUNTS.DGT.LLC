@@ -334,6 +334,9 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
           { label: nt("Invoice Templates"), href: "/dashboard/purchase/local-purchase?templates=1", icon: FileSpreadsheet },
         ],
       },
+      // Owner (2026-12-25): one Purchase-menu entry for the combined Purchase Booking + Local Purchase goods/stock report
+      // (previously only reachable from the Purchase Booking register's reports dropdown).
+      { label: nt("Goods Movement & Stock (Booking + Local)"), href: "/dashboard/purchase/stock/report", icon: Scale },
       {
         key: "sub-consignment-purchase",
         label: nt("Consignment Register"),

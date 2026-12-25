@@ -7,7 +7,7 @@
  * the central dictionary (sbr.*) so the whole screen follows EN / UR / AR / FA / PS with RTL; the numbers never change with the language.
  */
 
-import { DEMO_THEME, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
+import { DemoBigFigure, DemoCard, DemoCards, DemoListBar, DemoTablePanel, DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 import { CurrencyName, CurrencyText } from "@/components/i18n/currency-name";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -191,8 +191,8 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
 
   // ── pieces ──
   const cards = (billRef ? bill?.cards : list?.cards) ?? null;
-  const colHead = "px-2.5 py-2 text-start text-[12px] font-extrabold text-slate-700 dark:text-slate-200 whitespace-nowrap bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700";
-  const cell = "px-2.5 py-2 text-[13px] border border-slate-100 dark:border-slate-700 align-top";
+  const colHead = "px-2.5 py-2 text-start text-[12px] font-extrabold text-slate-600 dark:text-slate-200 whitespace-nowrap bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700";
+  const cell = "px-2.5 py-2 text-[13px] border-b border-slate-100 dark:border-slate-800 align-top";
   const num = `${cell} text-end tabular-nums whitespace-nowrap`;
   const lotLabel = (e: { lotNo: string; entryNo: number }) => `${e.lotNo === "—" ? s.t("not_loaded_lot", "Not loaded") : e.lotNo} / ${s.t("entry", "Entry")} ${e.entryNo}`;
   const statusPill = (st: string) => {
@@ -213,28 +213,33 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
   const qtyBig = (top: { unit: string; qty: number; more: number }) => <><bdi>{nf(top.qty)} {U(top.unit)}</bdi>{top.more > 0 && <span className="ms-1.5 text-[11px] font-semibold text-slate-500"><bdi dir="ltr">+{top.more}</bdi></span>}</>;
   const qtyTitle = (m: Record<string, { qty: number }>) => Object.entries(m).filter(([, w]) => w.qty).map(([u, w]) => `${nf(w.qty)} ${U(u)}`).join(" · ");
 
-  const Total = ({ id, tone, label, big, lines, hint, onClick }: { id: string; tone: string; label: string; big: React.ReactNode; lines: React.ReactNode[]; hint?: string; onClick: () => void }) => (
-    <button type="button" id={id} title={hint || undefined} onClick={onClick} className="flex min-w-0 flex-col !items-stretch !justify-start !rounded-none bg-white px-3.5 py-2 text-start transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 dark:bg-slate-900 dark:hover:bg-slate-800">
-      <span className={`block break-words text-[12px] font-bold lowercase first-letter:uppercase ${tone}`}>{label}</span>
-      <span className="block text-[17px] font-extrabold leading-6 tabular-nums text-slate-900 dark:text-slate-50">{big}</span>
-      {lines.map((l, i) => <span key={i} className="block text-[12px] leading-[18px] tabular-nums text-slate-600 dark:text-slate-300">{l}</span>)}
-    </button>
+  // the six totals as the design kit's cards (coloured top line + icon tile + big figure); every figure and sub-line kept, nothing cut
+  const Total = ({ id, color, icon, label, big, lines, hint, onClick }: { id: string; color: string; icon: React.ReactNode; label: string; big: React.ReactNode; lines: React.ReactNode[]; hint?: string; onClick: () => void }) => (
+    <DemoCard testId={`${id}-card`} color={color} icon={icon} onClick={onClick} className="transition hover:shadow-md"
+      title={<span className="block lowercase first-letter:uppercase">{label}</span>}>
+      <button type="button" id={id} title={hint || undefined} className="block w-full !rounded-md text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+        <DemoBigFigure value={big} />
+        {lines.map((l, i) => <span key={i} className="block break-words text-[12px] font-medium leading-[18px] tabular-nums text-slate-600 dark:text-slate-300">{l}</span>)}
+      </button>
+    </DemoCard>
   );
 
   const CardsRow = () => {
     if (!cards) return null;
     const [main, ...rest] = payLines;
     return (
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-slate-200 dark:border-slate-700 dark:bg-slate-700 md:grid-cols-3 xl:grid-cols-6" data-testid="sbr-cards">
-        <Total id="sbr-card-purchase" tone="text-blue-700 dark:text-blue-300" label={s.t("card_purchase", "TOTAL PURCHASE")} big={qtyBig(cards.purchase.top)} hint={qtyTitle(cards.purchase.byUnit)} lines={weights(cards.purchase)} onClick={() => goTab("bills")} />
-        <Total id="sbr-card-sales" tone="text-green-700 dark:text-green-300" label={s.t("card_sales", "TOTAL SALES")} big={qtyBig(cards.sales.top)} hint={qtyTitle(cards.sales.byUnit)} lines={weights(cards.sales)} onClick={() => goTab("sales")} />
-        <Total id="sbr-card-remaining" tone="text-orange-700 dark:text-orange-300" label={s.t("card_remaining", "REMAINING STOCK")} big={qtyBig(cards.remaining.top)} hint={qtyTitle(cards.remaining.byUnit)} lines={weights(cards.remaining)} onClick={() => goTab("stock")} />
-        <Total id="sbr-card-payment" tone="text-purple-700 dark:text-purple-300" label={s.t("card_payment", "TOTAL PAYMENT")} onClick={() => goTab("payments")}
-          big={!money ? s.t("not_shown", "Not Shown") : main ? <bdi>{nf(main[1].total)} <CurrencyName code={main[0]} /></bdi> : "0"}
-          lines={!money || !main ? [] : [...(rest.length ? [rest.map(([c, v], i) => <React.Fragment key={c}>{i > 0 && " · "}<bdi>{nf(v.total)} <CurrencyName code={c} /></bdi></React.Fragment>)] : []), `${s.t("paid", "Paid")} ${nf(main[1].paid)} · ${s.t("pending", "Pending")} ${nf(main[1].pending)}`]}
-          hint={money ? payLines.map(([c, v]) => `${c}: ${s.t("total", "Total")} ${nf(v.total)}, ${s.t("paid", "Paid")} ${nf(v.paid)}, ${s.t("pending", "Pending")} ${nf(v.pending)}`).join("\n") : undefined} />
-        <Total id="sbr-card-treatment" tone="text-teal-700 dark:text-teal-300" label={s.t("card_treatment", "STOCK TREATMENT")} big={<bdi>{nf(cards.treatment.received)} {U(cards.purchase.top.unit)}</bdi>} lines={[`${s.t("treated", "Treated")} ${nf(cards.treatment.treated)}`, `${s.t("pending", "Pending")} ${nf(cards.treatment.pending)}`]} onClick={() => goTab("treatments")} />
-        <Total id="sbr-card-lots" tone="text-slate-700 dark:text-slate-200" label={s.t("card_lots", "TOTAL LOTS")} big={<span dir="ltr">{cards.lots.lots} / {cards.lots.entries}</span>} lines={[`${s.t("bills", "Purchase Bills")} ${cards.lots.bills}`, `${s.t("entries", "Goods Entries")} ${cards.lots.entries}`]} onClick={() => goTab("stock")} />
+      <div data-testid="sbr-cards">
+        <DemoCards cols={6}>
+          <Total id="sbr-card-purchase" color="#2563eb" icon={<ClipboardList />} label={s.t("card_purchase", "TOTAL PURCHASE")} big={qtyBig(cards.purchase.top)} hint={qtyTitle(cards.purchase.byUnit)} lines={weights(cards.purchase)} onClick={() => goTab("bills")} />
+          <Total id="sbr-card-sales" color="#059669" icon={<Truck />} label={s.t("card_sales", "TOTAL SALES")} big={qtyBig(cards.sales.top)} hint={qtyTitle(cards.sales.byUnit)} lines={weights(cards.sales)} onClick={() => goTab("sales")} />
+          <Total id="sbr-card-remaining" color="#ea580c" icon={<Boxes />} label={s.t("card_remaining", "REMAINING STOCK")} big={qtyBig(cards.remaining.top)} hint={qtyTitle(cards.remaining.byUnit)} lines={weights(cards.remaining)} onClick={() => goTab("stock")} />
+          <Total id="sbr-card-payment" color="#7c3aed" icon={<Wallet />} label={s.t("card_payment", "TOTAL PAYMENT")} onClick={() => goTab("payments")}
+            big={!money ? s.t("not_shown", "Not Shown") : main ? <bdi>{nf(main[1].total)} <CurrencyName code={main[0]} /></bdi> : "0"}
+            lines={!money || !main ? [] : [...(rest.length ? [rest.map(([c, v], i) => <React.Fragment key={c}>{i > 0 && " · "}<bdi>{nf(v.total)} <CurrencyName code={c} /></bdi></React.Fragment>)] : []), `${s.t("paid", "Paid")} ${nf(main[1].paid)} · ${s.t("pending", "Pending")} ${nf(main[1].pending)}`]}
+            hint={money ? payLines.map(([c, v]) => `${c}: ${s.t("total", "Total")} ${nf(v.total)}, ${s.t("paid", "Paid")} ${nf(v.paid)}, ${s.t("pending", "Pending")} ${nf(v.pending)}`).join("\n") : undefined} />
+          <Total id="sbr-card-treatment" color="#0d9488" icon={<Stethoscope />} label={s.t("card_treatment", "STOCK TREATMENT")} big={<bdi>{nf(cards.treatment.received)} {U(cards.purchase.top.unit)}</bdi>} lines={[`${s.t("treated", "Treated")} ${nf(cards.treatment.treated)}`, `${s.t("pending", "Pending")} ${nf(cards.treatment.pending)}`]} onClick={() => goTab("treatments")} />
+          <Total id="sbr-card-lots" color="#475569" icon={<BarChart3 />} label={s.t("card_lots", "TOTAL LOTS")} big={<span dir="ltr">{cards.lots.lots} / {cards.lots.entries}</span>} lines={[`${s.t("bills", "Purchase Bills")} ${cards.lots.bills}`, `${s.t("entries", "Goods Entries")} ${cards.lots.entries}`]} onClick={() => goTab("stock")} />
+        </DemoCards>
       </div>
     );
   };
@@ -261,17 +266,19 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
   const BillsTable = () => {
     const rows = (rowsOf(tab) ?? []) as BillSummary[];
     return (
-      <div className="overflow-x-auto rounded-xl border bg-white dark:bg-slate-900">
+      <DemoTablePanel>
+        <DemoListBar testId="sbr-bills-bar" title={s.t("tab_bills", "Purchase Bill Journal")} count={list && list.view === "bills" ? list.pagination.totalRecords : rows.length} />
+        <div className="overflow-x-auto">
         <table className="w-full min-w-[1100px] border-collapse" data-testid="sbr-bills-table">
-          <thead><tr>{[s.t("col_sno", "S.No"), s.t("col_purchase_bill", "Purchase Bill"), s.t("col_date", "Date"), s.t("col_type", "Type"), s.t("col_account", "Purchase Account"), s.t("col_country", "Country"), s.t("col_branch", "Branch"), s.t("col_origin", "Origin Country"), s.t("col_lots", "Lots"), s.t("col_entries", "Entries"), s.t("grp_purchased", "Purchased"), s.t("grp_sold", "Sold"), s.t("grp_remaining", "Remaining"), s.t("col_payment", "Payment"), s.t("col_journal", "Journal")].map((h, i) => <th key={i} className={colHead}>{h}</th>)}</tr></thead>
+          <thead><tr>{[s.t("col_sno", "S.No"), s.t("col_purchase_bill", "Purchase Bill"), s.t("col_date", "Date"), s.t("col_type", "Type"), s.t("col_account", "Purchase Account"), s.t("col_country", "Country"), s.t("col_branch", "Branch"), s.t("col_origin", "Origin Country"), s.t("col_lots", "Lots"), s.t("col_entries", "Entries"), s.t("grp_purchased", "Purchased"), s.t("grp_sold", "Sold"), s.t("grp_remaining", "Remaining"), s.t("col_payment", "Payment"), s.t("col_journal", "Journal")].map((h, i) => <th key={i} className={`${colHead} ${i === 0 || (i >= 8 && i <= 12) ? "!text-end" : ""}`}>{h}</th>)}</tr></thead>
           <tbody>
             {rows.length === 0 && <Empty cols={15} />}
             {rows.map((r, i) => (
-              <tr key={r.id} data-testid="sbr-bill-row" className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
+              <tr key={r.id} data-testid="sbr-bill-row" className="even:bg-slate-50/50 hover:bg-blue-50/60 dark:even:bg-slate-800/30 dark:hover:bg-slate-800/60">
                 <td className={num}>{(page - 1) * LIMIT + i + 1}</td>
                 <td className={cell}><BillLink type={r.type} id={r.id} no={r.billNo} />{r.manualBillNo && <div className="text-[11px] text-slate-500" dir="ltr">{r.manualBillNo}</div>}</td>
                 <td className={`${cell} whitespace-nowrap`} dir="ltr">{dt(r.date)}</td>
-                <td className={cell}><span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${r.type === "booking" ? "bg-blue-100 text-blue-900" : "bg-emerald-100 text-emerald-900"}`}>{typeLabel(r.type)}</span></td>
+                <td className={cell}><span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-bold ${r.type === "booking" ? "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-200" : "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200"}`}><i className={`h-1.5 w-1.5 rounded-full ${r.type === "booking" ? "bg-blue-600" : "bg-emerald-600"}`} aria-hidden />{typeLabel(r.type)}</span></td>
                 <td className={cell}>{r.purchaseAccountName || "—"}</td>
                 <td className={cell}>{r.countryName}</td>
                 <td className={cell}>{r.branchName}</td>
@@ -282,12 +289,13 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
                 <td className={num}>{nf(r.totals.sold.qty)}</td>
                 <td className={`${num} font-black`}>{nf(r.totals.remaining.qty)}</td>
                 <td className={cell}>{money ? <span className="whitespace-nowrap">{r.paid != null ? nf(r.paid) : "—"} / {r.amount != null ? nf(r.amount) : "—"} <CurrencyName code={r.currency} /></span> : s.t("not_shown", "Not Shown")}</td>
-                <td className={cell}><button type="button" data-testid="sbr-view-journal" title={s.t("view_journal", "View Full Journal")} onClick={() => openBill(r.type, r.id)} className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-[12px] font-bold text-white hover:bg-blue-700"><Eye className="h-3.5 w-3.5" />{s.t("view", "View")}</button></td>
+                <td className={cell}><button type="button" data-testid="sbr-view-journal" title={s.t("view_journal", "View Full Journal")} onClick={() => openBill(r.type, r.id)} className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md bg-blue-600 px-2.5 text-[11.5px] font-bold text-white shadow-sm hover:bg-blue-700"><Eye className="h-3.5 w-3.5" />{s.t("view", "View")}</button></td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+        </div>
+      </DemoTablePanel>
     );
   };
 
@@ -359,8 +367,8 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
     </div>
   );
 
-  const TreatmentTable = ({ rows, withBill }: { rows: BalanceTreatment[]; withBill: boolean }) => (
-    <div className="overflow-x-auto rounded-xl border bg-white dark:bg-slate-900">
+  const TreatmentTable = ({ rows, withBill, flat }: { rows: BalanceTreatment[]; withBill: boolean; flat?: boolean }) => (
+    <div className={flat ? "overflow-x-auto" : "overflow-x-auto rounded-xl border bg-white dark:bg-slate-900"}>
       <table className="w-full min-w-[1100px] border-collapse" data-testid="sbr-treatment-table">
         <thead><tr>{[s.t("col_goods", "Goods Name"), s.t("col_lot", "Lot Number"), ...(withBill ? [s.t("col_purchase_bill", "Purchase Bill")] : []), s.t("col_treatment_type", "Treatment Type"), s.t("col_treatment_date", "Treatment Date"), s.t("col_tr_received", "Qty Received for Treatment"), s.t("col_tr_treated", "Qty Treated"), s.t("col_tr_pending", "Qty Pending"), s.t("col_tr_loss", "Treatment Loss / Adjustment"), s.t("col_tr_final", "Final Quantity"), s.t("col_wh_branch", "Warehouse / Branch"), s.t("col_tr_status", "Treatment Status"), ""].map((h, i) => <th key={i} className={colHead}>{h}</th>)}</tr></thead>
         <tbody>
@@ -383,7 +391,7 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
   const PaymentsTable = () => {
     const rows = (rowsOf(tab) ?? []) as PaymentRow[];
     return (
-      <div className="overflow-x-auto rounded-xl border bg-white dark:bg-slate-900">
+      <div className="overflow-x-auto">
         <table className="w-full min-w-[1100px] border-collapse" data-testid="sbr-payments-table">
           <thead><tr>{[s.t("col_purchase_bill_no", "Purchase Bill Number"), s.t("col_supplier", "Supplier Account"), s.t("col_purchase_amount", "Purchase Amount"), s.t("col_currency", "Currency"), s.t("col_exchange", "Exchange Rate"), s.t("col_paid", "Paid Amount"), s.t("col_remaining_payable", "Remaining Payable"), s.t("col_pay_date", "Payment Date"), s.t("col_pay_method", "Payment Method"), s.t("col_pay_amount", "Payment"), s.t("col_pay_status", "Payment Status")].map((h, i) => <th key={i} className={colHead}>{h}</th>)}</tr></thead>
           <tbody>
@@ -483,19 +491,18 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
     <div dir={s.dir} data-testid="stock-balance-report" className="mx-auto max-w-[1920px] space-y-3 p-3 sm:p-5">
       {/* ONE top line. data-page-chrome: this page draws its own Back / ⋮ / Close, so the global page bar steps aside.
           data-view-toggle-in-menu: list / card view lives in the ⋮ menu, so no second toggle is drawn. */}
-      <header data-page-chrome data-view-toggle-in-menu className="no-print relative z-30 flex flex-wrap items-center gap-2 rounded-[14px] px-3.5 py-2 text-white shadow-[0_10px_24px_-14px_rgba(37,99,235,0.55),inset_0_1px_0_rgba(255,255,255,0.15)] lg:flex-nowrap" style={{ backgroundImage: `linear-gradient(120deg, ${DEMO_THEME.super.from} 0%, ${DEMO_THEME.super.mid} 45%, ${DEMO_THEME.super.to} 100%)` }}>
-        <button type="button" data-testid="sbr-back" onClick={goBack} title={billRef ? s.t("back_to_list", "Back to all bills") : undefined} className={`order-1 ${demoGhostBtn}`}><ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden /><span className="max-sm:sr-only">{tr("pa.back", "Back")}</span></button>
-        <div className="order-2 flex min-w-0 flex-1 items-center gap-2.5 lg:flex-none">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-white/15 text-[11px] font-black text-white max-sm:hidden" dir="ltr" aria-hidden>DGT</span>
-          <div className="min-w-0 leading-tight"><div className="text-[11px] font-bold text-indigo-100"><bdi>DGT LLC</bdi></div><h1 className="m-0 text-base font-extrabold text-white">{s.t("title_short", "Goods movement and stock")}</h1></div>
-        </div>
-        <form role="search" onSubmit={(e) => { e.preventDefault(); apply(); }} className="relative order-5 w-full min-w-0 lg:order-3 lg:w-auto lg:flex-1">
-          <button type="button" onClick={apply} aria-label={s.t("search", "Search")} className="absolute start-0 top-0 inline-flex h-10 w-10 items-center justify-center text-slate-500"><Search className="h-4 w-4" aria-hidden /></button>
-          <input data-testid="sbr-search" value={f.search} onChange={(e) => setF({ ...f, search: e.target.value })} aria-label={s.t("search_ph", "Search purchase bill, goods, lot, brand, origin…")} placeholder={s.t("search_ph", "Search purchase bill, goods, lot, brand, origin…")} className={`${input} !ps-10 ${f.search || applied.search ? "!pe-10" : ""}`} />
-          {(f.search || applied.search) && <button type="button" data-testid="sbr-search-clear" aria-label={s.t("clear", "Clear")} onClick={() => { setF({ ...f, search: "" }); if (applied.search) { setLoading(true); setApplied({ ...applied, search: "" }); setPage(1); } }} className="absolute end-0 top-0 inline-flex h-10 w-10 items-center justify-center text-slate-500"><X className="h-4 w-4" aria-hidden /></button>}
+      {/* ONE thin top line on the design kit. data-page-chrome: this page draws its own Back / ⋮ / Close, so the global page bar steps aside.
+          data-view-toggle-in-menu: list / card view lives in the ⋮ menu, so no second toggle is drawn. */}
+      <div data-page-chrome data-view-toggle-in-menu className="no-print">
+      <DemoTopBar testId="sbr-top" chips={[<bdi key="co">DGT LLC</bdi>]}
+        title={<span className="inline-flex items-center gap-2.5"><button type="button" data-testid="sbr-back" onClick={goBack} title={billRef ? s.t("back_to_list", "Back to all bills") : undefined} className={demoGhostBtn}><ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden /><span className="max-sm:sr-only">{tr("pa.back", "Back")}</span></button><span>{s.t("title_short", "Goods movement and stock")}</span></span>}>
+        <form role="search" onSubmit={(e) => { e.preventDefault(); apply(); }} className="relative w-full min-w-0 sm:w-72 xl:w-96">
+          <button type="button" onClick={apply} aria-label={s.t("search", "Search")} className="absolute start-0 top-0 inline-flex h-8 w-8 items-center justify-center text-slate-500"><Search className="h-3.5 w-3.5" aria-hidden /></button>
+          <input data-testid="sbr-search" value={f.search} onChange={(e) => setF({ ...f, search: e.target.value })} aria-label={s.t("search_ph", "Search purchase bill, goods, lot, brand, origin…")} placeholder={s.t("search_ph", "Search purchase bill, goods, lot, brand, origin…")} className={`h-8 w-full rounded-[9px] border-0 bg-white text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-white/60 ps-8 ${f.search || applied.search ? "pe-8" : "pe-3"}`} />
+          {(f.search || applied.search) && <button type="button" data-testid="sbr-search-clear" aria-label={s.t("clear", "Clear")} onClick={() => { setF({ ...f, search: "" }); if (applied.search) { setLoading(true); setApplied({ ...applied, search: "" }); setPage(1); } }} className="absolute end-0 top-0 inline-flex h-8 w-8 items-center justify-center text-slate-500"><X className="h-3.5 w-3.5" aria-hidden /></button>}
         </form>
-        <button type="button" data-testid="sbr-curtain-toggle" aria-expanded={curtainOpen} aria-controls="sbr-curtain" onClick={() => setCurtainOpen((v) => !v)} className={`order-6 w-full justify-center lg:order-4 lg:w-auto ${demoWhiteBtn}`}>{current.label}{activeFilterCount > 0 && <span className="rounded-full bg-blue-700 px-1.5 text-[11px] text-white" title={s.t("filters", "Filters")}>{activeFilterCount}</span>}<ChevronDown className={`h-4 w-4 transition-transform ${curtainOpen ? "rotate-180" : ""}`} aria-hidden /></button>
-        <div ref={menuRef} className="relative order-3 lg:order-5">
+        <button type="button" data-testid="sbr-curtain-toggle" aria-expanded={curtainOpen} aria-controls="sbr-curtain" onClick={() => setCurtainOpen((v) => !v)} className={demoWhiteBtn}>{current.label}{activeFilterCount > 0 && <span className="rounded-full bg-blue-700 px-1.5 text-[11px] text-white" title={s.t("filters", "Filters")}>{activeFilterCount}</span>}<ChevronDown className={`h-4 w-4 transition-transform ${curtainOpen ? "rotate-180" : ""}`} aria-hidden /></button>
+        <div ref={menuRef} className="relative">
           <button type="button" data-testid="sbr-menu" aria-haspopup="menu" aria-expanded={menuOpen} aria-label={tr("pa.open_actions_menu", "Open page actions menu")} onClick={() => setMenuOpen((v) => !v)} className={iconBtn}>{busyPrint || loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <MoreVertical className="h-5 w-5" aria-hidden />}</button>
           {menuOpen && (
             <div role="menu" className="absolute end-0 top-full z-40 mt-1.5 w-64 overflow-hidden rounded-xl border bg-white text-slate-900 shadow-xl dark:border-slate-700 dark:bg-slate-900">
@@ -508,8 +515,9 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
             </div>
           )}
         </div>
-        <button type="button" data-testid="sbr-close" aria-label={tr("pa.close_current_page", "Close current page")} title={tr("pa.close", "Close")} onClick={nav.close} className={`${iconBtn} order-4 lg:order-6`}><X className="h-5 w-5" aria-hidden /></button>
-      </header>
+        <button type="button" data-testid="sbr-close" aria-label={tr("pa.close_current_page", "Close current page")} title={tr("pa.close", "Close")} onClick={nav.close} className={iconBtn}><X className="h-5 w-5" aria-hidden /></button>
+      </DemoTopBar>
+      </div>
 
       {/* the curtain: the five reports and every filter, drawn down only when asked for */}
       {curtainOpen && (
@@ -545,10 +553,10 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
           <div className="space-y-3">
             <CardsRow />
             {tab === "bills" && <BillsTable />}
-            {tab === "sales" && <div className="overflow-hidden rounded-xl border bg-white dark:bg-slate-900"><div className="bg-green-700 px-3 py-2 text-[14px] font-black text-white">{s.t("s_sales_all", "SALES DETAILS")}</div><SalesTable rows={(rowsOf(tab) ?? []) as BalanceSale[]} />{(list?.unlinkedSalesCount ?? 0) > 0 && <p className="border-t bg-amber-50 px-3 py-2 text-[12px] font-semibold text-amber-900">{s.t("unlinked_note", "Sales marked 'Not linked to a lot' exist in the ERP but are not tied to any purchase lot, so they are listed here and never mixed into a purchase bill.")} ({list?.unlinkedSalesCount})</p>}</div>}
-            {tab === "stock" && <div className="overflow-hidden rounded-xl border bg-white dark:bg-slate-900"><div className="bg-orange-600 px-3 py-2 text-[14px] font-black text-white">{s.t("s_lotwise", "LOT-WISE REMAINING BALANCE (BY ENTRY)")}</div><BalanceTable rows={(rowsOf(tab) ?? []) as StockRow[]} withBill /></div>}
-            {tab === "payments" && <PaymentsTable />}
-            {tab === "treatments" && <TreatmentTable rows={(rowsOf(tab) ?? []) as BalanceTreatment[]} withBill />}
+            {tab === "sales" && <DemoTablePanel><DemoListBar testId="sbr-sales-bar" title={s.t("s_sales_all", "SALES DETAILS")} count={list && list.view === "sales" ? list.pagination.totalRecords : 0} /><SalesTable rows={(rowsOf(tab) ?? []) as BalanceSale[]} />{(list?.unlinkedSalesCount ?? 0) > 0 && <p className="border-t bg-amber-50 px-3 py-2 text-[12px] font-semibold text-amber-900">{s.t("unlinked_note", "Sales marked 'Not linked to a lot' exist in the ERP but are not tied to any purchase lot, so they are listed here and never mixed into a purchase bill.")} ({list?.unlinkedSalesCount})</p>}</DemoTablePanel>}
+            {tab === "stock" && <DemoTablePanel><DemoListBar testId="sbr-stock-bar" title={s.t("s_lotwise", "LOT-WISE REMAINING BALANCE (BY ENTRY)")} count={list && list.view === "stock" ? list.pagination.totalRecords : 0} /><BalanceTable rows={(rowsOf(tab) ?? []) as StockRow[]} withBill /></DemoTablePanel>}
+            {tab === "payments" && <DemoTablePanel><DemoListBar testId="sbr-payments-bar" title={s.t("tab_payments", "Payment Report")} count={list && list.view === "payments" ? list.pagination.totalRecords : 0} /><PaymentsTable /></DemoTablePanel>}
+            {tab === "treatments" && <DemoTablePanel><DemoListBar testId="sbr-treatments-bar" title={s.t("tab_treatments", "Treatment Report")} count={list && list.view === "treatments" ? list.pagination.totalRecords : 0} /><TreatmentTable rows={(rowsOf(tab) ?? []) as BalanceTreatment[]} withBill flat /></DemoTablePanel>}
             <Pager />
           </div>
         )}
