@@ -1068,7 +1068,7 @@ export default function KycReportsPage() {
                 <div className="space-y-1.5 max-h-32 overflow-y-auto">
                   {docList.map((doc, idx) => (
                     <div key={idx} className="flex items-center justify-between p-2 rounded-lg bg-muted/40 border border-border/40 text-xs">
-                        <span className="font-mono text-[11px] text-foreground truncate">{doc}</span>
+                        <span className="font-mono text-[11px] text-foreground break-words">{doc}</span>
                         <button
                           type="button"
                           onClick={() => setDocList(docList.filter((_, i) => i !== idx))}

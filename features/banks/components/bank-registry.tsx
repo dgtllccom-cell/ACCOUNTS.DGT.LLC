@@ -281,7 +281,7 @@ export function BankRegistry() {
           </div>
 
 
-          <div className="grid grid-cols-4 gap-2 text-sm">
+          <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
             <div className="bg-blue-50 p-3 rounded">
               <div className="text-xs text-blue-600 font-semibold">{t(lang, "creg.crtr_total_word", "TOTAL")}</div>
               <div className="text-lg font-bold text-blue-900">{summary.total}</div>
@@ -344,7 +344,7 @@ export function BankRegistry() {
                       <td className="p-3 text-slate-600">{bank.branch_name || "-"}</td>
                       <td className="p-3 text-slate-600">{bank.country?.name || "-"}</td>
                       <td className="p-3 text-slate-600 font-mono text-xs">{bank.swift_code || "-"}</td>
-                      <td className="p-3 text-slate-600 text-xs max-w-[180px] truncate" title={bank.full_address || ""}>{bank.full_address || "-"}</td>
+                      <td className="p-3 text-slate-600 text-xs max-w-[180px] break-words" title={bank.full_address || ""}>{bank.full_address || "-"}</td>
                       <td className="p-3 text-slate-600 text-xs">{bank.account_title || "-"}</td>
                       <td className="p-3 text-slate-600 font-mono text-xs">{bank.iban || "-"}</td>
                       <td className="p-3 text-center font-mono text-sm">{bank.currency_code}</td>

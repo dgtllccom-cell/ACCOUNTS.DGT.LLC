@@ -3,6 +3,7 @@
 import { Building2, GitBranch } from "lucide-react";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
+import { DEMO_CARD_COLORS, DemoCard, DemoCards } from "@/components/design/demo-kit";
 
 export function OrganizationFoundation() {
   const lang = useActiveLanguage();
@@ -21,16 +22,12 @@ export function OrganizationFoundation() {
   ];
 
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      {items.map((item) => (
-        <section key={item.title} className="rounded-lg border bg-card p-5">
-          <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-md bg-primary/10 text-primary">
-            <item.icon className="h-5 w-5" aria-hidden />
-          </div>
-          <h2 className="font-medium">{item.title}</h2>
-          <p className="mt-2 text-sm text-muted-foreground">{item.detail}</p>
-        </section>
+    <DemoCards cols={2}>
+      {items.map((item, i) => (
+        <DemoCard key={item.title} title={item.title} icon={<item.icon aria-hidden />} color={DEMO_CARD_COLORS[i]}>
+          <p className="m-0 break-words text-xs text-slate-600 dark:text-slate-300">{item.detail}</p>
+        </DemoCard>
       ))}
-    </div>
+    </DemoCards>
   );
 }
