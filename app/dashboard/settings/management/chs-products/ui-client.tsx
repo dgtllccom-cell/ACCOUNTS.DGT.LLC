@@ -1,5 +1,9 @@
 "use client";
 
+import { DemoListPanel } from "@/features/settings/components/demo-list-helpers";
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
+import { Boxes } from "lucide-react";
+
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Package, RefreshCw, Save, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -7,7 +11,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { apiGet, apiPost } from "@/lib/api/client";
 import { listCities, listCountries, listStates, type LocationCity, type LocationCountry, type LocationState } from "@/features/locations/location-api";
 import { Th } from "@/components/ui/translated-th";
-import { ListBar } from "@/components/ui/list-bar";
 import { MasterDemoCards, countBy } from "@/components/ui/master-demo-cards";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { supportedLanguages } from "@/lib/i18n/languages";
@@ -284,6 +287,24 @@ export default function ProductMasterClient({ session }: { session: SessionLike 
 
   return (
     <div className="space-y-4" dir={s.dir}>
+      <DemoTopBar
+        icon={<Boxes />}
+        title={s.t("title", "CHS Product Management")}
+        chips={[s.t("crumb", "Settings / Management")]}
+        below={
+          <p className="m-0 text-xs font-medium text-indigo-100">
+            {s.t(
+              "subtitle",
+              "Centralized Product Master connected with country, state, city, branch, warehouse, purchase, sales and inventory workflows."
+            )}
+          </p>
+        }
+      >
+        <button type="button" className={demoGhostBtn} onClick={() => void refreshProducts(q)} disabled={loadingProducts}>
+          <RefreshCw className="h-3.5 w-3.5" />
+          {s.t("refresh", "Refresh")}
+        </button>
+      </DemoTopBar>
       {/* 3 flat cards (owner-approved design) — counts from the loaded register */}
       <MasterDemoCards
         lang={s.lang}
@@ -298,23 +319,6 @@ export default function ProductMasterClient({ session }: { session: SessionLike 
         groups={countBy(products, (p) => p.translated_category || "-").map((g) => ({ ...g, selected: catFilter === g.key, onClick: () => { setCatFilter(catFilter === g.key ? null : g.key); setPage(1); } }))}
         countries={countBy(products, (p) => p.country_id, (k) => readName(countryNameById, k)).map((g) => ({ ...g, selected: countryFilter === g.key, onClick: () => { setCountryFilter(countryFilter === g.key ? null : g.key); setPage(1); } }))}
       />
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="text-xs font-semibold uppercase tracking-[0.24em] text-primary">{s.t("crumb", "Settings / Management")}</div>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{s.t("title", "CHS Product Management")}</h1>
-          <p className="text-sm text-muted-foreground">
-            {s.t(
-              "subtitle",
-              "Centralized Product Master connected with country, state, city, branch, warehouse, purchase, sales and inventory workflows."
-            )}
-          </p>
-        </div>
-        <Button type="button" variant="outline" className="h-9 rounded-lg" onClick={() => void refreshProducts(q)} disabled={loadingProducts}>
-          <RefreshCw className="mr-2 h-4 w-4" />
-          {s.t("refresh", "Refresh")}
-        </Button>
-      </div>
 
       {banner ? (
         <div
@@ -643,16 +647,7 @@ export default function ProductMasterClient({ session }: { session: SessionLike 
             </div>
           </div>
 
-          <div className="mt-3 overflow-x-auto rounded-lg border border-border bg-background">
-            <ListBar
-              title={s.t("title", "CHS Product Management")}
-              count={shownProducts.length}
-              countLabel={s.t("cards_records", "records")}
-              search={q}
-              onSearch={(v) => { setQ(v); setPage(1); }}
-              searchPlaceholder={s.t("search_ph", "Search code, SKU, name, HS code…")}
-              pager={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (n) => { setPageSize(n); setPage(1); } }}
-            />
+          <DemoListPanel title={s.t("title", "CHS Product Management")} count={shownProducts.length} countLabel={s.t("cards_records", "records")} search={q} onSearch={(v) => { setQ(v); setPage(1); }} searchPlaceholder={s.t("search_ph", "Search code, SKU, name, HS code…")} pager={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (n) => { setPageSize(n); setPage(1); } }}>
             <table className="w-full min-w-[760px] text-sm">
               <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr className="border-b border-border">
@@ -688,7 +683,7 @@ export default function ProductMasterClient({ session }: { session: SessionLike 
                 )}
               </tbody>
             </table>
-          </div>
+          </DemoListPanel>
         </CardContent>
       </Card>
     </div>

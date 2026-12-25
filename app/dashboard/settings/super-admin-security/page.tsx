@@ -3,6 +3,7 @@ import { ShieldAlert } from "lucide-react";
 import { requireErpSession } from "@/lib/auth/session";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { t } from "@/lib/i18n/ui";
+import { DemoServerTopBar } from "@/features/settings/components/demo-list-helpers";
 import { PasswordChangeForm } from "@/features/settings/components/password-change-form";
 
 export const metadata = { title: "Settings — Super Admin Security" };
@@ -28,16 +29,13 @@ export default async function SuperAdminSecurityPage() {
   }
 
   return (
-    <main className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold flex items-center gap-3">
-          <ShieldAlert className="w-8 h-8 text-blue-600" />
-          {t(lang, "admin_sec.title", "Super Admin Security")}
-        </h1>
-        <p className="mt-2 text-slate-600 dark:text-slate-400">
-          {t(lang, "admin_sec.subtitle", "Manage your Super Admin account security settings")}
-        </p>
-      </div>
+    <main className="space-y-4">
+      <DemoServerTopBar
+        testId="admin-sec-top"
+        icon={<ShieldAlert />}
+        title={t(lang, "admin_sec.title", "Super Admin Security")}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{t(lang, "admin_sec.subtitle", "Manage your Super Admin account security settings")}</p>}
+      />
 
       <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-6">
         <PasswordChangeForm />
