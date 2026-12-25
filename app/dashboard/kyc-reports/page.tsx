@@ -988,7 +988,7 @@ export default function KycReportsPage() {
             </div>
 
             <form onSubmit={handleSaveKyc} className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <Label className="text-xs font-semibold text-foreground">{tUI("registeredNameTitle")}</Label>
                   {activeItem.type === "country_branch" || activeItem.type === "city_branch" ? (
@@ -1068,7 +1068,7 @@ export default function KycReportsPage() {
                 <div className="space-y-1.5 max-h-32 overflow-y-auto">
                   {docList.map((doc, idx) => (
                     <div key={idx} className="flex items-center justify-between p-2 rounded-lg bg-muted/40 border border-border/40 text-xs">
-                        <span className="font-mono text-[11px] text-foreground truncate">{doc}</span>
+                        <span className="font-mono text-[11px] text-foreground break-words">{doc}</span>
                         <button
                           type="button"
                           onClick={() => setDocList(docList.filter((_, i) => i !== idx))}

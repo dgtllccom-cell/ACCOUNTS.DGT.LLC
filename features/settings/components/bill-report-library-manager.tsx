@@ -9,12 +9,13 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { FileText, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { BILL_REPORT_KINDS, type BillReportEntry, type BillReportKind } from "@/lib/reports/bill-report-library";
 import { fetchBillReportLibrary } from "@/components/reports/bill-report-library-picker";
 import { cn } from "@/lib/utils";
-import { TopBarTools, TopBarSearch } from "@/components/layout/top-bar-tools";
+import { DemoTopBar } from "@/components/design/demo-kit";
+import { useErpPageNav } from "@/components/layout/erp-page-actions";
 import { KpiCards3 } from "@/components/ui/kpi-cards3";
 
 const KIND_COLOR: Record<BillReportKind, string> = {
@@ -30,6 +31,7 @@ const LINKED = ["Purchase Booking", "Sales Booking", "Local Purchase", "Local Sa
 
 export function BillReportLibraryManager() {
   const s = useErpScreen("brl");
+  const nav = useErpPageNav();
   const [entries, setEntries] = useState<BillReportEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [drafts, setDrafts] = useState<Partial<Record<BillReportKind, string>>>({});
@@ -115,10 +117,17 @@ export function BillReportLibraryManager() {
 
   return (
     <section dir={s.dir} className="w-full space-y-3 p-2 sm:p-4" data-testid="brl-page">
-      {/* One thin top bar: Back · title · search · ✕ */}
-      <TopBarTools title={s.t("title_short", "Bill Reports")}>
-        <TopBarSearch value={q} onChange={setQ} placeholder={s.t("search_texts", "Search report texts…")} testId="brl-search" />
-      </TopBarTools>
+      {/* One thin blue top bar (demo kit): icon · title · search · Back */}
+      <DemoTopBar
+        title={s.t("title_short", "Bill Reports")}
+        icon={<FileText />}
+        search={q}
+        onSearch={setQ}
+        searchPlaceholder={s.t("search_texts", "Search report texts…")}
+        onBack={nav.back}
+        backLabel={s.tGlobal("pa.back", "Back")}
+        testId="brl-top"
+      />
 
       <p className="px-0.5 text-[11.5px] text-slate-500">{s.t("how", "How it works: write or save a report on any bill → it is kept here → on another bill press ✎ and pick it.")}</p>
 
@@ -135,7 +144,7 @@ export function BillReportLibraryManager() {
       {loading ? (
         <p className="flex items-center justify-center gap-2 p-6 text-xs text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> {s.t("loading", "Loading…")}</p>
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {BILL_REPORT_KINDS.map((k) => {
             const all = byKind[k].filter(match);
             const list = expanded[k] ? all : all.slice(0, SHOWN);

@@ -4,7 +4,7 @@ export const metadata = { title: "Settings — Ports" };
 
 export default function PortsPage() {
   return (
-    <div className="p-6">
+    <div className="p-2 sm:p-4 lg:p-6">
       <PortRegistry />
     </div>
   );

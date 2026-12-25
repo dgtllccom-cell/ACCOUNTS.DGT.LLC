@@ -350,7 +350,7 @@ export default async function CountryDashboardPage(props: { searchParams?: Promi
 
   if (!countryId) {
     return (
-      <div className="p-6">
+      <div className="p-2 sm:p-4 lg:p-6">
         <Card className="border-amber-200 bg-amber-50 text-amber-900">
           <CardContent className="p-4">
             <h2 className="text-lg font-bold">{t(lang, "cpage.access_scoping_required", "Access Scoping Required")}</h2>

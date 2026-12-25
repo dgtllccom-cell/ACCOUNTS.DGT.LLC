@@ -253,7 +253,7 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
       </DemoTopBar>
       <Card>
         <CardContent className="space-y-2 pt-6">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <p className="text-sm text-slate-600">{t(lang, "common.code", "Code")}</p>
               <p className="font-mono font-semibold">{account.code}</p>
