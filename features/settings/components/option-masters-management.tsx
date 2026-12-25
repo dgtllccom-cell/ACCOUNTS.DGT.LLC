@@ -11,14 +11,18 @@ import type { OptionKind, OptionMaster } from "@/lib/master-data/option-masters-
 
 const TABS: { kind: OptionKind; key: "om.tab_quantity" | "om.tab_divide" | "om.tab_price" | "om.tab_quality"
   | "om.tab_pay_type" | "om.tab_pay_method" | "om.tab_pay_condition" | "om.tab_container_type" | "om.tab_container_size" | "om.tab_sales_unit"
-  | "om.tab_transfer_destination" | "om.tab_expense_bill_type" | "om.tab_next_action"; fallback: string }[] = [
+  | "om.tab_transfer_destination" | "om.tab_expense_bill_type" | "om.tab_next_action"
+  | "om.tab_booking_pay_condition" | "om.tab_booking_pay_method" | "om.tab_send_receive_term" | "om.tab_container_name"; fallback: string }[] = [
   { kind: "quantity_name", key: "om.tab_quantity", fallback: "Quantity Names" },
   { kind: "divide_type", key: "om.tab_divide", fallback: "Divide Types" },
   { kind: "price_type", key: "om.tab_price", fallback: "Price Types" },
   { kind: "quality_detail", key: "om.tab_quality", fallback: "Quality / Extra Details" },
+  // Shared by Purchase Booking and Sales Booking
+  { kind: "payment_condition", key: "om.tab_booking_pay_condition", fallback: "Payment Conditions (Purchase & Sales)" },
+  { kind: "payment_method", key: "om.tab_booking_pay_method", fallback: "Payment Methods (Purchase & Sales)" },
+  { kind: "send_receive_term", key: "om.tab_send_receive_term", fallback: "Send / Receive Terms" },
+  { kind: "container_name", key: "om.tab_container_name", fallback: "Container Names" },
   { kind: "sales_payment_type", key: "om.tab_pay_type", fallback: "Payment Types" },
-  { kind: "sales_payment_method", key: "om.tab_pay_method", fallback: "Payment Methods" },
-  { kind: "sales_payment_condition", key: "om.tab_pay_condition", fallback: "Payment Conditions" },
   { kind: "container_type", key: "om.tab_container_type", fallback: "Container Types" },
   { kind: "container_size", key: "om.tab_container_size", fallback: "Container Sizes" },
   { kind: "sales_unit", key: "om.tab_sales_unit", fallback: "Units with Weight" },
@@ -27,6 +31,8 @@ const TABS: { kind: OptionKind; key: "om.tab_quantity" | "om.tab_divide" | "om.t
   { kind: "expense_bill_type", key: "om.tab_expense_bill_type", fallback: "Expense Bill Types" },
   { kind: "next_action", key: "om.tab_next_action", fallback: "Next Actions" },
 ];
+// Tabs added on 25-Dec-2026 (booking-form masters) are shown in pink so the owner can spot what is new.
+const NEW_TABS: OptionKind[] = ["payment_condition", "payment_method", "send_receive_term", "container_name", "container_size", "price_type", "quality_detail"];
 const TRANSFER_TABS: OptionKind[] = ["transfer_destination", "expense_bill_type", "next_action"];
 
 export function OptionMastersManagementView({ lang }: { lang: SupportedLanguage }) {
@@ -109,7 +115,7 @@ export function OptionMastersManagementView({ lang }: { lang: SupportedLanguage 
       <div className="flex flex-wrap gap-1.5">
         {TABS.map((tab) => (
           <button key={tab.kind} type="button" onClick={() => setKind(tab.kind)} data-testid={`om-tab-${tab.kind}`}
-            className={`rounded-xl px-4 py-2 text-sm font-bold ${kind === tab.kind ? "bg-blue-700 text-white" : "border border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"}`}>
+            className={`rounded-xl px-4 py-2 text-sm font-bold ${kind === tab.kind ? (NEW_TABS.includes(tab.kind) ? "bg-pink-600 text-white" : "bg-blue-700 text-white") : NEW_TABS.includes(tab.kind) ? "border border-pink-300 bg-pink-50 text-pink-700 dark:border-pink-700 dark:bg-pink-950 dark:text-pink-200" : "border border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"}`}>
             {t(lang, tab.key, tab.fallback)}
           </button>
         ))}
