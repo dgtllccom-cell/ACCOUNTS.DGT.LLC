@@ -400,19 +400,19 @@ function PurchaseTransferErpReportViewContent({
               <div className="grid grid-cols-2 gap-2 pt-1 font-mono text-[11px]">
                 <div className="rounded-lg bg-white p-2 border border-slate-200 dark:bg-slate-900 dark:border-slate-800">
                   <div className="text-[11px] text-slate-400 uppercase font-sans font-bold">{tt("pterv2.super_admin_sn", "Super Admin S/N")}</div>
-                  <div className="font-extrabold text-blue-600 dark:text-blue-400 truncate" title={superAdminSerial}>{superAdminSerial}</div>
+                  <div className="font-extrabold text-blue-600 dark:text-blue-400 break-words" title={superAdminSerial}>{superAdminSerial}</div>
                 </div>
                 <div className="rounded-lg bg-white p-2 border border-slate-200 dark:bg-slate-900 dark:border-slate-800">
                   <div className="text-[11px] text-slate-400 uppercase font-sans font-bold">{tt("pterv2.country_sn", "Country S/N")}</div>
-                  <div className="font-extrabold text-indigo-600 dark:text-indigo-400 truncate" title={countrySerial}>{countrySerial}</div>
+                  <div className="font-extrabold text-indigo-600 dark:text-indigo-400 break-words" title={countrySerial}>{countrySerial}</div>
                 </div>
                 <div className="rounded-lg bg-white p-2 border border-slate-200 dark:bg-slate-900 dark:border-slate-800">
                   <div className="text-[11px] text-slate-400 uppercase font-sans font-bold">{tt("pterv2.branch_sn", "Branch S/N")}</div>
-                  <div className="font-extrabold text-purple-600 dark:text-purple-400 truncate" title={branchSerial}>{branchSerial}</div>
+                  <div className="font-extrabold text-purple-600 dark:text-purple-400 break-words" title={branchSerial}>{branchSerial}</div>
                 </div>
                 <div className="rounded-lg bg-white p-2 border border-slate-200 dark:bg-slate-900 dark:border-slate-800">
                   <div className="text-[11px] text-slate-400 uppercase font-sans font-bold">{tt("pterv2.roznamcha_sn_label", "Roznamcha / Entry S/N")}</div>
-                  <div className="font-extrabold text-emerald-600 dark:text-emerald-400 truncate" title={roznamchaSerial}>{roznamchaSerial}</div>
+                  <div className="font-extrabold text-emerald-600 dark:text-emerald-400 break-words" title={roznamchaSerial}>{roznamchaSerial}</div>
                 </div>
               </div>
             </div>
@@ -675,13 +675,13 @@ function PurchaseTransferErpReportViewContent({
 
               <div className="border border-slate-300 rounded p-2 bg-slate-50">
                 <div className="text-[11px] font-extrabold uppercase text-slate-500">{tt("pterv2.kpi_roznamcha_sn","BUSINESS ROZNAMCHA S/N")}</div>
-                <div className="text-xs font-black text-slate-900 font-mono truncate">{roznamchaSerial}</div>
+                <div className="text-xs font-black text-slate-900 font-mono break-words">{roznamchaSerial}</div>
                 <div className="text-[11px] text-emerald-600 font-bold uppercase mt-0.5">{tt("pterv2.kpi_balanced","DOUBLE ENTRY BALANCED")}</div>
               </div>
 
               <div className="border border-slate-300 rounded p-2 bg-slate-50">
                 <div className="text-[11px] font-extrabold uppercase text-slate-500">{tt("pterv2.kpi_admin_chain","SUPER ADMIN AUDIT CHAIN")}</div>
-                <div className="text-xs font-black text-slate-900 font-mono truncate">{superAdminSerial}</div>
+                <div className="text-xs font-black text-slate-900 font-mono break-words">{superAdminSerial}</div>
                 <div className="text-[11px] text-blue-700 font-bold uppercase mt-0.5">{tt("pterv2.kpi_scope_match","VERIFIED SCOPE MATCH")}</div>
               </div>
 

@@ -281,7 +281,7 @@ function MasterSelectPopover({
         onClick={() => setIsOpen(!isOpen)}
         className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 flex items-center justify-between outline-none focus:border-blue-500 transition-all hover:bg-slate-50 shadow-2xs"
       >
-        <span className="truncate">{displayValue || placeholder || t(msLang, "lp.select_ph", "Select…")}</span>
+        <span className="break-words">{displayValue || placeholder || t(msLang, "lp.select_ph", "Select…")}</span>
         <ChevronDown className={`h-3.5 w-3.5 text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
       </button>
 
@@ -318,7 +318,7 @@ function MasterSelectPopover({
                       setIsOpen(false);
                     }}
                   >
-                    <span className="truncate pr-2">{opt.name}</span>
+                    <span className="break-words pr-2">{opt.name}</span>
                     {canEdit && onEditItem && (
                       <button
                         type="button"

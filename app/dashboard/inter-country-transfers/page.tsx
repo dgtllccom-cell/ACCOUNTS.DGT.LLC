@@ -1,6 +1,6 @@
 "use client";
 
-import { DEMO_CARD_COLORS, DemoCard, DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
+import { DEMO_CARD_COLORS, DemoCard, DemoListBar, DemoTablePanel, DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -455,7 +455,7 @@ export default function InterCountryTransfersPage() {
   };
 
   return (
-    <div className="space-y-6 p-4 md:p-8">
+    <div className="space-y-4 p-3 md:p-4">
       {/* ─── HEADER & ACTIONS ────────────────────────────────────────── */}
       <DemoTopBar
         title={t("INTER-COUNTRY TRANSFERS & CLAIMS")}
@@ -594,8 +594,8 @@ export default function InterCountryTransfersPage() {
         </div>
 
         {/* Filters: Search & Category */}
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="relative w-48 sm:w-64">
+        <div className="flex w-full flex-wrap items-center gap-2 md:w-auto md:shrink-0">
+          <div className="relative w-full sm:w-64">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               type="text"
@@ -618,24 +618,22 @@ export default function InterCountryTransfersPage() {
       </div>
 
       {/* ─── TRANSFERS & CLAIMS TABLE ────────────────────────────────── */}
-      <Card className="shadow-sm">
-        <CardHeader className="py-3 px-4 flex flex-row items-center justify-between border-b border-border/50">
-          <CardTitle className="text-sm font-semibold flex items-center gap-2">
-            <span>
+      <DemoTablePanel>
+        <DemoListBar
+          testId="ict-list-bar"
+          count={filteredTransfers.length}
+          countLabel="records"
+          title={<>
               {activeTab === "incoming" && "Incoming Claims Requiring Review"}
               {activeTab === "sent" && "Claims Sent to Other Countries"}
               {activeTab === "pending" && "All Pending Verification"}
               {activeTab === "accepted" && "Accepted & Balanced in Roznamcha"}
               {activeTab === "rejected" && "Rejected Claims & Audit Records"}
-            </span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground font-normal">
-              {filteredTransfers.length} records
-            </span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
+          </>}
+        />
+        <div>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs md:text-sm">
+            <table className="w-full min-w-[1100px] text-xs md:text-sm">
               <thead className="bg-muted/40 border-b border-border text-muted-foreground font-medium">
                 <tr>
                   <Th className="py-3 px-3 text-left">{t("TRANSFER NO")}</Th>
@@ -682,7 +680,7 @@ export default function InterCountryTransfersPage() {
                         <td className="py-3 px-3">
                           <div className="font-mono font-semibold text-primary">{tr.transfer_no}</div>
                           {tr.sender_name && (
-                            <div className="text-[11px] text-muted-foreground truncate max-w-[120px]">
+                            <div className="text-[11px] text-muted-foreground break-words">
                               by {tr.sender_name}
                             </div>
                           )}
@@ -760,7 +758,7 @@ export default function InterCountryTransfersPage() {
                         <td className="py-3 px-3">
                           <div className="font-medium text-foreground">{tr.customer_party_name || "-"}</div>
                           {tr.narration && (
-                            <div className="text-[11px] text-muted-foreground truncate max-w-[150px]" title={tr.narration}>
+                            <div className="max-w-[220px] break-words text-[11px] text-muted-foreground" title={tr.narration}>
                               {tr.narration}
                             </div>
                           )}
@@ -859,8 +857,8 @@ export default function InterCountryTransfersPage() {
               </tbody>
             </table>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </DemoTablePanel>
 
       {/* ─── MODAL: NEW INTER-COUNTRY CLAIM / TRANSFER ──────────────── */}
       {showNewModal && (
@@ -985,7 +983,7 @@ export default function InterCountryTransfersPage() {
                   <div className="pt-1">
                     <div className="p-2 rounded bg-background border border-border text-[11px]">
                       <span className="text-muted-foreground">Target Country Account:</span>
-                      <div className="font-mono font-semibold text-foreground truncate mt-0.5">
+                      <div className="font-mono font-semibold text-foreground break-all mt-0.5">
                         {destAccount?.code || "Country Account"} - {destAccount?.name || "Clearing Ledger"}
                       </div>
                     </div>

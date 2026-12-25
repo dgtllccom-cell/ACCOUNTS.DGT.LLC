@@ -34,7 +34,6 @@ import {
   X
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { TopBarTools } from "@/components/layout/top-bar-tools";
 import { ViewportActionMenu } from "@/components/ui/viewport-action-menu";
 import { cn } from "@/lib/utils";
 import { translateHeader } from "@/lib/i18n/table-headers";
@@ -527,8 +526,9 @@ export function PurchaseLoadingPaymentStatement({
   return (
     <div className="space-y-6 pt-2">
       {/* ── Toolbar in the ONE top bar: search · Filters · Refresh · 🖨 Print ⋮ (Print Report / Save as PDF / Export to Excel / Download) ── */}
-      <TopBarTools>
-        <div className="relative">
+      <section data-testid="plb-toolbar" className="flex flex-wrap items-center gap-2 rounded-[18px] border border-slate-200 bg-white px-3.5 py-2.5 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] print:hidden dark:border-slate-800 dark:bg-slate-900">
+        <h2 className="m-0 min-w-[200px] flex-1 text-sm font-extrabold text-slate-900 dark:text-slate-100">{tt("plr.statement_title", "Loading & Payment Statement")}</h2>
+        <div className="relative w-full sm:w-56">
           <Search className="pointer-events-none absolute start-2 top-2 h-3 w-3 text-slate-400" />
           <input
             type="text"
@@ -536,7 +536,7 @@ export function PurchaseLoadingPaymentStatement({
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder={tt("pb_register.search_placeholder", "Search Bill, Loading, Container, Goods...")}
             data-testid="plb-search"
-            className="h-7 w-44 rounded-lg border border-slate-200 bg-slate-50 pe-2 ps-7 text-[11.5px] font-semibold text-slate-800 outline-none focus:border-blue-500 focus:bg-white dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
+            className="h-7 w-full rounded-lg border border-slate-200 bg-slate-50 pe-2 ps-7 text-[11.5px] font-semibold text-slate-800 outline-none focus:border-blue-500 focus:bg-white dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
           />
         </div>
         <Button
@@ -567,7 +567,7 @@ export function PurchaseLoadingPaymentStatement({
             { key: "dl", label: tt("common.download", "Download"), icon: <Download className="h-3.5 w-3.5" />, onClick: handleExportCsv }
           ]}
         />
-      </TopBarTools>
+      </section>
 
       {/* ── Expandable Filter Panel (Requirement 12) ── */}
       {showFilters && (

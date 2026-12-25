@@ -14,7 +14,7 @@ export function ConsignmentWorkspace({ lang, initialTab, initialSource, initialQ
   const [tab, setTab] = useState(initialTab === "register" ? "register" : "loadings");
   return (
     <div className="w-full space-y-3">
-      <div className="flex items-center gap-1 rounded-lg border border-slate-200/80 bg-white p-1 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-200/80 bg-white p-1 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         {([
           ["loadings", "Loading Consignments"],
           ["register", "Consignment Register"],
