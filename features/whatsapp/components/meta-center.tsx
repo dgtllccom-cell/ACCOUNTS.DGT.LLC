@@ -1,4 +1,5 @@
 "use client";
+import { DemoTopBar } from "@/components/design/demo-kit";
 
 import { useCallback, useEffect, useState } from "react";
 import { Copy, ExternalLink, Loader2, Trash2 } from "lucide-react";
@@ -71,10 +72,11 @@ export function MetaCenter() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <div>
-        <h1 className="text-lg font-bold">Meta · WhatsApp</h1>
-        <p className="text-sm text-muted-foreground">{tt("meta.intro", "Save the Meta token here once. Then give each number to the Super Admin, a country or a branch.")}</p>
-      </div>
+      <DemoTopBar
+        testId="meta-top"
+        title="Meta · WhatsApp"
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{tt("meta.intro", "Save the Meta token here once. Then give each number to the Super Admin, a country or a branch.")}</p>}
+      />
       {error && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{explain(error)}</p>}
 
       <form

@@ -106,7 +106,7 @@ export function SuperAdminDashboardSettingsPanel({
         {t(lang, "dash.dashboard_settings", "Dashboard Settings")}
       </button>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 sm:pt-28 p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 sm:pt-28 p-4 text-slate-900 dark:text-slate-100 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150">
           {/* Subtle click-outside backdrop */}
           <div
             className="fixed inset-0 -z-10"
