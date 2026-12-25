@@ -3,6 +3,7 @@
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import type { ReactNode } from "react";
+import { DemoTopBar } from "@/components/design/demo-kit";
 
 /**
  * Shared eyebrow + title + description header used by many simple dashboard
@@ -27,18 +28,15 @@ export function DashboardPageHeader({
   icon?: ReactNode;
 }) {
   const lang = useActiveLanguage();
+  const eyebrow = eyebrowKey && eyebrowFallback ? t(lang, eyebrowKey as never, eyebrowFallback) : null;
+  const desc = descKey && descFallback ? t(lang, descKey as never, descFallback) : null;
+  // Thin demo top bar (owner-approved design): title + chip, the description on the same bar in small text.
   return (
-    <div>
-      {eyebrowKey && eyebrowFallback ? (
-        <p className="text-xs font-semibold uppercase tracking-[0.24em] text-primary">{t(lang, eyebrowKey as never, eyebrowFallback)}</p>
-      ) : null}
-      <h1 className="mt-1 flex items-center gap-2 text-2xl font-semibold tracking-tight">
-        {icon}
-        {t(lang, titleKey as never, titleFallback)}
-      </h1>
-      {descKey && descFallback ? (
-        <p className="text-sm text-muted-foreground mt-1">{t(lang, descKey as never, descFallback)}</p>
-      ) : null}
-    </div>
+    <DemoTopBar
+      title={t(lang, titleKey as never, titleFallback)}
+      icon={icon}
+      chips={eyebrow ? [eyebrow] : undefined}
+      below={desc ? <p className="m-0 text-xs font-medium text-indigo-100">{desc}</p> : undefined}
+    />
   );
 }
