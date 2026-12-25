@@ -29,6 +29,7 @@ import { EmailRolePanel } from './email-role-panel';
 import { MailboxOverview } from './mailbox-overview';
 import { MessageAttachments } from './message-attachments';
 import type { MailAttachment } from '@/lib/email/mail-mime';
+import { mailPreview, newestMailFirst, splitMailBody } from '@/lib/email/mail-display';
 
 export interface EmailWorkspaceProps {
   session?: ErpSession | null;
@@ -56,6 +57,7 @@ interface EmailItem {
   preview: string;
   date: string;
   fullDate: string;
+  timestamp: number;
   isRead: boolean;
   isStarred: boolean;
   hasAttachment: boolean;
@@ -192,6 +194,9 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
         const fromEmail = msg.from || 'unknown@dgt.llc';
         const fromName = msg.fromName || fromEmail.split('@')[0] || 'Sender';
         const initials = (fromName.substring(0, 2) || 'EM').toUpperCase();
+        const parsedDate = new Date(msg.date ?? '');
+        const timestamp = Number.isFinite(parsedDate.getTime()) ? parsedDate.getTime() : 0;
+        const today = new Date().toDateString() === parsedDate.toDateString();
 
         const bgColors = [
           'bg-indigo-100 text-indigo-700 border-indigo-200 dark:bg-indigo-950 dark:text-indigo-300',
@@ -204,13 +209,14 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
 
         return {
           id: String(msg.id),
-          senderName: fromName.charAt(0).toUpperCase() + fromName.slice(1),
+          senderName: fromName,
           senderEmail: fromEmail,
           recipientEmail: msg.to || mailbox.emailAddress,
           subject: msg.subject || '(No Subject)',
-          preview: msg.preview || (msg.body ? msg.body.substring(0, 100) : '') || '...',
-          date: msg.date ? new Date(msg.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Recent',
-          fullDate: msg.date ? new Date(msg.date).toLocaleString() : 'Recent',
+          preview: mailPreview(msg.body || msg.preview || '', msg.subject || '…'),
+          date: timestamp ? (today ? parsedDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : parsedDate.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })) : '—',
+          fullDate: timestamp ? parsedDate.toLocaleString() : '—',
+          timestamp,
           isRead: msg.isRead !== false,
           isStarred: msg.isStarred || false,
           hasAttachment: Boolean(msg.hasAttachment),
@@ -227,12 +233,13 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
         loadedOlder.current = true;
         setEmails(previous => {
           const seen = new Set(previous.map(item => item.id));
-          return [...previous, ...transformed.filter(item => !seen.has(item.id))];
+          return newestMailFirst([...previous, ...transformed.filter(item => !seen.has(item.id))]);
         });
       } else {
-        setEmails(transformed);
-        setSelectedEmailId(previous => background && transformed.some(item => item.id === previous)
-          ? previous : transformed[0]?.id || null);
+        const sorted = newestMailFirst(transformed);
+        setEmails(sorted);
+        setSelectedEmailId(previous => background && sorted.some(item => item.id === previous)
+          ? previous : sorted[0]?.id || null);
       }
       setEmailError(null);
       setRefreshFailed(false);
@@ -643,7 +650,7 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
         {/* ----------------------------------------------------------------------- */}
         {/* COLUMN 2: EMAIL LIST PANEL (WIDTH: 360px - 400px)                       */}
         {/* ----------------------------------------------------------------------- */}
-        <div className="w-full md:w-[320px] lg:w-[360px] shrink-0 min-h-0 border-b md:border-b-0 md:border-r border-slate-200/80 dark:border-slate-800 flex flex-col">
+        <div className="w-full md:w-[min(36%,360px)] lg:w-[min(40%,440px)] 2xl:w-[480px] shrink-0 min-h-0 border-b md:border-b-0 md:border-r border-slate-200/80 dark:border-slate-800 flex flex-col">
           {/* Toolbar */}
           <div className="p-3 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/20 dark:bg-slate-900/20">
             <div className="flex items-center gap-1.5">
@@ -763,15 +770,16 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
                     {/* Middle Content */}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1 mb-0.5">
-                        <span className={`text-xs font-bold truncate ${item.isRead ? 'text-slate-700 dark:text-slate-300' : 'text-slate-900 dark:text-white font-extrabold'}`}>
-                          {item.senderName}
+                        <span className={`text-sm font-bold min-w-0 break-words line-clamp-2 ${item.isRead ? 'text-slate-700 dark:text-slate-300' : 'text-slate-900 dark:text-white font-extrabold'}`} title={item.folder === 'sent' || item.folder === 'drafts' ? item.recipientEmail : item.senderName}>
+                          {item.folder === 'sent' || item.folder === 'drafts' ? item.recipientEmail : item.senderName}
                         </span>
-                        <span className="text-[11px] text-slate-400 flex-shrink-0">
+                        <span className="text-[11px] text-slate-500 flex-shrink-0 tabular-nums" title={item.fullDate}>
                           {item.date}
                         </span>
                       </div>
 
-                      <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate mb-0.5">
+                      {item.folder !== 'sent' && item.folder !== 'drafts' && <div className="text-xs text-slate-500 break-all mb-0.5" dir="ltr">{item.senderEmail}</div>}
+                      <div className="text-sm font-semibold text-slate-800 dark:text-slate-200 break-words line-clamp-2 mb-0.5" title={item.subject}>
                         {item.subject}
                       </div>
 
@@ -819,7 +827,7 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
         {/* ----------------------------------------------------------------------- */}
         <div className="flex-1 min-w-0 flex flex-col bg-white dark:bg-slate-900 overflow-y-auto">
           {activeEmail ? (
-            <div className="flex-1 flex flex-col p-5 md:p-6">
+            <div className="flex-1 min-w-0 flex flex-col p-4 lg:p-6">
               {/* Top Action Bar */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-4 mb-5">
                 <div className="flex flex-wrap items-center gap-1">
@@ -901,19 +909,19 @@ ${activeEmail.body}`,
               </div>
 
               {/* Sender Details Header */}
-              <div className="flex items-start justify-between gap-4 mb-6">
-                <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
+                <div className="flex min-w-0 items-center gap-3">
                   <div
                     className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm border ${activeEmail.avatarBg}`}
                   >
                     {activeEmail.avatarInitials}
                   </div>
                   <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold text-slate-900 dark:text-white">
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                      <span className="text-sm font-bold break-words text-slate-900 dark:text-white">
                         {activeEmail.senderName}
                       </span>
-                      <span className="text-xs text-slate-400">
+                      <span className="text-xs text-slate-500 break-all" dir="ltr">
                         &lt;{activeEmail.senderEmail}&gt;
                       </span>
                     </div>
@@ -931,8 +939,10 @@ ${activeEmail.body}`,
               </div>
 
               {/* Formatted Email Body */}
-              <div className="prose dark:prose-invert text-xs md:text-sm text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap break-words max-w-none mb-6 font-normal" dir="auto">
-                {activeEmail.body}
+              <div className="min-w-0 text-sm md:text-base text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] max-w-none mb-6 font-normal" dir="auto">
+                {splitMailBody(activeEmail.body).map((part, index) => part.kind === 'link'
+                  ? <a key={index} className="text-blue-700 dark:text-blue-300 underline decoration-blue-400 underline-offset-2" href={part.href} target="_blank" rel="noopener noreferrer" dir="ltr">{part.text}</a>
+                  : <React.Fragment key={index}>{part.text}</React.Fragment>)}
               </div>
 
               <MessageAttachments
