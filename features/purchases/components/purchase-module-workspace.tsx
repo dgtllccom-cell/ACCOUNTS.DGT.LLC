@@ -1,7 +1,7 @@
 "use client";
 
 import { translateHeader } from "@/lib/i18n/table-headers";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { openFinalizedPOPrintReport } from "@/lib/reports/open-finalized-po-print-report";
 import {
   CalendarDays,
@@ -453,6 +453,8 @@ export function PurchaseModuleWorkspace({
     });
   }, [countryFilter, branchFilter, query, stageRows, statusFilter, dateFrom, dateTo]);
 
+  // owner 25-Dec-2026: the Finalized Purchase Orders page shows its Bill Total card as one compact row per country · currency
+  const compactTotals = title === "Finalized Purchase Orders";
   const countryCards = useMemo(() => {
     const map = new Map<string, { country: string; totalOrders: number; currencies: Map<string, { currency: string; count: number; invoice: number; advance: number; totalPaid: number; remaining: number }> }>();
     rows.forEach((row) => {
@@ -678,7 +680,40 @@ export function PurchaseModuleWorkspace({
           </DemoTileRow>
         </DemoCard>
         <DemoCard title={t(lang, "purchase.pmw_total_purchase", "Bill Total")} sub={`${translateHeader(lang, "Advance Paid")} · ${translateHeader(lang, "Total Paid")} · ${translateHeader(lang, "Remaining Due")}`} icon={<FileSpreadsheet />} color={DEMO_CARD_COLORS[1]}>
-          {countryCards.length ? countryCards.map((countryCard) => countryCard.currencies.map((curr) => {
+          {countryCards.length && compactTotals ? (
+            /* Finalized Purchase Orders (owner 25-Dec-2026): one compact row per country · currency, so the card is as small as the other two */
+            <div data-testid="pmw-total-rows" className="-mx-1 max-h-[208px] overflow-auto">
+              <table data-no-cards className="!table w-full border-collapse text-[12px] tabular-nums">
+                <thead className="sticky top-0 z-[1] bg-white dark:bg-slate-900">
+                  <tr className="border-b border-slate-200 text-[11px] font-bold leading-tight text-slate-500 dark:border-slate-700">
+                    <th scope="col" className="px-[3px] py-1 !text-end">{t(lang, "purchase.pmw_total_purchase", "Bill Total")}</th>
+                    <th scope="col" className="px-[3px] py-1 !text-end text-emerald-700">{t(lang, "purchase.pmw_advance", "Advance Paid")}</th>
+                    <th scope="col" className="px-[3px] py-1 !text-end text-blue-700">{translateHeader(lang, "Total Paid")}</th>
+                    <th scope="col" className="px-[3px] py-1 !text-end text-rose-700">{translateHeader(lang, "Remaining Due")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {countryCards.flatMap((countryCard) => countryCard.currencies.map((curr) => {
+                    const isPaid = curr.remaining <= 0.005;
+                    const n = (v: number) => Number(v || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    return (
+                      <Fragment key={`${countryCard.country}-${curr.currency}`}>
+                        <tr className="bg-slate-50 dark:bg-slate-800/60">
+                          <th scope="rowgroup" colSpan={4} className="break-words px-[3px] pb-0.5 pt-1 text-start text-[11px] font-bold leading-tight text-slate-700 dark:text-slate-200">{countryCard.country} · {curr.currency} <span className="font-medium text-slate-500">· {curr.count} POs</span></th>
+                        </tr>
+                        <tr className="border-b border-slate-100 last:border-b-0 dark:border-slate-800">
+                          <td className="whitespace-nowrap px-[3px] py-1 text-end font-medium text-slate-800 dark:text-slate-100">{n(curr.invoice)}</td>
+                          <td className="whitespace-nowrap px-[3px] py-1 text-end font-medium text-emerald-700">{n(curr.advance)}</td>
+                          <td className="whitespace-nowrap px-[3px] py-1 text-end font-medium text-blue-700">{n(curr.totalPaid)}</td>
+                          <td title={translateHeader(lang, isPaid ? "Fully Paid" : "Remaining Due")} className={`whitespace-nowrap px-[3px] py-1 text-end font-bold ${isPaid ? "text-slate-700 dark:text-slate-200" : "text-rose-700"}`}>{n(curr.remaining)}</td>
+                        </tr>
+                      </Fragment>
+                    );
+                  }))}
+                </tbody>
+              </table>
+            </div>
+          ) : countryCards.length ? countryCards.map((countryCard) => countryCard.currencies.map((curr) => {
             const isPaid = curr.remaining <= 0.005;
             return (
               <div key={`${countryCard.country}-${curr.currency}`} className="mb-2 last:mb-0">

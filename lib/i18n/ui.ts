@@ -17866,6 +17866,7 @@ export type UiKey =
   | "printdoc.t_sales_register"
   | "printdoc.t_purchase_order"
   | "printdoc.t_purchase_bill"
+  | "printdoc.t_purchase_booking_transfer_bill"
   | "printdoc.t_request_for_quotation"
   | "printdoc.t_goods_received_note"
   | "printdoc.t_debit_note"
@@ -50234,6 +50235,7 @@ const en: Dict = {
   "printdoc.t_sales_register": "Sales register",
   "printdoc.t_purchase_order": "Purchase order",
   "printdoc.t_purchase_bill": "Purchase bill",
+  "printdoc.t_purchase_booking_transfer_bill": "Purchase Booking — Transfer payment bill",
   "printdoc.t_request_for_quotation": "Request for quotation",
   "printdoc.t_goods_received_note": "Goods received note",
   "printdoc.t_debit_note": "Debit note",
@@ -82571,6 +82573,7 @@ const ur: Dict = {
   "printdoc.t_sales_register": "فروخت رجسٹر",
   "printdoc.t_purchase_order": "خرید کا آرڈر",
   "printdoc.t_purchase_bill": "خرید کا بل",
+  "printdoc.t_purchase_booking_transfer_bill": "پرچیز بکنگ — ٹرانسفر ادائیگی بل",
   "printdoc.t_request_for_quotation": "ریٹ کی درخواست",
   "printdoc.t_goods_received_note": "مال وصولی نوٹ",
   "printdoc.t_debit_note": "ڈیبٹ نوٹ",
@@ -114909,6 +114912,7 @@ const ar: Dict = {
   "printdoc.t_sales_register": "سجل المبيعات",
   "printdoc.t_purchase_order": "أمر شراء",
   "printdoc.t_purchase_bill": "فاتورة مشتريات",
+  "printdoc.t_purchase_booking_transfer_bill": "حجز المشتريات — فاتورة تحويل الدفعة",
   "printdoc.t_request_for_quotation": "طلب عرض سعر",
   "printdoc.t_goods_received_note": "سند استلام بضاعة",
   "printdoc.t_debit_note": "إشعار مدين",
@@ -147246,6 +147250,7 @@ const fa: Dict = {
   "printdoc.t_sales_register": "دفتر فروش",
   "printdoc.t_purchase_order": "سفارش خرید",
   "printdoc.t_purchase_bill": "فاکتور خرید",
+  "printdoc.t_purchase_booking_transfer_bill": "رزرو خرید — فاکتور انتقال پرداخت",
   "printdoc.t_request_for_quotation": "درخواست قیمت",
   "printdoc.t_goods_received_note": "رسید کالا",
   "printdoc.t_debit_note": "یادداشت بدهکار",
@@ -179590,6 +179595,7 @@ const ps: Dict = {
   "printdoc.t_sales_register": "د پلور راجستر",
   "printdoc.t_purchase_order": "د پېر امر",
   "printdoc.t_purchase_bill": "د پېر بل",
+  "printdoc.t_purchase_booking_transfer_bill": "د پېر بکنګ — د تادیې لېږد بل",
   "printdoc.t_request_for_quotation": "د بیې غوښتنه",
   "printdoc.t_goods_received_note": "د مال ترلاسه کولو سند",
   "printdoc.t_debit_note": "ډېبېټ نوټ",

@@ -38,9 +38,18 @@ export type PrintDocumentKind = {
   fields: readonly PrintWordKey[];
   signatures: readonly PrintWordKey[];
   design?: string;
+  /**
+   * A document the ERP itself makes from a real record (not a sample written here). Its look is the form design kept under this
+   * key — the same one the record's own Print button and screen read — so a design saved for it here is the design it prints in.
+   */
+  formKey?: string;
 };
 
-type Extra = Partial<Pick<PrintDocumentKind, "paper" | "orientation" | "parties" | "fields" | "signatures" | "design">>;
+/** The purchase bill shown and printed by the Purchase Booking "Transfer payment" window (and its full-bill view). */
+export const PURCHASE_BILL_FORM_KEY = "purchase|bill-with-payments";
+export const PURCHASE_TRANSFER_BILL_KIND = "purchase-booking-transfer-bill";
+
+type Extra = Partial<Pick<PrintDocumentKind, "paper" | "orientation" | "parties" | "fields" | "signatures" | "design" | "formKey">>;
 const kind = (category: PrintCategory, family: PrintFamily, id: string, columns: keyof typeof C = "none", extra: Extra = {}): PrintDocumentKind => ({
   id, category, family, columns: C[columns], paper: "a4", orientation: "portrait", parties: [], fields: [], signatures: ["authorised"], ...extra,
 });
@@ -65,6 +74,7 @@ export const PRINT_DOCUMENTS: readonly PrintDocumentKind[] = [
   kind("purchase", "trade", "request-for-quotation", "delivery", { parties: ["supplier"], fields: ["valid_until"] }),
   kind("purchase", "trade", "goods-received-note", "receiving", { parties: ["supplier"], fields: ["reference", "truck"], signatures: ["received_by", "checked_by"] }),
   kind("purchase", "trade", "debit-note", "goods", { parties: ["supplier"], fields: ["reference"] }),
+  kind("purchase", "trade", PURCHASE_TRANSFER_BILL_KIND, "none", { formKey: PURCHASE_BILL_FORM_KEY, signatures: ["prepared_by", "approved_by"] }),
   kind("purchase", "report", "purchase-register", "register", { orientation: "landscape", fields: ["period"], signatures: THREE }),
   // Shipping
   kind("shipping", "trade", "packing-list", "packing", { parties: ["shipper", "consignee"], fields: [...SHIP] }),

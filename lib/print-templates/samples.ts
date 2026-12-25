@@ -1,6 +1,7 @@
 import { studioWord } from "@/lib/i18n/office-studio";
 import type { PrintCompany, PrintDocument, PrintLang } from "./types";
-import { columnsFor, documentTitle, findDocumentKind } from "./documents";
+import { columnsFor, documentTitle, findDocumentKind, PURCHASE_TRANSFER_BILL_KIND } from "./documents";
+import { samplePurchaseBillDocument } from "@/lib/reports/purchase-bill/build-purchase-bill";
 import { printName, printWord, type PrintWordKey } from "@/lib/i18n/print-documents";
 
 
@@ -22,6 +23,8 @@ function sampleValue(key: PrintWordKey, lang: PrintLang, row: number): string {
 
 export function sampleDocument(kindId: string, lang: PrintLang, company: PrintCompany, rows = 3): PrintDocument {
   const k = findDocumentKind(kindId);
+  // a document the ERP makes from a real record shows its real layout, with sample figures
+  if (k.id === PURCHASE_TRANSFER_BILL_KIND) return samplePurchaseBillDocument(lang, company.name ? company : { ...company, name: studioWord("co_example", lang) });
   const w = (key: PrintWordKey) => printWord(key, lang);
   const trade = k.family === "trade" || k.family === "receipt";
   const money = (k.columns as readonly string[]).includes("amount") && trade;

@@ -15,6 +15,8 @@ import { studioWord, type StudioWordKey } from "@/lib/i18n/office-studio";
 import { qrCodeSvgMarkup } from "@/lib/qr/qr-core";
 import { barcodeSvgMarkup } from "@/components/ui/barcode";
 import { useCompany, useStudioWords } from "../use-studio";
+import { currentFormDesign, keepFormDesignOnDevice } from "../use-form-design";
+import { FORM_PAPERS, OFFICE_DEFAULT_DESIGN, ORIGINAL_DESIGN, cleanFormDesign } from "@/lib/print-templates/form-design";
 import { CompanyForm } from "./company-form";
 import { DesignSketch } from "./design-sketch";
 import { PrintPreview, type PrintPreviewHandle } from "./print-preview";
@@ -67,6 +69,18 @@ export function TemplateStudio({ useBranch = true, document: record, canPrint = 
   const screenLang = useRef(lang);
   screenLang.current = lang;
   useEffect(() => { setOptions(savedOptions(kindId, screenLang.current)); if (!record) setOwn(null); setMessage(""); }, [kindId, record]);
+  // a document the ERP prints from real records opens in the design it prints in now (its form design), not a design of its own
+  useEffect(() => {
+    const key = findDocumentKind(kindId).formKey;
+    if (!key) return;
+    setTab((t) => (t === "content" ? "layout" : t));
+    let live = true;
+    void currentFormDesign(key).then((d) => {
+      if (!live) return;
+      setOptions((o) => ({ ...o, showQr: false, design: d.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : d.design, paper: d.paper, orientation: d.orientation ?? o.orientation, accent: d.accent ?? "", textSize: d.textSize, marginMm: d.marginMm, customWidthMm: d.customWidthMm, customHeightMm: d.customHeightMm, hideColumns: d.hideColumns, addColumns: d.addColumns }));
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [kindId]);
   // the paper follows the screen language until the user starts writing; typed text is never thrown away
   const writing = own !== null;
   useEffect(() => { if (!writing) set({ lang }); }, [lang, writing, set]);
@@ -86,7 +100,15 @@ export function TemplateStudio({ useBranch = true, document: record, canPrint = 
   const many = kind.family === "label" || kind.family === "card";
 
   const save = () => {
-    try { localStorage.setItem(storeKey(kindId), JSON.stringify({ ...options, watermark: undefined, lang: undefined })); setMessage(w("saved")); } catch { setMessage(w("save_failed")); }
+    try {
+      localStorage.setItem(storeKey(kindId), JSON.stringify({ ...options, watermark: undefined, lang: undefined }));
+      // the ERP's own document then prints in this design too (its window, its Print button and the print preview)
+      if (kind.formKey) {
+        const d = cleanFormDesign({ design: options.design, paper: FORM_PAPERS.some((p) => p.id === options.paper) || options.paper === CUSTOM_PAPER ? options.paper : "a4", orientation: options.orientation, accent: options.accent || undefined, textSize: options.textSize, marginMm: options.marginMm, customWidthMm: options.customWidthMm, customHeightMm: options.customHeightMm, hideColumns: options.hideColumns, addColumns: options.addColumns });
+        if (d) keepFormDesignOnDevice(kind.formKey, d);
+      }
+      setMessage(w("saved"));
+    } catch { setMessage(w("save_failed")); }
   };
   const edit = (patch: Partial<PrintDocument>) => setOwn((d) => (d ? { ...d, ...patch } : d));
   const at = <T,>(list: T[] | undefined, i: number, value: T) => (list ?? []).map((x, n) => (n === i ? value : x));
@@ -112,7 +134,7 @@ export function TemplateStudio({ useBranch = true, document: record, canPrint = 
           </label>
           <div className={s.seg} role="tablist">
             <button type="button" role="tab" aria-selected={tab === "layout"} className={s.b} onClick={() => setTab("layout")}>{w("layout")}</button>
-            {!record && <button type="button" role="tab" aria-selected={tab === "content"} className={s.b} onClick={() => setTab("content")}>{w("content")}</button>}
+            {!record && !kind.formKey && <button type="button" role="tab" aria-selected={tab === "content"} className={s.b} onClick={() => setTab("content")}>{w("content")}</button>}
             {!record && <button type="button" role="tab" aria-selected={tab === "company"} className={s.b} onClick={() => setTab("company")}>{w("company")}</button>}
           </div>
 
