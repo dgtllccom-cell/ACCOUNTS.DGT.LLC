@@ -15968,6 +15968,15 @@ export type UiKey =
   | "ostudio.rb_purchase_booking"
   | "ostudio.rb_local_purchase"
   | "ostudio.rb_sales_booking"
+  | "ostudio.rb_local_sales"
+  | "ostudio.rb_template"
+  | "ostudio.rb_other_bills"
+  | "ostudio.rb_pending"
+  | "ostudio.rb_customers_bill"
+  | "ostudio.rb_customs_clearing_bill"
+  | "ostudio.rb_shipping_line_bill"
+  | "ostudio.rb_trucks_bill"
+  | "ostudio.rb_cash_entry_bills"
   | "ostudio.rb_search"
   | "ostudio.rb_loading"
   | "ostudio.rb_failed"
@@ -46656,6 +46665,15 @@ const en: Dict = {
   "ostudio.rb_purchase_booking": "Purchase Booking",
   "ostudio.rb_local_purchase": "Local Purchase",
   "ostudio.rb_sales_booking": "Sales Booking",
+  "ostudio.rb_local_sales": "Local Sales",
+  "ostudio.rb_template": "Invoice Template",
+  "ostudio.rb_other_bills": "Other bills",
+  "ostudio.rb_pending": "{name}: what this bill shows will be added as the owner describes it.",
+  "ostudio.rb_customers_bill": "Customers Bill",
+  "ostudio.rb_customs_clearing_bill": "Customs Clearing Bill",
+  "ostudio.rb_shipping_line_bill": "Shipping Line Bill",
+  "ostudio.rb_trucks_bill": "Trucks Bill",
+  "ostudio.rb_cash_entry_bills": "Cash Entry Bills",
   "ostudio.rb_search": "Bill no. / party / date",
   "ostudio.rb_loading": "Loading bills…",
   "ostudio.rb_failed": "The bills could not be loaded.",
@@ -78645,6 +78663,15 @@ const ur: Dict = {
   "ostudio.rb_purchase_booking": "پرچیز بکنگ",
   "ostudio.rb_local_purchase": "لوکل پرچیز",
   "ostudio.rb_sales_booking": "سیلز بکنگ",
+  "ostudio.rb_local_sales": "لوکل سیلز",
+  "ostudio.rb_template": "انوائس ٹیمپلیٹ",
+  "ostudio.rb_other_bills": "دوسرے بل",
+  "ostudio.rb_pending": "{name}: اس بل میں کیا آئے گا، وہ مالک کے بتانے کے مطابق شامل کیا جائے گا۔",
+  "ostudio.rb_customers_bill": "کسٹمرز بل",
+  "ostudio.rb_customs_clearing_bill": "کسٹم کلیئرنگ بل",
+  "ostudio.rb_shipping_line_bill": "شپنگ لائن بل",
+  "ostudio.rb_trucks_bill": "ٹرکس بل",
+  "ostudio.rb_cash_entry_bills": "کیش انٹری بلز",
   "ostudio.rb_search": "بل نمبر / پارٹی / تاریخ",
   "ostudio.rb_loading": "بل لوڈ ہو رہے ہیں…",
   "ostudio.rb_failed": "بل لوڈ نہیں ہو سکے۔",
@@ -110868,6 +110895,15 @@ const ar: Dict = {
   "ostudio.rb_purchase_booking": "حجز الشراء",
   "ostudio.rb_local_purchase": "شراء محلي",
   "ostudio.rb_sales_booking": "حجز المبيعات",
+  "ostudio.rb_local_sales": "مبيعات محلية",
+  "ostudio.rb_template": "قالب الفاتورة",
+  "ostudio.rb_other_bills": "فواتير أخرى",
+  "ostudio.rb_pending": "{name}: سيُضاف ما تعرضه هذه الفاتورة كما يصفه المالك.",
+  "ostudio.rb_customers_bill": "فاتورة العملاء",
+  "ostudio.rb_customs_clearing_bill": "فاتورة التخليص الجمركي",
+  "ostudio.rb_shipping_line_bill": "فاتورة خط الشحن",
+  "ostudio.rb_trucks_bill": "فاتورة الشاحنات",
+  "ostudio.rb_cash_entry_bills": "فواتير القيود النقدية",
   "ostudio.rb_search": "رقم الفاتورة / الطرف / التاريخ",
   "ostudio.rb_loading": "جارٍ تحميل الفواتير…",
   "ostudio.rb_failed": "تعذّر تحميل الفواتير.",
@@ -143090,6 +143126,15 @@ const fa: Dict = {
   "ostudio.rb_purchase_booking": "رزرو خرید",
   "ostudio.rb_local_purchase": "خرید محلی",
   "ostudio.rb_sales_booking": "رزرو فروش",
+  "ostudio.rb_local_sales": "فروش محلی",
+  "ostudio.rb_template": "قالب فاکتور",
+  "ostudio.rb_other_bills": "صورت‌حساب‌های دیگر",
+  "ostudio.rb_pending": "{name}: آنچه این صورت‌حساب نشان می‌دهد طبق توضیح مالک اضافه می‌شود.",
+  "ostudio.rb_customers_bill": "صورت‌حساب مشتریان",
+  "ostudio.rb_customs_clearing_bill": "صورت‌حساب ترخیص گمرکی",
+  "ostudio.rb_shipping_line_bill": "صورت‌حساب خط کشتیرانی",
+  "ostudio.rb_trucks_bill": "صورت‌حساب کامیون‌ها",
+  "ostudio.rb_cash_entry_bills": "صورت‌حساب‌های ثبت نقدی",
   "ostudio.rb_search": "شماره صورت‌حساب / طرف / تاریخ",
   "ostudio.rb_loading": "در حال بارگذاری صورت‌حساب‌ها…",
   "ostudio.rb_failed": "صورت‌حساب‌ها بارگذاری نشدند.",
@@ -175317,6 +175362,15 @@ const ps: Dict = {
   "ostudio.rb_purchase_booking": "د پیرود بکنګ",
   "ostudio.rb_local_purchase": "محلي پیرود",
   "ostudio.rb_sales_booking": "د پلور بکنګ",
+  "ostudio.rb_local_sales": "محلي پلور",
+  "ostudio.rb_template": "د انوائس ټیمپلیټ",
+  "ostudio.rb_other_bills": "نور بلونه",
+  "ostudio.rb_pending": "{name}: دا بل به څه ښیي، د مالک د وینا سره سم به اضافه شي.",
+  "ostudio.rb_customers_bill": "د پېرودونکو بل",
+  "ostudio.rb_customs_clearing_bill": "د ګمرکي کلیرنس بل",
+  "ostudio.rb_shipping_line_bill": "د بار وړونکي کرښې بل",
+  "ostudio.rb_trucks_bill": "د ټرکونو بل",
+  "ostudio.rb_cash_entry_bills": "د نغدي ثبت بلونه",
   "ostudio.rb_search": "د بل شمېره / لوری / نېټه",
   "ostudio.rb_loading": "بلونه پورته کېږي…",
   "ostudio.rb_failed": "بلونه پورته نه شول.",
