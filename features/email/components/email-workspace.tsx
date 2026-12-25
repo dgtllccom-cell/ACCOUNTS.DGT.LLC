@@ -74,23 +74,25 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
   const [allMailboxes, setAllMailboxes] = useState<MailboxAccount[]>([]);
   const [loadingAccounts, setLoadingAccounts] = useState(true);
 
-  useEffect(() => {
-    const fetchAccounts = async () => {
-      try {
-        const response = await fetch('/api/erp/email/accounts', { credentials: 'include' });
-        if (response.ok) {
-          const data = await response.json();
-          const accounts = data.data?.accounts || [];
-          setAllMailboxes(accounts);
-        }
-      } catch (err) {
-        console.error('Failed to load email accounts:', err);
-      } finally {
-        setLoadingAccounts(false);
-      }
-    };
-    fetchAccounts();
+  const [accountLoadFailed, setAccountLoadFailed] = useState(false);
+  const fetchAccounts = useCallback(async () => {
+    setLoadingAccounts(true);
+    setAccountLoadFailed(false);
+    try {
+      const response = await fetch('/api/erp/email/accounts', { credentials: 'include' });
+      if (!response.ok) throw new Error('Mailbox list request failed');
+      const data = await response.json();
+      const accounts = data.data?.accounts;
+      if (!Array.isArray(accounts)) throw new Error('Invalid mailbox list');
+      setAllMailboxes(accounts);
+    } catch (err) {
+      console.error('Failed to load email accounts:', err);
+      setAccountLoadFailed(true);
+    } finally {
+      setLoadingAccounts(false);
+    }
   }, []);
+  useEffect(() => { void fetchAccounts(); }, [fetchAccounts]);
 
   // The API is authoritative; display only its active, already-scoped rows.
   const availableMailboxes = useMemo(() => allMailboxes.filter(m => m.isActive), [allMailboxes]);
@@ -111,10 +113,30 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
   const [emailError, setEmailError] = useState<string | null>(null);
 
   const mailLoad = useRef(0);
+  const mailRequestInFlight = useRef(false);
+  const loadedOlder = useRef(false);
+  const [nextBeforeUid, setNextBeforeUid] = useState<number | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderFailed, setOlderFailed] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const viewKey = `${selectedMailboxId}:${activeFolder}`;
+  const currentView = useRef(viewKey);
+  currentView.current = viewKey;
 
-  // Load real emails from IMAP when mailbox or folder changes
-  const fetchRealEmails = useCallback(async () => {
+  // Load the live folder. Older pages append by UID and never replace the message being read.
+  const fetchRealEmails = useCallback(async (options: { beforeUid?: number; background?: boolean } = {}) => {
+    const { beforeUid, background } = options;
+    const older = beforeUid !== undefined;
+    if (currentView.current !== viewKey || mailRequestInFlight.current) return;
+    if (background && (loadedOlder.current || document.visibilityState !== 'visible')) return;
     const loadId = ++mailLoad.current;
+    if (!older && !background) {
+      setNextBeforeUid(null);
+      loadedOlder.current = false;
+      setOlderFailed(false);
+      setRefreshFailed(false);
+      setEmailError(null);
+    }
     if (!selectedMailboxId) {
       setLoadingEmails(false);
       setEmails([]);
@@ -122,42 +144,47 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
       return;
     }
 
+    const fail = (message: string) => {
+      if (older) { setOlderFailed(true); return; }
+      if (background) { setRefreshFailed(true); return; }
+      setEmailError(message);
+      setEmails([]);
+      setSelectedEmailId(null);
+    };
+
+    mailRequestInFlight.current = true;
     try {
-      setLoadingEmails(true);
-      setEmailError(null);
+      if (older) { setLoadingOlder(true); setOlderFailed(false); }
+      else if (!background) setLoadingEmails(true);
 
       const mailbox = availableMailboxes.find(m => m.id === selectedMailboxId);
       if (!mailbox) {
-        setEmails([]);
-        setSelectedEmailId(null);
+        fail(s.t('box_no_connect', 'Could not connect'));
         return;
       }
 
+      const query = new URLSearchParams({ folder: activeFolder });
+      if (older) query.set('beforeUid', String(beforeUid));
       const response = await fetch(
-        `/api/erp/email/${selectedMailboxId}/fetch?folder=${activeFolder}`,
+        `/api/erp/email/${selectedMailboxId}/fetch?${query}`,
         { credentials: 'include', signal: AbortSignal.timeout(45000) }
       );
 
       if (loadId !== mailLoad.current) return;
       if (!response.ok) {
-        if (response.status === 403) {
-          setEmailError('Access denied to this mailbox');
-        } else if (response.status === 400) {
-          setEmailError('IMAP credentials not configured');
-        } else {
-          setEmailError(`Server error (${response.status})`);
-        }
-        setEmails([]);
-        setSelectedEmailId(null);
+        const problem = await response.json().catch(() => ({}));
+        if (loadId !== mailLoad.current) return;
+        fail(problem.code === 'no_password'
+          ? s.t('box_no_password', 'Password not saved yet')
+          : s.t('box_no_connect', 'Could not connect'));
         return;
       }
 
       const data = await response.json();
 
       if (loadId !== mailLoad.current) return;
-      if (!data.messages || !Array.isArray(data.messages)) {
-        setEmails([]);
-        setSelectedEmailId(null);
+      if (!Array.isArray(data.messages)) {
+        fail(s.t('box_no_connect', 'Could not connect'));
         return;
       }
 
@@ -195,26 +222,48 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
         };
       });
 
-      setEmails(transformed);
-      setSelectedEmailId(transformed[0]?.id || null);
+      setNextBeforeUid(Number.isSafeInteger(data.nextBeforeUid) && data.nextBeforeUid > 0 ? data.nextBeforeUid : null);
+      if (older) {
+        loadedOlder.current = true;
+        setEmails(previous => {
+          const seen = new Set(previous.map(item => item.id));
+          return [...previous, ...transformed.filter(item => !seen.has(item.id))];
+        });
+      } else {
+        setEmails(transformed);
+        setSelectedEmailId(previous => background && transformed.some(item => item.id === previous)
+          ? previous : transformed[0]?.id || null);
+      }
+      setEmailError(null);
+      setRefreshFailed(false);
     } catch (err) {
       if (loadId !== mailLoad.current) return;
       console.error('Failed to load emails:', err);
-      setEmailError(err instanceof Error ? err.message : 'Failed to connect to mailbox');
-      setEmails([]);
-      setSelectedEmailId(null);
+      fail(s.t('box_no_connect', 'Could not connect'));
     } finally {
-      if (loadId === mailLoad.current) setLoadingEmails(false);
+      if (loadId === mailLoad.current) {
+        mailRequestInFlight.current = false;
+        setLoadingEmails(false);
+        setLoadingOlder(false);
+      }
     }
-  }, [selectedMailboxId, activeFolder, availableMailboxes]);
+  }, [selectedMailboxId, activeFolder, availableMailboxes, viewKey, s.t]);
 
   useEffect(() => {
     setEmails([]);
     setSelectedEmailId(null);
     setSelectedEmailIds([]);
+    setLoadingOlder(false);
     void fetchRealEmails();
-    return () => { mailLoad.current += 1; };
+    return () => { mailLoad.current += 1; mailRequestInFlight.current = false; };
   }, [fetchRealEmails]);
+
+  // Refresh the selected inbox while visible, without replacing manually loaded older pages.
+  useEffect(() => {
+    if (!selectedMailboxId || activeFolder !== 'inbox') return;
+    const timer = window.setInterval(() => { void fetchRealEmails({ background: true }); }, 60000);
+    return () => window.clearInterval(timer);
+  }, [selectedMailboxId, activeFolder, fetchRealEmails]);
 
   // Compose Modal State
   const [showCompose, setShowCompose] = useState(false);
@@ -610,7 +659,8 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
                 )}
               </button>
               <button
-                onClick={() => fetchRealEmails()}
+                onClick={() => selectedMailboxId ? void fetchRealEmails() : void fetchAccounts()}
+                disabled={loadingAccounts || loadingEmails || loadingOlder}
                 className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-500 transition-colors"
                 title={s.t('refresh', 'Refresh')}
               >
@@ -633,11 +683,19 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
 
           {/* Scrollable Email List */}
           <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/60">
-            {loadingEmails ? (
+            {loadingAccounts || loadingEmails ? (
               <div className="p-12 text-center text-slate-400 text-xs flex flex-col items-center justify-center">
                 <RotateCw className="w-6 h-6 mx-auto mb-2 text-red-600 animate-spin" />
                 <p className="font-semibold text-slate-600 dark:text-slate-300">{s.t('connecting_mail', 'Connecting to mail server...')}</p>
                 <p className="text-[11px] text-slate-400 mt-1">Fetching live emails for {currentMailbox?.emailAddress}</p>
+              </div>
+            ) : accountLoadFailed || availableMailboxes.length === 0 ? (
+              <div className="p-8 text-center text-xs flex flex-col items-center justify-center">
+                <Mail className="w-6 h-6 mb-3" />
+                <p className="font-semibold">{accountLoadFailed ? s.t('box_no_connect', 'Could not connect') : `${s.t('mailboxes', 'Mailboxes')}: 0`}</p>
+                <button type="button" onClick={() => void fetchAccounts()} className="mt-3 text-red-600 font-semibold">
+                  {s.t('retry', 'Retry')}
+                </button>
               </div>
             ) : emailError ? (
               <div className="p-8 text-center text-xs flex flex-col items-center justify-center">
@@ -741,6 +799,17 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
                   </div>
                 );
               })
+            )}
+            {refreshFailed && (
+              <button type="button" onClick={() => void fetchRealEmails()} className="w-full px-3 py-2 text-xs font-semibold text-red-600">
+                {s.t('box_no_connect', 'Could not connect')} · {s.t('retry', 'Retry')}
+              </button>
+            )}
+            {nextBeforeUid !== null && !emailError && !loadingEmails && (
+              <button type="button" disabled={loadingOlder} onClick={() => void fetchRealEmails({ beforeUid: nextBeforeUid })}
+                className="w-full px-3 py-3 text-xs font-semibold text-red-600 disabled:opacity-50">
+                {loadingOlder ? s.t('connecting_mail', 'Connecting to mail server...') : olderFailed ? s.t('retry', 'Retry') : s.tGlobal('common.load_more', 'Load more')}
+              </button>
             )}
           </div>
         </div>

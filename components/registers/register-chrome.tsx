@@ -164,33 +164,33 @@ export function RegisterHero({
     <section
       data-testid={testId}
       data-level={view}
-      className="relative z-30 rounded-[18px] px-[18px] py-4 text-white shadow-[0_18px_40px_-18px_rgba(37,99,235,0.6),inset_0_1px_0_rgba(255,255,255,0.15)] print:hidden"
+      className="relative z-30 rounded-[14px] px-3.5 py-2 text-white shadow-[0_10px_24px_-14px_rgba(37,99,235,0.55),inset_0_1px_0_rgba(255,255,255,0.15)] print:hidden"
       style={{ backgroundImage: `linear-gradient(120deg, ${th.from} 0%, ${view === "super" ? "#312e81" : th.from} 45%, ${th.to} 100%)` }}
     >
-      <div className="flex flex-wrap items-center gap-2.5">
-        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[13px] bg-white/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">{icon}</div>
-        <div className="min-w-[220px] flex-1">
-          <h1 className="m-0 text-[22px] font-extrabold leading-tight tracking-[-0.02em] text-white">{title}</h1>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5">
-            <span data-testid={`${testId}-role`} className="inline-flex items-center gap-1 rounded-full border border-white bg-white px-2.5 py-1 text-[11.5px] font-bold" style={{ color: th.accent }}>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-white/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">{icon}</div>
+        <div className="flex min-w-[220px] flex-1 flex-wrap items-center gap-2">
+          <h1 className="m-0 text-base font-extrabold leading-tight tracking-[-0.01em] text-white">{title}</h1>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span data-testid={`${testId}-role`} className="inline-flex items-center gap-1 rounded-full border border-white bg-white px-2 py-0.5 text-[11px] font-bold" style={{ color: th.accent }}>
               <ShieldCheck className="h-3 w-3" aria-hidden="true" />{roleLabel}
             </span>
-            <span data-testid={`${testId}-scope`} className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/[0.12] px-2.5 py-1 text-[11.5px] font-bold text-indigo-100">
+            <span data-testid={`${testId}-scope`} className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/[0.12] px-2 py-0.5 text-[11px] font-bold text-indigo-100">
               <Globe2 className="h-3 w-3" aria-hidden="true" />{scopeLabel}
             </span>
           </div>
           <span className="sr-only">{crumbs.join(" / ")}</span>
         </div>
-        <div className="ms-auto flex flex-wrap items-center gap-2.5">
+        <div className="ms-auto flex flex-wrap items-center gap-1.5">
           <label className="relative block">
             <span className="sr-only">{tt("reg.search", "Search")}</span>
-            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+            <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" aria-hidden="true" />
             <input
               data-testid={`${testId}-search`}
               value={search}
               onChange={(e) => onSearch(e.target.value)}
               placeholder={searchPlaceholder || tt("reg.search_ph", "Search bill no., party, goods…")}
-              className="h-[38px] w-56 rounded-[11px] border-0 bg-white ps-9 pe-3 text-[13px] font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-white/60 sm:w-[240px]"
+              className="h-8 w-52 rounded-[9px] border-0 bg-white ps-8 pe-3 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-white/60 sm:w-[240px]"
             />
           </label>
           {onBack && (
@@ -199,25 +199,25 @@ export function RegisterHero({
             </button>
           )}
           <button type="button" data-testid={`${testId}-filter`} onClick={onFilter}
-            className="inline-flex h-[38px] items-center gap-1.5 rounded-[11px] bg-white px-3.5 text-[12.5px] font-bold shadow-xs hover:bg-white/90 cursor-pointer" style={{ color: th.accent }}>
+            className="inline-flex h-8 items-center gap-1.5 rounded-[9px] bg-white px-3 text-xs font-bold shadow-xs hover:bg-white/90 cursor-pointer" style={{ color: th.accent }}>
             <Filter className="h-3.5 w-3.5" aria-hidden="true" />{tt("reg.filter", "Filter")}
             {filterCount > 0 && <span className="rounded-full px-1.5 text-[10px] text-white" style={{ background: th.accent }}>{filterCount}</span>}
           </button>
           {children}
         </div>
       </div>
-      {below && <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-white/15 pt-2.5">{below}</div>}
+      {below && <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-white/15 pt-2">{below}</div>}
     </section>
   );
 }
 
 /** Button style for actions placed on the coloured top bar. */
 export const regGhostBtn =
-  "inline-flex h-[38px] items-center gap-1.5 whitespace-nowrap rounded-[11px] border border-white/30 bg-white/10 px-3.5 text-[12.5px] font-bold text-white hover:bg-white/20 cursor-pointer";
+  "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[9px] border border-white/30 bg-white/10 px-3 text-xs font-bold text-white hover:bg-white/20 cursor-pointer";
 export const regNewBtn =
-  "inline-flex h-[38px] items-center gap-1.5 whitespace-nowrap rounded-[11px] bg-gradient-to-b from-green-500 to-green-600 px-4 text-[12.5px] font-extrabold text-white shadow-[0_6px_16px_-6px_rgba(22,163,74,0.7),inset_0_1px_0_rgba(255,255,255,0.3)] hover:from-green-600 hover:to-green-700 cursor-pointer";
+  "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[9px] bg-gradient-to-b from-green-500 to-green-600 px-3.5 text-xs font-extrabold text-white shadow-[0_6px_16px_-6px_rgba(22,163,74,0.7),inset_0_1px_0_rgba(255,255,255,0.3)] hover:from-green-600 hover:to-green-700 cursor-pointer";
 export const regTabClass = (on: boolean) =>
-  cn("inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition", on ? "bg-white text-slate-900" : "text-white/85 hover:bg-white/15");
+  cn("inline-flex h-7 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition", on ? "bg-white text-slate-900" : "text-white/85 hover:bg-white/15");
 
 /* ------------------------------------------------------------------ cards */
 
@@ -327,7 +327,12 @@ export function RegisterStatusCard({ lang, total, paid, balance, extra, onPick, 
         <TileRow cols={3}>
           {tile("#334155", tt("reg.total_bills", "Total Bills"), total, "total", "100%", "all")}
           {tile("#059669", tt("reg.paid_bills", "Paid Bills"), paid, "paid", pct(paid))}
-          {tile("#ea580c", tt("reg.balance_bills", "Balance Bills (unpaid / partial)"), balance, "balance", pct(balance))}
+          {(() => {
+            // long label: the name on the label line, the "(unpaid / partial)" part with the % below, so nothing wraps badly
+            const full = tt("reg.balance_bills", "Balance Bills (unpaid / partial)");
+            const m = full.match(/^(.*?)\s*[(（](.+)[)）]\s*$/);
+            return tile("#ea580c", m ? m[1] : full, balance, "balance", m ? `${pct(balance)} · ${m[2]}` : pct(balance));
+          })()}
         </TileRow>
         {extra && (
           <TileRow cols={3} flushTop>
@@ -386,9 +391,8 @@ export function RegisterBreakdownCard({ lang, view, title, rows, labelOf, onPick
               onClick={clickable ? () => onPick!(r.key) : undefined}
               onKeyDown={clickable ? (e) => { if (e.key === "Enter") onPick!(r.key); } : undefined}
               title={clickable ? tt("reg.open_hint", "Click to open its view") : undefined}
-              className={cn("grid grid-cols-[26px_minmax(0,1fr)_auto_28px_12px] items-center gap-2 rounded-lg border-b border-dashed border-slate-100 px-1.5 py-[7px] text-start", clickable && "cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50")}
+              className={cn("grid grid-cols-[minmax(0,1fr)_auto_28px_12px] items-center gap-2 rounded-lg border-b border-dashed border-slate-100 px-1.5 py-[7px] text-start", clickable && "cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50")}
             >
-              <span className="text-center text-lg">{view === "super" ? countryFlag(r.label) : "•"}</span>
               <span className="min-w-0">
                 <b className="block break-words text-[11.5px] font-bold leading-tight text-slate-900 dark:text-slate-100">{labelOf ? labelOf(r.key) : r.label}</b>
                 {main && <small className="block text-[10px] font-semibold text-slate-400">{tt("reg.col_amount", "Amount")} {fmt(main.amount)} · {tt("reg.balance", "Balance")}</small>}
@@ -422,7 +426,7 @@ export function RegisterListBar({ lang, view, title, suffix, count, children, te
   const tt = useT(lang);
   const th = REGISTER_THEME[view];
   return (
-    <div data-testid={testId} className="flex flex-wrap items-center gap-2.5 px-4 py-3 text-white" style={{ backgroundImage: `linear-gradient(120deg, ${th.from}, ${th.to})` }}>
+    <div data-testid={testId} className="flex flex-wrap items-center gap-2.5 px-4 py-2 text-white" style={{ backgroundImage: `linear-gradient(120deg, ${th.from}, ${th.to})` }}>
       <h2 className="flex flex-wrap items-center gap-2.5">
         <span className="text-sm font-extrabold uppercase tracking-[0.02em]">{title}</span>
         {suffix && <span className="text-xs font-semibold normal-case text-indigo-200">({suffix})</span>}

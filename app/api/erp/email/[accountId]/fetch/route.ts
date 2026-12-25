@@ -5,6 +5,7 @@ import { ImapFlow } from "imapflow";
 import { resolveMailboxAccount, mailboxUnavailableReason, MAILBOX_NO_PASSWORD_MESSAGE } from "@/lib/email/resolve-mailbox-account";
 import { logIncomingMail } from "@/lib/email/log-mail-activity";
 import { isKnownFolder, openFolder } from "@/lib/email/imap-folders";
+import { parseMailboxBeforeUid, selectMailboxUidPage } from "@/lib/email/mailbox-uid-page";
 import { htmlToText, mailParts, type MailAttachment } from "@/lib/email/mail-mime";
 
 export const dynamic = "force-dynamic";
@@ -51,6 +52,16 @@ export async function GET(
       return NextResponse.json({ error: "Mailbox not found", code: "no_mailbox" }, { status: 404 });
     }
 
+    if (!isKnownFolder(folder)) {
+      return NextResponse.json({ error: "Unknown folder" }, { status: 400 });
+    }
+    let beforeUid: number | null;
+    try {
+      beforeUid = parseMailboxBeforeUid(searchParams.get("beforeUid"));
+    } catch {
+      return NextResponse.json({ error: "Invalid mailbox cursor" }, { status: 400 });
+    }
+
     // Connect to IMAP (Titan: 993/SSL)
     const client = new ImapFlow({
       host: account.imapHost,
@@ -66,38 +77,39 @@ export async function GET(
 
     await client.connect();
 
-    if (!isKnownFolder(folder)) {
-      await client.logout();
-      return NextResponse.json({ error: "Unknown folder" }, { status: 400 });
-    }
     if (!(await openFolder(client, folder))) {
       await client.logout();
-      return NextResponse.json({ messages: [] });
+      return NextResponse.json({ messages: [], nextBeforeUid: null });
     }
 
     // Recent messages, addressed by UID so later moves cannot shift onto another mail.
     // Only the text of each mail is read here; files are fetched when someone opens or downloads them.
     const searchResult = await client.search(folder === "starred" ? { flagged: true } : { all: true }, { uid: true });
-    const uids: number[] = Array.isArray(searchResult) ? searchResult.slice(-50) : [];
+    const { uids, nextBeforeUid } = selectMailboxUidPage(searchResult ?? false, beforeUid);
     const headers = uids.length
       ? await client.fetchAll(uids.join(","), { envelope: true, flags: true, bodyStructure: true }, { uid: true })
       : [];
 
     const messages: EmailMessage[] = [];
 
-    for (const message of headers.reverse()) {
+    for (const message of headers.sort((a, b) => b.uid - a.uid)) {
       const uid = message.uid;
       try {
         const { textPart, htmlPart, attachments } = mailParts(message.bodyStructure);
         let body = "";
         const part = textPart ?? htmlPart;
         if (part) {
-          const { content } = await client.download(String(uid), part, { uid: true, maxBytes: 100_000 });
-          if (content) {
-            const chunks: Buffer[] = [];
-            for await (const chunk of content) chunks.push(chunk as Buffer);
-            body = Buffer.concat(chunks).toString("utf8");
-            if (!textPart) body = htmlToText(body);
+          try {
+            const { content } = await client.download(String(uid), part, { uid: true, maxBytes: 100_000 });
+            if (content) {
+              const chunks: Buffer[] = [];
+              for await (const chunk of content) chunks.push(chunk as Buffer);
+              body = Buffer.concat(chunks).toString("utf8");
+              if (!textPart) body = htmlToText(body);
+            }
+          } catch {
+            // A temporarily unavailable message body must not hide the email header.
+            console.warn(`Failed to read body for message UID ${uid}`);
           }
         }
 
@@ -147,7 +159,7 @@ export async function GET(
       );
     }
 
-    return NextResponse.json({ messages });
+    return NextResponse.json({ messages, nextBeforeUid });
   } catch (error) {
     console.error("IMAP fetch error:", error);
     return NextResponse.json(
