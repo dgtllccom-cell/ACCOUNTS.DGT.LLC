@@ -750,6 +750,7 @@ export function PurchaseOrderWizard({
   const qtyMasters = useOptionMasters("quantity_name");
   const divideMasters = useOptionMasters("divide_type");
   const priceMasters = useOptionMasters("price_type");
+  const containerSizeMasters = useOptionMasters("container_size");
 
   const applyDraft = useCallback((d) => {
     const p = d.draft_payload || d.payload || {};
@@ -5534,9 +5535,12 @@ export function PurchaseOrderWizard({
                                     onChange={(val) => {
                                       if (val !== "__ADD_NEW__") return setValue("containerSize", val);
                                       const v = window.prompt(pbkT("new_container_size", "New Container Size"))?.trim();
-                                      if (v) setValue("containerSize", v.slice(0, 80));
+                                      if (v) {
+                                        setValue("containerSize", v.slice(0, 80));
+                                        void addOptionMaster("container_size", v.slice(0, 80)).then(() => containerSizeMasters.reload());
+                                      }
                                     }}
-                                    options={distinctOptions(DEFAULT_CONTAINER_SIZES, transportOptions.containerSize, LEGACY_CONTAINER_SIZES, [form.containerSize]).map((v) => ({ label: v, value: v }))}
+                                    options={distinctOptions(DEFAULT_CONTAINER_SIZES, containerSizeMasters.options.map((o) => o.name), transportOptions.containerSize, LEGACY_CONTAINER_SIZES, [form.containerSize]).map((v) => ({ label: v, value: v }))}
                                     placeholder={pbkT("select_container_size", "Select Container Size")}
                                     addOptionLabel={pbkT("new_container_size", "New Container Size")}
                                   />
