@@ -2,6 +2,33 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "tblt.sf_title"
+  | "tblt.sf_sub"
+  | "tblt.country"
+  | "tblt.all_countries"
+  | "tblt.status"
+  | "tblt.branch"
+  | "tblt.all_branches"
+  | "tblt.date_range"
+  | "tblt.city"
+  | "tblt.all_cities"
+  | "tblt.search"
+  | "tblt.quick_status"
+  | "tblt.saved"
+  | "tblt.save_filter"
+  | "tblt.reset"
+  | "tblt.apply_filters"
+  | "tblt.filters"
+  | "tblt.filter"
+  | "tblt.close"
+  | "tblt.date_from"
+  | "tblt.date_to"
+  | "tblt.clear"
+  | "tblt.done"
+  | "tblt.columns"
+  | "tblt.show_all"
+  | "tblt.gross_short"
+  | "tblt.net_short"
   | "pst.title"
   | "pst.search"
   | "pst.all_qualities"
@@ -17942,6 +17969,33 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "tblt.sf_title": "Search & Filters",
+  "tblt.sf_sub": "Set filters to view specific records",
+  "tblt.country": "Country",
+  "tblt.all_countries": "All Countries",
+  "tblt.status": "Status",
+  "tblt.branch": "Branch",
+  "tblt.all_branches": "All Branches",
+  "tblt.date_range": "Date Range",
+  "tblt.city": "City",
+  "tblt.all_cities": "All Cities",
+  "tblt.search": "Search",
+  "tblt.quick_status": "Quick Status",
+  "tblt.saved": "Saved!",
+  "tblt.save_filter": "Save Filter",
+  "tblt.reset": "Reset",
+  "tblt.apply_filters": "Apply Filters",
+  "tblt.filters": "Filters",
+  "tblt.filter": "Filter",
+  "tblt.close": "Close",
+  "tblt.date_from": "Date from",
+  "tblt.date_to": "Date to",
+  "tblt.clear": "Clear",
+  "tblt.done": "Done",
+  "tblt.columns": "Columns",
+  "tblt.show_all": "Show all",
+  "tblt.gross_short": "G",
+  "tblt.net_short": "N",
   "pst.title": "Port Stock",
   "pst.search": "Search lot, bill, container…",
   "pst.all_qualities": "All qualities",
@@ -50268,6 +50322,33 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "tblt.sf_title": "تلاش اور فلٹرز",
+  "tblt.sf_sub": "مخصوص ریکارڈ دیکھنے کے لیے فلٹر لگائیں",
+  "tblt.country": "ملک",
+  "tblt.all_countries": "تمام ممالک",
+  "tblt.status": "اسٹیٹس",
+  "tblt.branch": "برانچ",
+  "tblt.all_branches": "تمام برانچز",
+  "tblt.date_range": "تاریخ کی حد",
+  "tblt.city": "شہر",
+  "tblt.all_cities": "تمام شہر",
+  "tblt.search": "تلاش",
+  "tblt.quick_status": "فوری اسٹیٹس",
+  "tblt.saved": "محفوظ ہو گیا!",
+  "tblt.save_filter": "فلٹر محفوظ کریں",
+  "tblt.reset": "ری سیٹ",
+  "tblt.apply_filters": "فلٹرز لگائیں",
+  "tblt.filters": "فلٹرز",
+  "tblt.filter": "فلٹر",
+  "tblt.close": "بند کریں",
+  "tblt.date_from": "تاریخ سے",
+  "tblt.date_to": "تاریخ تک",
+  "tblt.clear": "صاف کریں",
+  "tblt.done": "ٹھیک ہے",
+  "tblt.columns": "کالمز",
+  "tblt.show_all": "سب دکھائیں",
+  "tblt.gross_short": "مجموعی",
+  "tblt.net_short": "خالص",
   "pst.title": "پورٹ اسٹاک",
   "pst.search": "لاٹ، بل، کنٹینر تلاش کریں…",
   "pst.all_qualities": "تمام کوالٹیز",
@@ -82561,6 +82642,33 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "tblt.sf_title": "البحث والتصفية",
+  "tblt.sf_sub": "عيّن عوامل التصفية لعرض سجلات محددة",
+  "tblt.country": "الدولة",
+  "tblt.all_countries": "كل الدول",
+  "tblt.status": "الحالة",
+  "tblt.branch": "الفرع",
+  "tblt.all_branches": "كل الفروع",
+  "tblt.date_range": "نطاق التاريخ",
+  "tblt.city": "المدينة",
+  "tblt.all_cities": "كل المدن",
+  "tblt.search": "بحث",
+  "tblt.quick_status": "حالة سريعة",
+  "tblt.saved": "تم الحفظ!",
+  "tblt.save_filter": "حفظ التصفية",
+  "tblt.reset": "إعادة تعيين",
+  "tblt.apply_filters": "تطبيق عوامل التصفية",
+  "tblt.filters": "عوامل التصفية",
+  "tblt.filter": "تصفية",
+  "tblt.close": "إغلاق",
+  "tblt.date_from": "من تاريخ",
+  "tblt.date_to": "إلى تاريخ",
+  "tblt.clear": "مسح",
+  "tblt.done": "تم",
+  "tblt.columns": "الأعمدة",
+  "tblt.show_all": "عرض الكل",
+  "tblt.gross_short": "إجمالي",
+  "tblt.net_short": "صافي",
   "pst.title": "مخزون الميناء",
   "pst.search": "ابحث عن اللوط أو الفاتورة أو الحاوية…",
   "pst.all_qualities": "كل الأصناف",
@@ -114855,6 +114963,33 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "tblt.sf_title": "جستجو و فیلترها",
+  "tblt.sf_sub": "فیلترها را برای دیدن رکوردهای مشخص تنظیم کنید",
+  "tblt.country": "کشور",
+  "tblt.all_countries": "همه کشورها",
+  "tblt.status": "وضعیت",
+  "tblt.branch": "شعبه",
+  "tblt.all_branches": "همه شعبه‌ها",
+  "tblt.date_range": "بازه تاریخ",
+  "tblt.city": "شهر",
+  "tblt.all_cities": "همه شهرها",
+  "tblt.search": "جستجو",
+  "tblt.quick_status": "وضعیت سریع",
+  "tblt.saved": "ذخیره شد!",
+  "tblt.save_filter": "ذخیره فیلتر",
+  "tblt.reset": "بازنشانی",
+  "tblt.apply_filters": "اعمال فیلترها",
+  "tblt.filters": "فیلترها",
+  "tblt.filter": "فیلتر",
+  "tblt.close": "بستن",
+  "tblt.date_from": "از تاریخ",
+  "tblt.date_to": "تا تاریخ",
+  "tblt.clear": "پاک کردن",
+  "tblt.done": "انجام شد",
+  "tblt.columns": "ستون‌ها",
+  "tblt.show_all": "نمایش همه",
+  "tblt.gross_short": "ناخالص",
+  "tblt.net_short": "خالص",
   "pst.title": "موجودی بندر",
   "pst.search": "جستجوی لات، صورتحساب، کانتینر…",
   "pst.all_qualities": "همه کیفیت‌ها",
@@ -147148,6 +147283,33 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "tblt.sf_title": "لټون او فلټرونه",
+  "tblt.sf_sub": "د ځانګړو ریکارډونو لیدو لپاره فلټرونه وټاکئ",
+  "tblt.country": "هېواد",
+  "tblt.all_countries": "ټول هېوادونه",
+  "tblt.status": "حالت",
+  "tblt.branch": "څانګه",
+  "tblt.all_branches": "ټولې څانګې",
+  "tblt.date_range": "د نېټې حد",
+  "tblt.city": "ښار",
+  "tblt.all_cities": "ټول ښارونه",
+  "tblt.search": "لټون",
+  "tblt.quick_status": "چټک حالت",
+  "tblt.saved": "خوندي شو!",
+  "tblt.save_filter": "فلټر خوندي کړئ",
+  "tblt.reset": "بیا تنظیم",
+  "tblt.apply_filters": "فلټرونه پلي کړئ",
+  "tblt.filters": "فلټرونه",
+  "tblt.filter": "فلټر",
+  "tblt.close": "بندول",
+  "tblt.date_from": "له نېټې",
+  "tblt.date_to": "تر نېټې",
+  "tblt.clear": "پاکول",
+  "tblt.done": "بشپړ",
+  "tblt.columns": "کالمونه",
+  "tblt.show_all": "ټول وښایه",
+  "tblt.gross_short": "ناخالص",
+  "tblt.net_short": "خالص",
   "pst.title": "د بندر زېرمه",
   "pst.search": "لاټ، بل، کانټینر ولټوئ…",
   "pst.all_qualities": "ټول کیفیتونه",
