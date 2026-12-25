@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { KpiCards3 } from "@/components/ui/kpi-cards3";
+import { DemoListBar, DemoTopBar } from "@/components/design/demo-kit";
 import { roleBreakdown } from "@/components/layout/top-bar-tools";
 import { useErpScope } from "@/lib/hooks/use-erp-scope";
 import { useRouter } from "next/navigation";
@@ -461,86 +462,35 @@ export default function KycReportsPage() {
 
   return (
     <div dir={dir} className="w-full space-y-4 text-foreground p-3 sm:p-5 lg:p-6 font-sans">
-      {/* ── BREADCRUMB ── */}
-      <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-        <span>{t(activeLang, "nav.dashboard", "Dashboard")}</span>
-        <ChevronRight className="h-3 w-3 text-slate-400" />
-        <span className="text-slate-800 dark:text-slate-200 font-semibold">{t(activeLang, "nav.kyc_reports", "KYC & Compliance Reports")}</span>
-      </div>
-
-      {/* ── TOP HEADER TITLE STRIP ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
-            {t(activeLang, "nav.kyc_reports", "KYC & Compliance Reports")}
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-            Monitor KYC status, missing documents, and compliance across all branches and entities
-          </p>
-        </div>
-      </div>
-
-      {/* ── HERO BANNER (Blue gradient matching Screenshot 3) ── */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-600 via-sky-600 to-indigo-600 text-white p-5 sm:px-7 sm:py-6 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="flex items-center gap-4">
-          <div className="h-12 w-12 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center shrink-0 shadow-inner">
-            <ShieldCheck className="h-7 w-7 text-white" />
-          </div>
-          <div className="space-y-1">
-            <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white">
-              Stronger Compliance. A Safer Tomorrow.
-            </h2>
-            <p className="text-xs sm:text-sm text-blue-100 font-medium max-w-xl">
-              Monitor KYC, reduce risk, and ensure regulatory compliance across all branches and entities.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3.5 shrink-0 bg-white/10 backdrop-blur-sm border border-white/20 rounded-2xl px-5 py-3 self-start md:self-auto">
-          <div className="h-10 w-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center shadow-xs">
-            <CheckCircle2 className="h-6 w-6" />
-          </div>
-          <div className="text-xs font-black tracking-wide text-white leading-tight">
-            <div>{t(activeLang, "kycr.compliant", "Compliant")}</div>
-            <div>{t(activeLang, "kycr.secure", "Secure")}</div>
-            <div className="text-emerald-200">{t(activeLang, "kycr.trusted", "Trusted")}</div>
-          </div>
-        </div>
-      </div>
-
-      {/* ── Top Unified Header Bar ("Safaid Patti" / Header Toolbar) ── */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-card p-3 sm:p-3.5 rounded-2xl border border-border/80 shadow-xs relative z-20">
-        {/* Left: Back Button + Shield Icon + Title & Green Badge */}
-        <div className="flex items-center gap-2 shrink-0">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => router.push("/dashboard" as Route)}
-            className="h-8.5 px-2.5 rounded-xl border-border/80 bg-muted/40 hover:bg-muted text-foreground text-xs font-bold gap-1 shadow-xs"
-            title={tUI("back_to_dashboard")}
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{tUI("back")}</span>
-          </Button>
-
-          <div className="h-9 w-9 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center border border-rose-200/60 dark:border-rose-900 shrink-0 shadow-xs">
-            <ShieldCheck className="h-4.5 w-4.5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-sm sm:text-base font-black text-foreground tracking-tight whitespace-nowrap">
-                {tUI("kycManagement")}
-              </h1>
-              <span className="inline-flex items-center justify-center whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 shadow-xs leading-none">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 mr-1 shrink-0" />
-                {metrics.compliant} {tUI("compliant")}
-              </span>
-            </div>
-            <p className="text-[11px] text-muted-foreground font-semibold -mt-0.5 hidden sm:block">{t(activeLang, "kyc.master_record_audit_center", "Master Record Audit Center")}</p>
-          </div>
-        </div>
-
+      {/* ── Thin demo top bar (owner-approved design): Back · title · compliant badge · search / filters · print / refresh; breadcrumb and hero texts on the second line ── */}
+      <DemoTopBar
+        testId="kyc-top"
+        className="relative z-20"
+        icon={<ShieldCheck />}
+        title={t(activeLang, "nav.kyc_reports", "KYC & Compliance Reports")}
+        onBack={() => router.push("/dashboard" as Route)}
+        backLabel={tUI("back")}
+        chips={[
+          tUI("kycManagement"),
+          <><span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />{metrics.compliant} {tUI("compliant")}</>,
+          t(activeLang, "kyc.master_record_audit_center", "Master Record Audit Center"),
+        ]}
+        below={
+          <>
+            <span className="flex items-center gap-1.5 text-[11px] font-semibold text-indigo-100">
+              <span>{t(activeLang, "nav.dashboard", "Dashboard")}</span>
+              <ChevronRight className="h-3 w-3 rtl:rotate-180" />
+              <span className="font-bold text-white">{t(activeLang, "nav.kyc_reports", "KYC & Compliance Reports")}</span>
+            </span>
+            <span className="ms-auto inline-flex items-center gap-1.5 text-[11px] font-black text-white">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" />
+              {t(activeLang, "kycr.compliant", "Compliant")} · {t(activeLang, "kycr.secure", "Secure")} · <span className="text-emerald-200">{t(activeLang, "kycr.trusted", "Trusted")}</span>
+            </span>
+            <p className="m-0 w-full text-xs font-medium text-indigo-100">Monitor KYC status, missing documents, and compliance across all branches and entities</p>
+            <p className="m-0 w-full text-[11px] font-medium text-indigo-200"><b className="text-white">Stronger Compliance. A Safer Tomorrow.</b> Monitor KYC, reduce risk, and ensure regulatory compliance across all branches and entities.</p>
+          </>
+        }
+      >
         {/* Center: Search + 3 Dropdowns (Status + Entity Scope + Dates with Date-to-Date) */}
         <div className="flex flex-1 flex-wrap items-center gap-2 max-w-3xl">
           {/* 1. Spacious Search Box */}
@@ -551,7 +501,7 @@ export default function KycReportsPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={tUI("searchPlaceholder")}
-              className="h-8.5 pl-8 pr-2 text-xs bg-muted/30 border-border/80 rounded-xl w-full"
+              className="h-8 pl-8 pr-2 text-xs bg-white text-slate-900 border-0 rounded-[9px] w-full"
             />
           </div>
 
@@ -587,7 +537,7 @@ export default function KycReportsPage() {
             </button>
 
             {isStatusMenuOpen && (
-              <div className="absolute left-0 mt-1.5 w-52 rounded-2xl bg-card border border-border/80 shadow-2xl p-1.5 z-50 text-xs font-semibold space-y-0.5">
+              <div className="absolute left-0 mt-1.5 w-52 rounded-2xl bg-card text-foreground border border-border/80 shadow-2xl p-1.5 z-50 text-xs font-semibold space-y-0.5">
                 {[
                   { id: "all", label: tUI("allStatuses"), icon: ShieldCheck, color: "text-foreground" },
                   { id: "incomplete", label: tUI("incompleteStatus"), icon: AlertTriangle, color: "text-rose-600" },
@@ -647,7 +597,7 @@ export default function KycReportsPage() {
             </button>
 
             {isTypeMenuOpen && (
-              <div className="absolute left-0 mt-1.5 w-56 rounded-2xl bg-card border border-border/80 shadow-2xl p-1.5 z-50 text-xs font-semibold space-y-0.5">
+              <div className="absolute left-0 mt-1.5 w-56 rounded-2xl bg-card text-foreground border border-border/80 shadow-2xl p-1.5 z-50 text-xs font-semibold space-y-0.5">
                 {[
                   { id: "all", label: tUI("allEntities"), icon: Layers },
                   { id: "country_branch", label: tUI("countryBranches"), icon: Globe2 },
@@ -721,7 +671,7 @@ export default function KycReportsPage() {
             </button>
 
             {isDateMenuOpen && (
-              <div className="absolute left-0 mt-1.5 w-72 rounded-2xl bg-card border border-border/80 shadow-2xl p-3 z-50 text-xs space-y-3 font-sans">
+              <div className="absolute left-0 mt-1.5 w-72 rounded-2xl bg-card text-foreground border border-border/80 shadow-2xl p-3 z-50 text-xs space-y-3 font-sans">
                 <div>
                   <span className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">{tUI("quick_presets")}</span>
                   <div className="grid grid-cols-2 gap-1 mt-1.5">
@@ -805,7 +755,7 @@ export default function KycReportsPage() {
           <Button
             onClick={handleKycPrint}
             variant="outline"
-            className="h-8.5 px-3 rounded-xl border-border/80 bg-card hover:bg-muted text-foreground text-xs font-bold gap-1.5 shadow-xs"
+            className="text-slate-900 h-8.5 px-3 rounded-xl border-border/80 bg-card hover:bg-muted text-foreground text-xs font-bold gap-1.5 shadow-xs"
           >
             <FileText className="h-3.5 w-3.5 text-muted-foreground" />
             <span>{tUI("printPdf")}</span>
@@ -815,13 +765,13 @@ export default function KycReportsPage() {
             onClick={fetchKycData}
             disabled={loading}
             variant="outline"
-            className="h-8.5 px-3 rounded-xl border-border/80 bg-card hover:bg-muted text-foreground text-xs font-bold gap-1.5 shadow-xs"
+            className="text-slate-900 h-8.5 px-3 rounded-xl border-border/80 bg-card hover:bg-muted text-foreground text-xs font-bold gap-1.5 shadow-xs"
           >
             <RefreshCw className={cn("h-3.5 w-3.5", loading ? "animate-spin text-rose-600" : "")} />
             <span>{tUI("refreshMatrix")}</span>
           </Button>
         </div>
-      </div>
+      </DemoTopBar>
 
       {message && (
         <div className={cn(
@@ -872,18 +822,12 @@ export default function KycReportsPage() {
       })()}
 
       {/* Main KYC Report Table */}
-      <Card className="bg-card border-border/60 rounded-2xl overflow-hidden shadow-sm">
-        <CardHeader className="border-b border-border/60 bg-muted/20 px-6 py-4 flex flex-row items-center justify-between">
-          <div>
-            <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
-              <FileCheck2 className="h-4 w-4 text-rose-600 dark:text-rose-400" />
-              {tUI("title")}
-            </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground mt-0.5">
-              {tUI("showingRecordsOf")} {filteredItems.length} {tUI("ofRecords")} {items.length} {tUI("complianceAuditRecords")}.
-            </CardDescription>
-          </div>
-        </CardHeader>
+      <Card className="bg-card border-slate-200 rounded-[18px] overflow-hidden shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800">
+        <DemoListBar title={<span className="inline-flex items-center gap-2"><FileCheck2 className="h-4 w-4" />{tUI("title")}</span>} count={filteredItems.length}>
+          <span className="text-[11px] font-semibold text-indigo-100">
+            {tUI("showingRecordsOf")} {filteredItems.length} {tUI("ofRecords")} {items.length} {tUI("complianceAuditRecords")}.
+          </span>
+        </DemoListBar>
 
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left text-foreground">

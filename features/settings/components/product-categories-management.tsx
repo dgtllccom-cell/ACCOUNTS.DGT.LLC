@@ -1,8 +1,10 @@
 "use client";
 
+import { DemoListPanel } from "@/features/settings/components/demo-list-helpers";
+import { DemoTopBar, demoNewBtn } from "@/components/design/demo-kit";
+
 import { useEffect, useMemo, useState } from "react";
-import { ListBar } from "@/components/ui/list-bar";
-import { Plus, Pencil, Trash2, Loader2, X } from "lucide-react";
+import { Plus, Pencil, Trash2, Loader2, X, FolderTree } from "lucide-react";
 import { t } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { getLanguageDirection } from "@/lib/i18n/languages";
@@ -96,29 +98,19 @@ export function ProductCategoriesManagementView({ lang }: { lang: SupportedLangu
 
   return (
     <div dir={dir} className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-xl font-black text-slate-900 dark:text-white">{t(lang, "pc.title")}</h1>
-        <div className="flex flex-wrap items-center gap-2">
+      <DemoTopBar
+        icon={<FolderTree />}
+        title={t(lang, "pc.title")}
+      >
           <ReportActions title={t(lang, "pc.title")} rows={filtered} columns={[{ key: "categoryCode", label: t(lang, "pc.code") }, { key: "categoryName", label: t(lang, "pc.name") }, { key: "description", label: t(lang, "pc.description") }]} />
-          <button onClick={startAdd} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white hover:bg-blue-800">
+          <button onClick={startAdd} className={demoNewBtn}>
             <Plus className="h-4 w-4" /> {t(lang, "pc.add")}
           </button>
-        </div>
-      </div>
+      </DemoTopBar>
 
       {error ? <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">{error}</div> : null}
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <ListBar
-          title={t(lang, "pc.report_title", "Product Categories Report")}
-          count={filtered.length}
-          chips={([["all", t(lang, "common.all", "All"), "bg-slate-400"], ["active", t(lang, "pc.active", "Active"), "bg-emerald-500"], ["inactive", t(lang, "pc.inactive", "Inactive"), "bg-slate-400"]] as const).map(([k, label, dot]) => ({
-            key: k, label, dot: k === "all" ? undefined : dot, on: activeFilter === k, onClick: () => { setActiveFilter(k); setPage(0); },
-            count: k === "all" ? categoriesAll.length : categoriesAll.filter((c) => (k === "active") === Boolean(c.isActive)).length,
-          }))}
-          search={query} onSearch={(v) => { setQuery(v); setPage(0); }} searchPlaceholder={t(lang, "pc.search")}
-          pager={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (n) => { setPageSize(n); setPage(0); } }}
-        />
+      <DemoListPanel title={t(lang, "pc.report_title", "Product Categories Report")} count={filtered.length} chips={([["all", t(lang, "common.all", "All"), "bg-slate-400"], ["active", t(lang, "pc.active", "Active"), "bg-emerald-500"], ["inactive", t(lang, "pc.inactive", "Inactive"), "bg-slate-400"]] as const).map(([k, label, dot]) => ({ key: k, label, dot: k === "all" ? undefined : dot, on: activeFilter === k, onClick: () => { setActiveFilter(k); setPage(0); }, count: k === "all" ? categoriesAll.length : categoriesAll.filter((c) => (k === "active") === Boolean(c.isActive)).length, }))} search={query} onSearch={(v) => { setQuery(v); setPage(0); }} searchPlaceholder={t(lang, "pc.search")} pager={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (n) => { setPageSize(n); setPage(0); } }}>
         <div className="overflow-x-auto">
         <table className="w-full text-start text-sm">
           <thead className="bg-slate-50 text-[11px] font-black uppercase tracking-wide text-slate-500 dark:bg-slate-950/60">
@@ -154,7 +146,7 @@ export function ProductCategoriesManagementView({ lang }: { lang: SupportedLangu
           </tbody>
         </table>
         </div>
-      </div>
+      </DemoListPanel>
 
       {editing ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setEditing(false)}>

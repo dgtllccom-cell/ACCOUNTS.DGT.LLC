@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 import { GmailPagination } from "@/components/ui/gmail-pagination";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import { SavedText } from "@/components/i18n/saved-text";
@@ -555,48 +556,41 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
       `}} />
 
       {/* Top Header Bar with Navigation & Quick Actions */}
-      <div className="dashboard-header flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => router.back()}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
-            title={tr("Back")}
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </button>
-          <div>
-            <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">{translateHeader(lang, pageTitle)}</h1>
-            <p className="text-xs text-slate-500">{tr("Account-wise remaining balances, aging & recovery. Overdue = 10+ days since last transaction.")}</p>
-          </div>
-        </div>
-        <div className="action-buttons-bar flex flex-wrap items-center gap-2">
+      <DemoTopBar
+        className="dashboard-header"
+        title={translateHeader(lang, pageTitle)}
+        onBack={() => router.back()}
+        backLabel={tr("Back")}
+        below={<span className="text-[11px] font-semibold text-indigo-100">{tr("Account-wise remaining balances, aging & recovery. Overdue = 10+ days since last transaction.")}</span>}
+      >
+        <div className="action-buttons-bar flex flex-wrap items-center gap-1.5">
           <button
             onClick={load}
             disabled={loading}
-            className="btn-refresh inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+            className={cn("btn-refresh", demoGhostBtn)}
           >
             <RefreshCcw className={cn("h-3.5 w-3.5", loading && "animate-spin")} /> {tr("Refresh")}
           </button>
           <button
             onClick={() => { void openReportPreview(false); }}
-            className="btn-print inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 shadow-sm hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300"
+            className={cn("btn-print", demoGhostBtn)}
           >
             <Printer className="h-3.5 w-3.5" /> {tr("Print")}
           </button>
           <button
             onClick={() => { void openReportPreview(true); }}
-            className="btn-pdf inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 shadow-sm hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300"
+            className={cn("btn-pdf", demoGhostBtn)}
           >
             <FileText className="h-3.5 w-3.5" /> {tr("PDF")}
           </button>
           <button
             onClick={exportReportCsv}
-            className="btn-excel inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 shadow-sm hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+            className={cn("btn-excel", demoGhostBtn)}
           >
             <Download className="h-3.5 w-3.5" /> {tr("Excel")}
           </button>
         </div>
-      </div>
+      </DemoTopBar>
 
       {/* Printable Report Header for Direct Print / PDF Output */}
       <PrintableReportHeader

@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Plus, RefreshCw } from "lucide-react";
+import { BadgeCheck, Coins, Loader2, Plus, RefreshCw, Undo2 } from "lucide-react";
+import { DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
+import { DemoKpiCards, DemoListPanel } from "@/features/settings/components/demo-list-helpers";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { apiGet, apiPost } from "@/lib/api/client";
@@ -75,33 +77,28 @@ export function UaeVatRecoveryView({ lang: langProp }: { lang?: SupportedLanguag
   return (
     <section dir={s.dir} className="min-h-screen bg-slate-50/50 dark:bg-slate-950/50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-screen-2xl space-y-5">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div className={s.textStart}>
-            <h1 className="text-lg font-black tracking-tight text-slate-900 dark:text-slate-50">{s.t("nav_vat_recovery", "VAT Recovery / Refund")}</h1>
-            <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{s.t("uae", "United Arab Emirates")}</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={() => void load()} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-              <RefreshCw className="h-3.5 w-3.5" />{s.t("cc_refresh", "Refresh")}
-            </button>
-            <button type="button" onClick={() => setAdding((v) => !v)} className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700">
-              <Plus className="h-3.5 w-3.5" />{s.t("rc_add", "Add Recovery Item")}
-            </button>
-          </div>
-        </header>
-
-        <FilterBar {...f} entityLabel={s.t("cc_entity", "Tax Entity")} periodLabel={s.t("cc_period", "Tax Period")} allEntities={s.t("cc_all_entities", "All Entities")} allPeriods={s.t("cc_all_periods", "All Periods")} />
+        <DemoTopBar
+          testId="uae-vat-recovery-top"
+          icon={<Undo2 />}
+          title={s.t("nav_vat_recovery", "VAT Recovery / Refund")}
+          chips={[s.t("uae", "United Arab Emirates")]}
+          below={<FilterBar {...f} variant="bar" entityLabel={s.t("cc_entity", "Tax Entity")} periodLabel={s.t("cc_period", "Tax Period")} allEntities={s.t("cc_all_entities", "All Entities")} allPeriods={s.t("cc_all_periods", "All Periods")} />}
+        >
+          <button type="button" onClick={() => void load()} className={demoGhostBtn}>
+            <RefreshCw className="h-3.5 w-3.5" />{s.t("cc_refresh", "Refresh")}
+          </button>
+          <button type="button" onClick={() => setAdding((v) => !v)} className={demoNewBtn}>
+            <Plus className="h-3.5 w-3.5" />{s.t("rc_add", "Add Recovery Item")}
+          </button>
+        </DemoTopBar>
 
         {error ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p> : null}
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {(["recoverable", "claimed", "refund_requested", "refund_received"] as const).map((k) => (
-            <div key={k} className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-              <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">{s.t(`rc_status_${k}`, k)}</p>
-              <p className="mt-1 text-base font-black tabular-nums text-slate-800 dark:text-slate-100">{fmtAed(totals[k] || 0)}</p>
-            </div>
-          ))}
-        </div>
+        <DemoKpiCards items={(["recoverable", "claimed", "refund_requested", "refund_received"] as const).map((k, i) => ({
+          label: s.t(`rc_status_${k}`, k),
+          value: fmtAed(totals[k] || 0),
+          icon: [<Coins key="a" />, <BadgeCheck key="b" />, <Undo2 key="c" />, <Undo2 key="d" />][i],
+        }))} />
 
         {adding ? (
           <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-4">
@@ -127,7 +124,8 @@ export function UaeVatRecoveryView({ lang: langProp }: { lang?: SupportedLanguag
           </div>
         ) : null}
 
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <DemoListPanel title={s.t("nav_vat_recovery", "VAT Recovery / Refund")} count={rows.length}>
+          <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60">
               <tr className="text-left">
@@ -164,7 +162,8 @@ export function UaeVatRecoveryView({ lang: langProp }: { lang?: SupportedLanguag
               )}
             </tbody>
           </table>
-        </div>
+          </div>
+        </DemoListPanel>
       </div>
     </section>
   );

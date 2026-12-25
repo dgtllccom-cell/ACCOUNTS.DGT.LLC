@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoTopBar } from "@/components/design/demo-kit";
 import { useEffect, useMemo, useState } from "react";
 import {
   Truck, ClipboardCheck, Send, CheckCircle2, Loader2, XCircle,
@@ -208,31 +209,31 @@ export function OrderWorkflowView({ orderId, lang }: { orderId: string; lang?: s
         </div>
       )}
 
-      <Card className="p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-black text-slate-900 dark:text-white">{order.order_no}</h2>
-            <p className="text-sm text-slate-500">{order.customer_name} — {order.route_name || `${order.movement_type} / ${order.transport_mode}`}</p>
-          </div>
-          <Badge>{s.t(`stage_${order.current_stage}`, order.current_stage)}</Badge>
-        </div>
-        {/* Stage progress bar */}
-        <div className="mt-4 flex flex-wrap items-center gap-1 text-[11px] font-bold">
-          {STAGES.map((st, i) => (
-            <div key={st} className="flex items-center gap-1">
-              <span
-                className={cn(
-                  "rounded-full px-2 py-1",
-                  i <= stageIndex(order.current_stage) ? "bg-primary text-primary-foreground" : "bg-slate-100 text-slate-400 dark:bg-slate-800"
-                )}
-              >
-                {s.t(`stage_${st}`, st)}
-              </span>
-              {i < STAGES.length - 1 && <ChevronRight className="h-3 w-3 text-slate-300" />}
+      <DemoTopBar
+        title={order.order_no}
+        chips={[s.t(`stage_${order.current_stage}`, order.current_stage)]}
+        below={
+          <>
+            <span className="w-full text-[11px] font-semibold text-indigo-100">{order.customer_name} — {order.route_name || `${order.movement_type} / ${order.transport_mode}`}</span>
+            {/* Stage progress bar */}
+            <div className="flex flex-wrap items-center gap-1 text-[11px] font-bold">
+              {STAGES.map((st, i) => (
+                <div key={st} className="flex items-center gap-1">
+                  <span
+                    className={cn(
+                      "rounded-full px-2 py-1",
+                      i <= stageIndex(order.current_stage) ? "bg-white text-indigo-800" : "bg-white/10 text-white/70"
+                    )}
+                  >
+                    {s.t(`stage_${st}`, st)}
+                  </span>
+                  {i < STAGES.length - 1 && <ChevronRight className="h-3 w-3 text-white/50 rtl:rotate-180" />}
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      </Card>
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* Legs list */}

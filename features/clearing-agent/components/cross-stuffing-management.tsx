@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
 import { useEffect, useState } from "react";
 import { Plus, X, Trash2, Loader2, PackageSearch, RefreshCcw } from "lucide-react";
 import { t } from "@/lib/i18n/ui";
@@ -210,15 +211,12 @@ export function CrossStuffingManagement({ lang: langProp }: { lang?: string }) {
 
   return (
     <div dir={dir} className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="flex items-center gap-2 text-sm font-black uppercase text-slate-900 dark:text-slate-100">
-            <PackageSearch className="h-4 w-4 text-cyan-600" /> {tt("cs.title", "Cross-Stuffing")}
-          </h1>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">{tt("cs.subtitle", "Record goods transferred from trucks into a container at a warehouse")}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={() => void loadEvents()} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+      <DemoTopBar
+        icon={<PackageSearch />}
+        title={tt("cs.title", "Cross-Stuffing")}
+        below={<span className="text-[11px] font-semibold text-indigo-100">{tt("cs.subtitle", "Record goods transferred from trucks into a container at a warehouse")}</span>}
+      >
+          <button type="button" onClick={() => void loadEvents()} className={demoGhostBtn}>
             <RefreshCcw className="h-3.5 w-3.5" /> {tt("common.refresh", "Refresh")}
           </button>
           <JournalPrintButton
@@ -240,11 +238,10 @@ export function CrossStuffingManagement({ lang: langProp }: { lang?: string }) {
             }}
             orientation="landscape"
           />
-          <button type="button" onClick={openNew} className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-600 px-3.5 py-2 text-xs font-black text-white shadow-sm hover:bg-cyan-500">
+          <button type="button" onClick={openNew} className={demoNewBtn}>
             <Plus className="h-3.5 w-3.5" /> {tt("cs.new_event", "New Cross-Stuffing Event")}
           </button>
-        </div>
-      </div>
+      </DemoTopBar>
 
       {error && !editing ? (
         <div className="rounded-md border border-rose-300 bg-rose-50 p-2 text-xs text-rose-700 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-300">{error}</div>

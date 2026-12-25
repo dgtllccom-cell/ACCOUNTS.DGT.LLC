@@ -1,4 +1,6 @@
 'use client';
+import { DemoTopBar } from "@/components/design/demo-kit";
+import { Mail } from "lucide-react";
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -137,13 +139,13 @@ export function EmailSettingsView() {
   };
 
   return (
-    <div className="space-y-6" dir={s.dir}>
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">{s.t('email_settings.title', 'Email Account Settings')}</h1>
-          <p className="text-gray-600 mt-2">{s.t('email_settings.subtitle', 'Manage email credentials, test connections, and monitor account status')}</p>
-        </div>
-      </div>
+    <div className="space-y-4" dir={s.dir}>
+      <DemoTopBar
+        testId="email-settings-top"
+        icon={<Mail />}
+        title={s.t('email_settings.title', 'Email Account Settings')}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{s.t('email_settings.subtitle', 'Manage email credentials, test connections, and monitor account status')}</p>}
+      />
 
       {error && (
         <Card className="border-red-200 bg-red-50">

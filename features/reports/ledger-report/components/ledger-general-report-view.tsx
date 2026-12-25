@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoTopBar, demoWhiteBtn, DemoCard, DemoCards, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import { localizeName } from "@/lib/i18n/transliteration";
 import { SavedText } from "@/components/i18n/saved-text";
@@ -9,7 +10,7 @@ import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ChevronDown, Download, Loader2, MoreVertical, Printer, RefreshCcw, Search, ChevronRight, Globe, SlidersHorizontal, Info, Eye, Phone, Mail, MessageCircle, Filter, X, BookOpen } from "lucide-react";
+import { ChevronDown, Download, Loader2, MoreVertical, Printer, RefreshCcw, Search, ChevronRight, Globe, SlidersHorizontal, Info, Eye, Phone, Mail, MessageCircle, Filter, X, ListChecks, Globe2, Building2, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -37,7 +38,6 @@ import { useActiveLanguage as useHeaderLanguage } from "@/lib/i18n/use-active-la
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { translateValue } from "@/lib/i18n/table-values";
 
-import { DemoTopBar, demoWhiteBtn } from "@/components/design/demo-kit";
 type GeneralReportRow = LedgerLookupRow & {
   branch: string;
   status: "active" | "inactive";
@@ -1050,7 +1050,7 @@ export function LedgerReportView({
         actionsSlot
       )}
       <div className="w-full max-w-none px-4 sm:px-6 py-4 space-y-4">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+      <div className="flex flex-col gap-3">
         <ReportHeader
           title={pageTitle}
           scope={effectiveScope}
@@ -1495,22 +1495,19 @@ export function LedgerReportView({
       )}
 
       {/* Prototype summary cards (card 1 Account status · card 2 Branch details · card 3 Country/Branch-wise total) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      <DemoCards>
         {/* Card 1: Account status by country / branch */}
-        <div className="flex flex-col rounded-xl border-t-4 border-blue-500 border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-          <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 bg-blue-50/40 dark:bg-blue-900/10">
-            <h4 className="text-[11px] font-black uppercase tracking-wider text-blue-800 dark:text-blue-300">
-              {effectiveScope === "super_admin"
+        <DemoCard
+          color={DEMO_CARD_COLORS[0]}
+          icon={<ListChecks />}
+          title={effectiveScope === "super_admin"
                 ? t(effectiveLang, "lgen.card_status_country", "Account status by country")
                 : effectiveScope === "country"
                   ? t(effectiveLang, "lgen.card_status_branch", "Account status by branch")
                   : t(effectiveLang, "lgen.card_status_total", "Account status")}
-            </h4>
-            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">
-              {t(effectiveLang, "lgen.n_accounts", "{n} accounts").replace("{n}", String(statusByGroup.totals.total))}
-            </span>
-          </div>
-          <div className="p-3 overflow-x-auto">
+          sub={t(effectiveLang, "lgen.n_accounts", "{n} accounts").replace("{n}", String(statusByGroup.totals.total))}
+        >
+          <div className="overflow-x-auto">
             <table className="w-full text-[11px]">
               <thead>
                 <tr className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500">
@@ -1550,15 +1547,14 @@ export function LedgerReportView({
               </tbody>
             </table>
           </div>
-        </div>
+        </DemoCard>
 
         {/* Card 2: Branch details + users */}
-        <div className="flex flex-col rounded-xl border-t-4 border-purple-500 border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-          <div className="flex items-center justify-between gap-2 px-4 py-2 border-b border-slate-100 dark:border-slate-800 bg-purple-50/40 dark:bg-purple-900/10">
-            <h4 className="text-[11px] font-black uppercase tracking-wider text-purple-800 dark:text-purple-300">
-              {t(effectiveLang, "lgen.card_branch_details", "Branch details")}
-            </h4>
-            {card2BranchOptions.length > 0 && (
+        <DemoCard
+          color={DEMO_CARD_COLORS[1]}
+          icon={<Building2 />}
+          title={t(effectiveLang, "lgen.card_branch_details", "Branch details")}
+          right={card2BranchOptions.length > 0 ? (
               <select
                 value={card2Branch?.id ?? ""}
                 onChange={(e) => setCard2BranchId(e.target.value)}
@@ -1566,9 +1562,9 @@ export function LedgerReportView({
               >
                 {card2BranchOptions.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
               </select>
-            )}
-          </div>
-          <div className="p-4 text-[11px] flex flex-col gap-2">
+            ) : undefined}
+        >
+          <div className="text-[11px] flex flex-col gap-2">
             {card2Branch ? (
               <>
                 <div className="flex justify-between gap-3"><span className="text-slate-400 uppercase font-bold">{t(effectiveLang, "lgen.branch_code", "Branch Code")}</span><span className="font-black font-mono text-slate-800 dark:text-slate-200">{card2Branch.code || branchDirectory[card2Branch.id]?.code || "—"}</span></div>
@@ -1590,7 +1586,7 @@ export function LedgerReportView({
               <div className="text-slate-400 py-6 text-center">{t(effectiveLang, "lgr.no_entries_range", "No entries for the selected range.")}</div>
             )}
           </div>
-        </div>
+        </DemoCard>
 
         {/* Card 3: Country-wise (USD, super) / Branch-wise (local) total */}
         {(() => {
@@ -1603,14 +1599,13 @@ export function LedgerReportView({
           const tot = rowsC.reduce((a, r) => ({ credit: a.credit + r.credit, debit: a.debit + r.debit, balance: a.balance + r.balance }), { credit: 0, debit: 0, balance: 0 });
           const badge = `${rowsC.length} ${isSuper ? t(effectiveLang, "lgen.countries", "countries") : t(effectiveLang, "lgen.branches", "branches")}${ccy ? " · " + ccy : ""}`;
           return (
-            <div className="flex flex-col rounded-xl border-t-4 border-amber-500 border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-              <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 bg-amber-50/40 dark:bg-amber-900/10">
-                <h4 className="text-[11px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-300">
-                  {isSuper ? t(effectiveLang, "lgen.card_countrywise", "Country-wise total") : t(effectiveLang, "lgen.card_branchwise", "Branch-wise total")}
-                </h4>
-                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">{badge}</span>
-              </div>
-              <div className="p-3 overflow-x-auto">
+            <DemoCard
+              color={DEMO_CARD_COLORS[2]}
+              icon={<Globe2 />}
+              title={isSuper ? t(effectiveLang, "lgen.card_countrywise", "Country-wise total") : t(effectiveLang, "lgen.card_branchwise", "Branch-wise total")}
+              sub={badge}
+            >
+              <div className="overflow-x-auto">
                 <table className="w-full text-[11px]">
                   <thead>
                     <tr className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500">
@@ -1647,10 +1642,10 @@ export function LedgerReportView({
                   </tbody>
                 </table>
               </div>
-            </div>
+            </DemoCard>
           );
         })()}
-      </div>
+      </DemoCards>
 
       {/* Account Details section was moved to header area per user request */}
 
@@ -2148,21 +2143,21 @@ function ReportHeader({
         : t(lang, "lgen.subtitle_branch", "View ledger entries and account activity for your branch, country or statement period.");
   return (
     <DemoTopBar
-      className="w-full lg:flex-1"
+      className="w-full"
       icon={<BookOpen />}
       title={roleTitle}
       below={
         <>
-          <nav className="flex w-full items-center gap-1.5 text-[11px] font-semibold text-indigo-200" aria-label={translateHeader(lang, "Breadcrumb")}>
+          <nav className="flex items-center gap-1.5 text-[11px] font-semibold text-indigo-100" aria-label={translateHeader(lang, "Breadcrumb")}>
             <Link href="/dashboard" className="hover:text-white hover:underline">
               {th("Dashboard")}
             </Link>
-            <ChevronRight className="h-2.5 w-2.5 rtl:rotate-180" aria-hidden />
+            <ChevronRight className="h-2.5 w-2.5 text-white/50 rtl:rotate-180" aria-hidden />
             <span>{th("Ledgers")}</span>
-            <ChevronRight className="h-2.5 w-2.5 rtl:rotate-180" aria-hidden />
-            <span className="text-white">{roleTitle}</span>
+            <ChevronRight className="h-2.5 w-2.5 text-white/50 rtl:rotate-180" aria-hidden />
+            <span className="font-bold text-white">{roleTitle}</span>
           </nav>
-          <p className="m-0 max-w-2xl text-xs font-medium text-indigo-100">{subtitle}</p>
+          <span className="text-[11px] font-semibold text-indigo-100">{subtitle}</span>
         </>
       }
     >

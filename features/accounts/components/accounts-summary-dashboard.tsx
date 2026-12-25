@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoBigFigure, DemoCard, DemoTopBar, DEMO_CARD_COLORS, demoNewBtn } from "@/components/design/demo-kit";
 import { pl } from "@/lib/reports/print-label";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -55,9 +56,9 @@ function StatCard({
   label,
   value,
   sub,
-  color,
   icon: Icon,
   loading,
+  index = 0,
 }: {
   label: string;
   value: number;
@@ -65,26 +66,12 @@ function StatCard({
   color: string;
   icon: React.ElementType;
   loading: boolean;
+  index?: number;
 }) {
   return (
-    <div className={`relative overflow-hidden rounded-xl border bg-white p-4 shadow-sm hover:shadow-md transition-all group`}>
-      <div className={`absolute inset-0 bg-gradient-to-br ${color}/5 to-transparent pointer-events-none`} />
-      <p className={`text-[11px] font-bold uppercase tracking-widest ${color.replace("/5", "")} mb-1`}>{label}</p>
-      <p className="text-3xl font-extrabold text-slate-900 tabular-nums leading-none mt-1">
-        {loading ? (
-          <span className="inline-block h-8 w-14 animate-pulse rounded bg-slate-200" />
-        ) : (
-          value.toLocaleString()
-        )}
-      </p>
-      <p className="mt-1.5 text-[11px] text-slate-500">{sub}</p>
-      <div className={`absolute bottom-3 right-3 h-9 w-9 rounded-full ${color.replace("text-", "bg-").replace(/\/\d+/, "/10")} flex items-center justify-center`}>
-        <Icon className={`h-4 w-4 ${color}`} />
-      </div>
-      <div className="absolute top-3 right-12 opacity-0 group-hover:opacity-100 transition-opacity">
-        <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" />
-      </div>
-    </div>
+    <DemoCard color={DEMO_CARD_COLORS[index % DEMO_CARD_COLORS.length]} icon={<Icon />} title={label} sub={sub}>
+      <DemoBigFigure value={loading ? <span className="inline-block h-6 w-14 animate-pulse rounded bg-slate-200" /> : value.toLocaleString()} />
+    </DemoCard>
   );
 }
 
@@ -210,34 +197,30 @@ export function AccountsSummaryDashboard() {
   return (
     <div className="space-y-6">
       {/* ── Header ──────────────────────────────────────────────────────── */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-widest text-primary">{t(lang, "nav.accounts", "Accounts")}</p>
-          <h1 className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900">{t(lang, "acct.asd_title", "Accounts Summary Dashboard")}</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            {t(lang, "acct.asd_subtitle", "Complete overview of all accounts — historical and current records.")}
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 border border-emerald-200">
-            <TrendingUp className="h-3.5 w-3.5" />
-            {loading ? t(lang, "common.loading", "Loading...") : `${stats.total} ${t(lang, "cdash.total_accounts", "Total Accounts")}`}
-          </span>
-          <Button
-            type="button"
-            onClick={() => router.push("/dashboard/accounts/setup")}
-            className="rounded-lg bg-primary text-white text-xs font-semibold h-9 px-4"
-          >
-            {t(lang, "acct.areg_new_account", "+ New Account")}
-          </Button>
-        </div>
-      </div>
+      <DemoTopBar
+        title={t(lang, "acct.asd_title", "Accounts Summary Dashboard")}
+        chips={[
+          t(lang, "nav.accounts", "Accounts"),
+          <><TrendingUp className="h-3 w-3" />{loading ? t(lang, "common.loading", "Loading...") : `${stats.total} ${t(lang, "cdash.total_accounts", "Total Accounts")}`}</>,
+        ]}
+        below={<span className="text-[11px] font-semibold text-indigo-100">{t(lang, "acct.asd_subtitle", "Complete overview of all accounts — historical and current records.")}</span>}
+      >
+        <button
+          type="button"
+          onClick={() => router.push("/dashboard/accounts/setup")}
+          className={demoNewBtn}
+        >
+          {t(lang, "acct.areg_new_account", "+ New Account")}
+        </button>
+      </DemoTopBar>
 
       {/* ── KPI Cards ────────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3">
-        {cards.map((card) => (
-          <StatCard key={card.label} {...card} loading={loading} />
-        ))}
+      <div className="rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
+        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
+          {cards.map((card, i) => (
+            <StatCard key={card.label} {...card} index={i} loading={loading} />
+          ))}
+        </div>
       </div>
 
       {/* ── Full Accounts Table ───────────────────────────────────────── */}

@@ -1,4 +1,5 @@
 "use client";
+import { DemoTopBar, demoGhostBtn, DemoBigFigure, DemoCard, DemoCards, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
 import { useMemo, useState } from "react";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { usePostedPaymentRegister } from "@/lib/journal/use-posted-payment-register";
@@ -62,13 +63,10 @@ export function PostedPaymentSpreadsheet({ lang, initialArea, initialSource }: {
   const direction = ["ur","ar","fa","ps"].includes(lang) ? "rtl":"ltr";
   const control = "rounded-md border bg-background px-3 py-2 text-sm";
   return <main dir={direction} className="space-y-4 p-4 sm:p-6">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-xl font-semibold">{t("Posting Spreadsheet")}</h1>
-      <div className="flex gap-2">
-        <button className={control} onClick={()=>setRefresh(v=>v+1)}>{t("Refresh")}</button>
-        <button className={control} disabled={!register.data} onClick={download}>{t("Export CSV")}</button>
-      </div>
-    </div>
+    <DemoTopBar title={t("Posting Spreadsheet")}>
+      <button type="button" className={demoGhostBtn} onClick={()=>setRefresh(v=>v+1)}>{t("Refresh")}</button>
+      <button type="button" className={demoGhostBtn} disabled={!register.data} onClick={download}>{t("Export CSV")}</button>
+    </DemoTopBar>
     <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
       <label className="flex flex-col gap-1 text-xs">{t("Payment Option")}<select className={control} value={option} onChange={e=>{setOption(e.target.value as typeof option);setCountry("");setPage(0);setExpanded(null)}}>{options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
       <label className="flex flex-col gap-1 text-xs">{t("Country")}<select className={control} value={country} onChange={e=>{setCountry(e.target.value);setPage(0)}}><option value="">{t("All Countries")}</option>{countries.map(c=><option key={c} value={c}>{all.find(row=>row.country===c)?.countryDisplay ?? c}</option>)}</select></label>
@@ -77,9 +75,9 @@ export function PostedPaymentSpreadsheet({ lang, initialArea, initialSource }: {
       <label className="flex flex-col gap-1 text-xs">{t("Search")}<input className={control} value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}} placeholder={t("Bill No.")}/></label>
       <label className="flex items-center gap-2 py-2 text-sm"><input type="checkbox" checked={reviewOnly} onChange={e=>{setReviewOnly(e.target.checked);setPage(0)}}/>{t("Requires review")}</label>
     </div>
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      {[[area==="purchase"?"Total Purchase":"Total Sales",summary.total],[paidLabel,summary.paid],["Remaining Balance",summary.due]].map(([label,value],i)=><section key={i} className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">{t(String(label))}</p><strong dir="ltr" className="mt-2 block text-xl tabular-nums">{register.data&&summary.currency?money(value as number|null,summary.currency):"—"}</strong></section>)}
-    </div>
+    <DemoCards>
+      {[[area==="purchase"?"Total Purchase":"Total Sales",summary.total],[paidLabel,summary.paid],["Remaining Balance",summary.due]].map(([label,value],i)=><DemoCard key={i} color={DEMO_CARD_COLORS[i]} title={t(String(label))}><DemoBigFigure value={<span dir="ltr">{register.data&&summary.currency?money(value as number|null,summary.currency):"—"}</span>} /></DemoCard>)}
+    </DemoCards>
     {register.failed ? <p role="alert" className="rounded border border-red-300 p-3 text-red-700">{t("Report unavailable")}</p> : !register.data ? <p role="status">{t("Loading")}</p> : <>
       {summary.issues>0 && <p role="status" className="text-amber-700 dark:text-amber-300">{summary.issues} {t("Requires review")} — {t("Unknown amounts are not included as zero")}</p>}
       <div className="overflow-x-auto rounded-lg border bg-card">

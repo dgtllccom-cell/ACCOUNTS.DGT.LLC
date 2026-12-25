@@ -1,6 +1,8 @@
 "use client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { DemoTopBar, demoGhostBtn, demoNewBtn, demoWhiteBtn } from "@/components/design/demo-kit";
+import { DemoCardsGrid, DemoStatCard } from "@/components/design/sl-demo-extras";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useEffect, useMemo, useState, useRef } from "react";
 import {
@@ -524,83 +526,67 @@ export function BankRoznamchaReportView({ lang, pageTitle }: { lang: SupportedLa
   return (
     <div className={cn("w-full max-w-none px-4 sm:px-6 space-y-4 pb-12", isRtl && "font-sans")} dir={isRtl ? "rtl" : "ltr"}>
       {/* Top Header & Breadcrumb Bar */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between border-b pb-3 pt-1">
-        <div>
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      <DemoTopBar
+        icon={<Landmark />}
+        title={pageTitle || t(activeLang, "roz.bank_roznamcha", "Bank Roznamcha Report")}
+        below={
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-indigo-100">
             <span>{t(activeLang, "nav.dashboard", "Dashboard")}</span>
             <span>&gt;</span>
             <span>{t(activeLang, "nav.accounts", "Accounts")}</span>
             <span>&gt;</span>
             <span>{t(activeLang, "nav.bank_management", "Bank Management")}</span>
             <span>&gt;</span>
-            <span className="font-semibold text-slate-800 dark:text-slate-200">
+            <span className="font-bold text-white">
               {t(activeLang, "roz.bank_roznamcha", "Bank Roznamcha Report")}
             </span>
           </div>
-          <div className="mt-1 flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm">
-              <Landmark className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                {pageTitle || t(activeLang, "roz.bank_roznamcha", "Bank Roznamcha Report")}
-              </h1>
-            </div>
-          </div>
-        </div>
-
-        {/* Top Right Action Pills */}
-        <div className="flex flex-wrap items-center gap-2">
+        }
+      >
           {/* Date Range Display Pill */}
-          <div className="flex items-center gap-2 rounded-lg border bg-card px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm dark:text-slate-300">
-            <CalendarDays className="h-4 w-4 text-blue-600" />
+          <div className="inline-flex h-8 items-center gap-1.5 rounded-[9px] border border-white/30 bg-white/10 px-3 text-xs font-bold text-white">
+            <CalendarDays className="h-3.5 w-3.5" />
             <span>
               {fromDate ? formatShortDate(fromDate, lang) : tt("common.all", "All")} - {toDate ? formatShortDate(toDate, lang) : tt("common.all", "All")}
             </span>
           </div>
 
-          <Button
+          <button
             type="button"
-            variant="outline"
-            size="sm"
             onClick={() => setFiltersOpen((v) => !v)}
-            className={cn(filtersOpen && "border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950/30")}
+            className={filtersOpen ? demoWhiteBtn : demoGhostBtn}
           >
             <Filter className="h-3.5 w-3.5" />
-            <span className="ms-1.5">{filtersOpen ? tt("bankroz.hide_filters", "Hide Filters") : tt("bankroz.show_filters", "Search / Filter")}</span>
-          </Button>
+            <span>{filtersOpen ? tt("bankroz.hide_filters", "Hide Filters") : tt("bankroz.show_filters", "Search / Filter")}</span>
+          </button>
 
-          <Button
+          <button
             type="button"
-            size="sm"
             onClick={handlePrintReport}
-            className="bg-blue-700 hover:bg-blue-800 text-white shadow-sm"
+            className={demoGhostBtn}
           >
             <Printer className="h-3.5 w-3.5" />
-            <span className="ms-1.5">{tt("bankroz.print_pdf", "Print / PDF")}</span>
-          </Button>
+            <span>{tt("bankroz.print_pdf", "Print / PDF")}</span>
+          </button>
 
-          <Button
+          <button
             type="button"
-            size="sm"
             onClick={handleExcelExport}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+            className={demoGhostBtn}
           >
             <Download className="h-3.5 w-3.5" />
-            <span className="ms-1.5">{tt("bankroz.excel_export", "Excel Export")}</span>
-          </Button>
+            <span>{tt("bankroz.excel_export", "Excel Export")}</span>
+          </button>
 
-          <Button
+          <button
             type="button"
-            size="sm"
             onClick={() => setNewEntryModalOpen(true)}
-            className="bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900"
+            className={demoNewBtn}
           >
             <Plus className="h-3.5 w-3.5" />
-            <span className="ms-1.5">{tt("bankroz.new_cheque", "New Cheque")}</span>
-          </Button>
-        </div>
-      </div>
+            <span>{tt("bankroz.new_cheque", "New Cheque")}</span>
+          </button>
+      </DemoTopBar>
 
       {/* Collapsible Search & Scope Filter Box */}
       {filtersOpen && (
@@ -786,91 +772,14 @@ export function BankRoznamchaReportView({ lang, pageTitle }: { lang: SupportedLa
       )}
 
       {/* 6 Top Live Summary Cards (Matching Reference Layout) */}
-      <div className="grid gap-3 grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
-        {/* Total Entries */}
-        <Card className="border-slate-200/80 shadow-sm dark:border-slate-800">
-          <CardContent className="p-3.5 flex items-center justify-between">
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{tt("bankroz.total_entries", "Total Entries")}</div>
-              <div className="mt-1 text-2xl font-black text-slate-900 dark:text-slate-100">{summary.totalEntries}</div>
-              <div className="text-[11px] text-muted-foreground">{tt("bankroz.all_transactions", "All Transactions")}</div>
-            </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400">
-              <FileText className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Total Debit */}
-        <Card className="border-slate-200/80 shadow-sm dark:border-slate-800">
-          <CardContent className="p-3.5 flex items-center justify-between">
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{tt("bankroz.total_debit", "Total Debit")}</div>
-              <div className="mt-1 text-xl font-black text-rose-600">{fmtNumber(summary.totalDebit)}</div>
-              <div className="text-[11px] font-semibold text-rose-600/80">PKR</div>
-            </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-400">
-              <TrendingDown className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Total Credit */}
-        <Card className="border-slate-200/80 shadow-sm dark:border-slate-800">
-          <CardContent className="p-3.5 flex items-center justify-between">
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{tt("bankroz.total_credit", "Total Credit")}</div>
-              <div className="mt-1 text-xl font-black text-emerald-600">{fmtNumber(summary.totalCredit)}</div>
-              <div className="text-[11px] font-semibold text-emerald-600/80">PKR</div>
-            </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
-              <TrendingUp className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Opening Balance */}
-        <Card className="border-slate-200/80 shadow-sm dark:border-slate-800">
-          <CardContent className="p-3.5 flex items-center justify-between">
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{tt("bankroz.opening_balance", "Opening Balance")}</div>
-              <div className="mt-1 text-xl font-black text-blue-600 dark:text-blue-400">{fmtNumber(summary.openingBalance)}</div>
-              <div className="text-[11px] font-semibold text-blue-600/80">PKR</div>
-            </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400">
-              <Wallet className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Closing Balance */}
-        <Card className="border-slate-200/80 shadow-sm dark:border-slate-800">
-          <CardContent className="p-3.5 flex items-center justify-between">
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{tt("bankroz.closing_balance", "Closing Balance")}</div>
-              <div className="mt-1 text-xl font-black text-purple-600 dark:text-purple-400">{fmtNumber(summary.closingBalance)}</div>
-              <div className="text-[11px] font-semibold text-purple-600/80">PKR</div>
-            </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-purple-50 text-purple-600 dark:bg-purple-950 dark:text-purple-400">
-              <PieChart className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Pending / Unclear */}
-        <Card className="border-slate-200/80 shadow-sm dark:border-slate-800">
-          <CardContent className="p-3.5 flex items-center justify-between">
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{tt("bankroz.pending_unclear", "Pending / Unclear")}</div>
-              <div className="mt-1 text-2xl font-black text-amber-500">{summary.pendingCount}</div>
-              <div className="text-[11px] text-muted-foreground">{tt("bankroz.entries", "Entries")}</div>
-            </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400">
-              <Clock className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <DemoCardsGrid cols={6}>
+        <DemoStatCard index={0} icon={<FileText />} label={tt("bankroz.total_entries", "Total Entries")} sub={tt("bankroz.all_transactions", "All Transactions")} value={summary.totalEntries} />
+        <DemoStatCard color="#e11d48" icon={<TrendingDown />} label={tt("bankroz.total_debit", "Total Debit")} sub="PKR" value={fmtNumber(summary.totalDebit)} />
+        <DemoStatCard color="#059669" icon={<TrendingUp />} label={tt("bankroz.total_credit", "Total Credit")} sub="PKR" value={fmtNumber(summary.totalCredit)} />
+        <DemoStatCard index={0} icon={<Wallet />} label={tt("bankroz.opening_balance", "Opening Balance")} sub="PKR" value={fmtNumber(summary.openingBalance)} />
+        <DemoStatCard index={1} icon={<PieChart />} label={tt("bankroz.closing_balance", "Closing Balance")} sub="PKR" value={fmtNumber(summary.closingBalance)} />
+        <DemoStatCard index={4} icon={<Clock />} label={tt("bankroz.pending_unclear", "Pending / Unclear")} sub={tt("bankroz.entries", "Entries")} value={summary.pendingCount} />
+      </DemoCardsGrid>
 
       {/* Quick Filter Tabs & Status Legends */}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b pb-2">

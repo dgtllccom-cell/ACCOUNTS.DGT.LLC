@@ -1,5 +1,6 @@
 "use client";
-import { ListBar } from "@/components/ui/list-bar";
+import { DEMO_CARD_COLORS, DemoBigFigure, DemoCard, DemoCards, DemoRows, DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
+import { DemoListBarLB } from "@/features/settings/components/demo-list-helpers";
 import { translateHeader } from "@/lib/i18n/table-headers";
 
 import { useEffect, useMemo, useState } from "react";
@@ -23,8 +24,7 @@ import {
   Globe,
   SlidersHorizontal,
   Layers,
-  UserCheck
-} from "lucide-react";
+  UserCheck, Globe2 } from "lucide-react";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { apiGet } from "@/lib/api/client";
@@ -238,171 +238,70 @@ export function WarehouseManagement() {
 
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className="min-h-screen bg-[#f8fafc] dark:bg-[#0b1120] text-slate-800 dark:text-slate-100 pb-16 font-sans">
-      <div className="mx-auto max-w-[1700px] p-4 sm:p-6 lg:p-7 space-y-6">
+      <div className="mx-auto max-w-[1700px] p-4 sm:p-6 lg:p-7 space-y-4">
 
-        {/* 1. TOP BREADCRUMB & HEADER */}
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
-          <div className="flex items-center gap-2">
-            <span className="text-slate-400">{tt("common.dashboard", "Dashboard")}</span>
-            <span className="text-slate-300 dark:text-slate-700">{isRtl ? "<" : ">"}</span>
-            <span className="font-semibold text-blue-600 dark:text-blue-400">{tt("wh.title", "Warehouse Registry & Master Setup")}</span>
-          </div>
+        {/* 1–2. Thin demo top bar (owner-approved design): title · Refresh; breadcrumb and subtitle on the second line */}
+        <DemoTopBar
+          icon={<Building2 />}
+          title={tt("wh.title", "Warehouse Registry & Master Setup")}
+          below={
+            <>
+              <span className="flex items-center gap-2 text-[11px] font-semibold text-indigo-100">
+                <span>{tt("common.dashboard", "Dashboard")}</span>
+                <span className="text-white/50">{isRtl ? "<" : ">"}</span>
+                <span className="font-bold text-white">{tt("wh.title", "Warehouse Registry & Master Setup")}</span>
+              </span>
+              <p className="m-0 w-full text-xs font-medium text-indigo-100">
+                {tt("wh.subtitle", "Real warehouse records linked with customer owners, location scope, and master-data controls.")}
+              </p>
+            </>
+          }
+        >
+          <button type="button" onClick={() => void loadWarehouses()} className={demoGhostBtn}>
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            {tt("wh.refresh", "Refresh")}
+          </button>
+        </DemoTopBar>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void loadWarehouses()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin text-blue-600" : ""}`} />
-              {tt("wh.refresh", "Refresh")}
-            </button>
-          </div>
-        </div>
-
-        {/* 2. TITLE HEADER */}
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 shadow-inner">
-            <Building2 className="h-6 w-6" />
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50">
-              {tt("wh.title", "Warehouse Registry & Master Setup")}
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {tt("wh.subtitle", "Real warehouse records linked with customer owners, location scope, and master-data controls.")}
-            </p>
-          </div>
-        </div>
-
-        {/* 3. FOUR KPI CARDS (Screenshot 2 layout) */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {/* Card 1: Branch & User Details (Blue) */}
-          <div className="rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50/70 via-white to-blue-50/20 p-4 shadow-sm dark:border-blue-950/60 dark:from-blue-950/30 dark:via-slate-900 dark:to-slate-900">
-            <div className="flex items-center justify-between pb-3 border-b border-blue-100/70 dark:border-blue-900/40">
-              <div className="flex items-center gap-2">
-                <div className="rounded-lg bg-blue-100 p-1.5 text-blue-600 dark:bg-blue-900/60 dark:text-blue-300">
-                  <Building2 className="h-4 w-4" />
-                </div>
-                <span className="text-xs font-bold text-blue-950 dark:text-blue-200">{tt("wh.branch_user_details", "Branch & User Details")}</span>
-              </div>
-            </div>
-            <div className="mt-3 space-y-1.5 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{tt("common.branch", "Branch")}</span>
-                <span className="font-bold text-slate-800 dark:text-slate-200">{session?.scopes?.summary?.branchDisplayName || "—"}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{tt("common.country", "Country")}</span>
-                <span className="font-bold text-slate-800 dark:text-slate-200">{session?.scopes?.summary?.countryName || "—"}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{tt("common.user_name", "User Name")}</span>
-                <span className="font-bold text-slate-800 dark:text-slate-200">{session?.user?.fullName || "—"}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{tt("wh.user_email", "User Email")}</span>
-                <span className="font-mono text-slate-600 dark:text-slate-300 truncate max-w-[120px]" title={session?.user?.email || ""}>{session?.user?.email || "—"}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{tt("wh.role", "Role")}</span>
-                <span className="inline-flex items-center rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-bold text-blue-700 dark:bg-blue-900/50 dark:text-blue-300 whitespace-nowrap">
-                  {isSuperAdmin ? tt("wh.super_admin", "Super Admin") : (session?.scopes?.summary?.scopeLabel || "—")}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Card 2: Warehouse Summary (Emerald) */}
-          <div className="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50/70 via-white to-emerald-50/20 p-4 shadow-sm dark:border-emerald-950/60 dark:from-emerald-950/30 dark:via-slate-900 dark:to-slate-900">
-            <div className="flex items-center justify-between pb-3 border-b border-emerald-100/70 dark:border-emerald-900/40">
-              <div className="flex items-center gap-2">
-                <div className="rounded-lg bg-emerald-100 p-1.5 text-emerald-600 dark:bg-emerald-900/60 dark:text-emerald-300">
-                  <WarehouseIcon className="h-4 w-4" />
-                </div>
-                <span className="text-xs font-bold text-emerald-950 dark:text-emerald-200">{tt("wh.warehouse_summary", "Warehouse Summary")}</span>
-              </div>
-            </div>
-            <div className="mt-3 space-y-1.5 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{tt("wh.kpi_total", "Total Warehouses")}</span>
-                <span className="font-black text-emerald-700 dark:text-emerald-300 text-sm">{normalizedList.length}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{tt("common.active", "Active")}</span>
-                <span className="font-bold text-emerald-600 dark:text-emerald-400">{stats.activeCount}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{tt("common.inactive", "Inactive")}</span>
-                <span className="font-bold text-rose-600 dark:text-rose-400">{stats.inactiveCount}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{tt("wh.new_this_month", "New This Month")}</span>
-                <span className="font-bold text-blue-600 dark:text-blue-400">{stats.newThisMonth}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Card 3: Capacity Summary (Amber) */}
-          <div className="rounded-2xl border border-amber-100 bg-gradient-to-br from-amber-50/70 via-white to-amber-50/20 p-4 shadow-sm dark:border-amber-950/60 dark:from-amber-950/30 dark:via-slate-900 dark:to-slate-900">
-            <div className="flex items-center justify-between pb-3 border-b border-amber-100/70 dark:border-amber-900/40">
-              <div className="flex items-center gap-2">
-                <div className="rounded-lg bg-amber-100 p-1.5 text-amber-600 dark:bg-amber-900/60 dark:text-amber-300">
-                  <Layers className="h-4 w-4" />
-                </div>
-                <span className="text-xs font-bold text-amber-950 dark:text-amber-200">{tt("wh.capacity_summary", "Capacity Summary")}</span>
-              </div>
-            </div>
-            <div className="mt-3 space-y-1.5 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{tt("wh.total_capacity", "Total Capacity")}</span>
-                <span className="font-black text-amber-700 dark:text-amber-300">{stats.totalCapacity.toLocaleString()} MT</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{tt("wh.avg_capacity", "Avg per Warehouse")}</span>
-                <span className="font-bold text-amber-600 dark:text-amber-400">{stats.avgCapacity.toLocaleString()} MT</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{tt("wh.cold_storage_count", "Cold Storage")}</span>
-                <span className="font-bold text-emerald-600 dark:text-emerald-400">{stats.coldStorageCount}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{tt("wh.standard_storage_count", "Standard Storage")}</span>
-                <span className="font-bold text-slate-800 dark:text-slate-200">{normalizedList.length - stats.coldStorageCount}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Card 4: All Countries Warehouse Report (Blue + Super Admin Only) */}
+        {/* 3. KPI CARDS — demo cards (owner-approved design), same rows and figures */}
+        <DemoCards className={isSuperAdmin ? "[&>div]:lg:grid-cols-4 [&>div]:md:grid-cols-2" : undefined}>
+          <DemoCard color={DEMO_CARD_COLORS[0]} icon={<Building2 />} title={tt("wh.branch_user_details", "Branch & User Details")}>
+            <DemoRows rows={[
+              [tt("common.branch", "Branch"), session?.scopes?.summary?.branchDisplayName || "—"],
+              [tt("common.country", "Country"), session?.scopes?.summary?.countryName || "—"],
+              [tt("common.user_name", "User Name"), session?.user?.fullName || "—"],
+              [tt("wh.user_email", "User Email"), <span key="e" className="font-mono break-all">{session?.user?.email || "—"}</span>],
+              [tt("wh.role", "Role"), isSuperAdmin ? tt("wh.super_admin", "Super Admin") : (session?.scopes?.summary?.scopeLabel || "—")],
+            ]} />
+          </DemoCard>
+          <DemoCard color={DEMO_CARD_COLORS[1]} icon={<WarehouseIcon />} title={tt("wh.warehouse_summary", "Warehouse Summary")}>
+            <DemoBigFigure value={normalizedList.length} badge={tt("wh.kpi_total", "Total Warehouses")} />
+            <DemoRows rows={[
+              [tt("common.active", "Active"), <span key="a" className="text-emerald-600">{stats.activeCount}</span>],
+              [tt("common.inactive", "Inactive"), <span key="i" className="text-rose-600">{stats.inactiveCount}</span>],
+              [tt("wh.new_this_month", "New This Month"), <span key="n" className="text-blue-600">{stats.newThisMonth}</span>],
+            ]} />
+          </DemoCard>
+          <DemoCard color={DEMO_CARD_COLORS[2]} icon={<Layers />} title={tt("wh.capacity_summary", "Capacity Summary")}>
+            <DemoBigFigure value={<>{stats.totalCapacity.toLocaleString()} MT</>} badge={tt("wh.total_capacity", "Total Capacity")} />
+            <DemoRows rows={[
+              [tt("wh.avg_capacity", "Avg per Warehouse"), <>{stats.avgCapacity.toLocaleString()} MT</>],
+              [tt("wh.cold_storage_count", "Cold Storage"), stats.coldStorageCount],
+              [tt("wh.standard_storage_count", "Standard Storage"), normalizedList.length - stats.coldStorageCount],
+            ]} />
+          </DemoCard>
           {isSuperAdmin ? (
-            <div className="rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50/70 via-white to-blue-50/20 p-4 shadow-sm dark:border-blue-950/60 dark:from-blue-950/30 dark:via-slate-900 dark:to-slate-900">
-              <div className="flex items-center justify-between pb-3 border-b border-blue-100/70 dark:border-blue-900/40">
-                <span className="text-xs font-bold text-blue-950 dark:text-blue-200">{tt("wh.all_countries_report", "All Countries Warehouse Report")}</span>
-                <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-black text-blue-700 dark:bg-blue-900/60 dark:text-blue-300 uppercase tracking-wider whitespace-nowrap">
-                  {tt("wh.super_admin_only", "Super Admin Only")}
-                </span>
-              </div>
-              <div className="mt-3 space-y-1.5 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">{tt("wh.countries", "Countries")}</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">{stats.countries}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">{tt("common.branch", "Branches")}</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">{stats.branches}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">{tt("wh.kpi_total", "Total Warehouses")}</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">{normalizedList.length}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">{tt("wh.owners", "Owners")}</span>
-                  <span className="font-black text-blue-600 dark:text-blue-400">{stats.owners}</span>
-                </div>
-              </div>
-            </div>
+            <DemoCard color={DEMO_CARD_COLORS[3]} icon={<Globe2 />} title={tt("wh.all_countries_report", "All Countries Warehouse Report")}
+              sub={tt("wh.super_admin_only", "Super Admin Only")}>
+              <DemoRows rows={[
+                [tt("wh.countries", "Countries"), stats.countries],
+                [tt("common.branch", "Branches"), stats.branches],
+                [tt("wh.kpi_total", "Total Warehouses"), normalizedList.length],
+                [tt("wh.owners", "Owners"), <span key="o" className="text-blue-600">{stats.owners}</span>],
+              ]} />
+            </DemoCard>
           ) : null}
-        </div>
+        </DemoCards>
 
         {/* 4. FILTER ROW TOOLBAR */}
         <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -562,20 +461,7 @@ export function WarehouseManagement() {
             </div>
           </div>
 
-          <ListBar
-            title={tt("wh.title", "Warehouse Registry & Master Setup")}
-            count={displayList.length}
-            countLabel={tt("wh.records", "records")}
-            chips={[
-              { key: "all", label: tt("wh.chip_all", "All"), on: statusFilter === "all", onClick: () => setStatusFilter("all") },
-              { key: "active", label: tt("common.active", "Active"), dot: "bg-emerald-500", on: statusFilter.toLowerCase() === "active", onClick: () => setStatusFilter("Active") },
-              { key: "inactive", label: tt("common.inactive", "Inactive"), dot: "bg-slate-400", on: statusFilter.toLowerCase() === "inactive", onClick: () => setStatusFilter("Inactive") },
-            ]}
-            search={search}
-            onSearch={setSearch}
-            searchPlaceholder={tt("wh.search_short", "Search…")}
-            pager={{ page: currentPage, pageSize, onPageChange: setCurrentPage, onPageSizeChange: (n) => { setPageSize(n); setCurrentPage(1); } }}
-          />
+          <DemoListBarLB title={tt("wh.title", "Warehouse Registry & Master Setup")} count={displayList.length} countLabel={tt("wh.records", "records")} chips={[ { key: "all", label: tt("wh.chip_all", "All"), on: statusFilter === "all", onClick: () => setStatusFilter("all") }, { key: "active", label: tt("common.active", "Active"), dot: "bg-emerald-500", on: statusFilter.toLowerCase() === "active", onClick: () => setStatusFilter("Active") }, { key: "inactive", label: tt("common.inactive", "Inactive"), dot: "bg-slate-400", on: statusFilter.toLowerCase() === "inactive", onClick: () => setStatusFilter("Inactive") }, ]} search={search} onSearch={setSearch} searchPlaceholder={tt("wh.search_short", "Search…")} pager={{ page: currentPage, pageSize, onPageChange: setCurrentPage, onPageSizeChange: (n) => { setPageSize(n); setCurrentPage(1); } }} />
 
           {/* Table — paired columns (owner-approved demo): two related values top / bottom in one cell */}
           <div className="overflow-x-auto">

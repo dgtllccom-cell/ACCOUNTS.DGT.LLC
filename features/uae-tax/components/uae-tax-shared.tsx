@@ -46,6 +46,7 @@ export function FilterBar({
   allEntities,
   allPeriods,
   children,
+  variant = "box",
 }: {
   entities: UaeTaxEntity[];
   periods: UaeTaxPeriod[];
@@ -58,15 +59,24 @@ export function FilterBar({
   allEntities: string;
   allPeriods: string;
   children?: React.ReactNode;
+  /** "bar" = inside the demo top bar's second line (DemoTopBar `below`): no box, light labels, white selects. */
+  variant?: "box" | "bar";
 }) {
+  const bar = variant === "bar";
+  const labelCls = bar
+    ? "flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-indigo-100"
+    : "flex flex-col gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-400";
+  const selectCls = bar
+    ? "h-7 rounded-lg border-0 bg-white px-2 text-xs font-semibold normal-case tracking-normal text-slate-900"
+    : "rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800";
   return (
-    <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-      <label className="flex flex-col gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+    <div className={bar ? "flex flex-wrap items-center gap-3" : "flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"}>
+      <label className={labelCls}>
         {entityLabel}
         <select
           value={entityId}
           onChange={(e) => setEntityId(e.target.value)}
-          className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800"
+          className={selectCls}
         >
           <option value="">{allEntities}</option>
           {entities.map((e) => (
@@ -76,12 +86,12 @@ export function FilterBar({
           ))}
         </select>
       </label>
-      <label className="flex flex-col gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+      <label className={labelCls}>
         {periodLabel}
         <select
           value={periodId}
           onChange={(e) => setPeriodId(e.target.value)}
-          className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800"
+          className={selectCls}
         >
           <option value="">{allPeriods}</option>
           {periods.map((p) => (

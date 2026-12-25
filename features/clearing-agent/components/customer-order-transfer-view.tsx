@@ -1,5 +1,7 @@
 "use client";
 
+import { DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
+import { DemoCardsGrid, DemoStatCard } from "@/components/design/sl-demo-extras";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import React, { useEffect, useState, useMemo } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -581,103 +583,54 @@ export function CustomerOrderTransferView() {
       )}
 
       {/* Top Header & Breadcrumbs */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">
-            <Link href="/dashboard" className="hover:text-blue-600 transition">
-              {tt("cotr.nav_dashboard", "Dashboard")}
-            </Link>
-            <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
-            <span>{tt("cotr.nav_shipping_clearing", "Shipping & Clearing")}</span>
-            <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
-            <span className="text-slate-900 dark:text-white font-bold">
-              {tt("cotr.nav_customer_order_transfer", "Customer Order Transfer")}
+      <DemoTopBar
+        icon={<ArrowRightLeft />}
+        title={tt("cotr.nav_customer_order_transfer", "Customer Order Transfer")}
+        below={
+          <>
+            <span className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-indigo-100">
+              <Link href="/dashboard" className="hover:text-white hover:underline">
+                {tt("cotr.nav_dashboard", "Dashboard")}
+              </Link>
+              <ChevronRight className="h-3 w-3 rtl:rotate-180" />
+              <span>{tt("cotr.nav_shipping_clearing", "Shipping & Clearing")}</span>
+              <ChevronRight className="h-3 w-3 rtl:rotate-180" />
+              <span className="font-bold text-white">{tt("cotr.nav_customer_order_transfer", "Customer Order Transfer")}</span>
             </span>
-          </div>
-          <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
-            <span className="p-2 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20">
-              <ArrowRightLeft className="h-5 w-5" />
+            <span className="text-[11px] font-semibold text-indigo-100">
+              {tt(
+                "cotr.order_transfer_subtitle",
+                "Transfer, route and manage customer orders across General Received Bills, Customs, Truck, Customer and Other Expense bills"
+              )}
             </span>
-            {tt("cotr.nav_customer_order_transfer", "Customer Order Transfer")}
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            {tt(
-              "cotr.order_transfer_subtitle",
-              "Transfer, route and manage customer orders across General Received Bills, Customs, Truck, Customer and Other Expense bills"
-            )}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
+          </>
+        }
+      >
           <button
             type="button"
             onClick={fetchOrders}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 shadow-xs transition"
+            className={demoGhostBtn}
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>{tt("cotr.refresh", "Refresh")}</span>
           </button>
           <Link
             href="/dashboard/clearing-agent/customer-order"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-md shadow-blue-600/20 hover:bg-blue-700 transition"
+            className={demoNewBtn}
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-3.5 w-3.5" />
             <span>{tt("cotr.new_order", "New Customer Order")}</span>
           </Link>
-        </div>
-      </div>
+      </DemoTopBar>
 
       {/* KPI Counters */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/90 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              {tt("cotr.total_orders", "Total Orders")}
-            </span>
-            <FileText className="h-4 w-4 text-blue-500" />
-          </div>
-          <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white">
-            {stats.total}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-cyan-200/80 bg-white p-4 dark:border-cyan-900/50 dark:bg-slate-900/90 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">
-              {tt("cotr.general_received_bills", "General Received Bills")}
-            </span>
-            <Inbox className="h-4 w-4 text-cyan-500" />
-          </div>
-          <div className="mt-2 text-2xl font-black text-cyan-600 dark:text-cyan-400">
-            {stats.generalReceived}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/90 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-500">
-              {tt("cotr.transferred_bills_kpi", "Transferred Bills")}
-            </span>
-            <ArrowRightLeft className="h-4 w-4 text-amber-500" />
-          </div>
-          <div className="mt-2 text-2xl font-black text-amber-600 dark:text-amber-400">
-            {stats.transferred}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/90 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-500">
-              {tt("cotr.road_transport", "Road Fleet")}
-            </span>
-            <Truck className="h-4 w-4 text-indigo-500" />
-          </div>
-          <div className="mt-2 text-2xl font-black text-indigo-600 dark:text-indigo-400">
-            {stats.byRoad}
-          </div>
-        </div>
-      </div>
+      <DemoCardsGrid cols={4}>
+        <DemoStatCard index={0} icon={<FileText />} label={tt("cotr.total_orders", "Total Orders")} value={stats.total} />
+        <DemoStatCard index={1} icon={<Inbox />} label={tt("cotr.general_received_bills", "General Received Bills")} value={stats.generalReceived} />
+        <DemoStatCard index={2} icon={<ArrowRightLeft />} label={tt("cotr.transferred_bills_kpi", "Transferred Bills")} value={stats.transferred} />
+        <DemoStatCard index={3} icon={<Truck />} label={tt("cotr.road_transport", "Road Fleet")} value={stats.byRoad} />
+      </DemoCardsGrid>
 
       {/* Main Content Area */}
       {!selectedOrder ? (

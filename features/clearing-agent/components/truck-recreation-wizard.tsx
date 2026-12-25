@@ -1,5 +1,7 @@
 "use client";
 
+import { DemoCard, DemoTablePanel, DemoTopBar, DEMO_CARD_COLORS, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
+import { DemoCardsGrid } from "@/components/design/sl-demo-extras";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Truck as TruckIcon,
@@ -2167,89 +2169,92 @@ export function TruckRecreationWizard({
       {/* LIST VIEW */}
       {view === "list" && (
         <>
-          {/* Breadcrumb */}
-          <nav className="flex flex-wrap items-center gap-1.5 px-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-            <a href="/dashboard" className="flex items-center gap-1 hover:text-blue-600 dark:hover:text-blue-400">
-              <span className="text-sm leading-none">🏠</span>
-            </a>
-            <span className="text-slate-300 dark:text-slate-700">›</span>
-            <a href="/dashboard" className="hover:text-blue-600 dark:hover:text-blue-400">
-              {tt("nav.dashboard", "Dashboard")}
-            </a>
-            <span className="text-slate-300 dark:text-slate-700">›</span>
-            <span>{tt("nav.shipping_clearing", "Shipping & Clearing")}</span>
-            <span className="text-slate-300 dark:text-slate-700">›</span>
-            <span className="font-bold text-slate-800 dark:text-slate-200">{tt("trk.registered_truck_title", "Clearing Truck Registration")}</span>
-          </nav>
+          <DemoTopBar
+            icon={<TruckIcon />}
+            title={tt("trk.registered_truck_title", "Clearing Truck Registration")}
+            chips={[
+              <><Landmark className="h-3 w-3" /><span>{scopeBranchLabel}</span></>,
+              <><span className="leading-none">{getCountryFlag(scopeCountryLabel)}</span><span>{scopeCountryLabel}</span></>,
+              <><Calendar className="h-3 w-3" /><span suppressHydrationWarning>{nowStr}</span></>,
+            ]}
+            search={query}
+            onSearch={setQuery}
+            searchPlaceholder={tt("trk.search_placeholder_full", "Search by Truck No, Name, Owner, Driver, Company...")}
+            below={
+              <>
+                {/* Breadcrumb */}
+              <nav className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-indigo-100">
+                <a href="/dashboard" className="flex items-center gap-1 hover:text-white">
+                  <span className="text-sm leading-none">🏠</span>
+                </a>
+                <span className="text-white/50">›</span>
+                <a href="/dashboard" className="hover:text-white">
+                  {tt("nav.dashboard", "Dashboard")}
+                </a>
+                <span className="text-white/50">›</span>
+                <span>{tt("nav.shipping_clearing", "Shipping & Clearing")}</span>
+                <span className="text-white/50">›</span>
+                <span className="font-bold text-white">{tt("trk.registered_truck_title", "Clearing Truck Registration")}</span>
+              </nav>
+                <span className="w-full text-[11px] font-semibold text-indigo-100">{tt("trk.module_subtitle", "Truck master, owner, transporter, driver and reporting.")}</span>
+                {/* Dropdowns (Branch, Country, Date) */}
+                <div className="ms-auto flex flex-wrap items-center gap-1.5">
+                  {/* Branch Dropdown */}
+                  {!isBranchUser ? (
+                    <div className="relative">
+                      <select
+                        value={branchFilter}
+                        onChange={(e) => setBranchFilter(e.target.value)}
+                        className="h-8 rounded-[9px] border-0 bg-white px-3 pe-8 text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-white/60 cursor-pointer"
+                      >
+                        <option value="all">🏛️ {tt("common.all_branches", "All Branches")}</option>
+                        {availableBranches.map((b) => (
+                          <option key={b} value={b}>{b}</option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : null}
 
-          {/* 3D Logistics Header Hero Banner */}
-          <div className="relative rounded-3xl border border-slate-200/90 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            {/* Logistics 3D Truck Illustration on the right */}
-            <div
-              className="pointer-events-none absolute inset-y-0 right-0 w-[55%] overflow-hidden rounded-r-3xl bg-cover bg-center bg-no-repeat opacity-95 rtl:left-0 rtl:right-auto rtl:scale-x-[-1] rtl:rounded-l-3xl rtl:rounded-r-none"
-              style={{ backgroundImage: `url('/images/clearing_truck_banner.jpg')` }}
-            />
-            {/* Soft gradient fade overlay for crystal clear contrast on left text */}
-            <div className="pointer-events-none absolute inset-0 rounded-3xl bg-gradient-to-r from-white via-white/88 to-white/10 dark:from-slate-900 dark:via-slate-900/88 dark:to-slate-900/10 rtl:bg-gradient-to-l" />
+                  {/* Country Dropdown */}
+                  {!isCountryAdmin && !isBranchUser ? (
+                    <div className="relative">
+                      <select
+                        value={countryFilter}
+                        onChange={(e) => setCountryFilter(e.target.value)}
+                        className="h-8 rounded-[9px] border-0 bg-white px-3 pe-8 text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-white/60 cursor-pointer"
+                      >
+                        <option value="all">🌐 {tt("common.all_countries", "All Countries")}</option>
+                        {availableCountries.map((c) => (
+                          <option key={c} value={c}>{getCountryFlag(c)} {c}</option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : null}
 
-            <div className="relative z-10 flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
-              {/* Left Column: Icon, Title, Subtitle, Scope Pills */}
-              <div className="flex flex-col gap-4">
-                <div className="flex items-center gap-3.5">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-blue-600 text-white shadow-lg shadow-blue-500/30">
-                    <TruckIcon className="h-7 w-7" />
-                  </div>
-                  <div>
-                    <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-                      {tt("trk.registered_truck_title", "Clearing Truck Registration")}
-                    </h1>
-                    <p className="mt-0.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      {tt("trk.module_subtitle", "Truck master, owner, transporter, driver and reporting.")}
-                    </p>
+                  {/* Date Filter */}
+                  <div className="relative">
+                    <select
+                      value={dateFilter}
+                      onChange={(e) => setDateFilter(e.target.value)}
+                      className="h-8 rounded-[9px] border-0 bg-white px-3 pe-8 text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-white/60 cursor-pointer"
+                    >
+                      <option value="all">📅 {tt("trk.all_dates_year", "All Dates (2026)")}</option>
+                      <option value="today">📅 {tt("datepick.today", "Today")}</option>
+                      <option value="week">📅 {tt("datepick.this_week", "This Week")}</option>
+                      <option value="month">📅 {tt("datepick.this_month", "This Month")}</option>
+                    </select>
                   </div>
                 </div>
-
-                {/* Scope Badges Row */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/95 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-2xs backdrop-blur-xs dark:border-slate-800 dark:bg-slate-800/95 dark:text-slate-200">
-                    <Landmark className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                    <span>{scopeBranchLabel}</span>
-                  </span>
-
-                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/95 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-2xs backdrop-blur-xs dark:border-slate-800 dark:bg-slate-800/95 dark:text-slate-200">
-                    <span className="text-sm leading-none">{getCountryFlag(scopeCountryLabel)}</span>
-                    <span>{scopeCountryLabel}</span>
-                  </span>
-
-                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/95 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-2xs backdrop-blur-xs dark:border-slate-800 dark:bg-slate-800/95 dark:text-slate-200">
-                    <Calendar className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                    <span suppressHydrationWarning>{nowStr}</span>
-                  </span>
-                </div>
-              </div>
-
-              {/* Right Column: Controls Group (Search, New Truck, Actions Menu, Filters) */}
-              <div className="flex flex-col items-start xl:items-end gap-3 shrink-0">
-                {/* Top Controls: Search + New Truck + Three-dot Menu */}
-                <div className="flex flex-wrap items-center gap-2.5">
-                  {/* Search Input */}
-                  <div className="relative w-72 sm:w-80 md:w-96">
-                    <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                    <input
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      placeholder={tt("trk.search_placeholder_full", "Search by Truck No, Name, Owner, Driver, Company...")}
-                      className="h-10 w-full rounded-xl border border-slate-200/90 bg-white/95 pl-10 pr-4 text-xs font-semibold text-slate-800 placeholder-slate-400 shadow-2xs outline-none transition focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20 dark:border-slate-800 dark:bg-slate-900/95 dark:text-white"
-                    />
-                  </div>
-
+              </>
+            }
+          >
                   {/* + New Clearing Truck Button */}
                   <button
                     type="button"
                     onClick={openNewRegistration}
-                    className="inline-flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white shadow-md shadow-blue-500/25 hover:bg-blue-700 active:scale-95 transition cursor-pointer"
+                    className={demoNewBtn}
                   >
-                    <Plus className="h-4 w-4" />
+                    <Plus className="h-3.5 w-3.5" />
                     <span>{tt("trk.btn_new_clearing_truck", "+ New Clearing Truck")}</span>
                     <ChevronDown className="h-3 w-3 opacity-75" />
                   </button>
@@ -2260,10 +2265,10 @@ export function TruckRecreationWizard({
                       id="header-actions-menu-btn"
                       type="button"
                       onClick={() => setActionsMenuOpen((o) => !o)}
-                      className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200/90 bg-white/95 text-slate-700 shadow-2xs hover:bg-slate-50 active:scale-95 transition dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
+                      className={demoGhostBtn}
                       aria-label={tt("common.actions", "Actions")}
                     >
-                      <MoreVertical className="h-4 w-4" />
+                      <MoreVertical className="h-3.5 w-3.5" />
                     </button>
 
                     {actionsMenuOpen && (
@@ -2359,59 +2364,7 @@ export function TruckRecreationWizard({
                       </div>
                     )}
                   </div>
-                </div>
-
-                {/* Second Row: Dropdowns (Branch, Country, Date) */}
-                <div className="flex flex-wrap items-center gap-2">
-                  {/* Branch Dropdown */}
-                  {!isBranchUser ? (
-                    <div className="relative">
-                      <select
-                        value={branchFilter}
-                        onChange={(e) => setBranchFilter(e.target.value)}
-                        className="h-9 rounded-xl border border-slate-200/90 bg-white/95 px-3 pr-8 text-xs font-bold text-slate-700 shadow-2xs outline-none focus:border-blue-500 dark:border-slate-800 dark:bg-slate-900/95 dark:text-slate-200 cursor-pointer"
-                      >
-                        <option value="all">🏛️ {tt("common.all_branches", "All Branches")}</option>
-                        {availableBranches.map((b) => (
-                          <option key={b} value={b}>{b}</option>
-                        ))}
-                      </select>
-                    </div>
-                  ) : null}
-
-                  {/* Country Dropdown */}
-                  {!isCountryAdmin && !isBranchUser ? (
-                    <div className="relative">
-                      <select
-                        value={countryFilter}
-                        onChange={(e) => setCountryFilter(e.target.value)}
-                        className="h-9 rounded-xl border border-slate-200/90 bg-white/95 px-3 pr-8 text-xs font-bold text-slate-700 shadow-2xs outline-none focus:border-blue-500 dark:border-slate-800 dark:bg-slate-900/95 dark:text-slate-200 cursor-pointer"
-                      >
-                        <option value="all">🌐 {tt("common.all_countries", "All Countries")}</option>
-                        {availableCountries.map((c) => (
-                          <option key={c} value={c}>{getCountryFlag(c)} {c}</option>
-                        ))}
-                      </select>
-                    </div>
-                  ) : null}
-
-                  {/* Date Filter */}
-                  <div className="relative">
-                    <select
-                      value={dateFilter}
-                      onChange={(e) => setDateFilter(e.target.value)}
-                      className="h-9 rounded-xl border border-slate-200/90 bg-white/95 px-3 pr-8 text-xs font-bold text-slate-700 shadow-2xs outline-none focus:border-blue-500 dark:border-slate-800 dark:bg-slate-900/95 dark:text-slate-200 cursor-pointer"
-                    >
-                      <option value="all">📅 {tt("trk.all_dates_year", "All Dates (2026)")}</option>
-                      <option value="today">📅 {tt("datepick.today", "Today")}</option>
-                      <option value="week">📅 {tt("datepick.this_week", "This Week")}</option>
-                      <option value="month">📅 {tt("datepick.this_month", "This Month")}</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+          </DemoTopBar>
 
           {message && (
             <div
@@ -2426,21 +2379,10 @@ export function TruckRecreationWizard({
           )}
 
           {/* Top 4 Summary Cards */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <DemoCardsGrid cols={4}>
             {/* Card 1: Branch & User Details */}
-            <div className="rounded-2xl border border-purple-100 bg-white p-4.5 shadow-sm dark:border-purple-950/60 dark:bg-slate-900">
-              <div className="mb-3 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-50 text-purple-600 dark:bg-purple-950/50 dark:text-purple-400">
-                    <Landmark className="h-4 w-4" />
-                  </div>
-                  <span className="text-xs font-black text-purple-700 dark:text-purple-300">
-                    {tt("trk.section_branch_user", "Branch & User Details")}
-                  </span>
-                </div>
-                <ChevronRight className="h-4 w-4 text-purple-400 rtl:rotate-180" />
-              </div>
-              <dl className="space-y-2.5 pt-1">
+            <DemoCard color={DEMO_CARD_COLORS[0]} icon={<Landmark />} title={tt("trk.section_branch_user", "Branch & User Details")}>
+              <dl className="divide-y divide-slate-100 dark:divide-slate-800 [&>div]:py-1.5">
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <dt className="font-semibold text-slate-500 dark:text-slate-400">{tt("common.country", "Country")}</dt>
                   <dd className="flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
@@ -2450,13 +2392,13 @@ export function TruckRecreationWizard({
                 </div>
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <dt className="font-semibold text-slate-500 dark:text-slate-400">{tt("common.branch_name", "Branch Name")}</dt>
-                  <dd className="font-bold text-slate-900 dark:text-white truncate max-w-[150px]" title={scopeBranchLabel}>
+                  <dd className="break-words text-end font-bold text-slate-900 dark:text-white" title={scopeBranchLabel}>
                     {scopeBranchLabel}
                   </dd>
                 </div>
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <dt className="font-semibold text-slate-500 dark:text-slate-400">{tt("common.user_name", "User Name")}</dt>
-                  <dd className="font-bold text-slate-900 dark:text-white truncate max-w-[150px]" title={userName || "Super Admin (Global Group)"}>
+                  <dd className="break-words text-end font-bold text-slate-900 dark:text-white" title={userName || "Super Admin (Global Group)"}>
                     {userName || "Super Admin (Global Group)"}
                   </dd>
                 </div>
@@ -2465,22 +2407,11 @@ export function TruckRecreationWizard({
                   <dd className="font-bold text-slate-900 dark:text-white" suppressHydrationWarning>{nowStr}</dd>
                 </div>
               </dl>
-            </div>
+            </DemoCard>
 
             {/* Card 2: Truck Summary */}
-            <div className="rounded-2xl border border-blue-100 bg-white p-4.5 shadow-sm dark:border-blue-950/60 dark:bg-slate-900">
-              <div className="mb-3 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400">
-                    <TruckIcon className="h-4 w-4" />
-                  </div>
-                  <span className="text-xs font-black text-blue-700 dark:text-blue-300">
-                    {tt("trk.section_truck_summary", "Truck Summary")}
-                  </span>
-                </div>
-                <ChevronRight className="h-4 w-4 text-blue-400 rtl:rotate-180" />
-              </div>
-              <dl className="space-y-2.5 pt-1">
+            <DemoCard color={DEMO_CARD_COLORS[1]} icon={<TruckIcon />} title={tt("trk.section_truck_summary", "Truck Summary")}>
+              <dl className="divide-y divide-slate-100 dark:divide-slate-800 [&>div]:py-1.5">
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <dt className="flex items-center gap-2 font-semibold text-slate-500 dark:text-slate-400">
                     <TruckIcon className="h-3.5 w-3.5 text-blue-500" />
@@ -2510,22 +2441,11 @@ export function TruckRecreationWizard({
                   <dd className="font-black text-slate-900 dark:text-white text-sm">{kpiAssignedDrivers}</dd>
                 </div>
               </dl>
-            </div>
+            </DemoCard>
 
             {/* Card 3: Registration Summary */}
-            <div className="rounded-2xl border border-emerald-100 bg-white p-4.5 shadow-sm dark:border-emerald-950/60 dark:bg-slate-900">
-              <div className="mb-3 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
-                    <ClipboardList className="h-4 w-4" />
-                  </div>
-                  <span className="text-xs font-black text-emerald-700 dark:text-emerald-300">
-                    {tt("trk.section_registration_summary", "Registration Summary")}
-                  </span>
-                </div>
-                <ChevronRight className="h-4 w-4 text-emerald-400 rtl:rotate-180" />
-              </div>
-              <dl className="space-y-2.5 pt-1">
+            <DemoCard color={DEMO_CARD_COLORS[2]} icon={<ClipboardList />} title={tt("trk.section_registration_summary", "Registration Summary")}>
+              <dl className="divide-y divide-slate-100 dark:divide-slate-800 [&>div]:py-1.5">
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <dt className="flex items-center gap-2 font-semibold text-slate-500 dark:text-slate-400">
                     <FileText className="h-3.5 w-3.5 text-emerald-500" />
@@ -2555,21 +2475,10 @@ export function TruckRecreationWizard({
                   <dd className="font-black text-rose-600 dark:text-rose-400 text-sm">{kpiInactiveCount}</dd>
                 </div>
               </dl>
-            </div>
+            </DemoCard>
 
             {/* Card 4: All Countries Report */}
-            <div className="relative overflow-hidden rounded-2xl border border-orange-100 bg-white p-4.5 shadow-sm dark:border-orange-950/60 dark:bg-slate-900">
-              <div className="mb-3 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-orange-50 text-orange-600 dark:bg-orange-950/50 dark:text-orange-400">
-                    <Globe className="h-4 w-4" />
-                  </div>
-                  <span className="text-xs font-black text-orange-700 dark:text-orange-300">
-                    {tt("trk.section_countries_report", "All Countries Report")}
-                  </span>
-                </div>
-                <ChevronRight className="h-4 w-4 text-orange-400 rtl:rotate-180" />
-              </div>
+            <DemoCard color={DEMO_CARD_COLORS[3]} icon={<Globe />} title={tt("trk.section_countries_report", "All Countries Report")}>
 
               {/* Country and Count */}
               <div className="flex items-center justify-between pt-1">
@@ -2603,11 +2512,11 @@ export function TruckRecreationWizard({
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
+            </DemoCard>
+          </DemoCardsGrid>
 
           {/* Truck Registration Table Container */}
-          <div className="rounded-2xl border border-slate-200/90 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
+          <DemoTablePanel>
             <div className="overflow-x-auto">
               <table className="w-full text-start text-xs border-collapse">
                 <thead>
@@ -2867,7 +2776,7 @@ export function TruckRecreationWizard({
                 </button>
               </div>
             </div>
-          </div>
+          </DemoTablePanel>
         </>
       )}
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoTile, DemoTopBar, DEMO_CARD_COLORS, demoGhostBtn } from "@/components/design/demo-kit";
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -255,100 +256,50 @@ export function LogisticsDashboardOverview({
 
   return (
     <div className="space-y-4" dir={isRtl ? "rtl" : "ltr"}>
-      {/* ── 1. 3D HERO CONTAINER PORT BANNER (Matching Image 2) ─────────── */}
+      {/* ── 1. Top bar (demo design) ─────────── */}
       {isWidgetVisible("hero_banner") && (
-        <div className="relative rounded-3xl overflow-hidden border border-slate-200/90 dark:border-slate-800 shadow-[0_8px_30px_rgb(0,0,0,0.06)] min-h-[175px] bg-[#f8fafc] dark:bg-slate-900">
-          {/* Background Image: Port with container ship and cranes */}
-          <div
-            className="absolute inset-0 bg-cover bg-right sm:bg-center"
-            style={{
-              backgroundImage: "url('/images/shipping_port_hero.jpg')"
-            }}
-          />
-          {/* Soft Glass Overlay from Left */}
-          <div className="absolute inset-0 bg-gradient-to-r from-white/95 via-white/80 to-transparent dark:from-slate-950/95 dark:via-slate-950/80 dark:to-transparent" />
-
-          {/* Banner Content */}
-          <div className="relative z-10 p-5 sm:p-6 flex flex-col justify-between min-h-[175px]">
-            <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-              <div className="space-y-1.5 max-w-xl">
-                {/* Badge */}
-                <div className="flex items-center gap-2.5">
-                  <div className="h-8 w-8 rounded-full bg-slate-900 text-white flex items-center justify-center shadow-xs shrink-0">
-                    <Ship className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <h3 className="text-xs font-black text-slate-900 dark:text-white leading-tight">
-                      {t(lang, "nav.shipping_clearing", "Shipping & Clearing")}
-                    </h3>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {t(lang, "logi.shipping_dash_subtitle", "Dashboard for shipment and clearance operations")}
-                    </p>
-                  </div>
-                </div>
-
-                <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white pt-1">
-                  {translateHeader(lang, "Logistics Tracking Dashboard")}
-                </h1>
-
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium">
-                  {tt("log.dashboard_subtitle", "Operational dashboard tracking live shipments, customs clearing, BL tasks and container locations.")}
-                </p>
-              </div>
-
-              {/* Right Side Controls */}
-              <div className="flex items-center gap-2 self-start md:self-center shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setSettingsOpen(true)}
-                  className="h-9 px-3 rounded-lg border border-slate-200/90 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 hover:bg-white text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shadow-xs backdrop-blur-xs transition-all cursor-pointer"
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5 text-blue-600" />
-                  {/* "Dashboard Settings", not "Settings": the top bar already has a Settings (preferences) button */}
-                  <span>{tt("dash.dashboard_settings", "Dashboard Settings")}</span>
-                </button>
-
-              </div>
-            </div>
-
-            {/* Bottom slogan */}
-            <div className="pt-3 text-[11px] font-black uppercase tracking-widest text-slate-400">
-              {tt("log.hero_slogan", "Global shipping, brighter tomorrow")}
-            </div>
-          </div>
-        </div>
+        <DemoTopBar
+          icon={<Ship />}
+          title={translateHeader(lang, "Logistics Tracking Dashboard")}
+          chips={[t(lang, "nav.shipping_clearing", "Shipping & Clearing"), t(lang, "logi.shipping_dash_subtitle", "Dashboard for shipment and clearance operations")]}
+          below={
+            <>
+              <span className="text-[11px] font-semibold text-indigo-100">
+                {tt("log.dashboard_subtitle", "Operational dashboard tracking live shipments, customs clearing, BL tasks and container locations.")}
+              </span>
+              <span className="ms-auto text-[10.5px] font-black uppercase tracking-widest text-white/60">
+                {tt("log.hero_slogan", "Global shipping, brighter tomorrow")}
+              </span>
+            </>
+          }
+        >
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            className={demoGhostBtn}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            {/* "Dashboard Settings", not "Settings": the top bar already has a Settings (preferences) button */}
+            <span>{tt("dash.dashboard_settings", "Dashboard Settings")}</span>
+          </button>
+        </DemoTopBar>
       )}
 
-      {/* ── 2. 8 STATUS KPI CARDS (Row of 8 matching Image 2) ───────────── */}
+      {/* ── 2. 8 STATUS KPI figures — flush demo tiles in one white box ───────────── */}
       {isWidgetVisible("kpi_cards") && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3">
-          {kpiCards.map((card, idx) => (
-            <Link key={idx} href={card.link as any} className="group">
-              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3.5 shadow-2xs hover:shadow-md hover:border-blue-300 dark:hover:border-blue-800 transition-all duration-200 flex flex-col justify-between h-full">
-                <div className="flex items-center justify-between">
-                  <span className={`p-2 rounded-xl shadow-2xs ${card.badgeColor}`}>
-                    {card.icon}
-                  </span>
-                </div>
-                <div className="mt-2.5 space-y-0.5">
-                  <p className="text-[11px] font-bold text-slate-600 dark:text-slate-400 leading-tight truncate">
-                    {card.label}
-                  </p>
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-xl font-black text-slate-900 dark:text-white">
-                      {card.value}
-                    </span>
-                    <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
-                      {card.change}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-400 truncate">
-                    {card.sub}
-                  </p>
-                </div>
-              </div>
-            </Link>
-          ))}
+        <div className="overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
+          <div className="grid grid-cols-2 gap-px bg-[#e9eef5] sm:grid-cols-4 xl:grid-cols-8 dark:bg-slate-800">
+            {kpiCards.map((card, idx) => (
+              <Link key={idx} href={card.link as any} className="group block min-w-0 bg-white hover:opacity-90 dark:bg-slate-900">
+                <DemoTile
+                  color={DEMO_CARD_COLORS[idx % DEMO_CARD_COLORS.length]}
+                  label={card.label}
+                  value={<>{card.value} <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">{card.change}</span></>}
+                  note={card.sub}
+                />
+              </Link>
+            ))}
+          </div>
         </div>
       )}
 

@@ -1,4 +1,5 @@
 "use client";
+import { DemoListBar, DemoTablePanel, DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 
 import { useEffect, useMemo, useState } from "react";
 import { Database, RefreshCw, Search } from "lucide-react";
@@ -130,13 +131,14 @@ export function DataPageClient({ lang: _lang }: { lang: SupportedLanguage }) {
 
   return (
     <div className="space-y-4 p-4 lg:p-6" dir={isRtl ? "rtl" : "ltr"}>
-      <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary"><Database className="h-5 w-5" /></div>
-          <div><h1 className="text-xl font-bold text-foreground">{tt("dpc.title", "ERP Data Page")}</h1><p className="text-xs text-muted-foreground">{tt("dpc.subtitle", "Live database tables with country, branch, account and transaction visibility.")}</p></div>
-        </div>
-        <Button onClick={loadData} disabled={loading} size="sm"><RefreshCw className="h-4 w-4" /> {tt("common.refresh", "Refresh")}</Button>
-      </div>
+      <DemoTopBar
+        testId="data-top"
+        icon={<Database />}
+        title={tt("dpc.title", "ERP Data Page")}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{tt("dpc.subtitle", "Live database tables with country, branch, account and transaction visibility.")}</p>}
+      >
+        <button type="button" onClick={loadData} disabled={loading} className={demoGhostBtn}><RefreshCw className="h-3.5 w-3.5" /> {tt("common.refresh", "Refresh")}</button>
+      </DemoTopBar>
       <Card>
         <CardHeader className="pb-3"><CardTitle className="text-sm">{tt("dpc.filters", "Filters")}</CardTitle></CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
@@ -148,15 +150,17 @@ export function DataPageClient({ lang: _lang }: { lang: SupportedLanguage }) {
         </CardContent>
       </Card>
       {error && <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-semibold text-destructive">{error}</div>}
-      <Card>
-        <CardHeader className="flex-row items-center justify-between pb-3"><div><CardTitle className="text-sm">{data?.label || tableMeta?.label || tt("dpc.table", "Table")}</CardTitle><p className="text-xs text-muted-foreground">Showing {rows.length} live rows from {selectedTable}</p></div></CardHeader>
-        <CardContent className="overflow-auto px-0">
+      <DemoTablePanel>
+        <DemoListBar title={data?.label || tableMeta?.label || tt("dpc.table", "Table")} count={rows.length}>
+          <span className="text-[11px] font-semibold text-indigo-100">Showing {rows.length} live rows from {selectedTable}</span>
+        </DemoListBar>
+        <div className="overflow-auto">
           <table className="min-w-full border-y text-xs">
             <thead className="sticky top-0 bg-muted/80 text-muted-foreground"><tr>{columns.map((column) => <Th key={column} className="whitespace-nowrap border-r px-3 py-2 text-left font-bold uppercase">{column}</Th>)}</tr></thead>
             <tbody>{loading ? <tr><td className="px-4 py-8 text-center text-muted-foreground" colSpan={Math.max(columns.length, 1)}>{tt("dpc.loading", "Loading live database rows...")}</td></tr> : rows.length ? rows.map((row, index) => <tr key={String(row.id ?? index)} className="border-b hover:bg-muted/40">{columns.map((column) => <td key={column} className="max-w-[260px] truncate border-r px-3 py-2 align-top text-foreground" title={valueText(row[column])}>{valueText(row[column])}</td>)}</tr>) : <tr><td className="px-4 py-8 text-center text-muted-foreground" colSpan={Math.max(columns.length, 1)}>{tt("dpc.empty", "No records found for this table and scope.")}</td></tr>}</tbody>
           </table>
-        </CardContent>
-      </Card>
+        </div>
+      </DemoTablePanel>
     </div>
   );
 }

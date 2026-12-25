@@ -8,6 +8,7 @@
  * expense-transfer record Order Transfer writes). Nothing here touches Purchase / Sales or the P/S Journal.
  */
 
+import { DemoListBar, DemoTablePanel } from "@/components/design/demo-kit";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Send, X } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -149,13 +150,11 @@ export function OrderTrackingDesk() {
         ]}
       />
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-3 py-2 dark:border-slate-800">
-          <b className="text-[12.5px] font-black text-slate-900 dark:text-slate-100">{s.t("t_title", "Orders from Customer Order Transfer")}</b>
-          <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" dir="ltr">{rows.length}</span>
+      <DemoTablePanel>
+        <DemoListBar title={s.t("t_title", "Orders from Customer Order Transfer")} count={rows.length}>
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={s.t("search", "Search order, customer, truck…")} aria-label={s.t("search", "Search order, customer, truck…")}
-            className="ms-auto h-7 w-56 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-[11.5px] outline-none focus:border-blue-400 focus:bg-white dark:border-slate-700 dark:bg-slate-800" data-testid="otd-search" />
-        </div>
+            className="h-[30px] w-56 rounded-full border-0 bg-white px-3 text-[11.5px] text-slate-900 outline-none focus:ring-2 focus:ring-white/60" data-testid="otd-search" />
+        </DemoListBar>
         {notice ? <p role="status" className={`px-3 py-1.5 text-[11.5px] font-semibold ${notice.ok ? "text-emerald-700" : "text-rose-600"}`}>{notice.text}</p> : null}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[880px] text-sm">
@@ -212,7 +211,7 @@ export function OrderTrackingDesk() {
             </tbody>
           </table>
         </div>
-      </div>
+      </DemoTablePanel>
       {form ? (
         <div role="dialog" aria-modal="true" aria-label={s.t("form_title", "Transfer to bill")} className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" data-testid="otd-form">
           <div className="w-full max-w-lg overflow-hidden rounded-t-2xl bg-white shadow-xl dark:bg-slate-900 sm:rounded-2xl">

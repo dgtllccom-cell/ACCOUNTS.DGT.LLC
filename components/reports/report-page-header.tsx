@@ -1,7 +1,8 @@
 import React from "react";
 
-import { cn } from "@/lib/utils";
+import { DemoTopBar } from "@/components/design/demo-kit";
 
+/** Report page header on the demo design: thin top bar, subtitle on its second line, actions on the right. */
 export function ReportPageHeader({
   title,
   subtitle,
@@ -14,14 +15,12 @@ export function ReportPageHeader({
   className?: string;
 }) {
   return (
-    <section className={cn("flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between", className)}>
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {subtitle ? <p className="text-sm text-muted-foreground">{subtitle}</p> : null}
-      </div>
-
-      {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
-    </section>
+    <DemoTopBar
+      title={title}
+      className={className}
+      below={subtitle ? <p className="m-0 text-xs font-medium text-indigo-100">{subtitle}</p> : undefined}
+    >
+      {actions ? <div className="flex flex-wrap gap-2 [&_a]:text-slate-900 [&_button]:text-slate-900">{actions}</div> : null}
+    </DemoTopBar>
   );
 }
-

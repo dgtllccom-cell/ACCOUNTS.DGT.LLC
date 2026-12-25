@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoTopBar, demoNewBtn } from "@/components/design/demo-kit";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Pencil, Trash2, Search, Loader2, X } from "lucide-react";
 import { t } from "@/lib/i18n/ui";
@@ -95,20 +96,17 @@ export function TransitLoadingManagementView({ lang }: { lang: SupportedLanguage
 
   return (
     <div dir={dir} className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-xl font-black text-slate-900 dark:text-white">{t(lang, "tt.title")}</h1>
-        <div className="flex flex-wrap items-center gap-2">
+      <DemoTopBar
+        title={t(lang, "tt.title")}
+        search={query}
+        onSearch={setQuery}
+        searchPlaceholder={t(lang, "tt.search")}
+      >
           <ReportActions title={t(lang, "tt.title")} rows={filtered} columns={[{ key: "transit_date", label: t(lang, "tt.date") }, { key: "transit_company", label: t(lang, "tt.company") }, { key: "truck_number", label: "Truck" }, { key: "goods_name", label: t(lang, "tt.goods") }, { key: "transit_route", label: t(lang, "tt.route") }, { key: "container_number", label: t(lang, "tt.container") }]} lang={lang} />
-          <button onClick={startAdd} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white hover:bg-blue-800">
-            <Plus className="h-4 w-4" /> {t(lang, "tt.add")}
+          <button onClick={startAdd} className={demoNewBtn}>
+            <Plus className="h-3.5 w-3.5" /> {t(lang, "tt.add")}
           </button>
-        </div>
-      </div>
-
-      <div className="relative">
-        <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t(lang, "tt.search")} className="w-full rounded-xl border border-slate-200 bg-white py-2.5 ps-9 pe-3 text-sm dark:border-slate-800 dark:bg-slate-950" />
-      </div>
+      </DemoTopBar>
 
       {error ? <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">{error}</div> : null}
 

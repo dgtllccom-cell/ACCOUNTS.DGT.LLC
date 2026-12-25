@@ -20,6 +20,7 @@ import {
   Users 
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DemoTopBar, demoNewBtn } from "@/components/design/demo-kit";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -226,34 +227,25 @@ export default function DashboardSettingsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[1600px] space-y-6 text-foreground p-4 lg:p-6">
+    <div className="mx-auto max-w-[1600px] space-y-4 text-foreground p-4 lg:p-6">
       
-      {/* Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between border-b border-border/60 pb-5 gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-cyan-500 animate-pulse" />
-            <p className="text-[11px] font-bold uppercase tracking-widest text-cyan-600 dark:text-cyan-400">
-              {tt("super_admin_settings_controls", "Super Admin Settings & Controls")}
-            </p>
-          </div>
-          <h1 className="text-2xl lg:text-3xl font-extrabold tracking-tight text-foreground mt-1">
-            {tt("dashboard_system_module_manager", "Dashboard System & Module Manager")}
-          </h1>
-          <p className="text-xs text-muted-foreground mt-1 max-w-3xl">
+      {/* Thin demo top bar (owner-approved design) */}
+      <DemoTopBar
+        testId="dash-settings-top"
+        icon={<LayoutDashboard />}
+        title={tt("dashboard_system_module_manager", "Dashboard System & Module Manager")}
+        chips={[tt("super_admin_settings_controls", "Super Admin Settings & Controls")]}
+        below={
+          <p className="m-0 text-xs font-medium text-indigo-100">
             Control dashboard allotment, enable/disable specific screens and forms, and configure custom alert notices per role level.
           </p>
-        </div>
-
-        <Button
-          onClick={handleSaveSettings}
-          disabled={saving}
-          className="bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold px-6 h-11 rounded-xl shadow-md transition-all hover:shadow-lg shrink-0"
-        >
-          <Save className="h-4 w-4 mr-2" />
+        }
+      >
+        <button type="button" onClick={handleSaveSettings} disabled={saving} className={demoNewBtn}>
+          <Save className="h-3.5 w-3.5" />
           {saving ? "Saving Allotments..." : "Save Allotment Matrix"}
-        </Button>
-      </div>
+        </button>
+      </DemoTopBar>
 
       {message && (
         <div className={cn(

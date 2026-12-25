@@ -1,5 +1,9 @@
 "use client";
 
+import { DemoListPanel } from "@/features/settings/components/demo-list-helpers";
+import { DemoTopBar } from "@/components/design/demo-kit";
+import { Package } from "lucide-react";
+
 import React, { useCallback, useEffect, useState } from "react";
 import { ChevronDown, ChevronRight, Eye, Pencil, Plus, Printer, QrCode as QrIcon, Save, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,7 +12,6 @@ import { SimpleModal } from "@/components/ui/simple-modal";
 import { apiDelete, apiPatch, apiPost } from "@/lib/api/client";
 import { listGoods, type GoodsListRow } from "@/features/inventory/goods-api";
 import { Th } from "@/components/ui/translated-th";
-import { ListBar } from "@/components/ui/list-bar";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { Barcode } from "@/components/ui/barcode";
 import { QrCode } from "@/components/ui/qr-code";
@@ -282,14 +285,12 @@ export default function GoodsManagementClient({ session }: { session: { preferre
 
   return (
     <div className="space-y-4" dir={s.dir}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="text-xs font-semibold uppercase tracking-[0.24em] text-primary">{s.t("crumb", "Settings / Management")}</div>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{s.t("title", "Goods Master")}</h1>
-          <p className="text-sm text-muted-foreground">{s.t("subtitle", "Centralized goods registry used across Purchase, Sales, and Inventory.")}</p>
-        </div>
-        <span className="rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground">{s.t("master_data", "Master Data")}</span>
-      </div>
+      <DemoTopBar
+        icon={<Package />}
+        title={s.t("title", "Goods Master")}
+        chips={[s.t("crumb", "Settings / Management"), s.t("master_data", "Master Data")]}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{s.t("subtitle", "Centralized goods registry used across Purchase, Sales, and Inventory.")}</p>}
+      />
 
       {banner ? (
         <div
@@ -390,16 +391,7 @@ export default function GoodsManagementClient({ session }: { session: { preferre
             </div>
           </div>
 
-          <div className="mt-3 overflow-x-auto rounded-lg border border-border bg-background">
-            <ListBar
-              title={s.t("gm2_title", "Goods Master")}
-              count={rows.length}
-              countLabel={s.t("gm2_records", "records")}
-              search={q}
-              onSearch={(v) => { setQ(v); setPage(1); }}
-              searchPlaceholder={s.t("search_ph", "Search goods name / chs code…")}
-              pager={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (n) => { setPageSize(n); setPage(1); } }}
-            />
+          <DemoListPanel title={s.t("gm2_title", "Goods Master")} count={rows.length} countLabel={s.t("gm2_records", "records")} search={q} onSearch={(v) => { setQ(v); setPage(1); }} searchPlaceholder={s.t("search_ph", "Search goods name / chs code…")} pager={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (n) => { setPageSize(n); setPage(1); } }}>
             <table className="w-full min-w-[720px] text-sm">
               <thead className="bg-muted/40 text-xs text-muted-foreground">
                 <tr className="border-b border-border">
@@ -537,7 +529,7 @@ export default function GoodsManagementClient({ session }: { session: { preferre
                 )}
               </tbody>
             </table>
-          </div>
+          </DemoListPanel>
         </CardContent>
       </Card>
 

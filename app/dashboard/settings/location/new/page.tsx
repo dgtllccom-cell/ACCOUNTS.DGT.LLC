@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -56,16 +57,11 @@ export default function NewLocationPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2 mb-4">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => router.push("/dashboard/settings/location")}
-        >
-          <ArrowLeft className="w-4 h-4" />
-        </Button>
-        <h1 className="text-2xl font-bold">{th("Create New Location")}</h1>
-      </div>
+      <DemoTopBar icon={<MapPin />} title={th("Create New Location")}>
+          <button type="button" onClick={() => router.push("/dashboard/settings/location")} className={demoGhostBtn}>
+            <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
+          </button>
+      </DemoTopBar>
 
       <Card>
         <CardHeader>
