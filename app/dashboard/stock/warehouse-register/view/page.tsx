@@ -9,6 +9,8 @@ import { translateHeader } from "@/lib/i18n/table-headers";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import type { BillDetail, LaneSummary, LoadDetail, SaleSummary, TransferDetail } from "@/lib/stock/register-detail";
 import { WarehouseEntryView } from "./warehouse-entry-view";
+import { Warehouse } from "lucide-react";
+import { DemoListBar, DemoTablePanel, DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 
 type Detail = BillDetail | LoadDetail | TransferDetail;
 
@@ -59,12 +61,11 @@ function detailHref(params: Record<string, string>) {
 
 function Section({ id, title, count, children }: { id?: string; title: string; count?: number; children: ReactNode }) {
   return (
-    <section id={id} className="min-w-0 scroll-mt-24 overflow-hidden rounded-lg border border-slate-200 bg-white">
-      <h2 className="flex items-center gap-2 bg-teal-800 px-3 py-2 text-[11px] font-black uppercase text-white">
-        {title}
-        {count !== undefined && <span className="rounded bg-white/15 px-1.5 py-0.5 tabular-nums">{count}</span>}
-      </h2>
-      <div className="min-w-0 p-3">{children}</div>
+    <section id={id} className="min-w-0 scroll-mt-24">
+      <DemoTablePanel>
+        <DemoListBar title={title} count={count} />
+        <div className="min-w-0 p-3">{children}</div>
+      </DemoTablePanel>
     </section>
   );
 }
@@ -431,27 +432,28 @@ ${WAREHOUSE_PRINT_CSS}
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className="w-full min-w-0 space-y-3 p-3 md:p-4">
       <style dangerouslySetInnerHTML={{ __html: isBill ? billPrintCss : PRINT_CSS }} />
-      <header className="no-print flex flex-wrap items-center justify-between gap-2">
-        <button type="button" onClick={back} className="h-8 rounded-md border border-slate-300 bg-white px-3 text-[11px] font-semibold">
-          <span aria-hidden="true">{isRtl ? "→" : "←"}</span> {saleId ? t("BILL DETAILS") : t("WAREHOUSE STOCK REGISTER")}
-        </button>
-        <div className="flex flex-wrap items-center gap-2">
+      <DemoTopBar
+        className="no-print"
+        icon={<Warehouse />}
+        title={saleId ? t("SALES ENTRIES") : t("BILL DETAILS")}
+        onBack={back}
+        backLabel={saleId ? t("BILL DETAILS") : t("WAREHOUSE STOCK REGISTER")}
+      >
           {isBill ? (
             <>
-              <button type="button" data-testid="wbp-preview" onClick={() => setPreview((v) => !v)} className={`h-8 rounded-md border px-3 text-[11px] font-bold ${preview ? "border-teal-800 bg-teal-50 text-teal-900" : "border-slate-300 bg-white text-slate-700"}`}>{t("PRINT PREVIEW")}</button>
-              <button type="button" data-testid="wbp-print-portrait" onClick={() => printAs("portrait")} className="h-8 rounded-md bg-teal-800 px-3 text-[11px] font-bold text-white">{t("PRINT PORTRAIT")}</button>
-              <button type="button" data-testid="wbp-print-landscape" onClick={() => printAs("landscape")} className="h-8 rounded-md bg-teal-700 px-3 text-[11px] font-bold text-white">{t("PRINT LANDSCAPE")}</button>
-              <button type="button" onClick={() => printAs(orientation)} className="h-8 rounded-md border border-teal-800 px-3 text-[11px] font-bold text-teal-800">{t("PDF")}</button>
+              <button type="button" data-testid="wbp-preview" onClick={() => setPreview((v) => !v)} aria-pressed={preview} className={preview ? demoWhiteBtn : demoGhostBtn}>{t("PRINT PREVIEW")}</button>
+              <button type="button" data-testid="wbp-print-portrait" onClick={() => printAs("portrait")} className={demoGhostBtn}>{t("PRINT PORTRAIT")}</button>
+              <button type="button" data-testid="wbp-print-landscape" onClick={() => printAs("landscape")} className={demoGhostBtn}>{t("PRINT LANDSCAPE")}</button>
+              <button type="button" onClick={() => printAs(orientation)} className={demoGhostBtn}>{t("PDF")}</button>
             </>
           ) : canPrint && (
             <>
-              <button type="button" onClick={() => window.print()} className="h-8 rounded-md bg-teal-800 px-3 text-[11px] font-bold text-white">{t("PRINT")}</button>
-              <button type="button" onClick={() => window.print()} className="h-8 rounded-md border border-teal-800 px-3 text-[11px] font-bold text-teal-800">{t("PDF")}</button>
+              <button type="button" onClick={() => window.print()} className={demoGhostBtn}>{t("PRINT")}</button>
+              <button type="button" onClick={() => window.print()} className={demoGhostBtn}>{t("PDF")}</button>
             </>
           )}
-          <button type="button" onClick={back} className="h-8 rounded-md border border-slate-300 bg-white px-3 text-[11px] font-semibold">{t("CLOSE")}</button>
-        </div>
-      </header>
+          <button type="button" onClick={back} className={demoGhostBtn}>{t("CLOSE")}</button>
+      </DemoTopBar>
 
       {loading && <p className="text-[12px] text-slate-500">{t("LOADING")}</p>}
       {!loading && error && (

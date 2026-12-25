@@ -53,6 +53,7 @@ import { openMasterProfile, buildMasterProfileHtml } from "@/lib/reports/master-
 import { getLabel } from "./translations";
 import { TaskHandoverModal } from "@/features/transfer-center/components/task-handover-modal";
 import { Th } from "@/components/ui/translated-th";
+import { DemoTopBar, demoGhostBtn, demoSelect, demoWhiteBtn } from "@/components/design/demo-kit";
 
 type AccountGeneralReportRow = {
   accountId: string;
@@ -685,167 +686,108 @@ export function AccountProfileView({
         }
       `}</style>
 
-      {/* ── Customer Account Profile (owner's sample layout). Same HTML as the print window. ── */}
-      {selectedRow && (
-        <div className="no-print mx-auto max-w-5xl px-4 pt-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => setProfileCardOpen((open) => !open)}
-              className="h-9 px-4 rounded-lg bg-[#0b2d5b] text-white text-xs font-black uppercase tracking-wider hover:bg-[#123a72]"
+      {/* ── Top Header Navigation Bar ───────────────────────────────── */}
+      <div className="max-w-7xl mx-auto px-3 pt-3 sm:px-6 no-print">
+        <DemoTopBar
+          className="no-print"
+          icon={<FileText />}
+          title={<span className="uppercase">{getLabel("customerProfilePurchaseSales", lang) || "Customer Profile – Purchase Sales Accounts"}</span>}
+        >
+            <Link
+              href="/dashboard/accounts"
+              className={demoGhostBtn}
+              title={t(lang, "acct.apv_back_to_account_register", "Back to Account Register")}
+              aria-label={t(lang, "acct.apv_back_to_account_register", "Back to Account Register")}
             >
-              {t(lang, "acctprof.title", "Customer Account Profile")}
+              <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
+            </Link>
+            <select
+              value={selectedReportType}
+              onChange={(e) => {
+                setSelectedReportType(e.target.value);
+                if (e.target.value === "all") setActiveSection("all");
+                else if (e.target.value === "01") setActiveSection("01");
+                else if (e.target.value === "02") setActiveSection("02");
+                else if (e.target.value === "03") setActiveSection("03");
+                else if (e.target.value === "04") setActiveSection("04");
+                else if (e.target.value === "05") setActiveSection("05");
+              }}
+              className={`${demoSelect} max-w-full`}
+            >
+              <option value="certificate">Select Report: Official Certificate</option>
+              <option value="all">View Complete Full Certificate (All Sections)</option>
+              <option value="01">01 Personal & Customer Details</option>
+              <option value="02">02 Location, Companies, Banks & Warehouses</option>
+              <option value="03">03 Contact Information</option>
+              <option value="04">04 Document Information</option>
+              <option value="05">05 Financial Summary & Ledger</option>
+            </select>
+
+            {selectedRow && (
+              <Link href={`/dashboard/accounts/setup?accountId=${selectedRow.accountId}`} className={demoGhostBtn}>
+                <Pencil className="h-3.5 w-3.5" />
+                {getLabel("edit", lang) || "Edit"}
+              </Link>
+            )}
+
+            {selectedRow && <KycLinkButton accountId={selectedRow.accountId} lang={lang} className={demoGhostBtn} />}
+
+            <button type="button" onClick={handlePrint} className={demoGhostBtn}>
+              <Printer className="h-3.5 w-3.5" />
+              {t(lang, "common.print", "Print")}
             </button>
-            {profileCardOpen && (
-              <button
-                type="button"
-                onClick={printProfileCard}
-                className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700"
-              >
-                <Printer className="h-3.5 w-3.5 inline-block mr-1" />
+
+            <button type="button" onClick={exportSingleAccountCSV} className={demoGhostBtn}>
+              <Download className="h-3.5 w-3.5" />
+              {t(lang, "common.download", "Download")}
+            </button>
+
+            <button type="button" onClick={emailReport} className={demoGhostBtn}>
+              <Mail className="h-3.5 w-3.5" />
+              {t(lang, "common.email", "Email")}
+            </button>
+
+            <button type="button" onClick={whatsAppReport} className={demoGhostBtn}>
+              <MessageCircle className="h-3.5 w-3.5" />
+              {t(lang, "common.whatsapp", "WhatsApp")}
+            </button>
+
+            <button type="button" onClick={handlePrint} className={`${demoWhiteBtn} uppercase tracking-wider`}>
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+              {getLabel("exportPdf", lang) || "Export PDF"}
+            </button>
+
+            {selectedRow && (
+              <button type="button" onClick={() => setHandoffModalOpen(true)} className={demoGhostBtn}>
+                <Send className="h-3.5 w-3.5" />
+                {t(lang, "tc.handover_btn", "Handover")}
+              </button>
+            )}
+
+            {selectedRow && (
+              <button type="button" onClick={() => setProfileCardOpen((open) => !open)} className={`${demoWhiteBtn} uppercase tracking-wider`}>
+                {t(lang, "acctprof.title", "Customer Account Profile")}
+              </button>
+            )}
+            {selectedRow && profileCardOpen && (
+              <button type="button" onClick={printProfileCard} className={demoGhostBtn}>
+                <Printer className="h-3.5 w-3.5" />
                 {t(lang, "common.print", "Print")}
               </button>
             )}
-          </div>
-          {profileCardOpen && profileCardHtml && (
-            <iframe
-              title={t(lang, "acctprof.title", "Customer Account Profile")}
-              srcDoc={profileCardHtml}
-              className="w-full h-[1180px] rounded-xl border border-slate-200 bg-white shadow-sm"
-            />
-          )}
+        </DemoTopBar>
+      </div>
+
+      {/* ── Customer Account Profile (owner's sample layout). Same HTML as the print window. ── */}
+      {selectedRow && profileCardOpen && profileCardHtml && (
+        <div className="no-print mx-auto max-w-5xl px-4 pt-3">
+          <iframe
+            title={t(lang, "acctprof.title", "Customer Account Profile")}
+            srcDoc={profileCardHtml}
+            className="w-full h-[1180px] rounded-xl border border-slate-200 bg-white shadow-sm"
+          />
         </div>
       )}
-
-      {/* ── Top Header Navigation Bar ───────────────────────────────── */}
-      <div className="sticky top-0 z-40 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-xs px-4 sm:px-8 py-3 no-print">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3">
-          {/* Back & Profile Title */}
-          <div className="flex items-center gap-3 w-full md:w-auto">
-            <Link
-              href="/dashboard/accounts"
-              className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition"
-              title={t(lang, "acct.apv_back_to_account_register", "Back to Account Register")}
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </Link>
-            <div className="flex items-center gap-2">
-              <h1 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tracking-tight uppercase">
-                {getLabel("customerProfilePurchaseSales", lang) || "Customer Profile – Purchase Sales Accounts"}
-              </h1>
-            </div>
-          </div>
-
-          {/* Actions: Select Section dropdown + Edit, Print, Download, Email, WhatsApp, Export PDF */}
-          <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
-            <div className="relative">
-              <select
-                value={selectedReportType}
-                onChange={(e) => {
-                  setSelectedReportType(e.target.value);
-                  if (e.target.value === "all") setActiveSection("all");
-                  else if (e.target.value === "01") setActiveSection("01");
-                  else if (e.target.value === "02") setActiveSection("02");
-                  else if (e.target.value === "03") setActiveSection("03");
-                  else if (e.target.value === "04") setActiveSection("04");
-                  else if (e.target.value === "05") setActiveSection("05");
-                }}
-                className="h-8 px-3 pr-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-xs outline-none focus:border-blue-500 cursor-pointer"
-              >
-                <option value="certificate">Select Report: Official Certificate</option>
-                <option value="all">View Complete Full Certificate (All Sections)</option>
-                <option value="01">01 Personal & Customer Details</option>
-                <option value="02">02 Location, Companies, Banks & Warehouses</option>
-                <option value="03">03 Contact Information</option>
-                <option value="04">04 Document Information</option>
-                <option value="05">05 Financial Summary & Ledger</option>
-              </select>
-            </div>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              asChild
-              className="h-8 px-2.5 text-xs font-bold text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-900 hover:bg-blue-50 dark:hover:bg-blue-950/60"
-            >
-              <Link href={`/dashboard/accounts/setup?accountId=${selectedRow.accountId}`}>
-                <Pencil className="h-3.5 w-3.5 mr-1" />
-                {getLabel("edit", lang) || "Edit"}
-              </Link>
-            </Button>
-
-            <KycLinkButton accountId={selectedRow.accountId} lang={lang} className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-md border border-blue-200 px-2.5 text-xs font-bold text-blue-600 hover:bg-blue-50 dark:border-blue-900 dark:text-blue-400" />
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handlePrint}
-              className="h-8 px-2.5 text-xs font-bold text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              <Printer className="h-3.5 w-3.5 mr-1" />
-              {t(lang, "common.print", "Print")}
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={exportSingleAccountCSV}
-              className="h-8 px-2.5 text-xs font-bold text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              <Download className="h-3.5 w-3.5 mr-1" />
-              {t(lang, "common.download", "Download")}
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={emailReport}
-              className="h-8 px-2.5 text-xs font-bold text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              <Mail className="h-3.5 w-3.5 mr-1 text-amber-500" />
-              {t(lang, "common.email", "Email")}
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={whatsAppReport}
-              className="h-8 px-2.5 text-xs font-bold text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              <MessageCircle className="h-3.5 w-3.5 mr-1 text-emerald-500" />
-              {t(lang, "common.whatsapp", "WhatsApp")}
-            </Button>
-
-            <Button
-              type="button"
-              size="sm"
-              onClick={handlePrint}
-              className="h-8 px-3 text-xs font-black bg-blue-600 hover:bg-blue-700 text-white shadow-xs rounded-lg uppercase tracking-wider"
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5 mr-1.5" />
-              {getLabel("exportPdf", lang) || "Export PDF"}
-            </Button>
-
-            {selectedRow && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setHandoffModalOpen(true)}
-                className="h-8 px-2.5 text-xs font-bold text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <Send className="h-3.5 w-3.5 mr-1 text-purple-500" />
-                {t(lang, "tc.handover_btn", "Handover")}
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
 
       {selectedRow && (
         <TaskHandoverModal
@@ -937,7 +879,7 @@ export function AccountProfileView({
                 type="button"
                 onClick={() => setActiveSection(activeSection === sec.id ? "all" : (sec.id as any))}
                 className={cn(
-                  "rounded-xl border p-3.5 text-left transition-all duration-200 relative overflow-hidden flex items-center justify-between gap-3 group",
+                  "rounded-xl border p-3.5 text-start transition-all duration-200 relative overflow-hidden flex items-center justify-between gap-3 group",
                   isSelected
                     ? `bg-white dark:bg-slate-850 shadow-sm ${sec.borderColor} border-2 ring-2 ring-blue-500/10`
                     : "bg-white/80 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
@@ -953,10 +895,10 @@ export function AccountProfileView({
                     {sec.number}
                   </span>
                   <div className="min-w-0">
-                    <h3 className={cn("text-xs font-black uppercase tracking-tight truncate", isSelected ? "text-slate-900 dark:text-white" : "text-slate-700 dark:text-slate-300")}>
+                    <h3 className={cn("text-xs font-black uppercase tracking-tight break-words", isSelected ? "text-slate-900 dark:text-white" : "text-slate-700 dark:text-slate-300")}>
                       {sec.title}
                     </h3>
-                    <p className="text-[11px] font-medium text-slate-400 dark:text-slate-500 truncate mt-0.5">
+                    <p className="text-[11px] font-medium text-slate-400 dark:text-slate-500 break-words mt-0.5">
                       {sec.subtitle}
                     </p>
                   </div>

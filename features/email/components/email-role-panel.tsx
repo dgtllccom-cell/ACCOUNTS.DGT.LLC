@@ -4,6 +4,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Building2, Check, Globe2, Plus, Search, Shield, User, Users } from 'lucide-react';
 import type { MailRole } from '@/lib/email/recipient-scope';
 import type { ErpScreen } from '@/lib/i18n/use-erp-screen';
+import type React from 'react';
+import { DemoTopBar, demoWhiteBtn, type DemoLevel } from '@/components/design/demo-kit';
+
+const LEVEL: Record<MailRole, DemoLevel> = { super_admin: 'super', country_admin: 'country', branch_admin: 'branch', user: 'super' };
 
 type Recipient = { id: string; name: string; email: string; role: string | null };
 
@@ -15,11 +19,13 @@ const THEMES = {
 } as const;
 
 /** Role-themed banner with the directory of system users this login may email. */
-export function EmailRolePanel({ role, screen: s, mailboxCount, onWrite }: {
+export function EmailRolePanel({ role, screen: s, mailboxCount, onWrite, below }: {
   role: MailRole;
   screen: ErpScreen;
   mailboxCount: number;
   onWrite: (emails: string[]) => void;
+  /** Second line of the top bar (the mail section tabs). */
+  below?: React.ReactNode;
 }) {
   const [recipients, setRecipients] = useState<Recipient[]>([]);
   const [open, setOpen] = useState(false);
@@ -45,27 +51,22 @@ export function EmailRolePanel({ role, screen: s, mailboxCount, onWrite }: {
     setPicked((list) => (list.includes(email) ? list.filter((e) => e !== email) : [...list, email]));
 
   return (
-    <section className="rounded-2xl overflow-hidden border border-slate-200/80 dark:border-slate-800 shadow-sm" data-testid={`email-panel-${role}`}>
-      <div className={`bg-gradient-to-r ${theme.gradient} text-white p-4 md:p-5 flex flex-wrap items-center justify-between gap-3`}>
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-white/20 flex items-center justify-center"><theme.Icon className="w-5 h-5" /></div>
-          <div>
-            <h2 className="text-base md:text-lg font-black">{s.t(theme.title[0], theme.title[1])}</h2>
-            <p className="text-xs text-white/85">{s.t(theme.note[0], theme.note[1])}</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-          <span className="px-3 py-1.5 rounded-xl bg-white/15">{s.t('mailboxes', 'Mailboxes')}: {mailboxCount}</span>
-          <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
-            className="px-3 py-1.5 rounded-xl bg-white text-slate-900 flex items-center gap-1.5 shadow-sm">
-            <Users className="w-3.5 h-3.5" />
-            {s.t('system_users', 'System users')} ({recipients.length})
-          </button>
-        </div>
-      </div>
+    <section className="space-y-3" data-testid={`email-panel-${role}`}>
+      <DemoTopBar
+        level={LEVEL[role]}
+        icon={<theme.Icon />}
+        title={s.t(theme.title[0], theme.title[1])}
+        chips={[s.t(theme.note[0], theme.note[1]), `${s.t('mailboxes', 'Mailboxes')}: ${mailboxCount}`]}
+        below={below}
+      >
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={demoWhiteBtn}>
+          <Users className="w-3.5 h-3.5" />
+          {s.t('system_users', 'System users')} ({recipients.length})
+        </button>
+      </DemoTopBar>
 
       {open && (
-        <div className="bg-white dark:bg-slate-900 p-3 md:p-4 space-y-3">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm md:p-4 space-y-3 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative flex-1 min-w-[180px]">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute start-2.5 top-2.5" />
@@ -89,8 +90,8 @@ export function EmailRolePanel({ role, screen: s, mailboxCount, onWrite }: {
                     {on ? <Check className="w-4 h-4" /> : (r.name || r.email).slice(0, 2).toUpperCase()}
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-xs font-bold truncate">{r.name}</span>
-                    <span className="block text-[11px] text-slate-500 truncate" dir="ltr">{r.email}</span>
+                    <span className="block text-xs font-bold break-words">{r.name}</span>
+                    <span className="block text-[11px] text-slate-500 break-all" dir="ltr">{r.email}</span>
                   </span>
                 </button>
               );
