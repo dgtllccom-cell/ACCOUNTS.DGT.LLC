@@ -1,5 +1,7 @@
 "use client";
 
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
+import { DemoStatCards } from "@/features/trade-stock/demo-stats";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -235,7 +237,8 @@ export default function WarehouseDetailPage() {
 
   return (
     <div dir={s.dir} className="flex flex-col gap-4 p-4">
-      {/* Back link */}
+      {/* Back link (in the top bar once the warehouse is loaded) */}
+      {!warehouse && (
       <Link
         href="/dashboard/stock/warehouse-account-register"
         className="inline-flex w-fit items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white"
@@ -243,40 +246,31 @@ export default function WarehouseDetailPage() {
         <ArrowLeft className="h-3.5 w-3.5" />
         {s.t("back_to_list", "Back to Warehouse Register")}
       </Link>
+      )}
 
       {/* Warehouse Header */}
       {warehouse && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-wrap items-start gap-4">
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-slate-800 text-white dark:bg-slate-700">
-              {isColdStore ? <span className="text-2xl">❄️</span> : <Warehouse className="h-7 w-7" />}
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-black text-slate-900 dark:text-white">{warehouse.warehouse_name}</h1>
-                <span className="font-mono text-sm font-black text-indigo-600 dark:text-indigo-400" dir="ltr">
-                  ({warehouse.account_no})
-                </span>
-                <span className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
-                  warehouse.status?.toLowerCase() === "active"
-                    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
-                    : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-                }`}>
-                  {warehouse.status || "—"}
-                </span>
-              </div>
-              <div className="mt-1 flex flex-wrap gap-3 text-xs text-slate-500">
+<DemoTopBar
+          title={warehouse.warehouse_name}
+          icon={isColdStore ? <span className="text-base">❄️</span> : <Warehouse />}
+          chips={[<span key="acc" className="font-mono" dir="ltr">({warehouse.account_no})</span>, <span key="st">{warehouse.status || "—"}</span>]}
+          below={<div className="flex flex-wrap gap-3 text-xs font-medium text-indigo-100">
                 <span>🏳️ {warehouse.country_flag} {warehouse.country_name}</span>
                 {warehouse.main_branch_name && <span>🏢 {warehouse.main_branch_name}</span>}
                 {warehouse.city_branch_name && <span>🏙️ {warehouse.city_branch_name}</span>}
                 {warehouse.owner_name && <span>👤 {warehouse.owner_name}</span>}
                 {warehouse.full_address && <span>📍 {warehouse.full_address}</span>}
                 {warehouse.warehouse_code && <span dir="ltr">🔑 {warehouse.warehouse_code}</span>}
-              </div>
-            </div>
+              </div>}
+        >
+          <Link href="/dashboard/stock/warehouse-account-register" className={demoGhostBtn}>
+            <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
+            {s.t("back_to_list", "Back to Warehouse Register")}
+          </Link>
+
             {warehouse.linked_ledger_id ? (
               <Link href={`/dashboard/ledger/general-report?ledgerId=${encodeURIComponent(warehouse.linked_ledger_id)}`}
-                className="inline-flex min-h-11 items-center rounded-lg border px-3 text-xs font-bold dark:border-slate-700 print:hidden">
+                className={`${demoGhostBtn} print:hidden`}>
                 {s.tGlobal("nav.ledger_general_report", "Ledger General Report")}
               </Link>
             ) : null}
@@ -284,20 +278,19 @@ export default function WarehouseDetailPage() {
               type="button"
               onClick={() => void load()}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold dark:border-slate-700 dark:bg-slate-800"
+              className={demoGhostBtn}
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
               {s.t("refresh", "Refresh")}
             </button>
-          </div>
-        </div>
+          
+        </DemoTopBar>
       )}
 
       {/* Summary Cards */}
       {summary && <h2 className="text-xs font-bold">{s.tGlobal("gtj.lc_lots", "Goods, lots and quantities")}</h2>}
       {summary && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
-          {[
+        <DemoStatCards items={[
             { label: s.t("sum_total_in", "Total Stock IN"), value: formatWarehouseLotTotals(summary.lotTotalsByUnit, "received"), tone: "emerald", Icon: TrendingUp },
             { label: s.t("sum_total_out", "Total Stock OUT"), value: formatWarehouseLotTotals(summary.lotTotalsByUnit, "dispatched"), tone: "rose", Icon: TrendingDown },
             { label: s.t("sum_remaining", "Remaining"), value: formatWarehouseLotTotals(summary.lotTotalsByUnit, "remaining"), tone: "blue", Icon: Boxes },
@@ -307,45 +300,7 @@ export default function WarehouseDetailPage() {
             { label: s.t("col_gross_kg", "Gross (kg)"), value: fmtNullableNum(summary.grossWeightKg), tone: "slate", Icon: Boxes },
             { label: s.t("col_net_kg", "Net (kg)"), value: fmtNullableNum(summary.netWeightKg), tone: "slate", Icon: Boxes },
             { label: s.t("sum_last_movement", "Last Movement"), value: summary.lastMovement ? String(summary.lastMovement).slice(0, 10) : "—", tone: "slate", Icon: Clock },
-          ].map(({ label, value, tone, Icon }) => (
-            <div key={label} className={`flex items-center gap-2.5 rounded-xl border p-3 shadow-xs
-              ${tone === "emerald" ? "border-emerald-200 dark:border-emerald-900/50" :
-                tone === "rose" ? "border-rose-200 dark:border-rose-900/50" :
-                tone === "blue" ? "border-blue-200 dark:border-blue-900/50" :
-                tone === "amber" ? "border-amber-200 dark:border-amber-900/50" :
-                tone === "indigo" ? "border-indigo-200 dark:border-indigo-900/50" :
-                "border-slate-200 dark:border-slate-800"}
-              bg-white dark:bg-slate-900`}>
-              <span className={`flex h-8 w-8 items-center justify-center rounded-lg
-                ${tone === "emerald" ? "bg-emerald-100 dark:bg-emerald-900/40" :
-                  tone === "rose" ? "bg-rose-100 dark:bg-rose-900/40" :
-                  tone === "blue" ? "bg-blue-100 dark:bg-blue-900/40" :
-                  tone === "amber" ? "bg-amber-100 dark:bg-amber-900/40" :
-                  tone === "indigo" ? "bg-indigo-100 dark:bg-indigo-900/40" :
-                  "bg-slate-100 dark:bg-slate-800"}`}>
-                <Icon className={`h-3.5 w-3.5
-                  ${tone === "emerald" ? "text-emerald-600 dark:text-emerald-400" :
-                    tone === "rose" ? "text-rose-600 dark:text-rose-400" :
-                    tone === "blue" ? "text-blue-600 dark:text-blue-400" :
-                    tone === "amber" ? "text-amber-600 dark:text-amber-400" :
-                    tone === "indigo" ? "text-indigo-600 dark:text-indigo-400" :
-                    "text-slate-600 dark:text-slate-300"}`} />
-              </span>
-              <div>
-                <span className="block text-[10px] font-bold uppercase text-slate-500">{label}</span>
-                <span className={`font-mono text-sm font-black
-                  ${tone === "emerald" ? "text-emerald-700 dark:text-emerald-400" :
-                    tone === "rose" ? "text-rose-700 dark:text-rose-400" :
-                    tone === "blue" ? "text-blue-700 dark:text-blue-400" :
-                    tone === "amber" ? "text-amber-700 dark:text-amber-400" :
-                    tone === "indigo" ? "text-indigo-700 dark:text-indigo-400" :
-                    "text-slate-700 dark:text-slate-300"}`} dir="ltr">
-                  {value}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
+          ].map(({ label, value, Icon }) => ({ label, value: <bdi>{value}</bdi>, icon: <Icon /> }))} />
       )}
 
       {financialSummary && (

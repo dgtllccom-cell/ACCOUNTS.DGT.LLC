@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 import { localizeGoods } from "@/lib/i18n/transliteration";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -275,40 +276,24 @@ export default function WarehouseAccountRegisterPage() {
       className="mx-auto flex max-w-[1920px] flex-col gap-4 overflow-x-hidden p-3 sm:p-4"
     >
       {/* Top Bar: Back + Crumb + Title + Search + Date Range + 3-dot Menu */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center gap-3">
-          <Link
-            href="/dashboard/stock"
-            className="inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-black text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-          >
+      <DemoTopBar
+        title={s.t("title", "Warehouse Register")}
+        icon={<Warehouse />}
+        chips={[<span key="bc">{s.t("wh_stock_journal", "Stock Journal")} › {s.t("crumb_stock", "Stock")}</span>]}
+        search={searchInput}
+        onSearch={(v) => {
+          setSearchInput(v);
+          setSearch(v);
+          setPage(1);
+        }}
+        searchPlaceholder={s.t("search_ph_full", "Search warehouse, goods, lot...")}
+      >
+          <Link href="/dashboard/stock" className={demoGhostBtn}>
             <ArrowLeft className={`h-3.5 w-3.5 ${s.isRtl ? "rotate-180" : ""}`} aria-hidden />
             <span>{s.t("btn_back", "Back")}</span>
           </Link>
-          <div>
-            <div className="text-[11px] font-semibold text-slate-500">
-              {s.t("wh_stock_journal", "Stock Journal")} › {s.t("crumb_stock", "Stock")}
-            </div>
-            <h1 className="text-lg font-black text-slate-950 dark:text-white">
-              {s.t("title", "Warehouse Register")}
-            </h1>
-          </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden />
-            <input
-              type="text"
-              value={searchInput}
-              onChange={(e) => {
-                setSearchInput(e.target.value);
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder={s.t("search_ph_full", "Search warehouse, goods, lot...")}
-              className="min-h-[44px] sm:min-h-[34px] w-56 rounded-xl border border-slate-300 bg-white pe-2.5 ps-8 text-xs outline-none focus:border-teal-600 dark:border-slate-700 dark:bg-slate-800"
-            />
-          </div>
+
 
           <DateRangePresetPicker
             dateFrom={dateFrom}
@@ -327,13 +312,13 @@ export default function WarehouseAccountRegisterPage() {
               data-testid="war-header-3dot"
               aria-label={s.t("col_actions", "Actions")}
               onClick={() => setHeaderMenuOpen((v) => !v)}
-              className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] cursor-pointer items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className={demoGhostBtn}
             >
               <MoreVertical className="h-4 w-4" aria-hidden />
             </button>
 
             {headerMenuOpen && (
-              <div className="absolute end-0 top-full z-40 mt-1.5 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+              <div className="absolute end-0 top-full z-40 mt-1.5 w-52 rounded-xl border border-slate-200 bg-white p-1.5 text-slate-900 shadow-xl dark:border-slate-700 dark:bg-slate-900">
                 <button
                   type="button"
                   onClick={() => {
@@ -370,8 +355,7 @@ export default function WarehouseAccountRegisterPage() {
               </div>
             )}
           </div>
-        </div>
-      </div>
+              </DemoTopBar>
 
       {/* 3 flat cards (owner-approved design): warehouse accounts · warehouse charges · countries — same figures as before */}
       {(() => {
