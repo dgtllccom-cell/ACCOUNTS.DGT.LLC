@@ -22,10 +22,28 @@ function AmountCells({ a, cur, fin }: { a: LoadingAmounts; cur: string; fin: str
   );
   return (
     <>
-      <td className={`${cell} text-right font-mono`}>{two(a.purchase, a.final)}</td>
-      <td className={`${cell} text-right font-mono text-emerald-600 dark:text-emerald-400`}>{a.advance > 0 ? two(a.advance, a.advanceFinal) : "-"}</td>
-      <td className={`${cell} text-right font-mono text-rose-600 dark:text-rose-400`}>{two(a.remaining, a.remainingFinal)}</td>
+      <td className={`${cell} hidden md:table-cell text-right font-mono`}>{two(a.purchase, a.final)}</td>
+      <td className={`${cell} hidden md:table-cell text-right font-mono text-emerald-600 dark:text-emerald-400`}>{a.advance > 0 ? two(a.advance, a.advanceFinal) : "-"}</td>
+      <td className={`${cell} hidden md:table-cell text-right font-mono text-rose-600 dark:text-rose-400`}>{two(a.remaining, a.remainingFinal)}</td>
     </>
+  );
+}
+
+/** Phone layout: the amounts of a row under it, so nothing is hidden to the right. */
+function MobileSummary({ a, cur, fin, labels }: { a: LoadingAmounts; cur: string; fin: string; labels: [string, string, string] }) {
+  const item = (label: string, p: number, f: number, tone: string) => (
+    <div>
+      <div className="text-[10px] font-bold uppercase text-slate-400">{label}</div>
+      <div className={`font-mono font-black ${tone}`}>{money(p)} {cur}</div>
+      {cur !== fin && <div className="font-mono text-[11px] text-slate-500">{money(f)} {fin}</div>}
+    </div>
+  );
+  return (
+    <div className="grid grid-cols-3 gap-2 text-xs">
+      {item(labels[0], a.purchase, a.final, "text-slate-800")}
+      {item(labels[1], a.advance, a.advanceFinal, "text-emerald-600")}
+      {item(labels[2], a.remaining, a.remainingFinal, "text-rose-600")}
+    </div>
   );
 }
 
@@ -37,6 +55,7 @@ export function LoadingDashboardTable({ rows, loading, tt, onOpen, onTransfer }:
   onTransfer: (row: LoadingDashboardRow) => void;
 }) {
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  const labels: [string, string, string] = [tt("cpb.purchase_amount", "Purchase Amount"), tt("plrf.col_advance_paid", "Advance Paid"), tt("cpb.remaining_balance", "Remaining Balance")];
   const statusLabel = (s: LoadingDashboardRow["status"]) =>
     s === "loaded" ? tt("plrf.st_loaded", "Fully loaded") : s === "partial" ? tt("plrf.st_partial", "Partly loaded") : tt("plrf.st_pending", "Not loaded");
   const statusTone = (s: LoadingDashboardRow["status"]) =>
@@ -56,9 +75,9 @@ export function LoadingDashboardTable({ rows, loading, tt, onOpen, onTransfer }:
             <th className={cell}>{tt("plrf.col_line_vessel", "Shipping Line & Vessel")}</th>
             <th className={`${cell} text-right`}>{tt("plrf.col_quantity", "Quantity")}</th>
             <th className={`${cell} text-right`}>{tt("plrf.col_gross_net", "Gross Wt / Net Wt")}</th>
-            <th className={`${cell} text-right`}>{tt("plrf.col_amounts", "Purchase / Final Amount")}</th>
-            <th className={`${cell} text-right`}>{tt("plrf.col_advance_paid", "Advance Paid")}</th>
-            <th className={`${cell} text-right`}>{tt("cpb.remaining_balance", "Remaining Balance")}</th>
+            <th className={`${cell} hidden md:table-cell text-right`}>{tt("plrf.col_amounts", "Purchase / Final Amount")}</th>
+            <th className={`${cell} hidden md:table-cell text-right`}>{tt("plrf.col_advance_paid", "Advance Paid")}</th>
+            <th className={`${cell} hidden md:table-cell text-right`}>{tt("cpb.remaining_balance", "Remaining Balance")}</th>
             <th className={cell}>{tt("plrf.col_route", "Loading & Receiving Details")}</th>
             <th className={cell}>{tt("plrf.col_status", "Status")}</th>
             <th className={`${cell} text-center`}>{tt("common.actions", "Actions")}</th>
@@ -143,8 +162,15 @@ export function LoadingDashboardTable({ rows, loading, tt, onOpen, onTransfer }:
                     </div>
                   </td>
                 </tr>
+                <tr className="md:hidden">
+                  <td colSpan={15} className="px-3 pb-3">
+                    <MobileSummary a={r.amounts} cur={r.purchaseCurrency} fin={r.finalCurrency} labels={labels} />
+                    <div className="mt-1.5 text-[11px] text-slate-500">{r.loadingRoute || "-"} &rarr; {r.receivingRoute || "-"} · {statusLabel(r.status)}{r.inTransit ? ` · ${tt("plrf.st_transit", "In transit")}` : ""}</div>
+                  </td>
+                </tr>
                 {expanded && r.containers.map((c) => (
-                  <tr key={c.id} className="bg-slate-50/70 dark:bg-slate-900/40">
+                  <React.Fragment key={c.id}>
+                  <tr className="bg-slate-50/70 dark:bg-slate-900/40">
                     <td className={cell}></td>
                     <td className={cell}>
                       <div className="text-[11px] text-slate-500 font-mono">{c.loadingDate || "-"}</div>
@@ -171,6 +197,13 @@ export function LoadingDashboardTable({ rows, loading, tt, onOpen, onTransfer }:
                     <td className={cell}></td>
                     <td className={cell}></td>
                   </tr>
+                  <tr className="md:hidden bg-slate-50/70 dark:bg-slate-900/40">
+                    <td colSpan={15} className="px-3 pb-3">
+                      <div className="mb-1 text-[11px] text-slate-500 font-mono">{c.containerNo} · {whole(c.amounts.qty)} {r.unit} · {whole(c.gross)} / {whole(c.net)} kg</div>
+                      <MobileSummary a={c.amounts} cur={r.purchaseCurrency} fin={r.finalCurrency} labels={labels} />
+                    </td>
+                  </tr>
+                  </React.Fragment>
                 ))}
               </React.Fragment>
             );
