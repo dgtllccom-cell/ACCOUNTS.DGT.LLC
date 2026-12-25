@@ -183,7 +183,7 @@ it("does not present partial loading scope as real summary totals", async () => 
   vi.stubGlobal("fetch", vi.fn(async () => response({ ...getData(false), limitReached: true, orders: [], records: [] })));
   render(<SalesLoadingView/>);
   expect(await screen.findByText(/Narrow by country, branch, booking or date/)).toBeTruthy();
-  const summary = screen.getByRole("heading", { name: "Sales Loading Summary" }).parentElement!;
+  const summary = screen.getByRole("heading", { name: "Sales Loading Summary" }).closest("section")!;
   // 6 summary rows: bills, loading, received at destination, in transit, payments received, payment remaining
   expect(within(summary).getAllByText("–")).toHaveLength(6);
   expect(within(summary).queryByText("0")).toBeNull();

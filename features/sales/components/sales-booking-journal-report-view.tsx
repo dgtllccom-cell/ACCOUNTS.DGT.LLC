@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoListBar, DemoTablePanel } from "@/components/design/demo-kit";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
@@ -330,7 +331,9 @@ export function SalesBookingJournalReportView({ onNewBooking }: { onNewBooking?:
       <ReportParamFields lang={activeLang} value={params} onChange={setParams} currencies={allReports.map((r) => r.currency)} />
 
       {/* Report Table */}
-      <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
+      <DemoTablePanel>
+        <DemoListBar title={t(activeLang, "sales.sbjr_title", "Sales Booking Journal Report")} count={reports.length} />
+        <div className="overflow-x-auto">
         <table className="min-w-full text-xs text-left">
           <thead className="bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700 uppercase text-[11px] font-bold tracking-wider">
             <tr>
@@ -508,6 +511,7 @@ export function SalesBookingJournalReportView({ onNewBooking }: { onNewBooking?:
           </tbody>
         </table>
       </div>
+      </DemoTablePanel>
 
       {/* Standardized Pagination */}
       <ReportPagination

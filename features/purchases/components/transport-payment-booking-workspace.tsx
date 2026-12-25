@@ -1,5 +1,7 @@
 "use client";
 
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
+import { DemoStatCards } from "@/features/trade-stock/demo-stats";
 import React, { useState, useEffect, useMemo } from "react";
 import {
   Truck,
@@ -434,46 +436,19 @@ export function TransportPaymentBookingWorkspace() {
   return (
     <div className="w-full space-y-4 px-2 py-3 sm:px-4">
       {/* Top Workflow Stage Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-gradient-to-r from-slate-900 via-slate-850 to-slate-900 p-4 text-white shadow-md">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="rounded-full bg-blue-500/20 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-blue-300 border border-blue-400/30 whitespace-nowrap">
-              Workflow Stage 4
-            </span>
-            <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-bold text-slate-300 whitespace-nowrap">
-              Purchase Booking Module
-            </span>
-          </div>
-          <h1 className="text-xl font-black tracking-tight text-white sm:text-2xl flex items-center gap-2">
-            <Truck className="h-6 w-6 text-blue-400" />
-            {translateHeader(activeLang, "Transport Payment Booking")}
-          </h1>
-          <p className="text-xs text-slate-300 max-w-2xl">
-            Track and settle freight charges and payments linked to each booking and transporter. Transport accounts remain strictly separate from purchase bill settlements.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={exportCsv}
-            className="h-9 border-slate-700 bg-slate-800/80 text-xs font-bold text-white hover:bg-slate-700"
-          >
-            <Download className="mr-1.5 h-3.5 w-3.5 text-emerald-400" /> {translateHeader(activeLang, "Export CSV")}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void loadRecords()}
-            className="h-9 border-slate-700 bg-slate-800/80 text-xs font-bold text-white hover:bg-slate-700"
-          >
-            <RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", loading && "animate-spin")} /> {translateHeader(activeLang, "Refresh")}
-          </Button>
-        </div>
-      </div>
+      <DemoTopBar
+        title={translateHeader(activeLang, "Transport Payment Booking")}
+        icon={<Truck />}
+        chips={["Workflow Stage 4", "Purchase Booking Module"]}
+        below={<p className="m-0 max-w-2xl text-xs font-medium text-indigo-100">Track and settle freight charges and payments linked to each booking and transporter. Transport accounts remain strictly separate from purchase bill settlements.</p>}
+      >
+          <button type="button" onClick={exportCsv} className={demoGhostBtn}>
+            <Download className="h-3.5 w-3.5" /> {translateHeader(activeLang, "Export CSV")}
+          </button>
+          <button type="button" onClick={() => void loadRecords()} className={demoGhostBtn}>
+            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} /> {translateHeader(activeLang, "Refresh")}
+          </button>
+      </DemoTopBar>
 
       {actionError && (
         <div className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs font-bold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 flex items-center gap-2">
@@ -483,70 +458,17 @@ export function TransportPaymentBookingWorkspace() {
       )}
 
       {/* KPI Cards */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="rounded-xl border bg-card p-3 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase text-muted-foreground">Total Transport Bookings</span>
-            <div className="grid h-8 w-8 place-items-center rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
-              <Truck className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-2xl font-black text-foreground">{stats.totalCount}</span>
-            <span className="text-[11px] font-bold text-muted-foreground">
-              {stats.fullyPaidCount} settled / {stats.outstandingCount} due
-            </span>
-          </div>
-        </Card>
-
-        <Card className="rounded-xl border bg-card p-3 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase text-muted-foreground">Total Transport Payable</span>
-            <div className="grid h-8 w-8 place-items-center rounded-lg bg-slate-500/10 text-slate-700 dark:text-slate-300">
-              <DollarSign className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="mt-2">
-            <span className="text-2xl font-black text-foreground">
-              {stats.totalPayable.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </span>
-          </div>
-        </Card>
-
-        <Card className="rounded-xl border bg-card p-3 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase text-emerald-700 dark:text-emerald-400">Total Transport Paid</span>
-            <div className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500/10 text-emerald-600">
-              <CheckCircle2 className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="mt-2">
-            <span className="text-2xl font-black text-emerald-700 dark:text-emerald-400">
-              {stats.totalPaid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </span>
-          </div>
-        </Card>
-
-        <Card className="rounded-xl border bg-card p-3 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase text-rose-700 dark:text-rose-400">Transport Balance Due</span>
-            <div className="grid h-8 w-8 place-items-center rounded-lg bg-rose-500/10 text-rose-600">
-              <AlertCircle className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-2xl font-black text-rose-700 dark:text-rose-400">
-              {actionError ? "—" : stats.totalRemaining.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </span>
-            <span className={cn(
-              "rounded-full px-2 py-0.5 text-[11px] font-black uppercase tracking-wider",
-              actionError ? "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300" : stats.totalRemaining <= 0.005 ? "bg-slate-900 text-white" : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
-            )}>
-              {actionError ? "Error" : stats.totalRemaining <= 0.005 ? "Fully Settled" : "Outstanding"}
-            </span>
-          </div>
-        </Card>
-      </div>
+      <DemoStatCards items={[
+        { label: translateHeader(activeLang, "Total Transport Bookings"), value: stats.totalCount, icon: <Truck />, note: `${stats.fullyPaidCount} settled / ${stats.outstandingCount} due` },
+        { label: translateHeader(activeLang, "Total Transport Payable"), value: stats.totalPayable.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }), icon: <DollarSign /> },
+        { label: translateHeader(activeLang, "Total Transport Paid"), value: stats.totalPaid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }), icon: <CheckCircle2 /> },
+        {
+          label: translateHeader(activeLang, "Transport Balance Due"),
+          value: actionError ? "—" : stats.totalRemaining.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+          icon: <AlertCircle />,
+          badge: actionError ? "Error" : stats.totalRemaining <= 0.005 ? "Fully Settled" : "Outstanding",
+        },
+      ]} />
 
       {/* Filter and Search Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-2.5 shadow-sm">

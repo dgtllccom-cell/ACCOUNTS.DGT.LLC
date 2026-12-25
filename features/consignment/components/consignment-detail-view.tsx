@@ -1,5 +1,7 @@
 "use client";
 
+import { DemoTopBar, demoGhostBtn, demoNewBtn, demoWhiteBtn } from "@/components/design/demo-kit";
+import { Boxes } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -133,29 +135,27 @@ export function ConsignmentDetailView({ id, lang: langProp }: { id: string; lang
 
   return (
     <section dir={dir} className="mx-auto max-w-6xl px-4 py-4 space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <Link href="/dashboard/consignment" className="text-xs font-bold text-primary hover:underline">
-            {s.t("back_to_register", "← Back to Register")}
-          </Link>
-          <h1 className="mt-1 text-xl font-black text-foreground">
-            <span className="font-mono">{c.consignment_no}</span> · {c.party_name}
-          </h1>
-          <p className="text-xs text-muted-foreground">
+      <DemoTopBar
+        title={<><span className="font-mono">{c.consignment_no}</span> · {c.party_name}</>}
+        icon={<Boxes />}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">
             {c.title && <span>{c.title} · </span>}
             {c.reference_no && <span>{s.t("reference_no", "Reference No")}: {c.reference_no} · </span>}
             {c.tender_no && <span>{s.t("tender_no", "Tender / Contract No")}: {c.tender_no} · </span>}
             {(c.loading_from_date || c.loading_to_date) && (
               <span>{s.t("loading_window", "Loading")}: {String(c.loading_from_date || "—").slice(0, 10)} → {String(c.loading_to_date || "—").slice(0, 10)}</span>
             )}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+          </p>}
+      >
+          <Link href="/dashboard/consignment" className={demoGhostBtn}>
+            {s.t("back_to_register", "← Back to Register")}
+          </Link>
+
           <button
             type="button"
             onClick={() => setEditRow({ kind: "head", row: c })}
             disabled={locked}
-            className="rounded-lg border border-border px-3 py-2 text-sm font-semibold disabled:opacity-50"
+            className={demoGhostBtn}
           >
             {s.t("edit_details", "Edit Details")}
           </button>
@@ -170,7 +170,7 @@ export function ConsignmentDetailView({ id, lang: langProp }: { id: string; lang
                 alert(er instanceof Error ? er.message : String(er));
               }
             }}
-            className="h-9 rounded-lg border border-border bg-background px-2 text-sm disabled:opacity-50"
+            className="h-8 rounded-[9px] border-0 bg-white px-2 text-xs font-bold text-slate-900 disabled:opacity-50"
           >
             {CONSIGNMENT_STATUSES.map((st) => (
               <option key={st} value={st}>
@@ -183,7 +183,7 @@ export function ConsignmentDetailView({ id, lang: langProp }: { id: string; lang
               type="button"
               onClick={() => doTransfer(true)}
               disabled={transferBusy}
-              className="rounded-lg border border-amber-500 px-4 py-2 text-sm font-bold text-amber-600 hover:bg-amber-500/10 disabled:opacity-60"
+              className={`${demoWhiteBtn} !text-amber-700`}
             >
               {s.t("reverse_transfer", "Reverse Transfer")}
             </button>
@@ -192,7 +192,7 @@ export function ConsignmentDetailView({ id, lang: langProp }: { id: string; lang
               type="button"
               onClick={() => doTransfer(false)}
               disabled={transferBusy}
-              className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:opacity-90 disabled:opacity-60"
+              className={demoNewBtn}
             >
               {s.t("transfer_to_erp", "Transfer / Confirm to Main ERP")}
             </button>
@@ -204,8 +204,7 @@ export function ConsignmentDetailView({ id, lang: langProp }: { id: string; lang
           >
             {s.t("print", "Print / PDF")}
           </button>
-        </div>
-      </div>
+              </DemoTopBar>
 
       {locked ? (
         <div className="rounded-lg border border-emerald-400/50 bg-emerald-50 px-3 py-2 text-[11px] leading-snug text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">

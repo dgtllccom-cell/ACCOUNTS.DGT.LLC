@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoTopBar } from "@/components/design/demo-kit";
 import { BillReportLibraryPicker } from "@/components/reports/bill-report-library-picker";
 import { A4DocumentViewer } from "@/components/ui/a4-document-viewer";
 import { useIntakeDraft } from "@/lib/document-intelligence/use-intake-draft";
@@ -2866,24 +2867,15 @@ export function LocalPurchaseView({
         /* Voucher / Form Top Action Bar */
         /* Unified Voucher Top Action Bar — Single Sleek Strip (No duplicates) */
         <section data-erp-page-actions className="no-print relative z-30 space-y-2" data-testid="lpw-topbar">
-          <div className="flex min-w-0 items-center gap-2.5 px-1">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-blue-700 text-xs font-black text-white shadow-sm">LP</span>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="truncate text-base font-bold text-[#0b1f44] dark:text-slate-100 sm:text-[17px]">
-                  {t(lang, "lpw.title", "Local Purchase")}
-                </h1>
-                <span className={cn("whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-bold",
-                  stage === "posted" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : stage === "awaiting_posting" ? "border-blue-200 bg-blue-50 text-blue-700" : "border-amber-200 bg-amber-50 text-amber-700")}>
-                  {stage !== "pending" ? billInfo.status : editingPurchaseId ? t(lang, "lp.editing_draft", "EDITING DRAFT") : t(lang, "purchase.draft_badge", "DRAFT")}
-                </span>
-              </div>
-              <p className="truncate text-[11.5px] text-slate-500">
+          <DemoTopBar
+            title={t(lang, "lpw.title", "Local Purchase")}
+            icon={<span className="text-[11px] font-black">LP</span>}
+            chips={[<span key="st">{stage !== "pending" ? billInfo.status : editingPurchaseId ? t(lang, "lp.editing_draft", "EDITING DRAFT") : t(lang, "purchase.draft_badge", "DRAFT")}</span>]}
+            below={<p className="m-0 text-[11.5px] font-medium text-indigo-100">
                 {billInfo.bookingNo ? <span className="font-mono">{billInfo.bookingNo} · </span> : null}
                 {activeBranch?.companyName || "Damaan Business Group"} &mdash; {activeBranch?.name || "—"} ({[scopeLabels.country, scopeLabels.city].filter(Boolean).join(", ") || "—"})
-              </p>
-            </div>
-          </div>
+              </p>}
+          />
 
           <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-blue-100 bg-gradient-to-b from-white to-blue-50/70 p-1.5 shadow-sm dark:border-slate-800 dark:from-slate-900 dark:to-slate-900">
           {/* Five equal step buttons (owner-approved design) — the same step rules as before */}

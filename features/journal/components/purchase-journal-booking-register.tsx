@@ -10,6 +10,7 @@
  *   - Supports partial sales and multiple sales against the same purchase without duplicate stock calculations
  */
 
+import { DemoTopBar, demoWhiteBtn } from "@/components/design/demo-kit";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { Boxes, ChevronDown, ChevronRight, Loader2, Search, ShoppingCart, X } from "lucide-react";
 import { apiGet } from "@/lib/api/client";
@@ -254,56 +255,43 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
       className="w-full max-w-none space-y-3.5 p-2.5 text-slate-800 sm:p-4 dark:text-slate-100"
     >
       {/* Page Header — Single Search & Filter Dropdown Button */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-            <span>{s.t("crumb_stock", "Stock / Warehouse")}</span>
-            <span>›</span>
-            <span>{s.t("crumb_stock_reports", "Stock Reports")}</span>
-            <span>›</span>
-            <span className="font-bold text-slate-800 dark:text-slate-200">
-              {s.t("jbs_title", "Journal Booking Stock")}
-            </span>
-          </div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-2.5">
-            <h1 className="text-lg font-black tracking-tight text-slate-950 sm:text-xl dark:text-white">
-              {s.t("jbs_title", "Journal Booking Stock")}
-            </h1>
-            {activeCount > 0 && (
+      <DemoTopBar
+        title={s.t("jbs_title", "Journal Booking Stock")}
+        icon={<Boxes />}
+        chips={[<span key="bc">{s.t("crumb_stock", "Stock / Warehouse")} › {s.t("crumb_stock_reports", "Stock Reports")}</span>]}
+        below={activeCount > 0 ? (
+
               <button
                 type="button"
                 onClick={() => {
                   setFilters(defaultPsFilters(data?.filterOptions));
                   setPage(1);
                 }}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-700 hover:bg-blue-100 dark:bg-blue-950/50 dark:text-blue-300"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold text-white hover:bg-white/25"
               >
                 <span>
                   {activeCount} {s.t("active_filters", "active filters")}
                 </span>
                 <X className="h-3 w-3" aria-hidden />
               </button>
-            )}
-          </div>
-        </div>
+        ) : undefined}
+      >
 
-        <div className="flex items-center gap-2">
           <button
             type="button"
             data-testid="jbs-search-filter-btn"
             onClick={() => setSearchModalOpen(true)}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#164e9e] px-4 py-2 text-xs font-black text-white shadow-sm transition hover:bg-[#123f80]"
+            className={demoWhiteBtn}
           >
             <Search className="h-3.5 w-3.5" aria-hidden />
             <span>{s.t("btn_search_filter", "Search & Filter")}</span>
             {activeCount > 0 ? (
-              <span className="rounded-full bg-white/20 px-1.5 py-0.2 text-[10px] font-black">{activeCount}</span>
+              <span className="rounded-full bg-indigo-100 px-1.5 py-0.2 text-[10px] font-black">{activeCount}</span>
             ) : null}
             <ChevronDown className="h-3.5 w-3.5 opacity-85" aria-hidden />
           </button>
           <UniversalPrintActionButton variant="menu" reportConfig={reportConfig} />
-        </div>
-      </div>
+              </DemoTopBar>
 
       {/* 3 flat cards (owner-approved design) — same figures as before */}
       <StockDemoCards

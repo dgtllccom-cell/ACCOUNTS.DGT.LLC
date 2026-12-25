@@ -15,6 +15,7 @@
  * payment voucher; Download PDF still opens the parent order report.
  */
 
+import { DemoListBar } from "@/components/design/demo-kit";
 import { CurrencyName, CurrencyText } from "@/components/i18n/currency-name";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -641,10 +642,8 @@ export function PurchasePaymentJournalRemainingView({
       ) : null}
 
       {/* Table */}
-      <div className={cn(layout === "approved" && "dgt-purchase-table-skin", "overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800")}>
-        <div className="px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-800 text-xs font-black uppercase tracking-wide text-slate-700 dark:text-slate-300">
-          {tt("purchase_order_payments", "Purchase Order Payments")} ({filtered.length})
-        </div>
+      <div className={cn(layout === "approved" && "dgt-purchase-table-skin", "overflow-x-auto rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900")}>
+        <DemoListBar title={tt("purchase_order_payments", "Purchase Order Payments")} count={filtered.length} />
         <table className="w-full min-w-[900px] border-separate border-spacing-0 text-xs">
           <thead className="bg-slate-50 dark:bg-slate-900">
             <tr>

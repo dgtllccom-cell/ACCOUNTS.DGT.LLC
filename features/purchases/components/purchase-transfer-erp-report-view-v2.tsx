@@ -1,6 +1,7 @@
 "use client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { DemoTopBar, demoGhostBtn, demoNewBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { billFxOperator, toBaseAmount } from "@/lib/purchases/fx-operator";
 import { newIdempotencyKey } from "@/lib/api/idempotency-client";
@@ -271,22 +272,15 @@ function PurchaseTransferErpReportViewContent({
   if (error || !d) {
     return (
       <div dir={isRtl ? "rtl" : "ltr"} className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans">
-        <header className="sticky top-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-6 py-3 flex items-center justify-between shadow-xs">
-          <div className="flex items-center gap-3">
-            <Button onClick={() => router.back()} variant="ghost" size="sm" className="text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
-              <ArrowLeft className="h-4 w-4 mr-1" /> {tt("common.back", "Back")}
-            </Button>
-            <div className="h-4 w-px bg-slate-200 dark:bg-slate-700" />
-            <div>
-              <h1 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-tight">
-                {tt("pterv2.page_title", "Purchase Transfer Verification")}
-              </h1>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {tt("pterv2.breadcrumb", "Dashboard > Purchase > Transfer Verification")}
-              </p>
-            </div>
-          </div>
-        </header>
+        <div className="p-3">
+          <DemoTopBar
+            title={tt("pterv2.page_title", "Purchase Transfer Verification")}
+            icon={<ShieldCheck />}
+            chips={[tt("pterv2.breadcrumb", "Dashboard > Purchase > Transfer Verification")]}
+            onBack={() => router.back()}
+            backLabel={tt("common.back", "Back")}
+          />
+        </div>
 
         <main className="max-w-4xl mx-auto p-6 mt-12">
           <div className="rounded-2xl border border-rose-200 bg-white dark:border-rose-900 dark:bg-slate-900 p-8 text-center shadow-md space-y-4">
@@ -320,36 +314,24 @@ function PurchaseTransferErpReportViewContent({
     <div dir={isRtl ? "rtl" : "ltr"} className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans selection:bg-blue-600 selection:text-white">
 
       {/* ───────────── TOP ENTERPRISE STICKY BAR ───────────── */}
-      <header className="sticky top-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-6 py-3 flex items-center justify-between shadow-xs print:hidden">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-blue-50 border border-blue-200 text-blue-600 dark:bg-blue-600/20 dark:border-blue-500/30 dark:text-blue-400">
-            <ShieldCheck className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="text-sm font-black text-slate-900 dark:text-white tracking-tight uppercase flex items-center gap-2">
-              {tt("pterv2.page_title","Inter-Country Purchase Verification & Settlement Audit Sheet")}
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-blue-100 text-blue-700 border border-blue-200 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30 font-mono whitespace-nowrap">
-                {tt("pterv2.double_entry_verified", "DOUBLE-ENTRY VERIFIED")}
-              </span>
-            </h1>
-            <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 font-mono mt-0.5">
-              {tt("pterv2.booking_ref", "Booking Ref")}: <span className="text-blue-600 dark:text-blue-400 font-extrabold">{bookingRef}</span> | {tt("pterv2.roznamcha_sn", "Roznamcha S/N")}: <span className="text-emerald-600 dark:text-emerald-400 font-extrabold">{roznamchaSerial}</span>
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-
-
+      <div className="sticky top-0 z-50 px-4 pt-3 sm:px-6 print:hidden">
+      <DemoTopBar
+        title={tt("pterv2.page_title","Inter-Country Purchase Verification & Settlement Audit Sheet")}
+        icon={<ShieldCheck />}
+        chips={[
+          <span key="v" className="font-mono">{tt("pterv2.double_entry_verified", "DOUBLE-ENTRY VERIFIED")}</span>,
+          <span key="r" className="font-mono">{tt("pterv2.booking_ref", "Booking Ref")}: <b>{bookingRef}</b> | {tt("pterv2.roznamcha_sn", "Roznamcha S/N")}: <b>{roznamchaSerial}</b></span>,
+        ]}
+      >
           {/* Print Button */}
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={handlePrint}
-            className="h-9 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-white dark:border-slate-700 px-4 rounded-xl gap-2 shadow-xs"
+            className={demoWhiteBtn}
           >
-            <Printer className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+            <Printer className="h-4 w-4" />
             {tt("pterv2.print_a4","Print A4 Verification Document")}
           </Button>
 
@@ -359,17 +341,17 @@ function PurchaseTransferErpReportViewContent({
             size="sm"
             onClick={handleTransferPayment}
             disabled={transferring || d.ledger_posting_status === "posted"}
-            className="h-9 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs px-5 rounded-xl shadow-md gap-2"
+            className={demoNewBtn}
           >
             <Send className="h-4 w-4" />
             {transferring ? tt("pterv2.posting_btn","POSTING TO ROZNAMCHA...") : tt("pterv2.post_to_roznamcha","Post to Business Roznamcha")}
           </Button>
 
-          <Button type="button" variant="ghost" size="icon" onClick={() => router.back()} className="h-9 w-9 text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 rounded-xl">
-            <X className="h-5 w-5" />
-          </Button>
-        </div>
-      </header>
+          <button type="button" onClick={() => router.back()} className={demoGhostBtn} aria-label="✕">
+            <X className="h-4 w-4" />
+          </button>
+      </DemoTopBar>
+      </div>
 
       {/* ───────────── MAIN 2-PANE LAYOUT ───────────── */}
       <div className="max-w-[1700px] mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

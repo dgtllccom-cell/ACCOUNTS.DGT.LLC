@@ -1,6 +1,7 @@
 "use client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
 import { CurrencyName, CurrencyText } from "@/components/i18n/currency-name";
 import { newIdempotencyKey } from "@/lib/api/idempotency-client";
 import { useEffect, useMemo, useRef, useState, Suspense } from "react";
@@ -391,26 +392,15 @@ function getCurrencySymbol(c: string) {
     <div className="min-h-screen bg-slate-100 text-slate-900">
 
       {/* ───────────── STICKY TOOLBAR (print:hidden) ───────────── */}
-      <header className="sticky top-0 z-50 bg-[#0f2942] text-white px-4 py-2.5 flex items-center justify-between shadow-lg print:hidden">
-        <div className="flex items-center gap-3">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => localTransfer ? router.push(localBack) : router.back()}
-            className="h-8 text-white hover:bg-white/10 gap-1.5 px-2"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span className="text-[11px] font-bold uppercase">{t(lang, "pter.back_to_report", "Back to Report")}</span>
-          </Button>
-          <div className="h-4 w-px bg-white/20" />
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-widest text-blue-200">{localTransfer ? tr("Local Sales Transfer Payment") : t(lang, "nav.sales_transfer_payment", "Sales Transfer Payment")}</p>
-            <p className="text-xs font-black text-white">{d.salesBookingOrderNumber}</p>
-          </div>
-        </div>
+      <div className="sticky top-0 z-50 px-4 pt-3 print:hidden">
+      <DemoTopBar
+        title={localTransfer ? tr("Local Sales Transfer Payment") : t(lang, "nav.sales_transfer_payment", "Sales Transfer Payment")}
+        icon={<WalletCards />}
+        chips={[<span key="no" className="font-mono">{d.salesBookingOrderNumber}</span>]}
+        onBack={() => localTransfer ? router.push(localBack) : router.back()}
+        backLabel={t(lang, "pter.back_to_report", "Back to Report")}
+      >
 
-        <div className="flex items-center gap-2">
           {/* Status badge */}
           <span className={`hidden sm:inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider ${statusColor(d.payment_status || d.status || "Pending")}`}>
             {statusLabel(d.payment_status || d.status || "Pending", lang)}
@@ -419,9 +409,8 @@ function getCurrencySymbol(c: string) {
           <Button
             type="button"
             size="sm"
-            variant="ghost"
-            onClick={handlePrint}
-            className="h-8 text-white hover:bg-white/10 gap-1.5 px-2.5"
+                        onClick={handlePrint}
+            className={demoGhostBtn}
           >
             <Printer className="h-3.5 w-3.5" />
             <span className="text-[11px] font-bold uppercase hidden sm:inline">{t(lang, "purchase.pmw_print_pdf", "Print / PDF")}</span>
@@ -430,11 +419,10 @@ function getCurrencySymbol(c: string) {
           <Button
             type="button"
             size="sm"
-            variant="ghost"
-            onClick={() => router.push(transferOnly ? `/dashboard/sales/new-sales-booking-order?id=${encodeURIComponent(d.id)}${transferSuffix}`
+                        onClick={() => router.push(transferOnly ? `/dashboard/sales/new-sales-booking-order?id=${encodeURIComponent(d.id)}${transferSuffix}`
               : `/dashboard/purchase/new-purchase-booking-order?id=${encodeURIComponent(d.id)}&purchaseOrderNo=${encodeURIComponent(d.salesBookingOrderNumber)}`)}
             disabled={recordedIsPosted || d.ledger_posting_status === "posted" || d.ledger_posting_status === "transferred"}
-            className="h-8 text-white hover:bg-white/10 gap-1.5 px-2.5 disabled:opacity-50"
+            className={demoGhostBtn}
           >
             <PenLine className="h-3.5 w-3.5" />
             <span className="text-[11px] font-bold uppercase hidden sm:inline">{t(lang, "sales.ster_edit_booking", "Edit Booking")}</span>
@@ -446,13 +434,13 @@ function getCurrencySymbol(c: string) {
             size="sm"
             onClick={handleTransferPayment}
             disabled={transferring || recordedIsPosted || (d.ledger_posting_status === "posted" && !d.is_edited_since_transfer)}
-            className="h-8 bg-emerald-500 hover:bg-emerald-600 text-white font-black text-[11px] uppercase tracking-wide px-3 shadow-md gap-1.5 border-none disabled:opacity-50"
+            className={demoNewBtn}
           >
             <WalletCards className="h-3.5 w-3.5" />
             {transferring ? "Transferring..." : "Transfer Payment"}
           </Button>
-        </div>
-      </header>
+              </DemoTopBar>
+      </div>
 
       {/* ───────────── A4 CONTENT AREA ───────────── */}
       <main id="erp-sales-transfer-sheet" className="mx-auto max-w-[900px] py-6 px-4 space-y-4 print:py-0 print:px-0 print:max-w-none">

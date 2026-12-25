@@ -1,5 +1,8 @@
 "use client";
 
+import { DemoTopBar, demoNewBtn } from "@/components/design/demo-kit";
+import { DemoStatCards } from "@/features/trade-stock/demo-stats";
+import { Activity, Boxes, CheckCircle2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -63,11 +66,11 @@ export function ConsignmentRegisterView({ lang: langProp }: { lang?: string }) {
 
   return (
     <section dir={dir} className="mx-auto max-w-7xl px-4 py-4 space-y-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-black text-foreground">{s.t("title", "Consignment Stock & Sales Register")}</h1>
-          <p className="mt-0.5 max-w-2xl text-xs text-muted-foreground">{s.t("subtitle", "Track received containers, expenses, sales and collections per Party — tracking only, no accounting posting")}</p>
-        </div>
+      <DemoTopBar
+        title={s.t("title", "Consignment Stock & Sales Register")}
+        icon={<Boxes />}
+        below={<p className="m-0 max-w-2xl text-xs font-medium text-indigo-100">{s.t("subtitle", "Track received containers, expenses, sales and collections per Party — tracking only, no accounting posting")}</p>}
+      >
         <UniversalPrintActionButton
           variant="menu"
           reportConfig={() => ({
@@ -103,21 +106,21 @@ export function ConsignmentRegisterView({ lang: langProp }: { lang?: string }) {
         <button
           type="button"
           onClick={() => setShowCreate(true)}
-          className="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground shadow-sm hover:opacity-90"
+          className={demoNewBtn}
         >
           + {s.t("new", "New Consignment")}
         </button>
-      </header>
+            </DemoTopBar>
 
       <div className="rounded-lg border border-amber-300/50 bg-amber-50 px-3 py-2 text-[11px] leading-snug text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
         {s.t("tracking_note", "Tracking only — container, expense, sale and receipt entries here do NOT post to Purchase, Sales, Ledger, Journal or Roznamcha. Transfer to Accounting is a later phase.")}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <SummaryCard label={s.t("summary_total", "Total Consignments")} value={summary.total ?? 0} />
-        <SummaryCard label={s.t("summary_active", "Active")} value={summary.active ?? 0} accent="emerald" />
-        <SummaryCard label={s.t("summary_done", "Completed / Closed")} value={summary.done ?? 0} accent="slate" />
-      </div>
+      <DemoStatCards items={[
+        { label: s.t("summary_total", "Total Consignments"), value: summary.total ?? 0, icon: <Boxes /> },
+        { label: s.t("summary_active", "Active"), value: summary.active ?? 0, icon: <Activity /> },
+        { label: s.t("summary_done", "Completed / Closed"), value: summary.done ?? 0, icon: <CheckCircle2 /> },
+      ]} />
 
       <div className="flex flex-wrap items-center gap-2">
         <input

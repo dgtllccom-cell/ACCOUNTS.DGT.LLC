@@ -1,5 +1,7 @@
 "use client";
 
+import { DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
+import { DemoStatCards } from "@/features/trade-stock/demo-stats";
 import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
@@ -378,35 +380,31 @@ export default function InventoryWorkspaceClient({ session }: { session: any }) 
   return (
     <div className="space-y-6" dir={isRtl ? "rtl" : "ltr"}>
       {/* Top Title & Header Actions */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">{tt("inv.title", "Stock & Inventory Management")}</h1>
-          <p className="text-sm text-muted-foreground">
-            {tt("inv.subtitle", "Track stock balances, record Stock In/Out movements, and monitor warehouse inventory across all branches.")}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <DemoTopBar
+        title={tt("inv.title", "Stock & Inventory Management")}
+        icon={<Boxes />}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{tt("inv.subtitle", "Track stock balances, record Stock In/Out movements, and monitor warehouse inventory across all branches.")}</p>}
+      >
+
           <Button 
             onClick={() => handleOpenMovementModal("STOCK_IN")} 
-            className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-sm"
+            className={demoNewBtn}
           >
             <ArrowDownLeft className="mr-2 h-4 w-4" /> {tr("Stock In (Receiving)")}
           </Button>
           <Button 
             onClick={() => handleOpenMovementModal("STOCK_OUT")} 
-            className="bg-rose-600 hover:bg-rose-700 text-white font-medium shadow-sm"
+            className={`${demoGhostBtn} !bg-rose-600 hover:!bg-rose-700`}
           >
             <ArrowUpRight className="mr-2 h-4 w-4" /> {tr("Stock Out (Issuance)")}
           </Button>
           <Button 
-            variant="outline" 
-            onClick={() => { fetchBalances(); fetchMovements(); }}
+                        onClick={() => { fetchBalances(); fetchMovements(); }}
             disabled={busy}
           >
             <RefreshCw className={`h-4 w-4 ${busy ? "animate-spin" : ""}`} />
           </Button>
-        </div>
-      </div>
+              </DemoTopBar>
 
       {/* Banner Notifications */}
       {banner && (
@@ -428,99 +426,16 @@ export default function InventoryWorkspaceClient({ session }: { session: any }) 
       )}
 
       {/* Summary KPI Cards */}
-      <div className="grid gap-4 md:grid-cols-3 xl:grid-cols-5">
-        <Card className="border shadow-xs">
-          <CardContent className="p-5 flex items-center gap-4">
-            <div className="p-3 bg-blue-50 dark:bg-blue-950/50 rounded-lg text-blue-600 dark:text-blue-400">
-              <Boxes className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">{tr("Unique Items in Stock")}</p>
-              <h3 className="text-2xl font-bold">{summary.total_items}</h3>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border shadow-xs">
-          <CardContent className="p-5 flex items-center gap-4">
-            <div className="p-3 bg-emerald-50 dark:bg-emerald-950/50 rounded-lg text-emerald-600 dark:text-emerald-400">
-              <TrendingUp className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">{tr("Total Quantity On Hand")}</p>
-              <h3 className="text-2xl font-bold">{Number(summary.total_quantity_on_hand).toLocaleString()}</h3>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border shadow-xs">
-          <CardContent className="p-5 flex items-center gap-4">
-            <div className="p-3 bg-amber-50 dark:bg-amber-950/50 rounded-lg text-amber-600 dark:text-amber-400">
-              <TrendingDown className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">{tr("Reserved Quantity")}</p>
-              <h3 className="text-2xl font-bold">{Number(summary.total_quantity_reserved).toLocaleString()}</h3>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border shadow-xs">
-          <CardContent className="p-5 flex items-center gap-4">
-            <div className="p-3 bg-indigo-50 dark:bg-indigo-950/50 rounded-lg text-indigo-600 dark:text-indigo-400">
-              <Package className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">{tr("Total Available Quantity")}</p>
-              <h3 className="text-2xl font-bold">{Number(summary.total_quantity_available).toLocaleString()}</h3>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border shadow-xs">
-          <CardContent className="p-5 flex items-center gap-4">
-            <div className="p-3 bg-rose-50 dark:bg-rose-950/50 rounded-lg text-rose-600 dark:text-rose-400">
-              <AlertTriangle className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">{tr("Low Stock Items")}</p>
-              <h3 className="text-2xl font-bold">{summary.low_stock_count}</h3>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border shadow-xs">
-          <CardContent className="p-5 flex items-center gap-4">
-            <div className="p-3 bg-cyan-50 dark:bg-cyan-950/50 rounded-lg text-cyan-600 dark:text-cyan-400">
-              <PackagePlus className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">{tr("Incoming Quantity")}</p>
-              <h3 className="text-2xl font-bold">{Number(summary.incoming_quantity).toLocaleString()}</h3>
-              <p className="text-[11px] text-muted-foreground">{tr("From")} {summary.incoming_po_count} {tr("posted purchase order(s)")}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border shadow-xs">
-          <CardContent className="p-5 flex items-center gap-4">
-            <div className="p-3 bg-violet-50 dark:bg-violet-950/50 rounded-lg text-violet-600 dark:text-violet-400">
-              <Truck className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">{tr("In Transit Quantity")}</p>
-              <h3 className="text-2xl font-bold">{Number(summary.in_transit_quantity).toLocaleString()}</h3>
-              <p className="text-[11px] text-muted-foreground">{tr("Based on real shipment tracking")}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border shadow-xs">
-          <CardContent className="p-5 flex items-center gap-4">
-            <div className="p-3 bg-orange-50 dark:bg-orange-950/50 rounded-lg text-orange-600 dark:text-orange-400">
-              <PackageMinus className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">{tr("Outgoing (Pending Sales Orders)")}</p>
-              <h3 className="text-2xl font-bold">{summary.outgoing_order_count}</h3>
-              <p className="text-[11px] text-muted-foreground">{tr("Order-level total, not per item")}</p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+<DemoStatCards items={[
+        { label: tr("Unique Items in Stock"), value: summary.total_items, icon: <Boxes /> },
+        { label: tr("Total Quantity On Hand"), value: Number(summary.total_quantity_on_hand).toLocaleString(), icon: <TrendingUp /> },
+        { label: tr("Reserved Quantity"), value: Number(summary.total_quantity_reserved).toLocaleString(), icon: <TrendingDown /> },
+        { label: tr("Total Available Quantity"), value: Number(summary.total_quantity_available).toLocaleString(), icon: <Package /> },
+        { label: tr("Low Stock Items"), value: summary.low_stock_count, icon: <AlertTriangle /> },
+        { label: tr("Incoming Quantity"), value: Number(summary.incoming_quantity).toLocaleString(), icon: <PackagePlus />, note: <>{tr("From")} {summary.incoming_po_count} {tr("posted purchase order(s)")}</> },
+        { label: tr("In Transit Quantity"), value: Number(summary.in_transit_quantity).toLocaleString(), icon: <Truck />, note: <>{tr("Based on real shipment tracking")}</> },
+        { label: tr("Outgoing (Pending Sales Orders)"), value: summary.outgoing_order_count, icon: <PackageMinus />, note: <>{tr("Order-level total, not per item")}</> },
+      ]} />
 
       {/* Filter Bar & Tabs Navigation */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between border-b pb-4">

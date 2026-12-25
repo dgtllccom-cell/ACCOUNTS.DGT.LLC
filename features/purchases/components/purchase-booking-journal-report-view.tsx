@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoListBar, DemoTopBar, demoNewBtn } from "@/components/design/demo-kit";
 import { InvoiceDocumentView } from "@/components/invoices/invoice-document-view";
 import { registerPlace } from "@/lib/purchases/full-bill";
 import { placeSentence } from "@/lib/reports/purchase-bill/build-purchase-bill";
@@ -2524,46 +2525,22 @@ export function PurchaseBookingJournalReportView({
       {layout === "approved" && (
       <>
       {/* ══ CONSOLIDATED TOP WHITE TOOLBAR ("WHITE PATTI") ══ */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
-        {/* Left: Back button + Title & Subtitle */}
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => {
+      <DemoTopBar
+        title={t(activeLang, "pb_register.title", "Purchase Booking Details")}
+        icon={<FileText />}
+        chips={[t(activeLang, "pb_register.subtitle", "Wholesaler / Import Export / Container Trading")]}
+        search={searchText}
+        onSearch={setSearchText}
+        searchPlaceholder={t(activeLang, "pb_register.search_placeholder", "Search booking, supplier, branch...")}
+        backLabel={t(activeLang, "common.back", "Back")}
+        onBack={() => {
               if (typeof window !== "undefined" && window.history.length > 1) {
                 router.back();
               } else {
                 router.push("/dashboard/purchase/purchase-order");
               }
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition hover:bg-slate-100 hover:text-slate-900 active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-          >
-            <span>←</span>
-            <span>{t(activeLang, "common.back", "Back")}</span>
-          </button>
-          <div className="h-6 w-px bg-slate-200 dark:bg-slate-700" />
-          <div>
-            <h1 className="text-base font-black tracking-tight text-slate-950 dark:text-slate-100 sm:text-lg">
-              {t(activeLang, "pb_register.title", "Purchase Booking Details")}
-            </h1>
-            <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-              {t(activeLang, "pb_register.subtitle", "Wholesaler / Import Export / Container Trading")}
-            </p>
-          </div>
-        </div>
-
-        {/* Right: Search, Filters, Date range, Reset & Refresh, View Switcher, Actions, New Booking */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Search */}
-          <div className="relative">
-            <input
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              placeholder={t(activeLang, "pb_register.search_placeholder", "Search booking, supplier, branch...")}
-              className="h-8 w-44 rounded-xl border border-slate-200 bg-slate-50/80 pl-8 pr-3 text-[11px] font-semibold text-slate-800 shadow-2xs outline-none transition focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:focus:bg-slate-900 sm:w-52"
-            />
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
-          </div>
+      >
 
           {/* Filters */}
           <PapFilters label={t(activeLang, "pap.filters", "Filters")} badge={[filters.country, filters.branch, filters.status].filter(Boolean).length || undefined}>
@@ -2637,15 +2614,15 @@ export function PurchaseBookingJournalReportView({
           />
 
           {/* View Mode Switcher: Standard (13) / Detailed (16) */}
-          <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50/80 p-0.5 dark:border-slate-700 dark:bg-slate-800">
+          <div className="flex items-center gap-1 rounded-[9px] border border-white/30 bg-white/10 p-0.5">
             <button
               type="button"
               onClick={() => handleViewModeChange("standard")}
               className={cn(
                 "rounded-lg px-2.5 py-1 text-[11px] font-black transition",
                 tableViewMode === "standard"
-                  ? "bg-blue-600 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                  ? "bg-white text-indigo-800 shadow-xs"
+                  : "text-white/85 hover:bg-white/15"
               )}
             >
               {t(activeLang, "pb_register.standard_register_13", "Standard (13)")}
@@ -2656,8 +2633,8 @@ export function PurchaseBookingJournalReportView({
               className={cn(
                 "rounded-lg px-2.5 py-1 text-[11px] font-black transition",
                 tableViewMode === "detailed"
-                  ? "bg-blue-600 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                  ? "bg-white text-indigo-800 shadow-xs"
+                  : "text-white/85 hover:bg-white/15"
               )}
             >
               {t(activeLang, "pb_register.detailed_audit_register_41", "Detailed (16)")}
@@ -2670,7 +2647,7 @@ export function PurchaseBookingJournalReportView({
           {/* New Booking Button */}
           <button
             type="button"
-            className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 text-[11px] font-black text-white shadow-xs transition hover:bg-blue-700 active:scale-95"
+            className={demoNewBtn}
             onClick={() => {
               if (onNewBooking) {
                 onNewBooking();
@@ -2682,8 +2659,7 @@ export function PurchaseBookingJournalReportView({
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t(activeLang, "pb_register.new_booking", "New Booking")}</span>
           </button>
-        </div>
-      </div>
+              </DemoTopBar>
 
       {/* Role-scoped Approved Purchase Summary Cards (Yellow summary · Blue status list · Role-specific Card 3) */}
       <BookingApprovedHeader
@@ -2873,6 +2849,9 @@ export function PurchaseBookingJournalReportView({
 
       {/* ── Main Register Section ────────────────────────────────── */}
       <section className={cn(layout === "approved" && "dgt-purchase-table-skin", "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950")}>
+        {layout === "approved" && (
+          <DemoListBar title={t(activeLang, "pb_register.title", "Purchase Booking Register")} suffix={t(activeLang, "pb_register.section_subtitle", "View, manage and track all purchase booking bills across branches")} count={registerRows.length} />
+        )}
         {/* Table Header with View Switcher (shown only when PurchaseApprovedHeader is not already rendering it) */}
         {layout !== "approved" && (
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-100 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/50">

@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { FileBarChart, Printer, RefreshCcw, Search } from "lucide-react";
+import { Banknote, FileBarChart, ListChecks, PackageCheck, Printer, RefreshCcw, Wallet } from "lucide-react";
+import { DemoListBar, DemoTablePanel, DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
+import { DemoStatCards } from "@/features/trade-stock/demo-stats";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { t } from "@/lib/i18n/ui";
@@ -145,18 +147,15 @@ export function CountryPurchaseReportsView() {
 
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-lg font-black text-slate-900 dark:text-white">
-            <FileBarChart className="h-5 w-5 text-indigo-600" />
-            {tt("creports.title", "Country Purchase Reports")}
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {tt("creports.subtitle", "Source, destination, quantities, transportation and accounting status for every Country-to-Country purchase.")}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="min-w-[15rem]">
+      <DemoTopBar
+        title={tt("creports.title", "Country Purchase Reports")}
+        icon={<FileBarChart />}
+        search={query}
+        onSearch={setQuery}
+        searchPlaceholder={tt("creports.search", "Search PO / goods / supplier...")}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{tt("creports.subtitle", "Source, destination, quantities, transportation and accounting status for every Country-to-Country purchase.")}</p>}
+      >
+          <div className="min-w-[15rem] text-slate-900">
             <ErpDatePicker
               mode="range"
               lang={activeLang}
@@ -165,44 +164,24 @@ export function CountryPurchaseReportsView() {
               onApply={(v) => { setFromDate(v.from ?? ""); setToDate(v.to ?? ""); }}
             />
           </div>
-          <div className="relative">
-            <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={tt("creports.search", "Search PO / goods / supplier...")}
-              className="h-9 rounded-lg border border-slate-200 bg-white ps-8 pe-3 text-xs font-semibold outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
-            />
-          </div>
-          <button onClick={() => void load()} className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200">
+          <button onClick={() => void load()} className={demoGhostBtn}>
             <RefreshCcw className="h-3.5 w-3.5" /> {tt("common.refresh", "Refresh")}
           </button>
-          <button onClick={() => setPrintOpen(true)} className="flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-bold text-white hover:bg-indigo-700">
+          <button onClick={() => setPrintOpen(true)} className={demoWhiteBtn}>
             <Printer className="h-3.5 w-3.5" /> {tt("creports.print_preview", "Print Preview")}
           </button>
-        </div>
-      </div>
+      </DemoTopBar>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
-          <div className="text-[11px] font-black uppercase tracking-widest text-slate-500">{tt("creports.total_records", "Total Records")}</div>
-          <div className="text-lg font-black text-slate-900 dark:text-white">{rows.length}</div>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
-          <div className="text-[11px] font-black uppercase tracking-widest text-slate-500">{tt("creports.purchase_amount", "Purchase Amount")}</div>
-          <div className="text-lg font-black text-slate-900 dark:text-white">{money(totals.purchaseAmount)}</div>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
-          <div className="text-[11px] font-black uppercase tracking-widest text-slate-500">{tt("creports.remaining_payment", "Remaining Payment")}</div>
-          <div className="text-lg font-black text-amber-600">{money(totals.remaining)}</div>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
-          <div className="text-[11px] font-black uppercase tracking-widest text-slate-500">{tt("creports.received_qty", "Received Qty")}</div>
-          <div className="text-lg font-black text-emerald-600">{totals.receivedQty.toLocaleString()} / {totals.purchasedQty.toLocaleString()}</div>
-        </div>
-      </div>
+      <DemoStatCards items={[
+        { label: tt("creports.total_records", "Total Records"), value: rows.length, icon: <ListChecks /> },
+        { label: tt("creports.purchase_amount", "Purchase Amount"), value: money(totals.purchaseAmount), icon: <Banknote /> },
+        { label: tt("creports.remaining_payment", "Remaining Payment"), value: money(totals.remaining), icon: <Wallet /> },
+        { label: tt("creports.received_qty", "Received Qty"), value: `${totals.receivedQty.toLocaleString()} / ${totals.purchasedQty.toLocaleString()}`, icon: <PackageCheck /> },
+      ]} />
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+      <DemoTablePanel>
+      <DemoListBar title={tt("creports.title", "Country Purchase Reports")} count={rows.length} />
+      <div className="overflow-x-auto">
         <table className="w-full min-w-[1600px] text-xs">
           <thead className="bg-slate-50 dark:bg-slate-900">
             <tr className="text-[11px] font-black uppercase tracking-wider text-slate-500">
@@ -237,6 +216,7 @@ export function CountryPurchaseReportsView() {
           </tbody>
         </table>
       </div>
+      </DemoTablePanel>
 
       <UniversalReportModal
         isOpen={printOpen}

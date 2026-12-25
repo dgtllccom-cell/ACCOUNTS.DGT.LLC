@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoListBar, DemoTablePanel, DemoTopBar, demoGhostBtn, demoTabClass } from "@/components/design/demo-kit";
 import { LoadingPartiesFields } from "@/components/erp/loading-parties";
 import type { LoadingParties } from "@/lib/sales/loading-workflow";
 
@@ -298,45 +299,35 @@ export function PurchaseLoadingFormView() {
   if (!selectedPO) {
     return (
       <div className="mx-auto w-full max-w-[1600px] px-4 py-5 space-y-5" dir={isRtl ? "rtl" : "ltr"}>
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-black tracking-tight text-slate-800 dark:text-slate-100 flex items-center gap-2">
-              <Ship className="h-5 w-5 text-blue-600" />
-              {tt("plrf.dashboard_title", "Loading & Dispatch Dashboard")}
-            </h1>
-            <p className="mt-0.5 text-xs text-slate-500 font-semibold">{tt("plrf.dashboard_subtitle", "View loaded container bills, multi-entry shipments, and remaining payment transfers.")}</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-lg border border-slate-200 dark:border-slate-700">
-              <button onClick={() => setFilterTab("all")} className={`px-3 py-1 text-xs font-bold rounded-md transition ${filterTab === "all" ? "bg-white text-blue-600 shadow-xs dark:bg-slate-900 dark:text-blue-400" : "text-slate-600 dark:text-slate-400"}`}>
+        <DemoTopBar
+          title={tt("plrf.dashboard_title", "Loading & Dispatch Dashboard")}
+          icon={<Ship />}
+          search={query}
+          onSearch={setQuery}
+          searchPlaceholder={tt("plrf.search_ph", "Search PO / BL / Container...")}
+          below={
+            <>
+              <button onClick={() => setFilterTab("all")} className={demoTabClass(filterTab === "all")}>
                 {tt("plrf.tab_all_bills", "All Bills")} ({orders.length})
               </button>
-              <button onClick={() => setFilterTab("loaded")} className={`px-3 py-1 text-xs font-bold rounded-md transition ${filterTab === "loaded" ? "bg-white text-emerald-600 shadow-xs dark:bg-slate-900 dark:text-emerald-400" : "text-slate-600 dark:text-slate-400"}`}>
+              <button onClick={() => setFilterTab("loaded")} className={demoTabClass(filterTab === "loaded")}>
                 {tt("plrf.tab_loaded", "Loaded / Multi-Entry")}
               </button>
-              <button onClick={() => setFilterTab("pending")} className={`px-3 py-1 text-xs font-bold rounded-md transition ${filterTab === "pending" ? "bg-white text-amber-600 shadow-xs dark:bg-slate-900 dark:text-amber-400" : "text-slate-600 dark:text-slate-400"}`}>
+              <button onClick={() => setFilterTab("pending")} className={demoTabClass(filterTab === "pending")}>
                 {tt("plrf.tab_pending", "Pending Loading")}
               </button>
-            </div>
-
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={tt("plrf.search_ph", "Search PO / BL / Container...")}
-                className="h-9 w-64 rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-xs shadow-xs outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
-              />
-            </div>
-
-            <Button onClick={() => void loadData()} variant="outline" size="sm" className="h-9 font-bold text-xs">
-              <RefreshCcw className={`h-3.5 w-3.5 mr-1 text-slate-500 ${loading ? "animate-spin" : ""}`} />
+              <p className="m-0 ms-2 text-xs font-medium text-indigo-100">{tt("plrf.dashboard_subtitle", "View loaded container bills, multi-entry shipments, and remaining payment transfers.")}</p>
+            </>
+          }
+        >
+            <button type="button" onClick={() => void loadData()} className={demoGhostBtn}>
+              <RefreshCcw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
               {tt("common.refresh", "Refresh")}
-            </Button>
-          </div>
-        </div>
+            </button>
+        </DemoTopBar>
 
-        <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden dark:border-slate-800 dark:bg-slate-900">
+        <DemoTablePanel>
+          <DemoListBar title={tt("plrf.dashboard_title", "Loading & Dispatch Dashboard")} count={dashboardOrders.length} />
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs whitespace-nowrap">
               <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:bg-slate-900/60 dark:border-slate-800">
@@ -483,7 +474,7 @@ export function PurchaseLoadingFormView() {
               </tbody>
             </table>
           </div>
-        </div>
+        </DemoTablePanel>
       </div>
     );
   }
@@ -491,19 +482,13 @@ export function PurchaseLoadingFormView() {
   return (
     <div className="mx-auto w-full max-w-[1600px] p-2 sm:p-4" dir={isRtl ? "rtl" : "ltr"}>
       {/* Header */}
-      <div className="mb-4 flex items-center justify-between bg-white border border-slate-200 p-3 rounded-xl shadow-sm">
-        <div className="flex items-center gap-3">
-          <Button variant="outline" size="sm" onClick={() => setSelectedPO(null)} className="h-8">
-            <ArrowLeft className="h-4 w-4 mr-1" /> {tt("plrf.back_to_dashboard", "Dashboard")}
-          </Button>
-          <div>
-            <h1 className="text-sm font-black flex items-center gap-2">
-              <Ship className="h-4 w-4 text-blue-600" />
-              {tt("plrf.workflow_title", "Loading Workflow:")} <span className="font-mono text-blue-700">{selectedPO.purchase_order_no}</span>
-            </h1>
-          </div>
-        </div>
-      </div>
+      <DemoTopBar
+        className="mb-4"
+        title={<>{tt("plrf.workflow_title", "Loading Workflow:")} <span className="font-mono">{selectedPO.purchase_order_no}</span></>}
+        icon={<Ship />}
+        onBack={() => setSelectedPO(null)}
+        backLabel={tt("plrf.back_to_dashboard", "Dashboard")}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-[450px_1fr] gap-4 items-start">
         {/* LEFT PANEL: ENTRY WORKFLOW */}
