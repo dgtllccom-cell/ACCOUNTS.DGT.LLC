@@ -924,13 +924,14 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
       )}
 
       {/* Register table */}
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
         <ListBar
           title={<>{s.t("register_title", "Journal Register")}{loading && <span className="ms-2 text-xs font-medium normal-case text-slate-400">{s.t("loading", "Loading journal register…")}</span>}</>}
           count={data?.table.totalCount ?? 0}
           countLabel={s.t("entries_label", "entries")}
           pager={{ page: page - 1, pageSize: pageSizeSel, onPageChange: (p) => setPage(p + 1), onPageSizeChange: (n) => { setPageSizeSel(n); setPage(1); } }}
         />
+        <div className="overflow-x-auto">
         <table className="w-full min-w-[1100px] text-xs">
           <thead className="bg-slate-50 dark:bg-slate-800">
             <tr>
@@ -1032,6 +1033,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
             </tfoot>
           )}
         </table>
+        </div>
       </div>
 
       {showCustomize && (
