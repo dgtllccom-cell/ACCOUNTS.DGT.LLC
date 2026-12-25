@@ -136,9 +136,9 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
   const lookRef = useRef<string | null>(null);
   const look = `${form.design.design}|${form.design.accent ?? ""}|${form.design.pageColour ?? ""}`;
   useEffect(() => {
-    if (lookRef.current !== null && lookRef.current !== look) setLayout("office");
+    if (lookRef.current !== null && lookRef.current !== look && form.isChanged) setLayout("office");
     lookRef.current = look;
-  }, [look]);
+  }, [look, form.isChanged]); // eslint-disable-line react-hooks/exhaustive-deps
   const [showLogo, setShowLogo] = useState(true);
   const [showBankDetails, setShowBankDetails] = useState(true);
   const [showTerms, setShowTerms] = useState(true);
