@@ -11,29 +11,32 @@ import { DemoTopBar, demoWhiteBtn } from "@/components/design/demo-kit";
 type LinkKind = "whatsapp" | "call" | "email" | "text";
 
 /** The address a click opens: WhatsApp chat, phone call or a new e-mail to that address. */
-export function contactHref(kind: LinkKind, value: string): string | null {
+export function contactHref(kind: LinkKind, value: string, name?: string): string | null {
   if (kind === "email") return /^[^\s@]+@[^\s@]+$/.test(value) ? `mailto:${value}` : null;
   const digits = value.replace(/\D/g, "");
   if (digits.length < 6) return null;
-  if (kind === "whatsapp") return `https://wa.me/${digits}`;
+  if (kind === "whatsapp") {
+    if (digits.length < 7 || digits.length > 15) return null;
+    const params = new URLSearchParams({ phone: digits });
+    if (name?.trim()) params.set("name", name.trim().slice(0, 200));
+    return `/dashboard/messages/whatsapp?${params.toString()}`;
+  }
   if (kind === "call") return `tel:+${digits}`;
   return null;
 }
 
 /** Numbers and e-mails, one per line, always left-to-right so a "+" stays in front in Urdu / Arabic / Persian / Pashto. Each one is a link. */
-function Lines({ values, kind }: { values: string[]; kind: LinkKind }) {
+function Lines({ values, kind, chatName }: { values: string[]; kind: LinkKind; chatName?: string }) {
   if (!values.length) return <span className="text-muted-foreground">—</span>;
   return (
     <div className="space-y-0.5">
       {values.map((v) => {
-        const href = contactHref(kind, v);
+        const href = contactHref(kind, v, chatName);
         return href ? (
           <a
             key={v}
             href={href}
             dir="ltr"
-            target={kind === "whatsapp" ? "_blank" : undefined}
-            rel={kind === "whatsapp" ? "noopener noreferrer" : undefined}
             onClick={(e) => e.stopPropagation()}
             className="block whitespace-nowrap text-start text-primary hover:underline"
             title={v}
@@ -46,6 +49,18 @@ function Lines({ values, kind }: { values: string[]; kind: LinkKind }) {
       })}
     </div>
   );
+}
+
+/** Keep the name and account number together when starting a chat, as in the inbox account picker. */
+export function directoryChatName(row: Pick<AccountDirectoryRow, "accountName" | "accountNo" | "ownerName">): string {
+  const name = row.accountName || row.ownerName;
+  return row.accountNo && name ? `${name} (${row.accountNo})` : name;
+}
+
+/** A name opens a chat only when there is exactly one eligible number; otherwise the user chooses a number. */
+export function singleContactHref(numbers: string[], name?: string): string | null {
+  const links = [...new Set(numbers.map((number) => contactHref("whatsapp", number, name)).filter((href): href is string => !!href))];
+  return links.length === 1 ? links[0] : null;
 }
 
 /** Link type of each column, in header order. */
@@ -93,7 +108,7 @@ export function WhatsAppDirectory() {
   const shown = (rows ?? []).filter((r) => !needle || accountRowText(r).includes(needle));
   // One list per column; the detail panel and the Excel file show each value on its own line.
   const cells = (r: AccountDirectoryRow): string[][] => [
-    [[r.accountNo, r.accountName].filter(Boolean).join(" · ")], r.accountWhatsapp, r.accountPhones, r.accountEmails,
+    [[r.accountName, r.accountNo].filter(Boolean).join(" · ")], r.accountWhatsapp, r.accountPhones, r.accountEmails,
     [r.ownerName], r.ownerWhatsapp, r.ownerEmails, [r.country], [r.mainBranch], [r.cityBranch], [r.locationFull], [r.category],
   ].map((values) => values.filter(Boolean));
 
@@ -138,18 +153,24 @@ export function WhatsAppDirectory() {
             <tbody>
               {shown.map((r) => {
                 const isOpen = open === r.id;
+                const chatName = directoryChatName(r);
+                const accountChat = singleContactHref(r.accountWhatsapp.length ? r.accountWhatsapp : r.ownerWhatsapp, chatName);
+                const ownerChat = singleContactHref(r.ownerWhatsapp, chatName);
                 return (
                   <Fragment key={r.id}>
                     <tr data-testid="wa-directory-row" onClick={() => setOpen(isOpen ? null : r.id)} className="cursor-pointer border-t border-border align-top hover:bg-muted/30">
                       <td className="px-1 py-2 text-muted-foreground">{isOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}</td>
                       <td className="max-w-[220px] px-3 py-2 font-medium" title={cells(r)[0].join("")}>
-                        {r.accountName ? <><div className="break-words">{r.accountName}</div><div className="text-[11px] text-muted-foreground" dir="ltr">{r.accountNo}</div></> : <span className="text-muted-foreground">—</span>}
+                        {r.accountName ? <>
+                          {accountChat ? <a href={accountChat} onClick={(e) => e.stopPropagation()} className="block break-words text-primary hover:underline">{r.accountName}</a> : <div className="break-words">{r.accountName}</div>}
+                          <div className="text-[11px] font-normal text-muted-foreground" dir="ltr">{r.accountNo}</div>
+                        </> : <span className="text-muted-foreground">—</span>}
                       </td>
-                      <td className="px-3 py-2"><Lines kind="whatsapp" values={r.accountWhatsapp} /></td>
+                      <td className="px-3 py-2"><Lines kind="whatsapp" values={r.accountWhatsapp} chatName={chatName} /></td>
                       <td className="px-3 py-2"><Lines kind="call" values={r.accountPhones} /></td>
                       <td className="max-w-[200px] px-3 py-2"><Lines kind="email" values={r.accountEmails} /></td>
-                      <td className="max-w-[180px] break-words px-3 py-2" title={r.ownerName}>{r.ownerName || <span className="text-muted-foreground">—</span>}</td>
-                      <td className="px-3 py-2"><Lines kind="whatsapp" values={r.ownerWhatsapp} /></td>
+                      <td className="max-w-[180px] break-words px-3 py-2" title={r.ownerName}>{r.ownerName ? (ownerChat ? <a href={ownerChat} onClick={(e) => e.stopPropagation()} className="text-primary hover:underline">{r.ownerName}</a> : r.ownerName) : <span className="text-muted-foreground">—</span>}</td>
+                      <td className="px-3 py-2"><Lines kind="whatsapp" values={r.ownerWhatsapp} chatName={chatName} /></td>
                       <td className="max-w-[200px] px-3 py-2"><Lines kind="email" values={r.ownerEmails} /></td>
                       <td className="whitespace-nowrap px-3 py-2">{r.country || "—"}</td>
                       <td className="whitespace-nowrap px-3 py-2">{r.mainBranch || "—"}</td>
@@ -167,7 +188,7 @@ export function WhatsAppDirectory() {
                             {header.map((h, i) => (
                               <div key={h}>
                                 <dt className="text-xs font-semibold text-muted-foreground">{h}</dt>
-                                <dd className="break-words" dir="auto">{cells(r)[i].length ? (LINK_KINDS[i] === "text" ? cells(r)[i].map((v) => <div key={v}>{v}</div>) : <Lines kind={LINK_KINDS[i]} values={cells(r)[i]} />) : "—"}</dd>
+                                <dd className="break-words" dir="auto">{cells(r)[i].length ? (LINK_KINDS[i] === "text" ? cells(r)[i].map((v) => <div key={v}>{v}</div>) : <Lines kind={LINK_KINDS[i]} values={cells(r)[i]} chatName={chatName} />) : "—"}</dd>
                               </div>
                             ))}
                           </dl>
