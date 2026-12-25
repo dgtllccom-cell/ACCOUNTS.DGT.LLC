@@ -1,5 +1,6 @@
 "use client";
 
+import { PageStripActions } from "@/components/layout/page-strip-actions";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import React, { useState, useEffect, useMemo } from "react";
 import {
@@ -172,10 +173,12 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
           searchQuery={searchQuery} onSearchQueryChange={setSearchQuery} searchPlaceholder={tr("Search by Bill No, Supplier, Truck, Driver, Goods...")}
           onReset={() => { setDateFrom(""); setDateTo(""); setPaymentFilter("all"); setSearchQuery(""); setFCountry(""); setFBranch(""); }}
           saveKey="erp_filter_preset:confirm-purchase-bills" preset={{ dateFrom, dateTo, paymentFilter, searchQuery, fCountry, fBranch }} />
+        <PageStripActions testId="cpb-strip-actions">
         <button type="button" onClick={() => fetchBills()} disabled={loading} className={demoGhostBtn}>
           <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
           <span>{tr("Refresh")}</span>
         </button>
+        </PageStripActions>
       </DemoTopBar>
 
       {/* Three page cards (all five figures kept): bills · loaded goods & weight · role-wise */}

@@ -1,5 +1,6 @@
 "use client";
 
+import { PageStripActions } from "@/components/layout/page-strip-actions";
 import { DemoListBar, DemoTablePanel, demoListBtn } from "@/components/design/demo-kit";
 import { ColumnsButton, GoodsLine, useColumnPrefs, type ColumnDef } from "@/components/design/table-tools";
 import { SearchFiltersButton, SearchFiltersModal, SearchFilterField, sfControl } from "@/components/filters/search-filters-modal";
@@ -91,7 +92,7 @@ function PrintMenuButton({ label, items }: { label: string; items: Array<{ key: 
   return (
     <div ref={ref} className="relative">
       <button type="button" onClick={() => setOpen((o) => !o)} data-testid="plb-print-menu" aria-haspopup="menu" aria-expanded={open}
-        className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+        className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
         <Printer className="h-3.5 w-3.5" />{label}<MoreVertical className="h-3.5 w-3.5 text-slate-400" />
       </button>
       {open ? (
@@ -557,8 +558,9 @@ export function PurchaseLoadingPaymentStatement({
         <SearchFiltersButton testId="plb-filters" onOpen={() => setShowFilters(true)}
           className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
           activeCount={Object.entries(appliedFilters).filter(([k, v]) => k !== "dateTo" && v !== "all" && v !== "").length} />
+        <PageStripActions testId="plb-strip-actions">
         {onRefresh && (
-          <Button type="button" size="sm" variant="outline" onClick={onRefresh} className="h-7 gap-1.5 rounded-lg px-2.5 text-[11px] font-bold" title={tt("common.refresh", "Refresh")}>
+          <Button type="button" size="sm" variant="outline" onClick={onRefresh} className="h-8 gap-1.5 rounded-full px-3 text-xs font-bold" title={tt("common.refresh", "Refresh")}>
             <RotateCcw className="h-3.5 w-3.5" />
             {tt("common.refresh", "Refresh")}
           </Button>
@@ -572,6 +574,7 @@ export function PurchaseLoadingPaymentStatement({
             { key: "dl", label: tt("common.download", "Download"), icon: <Download className="h-3.5 w-3.5" />, onClick: handleExportCsv }
           ]}
         />
+        </PageStripActions>
       </section>
 
       {/* ── Shared "Search & Filters" modal (role-wise: Super → Country + Branch · Country → Branch · Branch → none) ── */}
