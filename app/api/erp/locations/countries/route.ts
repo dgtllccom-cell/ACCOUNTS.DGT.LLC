@@ -6,6 +6,7 @@ import { linkEmailAccount } from "@/lib/api/email-link";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeRecordNames } from "@/lib/i18n/localize-records";
 import { withLocalPg } from "@/lib/db/local-postgres";
+import { lookupCountryIso } from "@/lib/geo/country-iso";
 
 export async function GET(request: NextRequest) {
   try {
@@ -55,6 +56,18 @@ export async function GET(request: NextRequest) {
 
 function getCountryDetails(code: string) {
   const c = code.trim().toUpperCase();
+  const known = lookupCountryIso(c);
+  if (known) {
+    const tld = known.iso2.toLowerCase();
+    return {
+      iso2: known.iso2,
+      iso3: known.iso3,
+      currency: known.currency,
+      phoneCode: known.phoneCode,
+      officialEmail: `official@dgt.${tld}`,
+      adminEmail: `admin@dgt.${tld}`
+    };
+  }
   if (c === "PK" || c === "PAK") {
     return { iso2: "PK", iso3: "PAK", currency: "PKR", phoneCode: "+92", officialEmail: "official@dgt.pk", adminEmail: "admin@dgt.pk" };
   } else if (c === "IN" || c === "IND") {
