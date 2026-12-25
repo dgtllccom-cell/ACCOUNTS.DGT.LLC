@@ -3738,7 +3738,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
         id: String(row.id),
         // the order's own country (by id, from the scoped countries list) and its stored currency — the amounts are denominated in currency_code
         country: countryNameById.get(String((row as any).country_id)) || rowCountryName(row),
-        currency: String((row as any).currency_code || rowCurrency(row)).toUpperCase(),
+        currency: String(rowCurrency(row) || (row as any).currency_code).toUpperCase(),
         total,
         paid,
         due,
@@ -3931,7 +3931,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
         loadingRequiredAdvance: batch?.advanceAllocated ?? 0,
         totalPaidSoFar: batchPaid,
         outstandingBalance: outstanding,
-        poCurrency: batch?.currency || String(selected.currency_code || "USD"),
+        poCurrency: batch?.currency || String(rowCurrency(selected) || selected.currency_code || "USD"),
         exRate: rate,
         isAdvComplete: Boolean(batch),
         isFullyPaid: Boolean(batch) && isPurchaseBalanceCleared(outstanding),
@@ -4022,7 +4022,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
       return payRecordId === cLoadingRecordId;
     });
     // payment rows hold the PAYMENT currency (e.g. AED); the balance above is in the order's purchase currency
-    const orderCcyForPayments = String(selected.currency_code || "").toUpperCase();
+    const orderCcyForPayments = String(rowCurrency(selected) || selected.currency_code || "").toUpperCase();
     const totalRemainingPaid = remainingPaymentsForThisLoading.reduce(
       (sum: number, p: any) => sum + (orderCcyForPayments ? paymentInPurchaseCurrency(p, orderCcyForPayments, billToLocalFactor(exRate, selected.form_data?.goodsEntries, form)) : Number(p.amount || 0)),
       0

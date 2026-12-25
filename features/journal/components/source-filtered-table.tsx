@@ -3,6 +3,7 @@
 import { isMarkedBill, MARKED_ROW, MarkedBillNotice, markFirst } from "./marked-bill";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { CurrencyName } from "@/components/i18n/currency-name";
+import { bookingCurrencies } from "@/lib/purchases/booking-currency";
 import React, { useMemo, useState } from "react";
 import { RemainingBookingTable } from "./remaining-booking-table";
 import { remainingBookingRow } from "@/lib/journal/remaining-booking-table";
@@ -210,7 +211,7 @@ export function SourceFilteredTable({
         const po = rowMap.get(String(bill.id));
         const poForm = (po?.form_data?.form || {}) as Record<string, any>;
         const billNo = bill.billNo || po?.purchase_order_no || po?.bill_no || "—";
-        const purchCurr = String(bill.currency || po?.currency_code || poForm.currency || "USD").toUpperCase();
+        const purchCurr = ((po ? bookingCurrencies(po).purchase : "") || String(bill.currency || po?.currency_code || poForm.currency || "USD")).toUpperCase();
         const finalCurr = String(bill.localCurrency || po?.dest_countries?.currency_code || poForm.branchCurrency || poForm.finalCurrency || "AED").toUpperCase();
         const exRate = Number(bill.exchangeRate || po?.exchange_rate || poForm.exchangeRate || 1) || 1;
         const rawDueDate = bill.dueDate || (po ? resolveAgreedDueDate(po) : null) || po?.due_date || "—";
@@ -393,7 +394,7 @@ export function SourceFilteredTable({
         const poForm = (po?.form_data?.form || {}) as Record<string, any>;
         const payload = (lr.report_payload || {}) as Record<string, any>;
         const billNo = lr.purchase_order_no || po?.purchase_order_no || "—";
-        const purchCurr = String(po?.currency_code || "USD").toUpperCase();
+        const purchCurr = (po ? bookingCurrencies(po).purchase : "") || String(po?.currency_code || "USD").toUpperCase();
         const finalCurr = String(po?.dest_countries?.currency_code || "AED").toUpperCase();
         const exRate = Number(po?.exchange_rate || 1) || 1;
         const rawDueDate = po ? resolveAgreedDueDate(po) : "—";
@@ -1313,7 +1314,7 @@ export function SourceFilteredTable({
                   const netKg = resolvedNetKg > 0 ? resolvedNetKg : Number(linkedLr?.net_weight || (grossKg > 0 ? grossKg : 0));
                   const origin = (resolvedOrigin && resolvedOrigin !== "—") ? resolvedOrigin : (linkedLr?.origin_country || "—");
 
-                  const purchCurr = String(r.currency_code || form.currencyType || "USD").toUpperCase();
+                  const purchCurr = (bookingCurrencies(r).purchase || String(r.currency_code || "USD")).toUpperCase();
                   const finalCurr = String(r.dest_countries?.currency_code || form.secondaryCurrency || "AED").toUpperCase();
                   const exRate = Number(r.exchange_rate || form.exchangeRate || 3.6725) || 3.6725;
 

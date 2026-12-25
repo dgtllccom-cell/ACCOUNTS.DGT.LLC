@@ -1,4 +1,5 @@
 import { assertPayableBankId } from "@/lib/services/payment-bank-guard";
+import { bookingCurrencies } from "@/lib/purchases/booking-currency";
 import { billFxOperator, effectiveFxRate } from "@/lib/purchases/fx-operator";
 import { NextRequest } from "next/server";
 import type postgres from "postgres";
@@ -548,7 +549,7 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
       //  - body.exchangeRate = base-currency units per 1 body.currencyCode unit
       //    (the historical FX rate for this payment).
       // All balance validation below is done in the PURCHASE currency.
-      const orderCcy = (orderRow.currency_code || orderRow.purchase_currency || "USD").toUpperCase();
+      const orderCcy = (bookingCurrencies(orderRow).purchase || orderRow.currency_code || orderRow.purchase_currency || "USD").toUpperCase();
       // the bill's own ÷ / × operator: a "÷ 77.2" bill means 1 purchase unit = 1/77.2 base units
       const orderRate = effectiveFxRate(Number(orderRow.exchange_rate || form.exchangeRate || 1), billFxOperator(orderRow.form_data));
       const bodyCcy = (body.currencyCode || orderCcy).toUpperCase();
@@ -570,7 +571,10 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
       const creditAmountPur = Number(orderRow.credit_amount || 0);
 
       let remainingDuePur = 0;
-      if (orderRow.remaining_due != null) {
+      // A Purchase Booking's stored remaining_due is only in the purchase currency AFTER its first payment; before that it still holds the
+      // base-currency order_total (AED value). Read as purchase currency it overstated the balance (INR/AFN/PKR/CNY bills were rejected
+      // as "cannot exceed remaining payable", USD bills could be overpaid), so a booking's balance is always total less posted payments.
+      if (orderRow.remaining_due != null && orderRow.order_type !== "purchase_booking") {
         remainingDuePur = Number(orderRow.remaining_due);
       } else {
         remainingDuePur = Math.max(0, orderTotalPur - advancePaidPur - remainingPaidPur - creditAmountPur);

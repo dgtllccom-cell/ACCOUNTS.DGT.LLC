@@ -16185,6 +16185,7 @@ export type UiKey =
   | "bpe.cr_account"
   | "bpe.cr_details"
   | "bpe.cr_search"
+  | "bpe.selected_account"
   | "bpe.currency"
   | "bpe.current_balance"
   | "bpe.date"
@@ -46711,6 +46712,7 @@ const en: Dict = {
   "bpe.cr_account": "CR account",
   "bpe.cr_details": "CR account details",
   "bpe.cr_search": "CR account: search number or name",
+  "bpe.selected_account": "Selected account",
   "bpe.currency": "Currency",
   "bpe.current_balance": "Current balance",
   "bpe.date": "Date",
@@ -78829,6 +78831,7 @@ const ur: Dict = {
   "bpe.cr_account": "CR اکاؤنٹ",
   "bpe.cr_details": "CR اکاؤنٹ کی تفصیل",
   "bpe.cr_search": "CR اکاؤنٹ: نمبر یا نام سے تلاش کریں",
+  "bpe.selected_account": "منتخب اکاؤنٹ",
   "bpe.currency": "کرنسی",
   "bpe.current_balance": "موجودہ بیلنس",
   "bpe.date": "تاریخ",
@@ -111181,6 +111184,7 @@ const ar: Dict = {
   "bpe.cr_account": "حساب CR",
   "bpe.cr_details": "تفاصيل حساب CR",
   "bpe.cr_search": "حساب CR: ابحث بالرقم أو الاسم",
+  "bpe.selected_account": "الحساب المحدد",
   "bpe.currency": "العملة",
   "bpe.current_balance": "الرصيد الحالي",
   "bpe.date": "التاريخ",
@@ -143532,6 +143536,7 @@ const fa: Dict = {
   "bpe.cr_account": "حساب CR",
   "bpe.cr_details": "جزئیات حساب CR",
   "bpe.cr_search": "حساب CR: جستجو با شماره یا نام",
+  "bpe.selected_account": "حساب انتخاب‌شده",
   "bpe.currency": "ارز",
   "bpe.current_balance": "مانده فعلی",
   "bpe.date": "تاریخ",
@@ -175888,6 +175893,7 @@ const ps: Dict = {
   "bpe.cr_account": "CR حساب",
   "bpe.cr_details": "د CR حساب تفصیل",
   "bpe.cr_search": "CR حساب: په شمېره یا نوم ولټوئ",
+  "bpe.selected_account": "ټاکل شوی حساب",
   "bpe.currency": "اسعار",
   "bpe.current_balance": "اوسنی بیلانس",
   "bpe.date": "نېټه",
