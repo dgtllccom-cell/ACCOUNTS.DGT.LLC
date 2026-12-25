@@ -1,3 +1,4 @@
+import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { getLanguageDirection, getHtmlLanguage, type SupportedLanguage } from "@/lib/i18n/languages";
 
 export type ReportMeta = {
@@ -179,7 +180,7 @@ export function openProfessionalReportWindow(html: string, autoPrint = true) {
   const popup = window.open("", "_blank", "noopener,noreferrer,width=1100,height=900");
   if (!popup) return;
   popup.document.open();
-  popup.document.write(html);
+  popup.document.write(withGroupSeal(html));
   popup.document.close();
   if (autoPrint) {
     popup.onload = () => popup.print();

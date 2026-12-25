@@ -15086,6 +15086,9 @@ export type UiKey =
   | "idv.acc_purchase"
   | "idv.acc_supplier"
   | "idv.acc_customer"
+  | "idv.layout"
+  | "idv.layout_office"
+  | "idv.layout_dgt"
   | "idv.acc_sales"
   | "pterv2.pd_title"
   | "pterv2.pd_posted"
@@ -27199,6 +27202,9 @@ const en: Dict = {
   "idv.acc_purchase": "Purchase Account (Dr)",
   "idv.acc_supplier": "Sales / Supplier Account (Cr)",
   "idv.acc_customer": "Customer Account (Dr)",
+  "idv.layout": "Paper layout",
+  "idv.layout_office": "Office layout",
+  "idv.layout_dgt": "DGT invoice (seal in centre)",
   "idv.acc_sales": "Sales Account (Cr)",
   "pbrep.sug_loading": "{qty} {unit} {goods} — loading from {fromPort}, {fromCountry} on {loadDate}; receiving at {toPort}, {toCountry} on {recvDate}. Ship type: {ship}.",
   "pbrep.sug_payment": "Payment type {paymentType}. Total {amount} {cur} {rate} = {final} {base}. Advance {pct}% = {adv} {base} by {advDate}; balance {bal} {base} due {finalDate}. Status: {status}.",
@@ -52882,6 +52888,9 @@ const ur: Dict = {
   "idv.acc_purchase": "پرچیز اکاؤنٹ (Dr)",
   "idv.acc_supplier": "سیلز / سپلائر اکاؤنٹ (Cr)",
   "idv.acc_customer": "کسٹمر اکاؤنٹ (Dr)",
+  "idv.layout": "کاغذ کی شکل",
+  "idv.layout_office": "آفس شکل",
+  "idv.layout_dgt": "DGT انوائس (بیچ میں مہر)",
   "idv.acc_sales": "سیلز اکاؤنٹ (Cr)",
   "pbrep.sug_loading": "{qty} {unit} {goods} — لوڈنگ {fromPort}، {fromCountry} سے {loadDate} کو؛ وصولی {toPort}، {toCountry} پر {recvDate} کو۔ شپ ٹائپ: {ship}۔",
   "pbrep.sug_payment": "ادائیگی کی قسم {paymentType}۔ کل {amount} {cur} {rate} = {final} {base}۔ ایڈوانس {pct}% = {adv} {base}، تاریخ {advDate}؛ بقایا {bal} {base}، آخری تاریخ {finalDate}۔ حالت: {status}۔",
@@ -85072,6 +85081,9 @@ const ar: Dict = {
   "idv.acc_purchase": "حساب المشتريات (مدين)",
   "idv.acc_supplier": "حساب المبيعات / المورّد (دائن)",
   "idv.acc_customer": "حساب العميل (مدين)",
+  "idv.layout": "تخطيط الورقة",
+  "idv.layout_office": "تخطيط المكتب",
+  "idv.layout_dgt": "فاتورة DGT (الختم في الوسط)",
   "idv.acc_sales": "حساب المبيعات (دائن)",
   "pbrep.sug_loading": "{qty} {unit} {goods} — التحميل من {fromPort}، {fromCountry} بتاريخ {loadDate}؛ الاستلام في {toPort}، {toCountry} بتاريخ {recvDate}. نوع الشحن: {ship}.",
   "pbrep.sug_payment": "نوع الدفع {paymentType}. الإجمالي {amount} {cur} {rate} = {final} {base}. الدفعة المقدمة {pct}% = {adv} {base} بتاريخ {advDate}؛ الرصيد {bal} {base} مستحق في {finalDate}. الحالة: {status}.",
@@ -117314,6 +117326,9 @@ const fa: Dict = {
   "idv.acc_purchase": "حساب خرید (بدهکار)",
   "idv.acc_supplier": "حساب فروش / تأمین‌کننده (بستانکار)",
   "idv.acc_customer": "حساب مشتری (بدهکار)",
+  "idv.layout": "شکل کاغذ",
+  "idv.layout_office": "شکل دفتری",
+  "idv.layout_dgt": "فاکتور DGT (مهر در وسط)",
   "idv.acc_sales": "حساب فروش (بستانکار)",
   "pbrep.sug_loading": "{qty} {unit} {goods} — بارگیری از {fromPort}، {fromCountry} در تاریخ {loadDate}؛ تحویل در {toPort}، {toCountry} در تاریخ {recvDate}. نوع حمل: {ship}.",
   "pbrep.sug_payment": "نوع پرداخت {paymentType}. جمع {amount} {cur} {rate} = {final} {base}. پیش‌پرداخت {pct}% = {adv} {base} تا {advDate}؛ مانده {bal} {base} سررسید {finalDate}. وضعیت: {status}.",
@@ -149555,6 +149570,9 @@ const ps: Dict = {
   "idv.acc_purchase": "د پېرود حساب (Dr)",
   "idv.acc_supplier": "د پلور / عرضه‌کوونکي حساب (Cr)",
   "idv.acc_customer": "د پیرودونکي حساب (Dr)",
+  "idv.layout": "د کاغذ بڼه",
+  "idv.layout_office": "د دفتر بڼه",
+  "idv.layout_dgt": "د DGT بل (مهر په منځ کې)",
   "idv.acc_sales": "د پلور حساب (Cr)",
   "pbrep.sug_loading": "{qty} {unit} {goods} — بارول له {fromPort}، {fromCountry} په {loadDate}؛ ترلاسه کول په {toPort}، {toCountry} کې په {recvDate}. د لېږد ډول: {ship}.",
   "pbrep.sug_payment": "د تادیې ډول {paymentType}. ټول {amount} {cur} {rate} = {final} {base}. مخکې تادیه {pct}% = {adv} {base} تر {advDate}؛ پاتې {bal} {base} د {finalDate} تر نېټې. حالت: {status}.",

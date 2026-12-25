@@ -1,5 +1,6 @@
 "use client";
 
+import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import React from "react";
 import { Printer, FileDown, FileSpreadsheet } from "lucide-react";
 import { fetchBranding, brandingFooter, brandingName, type Branding } from "@/lib/branding/client";
@@ -74,7 +75,7 @@ function openWindow(html: string, title?: string) {
   const w = window.open("", "_blank", "width=1000,height=700");
   if (w) {
     w.document.open();
-    w.document.write(html);
+    w.document.write(withGroupSeal(html));
     w.document.close();
   }
 }

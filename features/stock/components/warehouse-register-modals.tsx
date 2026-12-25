@@ -1,5 +1,6 @@
 "use client";
 
+import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { printStore } from "@/lib/store/print-store";
 import { localizeGoods } from "@/lib/i18n/transliteration";
 import { useCallback, useEffect, useMemo, useId, useRef, useState } from "react";
@@ -527,7 +528,7 @@ export function WarehouseInvoicePreviewModal({
         ) : (
           <iframe
             title={`Invoice ${invoice.invoice_no}`}
-            srcDoc={renderedHtml}
+            srcDoc={withGroupSeal(renderedHtml)}
             className="h-full min-h-[520px] w-full flex-1 bg-slate-100"
           />
         )}

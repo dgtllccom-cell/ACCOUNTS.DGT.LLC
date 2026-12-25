@@ -8,6 +8,7 @@ import type { TradeDocumentInput } from "@/lib/reports/trade-documents/types";
 import { buildUaeTaxInvoiceHtml } from "@/lib/reports/trade-documents/uae-tax-invoice";
 import { getInvoiceTemplate } from "./registry";
 import { OFFICE_TEMPLATE_ID, renderOfficeInvoice } from "./office";
+import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { DEFAULT_TEMPLATE_FLAGS, type InvoiceTemplateFlags } from "./types";
 import { normalizeTemplateColor, templateColors } from "@/lib/ui/template-colors";
 
@@ -40,7 +41,7 @@ export function renderInvoiceHtml(
   flags: InvoiceTemplateFlags = DEFAULT_TEMPLATE_FLAGS,
   colorId?: string | null,
 ): string {
-  if (templateId === OFFICE_TEMPLATE_ID) return renderOfficeInvoice(input, flags);
+  if (templateId === OFFICE_TEMPLATE_ID) return withGroupSeal(renderOfficeInvoice(input, flags));
   const tpl = getInvoiceTemplate(templateId);
   // The Damaan layout is the one design for every purchase and sales invoice (local sales included). The older
   // UAE tax builder is used only when another template is chosen explicitly.
@@ -81,11 +82,5 @@ export function stretchGoodsTable(html: string, landscape = false): string {
  * every page, in every country). A template that already draws it (the Sales Tax Invoice) is left as it is.
  */
 export function withGroupWatermark(html: string): string {
-  if (html.includes('class="watermark"') || html.includes("grp-watermark")) return html;
-  const css = `<style data-erp-invoice-watermark>
-    .grp-watermark { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 120mm; max-width: 80vw; opacity: .08; pointer-events: none; z-index: 0; }
-  </style>`;
-  const img = `<img class="grp-watermark" src="/images/damaan-logo.png" alt="" aria-hidden="true" />`;
-  const withCss = html.includes("</head>") ? html.replace("</head>", css + "</head>") : css + html;
-  return withCss.replace(/<body([^>]*)>/i, (m) => `${m}${img}`);
+  return withGroupSeal(html);
 }
