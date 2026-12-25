@@ -19,7 +19,6 @@ import { CompanyForm } from "./company-form";
 import { DesignSketch } from "./design-sketch";
 import { PrintPreview, type PrintPreviewHandle } from "./print-preview";
 import { RealBillPrint } from "./real-bill-print";
-import { InvoiceDesignsGallery } from "./invoice-designs-gallery";
 import s from "../office-studio.module.css";
 
 import { DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
@@ -210,7 +209,7 @@ export function TemplateStudio({ useBranch = true, document: record, canPrint = 
           <PrintPreview ref={preview} html={html} sheetWidthMm={size.w} sheetHeightMm={size.roll ? 297 : size.h} zoom={zoom} label={w("preview")} onReport={setReport} />
         </section>
       </div>
-      {!record && <InvoiceDesignsGallery company={company} />}
+      {/* owner 25-Dec-2026: no sample bills on this page; every invoice design is seen on a real bill (Invoice Template above) */}
     </div>
   );
 }
