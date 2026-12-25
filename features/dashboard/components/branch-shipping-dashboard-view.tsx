@@ -1,4 +1,6 @@
 "use client";
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
+import { DemoKpiCards } from "@/features/settings/components/demo-list-helpers";
 
 import React, { useMemo, useState, useEffect } from "react";
 import {
@@ -178,148 +180,48 @@ export function BranchShippingDashboardView({ data }: { data: BranchShippingData
   }, [data.portWiseShipments, lang]);
 
   return (
-    <div className="space-y-6 text-foreground p-3 sm:p-5 lg:p-6 min-h-screen" dir={isRtl ? "rtl" : "ltr"}>
-      {/* 1. Header Bar: Branch Title + Switcher + Localized Date */}
-      <section className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-border/80 pb-4">
-        <div className="flex items-center gap-3">
-          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-blue-600 text-white shadow-md shadow-blue-500/20 shrink-0">
-            <Ship className="h-6 w-6" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
-                {data.branchName}
-              </h1>
-              <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-black uppercase text-blue-700 dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-blue-300 whitespace-nowrap">
-                <Anchor className="h-3 w-3" />
-                {tr("Shipping Line Dashboard")}
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground mt-0.5">
+    <div className="space-y-4 text-foreground p-3 sm:p-5 lg:p-6 min-h-screen" dir={isRtl ? "rtl" : "ltr"}>
+      {/* Thin demo top bar (owner-approved design): branch · badge · date · switcher; hero texts and figures on the second line */}
+      <DemoTopBar
+        testId="branch-shipping-top"
+        level="branch"
+        icon={<Ship />}
+        title={data.branchName}
+        chips={[
+          <><Anchor />{tr("Shipping Line Dashboard")}</>,
+          <><Calendar />{todayDateString}</>,
+        ]}
+        below={
+          <>
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white"><Ship className="h-3.5 w-3.5" />{tr("Welcome to")} {data.branchName}</span>
+            <span className="ms-auto flex flex-wrap items-center gap-3 text-[11px] font-bold uppercase tracking-wider text-violet-100">
+              <span>{tr("Branch Code")}: <b className="font-mono text-white">{data.branchCode || "BR"}</b></span>
+              <span>{tr("Base Currency")}: <b className="font-mono text-white">{data.currency || "PKR"}</b></span>
+              <span>{tr("Country")}: <b className="text-white">{data.countryName ? localizeCountryName(data.countryName, lang) : "—"}</b></span>
+            </span>
+            <p className="m-0 w-full text-xs font-medium text-violet-100">
               {tr("Operational view for branch shipments, vessel tracking, port clearance, and branch ledgers.")}
             </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          {data.canSwitchToBusiness && (
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-              className="h-8 rounded-xl border-slate-200 bg-white font-bold text-xs hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900"
-            >
-              <Link href={`/dashboard/city?branchId=${data.branchId}` as Route}>
-                <Building2 className="h-3.5 w-3.5 text-amber-600 me-1.5" />
-                {tr("Business Dashboard")}
-              </Link>
-            </Button>
-          )}
-
-          <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-1.5 shadow-2xs">
-            <Calendar className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-            <span className="text-xs font-bold text-foreground">{todayDateString}</span>
-          </div>
-        </div>
-      </section>
-
-      {/* 2. Hero Banner: Maritime Container Ship Theme */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#061838] via-[#0b285a] to-[#0a3875] text-white p-6 sm:p-8 shadow-xl border border-blue-900/40">
-        <div
-          className="absolute inset-0 opacity-25 mix-blend-luminosity bg-cover bg-center pointer-events-none"
-          style={{ backgroundImage: `url('/images/shipping_port_hero.jpg'), url('/public/images/shipping_port_hero.jpg')` }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#061838]/90 via-transparent to-transparent pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="max-w-2xl space-y-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/20 px-3 py-1 text-[11px] font-bold text-blue-200 backdrop-blur-md border border-blue-400/30">
-              <Ship className="h-3.5 w-3.5 text-blue-300" />
-              {tr("Welcome to")} {data.branchName}
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white drop-shadow-sm">
-              {data.branchName}
-            </h2>
-            <p className="text-sm text-blue-100/90 leading-relaxed">
+            <p className="m-0 w-full text-[11px] font-medium text-violet-200">
               {tr("Manage your branch shipping operations, vessel tracking, customs clearance, handovers and local ledger standing from here.")}
             </p>
-          </div>
+          </>
+        }
+      >
+        {data.canSwitchToBusiness && (
+          <Link href={`/dashboard/city?branchId=${data.branchId}` as Route} className={demoGhostBtn}>
+            <Building2 className="h-3.5 w-3.5" />
+            {tr("Business Dashboard")}
+          </Link>
+        )}
+      </DemoTopBar>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <div className="rounded-2xl border border-white/10 bg-white/10 backdrop-blur-md px-4 py-2.5 text-center min-w-[90px]">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-blue-200">{tr("Branch Code")}</p>
-              <p className="font-mono text-sm font-black text-white mt-0.5">{data.branchCode || "BR"}</p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-white/10 backdrop-blur-md px-4 py-2.5 text-center min-w-[90px]">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-blue-200">{tr("Base Currency")}</p>
-              <p className="font-mono text-sm font-black text-white mt-0.5">{data.currency || "PKR"}</p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-white/10 backdrop-blur-md px-4 py-2.5 text-center min-w-[90px]">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-blue-200">{tr("Country")}</p>
-              <p className="text-sm font-black text-white mt-0.5">{data.countryName ? localizeCountryName(data.countryName, lang) : "—"}</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. 4 Standard KPI Stat Cards (Matching Image 2 Design 1) */}
-      <section className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-        {/* Card 1: Today's Postings */}
-        <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-sm hover:shadow-md transition-all">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{tr("Today's Postings")}</p>
-              <p className="mt-2 text-2xl sm:text-3xl font-black tracking-tight text-foreground">{data.todayRoznamchaCount || 0}</p>
-              <p className="mt-1 text-xs text-muted-foreground/80 font-medium">{tr("Roznamcha entries")}</p>
-            </div>
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-blue-600 border border-blue-200 dark:bg-blue-950/40 dark:border-blue-900 dark:text-blue-300 shrink-0">
-              <FileText className="h-5 w-5" />
-            </span>
-          </div>
-        </div>
-
-        {/* Card 2: Shipments */}
-        <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-sm hover:shadow-md transition-all">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{tr("Shipments")}</p>
-              <p className="mt-2 text-2xl sm:text-3xl font-black tracking-tight text-foreground">{data.totalShipments || 0}</p>
-              <p className="mt-1 text-xs text-muted-foreground/80 font-medium">{tr("Total shipments")}</p>
-            </div>
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-cyan-50 text-cyan-600 border border-cyan-200 dark:bg-cyan-950/40 dark:border-cyan-900 dark:text-cyan-300 shrink-0">
-              <Ship className="h-5 w-5" />
-            </span>
-          </div>
-        </div>
-
-        {/* Card 3: In Transit */}
-        <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-sm hover:shadow-md transition-all">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{tr("In Transit")}</p>
-              <p className="mt-2 text-2xl sm:text-3xl font-black tracking-tight text-foreground">{data.inTransitCount || 0}</p>
-              <p className="mt-1 text-xs text-muted-foreground/80 font-medium">{tr("Active shipments")}</p>
-            </div>
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-200 dark:bg-indigo-950/40 dark:border-indigo-900 dark:text-indigo-300 shrink-0">
-              <Truck className="h-5 w-5" />
-            </span>
-          </div>
-        </div>
-
-        {/* Card 4: Arrived */}
-        <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-sm hover:shadow-md transition-all">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{tr("Arrived")}</p>
-              <p className="mt-2 text-2xl sm:text-3xl font-black tracking-tight text-foreground">{data.arrivedCount || 0}</p>
-              <p className="mt-1 text-xs text-muted-foreground/80 font-medium">{tr("This month")}</p>
-            </div>
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-900 dark:text-emerald-300 shrink-0">
-              <CheckCircle2 className="h-5 w-5" />
-            </span>
-          </div>
-        </div>
-      </section>
+      <DemoKpiCards items={[
+        { label: tr("Today's Postings"), value: data.todayRoznamchaCount || 0, sub: tr("Roznamcha entries"), icon: <FileText /> },
+        { label: tr("Shipments"), value: data.totalShipments || 0, sub: tr("Total shipments") },
+        { label: tr("In Transit"), value: data.inTransitCount || 0, sub: tr("Active shipments"), icon: <Truck /> },
+        { label: tr("Arrived"), value: data.arrivedCount || 0, sub: tr("This month"), icon: <CheckCircle2 /> },
+      ]} />
 
       {/* 4. Visual Graphics Row: Shipment Status (Donut) & Port Wise Shipments (Bar) */}
       <section className="grid gap-6 lg:grid-cols-2">

@@ -1,3 +1,5 @@
+import { DemoListBar, DemoTablePanel } from "@/components/design/demo-kit";
+import { DemoServerTopBar } from "@/features/settings/components/demo-list-helpers";
 import { cookies } from "next/headers";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { Building, Globe } from "lucide-react";
@@ -70,27 +72,21 @@ export default async function BranchNetworkPage() {
   const th = (label: string) => translateHeader(lang, label);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.24em] text-primary">{th("Master Form")}</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight flex items-center gap-2">
-          <Globe className="h-6 w-6 text-indigo-500" />
-          {th("Nations & Branch Networks")}
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          {th("Country -> Main Branch -> City Branch topology view")}
-        </p>
-      </div>
+    <div className="space-y-4">
+      <DemoServerTopBar
+        testId="branch-network-top"
+        icon={<Globe />}
+        title={th("Nations & Branch Networks")}
+        chips={[th("Master Form")]}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{th("Country -> Main Branch -> City Branch topology view")}</p>}
+      />
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
-        <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/60 px-5 py-4 dark:border-slate-800 dark:bg-slate-900/40">
-          <div>
-            <h2 className="text-base font-bold text-slate-800 dark:text-slate-100">{th("Configured Networks")}</h2>
-          </div>
-          <span className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+      <DemoTablePanel>
+        <DemoListBar title={th("Configured Networks")} count={countryBranches.length}>
+          <span className="flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-700">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" /> {th("Live")}
           </span>
-        </div>
+        </DemoListBar>
         <div className="p-5">
           {countryBranches.length ? (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -144,7 +140,7 @@ export default async function BranchNetworkPage() {
             <p className="py-8 text-center text-sm text-slate-400">{th("No countries configured yet.")}</p>
           )}
         </div>
-      </div>
+      </DemoTablePanel>
     </div>
   );
 }

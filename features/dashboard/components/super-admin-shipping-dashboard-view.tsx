@@ -1,4 +1,6 @@
 "use client";
+import { DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
+import { DemoKpiCards } from "@/features/settings/components/demo-list-helpers";
 
 import React, { useMemo, useState, useEffect } from "react";
 import {
@@ -148,175 +150,51 @@ export function SuperAdminShippingDashboardView({ data }: { data: SuperAdminShip
   }, [data.countryWiseShipments, lang]);
 
   return (
-    <div className="space-y-6 text-foreground p-3 sm:p-5 lg:p-6 min-h-screen" dir={isRtl ? "rtl" : "ltr"}>
-      {/* 1. Header Bar: Title + Switcher + Super Admin Badge + Localized Date */}
-      <section className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-border/80 pb-4">
-        <div className="flex items-center gap-3">
-          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-blue-700 text-white shadow-md shadow-blue-600/20 shrink-0">
-            <Ship className="h-6 w-6" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
-                {tr("Global Shipping Line")}
-              </h1>
-              <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-black uppercase text-blue-700 dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-blue-300 whitespace-nowrap">
-                <Anchor className="h-3 w-3" />
-                {tr("Executive Shipping Dashboard")}
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-black uppercase text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300 whitespace-nowrap">
-                <ShieldCheck className="h-3 w-3" />
-                {tr("Super Management")}
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground mt-0.5">
+    <div className="space-y-4 text-foreground p-3 sm:p-5 lg:p-6 min-h-screen" dir={isRtl ? "rtl" : "ltr"}>
+      {/* 1–2. Thin demo top bar (owner-approved design): title · badges · date · switchers; hero texts and figures on the second line */}
+      <DemoTopBar
+        testId="sa-shipping-top"
+        icon={<Ship />}
+        title={tr("Global Shipping Line")}
+        chips={[
+          <><Anchor />{tr("Executive Shipping Dashboard")}</>,
+          <><ShieldCheck />{tr("Super Management")}</>,
+          <><Calendar /><span className="font-mono">{localizedDate}</span></>,
+        ]}
+        below={
+          <>
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white"><Globe2 className="h-3.5 w-3.5" />{tr("Executive Shipping Control")} · {tr("Global Shipping Line & Clearing Network")}</span>
+            <span className="ms-auto flex flex-wrap items-center gap-3 text-[11px] font-bold uppercase tracking-wider text-indigo-100">
+              <span>{tr("Countries")}: <b className="text-white">{data.totalCountries}</b></span>
+              <span>{tr("Branches")}: <b className="text-white">{data.totalBranches}</b></span>
+              <span>{tr("Shipments")}: <b className="text-white">{data.totalShipments}</b></span>
+            </span>
+            <p className="m-0 w-full text-xs font-medium text-indigo-100">
               {tr("Global overview for international container lines, vessel tracking, multi-country hubs, and clearance ledgers.")}
             </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="h-8 rounded-xl border-slate-200 bg-white font-bold text-xs hover:bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 shadow-xs"
-          >
-            <Link href={"/dashboard/super-admin" as Route}>
-              <Building2 className="h-3.5 w-3.5 text-amber-600 me-1.5" />
-              <span>{tr("Business Dashboard")}</span>
-            </Link>
-          </Button>
-
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="h-8 rounded-xl border-blue-200 bg-blue-50/60 font-bold text-xs hover:bg-blue-100 text-blue-700 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-300 shadow-xs"
-          >
-            <Link href={"/dashboard/shipping-line/tracking" as Route}>
-              <Compass className="h-3.5 w-3.5 text-blue-600 me-1.5" />
-              <span>{tr("Shipping Tracking")}</span>
-            </Link>
-          </Button>
-
-          <div className="rounded-xl border border-border bg-card px-3 py-1.5 backdrop-blur shrink-0 flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300 shadow-xs">
-            <Calendar className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-            <span className="font-mono">{localizedDate}</span>
-          </div>
-        </div>
-      </section>
-
-      {/* 2. Executive Global Logistics Hero Banner */}
-      <section className="relative overflow-hidden rounded-3xl border border-blue-950/20 bg-gradient-to-r from-[#061830] via-[#092d5a] to-[#0c4384] p-6 text-white shadow-xl">
-        <div
-          className="absolute inset-0 bg-cover bg-center opacity-30 mix-blend-overlay"
-          style={{ backgroundImage: `url('/images/global_logistics_hero.jpg')` }}
-        />
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2 max-w-2xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/20 px-3 py-1 text-xs font-bold text-blue-300 ring-1 ring-inset ring-blue-400/30">
-              <Globe2 className="h-3.5 w-3.5" />
-              {tr("Executive Shipping Control")}
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-              {tr("Global Shipping Line & Clearing Network")}
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            <p className="m-0 w-full text-[11px] font-medium text-indigo-200">
               {tr("Global command center monitoring international vessel schedules, container tracking, port handovers, and country branch performance.")}
             </p>
-          </div>
-          <div className="flex flex-wrap gap-2 shrink-0">
-            <div className="rounded-2xl border border-white/10 bg-white/10 p-3 text-center backdrop-blur-md min-w-[100px]">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">{tr("Countries")}</p>
-              <p className="text-sm font-black text-white">{data.totalCountries}</p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-white/10 p-3 text-center backdrop-blur-md min-w-[100px]">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">{tr("Branches")}</p>
-              <p className="text-sm font-black text-white">{data.totalBranches}</p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-white/10 p-3 text-center backdrop-blur-md min-w-[100px]">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">{tr("Shipments")}</p>
-              <p className="text-sm font-black text-white">{data.totalShipments}</p>
-            </div>
-          </div>
-        </div>
-      </section>
+          </>
+        }
+      >
+        <Link href={"/dashboard/super-admin" as Route} className={demoGhostBtn}>
+          <Building2 className="h-3.5 w-3.5" />
+          <span>{tr("Business Dashboard")}</span>
+        </Link>
+        <Link href={"/dashboard/shipping-line/tracking" as Route} className={demoWhiteBtn}>
+          <Compass className="h-3.5 w-3.5" />
+          <span>{tr("Shipping Tracking")}</span>
+        </Link>
+      </DemoTopBar>
 
       {/* 3. Four Core Metric Cards */}
-      <section className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4">
-        {/* Global Branches */}
-        <div className="bg-card text-card-foreground border border-border/80 p-4 sm:p-5 rounded-2xl flex items-center justify-between shadow-sm hover:shadow-md transition-all">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              {tr("Shipping Branches")}
-            </p>
-            <p className="mt-2 text-2xl sm:text-3xl font-black tracking-tight text-foreground">
-              {data.totalBranches}
-            </p>
-            <p className="mt-1 text-[11px] font-semibold text-muted-foreground/80">
-              {data.totalCountries} {tr("countries")}
-            </p>
-          </div>
-          <div className="grid h-11 w-11 place-items-center rounded-2xl bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400 shrink-0">
-            <Building2 className="h-5 w-5" />
-          </div>
-        </div>
-
-        {/* Total Shipments */}
-        <div className="bg-card text-card-foreground border border-border/80 p-4 sm:p-5 rounded-2xl flex items-center justify-between shadow-sm hover:shadow-md transition-all">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              {tr("Global Shipments")}
-            </p>
-            <p className="mt-2 text-2xl sm:text-3xl font-black tracking-tight text-foreground">
-              {data.totalShipments}
-            </p>
-            <p className="mt-1 text-[11px] font-semibold text-muted-foreground/80">
-              {tr("All registered orders")}
-            </p>
-          </div>
-          <div className="grid h-11 w-11 place-items-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400 shrink-0">
-            <Ship className="h-5 w-5" />
-          </div>
-        </div>
-
-        {/* In Transit */}
-        <div className="bg-card text-card-foreground border border-border/80 p-4 sm:p-5 rounded-2xl flex items-center justify-between shadow-sm hover:shadow-md transition-all">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              {tr("In Transit")}
-            </p>
-            <p className="mt-2 text-2xl sm:text-3xl font-black tracking-tight text-blue-600 dark:text-blue-400">
-              {data.inTransitCount}
-            </p>
-            <p className="mt-1 text-[11px] font-semibold text-muted-foreground/80">
-              {tr("Active container sailings")}
-            </p>
-          </div>
-          <div className="grid h-11 w-11 place-items-center rounded-2xl bg-cyan-50 text-cyan-600 dark:bg-cyan-950/40 dark:text-cyan-400 shrink-0">
-            <Truck className="h-5 w-5" />
-          </div>
-        </div>
-
-        {/* Arrived */}
-        <div className="bg-card text-card-foreground border border-border/80 p-4 sm:p-5 rounded-2xl flex items-center justify-between shadow-sm hover:shadow-md transition-all">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              {tr("Arrived & Cleared")}
-            </p>
-            <p className="mt-2 text-2xl sm:text-3xl font-black tracking-tight text-emerald-600 dark:text-emerald-400">
-              {data.arrivedCount}
-            </p>
-            <p className="mt-1 text-[11px] font-semibold text-muted-foreground/80">
-              {tr("Port clearances")}
-            </p>
-          </div>
-          <div className="grid h-11 w-11 place-items-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400 shrink-0">
-            <CheckCircle2 className="h-5 w-5" />
-          </div>
-        </div>
-      </section>
+      <DemoKpiCards items={[
+        { label: tr("Shipping Branches"), value: data.totalBranches, sub: <>{data.totalCountries} {tr("countries")}</>, icon: <Building2 /> },
+        { label: tr("Global Shipments"), value: data.totalShipments, sub: tr("All registered orders") },
+        { label: tr("In Transit"), value: <span className="text-blue-600 dark:text-blue-400">{data.inTransitCount}</span>, sub: tr("Active container sailings"), icon: <Truck /> },
+        { label: tr("Arrived & Cleared"), value: <span className="text-emerald-600 dark:text-emerald-400">{data.arrivedCount}</span>, sub: tr("Port clearances"), icon: <CheckCircle2 /> },
+      ]} />
 
       {/* 4. Two Recharts Visualizations: Country Wise Volume + Status Breakdown */}
       <section className="grid gap-6 lg:grid-cols-2">
