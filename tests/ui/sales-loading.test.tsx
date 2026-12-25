@@ -28,15 +28,18 @@ it("renders the register and shows a read-only View for users without loading wr
   vi.stubGlobal("fetch", vi.fn(async (route: string) => response(route.startsWith("/api/erp/sales/loading/bill") ? emptyBill : getData(false))));
   render(<SalesLoadingView/>);
   await screen.findByText("SB-QA-055");
-  for (const title of ["Sales Loading Summary", "Loading Status", "Country Wise Loading"]) expect(screen.getByRole("heading", { name: title })).toBeTruthy();
+  // Owner-approved demo (26 Dec): the 3 cards and the grouped TOTAL / ROUTE / LOADED / BALANCE table of Purchase Loading Booking.
+  for (const title of ["Sales Loading Summary", "Loading Status", "Countries (1)"]) expect(screen.getByRole("heading", { name: title })).toBeTruthy();
   expect(screen.getByRole("columnheader", { name: /Purchase DR/ })).toBeTruthy();
-  expect(screen.getByRole("columnheader", { name: "Quantity" })).toBeTruthy();
+  for (const group of ["Total", "Route", "Loaded", "Balance"]) expect(screen.getByRole("columnheader", { name: group })).toBeTruthy();
+  expect(screen.getAllByRole("columnheader", { name: /^Quantity/ })).toHaveLength(3);
   expect(screen.getByText("Pending")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /New Loading/ })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+  const row = screen.getByText("SB-QA-055").closest("tr")!;
+  fireEvent.click(within(row).getByRole("button", { name: "Actions" }));
   // Brief §1: New Loading Entry comes first and is greyed without loading permission; View still opens.
   expect((screen.getByTestId("sld-menu-new") as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.click(screen.getByRole("button", { name: "View" }));
+  fireEvent.click(screen.getAllByRole("button", { name: "View" }).at(-1)!);
   expect(screen.getByRole("dialog", { name: /SB-QA-055/ })).toBeTruthy();
 });
 
@@ -47,8 +50,7 @@ it("opens the Load Details Form from New Loading Entry and saves a 2-step contai
   ));
   vi.stubGlobal("fetch", mockedFetch);
   render(<SalesLoadingView/>);
-  await screen.findByText("SB-QA-055");
-  fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+  fireEvent.click(within((await screen.findByText("SB-QA-055")).closest("tr")!).getByRole("button", { name: "Actions" }));
   fireEvent.click(screen.getByTestId("sld-menu-new"));
   const page = within(await screen.findByTestId("sales-load-details"));
   expect(page.getByRole("heading", { name: "Load Details Form" })).toBeTruthy();
@@ -88,7 +90,7 @@ it("keeps search and scoped filters in one popup, applies them together, and cle
   render(<SalesLoadingView/>);
   await screen.findByText(order.bookingNo);
   expect(screen.queryByRole("textbox", { name: /Search bill/ })).toBeNull();
-  const open = screen.getByRole("button", { name: "Advanced Search & Filter" });
+  const open = screen.getByRole("button", { name: "Filters" });
   fireEvent.click(open);
   let popup = within(screen.getByRole("dialog", { name: "Advanced Search & Filter" }));
   fireEvent.change(popup.getByRole("textbox", { name: /Search bill/ }), { target: { value: "Sample Buyer" } });
@@ -130,8 +132,10 @@ it("matches Sales Loading container and origin, destination and actual dates wit
   const records = [makeRecord("first", 101, "SALES-QA-1", "2026-11-18", null, "Shanghai"), makeRecord("second", 102, "SALES-QA-2", "2026-11-25", "2026-11-26", "Qingdao")];
   vi.stubGlobal("fetch", vi.fn(async () => response({ ...getData(true), records })));
   render(<SalesLoadingView/>);
-  await screen.findByText("LE-000101");
-  fireEvent.click(screen.getByRole("button", { name: "Advanced Search & Filter" }));
+  // One row per booking (owner demo): record-level filters keep or drop the booking; the route shows the matching loading.
+  await screen.findByText(order.bookingNo);
+  expect(screen.getByText(/2 loadings/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Filters" }));
   const popup = within(screen.getByRole("dialog", { name: "Advanced Search & Filter" }));
   for (const [label, value] of [["Container Number", "SALES-QA-2"], ["Loading Port", "Qingdao"], ["Receiving Port", "Jebel Ali"]]) {
     fireEvent.change(popup.getByLabelText(label), { target: { value } });
@@ -148,8 +152,14 @@ it("matches Sales Loading container and origin, destination and actual dates wit
   await pickDays(/From Date → To Date/, ["25 Nov 2026", "25 Nov 2026"]);
   await pickDays(/^Actual Received Date$/, ["26 Nov 2026"]);
   fireEvent.click(popup.getByRole("button", { name: "Search" }));
-  expect(screen.queryByText("LE-000101")).toBeNull();
-  expect(await screen.findByText("LE-000102")).toBeTruthy();
+  expect(await screen.findByText(order.bookingNo)).toBeTruthy();
+  expect(screen.getByText("Qingdao")).toBeTruthy();
+  expect(screen.queryByText("Shanghai")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+  const again = within(screen.getByRole("dialog", { name: "Advanced Search & Filter" }));
+  fireEvent.change(again.getByLabelText("Container Number"), { target: { value: "SALES-QA-9" } });
+  fireEvent.click(again.getByRole("button", { name: "Search" }));
+  await waitFor(() => expect(screen.queryByText(order.bookingNo)).toBeNull());
 });
 
 it("loads only the original scoped booking from a direct Loading link and returns to the full register", async () => {
@@ -186,10 +196,10 @@ it("does not present partial loading scope as real summary totals", async () => 
   render(<SalesLoadingView/>);
   expect(await screen.findByText(/Narrow by country, branch, booking or date/)).toBeTruthy();
   const summary = screen.getByRole("heading", { name: "Sales Loading Summary" }).closest("section")!;
-  // 6 summary rows: bills, loading, received at destination, in transit, payments received, payment remaining
-  expect(within(summary).getAllByText("–")).toHaveLength(6);
+  // 3 figures (Booked / Loaded / Left to load) + 5 money rows (loading, received, in transit, payments received, remaining)
+  expect(within(summary).getAllByText("—")).toHaveLength(8);
   expect(within(summary).queryByText("0")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Advanced Search & Filter" }));
+  fireEvent.click(screen.getByRole("button", { name: "Filters" }));
   expect(screen.getByRole("option", { name: "UAE" })).toBeTruthy();
 });
 
