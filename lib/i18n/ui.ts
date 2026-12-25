@@ -17661,6 +17661,7 @@ export type UiKey =
   | "ostudio.design_colour"
   | "ostudio.margin"
   | "ostudio.text_size"
+  | "ostudio.grid_lines"
   | "ostudio.per_sheet"
   | "ostudio.show"
   | "ostudio.s_header"
@@ -50042,6 +50043,7 @@ const en: Dict = {
   "ostudio.design_colour": "Use the design's colour",
   "ostudio.margin": "Margin (mm)",
   "ostudio.text_size": "Text size",
+  "ostudio.grid_lines": "Lines on every row and column",
   "ostudio.per_sheet": "Labels on each sheet",
   "ostudio.show": "Show on paper",
   "ostudio.s_header": "Company name",
@@ -82392,6 +82394,7 @@ const ur: Dict = {
   "ostudio.design_colour": "ڈیزائن کا اپنا رنگ",
   "ostudio.margin": "حاشیہ (ملی میٹر)",
   "ostudio.text_size": "لکھائی کا سائز",
+  "ostudio.grid_lines": "ہر لائن اور کالم پر لکیر",
   "ostudio.per_sheet": "ہر صفحے پر لیبل",
   "ostudio.show": "کاغذ پر دکھائیں",
   "ostudio.s_header": "کمپنی کا نام",
@@ -114743,6 +114746,7 @@ const ar: Dict = {
   "ostudio.design_colour": "لون التصميم",
   "ostudio.margin": "الهامش (مم)",
   "ostudio.text_size": "حجم النص",
+  "ostudio.grid_lines": "خطوط على كل صف وعمود",
   "ostudio.per_sheet": "عدد الملصقات في الورقة",
   "ostudio.show": "إظهار في الطباعة",
   "ostudio.s_header": "اسم الشركة",
@@ -147093,6 +147097,7 @@ const fa: Dict = {
   "ostudio.design_colour": "رنگ خود طرح",
   "ostudio.margin": "حاشیه (میلی‌متر)",
   "ostudio.text_size": "اندازه نوشته",
+  "ostudio.grid_lines": "خط روی هر سطر و ستون",
   "ostudio.per_sheet": "برچسب در هر برگه",
   "ostudio.show": "نمایش در چاپ",
   "ostudio.s_header": "نام شرکت",
@@ -179450,6 +179455,7 @@ const ps: Dict = {
   "ostudio.design_colour": "د ډیزاین خپل رنګ",
   "ostudio.margin": "څنډه (ملي متر)",
   "ostudio.text_size": "د لیک اندازه",
+  "ostudio.grid_lines": "په هر کرښه او ستون کرښه",
   "ostudio.per_sheet": "په هره پاڼه لېبلونه",
   "ostudio.show": "پر کاغذ ښکاره کړئ",
   "ostudio.s_header": "د شرکت نوم",
