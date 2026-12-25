@@ -20,3 +20,34 @@ export function lookupCountryIso(code: string): CountryIsoInfo | null {
   if (c === "UAE") return BY_ISO2.get("AE") ?? null;
   return BY_ISO2.get(c) ?? BY_ISO3.get(c) ?? null;
 }
+
+const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+const NAME_ALIASES: Record<string, string> = {
+  turkey: "TR", turkiye: "TR", russia: "RU", "south korea": "KR", "north korea": "KP", vietnam: "VN", laos: "LA", "ivory coast": "CI",
+  "czech republic": "CZ", burma: "MM", iran: "IR", syria: "SY", bolivia: "BO", venezuela: "VE", tanzania: "TZ", moldova: "MD",
+  brunei: "BN", "cape verde": "CV", swaziland: "SZ", macedonia: "MK", "east timor": "TL", "united states of america": "US", usa: "US", uk: "GB",
+  "great britain": "GB", england: "GB", kyrgyz: "KG", "kyrgyz republic": "KG", palestine: "PS",
+};
+let NAME_INDEX: Map<string, CountryIsoInfo> | null = null;
+
+/** Look a country up by its English name (accepts common aliases); null when the name is not an ISO country. */
+export function lookupCountryIsoByName(name: string): CountryIsoInfo | null {
+  if (!NAME_INDEX) {
+    NAME_INDEX = new Map();
+    let dn: Intl.DisplayNames | null = null;
+    try { dn = new Intl.DisplayNames(["en"], { type: "region" }); } catch { dn = null; }
+    if (dn) {
+      for (const [iso2, info] of BY_ISO2) {
+        const n = dn.of(iso2);
+        if (n && n !== iso2) NAME_INDEX.set(norm(n), info);
+      }
+    }
+    for (const [alias, iso2] of Object.entries(NAME_ALIASES)) {
+      const info = BY_ISO2.get(iso2);
+      if (info) NAME_INDEX.set(alias, info);
+    }
+  }
+  const key = norm(name);
+  if (!key) return null;
+  return NAME_INDEX.get(key) ?? lookupCountryIso(name);
+}
