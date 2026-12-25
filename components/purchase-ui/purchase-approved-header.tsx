@@ -6,6 +6,7 @@ import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { localizeCountryName } from "@/lib/i18n/country-names";
 import { cn } from "@/lib/utils";
 import "./purchase-approved.css";
+import { DEMO_CARD_COLORS, DemoCard, DemoCards, DemoTopBar } from "@/components/design/demo-kit";
 import { translateValue } from "@/lib/i18n/table-values";
 
 /** Scope strip values: system words (ALL, ALL BRANCHES, Super Admin, SUPER_ADMIN) in the viewer's language; real codes and names stay as saved. */
@@ -123,7 +124,6 @@ export interface PurchaseApprovedHeaderProps {
 }
 
 const Go = () => <span className="dgt-pa-go" aria-hidden="true"><ChevronRight /></span>;
-const Bars = () => <span className="dgt-pa-bars" aria-hidden="true"><span /><span /><span /></span>;
 
 export function PurchaseApprovedHeader({ page, title: titleOverride, crumbModule, scopeLabel, summary, stages, countries, advanceCards, toolbar, langProp, hideHead }: PurchaseApprovedHeaderProps) {
   const s = useErpScreen("pap", langProp);
@@ -132,30 +132,21 @@ export function PurchaseApprovedHeader({ page, title: titleOverride, crumbModule
   return (
     <section className="dgt-pa" dir={s.dir} data-dgt-page={page} aria-label={title}>
       {!hideHead && (
-        <div className="dgt-pa-head">
-          <div className="dgt-pa-title-icon" aria-hidden="true"><FileText /></div>
-          <div className="dgt-pa-titles">
-            <h1>{title}</h1>
-            <div className="dgt-pa-crumbs">
-              <span>{s.t("dashboard", "Dashboard")}</span><ChevronRight aria-hidden="true" />
-              <span>{crumbModule ?? s.t("purchase", "Purchase")}</span><ChevronRight aria-hidden="true" />
-              <span>{title}</span>
-            </div>
-          </div>
+        <DemoTopBar
+          className="mb-3"
+          title={title}
+          icon={<FileText />}
+          chips={[<span key="crumb" className="inline-flex items-center gap-1">{s.t("dashboard", "Dashboard")}<ChevronRight aria-hidden="true" className="rtl:rotate-180" />{crumbModule ?? s.t("purchase", "Purchase")}</span>]}
+        >
           {toolbar ? <div className="dgt-pa-toolbar">{toolbar}</div> : null}
-        </div>
+        </DemoTopBar>
       )}
 
-      <div className={cn("dgt-pa-cards", advanceCards && "is-advance")}>
+      <DemoCards className={cn("mb-3", advanceCards && "is-advance")}>
         {advanceCards ? (
           <>
             {/* Card 1 (Gold): Advance Payment Summary */}
-            <section className="dgt-pa-card gold" aria-label={advanceCards.summary.title}>
-              <div className="dgt-pa-card-head">
-                <div className="dgt-pa-symbol" aria-hidden="true"><ShoppingCart /></div>
-                <div><div className="dgt-pa-headname">{advanceCards.summary.title}</div></div>
-                <Bars />
-              </div>
+            <DemoCard title={advanceCards.summary.title} icon={<ShoppingCart />} color={DEMO_CARD_COLORS[0]}>
               <div className="p-0.5 px-1.5 overflow-hidden flex-1 flex flex-col justify-between">
                 <table className="w-full table-fixed text-[10.5px] leading-tight border-collapse">
                   <thead>
@@ -169,24 +160,19 @@ export function PurchaseApprovedHeader({ page, title: titleOverride, crumbModule
                   <tbody className="divide-y divide-amber-200/50">
                     {advanceCards.summary.rows.map((r, i) => (
                       <tr key={i} className="hover:bg-amber-100/40 transition-colors">
-                        <td className="py-0.5 px-1 text-start font-bold text-slate-800 truncate" title={r.description}>{r.description}</td>
+                        <td className="py-0.5 px-1 text-start font-bold text-slate-800 break-words" title={r.description}>{r.description}</td>
                         <td className="py-0.5 px-0.5 text-center font-mono font-bold text-slate-900">{r.bills}</td>
-                        <td className="py-0.5 px-1 text-end font-mono font-bold text-blue-700 truncate" dir="ltr">{r.purchaseAmt}</td>
-                        <td className="py-0.5 px-1 text-end font-mono font-semibold text-slate-600 truncate" dir="ltr">{r.finalAmt}</td>
+                        <td className="py-0.5 px-1 text-end font-mono font-bold text-blue-700 break-words" dir="ltr">{r.purchaseAmt}</td>
+                        <td className="py-0.5 px-1 text-end font-mono font-semibold text-slate-600 break-words" dir="ltr">{r.finalAmt}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-            </section>
+            </DemoCard>
 
             {/* Card 2 (Sky): Payment Status */}
-            <section className="dgt-pa-card sky" aria-label={advanceCards.status.title}>
-              <div className="dgt-pa-card-head">
-                <div className="dgt-pa-symbol" aria-hidden="true"><Layers /></div>
-                <div><div className="dgt-pa-headname">{advanceCards.status.title}</div></div>
-                <Bars />
-              </div>
+            <DemoCard title={advanceCards.status.title} icon={<Layers />} color={DEMO_CARD_COLORS[1]}>
               <div className="p-0.5 px-1.5 overflow-hidden flex-1 flex flex-col justify-between">
                 <table className="w-full table-fixed text-[10.5px] leading-tight border-collapse">
                   <thead>
@@ -199,7 +185,7 @@ export function PurchaseApprovedHeader({ page, title: titleOverride, crumbModule
                   <tbody className="divide-y divide-blue-200/50">
                     {advanceCards.status.rows.map((r, i) => (
                       <tr key={i} className={cn("hover:bg-blue-100/40 transition-colors", r.isTotal && "font-black bg-blue-100/60")}>
-                        <td className="py-0.5 px-1 text-start font-bold flex items-center gap-1.5 truncate">
+                        <td className="py-0.5 px-1 text-start font-bold flex items-center gap-1.5 break-words">
                           {!r.isTotal && (
                             <span className={cn(
                               "h-1.5 w-1.5 rounded-full flex-none",
@@ -216,15 +202,10 @@ export function PurchaseApprovedHeader({ page, title: titleOverride, crumbModule
                   </tbody>
                 </table>
               </div>
-            </section>
+            </DemoCard>
 
             {/* Card 3 (Mint): Branch Wise (Advance) */}
-            <section className="dgt-pa-card mint" aria-label={advanceCards.branchWise.title}>
-              <div className="dgt-pa-card-head">
-                <div className="dgt-pa-symbol" aria-hidden="true"><Globe2 /></div>
-                <div><div className="dgt-pa-headname">{advanceCards.branchWise.title}</div></div>
-                <Bars />
-              </div>
+            <DemoCard title={advanceCards.branchWise.title} icon={<Globe2 />} color={DEMO_CARD_COLORS[2]}>
               <div className="p-0.5 px-1.5 overflow-hidden flex-1 flex flex-col justify-between">
                 <table className="w-full table-fixed text-[10.5px] leading-tight border-collapse">
                   <thead>
@@ -239,26 +220,21 @@ export function PurchaseApprovedHeader({ page, title: titleOverride, crumbModule
                   <tbody className="divide-y divide-emerald-200/50">
                     {advanceCards.branchWise.rows.map((r, i) => (
                       <tr key={i} className={cn("hover:bg-emerald-100/40 transition-colors", r.isTotal && "font-black bg-emerald-100/60")}>
-                        <td className="py-0.5 px-1 text-start font-bold text-slate-800 truncate" title={r.branch}>{r.branch}</td>
+                        <td className="py-0.5 px-1 text-start font-bold text-slate-800 break-words" title={r.branch}>{r.branch}</td>
                         <td className="py-0.5 px-0.5 text-center font-mono font-bold text-slate-900">{r.bills}</td>
-                        <td className="py-0.5 px-1 text-end font-mono font-bold text-blue-700 truncate" dir="ltr">{r.advReq}</td>
-                        <td className="py-0.5 px-1 text-end font-mono font-bold text-emerald-600 truncate" dir="ltr">{r.advPaid}</td>
-                        <td className="py-0.5 px-1 text-end font-mono font-bold text-rose-600 truncate" dir="ltr">{r.advBal}</td>
+                        <td className="py-0.5 px-1 text-end font-mono font-bold text-blue-700 break-words" dir="ltr">{r.advReq}</td>
+                        <td className="py-0.5 px-1 text-end font-mono font-bold text-emerald-600 break-words" dir="ltr">{r.advPaid}</td>
+                        <td className="py-0.5 px-1 text-end font-mono font-bold text-rose-600 break-words" dir="ltr">{r.advBal}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-            </section>
+            </DemoCard>
           </>
         ) : (
           <>
-            <section className="dgt-pa-card gold" aria-label={summary.title}>
-              <div className="dgt-pa-card-head">
-                <div className="dgt-pa-symbol" aria-hidden="true"><ShoppingCart /></div>
-                <div><div className="dgt-pa-headname">{summary.title}</div>{summary.subtitle && <div className="dgt-pa-sub">{summary.subtitle}</div>}</div>
-                <Bars />
-              </div>
+            <DemoCard title={summary.title} sub={summary.subtitle} icon={<ShoppingCart />} color={DEMO_CARD_COLORS[0]}>
               {summary.summaryRows && summary.summaryRows.length > 0 ? (
                 <div className="p-2 overflow-x-auto">
                   <table className="dgt-pa-summary-table">
@@ -320,14 +296,9 @@ export function PurchaseApprovedHeader({ page, title: titleOverride, crumbModule
                   ))}
                 </div>
               )}
-            </section>
+            </DemoCard>
 
-            <section className="dgt-pa-card sky" aria-label={stages.title}>
-              <div className="dgt-pa-card-head">
-                <div className="dgt-pa-symbol" aria-hidden="true"><Layers /></div>
-                <div><div className="dgt-pa-headname">{stages.title}</div>{stages.subtitle && <div className="dgt-pa-sub">{stages.subtitle}</div>}</div>
-                <Bars />
-              </div>
+            <DemoCard title={stages.title} sub={stages.subtitle} icon={<Layers />} color={DEMO_CARD_COLORS[1]}>
               {stages.twoCurrencyRows ? (
                 <div className="p-1 px-2 overflow-x-auto flex-1 flex flex-col justify-between">
                   <table className="w-full text-xs border-collapse">
@@ -400,23 +371,15 @@ export function PurchaseApprovedHeader({ page, title: titleOverride, crumbModule
                   })}
                 </div>
               )}
-            </section>
+            </DemoCard>
 
-            <section className="dgt-pa-card mint" aria-label={countries.title}>
-              <div className="dgt-pa-card-head">
-                <div className="dgt-pa-symbol" aria-hidden="true"><Globe2 /></div>
-                <div>
-                  <div className="dgt-pa-headname">{countries.title}</div>
-                  <div className="dgt-pa-sub">{countries.subtitle ?? scopeLabel ?? s.t("allCountries", "All Countries")}</div>
-                </div>
-                <Bars />
-              </div>
+            <DemoCard title={countries.title} sub={countries.subtitle ?? scopeLabel ?? s.t("allCountries", "All Countries")} icon={<Globe2 />} color={DEMO_CARD_COLORS[2]}>
               {countries.branchScopeInfo ? (
                 <div className="dgt-pa-scope-card">
                   <div className="dgt-pa-scope-item"><span className="dgt-pa-scope-key">{countries.branchScopeInfo.countryName ? s.t("country", "Country") : s.t("countryCode", "Country Code")}:</span><span className="dgt-pa-scope-val">{scopeValue(s.lang, countries.branchScopeInfo.countryName ?? countries.branchScopeInfo.countryCode)}</span></div>
                   <div className="dgt-pa-scope-item"><span className="dgt-pa-scope-key">{countries.branchScopeInfo.branchName ? s.t("branch", "Branch") : s.t("branchCode", "Branch Code")}:</span><span className="dgt-pa-scope-val">{scopeValue(s.lang, countries.branchScopeInfo.branchName ?? countries.branchScopeInfo.branchCode)}</span></div>
                   <div className="dgt-pa-scope-item"><span className="dgt-pa-scope-key">{s.t("userCode", "User Code")}:</span><span className="dgt-pa-scope-val">{countries.branchScopeInfo.userCode || "—"}</span></div>
-                  <div className="dgt-pa-scope-item"><span className="dgt-pa-scope-key">{s.t("userName", "User Name")}:</span><span className="dgt-pa-scope-val truncate max-w-[130px]" title={countries.branchScopeInfo.userName}>{scopeValue(s.lang, countries.branchScopeInfo.userName)}</span></div>
+                  <div className="dgt-pa-scope-item"><span className="dgt-pa-scope-key">{s.t("userName", "User Name")}:</span><span className="dgt-pa-scope-val break-words max-w-[130px]" title={countries.branchScopeInfo.userName}>{scopeValue(s.lang, countries.branchScopeInfo.userName)}</span></div>
                   <div className="dgt-pa-scope-item"><span className="dgt-pa-scope-key">{s.t("role", "Role")}:</span><span className="dgt-pa-scope-val text-blue-600 dark:text-blue-400 font-bold uppercase">{scopeValue(s.lang, countries.branchScopeInfo.role)}</span></div>
                 </div>
               ) : (
@@ -437,10 +400,10 @@ export function PurchaseApprovedHeader({ page, title: titleOverride, crumbModule
                   })}
                 </div>
               )}
-            </section>
+            </DemoCard>
           </>
         )}
-      </div>
+      </DemoCards>
     </section>
   );
 }

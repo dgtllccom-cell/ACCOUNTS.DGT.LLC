@@ -24,6 +24,7 @@ import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { JournalPrintButton } from "@/components/reports/journal-print-button";
+import { DEMO_CARD_COLORS, DemoCard, DemoCards, DemoListBar, DemoTablePanel, DemoTile, DemoTileRow, DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 
 type PurchaseModuleType = "purchase" | "stock";
 
@@ -499,20 +500,47 @@ export function PurchaseModuleWorkspace({
         </div>,
         titleSlot
       )}
-      <section className="rounded-xl border border-border bg-card px-3 py-2 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="truncate text-[11px] text-muted-foreground">{description}</p>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t(lang, "purchase.pmw_search_placeholder", "Search PO, Supplier...")} className="h-8 w-56 rounded-lg border bg-background pl-7 pr-2 text-xs outline-none focus:ring-2 focus:ring-ring" />
-            </div>
-            <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => setFiltersOpen((value) => !value)}>
+      <DemoTopBar
+        title={displayTitle || title}
+        icon={<PackageCheck />}
+        chips={[t(lang, "purchase.pmw_spreadsheet_dashboard", "Spreadsheet Dashboard")]}
+        search={query}
+        onSearch={setQuery}
+        searchPlaceholder={t(lang, "purchase.pmw_search_placeholder", "Search PO, Supplier...")}
+        below={
+          <div className="flex w-full flex-col gap-2">
+            <p className="m-0 text-[11px] font-medium text-indigo-100">{description}</p>
+            {filtersOpen ? (
+              <div className="grid gap-2 sm:grid-cols-3">
+                <select value={countryFilter} onChange={(event) => setCountryFilter(event.target.value)} className="h-8 rounded-lg border bg-background px-2 text-xs text-foreground">
+                  <option value="">{t(lang, "common.all_countries", "All Countries")}</option>
+                  {countries.map((item) => <option key={item} value={item}>{item}</option>)}
+                </select>
+                <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="h-8 rounded-lg border bg-background px-2 text-xs text-foreground">
+                  <option value="">{t(lang, "common.all_statuses", "All Statuses")}</option>
+                  {statuses.map((item) => <option key={item} value={item}>{item}</option>)}
+                </select>
+                <ErpDatePicker
+                  mode="range"
+                  lang={lang}
+                  size="sm"
+                  value={{ from: dateFrom || null, to: dateTo || null }}
+                  onApply={(v) => {
+                    setDateFrom(v.from ?? "");
+                    setDateTo(v.to ?? "");
+                  }}
+                />
+              </div>
+            ) : null}
+          </div>
+        }
+      >
+            <button type="button" className={demoGhostBtn} onClick={() => setFiltersOpen((value) => !value)}>
               <Filter className="h-3.5 w-3.5" /> {t(lang, "purchase.pmw_filter", "Filter")}
-            </Button>
-            <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => { setQuery(""); setCountryFilter(""); setStatusFilter(""); void loadOrders(); }}>
+            </button>
+            <button type="button" className={demoGhostBtn} onClick={() => { setQuery(""); setCountryFilter(""); setStatusFilter(""); void loadOrders(); }}>
               <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} /> {t(lang, "purchase.pmw_reset_refresh", "Reset & Refresh")}
-            </Button>
+            </button>
             <JournalPrintButton
               title={displayTitle || title}
               subtitle={description}
@@ -563,13 +591,13 @@ export function PurchaseModuleWorkspace({
                 TotalWeightKg: totals.weight
               }}
               size="sm"
-              className="h-8 border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300 font-extrabold shadow-sm"
+              className={demoGhostBtn}
             />
-            <span className="hidden h-8 items-center gap-1 rounded-lg border px-2 text-[11px] font-bold text-muted-foreground lg:inline-flex"><CalendarDays className="h-3.5 w-3.5" /> {reportNow ? `${reportNow.date}, ${reportNow.time}` : "-"}</span>
+            <span className="hidden h-8 items-center gap-1 rounded-[9px] border border-white/30 px-2 text-[11px] font-bold text-white lg:inline-flex"><CalendarDays className="h-3.5 w-3.5" /> {reportNow ? `${reportNow.date}, ${reportNow.time}` : "-"}</span>
             <div className="relative">
-              <Button type="button" variant="outline" size="icon" className="h-8 w-8" onClick={() => setActionsOpen((value) => !value)} aria-label={t(lang, "common.actions", "Actions")}><MoreVertical className="h-4 w-4" /></Button>
+              <button type="button" className={demoGhostBtn} onClick={() => setActionsOpen((value) => !value)} aria-label={t(lang, "common.actions", "Actions")}><MoreVertical className="h-4 w-4" /></button>
               {actionsOpen ? (
-                <div className="absolute right-0 z-20 mt-1 w-44 rounded-xl border bg-popover p-1 text-xs shadow-xl">
+                <div className="absolute end-0 z-20 mt-1 w-44 rounded-xl border bg-popover p-1 text-xs text-foreground shadow-xl">
                   <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left font-semibold hover:bg-muted" onClick={() => exportCsv(rows, title)}><FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" /> {t(lang, "purchase.pmw_export_excel", "Export Excel")}</button>
                   <button
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left font-semibold hover:bg-muted"
@@ -629,67 +657,39 @@ export function PurchaseModuleWorkspace({
                 </div>
               ) : null}
             </div>
-          </div>
-        </div>
-        {filtersOpen ? (
-          <div className="mt-3 grid gap-2 border-t pt-3 sm:grid-cols-3">
-            <select value={countryFilter} onChange={(event) => setCountryFilter(event.target.value)} className="h-8 rounded-lg border bg-background px-2 text-xs">
-              <option value="">{t(lang, "common.all_countries", "All Countries")}</option>
-              {countries.map((item) => <option key={item} value={item}>{item}</option>)}
-            </select>
-            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="h-8 rounded-lg border bg-background px-2 text-xs">
-              <option value="">{t(lang, "common.all_statuses", "All Statuses")}</option>
-              {statuses.map((item) => <option key={item} value={item}>{item}</option>)}
-            </select>
-            <ErpDatePicker
-              mode="range"
-              lang={lang}
-              size="sm"
-              value={{ from: dateFrom || null, to: dateTo || null }}
-              onApply={(v) => {
-                setDateFrom(v.from ?? "");
-                setDateTo(v.to ?? "");
-              }}
-            />
-          </div>
-        ) : null}
-      </section>
+      </DemoTopBar>
 
-      <section className="rounded-xl border bg-card p-3 shadow-sm">
+      <section className="rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-2 flex flex-wrap items-center gap-x-6 gap-y-1 border-b pb-2 text-[11px] font-bold uppercase text-muted-foreground">
           <span>{t(lang, "purchase.pmw_branch_name_label", "Branch Name:")} <b className="text-foreground">{rows[0] ? branch(rows[0]) : t(lang, "common.all_branches", "All Branches")}</b></span>
           <span>{t(lang, "purchase.pmw_user_name_label", "User Name:")} <b className="text-foreground">{t(lang, "purchase.pmw_super_admin", "Super Admin")}</b></span>
           <span>{t(lang, "common.date", "Date")}: <b className="text-foreground">{reportNow?.date || "-"}</b></span>
           <span>{t(lang, "common.time", "Time")}: <b className="text-foreground">{reportNow?.time || "-"}</b></span>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {countryCards.length ? countryCards.map((countryCard) => (
-            <div key={countryCard.country} className="rounded-xl border bg-background p-4 shadow-sm">
-              <div className="mb-3 flex items-center justify-between border-b pb-2">
-                <div className="font-black uppercase tracking-wide text-primary">{countryCard.country}</div>
-                <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-black text-blue-700 whitespace-nowrap">{countryCard.totalOrders} POs</span>
-              </div>
-              
-              <div className="space-y-4">
+        <DemoCards boxed={false}>
+          {countryCards.length ? countryCards.map((countryCard, ci) => (
+            <DemoCard
+              key={countryCard.country}
+              title={<span className="uppercase">{countryCard.country}</span>}
+              icon={<PackageCheck />}
+              color={DEMO_CARD_COLORS[ci % DEMO_CARD_COLORS.length]}
+              right={<span className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-[3px] text-[10.5px] font-extrabold text-slate-600">{countryCard.totalOrders} POs</span>}
+            >
                 {countryCard.currencies.map(curr => {
                   const isPaid = curr.remaining <= 0.005;
                   return (
-                    <div key={curr.currency} className="space-y-2">
-                      <div className="text-[11px] font-black uppercase text-muted-foreground">{curr.currency} <span className="font-semibold lowercase text-slate-400">({curr.count} POs)</span></div>
-                      <div className="grid grid-cols-2 gap-2 text-[11px]">
-                        <div className="rounded-lg bg-slate-50 p-2"><span className="block text-muted-foreground">{t(lang, "purchase.pmw_total_purchase", "Bill Total")}</span><b className="text-slate-800">{money(curr.invoice, curr.currency)}</b></div>
-                        <div className="rounded-lg bg-emerald-50 p-2"><span className="block text-emerald-700">{t(lang, "purchase.pmw_advance", "Advance Paid")}</span><b className="text-emerald-800">{money(curr.advance, curr.currency)}</b></div>
-                        <div className="rounded-lg bg-slate-100 p-2"><span className="block text-slate-600">{translateHeader(lang, "Total Paid")}</span><b className="text-slate-900">{money(curr.totalPaid, curr.currency)}</b></div>
-                        <div className={cn("rounded-lg p-2 border", isPaid ? "bg-slate-900 text-white border-slate-950" : "bg-rose-50 text-rose-700 border-rose-200")}>
-                          <span className="block text-[11px] uppercase font-black">{isPaid ? "Fully Paid" : "Remaining Due"}</span>
-                          <b className="text-[11px]">{money(curr.remaining, curr.currency)}</b>
-                        </div>
-                      </div>
+                    <div key={curr.currency} className="mb-2">
+                      <div className="mb-1 text-[11px] font-black uppercase text-muted-foreground">{curr.currency} <span className="font-semibold lowercase text-slate-400">({curr.count} POs)</span></div>
+                      <DemoTileRow cols={2}>
+                        <DemoTile color="#334155" label={t(lang, "purchase.pmw_total_purchase", "Bill Total")} value={money(curr.invoice, curr.currency)} />
+                        <DemoTile color="#059669" label={t(lang, "purchase.pmw_advance", "Advance Paid")} value={money(curr.advance, curr.currency)} />
+                        <DemoTile color="#2563eb" label={translateHeader(lang, "Total Paid")} value={money(curr.totalPaid, curr.currency)} />
+                        <DemoTile color={isPaid ? "#0f172a" : "#e11d48"} label={isPaid ? "Fully Paid" : "Remaining Due"} value={money(curr.remaining, curr.currency)} />
+                      </DemoTileRow>
                     </div>
                   );
                 })}
-              </div>
-            </div>
+            </DemoCard>
           )) : (
             <div className="col-span-full rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 p-8 text-center text-sm text-muted-foreground space-y-2">
               <PackageCheck className="mx-auto h-8 w-8 text-slate-400 dark:text-slate-500" />
@@ -697,32 +697,26 @@ export function PurchaseModuleWorkspace({
               <p className="text-xs text-muted-foreground max-w-md mx-auto">Try clearing search query filters or switching your country and branch view options.</p>
             </div>
           )}
-        </div>
+        </DemoCards>
       </section>
 
-      <section className="rounded-xl border bg-card p-3 shadow-sm">
-        <div className="mb-2 flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-black text-foreground">{t(lang, "purchase.pmw_quantity_items_report", "Quantity / Items Report")}</h2>
-            <p className="text-[11px] text-muted-foreground">{t(lang, "purchase.pmw_quantity_report_subtitle", "Containers, quantity, weight, and workflow totals.")}</p>
-          </div>
-          <Button type="button" variant="outline" size="sm" className="h-8">{t(lang, "purchase.pmw_view_full_report", "View Full Report")}</Button>
-        </div>
-        <div className="grid gap-2 sm:grid-cols-4">
-          <MiniStat label={t(lang, "purchase.pmw_purchase_orders", "Purchase Orders")} value={totals.orders.toLocaleString()} />
-          <MiniStat label={t(lang, "purchase.pmw_total_quantity", "Total Quantity")} value={totals.quantity.toLocaleString()} />
-          <MiniStat label={t(lang, "purchase.pmw_total_containers", "Total Containers")} value={totals.containers.toLocaleString()} />
-          <MiniStat label={t(lang, "purchase.pmw_total_weight", "Total Weight")} value={`${totals.weight.toLocaleString()} KG`} />
-        </div>
-      </section>
+      <DemoCard
+        title={t(lang, "purchase.pmw_quantity_items_report", "Quantity / Items Report")}
+        sub={t(lang, "purchase.pmw_quantity_report_subtitle", "Containers, quantity, weight, and workflow totals.")}
+        icon={<PackageCheck />}
+        color={DEMO_CARD_COLORS[1]}
+        right={<Button type="button" variant="outline" size="sm" className="h-8">{t(lang, "purchase.pmw_view_full_report", "View Full Report")}</Button>}
+      >
+        <DemoTileRow cols={4}>
+          <DemoTile color={DEMO_CARD_COLORS[0]} label={t(lang, "purchase.pmw_purchase_orders", "Purchase Orders")} value={totals.orders.toLocaleString()} />
+          <DemoTile color={DEMO_CARD_COLORS[1]} label={t(lang, "purchase.pmw_total_quantity", "Total Quantity")} value={totals.quantity.toLocaleString()} />
+          <DemoTile color={DEMO_CARD_COLORS[2]} label={t(lang, "purchase.pmw_total_containers", "Total Containers")} value={totals.containers.toLocaleString()} />
+          <DemoTile color={DEMO_CARD_COLORS[3]} label={t(lang, "purchase.pmw_total_weight", "Total Weight")} value={`${totals.weight.toLocaleString()} KG`} />
+        </DemoTileRow>
+      </DemoCard>
 
-      <section className="rounded-xl border bg-card p-0 shadow-sm">
-        <div className="flex items-center justify-center border-b px-3 py-3 text-center">
-          <div>
-            <h2 className="text-sm font-black text-foreground">{t(lang, "purchase.pmw_purchase_orders", "Purchase Orders")}</h2>
-            <p className="text-[11px] text-muted-foreground">{t(lang, "purchase.pmw_spreadsheet_report_subtitle", "Spreadsheet report for this purchase workflow stage")}</p>
-          </div>
-        </div>
+      <DemoTablePanel>
+        <DemoListBar title={t(lang, "purchase.pmw_purchase_orders", "Purchase Orders")} suffix={t(lang, "purchase.pmw_spreadsheet_report_subtitle", "Spreadsheet report for this purchase workflow stage")} count={rows.length} />
         {error ? <div className="m-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">{error}</div> : null}
         <div className="overflow-auto">
           <table className="w-full min-w-[1440px] border-collapse text-xs">
@@ -808,7 +802,7 @@ export function PurchaseModuleWorkspace({
             </tbody>
           </table>
         </div>
-      </section>
+      </DemoTablePanel>
     </div>
   );
 }
