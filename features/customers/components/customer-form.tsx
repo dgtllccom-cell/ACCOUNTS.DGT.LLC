@@ -1,4 +1,5 @@
 "use client";
+import { DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 
 import { CustomerAssignedCountry } from "./customer-assigned-country";
 
@@ -6,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { postalCodeAfterCityChange } from "@/features/locations/address-postal-code";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
-import { Building2, Save, X, RefreshCcw, CheckCircle2, User, MapPin, Phone, FileText, Info, Paperclip, Send, ArrowLeft, Camera, Upload, ChevronRight, Eye, Bookmark } from "lucide-react";
+import { Building2, Save, X, RefreshCcw, CheckCircle2, User, MapPin, Phone, FileText, Info, Paperclip, Send, ArrowLeft, Camera, Upload, ChevronRight, Eye, Bookmark, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -489,60 +490,27 @@ export function CustomerForm({
             : " " + t(lang, "dintake.wizard_prefilled_hint", "Review every field, then save and post as usual.")}
         </div>
       ) : null}
-      {/* Top Header Bar matching Screenshot 3 */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs">
-        <div className="flex items-center gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              if (onClose) onClose();
-              else router.push("/dashboard/settings/customers" as Route);
-            }}
-            className="gap-2 h-9 px-3.5 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl font-bold text-xs shadow-xs"
-          >
-            <ArrowLeft className={`h-4 w-4 ${isRtl ? "rotate-180" : ""}`} />
-            <span>{getLabel("backToCustomers", lang)}</span>
-          </Button>
-
-          <div className="h-6 w-px bg-slate-200 dark:bg-slate-700 mx-1" />
-
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">
-              {t(lang, "cusm.settings_management", "Settings / Management")}
-            </p>
-            <h1 className="mt-0.5 text-xl font-black tracking-tight text-slate-900 dark:text-slate-100">
-              {initialCustomerId ? getLabel("editCustomerDetails", lang) : getLabel("customerDetails", lang)}
-            </h1>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {initialCustomerId ? getLabel("updateExistingCustomerSub", lang) : getLabel("createOrUpdateCustomerSub", lang)}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <Button
-            type="button"
-            onClick={() => setShowSendModal(true)}
-            className="bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs gap-2 h-9 rounded-xl shadow-xs px-4"
-          >
-            <Send className="h-3.5 w-3.5" />
-            <span>{getLabel("sendToCustomer", lang)}</span>
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={submitForm}
-            disabled={saving}
-            className="border-amber-300 bg-amber-50/70 hover:bg-amber-100 text-amber-900 font-bold text-xs gap-2 h-9 rounded-xl shadow-xs px-4"
-          >
-            <Bookmark className="h-3.5 w-3.5 text-amber-600" />
-            <span>{getLabel("saveAsDraft", lang)}</span>
-          </Button>
-        </div>
-      </div>
+      {/* Thin demo top bar (owner-approved design) */}
+      <DemoTopBar
+        icon={<UserPlus />}
+        title={initialCustomerId ? getLabel("editCustomerDetails", lang) : getLabel("customerDetails", lang)}
+        chips={[t(lang, "cusm.settings_management", "Settings / Management")]}
+        onBack={() => {
+          if (onClose) onClose();
+          else router.push("/dashboard/settings/customers" as Route);
+        }}
+        backLabel={getLabel("backToCustomers", lang)}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{initialCustomerId ? getLabel("updateExistingCustomerSub", lang) : getLabel("createOrUpdateCustomerSub", lang)}</p>}
+      >
+        <button type="button" onClick={() => setShowSendModal(true)} className={demoGhostBtn}>
+          <Send className="h-3.5 w-3.5" />
+          <span>{getLabel("sendToCustomer", lang)}</span>
+        </button>
+        <button type="button" onClick={submitForm} disabled={saving} className={demoWhiteBtn}>
+          <Bookmark className="h-3.5 w-3.5 text-amber-600" />
+          <span>{getLabel("saveAsDraft", lang)}</span>
+        </button>
+      </DemoTopBar>
 
       {!effectiveCustomerId && <div className="max-w-md rounded-xl border bg-card p-3">
         <CustomerAssignedCountry lang={lang} value={assignedCountryId}
