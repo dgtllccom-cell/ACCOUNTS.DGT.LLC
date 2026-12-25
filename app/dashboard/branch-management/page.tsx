@@ -11,12 +11,13 @@ import {
   ShieldCheck,
   Users
 } from "lucide-react";
-import { PageStrip } from "@/components/ui/page-strip";
+import { DemoPageStrip as PageStrip, DemoCardsBox } from "@/features/reports/components/demo-page-parts";
 import { PrintHeader } from "@/components/ui/print-header";
 import { OrgChartLink } from "@/features/branch-management/components/org-chart-link";
 import { translateHeader } from "@/lib/i18n/table-headers";
 
 
+import { DemoCard, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
 export const metadata = { title: "Branch Management" };
 
 const hierarchy = [
@@ -80,29 +81,25 @@ export default async function BranchManagementPage() {
   return (
     <div className="space-y-6">
       <PageStrip
+        icon={<Network />}
         title={th("Multi-Country Branch Management")}
         subtitle={th("Super Admin, country main branch, city branch, role access, and USD reporting foundation.")}
       >
         <OrgChartLink />
-        <span className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-          <CheckCircle2 className="h-4 w-4" aria-hidden />
+        <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/30 bg-white/10 px-3 text-xs font-bold text-white">
+          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
           {th("Foundation designed")}
         </span>
       </PageStrip>
       <PrintHeader title={th("Multi-Country Branch Management")} />
 
-      <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        {hierarchy.map((item) => (
-          <article key={item.title} className="rounded-xl border border-t-2 border-t-blue-600 bg-card p-3.5 shadow-sm">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <item.icon className="h-5 w-5" aria-hidden />
-            </div>
-            <p className="mt-4 text-xs font-semibold uppercase text-slate-500">{th(item.scope)}</p>
-            <h2 className="mt-1 font-semibold text-slate-950">{th(item.title)}</h2>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">{th(item.detail)}</p>
-          </article>
+      <DemoCardsBox four>
+        {hierarchy.map((item, i) => (
+          <DemoCard key={item.title} title={th(item.title)} sub={th(item.scope)} icon={<item.icon aria-hidden />} color={DEMO_CARD_COLORS[i % DEMO_CARD_COLORS.length]}>
+            <p className="m-0 text-xs leading-5 text-slate-500">{th(item.detail)}</p>
+          </DemoCard>
         ))}
-      </section>
+      </DemoCardsBox>
 
       <section className="grid gap-5 xl:grid-cols-[1.1fr_0.9fr]">
         <div className="rounded-lg border bg-card">
