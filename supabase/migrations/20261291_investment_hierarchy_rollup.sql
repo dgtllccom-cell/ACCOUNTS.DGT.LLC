@@ -131,12 +131,6 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------- automatic creation for every new country / branch
-create or replace function public.investment_on_country_insert() returns trigger
-language plpgsql security definer set search_path = public as $$
-begin perform investment_ensure_country(new.id); return new; end $$;
-drop trigger if exists investment_on_country_insert on public.countries;
-create trigger investment_on_country_insert after insert on public.countries for each row execute function public.investment_on_country_insert();
-
 create or replace function public.investment_on_branch_insert() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin perform investment_ensure_branch(new.id); return new; end $$;
@@ -184,6 +178,5 @@ $$;
 -- ---------------------------------------------------------------- backfill existing countries and branches
 do $$ declare r record; begin
   perform investment_ensure_global();
-  for r in select id from countries where deleted_at is null loop perform investment_ensure_country(r.id); end loop;
   for r in select id from city_branches where deleted_at is null loop perform investment_ensure_branch(r.id); end loop;
 end $$;
