@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoTopBar } from "@/components/design/demo-kit";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -67,10 +68,10 @@ export function InvestmentAccountsView({ lang }: { lang?: SupportedLanguage }) {
 
   return (
     <section dir={s.dir} className="mx-auto max-w-7xl space-y-5 p-4 text-start">
-      <header>
-        <h1 className="text-xl font-semibold">{s.t("title", "Investment Accounts")}</h1>
-        <p className="text-sm text-muted-foreground">{s.t("subtitle", "Business and Shipping Line: one ledger per account")}</p>
-      </header>
+      <DemoTopBar
+        title={s.t("title", "Investment Accounts")}
+        below={<span className="text-[11px] font-semibold text-indigo-100">{s.t("subtitle", "Business and Shipping Line: one ledger per account")}</span>}
+      />
 
       {failed && (
         <div role="alert" className="flex items-center gap-3 rounded-md border border-destructive/40 p-3 text-sm">

@@ -1,5 +1,7 @@
 "use client";
 
+import { DemoCard, DemoTopBar, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
+import { DemoCardsGrid } from "@/components/design/sl-demo-extras";
 import { SavedText } from "@/components/i18n/saved-text";
 import { localizeName } from "@/lib/i18n/transliteration";
 import { DownloadActionIcon } from "@/components/ui/download-action-icon";
@@ -12,7 +14,8 @@ import {
   MoreVertical,
   Printer,
   Search,
-  X
+  X,
+  BookOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -680,25 +683,16 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
         </div>
       ) : null}
 
-      <Card className="overflow-hidden border bg-card shadow-sm">
-        <CardContent className="p-0">
-          <div className="border-b p-5">
-            <div className="flex flex-col gap-1 md:flex-row md:items-end md:justify-between">
-              <div>
-                <h1 className="text-2xl font-semibold tracking-tight text-cyan-600 dark:text-cyan-300">
-                  {t(activeLang, "ledger.nld_ledger_statement", "Ledger Statement")}
-                </h1>
-                <p className="text-xs text-muted-foreground">
-                  {th("Status")}: {th("Active")} | {th("Created")}: {account ? fmtDate(account.createdAt || (account as any)?.createdDate || lines[0]?.createdAt || new Date().toISOString()) : "-"}
-                </p>
-              </div>
-              <div className="text-xs text-muted-foreground">
-                {th("Account")}: <span className="font-semibold text-foreground">{safeText(account?.accountCode)}</span>
-              </div>
-            </div>
-          </div>
+      <DemoTopBar
+        icon={<BookOpen />}
+        title={t(activeLang, "ledger.nld_ledger_statement", "Ledger Statement")}
+        chips={[
+          <>{th("Account")}: {safeText(account?.accountCode)}</>,
+          <>{th("Status")}: {th("Active")} | {th("Created")}: {account ? fmtDate(account.createdAt || (account as any)?.createdDate || lines[0]?.createdAt || new Date().toISOString()) : "-"}</>,
+        ]}
+      />
 
-          <div className="grid gap-0 border-b lg:grid-cols-4">
+          <DemoCardsGrid cols={4}>
             <InfoPanel title={t(activeLang, "roz.col_account_details", "Account Details")} accent="cyan">
               <InfoRow label={t(activeLang, "ledger.ac_name", "A/c Name")} value={safeText(account?.accountName)} strong />
               <InfoRow label={t(activeLang, "ledger.ac_number", "A/c Number")} value={safeText(account?.accountCode)} strong />
@@ -732,7 +726,7 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
               />
               {isSuperAdmin && <InfoRow label="1 USD" value="Rate stored per posting" />}
               {account && totals.entries === 0 && (
-                <div className="mt-2 rounded-md bg-amber-50 dark:bg-amber-950/40 p-1.5 text-[11px] text-amber-800 dark:text-amber-300 font-medium text-center">
+                <div className="mt-2 text-center text-[11px] font-medium text-amber-700 dark:text-amber-300">
                   {t(activeLang, "ledger.nld_no_entries", "No ledger entries available for this account.")}
                 </div>
               )}
@@ -746,9 +740,7 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
               <InfoRow label={t(activeLang, "purchase.f_user_id", "User ID")} value={safeText(session?.user?.id || (session as any)?.userId || (session?.user as any)?.user_id || "USR-SA-001")} />
               <InfoRow label={t(activeLang, "common.system", "System")} value="ERP / FMS" />
             </InfoPanel>
-          </div>
-        </CardContent>
-      </Card>
+          </DemoCardsGrid>
 
       <Card className="overflow-hidden border bg-card shadow-sm">
         <CardContent className="p-0">
@@ -840,20 +832,11 @@ function InfoPanel({
   children: React.ReactNode;
 }) {
   const lang = useActiveLanguage();
-  const accentClass = {
-    cyan: "border-cyan-400 text-cyan-600 dark:text-cyan-300",
-    blue: "border-blue-500 text-blue-600 dark:text-blue-300",
-    indigo: "border-indigo-500 text-indigo-600 dark:text-indigo-300",
-    violet: "border-violet-500 text-violet-600 dark:text-violet-300"
-  }[accent];
-
+  const color = { cyan: DEMO_CARD_COLORS[0], blue: DEMO_CARD_COLORS[1], indigo: DEMO_CARD_COLORS[2], violet: DEMO_CARD_COLORS[3] }[accent];
   return (
-    <section className="border-b p-5 lg:border-b-0 lg:border-r last:lg:border-r-0">
-      <h2 className={cn("mb-3 border-l-4 pl-3 text-xs font-bold uppercase tracking-wide", accentClass)}>
-        {translateHeader(lang, title)}
-      </h2>
-      <div className="space-y-2">{children}</div>
-    </section>
+    <DemoCard color={color} title={translateHeader(lang, title)}>
+      <div className="divide-y divide-slate-100 dark:divide-slate-800 [&>*]:py-1.5">{children}</div>
+    </DemoCard>
   );
 }
 
