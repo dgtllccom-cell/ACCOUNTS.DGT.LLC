@@ -16,8 +16,10 @@ import { translateHeader } from "@/lib/i18n/table-headers";
 import { cn } from "@/lib/utils";
 import type { ConfirmPurchaseBillItem } from "@/app/api/erp/purchases/confirm-purchase/route";
 import "@/components/purchase-ui/purchase-table-skin.css";
-import { ScopeFilter, useScopeFilter, roleBreakdown, RowMoreMenu } from "@/components/layout/top-bar-tools";
-import { DEMO_CARD_COLORS, DemoBigFigure, DemoCard, DemoCards, DemoChip, DemoListBar, DemoRows, DemoTablePanel, DemoTopBar, demoGhostBtn, demoInput } from "@/components/design/demo-kit";
+import { ScopeFilter, useScopeFilter, roleBreakdown, RowMoreMenu, scopeLevel } from "@/components/layout/top-bar-tools";
+import { ColumnsButton, GoodsLine, useColumnPrefs, type ColumnDef } from "@/components/design/table-tools";
+import { SearchFilters, inDateRange, optionsOf } from "@/components/filters/search-filters-modal";
+import { DEMO_CARD_COLORS, DemoBigFigure, DemoCard, DemoCards, DemoChip, DemoListBar, DemoRows, DemoTablePanel, DemoTile, DemoTileRow, DemoTopBar, demoGhostBtn, demoInput, demoListBtn } from "@/components/design/demo-kit";
 import { GmailPagination } from "@/components/ui/gmail-pagination";
 import { useGmailPage } from "@/components/ui/use-gmail-page";
 import { t } from "@/lib/i18n/ui";
@@ -50,6 +52,10 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
   const sourceFilter = "booking" as const;
   const [paymentFilter, setPaymentFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [fCountry, setFCountry] = useState("");
+  const [fBranch, setFBranch] = useState("");
   const [selectedBill, setSelectedBill] = useState<ConfirmPurchaseBillItem | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
@@ -85,16 +91,38 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
   const sf = useScopeFilter(bills, (b) => b.countryName, (b) => b.branchName);
   const scopedBills = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return sf.filtered;
-    return sf.filtered.filter((b) =>
+    const base = sf.filtered.filter((b) => inDateRange(b.loadingDate, dateFrom, dateTo) && (!fCountry || b.countryName === fCountry) && (!fBranch || b.branchName === fBranch));
+    if (!q) return base;
+    return base.filter((b) =>
       [b.confirmBillNo, b.originalBillNo, b.supplierName, b.truckNo, b.driverName, b.goodsName, b.loadingEntryNo, b.lotNo]
         .some((v) => String(v || "").toLowerCase().includes(q))
     );
-  }, [sf.filtered, searchQuery]);
+  }, [sf.filtered, searchQuery, dateFrom, dateTo, fCountry, fBranch]);
   const shownBills = useMemo(() => scopedBills.filter((b) => paymentMatches(b, paymentFilter)), [scopedBills, paymentFilter]);
   const gp = useGmailPage(shownBills);
   const pageRows = gp.pageRows;
   const rb = roleBreakdown(lang, sf.scope, bills, { country: (b) => b.countryName, branch: (b) => b.branchName, user: (b) => b.userName });
+
+  const lvl = scopeLevel(sf.scope);
+  const filterLevel = lvl === "super_admin" ? "super" as const : lvl;
+  const colDefs: ColumnDef[] = [
+    { key: "idx", label: "#" },
+    { key: "confirm", label: tr("Confirm Bill No") },
+    { key: "original", label: tr("Original Bill No") },
+    { key: "ptype", label: tr("Purchase Type") },
+    { key: "paytype", label: tr("Payment Type") },
+    { key: "supplier", label: tr("Supplier") },
+    { key: "goods", label: tr("Goods & Quantity") },
+    { key: "loaded", label: tr("Loaded Qty") },
+    { key: "totalrem", label: tr("Total / Remaining") },
+    { key: "weights", label: tr("Gross / Net (kg)") },
+    { key: "loading", label: tr("Loading Details") },
+    { key: "paystatus", label: tr("Payment Status") },
+    { key: "actions", label: tr("Actions"), locked: true },
+  ];
+  const cols = useColumnPrefs("confirm-purchase-bills", colDefs);
+  const payModes = ["all", "advance", "cash", "credit"] as const;
+  const payCount = (mode: string) => mode === "all" ? scopedBills.length : scopedBills.filter((b) => paymentMatches(b, mode)).length;
 
   function handleOpenDetails(bill: ConfirmPurchaseBillItem) {
     setSelectedBill(bill);
@@ -134,27 +162,39 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
             className={cn(demoInput, "w-full ps-8")}
           />
         </label>
+        <SearchFilters testId="cpb-filters" level={filterLevel}
+          activeCount={(dateFrom || dateTo ? 1 : 0) + (paymentFilter !== "all" ? 1 : 0) + (searchQuery ? 1 : 0) + (fCountry ? 1 : 0) + (fBranch ? 1 : 0)}
+          country={fCountry} onCountryChange={(v) => { setFCountry(v); setFBranch(""); }} countryOptions={optionsOf(bills, (b) => b.countryName)}
+          branch={fBranch} onBranchChange={setFBranch} branchOptions={optionsOf(bills.filter((b) => !fCountry || b.countryName === fCountry), (b) => b.branchName)}
+          status={paymentFilter === "all" ? "" : paymentFilter} onStatusChange={(v) => setPaymentFilter(v || "all")}
+          statuses={payModes.map((m) => ({ value: m === "all" ? "" : m, label: tr(m), count: payCount(m), tone: m === "all" ? "slate" as const : m === "cash" ? "emerald" as const : m === "credit" ? "amber" as const : "blue" as const }))}
+          dateRange={{ from: dateFrom, to: dateTo }} onDateRangeChange={(a, b) => { setDateFrom(a); setDateTo(b); }}
+          searchQuery={searchQuery} onSearchQueryChange={setSearchQuery} searchPlaceholder={tr("Search by Bill No, Supplier, Truck, Driver, Goods...")}
+          onReset={() => { setDateFrom(""); setDateTo(""); setPaymentFilter("all"); setSearchQuery(""); setFCountry(""); setFBranch(""); }}
+          saveKey="erp_filter_preset:confirm-purchase-bills" preset={{ dateFrom, dateTo, paymentFilter, searchQuery, fCountry, fBranch }} />
         <button type="button" onClick={() => fetchBills()} disabled={loading} className={demoGhostBtn}>
           <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
           <span>{tr("Refresh")}</span>
         </button>
       </DemoTopBar>
 
-      {/* Page cards, in demo order: bills · booking bills · loaded quantity · weight · role-wise */}
-      <DemoCards cols={5}>
+      {/* Three page cards (all five figures kept): bills · loaded goods & weight · role-wise */}
+      <DemoCards>
         <DemoCard title={tr("Total Confirmed Bills")} sub={tr("Bills")} icon={<FileText />} color={DEMO_CARD_COLORS[0]}>
           <DemoBigFigure value={summary.totalBills} badge={tr("Bills")} />
+          <DemoTileRow cols={2}>
+            <DemoTile color={DEMO_CARD_COLORS[0]} label={tr("Bills")} value={summary.totalBills} />
+            <DemoTile color={DEMO_CARD_COLORS[1]} label={tr("Purchase Booking Bills")} value={summary.bookingBills} note={tr("Purchase Booking")} />
+          </DemoTileRow>
         </DemoCard>
-        <DemoCard title={tr("Purchase Booking Bills")} sub={tr("Purchase Booking")} icon={<Ship />} color={DEMO_CARD_COLORS[1]}>
-          <DemoBigFigure value={summary.bookingBills} badge={tr("Booking")} />
-        </DemoCard>
-        <DemoCard title={tr("Total Loaded Quantity")} sub={tr("Units")} icon={<Package />} color={DEMO_CARD_COLORS[4]}>
+        <DemoCard title={tr("Total Loaded Quantity")} sub={tr("Total Weight (Gross / Net)")} icon={<Package />} color={DEMO_CARD_COLORS[1]}>
           <DemoBigFigure value={summary.totalLoadedQuantity.toLocaleString()} badge={tr("Units")} />
+          <DemoTileRow cols={2}>
+            <DemoTile color="#0891b2" label="G" value={<span dir="ltr">{summary.totalGrossWeightKg.toLocaleString()} <small className="text-xs text-slate-500">kg</small></span>} />
+            <DemoTile color="#059669" label="N" value={<span dir="ltr">{summary.totalNetWeightKg.toLocaleString()} <small className="text-xs text-slate-500">kg</small></span>} />
+          </DemoTileRow>
         </DemoCard>
-        <DemoCard title={tr("Total Weight (Gross / Net)")} icon={<Layers />} color={DEMO_CARD_COLORS[2]}>
-          <DemoRows rows={[["G", `${summary.totalGrossWeightKg.toLocaleString()} kg`], ["N", `${summary.totalNetWeightKg.toLocaleString()} kg`]]} />
-        </DemoCard>
-        <DemoCard title={rb.title} sub={rb.sub} icon={<Globe />} color={DEMO_CARD_COLORS[3]}>
+        <DemoCard title={rb.title} sub={rb.sub} icon={<Globe />} color={DEMO_CARD_COLORS[2]}>
           <DemoRows rows={rb.rows.length ? rb.rows : [["—", t(lang, "tb.no_records_yet", "No records yet")]]} />
         </DemoCard>
       </DemoCards>
@@ -162,6 +202,7 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
       {/* Main Table */}
       <DemoTablePanel>
         <DemoListBar title={tr("Confirm Purchase Bills")} count={shownBills.length} testId="cpb-list-bar">
+          <ColumnsButton prefs={cols} testId="cpb-columns" buttonClassName={demoListBtn} />
           <span className="text-[11px] font-bold text-indigo-100">{tr("Payment Type")}:</span>
           {(["all", "advance", "cash", "credit"] as const).map((mode) => (
             <DemoChip key={mode} on={paymentFilter === mode} onClick={() => setPaymentFilter(mode)}>
@@ -170,35 +211,35 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
           ))}
         </DemoListBar>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1200px] text-start text-xs border-collapse">
+          <table className="w-full min-w-[1200px] text-start text-[12.5px] border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                <th className="py-2.5 px-3">#</th>
-                <th className="py-2.5 px-3">{tr("Confirm Bill No")}</th>
-                <th className="py-2.5 px-3">{tr("Original Bill No")}</th>
-                <th className="py-2.5 px-3">{tr("Purchase Type")}</th>
-                <th className="py-2.5 px-3">{tr("Payment Type")}</th>
-                <th className="py-2.5 px-3">{tr("Supplier")}</th>
-                <th className="py-2.5 px-3">{tr("Goods & Quantity")}</th>
-                <th className="py-2.5 px-3 text-right">{tr("Loaded Qty")}</th>
-                <th className="py-2.5 px-3 text-right">{tr("Total / Remaining")}</th>
-                <th className="py-2.5 px-3 text-right">{tr("Gross / Net (kg)")}</th>
-                <th className="py-2.5 px-3">{tr("Loading Details")}</th>
-                <th className="py-2.5 px-3">{tr("Payment Status")}</th>
-                <th className="py-2.5 px-3 text-center">{tr("Actions")}</th>
+              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-[11.5px] font-bold text-slate-600 dark:text-slate-300">
+                {cols.isOn("idx") && <th className="py-2.5 px-3">#</th>}
+                {cols.isOn("confirm") && <th className="py-2.5 px-3">{tr("Confirm Bill No")}</th>}
+                {cols.isOn("original") && <th className="py-2.5 px-3">{tr("Original Bill No")}</th>}
+                {cols.isOn("ptype") && <th className="py-2.5 px-3">{tr("Purchase Type")}</th>}
+                {cols.isOn("paytype") && <th className="py-2.5 px-3">{tr("Payment Type")}</th>}
+                {cols.isOn("supplier") && <th className="py-2.5 px-3">{tr("Supplier")}</th>}
+                {cols.isOn("goods") && <th className="py-2.5 px-3">{tr("Goods & Quantity")}</th>}
+                {cols.isOn("loaded") && <th className="py-2.5 px-3 text-right">{tr("Loaded Qty")}</th>}
+                {cols.isOn("totalrem") && <th className="py-2.5 px-3 text-right">{tr("Total / Remaining")}</th>}
+                {cols.isOn("weights") && <th className="py-2.5 px-3 text-right">{tr("Gross / Net (kg)")}</th>}
+                {cols.isOn("loading") && <th className="py-2.5 px-3">{tr("Loading Details")}</th>}
+                {cols.isOn("paystatus") && <th className="py-2.5 px-3">{tr("Payment Status")}</th>}
+                {cols.isOn("actions") && <th className="py-2.5 px-3 text-center">{tr("Actions")}</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
               {loading ? (
                 <tr>
-                  <td colSpan={13} className="py-12 text-center text-slate-400 font-medium">
+                  <td colSpan={cols.shownCount} className="py-12 text-center text-slate-400 font-medium">
                     <RefreshCw className="h-6 w-6 animate-spin mx-auto text-blue-500 mb-2" />
                     <span>{tr("Loading Confirm Purchase Bills...")}</span>
                   </td>
                 </tr>
               ) : shownBills.length === 0 ? (
                 <tr>
-                  <td colSpan={13} className="py-12 text-center text-slate-400 font-medium">
+                  <td colSpan={cols.shownCount} className="py-12 text-center text-slate-400 font-medium">
                     <Package className="h-8 w-8 mx-auto text-slate-300 mb-2" />
                     <p className="font-semibold text-slate-600 dark:text-slate-400">
                       {tr("No Confirm Purchase Bills Found")}
@@ -221,127 +262,122 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
                       className="hover:bg-blue-50/30 dark:hover:bg-slate-800/50 transition-colors"
                     >
                       {/* Row Index */}
-                      <td className="py-2.5 px-3 text-slate-400 font-mono text-[10.5px]">
+                      {cols.isOn("idx") && <td className="py-2.5 px-3 text-slate-400 font-mono text-xs">
                         {index + 1}
-                      </td>
+                      </td>}
 
                       {/* Confirm Bill No */}
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      {cols.isOn("confirm") && <td className="py-2.5 px-3 whitespace-nowrap">
                         <span className="font-mono font-black text-blue-700 dark:text-blue-400 text-xs">
                           {bill.confirmBillNo}
                         </span>
-                        <div className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
+                        <div className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
                           <Calendar className="h-3 w-3" />
                           <span>{bill.loadingDate}</span>
                         </div>
-                      </td>
+                      </td>}
 
                       {/* Original Purchase Bill No */}
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      {cols.isOn("original") && <td className="py-2.5 px-3 whitespace-nowrap">
                         <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
                           {bill.originalBillNo}
                         </span>
-                        <div className="text-[9.5px] text-slate-400">
+                        <div className="text-[11px] text-slate-400">
                           {bill.countryName} · {bill.branchName}
                         </div>
-                      </td>
+                      </td>}
 
                       {/* Purchase Type */}
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      {cols.isOn("ptype") && <td className="py-2.5 px-3 whitespace-nowrap">
                         {isBooking ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800">
                             <Ship className="h-3 w-3" />
                             Booking
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800">
                             <Truck className="h-3 w-3" />
                             Local
                           </span>
                         )}
-                      </td>
+                      </td>}
 
                       {/* Payment Type */}
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      {cols.isOn("paytype") && <td className="py-2.5 px-3 whitespace-nowrap">
                         <span className={cn(
-                          "inline-block px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase",
+                          "inline-block px-1.5 py-0.5 rounded text-[11px] font-extrabold uppercase",
                           bill.paymentType.toLowerCase().includes("cash") && "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300",
                           bill.paymentType.toLowerCase().includes("credit") && "bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300",
                           bill.paymentType.toLowerCase().includes("advance") && "bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300"
                         )}>
                           {bill.paymentType}
                         </span>
-                      </td>
+                      </td>}
 
                       {/* Supplier */}
-                      <td className="py-2.5 px-3 min-w-[140px]">
+                      {cols.isOn("supplier") && <td className="py-2.5 px-3 min-w-[140px]">
                         <div className="font-bold text-slate-900 dark:text-slate-100">
                           {bill.supplierName}
                         </div>
                         {bill.supplierAccountNo && (
-                          <div className="text-[10px] text-slate-400 font-mono">
+                          <div className="text-[11px] text-slate-400 font-mono">
                             Acc: {bill.supplierAccountNo}
                           </div>
                         )}
-                      </td>
+                      </td>}
 
                       {/* Goods & Lot */}
-                      <td className="py-2.5 px-3 min-w-[140px]">
+                      {cols.isOn("goods") && <td className="py-2.5 px-3 min-w-[140px]">
                         <div className="font-semibold text-slate-800 dark:text-slate-200">
                           {bill.goodsName}
                         </div>
-                        <div className="text-[10px] text-slate-400">
+                        <div className="text-[11px] text-slate-400">
                           Lot: {bill.lotNo}
                         </div>
-                      </td>
+                      </td>}
 
                       {/* Loaded Quantity */}
-                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                      {cols.isOn("loaded") && <td className="py-2.5 px-3 text-right whitespace-nowrap">
                         <span className="font-black text-xs text-blue-700 dark:text-blue-400">
                           {bill.loadedQuantity.toLocaleString()}
                         </span>{" "}
-                        <span className="text-[10px] text-slate-500 font-semibold">
+                        <span className="text-[11px] text-slate-500 font-semibold">
                           {bill.quantityUnit}
                         </span>
-                      </td>
+                      </td>}
 
                       {/* Total vs Remaining Qty */}
-                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                        <div className="text-[10.5px] font-bold text-slate-700 dark:text-slate-300">
+                      {cols.isOn("totalrem") && <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                        <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
                           PO: {bill.totalPurchaseQuantity.toLocaleString()}
                         </div>
                         <div className={cn(
-                          "text-[10px] font-semibold",
+                          "text-[11px] font-semibold",
                           isFullyLoaded ? "text-emerald-600" : "text-amber-600"
                         )}>
                           Rem: {remainingDue.toLocaleString()} {bill.quantityUnit}
                         </div>
-                      </td>
+                      </td>}
 
                       {/* Weights */}
-                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                        <div className="font-bold text-slate-800 dark:text-slate-200 text-[10.5px]">
-                          G: {bill.grossWeightKg.toLocaleString()} kg
-                        </div>
-                        <div className="text-[10px] text-slate-400">
-                          N: {bill.netWeightKg.toLocaleString()} kg
-                        </div>
-                      </td>
+                      {cols.isOn("weights") && <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                        <GoodsLine qty={null} gross={bill.grossWeightKg} net={bill.netWeightKg} className="whitespace-nowrap" />
+                      </td>}
 
                       {/* Loading Details (Truck, Driver, Agency) */}
-                      <td className="py-2.5 px-3 min-w-[130px]">
-                        <div className="font-mono text-[10.5px] font-semibold text-slate-800 dark:text-slate-200">
+                      {cols.isOn("loading") && <td className="py-2.5 px-3 min-w-[130px]">
+                        <div className="font-mono text-xs font-semibold text-slate-800 dark:text-slate-200">
                           {bill.truckNo}
                         </div>
-                        <div className="text-[9.5px] text-slate-400">
+                        <div className="text-[11px] text-slate-400">
                           {bill.driverName} · {bill.loadingAgency}
                         </div>
-                      </td>
+                      </td>}
 
                       {/* Payment Status */}
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      {cols.isOn("paystatus") && <td className="py-2.5 px-3 whitespace-nowrap">
                         <span className={cn(
-                          "inline-block px-1.5 py-0.5 rounded text-[10px] font-bold capitalize",
+                          "inline-block px-1.5 py-0.5 rounded text-[11px] font-bold capitalize",
                           bill.paymentStatus.toLowerCase().includes("paid") || bill.paymentStatus.toLowerCase() === "completed"
                             ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300"
                             : bill.paymentStatus.toLowerCase().includes("partial")
@@ -350,10 +386,10 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
                         )}>
                           {bill.paymentStatus}
                         </span>
-                      </td>
+                      </td>}
 
                       {/* Actions */}
-                      <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                      {cols.isOn("actions") && <td className="py-2.5 px-3 text-center whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
                           <Button
                             variant="ghost"
@@ -390,7 +426,7 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
                             </button>
                           </RowMoreMenu>
                         </div>
-                      </td>
+                      </td>}
                     </tr>
                   );
                 })

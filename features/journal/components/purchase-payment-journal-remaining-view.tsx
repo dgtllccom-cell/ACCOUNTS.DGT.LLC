@@ -42,7 +42,10 @@ import { Th } from "@/components/ui/translated-th";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { t, type LanguageCode } from "@/features/i18n/purchase-journal-translations";
 import { t as centralT } from "@/lib/i18n/ui";
-import { PapFilters, PapMenu, PapRefresh, PapSearch } from "@/components/purchase-ui/purchase-approved-header";
+import { PapMenu, PapRefresh, PapSearch } from "@/components/purchase-ui/purchase-approved-header";
+import { SearchFilters, useFilterLevel } from "@/components/filters/search-filters-modal";
+import { ColumnsButton, useColumnPrefs, type ColumnDef } from "@/components/design/table-tools";
+import { demoListBtn } from "@/components/design/demo-kit";
 import "@/components/purchase-ui/purchase-table-skin.css";
 import { useUsdRates } from "@/lib/purchase-ui/use-usd-rates";
 import { PaymentApprovedHeader, ordersToPayRows } from "@/features/purchases/components/purchase-payments-approved-header";
@@ -259,6 +262,40 @@ export function PurchasePaymentJournalRemainingView({
     });
   }, [payments, query, countryFilter, branchFilter, statusFilter, dateRange, orderById]);
 
+  const filterLevel = useFilterLevel();
+  const resetAll = () => { setQuery(""); setCountryFilter(""); setBranchFilter(""); setStatusFilter(""); setDateRange({ from: null, to: null }); };
+  const filtersEl = (
+    <SearchFilters testId="ppj-filters" level={filterLevel} buttonClassName="dgt-pa-ctrl"
+      activeCount={[countryFilter, branchFilter, statusFilter, query, dateRange.from || dateRange.to].filter(Boolean).length}
+      country={countryFilter} onCountryChange={(v) => { setCountryFilter(v); setBranchFilter(""); }} countryOptions={countryOptions.map((c) => ({ label: c, value: c }))}
+      branch={branchFilter} onBranchChange={setBranchFilter} branchOptions={branchOptions.map((b) => ({ label: b, value: b }))}
+      status={statusFilter} onStatusChange={setStatusFilter}
+      statuses={[
+        { value: "", label: tt("all_status", "All Status"), tone: "slate" },
+        { value: "posted", label: tt("status_posted", "Posted"), tone: "emerald" },
+        { value: "draft", label: tt("status_pending", "Pending"), tone: "amber" },
+        { value: "cancelled", label: tt("status_cancelled", "Cancelled"), tone: "rose" },
+      ]}
+      dateRange={dateRange} onDateRangeChange={(from, to) => setDateRange({ from: from || null, to: to || null })}
+      searchQuery={query} onSearchQueryChange={setQuery} searchPlaceholder={tt("search_placeholder_v3", "Search by PO No, Vendor, Payment No...")}
+      onReset={resetAll}
+      saveKey="erp_filter_preset:purchase-payments" preset={{ countryFilter, branchFilter, statusFilter, dateRange, query }} />
+  );
+  const colDefs: ColumnDef[] = [
+    { key: "check", label: "✓", locked: true },
+    { key: "idx", label: "#" },
+    { key: "payno", label: tt("payment_no", "Payment No.") },
+    { key: "paydate", label: tt("payment_date", "Payment Date") },
+    { key: "po", label: tt("purchase_order_no", "Purchase Order No.") },
+    { key: "vendor", label: tt("vendor", "Vendor") },
+    { key: "amount", label: tt("amount", "Amount") },
+    { key: "method", label: tt("payment_method", "Payment Method") },
+    { key: "status", label: tt("status", "Status") },
+    { key: "ref", label: tt("reference", "Reference") },
+    { key: "actions", label: tt("actions", "Actions"), locked: true },
+  ];
+  const cols = useColumnPrefs("purchase-payments", colDefs.filter((c) => c.key !== "check"));
+
   // Orders behind the approved header cards: the parent's RBAC-scoped orders, narrowed by the Country / Branch filters only.
   const headerRows = useMemo(() => ordersToPayRows(orders.filter((o) => {
     if (countryFilter && (o.countryName || o.country_name || "") !== countryFilter) return false;
@@ -365,44 +402,7 @@ export function PurchasePaymentJournalRemainingView({
         toolbar={
           <>
             <PapSearch value={query} onChange={setQuery} placeholder={tt("search_placeholder_v3", "Search by PO No, Vendor, Payment No...")} />
-            <PapFilters label={tt("filters", "Filters")} badge={[countryFilter, branchFilter, statusFilter].filter(Boolean).length || undefined}>
-              <select value={countryFilter} onChange={(e) => setCountryFilter(e.target.value)} aria-label={tt("all_countries", "All Countries")}>
-                <option value="">{tt("all_countries", "All Countries")}</option>
-                {countryOptions.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-              <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} aria-label={tt("all_branches", "All Branches")}>
-                <option value="">{tt("all_branches", "All Branches")}</option>
-                {branchOptions.map((b) => (
-                  <option key={b} value={b}>{b}</option>
-                ))}
-              </select>
-              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label={tt("all_status", "All Status")}>
-                <option value="">{tt("all_status", "All Status")}</option>
-                <option value="posted">{tt("status_posted", "Posted")}</option>
-                <option value="draft">{tt("status_pending", "Pending")}</option>
-                <option value="cancelled">{tt("status_cancelled", "Cancelled")}</option>
-              </select>
-              <button
-                type="button"
-                className="dgt-pa-menu-item"
-                onClick={() => {
-                  setQuery(""); setCountryFilter(""); setBranchFilter(""); setStatusFilter(""); setDateRange({ from: null, to: null });
-                }}
-              >
-                <RotateCcw aria-hidden="true" /> {tt("reset_all", "Reset")}
-              </button>
-            </PapFilters>
-            <div className="dgt-pa-date">
-              <ErpDatePicker
-                mode="range"
-                value={{ from: dateRange.from as any, to: dateRange.to as any }}
-                onChange={(v: any) => setDateRange({ from: v.from || null, to: v.to || null })}
-                size="sm"
-                presets
-              />
-            </div>
+            {filtersEl}
             <PapRefresh title={tt("refresh", "Refresh")} spinning={loading} onClick={() => void loadPayments()} />
             {onPrintJournal || onExportJournal ? (
               <PapMenu
@@ -426,44 +426,7 @@ export function PurchasePaymentJournalRemainingView({
         toolbar={
           <>
             <PapSearch value={query} onChange={setQuery} placeholder={tt("search_placeholder_v3", "Search by PO No, Vendor, Payment No...")} />
-            <PapFilters label={tt("filters", "Filters")} badge={[countryFilter, branchFilter, statusFilter].filter(Boolean).length || undefined}>
-              <select value={countryFilter} onChange={(e) => setCountryFilter(e.target.value)} aria-label={tt("all_countries", "All Countries")}>
-                <option value="">{tt("all_countries", "All Countries")}</option>
-                {countryOptions.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-              <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} aria-label={tt("all_branches", "All Branches")}>
-                <option value="">{tt("all_branches", "All Branches")}</option>
-                {branchOptions.map((b) => (
-                  <option key={b} value={b}>{b}</option>
-                ))}
-              </select>
-              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label={tt("all_status", "All Status")}>
-                <option value="">{tt("all_status", "All Status")}</option>
-                <option value="posted">{tt("status_posted", "Posted")}</option>
-                <option value="draft">{tt("status_pending", "Pending")}</option>
-                <option value="cancelled">{tt("status_cancelled", "Cancelled")}</option>
-              </select>
-              <button
-                type="button"
-                className="dgt-pa-menu-item"
-                onClick={() => {
-                  setQuery(""); setCountryFilter(""); setBranchFilter(""); setStatusFilter(""); setDateRange({ from: null, to: null });
-                }}
-              >
-                <RotateCcw aria-hidden="true" /> {tt("reset_all", "Reset")}
-              </button>
-            </PapFilters>
-            <div className="dgt-pa-date">
-              <ErpDatePicker
-                mode="range"
-                value={{ from: dateRange.from as any, to: dateRange.to as any }}
-                onChange={(v: any) => setDateRange({ from: v.from || null, to: v.to || null })}
-                size="sm"
-                presets
-              />
-            </div>
+            {filtersEl}
             <PapRefresh title={tt("refresh", "Refresh")} spinning={loading} onClick={() => void loadPayments()} />
             {onPrintJournal || onExportJournal ? (
               <PapMenu
@@ -643,28 +606,30 @@ export function PurchasePaymentJournalRemainingView({
 
       {/* Table */}
       <div className={cn(layout === "approved" && "dgt-purchase-table-skin", "overflow-x-auto rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900")}>
-        <DemoListBar title={tt("purchase_order_payments", "Purchase Order Payments")} count={filtered.length} />
-        <table className="w-full min-w-[900px] border-separate border-spacing-0 text-xs">
+        <DemoListBar title={tt("purchase_order_payments", "Purchase Order Payments")} count={filtered.length}>
+          <ColumnsButton prefs={cols} testId="ppj-columns" buttonClassName={demoListBtn} />
+        </DemoListBar>
+        <table className="w-full min-w-[900px] border-separate border-spacing-0 text-[12.5px]">
           <thead className="bg-slate-50 dark:bg-slate-900">
             <tr>
               <Th className="px-2.5 py-2 text-center w-8"> </Th>
-              <Th className="px-2.5 py-2 text-center w-10">#</Th>
-              <Th className="px-2.5 py-2 text-start">{tt("payment_no", "Payment No.")}</Th>
-              <Th className="px-2.5 py-2 text-start">{tt("payment_date", "Payment Date")}</Th>
-              <Th className="px-2.5 py-2 text-start">{tt("purchase_order_no", "Purchase Order No.")}</Th>
-              <Th className="px-2.5 py-2 text-start">{tt("vendor", "Vendor")}</Th>
-              <Th className="px-2.5 py-2 text-end">{tt("amount", "Amount")} (<CurrencyName code={baseCurrency} />)</Th>
-              <Th className="px-2.5 py-2 text-start">{tt("payment_method", "Payment Method")}</Th>
-              <Th className="px-2.5 py-2 text-start">{tt("status", "Status")}</Th>
-              <Th className="px-2.5 py-2 text-start">{tt("reference", "Reference")}</Th>
-              <Th className="px-2.5 py-2 text-center">{tt("actions", "Actions")}</Th>
+              {cols.isOn("idx") && <Th className="px-2.5 py-2 text-center w-10">#</Th>}
+              {cols.isOn("payno") && <Th className="px-2.5 py-2 text-start">{tt("payment_no", "Payment No.")}</Th>}
+              {cols.isOn("paydate") && <Th className="px-2.5 py-2 text-start">{tt("payment_date", "Payment Date")}</Th>}
+              {cols.isOn("po") && <Th className="px-2.5 py-2 text-start">{tt("purchase_order_no", "Purchase Order No.")}</Th>}
+              {cols.isOn("vendor") && <Th className="px-2.5 py-2 text-start">{tt("vendor", "Vendor")}</Th>}
+              {cols.isOn("amount") && <Th className="px-2.5 py-2 text-end">{tt("amount", "Amount")} (<CurrencyName code={baseCurrency} />)</Th>}
+              {cols.isOn("method") && <Th className="px-2.5 py-2 text-start">{tt("payment_method", "Payment Method")}</Th>}
+              {cols.isOn("status") && <Th className="px-2.5 py-2 text-start">{tt("status", "Status")}</Th>}
+              {cols.isOn("ref") && <Th className="px-2.5 py-2 text-start">{tt("reference", "Reference")}</Th>}
+              {cols.isOn("actions") && <Th className="px-2.5 py-2 text-center">{tt("actions", "Actions")}</Th>}
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={11} className="px-3 py-8 text-center text-slate-400">{tt("loading", "Loading…")}</td></tr>
+              <tr><td colSpan={cols.shownCount + 1} className="px-3 py-8 text-center text-slate-400">{tt("loading", "Loading…")}</td></tr>
             ) : pageRows.length === 0 ? (
-              <tr><td colSpan={11} className="px-3 py-8 text-center text-slate-400">{tt("empty", "No payments found.")}</td></tr>
+              <tr><td colSpan={cols.shownCount + 1} className="px-3 py-8 text-center text-slate-400">{tt("empty", "No payments found.")}</td></tr>
             ) : (
               pageRows.map((p, idx) => {
                 const isChecked = checkedId === p.id;
@@ -680,12 +645,12 @@ export function PurchasePaymentJournalRemainingView({
                     <td className="px-2.5 py-2 text-center" onClick={(e) => e.stopPropagation()}>
                       <input type="checkbox" checked={isChecked} onChange={() => handleCheckRow(p.id)} className="h-3.5 w-3.5 rounded border-slate-300" />
                     </td>
-                    <td className="px-2.5 py-2 text-center text-slate-400 font-mono">{(page - 1) * pageSize + idx + 1}</td>
-                    <td className="px-2.5 py-2 font-bold text-blue-600 dark:text-blue-400 font-mono whitespace-nowrap">
+                    {cols.isOn("idx") && <td className="px-2.5 py-2 text-center text-slate-400 font-mono">{(page - 1) * pageSize + idx + 1}</td>}
+                    {cols.isOn("payno") && <td className="px-2.5 py-2 font-bold text-blue-600 dark:text-blue-400 font-mono whitespace-nowrap">
                       {p.super_admin_serial || p.entry_serial || "—"}
-                    </td>
-                    <td className="px-2.5 py-2 font-mono whitespace-nowrap text-slate-600 dark:text-slate-300">{fmtDate(p.entry_date || p.created_at)}</td>
-                    <td className="px-2.5 py-2 font-mono whitespace-nowrap" onClick={(e) => { e.stopPropagation(); if (p.purchase_order_id) onOpenFullDetails(p.purchase_order_id, "goods"); }}>
+                    </td>}
+                    {cols.isOn("paydate") && <td className="px-2.5 py-2 font-mono whitespace-nowrap text-slate-600 dark:text-slate-300">{fmtDate(p.entry_date || p.created_at)}</td>}
+                    {cols.isOn("po") && <td className="px-2.5 py-2 font-mono whitespace-nowrap" onClick={(e) => { e.stopPropagation(); if (p.purchase_order_id) onOpenFullDetails(p.purchase_order_id, "goods"); }}>
                       <button
                         type="button"
                         className="text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 hover:underline font-mono font-bold text-left cursor-pointer"
@@ -693,8 +658,8 @@ export function PurchasePaymentJournalRemainingView({
                       >
                         {p.purchase_order_no || "—"}
                       </button>
-                    </td>
-                    <td className="px-2.5 py-2 font-semibold whitespace-nowrap" onClick={(e) => { e.stopPropagation(); if (p.purchase_order_id) onOpenFullDetails(p.purchase_order_id, "overview"); }}>
+                    </td>}
+                    {cols.isOn("vendor") && <td className="px-2.5 py-2 font-semibold whitespace-nowrap" onClick={(e) => { e.stopPropagation(); if (p.purchase_order_id) onOpenFullDetails(p.purchase_order_id, "overview"); }}>
                       <button
                         type="button"
                         className="text-slate-800 hover:text-blue-600 dark:text-slate-200 dark:hover:text-blue-400 hover:underline text-left cursor-pointer"
@@ -702,20 +667,20 @@ export function PurchasePaymentJournalRemainingView({
                       >
                         {p.vendor_name || "—"}
                       </button>
-                    </td>
-                    <td className="px-2.5 py-2 text-end font-mono font-bold text-slate-900 dark:text-white">{money(p.amount)}</td>
-                    <td className="px-2.5 py-2 text-slate-600 dark:text-slate-300 whitespace-nowrap">{p.payment_method_name || "—"}</td>
-                    <td className="px-2.5 py-2">
+                    </td>}
+                    {cols.isOn("amount") && <td className="px-2.5 py-2 text-end font-mono font-bold text-slate-900 dark:text-white">{money(p.amount)}</td>}
+                    {cols.isOn("method") && <td className="px-2.5 py-2 text-slate-600 dark:text-slate-300 whitespace-nowrap">{p.payment_method_name || "—"}</td>}
+                    {cols.isOn("status") && <td className="px-2.5 py-2">
                       <span className={cn("inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-extrabold border", statusBadgeClass(p.status))}>
                         {statusLabel(p.status, lang)}
                       </span>
-                    </td>
-                    <td className="px-2.5 py-2 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">{p.reference_no || "—"}</td>
-                    <td className="px-2.5 py-2 text-center" onClick={(e) => e.stopPropagation()}>
+                    </td>}
+                    {cols.isOn("ref") && <td className="px-2.5 py-2 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">{p.reference_no || "—"}</td>}
+                    {cols.isOn("actions") && <td className="px-2.5 py-2 text-center" onClick={(e) => e.stopPropagation()}>
                       <button type="button" onClick={() => handleCheckRow(p.id)} className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-slate-200 dark:border-slate-800 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
                         <Eye className="h-3.5 w-3.5" />
                       </button>
-                    </td>
+                    </td>}
                   </tr>
                 );
               })

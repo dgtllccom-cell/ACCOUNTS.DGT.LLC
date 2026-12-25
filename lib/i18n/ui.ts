@@ -2,6 +2,9 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "plb.f_supplier"
+  | "plb.f_currency"
+  | "plb.no_rows"
   | "tblt.sf_title"
   | "tblt.sf_sub"
   | "tblt.country"
@@ -17969,6 +17972,9 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "plb.f_supplier": "Supplier",
+  "plb.f_currency": "Currency",
+  "plb.no_rows": "No matching purchase loading and statement records found.",
   "tblt.sf_title": "Search & Filters",
   "tblt.sf_sub": "Set filters to view specific records",
   "tblt.country": "Country",
@@ -50322,6 +50328,9 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "plb.f_supplier": "سپلائر",
+  "plb.f_currency": "کرنسی",
+  "plb.no_rows": "کوئی مماثل پرچیز لوڈنگ اور اسٹیٹمنٹ ریکارڈ نہیں ملا۔",
   "tblt.sf_title": "تلاش اور فلٹرز",
   "tblt.sf_sub": "مخصوص ریکارڈ دیکھنے کے لیے فلٹر لگائیں",
   "tblt.country": "ملک",
@@ -82642,6 +82651,9 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "plb.f_supplier": "المورد",
+  "plb.f_currency": "العملة",
+  "plb.no_rows": "لم يتم العثور على سجلات تحميل وكشف شراء مطابقة.",
   "tblt.sf_title": "البحث والتصفية",
   "tblt.sf_sub": "عيّن عوامل التصفية لعرض سجلات محددة",
   "tblt.country": "الدولة",
@@ -114963,6 +114975,9 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "plb.f_supplier": "تأمین‌کننده",
+  "plb.f_currency": "ارز",
+  "plb.no_rows": "هیچ رکورد بارگیری و صورت‌حساب خرید مطابق یافت نشد.",
   "tblt.sf_title": "جستجو و فیلترها",
   "tblt.sf_sub": "فیلترها را برای دیدن رکوردهای مشخص تنظیم کنید",
   "tblt.country": "کشور",
@@ -147283,6 +147298,9 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "plb.f_supplier": "عرضه کوونکی",
+  "plb.f_currency": "اسعار",
+  "plb.no_rows": "د پېرود بارولو او بیان هېڅ ورته ریکارډ ونه موندل شو.",
   "tblt.sf_title": "لټون او فلټرونه",
   "tblt.sf_sub": "د ځانګړو ریکارډونو لیدو لپاره فلټرونه وټاکئ",
   "tblt.country": "هېواد",

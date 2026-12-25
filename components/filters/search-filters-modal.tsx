@@ -21,6 +21,8 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { demoGhostBtn } from "@/components/design/demo-kit-classes";
+import { useErpScope } from "@/lib/hooks/use-erp-scope";
+import { scopeLevel } from "@/components/layout/top-bar-tools";
 
 export type FilterLevel = "super" | "country" | "branch";
 export type FilterOption = { label: string; value: string };
@@ -244,4 +246,10 @@ export function inDateRange(date: string | null | undefined, from?: string | nul
   if (from && d < from) return false;
   if (to && d > to) return false;
   return true;
+}
+
+/** The signed-in user's filter level (Super Admin → "super", Country Admin → "country", otherwise "branch"). */
+export function useFilterLevel(): FilterLevel {
+  const lv = scopeLevel(useErpScope());
+  return lv === "super_admin" ? "super" : lv;
 }
