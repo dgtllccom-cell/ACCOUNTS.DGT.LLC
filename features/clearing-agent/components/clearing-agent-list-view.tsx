@@ -4,8 +4,7 @@ import { pl } from "@/lib/reports/print-label";
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import { Users, Search, Plus, Phone, Mail, MapPin, Building2, ExternalLink } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DemoTopBar, demoNewBtn } from "@/components/design/demo-kit";
 import { JournalPrintButton } from "@/components/reports/journal-print-button";
 import type { ClearingAgentRow } from "@/lib/repositories/clearing-agents-repository";
 import { Th } from "@/components/ui/translated-th";
@@ -30,19 +29,25 @@ export function ClearingAgentListView({ initialAgents }: { initialAgents: Cleari
   }, [agents, search]);
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <span className="inline-flex rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-600 dark:border-blue-900/50 dark:bg-blue-950/50 dark:text-blue-400 uppercase tracking-wider whitespace-nowrap">
-            Directory & Roster
-          </span>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white mt-1">{translateHeader(lang, "Clearing Agent List")}</h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Registered customs brokers, clearing representatives and authorized shipping partners.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
+    <div className="space-y-4">
+      <DemoTopBar
+        icon={<Users />}
+        title={translateHeader(lang, "Clearing Agent List")}
+        chips={["Directory & Roster"]}
+        search={search}
+        onSearch={setSearch}
+        searchPlaceholder={translateHeader(lang, "Search clearing agents by name, code, contact or phone...")}
+        below={
+          <>
+            <span className="text-[11px] font-semibold text-indigo-100">
+              Registered customs brokers, clearing representatives and authorized shipping partners.
+            </span>
+            <span className="ms-auto whitespace-nowrap text-[11px] font-bold text-white">
+              Total: {filtered.length} agent{filtered.length === 1 ? "" : "s"}
+            </span>
+          </>
+        }
+      >
         <JournalPrintButton
           title={pl("Clearing Agents")}
           columns={[
@@ -57,30 +62,11 @@ export function ClearingAgentListView({ initialAgents }: { initialAgents: Cleari
           filters={search.trim() ? [{ label: pl("Search"), value: search.trim() }] : []}
           orientation="landscape"
         />
-        <Link href="/dashboard/shipping-line/agent-entry">
-          <Button className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs gap-1.5 shadow-sm">
-            <Plus className="h-4 w-4" />
-            {translateHeader(lang, "New Agent Entry")}
-          </Button>
+        <Link href="/dashboard/shipping-line/agent-entry" className={demoNewBtn}>
+          <Plus className="h-3.5 w-3.5" />
+          {translateHeader(lang, "New Agent Entry")}
         </Link>
-        </div>
-      </div>
-
-      {/* Search & Filter Bar */}
-      <div className="flex items-center gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 shadow-xs">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <Input
-            placeholder={translateHeader(lang, "Search clearing agents by name, code, contact or phone...")}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-xs h-9"
-          />
-        </div>
-        <div className="text-xs font-bold text-slate-500 whitespace-nowrap px-2">
-          Total: {filtered.length} agent{filtered.length === 1 ? "" : "s"}
-        </div>
-      </div>
+      </DemoTopBar>
 
       {/* Table */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
