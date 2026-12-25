@@ -1,3 +1,4 @@
+import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { t } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
@@ -645,7 +646,7 @@ export function openUserA4ReportWindow(input: {
   }
 
   reportWindow.document.open();
-  reportWindow.document.write(htmlContent);
+  reportWindow.document.write(withGroupSeal(htmlContent));
   reportWindow.document.close();
 
   if (input.autoPrint) {
@@ -1048,7 +1049,7 @@ export function openUserHandoverSlipWindow(input: {
   }
 
   reportWindow.document.open();
-  reportWindow.document.write(htmlContent);
+  reportWindow.document.write(withGroupSeal(htmlContent));
   reportWindow.document.close();
 
   if (input.autoPrint) {

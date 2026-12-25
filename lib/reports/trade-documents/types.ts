@@ -39,6 +39,8 @@ export type TradeParty = {
 export type TradeLineItem = {
   description?: string | null;
   hsCode?: string | null;
+  /** country of origin of the goods, only when the line carries it */
+  origin?: string | null;
   brand?: string | null;
   size?: string | null;
   packing?: string | null;
