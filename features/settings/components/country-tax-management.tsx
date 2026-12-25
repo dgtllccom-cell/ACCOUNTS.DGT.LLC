@@ -361,7 +361,7 @@ export function CountryTaxManagementView({ lang: langProp, initialCountryId }: P
       </div>
 
       {/* Main Data Table */}
-      <div className="rounded-2xl border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-800 overflow-hidden shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-800 overflow-x-auto shadow-sm">
         {loading ? (
           <div className="py-20 text-center">
             <Loader2 className="h-8 w-8 animate-spin text-emerald-500 mx-auto mb-2" />
@@ -522,7 +522,7 @@ export function CountryTaxManagementView({ lang: langProp, initialCountryId }: P
               </div>
 
               {/* Tax Name & Code */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="font-bold text-slate-600 dark:text-slate-400">
                     {_("tax.tax_name", "Tax Name")} <span className="text-rose-500">*</span>
@@ -550,7 +550,7 @@ export function CountryTaxManagementView({ lang: langProp, initialCountryId }: P
               </div>
 
               {/* Rate & TRN */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="font-bold text-slate-600 dark:text-slate-400">
                     {_("tax.tax_rate", "Tax Rate (%)")} <span className="text-rose-500">*</span>

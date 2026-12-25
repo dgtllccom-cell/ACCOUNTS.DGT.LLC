@@ -329,7 +329,7 @@ export default async function CityDashboardPage(props: { searchParams?: Promise<
 
   if (!cityBranchId && !countryBranchId) {
     return (
-      <div className="p-6">
+      <div className="p-2 sm:p-4 lg:p-6">
         <Card className="border-amber-200 bg-amber-50 text-amber-900">
           <CardContent className="p-4">
             <h2 className="text-lg font-bold">{t(lang, "cpage.branch_access_required", "Branch Access Required")}</h2>

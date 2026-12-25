@@ -4,7 +4,7 @@ import { GoodsMasterRegistry } from "@/features/goods-master/components/goods-ma
 
 export default function GoodsMasterPage() {
   return (
-    <div className="p-6">
+    <div className="p-2 sm:p-4 lg:p-6">
       <GoodsMasterRegistry />
     </div>
   );

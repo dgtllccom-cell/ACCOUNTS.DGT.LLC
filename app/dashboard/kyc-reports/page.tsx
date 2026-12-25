@@ -988,7 +988,7 @@ export default function KycReportsPage() {
             </div>
 
             <form onSubmit={handleSaveKyc} className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <Label className="text-xs font-semibold text-foreground">{tUI("registeredNameTitle")}</Label>
                   {activeItem.type === "country_branch" || activeItem.type === "city_branch" ? (
