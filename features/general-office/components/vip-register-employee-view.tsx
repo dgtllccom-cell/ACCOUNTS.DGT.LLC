@@ -48,6 +48,8 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t as tUi } from "@/lib/i18n/ui";
 import { Th } from "@/components/ui/translated-th";
 
+import { DemoTopBar, DemoCard, DemoBigFigure, DemoRows, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
+import { DemoCardsBox } from "@/features/reports/components/demo-page-parts";
 function getCountryFlagAndName(countryStr?: string | null): { flag: string; name: string } {
   if (!countryStr) return { flag: "🇦🇪", name: "UAE" };
   const c = countryStr.toLowerCase().trim();
@@ -336,137 +338,43 @@ export function VipRegisterEmployeeView() {
           the title follows below, so the page showed the same heading three times, in English even in Urdu.) */}
 
       {/* ── 2. Top Title Header ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="h-12 w-12 rounded-2xl bg-[#8b5cf6] flex items-center justify-center text-white shadow-md shadow-purple-500/20 shrink-0">
-            <Users className="h-6 w-6" />
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-              Employee Directory & Registration
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium">
-              Manage all company employees across branches and departments
-            </p>
-          </div>
-        </div>
-      </div>
+      <DemoTopBar
+        icon={<Users />}
+        title="Employee Directory & Registration"
+        below={<p className="m-0 text-xs font-medium text-indigo-100">Manage all company employees across branches and departments</p>}
+      />
 
-      {/* ── 3. Four Standard KPI Cards (Matching Image 1) ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Card 1: Branch & User Details (Purple) */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-xs">
-          <div className="flex items-center gap-2.5 mb-3">
-            <div className="h-8 w-8 rounded-xl bg-[#8b5cf6] text-white flex items-center justify-center shadow-xs">
-              <Building2 className="h-4 w-4" />
-            </div>
-            <h3 className="text-xs font-bold text-slate-800 dark:text-slate-100">
-              {T("asr.branch_user_details", "Branch & User Details")}
-            </h3>
-          </div>
-          <div className="space-y-1.5 text-xs">
-            <div className="flex justify-between items-center text-slate-600 dark:text-slate-400">
-              <span>{T("empdir.branch", "Branch")}</span>
-              <span className="font-bold text-slate-900 dark:text-slate-100">{session?.scopes?.summary?.branchDisplayName || "—"}</span>
-            </div>
-            <div className="flex justify-between items-center text-slate-600 dark:text-slate-400">
-              <span>{T("hrm.role", "Role")}</span>
-              <span className="font-bold text-slate-900 dark:text-slate-100">{isSuperAdmin ? T("empdir.super_admin", "Super Admin") : "—"}</span>
-            </div>
-            <div className="flex justify-between items-center text-slate-600 dark:text-slate-400">
-              <span>{T("common.user", "User")}</span>
-              <span className="font-bold text-slate-900 dark:text-slate-100">{session?.user?.fullName || "—"}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Card 2: Employee Summary (Emerald) */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-xs">
-          <div className="flex items-center gap-2.5 mb-3">
-            <div className="h-8 w-8 rounded-xl bg-[#10b981] text-white flex items-center justify-center shadow-xs">
-              <Users className="h-4 w-4" />
-            </div>
-            <h3 className="text-xs font-bold text-slate-800 dark:text-slate-100">
-              {T("empdir.employee_summary", "Employee Summary")}
-            </h3>
-          </div>
-          <div className="space-y-1.5 text-xs">
-            <div className="flex justify-between items-center text-slate-600 dark:text-slate-400">
-              <span>{T("hrm.total_employees", "Total Employees")}</span>
-              <span className="font-black text-slate-900 dark:text-slate-100">{stats.total}</span>
-            </div>
-            <div className="flex justify-between items-center text-slate-600 dark:text-slate-400">
-              <span>{T("empdir.active_employees", "Active Employees")}</span>
-              <span className="font-black text-slate-900 dark:text-slate-100">{stats.active}</span>
-            </div>
-            <div className="flex justify-between items-center text-slate-600 dark:text-slate-400">
-              <span>{T("common.on_leave", "On Leave")}</span>
-              <span className="font-black text-slate-900 dark:text-slate-100">{stats.onLeave}</span>
-            </div>
-            <div className="flex justify-between items-center text-slate-600 dark:text-slate-400">
-              <span>{T("empdir.inactive_employees", "Inactive Employees")}</span>
-              <span className="font-black text-slate-900 dark:text-slate-100">{stats.inactive}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Card 3: Department & Position Summary (Amber) */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-xs">
-          <div className="flex items-center gap-2.5 mb-3">
-            <div className="h-8 w-8 rounded-xl bg-[#f59e0b] text-white flex items-center justify-center shadow-xs">
-              <Building className="h-4 w-4" />
-            </div>
-            <h3 className="text-xs font-bold text-slate-800 dark:text-slate-100">
-              {T("empdir.dept_position_summary", "Department & Position Summary")}
-            </h3>
-          </div>
-          <div className="space-y-1.5 text-xs">
-            <div className="flex justify-between items-center text-slate-600 dark:text-slate-400">
-              <span>{T("hrm.departments", "Departments")}</span>
-              <span className="font-black text-slate-900 dark:text-slate-100">{stats.departments}</span>
-            </div>
-            <div className="flex justify-between items-center text-slate-600 dark:text-slate-400">
-              <span>{T("hrm.designations", "Designations")}</span>
-              <span className="font-black text-slate-900 dark:text-slate-100">{stats.designations}</span>
-            </div>
-            <div className="flex justify-between items-center text-slate-600 dark:text-slate-400">
-              <span>{T("empdir.vacancies", "Vacancies")}</span>
-              <span className="font-black text-slate-900 dark:text-slate-100">—</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Card 4: All Countries Employee Report (Blue with Super Admin Only Badge) */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-xs">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-xl bg-[#2563eb] text-white flex items-center justify-center shadow-xs">
-                <Globe className="h-4 w-4" />
-              </div>
-              <h3 className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                {T("empdir.all_countries_report", "All Countries Employee Report")}
-              </h3>
-            </div>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#6366f1] text-white whitespace-nowrap">
-              {T("hrm.super_admin_only", "Super Admin Only")}
-            </span>
-          </div>
-          <div className="space-y-1.5 text-xs">
-            <div className="flex justify-between items-center text-slate-600 dark:text-slate-400">
-              <span>{T("bgr.total_countries", "Total Countries")}</span>
-              <span className="font-black text-slate-900 dark:text-slate-100">{stats.countries}</span>
-            </div>
-            <div className="flex justify-between items-center text-slate-600 dark:text-slate-400">
-              <span>{T("ajr.total_branches", "Total Branches")}</span>
-              <span className="font-black text-slate-900 dark:text-slate-100">{stats.branches}</span>
-            </div>
-            <div className="flex justify-between items-center text-slate-600 dark:text-slate-400">
-              <span>{T("hrm.total_employees", "Total Employees")}</span>
-              <span className="font-black text-slate-900 dark:text-slate-100">{stats.total}</span>
-            </div>
-          </div>
-        </div>
-      </div>
+      <DemoCardsBox four>
+        <DemoCard title={T("asr.branch_user_details", "Branch & User Details")} icon={<Building2 />} color={DEMO_CARD_COLORS[0]}>
+          <DemoRows rows={[
+            [T("empdir.branch", "Branch"), session?.scopes?.summary?.branchDisplayName || "—"],
+            [T("hrm.role", "Role"), isSuperAdmin ? T("empdir.super_admin", "Super Admin") : "—"],
+            [T("common.user", "User"), session?.user?.fullName || "—"],
+          ]} />
+        </DemoCard>
+        <DemoCard title={T("empdir.employee_summary", "Employee Summary")} icon={<Users />} color={DEMO_CARD_COLORS[1]}>
+          <DemoBigFigure value={stats.total} badge={T("hrm.total_employees", "Total Employees")} />
+          <DemoRows rows={[
+            [T("empdir.active_employees", "Active Employees"), stats.active],
+            [T("common.on_leave", "On Leave"), stats.onLeave],
+            [T("empdir.inactive_employees", "Inactive Employees"), stats.inactive],
+          ]} />
+        </DemoCard>
+        <DemoCard title={T("empdir.dept_position_summary", "Department & Position Summary")} icon={<Building />} color={DEMO_CARD_COLORS[2]}>
+          <DemoRows rows={[
+            [T("hrm.departments", "Departments"), stats.departments],
+            [T("hrm.designations", "Designations"), stats.designations],
+            [T("empdir.vacancies", "Vacancies"), "—"],
+          ]} />
+        </DemoCard>
+        <DemoCard title={T("empdir.all_countries_report", "All Countries Employee Report")} sub={T("hrm.super_admin_only", "Super Admin Only")} icon={<Globe />} color={DEMO_CARD_COLORS[3]}>
+          <DemoRows rows={[
+            [T("bgr.total_countries", "Total Countries"), stats.countries],
+            [T("ajr.total_branches", "Total Branches"), stats.branches],
+            [T("hrm.total_employees", "Total Employees"), stats.total],
+          ]} />
+        </DemoCard>
+      </DemoCardsBox>
 
       {/* ── 4. Exact Filter Row (Matching Image 1) ── */}
       <div className="flex flex-wrap items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-2.5 rounded-2xl shadow-xs">
