@@ -327,7 +327,12 @@ export function RegisterStatusCard({ lang, total, paid, balance, extra, onPick, 
         <TileRow cols={3}>
           {tile("#334155", tt("reg.total_bills", "Total Bills"), total, "total", "100%", "all")}
           {tile("#059669", tt("reg.paid_bills", "Paid Bills"), paid, "paid", pct(paid))}
-          {tile("#ea580c", tt("reg.balance_bills", "Balance Bills (unpaid / partial)"), balance, "balance", pct(balance))}
+          {(() => {
+            // long label: the name on the label line, the "(unpaid / partial)" part with the % below, so nothing wraps badly
+            const full = tt("reg.balance_bills", "Balance Bills (unpaid / partial)");
+            const m = full.match(/^(.*?)\s*[(（](.+)[)）]\s*$/);
+            return tile("#ea580c", m ? m[1] : full, balance, "balance", m ? `${pct(balance)} · ${m[2]}` : pct(balance));
+          })()}
         </TileRow>
         {extra && (
           <TileRow cols={3} flushTop>
@@ -386,9 +391,8 @@ export function RegisterBreakdownCard({ lang, view, title, rows, labelOf, onPick
               onClick={clickable ? () => onPick!(r.key) : undefined}
               onKeyDown={clickable ? (e) => { if (e.key === "Enter") onPick!(r.key); } : undefined}
               title={clickable ? tt("reg.open_hint", "Click to open its view") : undefined}
-              className={cn("grid grid-cols-[26px_minmax(0,1fr)_auto_28px_12px] items-center gap-2 rounded-lg border-b border-dashed border-slate-100 px-1.5 py-[7px] text-start", clickable && "cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50")}
+              className={cn("grid grid-cols-[minmax(0,1fr)_auto_28px_12px] items-center gap-2 rounded-lg border-b border-dashed border-slate-100 px-1.5 py-[7px] text-start", clickable && "cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50")}
             >
-              <span className="text-center text-lg">{view === "super" ? countryFlag(r.label) : "•"}</span>
               <span className="min-w-0">
                 <b className="block break-words text-[11.5px] font-bold leading-tight text-slate-900 dark:text-slate-100">{labelOf ? labelOf(r.key) : r.label}</b>
                 {main && <small className="block text-[10px] font-semibold text-slate-400">{tt("reg.col_amount", "Amount")} {fmt(main.amount)} · {tt("reg.balance", "Balance")}</small>}
