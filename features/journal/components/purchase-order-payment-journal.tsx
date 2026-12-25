@@ -1,5 +1,7 @@
 "use client";
 
+import { DemoCard, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
+import { DemoCardsGrid } from "@/components/design/sl-demo-extras";
 import { BillPaymentScreen } from "@/features/journal/components/bill-payment/bill-payment-screen";
 import { PaymentEntryDialog, type PaymentEntryValues } from "@/features/journal/components/bill-payment/payment-entry-dialog";
 import { billGoodsLine, categoryOfSaved, localToday, withBalances, type BillAccount, type BillPaymentBill, type BillPaymentRow } from "@/lib/payments/bill-payment-model";
@@ -2433,19 +2435,11 @@ function DashboardSummaryHeaderBody({
   return (
     <div className="flex flex-col mb-4 space-y-3">
       {/* ── ROW 1: 4 HEADER STATS CARDS ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+      <DemoCardsGrid cols={4}>
         
         {/* Card 1: Branch & User Details */}
-        <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-[#0c1427]">
+        <DemoCard color={DEMO_CARD_COLORS[0]} icon={<Users />} title={<>{th("BRANCH & USER DETAILS")}</>}>
           <div>
-            <div className="flex items-center gap-2 mb-3">
-              <div className="h-7 w-7 rounded-lg bg-purple-600 text-white flex items-center justify-center font-bold shadow-sm">
-                <Users className="h-4 w-4" />
-              </div>
-              <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                {th("BRANCH & USER DETAILS")}
-              </h4>
-            </div>
 
             <div className="space-y-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
               <div className="flex justify-between items-center">
@@ -2462,7 +2456,7 @@ function DashboardSummaryHeaderBody({
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-slate-500 dark:text-slate-400">{th("User")}</span>
-                <span className="font-bold text-slate-900 dark:text-white truncate max-w-[160px]" title={`${adminUserName} (${adminRole})`}>
+                <span className="font-bold text-slate-900 dark:text-white break-words text-end" title={`${adminUserName} (${adminRole})`}>
                   {tData(adminUserName, lang)} <span className="text-slate-500 font-normal">({t(adminRole, lang)})</span>
                 </span>
               </div>
@@ -2474,19 +2468,11 @@ function DashboardSummaryHeaderBody({
               {th("Active")}
             </span>
           </div>
-        </div>
+        </DemoCard>
 
         {/* Card 2: Global Financial Summary */}
-        <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-[#0c1427]">
+        <DemoCard color={DEMO_CARD_COLORS[1]} icon={<DollarSign />} title={<>{th("GLOBAL FINANCIAL SUMMARY")} (<CurrencyName code={summary.localCurrency || "AED"} />)</>}>
           <div>
-            <div className="flex items-center gap-2 mb-3">
-              <div className="h-7 w-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold shadow-sm">
-                <DollarSign className="h-4 w-4" />
-              </div>
-              <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                {th("GLOBAL FINANCIAL SUMMARY")} (<CurrencyName code={summary.localCurrency || "AED"} />)
-              </h4>
-            </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -2516,19 +2502,11 @@ function DashboardSummaryHeaderBody({
             <span className="text-slate-300 dark:text-slate-700">|</span>
             <span className="hover:underline cursor-pointer">{th("All Currencies")}</span>
           </div>
-        </div>
+        </DemoCard>
 
         {/* Card 3: Bill Entries Summary */}
-        <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-[#0c1427]">
+        <DemoCard color={DEMO_CARD_COLORS[2]} icon={<FileText />} title={<>{th("BILL ENTRIES SUMMARY")}</>}>
           <div>
-            <div className="flex items-center gap-2 mb-3">
-              <div className="h-7 w-7 rounded-lg bg-amber-500 text-white flex items-center justify-center font-bold shadow-sm">
-                <FileText className="h-4 w-4" />
-              </div>
-              <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                {th("BILL ENTRIES SUMMARY")}
-              </h4>
-            </div>
 
             <div className="space-y-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
               <div className="flex justify-between items-center">
@@ -2556,19 +2534,11 @@ function DashboardSummaryHeaderBody({
               {th("All Completed")}
             </span>
           </div>
-        </div>
+        </DemoCard>
 
         {/* Card 4: All Countries Report */}
-        <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-[#0c1427]">
+        <DemoCard color={DEMO_CARD_COLORS[3]} icon={<Globe />} title={<>{th("ALL COUNTRIES REPORT")}</>}>
           <div>
-            <div className="flex items-center gap-2 mb-3">
-              <div className="h-7 w-7 rounded-lg bg-rose-600 text-white flex items-center justify-center font-bold shadow-sm">
-                <Globe className="h-4 w-4" />
-              </div>
-              <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                {th("ALL COUNTRIES REPORT")}
-              </h4>
-            </div>
 
             <div className="space-y-3 text-xs">
               <div className="flex justify-between items-center">
@@ -2597,8 +2567,8 @@ function DashboardSummaryHeaderBody({
               <span>{th("View All")}</span>
             </button>
           </div>
-        </div>
-      </div>
+        </DemoCard>
+      </DemoCardsGrid>
 
       {/* ── ROW 2: 2 WIDE CARDS (50% / 50%) ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
