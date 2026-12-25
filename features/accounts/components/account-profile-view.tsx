@@ -1,5 +1,6 @@
 "use client";
 
+import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { profileCertificateShareMessage } from "@/lib/whatsapp/share-messages";
 import { KycLinkButton } from "@/features/accounts/components/kyc-link-button";
 import { translateHeader } from "@/lib/i18n/table-headers";
@@ -783,7 +784,7 @@ export function AccountProfileView({
         <div className="no-print mx-auto max-w-5xl px-4 pt-3">
           <iframe
             title={t(lang, "acctprof.title", "Customer Account Profile")}
-            srcDoc={profileCardHtml}
+            srcDoc={withGroupSeal(profileCardHtml)}
             className="w-full h-[1180px] rounded-xl border border-slate-200 bg-white shadow-sm"
           />
         </div>

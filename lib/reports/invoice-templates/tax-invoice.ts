@@ -76,11 +76,17 @@ export function renderTaxInvoice(input: TradeDocumentInput, flags: InvoiceTempla
   const rateLabel = rateOnKg ? "KG" : unitLabel;
   // Sales and tax invoices carry the sample's headline; other document types keep their own title on the same layout.
   // Sales and tax invoices are titled SALES TAX INVOICE; every other document type shows its own name, centred.
-  const headline = input.docType === "tax_invoice" || input.docType === "sales_invoice"
+  // owner 25-Dec-2026: Purchase Invoice and Import Invoice are the same paper with their own name; a sales tax invoice
+  // keeps its headline; every other paper shows its own name (Sales Invoice, Export Invoice ...).
+  const headline = input.docType === "tax_invoice"
     ? "SALES TAX INVOICE"
     : (dEn.docTitle || "INVOICE").toUpperCase();
   const netPerCarton = perPack(totals.totalNetWeight ?? goods.reduce((s, g) => s + (Number(g.netWeight) || 0), 0), totalPacks);
   const firstRate = goods.find((g) => g.unitPrice != null)?.unitPrice;
+  const sumOf = (k: "netWeight" | "grossWeight") => (goods.some((g) => g[k] != null) ? goods.reduce((s, g) => s + (Number(g[k]) || 0), 0) : null);
+  const totalNet = totals.totalNetWeight ?? sumOf("netWeight");
+  const totalGross = totals.totalGrossWeight ?? sumOf("grossWeight");
+  const totalQty = goods.some((g) => g.quantity != null) ? goods.reduce((s, g) => s + (Number(g.quantity) || 0), 0) : null;
   const zeroVatSingle = goods.length === 1 && (goods[0].taxAmount == null || Number(goods[0].taxAmount) === 0);
   // The bill's country decides the tax words: "VAT" / "TRN" in the UAE, "SALES TAX" / "NTN / STRN" in Pakistan,
   // "GST" / "GSTIN" in India (lib/tax/country-tax-terms.ts). Without them the UAE words are used, as before.
@@ -97,9 +103,9 @@ export function renderTaxInvoice(input: TradeDocumentInput, flags: InvoiceTempla
         const finalAmt = (Number(li.amount) || 0) + (Number.isFinite(vat) ? vat : 0);
         return `<tr>
           <td class="c">${i + 1}</td>
-          <td class="b">${dash(li.description)}</td>
-          <td class="c"><div class="lbl">BRAND</div><div>${dash(li.brand)}</div><div class="lbl">SIZE</div><div>${dash(li.size)}</div></td>
+          <td><div class="b">${dash(li.description)}</div>${isReal(li.brand) || isReal(li.size) ? `<div class="sm">${[isReal(li.brand) ? `Brand: ${esc(String(li.brand))}` : "", isReal(li.size) ? `Size: ${esc(String(li.size))}` : ""].filter(Boolean).join(" · ")}</div>` : ""}</td>
           <td class="c">${dash(li.hsCode)}</td>
+          <td class="c">${dash(li.origin)}</td>
           <td class="c">${isReal(packs) ? esc(num(packs)) : "—"}<br/>${dash(li.unit)}</td>
           <td class="c"><div class="lbl">GROSS</div>${gPer !== null ? `${w3(gPer)} KG` : "—"}<div class="lbl">NET</div>${nPer !== null ? `${w3(nPer)} KG` : "—"}</td>
           <td class="c"><div class="lbl">GROSS</div>${li.grossWeight != null ? `${w3(li.grossWeight)} KG` : "—"}<div class="lbl">NET</div>${li.netWeight != null ? `${w3(li.netWeight)} KG` : "—"}</td>
@@ -116,15 +122,20 @@ export function renderTaxInvoice(input: TradeDocumentInput, flags: InvoiceTempla
     totalPacks && netPerCarton !== null ? `${num(totalPacks)} ${unitWord} × ${w3(netPerCarton)} KG NET` : null,
     firstRate != null ? `${cur} ${money(firstRate)} PER ${rateLabel}` : null,
   ].filter(Boolean) as string[];
+  const billDetails = [
+    ...pricing, input.bookingReports?.final, input.bookingReports?.quantity,
+    input.delivery?.paymentTerms ? `PAYMENT TERMS: ${input.delivery.paymentTerms}` : null,
+  ].filter(isReal).map((x) => String(x));
 
   // The Damaan group logo: the same on every page, in every country. The company block is the invoice's company.
-  const logo = "/images/damaan-logo.png";
+  const logo = "/images/damaan-business-group-seal.svg";
   // A branch without a company profile falls back to its country name in the branding; that is never printed as the company.
   const companyName = br.legalName || (isReal(br.entityName) && br.entityName !== br.countryName ? br.entityName : null);
   const companyLines = [br.address, br.phone ? `TEL: ${br.phone}` : null, br.email, br.website, br.taxNumber ? `${TAXID}: ${br.taxNumber}` : null]
     .filter(isReal).map((x) => `<div>${esc(String(x))}</div>`).join("");
   const stamp = isReal(br.stampUrl) ? `<img class="stamp" src="${esc(br.stampUrl)}" alt="" />` : `<div class="stamp-empty">COMPANY STAMP</div>`;
-  const isPurchaseInvoice = input.docType === "purchase_invoice";
+  // a purchase (Purchase Booking, Local Purchase, any of its papers): seller = supplier, buyer = our branch company
+  const isPurchaseInvoice = input.docType === "purchase_invoice" || input.txnKind === "purchase";
   const shipperName = seller.name || (isPurchaseInvoice ? seller.accountName : companyName);
   const shipperAddress = isPurchaseInvoice ? seller.address : seller.address || br.address;
   const shipperEmail = isPurchaseInvoice ? seller.email : seller.email || br.email;
@@ -177,6 +188,14 @@ export function renderTaxInvoice(input: TradeDocumentInput, flags: InvoiceTempla
     .foot { margin-top: 4px; font-size: 7.5pt; display: flex; justify-content: space-between; gap: 6px; border-top: 1px solid #aaa; padding-top: 3px; }
     .notes { font-size: 8pt; margin-top: 4px; }
     .bottom { flex: 0 0 auto; }
+    /* owner 25-Dec-2026: the goods table grows to the bottom of the sheet; totals, bank and notes stand at the foot */
+    .goods-wrap { flex: 1 1 auto; display: flex; flex-direction: column; }
+    table.goods { flex: 1 1 auto; height: 100%; }
+    table.goods tr.fill td { height: 100%; }
+    table.goods tfoot td { background: #000; color: #fff; font-weight: 800; font-size: 7.5pt; }
+    table.tot tr.line td { border-bottom: 1px solid #000; }
+    table.tot tr.grand td { background: #000; color: #fff; font-size: 10pt; font-weight: 800; }
+    table.tot td.words { font-size: 7.5pt; font-weight: 400; text-align: left; }
     /* Phone screens (the public link is scanned on a phone): the page reflows to the screen width and the goods table scrolls sideways. */
     @media screen and (max-width: 640px) {
       .page { width: 100%; height: auto; padding: 4mm; }
@@ -253,9 +272,9 @@ export function renderTaxInvoice(input: TradeDocumentInput, flags: InvoiceTempla
         <table class="goods">
           <thead><tr>
             <th style="width:4%">S#</th>
-            <th style="width:12%">GOODS NAME</th>
-            <th style="width:12%">BRAND / SIZE</th>
-            <th style="width:8%">HSCODE</th>
+            <th style="width:17%">GOODS · BRAND · SIZE</th>
+            <th style="width:7%">HS CODE</th>
+            <th style="width:7%">ORIGIN</th>
             <th style="width:8%">QUANTITY<br/>UNIT</th>
             <th style="width:11%">PER CARTON<br/>GROSS / NET</th>
             <th style="width:12%">TOTAL WEIGHT<br/>GROSS / NET</th>
@@ -265,57 +284,53 @@ export function renderTaxInvoice(input: TradeDocumentInput, flags: InvoiceTempla
             <th style="width:6%">${TAX}<br/>${esc(cur)}</th>
             <th style="width:8%">FINAL<br/>${esc(cur)}</th>
           </tr></thead>
-          <tbody>${goodsRows}</tbody>
+          <tbody>${goodsRows}<tr class="fill"><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></tbody>
+          <tfoot><tr>
+            <td colspan="4" class="b">TOTAL</td>
+            <td class="c b">${isReal(totalPacks) ? `${esc(num(totalPacks))} ${esc(unitWord)}` : "—"}</td>
+            <td></td>
+            <td class="c b">${totalNet != null ? `${w3(totalNet)} KG` : "—"}</td>
+            <td></td>
+            <td class="r b">${totals.subTotal != null ? esc(money(totals.subTotal)) : "—"}</td>
+            <td></td>
+            <td class="r b">${totals.taxAmount != null ? esc(money(totals.taxAmount)) : "—"}</td>
+            <td class="r b">${totals.grandTotal != null ? esc(money(totals.grandTotal)) : "—"}</td>
+          </tr></tfoot>
         </table>
       </div>
 
       <div class="bottom">
         <table class="frame" style="margin-top:4px">
           <tr>
-            <td style="width:50%">
-              <div class="sec">Pricing basis:</div>
-              ${pricing.length ? pricing.map((p) => `<div class="v">${esc(p)}</div>`).join("") : `<div class="v">—</div>`}
-              <div class="v" style="margin-top:3px">Item-level ${TAX} is shown in the goods table.</div>
+            <td style="width:55%;padding:0">
+              <div style="padding:4px 6px;border-bottom:1px solid #000">
+                <div class="sec">Bill details:</div>
+                ${billDetails.length ? billDetails.map((p) => `<div class="v">${esc(p)}</div>`).join("") : `<div class="v">—</div>`}
+              </div>
+              <div class="bank" style="padding:4px 6px">
+                <div class="sec">Bank details:</div>
+                ${isReal(bank?.accountTitle) ? `<p><b>${esc(String(bank?.accountTitle))}</b></p>` : ""}
+                <p><b>BANK:</b> ${val(bank?.bankName)}${isReal(bank?.bankAddress || bank?.branchName) ? `, ${val(bank?.bankAddress || bank?.branchName)}` : ""}</p>
+                <p><b>BENEFICIARY:</b> ${val(bank?.accountTitle)}</p>
+                <p><b>ACCOUNT NO:</b> ${val(bank?.accountNumber)}</p>
+                <p><b>IBAN NO:</b> ${val(bank?.iban)}</p>
+                <p><b>SWIFT CODE:</b> ${val(bank?.swift)} · <b>CHARGES:</b> REMITTER</p>
+              </div>
             </td>
-            <td style="width:50%;padding:0">
+            <td style="width:45%;padding:0">
               <table class="tot">
+                <tr><td class="n">TOTAL QUANTITY</td><td class="v">${totalQty != null ? `${esc(num(totalQty))} ${esc(unitWord)}` : isReal(totalPacks) ? `${esc(num(totalPacks))} ${esc(unitWord)}` : "—"}</td></tr>
+                <tr><td class="n">GROSS WEIGHT</td><td class="v">${totalGross != null ? `${w3(totalGross)} KG` : "—"}</td></tr>
+                <tr class="line"><td class="n">NET WEIGHT</td><td class="v">${totalNet != null ? `${w3(totalNet)} KG` : "—"}</td></tr>
                 <tr><td class="n">TOTAL AMOUNT (BEFORE ${TAX})</td><td class="v">${esc(cur)} ${totals.subTotal != null ? esc(money(totals.subTotal)) : "—"}</td></tr>
                 <tr><td class="n">${esc(vatTotalLabel)}</td><td class="v">${esc(cur)} ${totals.taxAmount != null ? esc(money(totals.taxAmount)) : "—"}</td></tr>
-                <tr class="fin"><td class="n">FINAL TOTAL (INCL. ${TAX})</td><td class="v">${esc(cur)} ${totals.grandTotal != null ? esc(money(totals.grandTotal)) : "—"}</td></tr>
+                <tr class="grand"><td class="n">FINAL AMOUNT</td><td class="v">${esc(cur)} ${totals.grandTotal != null ? esc(money(totals.grandTotal)) : "—"}</td></tr>
+                ${dEn.amountInWords ? `<tr><td colspan="2" class="words">${esc(String(dEn.amountInWords))}</td></tr>` : ""}
               </table>
-            </td>
-          </tr>
-          <tr>
-            <td style="width:50%">
-              <div class="sec">Other details:</div>
-              <div class="v">DELIVERY: ${dash(transport?.placeOfDelivery || input.delivery?.deliveryTerms)}${isReal(transport?.finalDestination) ? `, ${esc(transport?.finalDestination)}` : ""}</div>
-              <div class="v">PAYMENT TERMS: ${dash(input.delivery?.paymentTerms)}</div>
-              <div class="v">ALL GOODS ARE PACKED IN GOOD ORDER &amp; CONDITION.</div>
-            </td>
-            <td style="width:50%;padding:0">
-              <table class="meta" style="width:100%;border-collapse:collapse">
-                <tr><td class="mk" style="width:45%">Delivered on:</td><td class="mv">${dmyUpper(input.docDate)}</td></tr>
-                <tr><td class="mk">Delivery terms:</td><td class="mv">${dash(input.delivery?.deliveryTerms)}</td></tr>
-                <tr><td class="mk">Number &amp; kind of packages:</td><td class="mv">${isReal(totalPacks) ? `${esc(num(totalPacks))} ${esc(unitWord)}` : "—"}</td></tr>
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td style="width:50%" class="bank">
-              <div class="sec">Bank details:</div>
-              <p><b>${val(bank?.accountTitle)}</b></p>
-              <p><b>BANK:</b> ${val(bank?.bankName)}</p>
-              <p><b>BENEFICIARY BANK ADDRESS:</b> ${val(bank?.bankAddress || bank?.branchName)}</p>
-              <p><b>BENEFICIARY NAME:</b> ${val(bank?.accountTitle)}</p>
-              <p><b>BENEFICIARY ADDRESS:</b> ${val(bank?.address)}</p>
-              <p><b>ACCOUNT NO:</b> ${val(bank?.accountNumber)}</p>
-              <p><b>IBAN NO:</b> ${val(bank?.iban)}</p>
-              <p><b>SWIFT CODE:</b> ${val(bank?.swift)}</p>
-              <p><b>BANK CHARGES:</b> REMITTER</p>
-            </td>
-            <td style="width:50%">
-              <div class="sec">Company stamp (design)</div>
-              ${stamp}
+              <div style="border-top:1px solid #000;padding:3px 6px">
+                <div class="sec">Company stamp &amp; signature</div>
+                ${stamp}
+              </div>
             </td>
           </tr>
           <tr>

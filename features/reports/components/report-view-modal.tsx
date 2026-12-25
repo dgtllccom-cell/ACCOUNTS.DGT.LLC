@@ -10,6 +10,7 @@
  *   Email        a server-side e-mail with that PDF genuinely attached; it is reported as sent only when the mail server accepted it
  */
 
+import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download, Loader2, Mail, Pencil, Printer, X } from "lucide-react";
 import { apiGet } from "@/lib/api/client";
@@ -204,7 +205,7 @@ export function ReportViewModal({ target, lang, onClose, onEdit, autoPrint }: {
           {state === "error" ? <div className="flex h-full items-center justify-center text-sm font-semibold text-rose-700" data-testid="rvm-error">{error}</div> : null}
           {state === "ready" ? (
             <div className="mx-auto" style={narrow ? { width: boxW } : { width: PAGE_W * scale, height: frameH * scale }}>
-              <iframe ref={frameRef} data-testid="rvm-frame" title={title} srcDoc={html} sandbox="allow-same-origin" onLoad={measure} className="block border-0 bg-white shadow-md" style={narrow ? { width: boxW, height: frameH } : { width: PAGE_W, height: frameH, transform: `scale(${scale})`, transformOrigin: "top left" }} />
+              <iframe ref={frameRef} data-testid="rvm-frame" title={title} srcDoc={withGroupSeal(html)} sandbox="allow-same-origin" onLoad={measure} className="block border-0 bg-white shadow-md" style={narrow ? { width: boxW, height: frameH } : { width: PAGE_W, height: frameH, transform: `scale(${scale})`, transformOrigin: "top left" }} />
             </div>
           ) : null}
         </div>
