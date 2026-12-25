@@ -1,12 +1,14 @@
 "use client";
 
-import { PageStripActions } from "@/components/layout/page-strip-actions";
-import { DEMO_CARD_COLORS, DemoCard, DemoCards, DemoListBar, DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
-import { Globe2, ListChecks } from "lucide-react";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import React, { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, FileText, Filter, MapPin, MoreVertical, Plus, RefreshCw, Truck } from "lucide-react";
+import { Eye, FileText, Filter, MoreVertical, Plus, Printer, RefreshCw, Truck } from "lucide-react";
 import { AdvancedRegisterSearch, type RegisterSearchField } from "@/components/purchase-ui/advanced-register-search";
+import {
+  LsAccounts, LsBranch, LsCard, LsCards, LsHead, LsKpis, LsPanel, LsPlace, LsQty, LsRows, LsStatus, LsSub, LsTableTitle, LsTopBar, LsWeight,
+  fmtN, lsBtn, lsG1, lsGroupTh, lsIconBtn, lsTable, lsTd, pctOf, type LsLevel,
+} from "@/features/purchases/components/loading-statement-chrome";
+import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { loadingProgress, loadingValues, type LoadedLine, type LoadingOrder, type LoadingRecord, type LoadingStatus, type SalesLoadingSource } from "@/lib/sales/loading-workflow";
@@ -35,6 +37,8 @@ const statusKeys = { loaded: ["sales_loading.complete", "Loaded / Completed"], p
 const readinessKeys: Record<string, [string, string]> = { awaiting_invoice: ["sales_loading.wait_invoice", "Awaiting finalized invoice"], awaiting_lot: ["sales_loading.wait_lot", "Awaiting source lot"] };
 const entryNo = (r?: LoadingRecord) => r?.entry_no != null ? `LE-${String(r.entry_no).padStart(6, "0")}` : "–";
 const dateText = (d?: string | null) => d?.slice(0, 10) || "–";
+/** yyyy-mm-dd → dd/mm/yyyy (display only); empty stays empty so the cell shows "—". */
+const dmy = (d?: string | null) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d ?? "")); return m ? `${m[3]}/${m[2]}/${m[1]}` : ""; };
 const dollar = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const number = (n?: number) => n == null ? "–" : n.toLocaleString(undefined, { maximumFractionDigits: 6 });
 const includesText = (query: string | undefined, ...values: (string | null | undefined)[]) => {
@@ -68,7 +72,6 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
   const lang = useActiveLanguage();
   const dir = ["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr";
   const tt: LoadingText = (key, fallback) => key ? t(lang, key as never, fallback) : translateHeader(lang, fallback);
-  const searchLabel = tt("sales_loading.filter", "Advanced Search & Filter");
   const statusLabel = (status: LoadingStatus) => tt(statusKeys[status][0], statusKeys[status][1]);
   const [data, setData] = useState(empty);
   const [isLoading, setIsLoading] = useState(true);
@@ -172,15 +175,32 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
   // Same top bar as Purchase Loading: role + country (Super Admin) / branch (Country Admin) dropdown narrows the rows already loaded.
   const sf = useScopeFilter(visibleAll, (r) => r.order.country, (r) => r.order.mainBranch);
   const visible = sf.filtered;
-  const headCols = ([
-    ["", "#"], ["sales_loading.entry_no", "Loading Entry No. / Date"], local ? ["", "Local Sales Bill No. / Date"] : ["sales_loading.booking_no", "Sales Booking No. / Date"], ["sales_loading.vessel_bl", "Vessel Name / B/L Number"], ["sales_loading.branch", "Branch Name (Main / City Branch)"], ["sales_loading.posted_by", "User Name (Posted By)"], ["sales_loading.purchase_dr", "Purchase DR (Acc. No. / Name)"], ["sales_loading.sales_cr", "Sales CR (Acc. No. / Name)"], ["sales_loading.goods", "Goods Name (Brand / Size)"], ["sales_loading.lot", "Lot Name"], ["sales_loading.qty_unit", "Qty (Unit)"], ["sales_loading.weight", "Weight (KG) Gross / Net"], ["sales_loading.load_route", "Loading Country / Port"], ["sales_loading.receive_route", "Received Country / Port"],
-    ...(local ? [] : [["sld.col_quantity", "Quantity"], ["sld.col_status", "Status"]] as const), ["sales_loading.actions", "Actions"],
-  ] as ReadonlyArray<readonly [string, string]>).map(([key, fallback]) => ({ key: fallback, label: key ? tt(key, fallback) : fallback }));
-  const cols = useColumnPrefs(local ? "local-sales-loading" : "sales-loading", headCols);
-  const on = cols.isOn;
-  // Role card grouping: Country-wise (Super Admin) · Branch-wise (Country Admin) · City-branch details (Branch).
-  // While the session is unknown the card stays Country-wise, as before.
+  // ── Owner-approved demo (26 Dec): same table as Purchase Loading Booking — one row per booking, grouped TOTAL / ROUTE / LOADED / BALANCE ──
+  // Role card grouping and branch column: Super Admin (code + hover path) · Country Admin (branch name) · Branch user (no branch column).
+  // While the session is unknown the page stays Super Admin, as before.
   const roleLevel = sf.scope.loading || sf.scope.error || sf.scope.mode === "unknown" ? "super_admin" : sf.level;
+  const level: LsLevel = roleLevel === "super_admin" ? "super" : roleLevel === "country" ? "country" : "branch";
+  const showBranch = level !== "branch";
+  const colDefs = [
+    { key: "sr", label: tt("lsx.col_sr", "SR#") },
+    { key: "booking", label: tt("lsx.col_booking_no", "Booking no.") },
+    ...(showBranch ? [{ key: "branch", label: tt("lsx.col_branch", "Branch") }] : []),
+    { key: "accounts", label: tt("lsx.col_accounts", "Accounts") },
+    { key: "goods", label: tt("lsx.col_goods", "Goods") },
+    { key: "total", label: tt("lsx.g_total", "Total") },
+    { key: "loadingRoute", label: tt("lsx.col_loading_country", "Loading country") },
+    { key: "receivedRoute", label: tt("lsx.col_received_country", "Received country") },
+    { key: "loaded", label: tt("lsx.g_loaded", "Loaded") },
+    { key: "balance", label: tt("lsx.g_balance", "Balance") },
+    { key: "status", label: tt("common.status", "Status") },
+    { key: "actions", label: tt("common.actions", "Actions"), locked: true },
+  ];
+  const cols = useColumnPrefs(local ? "local-sales-loading" : "sales-loading-v2", colDefs);
+  const on = (k: string) => cols.isOn(k) && (k !== "branch" || showBranch);
+  const leadCount = ["sr", "booking", "branch", "accounts", "goods"].filter(on).length;
+  const routeCount = ["loadingRoute", "receivedRoute"].filter(on).length;
+  const tailCount = ["status", "actions"].filter(on).length;
+  const colCount = leadCount + (on("total") ? 2 : 0) + routeCount + (on("loaded") ? 2 : 0) + (on("balance") ? 2 : 0) + tailCount;
   const groupOf = (o: ViewOrder) => roleLevel === "super_admin" ? o.country : roleLevel === "country" ? o.mainBranch : (o.cityBranch || o.mainBranch);
   const totals = new Map<string, { loading: number; received: number; paid: number; due: number }>();
   const countries = new Map<string, { country: string; currency: string; bills: number; amount: number }>();
@@ -207,8 +227,50 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
   const selectedEntry = entryOrderId && choices.find(row => row.order.id === entryOrderId);
   const detail = view && orders.find(row => row.order.id === view.order);
   const detailRecord = detail && view?.record ? detail.records.find(r => r.id === view.record) : undefined;
-  let rowIndex = 0;
-  const rowCount = visible.reduce((n, r) => n + Math.max(1, r.records.length), 0);
+  // Display rows (one per booking). Loaded figures count every loading of the bill (as the old Quantity / Status cells did);
+  // the route shows the latest loading that matches the filter, else the booking's own route. Missing data → "—".
+  const recordsOf = (id: string) => orders.find(row => row.order.id === id)?.records ?? [];
+  const latest = (list: LoadingRecord[], pick: (r: LoadingRecord) => string | null | undefined) =>
+    list.map(pick).map(v => String(v ?? "").slice(0, 10)).filter(Boolean).sort().at(-1) ?? "";
+  const rowsView = visible.map(({ order, records, status }) => {
+    const all = recordsOf(order.id);
+    const contract = order.goods.reduce((n, g) => n + g.quantity, 0);
+    const bt = billTotals(contract, all);
+    const sumOf = (lines: LoadedLine[], k: "gross" | "net") => lines.reduce((n, g) => n + (Number(g[k]) || 0), 0);
+    const loadedLines = all.flatMap(r => r.goods);
+    const gross = sumOf(order.goods, "gross"), net = sumOf(order.goods, "net");
+    const loadedGross = sumOf(loadedLines, "gross"), loadedNet = sumOf(loadedLines, "net");
+    const units = [...new Set(order.goods.map(g => g.unit).filter(Boolean))];
+    const routeRecord = [...(records.length ? records : all)].sort((a, b) => String(a.loading_date).localeCompare(String(b.loading_date))).at(-1);
+    const d = routeRecord?.details ?? {};
+    const last = latest(all, r => r.loading_date);
+    return {
+      order, records, status, all, bt, units: units.join(" · "),
+      gross, net, loadedGross, loadedNet, balanceGross: Math.max(0, gross - loadedGross), balanceNet: Math.max(0, net - loadedNet),
+      route: {
+        loadingCountry: d.loadingCountry || order.loadingCountry, loadingPort: d.loadingPort || order.loadingPort, loadingDate: dmy(latest(records.length ? records : all, r => r.loading_date)),
+        receivedCountry: d.receivedCountry || order.receivedCountry, receivedPort: d.receivedPort || order.receivedPort, receivedDate: dmy(latest(records.length ? records : all, r => r.received_date)),
+      },
+      branch: { code: "", name: order.cityBranch || order.mainBranch, path: [order.country, order.mainBranch, order.cityBranch].filter(Boolean).join(" › ") },
+      p: { no: order.purchaseDR.length > 1 ? order.purchaseDR[0] : "", name: order.purchaseDR.length > 1 ? order.purchaseDR[1] : (order.purchaseDR[0] ?? "") },
+      s: { no: order.salesCR.length > 1 ? order.salesCR[0] : "", name: order.salesCR.length > 1 ? order.salesCR[1] : (order.salesCR[0] ?? "") },
+      last: dmy(last),
+    };
+  });
+  const ready = data.complete && !isLoading && !error;
+  const kpi = rowsView.reduce((k, r) => ({ booked: k.booked + r.bt.contract, loaded: k.loaded + Math.min(r.bt.loaded, r.bt.contract || r.bt.loaded), left: k.left + r.bt.remaining }), { booked: 0, loaded: 0, left: 0 });
+  const kpiUnits = [...new Set(rowsView.flatMap(r => r.order.goods.map(g => g.unit)).filter(Boolean))];
+  const unitText = kpiUnits.length === 1 ? kpiUnits[0] : "";
+  const groupRows = (() => {
+    const m = new Map<string, { qty: number; bills: number }>();
+    for (const r of rowsView) { const k = groupOf(r.order) || "—"; const g = m.get(k) ?? { qty: 0, bills: 0 }; g.qty += r.bt.contract; g.bills++; m.set(k, g); }
+    return [...m.entries()].sort((a, b) => b[1].qty - a[1].qty);
+  })();
+  const ym = new Date().toISOString().slice(0, 7);
+  const loadingsThisMonth = rowsView.reduce((n, r) => n + r.all.filter(x => String(x.loading_date).startsWith(ym)).length, 0);
+  const bills = tt("lsx.bills", "bills");
+  const show = (v: React.ReactNode) => ready ? v : "—";
+  const rowCount = rowsView.length;
 
   const entryScreen = selectedEntry && data.canLoad
     ? <SalesLoadingEntry key={selectedEntry.order.id} source={source} order={selectedEntry.order} records={selectedEntry.records} tt={tt} onBack={exitEntry} onSaved={() => { exitEntry(); setNotice(true); if (!directOrderId) void refresh(); }}/>
@@ -238,77 +300,148 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
       entryScreen={entryScreen} detailDialog={detailDialog} />;
   }
 
+  const goBack = () => window.location.assign(local ? "/dashboard/sales/local-sales" : "/dashboard/sales/new-sales-booking-order");
+  const groupValue = (qty: number, n: number) => <>{fmtN(qty)}{unitText ? ` ${unitText}` : ""} <small className="font-extrabold text-emerald-600">· {n}</small></>;
   return <div dir={dir} className="space-y-3" data-testid="sales-loading-dashboard">
-    <DemoTopBar
-      title={(local ? tt("", "Local Sales Loading (Global & Country Wise)") : tt("sales_loading.title", "Sales Loading (Global & Country Wise)"))}
+    <LsTopBar
+      lang={lang}
+      testId="sl-top"
+      title={(local ? tt("", "Local Sales Loading (Global & Country Wise)") : tt("nav.sales_loading", "Sales Loading"))}
       icon={<Truck/>}
+      role={<ScopeFilter scope={sf.scope} choices={sf.choices} value={sf.value} onChange={sf.setValue} />}
+      search={filter.query ?? ""}
+      onSearch={value => setFilter(f => ({ ...f, query: value }))}
+      searchPlaceholder={tt("sales_loading.search", "Search bill, customer, goods…")}
+      onBack={goBack}
+      onClose={() => window.location.assign("/dashboard/sales")}
+      actions={[
+        { key: "print", label: tt("sales_loading.print", "Print Register"), icon: <Printer className="h-3.5 w-3.5"/>, onClick: () => printScreen() },
+        { key: "confirmed", label: (local ? tt("", "Confirmed Local Sales Loading") : tt("sales_loading.confirmed", "Confirmed Sales Loading")), icon: <FileText className="h-3.5 w-3.5"/>, onClick: () => setFilter(f => ({ ...f, status: "loaded" })) },
+      ]}
     >
-      <ScopeFilter scope={sf.scope} choices={sf.choices} value={sf.value} onChange={sf.setValue} />
-      <a href={local ? "/dashboard/sales/local-sales" : "/dashboard/sales/new-sales-booking-order"} className={demoGhostBtn}><ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180"/>{tt("sales_loading.back", "Back")}</a>
-      <PageStripActions testId="sl-strip-actions"><div className="relative"><button type="button" className={demoGhostBtn} onClick={() => setReportsOpen(v => !v)} aria-expanded={reportsOpen}><FileText className="h-4 w-4"/>{tt("sales_loading.reports", "Reports")}</button>
-        {reportsOpen && <div className="absolute end-0 z-20 mt-1 w-44 rounded-lg border bg-white p-1 text-sm text-slate-900 shadow-lg dark:border-slate-700 dark:bg-slate-950"><button type="button" onClick={() => { setReportsOpen(false); printScreen(); }} className="w-full rounded-md p-2 text-start hover:bg-slate-100 dark:hover:bg-slate-800">{tt("sales_loading.print", "Print Register")}</button><button type="button" onClick={() => { setFilter(f => ({ ...f, status: "loaded" })); setReportsOpen(false); }} className="w-full rounded-md p-2 text-start hover:bg-slate-100 dark:hover:bg-slate-800">{(local ? tt("", "Confirmed Local Sales Loading") : tt("sales_loading.confirmed", "Confirmed Sales Loading"))}</button></div>}
-      </div></PageStripActions>
-      <button type="button" className={demoGhostBtn} aria-haspopup="dialog" aria-expanded={filterOpen} onClick={() => setFilterOpen(true)}><Filter className="h-4 w-4"/>{searchLabel}</button>
-      <ColumnsButton prefs={cols} testId="sales-columns" />
-      <PageStripActions><button type="button" onClick={() => void refresh()} className={demoGhostBtn} aria-label={tt("sales_loading.refresh", "Refresh")}><RefreshCw className="h-4 w-4"/></button></PageStripActions>
-      {data.canLoad && <button type="button" className={demoNewBtn} disabled={isLoading} onClick={() => {
+      <button type="button" className={lsBtn} data-testid="sl-filters" aria-haspopup="dialog" aria-expanded={filterOpen} onClick={() => setFilterOpen(true)}>
+        <Filter className="h-3.5 w-3.5"/>{tt("tblt.filters", "Filters")}
+        {Object.values(filter).filter(Boolean).length > 0 ? <span className="grid h-4 min-w-4 place-items-center rounded-full bg-amber-400 px-1 text-[10px] font-black text-slate-900">{Object.values(filter).filter(Boolean).length}</span> : null}
+      </button>
+      <ColumnsButton prefs={cols} testId="sales-columns" buttonClassName={lsBtn} />
+      <button type="button" onClick={() => void refresh()} className={lsBtn} aria-label={tt("sales_loading.refresh", "Refresh")}><RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`}/>{tt("common.refresh", "Refresh")}</button>
+      <button type="button" onClick={() => printScreen()} className={lsBtn} data-testid="sl-print"><Printer className="h-3.5 w-3.5"/>{tt("common.print", "Print")}</button>
+      {data.canLoad && <button type="button" className={lsBtn} disabled={isLoading} onClick={() => {
         // Brief §1: top-right "New Loading" opens the first bill that still has remaining quantity.
         if (!local && choices[0]) { setLoadDetails({ orderId: choices[0].order.id, startNew: true }); return; }
         setPicked(""); setPicker(true);
-      }}><Plus className="h-4 w-4"/>{tt("sales_loading.new", "New Loading")}</button>}
-    
-    </DemoTopBar>
+      }}><Plus className="h-3.5 w-3.5"/>{tt("sales_loading.new", "New Loading")}</button>}
+    </LsTopBar>
     {notice && <p role="status" className="rounded-md bg-emerald-50 px-3 py-2 font-semibold text-emerald-800">{tt("sales_loading.saved", "Sales Loading saved")}</p>}
     {(error || (!isLoading && entryOrderId && !selectedEntry)) && <div role="alert" className="rounded-md bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-800">{error ? tt("sales_loading.load_error", "Sales Loading is unavailable. Refresh to try again.") : (local ? tt("", "Loading is not available for this Local Sale.") : tt("sales_loading.entry_unavailable", "Loading is not available for this Sales Booking."))}{directOrderId && <button type="button" className={`${btn} ms-3`} onClick={exitEntry}>{tt("plrf.back_to_dashboard", "Dashboard")}</button>}</div>}
     {!data.complete && <p role="status" className="rounded-md bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">{translateHeader(lang, "Only part of this scope is shown. Narrow by country, branch, booking or date for complete totals.")}</p>}
-    <DemoCards>
-      <DemoCard title={<>{(local ? tt("", "Local Sales Loading Summary") : tt("sales_loading.summary", "Sales Loading Summary"))}</>} icon={<ListChecks/>} color={DEMO_CARD_COLORS[0]}><dl className="space-y-1.5 text-xs sm:text-sm">
-        {([["sales_loading.total_bills", "Total Bills", visible.length, ""], ["sales_loading.total_loading", "Total Loading", sum("loading"), "text-blue-700"], ["sales_loading.received_at_destination", "Received at Destination (goods value)", sum("received"), "text-emerald-700"], ["sales_loading.in_transit_value", "In Transit (loaded, not received)", sum("balance"), ""], ["sales_loading.payments_received", "Payments Received (advance + receipts)", data.financials ? sum("paid") : "–", "text-emerald-700"], ["sales_loading.payment_remaining", "Payment Remaining (receivable)", data.financials ? sum("due") : "–", "bg-amber-50 dark:bg-amber-950"]] as const).map(([key, name, val, style]) => <div key={key} className={`flex justify-between gap-2 border-b border-slate-100 py-1 last:border-0 dark:border-slate-800 ${style.startsWith("bg-") ? "font-bold text-amber-700" : style}`}><dt>{tt(key, name)}</dt><dd className="font-bold tabular-nums" dir="ltr">{data.complete && !isLoading && !error ? val : "–"}</dd></div>)}
-      </dl></DemoCard>
-      <DemoCard title={<>{tt("sales_loading.status", "Loading Status")}</>} icon={<Truck/>} color={DEMO_CARD_COLORS[1]}><table className="w-full text-xs sm:text-sm"><thead className="bg-slate-100 text-xs uppercase dark:bg-slate-800"><tr><th className="p-1 text-start">{tt("sales_loading.status_col", "Status")}</th><th className="p-1 text-end">{tt("sales_loading.bills", "Bills")}</th><th className="p-1 text-end">%</th></tr></thead><tbody>{statuses.map(s => <tr key={s}><td className={`p-1 font-semibold ${tones[s]}`}><span className="me-1" aria-hidden>●</span>{statusLabel(s)}</td><td className="p-1 text-end font-bold">{data.complete && !isLoading && !error ? statusCounts[s] : "–"}</td><td className="p-1 text-end font-bold">{data.complete && !isLoading && !error ? `${(visible.length ? statusCounts[s] / visible.length * 100 : 0).toFixed(1)}%` : "–"}</td></tr>)}</tbody></table></DemoCard>
-      <DemoCard title={<>{roleLevel === "super_admin" ? tt("sales_loading.country_summary", "Country Wise Loading") : roleLevel === "country" ? tt("tb.branch_wise", "Branch-wise") : tt("salesf.branch_details", "Branch details")}</>} icon={<Globe2/>} color={DEMO_CARD_COLORS[2]}><div className="max-h-44 overflow-auto"><table className="w-full text-xs sm:text-sm"><thead className="bg-slate-100 text-xs uppercase dark:bg-slate-800"><tr><th className="p-1 text-start">{roleLevel === "super_admin" ? tt("sales_loading.country", "Country") : tt("sales_loading.branch", "Branch Name (Main / City Branch)")}</th><th className="p-1 text-end">{tt("sales_loading.currency", "Currency")}</th><th className="p-1 text-end">{tt("sales_loading.bills", "Bills")}</th><th className="p-1 text-end">{tt("sales_loading.amount", "Amount")}</th></tr></thead><tbody>{(data.complete && !isLoading && !error ? [...countries.values()] : []).map((r, i) => <tr key={i} className="font-semibold"><td className="p-1">{r.country || "–"}</td><td className="p-1 text-end">{r.currency || "–"}</td><td className="p-1 text-end">{r.bills}</td><td className="p-1 text-end">{data.financials && r.currency ? dollar(r.amount) : "–"}</td></tr>)}</tbody></table></div></DemoCard>
-    </DemoCards>
-    <section className="overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-700 dark:bg-slate-900">
-      <DemoListBar title={<span className="inline-flex items-center gap-2"><Truck className="h-4 w-4"/>{(local ? tt("", "Local Sales Loading List") : tt("sales_loading.list", "Sales Loading List"))}{filter.country ? ` (${countryChoices.find(option => option.value === filter.country)?.label ?? "–"})` : ""}</span>} count={rowCount} countLabel={tt("sales_loading.records", "Records")} />
-      <div className="overflow-x-auto"><table className="w-full min-w-[1850px] text-[12.5px]"><thead className="bg-slate-50/80 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300"><tr>{headCols.filter(c => on(c.key)).map((c) => <th key={c.key} scope="col" className={`border-e border-slate-200 px-2.5 py-2.5 text-start font-bold dark:border-slate-700 ${c.key === "#" ? "" : "min-w-[120px]"}`}>{c.label}</th>)}</tr></thead><tbody>
-        {!visible.length && <tr><td colSpan={cols.shownCount} className="p-8 text-center text-slate-500">{isLoading ? tt("sales_loading.wait", "Loading sales bookings…") : data.complete ? tt("sales_loading.empty", "No matching sales loading records") : "–"}</td></tr>}
-        {visible.flatMap(({ order, records, status }) => (records.length ? records : [undefined]).map(r => {
-          const rowId = r?.id ?? order.id;
-          const rowNo = ++rowIndex;
-          const goods: LoadedLine[] = r?.goods ?? order.goods;
-          const location = (country?: string, port?: string, received = false) => <div className="flex gap-1"><MapPin className={`h-3.5 w-3.5 shrink-0 ${received ? "text-emerald-700" : "text-blue-700"}`}/><Stack value={country} detail={port}/></div>;
-          const purchAccounts = [...new Set(goods.map(g => (order.goods.find(line => line.line === g.line)?.purchaseDR ?? []).join(" / ")).filter(Boolean))];
-          const loadAllowed = data.canLoad && order.canLoad !== false && status !== "loaded" && order.readiness === "ready" && order.goods.length > 0;
-          return <tr key={rowId} className="border-b border-slate-200 align-top odd:bg-white even:bg-slate-50 dark:border-slate-700 dark:odd:bg-slate-900 dark:even:bg-slate-950">
-            {on("#") && <Cell>{rowNo}</Cell>}{on("Loading Entry No. / Date") && <Cell><Stack value={entryNo(r)} detail={dateText(r?.loading_date)} blueText/></Cell>}{on(local ? "Local Sales Bill No. / Date" : "Sales Booking No. / Date") && <Cell><Stack value={order.bookingNo} detail={dateText(order.orderDate)} blueText/></Cell>}
-            {on("Vessel Name / B/L Number") && <Cell><Stack value={r?.details.vessel || order.vessel} detail={r?.details.bl || order.bl}/></Cell>}{on("Branch Name (Main / City Branch)") && <Cell><Stack value={order.mainBranch} detail={order.cityBranch}/></Cell>}{on("User Name (Posted By)") && <Cell>{r?.created_by_name || order.byUser || "–"}</Cell>}
-            {on("Purchase DR (Acc. No. / Name)") && <Cell>{purchAccounts.length ? purchAccounts.map(a => <div key={a}>{a}</div>) : <Stack value={order.purchaseDR[0]} detail={order.purchaseDR[1]} blueText/>}</Cell>}{on("Sales CR (Acc. No. / Name)") && <Cell><Stack value={order.salesCR[0]} detail={order.salesCR[1]} blueText/></Cell>}
-            {on("Goods Name (Brand / Size)") && <Cell>{goods.map(g => <div key={g.line} className="mb-1 min-w-[160px]"><b>{g.goods || "–"}</b>{[g.brand, g.size, g.hs ? `HS ${g.hs}` : ""].filter(Boolean).length ? <span className="text-slate-500"> · {[g.brand, g.size, g.hs ? `HS ${g.hs}` : ""].filter(Boolean).join(" / ")}</span> : null}</div>)}</Cell>}{on("Lot Name") && <Cell>{goods.map(g => <div key={g.line} className="mb-1 font-semibold">{g.lot || "–"}</div>)}</Cell>}
-            {on("Qty (Unit)") && <Cell>{goods.map(g => <div key={g.line} className="mb-1 whitespace-nowrap"><b className="text-rose-700 dark:text-rose-400">{number(g.quantity)}</b> {g.unit || "–"}</div>)}</Cell>}{on("Weight (KG) Gross / Net") && <Cell>{goods.map(g => <div key={g.line} className="mb-1 whitespace-nowrap">G {number(g.gross)} <span className="text-slate-300">·</span> N {number(g.net)}</div>)}</Cell>}
-            {on("Loading Country / Port") && <Cell>{location(r?.details.loadingCountry || order.loadingCountry, r?.details.loadingPort || order.loadingPort)}</Cell>}{on("Received Country / Port") && <Cell>{location(r?.details.receivedCountry || order.receivedCountry, r?.details.receivedPort || order.receivedPort, true)}</Cell>}
-            {!local && (() => {
-              const allRecords = orders.find(row => row.order.id === order.id)?.records ?? [];
-              const bt = billTotals(order.goods.reduce((n, g) => n + g.quantity, 0), allRecords);
-              const unit = order.goods[0]?.unit || "";
-              const tone = bt.status === "loaded" ? "bg-emerald-100 text-emerald-800" : bt.status === "partial" ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700";
-              return <>
-                {on("Quantity") && <Cell><div className="whitespace-nowrap"><b>{tt("sld.total", "Total")} {number(bt.contract)}</b> {unit}</div>
-                  <button type="button" className="whitespace-nowrap text-start text-[11px] font-semibold hover:underline" onClick={() => setEntriesFor(order.id)}>
-                    <span className="text-emerald-700">{tt("sld.loaded", "Loaded")} {number(bt.loaded)}</span> · <span className="text-rose-700">{tt("sld.balance", "Balance")} {number(bt.remaining)}</span> ↗</button></Cell>}
-                {on("Status") && <Cell><span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-black ${tone}`}>{bt.status === "loaded" ? tt("sld.st_loaded", "Loaded") : bt.status === "partial" ? `${tt("sld.st_partial", "Partial")} ${bt.percent}%` : tt("sld.st_pending", "Pending")}</span></Cell>}
-              </>;
-            })()}
-            {on("Actions") && <Cell><div className="relative"><button aria-label={tt("sales_loading.actions", "Actions")} aria-expanded={menu === rowId} type="button" className={btn} onClick={event => {
-                const rect = event.currentTarget.getBoundingClientRect();
-                setMenuPosition({ left: Math.max(4, Math.min(window.innerWidth - 204, dir === "rtl" ? rect.left : rect.right - 200)), top: rect.bottom + 130 < window.innerHeight ? rect.bottom : Math.max(4, rect.top - 126) });
-                setMenu(id => id === rowId ? "" : rowId);
-              }}><MoreVertical className="h-4 w-4"/></button>
-              {menu === rowId && <div style={menuPosition} className="fixed z-40 w-48 rounded-lg border bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-950">{!local && <><button type="button" data-testid="sld-menu-new" disabled={!loadAllowed} title={status === "loaded" ? tt("sld.fully_loaded", "Bill is fully loaded") : undefined} onClick={() => { setLoadDetails({ orderId: order.id, startNew: true }); setMenu(""); }} className="w-full p-2 text-start font-bold text-emerald-700 hover:bg-emerald-50 disabled:opacity-40 dark:text-emerald-300 dark:hover:bg-slate-800">+ {tt("sld.new_entry", "New Loading Entry")}</button><div className="my-0.5 border-t dark:border-slate-800"/></>}<button type="button" disabled={local ? !loadAllowed : false} onClick={() => { if (local) setEntryOrderId(order.id); else setLoadDetails({ orderId: order.id, startNew: false }); setMenu(""); }} className="w-full p-2 text-start font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-40 dark:text-blue-300 dark:hover:bg-slate-800">{tt("sales_loading.loading", "Loading")}</button><button type="button" onClick={() => { setView({ order: order.id, record: r?.id }); setMenu(""); }} className="w-full p-2 text-start font-bold hover:bg-slate-100 dark:hover:bg-slate-800">{tt("sales_loading.view", "View")}</button></div>}
-              </div></Cell>}
-          </tr>;
-        }))}
-      </tbody></table></div>
-    </section>
+    <LsCards>
+      <LsCard color="#2563eb" testId="sl-card-summary" title={(local ? tt("", "Local Sales Loading Summary") : tt("sales_loading.summary", "Sales Loading Summary"))}
+        sub={`${show(fmtN(rowsView.length))} ${tt("lsx.bookings", "bookings")}${kpiUnits.length ? ` · ${kpiUnits.join(" · ")}` : ""}`}>
+        <LsKpis items={[
+          { label: tt("lsx.booked", "Booked"), value: show(fmtN(kpi.booked)), note: ready ? `${fmtN(rowsView.length)} ${bills}` : "", color: "#0f172a" },
+          { label: tt("pap.loaded", "Loaded"), value: show(fmtN(kpi.loaded)), note: ready ? `${pctOf(kpi.loaded, kpi.booked)}% ${tt("lsx.pct_loaded", "loaded")}` : "", color: "#1d4ed8" },
+          { label: tt("pap.leftToLoad", "Left to Load"), value: show(fmtN(kpi.left)), note: ready ? `${pctOf(kpi.left, kpi.booked)}% ${tt("lsx.pct_pending", "pending")}` : "", color: "#b91c1c" },
+        ]} />
+        {data.financials && <LsRows rows={([["sales_loading.total_loading", "Total Loading", sum("loading")], ["sales_loading.received_at_destination", "Received at Destination (goods value)", sum("received")], ["sales_loading.in_transit_value", "In Transit (loaded, not received)", sum("balance")], ["sales_loading.payments_received", "Payments Received (advance + receipts)", sum("paid")], ["sales_loading.payment_remaining", "Payment Remaining (receivable)", sum("due")]] as const)
+          .map(([key, name, val]) => ({ key, label: tt(key, name), value: <span dir="ltr" className="whitespace-nowrap">{show(val)}</span> }))} />}
+      </LsCard>
+      <LsCard color="#7c3aed" testId="sl-card-status" title={tt("sales_loading.status", "Loading Status")} sub={tt("pap.currentPeriod", "Current period")}>
+        <LsRows rows={([["pending", "#dc2626"], ["partial", "#d97706"], ["loaded", "#059669"]] as const).map(([s, dot]) => ({
+          key: s, dot, label: statusLabel(s),
+          value: ready ? <>{statusCounts[s]} {bills} <small className="font-bold text-slate-500">· {(visible.length ? statusCounts[s] / visible.length * 100 : 0).toFixed(1)}%</small></> : "—",
+        }))} />
+      </LsCard>
+      {level === "super" ? (
+        <LsCard color="#0d9488" testId="sl-card-role" title={`${tt("pap.countries", "Countries")} (${groupRows.length})`} sub={tt("sales_loading.country_summary", "Country Wise Loading")}>
+          <LsRows rows={(ready && groupRows.length ? groupRows : [["—", { qty: 0, bills: 0 }] as const]).map(([k, g]) => ({ key: k, label: k, value: ready ? groupValue(g.qty, g.bills) : "—" }))} />
+          {data.financials && ready && countries.size > 0 && <LsRows rows={[...countries.entries()].map(([k, r]) => ({ key: k, label: <span className="text-slate-500">{r.country || "—"} · {r.currency || "—"}</span>, value: <span dir="ltr">{r.currency ? dollar(r.amount) : "—"}</span> }))} />}
+        </LsCard>
+      ) : level === "country" ? (
+        <LsCard color="#0d9488" testId="sl-card-role" title={`${tt("lsx.branches", "Branches")} (${groupRows.length})`} sub={tt("tb.branch_wise", "Branch-wise")}>
+          <LsRows rows={(ready && groupRows.length ? groupRows : [["—", { qty: 0, bills: 0 }] as const]).map(([k, g]) => ({ key: k, label: k, value: ready ? groupValue(g.qty, g.bills) : "—" }))} />
+          {data.financials && ready && countries.size > 0 && <LsRows rows={[...countries.entries()].map(([k, r]) => ({ key: k, label: <span className="text-slate-500">{r.country || "—"} · {r.currency || "—"}</span>, value: <span dir="ltr">{r.currency ? dollar(r.amount) : "—"}</span> }))} />}
+        </LsCard>
+      ) : (
+        <LsCard color="#0d9488" testId="sl-card-role" title={groupRows[0]?.[0] || "—"} sub={tt("lsx.your_branch", "Your branch")}>
+          <LsRows rows={[
+            { key: "b", label: tt("lsx.bookings_cap", "Bookings"), value: ready ? groupValue(kpi.booked, rowsView.length) : "—" },
+            { key: "m", label: tt("lsx.loadings_month", "Loadings this month"), value: ready ? fmtN(loadingsThisMonth) : "—" },
+          ]} />
+        </LsCard>
+      )}
+    </LsCards>
+    <LsPanel>
+      <LsTableTitle testId="sl-list-bar" title={<>{(local ? tt("", "Local Sales Loading List") : tt("sales_loading.list", "Sales Loading List"))}{filter.country ? ` (${countryChoices.find(option => option.value === filter.country)?.label ?? "—"})` : ""}</>}
+        count={`${rowCount} ${bills}`} />
+      <div className="overflow-x-auto">
+        <table className={lsTable}>
+          <thead>
+            <tr>
+              {leadCount > 0 && <th colSpan={leadCount} className={cn(lsGroupTh, "bg-[#e0e7ff] dark:bg-slate-800")} />}
+              {on("total") && <th colSpan={2} className={cn(lsGroupTh, lsG1, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")}>{tt("lsx.g_total", "Total")}</th>}
+              {routeCount > 0 && <th colSpan={routeCount} className={cn(lsGroupTh, lsG1, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")}>{tt("lsx.g_route", "Route")}</th>}
+              {on("loaded") && <th colSpan={2} className={cn(lsGroupTh, lsG1, "bg-[#dbeafe] text-[#1d4ed8]")}>{tt("lsx.g_loaded", "Loaded")}</th>}
+              {on("balance") && <th colSpan={2} className={cn(lsGroupTh, lsG1, "bg-[#fee2e2] text-[#b91c1c]")}>{tt("lsx.g_balance", "Balance")}</th>}
+              {tailCount > 0 && <th colSpan={tailCount} className={cn(lsGroupTh, lsG1, "bg-[#e0e7ff] dark:bg-slate-800")} />}
+            </tr>
+            <tr>
+              {on("sr") && <LsHead label={tt("lsx.col_sr", "SR#")} />}
+              {on("booking") && <LsHead label={tt("lsx.col_booking_no", "Booking no.")} sub={tt("lsx.col_date", "Date")} />}
+              {on("branch") && <LsHead label={tt("lsx.col_branch", "Branch")} />}
+              {on("accounts") && <LsHead label={tt("lsx.col_accounts", "Accounts")} sub={tt("sales_loading.accounts_sub", "P: Purchase DR · S: Sales CR")} />}
+              {on("goods") && <LsHead label={tt("lsx.col_goods", "Goods")} sub={tt("lsx.col_goods_sub", "Brand · Size")} />}
+              {on("total") && <><LsHead numeric className={lsG1} label={tt("lsx.col_quantity", "Quantity")} sub={tt("lsx.col_packing", "Packing")} /><LsHead numeric label={tt("lsx.col_gross", "Gross weight")} sub={tt("lsx.col_net_kg", "Net weight (kg)")} /></>}
+              {on("loadingRoute") && <LsHead className={lsG1} label={tt("lsx.col_loading_country", "Loading country")} sub={tt("lsx.col_loading_port_date", "Loading port · Loading date")} />}
+              {on("receivedRoute") && <LsHead className={on("loadingRoute") ? undefined : lsG1} label={tt("lsx.col_received_country", "Received country")} sub={tt("lsx.col_received_port_date", "Received port · Received date")} />}
+              {on("loaded") && <><LsHead numeric className={lsG1} label={tt("lsx.col_quantity", "Quantity")} sub={tt("lsx.col_packing", "Packing")} /><LsHead numeric label={tt("lsx.col_gross", "Gross weight")} sub={tt("lsx.col_net_kg", "Net weight (kg)")} /></>}
+              {on("balance") && <><LsHead numeric className={lsG1} label={tt("lsx.col_quantity", "Quantity")} sub={tt("lsx.col_packing", "Packing")} /><LsHead numeric label={tt("lsx.col_gross", "Gross weight")} sub={tt("lsx.col_net_kg", "Net weight (kg)")} /></>}
+              {on("status") && <LsHead className={lsG1} label={tt("common.status", "Status")} sub={tt("lsx.col_status_sub", "Progress · loadings")} />}
+              {on("actions") && <LsHead className={on("status") ? undefined : lsG1} label={tt("common.actions", "Actions")} />}
+            </tr>
+          </thead>
+          <tbody className="font-medium">
+            {!rowsView.length && <tr><td colSpan={colCount} className="py-12 text-center text-slate-400">{isLoading ? tt("sales_loading.wait", "Loading sales bookings…") : data.complete ? tt("sales_loading.empty", "No matching sales loading records") : "—"}</td></tr>}
+            {rowsView.map((v, i) => {
+              const { order, status, bt } = v;
+              const rowId = order.id;
+              const loadAllowed = data.canLoad && order.canLoad !== false && status !== "loaded" && order.readiness === "ready" && order.goods.length > 0;
+              const done = bt.contract > 0 && bt.remaining <= 0;
+              const tone = bt.status === "loaded" ? "full" : bt.status === "partial" ? "partial" : "pending";
+              const statusName = bt.status === "loaded" ? tt("sld.st_loaded", "Loaded") : bt.status === "partial" ? tt("sld.st_partial", "Partial") : tt("sld.st_pending", "Pending");
+              return <tr key={rowId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                {on("sr") && <td className={lsTd}><b>{String(i + 1).padStart(2, "0")}</b></td>}
+                {on("booking") && <td className={cn(lsTd, "whitespace-nowrap")}><b className="font-mono text-[#1d4ed8] dark:text-blue-400">{order.bookingNo || "—"}</b><LsSub>{dmy(order.orderDate) || "—"}</LsSub></td>}
+                {on("branch") && <LsBranch level={level} code={v.branch.code} name={v.branch.name} path={v.branch.path} />}
+                {on("accounts") && <LsAccounts p={v.p} s={v.s} />}
+                {on("goods") && <td className={cn(lsTd, "min-w-[130px]")}>{order.goods.length ? order.goods.map(g => {
+                  const sub = [g.brand, g.size].filter(Boolean).join(" · ");
+                  return <div key={g.line} className="mb-1 last:mb-0"><b>{g.goods || "—"}</b>{sub ? <LsSub>{sub}</LsSub> : null}</div>;
+                }) : "—"}</td>}
+                {on("total") && <><LsQty className={lsG1} qty={bt.contract} unit={v.units || "—"} /><LsWeight gross={v.gross} net={v.net} /></>}
+                {on("loadingRoute") && <LsPlace className={lsG1} country={v.route.loadingCountry} port={v.route.loadingPort} date={v.route.loadingDate} />}
+                {on("receivedRoute") && <LsPlace className={on("loadingRoute") ? undefined : lsG1} country={v.route.receivedCountry} port={v.route.receivedPort} date={v.route.receivedDate} />}
+                {on("loaded") && <><LsQty className={lsG1} tone="blue" qty={bt.loaded} unit={v.units || "—"} /><LsWeight tone="blue" gross={v.loadedGross} net={v.loadedNet} /></>}
+                {on("balance") && <><LsQty className={lsG1} tone={done ? "green" : "red"} qty={bt.remaining} unit={v.units || "—"} /><LsWeight tone={done ? "green" : "red"} gross={v.balanceGross} net={v.balanceNet} /></>}
+                {on("status") && <LsStatus className={lsG1} tone={tone} label={statusName} pct={bt.percent} lines={[
+                  <button key="n" type="button" className="whitespace-nowrap text-start hover:underline" onClick={() => setEntriesFor(order.id)}>{bt.percent}% · {v.all.length} {tt("lsx.loadings", "loadings")} ↗</button>,
+                  ...(v.last ? [`${tt("lsx.last", "Last")} ${v.last}`] : []),
+                ]} />}
+                {on("actions") && <td className={cn(lsTd, "whitespace-nowrap", on("status") ? undefined : lsG1)}><div className="relative flex items-center gap-1">
+                  <button type="button" className={lsIconBtn} title={tt("sales_loading.view", "View")} data-testid="sl-row-view" onClick={() => setView({ order: order.id })}><Eye className="h-4 w-4"/></button>
+                  <button aria-label={tt("sales_loading.actions", "Actions")} aria-expanded={menu === rowId} type="button" className={lsIconBtn} onClick={event => {
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    setMenuPosition({ left: Math.max(4, Math.min(window.innerWidth - 204, dir === "rtl" ? rect.left : rect.right - 200)), top: rect.bottom + 130 < window.innerHeight ? rect.bottom : Math.max(4, rect.top - 126) });
+                    setMenu(id => id === rowId ? "" : rowId);
+                  }}><MoreVertical className="h-4 w-4"/></button>
+                  {menu === rowId && <div style={menuPosition} className="fixed z-40 w-48 rounded-lg border bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-950">{!local && <><button type="button" data-testid="sld-menu-new" disabled={!loadAllowed} title={status === "loaded" ? tt("sld.fully_loaded", "Bill is fully loaded") : undefined} onClick={() => { setLoadDetails({ orderId: order.id, startNew: true }); setMenu(""); }} className="w-full p-2 text-start font-bold text-emerald-700 hover:bg-emerald-50 disabled:opacity-40 dark:text-emerald-300 dark:hover:bg-slate-800">+ {tt("sld.new_entry", "New Loading Entry")}</button><div className="my-0.5 border-t dark:border-slate-800"/></>}<button type="button" disabled={local ? !loadAllowed : false} onClick={() => { if (local) setEntryOrderId(order.id); else setLoadDetails({ orderId: order.id, startNew: false }); setMenu(""); }} className="w-full p-2 text-start font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-40 dark:text-blue-300 dark:hover:bg-slate-800">{tt("sales_loading.loading", "Loading")}</button><button type="button" onClick={() => { setView({ order: order.id }); setMenu(""); }} className="w-full p-2 text-start font-bold hover:bg-slate-100 dark:hover:bg-slate-800">{tt("sales_loading.view", "View")}</button></div>}
+                </div></td>}
+              </tr>;
+            })}
+          </tbody>
+        </table>
+      </div>
+    </LsPanel>
     <AdvancedRegisterSearch open={filterOpen} onClose={() => setFilterOpen(false)} onApply={setFilter} value={filter} fields={searchFields} lang={lang}/>
     {entriesFor && (() => {
       const row = orders.find(x => x.order.id === entriesFor);
@@ -334,8 +467,6 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
   </div>;
 }
 
-function Cell({ children }: { children: React.ReactNode }) { return <td className="border-e border-slate-200 px-2 py-2.5 last:border-e-0 dark:border-slate-700">{children}</td>; }
-function Stack({ value, detail, blueText }: { value?: string; detail?: string; blueText?: boolean }) { return <div className="mb-0.5"><b className={blueText ? "text-blue-700 dark:text-blue-300" : ""}>{value || "–"}</b>{detail && <div>{detail}</div>}</div>; }
 function Dialog({ title, children, onClose, tt }: { title: string; children: React.ReactNode; onClose: () => void; tt: LoadingText }) {
   return <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/45 p-3" onMouseDown={e => { if (e.currentTarget === e.target) onClose(); }}><div role="dialog" aria-modal="true" aria-label={title} className="max-h-[90vh] w-full max-w-xl space-y-3 overflow-auto rounded-xl bg-white p-4 shadow-xl dark:bg-slate-950"><div className="flex items-center justify-between border-b pb-2 dark:border-slate-700"><h2 className="font-bold">{title}</h2><button type="button" className={btn} onClick={onClose}>{tt("sales_loading.close", "Close")}</button></div>{children}</div></div>;
 }

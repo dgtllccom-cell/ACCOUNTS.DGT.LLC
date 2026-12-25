@@ -18092,6 +18092,7 @@ export type UiKey =
   | "lsx.branches"
   | "lsx.col_accounts"
   | "lsx.col_accounts_sub"
+  | "sales_loading.accounts_sub"
   | "lsx.col_bl_no"
   | "lsx.col_booking_no"
   | "lsx.col_branch"
@@ -50641,6 +50642,7 @@ const en: Dict = {
   "lsx.branches": "Branches",
   "lsx.col_accounts": "Accounts",
   "lsx.col_accounts_sub": "P: Purchase · S: Sales",
+  "sales_loading.accounts_sub": "P: Purchase DR · S: Sales CR",
   "lsx.col_bl_no": "B/L no.",
   "lsx.col_booking_no": "Booking no.",
   "lsx.col_branch": "Branch",
@@ -83156,6 +83158,7 @@ const ur: Dict = {
   "lsx.branches": "برانچیں",
   "lsx.col_accounts": "اکاؤنٹس",
   "lsx.col_accounts_sub": "P: خرید · S: فروخت",
+  "sales_loading.accounts_sub": "P: خرید (ڈیبٹ) · S: فروخت (کریڈٹ)",
   "lsx.col_bl_no": "بی/ایل نمبر",
   "lsx.col_booking_no": "بکنگ نمبر",
   "lsx.col_branch": "برانچ",
@@ -115672,6 +115675,7 @@ const ar: Dict = {
   "lsx.branches": "الفروع",
   "lsx.col_accounts": "الحسابات",
   "lsx.col_accounts_sub": "P: شراء · S: بيع",
+  "sales_loading.accounts_sub": "P: شراء (مدين) · S: بيع (دائن)",
   "lsx.col_bl_no": "رقم بوليصة الشحن",
   "lsx.col_booking_no": "رقم الحجز",
   "lsx.col_branch": "الفرع",
@@ -148187,6 +148191,7 @@ const fa: Dict = {
   "lsx.branches": "شعبه‌ها",
   "lsx.col_accounts": "حساب‌ها",
   "lsx.col_accounts_sub": "P: خرید · S: فروش",
+  "sales_loading.accounts_sub": "P: خرید (بدهکار) · S: فروش (بستانکار)",
   "lsx.col_bl_no": "شماره بارنامه",
   "lsx.col_booking_no": "شماره رزرو",
   "lsx.col_branch": "شعبه",
@@ -180709,6 +180714,7 @@ const ps: Dict = {
   "lsx.branches": "څانګې",
   "lsx.col_accounts": "حسابونه",
   "lsx.col_accounts_sub": "P: پېرود · S: پلور",
+  "sales_loading.accounts_sub": "P: پېرود (ډیبټ) · S: پلور (کرېډټ)",
   "lsx.col_bl_no": "د بارنامې شمېره",
   "lsx.col_booking_no": "د بکنګ شمېره",
   "lsx.col_branch": "څانګه",
