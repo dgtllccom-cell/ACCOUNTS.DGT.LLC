@@ -31,6 +31,8 @@ export type FormDesign = {
   textSize: number;
   marginMm: number;
   watermark?: string;
+  /** false = the design's own table lines; otherwise every row and column of a list has a line (owner 25-Dec-2026) */
+  gridLines?: boolean;
   /** headings of table columns left out of the print */
   hideColumns?: string[];
   /** headings of empty columns added at the end of the main table */
@@ -190,9 +192,11 @@ function designCss(d: FormDesign): string {
     line: `${th}{background:transparent!important;color:${accent}!important;border-inline:0!important;border-top:1.5px solid ${accent}!important;border-bottom:1.5px solid ${accent}!important}${th} *{color:${accent}!important}${t} tbody td{background:transparent!important;border-inline:0!important;border-top:0!important;border-bottom:1px solid #cfd4da!important}`,
     grid: `${t}{border:1.5px solid ${accent}!important}${t} :is(th,td){border:1px solid #6b7280!important}${th}{background:#eef0f2!important;color:#111827!important}`,
   }[look];
+  // lines on every row and column (on unless the user turns them off), so a wide list reads straight across
+  const lines = d.gridLines === false ? "" : `${t}{border:1px solid #475569!important}${t} :is(th,td){border:1px solid #94a3b8!important}${th}{border:1px solid #94a3b8!important}${t} tbody td{border:1px solid #94a3b8!important}`;
   const titles = `${r} [data-erp-title]{color:${design.id === "ink-saver" ? "#000" : accent}!important}`;
   const extra = design.id === "compact" ? `${t} :is(th,td){padding-block:1.5px!important;line-height:1.25!important}` : design.id === "ink-saver" ? ".erp-page-inner{filter:grayscale(1)}" : "";
-  return tables + titles + edgeCss(d) + extra;
+  return tables + lines + titles + edgeCss(d) + extra;
 }
 
 /** The smallest margin at which a design's edge decoration stays clear of the text. */
