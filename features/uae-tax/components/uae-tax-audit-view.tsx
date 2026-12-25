@@ -1,7 +1,9 @@
 "use client";
+import { DemoListPanel } from "@/features/settings/components/demo-list-helpers";
 
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw, ShieldCheck } from "lucide-react";
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { apiGet } from "@/lib/api/client";
@@ -41,32 +43,32 @@ export function UaeTaxAuditView({ lang: langProp }: { lang?: SupportedLanguage }
   return (
     <section dir={s.dir} className="min-h-screen bg-slate-50/50 dark:bg-slate-950/50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-screen-2xl space-y-5">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div className={s.textStart}>
-            <h1 className="flex items-center gap-2 text-lg font-black tracking-tight text-slate-900 dark:text-slate-50">
-              <ShieldCheck className="h-5 w-5 text-blue-600" />
-              {s.t("nav_audit_logs", "Audit & Error Logs")}
-            </h1>
-            <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{s.t("uae", "United Arab Emirates")}</p>
-          </div>
-          <button type="button" onClick={() => void load()} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+        <DemoTopBar
+          testId="uae-tax-audit-top"
+          icon={<ShieldCheck />}
+          title={s.t("nav_audit_logs", "Audit & Error Logs")}
+          chips={[s.t("uae", "United Arab Emirates")]}
+          below={
+            <FilterBar {...f} variant="bar" entityLabel={s.t("cc_entity", "Tax Entity")} periodLabel={s.t("cc_period", "Tax Period")} allEntities={s.t("cc_all_entities", "All Entities")} allPeriods={s.t("cc_all_periods", "All Periods")}>
+              <label className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-indigo-100">
+                {s.t("au_entity_type", "Object Type")}
+                <select value={entityType} onChange={(e) => setEntityType(e.target.value)} className="h-7 rounded-lg border-0 bg-white px-2 text-xs font-semibold normal-case tracking-normal text-slate-900">
+                  <option value="">{s.t("au_all_types", "All Types")}</option>
+                  {ENTITY_TYPES.map((v) => <option key={v} value={v}>{s.t(`au_type_${v}`, v)}</option>)}
+                </select>
+              </label>
+            </FilterBar>
+          }
+        >
+          <button type="button" onClick={() => void load()} className={demoGhostBtn}>
             <RefreshCw className="h-3.5 w-3.5" />{s.t("cc_refresh", "Refresh")}
           </button>
-        </header>
-
-        <FilterBar {...f} entityLabel={s.t("cc_entity", "Tax Entity")} periodLabel={s.t("cc_period", "Tax Period")} allEntities={s.t("cc_all_entities", "All Entities")} allPeriods={s.t("cc_all_periods", "All Periods")}>
-          <label className="flex flex-col gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            {s.t("au_entity_type", "Object Type")}
-            <select value={entityType} onChange={(e) => setEntityType(e.target.value)} className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800">
-              <option value="">{s.t("au_all_types", "All Types")}</option>
-              {ENTITY_TYPES.map((v) => <option key={v} value={v}>{s.t(`au_type_${v}`, v)}</option>)}
-            </select>
-          </label>
-        </FilterBar>
+        </DemoTopBar>
 
         {error ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p> : null}
 
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <DemoListPanel title={s.t("nav_audit_logs", "Audit & Error Logs")} count={rows.length}>
+          <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60">
               <tr className="text-left">
@@ -96,6 +98,7 @@ export function UaeTaxAuditView({ lang: langProp }: { lang?: SupportedLanguage }
             </tbody>
           </table>
         </div>
+        </DemoListPanel>
       </div>
     </section>
   );

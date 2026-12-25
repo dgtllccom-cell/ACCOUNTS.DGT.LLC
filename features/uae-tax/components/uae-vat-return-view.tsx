@@ -1,9 +1,10 @@
 "use client";
 
+import { DemoListPanel } from "@/features/settings/components/demo-list-helpers";
 import { useGmailPage } from "@/components/ui/use-gmail-page";
-import { ListBar } from "@/components/ui/list-bar";
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, FileWarning, Loader2, Send } from "lucide-react";
+import { CheckCircle2, FileText, FileWarning, Loader2, Send } from "lucide-react";
+import { DemoTopBar, demoNewBtn } from "@/components/design/demo-kit";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { apiGet, apiPost } from "@/lib/api/client";
@@ -129,32 +130,28 @@ export function UaeVatReturnView({ lang: langProp }: { lang?: SupportedLanguage 
   return (
     <section dir={s.dir} className="min-h-screen bg-slate-50/50 dark:bg-slate-950/50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-screen-2xl space-y-5">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div className={s.textStart}>
-            <h1 className="text-lg font-black tracking-tight text-slate-900 dark:text-slate-50">{s.t("nav_vat_return", "VAT Return Preparation")}</h1>
-            <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{s.t("uae", "United Arab Emirates")} · FTA VAT 201</p>
-          </div>
-          <div className="flex items-center gap-2">
-            {preview ? <UniversalPrintActionButton reportConfig={printConfig} /> : null}
-            <button
-              type="button"
-              onClick={() => void generate()}
-              disabled={busy || !f.periodId}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
-            >
-              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-              {s.t("vr_generate", "Generate / Refresh Return")}
-            </button>
-          </div>
-        </header>
-
-        <FilterBar
-          {...f}
-          entityLabel={s.t("cc_entity", "Tax Entity")}
-          periodLabel={s.t("cc_period", "Tax Period")}
-          allEntities={s.t("cc_all_entities", "All Entities")}
-          allPeriods={s.t("cc_all_periods", "All Periods")}
-        />
+        <DemoTopBar
+          testId="uae-vat-return-top"
+          icon={<FileText />}
+          title={s.t("nav_vat_return", "VAT Return Preparation")}
+          chips={[s.t("uae", "United Arab Emirates"), "FTA VAT 201"]}
+          below={
+            <FilterBar
+              {...f}
+              variant="bar"
+              entityLabel={s.t("cc_entity", "Tax Entity")}
+              periodLabel={s.t("cc_period", "Tax Period")}
+              allEntities={s.t("cc_all_entities", "All Entities")}
+              allPeriods={s.t("cc_all_periods", "All Periods")}
+            />
+          }
+        >
+          {preview ? <UniversalPrintActionButton reportConfig={printConfig} /> : null}
+          <button type="button" onClick={() => void generate()} disabled={busy || !f.periodId} className={demoNewBtn}>
+            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+            {s.t("vr_generate", "Generate / Refresh Return")}
+          </button>
+        </DemoTopBar>
 
         {error ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p> : null}
 
@@ -208,8 +205,7 @@ export function UaeVatReturnView({ lang: langProp }: { lang?: SupportedLanguage 
 
         {/* Existing returns */}
         {returns.length > 0 ? (
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-            <ListBar title={s.t("vr_generated", "Generated Returns")} count={returns.length} pager={gp.pager} />
+          <DemoListPanel title={s.t("vr_generated", "Generated Returns")} count={returns.length} pager={gp.pager}>
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-800/60">
@@ -258,7 +254,7 @@ export function UaeVatReturnView({ lang: langProp }: { lang?: SupportedLanguage 
                 </tbody>
               </table>
             </div>
-          </div>
+          </DemoListPanel>
         ) : null}
       </div>
     </section>
