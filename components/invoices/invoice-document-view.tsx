@@ -122,9 +122,10 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
   const look = `${design.design}|${design.accent ?? ""}|${design.pageColour ?? ""}`;
   useEffect(() => { lookRef.current = null; }, [isOpen, nameId]);
   useEffect(() => {
-    if (lookRef.current !== null && lookRef.current !== look) setLayout("office");
+    // only a design the user picks on screen (form.isChanged); a saved design that loads after opening keeps the DGT paper
+    if (lookRef.current !== null && lookRef.current !== look && form.isChanged) setLayout("office");
     lookRef.current = look;
-  }, [look]);
+  }, [look, form.isChanged]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!isOpen) return;
