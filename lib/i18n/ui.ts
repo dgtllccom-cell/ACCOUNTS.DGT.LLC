@@ -2,6 +2,54 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "pst.title"
+  | "pst.search"
+  | "pst.all_qualities"
+  | "pst.all_ports"
+  | "pst.flow_purchase"
+  | "pst.flow_port"
+  | "pst.flow_transfer"
+  | "pst.flow_warehouse"
+  | "pst.flow_note"
+  | "pst.purchased"
+  | "pst.purchased_sub"
+  | "pst.purchase_booking"
+  | "pst.not_loaded"
+  | "pst.in_transit"
+  | "pst.at_port"
+  | "pst.sent_wh"
+  | "pst.balance_port"
+  | "pst.sold_port"
+  | "pst.sales_bills"
+  | "pst.sales_booking"
+  | "pst.export"
+  | "pst.direct_sale"
+  | "pst.country_wise"
+  | "pst.branch_wise"
+  | "pst.partly_sold"
+  | "pst.sold_out"
+  | "pst.all"
+  | "pst.table_title"
+  | "pst.records"
+  | "pst.col_quality"
+  | "pst.col_quality_sub"
+  | "pst.col_lot"
+  | "pst.col_lot_sub"
+  | "pst.col_port"
+  | "pst.col_port_sub"
+  | "pst.col_purchased_sub"
+  | "pst.col_sold_sub"
+  | "pst.col_wh"
+  | "pst.col_wh_sub"
+  | "pst.col_status"
+  | "pst.not_sold"
+  | "pst.empty"
+  | "pst.loading"
+  | "pst.error"
+  | "pst.retry"
+  | "pst.back"
+  | "pst.read_only"
+  | "pst.open_journal"
   | "bpe.f_invoice_name"
   | "bpe.f_invoice_no"
   | "otd.form_title"
@@ -17894,6 +17942,54 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "pst.title": "Port Stock",
+  "pst.search": "Search lot, bill, container…",
+  "pst.all_qualities": "All qualities",
+  "pst.all_ports": "All ports",
+  "pst.flow_purchase": "Purchase Booking / Import",
+  "pst.flow_port": "At port — sell from here on Sales Booking / Export",
+  "pst.flow_transfer": "Transfer",
+  "pst.flow_warehouse": "Warehouse Account",
+  "pst.flow_note": "Goods enter the Warehouse Account only when they are transferred. Until then they are counted here.",
+  "pst.purchased": "Purchased",
+  "pst.purchased_sub": "Booking & import",
+  "pst.purchase_booking": "Purchase Booking",
+  "pst.not_loaded": "Not loaded",
+  "pst.in_transit": "In transit",
+  "pst.at_port": "At port",
+  "pst.sent_wh": "Sent to warehouse",
+  "pst.balance_port": "Balance at port",
+  "pst.sold_port": "Sold from port",
+  "pst.sales_bills": "sales bills",
+  "pst.sales_booking": "Sales Booking",
+  "pst.export": "Export",
+  "pst.direct_sale": "Direct sale",
+  "pst.country_wise": "Country-wise",
+  "pst.branch_wise": "Branch-wise",
+  "pst.partly_sold": "Partly sold",
+  "pst.sold_out": "Sold out",
+  "pst.all": "All",
+  "pst.table_title": "Lot-wise port stock",
+  "pst.records": "records",
+  "pst.col_quality": "Quality",
+  "pst.col_quality_sub": "Goods · origin · packing",
+  "pst.col_lot": "Lot",
+  "pst.col_lot_sub": "Purchase bill · type",
+  "pst.col_port": "Port",
+  "pst.col_port_sub": "Container",
+  "pst.col_purchased_sub": "Quantity",
+  "pst.col_sold_sub": "Sales bill · customer · quantity",
+  "pst.col_wh": "To warehouse",
+  "pst.col_wh_sub": "Transferred",
+  "pst.col_status": "Status",
+  "pst.not_sold": "Not sold yet",
+  "pst.empty": "No booking or import goods at the port.",
+  "pst.loading": "Loading…",
+  "pst.error": "Port stock could not be loaded.",
+  "pst.retry": "Retry",
+  "pst.back": "Back",
+  "pst.read_only": "Read-only view of the Stock Journal",
+  "pst.open_journal": "Open in Stock Journal",
   "bpe.f_invoice_name": "Invoice name",
   "bpe.f_invoice_no": "Invoice number",
   "otd.form_title": "Transfer to bill",
@@ -50172,6 +50268,54 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "pst.title": "پورٹ اسٹاک",
+  "pst.search": "لاٹ، بل، کنٹینر تلاش کریں…",
+  "pst.all_qualities": "تمام کوالٹیز",
+  "pst.all_ports": "تمام بندرگاہیں",
+  "pst.flow_purchase": "پرچیز بکنگ / درآمد",
+  "pst.flow_port": "بندرگاہ پر — یہیں سے سیلز بکنگ / برآمد پر فروخت کریں",
+  "pst.flow_transfer": "منتقلی",
+  "pst.flow_warehouse": "گودام اکاؤنٹ",
+  "pst.flow_note": "مال گودام اکاؤنٹ میں صرف منتقلی کے بعد آتا ہے۔ تب تک اس کا شمار یہاں ہوتا ہے۔",
+  "pst.purchased": "خریدا گیا",
+  "pst.purchased_sub": "بکنگ اور درآمد",
+  "pst.purchase_booking": "پرچیز بکنگ",
+  "pst.not_loaded": "لوڈ نہیں ہوا",
+  "pst.in_transit": "راستے میں",
+  "pst.at_port": "بندرگاہ پر",
+  "pst.sent_wh": "گودام بھیجا گیا",
+  "pst.balance_port": "بندرگاہ پر باقی",
+  "pst.sold_port": "بندرگاہ سے فروخت",
+  "pst.sales_bills": "سیلز بل",
+  "pst.sales_booking": "سیلز بکنگ",
+  "pst.export": "برآمد",
+  "pst.direct_sale": "براہ راست فروخت",
+  "pst.country_wise": "ملک وار",
+  "pst.branch_wise": "برانچ وار",
+  "pst.partly_sold": "جزوی فروخت",
+  "pst.sold_out": "مکمل فروخت",
+  "pst.all": "تمام",
+  "pst.table_title": "لاٹ وار پورٹ اسٹاک",
+  "pst.records": "ریکارڈ",
+  "pst.col_quality": "کوالٹی",
+  "pst.col_quality_sub": "مال · اصل · پیکنگ",
+  "pst.col_lot": "لاٹ",
+  "pst.col_lot_sub": "خریداری بل · قسم",
+  "pst.col_port": "بندرگاہ",
+  "pst.col_port_sub": "کنٹینر",
+  "pst.col_purchased_sub": "مقدار",
+  "pst.col_sold_sub": "سیلز بل · گاہک · مقدار",
+  "pst.col_wh": "گودام کو",
+  "pst.col_wh_sub": "منتقل شدہ",
+  "pst.col_status": "حیثیت",
+  "pst.not_sold": "ابھی فروخت نہیں ہوا",
+  "pst.empty": "بندرگاہ پر بکنگ یا درآمد کا کوئی مال نہیں۔",
+  "pst.loading": "لوڈ ہو رہا ہے…",
+  "pst.error": "پورٹ اسٹاک لوڈ نہیں ہو سکا۔",
+  "pst.retry": "دوبارہ کوشش",
+  "pst.back": "واپس",
+  "pst.read_only": "اسٹاک جرنل کا صرف دیکھنے والا منظر",
+  "pst.open_journal": "اسٹاک جرنل میں کھولیں",
   "bpe.f_invoice_name": "انوائس کا نام",
   "bpe.f_invoice_no": "انوائس نمبر",
   "otd.form_title": "بل میں ٹرانسفر",
@@ -82417,6 +82561,54 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "pst.title": "مخزون الميناء",
+  "pst.search": "ابحث عن اللوط أو الفاتورة أو الحاوية…",
+  "pst.all_qualities": "كل الأصناف",
+  "pst.all_ports": "كل الموانئ",
+  "pst.flow_purchase": "حجز الشراء / الاستيراد",
+  "pst.flow_port": "في الميناء — بع من هنا عبر حجز المبيعات / التصدير",
+  "pst.flow_transfer": "تحويل",
+  "pst.flow_warehouse": "حساب المستودع",
+  "pst.flow_note": "تدخل البضائع حساب المستودع فقط عند تحويلها، وحتى ذلك الحين تُحسب هنا.",
+  "pst.purchased": "المشترى",
+  "pst.purchased_sub": "الحجز والاستيراد",
+  "pst.purchase_booking": "حجز الشراء",
+  "pst.not_loaded": "غير محمّل",
+  "pst.in_transit": "في الطريق",
+  "pst.at_port": "في الميناء",
+  "pst.sent_wh": "أُرسل إلى المستودع",
+  "pst.balance_port": "الرصيد في الميناء",
+  "pst.sold_port": "مباع من الميناء",
+  "pst.sales_bills": "فواتير مبيعات",
+  "pst.sales_booking": "حجز المبيعات",
+  "pst.export": "تصدير",
+  "pst.direct_sale": "بيع مباشر",
+  "pst.country_wise": "حسب الدولة",
+  "pst.branch_wise": "حسب الفرع",
+  "pst.partly_sold": "مباع جزئيًا",
+  "pst.sold_out": "نفد",
+  "pst.all": "الكل",
+  "pst.table_title": "مخزون الميناء حسب اللوط",
+  "pst.records": "سجلات",
+  "pst.col_quality": "الصنف",
+  "pst.col_quality_sub": "البضاعة · المنشأ · التعبئة",
+  "pst.col_lot": "اللوط",
+  "pst.col_lot_sub": "فاتورة الشراء · النوع",
+  "pst.col_port": "الميناء",
+  "pst.col_port_sub": "الحاوية",
+  "pst.col_purchased_sub": "الكمية",
+  "pst.col_sold_sub": "فاتورة المبيعات · العميل · الكمية",
+  "pst.col_wh": "إلى المستودع",
+  "pst.col_wh_sub": "محوَّل",
+  "pst.col_status": "الحالة",
+  "pst.not_sold": "لم يُبع بعد",
+  "pst.empty": "لا توجد بضائع حجز أو استيراد في الميناء.",
+  "pst.loading": "جارٍ التحميل…",
+  "pst.error": "تعذّر تحميل مخزون الميناء.",
+  "pst.retry": "إعادة المحاولة",
+  "pst.back": "رجوع",
+  "pst.read_only": "عرض للقراءة فقط من يومية المخزون",
+  "pst.open_journal": "افتح في يومية المخزون",
   "bpe.f_invoice_name": "اسم الفاتورة",
   "bpe.f_invoice_no": "رقم الفاتورة",
   "otd.form_title": "تحويل إلى الفاتورة",
@@ -114663,6 +114855,54 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "pst.title": "موجودی بندر",
+  "pst.search": "جستجوی لات، صورتحساب، کانتینر…",
+  "pst.all_qualities": "همه کیفیت‌ها",
+  "pst.all_ports": "همه بنادر",
+  "pst.flow_purchase": "رزرو خرید / واردات",
+  "pst.flow_port": "در بندر — از همین‌جا با رزرو فروش / صادرات بفروشید",
+  "pst.flow_transfer": "انتقال",
+  "pst.flow_warehouse": "حساب انبار",
+  "pst.flow_note": "کالا فقط پس از انتقال وارد حساب انبار می‌شود. تا آن زمان اینجا شمرده می‌شود.",
+  "pst.purchased": "خریداری‌شده",
+  "pst.purchased_sub": "رزرو و واردات",
+  "pst.purchase_booking": "رزرو خرید",
+  "pst.not_loaded": "بارگیری نشده",
+  "pst.in_transit": "در راه",
+  "pst.at_port": "در بندر",
+  "pst.sent_wh": "ارسال‌شده به انبار",
+  "pst.balance_port": "مانده در بندر",
+  "pst.sold_port": "فروخته‌شده از بندر",
+  "pst.sales_bills": "صورتحساب فروش",
+  "pst.sales_booking": "رزرو فروش",
+  "pst.export": "صادرات",
+  "pst.direct_sale": "فروش مستقیم",
+  "pst.country_wise": "به تفکیک کشور",
+  "pst.branch_wise": "به تفکیک شعبه",
+  "pst.partly_sold": "بخشی فروخته‌شده",
+  "pst.sold_out": "تمام فروخته‌شده",
+  "pst.all": "همه",
+  "pst.table_title": "موجودی بندر به تفکیک لات",
+  "pst.records": "رکورد",
+  "pst.col_quality": "کیفیت",
+  "pst.col_quality_sub": "کالا · مبدأ · بسته‌بندی",
+  "pst.col_lot": "لات",
+  "pst.col_lot_sub": "صورتحساب خرید · نوع",
+  "pst.col_port": "بندر",
+  "pst.col_port_sub": "کانتینر",
+  "pst.col_purchased_sub": "مقدار",
+  "pst.col_sold_sub": "صورتحساب فروش · مشتری · مقدار",
+  "pst.col_wh": "به انبار",
+  "pst.col_wh_sub": "منتقل‌شده",
+  "pst.col_status": "وضعیت",
+  "pst.not_sold": "هنوز فروخته نشده",
+  "pst.empty": "هیچ کالای رزرو یا واردات در بندر نیست.",
+  "pst.loading": "در حال بارگذاری…",
+  "pst.error": "موجودی بندر بارگذاری نشد.",
+  "pst.retry": "تلاش دوباره",
+  "pst.back": "بازگشت",
+  "pst.read_only": "نمای فقط‌خواندنی روزنامه موجودی",
+  "pst.open_journal": "باز کردن در روزنامه موجودی",
   "bpe.f_invoice_name": "نام فاکتور",
   "bpe.f_invoice_no": "شماره فاکتور",
   "otd.form_title": "انتقال به صورتحساب",
@@ -146908,6 +147148,54 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "pst.title": "د بندر زېرمه",
+  "pst.search": "لاټ، بل، کانټینر ولټوئ…",
+  "pst.all_qualities": "ټول کیفیتونه",
+  "pst.all_ports": "ټول بندرونه",
+  "pst.flow_purchase": "د پېر بکنګ / وارد",
+  "pst.flow_port": "په بندر کې — له همدې ځایه د پلور بکنګ / صادر له لارې وپلورئ",
+  "pst.flow_transfer": "لېږد",
+  "pst.flow_warehouse": "د ګودام حساب",
+  "pst.flow_note": "مال یوازې د لېږد وروسته د ګودام حساب ته ننوځي. تر هغه وخته دلته شمېرل کېږي.",
+  "pst.purchased": "پېرل شوی",
+  "pst.purchased_sub": "بکنګ او وارد",
+  "pst.purchase_booking": "د پېر بکنګ",
+  "pst.not_loaded": "نه دی بار شوی",
+  "pst.in_transit": "په لاره کې",
+  "pst.at_port": "په بندر کې",
+  "pst.sent_wh": "ګودام ته لېږل شوی",
+  "pst.balance_port": "په بندر کې پاتې",
+  "pst.sold_port": "له بندره پلورل شوی",
+  "pst.sales_bills": "د پلور بېلونه",
+  "pst.sales_booking": "د پلور بکنګ",
+  "pst.export": "صادر",
+  "pst.direct_sale": "مستقیم پلور",
+  "pst.country_wise": "د هېواد له مخې",
+  "pst.branch_wise": "د څانګې له مخې",
+  "pst.partly_sold": "یوه برخه پلورل شوې",
+  "pst.sold_out": "ټول پلورل شوي",
+  "pst.all": "ټول",
+  "pst.table_title": "د لاټ له مخې د بندر زېرمه",
+  "pst.records": "ریکارډونه",
+  "pst.col_quality": "کیفیت",
+  "pst.col_quality_sub": "مال · اصل · بسته بندي",
+  "pst.col_lot": "لاټ",
+  "pst.col_lot_sub": "د پېر بل · ډول",
+  "pst.col_port": "بندر",
+  "pst.col_port_sub": "کانټینر",
+  "pst.col_purchased_sub": "مقدار",
+  "pst.col_sold_sub": "د پلور بل · پېرودونکی · مقدار",
+  "pst.col_wh": "ګودام ته",
+  "pst.col_wh_sub": "لېږدول شوی",
+  "pst.col_status": "حالت",
+  "pst.not_sold": "لا نه دی پلورل شوی",
+  "pst.empty": "په بندر کې د بکنګ یا وارد هېڅ مال نشته.",
+  "pst.loading": "پورته کېږي…",
+  "pst.error": "د بندر زېرمه پورته نه شوه.",
+  "pst.retry": "بیا هڅه",
+  "pst.back": "شاته",
+  "pst.read_only": "د زېرمې ژورنال یوازې د لوستلو لید",
+  "pst.open_journal": "د زېرمې په ژورنال کې پرانیزئ",
   "bpe.f_invoice_name": "د انوایس نوم",
   "bpe.f_invoice_no": "د انوایس شمېره",
   "otd.form_title": "بیل ته لېږد",
