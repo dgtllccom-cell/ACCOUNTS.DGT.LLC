@@ -58,3 +58,19 @@ describe("Local Sales and Local Purchase in the country's own currency (owner 25
     expect(html).toContain("USD 525.00");
   });
 });
+
+describe("DGT two-sheet contract (owner 25-Dec-2026)", () => {
+  it("a purchase contract has two sheets: contract + proforma on sheet 1, the step reports and signatures on sheet 2", () => {
+    const html = renderInvoiceHtml(bill({ docType: "contract", txnKind: "purchase", nameId: "purchase_contract", seller: { name: "Supplier X" }, buyer: { name: "Branch Co" },
+      bookingReports: { loading: "Loaded at Kashgar", quantity: "10 cartons", payment: "TT at sight", final: "Closed" } }), "tax_invoice", DEFAULT_TEMPLATE_FLAGS);
+    expect(html).toContain("PURCHASE CONTRACT");
+    expect(html).toContain("PROFORMA INVOICE");
+    expect(html.match(/class="page page-2 sheet"/g)).toHaveLength(1);
+    for (const w of ["STEP 1", "LOADING REPORT", "Loaded at Kashgar", "STEP 3", "TT at sight", "FOR BUYER", "FOR SELLER", "Page 2 of 2"]) expect(html).toContain(w);
+    expect(html.match(/damaan-business-group-seal\.svg/g)).toHaveLength(1);
+  });
+
+  it("a sales contract says SALES CONTRACT", () => {
+    expect(renderInvoiceHtml(bill({ docType: "contract", nameId: "sales_contract" }), "tax_invoice", DEFAULT_TEMPLATE_FLAGS)).toContain("SALES CONTRACT");
+  });
+});

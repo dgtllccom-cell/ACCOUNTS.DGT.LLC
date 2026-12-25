@@ -25,6 +25,7 @@ import {
 } from "@/lib/reports/trade-documents/from-transaction";
 import type { BeneficiaryBank, TradeDocType, TradeDocumentInput } from "@/lib/reports/trade-documents/types";
 import { applyLoadingOverride, type LoadingDocOverride } from "@/lib/reports/trade-documents/loading-documents";
+import { DGT_TEMPLATE_ID, isInvoicePaper } from "@/lib/reports/invoice-templates/dgt-layout";
 import { renderInvoiceHtml } from "@/lib/reports/invoice-templates/render-invoice-html";
 import { openInvoiceDocument } from "@/lib/reports/invoice-templates/open-invoice-document";
 import { invoiceFormKey, OFFICE_TEMPLATE_ID } from "@/lib/reports/invoice-templates/office";
@@ -106,12 +107,14 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
   const [copy, setCopy] = useState<TradeDocumentInput | null>(null);
   // owner 25-Dec-2026: the DGT invoice layout (goods · brand · size, HS code, origin; bill details + bank | totals) for
   // Purchase and Sales Booking alike, with the Damaan Business Group seal in the centre
-  const [layout, setLayout] = useState<"office" | "dgt">("office");
-  const templateId = layout === "dgt" ? "tax_invoice" : OFFICE_TEMPLATE_ID;
+  const [layoutChoice, setLayout] = useState<"office" | "dgt" | null>(null);
+  const layout = layoutChoice ?? "dgt";
   const recordId = record?.id;
   useEffect(() => { setNameId(opened); setEdits({}); setCopy(null); }, [opened, recordId, isOpen]);
   const type: TradeDocType = documentName(nameId)?.docType ?? docType ?? defaultDocTypeFor(source);
   const form = useFormDesign(invoiceFormKey(type, nameId), isOpen);
+  const invoicePaper = isInvoicePaper(type, nameId);
+  const templateId = invoicePaper && layout === "dgt" ? DGT_TEMPLATE_ID : OFFICE_TEMPLATE_ID;
   const { design } = form;
 
   useEffect(() => {
@@ -273,6 +276,16 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
         <button type="button" onClick={onClose} aria-label={t(lang, "common.close", "Close")} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-slate-200 hover:bg-slate-700"><X className="h-5 w-5" /></button>
         <h2 className="min-w-0 flex-1 truncate text-[15px] font-bold text-white">{title}</h2>
         {actions}
+        {invoicePaper && (
+          <div role="group" aria-label={t(lang, "idv.layout")} className="inline-flex h-10 overflow-hidden rounded-lg border border-slate-600">
+            {(["dgt", "office"] as const).map((l) => (
+              <button key={l} type="button" data-testid={`bar-layout-${l}`} aria-pressed={layout === l} onClick={() => setLayout(l)}
+                className="px-3 text-[13px] font-bold text-slate-200 hover:bg-slate-700 aria-pressed:bg-emerald-600 aria-pressed:text-white">
+                {t(lang, l === "dgt" ? "idv.layout_dgt_short" : "idv.layout_office")}
+              </button>
+            ))}
+          </div>
+        )}
         <button type="button" data-testid="show-names" aria-expanded={panel && side.section === "names"} onClick={() => side.show("names")} className={`${dark} max-w-[42vw]`}><FileText className="h-4 w-4 shrink-0" /><bdi className="truncate">{nameNow}</bdi></button>
         <PanelButtons panel={side} className={dark} />
         <button type="button" data-testid="toggle-panel" aria-expanded={panel} onClick={() => side.setOpen(!panel)} className={dark}><SlidersHorizontal className="h-4 w-4" />{studioWord("settings", lang)}</button>
