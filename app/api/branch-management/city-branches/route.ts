@@ -457,8 +457,8 @@ export async function POST(request: Request) {
       smtpPass: encryptedSmtpPass
     } : {};
 
-    if (parsed.data.email) {
-      await linkEmailAccount({
+    const mailboxLink = parsed.data.email
+      ? await linkEmailAccount({
         countryId: parsed.data.countryId,
         countryBranchId: parsed.data.countryBranchId,
         cityBranchId: insertedId,
@@ -466,8 +466,8 @@ export async function POST(request: Request) {
         displayName: parsed.data.name.trim(),
         emailAddress: parsed.data.email,
         settings: emailSettings
-      });
-    }
+      })
+      : { status: "not_requested" as const };
 
     if (parsed.data.whatsappConfig?.whatsappNumber && parsed.data.whatsappConfig?.phoneNumberId) {
       const encryptedAccessToken = parsed.data.whatsappConfig.accessToken
@@ -528,7 +528,7 @@ export async function POST(request: Request) {
           actorId: validCreatedBy
         }).catch((err) => ({ created: false as const, reason: err instanceof Error ? err.message : accountFailedText }));
 
-    return NextResponse.json({ id: insertedId, account: branchAccount, warehouse: branchWarehouse }, { status: 201 });
+    return NextResponse.json({ id: insertedId, account: branchAccount, warehouse: branchWarehouse, mailboxLink }, { status: 201 });
   } catch (error) {
     rethrowIfNextControlFlow(error);
     if (error instanceof ErpAuthError) {
@@ -831,8 +831,8 @@ export async function PUT(request: Request) {
       smtpPass: encryptedSmtpPass
     } : {};
 
-    if (parsed.data.email) {
-      await linkEmailAccount({
+    const mailboxLink = parsed.data.email
+      ? await linkEmailAccount({
         countryId: parsed.data.countryId,
         countryBranchId: parsed.data.countryBranchId,
         cityBranchId: id,
@@ -840,8 +840,8 @@ export async function PUT(request: Request) {
         displayName: parsed.data.name.trim(),
         emailAddress: parsed.data.email,
         settings: emailSettings
-      });
-    }
+      })
+      : { status: "not_requested" as const };
 
     if (parsed.data.whatsappConfig?.whatsappNumber && parsed.data.whatsappConfig?.phoneNumberId) {
       const encryptedAccessToken = parsed.data.whatsappConfig.accessToken
@@ -869,7 +869,7 @@ export async function PUT(request: Request) {
       after: payload
     });
 
-    return NextResponse.json({ id: updatedId || id }, { status: 200 });
+    return NextResponse.json({ id: updatedId || id, mailboxLink }, { status: 200 });
   } catch (error) {
     rethrowIfNextControlFlow(error);
     if (error instanceof ErpAuthError) {
