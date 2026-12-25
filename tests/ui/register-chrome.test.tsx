@@ -78,6 +78,6 @@ describe("register cards", () => {
     expect(onPick).toHaveBeenCalledWith("Pakistan");
     fireEvent.click(screen.getByTestId("reg-breakdown-back"));
     expect(onBack).toHaveBeenCalled();
-    expect(screen.getByText("ملک")).toBeTruthy();
+    expect((screen.getByTestId("reg-breakdown-search") as HTMLInputElement).placeholder).toContain("ملک");
   });
 });

@@ -12,7 +12,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ChevronLeft, Filter, Globe2, Search, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, DollarSign, Filter, Globe2, ListChecks, Search, ShieldCheck } from "lucide-react";
 import { COUNTRY_LEVEL_ROLES } from "@/lib/permissions/enterprise-roles";
 import { t, type UiKey } from "@/lib/i18n/ui";
 import { normalizeSupportedLanguage } from "@/lib/i18n/languages";
@@ -39,7 +39,7 @@ export function registerViewLevel(base: RegisterLevel, country: string, branch: 
 }
 
 export const REGISTER_THEME: Record<RegisterLevel, { from: string; to: string; accent: string; soft: string; text: string }> = {
-  super: { from: "#0f2a6b", to: "#1d4ed8", accent: "#1d4ed8", soft: "#eff6ff", text: "text-blue-700" },
+  super: { from: "#1e1b4b", to: "#2563eb", accent: "#3730a3", soft: "#eef2ff", text: "text-indigo-700" },
   country: { from: "#064e48", to: "#0f766e", accent: "#0f766e", soft: "#f0fdfa", text: "text-teal-700" },
   branch: { from: "#3b1585", to: "#6d28d9", accent: "#6d28d9", soft: "#f5f3ff", text: "text-violet-700" },
 };
@@ -164,33 +164,33 @@ export function RegisterHero({
     <section
       data-testid={testId}
       data-level={view}
-      className="relative z-30 rounded-2xl px-4 py-3 text-white shadow-[0_6px_18px_rgba(15,23,42,0.12)] print:hidden"
-      style={{ backgroundImage: `linear-gradient(120deg, ${th.from}, ${th.to})` }}
+      className="relative z-30 rounded-[18px] px-[18px] py-4 text-white shadow-[0_18px_40px_-18px_rgba(37,99,235,0.6),inset_0_1px_0_rgba(255,255,255,0.15)] print:hidden"
+      style={{ backgroundImage: `linear-gradient(120deg, ${th.from} 0%, ${view === "super" ? "#312e81" : th.from} 45%, ${th.to} 100%)` }}
     >
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/15 text-white">{icon}</div>
-        <div className="min-w-0">
-          <h1 className="flex flex-wrap items-center gap-2 text-lg font-extrabold leading-tight sm:text-xl">
-            <span>{title}</span>
-            <span data-testid={`${testId}-role`} className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-extrabold" style={{ color: th.accent }}>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[13px] bg-white/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">{icon}</div>
+        <div className="min-w-[220px] flex-1">
+          <h1 className="m-0 text-[22px] font-extrabold leading-tight tracking-[-0.02em] text-white">{title}</h1>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <span data-testid={`${testId}-role`} className="inline-flex items-center gap-1 rounded-full border border-white bg-white px-2.5 py-1 text-[11.5px] font-bold" style={{ color: th.accent }}>
               <ShieldCheck className="h-3 w-3" aria-hidden="true" />{roleLabel}
             </span>
-            <span data-testid={`${testId}-scope`} className="inline-flex items-center gap-1 rounded-full border border-white/30 bg-white/15 px-2.5 py-0.5 text-[11px] font-bold">
+            <span data-testid={`${testId}-scope`} className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/[0.12] px-2.5 py-1 text-[11.5px] font-bold text-indigo-100">
               <Globe2 className="h-3 w-3" aria-hidden="true" />{scopeLabel}
             </span>
-          </h1>
+          </div>
           <span className="sr-only">{crumbs.join(" / ")}</span>
         </div>
-        <div className="ms-auto flex flex-wrap items-center gap-2">
+        <div className="ms-auto flex flex-wrap items-center gap-2.5">
           <label className="relative block">
             <span className="sr-only">{tt("reg.search", "Search")}</span>
-            <Search className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
             <input
               data-testid={`${testId}-search`}
               value={search}
               onChange={(e) => onSearch(e.target.value)}
               placeholder={searchPlaceholder || tt("reg.search_ph", "Search bill no., party, goods…")}
-              className="h-9 w-48 rounded-xl border-0 bg-white ps-8 pe-3 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-white/60 sm:w-60"
+              className="h-[38px] w-56 rounded-[11px] border-0 bg-white ps-9 pe-3 text-[13px] font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-white/60 sm:w-[240px]"
             />
           </label>
           {onBack && (
@@ -199,7 +199,7 @@ export function RegisterHero({
             </button>
           )}
           <button type="button" data-testid={`${testId}-filter`} onClick={onFilter}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-white px-3 text-xs font-bold shadow-xs hover:bg-white/90" style={{ color: th.accent }}>
+            className="inline-flex h-[38px] items-center gap-1.5 rounded-[11px] bg-white px-3.5 text-[12.5px] font-bold shadow-xs hover:bg-white/90 cursor-pointer" style={{ color: th.accent }}>
             <Filter className="h-3.5 w-3.5" aria-hidden="true" />{tt("reg.filter", "Filter")}
             {filterCount > 0 && <span className="rounded-full px-1.5 text-[10px] text-white" style={{ background: th.accent }}>{filterCount}</span>}
           </button>
@@ -213,39 +213,63 @@ export function RegisterHero({
 
 /** Button style for actions placed on the coloured top bar. */
 export const regGhostBtn =
-  "inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/35 bg-white/15 px-3 text-xs font-bold text-white hover:bg-white/25 cursor-pointer";
+  "inline-flex h-[38px] items-center gap-1.5 whitespace-nowrap rounded-[11px] border border-white/30 bg-white/10 px-3.5 text-[12.5px] font-bold text-white hover:bg-white/20 cursor-pointer";
 export const regNewBtn =
-  "inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 text-xs font-extrabold text-white shadow-sm hover:bg-emerald-600 cursor-pointer";
+  "inline-flex h-[38px] items-center gap-1.5 whitespace-nowrap rounded-[11px] bg-gradient-to-b from-green-500 to-green-600 px-4 text-[12.5px] font-extrabold text-white shadow-[0_6px_16px_-6px_rgba(22,163,74,0.7),inset_0_1px_0_rgba(255,255,255,0.3)] hover:from-green-600 hover:to-green-700 cursor-pointer";
 export const regTabClass = (on: boolean) =>
   cn("inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition", on ? "bg-white text-slate-900" : "text-white/85 hover:bg-white/15");
 
 /* ------------------------------------------------------------------ cards */
 
-const cardCls = "min-w-0 overflow-hidden rounded-2xl border border-t-[3px] border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900";
+const cardCls = "relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-t-[3px] border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05),0_10px_24px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900";
 
 /* Owner-approved flat card design (Dec 2026): white card with a coloured top line, one level only —
    no boxes or tables inside a card, values separated by thin dividers, nothing cut off with "…". */
-function CardHead({ view, title, sub, right }: { view: RegisterLevel; title: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode }) {
-  const th = REGISTER_THEME[view];
+function CardHead({ title, sub, right, color, icon }: { view?: RegisterLevel; title: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode; color: string; icon: React.ReactNode }) {
   return (
-    <header className="flex items-center gap-2.5 px-4 pt-3 pb-1.5">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl" style={{ background: th.soft }}><span className="h-2.5 w-2.5 rounded-full" style={{ background: th.accent }} /></span>
+    <header className="flex items-center gap-2.5 px-3.5 pt-3 pb-2.5">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px]" style={{ background: `color-mix(in srgb, ${color} 11%, #fff)`, color }}>{icon}</span>
       <span className="min-w-0 flex-1">
-        <h3 className="break-words text-sm font-extrabold text-slate-900 dark:text-slate-100">{title}</h3>
-        {sub && <small className="block break-words text-[11px] text-slate-500 dark:text-slate-400">{sub}</small>}
+        <h3 className="m-0 break-words text-sm font-extrabold text-slate-900 dark:text-slate-100">{title}</h3>
+        {sub && <small className="mt-px block break-words text-[11.5px] font-medium text-slate-500 dark:text-slate-400">{sub}</small>}
       </span>
       {right}
     </header>
   );
 }
 
-function CurTag({ view, children }: { view: RegisterLevel; children: React.ReactNode }) {
-  const th = REGISTER_THEME[view];
-  return <span className="inline-block rounded-md border px-1.5 py-px font-mono text-[10.5px] font-extrabold" style={{ color: th.accent, background: th.soft, borderColor: `${th.accent}33` }}>{children}</span>;
-}
 
 function Bar({ pct }: { pct: number }) {
-  return <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-orange-100"><div className="h-full rounded-full bg-emerald-600" style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} /></div>;
+  const p = Math.max(0, Math.min(100, pct));
+  return (
+    <div className="flex h-2 overflow-hidden rounded-[9px] bg-slate-100">
+      <i className="block h-full bg-emerald-600" style={{ width: `${p}%` }} />
+      <i className="block h-full bg-orange-600" style={{ width: `${100 - p}%` }} />
+    </div>
+  );
+}
+
+/** One figure tile, as in the approved demo: small label with a coloured dot, big number, small note; tiles sit flush on one level. */
+function Tile({ color, label, value, note, testId, onClick, on }: { color: string; label: React.ReactNode; value: React.ReactNode; note?: React.ReactNode; testId?: string; onClick?: () => void; on?: boolean }) {
+  return (
+    <div
+      data-testid={testId}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onClick={onClick}
+      onKeyDown={onClick ? (e) => { if (e.key === "Enter") onClick(); } : undefined}
+      className={cn("min-w-0 bg-white px-3 py-2.5 dark:bg-slate-900", onClick && "cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60")}
+      style={on ? { background: `color-mix(in srgb, ${color} 8%, #fff)`, boxShadow: `inset 0 -3px 0 ${color}` } : undefined}
+    >
+      <span className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-[0.06em] text-slate-500"><i className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} />{label}</span>
+      <b className="mt-[3px] block whitespace-nowrap text-[clamp(15px,1.5vw,22px)] font-extrabold leading-tight tracking-[-0.02em] text-slate-900 tabular-nums dark:text-slate-100">{value}</b>
+      {note != null && note !== "" && <small className="mt-0.5 block break-words font-mono text-[10.5px] font-bold text-slate-400">{note}</small>}
+    </div>
+  );
+}
+
+function TileRow({ cols, children, flushTop }: { cols: 2 | 3; children: React.ReactNode; flushTop?: boolean }) {
+  return <div className={cn("-mx-px grid gap-px border-y border-[#e9eef5] bg-[#e9eef5]", cols === 3 ? "grid-cols-3" : "grid-cols-2", flushTop && "border-t-0")}>{children}</div>;
 }
 
 /** Card 1 — totals in ONE currency (USD for Super Admin, the local currency for a country / branch). */
@@ -254,38 +278,30 @@ export function RegisterSummaryCard({ lang, view, title, amountLabel, lines, mis
 }) {
   const tt = useT(lang);
   const pctOf = (l: MoneyLine) => (l.amount > 0 ? Math.round((l.paid / l.amount) * 100) : 0);
-  const th = REGISTER_THEME[view];
+  const color = "#2563eb";
   return (
-    <section data-testid={testId} className={cardCls} style={{ borderTopColor: th.accent }}>
-      <CardHead view={view} title={title} sub={view === "super" ? tt("reg.usd_note", "In USD at the latest daily USD rate.") : tt("reg.sub_local", "In the local currency")} right={lines.length === 1 ? <CurTag view={view}>{lines[0].currency}</CurTag> : null} />
-      <div className="divide-y divide-slate-100 px-4 pb-3 dark:divide-slate-800">
+    <section data-testid={testId} className={cardCls} style={{ borderTopColor: color }}>
+      <CardHead color={color} icon={<DollarSign className="h-[18px] w-[18px]" aria-hidden="true" />} title={title} sub={view === "super" ? tt("reg.usd_note", "In USD at the latest daily USD rate.") : tt("reg.sub_local", "In the local currency")} />
+      <div className="px-3.5 pb-3">
         {lines.length === 0 ? (
           <p className="py-4 text-center text-xs text-slate-400" data-testid={`${testId}-empty`}>—</p>
         ) : lines.map((l) => (
-          <div key={l.currency} className="py-2">
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <b className="block break-words font-mono text-2xl tabular-nums text-slate-900 dark:text-slate-100" data-testid={`${testId}-amount-${l.currency}`}><small className="text-xs text-slate-500">{l.currency}</small>{" "}{fmt(l.amount)}</b>
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{amountLabel}</span>
+          <div key={l.currency} className="pb-1">
+            <div className="mb-2.5 flex items-baseline gap-2">
+              <b className="min-w-0 whitespace-nowrap font-mono text-[clamp(18px,1.9vw,26px)] font-extrabold leading-none tracking-[-0.02em] text-slate-900 tabular-nums dark:text-slate-100" data-testid={`${testId}-amount-${l.currency}`}><small className="me-1.5 font-sans text-xs font-extrabold text-slate-500">{l.currency}</small> {fmt(l.amount)}</b>
+              <span className="ms-auto shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-2 py-[3px] text-[10.5px] font-extrabold text-slate-600 dark:bg-slate-800 dark:text-slate-200">{amountLabel}</span>
             </div>
-            <Bar pct={pctOf(l)} />
-            <div className="mt-2 grid grid-cols-2 divide-x divide-slate-200 dark:divide-slate-800 rtl:divide-x-reverse">
-              <div className="pe-3">
-                <small className="block text-[10.5px] font-bold uppercase text-slate-500">{tt("reg.paid", "Paid")}</small>
-                <b className="block break-words font-mono text-sm tabular-nums text-emerald-700">{l.currency} {fmt(l.paid)}</b>
-              </div>
-              <div className="ps-3">
-                <small className="block text-[10.5px] font-bold uppercase text-slate-500">{tt("reg.balance", "Balance")}</small>
-                <b className="block break-words font-mono text-sm tabular-nums text-orange-700">{l.currency} {fmt(l.balance)}</b>
-              </div>
-            </div>
-            <p className="mt-1 text-[11px] font-semibold text-slate-500">{tt("reg.paid_pct", "Paid {pct}% of total").replace("{pct}", String(pctOf(l)))}</p>
+            <div className="mb-3"><Bar pct={pctOf(l)} /></div>
+            <TileRow cols={2}>
+              <Tile color="#059669" label={tt("reg.paid", "Paid")} value={fmt(l.paid)} note={`${l.currency} · ${tt("reg.paid_pct", "Paid {pct}% of total").replace("{pct}", String(pctOf(l)))}`} />
+              <Tile color="#ea580c" label={tt("reg.balance", "Balance")} value={fmt(l.balance)} note={l.currency} />
+            </TileRow>
           </div>
         ))}
-        {view === "super" && (
+        {view === "super" && (missing.length > 0 || lines.some((l) => l.currency !== "USD")) && (
           <p className="pt-2 text-[10.5px] text-slate-400" data-testid={`${testId}-rate-note`}>
-            {tt("reg.usd_note", "In USD at the latest daily USD rate.")}
-            {lines.some((l) => l.currency !== "USD") && <> {tt("reg.native_note", "Shown in its own currency where there is no daily USD rate.")}</>}
-            {missing.length > 0 && <> {tt("reg.no_rate", "No daily rate (not included):")} {missing.join(", ")}</>}
+            {lines.some((l) => l.currency !== "USD") && <>{tt("reg.native_note", "Shown in its own currency where there is no daily USD rate.")} </>}
+            {missing.length > 0 && <>{tt("reg.no_rate", "No daily rate (not included):")} {missing.join(", ")}</>}
           </p>
         )}
       </div>
@@ -294,34 +310,32 @@ export function RegisterSummaryCard({ lang, view, title, amountLabel, lines, mis
 }
 
 /** Card 2 — bills: total, fully paid, still with a balance (+ pending / partial / completed when given). Click a cell to filter. */
-export function RegisterStatusCard({ lang, view, total, paid, balance, extra, onPick, title, testId = "reg-status" }: {
+export function RegisterStatusCard({ lang, total, paid, balance, extra, onPick, title, testId = "reg-status" }: {
   lang: string; title?: React.ReactNode; view: RegisterLevel; total: number; paid: number; balance: number;
   extra?: { pending: number; partial: number; completed: number }; onPick?: (key: "all" | "pending" | "partial" | "completed") => void; testId?: string;
 }) {
   const tt = useT(lang);
   const pct = (n: number) => (total > 0 ? `${Math.round((n / total) * 100)}%` : "0%");
-  const cell = (dot: string, label: string, value: number, valueCls: string, id: string, p: string, pick?: "all" | "pending" | "partial" | "completed") => (
-    <div
-      className={cn("min-w-0 p-2.5", pick && onPick && "cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50")}
-      data-testid={`${testId}-${id}`}
-      role={pick && onPick ? "button" : undefined}
-      onClick={pick && onPick ? () => onPick(pick) : undefined}
-    >
-      <span className="flex items-center gap-1.5 text-[10.5px] font-black uppercase text-slate-500"><span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", dot)} />{label}</span>
-      <b className={cn("block font-mono text-xl", valueCls)}>{value}</b>
-      <small className="block text-[10.5px] text-slate-500">{p}</small>
-    </div>
+  const tile = (color: string, label: string, value: number, id: string, p: string, pick?: "all" | "pending" | "partial" | "completed") => (
+    <Tile key={id} color={color} label={label} value={value} note={p} testId={`${testId}-${id}`} onClick={pick && onPick ? () => onPick(pick) : undefined} />
   );
+  const color = "#7c3aed";
   return (
-    <section data-testid={testId} className={cardCls} style={{ borderTopColor: "#7c3aed" }}>
-      <CardHead view={view} title={title ?? tt("reg.status_title", "Booking Status (Bills)")} sub={tt("reg.status_sub", "Click to filter the list")} />
-      <div className="mx-4 mb-3 grid grid-cols-3 divide-x divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800 rtl:divide-x-reverse">
-        {cell("bg-slate-500", tt("reg.total_bills", "Total Bills"), total, "text-slate-900 dark:text-slate-100", "total", "100%", "all")}
-        {cell("bg-emerald-500", tt("reg.paid_bills", "Paid Bills"), paid, "text-emerald-700", "paid", pct(paid))}
-        {cell("bg-orange-500", tt("reg.balance_bills", "Balance Bills (unpaid / partial)"), balance, "text-orange-700", "balance", pct(balance))}
-        {extra && cell("bg-amber-500", tt("reg.pending", "Pending"), extra.pending, "text-amber-700", "pending", pct(extra.pending), "pending")}
-        {extra && cell("bg-blue-500", tt("reg.partial", "Partial"), extra.partial, "text-blue-700", "partial", pct(extra.partial), "partial")}
-        {extra && cell("bg-emerald-600", tt("reg.completed", "Completed"), extra.completed, "text-emerald-700", "completed", pct(extra.completed), "completed")}
+    <section data-testid={testId} className={cardCls} style={{ borderTopColor: color }}>
+      <CardHead color={color} icon={<ListChecks className="h-[18px] w-[18px]" aria-hidden="true" />} title={title ?? tt("reg.status_title", "Booking Status (Bills)")} sub={tt("reg.status_sub", "Click to filter the list")} />
+      <div className="px-3.5 pb-3">
+        <TileRow cols={3}>
+          {tile("#334155", tt("reg.total_bills", "Total Bills"), total, "total", "100%", "all")}
+          {tile("#059669", tt("reg.paid_bills", "Paid Bills"), paid, "paid", pct(paid))}
+          {tile("#ea580c", tt("reg.balance_bills", "Balance Bills (unpaid / partial)"), balance, "balance", pct(balance))}
+        </TileRow>
+        {extra && (
+          <TileRow cols={3} flushTop>
+            {tile("#d97706", tt("reg.pending", "Pending"), extra.pending, "pending", pct(extra.pending), "pending")}
+            {tile("#2563eb", tt("reg.partial", "Partial"), extra.partial, "partial", pct(extra.partial), "partial")}
+            {tile("#0f172a", tt("reg.completed", "Completed"), extra.completed, "completed", pct(extra.completed), "completed")}
+          </TileRow>
+        )}
       </div>
     </section>
   );
@@ -337,9 +351,10 @@ export function RegisterBreakdownCard({ lang, view, title, rows, labelOf, onPick
   const shownRows = rows.filter((r) => !q.trim() || (labelOf ? labelOf(r.key) : r.label).toLowerCase().includes(q.trim().toLowerCase()));
   const firstCol = view === "super" ? tt("reg.col_country", "Country") : view === "country" ? tt("reg.col_branch", "Branch") : tt("reg.col_payment_type", "Payment Type");
   return (
-    <section data-testid={testId} className={cardCls} style={{ borderTopColor: "#059669" }}>
+    <section data-testid={testId} className={cardCls} style={{ borderTopColor: "#0891b2" }}>
       <CardHead
-        view={view}
+        color="#0891b2"
+        icon={<Globe2 className="h-[18px] w-[18px]" aria-hidden="true" />}
         title={title}
         sub={tt("reg.breakdown_sub", "Bills · amount · balance — click to open")}
         right={onBack ? (
@@ -349,22 +364,18 @@ export function RegisterBreakdownCard({ lang, view, title, rows, labelOf, onPick
           </button>
         ) : null}
       />
-      {rows.length > 3 && (
-        <div className="px-4 pb-1.5">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tt("reg.search_rows", "Search…")} data-testid={`${testId}-search`}
-            className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs outline-none focus:border-violet-400 dark:border-slate-700 dark:bg-slate-800" />
+      {rows.length > 0 && (
+        <div className="px-3.5 pb-1.5">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`${tt("reg.search_rows", "Search…").replace(/…$/, "")} ${firstCol}…`} data-testid={`${testId}-search`}
+            className="h-8 w-full rounded-[9px] border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold outline-none focus:border-cyan-500 dark:border-slate-700 dark:bg-slate-800" />
         </div>
       )}
-      <div className="flex items-center justify-between px-4 text-[10px] font-extrabold uppercase text-slate-500">
-        <span>{firstCol}</span>
-        <span>{tt("reg.col_amount", "Amount")} · {tt("reg.col_bills", "Bills")}</span>
-      </div>
-      <div className="divide-y divide-slate-100 px-4 pb-2 dark:divide-slate-800">
+      <div className="flex max-h-[230px] flex-col overflow-auto px-3 pb-2">
         {shownRows.length === 0 ? (
           <p className="py-4 text-center text-xs text-slate-400">{tt("reg.no_records", "No records found.")}</p>
         ) : shownRows.map((r) => {
-          const pct = r.lines[0] && r.lines[0].amount > 0 ? (r.lines[0].paid / r.lines[0].amount) * 100 : 0;
           const clickable = Boolean(onPick);
+          const main = r.lines[0];
           return (
             <div
               key={r.key}
@@ -375,23 +386,20 @@ export function RegisterBreakdownCard({ lang, view, title, rows, labelOf, onPick
               onClick={clickable ? () => onPick!(r.key) : undefined}
               onKeyDown={clickable ? (e) => { if (e.key === "Enter") onPick!(r.key); } : undefined}
               title={clickable ? tt("reg.open_hint", "Click to open its view") : undefined}
-              className={cn("flex items-start gap-3 py-2", clickable && "cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50")}
+              className={cn("grid grid-cols-[26px_minmax(0,1fr)_auto_28px_12px] items-center gap-2 rounded-lg border-b border-dashed border-slate-100 px-1.5 py-[7px] text-start", clickable && "cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50")}
             >
-              <div className="min-w-0 flex-1">
-                <b className="block break-words text-xs text-slate-900 dark:text-slate-100">{view === "super" ? `${countryFlag(r.label)} ` : ""}{labelOf ? labelOf(r.key) : r.label}</b>
-                <Bar pct={pct} />
-                {r.lines.map((l) => (
-                  <small key={l.currency} className="mt-0.5 block text-[10.5px] text-slate-500">
-                    <span className="text-emerald-700">{tt("reg.paid", "Paid")} {fmt(l.paid)}</span> · <span className="text-orange-700">{tt("reg.balance", "Balance")} {fmt(l.balance)}</span>
-                  </small>
-                ))}
-              </div>
-              <div className="text-end">
+              <span className="text-center text-lg">{view === "super" ? countryFlag(r.label) : "•"}</span>
+              <span className="min-w-0">
+                <b className="block break-words text-[11.5px] font-bold leading-tight text-slate-900 dark:text-slate-100">{labelOf ? labelOf(r.key) : r.label}</b>
+                {main && <small className="block text-[10px] font-semibold text-slate-400">{tt("reg.col_amount", "Amount")} {fmt(main.amount)} · {tt("reg.balance", "Balance")}</small>}
+              </span>
+              <span className="text-end">
                 {r.lines.length === 0 ? <span className="text-xs text-slate-400">—</span> : r.lines.map((l) => (
-                  <div key={l.currency} className="whitespace-nowrap font-mono text-xs font-extrabold tabular-nums text-slate-900 dark:text-slate-100"><CurTag view={view}>{l.currency}</CurTag> {fmt(l.amount)}</div>
+                  <span key={l.currency} className={cn("block whitespace-nowrap font-mono text-[11.5px] font-bold", l.balance > 0 ? "text-emerald-700" : "text-slate-500")}>{l.currency} {fmt(l.balance)}</span>
                 ))}
-                <span className="mt-1 inline-block rounded-full bg-slate-100 px-2 text-[10.5px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">{r.bills}</span>
-              </div>
+              </span>
+              <span className="rounded-full bg-indigo-50 py-px text-center text-[10.5px] font-extrabold text-indigo-700">{r.bills}</span>
+              <ChevronRight className="h-3 w-3 text-slate-400 rtl:rotate-180" aria-hidden="true" />
             </div>
           );
         })}
@@ -402,7 +410,7 @@ export function RegisterBreakdownCard({ lang, view, title, rows, labelOf, onPick
 
 /** The 3 cards in one row. */
 export function RegisterCards({ children }: { children: React.ReactNode }) {
-  return <div className="grid grid-cols-1 gap-3 md:grid-cols-3 print:hidden">{children}</div>;
+  return <div className="rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900 print:hidden"><div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">{children}</div></div>;
 }
 
 /* ------------------------------------------------------------------ list bar */
@@ -414,12 +422,12 @@ export function RegisterListBar({ lang, view, title, suffix, count, children, te
   const tt = useT(lang);
   const th = REGISTER_THEME[view];
   return (
-    <div data-testid={testId} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-white" style={{ backgroundImage: `linear-gradient(90deg, ${th.from}, ${th.to})` }}>
-      <h2 className="flex flex-wrap items-center gap-2 text-sm font-extrabold uppercase tracking-wide">
-        <span>{title}</span>
-        {suffix && <span className="font-bold opacity-80">({suffix})</span>}
+    <div data-testid={testId} className="flex flex-wrap items-center gap-2.5 px-4 py-3 text-white" style={{ backgroundImage: `linear-gradient(120deg, ${th.from}, ${th.to})` }}>
+      <h2 className="flex flex-wrap items-center gap-2.5">
+        <span className="text-sm font-extrabold uppercase tracking-[0.02em]">{title}</span>
+        {suffix && <span className="text-xs font-semibold normal-case text-indigo-200">({suffix})</span>}
       </h2>
-      <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-extrabold" style={{ color: th.accent }} data-testid={`${testId}-count`}>
+      <span className="rounded-full bg-white px-[9px] py-0.5 text-[11px] font-extrabold" style={{ color: th.accent }} data-testid={`${testId}-count`}>
         {count} {tt("reg.records", "Records")}
       </span>
       {children && <div className="ms-auto flex flex-wrap items-center gap-1.5">{children}</div>}
@@ -431,8 +439,8 @@ export function RegisterListBar({ lang, view, title, suffix, count, children, te
 export function RegisterChip({ on, onClick, children, testId }: { on: boolean; onClick: () => void; children: React.ReactNode; testId?: string }) {
   return (
     <button type="button" data-testid={testId} aria-pressed={on} onClick={onClick}
-      className={cn("rounded-full border px-3 py-1 text-[11.5px] font-bold transition cursor-pointer",
-        on ? "border-white bg-white text-slate-900" : "border-white/35 bg-white/10 text-white hover:bg-white/20")}>
+      className={cn("inline-flex h-[30px] items-center gap-1 rounded-full border px-3 text-xs font-bold transition cursor-pointer",
+        on ? "border-white bg-white text-indigo-950" : "border-white/35 bg-white/[0.08] text-white hover:bg-white/20")}>
       {children}
     </button>
   );
