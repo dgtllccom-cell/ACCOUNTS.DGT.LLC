@@ -9,6 +9,7 @@
  * Five-language / RTL via useErpScreen("gtj") — page strings use "lptv"; all strings live in lib/i18n/ui.ts.
  */
 
+import { DEMO_CARD_COLORS, DemoCard, DemoListBar, DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import Link from "next/link";
 import { localPurchaseBillNo } from "@/lib/purchases/local-purchase-number";
@@ -270,12 +271,15 @@ const HEAD = {
 } as const;
 const TOP_BTN = "inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#cfd8e8] bg-white px-3 text-xs font-bold text-[#1b2540] hover:bg-slate-50";
 
+const TONE_COLOR: Record<keyof typeof HEAD, string> = {
+  blue: DEMO_CARD_COLORS[0], purple: DEMO_CARD_COLORS[1], teal: DEMO_CARD_COLORS[2], green: DEMO_CARD_COLORS[3], amber: DEMO_CARD_COLORS[4], plain: "#334155",
+};
+
 function Card({ title, tone, children }: { title: string; tone: keyof typeof HEAD; children: React.ReactNode }) {
   return (
-    <section className={CARD}>
-      <h2 className={`border-b border-[#dfe6f2] px-3.5 py-2.5 text-[13.5px] font-bold ${HEAD[tone]}`}>{title}</h2>
-      <div className="px-3.5 py-2.5 text-[12.5px]">{children}</div>
-    </section>
+    <DemoCard title={title} color={TONE_COLOR[tone] ?? "#334155"}>
+      <div className="text-[12.5px]">{children}</div>
+    </DemoCard>
   );
 }
 
@@ -638,29 +642,26 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
 
   return (
     <div dir={s.dir} data-testid="lptv-page" data-stage={flow.stage} className="min-h-screen bg-gradient-to-b from-[#f4f7fd] to-[#eaf0fa] pb-6 text-[#1b2540]">
-      <div className="flex min-h-[52px] flex-wrap items-center gap-x-3 gap-y-1 bg-[#123a8a] px-4 py-2 text-white">
-        <nav className="flex min-w-0 flex-wrap items-center gap-x-3 text-[15px] font-bold">
-          <Link href="/dashboard/purchase">{v.t("bc_purchase", "Purchase")}</Link>
-          <span className="opacity-50">|</span>
-          <Link href={listHref} className="opacity-90">{v.t("place_purchase", "Local Purchase")}</Link>
-          <span className="opacity-50">|</span>
-          <span className="opacity-90">{v.t("bc_transfer", "Transfer")}</span>
-        </nav>
-        <span className="flex-1" />
-        <Link href={listHref} className="inline-flex min-h-9 items-center rounded-lg bg-white px-3.5 text-[13px] font-semibold text-[#0b3fa8]">⌕ {v.t("btn_search", "Search / Filter")}</Link>
-        <Link href={listHref} aria-label={s.t("close", "Close")} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/35 bg-white/10">✕</Link>
-      </div>
+
 
       <div className="space-y-3 p-3 sm:p-3.5">
-        <header className="flex flex-wrap items-center gap-2.5">
-          <div className="min-w-0 flex-1 basis-72">
-            <h1 className="text-[19px] font-extrabold text-[#13204a]">🚚 {v.t("title", "Local Purchase — Transfer & Verification")}</h1>
-            <p className="text-xs text-[#5d6b88]">{v.t("subtitle", "Check the voucher, then move the goods to Loading, Warehouse, Export or Stock. Every transfer is saved and shown here when the bill is opened again.")}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link href={listHref} className={TOP_BTN}><span className="rtl:rotate-180">←</span> {v.t("btn_back", "Back to List")}</Link>
-            <Link href={`/dashboard/purchase/local-purchase/${purchaseId}`} className={TOP_BTN}>👁 {v.t("btn_voucher", "View Voucher")}</Link>
-            <button type="button" className={TOP_BTN} onClick={() => print()}>🖨 {v.t("btn_print", "Print")}</button>
+        <DemoTopBar
+          title={<>🚚 {v.t("title", "Local Purchase — Transfer & Verification")}</>}
+          chips={[
+            <nav key="bc" className="inline-flex flex-wrap items-center gap-x-1.5">
+              <Link href="/dashboard/purchase">{v.t("bc_purchase", "Purchase")}</Link>
+              <span className="opacity-50">|</span>
+              <Link href={listHref}>{v.t("place_purchase", "Local Purchase")}</Link>
+              <span className="opacity-50">|</span>
+              <span>{v.t("bc_transfer", "Transfer")}</span>
+            </nav>,
+          ]}
+          below={<p className="m-0 text-xs font-medium text-indigo-100">{v.t("subtitle", "Check the voucher, then move the goods to Loading, Warehouse, Export or Stock. Every transfer is saved and shown here when the bill is opened again.")}</p>}
+        >
+            <Link href={listHref} className={demoWhiteBtn}>⌕ {v.t("btn_search", "Search / Filter")}</Link>
+            <Link href={listHref} className={demoGhostBtn}><span className="rtl:rotate-180">←</span> {v.t("btn_back", "Back to List")}</Link>
+            <Link href={`/dashboard/purchase/local-purchase/${purchaseId}`} className={demoGhostBtn}>👁 {v.t("btn_voucher", "View Voucher")}</Link>
+            <button type="button" className={demoGhostBtn} onClick={() => print()}>🖨 {v.t("btn_print", "Print")}</button>
             <JournalPrintButton
               variant="menu"
               title={v.t("report_title", "Transfer Report")}
@@ -672,8 +673,8 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
               countryBranchId={purchase.countryBranchId}
               cityBranchId={purchase.cityBranchId}
             />
-          </div>
-        </header>
+            <Link href={listHref} aria-label={s.t("close", "Close")} className={demoGhostBtn}>✕</Link>
+        </DemoTopBar>
 
         {toast ? (
           <div role="status" data-testid="lptv-toast" data-kind={toast.kind}
@@ -789,8 +790,8 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
               </Card>
             </div>
 
-            <section className={CARD}>
-              <h2 className="border-b border-[#dfe6f2] bg-gradient-to-r from-[#f1f6ff] to-white px-3.5 py-2.5 text-[15px] font-extrabold text-[#0b3fa8] rtl:bg-gradient-to-l">📦 {v.t("goods_title", "Goods Details")}</h2>
+            <section className="overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)]">
+              <DemoListBar title={<>📦 {v.t("goods_title", "Goods Details")}</>} />
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-[11px] 2xl:text-xs">
                   <thead>
@@ -959,11 +960,8 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
               <a href="/dashboard/purchase/purchase-transit-lane" className="rounded-lg border border-current px-2.5 py-1 text-[11px] font-bold" data-testid="lptv-expense-bills-link">{v.t("exp_bills_tx", "Expense Bills (TX)")}</a>
             </div>
 
-            <section className={`${CARD} scroll-mt-4`} ref={historyRef} data-testid="lptv-history">
-              <h2 className="flex flex-wrap items-center gap-x-3 border-b border-[#dfe6f2] bg-gradient-to-r from-[#f1f6ff] to-white px-3.5 py-2.5 text-[15px] font-extrabold text-[#0b3fa8] rtl:bg-gradient-to-l">
-                🕘 {v.t("hist_title", "Transfer History")}
-                <span className="text-xs font-semibold text-[#5d6b88]">{v.t("hist_hint", "Every transfer of this bill is saved here — nothing is lost when the bill is reopened.")}</span>
-              </h2>
+            <section className="scroll-mt-4 overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)]" ref={historyRef} data-testid="lptv-history">
+              <DemoListBar title={<>🕘 {v.t("hist_title", "Transfer History")}</>} suffix={v.t("hist_hint", "Every transfer of this bill is saved here — nothing is lost when the bill is reopened.")} count={history.length} />
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-[11px] 2xl:text-xs">
                   <thead><tr><th className={th}>#</th>{reportCols.map((c) => <th key={c.key} className={th}>{c.label}</th>)}</tr></thead>
