@@ -543,3 +543,6 @@ button.dgt-pa-country:hover{background:#fff;border-color:#8ae0b0;box-shadow:0 1p
 .dgt-pa[data-dgt-page="payment-module"] .dgt-pa-row,.dgt-pa[data-dgt-page="payment-module"] .dgt-pa-country{min-height:24px;padding:3px 0}
 .dgt-pa[data-dgt-page="payment-module"] .dgt-pa-scope-item{padding:4px 0}
 .dgt-pa[data-dgt-page="payment-module"] .dgt-pa-scroll{max-height:156px}
+
+/* Phones: the three headline figures stack (the later 3-column rule above must not win on small screens — no mid-word breaks). */
+@media(max-width:520px){.dgt-pa-kps{grid-template-columns:1fr}.dgt-pa-kp-name{overflow-wrap:normal}}

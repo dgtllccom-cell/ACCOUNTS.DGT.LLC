@@ -1,6 +1,8 @@
 "use client";
 
-import { DemoListBar, DemoTablePanel } from "@/components/design/demo-kit";
+import { DemoListBar, DemoTablePanel, demoListBtn } from "@/components/design/demo-kit";
+import { ColumnsButton, GoodsLine, useColumnPrefs, type ColumnDef } from "@/components/design/table-tools";
+import { SearchFiltersButton, SearchFiltersModal, SearchFilterField, sfControl } from "@/components/filters/search-filters-modal";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useMemo, useRef, useState } from "react";
@@ -523,6 +525,19 @@ export function PurchaseLoadingPaymentStatement({
     printScreen();
   };
 
+  const colDefs: ColumnDef[] = [
+    { key: "sr", label: label("SR#") },
+    { key: "ref", label: label("LOADING REF") },
+    { key: "bill", label: label("BILL NO. / DATE") },
+    { key: "branch", label: label("BRANCH (MAIN / CITY)") },
+    { key: "accounts", label: label("ACCOUNTS (PURCHASE / SALES)") },
+    { key: "goods", label: label("GOODS (BRAND / SIZE)") },
+    { key: "progress", label: label("GOODS PROGRESS") },
+    { key: "status", label: label("STATUS") },
+    { key: "actions", label: label("ACTIONS"), locked: true },
+  ];
+  const cols = useColumnPrefs("purchase-loading-statement", colDefs);
+
   return (
     <div className="space-y-6 pt-2">
       {/* ── Toolbar in the ONE top bar: search · Filters · Refresh · 🖨 Print ⋮ (Print Report / Save as PDF / Export to Excel / Download) ── */}
@@ -539,19 +554,9 @@ export function PurchaseLoadingPaymentStatement({
             className="h-7 w-full rounded-lg border border-slate-200 bg-slate-50 pe-2 ps-7 text-[11.5px] font-semibold text-slate-800 outline-none focus:border-blue-500 focus:bg-white dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
           />
         </div>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => setShowFilters(!showFilters)}
-          className={cn("h-7 gap-1.5 rounded-lg px-2.5 text-[11px] font-bold", showFilters ? "border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/40" : "")}
-        >
-          <Filter className="h-3.5 w-3.5" />
-          {tt("pap.filters", "Filters")}
-          {Object.values(appliedFilters).some(v => v !== "all" && v !== "") && (
-            <span className="flex h-2 w-2 rounded-full bg-blue-600" />
-          )}
-        </Button>
+        <SearchFiltersButton testId="plb-filters" onOpen={() => setShowFilters(true)}
+          className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+          activeCount={Object.entries(appliedFilters).filter(([k, v]) => k !== "dateTo" && v !== "all" && v !== "").length} />
         {onRefresh && (
           <Button type="button" size="sm" variant="outline" onClick={onRefresh} className="h-7 gap-1.5 rounded-lg px-2.5 text-[11px] font-bold" title={tt("common.refresh", "Refresh")}>
             <RotateCcw className="h-3.5 w-3.5" />
@@ -569,107 +574,49 @@ export function PurchaseLoadingPaymentStatement({
         />
       </section>
 
-      {/* ── Expandable Filter Panel (Requirement 12) ── */}
-      {showFilters && (
-        <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-4 shadow-sm dark:border-blue-900/60 dark:bg-blue-950/20">
-          <div className="mb-3 flex items-center justify-between border-b border-blue-100 pb-2 dark:border-blue-900/40">
-            <span className="text-xs font-black uppercase tracking-wider text-blue-900 dark:text-blue-200">
-              Role-Based Advanced Filters (Applied on Click)
-            </span>
-            <div className="flex items-center gap-2">
-              <Button type="button" size="sm" variant="ghost" onClick={handleResetFilters} className="h-7 text-xs font-bold text-slate-500 hover:text-slate-800">
-                <RotateCcw className="mr-1 h-3 w-3" />
-                Reset
-              </Button>
-              <Button type="button" size="sm" onClick={handleApplyFilters} className="h-7 bg-blue-600 text-xs font-bold text-white hover:bg-blue-700">
-                Apply Filters
-              </Button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 text-xs md:grid-cols-4 lg:grid-cols-7">
-            {/* Country */}
-            <div>
-              <label className="mb-1 block font-bold text-slate-600 dark:text-slate-300">Country</label>
-              <select
-                value={draftCountry}
-                onChange={(e) => setDraftCountry(e.target.value)}
-                className="h-8 w-full rounded-md border border-slate-300 bg-white px-2 font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              >
-                <option value="all">{tt("common.all_countries", "All Countries")}</option>
-                {filterOptions.countries.map(c => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </div>
-
-            {/* Branch */}
-            <div>
-              <label className="mb-1 block font-bold text-slate-600 dark:text-slate-300">Branch</label>
-              <select
-                value={draftBranch}
-                onChange={(e) => setDraftBranch(e.target.value)}
-                className="h-8 w-full rounded-md border border-slate-300 bg-white px-2 font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              >
-                <option value="all">{tt("common.all_branches", "All Branches")}</option>
-                {filterOptions.branches.map(b => <option key={b} value={b}>{b}</option>)}
-              </select>
-            </div>
-
-            {/* Supplier */}
-            <div>
-              <label className="mb-1 block font-bold text-slate-600 dark:text-slate-300">Supplier</label>
-              <select
-                value={draftSupplier}
-                onChange={(e) => setDraftSupplier(e.target.value)}
-                className="h-8 w-full rounded-md border border-slate-300 bg-white px-2 font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              >
-                <option value="all">{tt("pbjr.all_suppliers", "All Suppliers")}</option>
-                {filterOptions.suppliers.map(s => <option key={s} value={s}>{s}</option>)}
-              </select>
-            </div>
-
-            {/* Currency */}
-            <div>
-              <label className="mb-1 block font-bold text-slate-600 dark:text-slate-300">Currency</label>
-              <select
-                value={draftCurrency}
-                onChange={(e) => setDraftCurrency(e.target.value)}
-                className="h-8 w-full rounded-md border border-slate-300 bg-white px-2 font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              >
-                <option value="all">{tt("sae.all_currencies", "All Currencies")}</option>
-                {filterOptions.currencies.map(c => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </div>
-
-            {/* Loading Status */}
-            <div>
-              <label className="mb-1 block font-bold text-slate-600 dark:text-slate-300">Loading Status</label>
-              <select
-                value={draftLoadingStatus}
-                onChange={(e) => setDraftLoadingStatus(e.target.value)}
-                className="h-8 w-full rounded-md border border-slate-300 bg-white px-2 font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              >
-                <option value="all">{tt("common.all_statuses", "All Statuses")}</option>
-                <option value="fully loaded">{tt("plr.fully_loaded_100", "Fully Loaded")}</option>
-                <option value="partially loaded">{tt("dintake.lp_partially_loaded", "Partially Loaded")}</option>
-                <option value="pending loading">{tt("plr.pending", "Pending Loading")}</option>
-              </select>
-            </div>
-
-            {/* Date From */}
-            <div>
-              <label className="mb-1 block font-bold text-slate-600 dark:text-slate-300">Date From</label>
-              <ErpDateRangeField from={draftDateFrom} to={draftDateTo} onChange={(from, to) => { setDraftDateFrom(from); setDraftDateTo(to); }} />
-            </div>
-
-          </div>
-        </div>
-      )}
+      {/* ── Shared "Search & Filters" modal (role-wise: Super → Country + Branch · Country → Branch · Branch → none) ── */}
+      <SearchFiltersModal
+        isOpen={showFilters}
+        onClose={() => setShowFilters(false)}
+        level={isSuperAdmin ? "super" : isCountryAdmin ? "country" : "branch"}
+        country={draftCountry === "all" ? "" : draftCountry} onCountryChange={(v) => setDraftCountry(v || "all")}
+        countryOptions={filterOptions.countries.map((c) => ({ label: c, value: c }))}
+        branch={draftBranch === "all" ? "" : draftBranch} onBranchChange={(v) => setDraftBranch(v || "all")}
+        branchOptions={filterOptions.branches.map((b) => ({ label: b, value: b }))}
+        status={draftLoadingStatus === "all" ? "" : draftLoadingStatus} onStatusChange={(v) => setDraftLoadingStatus(v || "all")}
+        statuses={[
+          { value: "", label: tt("common.all_statuses", "All Statuses"), tone: "slate" },
+          { value: "fully loaded", label: tt("plr.fully_loaded_100", "Fully Loaded"), tone: "emerald" },
+          { value: "partially loaded", label: tt("dintake.lp_partially_loaded", "Partially Loaded"), tone: "amber" },
+          { value: "pending loading", label: tt("plr.pending", "Pending Loading"), tone: "rose" },
+        ]}
+        dateRange={{ from: draftDateFrom, to: draftDateTo }} onDateRangeChange={(from, to) => { setDraftDateFrom(from); setDraftDateTo(to); }}
+        searchQuery={searchTerm} onSearchQueryChange={setSearchTerm} searchPlaceholder={tt("pb_register.search_placeholder", "Search Bill, Loading, Container, Goods...")}
+        onReset={handleResetFilters}
+        onApply={handleApplyFilters}
+        saveKey="erp_filter_preset:purchase-loading-statement"
+        preset={{ draftCountry, draftBranch, draftSupplier, draftCurrency, draftLoadingStatus, draftDateFrom, draftDateTo }}
+      >
+        <SearchFilterField label={tt("plb.f_supplier", "Supplier")}>
+          <select value={draftSupplier} onChange={(e) => setDraftSupplier(e.target.value)} className={sfControl}>
+            <option value="all">{tt("pbjr.all_suppliers", "All Suppliers")}</option>
+            {filterOptions.suppliers.map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+        </SearchFilterField>
+        <SearchFilterField label={tt("plb.f_currency", "Currency")}>
+          <select value={draftCurrency} onChange={(e) => setDraftCurrency(e.target.value)} className={sfControl}>
+            <option value="all">{tt("sae.all_currencies", "All Currencies")}</option>
+            {filterOptions.currencies.map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+        </SearchFilterField>
+      </SearchFiltersModal>
 
       {/* The five small cards are folded into the three header cards above (owner-approved demo: one row of 3 cards);
           the purchase balance per currency now sits in the statement's list bar. */}
       {/* ── Main Statement Table ── */}
       <DemoTablePanel>
         <DemoListBar title={tt("plr.statement_title", "Loading & Payment Statement")} count={filteredRows.length} testId="plb-list-bar">
+          <ColumnsButton prefs={cols} testId="plb-columns" buttonClassName={demoListBtn} />
           <span className="flex flex-wrap items-center gap-3 text-[11px] font-bold text-indigo-100">
             {Object.entries(summaryFigures.currencyTotals).map(([ccy, val]) => (
               <span key={ccy}><CurrencyName code={ccy} /> {tt("plr.balance_short", "Bal")}: <b className="font-mono text-white" dir="ltr">{fmt(val.remaining, 0)}</b></span>
@@ -677,38 +624,38 @@ export function PurchaseLoadingPaymentStatement({
           </span>
         </DemoListBar>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1240px] border-collapse text-left text-xs">
+          <table className="w-full min-w-[1240px] border-collapse text-left text-[12.5px]">
             {/* Sticky Compact Header */}
-            <thead className="sticky top-0 z-20 bg-[#ffd257] text-slate-900 font-black uppercase text-[11px] border-b border-amber-300 shadow-xs">
+            <thead className="sticky top-0 z-20 bg-[#ffd257] text-slate-900 font-black uppercase text-[11.5px] border-b border-amber-300 shadow-xs">
               <tr>
-                <th className="py-3 px-2.5 text-center border-r border-amber-300 sticky left-0 bg-[#ffd257] z-30 w-12 whitespace-nowrap">
+                {cols.isOn("sr") && <th className="py-3 px-2.5 text-center border-r border-amber-300 sticky left-0 bg-[#ffd257] z-30 w-12 whitespace-nowrap">
                   {label("SR#")}
-                </th>
-                <th className="py-3 px-3 border-r border-amber-300 whitespace-nowrap">
+                </th>}
+                {cols.isOn("ref") && <th className="py-3 px-3 border-r border-amber-300 whitespace-nowrap">
                   {label("LOADING REF")}
-                </th>
-                <th className="py-3 px-3 border-r border-amber-300 whitespace-nowrap">
+                </th>}
+                {cols.isOn("bill") && <th className="py-3 px-3 border-r border-amber-300 whitespace-nowrap">
                   {label("BILL NO. / DATE")}
-                </th>
-                <th className="py-3 px-3 border-r border-amber-300 whitespace-nowrap">
+                </th>}
+                {cols.isOn("branch") && <th className="py-3 px-3 border-r border-amber-300 whitespace-nowrap">
                   {label("BRANCH (MAIN / CITY)")}
-                </th>
-                <th className="py-3 px-3 border-r border-amber-300 whitespace-nowrap">
+                </th>}
+                {cols.isOn("accounts") && <th className="py-3 px-3 border-r border-amber-300 whitespace-nowrap">
                   {label("ACCOUNTS (PURCHASE / SALES)")}
-                </th>
-                <th className="py-3 px-3 border-r border-amber-300 whitespace-nowrap">
+                </th>}
+                {cols.isOn("goods") && <th className="py-3 px-3 border-r border-amber-300 whitespace-nowrap">
                   {label("GOODS (BRAND / SIZE)")}
-                </th>
-                <th className="py-3 px-3 border-r border-amber-300 whitespace-nowrap">
+                </th>}
+                {cols.isOn("progress") && <th className="py-3 px-3 border-r border-amber-300 whitespace-nowrap">
                   {label("GOODS PROGRESS")}
-                  <span className="block text-[9.5px] font-bold normal-case text-slate-700">{label("TOTAL GOODS")} · {label("LOADED GOODS")} · {label("BALANCE GOODS")}</span>
-                </th>
-                <th className="py-3 px-2.5 text-center border-r border-amber-300 whitespace-nowrap">
+                  <span className="block text-[11px] font-bold normal-case text-slate-700">{label("TOTAL GOODS")} · {label("LOADED GOODS")} · {label("BALANCE GOODS")}</span>
+                </th>}
+                {cols.isOn("status") && <th className="py-3 px-2.5 text-center border-r border-amber-300 whitespace-nowrap">
                   {label("STATUS")}
-                </th>
-                <th className="py-3 px-2.5 text-center whitespace-nowrap">
+                </th>}
+                {cols.isOn("actions") && <th className="py-3 px-2.5 text-center whitespace-nowrap">
                   {label("ACTIONS")}
-                </th>
+                </th>}
               </tr>
             </thead>
 
@@ -716,8 +663,8 @@ export function PurchaseLoadingPaymentStatement({
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
               {filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-slate-400">
-                    No matching purchase loading and statement records found.
+                  <td colSpan={cols.shownCount} className="py-12 text-center text-slate-400">
+                    {tt("plb.no_rows", "No matching purchase loading and statement records found.")}
                   </td>
                 </tr>
               ) : (
@@ -728,17 +675,17 @@ export function PurchaseLoadingPaymentStatement({
                       className="transition-colors hover:bg-amber-50/30 dark:hover:bg-slate-800/40"
                     >
                       {/* 1. SR# (Sticky left) */}
-                      <td className="py-3 px-2.5 text-center border-r border-slate-200 dark:border-slate-800 sticky left-0 bg-white dark:bg-slate-900 z-10 font-bold text-slate-400">
+                      {cols.isOn("sr") && <td className="py-3 px-2.5 text-center border-r border-slate-200 dark:border-slate-800 sticky left-0 bg-white dark:bg-slate-900 z-10 font-bold text-slate-400">
                         {String(r.sr).padStart(2, "0")}
-                      </td>
+                      </td>}
 
                       {/* 2. Loading Ref */}
-                      <td className="py-3 px-3 border-r border-slate-200 dark:border-slate-800 font-mono font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                      {cols.isOn("ref") && <td className="py-3 px-3 border-r border-slate-200 dark:border-slate-800 font-mono font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
                         {r.loadingRef}
-                      </td>
+                      </td>}
 
                       {/* 3. Purchase Bill No & Date (Stacked in one compact column) */}
-                      <td className="py-3 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
+                      {cols.isOn("bill") && <td className="py-3 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
                         <div className="flex flex-col">
                           <span className="font-mono font-black text-blue-700 dark:text-blue-400">
                             {r.poNo}
@@ -747,68 +694,72 @@ export function PurchaseLoadingPaymentStatement({
                             {r.billDate}
                           </span>
                         </div>
-                      </td>
+                      </td>}
 
                       {/* 4. Branch (Main & City stacked, Country & Gate removed) */}
-                      <td className="py-3 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
-                        <div className="flex flex-col max-w-[160px]">
-                          <span className="font-bold text-slate-900 dark:text-white truncate" title={r.mainBranch}>
+                      {cols.isOn("branch") && <td className="py-3 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
+                        <div className="flex flex-col">
+                          <span className="font-bold text-slate-900 dark:text-white" title={r.mainBranch}>
                             {notRecorded(r.mainBranch)}
                           </span>
-                          <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate" title={r.cityBranch}>
+                          <span className="text-xs text-slate-500 dark:text-slate-400" title={r.cityBranch}>
                             {notRecorded(r.cityBranch)}
                           </span>
                         </div>
-                      </td>
+                      </td>}
 
                       {/* 5. Accounts (Purchase & Sales combined in one packet) */}
-                      <td className="py-3 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
-                        <div className="flex flex-col max-w-[180px]">
-                          <div className="flex items-center gap-1 truncate" title={r.purchaseAccount}>
-                            <span className="text-[10px] font-black text-blue-600 dark:text-blue-400 shrink-0">P:</span>
-                            <span className="font-semibold text-slate-900 dark:text-white truncate">{notRecorded(r.purchaseAccount)}</span>
+                      {cols.isOn("accounts") && <td className="py-3 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
+                        <div className="flex flex-col gap-0.5">
+                          <div className="flex items-baseline gap-1" title={r.purchaseAccount}>
+                            <span className="text-[11px] font-black text-blue-600 dark:text-blue-400 shrink-0">P:</span>
+                            <span className="font-semibold text-slate-900 dark:text-white">{notRecorded(r.purchaseAccount)}</span>
                           </div>
-                          <div className="flex items-center gap-1 truncate" title={r.salesAccount}>
-                            <span className="text-[10px] font-black text-emerald-600 dark:text-emerald-400 shrink-0">S:</span>
-                            <span className="text-[11px] text-slate-600 dark:text-slate-300 truncate">{notRecorded(r.salesAccount)}</span>
+                          <div className="flex items-baseline gap-1" title={r.salesAccount}>
+                            <span className="text-[11px] font-black text-emerald-600 dark:text-emerald-400 shrink-0">S:</span>
+                            <span className="text-xs text-slate-600 dark:text-slate-300">{notRecorded(r.salesAccount)}</span>
                           </div>
                         </div>
-                      </td>
+                      </td>}
 
                       {/* 6. Goods (Name, Brand & Size combined in one packet) */}
-                      <td className="py-3 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
-                        <div className="flex flex-col max-w-[180px]">
-                          <span className="font-bold text-slate-900 dark:text-white truncate" title={r.goodsName}>
+                      {cols.isOn("goods") && <td className="py-3 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
+                        <div className="flex flex-col">
+                          <span className="font-bold text-slate-900 dark:text-white" title={r.goodsName}>
                             {notRecorded(r.goodsName)}
                           </span>
-                          <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          <span className="text-xs text-slate-500 dark:text-slate-400">
                             {r.brand !== "Not Recorded" ? r.brand : ""}{r.brand !== "Not Recorded" && r.size !== "Not Recorded" ? " | " : ""}{r.size !== "Not Recorded" ? r.size : (r.brand === "Not Recorded" ? "—" : "")}
                           </span>
                         </div>
-                      </td>
+                      </td>}
 
                       {/* 7–9. Goods progress: total · loaded · balance in one cell (same figures as before) */}
-                      <td className="py-3 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
+                      {cols.isOn("progress") && <td className="py-3 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
                         {(() => {
                           const pct = r.contractQty > 0 ? Math.min(100, Math.round((r.loadedQty / r.contractQty) * 100)) : 0;
                           return (
-                            <div className="min-w-[330px]">
-                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-1.5 rounded-full bg-emerald-500" style={{ width: `${pct}%` }} /></div>
-                              <div className="mt-1 grid grid-cols-3 gap-2 text-[10.5px]">
-                                <span className="text-slate-500">{label("TOTAL GOODS")}<b className="block font-mono text-slate-900 dark:text-white">{fmtQty(r.contractQty)} <span className="font-normal text-slate-400">{r.unit}</span></b><span className="block font-mono text-[9.5px] text-slate-400">GW {fmt(r.grossWeight, 0)} · NW {fmt(r.netWeight, 0)}</span></span>
-                                <span className="text-slate-500">{label("LOADED GOODS")}<b className="block font-mono text-emerald-600 dark:text-emerald-400">{fmtQty(r.loadedQty)} <span className="font-normal text-emerald-500/70">{r.unit}</span></b><span className="block font-mono text-[9.5px] text-emerald-600/70">GW {fmt(r.loadedGrossWeight, 0)} · NW {fmt(r.loadedNetWeight, 0)}</span></span>
-                                <span className="text-slate-500">{label("BALANCE GOODS")}<b className="block font-mono text-rose-600 dark:text-rose-400">{fmtQty(r.remainingQty)} <span className="font-normal text-rose-500/70">{r.unit}</span></b><span className="block font-mono text-[9.5px] text-rose-600/70">GW {fmt(r.remainingGrossWeight, 0)} · NW {fmt(r.remainingNetWeight, 0)}</span></span>
-                              </div>
-                              <small className="text-[10px] font-bold text-slate-500">{pct}% {label("LOADED")}</small>
+                            <div className="min-w-[380px] space-y-1">
+                              <div className="flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-1.5 rounded-full bg-emerald-500" style={{ width: `${pct}%` }} /></div><small className="text-[11px] font-bold text-slate-500">{pct}% {label("LOADED")}</small></div>
+                              {([
+                                [label("TOTAL GOODS"), r.contractQty, r.grossWeight, r.netWeight, "slate"],
+                                [label("LOADED GOODS"), r.loadedQty, r.loadedGrossWeight, r.loadedNetWeight, "emerald"],
+                                [label("BALANCE GOODS"), r.remainingQty, r.remainingGrossWeight, r.remainingNetWeight, "rose"],
+                              ] as const).map(([lbl, q, g, n, tone]) => (
+                                <div key={lbl} className="grid grid-cols-[minmax(92px,auto)_1fr] items-baseline gap-2">
+                                  <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{lbl}</span>
+                                  <GoodsLine qty={q} unit={r.unit} gross={g} net={n} tone={tone} className="whitespace-nowrap" />
+                                </div>
+                              ))}
                             </div>
                           );
                         })()}
-                      </td>
+                      </td>}
 
                       {/* 10. Status */}
-                      <td className="py-3 px-2.5 text-center border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
+                      {cols.isOn("status") && <td className="py-3 px-2.5 text-center border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
                         <span className={cn(
-                          "inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase shadow-xs",
+                          "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-black uppercase shadow-xs",
                           r.loadingStatus === "Fully Loaded"
                             ? "bg-slate-900 text-white dark:bg-black"
                             : r.loadingStatus === "Partially Loaded"
@@ -817,10 +768,10 @@ export function PurchaseLoadingPaymentStatement({
                         )}>
                           {r.loadingStatus}
                         </span>
-                      </td>
+                      </td>}
 
                       {/* 11. Actions (Three-Dot Menu — Portaled to Viewport to Prevent Clipping) */}
-                      <td className="py-3 px-2.5 text-center whitespace-nowrap">
+                      {cols.isOn("actions") && <td className="py-3 px-2.5 text-center whitespace-nowrap">
                         <div className="flex items-center justify-center gap-1">
                           <button
                             type="button"
@@ -908,7 +859,7 @@ export function PurchaseLoadingPaymentStatement({
                             )}
                           </ViewportActionMenu>
                         </div>
-                      </td>
+                      </td>}
                     </tr>
                   );
                 })
