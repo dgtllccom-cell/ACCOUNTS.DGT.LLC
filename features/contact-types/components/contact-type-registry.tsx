@@ -1,8 +1,10 @@
 "use client";
+import { DEMO_CARD_COLORS, DemoBigFigure, DemoCard, DemoCards, DemoTopBar } from "@/components/design/demo-kit";
+import { DemoListPanel } from "@/features/settings/components/demo-list-helpers";
 
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, PencilLine, Trash2, Plus, Search, Loader2, Printer } from "lucide-react";
+import { Eye, PencilLine, Trash2, Plus, Search, Loader2, Printer, Users, ListChecks, CheckCircle2, XCircle } from "lucide-react";
 import { apiGet, apiDelete } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -79,23 +81,13 @@ export function ContactTypeRegistry() {
 
   return (
     <>
-    <Card dir={isRtl ? "rtl" : "ltr"}>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <div>
-          <CardTitle>{tt("ct.title", "Contact Types")}</CardTitle>
-          <p className="text-sm text-slate-500 mt-1">{tt("ct.subtitle", "Manage contact type categories")}</p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setShowReport(true)}>
-            <Printer className="w-4 h-4 mr-1" /> {tt("common.print", "Print")}
-          </Button>
-          <Button onClick={() => router.push("/dashboard/settings/contact-type/new")} className="bg-blue-600 text-white shadow-sm hover:bg-blue-700">
-            <Plus className="w-4 h-4 mr-1" /> {tt("ct.new", "New Type")}
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="flex items-center gap-2">
+    <div className="space-y-4" dir={isRtl ? "rtl" : "ltr"}>
+    <DemoTopBar
+      icon={<Users />}
+      title={tt("ct.title", "Contact Types")}
+      below={
+        <div className="flex w-full flex-wrap items-center gap-2 [&_input]:bg-white [&_input]:text-slate-900 [&_select]:bg-white [&_select]:text-slate-900">
+          <p className="m-0 w-full text-xs font-medium text-indigo-100">{tt("ct.subtitle", "Manage contact type categories")}</p>
           <Input
             className="h-9"
             placeholder={tt("common.search", "Search by name or code...")}
@@ -115,28 +107,34 @@ export function ContactTypeRegistry() {
             <option value="Inactive">{tt("common.inactive", "Inactive")}</option>
           </select>
         </div>
-
-        <div className="grid grid-cols-3 gap-2 text-sm">
-          <div className="bg-blue-50 p-2 rounded">
-            <div className="text-xs font-semibold text-blue-600">{tt("common.total", "Total").toUpperCase()}</div>
-            <div className="text-lg font-bold text-blue-900">{summary.total}</div>
-          </div>
-          <div className="bg-green-50 p-2 rounded">
-            <div className="text-xs font-semibold text-green-600">{tt("common.active", "Active").toUpperCase()}</div>
-            <div className="text-lg font-bold text-green-900">{summary.active}</div>
-          </div>
-          <div className="bg-red-50 p-2 rounded">
-            <div className="text-xs font-semibold text-red-600">{tt("common.inactive", "Inactive").toUpperCase()}</div>
-            <div className="text-lg font-bold text-red-900">{summary.inactive}</div>
-          </div>
-        </div>
+      }
+    >
+          <Button variant="outline" className="text-slate-900" onClick={() => setShowReport(true)}>
+            <Printer className="w-4 h-4 mr-1" /> {tt("common.print", "Print")}
+          </Button>
+          <Button onClick={() => router.push("/dashboard/settings/contact-type/new")} className="bg-blue-600 text-white shadow-sm hover:bg-blue-700">
+            <Plus className="w-4 h-4 mr-1" /> {tt("ct.new", "New Type")}
+          </Button>
+    </DemoTopBar>
+    <DemoCards>
+      <DemoCard color={DEMO_CARD_COLORS[0]} icon={<ListChecks />} title={tt("common.total", "Total").toUpperCase()}>
+        <DemoBigFigure value={summary.total} />
+      </DemoCard>
+      <DemoCard color={DEMO_CARD_COLORS[1]} icon={<CheckCircle2 />} title={tt("common.active", "Active").toUpperCase()}>
+        <DemoBigFigure value={summary.active} />
+      </DemoCard>
+      <DemoCard color={DEMO_CARD_COLORS[2]} icon={<XCircle />} title={tt("common.inactive", "Inactive").toUpperCase()}>
+        <DemoBigFigure value={summary.inactive} />
+      </DemoCard>
+    </DemoCards>
 
         {loading ? (
           <div className="p-8 text-center">
             <Loader2 className="w-6 h-6 animate-spin mx-auto" />
           </div>
         ) : (
-          <div className="border rounded-lg overflow-x-auto">
+          <DemoListPanel title={tt("ct.title", "Contact Types")}>
+            <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-slate-50 border-b">
@@ -186,9 +184,9 @@ export function ContactTypeRegistry() {
               </tbody>
             </table>
           </div>
+          </DemoListPanel>
         )}
-      </CardContent>
-    </Card>
+    </div>
 
     <UniversalReportModal
       isOpen={showReport}

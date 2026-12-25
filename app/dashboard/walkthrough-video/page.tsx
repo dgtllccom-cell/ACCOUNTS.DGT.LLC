@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { DemoTopBar, demoNewBtn } from "@/components/design/demo-kit";
 import { Download, Play, Video, ShieldCheck, FileText, CheckCircle2, ArrowRight } from "lucide-react";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
@@ -13,35 +13,20 @@ export default function WalkthroughVideoPage() {
   const tt = (key: string, fallback: string) => t(lang, ("wtv." + key) as never, fallback);
 
   return (
-    <div className="space-y-6 p-6 max-w-7xl mx-auto">
-      {/* ── Header Banner ── */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-slate-900 text-white p-6 shadow-xl border border-slate-800">
-        <div>
-          <div className="flex items-center gap-2 text-blue-400 text-xs font-black uppercase tracking-wider mb-2">
-            <Video className="h-4 w-4" />
-            <span>{tt("banner_eyebrow", "Digital Dock ERP • System Walkthrough Video")}</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-balance">
-            {tt("title", "System Walkthrough & Operating Guide")}
-          </h1>
-          <p className="mt-1 text-sm text-slate-300 max-w-3xl">
-            {tt("subtitle", "Interactive recording of ERP workflows, navigation, multi-language switching, master setup, Roznamcha, sales, purchases, and accounting reports.")}
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <a
-            href="/erp_qa_walkthrough.webp"
-            download="Digital_Dock_ERP_Walkthrough.webp"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Button className="bg-blue-600 hover:bg-blue-500 text-white font-bold gap-2 text-xs shadow-lg">
-              <Download className="h-4 w-4" />
-              {tt("download_video", "Download Video File (18 MB)")}
-            </Button>
-          </a>
-        </div>
-      </div>
+    <div className="space-y-4 p-6 max-w-7xl mx-auto">
+      {/* ── Thin demo top bar (owner-approved design) ── */}
+      <DemoTopBar
+        testId="walkthrough-top"
+        icon={<Video />}
+        title={tt("title", "System Walkthrough & Operating Guide")}
+        chips={[tt("banner_eyebrow", "Digital Dock ERP • System Walkthrough Video")]}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{tt("subtitle", "Interactive recording of ERP workflows, navigation, multi-language switching, master setup, Roznamcha, sales, purchases, and accounting reports.")}</p>}
+      >
+        <a href="/erp_qa_walkthrough.webp" download="Digital_Dock_ERP_Walkthrough.webp" target="_blank" rel="noopener noreferrer" className={demoNewBtn}>
+          <Download className="h-3.5 w-3.5" />
+          {tt("download_video", "Download Video File (18 MB)")}
+        </a>
+      </DemoTopBar>
 
       {/* ── Main Video Player Card ── */}
       <Card className="border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden bg-slate-950">

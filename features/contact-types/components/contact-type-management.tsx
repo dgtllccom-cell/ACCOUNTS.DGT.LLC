@@ -1,4 +1,6 @@
 "use client";
+import { DemoTopBar } from "@/components/design/demo-kit";
+import { Phone } from "lucide-react";
 
 import { useEffect, useMemo, useState } from "react";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
@@ -135,13 +137,12 @@ export function ContactTypeManagement() {
 
   return (
     <div className="space-y-5" dir={isRtl ? "rtl" : "ltr"}>
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.24em] text-primary">{tt("ct.breadcrumb", "Settings / Management")}</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{tt("ct.title", "Contact Type")}</h1>
-        <p className="text-sm text-muted-foreground">
-          {tt("ct.description", "Centralized country calling codes for Mobile/Phone/WhatsApp/Fax. These codes are reused across ERP forms.")}
-        </p>
-      </div>
+      <DemoTopBar
+        icon={<Phone />}
+        title={tt("ct.title", "Contact Type")}
+        chips={[tt("ct.breadcrumb", "Settings / Management")]}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{tt("ct.description", "Centralized country calling codes for Mobile/Phone/WhatsApp/Fax. These codes are reused across ERP forms.")}</p>}
+      />
 
       {banner ? (
         <div

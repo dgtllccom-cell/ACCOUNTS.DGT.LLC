@@ -1,8 +1,9 @@
 "use client";
+import { DemoListBar, DemoTablePanel, DemoTopBar } from "@/components/design/demo-kit";
 
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, PencilLine, Trash2, Plus, Search, Loader2, Printer, FileDown, X } from "lucide-react";
+import { Eye, PencilLine, Trash2, Plus, Search, Loader2, Printer, FileDown, X, Landmark } from "lucide-react";
 import { apiPost, apiPut } from "@/lib/api/client";
 import { apiGet, apiDelete } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
@@ -232,14 +233,11 @@ export function BankRegistry() {
 
   return (
     <div className="space-y-4">
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <CardTitle>{t(lang, "nav.bank_management", "Bank Management")}</CardTitle>
-            <p className="text-sm text-slate-500 mt-1">
-              {th("Manage all banks and banking details")}
-            </p>
-          </div>
+      <DemoTopBar
+        icon={<Landmark />}
+        title={t(lang, "nav.bank_management", "Bank Management")}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{th("Manage all banks and banking details")}</p>}
+      >
           <div className="flex gap-2">
             <Button
               onClick={openCreateModal}
@@ -248,8 +246,10 @@ export function BankRegistry() {
               <Plus className="w-4 h-4 mr-1" /> {t(lang, "bankreg.bankreg_new_bank", "New Bank")}
             </Button>
           </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      </DemoTopBar>
+      <DemoTablePanel>
+        <DemoListBar title={t(lang, "nav.bank_management", "Bank Management")} />
+        <div className="space-y-4 p-4">
           <div className="flex gap-2 flex-wrap">
             <div className="flex-1 min-w-[250px]">
               <Input
@@ -413,8 +413,8 @@ export function BankRegistry() {
               </div>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </DemoTablePanel>
 
       <UniversalReportModal
         isOpen={showReport}

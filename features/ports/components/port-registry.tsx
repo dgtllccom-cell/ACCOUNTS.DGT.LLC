@@ -1,11 +1,13 @@
 "use client";
+import { DEMO_CARD_COLORS, DemoBigFigure, DemoCard, DemoCards, DemoTopBar } from "@/components/design/demo-kit";
+import { DemoListPanel } from "@/features/settings/components/demo-list-helpers";
 import { useState, useEffect, useMemo } from "react";
 import { apiGet, apiPost, apiDelete } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { Loader2, Plus, Trash2, Printer, X, Check } from "lucide-react";
+import { Loader2, Plus, Trash2, Printer, X, Check, Anchor, ListChecks, CheckCircle2, XCircle } from "lucide-react";
 import { Th } from "@/components/ui/translated-th";
 import { UniversalReportModal } from "@/components/ui/universal-report-modal";
 import { SearchSelect } from "@/components/ui/search-select";
@@ -111,23 +113,13 @@ export function PortRegistry() {
 
   return (
     <>
-    <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm" dir={isRtl ? "rtl" : "ltr"}>
-      <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
-        <div>
-          <CardTitle className="text-xl font-bold text-slate-900 dark:text-slate-100">{tt("port.title", "Ports & Boundaries")}</CardTitle>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{tt("port.subtitle", "Manage departure, arrival, and border crossing ports")}</p>
-        </div>
-        <div className="flex gap-2">
-          <Button onClick={() => setShowReport(true)} size="sm" variant="outline">
-            <Printer className="w-4 h-4 mr-1" /> {tt("port.print", "Print Preview")}
-          </Button>
-          <Button onClick={() => setIsModalOpen(true)} size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white">
-            <Plus className="w-4 h-4 mr-1" /> {tt("port.new", "New Port")}
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4 pt-4">
-        <div className="flex gap-2">
+    <div className="space-y-4" dir={isRtl ? "rtl" : "ltr"}>
+    <DemoTopBar
+      icon={<Anchor />}
+      title={tt("port.title", "Ports & Boundaries")}
+      below={
+        <div className="flex w-full flex-wrap items-center gap-2 [&_input]:bg-white [&_input]:text-slate-900 [&_select]:bg-white [&_select]:text-slate-900">
+          <p className="m-0 w-full text-xs font-medium text-indigo-100">{tt("port.subtitle", "Manage departure, arrival, and border crossing ports")}</p>
           <Input placeholder={tt("port.search", "Search ports by code or name...")} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="max-w-md" />
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as any)} className="px-3 py-2 border rounded-md bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-sm">
             <option value="all">{tt("port.all_status", "All Status")}</option>
@@ -135,28 +127,34 @@ export function PortRegistry() {
             <option value="Inactive">{tt("port.inactive_only", "Inactive Only")}</option>
           </select>
         </div>
-
-        <div className="grid grid-cols-3 gap-3 text-sm">
-          <div className="bg-blue-50/70 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/50 p-3 rounded-lg">
-            <div className="text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider">{tt("port.total", "Total")}</div>
-            <div className="text-2xl font-bold text-blue-950 dark:text-blue-200 mt-1">{summary.total}</div>
-          </div>
-          <div className="bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/50 p-3 rounded-lg">
-            <div className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">{tt("common.active", "Active")}</div>
-            <div className="text-2xl font-bold text-emerald-950 dark:text-emerald-200 mt-1">{summary.active}</div>
-          </div>
-          <div className="bg-rose-50/70 dark:bg-rose-950/30 border border-rose-100 dark:border-rose-900/50 p-3 rounded-lg">
-            <div className="text-xs font-semibold text-rose-600 dark:text-rose-400 uppercase tracking-wider">{tt("common.inactive", "Inactive")}</div>
-            <div className="text-2xl font-bold text-rose-950 dark:text-rose-200 mt-1">{summary.inactive}</div>
-          </div>
-        </div>
+      }
+    >
+          <Button onClick={() => setShowReport(true)} size="sm" variant="outline" className="text-slate-900">
+            <Printer className="w-4 h-4 mr-1" /> {tt("port.print", "Print Preview")}
+          </Button>
+          <Button onClick={() => setIsModalOpen(true)} size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white">
+            <Plus className="w-4 h-4 mr-1" /> {tt("port.new", "New Port")}
+          </Button>
+    </DemoTopBar>
+    <DemoCards>
+      <DemoCard color={DEMO_CARD_COLORS[0]} icon={<ListChecks />} title={tt("port.total", "Total")}>
+        <DemoBigFigure value={summary.total} />
+      </DemoCard>
+      <DemoCard color={DEMO_CARD_COLORS[1]} icon={<CheckCircle2 />} title={tt("common.active", "Active")}>
+        <DemoBigFigure value={summary.active} />
+      </DemoCard>
+      <DemoCard color={DEMO_CARD_COLORS[2]} icon={<XCircle />} title={tt("common.inactive", "Inactive")}>
+        <DemoBigFigure value={summary.inactive} />
+      </DemoCard>
+    </DemoCards>
 
         {loading ? (
           <div className="p-12 text-center">
             <Loader2 className="w-8 h-8 animate-spin mx-auto text-slate-400" />
           </div>
         ) : (
-          <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-x-auto">
+          <DemoListPanel title={tt("port.title", "Ports & Boundaries")}>
+            <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800">
@@ -198,9 +196,9 @@ export function PortRegistry() {
               </tbody>
             </table>
           </div>
+          </DemoListPanel>
         )}
-      </CardContent>
-    </Card>
+    </div>
 
     {/* New Port Modal */}
     {isModalOpen && (

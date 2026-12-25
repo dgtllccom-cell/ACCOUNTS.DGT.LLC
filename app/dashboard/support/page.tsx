@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LifeBuoy, Mail, PlayCircle } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { DemoServerTopBar } from "@/features/settings/components/demo-list-helpers";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { t } from "@/lib/i18n/ui";
 
@@ -10,13 +11,10 @@ export const dynamic = "force-dynamic";
 export default async function SupportPage() {
   const lang = await getRequestLanguage();
   return (
-    <div className="mx-auto max-w-2xl p-6">
+    <div className="mx-auto max-w-2xl space-y-4 p-6">
+      <DemoServerTopBar testId="support-top" icon={<LifeBuoy />} title={t(lang, "support.page_title", "Support")} />
       <Card>
         <CardContent className="space-y-4 p-6">
-          <h1 className="flex items-center gap-2 text-xl font-bold">
-            <LifeBuoy className="h-5 w-5 text-blue-600" />
-            {t(lang, "support.page_title", "Support")}
-          </h1>
           <p className="text-sm text-muted-foreground">
             {t(lang, "support.page_intro", "Need help? Contact the DGT support team or watch the walkthrough video.")}
           </p>

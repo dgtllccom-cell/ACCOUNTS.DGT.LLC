@@ -1,4 +1,6 @@
 "use client";
+import { DemoTopBar, demoWhiteBtn } from "@/components/design/demo-kit";
+import { Wallet } from "lucide-react";
 import { useState, useEffect } from "react";
 import { apiGet, apiPost, apiDelete } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
@@ -196,7 +198,7 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
   );
 
   return (
-    <div className="space-y-6 max-w-6xl">
+    <div className="space-y-4 max-w-6xl">
       {/* KYC Link Modal */}
       {kycModalOpen && kycLink && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
@@ -240,22 +242,17 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
         </div>
       )}
 
+      <DemoTopBar
+        icon={<Wallet />}
+        title={t(lang, "roz.col_account_details", "Account Details")}
+      >
+        <button type="button" onClick={generateKycLink} disabled={kycGenerating} className={demoWhiteBtn}>
+          {kycGenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />}
+          {t(lang, "kycs.generate_link", "Generate KYC Link")}
+        </button>
+      </DemoTopBar>
       <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>{t(lang, "roz.col_account_details", "Account Details")}</CardTitle>
-            <Button
-              onClick={generateKycLink}
-              disabled={kycGenerating}
-              size="sm"
-              className="gap-2 bg-blue-600 hover:bg-blue-700 text-white"
-            >
-              {kycGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
-              {t(lang, "kycs.generate_link", "Generate KYC Link")}
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-2">
+        <CardContent className="space-y-2 pt-6">
           <div className="grid grid-cols-2 gap-4">
             <div>
               <p className="text-sm text-slate-600">{t(lang, "common.code", "Code")}</p>

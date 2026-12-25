@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Th } from "@/components/ui/translated-th";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
+import { DemoTopBar, demoGhostBtn, demoNewBtn, demoTabClass } from "@/components/design/demo-kit";
 import { TranslationReviewQueue } from "@/features/translations/components/translation-review-queue";
 import {
   Dialog,
@@ -286,36 +287,49 @@ export default function TranslationsManagementPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <Globe2 className="h-6 w-6 text-primary" aria-hidden />
-            <h1 className="text-2xl font-bold tracking-tight">{tt("trm.title", "Local Translation Management")}</h1>
-          </div>
-          <p className="text-sm text-muted-foreground mt-1">
-            {tt("trm.subtitle", "Manage 5-language dictionary translations (English, Urdu, Pashto, Farsi, Arabic) running completely offline on server & database. No external AI APIs used.")}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={handleOpenAddModal} className="flex items-center gap-2 bg-blue-600 text-white shadow-sm hover:bg-blue-700">
-            <Plus className="h-4 w-4" /> {tt("trm.add_key","Add Translation Key")}
-          </Button>
-          <Button variant="outline" onClick={() => handleExport("json")} disabled={exporting} className="flex items-center gap-2">
-            <Download className="h-4 w-4" /> {tt("trm.export_json","Export JSON")}
-          </Button>
-          <Button variant="outline" onClick={() => handleExport("csv")} disabled={exporting} className="flex items-center gap-2">
-            <FileText className="h-4 w-4" /> {tt("trm.export_csv","Export CSV")}
-          </Button>
-          <label className="cursor-pointer">
-            <div className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium border rounded-md hover:bg-accent hover:text-accent-foreground transition-colors">
-              <Upload className="h-4 w-4" /> {tt("trm.import_json","Import JSON")}
+    <div className="space-y-4">
+      {/* Thin demo top bar (owner-approved design): title · actions; tabs and subtitle on the second line */}
+      <DemoTopBar
+        testId="trm-top"
+        icon={<Globe2 />}
+        title={tt("trm.title", "Local Translation Management")}
+        below={
+          <>
+            <div className="flex flex-wrap gap-1.5" role="tablist">
+              {([["review", tt("trm.tab_review", "Review queue")], ["all", tt("trm.tab_all", "All translations")]] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === key}
+                  onClick={() => setTab(key)}
+                  data-testid={`trm-tab-${key}`}
+                  className={demoTabClass(tab === key)}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
-            <input type="file" accept=".json" onChange={handleImportJsonFile} className="hidden" />
-          </label>
-        </div>
-      </div>
+            <p className="m-0 w-full text-xs font-medium text-indigo-100">
+              {tt("trm.subtitle", "Manage 5-language dictionary translations (English, Urdu, Pashto, Farsi, Arabic) running completely offline on server & database. No external AI APIs used.")}
+            </p>
+          </>
+        }
+      >
+        <button type="button" onClick={() => handleExport("json")} disabled={exporting} className={demoGhostBtn}>
+          <Download className="h-3.5 w-3.5" /> {tt("trm.export_json","Export JSON")}
+        </button>
+        <button type="button" onClick={() => handleExport("csv")} disabled={exporting} className={demoGhostBtn}>
+          <FileText className="h-3.5 w-3.5" /> {tt("trm.export_csv","Export CSV")}
+        </button>
+        <label className={demoGhostBtn}>
+          <Upload className="h-3.5 w-3.5" /> {tt("trm.import_json","Import JSON")}
+          <input type="file" accept=".json" onChange={handleImportJsonFile} className="hidden" />
+        </label>
+        <button type="button" onClick={handleOpenAddModal} className={demoNewBtn}>
+          <Plus className="h-3.5 w-3.5" /> {tt("trm.add_key","Add Translation Key")}
+        </button>
+      </DemoTopBar>
 
       {/* Alert Notifications */}
       {errorMsg && (
@@ -330,22 +344,6 @@ export default function TranslationsManagementPage() {
           <p className="flex-1">{successMsg}</p>
         </div>
       )}
-
-      <div className="flex gap-2 border-b" role="tablist">
-        {([["review", tt("trm.tab_review", "Review queue")], ["all", tt("trm.tab_all", "All translations")]] as const).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setTab(key)}
-            data-testid={`trm-tab-${key}`}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm font-semibold ${tab === key ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
 
       {tab === "review" ? <TranslationReviewQueue /> : <>
       {/* Filter and Search Bar */}

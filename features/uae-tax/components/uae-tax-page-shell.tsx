@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Building2, Calculator } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
+import { DemoTopBar } from "@/components/design/demo-kit";
 
 /**
  * Standard chrome for every UAE Tax & e-Invoicing screen: RTL-aware heading
@@ -28,22 +29,14 @@ export function UaeTaxPageShell({
 
   return (
     <section dir={s.dir} className="min-h-screen bg-slate-50/50 dark:bg-slate-950/50 p-4 sm:p-6 lg:p-8">
-      <div className="mx-auto max-w-screen-2xl space-y-6">
-        <header className="flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-600/10 text-blue-600 dark:text-blue-400">
-            <Calculator className="h-5 w-5" />
-          </span>
-          <div className={s.textStart}>
-            <h1 className="text-lg font-black tracking-tight text-slate-900 dark:text-slate-50">
-              {s.t(titleKey.replace(/^tax_einv\./, ""), "")}
-            </h1>
-            <p className="mt-0.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              <Building2 className="h-3.5 w-3.5" />
-              {s.t("uae", "United Arab Emirates")}
-              {subtitleKey ? <span className="normal-case tracking-normal text-slate-500"> — {s.t(subtitleKey.replace(/^tax_einv\./, ""), "")}</span> : null}
-            </p>
-          </div>
-        </header>
+      <div className="mx-auto max-w-screen-2xl space-y-4">
+        <DemoTopBar
+          testId="uae-tax-top"
+          icon={<Calculator />}
+          title={s.t(titleKey.replace(/^tax_einv\./, ""), "")}
+          chips={[<><Building2 aria-hidden="true" />{s.t("uae", "United Arab Emirates")}</>]}
+          below={subtitleKey ? <p className="m-0 text-xs font-medium text-indigo-100">{s.t(subtitleKey.replace(/^tax_einv\./, ""), "")}</p> : undefined}
+        />
 
         {children ?? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center dark:border-slate-700 dark:bg-slate-900">

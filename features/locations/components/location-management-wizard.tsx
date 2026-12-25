@@ -1,4 +1,5 @@
 "use client";
+import { DEMO_CARD_COLORS, DemoBigFigure, DemoCard, DemoCards, DemoTopBar, demoWhiteBtn } from "@/components/design/demo-kit";
 
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { useEffect, useMemo, useState, type ChangeEvent, type DragEvent } from "react";
@@ -1140,35 +1141,19 @@ export function LocationManagementWizard({ activeTab: initialTab }: LocationMana
   }
 
   return (
-    <div id="location-hierarchy-print" className="space-y-6" dir={isRtl ? "rtl" : "ltr"}>
-      {/* Title Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-5">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">{tt("loc.subtitle", "ERP Location Settings")}</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-foreground">{tt("loc.title", "Location Management Workspace")}</h1>
-          <p className="text-sm text-muted-foreground">
-            {tt("lfix.drill_description", "Multi-level location hierarchy drill-down: Country → State → District → City.")}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            type="button"
-            variant="default"
-            size="sm"
-            onClick={openFullTreeModal}
-            className="bg-[#0F172A] hover:bg-slate-800 text-white dark:bg-sky-600 dark:hover:bg-sky-700 gap-2 font-semibold shadow-sm"
-          >
-            <FolderTree className="h-4 w-4" />
-            {tt("loc.view_complete_list", "View Complete Location List")}
-          </Button>
-
-          <div className="hidden sm:flex items-center gap-2 rounded-full border bg-muted/40 px-4 py-2 text-xs font-semibold text-muted-foreground shadow-sm">
-            <Workflow className="h-4 w-4 text-primary" />
-            <span>{tt("loc.hierarchy_active", "Hierarchy Summary Active")}</span>
-          </div>
-        </div>
-      </div>
+    <div id="location-hierarchy-print" className="space-y-4" dir={isRtl ? "rtl" : "ltr"}>
+      {/* Thin demo top bar (owner-approved design) */}
+      <DemoTopBar
+        icon={<Workflow />}
+        title={tt("loc.title", "Location Management Workspace")}
+        chips={[tt("loc.subtitle", "ERP Location Settings"), tt("loc.hierarchy_active", "Hierarchy Summary Active")]}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{tt("lfix.drill_description", "Multi-level location hierarchy drill-down: Country → State → District → City.")}</p>}
+      >
+        <button type="button" onClick={openFullTreeModal} className={demoWhiteBtn}>
+          <FolderTree className="h-3.5 w-3.5" />
+          {tt("loc.view_complete_list", "View Complete Location List")}
+        </button>
+      </DemoTopBar>
 
       {banner ? (
         <div
@@ -1184,80 +1169,29 @@ export function LocationManagementWizard({ activeTab: initialTab }: LocationMana
         </div>
       ) : null}
 
-      {/* Statistics Cards Summary - Interactive Clickable Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card 
+      {/* Statistics Cards Summary - Interactive Clickable Cards (demo cards) */}
+      <DemoCards className="[&>div]:md:grid-cols-2 [&>div]:lg:grid-cols-4">
+        <DemoCard color={DEMO_CARD_COLORS[0]} icon={<Globe2 />} title={tt("loc.countries", "Countries")}
           onClick={() => { setActiveTab("country"); setSearchQuery(""); setBanner(null); }}
-          className={cn(
-            "border-l-4 border-l-sky-500 shadow-sm bg-gradient-to-br from-white to-sky-50/30 cursor-pointer transition-all hover:shadow-md hover:scale-[1.01]",
-            activeTab === "country" && "ring-2 ring-sky-500/40"
-          )}
-        >
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{tt("loc.countries", "Countries")}</p>
-              <p className="text-2xl font-bold text-sky-950 mt-1">{Number(stats.totalCountries || 0).toLocaleString()}</p>
-            </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-sky-100 text-sky-700">
-              <Globe2 className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card 
+          className={cn("transition hover:shadow-md", activeTab === "country" && "ring-2 ring-blue-500/40")}>
+          <DemoBigFigure value={Number(stats.totalCountries || 0).toLocaleString()} />
+        </DemoCard>
+        <DemoCard color={DEMO_CARD_COLORS[1]} icon={<Map />} title={tt("loc.states_provinces", "States / Provinces")}
           onClick={() => { setActiveTab("state"); setSearchQuery(""); setBanner(null); }}
-          className={cn(
-            "border-l-4 border-l-indigo-500 shadow-sm bg-gradient-to-br from-white to-indigo-50/30 cursor-pointer transition-all hover:shadow-md hover:scale-[1.01]",
-            activeTab === "state" && "ring-2 ring-indigo-500/40"
-          )}
-        >
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{tt("loc.states_provinces", "States / Provinces")}</p>
-              <p className="text-2xl font-bold text-indigo-950 mt-1">{Number(stats.totalStates || 0).toLocaleString()}</p>
-            </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700">
-              <Map className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card 
+          className={cn("transition hover:shadow-md", activeTab === "state" && "ring-2 ring-blue-500/40")}>
+          <DemoBigFigure value={Number(stats.totalStates || 0).toLocaleString()} />
+        </DemoCard>
+        <DemoCard color={DEMO_CARD_COLORS[2]} icon={<Building2 />} title={tt("lfix.stat_cities", "Cities")}
           onClick={() => { setActiveTab("city"); setSearchQuery(""); setBanner(null); }}
-          className={cn(
-            "border-l-4 border-l-teal-500 shadow-sm bg-gradient-to-br from-white to-teal-50/30 cursor-pointer transition-all hover:shadow-md hover:scale-[1.01]",
-            activeTab === "city" && "ring-2 ring-teal-500/40"
-          )}
-        >
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{tt("lfix.stat_cities", "Cities")}</p>
-              <p className="text-2xl font-bold text-teal-950 mt-1">{Number(stats.totalCities || 0).toLocaleString()}</p>
-            </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-100 text-teal-700">
-              <Building2 className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card 
+          className={cn("transition hover:shadow-md", activeTab === "city" && "ring-2 ring-blue-500/40")}>
+          <DemoBigFigure value={Number(stats.totalCities || 0).toLocaleString()} />
+        </DemoCard>
+        <DemoCard color={DEMO_CARD_COLORS[3]} icon={<MapPin />} title={tt("lfix.stat_districts", "Districts")}
           onClick={() => { setActiveTab("tehsil"); setSearchQuery(""); setBanner(null); }}
-          className={cn(
-            "border-l-4 border-l-amber-500 shadow-sm bg-gradient-to-br from-white to-amber-50/30 cursor-pointer transition-all hover:shadow-md hover:scale-[1.01]",
-            activeTab === "tehsil" && "ring-2 ring-amber-500/40"
-          )}
-        >
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{tt("lfix.stat_districts", "Districts")}</p>
-              <p className="text-2xl font-bold text-amber-950 mt-1">{Number(stats.totalDistricts || 0).toLocaleString()}</p>
-            </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
-              <MapPin className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+          className={cn("transition hover:shadow-md", activeTab === "tehsil" && "ring-2 ring-blue-500/40")}>
+          <DemoBigFigure value={Number(stats.totalDistricts || 0).toLocaleString()} />
+        </DemoCard>
+      </DemoCards>
 
       {/* Drill-down Breadcrumbs Trail */}
       <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card px-4 py-3 text-xs font-medium text-muted-foreground shadow-sm">

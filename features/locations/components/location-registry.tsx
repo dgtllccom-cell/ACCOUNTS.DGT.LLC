@@ -1,8 +1,9 @@
 "use client";
+import { DemoListBar, DemoTablePanel, DemoTopBar } from "@/components/design/demo-kit";
 
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, PencilLine, Trash2, Plus, Search, Loader2, Download, Printer } from "lucide-react";
+import { Eye, PencilLine, Trash2, Plus, Search, Loader2, Download, Printer, MapPin } from "lucide-react";
 import { apiGet, apiDelete } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -172,19 +173,18 @@ export function LocationRegistry() {
 
   return (
     <div className="space-y-4" dir={s.dir}>
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div>
-            <CardTitle>{s.t("title", "Location Management")}</CardTitle>
-            <p className="text-sm text-slate-500 mt-1">
-              {s.t("subtitle", "Manage all locations: countries, states, districts, cities")}
-            </p>
-          </div>
+      <DemoTopBar
+        icon={<MapPin />}
+        title={s.t("title", "Location Management")}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{s.t("subtitle", "Manage all locations: countries, states, districts, cities")}</p>}
+      >
           <Button onClick={() => router.push("/dashboard/settings/location/new")}>
             <Plus className="w-4 h-4 mr-1" /> {s.t("new_location", "New Location")}
           </Button>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      </DemoTopBar>
+      <DemoTablePanel>
+        <DemoListBar title={s.t("title", "Location Management")} />
+        <div className="space-y-4 p-4">
           {/* Search and Filter Bar */}
           <div className="flex gap-2 flex-wrap">
             <div className="flex-1 min-w-[200px]">
@@ -349,8 +349,8 @@ export function LocationRegistry() {
               </div>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </DemoTablePanel>
 
       <UniversalReportModal
         isOpen={showReport}

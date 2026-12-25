@@ -9,6 +9,8 @@ import {
   ChevronDown, X, Ship
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DemoTopBar, demoGhostBtn, demoNewBtn, demoWhiteBtn } from "@/components/design/demo-kit";
+import { DemoKpiCards } from "@/features/settings/components/demo-list-helpers";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { translateHeader } from "@/lib/i18n/table-headers";
@@ -121,6 +123,7 @@ export function SuperAdminV20DashboardView({ data }: { data: DashboardV20Data })
   // V20 Key Business Indicators (6 vibrant cards)
   const kpis = [
     {
+      icon: <Globe />,
       id: "countries",
       label: tt("dash.total_countries", "Active Countries"),
       value: filteredData.counts.countries || 0,
@@ -135,6 +138,7 @@ export function SuperAdminV20DashboardView({ data }: { data: DashboardV20Data })
       subtitle: tt("dash.live_records", "Live data")
     },
     {
+      icon: <Users2 />,
       id: "customers",
       label: tt("dash.total_customers", "Customers"),
       value: filteredData.counts.customers || 0,
@@ -149,6 +153,7 @@ export function SuperAdminV20DashboardView({ data }: { data: DashboardV20Data })
       subtitle: tt("dash.live_records", "Live data")
     },
     {
+      icon: <ShoppingCart />,
       id: "purchases",
       label: tt("nav.purchases", "Purchase Bookings"),
       value: filteredData.counts.purchasesCount || 0,
@@ -176,6 +181,7 @@ export function SuperAdminV20DashboardView({ data }: { data: DashboardV20Data })
   // V20 Financial Overview (6 white cards)
   const finances = [
     {
+      icon: <TrendingUp />,
       id: "sales",
       title: tt("dash.total_sales", "Total Sales"),
       value: money(filteredData.totals.sales),
@@ -188,6 +194,7 @@ export function SuperAdminV20DashboardView({ data }: { data: DashboardV20Data })
       subtext: tt("dash.live_records", "Live data")
     },
     {
+      icon: <Wallet />,
       id: "receivables",
       title: tt("dash.total_receivables", "Receivables"),
       value: ledgerMoney(filteredData.totals.debit),
@@ -200,6 +207,7 @@ export function SuperAdminV20DashboardView({ data }: { data: DashboardV20Data })
       subtext: tt("dash.live_records", "Live data")
     },
     {
+      icon: <Coins />,
       id: "net_ledger",
       title: tt("dash.cash_balance", "Net Ledger"),
       value: ledgerMoney(filteredData.totals.debit - filteredData.totals.credit),
@@ -215,33 +223,28 @@ export function SuperAdminV20DashboardView({ data }: { data: DashboardV20Data })
 
   return (
     <div className="w-full space-y-4 pb-12 text-[#123a61] dark:text-slate-100" dir={rtl ? "rtl" : "ltr"}>
-      {/* 2. V20 APPROVED MARITIME HERO BANNER */}
-      <section className="relative rounded-2xl border border-slate-200/80 shadow-md dark:border-slate-800">
-        {/* Background layer with rounded corners and clipping */}
-        <div
-          className="absolute inset-0 rounded-2xl overflow-hidden pointer-events-none"
-          style={{
-            backgroundImage: `linear-gradient(90deg, rgba(2,22,46,0.85) 0%, rgba(4,28,55,0.60) 52%, rgba(3,17,40,0.72) 100%), url('/assets/dgt-maritime-banner.png')`,
-            backgroundPosition: "center 52%",
-            backgroundSize: "cover"
-          }}
-        />
-        <div className="relative z-10 min-h-[140px] sm:min-h-[160px] md:min-h-[184px] w-full p-4 sm:p-6 md:p-8 flex flex-col justify-between">
-          {/* Top Tools: Action Buttons & Enclosed Date/Time */}
-          <div className="z-20 flex w-full flex-col gap-2 sm:w-auto sm:items-end sm:self-end">
-            {/* Action buttons: an even grid on phones, one right-aligned row from tablet up (all the same 36px height) */}
-            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:justify-end">
+      {/* Thin demo top bar (owner-approved design): title · tagline · date · live sync · actions */}
+      <DemoTopBar
+        testId="super-admin-top"
+        icon={<Globe />}
+        title={tt("nav.super_admin_menu", "Super Admin Dashboard")}
+        chips={[
+          tt("dash.hero_tagline", "Import • Export • Shipping • Finance"),
+          <span key="d" className="whitespace-nowrap">📅 {todayStr}</span>,
+          <span key="l" className="flex items-center gap-1 text-emerald-200">
+            <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+            {tt("dash.live_sync", "Live Sync")}
+          </span>,
+        ]}
+      >
               {/* Department Switcher: Shipping Line Dashboard */}
-              <Link
-                href={"/dashboard/super-admin/shipping-line" as Route}
-                className="col-span-2 inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-blue-400/40 bg-gradient-to-r from-blue-600 to-indigo-600 px-3 text-xs font-extrabold text-white shadow-md transition hover:from-blue-700 hover:to-indigo-700 cursor-pointer sm:col-span-1"
-              >
+              <Link href={"/dashboard/super-admin/shipping-line" as Route} className={demoGhostBtn}>
                 <Ship className="h-3.5 w-3.5 text-cyan-200" />
                 <span>{translateHeader(lang, "Shipping Line Dashboard")}</span>
               </Link>
 
               {/* 1. Business / Admin Scope Flyout */}
-              <div className="relative min-w-0">
+              <div className="relative">
                 <button
                   type="button"
                   onClick={() => {
@@ -249,10 +252,10 @@ export function SuperAdminV20DashboardView({ data }: { data: DashboardV20Data })
                     setSettingsOpen(false);
                   }}
                   aria-expanded={flyoutOpen}
-                  className="flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-[#ffe9a1] bg-gradient-to-r from-[#ffe184] to-[#ffc64b] px-3 text-xs font-extrabold sm:w-auto text-[#443418] shadow-md transition hover:from-[#ffe697] hover:to-[#ffd064] cursor-pointer"
+                  className={demoWhiteBtn}
                 >
-                  <span className="grid h-4 w-4 place-items-center rounded bg-white/60 text-[11px]">☷</span>
-                  <span className="truncate max-w-[130px] sm:max-w-none">
+                  <span className="grid h-4 w-4 place-items-center rounded bg-indigo-50 text-[11px]">☷</span>
+                  <span>
                     {appliedCountry !== "all"
                       ? data.countries.find((c) => c.id === appliedCountry)?.name || "Country Scoped"
                       : tt("dash.scope_business_admin", "Business / Admin")}
@@ -262,7 +265,7 @@ export function SuperAdminV20DashboardView({ data }: { data: DashboardV20Data })
 
               {/* Flyout Dialog (Centered Floating Modal, Never Clipped) */}
               {flyoutOpen && (
-                <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 sm:pt-28 p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150">
+                <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 sm:pt-28 p-4 text-[#123a61] dark:text-slate-100 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150">
                   {/* Subtle click-outside backdrop */}
                   <div
                     className="fixed inset-0 -z-10"
@@ -345,7 +348,7 @@ export function SuperAdminV20DashboardView({ data }: { data: DashboardV20Data })
                         type="button"
                         variant="outline"
                         onClick={handleReset}
-                        className="h-9 flex-1 text-xs font-bold"
+                        className="text-slate-900 h-9 flex-1 text-xs font-bold"
                       >
                         {tt("common.reset", "Reset")}
                       </Button>
@@ -373,37 +376,12 @@ export function SuperAdminV20DashboardView({ data }: { data: DashboardV20Data })
                 setSettingsOpen(next);
                 if (next) setFlyoutOpen(false);
               }}
-              className="inline-flex h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200/40 bg-white/95 px-3 text-xs font-extrabold text-slate-800 shadow-sm backdrop-blur-xs transition hover:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white cursor-pointer sm:w-auto"
+              className={demoGhostBtn}
             />
 
             {/* 3. Reloading / Sync Ledgers Button */}
-            <SyncLedgersButton
-              className="col-span-2 inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-blue-400/40 bg-blue-600 px-3 text-xs font-extrabold text-white shadow-sm transition hover:bg-blue-700 cursor-pointer sm:col-span-1"
-            />
-          </div>
-        </div>
-
-          {/* Title with yellow vertical accent bar */}
-          <div className="mt-4 max-w-xl rounded-r-2xl border-l-[3.5px] border-[#ffd66a] bg-gradient-to-r from-[#01132d]/40 via-[#01132d]/20 to-transparent p-3 sm:p-4 rtl:border-l-0 rtl:border-r-[3.5px] rtl:rounded-r-none rtl:rounded-l-2xl">
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-white tracking-tight drop-shadow-md">
-              {tt("nav.super_admin_menu", "Super Admin Dashboard")}
-            </h1>
-            <p className="mt-1 text-xs sm:text-sm font-medium text-slate-200/90 drop-shadow-xs">
-              {tt("dash.hero_tagline", "Import • Export • Shipping • Finance")}
-            </p>
-            {/* Date + live status sit with the title (left), the actions sit right: a balanced hero instead of a stacked right column */}
-            <div className="mt-2 inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-white/25 bg-black/40 px-3 py-1 text-[11px] font-bold text-white shadow-inner backdrop-blur-md">
-              <span className="text-[#ffd66a]">📅</span>
-              <span>{todayStr}</span>
-              <span className="text-white/40">•</span>
-              <span className="flex items-center gap-1 text-[11px] font-semibold tracking-wide text-emerald-300">
-                <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-                {tt("dash.live_sync", "Live Sync")}
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
+            <SyncLedgersButton className={demoNewBtn} />
+      </DemoTopBar>
 
       {/* 3. KEY BUSINESS INDICATORS (6 VIBRANT CARDS) */}
       <DashboardWidget id="kpis">
@@ -417,28 +395,7 @@ export function SuperAdminV20DashboardView({ data }: { data: DashboardV20Data })
             </span>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 sm:gap-3 md:grid-cols-3 xl:grid-cols-6">
-            {kpis.map((kpi) => (
-              <div
-                key={kpi.id}
-                className={`relative overflow-hidden rounded-xl ${kpi.bg} p-2.5 sm:p-3.5 text-white shadow-sm transition hover:shadow-md`}
-              >
-                {/* Watermark circular arc */}
-                <div className="pointer-events-none absolute -right-4 top-2 h-16 w-16 rounded-full border-2 border-white/20 rtl:-left-4 rtl:right-auto" />
-
-                <div className="text-[11px] sm:text-xs font-black opacity-85">◇</div>
-                <div className="mt-1 sm:mt-1.5 text-lg sm:text-2xl md:text-3xl font-black tracking-tight leading-none">
-                  {kpi.value.toLocaleString()}
-                </div>
-                <div className="mt-1 text-[11px] sm:text-[11px] font-bold leading-tight truncate">
-                  {kpi.label}
-                </div>
-                <div className="mt-1 text-[11px] sm:text-[11px] font-medium text-white/80 truncate">
-                  {kpi.subtitle}
-                </div>
-              </div>
-            ))}
-          </div>
+          <DemoKpiCards items={kpis.map((kpi) => ({ label: kpi.label, sub: kpi.subtitle, value: kpi.value.toLocaleString(), icon: kpi.icon }))} />
         </section>
       </DashboardWidget>
 
@@ -451,27 +408,8 @@ export function SuperAdminV20DashboardView({ data }: { data: DashboardV20Data })
             </h2>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2 sm:gap-3">
-            {finances.map((fin) => (
-              <div
-                key={fin.id}
-                className="flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-2.5 sm:p-3.5 shadow-xs transition hover:shadow-sm dark:border-slate-800 dark:bg-slate-900"
-              >
-                <div>
-                  <div className="text-[11px] sm:text-[11px] font-bold text-[#7394ba] truncate">
-                    {fin.title}
-                  </div>
-                  <div className="mt-1 text-base sm:text-lg md:text-xl font-black text-[#123d70] tracking-tight dark:text-blue-300">
-                    {fin.value}
-                  </div>
-                </div>
-                {/* These totals are real ledger/order records — no "sample" wording and no growth arrow (there is no period comparison here). */}
-                <div className="mt-2 text-[11px] sm:text-[11px] font-semibold text-slate-400 flex items-center gap-1">
-                  <span>{tt("dash.live_records", "Live records")}</span>
-                </div>
-              </div>
-            ))}
-          </div>
+          {/* These totals are real ledger/order records — no "sample" wording and no growth arrow (there is no period comparison here). */}
+          <DemoKpiCards items={finances.map((fin) => ({ label: fin.title, sub: fin.subtext, value: fin.value, icon: fin.icon }))} />
         </section>
       </DashboardWidget>
 

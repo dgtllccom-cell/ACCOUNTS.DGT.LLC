@@ -7,8 +7,8 @@
  * payment. The ERP does not file with the FTA and posts no accounting entry.
  */
 import { useGmailPage } from "@/components/ui/use-gmail-page";
-import { ListBar } from "@/components/ui/list-bar";
-import { KpiThreeCards } from "@/components/ui/kpi-three-cards";
+import { DemoTopBar, demoNewBtn } from "@/components/design/demo-kit";
+import { DemoKpiCards, DemoListPanel } from "@/features/settings/components/demo-list-helpers";
 import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -55,16 +55,14 @@ export function UaeCorporateTaxView({ lang }: { lang?: string }) {
   const dash = data?.dashboard;
   return (
     <section dir={s.dir} className="space-y-4" data-testid="ct-view">
-      <header className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-600/10 text-blue-600 dark:text-blue-400"><Landmark className="h-5 w-5" /></span>
-          <div>
-            <h1 className="text-lg font-black text-slate-900 dark:text-slate-50">{s.t("title", "UAE Corporate Tax")}</h1>
-            <p className="text-xs text-slate-500">{s.t("subtitle", "Taxable-income working, document checklist, review and filing record per company and financial year — 9% above AED 375,000.")}</p>
-          </div>
-        </div>
-        <button type="button" data-testid="ct-new" onClick={() => setShowNew(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-700"><Plus className="h-4 w-4" />{s.t("new", "New CT return")}</button>
-      </header>
+      <DemoTopBar
+        testId="ct-top"
+        icon={<Landmark />}
+        title={s.t("title", "UAE Corporate Tax")}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{s.t("subtitle", "Taxable-income working, document checklist, review and filing record per company and financial year — 9% above AED 375,000.")}</p>}
+      >
+        <button type="button" data-testid="ct-new" onClick={() => setShowNew(true)} className={demoNewBtn}><Plus className="h-4 w-4" />{s.t("new", "New CT return")}</button>
+      </DemoTopBar>
       <p className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200" data-testid="ct-fta-note">
         <b>{s.t("fta_title", "No automatic FTA filing.")}</b> {s.t("fta_body", "File and pay on EmaraTax, then record the reference here. Tax payments are posted through the existing Roznamcha / Journal, not from this screen.")}
       </p>
@@ -76,17 +74,16 @@ export function UaeCorporateTaxView({ lang }: { lang?: string }) {
       ) : (
         <>
           <div data-testid="ct-kpis">
-            <KpiThreeCards items={[
-              { label: s.t("k_open", "Open returns"), value: <span dir="ltr">{dash?.open ?? "—"}</span> },
+            <DemoKpiCards items={[
+              { label: s.t("k_open", "Open returns"), icon: <FileText />, value: <span dir="ltr">{dash?.open ?? "—"}</span> },
               { label: s.t("k_due60", "Due within 60 days"), value: <span dir="ltr">{dash?.dueIn60 ?? "—"}</span> },
-              { label: s.t("k_overdue", "Overdue"), value: <span dir="ltr">{dash?.overdue ?? "—"}</span> },
+              { label: s.t("k_overdue", "Overdue"), icon: <AlertTriangle />, value: <span dir="ltr">{dash?.overdue ?? "—"}</span> },
               { label: s.t("k_missing", "Missing documents"), value: <span dir="ltr">{dash?.missingDocs ?? "—"}</span> },
-              { label: s.t("k_payable", "Tax payable (open, AED)"), value: <span dir="ltr">{AED(dash?.taxPayableOpen) ?? "—"}</span> },
+              { label: s.t("k_payable", "Tax payable (open, AED)"), icon: <CalendarClock />, value: <span dir="ltr">{AED(dash?.taxPayableOpen) ?? "—"}</span> },
               { label: s.t("k_next", "Next deadline"), value: <span dir="ltr">{dash?.nextDeadline ?? "—"}</span> },
             ]} />
           </div>
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-            <ListBar title={s.t("title", "UAE Corporate Tax")} count={(data?.returns ?? []).length} pager={gp.pager} />
+          <DemoListPanel title={s.t("title", "UAE Corporate Tax")} count={(data?.returns ?? []).length} pager={gp.pager}>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1000px] text-xs" data-testid="ct-list">
                 <thead className="bg-slate-50 dark:bg-slate-800/60">
@@ -120,7 +117,7 @@ export function UaeCorporateTaxView({ lang }: { lang?: string }) {
                 </tbody>
               </table>
             </div>
-          </section>
+          </DemoListPanel>
         </>
       )}
       {showNew && <NewReturnModal s={s} onClose={() => setShowNew(false)} onCreated={(id, msg) => { setShowNew(false); setNotice(msg); setOpenId(id); void load(); }} />}

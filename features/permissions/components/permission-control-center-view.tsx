@@ -10,6 +10,7 @@ import { enterpriseRolePermissions, enterpriseRoleScopes, type EnterpriseRole } 
 import { ERP_MODULE_DEFINITIONS } from "@/lib/permissions/rbac-matrix-builder";
 import { Th } from "@/components/ui/translated-th";
 import { PrintHeader } from "@/components/ui/print-header";
+import { DemoCards as KitDemoCards } from "@/components/design/demo-kit";
 import { PageStrip } from "@/components/ui/page-strip";
 import { useBranchUserContext, roleLabel } from "@/lib/hooks/use-branch-user-context";
 import { DemoWho } from "@/components/ui/demo-card";
@@ -293,25 +294,25 @@ export function PermissionControlCenterView({ isSuperAdmin }: { isSuperAdmin: bo
       <PageStrip title={t(lang, "pcc.title", "Permission Control Center")} subtitle={t(lang, "pcc.subtitle", "Super Admin → Country → Main Branch → City Branch → User → Effective Permissions")} />
 
       {/* 3 flat cards: who is viewing · last update · what this page shows */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3 print:hidden">
+      <KitDemoCards>
         <PccCard bar="border-t-blue-600" icon={<User className="h-4 w-4 text-blue-600" />} title={t(lang, "pcc.report_by", "Report by")} sub={t(lang, "pcc.report_by_sub", "User viewing this page")}>
           <DemoWho name={ctxUser?.userName} sub={[roleLabel(ctxUser?.role), ctxUser?.scopeLabel].filter((x) => x && x !== "-").join(" • ")} />
           <PccRow label={t(lang, "ds.role", "Role")} value={roleLabel(ctxUser?.role)} />
           <PccRow label={t(lang, "common.branch", "Branch")} value={ctxUser?.branchName || ctxUser?.companyName || "—"} />
           <PccRow label={t(lang, "pcc.scope", "Scope")} value={ctxUser?.scopeLabel || ctxUser?.country || "—"} />
         </PccCard>
-        <PccCard bar="border-t-orange-500" icon={<RefreshCw className="h-4 w-4 text-orange-600" />} title={t(lang, "ds.last_update", "Last update")} sub={t(lang, "pcc.last_update_sub", "Latest change in user records")}>
+        <PccCard bar="border-t-violet-600" icon={<RefreshCw className="h-4 w-4 text-violet-600" />} title={t(lang, "ds.last_update", "Last update")} sub={t(lang, "pcc.last_update_sub", "Latest change in user records")}>
           <PccRow label={t(lang, "pcc.generated_on", "Generated on")} value={generatedAt.toLocaleString(lang, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })} />
           <PccRow label={t(lang, "ds.updated_by", "Updated by")} value={ctxUser?.userName || "—"} />
           <PccRow label={t(lang, "pcc.refresh", "Refresh")} value={<span className="text-emerald-600">{t(lang, "pcc.live", "Live")}</span>} />
         </PccCard>
-        <PccCard bar="border-t-emerald-600" icon={<Globe2 className="h-4 w-4 text-emerald-600" />} title={t(lang, "ds.record_language", "Record & language")} sub={t(lang, "pcc.report_lang_sub", "What this page shows")}>
+        <PccCard bar="border-t-cyan-600" icon={<Globe2 className="h-4 w-4 text-cyan-600" />} title={t(lang, "ds.record_language", "Record & language")} sub={t(lang, "pcc.report_lang_sub", "What this page shows")}>
           <PccRow label={t(lang, "pcc.report_type", "Report type")} value={t(lang, "pcc.title", "Permission Control Center")} />
           <PccRow label={t(lang, "pcc.users_total", "Users")} value={users.length} />
           <PccRow label={t(lang, "pcc.countries_total", "Countries")} value={new Set(users.map((u) => u.countryName).filter(Boolean)).size} />
           <PccRow label={t(lang, "ds.language", "Language")} value={String(lang).toUpperCase()} />
         </PccCard>
-      </div>
+      </KitDemoCards>
 
       <section className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950 p-4 space-y-4">
         <div className="flex flex-wrap items-end gap-3">
