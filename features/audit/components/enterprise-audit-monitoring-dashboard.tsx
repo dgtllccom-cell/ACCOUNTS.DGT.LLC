@@ -480,7 +480,7 @@ export function EnterpriseAuditMonitoringDashboard() {
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className="relative w-64">
+                  <div className="relative w-full sm:w-64">
                     <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                     <Input
                       placeholder={tt("eaud.search_deleted_ph", "Search deleted records...")}
@@ -525,7 +525,7 @@ export function EnterpriseAuditMonitoringDashboard() {
                             <td className="p-2.5 font-mono">{del.reference_no || del.entity_id}</td>
                             <td className="p-2.5">{del.user_name || "—"} ({del.user_role ? tt(`role.${del.user_role}` as never, del.user_role) : "—"})</td>
                             <td className="p-2.5 text-muted-foreground">{del.country_name || "—"} / {del.branch_name || "—"}</td>
-                            <td className="p-2.5 text-rose-700 dark:text-rose-400 max-w-xs truncate">{del.reason || "Soft Deleted"}</td>
+                            <td className="p-2.5 text-rose-700 dark:text-rose-400 max-w-xs break-words">{del.reason || "Soft Deleted"}</td>
                             <td className="p-2.5 text-muted-foreground">{new Date(del.deleted_at).toLocaleString()}</td>
                             <td className="p-2.5 text-right space-x-1">
                               <Button

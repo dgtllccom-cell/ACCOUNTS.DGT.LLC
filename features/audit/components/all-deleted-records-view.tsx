@@ -549,7 +549,7 @@ export function AllDeletedRecordsView() {
                       </td>
 
                       {/* Reason */}
-                      <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400 max-w-[160px] truncate" title={row.reason}>
+                      <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400 max-w-[160px] break-words" title={row.reason}>
                         {row.reason || translateHeader(lang, "Soft Deleted")}
                       </td>
 

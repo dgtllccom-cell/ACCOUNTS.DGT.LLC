@@ -16,7 +16,7 @@ export default async function EmailSettingsPage() {
   }
 
   return (
-    <div className="p-6">
+    <div className="p-2 sm:p-4 lg:p-6">
       <EmailSettingsView />
     </div>
   );

@@ -11,10 +11,10 @@ export const dynamic = "force-dynamic";
 export default async function SupportPage() {
   const lang = await getRequestLanguage();
   return (
-    <div className="mx-auto max-w-2xl space-y-4 p-6">
+    <div className="mx-auto max-w-2xl space-y-4 p-2 sm:p-6">
       <DemoServerTopBar testId="support-top" icon={<LifeBuoy />} title={t(lang, "support.page_title", "Support")} />
       <Card>
-        <CardContent className="space-y-4 p-6">
+        <CardContent className="space-y-4 p-2 sm:p-4 lg:p-6">
           <p className="text-sm text-muted-foreground">
             {t(lang, "support.page_intro", "Need help? Contact the DGT support team or watch the walkthrough video.")}
           </p>

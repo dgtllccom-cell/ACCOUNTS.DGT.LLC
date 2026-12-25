@@ -286,7 +286,7 @@ export function EntryDetailView({ id, module = "Roznamcha", src = "Roznamcha", l
           ? <div className="text-xs text-slate-400">{tt("sed.no_attachments", "No documents attached")}</div>
           : <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{d.attachments.map((fdoc, i) => (
               <div key={i} className="rounded-lg border border-slate-200 p-3 text-xs dark:border-slate-800">
-                <div className="truncate font-semibold" title={fdoc.name}>{fdoc.name}</div>
+                <div className="break-words font-semibold" title={fdoc.name}>{fdoc.name}</div>
                 <div className="mt-1 text-[11px] text-slate-400">{fdoc.mime} · {(fdoc.size / 1024).toFixed(0)} KB</div>
               </div>
             ))}</div>}

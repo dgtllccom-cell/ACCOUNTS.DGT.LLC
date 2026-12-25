@@ -539,7 +539,7 @@ export function BankForm({
               >
                 {completed ? <CheckCircle2 className="h-4 w-4" /> : s.id}
               </div>
-              <span className="truncate">{s.label}</span>
+              <span className="break-words">{s.label}</span>
             </button>
           );
         })}
