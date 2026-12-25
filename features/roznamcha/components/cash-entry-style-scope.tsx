@@ -44,7 +44,7 @@ export function CashEntryStyleScope({
   return (
     <div className="space-y-2" data-cash-style={style} dir={s.dir}>
       {!hideBar && (
-        <div className="no-print flex flex-wrap items-center justify-end gap-2" data-cash-style-bar>
+        <div className="no-print flex flex-wrap items-center justify-end gap-2 px-2 pt-2 sm:px-4" data-cash-style-bar>
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
             <Palette className="h-3.5 w-3.5" aria-hidden />
             {s.t("label", "Visual style")}
