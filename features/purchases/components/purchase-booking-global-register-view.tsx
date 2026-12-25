@@ -1041,6 +1041,7 @@ export function PurchaseBookingGlobalRegisterView({
                         <div className="relative inline-block">
                           <button
                             type="button"
+                            data-print-text
                             onClick={() => {
                               setSelectedRow(r);
                               setDrawerOpen(true);
@@ -1153,6 +1154,7 @@ export function PurchaseBookingGlobalRegisterView({
                         <button
                           type="button"
                           data-testid="payment-condition"
+                          data-print-text
                           title={t(lang as any, "btr.open_payment" as any)}
                           onClick={() => router.push(paymentPageUrl(r, billNo))}
                           className="inline-flex min-h-[28px] items-center gap-1 rounded-md border border-blue-600 bg-blue-50 px-2 text-[11px] font-bold leading-tight text-blue-800 hover:bg-blue-100 dark:bg-blue-950/50 dark:text-blue-200"

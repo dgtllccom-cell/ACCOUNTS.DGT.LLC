@@ -193,6 +193,7 @@ export function FormDesignPanel({ form, formKey, orientation, onOrientation, onC
           {own && <label className={field}>{w("colour")}<input className={`${input} p-1`} type="color" value={design.accent ?? findDesign(design.design === ORIGINAL_DESIGN ? officeDesignOf(formKey) : design.design).accent} onChange={(e) => change({ accent: e.target.value })} /></label>}
           <PageColourPicker form={form} />
           <label className={field}><span>{w("text_size")}: <bdi>{design.textSize}%</bdi></span><input className="min-h-8 w-full" type="range" min={70} max={140} step={5} value={design.textSize} onChange={(e) => change({ textSize: Number(e.target.value) })} /></label>
+          <label className="flex min-h-9 items-center gap-2 text-sm text-slate-100"><input type="checkbox" data-testid="grid-lines" checked={design.gridLines !== false} onChange={(e) => change({ gridLines: e.target.checked ? undefined : false })} />{w("grid_lines")}</label>
           <label className={field}>{w("watermark")}<input className={input} maxLength={40} defaultValue={design.watermark ?? ""} onBlur={(e) => change({ watermark: e.target.value.trim() || undefined })} /></label>
           </PanelSection>
           {(headings.length > 0 || parts || extra) && (
