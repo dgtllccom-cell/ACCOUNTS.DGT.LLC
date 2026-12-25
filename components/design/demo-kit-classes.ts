@@ -10,3 +10,12 @@ export const demoNewBtn =
 export const demoTabClass = (on: boolean) =>
   cn("inline-flex h-7 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition", on ? "bg-white text-slate-900" : "text-white/85 hover:bg-white/15");
 
+
+/** Button on a DemoListBar (gradient bar above a table). */
+export const demoListBtn =
+  "inline-flex h-[30px] items-center gap-1.5 whitespace-nowrap rounded-full border border-white/35 bg-white/[0.08] px-3 text-xs font-bold text-white hover:bg-white/20 cursor-pointer disabled:opacity-50";
+/** Input / select sitting on the coloured top bar. */
+export const demoInput =
+  "h-8 rounded-[9px] border-0 bg-white px-2.5 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-white/60";
+export const demoSelect =
+  "h-8 rounded-[9px] border-0 bg-white px-2 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-white/60 cursor-pointer";
