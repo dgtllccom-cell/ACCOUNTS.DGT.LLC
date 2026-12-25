@@ -159,6 +159,23 @@ export function useErpPageNav() {
   };
 }
 
+/** The strip's Back pill (arrow chip + "Back") and the matching round ✕ — shared with TopBarTools' fallback bar. */
+export const stripBackBtn =
+  "group inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white ps-1 pe-3.5 text-xs font-bold text-slate-800 shadow-2xs transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700";
+export const stripCloseBtn =
+  "inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-white text-rose-600 shadow-2xs transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 dark:border-slate-700 dark:bg-slate-800 dark:text-rose-400 dark:hover:bg-rose-950/30";
+
+/**
+ * Buttons a page moves up with <PageStripActions> were styled for the blue demo bar (white ghost buttons / white text).
+ * On the white strip they are re-coloured to the strip's light pill style; coloured buttons (green "New", etc.) keep theirs.
+ */
+export const STRIP_ACTIONS_CSS = `
+[data-strip-actions] :is(.bg-white\\/10,.bg-white\\/\\[0\\.08\\],.bg-white\\/15,.bg-white\\/20){background:#fff!important;color:#334155!important;border:1px solid #e2e8f0!important;border-radius:9999px!important;box-shadow:0 1px 2px rgba(15,23,42,.05)}
+[data-strip-actions] :is(.bg-white\\/10,.bg-white\\/\\[0\\.08\\],.bg-white\\/15,.bg-white\\/20):hover{background:#f8fafc!important;border-color:#cbd5e1!important}
+[data-strip-actions] :is(.bg-white\\/10,.bg-white\\/\\[0\\.08\\],.bg-white\\/15,.bg-white\\/20) .text-white{color:inherit!important}
+[data-strip-actions] [role=menu],[data-strip-actions] [role=listbox],[data-strip-actions] [role=dialog]{color:#0f172a}
+`;
+
 type ErpPageActionsProps = {
   children?: ReactNode;
   backLink?: string;
@@ -348,21 +365,22 @@ export function ErpPageActions({ children, backLink, title: titleOverride, subti
   if (isReportPage || pageOwnsChrome) return null;
 
   return (
-    <section data-erp-page-actions className="no-print mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white/95 px-3.5 py-1.5 shadow-xs transition-all dark:border-slate-800 dark:bg-slate-900/90 sm:px-4">
-      <div className="flex min-w-0 items-center gap-2">
-        <Button
+    <section data-erp-page-actions data-testid="erp-page-strip" className="no-print mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl border border-slate-200/80 bg-white px-2.5 py-2 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_14px_-10px_rgba(15,23,42,0.18)] transition-all dark:border-slate-800 dark:bg-slate-900/90 sm:px-3">
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        <button
           type="button"
-          variant="outline"
-          size="sm"
           onClick={goBack}
-          className="h-7 gap-1 rounded-lg border-slate-200 bg-slate-50 px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          data-testid="erp-strip-back"
+          className={stripBackBtn}
           aria-label={t(lang, "pa.back_to_previous_page", "Back to previous page")}
           title={t(lang, "pa.back", "Back")}
         >
-          <ArrowLeft className="h-3 w-3" aria-hidden />
+          <span className="grid h-6 w-6 place-items-center rounded-full bg-blue-600 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] transition-transform duration-150 group-hover:-translate-x-0.5 rtl:group-hover:translate-x-0.5">
+            <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
+          </span>
           {t(lang, "pa.back", "Back")}
-        </Button>
-        <style>{`#erp-page-title-slot:not(:empty) ~ .default-title { display: none !important; }`}</style>
+        </button>
+        <style>{`#erp-page-title-slot:not(:empty) ~ .default-title { display: none !important; }${STRIP_ACTIONS_CSS}`}</style>
         <div id="erp-page-title-slot" className="min-w-0 empty:hidden" />
         <div className={cn("flex min-w-0 flex-col justify-center leading-tight default-title", pageOwnsTitle && "sr-only")}>
           {pageOwnsTitle ? (
@@ -373,7 +391,7 @@ export function ErpPageActions({ children, backLink, title: titleOverride, subti
           {subtitleOverride ? (
             <p className="mt-0.5 hidden truncate text-[11px] font-medium leading-tight text-slate-400 sm:block">{subtitle}</p>
           ) : (
-            <nav aria-label={t(lang, "pa.breadcrumb", "Breadcrumb")} data-testid="erp-breadcrumb" className="mt-0.5 hidden min-w-0 items-center gap-0.5 truncate text-[11px] font-medium leading-tight text-slate-400 sm:flex">
+            <nav aria-label={t(lang, "pa.breadcrumb", "Breadcrumb")} data-testid="erp-breadcrumb" className="mt-0.5 hidden min-w-0 items-center gap-0.5 truncate text-[10.5px] font-medium leading-tight text-slate-400 sm:flex">
               {crumbs.map((c, i) => (
                 <span key={i} className="flex min-w-0 items-center gap-0.5">
                   {i > 0 && <ChevronRight className="h-2.5 w-2.5 shrink-0 rtl:rotate-180" aria-hidden />}
@@ -389,9 +407,9 @@ export function ErpPageActions({ children, backLink, title: titleOverride, subti
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-1.5">
         <div id="erp-page-actions-slot" className="flex flex-wrap items-center gap-1.5 empty:hidden" />
-        {!pathname?.startsWith("/dashboard/roznamcha/cash-entry") && <ViewModeToggle />}
+        {!pathname?.startsWith("/dashboard/roznamcha/cash-entry") && <ViewModeToggle className="rounded-full" />}
         {!pathname?.startsWith("/dashboard/purchase/new-purchase-booking-order") && !pathname?.startsWith("/dashboard/purchase/purchase-order") && !pathname?.startsWith("/dashboard/roznamcha/cash-entry") && (
           <div ref={menuRef} className="relative">
             <Button
@@ -399,7 +417,7 @@ export function ErpPageActions({ children, backLink, title: titleOverride, subti
               variant="outline"
               size="sm"
               onClick={() => setOpen((current) => !current)}
-              className="h-7 gap-1 rounded-lg border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-700 shadow-2xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="h-8 gap-1 rounded-full border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 shadow-2xs hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               aria-label={t(lang, "pa.open_actions_menu", "Open page actions menu")}
               title={t(lang, "pa.page_actions", "Page actions")}
             >
@@ -472,17 +490,16 @@ export function ErpPageActions({ children, backLink, title: titleOverride, subti
           </div>
         )}
 
-        <Button
+        <button
           type="button"
-          variant="outline"
-          size="icon"
           onClick={closePage}
-          className="h-7 w-7 rounded-lg text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/30"
+          data-testid="erp-strip-close"
+          className={stripCloseBtn}
           aria-label={t(lang, "pa.close_current_page", "Close current page")}
           title={t(lang, "pa.close", "Close")}
         >
-          <X className="h-3.5 w-3.5" aria-hidden />
-        </Button>
+          <X className="h-4 w-4" aria-hidden />
+        </button>
       </div>
       {children ? <div className="w-full flex flex-wrap items-center gap-2 pt-2">{children}</div> : null}
     </section>

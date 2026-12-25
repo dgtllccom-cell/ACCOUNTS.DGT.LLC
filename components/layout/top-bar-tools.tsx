@@ -20,7 +20,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ChevronDown, MoreVertical, X } from "lucide-react";
 import { useTopBarSlots } from "@/components/layout/use-top-bar-slots";
-import { useErpPageNav } from "@/components/layout/erp-page-actions";
+import { stripBackBtn, stripCloseBtn, useErpPageNav } from "@/components/layout/erp-page-actions";
 import { useErpPageMenuState } from "@/components/layout/erp-page-menu";
 import { useErpScope, type ErpScope } from "@/lib/hooks/use-erp-scope";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
@@ -38,17 +38,19 @@ export function TopBarTools({ title, children }: { title?: ReactNode; children?:
   if (!slots.actions) {
     // Pages that draw their own chrome (the global bar steps aside there): the same one thin bar, with its own Back and ✕.
     return (
-      <section data-page-chrome data-testid="tb-bar" className="no-print mb-2.5 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 bg-white/95 px-3.5 py-1.5 shadow-xs dark:border-slate-800 dark:bg-slate-900/90">
-        <button type="button" onClick={nav.back} title={t(lang, "pa.back", "Back")} className="inline-flex h-7 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-          <ArrowLeft className="h-3 w-3 rtl:rotate-180" aria-hidden />
+      <section data-page-chrome data-testid="tb-bar" className="no-print mb-2.5 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/80 bg-white px-2.5 py-2 shadow-xs dark:border-slate-800 dark:bg-slate-900/90">
+        <button type="button" onClick={nav.back} title={t(lang, "pa.back", "Back")} className={stripBackBtn}>
+          <span className="grid h-6 w-6 place-items-center rounded-full bg-blue-600 text-white transition-transform duration-150 group-hover:-translate-x-0.5 rtl:group-hover:translate-x-0.5">
+            <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
+          </span>
           {t(lang, "pa.back", "Back")}
         </button>
         {titleNode ? <h1 className="m-0 min-w-0">{titleNode}</h1> : null}
         <div className="ms-auto flex flex-wrap items-center gap-1.5">
           {children}
           <FallbackActionsMenu />
-          <button type="button" onClick={nav.close} title={t(lang, "pa.close", "Close")} aria-label={t(lang, "pa.close_current_page", "Close current page")} className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-rose-600 hover:bg-rose-50 dark:border-slate-700 dark:text-rose-400">
-            <X className="h-3.5 w-3.5" aria-hidden />
+          <button type="button" onClick={nav.close} title={t(lang, "pa.close", "Close")} aria-label={t(lang, "pa.close_current_page", "Close current page")} className={stripCloseBtn}>
+            <X className="h-4 w-4" aria-hidden />
           </button>
         </div>
       </section>

@@ -1,5 +1,6 @@
 "use client";
 
+import { PageStripActions } from "@/components/layout/page-strip-actions";
 import { DEMO_CARD_COLORS, DemoCard, DemoCards, DemoListBar, DemoRows, DemoTablePanel, DemoTile, DemoTileRow, DemoTopBar, demoGhostBtn, demoInput, demoWhiteBtn } from "@/components/design/demo-kit";
 import { FileText, Globe2, Package, ShoppingCart } from "lucide-react";
 import { ScopeFilter, roleLabel, useScopeFilter } from "@/components/layout/top-bar-tools";
@@ -411,6 +412,7 @@ export function SalesModuleWorkspace({
           onReset={() => { setCountryFilter(""); setBranchFilter(""); setStatusFilter(""); setDateFrom(""); setDateTo(""); setQuery(""); }}
           saveKey={`erp_filter_preset:smw:${title}`} preset={{ countryFilter, branchFilter, statusFilter, dateFrom, dateTo, query }} />
         <ColumnsButton prefs={cols} testId="sales-columns" />
+        <PageStripActions testId="smw-strip-actions">
         <button type="button" onClick={() => { setQuery(""); setCountryFilter(""); setBranchFilter(""); setStatusFilter(""); void loadOrders(); }} disabled={loading} className={demoGhostBtn}>
           <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
           <span>{t(lang, "common.refresh", "Refresh")}</span>
@@ -432,6 +434,7 @@ export function SalesModuleWorkspace({
           ]}
           className={demoWhiteBtn}
         />
+        </PageStripActions>
       </DemoTopBar>
 
       {/* 3 cards: sales money per currency · quantity / items · role card */}

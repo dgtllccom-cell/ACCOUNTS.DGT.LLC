@@ -1,5 +1,6 @@
 "use client";
 
+import { PageStripActions } from "@/components/layout/page-strip-actions";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { openFinalizedPOPrintReport } from "@/lib/reports/open-finalized-po-print-report";
@@ -540,6 +541,7 @@ export function PurchaseModuleWorkspace({
               searchQuery={query} onSearchQueryChange={setQuery} searchPlaceholder={t(lang, "purchase.pmw_search_placeholder", "Search PO, Supplier...")}
               onReset={() => { setQuery(""); setCountryFilter(""); setBranchFilter(""); setStatusFilter(""); setDateFrom(""); setDateTo(""); }}
               saveKey={`erp_filter_preset:pmw:${title}`} preset={{ countryFilter, branchFilter, statusFilter, dateFrom, dateTo, query }} />
+            <PageStripActions testId="pmw-strip-actions">
             <button type="button" className={demoGhostBtn} onClick={() => { setQuery(""); setCountryFilter(""); setBranchFilter(""); setStatusFilter(""); void loadOrders(); }}>
               <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} /> {t(lang, "purchase.pmw_reset_refresh", "Reset & Refresh")}
             </button>
@@ -595,7 +597,9 @@ export function PurchaseModuleWorkspace({
               size="sm"
               className={demoGhostBtn}
             />
+            </PageStripActions>
             <span className="hidden h-8 items-center gap-1 rounded-[9px] border border-white/30 px-2 text-[11px] font-bold text-white lg:inline-flex"><CalendarDays className="h-3.5 w-3.5" /> {reportNow ? `${reportNow.date}, ${reportNow.time}` : "-"}</span>
+            <PageStripActions>
             <div className="relative">
               <button type="button" className={demoGhostBtn} onClick={() => setActionsOpen((value) => !value)} aria-label={t(lang, "common.actions", "Actions")}><MoreVertical className="h-4 w-4" /></button>
               {actionsOpen ? (
@@ -659,6 +663,7 @@ export function PurchaseModuleWorkspace({
                 </div>
               ) : null}
             </div>
+            </PageStripActions>
       </DemoTopBar>
 
       {/* Three page cards: 1 · Quantity / Items report · 2 · payments per country & currency · 3 · role card (branch, user, date, time + role-wise rows) */}

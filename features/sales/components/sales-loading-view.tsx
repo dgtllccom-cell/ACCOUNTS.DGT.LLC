@@ -1,5 +1,6 @@
 "use client";
 
+import { PageStripActions } from "@/components/layout/page-strip-actions";
 import { DEMO_CARD_COLORS, DemoCard, DemoCards, DemoListBar, DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
 import { Globe2, ListChecks } from "lucide-react";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
@@ -244,12 +245,12 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
     >
       <ScopeFilter scope={sf.scope} choices={sf.choices} value={sf.value} onChange={sf.setValue} />
       <a href={local ? "/dashboard/sales/local-sales" : "/dashboard/sales/new-sales-booking-order"} className={demoGhostBtn}><ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180"/>{tt("sales_loading.back", "Back")}</a>
-      <div className="relative"><button type="button" className={demoGhostBtn} onClick={() => setReportsOpen(v => !v)} aria-expanded={reportsOpen}><FileText className="h-4 w-4"/>{tt("sales_loading.reports", "Reports")}</button>
+      <PageStripActions testId="sl-strip-actions"><div className="relative"><button type="button" className={demoGhostBtn} onClick={() => setReportsOpen(v => !v)} aria-expanded={reportsOpen}><FileText className="h-4 w-4"/>{tt("sales_loading.reports", "Reports")}</button>
         {reportsOpen && <div className="absolute end-0 z-20 mt-1 w-44 rounded-lg border bg-white p-1 text-sm text-slate-900 shadow-lg dark:border-slate-700 dark:bg-slate-950"><button type="button" onClick={() => { setReportsOpen(false); printScreen(); }} className="w-full rounded-md p-2 text-start hover:bg-slate-100 dark:hover:bg-slate-800">{tt("sales_loading.print", "Print Register")}</button><button type="button" onClick={() => { setFilter(f => ({ ...f, status: "loaded" })); setReportsOpen(false); }} className="w-full rounded-md p-2 text-start hover:bg-slate-100 dark:hover:bg-slate-800">{(local ? tt("", "Confirmed Local Sales Loading") : tt("sales_loading.confirmed", "Confirmed Sales Loading"))}</button></div>}
-      </div>
+      </div></PageStripActions>
       <button type="button" className={demoGhostBtn} aria-haspopup="dialog" aria-expanded={filterOpen} onClick={() => setFilterOpen(true)}><Filter className="h-4 w-4"/>{searchLabel}</button>
       <ColumnsButton prefs={cols} testId="sales-columns" />
-      <button type="button" onClick={() => void refresh()} className={demoGhostBtn} aria-label={tt("sales_loading.refresh", "Refresh")}><RefreshCw className="h-4 w-4"/></button>
+      <PageStripActions><button type="button" onClick={() => void refresh()} className={demoGhostBtn} aria-label={tt("sales_loading.refresh", "Refresh")}><RefreshCw className="h-4 w-4"/></button></PageStripActions>
       {data.canLoad && <button type="button" className={demoNewBtn} disabled={isLoading} onClick={() => {
         // Brief §1: top-right "New Loading" opens the first bill that still has remaining quantity.
         if (!local && choices[0]) { setLoadDetails({ orderId: choices[0].order.id, startNew: true }); return; }

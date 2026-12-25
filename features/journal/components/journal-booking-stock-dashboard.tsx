@@ -1,4 +1,5 @@
 "use client";
+import { PageStripActions } from "@/components/layout/page-strip-actions";
 import { printStore } from "@/lib/store/print-store";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import { t } from "@/lib/i18n/ui";
@@ -1092,6 +1093,8 @@ export function JournalBookingStockDashboard({
             )}
           </button>
 
+          {/* Refresh + ⋮ sit in the white page strip next to Back (owner, 25 Dec 2026); inline when the strip is absent. */}
+          <PageStripActions testId="sj-strip-actions">
           {/* Refresh Button */}
           <button
             type="button"
@@ -1148,6 +1151,7 @@ export function JournalBookingStockDashboard({
               </div>
             )}
           </div>
+          </PageStripActions>
 
           {/* New Purchase Entry */}
           <a
