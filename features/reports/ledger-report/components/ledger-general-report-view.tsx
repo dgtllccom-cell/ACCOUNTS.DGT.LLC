@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ChevronDown, Download, Loader2, MoreVertical, Printer, RefreshCcw, Search, ChevronRight, Globe, SlidersHorizontal, Info, Eye, Phone, Mail, MessageCircle, Filter, X } from "lucide-react";
+import { ChevronDown, Download, Loader2, MoreVertical, Printer, RefreshCcw, Search, ChevronRight, Globe, SlidersHorizontal, Info, Eye, Phone, Mail, MessageCircle, Filter, X, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -37,6 +37,7 @@ import { useActiveLanguage as useHeaderLanguage } from "@/lib/i18n/use-active-la
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { translateValue } from "@/lib/i18n/table-values";
 
+import { DemoTopBar, demoWhiteBtn } from "@/components/design/demo-kit";
 type GeneralReportRow = LedgerLookupRow & {
   branch: string;
   status: "active" | "inactive";
@@ -1058,7 +1059,7 @@ export function LedgerReportView({
           <Button
             type="button"
             variant="outline"
-            className="h-11 rounded-lg gap-1.5 font-semibold text-slate-800 dark:text-slate-100 border-slate-300 dark:border-slate-700 bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-900 shadow-xs"
+            className={demoWhiteBtn}
             onClick={() => setMenuOpen((v) => !v)}
           >
             <MoreVertical className="h-4 w-4" />
@@ -2146,22 +2147,27 @@ function ReportHeader({
         ? t(lang, "lgen.subtitle_country", "View and analyze ledger entries across users and branches in your country")
         : t(lang, "lgen.subtitle_branch", "View ledger entries and account activity for your branch, country or statement period.");
   return (
-    <div className="flex flex-col gap-3 px-1 lg:flex-1 lg:flex-row lg:items-end lg:justify-between">
-      <div>
-        <nav className="flex items-center gap-1.5 text-[12px] font-medium text-slate-500 dark:text-slate-400 mb-1" aria-label={translateHeader(lang, "Breadcrumb")}>
-          <Link href="/dashboard" className="hover:text-blue-600 dark:hover:text-blue-400 hover:underline">
-            {th("Dashboard")}
-          </Link>
-          <ChevronRight className="h-2.5 w-2.5 text-slate-300 dark:text-slate-700" aria-hidden />
-          <span>{th("Ledgers")}</span>
-          <ChevronRight className="h-2.5 w-2.5 text-slate-300 dark:text-slate-700" aria-hidden />
-          <span className="font-semibold text-slate-900 dark:text-slate-100">{roleTitle}</span>
-        </nav>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">{roleTitle}</h1>
-        <p className="mt-1 text-[13px] text-muted-foreground max-w-2xl">{subtitle}</p>
-      </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
-    </div>
+    <DemoTopBar
+      className="w-full lg:flex-1"
+      icon={<BookOpen />}
+      title={roleTitle}
+      below={
+        <>
+          <nav className="flex w-full items-center gap-1.5 text-[11px] font-semibold text-indigo-200" aria-label={translateHeader(lang, "Breadcrumb")}>
+            <Link href="/dashboard" className="hover:text-white hover:underline">
+              {th("Dashboard")}
+            </Link>
+            <ChevronRight className="h-2.5 w-2.5 rtl:rotate-180" aria-hidden />
+            <span>{th("Ledgers")}</span>
+            <ChevronRight className="h-2.5 w-2.5 rtl:rotate-180" aria-hidden />
+            <span className="text-white">{roleTitle}</span>
+          </nav>
+          <p className="m-0 max-w-2xl text-xs font-medium text-indigo-100">{subtitle}</p>
+        </>
+      }
+    >
+      {actions}
+    </DemoTopBar>
   );
 }
 
