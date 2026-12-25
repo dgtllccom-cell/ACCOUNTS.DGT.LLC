@@ -198,7 +198,7 @@ export default function DgtMailUsersDirectoryPage() {
 
       {/* Feedback Banner */}
       {feedbackMessage && (
-        <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs flex items-center justify-between shadow-xs">
+        <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs flex flex-wrap items-center justify-between shadow-xs gap-x-2">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
             <span className="font-semibold">{feedbackMessage}</span>
@@ -212,13 +212,13 @@ export default function DgtMailUsersDirectoryPage() {
       {/* Filter & Search Bar */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Search className="absolute start-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search mailboxes by username, email, or display name..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs outline-none focus:ring-2 focus:ring-blue-600/30 transition-all"
+            className="w-full ps-10 pe-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs outline-none focus:ring-2 focus:ring-blue-600/30 transition-all"
           />
         </div>
 
@@ -238,7 +238,7 @@ export default function DgtMailUsersDirectoryPage() {
       {/* Mailbox Table */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-start text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-400 uppercase font-semibold text-[11px] tracking-wider">
               <tr>
                 <Th className="px-5 py-3.5">Email Address & User</Th>
@@ -247,7 +247,7 @@ export default function DgtMailUsersDirectoryPage() {
                 <Th className="px-5 py-3.5">Storage Used / Quota</Th>
                 <Th className="px-5 py-3.5">Status</Th>
                 <Th className="px-5 py-3.5">Last Test</Th>
-                <Th className="px-5 py-3.5 text-right">Actions</Th>
+                <Th className="px-5 py-3.5 text-end">Actions</Th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -319,7 +319,7 @@ export default function DgtMailUsersDirectoryPage() {
 
                       {/* 4. Storage Used / Quota */}
                       <td className="px-5 py-3.5 min-w-[140px]">
-                        <div className="flex items-center justify-between text-[11px] mb-1">
+                        <div className="flex flex-wrap items-center justify-between text-[11px] mb-1 gap-x-2">
                           <span className="font-semibold text-slate-700 dark:text-slate-300">{usedMB} MB</span>
                           <span className="text-slate-400">{quotaGB} GB</span>
                         </div>
@@ -350,8 +350,8 @@ export default function DgtMailUsersDirectoryPage() {
                       </td>
 
                       {/* 7. Row Actions (Three-Dot Menu) */}
-                      <td className="px-5 py-3.5 text-right relative">
-                        <div className="inline-block text-left">
+                      <td className="px-5 py-3.5 text-end relative">
+                        <div className="inline-block text-start">
                           <button
                             onClick={() => setOpenMenuId(isMenuOpen ? null : u.id)}
                             className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors cursor-pointer"
@@ -361,7 +361,7 @@ export default function DgtMailUsersDirectoryPage() {
                           </button>
 
                           {isMenuOpen && (
-                            <div className="absolute right-5 mt-1.5 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl z-30 py-1.5 text-xs text-slate-700 dark:text-slate-200 divide-y divide-slate-100 dark:divide-slate-800">
+                            <div className="absolute end-5 mt-1.5 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl z-30 py-1.5 text-xs text-slate-700 dark:text-slate-200 divide-y divide-slate-100 dark:divide-slate-800">
                               <div className="py-1">
                                 <button
                                   onClick={() => {
@@ -369,7 +369,7 @@ export default function DgtMailUsersDirectoryPage() {
                                     setNewQuotaGB(quotaGB);
                                     setOpenMenuId(null);
                                   }}
-                                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-center gap-2 cursor-pointer font-medium"
+                                  className="w-full text-start px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-center gap-2 cursor-pointer font-medium"
                                 >
                                   <HardDrive className="h-3.5 w-3.5 text-blue-600" />
                                   <span>Edit Storage Quota</span>
@@ -380,7 +380,7 @@ export default function DgtMailUsersDirectoryPage() {
                                     setResettingUser(u);
                                     setOpenMenuId(null);
                                   }}
-                                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-center gap-2 cursor-pointer font-medium"
+                                  className="w-full text-start px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-center gap-2 cursor-pointer font-medium"
                                 >
                                   <KeyRound className="h-3.5 w-3.5 text-amber-600" />
                                   <span>Reset Password</span>
@@ -388,7 +388,7 @@ export default function DgtMailUsersDirectoryPage() {
 
                                 <Link
                                   href={`/dashboard/dgt-mail-management?edit=${u.id}`}
-                                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-center gap-2 cursor-pointer font-medium"
+                                  className="w-full text-start px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-center gap-2 cursor-pointer font-medium"
                                 >
                                   <Zap className="h-3.5 w-3.5 text-indigo-600" />
                                   <span>Test Connection</span>
@@ -396,7 +396,7 @@ export default function DgtMailUsersDirectoryPage() {
 
                                 <Link
                                   href="/dashboard/messages/email"
-                                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-center gap-2 cursor-pointer font-medium"
+                                  className="w-full text-start px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-center gap-2 cursor-pointer font-medium"
                                 >
                                   <Mail className="h-3.5 w-3.5 text-purple-600" />
                                   <span>Open Mailbox</span>
@@ -406,7 +406,7 @@ export default function DgtMailUsersDirectoryPage() {
                               <div className="py-1">
                                 <button
                                   onClick={() => handleToggleStatus(u)}
-                                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-center gap-2 cursor-pointer font-medium text-slate-600 dark:text-slate-300"
+                                  className="w-full text-start px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-center gap-2 cursor-pointer font-medium text-slate-600 dark:text-slate-300"
                                 >
                                   <Power className="h-3.5 w-3.5 text-slate-500" />
                                   <span>{u.status === "active" ? "Suspend Account" : "Activate Account"}</span>
@@ -417,7 +417,7 @@ export default function DgtMailUsersDirectoryPage() {
                                     setDeletingUser(u);
                                     setOpenMenuId(null);
                                   }}
-                                  className="w-full text-left px-3.5 py-2 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center gap-2 cursor-pointer font-medium"
+                                  className="w-full text-start px-3.5 py-2 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center gap-2 cursor-pointer font-medium"
                                 >
                                   <Trash2 className="h-3.5 w-3.5 text-rose-600" />
                                   <span>Delete Mailbox</span>

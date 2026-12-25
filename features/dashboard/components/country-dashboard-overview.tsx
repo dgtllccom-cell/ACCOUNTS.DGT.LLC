@@ -567,9 +567,9 @@ export function CountryDashboardOverview({ data }: CountryDashboardOverviewProps
               ) : (
                 branchesPieData.slice(0, 4).map((b) => (
                   <div key={b.name} className="flex items-center justify-between text-slate-700 dark:text-slate-300">
-                    <div className="flex items-center gap-1.5 truncate">
+                    <div className="flex items-center gap-1.5 break-words">
                       <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: b.color }} />
-                      <span className="truncate">{b.name}</span>
+                      <span className="break-words">{b.name}</span>
                     </div>
                     <div className="flex items-center gap-2 font-mono shrink-0">
                       <span className="font-bold">{formatMoney(b.value, currency)}</span>

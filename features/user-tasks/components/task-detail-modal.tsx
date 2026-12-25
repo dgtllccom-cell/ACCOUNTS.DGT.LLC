@@ -301,7 +301,7 @@ export function TaskDetailModal({
                       href={`/api/erp/user-tasks/${taskId}/attachments/${a.id}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="min-w-0 flex-1 truncate font-medium text-indigo-600 hover:underline"
+                      className="min-w-0 flex-1 break-words font-medium text-indigo-600 hover:underline"
                     >
                       {a.name}
                     </a>

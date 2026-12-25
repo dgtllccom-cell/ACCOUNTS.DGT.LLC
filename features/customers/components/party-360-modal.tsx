@@ -216,7 +216,7 @@ export function Party360Modal({
                   <p className="text-lg font-black text-slate-900 dark:text-white">
                     {(summary.accounts || []).length}
                   </p>
-                  <p className="text-[11px] text-slate-500 truncate">
+                  <p className="text-[11px] text-slate-500 whitespace-normal break-words">
                     {t(lang, "p360.chart_of_accounts", "Chart of Accounts")}
                   </p>
                 </div>
@@ -261,7 +261,7 @@ export function Party360Modal({
                   <p className="text-xl font-black text-slate-900 dark:text-white">
                     {summary.employees.length}
                   </p>
-                  <p className="text-[11px] text-slate-500 truncate">
+                  <p className="text-[11px] text-slate-500 whitespace-normal break-words">
                     {summary.employees[0]?.employeeCode || t(lang, "p360.employment_not_staff", "Not Staff")}
                   </p>
                 </div>
@@ -351,7 +351,7 @@ export function Party360Modal({
                     </span>
                     <UserCheck className="h-4 w-4" />
                   </div>
-                  <p className="text-sm font-black text-slate-900 dark:text-white truncate">
+                  <p className="text-sm font-black text-slate-900 dark:text-white whitespace-normal break-words">
                     {summary.partyType || "Customer"}
                   </p>
                   <p className="text-[11px] text-slate-500">
@@ -372,11 +372,11 @@ export function Party360Modal({
                   </div>
                   <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
                     <Mail className="h-3.5 w-3.5 text-indigo-500 shrink-0" />
-                    <span className="truncate">{summary.email || "-"}</span>
+                    <span className="whitespace-normal break-words">{summary.email || "-"}</span>
                   </div>
                   <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
                     <MapPin className="h-3.5 w-3.5 text-indigo-500 shrink-0" />
-                    <span className="truncate">
+                    <span className="whitespace-normal break-words">
                       {[summary.address, summary.cityName, summary.stateName, summary.countryName].filter(Boolean).join(", ") || "-"}
                     </span>
                   </div>
@@ -402,20 +402,20 @@ export function Party360Modal({
                           key={ac.id}
                           className="flex items-center justify-between p-3 rounded-xl border border-sky-100 dark:border-sky-900/40 bg-white dark:bg-slate-900 shadow-xs"
                         >
-                          <div className="flex items-center gap-2.5 truncate">
+                          <div className="flex items-center gap-2.5 whitespace-normal break-words">
                             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-200 font-mono font-bold text-xs">
                               <BookOpen className="h-4 w-4" />
                             </div>
-                            <div className="truncate">
+                            <div className="whitespace-normal break-words">
                               <div className="flex items-center gap-1.5">
-                                <span className="font-extrabold text-xs text-slate-900 dark:text-white truncate">
+                                <span className="font-extrabold text-xs text-slate-900 dark:text-white whitespace-normal break-words">
                                   {ac.name}
                                 </span>
                                 <span className="rounded bg-sky-50 dark:bg-sky-950 px-1.5 py-0.5 font-mono text-[11px] font-bold text-sky-700 dark:text-sky-300 whitespace-nowrap">
                                   {ac.code}
                                 </span>
                               </div>
-                              <p className="text-[11px] text-slate-500 truncate">
+                              <p className="text-[11px] text-slate-500 whitespace-normal break-words">
                                 {[ac.domain?.toUpperCase(), ac.currency, ac.branchName || ac.countryName].filter(Boolean).join(" • ")}
                               </p>
                             </div>
@@ -469,15 +469,15 @@ export function Party360Modal({
                           key={co.id}
                           className="flex items-center justify-between p-3 rounded-xl border border-indigo-100 dark:border-indigo-900/40 bg-white dark:bg-slate-900 shadow-xs"
                         >
-                          <div className="flex items-center gap-2.5 truncate">
+                          <div className="flex items-center gap-2.5 whitespace-normal break-words">
                             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 font-black text-xs">
                               {idx + 1}
                             </span>
-                            <div className="truncate">
-                              <p className="font-extrabold text-xs text-slate-900 dark:text-white truncate">
+                            <div className="whitespace-normal break-words">
+                              <p className="font-extrabold text-xs text-slate-900 dark:text-white whitespace-normal break-words">
                                 {localizeName(co.name, lang)}
                               </p>
-                              <p className="text-[11px] text-slate-500 truncate">
+                              <p className="text-[11px] text-slate-500 whitespace-normal break-words">
                                 {[co.businessType, co.cityName, co.countryName].filter(Boolean).join(" • ")}
                               </p>
                             </div>
@@ -522,20 +522,20 @@ export function Party360Modal({
                           key={emp.id}
                           className="flex items-center justify-between p-3 rounded-xl border border-emerald-100 dark:border-emerald-900/40 bg-white dark:bg-slate-900 shadow-xs"
                         >
-                          <div className="flex items-center gap-2.5 truncate">
+                          <div className="flex items-center gap-2.5 whitespace-normal break-words">
                             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 font-mono font-bold text-xs">
                               {emp.employeeCode.slice(-3)}
                             </div>
-                            <div className="truncate">
+                            <div className="whitespace-normal break-words">
                               <div className="flex items-center gap-1.5">
-                                <span className="font-bold text-xs text-slate-900 dark:text-white truncate">
+                                <span className="font-bold text-xs text-slate-900 dark:text-white whitespace-normal break-words">
                                   {emp.fullName}
                                 </span>
                                 <span className="rounded bg-emerald-50 dark:bg-emerald-950 px-1.5 py-0.2 font-mono text-[11px] font-bold text-emerald-700">
                                   {emp.employeeCode}
                                 </span>
                               </div>
-                              <p className="text-[11px] text-slate-500 truncate">
+                              <p className="text-[11px] text-slate-500 whitespace-normal break-words">
                                 {[emp.jobTitle, emp.department, emp.branchName].filter(Boolean).join(" • ")}
                               </p>
                             </div>
@@ -585,15 +585,15 @@ export function Party360Modal({
                           key={bnk.id}
                           className="flex items-center justify-between p-3 rounded-xl border border-amber-100 dark:border-amber-900/40 bg-white dark:bg-slate-900 shadow-xs"
                         >
-                          <div className="flex items-center gap-2.5 truncate">
+                          <div className="flex items-center gap-2.5 whitespace-normal break-words">
                             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-200 font-bold text-xs">
                               {bnk.currency || "$"}
                             </div>
-                            <div className="truncate">
-                              <p className="font-extrabold text-xs text-slate-900 dark:text-white truncate">
+                            <div className="whitespace-normal break-words">
+                              <p className="font-extrabold text-xs text-slate-900 dark:text-white whitespace-normal break-words">
                                 {localizeName(bnk.bankName, lang)}
                               </p>
-                              <p className="font-mono text-[11px] text-slate-600 dark:text-slate-400 truncate">
+                              <p className="font-mono text-[11px] text-slate-600 dark:text-slate-400 whitespace-normal break-words">
                                 {bnk.accountNumber || "-"}
                               </p>
                             </div>
@@ -629,15 +629,15 @@ export function Party360Modal({
                           key={w.id}
                           className="flex items-center justify-between p-3 rounded-xl border border-teal-100 dark:border-teal-900/40 bg-white dark:bg-slate-900 shadow-xs"
                         >
-                          <div className="flex items-center gap-2.5 truncate">
+                          <div className="flex items-center gap-2.5 whitespace-normal break-words">
                             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-200 font-bold text-xs">
                               <Warehouse className="h-4 w-4" />
                             </div>
-                            <div className="truncate">
-                              <p className="font-extrabold text-xs text-slate-900 dark:text-white truncate">
+                            <div className="whitespace-normal break-words">
+                              <p className="font-extrabold text-xs text-slate-900 dark:text-white whitespace-normal break-words">
                                 {localizeName(w.warehouseName, lang)}
                               </p>
-                              <p className="text-[11px] text-slate-500 truncate">
+                              <p className="text-[11px] text-slate-500 whitespace-normal break-words">
                                 {[w.warehouseCode, w.warehouseType].filter(Boolean).join(" • ")}
                               </p>
                             </div>
@@ -673,16 +673,16 @@ export function Party360Modal({
                           key={tr.id}
                           className="flex items-center justify-between p-3 rounded-xl border border-orange-100 dark:border-orange-900/40 bg-white dark:bg-slate-900 shadow-xs"
                         >
-                          <div className="flex items-center gap-2.5 truncate">
+                          <div className="flex items-center gap-2.5 whitespace-normal break-words">
                             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-orange-100 dark:bg-orange-950 text-orange-800 dark:text-orange-200 font-mono font-bold text-xs">
                               <Truck className="h-4 w-4" />
                             </div>
-                            <div className="truncate">
-                              <p className="font-extrabold text-xs text-slate-900 dark:text-white truncate font-mono">
+                            <div className="whitespace-normal break-words">
+                              <p className="font-extrabold text-xs text-slate-900 dark:text-white whitespace-normal break-words font-mono">
                                 {tr.truckNumber}
                               </p>
                               {tr.truckSerial && (
-                                <p className="text-[11px] text-slate-500 truncate">{tr.truckSerial}</p>
+                                <p className="text-[11px] text-slate-500 whitespace-normal break-words">{tr.truckSerial}</p>
                               )}
                             </div>
                           </div>
@@ -717,16 +717,16 @@ export function Party360Modal({
                           key={ca.id}
                           className="flex items-center justify-between p-3 rounded-xl border border-fuchsia-100 dark:border-fuchsia-900/40 bg-white dark:bg-slate-900 shadow-xs"
                         >
-                          <div className="flex items-center gap-2.5 truncate">
+                          <div className="flex items-center gap-2.5 whitespace-normal break-words">
                             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-fuchsia-100 dark:bg-fuchsia-950 text-fuchsia-800 dark:text-fuchsia-200 font-bold text-xs">
                               <ShieldCheck className="h-4 w-4" />
                             </div>
-                            <div className="truncate">
-                              <p className="font-extrabold text-xs text-slate-900 dark:text-white truncate">
+                            <div className="whitespace-normal break-words">
+                              <p className="font-extrabold text-xs text-slate-900 dark:text-white whitespace-normal break-words">
                                 {localizeName(ca.name, lang)}
                               </p>
                               {ca.clearingAgentCode && (
-                                <p className="text-[11px] text-slate-500 truncate font-mono">{ca.clearingAgentCode}</p>
+                                <p className="text-[11px] text-slate-500 whitespace-normal break-words font-mono">{ca.clearingAgentCode}</p>
                               )}
                             </div>
                           </div>

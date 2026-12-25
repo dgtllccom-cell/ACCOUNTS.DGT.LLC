@@ -417,7 +417,7 @@ export function PurchaseBookingStepper({ lang, active, completed, onSelect, vari
                   isActive ? "bg-white text-blue-700" : done ? "bg-blue-700 text-white" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300")}>
                   {done ? <CheckCircle2 className="h-3.5 w-3.5" aria-label={s.t("saved", "Saved")} /> : i + 1}
                 </span>
-                <span className="truncate whitespace-nowrap">{step.label}</span>
+                <span className="break-words whitespace-nowrap">{step.label}</span>
               </button>
             </li>
           );

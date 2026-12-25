@@ -1367,10 +1367,10 @@ function NestedPaymentHistory({
           <div className="text-[11px] font-black uppercase tracking-wider text-slate-400">
             {translateHeader(currentLanguage, "Ledger Route")}
           </div>
-          <div className="mt-0.5 truncate text-[11px] font-bold text-blue-700 dark:text-blue-300" title={form.purchaseAccountName || "Debit Ledger"}>
+          <div className="mt-0.5 break-words text-[11px] font-bold text-blue-700 dark:text-blue-300" title={form.purchaseAccountName || "Debit Ledger"}>
             DR: {form.purchaseAccountName || "Debit Ledger"}
           </div>
-          <div className="truncate text-[11px] font-bold text-rose-700 dark:text-rose-300" title={form.salesAccountName || "Credit Ledger"}>
+          <div className="break-words text-[11px] font-bold text-rose-700 dark:text-rose-300" title={form.salesAccountName || "Credit Ledger"}>
             CR: {form.salesAccountName || "Credit Ledger"}
           </div>
         </div>
@@ -2296,7 +2296,7 @@ function DashboardSummaryHeaderBody({
         <span className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-slate-455">
           <Home className="h-3.5 w-3.5 text-slate-400" /> {t("branch", lang)}:
         </span>
-        <span className="font-extrabold text-[11px] text-slate-800 dark:text-slate-200 truncate max-w-[110px]" title={summary.branchName}>{tData(summary.branchName, lang)}</span>
+        <span className="font-extrabold text-[11px] text-slate-800 dark:text-slate-200 break-words" title={summary.branchName}>{tData(summary.branchName, lang)}</span>
       </div>
 
       <div className="flex justify-between items-center gap-2 border-b border-slate-100/50 dark:border-slate-800/40 md:border-b-0 pb-1.5 md:pb-0">
@@ -2333,7 +2333,7 @@ function DashboardSummaryHeaderBody({
         <span className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-slate-455">
           <User className="h-3.5 w-3.5 text-slate-400" /> {t("name", lang)}:
         </span>
-        <span className="font-extrabold text-[11px] text-slate-800 dark:text-slate-200 truncate max-w-[110px]">{tData(summary.userName, lang)}</span>
+        <span className="font-extrabold text-[11px] text-slate-800 dark:text-slate-200 break-words">{tData(summary.userName, lang)}</span>
       </div>
 
       <div className="flex justify-between items-center gap-2 border-b border-slate-100/50 dark:border-slate-800/40 md:border-b-0 pb-1.5 md:pb-0">
@@ -6022,7 +6022,7 @@ function InfoRow({ label, value, highlight = false }: { label: string; value: st
   return (
     <div className="flex items-center justify-between gap-3 border-b border-border pb-1.5 last:border-b-0 dark:border-slate-800">
       <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{label}</span>
-      <span className={cn("text-xs font-semibold text-foreground text-right truncate max-w-[200px]", highlight && "text-primary font-black")}>{value}</span>
+      <span className={cn("text-xs font-semibold text-foreground text-right break-words", highlight && "text-primary font-black")}>{value}</span>
     </div>
   );
 }

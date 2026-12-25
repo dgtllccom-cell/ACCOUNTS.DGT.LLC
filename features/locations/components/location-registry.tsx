@@ -213,7 +213,7 @@ export function LocationRegistry() {
           </div>
 
           {/* Summary */}
-          <div className="grid grid-cols-4 gap-2 text-sm">
+          <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
             <div className="bg-blue-50 p-3 rounded">
               <div className="text-xs text-blue-600 font-semibold">{s.t("stat_total", "TOTAL")}</div>
               <div className="text-lg font-bold text-blue-900">{summary.total}</div>

@@ -148,8 +148,8 @@ export function HrReportsHub({ lang }: { lang?: string }) {
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
           <table className="w-full text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60">
-              <tr className="text-left">
-                {cols.map((c) => <Th key={c.key} className={`px-3 py-2.5 ${c.align === "right" ? "text-right" : ""}`}>{c.label}</Th>)}
+              <tr className="text-start">
+                {cols.map((c) => <Th key={c.key} className={`px-3 py-2.5 ${c.align === "right" ? "text-end" : ""}`}>{c.label}</Th>)}
               </tr>
             </thead>
             <tbody>
@@ -161,7 +161,7 @@ export function HrReportsHub({ lang }: { lang?: string }) {
                 rows.map((r, i) => (
                   <tr key={i} className="border-t border-slate-100 dark:border-slate-800">
                     {cols.map((c) => (
-                      <td key={c.key} className={`px-3 py-2 ${c.align === "right" ? "text-right tabular-nums" : "text-slate-600 dark:text-slate-300"}`}>
+                      <td key={c.key} className={`px-3 py-2 ${c.align === "right" ? "text-end tabular-nums" : "text-slate-600 dark:text-slate-300"}`}>
                         {r[c.key] == null || r[c.key] === "" ? "—" : String(r[c.key])}
                       </td>
                     ))}

@@ -346,14 +346,14 @@ export function ShippingAgentEntryView({ lang: langProp, clearingMenuOnly = fals
               filters={query.trim() ? [{ label: tt("common.search", "Search"), value: query.trim() }] : []}
               orientation="landscape"
             />
-            <div className="relative">
+            <div className="relative w-full sm:w-auto">
               <Search className="w-4 h-4 absolute left-3 top-2.5 text-muted-foreground" />
               <input
                 type="text"
                 placeholder={tt("sae.ph_search", "Search agent code, name, city...")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="bg-background border border-border/80 rounded-xl pl-9 pr-4 py-2 text-xs text-foreground placeholder:text-muted-foreground/50 w-64 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                className="bg-background border border-border/80 rounded-xl pl-9 pr-4 py-2 text-xs text-foreground placeholder:text-muted-foreground/50 w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
               />
             </div>
             </div>

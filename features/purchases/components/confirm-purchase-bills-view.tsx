@@ -16,9 +16,8 @@ import { translateHeader } from "@/lib/i18n/table-headers";
 import { cn } from "@/lib/utils";
 import type { ConfirmPurchaseBillItem } from "@/app/api/erp/purchases/confirm-purchase/route";
 import "@/components/purchase-ui/purchase-table-skin.css";
-import { TopBarTools, ScopeFilter, useScopeFilter, roleBreakdown, RowMoreMenu } from "@/components/layout/top-bar-tools";
-import { KpiCards3 } from "@/components/ui/kpi-cards3";
-import { ListBar } from "@/components/ui/list-bar";
+import { ScopeFilter, useScopeFilter, roleBreakdown, RowMoreMenu } from "@/components/layout/top-bar-tools";
+import { DEMO_CARD_COLORS, DemoBigFigure, DemoCard, DemoCards, DemoChip, DemoListBar, DemoRows, DemoTablePanel, DemoTopBar, demoGhostBtn, demoInput } from "@/components/design/demo-kit";
 import { GmailPagination } from "@/components/ui/gmail-pagination";
 import { useGmailPage } from "@/components/ui/use-gmail-page";
 import { t } from "@/lib/i18n/ui";
@@ -113,14 +112,16 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
 
   return (
     <div className={cn("w-full space-y-4 font-sans text-xs pb-10", isRtl ? "rtl" : "ltr")} dir={isRtl ? "rtl" : "ltr"}>
-      {/* One thin top bar: Back · title · role + country · Purchase Booking · search · Refresh · ⋮ · ✕ (owner-approved demo design) */}
-      <TopBarTools title={tr("Confirm Purchase Bills")}>
+      {/* Demo kit: thin blue top bar · page cards · list bar with the payment-type chips (owner-approved demo design) */}
+      <DemoTopBar
+        testId="cpb-top"
+        title={tr("Confirm Purchase Bills")}
+        icon={<CheckCircle2 />}
+        chips={[<span key="b" data-testid="cpb-booking-count">{tr("Purchase Booking")} ({summary.bookingBills})</span>]}
+      >
         <ScopeFilter scope={sf.scope} choices={sf.choices} value={sf.value} onChange={sf.setValue} />
-        <span className="inline-flex h-7 items-center rounded-lg bg-indigo-600 px-3 text-[11.5px] font-bold text-white" data-testid="cpb-booking-count">
-          {tr("Purchase Booking")} ({summary.bookingBills})
-        </span>
-        <div className="relative">
-          <Search className="pointer-events-none absolute start-2 top-2 h-3 w-3 text-slate-400" />
+        <label className="relative block w-full sm:w-60">
+          <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
           <input
             type="text"
             placeholder={tr("Search by Bill No, Supplier, Truck, Driver, Goods...")}
@@ -130,45 +131,46 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
               if (e.key === "Enter") void fetchBills();
             }}
             data-testid="cpb-search"
-            className="h-7 w-60 rounded-lg border border-slate-200 bg-slate-50 ps-7 pe-2 text-[11.5px] text-slate-900 outline-none focus:border-blue-400 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            className={cn(demoInput, "w-full ps-8")}
           />
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => fetchBills()}
-          disabled={loading}
-          className="h-7 gap-1.5 rounded-lg px-2.5 text-[11px] font-bold text-slate-700 dark:text-slate-200"
-        >
+        </label>
+        <button type="button" onClick={() => fetchBills()} disabled={loading} className={demoGhostBtn}>
           <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
           <span>{tr("Refresh")}</span>
-        </Button>
-      </TopBarTools>
+        </button>
+      </DemoTopBar>
 
-      {/* Three flat cards: bills · quantity & weight · role-wise */}
-      <KpiCards3
-        cards={[
-          { title: tr("Total Confirmed Bills"), sub: tr("Bills"), value: summary.totalBills, rows: [[tr("Purchase Booking Bills"), summary.bookingBills]] },
-          { title: tr("Total Loaded Quantity"), sub: tr("Units"), value: summary.totalLoadedQuantity.toLocaleString(), rows: [[tr("Total Weight (Gross / Net)"), `G: ${summary.totalGrossWeightKg.toLocaleString()} kg · N: ${summary.totalNetWeightKg.toLocaleString()} kg`]] },
-          { title: rb.title, sub: rb.sub, value: rb.rows.length, rows: rb.rows.length ? rb.rows : [["—", t(lang, "tb.no_records_yet", "No records yet")]] }
-        ]}
-      />
+      {/* Page cards, in demo order: bills · booking bills · loaded quantity · weight · role-wise */}
+      <DemoCards cols={5}>
+        <DemoCard title={tr("Total Confirmed Bills")} sub={tr("Bills")} icon={<FileText />} color={DEMO_CARD_COLORS[0]}>
+          <DemoBigFigure value={summary.totalBills} badge={tr("Bills")} />
+        </DemoCard>
+        <DemoCard title={tr("Purchase Booking Bills")} sub={tr("Purchase Booking")} icon={<Ship />} color={DEMO_CARD_COLORS[1]}>
+          <DemoBigFigure value={summary.bookingBills} badge={tr("Booking")} />
+        </DemoCard>
+        <DemoCard title={tr("Total Loaded Quantity")} sub={tr("Units")} icon={<Package />} color={DEMO_CARD_COLORS[4]}>
+          <DemoBigFigure value={summary.totalLoadedQuantity.toLocaleString()} badge={tr("Units")} />
+        </DemoCard>
+        <DemoCard title={tr("Total Weight (Gross / Net)")} icon={<Layers />} color={DEMO_CARD_COLORS[2]}>
+          <DemoRows rows={[["G", `${summary.totalGrossWeightKg.toLocaleString()} kg`], ["N", `${summary.totalNetWeightKg.toLocaleString()} kg`]]} />
+        </DemoCard>
+        <DemoCard title={rb.title} sub={rb.sub} icon={<Globe />} color={DEMO_CARD_COLORS[3]}>
+          <DemoRows rows={rb.rows.length ? rb.rows : [["—", t(lang, "tb.no_records_yet", "No records yet")]]} />
+        </DemoCard>
+      </DemoCards>
 
       {/* Main Table */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden shadow-xs">
-        <ListBar
-          title={tr("Confirm Purchase Bills")}
-          count={shownBills.length}
-          chips={(["all", "advance", "cash", "credit"] as const).map((mode) => ({
-            key: mode,
-            label: tr(mode),
-            count: mode === "all" ? scopedBills.length : scopedBills.filter((b) => paymentMatches(b, mode)).length,
-            on: paymentFilter === mode,
-            onClick: () => setPaymentFilter(mode)
-          }))}
-        />
+      <DemoTablePanel>
+        <DemoListBar title={tr("Confirm Purchase Bills")} count={shownBills.length} testId="cpb-list-bar">
+          <span className="text-[11px] font-bold text-indigo-100">{tr("Payment Type")}:</span>
+          {(["all", "advance", "cash", "credit"] as const).map((mode) => (
+            <DemoChip key={mode} on={paymentFilter === mode} onClick={() => setPaymentFilter(mode)}>
+              {tr(mode)} <span className="opacity-70">{mode === "all" ? scopedBills.length : scopedBills.filter((b) => paymentMatches(b, mode)).length}</span>
+            </DemoChip>
+          ))}
+        </DemoListBar>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
+          <table className="w-full min-w-[1200px] text-start text-xs border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-[11px] font-bold text-slate-600 dark:text-slate-300">
                 <th className="py-2.5 px-3">#</th>
@@ -273,7 +275,7 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
 
                       {/* Supplier */}
                       <td className="py-2.5 px-3 min-w-[140px]">
-                        <div className="font-bold text-slate-900 dark:text-slate-100 line-clamp-1">
+                        <div className="font-bold text-slate-900 dark:text-slate-100">
                           {bill.supplierName}
                         </div>
                         {bill.supplierAccountNo && (
@@ -285,7 +287,7 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
 
                       {/* Goods & Lot */}
                       <td className="py-2.5 px-3 min-w-[140px]">
-                        <div className="font-semibold text-slate-800 dark:text-slate-200 line-clamp-1">
+                        <div className="font-semibold text-slate-800 dark:text-slate-200">
                           {bill.goodsName}
                         </div>
                         <div className="text-[10px] text-slate-400">
@@ -331,7 +333,7 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
                         <div className="font-mono text-[10.5px] font-semibold text-slate-800 dark:text-slate-200">
                           {bill.truckNo}
                         </div>
-                        <div className="text-[9.5px] text-slate-400 line-clamp-1">
+                        <div className="text-[9.5px] text-slate-400">
                           {bill.driverName} · {bill.loadingAgency}
                         </div>
                       </td>
@@ -401,7 +403,7 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
             <GmailPagination total={shownBills.length} {...gp.pager} />
           </div>
         ) : null}
-      </div>
+      </DemoTablePanel>
 
       {/* VIEW DETAILS MODAL (16 FIELDS) */}
       {selectedBill && (

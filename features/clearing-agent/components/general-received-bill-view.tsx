@@ -166,7 +166,7 @@ export function GeneralReceivedBillView() {
                           <span className="inline-flex items-center gap-1 rounded-full bg-cyan-100 px-1.5 py-0.5 font-bold text-cyan-800 dark:bg-cyan-950/50 dark:text-cyan-300"><Inbox className="h-3 w-3" />{tt("grb.col_received", "Received")}</span>
                           {o.expense_transfer?.date && <div className="font-mono text-slate-500" dir="ltr">{o.expense_transfer.date}</div>}
                           {o.expense_transfer?.user && <div className="text-slate-600 dark:text-slate-300">{tt("grb.received_by", "Handler: {name}").replace("{name}", o.expense_transfer.user)}</div>}
-                          {o.expense_transfer?.memo && <div className="max-w-[200px] truncate text-slate-400" title={o.expense_transfer.memo}>{o.expense_transfer.memo}</div>}
+                          {o.expense_transfer?.memo && <div className="max-w-[200px] whitespace-normal break-words text-slate-400" title={o.expense_transfer.memo}>{o.expense_transfer.memo}</div>}
                         </div>
                       ) : (
                         <span className="text-slate-400">{tt("grb.not_received", "Not received yet")}</span>

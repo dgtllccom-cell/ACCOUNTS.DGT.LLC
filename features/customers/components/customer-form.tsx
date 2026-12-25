@@ -552,10 +552,10 @@ export function CustomerForm({
                   {completed ? <CheckCircle2 className="h-4 w-4" /> : s.id}
                 </div>
                 <div className="min-w-0">
-                  <p className={`text-xs font-bold truncate leading-tight ${active ? "text-blue-950 dark:text-blue-100" : "text-slate-800 dark:text-slate-200"}`}>
+                  <p className={`text-xs font-bold whitespace-normal break-words leading-tight ${active ? "text-blue-950 dark:text-blue-100" : "text-slate-800 dark:text-slate-200"}`}>
                     {s.title}
                   </p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5 leading-tight">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-normal break-words mt-0.5 leading-tight">
                     {s.sub}
                   </p>
                 </div>
@@ -1106,7 +1106,7 @@ export function CustomerForm({
                               className="hidden"
                             />
                           </Label>
-                          {doc.upload && <span className="text-[11px] font-mono text-slate-500 bg-slate-50 px-2 py-1.5 rounded border truncate max-w-[200px]">{doc.upload}</span>}
+                          {doc.upload && <span className="text-[11px] font-mono text-slate-500 bg-slate-50 px-2 py-1.5 rounded border whitespace-normal break-words max-w-[200px]">{doc.upload}</span>}
                         </div>
                       </div>
                     </div>
@@ -1169,7 +1169,7 @@ export function CustomerForm({
                         </div>
                         <div className="flex justify-between">
                           <span className="text-slate-500">{getLabel("fullAddress", lang)}:</span>
-                          <span className="font-bold text-slate-800 dark:text-slate-200 text-right truncate max-w-[180px]" title={address}>{address || "-"}</span>
+                          <span className="font-bold text-slate-800 dark:text-slate-200 text-right whitespace-normal break-words max-w-[180px]" title={address}>{address || "-"}</span>
                         </div>
                         {cityCode && (
                           <div className="flex justify-between">
@@ -1298,7 +1298,7 @@ export function CustomerForm({
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                   {getLabel("customerName", lang)}
                 </p>
-                <p className="text-base font-black text-slate-900 dark:text-slate-100 truncate">
+                <p className="text-base font-black text-slate-900 dark:text-slate-100 whitespace-normal break-words">
                   {isBusiness
                     ? (businessName || getLabel("newBusiness", lang))
                     : (firstName || lastName ? `${firstName} ${lastName}`.trim() : getLabel("newCustomer", lang))}
@@ -1306,7 +1306,7 @@ export function CustomerForm({
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-2">
                   {getLabel("customerType", lang)}
                 </p>
-                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 truncate">
+                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-normal break-words">
                   {customerType}
                 </p>
               </div>

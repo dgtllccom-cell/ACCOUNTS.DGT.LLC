@@ -74,14 +74,14 @@ export function SettlementAuditView() {
 
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-start text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 font-semibold uppercase text-[11px]">
               <tr>
                 <Th className="py-3 px-4">{th("Timestamp")}</Th>
                 <Th className="py-3 px-4">{th("Actor")}</Th>
                 <Th className="py-3 px-4">{th("Action")}</Th>
                 <Th className="py-3 px-4">{th("Ref / Entity")}</Th>
-                <Th className="py-3 px-4 text-right">{th("Amount")}</Th>
+                <Th className="py-3 px-4 text-end">{th("Amount")}</Th>
                 <Th className="py-3 px-4">{th("Status Change")}</Th>
                 <Th className="py-3 px-4">{th("Reason / Notes")}</Th>
               </tr>
@@ -106,13 +106,13 @@ export function SettlementAuditView() {
                       </span>
                     </td>
                     <td className="py-3 px-4 font-medium">{row.source_reference_no || row.party_name || "Link Match"}</td>
-                    <td className="py-3 px-4 text-right font-medium">
+                    <td className="py-3 px-4 text-end font-medium">
                       <CurrencyText text={row.currency ? `${row.currency} ` : ""} />{row.amount_involved ? Number(row.amount_involved).toLocaleString() : "—"}
                     </td>
                     <td className="py-3 px-4 text-[11px]">
                       {row.previous_status ? `${row.previous_status} → ${row.new_status}` : row.new_status || "—"}
                     </td>
-                    <td className="py-3 px-4 text-slate-500 max-w-[200px] truncate">{row.reason || "—"}</td>
+                    <td className="py-3 px-4 text-slate-500 max-w-[200px] break-words">{row.reason || "—"}</td>
                   </tr>
                 ))
               )}

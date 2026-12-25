@@ -5072,7 +5072,7 @@ export function PurchaseOrderWizard({
             const failed = urlLoadState === "failed";
             return (
               <div data-testid="pbk-url-open" data-state={urlLoadState} className="fixed inset-0 z-[60] flex items-center justify-center bg-white/85 p-4 backdrop-blur-sm dark:bg-slate-950/85">
-                <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-xl dark:border-slate-700 dark:bg-slate-900">
                   {failed ? (
                     <X className="mx-auto h-8 w-8 text-rose-600" />
                   ) : (
@@ -5526,7 +5526,7 @@ export function PurchaseOrderWizard({
                             </div>
 
                             {shipModes.includes("By Sea") && (
-                              <div data-testid="pbk-transport-sea" className="col-span-2 grid grid-cols-2 gap-2.5">
+                              <div data-testid="pbk-transport-sea" className="col-span-2 flex flex-col sm:grid sm:grid-cols-2 gap-2.5">
                                 <div>
                                   <label className={pbkLabelCls}>{pbkT("container_size", "Container Size")} *</label>
                                   <SearchableSelect
@@ -5565,7 +5565,7 @@ export function PurchaseOrderWizard({
                               </div>
                             )}
                             {shipModes.includes("By Road") && (
-                              <div data-testid="pbk-transport-road" className="col-span-2 grid grid-cols-2 gap-2.5">
+                              <div data-testid="pbk-transport-road" className="col-span-2 flex flex-col sm:grid sm:grid-cols-2 gap-2.5">
                                 <div>
                                   <label className={pbkLabelCls}>{pbkT("truck_name", "Truck Name")} *</label>
                                   <SearchableSelect
@@ -5627,7 +5627,7 @@ export function PurchaseOrderWizard({
                             <FormPart icon={Coins} tone="green" title={pbkT("part_currency", "Currency")} testId="pbk-part-currency">
                             {/* Currency: Purchase Currency × / ÷ Exchange Rate → Final Currency */}
                             <div className="col-span-2 space-y-2.5">
-                              <div className="grid grid-cols-2 gap-2.5">
+                              <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2.5">
                                 <div>
                                   <label className={pbkLabelCls}>{pbkT("purchase_currency", "Purchase Currency")} *</label>
                                   <select
@@ -5782,7 +5782,7 @@ export function PurchaseOrderWizard({
                             </div>
 
                             {/* HS Code & Allot Name / ID */}
-                            <div className="grid grid-cols-2 gap-2.5">
+                            <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2.5">
                               <div>
                                 <div className="flex items-center justify-between mb-1">
                                   <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">{t(lang, "purchase.th_hs_code", "HS Code")}</label>
@@ -5824,7 +5824,7 @@ export function PurchaseOrderWizard({
 
                             <BkFormPart n={2} title={pbkT("part_brand_quality", "Brand & Quality")} testId="pbk-part-brand">
                             {/* Brand & Size */}
-                            <div className="grid grid-cols-2 gap-2.5">
+                            <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2.5">
                               <div>
                                 <div className="flex items-center justify-between mb-1">
                                   <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">{t(lang, "purchase.brand_label", "Brand")}</label>
@@ -5912,7 +5912,7 @@ export function PurchaseOrderWizard({
                             </div>
 
                             {/* Variety & Quality / Extra Details */}
-                            <div className="grid grid-cols-2 gap-2.5">
+                            <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2.5">
                               <div>
                                 <div className="flex items-center justify-between mb-1">
                                   <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">{t(lang, "purchase.variety_label", "Variety")}</label>
@@ -5970,7 +5970,7 @@ export function PurchaseOrderWizard({
 
                             <BkFormPart n={3} title={pbkT("part_qty_weight", "Quantity & Weight")} testId="pbk-part-qty">
                             {/* Qty Name & Quantity No */}
-                            <div className="grid grid-cols-2 gap-2.5">
+                            <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2.5">
                               <div>
                                 <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{pbkT("qty_name", "Quantity Name")} *</label>
                                 <SearchableSelect
@@ -6013,7 +6013,7 @@ export function PurchaseOrderWizard({
                             </div>
 
                             {/* 1 Qty KGS & 1 Empty KGS */}
-                            <div className="grid grid-cols-2 gap-2.5">
+                            <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2.5">
                               <div>
                                 <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{pbkT("qty_kgs", "Weight per Quantity (KG)")}</label>
                                 <input
@@ -6056,7 +6056,7 @@ export function PurchaseOrderWizard({
 
                             <BkFormPart n={4} title={pbkT("part_price", "Price")} testId="pbk-part-price">
                             {/* Divide Type & Divide Weight / Value */}
-                            <div className="grid grid-cols-2 gap-2.5">
+                            <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2.5">
                               <div>
                                 <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.divide_type", "Divide Type")}</label>
                                 <select
@@ -6116,7 +6116,7 @@ export function PurchaseOrderWizard({
                             </div>
 
                             {/* Price Type & Price Rate */}
-                            <div className="grid grid-cols-2 gap-2.5">
+                            <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2.5">
                               <div>
                                 <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.price_type", "Price Type")}</label>
                                 <select
@@ -6165,7 +6165,7 @@ export function PurchaseOrderWizard({
                             </BkFormPart>
 
                             {/* Automatic calculation for the item in the form (read-only) */}
-                            <div data-testid="pbk-line-preview" className="grid grid-cols-4 gap-1 rounded-xl border border-emerald-200 bg-emerald-50/50 p-2 text-center text-[11px] dark:border-emerald-900/50 dark:bg-emerald-950/20">
+                            <div data-testid="pbk-line-preview" className="grid grid-cols-2 sm:grid-cols-4 gap-1 rounded-xl border border-emerald-200 bg-emerald-50/50 p-2 text-center text-[11px] dark:border-emerald-900/50 dark:bg-emerald-950/20">
                               {[
                                 [pbkT("col_gw", "G.W"), currentLineCalc.grossWeight.toLocaleString("en-US", { maximumFractionDigits: 2 })],
                                 [pbkT("col_nw", "N.W"), currentLineCalc.netWeight.toLocaleString("en-US", { maximumFractionDigits: 2 })],
@@ -6173,8 +6173,8 @@ export function PurchaseOrderWizard({
                                 [`${pbkT("col_purchase_amount", "Purchase Amount")}`, `${currentLineCalc.totalAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`],
                               ].map(([label, value]) => (
                                 <div key={label} className="min-w-0">
-                                  <div className="truncate font-semibold text-slate-500">{label}</div>
-                                  <div className="truncate font-mono font-black text-slate-900 dark:text-slate-100">{value}</div>
+                                  <div className="break-words font-semibold text-slate-500">{label}</div>
+                                  <div className="break-words font-mono font-black text-slate-900 dark:text-slate-100">{value}</div>
                                 </div>
                               ))}
                             </div>
@@ -6291,7 +6291,7 @@ export function PurchaseOrderWizard({
                             })()}
 
                             {/* B. LOADING DETAILS — ports / borders follow the country and the Step 1 ship type */}
-                            <section data-testid="pbk-loading-details" className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 grid grid-cols-2 items-start gap-2.5">
+                            <section data-testid="pbk-loading-details" className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 flex flex-col sm:grid sm:grid-cols-2 sm:items-start gap-2.5">
                               <h4 className="col-span-2 relative flex items-center gap-2 text-[13px] font-bold text-[#0b1f44] dark:text-slate-100">
                                 <BkNum n={1} /> {pbkT("loading_details", "Loading Details")}
                               </h4>
@@ -6330,7 +6330,7 @@ export function PurchaseOrderWizard({
 
                             {/* B2. TRANSIT (optional) — a road shipment often crosses another country before it arrives:
                                 Yes → that country, its border / port and the date; No → nothing. */}
-                            <section data-testid="pbk-transit-details" className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 grid grid-cols-2 items-start gap-2.5">
+                            <section data-testid="pbk-transit-details" className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 flex flex-col sm:grid sm:grid-cols-2 sm:items-start gap-2.5">
                               <div className="col-span-2 flex items-center justify-between gap-2">
                                 <h4 className="relative flex items-center gap-2 text-[13px] font-bold text-[#0b1f44] dark:text-slate-100">
                                   <BkNum n={2} /> {pbkT("transit_details", "Transit (via another country)")}
@@ -6395,7 +6395,7 @@ export function PurchaseOrderWizard({
                             </section>
 
                             {/* C. RECEIVING DETAILS */}
-                            <section data-testid="pbk-receiving-details" className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 grid grid-cols-2 items-start gap-2.5">
+                            <section data-testid="pbk-receiving-details" className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 flex flex-col sm:grid sm:grid-cols-2 sm:items-start gap-2.5">
                               <h4 className="col-span-2 relative flex items-center gap-2 text-[13px] font-bold text-[#0b1f44] dark:text-slate-100">
                                 <BkNum n={3} /> {pbkT("receiving_details", "Receiving Details")}
                               </h4>
@@ -6675,7 +6675,7 @@ export function PurchaseOrderWizard({
                 </div>
 
                 {/* Account Info — orange DR / green CR */}
-                <div className="grid grid-cols-2 gap-3 mb-5 text-[11px]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5 text-[11px]">
                   {/* DR card */}
                   <div className="rounded overflow-hidden border border-orange-300">
                     <div className="bg-orange-500 px-3 py-2 flex items-center justify-between">
@@ -6762,7 +6762,7 @@ export function PurchaseOrderWizard({
                     <div className="w-1 h-4 rounded bg-cyan-500 shrink-0" />
                     <h3 className="font-black uppercase text-slate-800">{t(lang, "purchase.loading_transit_report", "Loading & Transit Report")}</h3>
                   </div>
-                  <div className="p-3 grid grid-cols-2 gap-4">
+                  <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="grid grid-cols-[110px_1fr] gap-y-1 gap-x-2">
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.shipping_mode_colon", "Shipping Mode:")}</span><span className="font-bold">{form.shippingMode ? translateOptionLabel(lang, form.shippingMode) : "N/A"}</span>
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.origin_country_colon", "Origin Country:")}</span><span className="font-bold">{form.origin || "N/A"}</span>
@@ -6784,7 +6784,7 @@ export function PurchaseOrderWizard({
                     <div className="w-1 h-4 rounded bg-violet-500 shrink-0" />
                     <h3 className="font-black uppercase text-slate-800">{t(lang, "purchase.payment_conditions_report", "Payment Conditions Report")}</h3>
                   </div>
-                  <div className="p-3 grid grid-cols-2 gap-4">
+                  <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="grid grid-cols-[130px_1fr] gap-y-1 gap-x-2">
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.payment_term_colon", "Payment Term:")}</span><span className="font-bold">{form.paymentType ? translateOptionLabel(lang, form.paymentType) : "N/A"}</span>
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.advance_pct_colon", "Advance (%):")}</span><span className="font-bold">{form.advancePercent || 0}%</span>
@@ -6857,7 +6857,7 @@ export function PurchaseOrderWizard({
       {/* --- NEW COUNTRY MODAL --- */}
       {newCountryModal && (
         <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-xs rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+          <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto w-full max-w-xs rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between px-5 py-4 border-b border-border">
               <div>
                 <h3 className="text-sm font-bold tracking-tight text-foreground">{trUi("Add New Country")}</h3>
@@ -6907,7 +6907,7 @@ export function PurchaseOrderWizard({
       {/* --- NEW GOOD MODAL --- */}
       {newGoodModal && (
         <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+          <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto w-full max-w-sm rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between px-5 py-4 border-b border-border">
               <div>
                 <h3 className="text-sm font-bold tracking-tight text-foreground">{trUi("Add New Good")}</h3>
@@ -6923,7 +6923,7 @@ export function PurchaseOrderWizard({
               {newGoodError && (
                 <div className="bg-destructive/10 border border-destructive/30 text-destructive text-[11px] rounded px-3 py-2">{newGoodError}</div>
               )}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                 <div className="col-span-2">
                   <label className="block text-[11px] text-muted-foreground mb-1">{trUi("Goods Name")} *</label>
                   <input
@@ -6967,7 +6967,7 @@ export function PurchaseOrderWizard({
       {/* --- NEW PORT / BORDER / AIRPORT MODAL --- */}
       {newPortModal && (
         <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-xs rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+          <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto w-full max-w-xs rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between px-5 py-4 border-b border-border">
               <div>
                 <h3 className="text-sm font-bold tracking-tight text-foreground uppercase">
@@ -7048,7 +7048,7 @@ export function PurchaseOrderWizard({
         const title = paramDialog.type === "brand" ? t(lang, "purchase.add_new_brand", "Add New Brand") : paramDialog.type === "size" ? t(lang, "purchase.add_new_size", "Add New Size") : t(lang, "purchase.add_new_variety", "Add New Variety");
         return (
           <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" data-testid="pbk-param-dialog">
-            <div dir={isRtl ? "rtl" : "ltr"} className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+            <div dir={isRtl ? "rtl" : "ltr"} className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
               <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
                 <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{title}</h3>
                 <button type="button" onClick={() => setParamDialog(null)} aria-label={t(lang, "common.close", "Close")} className="grid h-7 w-7 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-4 w-4" /></button>
@@ -7102,7 +7102,7 @@ export function PurchaseOrderWizard({
 
       {customVariationModal && (
         <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-xs rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+          <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto w-full max-w-xs rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between px-5 py-4 border-b border-border">
               <div>
                 <h3 className="text-sm font-bold tracking-tight text-foreground uppercase">
@@ -7174,7 +7174,7 @@ export function PurchaseOrderWizard({
       {/* --- CREATE NEW ACCOUNT MODAL --- */}
       {createAccountModalOpen && (
         <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+          <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto w-full max-w-sm rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between px-5 py-4 border-b border-border">
               <div>
                 <h3 className="text-sm font-bold tracking-tight text-foreground">
@@ -7208,7 +7208,7 @@ export function PurchaseOrderWizard({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] text-muted-foreground mb-1">{trUi("Account Code")} *</label>
                   <input
@@ -7233,7 +7233,7 @@ export function PurchaseOrderWizard({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] text-muted-foreground mb-1">{trUi("Account Category")} *</label>
                   <select
@@ -7442,11 +7442,11 @@ export function PurchaseOrderWizard({
                     </div>
                     <div className="bg-white/80 p-2 rounded-lg border border-emerald-100">
                       <span className="text-[11px] text-slate-500 font-bold block">{t(lang, "purchase.f_loading_port", "Loading Port")}</span>
-                      <span className="font-black text-slate-800 truncate block">{form.loadingPort || form.loadingBorder || "N/A"}</span>
+                      <span className="font-black text-slate-800 break-words block">{form.loadingPort || form.loadingBorder || "N/A"}</span>
                     </div>
                     <div className="bg-white/80 p-2 rounded-lg border border-emerald-100">
                       <span className="text-[11px] text-slate-500 font-bold block">{t(lang, "purchase.f_destination_port", "Destination Port")}</span>
-                      <span className="font-black text-slate-800 truncate block">{form.receivingPort || form.receivedPort || "N/A"}</span>
+                      <span className="font-black text-slate-800 break-words block">{form.receivingPort || form.receivedPort || "N/A"}</span>
                     </div>
                     <div className="bg-white/80 p-2 rounded-lg border border-emerald-100">
                       <span className="text-[11px] text-slate-500 font-bold block">{t(lang, "purchase.f_eta", "Expected ETA")}</span>
@@ -7557,7 +7557,7 @@ export function PurchaseOrderWizard({
       {/* --- CREATE NEW COMPANY MODAL --- */}
       {createCompanyModalOpen && (
         <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+          <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto w-full max-w-sm rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between px-5 py-4 border-b border-border">
               <div>
                 <h3 className="text-sm font-bold tracking-tight text-foreground">
@@ -7641,7 +7641,7 @@ export function PurchaseOrderWizard({
       {/* --- TRANSFER CONFIRMATION MODAL --- */}
       {transferConfirmModal && (
         <div className="fixed inset-0 z-[150] grid place-items-center bg-slate-950/80 p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-xl shadow-2xl overflow-hidden w-full max-w-lg animate-in zoom-in-95 duration-200">
+          <div className="max-h-[calc(100dvh-2rem)] bg-white rounded-xl shadow-2xl overflow-y-auto w-full max-w-lg animate-in zoom-in-95 duration-200">
             <div className="bg-blue-900 text-white p-4 flex items-center justify-between border-b border-blue-800">
               <h2 className="font-black tracking-wider uppercase text-sm flex items-center gap-2">
                 <FileSignature className="h-4 w-4 text-blue-300" /> {t(lang, "purchase.wiz_transfer_to_payment_module", "Transfer to Payment Module")}

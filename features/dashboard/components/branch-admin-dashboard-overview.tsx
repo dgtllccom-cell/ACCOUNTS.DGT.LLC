@@ -312,7 +312,7 @@ export function BranchAdminDashboardOverview({ data, financialsHidden = false }:
                       <span className="grid h-8 w-8 place-items-center rounded-lg bg-muted text-muted-foreground border border-border shrink-0"><Icon className="h-4 w-4" /></span>
                       <div className="min-w-0">
                         <p className="text-[11px] font-black text-foreground group-hover:text-primary leading-tight">{tt(action.key, action.label)}</p>
-                        <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{tt(action.descKey, action.desc)}</p>
+                        <p className="text-[11px] text-muted-foreground mt-0.5 break-words">{tt(action.descKey, action.desc)}</p>
                       </div>
                     </div>
                     <ArrowRight className={`h-3.5 w-3.5 text-muted-foreground transition group-hover:translate-x-0.5 ${isRtl ? "rotate-180" : ""}`} />
@@ -425,16 +425,16 @@ export function BranchAdminDashboardOverview({ data, financialsHidden = false }:
           <CardContent className="grid gap-2 grid-cols-2">
             {data.customers.length ? data.customers.slice(0, 4).map((customer) => (
               <div key={customer.id} className="rounded-xl border border-border p-3 bg-muted/20">
-                <p className="truncate text-[11px] font-black text-foreground/90">{customer.customer_name}</p>
-                <p className="mt-0.5 truncate text-[11px] font-bold text-blue-500 dark:text-blue-400">{customer.company_name || tt("bdash.customer", "Customer")}</p>
+                <p className="break-words text-[11px] font-black text-foreground/90">{customer.customer_name}</p>
+                <p className="mt-0.5 break-words text-[11px] font-bold text-blue-500 dark:text-blue-400">{customer.company_name || tt("bdash.customer", "Customer")}</p>
                 <div className="mt-2.5 flex flex-col gap-1 text-[11px] text-muted-foreground">
-                  <span className="flex items-center gap-1.5 truncate">
+                  <span className="flex items-center gap-1.5 break-words">
                     <Phone className="h-3 w-3 shrink-0 text-muted-foreground/50" />
-                    <span className="truncate">{customer.mobile || tt("bdash.no_mobile", "No mobile")}</span>
+                    <span className="break-words">{customer.mobile || tt("bdash.no_mobile", "No mobile")}</span>
                   </span>
-                  <span className="flex items-center gap-1.5 truncate">
+                  <span className="flex items-center gap-1.5 break-words">
                     <Mail className="h-3 w-3 shrink-0 text-muted-foreground/50" />
-                    <span className="truncate">{customer.email || tt("bdash.no_email", "No email")}</span>
+                    <span className="break-words">{customer.email || tt("bdash.no_email", "No email")}</span>
                   </span>
                 </div>
               </div>

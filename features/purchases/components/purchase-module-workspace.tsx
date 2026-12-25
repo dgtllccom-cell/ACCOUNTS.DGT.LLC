@@ -495,7 +495,7 @@ export function PurchaseModuleWorkspace({
     <div dir={isRtl ? "rtl" : "ltr"} className="w-full space-y-3 px-2 py-2 sm:px-4">
       {titleSlot && createPortal(
         <div className="flex min-w-0 items-center gap-2">
-          <h1 className="truncate text-sm font-black text-foreground">{displayTitle || title}</h1>
+          <h1 className="break-words text-sm font-black text-foreground">{displayTitle || title}</h1>
           <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-black uppercase text-primary whitespace-nowrap">{t(lang, "purchase.pmw_spreadsheet_dashboard", "Spreadsheet Dashboard")}</span>
         </div>,
         titleSlot

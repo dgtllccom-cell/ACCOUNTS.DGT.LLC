@@ -238,7 +238,7 @@ function AppraisalDetail({ s, id, onClose, statusLabel, bandLabel, setError, set
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center justify-between border-b border-slate-100 p-3 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between border-b border-slate-100 p-3 dark:border-slate-800 gap-x-2">
           <h3 className="flex items-center gap-2 text-sm font-bold"><Target className="h-4 w-4 text-indigo-700" />{s.t("goals_title", "Goals & KPIs")}</h3>
           <span className={`text-xs font-semibold ${Math.abs(weightSum - 100) < 0.001 ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}`} data-testid="perf-weight">{s.t("weight_total", "Weights")}: {weightSum}/100</span>
         </div>
@@ -354,7 +354,7 @@ function NewAppraisalModal({ s, onClose, onCreated }: { s: ReturnType<typeof use
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" dir={s.dir}>
       <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-900" data-testid="perf-new-modal">
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-x-2">
           <h3 className="text-sm font-bold">{s.t("new", "New appraisal")}</h3>
           <button type="button" aria-label={s.t("close", "Close")} onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-4 w-4" /></button>
         </div>
@@ -441,13 +441,13 @@ function ReportTab({ s, bandLabel, statusLabel, setError }: Common & { bandLabel
             <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
               <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">{s.t("by_band", "Rating distribution")}</h4>
               {Object.keys(r.byBand).length === 0 ? <p className="mt-2 text-xs text-slate-400">{s.t("no_rated", "No submitted appraisals in this period.")}</p> : (
-                <ul className="mt-2 space-y-1 text-xs">{["outstanding", "exceeds", "meets", "needs_improvement", "unsatisfactory"].filter((b) => r.byBand[b]).map((b) => <li key={b} className="flex justify-between"><span className={BAND_TONE[b]}>{bandLabel(b)}</span><b className="tabular-nums">{r.byBand[b]}</b></li>)}</ul>
+                <ul className="mt-2 space-y-1 text-xs">{["outstanding", "exceeds", "meets", "needs_improvement", "unsatisfactory"].filter((b) => r.byBand[b]).map((b) => <li key={b} className="flex flex-wrap justify-between gap-x-2"><span className={BAND_TONE[b]}>{bandLabel(b)}</span><b className="tabular-nums">{r.byBand[b]}</b></li>)}</ul>
               )}
             </section>
             <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
               <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">{s.t("by_department", "Average rating by department")}</h4>
               {r.byDepartment.length === 0 ? <p className="mt-2 text-xs text-slate-400">{s.t("no_rated", "No submitted appraisals in this period.")}</p> : (
-                <ul className="mt-2 space-y-1 text-xs">{r.byDepartment.map((x: Row) => <li key={x.department} className="flex justify-between"><span>{x.department} <span className="text-slate-400">({x.count})</span></span><b className="tabular-nums">{x.averageRating.toFixed(2)}</b></li>)}</ul>
+                <ul className="mt-2 space-y-1 text-xs">{r.byDepartment.map((x: Row) => <li key={x.department} className="flex flex-wrap justify-between gap-x-2"><span>{x.department} <span className="text-slate-400">({x.count})</span></span><b className="tabular-nums">{x.averageRating.toFixed(2)}</b></li>)}</ul>
               )}
             </section>
           </div>

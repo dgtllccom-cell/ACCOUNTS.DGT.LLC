@@ -252,7 +252,7 @@ export function BusinessEditInvoiceView({ lang: langProp, salesBill }: { lang?: 
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-slate-500 dark:text-slate-400">{s.t("user_email", "User Email")}</span>
-                <span className="font-mono text-slate-600 dark:text-slate-300 truncate max-w-[120px]" title={session?.user?.email || ""}>{session?.user?.email || "—"}</span>
+                <span className="font-mono text-slate-600 dark:text-slate-300 break-words max-w-[120px]" title={session?.user?.email || ""}>{session?.user?.email || "—"}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-slate-500 dark:text-slate-400">{s.t("role", "Role")}</span>

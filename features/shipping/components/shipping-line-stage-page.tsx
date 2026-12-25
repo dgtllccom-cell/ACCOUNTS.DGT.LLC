@@ -329,7 +329,7 @@ export function ShippingLineStagePage({
         below={<span className="text-[11px] font-semibold text-indigo-100">{displayDescription}</span>}
       >
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="relative w-56">
+          <div className="relative w-full sm:w-56">
             <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
             <input
               type="text"
@@ -457,7 +457,7 @@ export function ShippingLineStagePage({
                             </span>
                           </div>
                           <div className="text-[11px] text-muted-foreground mt-1.5 flex items-center justify-between">
-                            <span className="truncate max-w-[190px]">{r.shipping_line_name}</span>
+                            <span className="whitespace-normal break-words max-w-[190px]">{r.shipping_line_name}</span>
                             {r.vessel_name && <span className="font-medium text-foreground/80 shrink-0">{r.vessel_name}</span>}
                           </div>
                         </button>
@@ -740,7 +740,7 @@ export function ShippingLineStagePage({
                             {statusObj ? tt(`slstage.status_${statusObj.value}`, statusObj.fallbackEn) : r.shipment_status}
                           </span>
                         </td>
-                        <td className="px-5 py-3.5 text-[11px] text-muted-foreground max-w-xs truncate" title={r.report_payload?.carrierRemarks || ""}>
+                        <td className="px-5 py-3.5 text-[11px] text-muted-foreground max-w-xs whitespace-normal break-words" title={r.report_payload?.carrierRemarks || ""}>
                           {r.report_payload?.carrierRemarks || "-"}
                         </td>
                       </tr>

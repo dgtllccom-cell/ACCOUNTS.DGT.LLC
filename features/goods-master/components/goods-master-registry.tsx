@@ -918,7 +918,7 @@ export function GoodsMasterRegistry() {
                                         loadGoodsParameters(g);
                                       }
                                     }}
-                                    className="text-left w-full text-xs text-slate-700 dark:text-slate-300 font-medium truncate block hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
+                                    className="text-left w-full text-xs text-slate-700 dark:text-slate-300 font-medium break-words block hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
                                     title={t("CLICK TO VIEW FULL DETAILS")}
                                   >
                                     {g.extra_details}
@@ -2201,7 +2201,7 @@ export function GoodsMasterRegistry() {
                   <span className="text-[11px] uppercase font-bold text-slate-400 tracking-wider block">
                     {t("GOODS NAME")}
                   </span>
-                  <span className="text-sm font-bold text-slate-800 dark:text-slate-200 mt-0.5 block truncate">
+                  <span className="text-sm font-bold text-slate-800 dark:text-slate-200 mt-0.5 block break-words">
                     {viewingGoods.name}
                   </span>
                 </div>
@@ -2234,7 +2234,7 @@ export function GoodsMasterRegistry() {
                       <span className="text-[11px] uppercase font-bold text-slate-400 tracking-wider block">
                         {t("VARIANTS COUNT")}
                       </span>
-                      <span className="text-sm font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-0.5 block truncate">
+                      <span className="text-sm font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-0.5 block break-words">
                         {effectiveVars.length} {t(isCustom ? "VARIANTS" : "TRADE SPECIFICATIONS")}
                       </span>
                     </div>

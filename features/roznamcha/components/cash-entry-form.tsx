@@ -79,6 +79,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchSelect, type SearchSelectOption } from "@/components/ui/search-select";
 import { SimpleModal } from "@/components/ui/simple-modal";
+import { DemoTopBar } from "@/components/design/demo-kit";
 import { listCountries, type LocationCountry } from "@/features/locations/location-api";
 import {
   listLedgerReportLedgers,
@@ -3941,7 +3942,10 @@ export function CashEntryForm({
 
   return (
     <div className="dgt-cj mx-auto w-full bg-[#f8fbff] dark:bg-slate-950/40 text-slate-950 dark:text-slate-50 min-h-screen">
-      {portalNode ? createPortal(actionButtons, portalNode) : null}
+      {/* Page header — the demo kit's thin blue top bar carrying the same toolbar (reports, date, serial info, filters, search, new entry) */}
+      <DemoTopBar className="mx-2 mt-2.5 mb-2.5 sm:mx-4" icon={<Table2 />} title={pageTitle}>
+        <div className="text-slate-900">{actionButtons}</div>
+      </DemoTopBar>
       <CjFiltersDialog
         lang={lang}
         open={showJournalFilters}
@@ -4054,7 +4058,7 @@ export function CashEntryForm({
                 Entry Scope & Branch
               </span>
             </div>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
               {/* Country */}
               <div>
                 <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-0.5">
@@ -4166,7 +4170,7 @@ export function CashEntryForm({
                   <Layers className="h-4 w-4 text-blue-600 dark:text-blue-400 stroke-[2.2]" />
                   <span>{tr("cef.step1_setup", "Category & Entry Setup")}</span>
                 </div>
-                <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-4">
                   {/* Category */}
                   <div>
                     <label className="mb-0.5 block text-[10px] font-semibold text-slate-500 dark:text-slate-400">
@@ -4986,10 +4990,10 @@ export function CashEntryForm({
           4. Exchange Rate (USD Base) (Connected to Daily Exchange Rate module)
       ============================================================ */}
       {showFormSection && isSuperAdmin && (
-        <div className="mx-4 mt-2.5 mb-4 grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
+        <div className="mx-2 sm:mx-4 mt-2.5 mb-4 grid grid-cols-1 md:grid-cols-3 gap-3.5 items-stretch rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
 
           {/* ════════ CARD 1: SUPER ADMIN – USD POSITION ════════ */}
-          <div className="flex flex-col justify-between rounded-2xl border border-t-[3px] border-slate-200 border-t-orange-500 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex min-w-0 flex-col justify-between rounded-2xl border border-t-[3px] border-slate-200 border-t-[#2563eb] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_10px_24px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center gap-3 mb-3.5">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100/90 text-blue-600 font-black text-lg shrink-0 dark:bg-blue-950 dark:text-blue-400">
                 $
@@ -5044,17 +5048,17 @@ export function CashEntryForm({
           </div>
 
           {/* ════════ CARD 2: COUNTRY POSITION (OWN CURRENCY) ════════ */}
-          <div className="flex flex-col justify-between rounded-2xl border border-purple-100 bg-gradient-to-b from-purple-50/35 via-white to-white p-4 shadow-xs dark:border-slate-800 dark:from-slate-900 dark:to-slate-900">
+          <div className="flex min-w-0 flex-col justify-between rounded-2xl border border-t-[3px] border-slate-200 border-t-[#7c3aed] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_10px_24px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-100/90 text-purple-600 shrink-0 dark:bg-purple-950 dark:text-purple-400">
                   <Globe2 className="h-5 w-5" />
                 </span>
                 <div className="min-w-0">
-                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white break-words">
                     {tr("cj.countryPositionOwnCurr", "Country Position (Own Currency)")}
                   </h3>
-                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 break-words">
                     {tr("cj.creditDebitBalancePerCountry", "Credit / Debit / Balance per Country")}
                   </p>
                 </div>
@@ -5166,10 +5170,10 @@ export function CashEntryForm({
                   <Hash className="h-5 w-5" />
                 </span>
                 <div className="min-w-0">
-                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white break-words">
                     {tr("cj.serialDateInfoTitle", "Serial & Date Information")}
                   </h3>
-                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 break-words">
                     {tr("cj.currentRunningNumbers", "Current Running Numbers")}
                   </p>
                 </div>
@@ -5198,7 +5202,7 @@ export function CashEntryForm({
                     <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-blue-600 text-white shrink-0">
                       <Building2 className="h-3.5 w-3.5" />
                     </span>
-                    <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                    <span className="text-xs font-extrabold text-slate-900 dark:text-white break-words">
                       {selectedCityBranch?.name || selectedMainBranch?.name || "Dubai Main"} ({selectedCountry?.iso2 || activeCountryIso})
                     </span>
                   </div>
@@ -5224,9 +5228,9 @@ export function CashEntryForm({
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-2 font-semibold text-slate-600 dark:text-slate-300 truncate">
+                  <span className="inline-flex items-center gap-2 font-semibold text-slate-600 dark:text-slate-300 break-words">
                     <Globe className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                    <span className="truncate">
+                    <span className="break-words">
                       {tr("cj.countrySerialLabel", "Country Serial")} ({selectedCountry?.iso2 || activeCountryIso})
                     </span>
                   </span>
@@ -5236,9 +5240,9 @@ export function CashEntryForm({
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-2 font-semibold text-slate-600 dark:text-slate-300 truncate">
+                  <span className="inline-flex items-center gap-2 font-semibold text-slate-600 dark:text-slate-300 break-words">
                     <Building2 className="h-3.5 w-3.5 text-purple-600 shrink-0" />
-                    <span className="truncate">
+                    <span className="break-words">
                       {tr("cj.branchSerialLabel", "Branch Serial")} ({selectedCityBranch?.name || selectedMainBranch?.name || "Main"})
                     </span>
                   </span>
@@ -5262,7 +5266,7 @@ export function CashEntryForm({
           </>
           )}
           {/* ════════ CARD 4: EXCHANGE RATE (USD BASE) — CONNECTED TO DAILY EXCHANGE MODULE ════════ */}
-          <div className="flex flex-col justify-between rounded-2xl border border-emerald-200/80 bg-gradient-to-b from-emerald-50/40 via-white to-white p-4 shadow-xs dark:border-slate-800 dark:from-slate-900 dark:to-slate-900">
+          <div className="flex min-w-0 flex-col justify-between rounded-2xl border border-t-[3px] border-slate-200 border-t-[#059669] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_10px_24px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
             <div>
               <div className="flex items-center justify-between gap-2 mb-3">
                 <div className="flex items-center gap-3 min-w-0">
@@ -5270,10 +5274,10 @@ export function CashEntryForm({
                     <ArrowLeftRight className="h-5 w-5" />
                   </span>
                   <div className="min-w-0">
-                    <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                    <h3 className="text-sm font-extrabold text-slate-900 dark:text-white break-words">
                       {tr("cj.exchangeRateUsdBase", "Exchange Rate (USD Base)")}
                     </h3>
-                    <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 break-words">
                       {tr("cj.activeCountriesFromDailyExchange", "Active Countries (From Daily Exchange)")}
                     </p>
                   </div>
@@ -5323,7 +5327,7 @@ export function CashEntryForm({
                             <span className="font-extrabold text-slate-900 dark:text-white">
                               <CurrencyName code={item.currencyCode} />
                             </span>
-                            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate max-w-[110px]" title={item.countryName}>
+                            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 break-words max-w-[110px]" title={item.countryName}>
                               {item.countryName}
                             </span>
                           </div>
@@ -5382,14 +5386,14 @@ export function CashEntryForm({
 
       {/* ════════ COUNTRY ADMIN CARDS (prototype r4): Country Position + Branch-Wise Position — own currency, no USD ════════ */}
       {showFormSection && isCountryAdmin && (
-        <div className="mx-4 mt-2.5 mb-4 grid grid-cols-1 xl:grid-cols-3 gap-4 items-stretch">
+        <div className="mx-2 sm:mx-4 mt-2.5 mb-4 grid grid-cols-1 xl:grid-cols-3 gap-3.5 items-stretch rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
           {/* Country Position (own currency) */}
-          <div className="xl:col-span-1 flex flex-col rounded-2xl border border-blue-100 bg-gradient-to-b from-blue-50/40 via-white to-white p-4 shadow-xs dark:border-slate-800 dark:from-slate-900 dark:to-slate-900">
+          <div className="xl:col-span-1 flex min-w-0 flex-col rounded-2xl border border-t-[3px] border-slate-200 border-t-[#2563eb] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_10px_24px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center gap-3 mb-3.5">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100/90 text-blue-600 font-black text-xs shrink-0 dark:bg-blue-950 dark:text-blue-400"><CurrencyName code={branchCurrency} /></span>
               <div className="min-w-0">
-                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">{t(lang, "roz2.country_position", "Country Position")}{selectedCountry?.name ? ` – ${selectedCountry.name}` : ""}</h3>
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">{t(lang, "roz2.all_branches_in_country", "All branches in your country")} · <CurrencyName code={branchCurrency} /></p>
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white break-words">{t(lang, "roz2.country_position", "Country Position")}{selectedCountry?.name ? ` – ${selectedCountry.name}` : ""}</h3>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 break-words">{t(lang, "roz2.all_branches_in_country", "All branches in your country")} · <CurrencyName code={branchCurrency} /></p>
               </div>
             </div>
             <div className="grid grid-cols-3 gap-2.5 flex-1 items-stretch">
@@ -5414,12 +5418,12 @@ export function CashEntryForm({
             </div>
           </div>
           {/* Branch-Wise Position */}
-          <div className="xl:col-span-2 flex flex-col rounded-2xl border border-purple-100 bg-gradient-to-b from-purple-50/35 via-white to-white p-4 shadow-xs dark:border-slate-800 dark:from-slate-900 dark:to-slate-900">
+          <div className="xl:col-span-2 flex min-w-0 flex-col rounded-2xl border border-t-[3px] border-slate-200 border-t-[#7c3aed] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_10px_24px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center gap-3 mb-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-100/90 text-purple-600 shrink-0 dark:bg-purple-950 dark:text-purple-400"><Globe2 className="h-5 w-5" /></span>
               <div className="min-w-0">
-                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">{t(lang, "roz2.branch_wise_position", "Branch-Wise Position")}</h3>
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">{t(lang, "roz2.credit_debit_balance_per_branch", "Credit / Debit / Balance per branch")} · <CurrencyName code={branchCurrency} /></p>
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white break-words">{t(lang, "roz2.branch_wise_position", "Branch-Wise Position")}</h3>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 break-words">{t(lang, "roz2.credit_debit_balance_per_branch", "Credit / Debit / Balance per branch")} · <CurrencyName code={branchCurrency} /></p>
               </div>
             </div>
             <div className="overflow-x-auto">
@@ -5468,14 +5472,14 @@ export function CashEntryForm({
 
       {/* ════════ BRANCH ADMIN CARDS (prototype r5): Branch Position + Branch Details + User Details — own currency, no USD ════════ */}
       {showFormSection && !isSuperAdmin && !isCountryAdmin && (
-        <div className="mx-4 mt-2.5 mb-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-stretch">
+        <div className="mx-2 sm:mx-4 mt-2.5 mb-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 items-stretch rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
           {/* Branch Position */}
-          <div className="flex flex-col rounded-2xl border border-blue-100 bg-gradient-to-b from-blue-50/40 via-white to-white p-4 shadow-xs dark:border-slate-800 dark:from-slate-900 dark:to-slate-900">
+          <div className="flex min-w-0 flex-col rounded-2xl border border-t-[3px] border-slate-200 border-t-[#2563eb] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_10px_24px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center gap-3 mb-3.5">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100/90 text-blue-600 font-black text-xs shrink-0 dark:bg-blue-950 dark:text-blue-400"><CurrencyName code={branchCurrency} /></span>
               <div className="min-w-0">
-                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">{t(lang, "roz2.branch_position", "Branch Position – Today")}</h3>
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">{entryDate} · <CurrencyName code={branchCurrency} /></p>
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white break-words">{t(lang, "roz2.branch_position", "Branch Position – Today")}</h3>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 break-words">{entryDate} · <CurrencyName code={branchCurrency} /></p>
               </div>
             </div>
             <div className="flex flex-col gap-2.5 flex-1">
@@ -5494,16 +5498,16 @@ export function CashEntryForm({
             </div>
           </div>
           {/* Branch Details */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="min-w-0 rounded-2xl border border-t-[3px] border-slate-200 border-t-[#7c3aed] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_10px_24px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center gap-3 mb-3 border-b border-slate-100 pb-2.5 dark:border-slate-800">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600 shrink-0 dark:bg-slate-800 dark:text-slate-300"><Globe2 className="h-5 w-5" /></span>
               <div className="min-w-0">
                 <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">{t(lang, "roz2.branch_details", "Branch Details")}</h3>
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">{t(lang, "roz2.your_branch_info", "Your branch information")}</p>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 break-words">{t(lang, "roz2.your_branch_info", "Your branch information")}</p>
               </div>
             </div>
             <div className="space-y-1.5 text-xs">
-              <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.branch_name", "Branch Name")}</span><span className="font-bold text-slate-800 dark:text-slate-200 text-end truncate"><bdi dir="auto">{(selectedCityBranch as any)?.branch_name || (selectedCityBranch as any)?.name || (selectedMainBranch as any)?.name || "—"}</bdi></span></div>
+              <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.branch_name", "Branch Name")}</span><span className="font-bold text-slate-800 dark:text-slate-200 text-end break-words"><bdi dir="auto">{(selectedCityBranch as any)?.branch_name || (selectedCityBranch as any)?.name || (selectedMainBranch as any)?.name || "—"}</bdi></span></div>
               <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.branch_code", "Branch Code")}</span><span className="font-mono font-bold text-slate-700 dark:text-slate-300"><bdi dir="ltr">{(selectedCityBranch as any)?.code || (selectedMainBranch as any)?.code || "—"}</bdi></span></div>
               <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{tr("lgr.country", "Country")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-end"><bdi dir="auto">{selectedCountry?.name || "—"}</bdi></span></div>
               {((selectedCityBranch as any)?.city_name) ? (
@@ -5511,29 +5515,29 @@ export function CashEntryForm({
               ) : null}
               <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.branch_currency", "Branch Currency")}</span><span className="font-bold text-slate-700 dark:text-slate-300"><CurrencyName code={branchCurrency} /></span></div>
               {((selectedCityBranch as any)?.address) ? (
-                <div className="flex justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800"><span className="text-slate-400 font-medium shrink-0">{t(lang, "roz2.address", "Address")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-end text-[11px] truncate">{(selectedCityBranch as any).address}</span></div>
+                <div className="flex justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800"><span className="text-slate-400 font-medium shrink-0">{t(lang, "roz2.address", "Address")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-end text-[11px] break-words">{(selectedCityBranch as any).address}</span></div>
               ) : null}
             </div>
           </div>
           {/* User Details (viewer's own real profile; only fields that exist) */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="min-w-0 rounded-2xl border border-t-[3px] border-slate-200 border-t-[#0891b2] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_10px_24px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center gap-3 mb-3 border-b border-slate-100 pb-2.5 dark:border-slate-800">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600 shrink-0 dark:bg-slate-800 dark:text-slate-300"><Users className="h-5 w-5" /></span>
               <div className="min-w-0">
                 <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">{t(lang, "roz2.user_details", "User Details")}</h3>
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">{t(lang, "roz2.your_login_profile", "Your login and profile")}</p>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 break-words">{t(lang, "roz2.your_login_profile", "Your login and profile")}</p>
               </div>
             </div>
             <div className="flex items-center gap-2.5 mb-2.5">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 text-sm font-black text-white">{((session?.user?.fullName || "?").trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("") || "?").toUpperCase()}</span>
               <div className="min-w-0">
-                <div className="font-black text-slate-900 dark:text-slate-100 text-sm truncate"><bdi dir="auto">{session?.user?.fullName || "—"}</bdi></div>
-                <div className="text-[11px] font-semibold text-slate-400 truncate">{userRoleLabel}</div>
+                <div className="font-black text-slate-900 dark:text-slate-100 text-sm break-words"><bdi dir="auto">{session?.user?.fullName || "—"}</bdi></div>
+                <div className="text-[11px] font-semibold text-slate-400 break-words">{userRoleLabel}</div>
               </div>
             </div>
             <div className="space-y-1.5 text-xs border-t border-slate-100 pt-2 dark:border-slate-800">
               {session?.user?.email ? (
-                <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.email", "Email")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-[11px] truncate">{session.user.email}</span></div>
+                <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.email", "Email")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-[11px] break-words">{session.user.email}</span></div>
               ) : null}
               <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{t(lang, "roz2.role", "Role")}</span><span className="font-semibold text-slate-700 dark:text-slate-300">{userRoleLabel}</span></div>
               {/* Password is never shown: dots only, and the change flow is the existing profile page (prototype r5). */}
@@ -6867,7 +6871,7 @@ export function CashEntryForm({
     {/* ============================================================
         ROZNAMCHA ENTRIES TABLE CARD (APPROVED DESIGN)
     ============================================================ */}
-    <Card className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-950">
+    <Card className="overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-950">
       {/* Header Toolbar: Roznamcha Entries | Search... | Filter | Export | ... */}
       <div className="border-b border-slate-200/80 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">

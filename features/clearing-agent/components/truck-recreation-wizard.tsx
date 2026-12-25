@@ -1697,7 +1697,7 @@ export function TruckRecreationWizard({
       <div className="flex items-center justify-between gap-3 text-[13px] leading-snug py-1.5 border-b border-slate-200/60 dark:border-slate-800/60 last:border-b-0 gap-1.5">
         <div className="flex items-center gap-1.5 shrink-0 min-w-0">
           {Icon && <Icon className={`h-3.5 w-3.5 shrink-0 ${iconColor}`} />}
-          <span className="text-slate-600 dark:text-slate-400 font-semibold truncate">{label}</span>
+          <span className="text-slate-600 dark:text-slate-400 font-semibold whitespace-normal break-words">{label}</span>
         </div>
         <div className="flex items-center gap-2 min-w-0 justify-end text-end">
           <span className="text-slate-400 dark:text-slate-500 font-bold shrink-0">:</span>
@@ -2147,7 +2147,7 @@ export function TruckRecreationWizard({
           <div className="space-y-1.5">
             {documents.map((d) => (
               <div key={d.id} className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 p-2 text-xs dark:border-slate-800 dark:bg-slate-800/40">
-                <span className="truncate font-medium text-slate-700 dark:text-slate-300 max-w-[200px]">{d.name}</span>
+                <span className="whitespace-normal break-words font-medium text-slate-700 dark:text-slate-300 max-w-[200px]">{d.name}</span>
                 <div className="flex items-center gap-2 shrink-0">
                   <a href={d.url} target="_blank" rel="noopener noreferrer" className="text-[11px] font-bold text-blue-600 hover:underline">
                     {tt("trk.w_view", "View")}
@@ -2706,7 +2706,7 @@ export function TruckRecreationWizard({
 
                         {/* Branch */}
                         {visibleCols.branch && (
-                          <td className="py-3.5 px-3 text-slate-500 truncate max-w-[140px]">
+                          <td className="py-3.5 px-3 text-slate-500 whitespace-normal break-words max-w-[140px]">
                             {row.branch_display_name || "—"}
                           </td>
                         )}
@@ -2791,10 +2791,10 @@ export function TruckRecreationWizard({
                 <TruckIcon className="h-5 w-5" />
               </div>
               <div className="min-w-0">
-                <h1 id="trk-page-title" data-testid="trk-page-title" className="truncate text-base font-black tracking-tight text-slate-900 dark:text-white">
+                <h1 id="trk-page-title" data-testid="trk-page-title" className="whitespace-normal break-words text-base font-black tracking-tight text-slate-900 dark:text-white">
                   {(TRK_TEXT.pageTitle?.[activeLang] as string) || tt("trk.registered_truck_title", "Clearing Truck Registration")}
                 </h1>
-                <p className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                <p className="whitespace-normal break-words text-[11px] font-medium text-slate-500 dark:text-slate-400">
                   {(TRK_TEXT.pageSubtitle?.[activeLang] as string) || tt("trk.module_subtitle", "Truck details, owner, transporter, driver and reporting.")}
                 </p>
               </div>
@@ -2981,7 +2981,7 @@ export function TruckRecreationWizard({
                         <div className="flex justify-between py-0.5"><span className="text-slate-500">{tt("trk.w_id_code_colon", "ID / Code:")}</span> <b className="text-slate-800 dark:text-slate-100">{ownerDetails.person_code || ownerDetails.code || "—"}</b></div>
                         <div className="flex justify-between py-0.5"><span className="text-slate-500">{tt("trk.w_mobile_colon", "Mobile:")}</span> <b className="text-slate-800 dark:text-slate-100">{ownerDetails.mobile || "—"}</b></div>
                         <div className="flex justify-between py-0.5"><span className="text-slate-500">{tt("trk.w_whatsapp_colon", "WhatsApp:")}</span> <b className="text-slate-800 dark:text-slate-100">{ownerDetails.whatsapp || "—"}</b></div>
-                        <div className="flex justify-between py-0.5"><span className="text-slate-500">{tt("trk.w_address_colon", "Address:")}</span> <b className="text-slate-800 dark:text-slate-100 truncate">{nm(ownerDetails.address)}</b></div>
+                        <div className="flex justify-between py-0.5"><span className="text-slate-500">{tt("trk.w_address_colon", "Address:")}</span> <b className="text-slate-800 dark:text-slate-100 whitespace-normal break-words">{nm(ownerDetails.address)}</b></div>
                       </div>
                     </div>
                   )}
@@ -3343,7 +3343,7 @@ export function TruckRecreationWizard({
                           <div className="flex justify-between py-0.5"><span className="text-slate-500">{tt("trk.w_transporter_code_colon", "Transporter Code:")}</span> <b className="text-slate-800 dark:text-slate-100">{transporterDetails.person_code || transporterDetails.code || "—"}</b></div>
                           <div className="flex justify-between py-0.5"><span className="text-slate-500">{tt("trk.w_mobile_colon", "Mobile:")}</span> <b className="text-slate-800 dark:text-slate-100">{transporterDetails.mobile || "—"}</b></div>
                           <div className="flex justify-between py-0.5"><span className="text-slate-500">{tt("trk.w_whatsapp_colon", "WhatsApp:")}</span> <b className="text-slate-800 dark:text-slate-100">{transporterDetails.whatsapp || "—"}</b></div>
-                          <div className="flex justify-between py-0.5"><span className="text-slate-500">{tt("trk.w_address_colon", "Address:")}</span> <b className="text-slate-800 dark:text-slate-100 truncate">{nm(transporterDetails.address)}</b></div>
+                          <div className="flex justify-between py-0.5"><span className="text-slate-500">{tt("trk.w_address_colon", "Address:")}</span> <b className="text-slate-800 dark:text-slate-100 whitespace-normal break-words">{nm(transporterDetails.address)}</b></div>
                         </div>
                       </div>
                     )}
@@ -3427,7 +3427,7 @@ export function TruckRecreationWizard({
                               <div className="flex justify-between py-0.5"><span className="text-slate-500">{tt("trk.w_phone_mobile_colon", "Phone / Mobile:")}</span> <b className="text-slate-800 dark:text-slate-100">{companyPhone(companyDetails) || "—"}</b></div>
                               <div className="flex justify-between py-0.5"><span className="text-slate-500">{tt("trk.w_email_colon", "Email:")}</span> <b className="text-slate-800 dark:text-slate-100">{companyEmail(companyDetails) || "—"}</b></div>
                               <div className="flex justify-between py-0.5"><span className="text-slate-500">{tt("trk.w_city_country_colon", "City / Country:")}</span> <b className="text-slate-800 dark:text-slate-100">{[companyDetails.city_name, companyDetails.country_name].filter(Boolean).join(", ") || "—"}</b></div>
-                              <div className="flex justify-between py-0.5 sm:col-span-2"><span className="text-slate-500">{tt("trk.w_address_colon", "Address:")}</span> <b className="text-slate-800 dark:text-slate-100 truncate">{nm(companyDetails.address)}</b></div>
+                              <div className="flex justify-between py-0.5 sm:col-span-2"><span className="text-slate-500">{tt("trk.w_address_colon", "Address:")}</span> <b className="text-slate-800 dark:text-slate-100 whitespace-normal break-words">{nm(companyDetails.address)}</b></div>
                             </div>
                           </div>
                         )}
@@ -3631,7 +3631,7 @@ export function TruckRecreationWizard({
                               </div>
                               <div className="flex justify-between py-0.5">
                                 <span className="text-slate-500">{tt("trk.w_email_colon", "Email:")}</span>
-                                <b className="text-slate-800 dark:text-slate-100 truncate">
+                                <b className="text-slate-800 dark:text-slate-100 whitespace-normal break-words">
                                   {driverDetails.email || "—"}
                                 </b>
                               </div>
@@ -3643,7 +3643,7 @@ export function TruckRecreationWizard({
                               </div>
                               <div className="flex justify-between py-0.5 sm:col-span-2">
                                 <span className="text-slate-500">{tt("trk.w_address_colon", "Address:")}</span>
-                                <b className="text-slate-800 dark:text-slate-100 truncate">
+                                <b className="text-slate-800 dark:text-slate-100 whitespace-normal break-words">
                                   {nm(driverDetails.address)}
                                 </b>
                               </div>
@@ -4070,7 +4070,7 @@ export function TruckRecreationWizard({
                             >
                               <div className="flex items-center gap-2 min-w-0">
                                 <FileText className="h-4 w-4 shrink-0 text-blue-600" />
-                                <span className="truncate font-medium text-slate-800 dark:text-slate-200">{doc.name}</span>
+                                <span className="whitespace-normal break-words font-medium text-slate-800 dark:text-slate-200">{doc.name}</span>
                                 <span className="text-[11px] text-slate-400 shrink-0">
                                   · {(doc.size / 1024).toFixed(0)} KB
                                 </span>

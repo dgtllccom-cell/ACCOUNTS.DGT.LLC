@@ -1187,10 +1187,10 @@ function NestedPaymentHistory({
           <div className="text-[11px] font-black uppercase tracking-wider text-slate-400">
             {translateHeader(currentLanguage, "Ledger Route")}
           </div>
-          <div className="mt-0.5 truncate text-[11px] font-bold text-blue-700 dark:text-blue-300" title={form.purchaseAccountName || "Debit Ledger"}>
+          <div className="mt-0.5 break-words text-[11px] font-bold text-blue-700 dark:text-blue-300" title={form.purchaseAccountName || "Debit Ledger"}>
             DR: {form.purchaseAccountName || "Debit Ledger"}
           </div>
-          <div className="truncate text-[11px] font-bold text-rose-700 dark:text-rose-300" title={form.salesAccountName || "Credit Ledger"}>
+          <div className="break-words text-[11px] font-bold text-rose-700 dark:text-rose-300" title={form.salesAccountName || "Credit Ledger"}>
             CR: {form.salesAccountName || "Credit Ledger"}
           </div>
         </div>
@@ -2121,7 +2121,7 @@ function DashboardSummaryHeaderBody({
         <span className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-slate-455">
           <Home className="h-3.5 w-3.5 text-slate-400" /> {t("branch", lang)}:
         </span>
-        <span className="font-extrabold text-[11px] text-slate-800 dark:text-slate-200 truncate max-w-[110px]" title={summary.branchName}>{tData(summary.branchName, lang)}</span>
+        <span className="font-extrabold text-[11px] text-slate-800 dark:text-slate-200 break-words" title={summary.branchName}>{tData(summary.branchName, lang)}</span>
       </div>
 
       <div className="flex justify-between items-center gap-2 border-b border-slate-100/50 dark:border-slate-800/40 md:border-b-0 pb-1.5 md:pb-0">
@@ -2158,7 +2158,7 @@ function DashboardSummaryHeaderBody({
         <span className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-slate-455">
           <User className="h-3.5 w-3.5 text-slate-400" /> {t("name", lang)}:
         </span>
-        <span className="font-extrabold text-[11px] text-slate-800 dark:text-slate-200 truncate max-w-[110px]">{tData(summary.userName, lang)}</span>
+        <span className="font-extrabold text-[11px] text-slate-800 dark:text-slate-200 break-words">{tData(summary.userName, lang)}</span>
       </div>
 
       <div className="flex justify-between items-center gap-2 border-b border-slate-100/50 dark:border-slate-800/40 md:border-b-0 pb-1.5 md:pb-0">
@@ -5248,11 +5248,11 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                           <div className="grid grid-cols-2 gap-1">
                             <div>
                               <span className="text-[11px] font-semibold text-slate-400 block">{translateHeader(currentLanguage, "SO / Bill No.")}</span>
-                              <span className="font-mono font-black text-slate-900 dark:text-slate-100 text-[11px] truncate block">{selected.sales_order_no}</span>
+                              <span className="font-mono font-black text-slate-900 dark:text-slate-100 text-[11px] break-words block">{selected.sales_order_no}</span>
                             </div>
                             <div>
                               <span className="text-[11px] font-semibold text-slate-400 block">{translateHeader(currentLanguage, "Customer")}</span>
-                              <span className="font-extrabold text-slate-800 dark:text-slate-200 text-[11px] truncate block" title={form.customerAccountName || form.customerName || form.salesAccountName || "-"}>{form.customerAccountName || form.customerName || form.salesAccountName || "-"}</span>
+                              <span className="font-extrabold text-slate-800 dark:text-slate-200 text-[11px] break-words block" title={form.customerAccountName || form.customerName || form.salesAccountName || "-"}>{form.customerAccountName || form.customerName || form.salesAccountName || "-"}</span>
                             </div>
                           </div>
                           <div className="pt-0.5">
@@ -5319,7 +5319,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                         <div className="space-y-1 text-xs w-full">
                           <div>
                             <span className="text-[11px] font-semibold text-slate-400 block">{translateHeader(currentLanguage, "Branch")}</span>
-                            <span className="font-extrabold text-slate-900 dark:text-slate-100 text-[11px] truncate block">{rowBranchName(selected) || form.branchName || "-"}</span>
+                            <span className="font-extrabold text-slate-900 dark:text-slate-100 text-[11px] break-words block">{rowBranchName(selected) || form.branchName || "-"}</span>
                           </div>
                           <div className="pt-0.5">
                             <span className="text-[11px] font-semibold text-slate-400 block">{translateHeader(currentLanguage, "Country")}</span>
@@ -5896,7 +5896,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                         <div className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                           <span className="text-[11px] text-slate-500 font-bold block uppercase">{tGlobal(currentLanguage, "paytrack.supplier_or_customer", "Customer")}</span>
-                          <span className="font-bold truncate block">{sTrack.supplierOrCustomerName}</span>
+                          <span className="font-bold break-words block">{sTrack.supplierOrCustomerName}</span>
                         </div>
                         <div className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                           <span className="text-[11px] text-slate-500 font-bold block uppercase">{tGlobal(currentLanguage, "paytrack.total_payment_amount", "Total Payment Amount")}</span>
@@ -6511,7 +6511,7 @@ function InfoRow({ label, value, highlight = false }: { label: string; value: st
   return (
     <div className="flex items-center justify-between gap-3 border-b border-border pb-1.5 last:border-b-0 dark:border-slate-800">
       <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{label}</span>
-      <span className={cn("text-xs font-semibold text-foreground text-right truncate max-w-[200px]", highlight && "text-primary font-black")}>{value}</span>
+      <span className={cn("text-xs font-semibold text-foreground text-right break-words", highlight && "text-primary font-black")}>{value}</span>
     </div>
   );
 }

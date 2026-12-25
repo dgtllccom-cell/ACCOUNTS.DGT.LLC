@@ -145,7 +145,7 @@ export function UserTasksView({ scope, lang: langProp, autoAssign = false }: { s
             >
               <Bell className="h-3.5 w-3.5" />
               {(summary?.unread ?? 0) > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[11px] font-bold text-white leading-none whitespace-nowrap">
+                <span className="absolute -end-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[11px] font-bold text-white leading-none whitespace-nowrap">
                   {summary.unread > 99 ? "99+" : summary.unread}
                 </span>
               )}
@@ -180,7 +180,7 @@ export function UserTasksView({ scope, lang: langProp, autoAssign = false }: { s
         {/* filter bar */}
         <Card className="shadow-sm">
           <CardContent className="flex flex-wrap items-center gap-2 p-3">
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {(["all", "open", ...STATUS_ORDER] as const).map((st) => (
                 <button
                   key={st}
@@ -193,14 +193,14 @@ export function UserTasksView({ scope, lang: langProp, autoAssign = false }: { s
                 </button>
               ))}
             </div>
-            <div className="relative ms-auto">
+            <div className="relative w-full sm:ms-auto sm:w-auto">
               <Search className="pointer-events-none absolute start-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && load()}
                 placeholder={s.t("search_ph", "Search title, task no, reference…")}
-                className="w-56 rounded-md border border-slate-300 py-1 ps-7 pe-2 text-xs"
+                className="w-full rounded-md border border-slate-300 py-1 ps-7 pe-2 text-xs sm:w-56"
               />
             </div>
             {(statusFilter !== "all" || priorityFilter !== "all" || search) && (
@@ -322,7 +322,7 @@ function NotificationsPanel({
   return (
     <div className="fixed inset-0 z-[70] flex justify-end bg-black/20" onClick={onClose}>
       <div dir={s.dir} className="h-full w-full max-w-sm overflow-y-auto bg-white p-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2">
           <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-700"><Bell className="h-4 w-4" /> {s.t("notif_title", "Task Notifications")}</h2>
           <button onClick={onClose} aria-label={s.tGlobal("common.close", "Close")} className="rounded p-1 text-slate-400 hover:bg-slate-100"><X className="h-4 w-4" /></button>
         </div>
@@ -337,7 +337,7 @@ function NotificationsPanel({
                   <span className="text-xs font-semibold text-slate-700">{s.t(`ev_${n.kind}`, n.kind)}</span>
                   <span className="ms-auto text-[11px] text-slate-400">{fmtDateTime(n.created_at)}</span>
                 </div>
-                <p className="truncate text-xs text-slate-500">{n.title} · {n.task_no}</p>
+                <p className="break-words text-xs text-slate-500">{n.title} · {n.task_no}</p>
               </button>
             </li>
           ))}

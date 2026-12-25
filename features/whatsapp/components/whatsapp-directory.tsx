@@ -143,19 +143,19 @@ export function WhatsAppDirectory() {
                     <tr data-testid="wa-directory-row" onClick={() => setOpen(isOpen ? null : r.id)} className="cursor-pointer border-t border-border align-top hover:bg-muted/30">
                       <td className="px-1 py-2 text-muted-foreground">{isOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}</td>
                       <td className="max-w-[220px] px-3 py-2 font-medium" title={cells(r)[0].join("")}>
-                        {r.accountName ? <><div className="truncate">{r.accountName}</div><div className="text-[11px] text-muted-foreground" dir="ltr">{r.accountNo}</div></> : <span className="text-muted-foreground">—</span>}
+                        {r.accountName ? <><div className="break-words">{r.accountName}</div><div className="text-[11px] text-muted-foreground" dir="ltr">{r.accountNo}</div></> : <span className="text-muted-foreground">—</span>}
                       </td>
                       <td className="px-3 py-2"><Lines kind="whatsapp" values={r.accountWhatsapp} /></td>
                       <td className="px-3 py-2"><Lines kind="call" values={r.accountPhones} /></td>
                       <td className="max-w-[200px] px-3 py-2"><Lines kind="email" values={r.accountEmails} /></td>
-                      <td className="max-w-[180px] truncate px-3 py-2" title={r.ownerName}>{r.ownerName || <span className="text-muted-foreground">—</span>}</td>
+                      <td className="max-w-[180px] break-words px-3 py-2" title={r.ownerName}>{r.ownerName || <span className="text-muted-foreground">—</span>}</td>
                       <td className="px-3 py-2"><Lines kind="whatsapp" values={r.ownerWhatsapp} /></td>
                       <td className="max-w-[200px] px-3 py-2"><Lines kind="email" values={r.ownerEmails} /></td>
                       <td className="whitespace-nowrap px-3 py-2">{r.country || "—"}</td>
                       <td className="whitespace-nowrap px-3 py-2">{r.mainBranch || "—"}</td>
                       <td className="whitespace-nowrap px-3 py-2">{r.cityBranch || "—"}</td>
                       <td className="max-w-[240px] px-3 py-2" title={r.locationFull}>
-                        <div className="truncate">{r.locationShort || "—"}</div>
+                        <div className="break-words">{r.locationShort || "—"}</div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-2">{r.category || "—"}</td>
                     </tr>

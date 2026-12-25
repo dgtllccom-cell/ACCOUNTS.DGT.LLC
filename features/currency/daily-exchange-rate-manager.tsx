@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import {
   TrendingUp, Save, RefreshCw, Globe,
   CheckCircle, AlertCircle, Clock, ArrowUpRight, ArrowDownLeft,
@@ -13,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { apiGet, apiPost } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
+import { DemoListBar, DemoTablePanel, DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 import { openGenericErpReport } from "@/lib/reports/open-generic-erp-report";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
@@ -179,15 +179,6 @@ export function DailyExchangeRateManager() {
   const [dateFrom, setDateFrom] = useState<string>("");
   const [dateTo, setDateTo] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
-
-  // Header Portal Slots
-  const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
-  const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
-
-  useEffect(() => {
-    setTitleSlot(document.getElementById("erp-page-title-slot"));
-    setActionsSlot(document.getElementById("erp-page-actions-slot"));
-  }, []);
 
   async function loadData() {
     setLoading(true);
@@ -480,41 +471,22 @@ export function DailyExchangeRateManager() {
   }
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 py-6 space-y-6 text-slate-800 dark:text-slate-100">
+    <div className="w-full max-w-7xl mx-auto px-3 py-3 sm:px-4 space-y-3 text-slate-800 dark:text-slate-100">
       
-      {/* ── ERP Top Header Title Portal ── */}
-      {titleSlot && createPortal(
-        <div className="flex items-center gap-2">
-          <TrendingUp className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-          <h1 className="text-sm font-black uppercase tracking-tight text-slate-900 dark:text-white">
-            {th("DAILY EXCHANGE RATE MANAGEMENT")}
-          </h1>
-        </div>,
-        titleSlot
-      )}
-
-      {/* ── ERP Top Header Actions Portal ── */}
-      {actionsSlot && createPortal(
-        <div className="flex items-center gap-2">
-          <Button
-            onClick={handlePrintTable}
-            variant="outline"
-            className="h-8 text-[11px] font-black uppercase bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 shadow-xs"
-          >
-            <Printer className="w-3.5 h-3.5 mr-1.5 text-blue-600" />
-            {th("Print Rate Table")}
-          </Button>
-          <Button
-            onClick={loadData}
-            variant="outline"
-            className="h-8 text-[11px] font-black uppercase bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 shadow-xs"
-          >
-            <RefreshCw className="w-3.5 h-3.5 mr-1.5 text-emerald-600" />
-            {th("Refresh Rates")}
-          </Button>
-        </div>,
-        actionsSlot
-      )}
+      {/* ── Kit top bar: title + actions (was portalled into the layout header) ── */}
+      <DemoTopBar
+        icon={<TrendingUp />}
+        title={<span className="uppercase">{th("DAILY EXCHANGE RATE MANAGEMENT")}</span>}
+      >
+        <button type="button" onClick={handlePrintTable} className={`${demoGhostBtn} uppercase`}>
+          <Printer className="w-3.5 h-3.5" />
+          {th("Print Rate Table")}
+        </button>
+        <button type="button" onClick={loadData} className={`${demoGhostBtn} uppercase`}>
+          <RefreshCw className="w-3.5 h-3.5" />
+          {th("Refresh Rates")}
+        </button>
+      </DemoTopBar>
 
       {/* Today's-rate panel: red until every in-scope country has an approved rate dated today (then it disappears).
           For each pending country it shows the latest approved rate WITH ITS DATE and offers a carry-forward that
@@ -593,7 +565,7 @@ export function DailyExchangeRateManager() {
       )}
 
       {/* Main 2-Column Split Workspace (Left: 4 Cols Form | Right: 8 Cols Expanded Super Admin Table) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
         
         {/* ── Left Column (4 Cols): Rate Entry Form ── */}
         <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4">
@@ -794,11 +766,8 @@ export function DailyExchangeRateManager() {
         <div className="lg:col-span-8 space-y-3">
           
           {/* Latest APPROVED rate per country and currency, with its own date. Whole scope: the table filters below never change it. */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-2">
-            <h3 className="text-xs font-black uppercase tracking-wide flex items-center gap-2 text-slate-700 dark:text-slate-200">
-              <Globe className="w-4 h-4 text-blue-600" />
-              {t(lang, "fx.latest_approved_title", "LATEST APPROVED RATE PER COUNTRY")}
-            </h3>
+          <DemoTablePanel>
+            <DemoListBar title={<span className="inline-flex items-center gap-2"><Globe className="w-4 h-4" />{t(lang, "fx.latest_approved_title", "LATEST APPROVED RATE PER COUNTRY")}</span>} count={countries.length} />
             <div className="overflow-auto max-h-80">
               <table className="w-full text-xs text-left border-collapse">
                 <thead className="sticky top-0">
@@ -840,27 +809,22 @@ export function DailyExchangeRateManager() {
                 </tbody>
               </table>
             </div>
-          </div>
+          </DemoTablePanel>
 
           {/* Header Filter Controls Bar */}
-          <div className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-4 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5">
-              <div>
-                <h3 className="text-xs font-black uppercase tracking-wide flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
-                  <Clock className="w-4 h-4" />
-                  {th("SUPER ADMIN LIVE EXCHANGE RATES TABLE")}
-                </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                  {th("Audited intra-day exchange rates recorded by users and branch terminals worldwide.")}
-                </p>
-              </div>
-              <span className="text-[11px] font-mono font-black bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-emerald-400 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 shadow-xs">
+          <DemoTablePanel>
+            <DemoListBar title={<span className="inline-flex items-center gap-2"><Clock className="w-4 h-4" />{th("SUPER ADMIN LIVE EXCHANGE RATES TABLE")}</span>}>
+              <span className="rounded-full bg-white px-[9px] py-0.5 font-mono text-[11px] font-extrabold text-indigo-800">
                 {th("TOTAL ENTRIES:")} {rates.length}
               </span>
-            </div>
+            </DemoListBar>
+            <div className="space-y-2.5 p-3">
+            <p className="m-0 text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+              {th("Audited intra-day exchange rates recorded by users and branch terminals worldwide.")}
+            </p>
 
             {/* Filter Dropdowns Row */}
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-slate-800 dark:text-slate-100">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-slate-800 dark:text-slate-100">
               
               {/* Country Filter */}
               <div>
@@ -908,7 +872,7 @@ export function DailyExchangeRateManager() {
 
               {/* Search Query */}
               <div className="relative">
-                <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
+                <Search className="w-3.5 h-3.5 absolute start-2.5 top-2.5 text-slate-400" />
                 <Input
                   type="text"
                   placeholder={th("Search user, branch...")}
@@ -919,7 +883,8 @@ export function DailyExchangeRateManager() {
               </div>
 
             </div>
-          </div>
+            </div>
+          </DemoTablePanel>
 
           {/* Rates grouped by date: one summary row per date; tap "+" to reveal that day's complete rate table, tap again to collapse. */}
           <div className="space-y-2">

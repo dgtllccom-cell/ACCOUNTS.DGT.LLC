@@ -164,7 +164,7 @@ export function AccountsHeaderScopeBar({
           <select
             value={countryId}
             onChange={(e) => onCountryChange(e.target.value)}
-            className="h-7 max-w-[130px] truncate rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-bold text-slate-700 shadow-2xs outline-none hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
+            className="h-7 max-w-[130px] whitespace-normal break-words rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-bold text-slate-700 shadow-2xs outline-none hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
             title={s.t("country", "Country")}
           >
             <option value="">{s.t("choose_country", "— Country —")}</option>
@@ -199,7 +199,7 @@ export function AccountsHeaderScopeBar({
             value={branchId}
             onChange={(e) => onBranchChange(e.target.value)}
             disabled={!countryId || loadingBranches || cityBranches.length === 0}
-            className="h-7 max-w-[155px] truncate rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-bold text-slate-700 shadow-2xs outline-none hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer disabled:opacity-40"
+            className="h-7 max-w-[155px] whitespace-normal break-words rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-bold text-slate-700 shadow-2xs outline-none hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer disabled:opacity-40"
             title={s.t("branch", "Branch")}
           >
             {!countryId ? (

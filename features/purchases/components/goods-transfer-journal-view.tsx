@@ -123,8 +123,8 @@ function FullScreen({
     >
       <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
         <div className="min-w-0">
-          <h2 className="truncate text-sm font-black text-slate-900 dark:text-slate-100">{title}</h2>
-          {subtitle ? <p className="truncate text-[11px] text-slate-500">{subtitle}</p> : null}
+          <h2 className="break-words text-sm font-black text-slate-900 dark:text-slate-100">{title}</h2>
+          {subtitle ? <p className="break-words text-[11px] text-slate-500">{subtitle}</p> : null}
         </div>
         <button
           type="button"

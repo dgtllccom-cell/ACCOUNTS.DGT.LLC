@@ -390,17 +390,18 @@ export default function InventoryWorkspaceClient({ session }: { session: any }) 
             onClick={() => handleOpenMovementModal("STOCK_IN")} 
             className={demoNewBtn}
           >
-            <ArrowDownLeft className="mr-2 h-4 w-4" /> {tr("Stock In (Receiving)")}
+            <ArrowDownLeft className="me-2 h-4 w-4" /> {tr("Stock In (Receiving)")}
           </Button>
           <Button 
             onClick={() => handleOpenMovementModal("STOCK_OUT")} 
             className={`${demoGhostBtn} !bg-rose-600 hover:!bg-rose-700`}
           >
-            <ArrowUpRight className="mr-2 h-4 w-4" /> {tr("Stock Out (Issuance)")}
+            <ArrowUpRight className="me-2 h-4 w-4" /> {tr("Stock Out (Issuance)")}
           </Button>
-          <Button 
-                        onClick={() => { fetchBalances(); fetchMovements(); }}
+          <Button
+            onClick={() => { fetchBalances(); fetchMovements(); }}
             disabled={busy}
+            className={demoGhostBtn}
           >
             <RefreshCw className={`h-4 w-4 ${busy ? "animate-spin" : ""}`} />
           </Button>
@@ -439,7 +440,7 @@ export default function InventoryWorkspaceClient({ session }: { session: any }) 
 
       {/* Filter Bar & Tabs Navigation */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between border-b pb-4">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setActiveTab("balances")}
             className={`px-4 py-2 text-sm font-semibold rounded-md transition-colors ${
@@ -474,14 +475,14 @@ export default function InventoryWorkspaceClient({ session }: { session: any }) 
 
         {activeTab !== "drilldown" && (
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[200px]">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <div className="relative w-full min-w-[200px] sm:w-auto">
+            <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <input
               type="text"
               placeholder={tt("inv.search_ph", "Search goods, CHS, warehouse...")}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-sm border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="w-full ps-9 pe-3 py-1.5 text-sm border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
 

@@ -258,14 +258,14 @@ export function ShippingJobCostView({ lang: langProp }: { lang: SupportedLanguag
               <div className="text-xs text-slate-500 py-4 text-center">{tt("no_expenses", "No expense lines posted against this order's bills yet.")}</div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs text-slate-300">
+                <table className="w-full text-start text-xs text-slate-300">
                   <thead className="text-slate-500 uppercase">
                     <tr>
                       <Th className="px-2 py-2">{tt("th_type", "Type")}</Th>
                       <Th className="px-2 py-2">{tt("th_branch", "Country / Branch")}</Th>
-                      <Th className="px-2 py-2 text-right">{tt("th_amount", "Amount")}</Th>
+                      <Th className="px-2 py-2 text-end">{tt("th_amount", "Amount")}</Th>
                       <Th className="px-2 py-2">{tt("th_claim", "Claim Status")}</Th>
-                      <Th className="px-2 py-2 text-right">{tt("th_action", "Action")}</Th>
+                      <Th className="px-2 py-2 text-end">{tt("th_action", "Action")}</Th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/50">
@@ -273,7 +273,7 @@ export function ShippingJobCostView({ lang: langProp }: { lang: SupportedLanguag
                       <tr key={l.id}>
                         <td className="px-2 py-2">{tt(`type_${l.expenseType}`, l.expenseType)}</td>
                         <td className="px-2 py-2">{l.countryName || "-"} / {l.branchName || "-"}</td>
-                        <td className="px-2 py-2 text-right font-mono">{l.currency} {l.grandAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}</td>
+                        <td className="px-2 py-2 text-end font-mono">{l.currency} {l.grandAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}</td>
                         <td className="px-2 py-2">
                           {l.claim ? (
                             <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full uppercase bg-slate-700/60 text-slate-300 whitespace-nowrap">
@@ -283,7 +283,7 @@ export function ShippingJobCostView({ lang: langProp }: { lang: SupportedLanguag
                             <span className="text-slate-500">{tt("not_claimed", "Not claimed")}</span>
                           )}
                         </td>
-                        <td className="px-2 py-2 text-right">
+                        <td className="px-2 py-2 text-end">
                           {!l.claim && l.postingStatus === "posted" ? (
                             <button
                               onClick={() => void handleClaim(l.id)}
@@ -326,16 +326,16 @@ export function ShippingJobCostView({ lang: langProp }: { lang: SupportedLanguag
             ) : (
               <div className="space-y-4">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs text-slate-300">
+                  <table className="w-full text-start text-xs text-slate-300">
                     <thead className="bg-slate-950/60 text-slate-400 uppercase text-[11px] tracking-wider">
                       <tr>
                         <Th>{tt("col_leg", "Leg / Corridor")}</Th>
                         <Th>{tt("col_provider", "Provider / Account")}</Th>
                         <Th>{tt("col_invoice", "Invoice Ref")}</Th>
                         <Th>{tt("col_category", "Category / Country")}</Th>
-                        <Th className="text-right">{tt("col_bill_total", "Bill Total")}</Th>
-                        <Th className="text-right">{tt("col_paid", "Paid")}</Th>
-                        <Th className="text-right">{tt("col_remaining", "Remaining Due")}</Th>
+                        <Th className="text-end">{tt("col_bill_total", "Bill Total")}</Th>
+                        <Th className="text-end">{tt("col_paid", "Paid")}</Th>
+                        <Th className="text-end">{tt("col_remaining", "Remaining Due")}</Th>
                         <Th className="text-center">{tt("col_status", "Status")}</Th>
                       </tr>
                     </thead>
@@ -368,13 +368,13 @@ export function ShippingJobCostView({ lang: langProp }: { lang: SupportedLanguag
                               </span>
                             )}
                           </td>
-                          <td className="px-3 py-2 text-right font-mono font-bold text-white">
+                          <td className="px-3 py-2 text-end font-mono font-bold text-white">
                             {pb.currencyCode} {Number(pb.totalAmount).toLocaleString("en-US", { minimumFractionDigits: 2 })}
                           </td>
-                          <td className="px-3 py-2 text-right font-mono font-bold text-emerald-400">
+                          <td className="px-3 py-2 text-end font-mono font-bold text-emerald-400">
                             {pb.currencyCode} {Number(pb.paidAmount).toLocaleString("en-US", { minimumFractionDigits: 2 })}
                           </td>
-                          <td className="px-3 py-2 text-right font-mono font-black text-rose-400">
+                          <td className="px-3 py-2 text-end font-mono font-black text-rose-400">
                             {pb.currencyCode} {Number(pb.remainingBalance).toLocaleString("en-US", { minimumFractionDigits: 2 })}
                           </td>
                           <td className="px-3 py-2 text-center">
@@ -422,7 +422,7 @@ export function ShippingJobCostView({ lang: langProp }: { lang: SupportedLanguag
                         b.payments?.map((pmt) => (
                           <div
                             key={pmt.id}
-                            className="flex items-center justify-between rounded-lg border border-slate-800/80 bg-slate-900/60 p-2.5 text-xs"
+                            className="flex flex-wrap items-center justify-between rounded-lg border border-slate-800/80 bg-slate-900/60 p-2.5 text-xs gap-x-2"
                           >
                             <div>
                               <span className="font-bold text-white">{b.providerName}</span>
@@ -433,7 +433,7 @@ export function ShippingJobCostView({ lang: langProp }: { lang: SupportedLanguag
                                 Paid via: {pmt.paymentAccountName || pmt.paymentAccountCode || "Cash/Bank"}
                               </span>
                             </div>
-                            <div className="text-right">
+                            <div className="text-end">
                               <span className="font-mono font-bold text-emerald-400">
                                 {b.currencyCode} {Number(pmt.amount).toLocaleString("en-US", { minimumFractionDigits: 2 })}
                               </span>

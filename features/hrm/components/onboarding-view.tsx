@@ -133,12 +133,12 @@ export function OnboardingView({ lang }: { lang?: string }) {
           ) : employeeId ? (
             <table className="w-full text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/60">
-                <tr className="text-left">
+                <tr className="text-start">
                   <Th className="px-3 py-2.5">{s.t("ob_category", "Category")}</Th>
                   <Th className="px-3 py-2.5">{s.t("ob_task", "Task")}</Th>
                   <Th className="px-3 py-2.5">{s.t("ob_responsible", "Responsible")}</Th>
                   <Th className="px-3 py-2.5">{s.t("status_label", "Status")}</Th>
-                  <Th className="px-3 py-2.5 text-right">{s.t("actions", "Actions")}</Th>
+                  <Th className="px-3 py-2.5 text-end">{s.t("actions", "Actions")}</Th>
                 </tr>
               </thead>
               <tbody>
@@ -150,7 +150,7 @@ export function OnboardingView({ lang }: { lang?: string }) {
                     <td className="px-3 py-2 font-semibold text-slate-700 dark:text-slate-200">{t.task_name}{t.is_mandatory ? <span className="ms-1 text-rose-500">*</span> : null}</td>
                     <td className="px-3 py-2 text-slate-500">{s.t(`ob_r_${t.responsible}`, t.responsible)}</td>
                     <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_TONE[t.status] || STATUS_TONE.pending}`}>{s.t(`ob_st_${t.status}`, t.status)}</span></td>
-                    <td className="px-3 py-2 text-right">
+                    <td className="px-3 py-2 text-end">
                       <select value={t.status} onChange={(e) => void setStatus(t.id, e.target.value)} className="rounded border border-slate-200 bg-transparent px-1.5 py-1 text-[11px] dark:border-slate-700">
                         {["pending", "in_progress", "done", "not_applicable"].map((k) => <option key={k} value={k}>{s.t(`ob_st_${k}`, k)}</option>)}
                       </select>
@@ -162,11 +162,11 @@ export function OnboardingView({ lang }: { lang?: string }) {
           ) : (
             <table className="w-full text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/60">
-                <tr className="text-left">
+                <tr className="text-start">
                   <Th className="px-3 py-2.5">{s.t("employee", "Employee")}</Th>
                   <Th className="px-3 py-2.5">{s.t("country", "Country")}</Th>
-                  <Th className="px-3 py-2.5 text-right">{s.t("ob_progress", "Progress")}</Th>
-                  <Th className="px-3 py-2.5 text-right">{s.t("ob_pending_m", "Pending Mandatory")}</Th>
+                  <Th className="px-3 py-2.5 text-end">{s.t("ob_progress", "Progress")}</Th>
+                  <Th className="px-3 py-2.5 text-end">{s.t("ob_pending_m", "Pending Mandatory")}</Th>
                 </tr>
               </thead>
               <tbody>
@@ -176,8 +176,8 @@ export function OnboardingView({ lang }: { lang?: string }) {
                   <tr key={r.employee_id} className="cursor-pointer border-t border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/40" onClick={() => setEmployeeId(r.employee_id)}>
                     <td className="px-3 py-2 font-semibold text-slate-700 dark:text-slate-200">{r.employee_name} <span className="font-mono text-[11px] text-slate-400">{r.employee_code}</span></td>
                     <td className="px-3 py-2 text-slate-500">{r.country_name || "—"}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{r.done}/{r.total}</td>
-                    <td className={`px-3 py-2 text-right tabular-nums font-bold ${Number(r.pending_mandatory) > 0 ? "text-rose-600" : "text-emerald-600"}`}>{r.pending_mandatory}</td>
+                    <td className="px-3 py-2 text-end tabular-nums">{r.done}/{r.total}</td>
+                    <td className={`px-3 py-2 text-end tabular-nums font-bold ${Number(r.pending_mandatory) > 0 ? "text-rose-600" : "text-emerald-600"}`}>{r.pending_mandatory}</td>
                   </tr>
                 ))}
               </tbody>

@@ -1350,7 +1350,7 @@ export function LocalPurchaseTransferPaymentView({
                   ))}
                 </div>
               ) : (
-                <div className="text-[10px] font-semibold text-slate-400 truncate">
+                <div className="text-[10px] font-semibold text-slate-400 break-words">
                   {tr("Active Scope")}
                 </div>
               )}
@@ -1363,19 +1363,19 @@ export function LocalPurchaseTransferPaymentView({
                 <ChevronRight className="h-3 w-3 text-slate-400" />
               </div>
               <div
-                className="text-lg sm:text-xl font-black text-slate-900 dark:text-white font-mono tracking-tight my-1 truncate"
+                className="text-lg sm:text-xl font-black text-slate-900 dark:text-white font-mono tracking-tight my-1 break-words"
                 dir="ltr"
               >
                 {formatMoneyAmount(dashboardMetrics.primaryCurrency, dashboardMetrics.totalFinalAmount)}
               </div>
-              <div className="text-[11px] font-semibold text-slate-500 font-mono truncate" dir="ltr">
+              <div className="text-[11px] font-semibold text-slate-500 font-mono break-words" dir="ltr">
                 {tr("Avg")}: {formatMoneyAmount(dashboardMetrics.primaryCurrency, dashboardMetrics.avgBillAmount)}
               </div>
             </div>
 
             {/* Posting & Transfer Status */}
             <div className="col-span-4 bg-white/90 dark:bg-slate-800/80 rounded-xl border border-amber-100 dark:border-slate-700 p-2.5 flex flex-col justify-between space-y-1">
-              <div className="text-[9px] font-black uppercase tracking-wider text-slate-500 truncate">
+              <div className="text-[9px] font-black uppercase tracking-wider text-slate-500 break-words">
                 {tr("Posting & Transfer Status")}
               </div>
               <button
@@ -1383,9 +1383,9 @@ export function LocalPurchaseTransferPaymentView({
                 onClick={() => setSelectedStatus((s) => (s === "posted" ? "all" : "posted"))}
                 className="w-full flex items-center justify-between px-2 py-1 rounded-md bg-emerald-50/90 dark:bg-emerald-950/40 text-[11px] font-bold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 transition cursor-pointer"
               >
-                <span className="flex items-center gap-1.5 truncate">
+                <span className="flex items-center gap-1.5 break-words">
                   <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
-                  <span className="truncate">{tr("Posted")}</span>
+                  <span className="break-words">{tr("Posted")}</span>
                 </span>
                 <span className="font-mono font-black ml-1" dir="ltr">
                   {dashboardMetrics.postedAcceptedCount}
@@ -1396,9 +1396,9 @@ export function LocalPurchaseTransferPaymentView({
                 onClick={() => setSelectedStatus((s) => (s === "pending" ? "all" : "pending"))}
                 className="w-full flex items-center justify-between px-2 py-1 rounded-md bg-amber-50/90 dark:bg-amber-950/40 text-[11px] font-bold text-amber-800 dark:text-amber-300 hover:bg-amber-100 transition cursor-pointer"
               >
-                <span className="flex items-center gap-1.5 truncate">
+                <span className="flex items-center gap-1.5 break-words">
                   <span className="h-2 w-2 rounded-full bg-amber-500 shrink-0" />
-                  <span className="truncate">{tGlobal("lp.queue_pending", "Awaiting Review")}</span>
+                  <span className="break-words">{tGlobal("lp.queue_pending", "Awaiting Review")}</span>
                 </span>
                 <span className="font-mono font-black ml-1" dir="ltr">
                   {dashboardMetrics.pendingCount}
@@ -1409,9 +1409,9 @@ export function LocalPurchaseTransferPaymentView({
                 onClick={() => setSelectedStatus("all")}
                 className="w-full flex items-center justify-between px-2 py-1 rounded-md bg-rose-50/90 dark:bg-rose-950/40 text-[11px] font-bold text-rose-800 dark:text-rose-300 hover:bg-rose-100 transition cursor-pointer"
               >
-                <span className="flex items-center gap-1.5 truncate">
+                <span className="flex items-center gap-1.5 break-words">
                   <span className="h-2 w-2 rounded-full bg-rose-500 shrink-0" />
-                  <span className="truncate">{tr("Total Bills")}</span>
+                  <span className="break-words">{tr("Total Bills")}</span>
                 </span>
                 <span className="font-mono font-black ml-1" dir="ltr">
                   {filteredRows.length}
@@ -1566,7 +1566,7 @@ export function LocalPurchaseTransferPaymentView({
                       <span className="font-mono font-black text-slate-700 dark:text-slate-200 w-5 text-left shrink-0">
                         {c.code}
                       </span>
-                      <span className="font-semibold text-slate-800 dark:text-slate-100 truncate" title={c.name}>
+                      <span className="font-semibold text-slate-800 dark:text-slate-100 break-words" title={c.name}>
                         {c.name}
                       </span>
                     </div>
@@ -1602,7 +1602,7 @@ export function LocalPurchaseTransferPaymentView({
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <Building2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                      <span className="font-mono font-bold text-slate-800 dark:text-slate-100 truncate">
+                      <span className="font-mono font-bold text-slate-800 dark:text-slate-100 break-words">
                         {b.code}
                       </span>
                     </div>
@@ -1839,7 +1839,7 @@ export function LocalPurchaseTransferPaymentView({
 
                       {/* 3. Branch (Main Branch above, City Branch below) */}
                       <td className="py-2.5 px-2 whitespace-nowrap">
-                        <div className="font-bold text-slate-800 dark:text-slate-100 text-xs truncate max-w-[130px]" title={row.country_branch_name || row.branch_name}>
+                        <div className="font-bold text-slate-800 dark:text-slate-100 text-xs break-words max-w-[130px]" title={row.country_branch_name || row.branch_name}>
                           {row.country_branch_name || row.branch_name || row._branchCode}
                         </div>
                         <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">
@@ -1849,7 +1849,7 @@ export function LocalPurchaseTransferPaymentView({
 
                       {/* 4. Purchase Account (DR / Debit) */}
                       <td className="py-2.5 px-2.5 whitespace-nowrap">
-                        <div className="font-bold text-slate-900 dark:text-white text-xs leading-tight truncate max-w-[140px]" title={row._drName}>
+                        <div className="font-bold text-slate-900 dark:text-white text-xs leading-tight break-words max-w-[140px]" title={row._drName}>
                           {row._drName}
                         </div>
                         <div className="text-[10px] font-mono text-blue-600 dark:text-blue-400 mt-0.5 font-bold">
@@ -1859,7 +1859,7 @@ export function LocalPurchaseTransferPaymentView({
 
                       {/* 5. Supplier Account (CR / Credit) */}
                       <td className="py-2.5 px-2.5 whitespace-nowrap">
-                        <div className="font-bold text-slate-900 dark:text-white text-xs leading-tight truncate max-w-[140px]" title={row._crName}>
+                        <div className="font-bold text-slate-900 dark:text-white text-xs leading-tight break-words max-w-[140px]" title={row._crName}>
                           {row._crName}
                         </div>
                         <div className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 mt-0.5 font-bold">

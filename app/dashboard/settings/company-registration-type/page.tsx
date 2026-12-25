@@ -4,7 +4,7 @@ export const metadata = { title: "Settings — Company Registration Type" };
 
 export default function CompanyRegistrationTypePage() {
   return (
-    <div className="p-6">
+    <div className="p-2 sm:p-4 lg:p-6">
       <CompanyRegistrationTypeRegistry />
     </div>
   );

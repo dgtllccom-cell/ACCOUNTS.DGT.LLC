@@ -10,6 +10,7 @@ import { createPortal } from "react-dom";
 import { 
   Ban,
   BarChart3,
+  Building2,
   ChevronRight, 
   Eye,
   Expand,
@@ -39,6 +40,7 @@ import { openBranchProfileReport } from "@/lib/reports/build-branch-profile-repo
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { DemoCard, DemoCards, DemoTopBar, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
 import { Th } from "@/components/ui/translated-th";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { translateHeader } from "@/lib/i18n/table-headers";
@@ -735,14 +737,6 @@ export function BranchGeneralReportView({
   }
 
   const [viewLoadingId, setViewLoadingId] = useState<string | null>(null);
-  const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
-  const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
-
-  useEffect(() => {
-    setTitleSlot(document.getElementById("erp-page-title-slot"));
-    setActionsSlot(document.getElementById("erp-page-actions-slot"));
-  }, []);
-
   async function viewCountryBranch(branchId: string, countryName: string) {
     try {
       setViewLoadingId(branchId);
@@ -1124,32 +1118,26 @@ export function BranchGeneralReportView({
 
   const containerClassName = expandedView 
     ? "fixed inset-0 z-50 overflow-auto bg-slate-50 p-4 md:p-6 font-sans text-xs text-slate-800" 
-    : "space-y-4 font-sans text-xs text-slate-800 bg-gradient-to-b from-slate-50 to-white p-4 rounded-2xl border border-slate-200";
+    : "space-y-3 font-sans text-xs text-slate-800";
 
   return (
     <div id="branch-general-report-shell" className={containerClassName} dir={isRtl ? "rtl" : "ltr"}>
 
-      {/* Title Slot Portal */}
-      {titleSlot && createPortal(
-        <div className="min-w-[120px]">
-          <div className="text-[11px] font-black uppercase tracking-wider text-slate-400 leading-none">
-            {isSuperAdmin
-              ? tt("bgr.super_admin", "Super Admin")
-              : isCountryAdmin
-              ? `${scopeCountryName} • Country Admin`
-              : isMainBranchAdmin
-              ? `${scopeMainBranchName} • Main Branch Admin`
-              : `${scopeCityBranchName} • Branch Admin`}
-          </div>
-          <h1 className="text-xs font-black tracking-tight text-slate-900 dark:text-slate-100 leading-none mt-0.5">
-            {title}
-          </h1>
-        </div>,
-        titleSlot
-      )}
-
-      {/* Actions Slot Portal */}
-      {actionsSlot && createPortal(
+      {/* Kit top bar: scope · title · filters · actions (was portalled into the layout header) */}
+      <DemoTopBar
+        icon={<Building2 />}
+        title={title}
+        chips={[
+          isSuperAdmin
+            ? tt("bgr.super_admin", "Super Admin")
+            : isCountryAdmin
+            ? `${scopeCountryName} • Country Admin`
+            : isMainBranchAdmin
+            ? `${scopeMainBranchName} • Main Branch Admin`
+            : `${scopeCityBranchName} • Branch Admin`,
+          ...(subtitle ? [subtitle] : []),
+        ]}
+      >
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           {/* Category Selector */}
           <select
@@ -1165,8 +1153,8 @@ export function BranchGeneralReportView({
           </select>
 
           {/* Search Bar */}
-          <div className="relative flex items-center bg-white border border-slate-300 rounded-lg px-2 h-7 shadow-sm w-36">
-            <Search className="h-3 w-3 text-slate-400 mr-1.5 flex-shrink-0" />
+          <div className="relative flex items-center bg-white border border-slate-300 rounded-lg px-2 h-7 shadow-sm w-full sm:w-36">
+            <Search className="h-3 w-3 text-slate-400 me-1.5 flex-shrink-0" />
             <input
               type="text"
               id="branchSearch"
@@ -1177,7 +1165,7 @@ export function BranchGeneralReportView({
             />
           </div>
 
-          <div className="border-l border-slate-200 h-5 mx-0.5"></div>
+          <div className="border-s border-white/30 h-5 mx-0.5"></div>
 
           {/* Interactive Metric Filter Buttons */}
           <button
@@ -1270,7 +1258,7 @@ export function BranchGeneralReportView({
             <span>{tt("bgr.reports_btn", "Reports")}</span>
           </button>
 
-          <div className="border-l border-slate-200 h-5 mx-0.5"></div>
+          <div className="border-s border-white/30 h-5 mx-0.5"></div>
 
           {/* Action Buttons */}
           <div className="relative">
@@ -1288,7 +1276,7 @@ export function BranchGeneralReportView({
             {newMenuOpen && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setNewMenuOpen(false)}></div>
-                <div className="absolute right-0 mt-1.5 w-52 rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl dark:border-slate-800 dark:bg-slate-900 z-50 animate-in fade-in slide-in-from-top-1 duration-150 font-sans">
+                <div className="absolute end-0 mt-1.5 w-52 rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl dark:border-slate-800 dark:bg-slate-900 z-50 animate-in fade-in slide-in-from-top-1 duration-150 font-sans">
                   <div className="px-3 py-1 text-[11px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800 mb-1">
                     {tt("bgr.select_level", "Select Hierarchy Level")}
                   </div>
@@ -1354,26 +1342,8 @@ export function BranchGeneralReportView({
               }
             ]}
           />
-        </div>,
-        actionsSlot
-      )}
-
-      {/* Fallback Header (Only shown while slot/portal is loading on initial render) */}
-      {!actionsSlot && (
-        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs mb-4">
-          <div className="min-w-[180px]">
-            <div className="text-[11px] font-black uppercase tracking-wider text-slate-400">
-              {tt("bgr.super_admin", "Super Admin")}
-            </div>
-            <h1 className="text-sm font-black tracking-tight text-slate-900 leading-none mt-0.5">
-              {title}
-            </h1>
-            <div className="text-[11px] font-bold text-slate-500 mt-1">
-              {subtitle || tt("bgr.fallback_hierarchy", "Super Admin - Countries - Main Branches - City Branches")}
-            </div>
-          </div>
         </div>
-      )}
+      </DemoTopBar>
 
       {error ? (
         <Card className="border-rose-200 bg-rose-50/60">
@@ -1396,8 +1366,8 @@ export function BranchGeneralReportView({
 
       <PrintHeader title={title} scope={subtitle} />
       {/* 3 flat cards (owner-approved demo): who made the report · last update · record & language — same figures as before */}
-      <div className="grid gap-3 md:grid-cols-3">
-        <BgrCard bar="border-t-blue-600" icon={<Users className="h-4 w-4 text-blue-600" />} title={t(lang, "pcc.report_by", "Report by")} sub={t(lang, "pcc.report_by_sub", "User viewing this page")}>
+      <DemoCards>
+        <BgrCard bar={DEMO_CARD_COLORS[0]} icon={<Users className="h-4 w-4" />} title={t(lang, "pcc.report_by", "Report by")} sub={t(lang, "pcc.report_by_sub", "User viewing this page")}>
           <BgrRow label={t(lang, "ds.user_allowed", "User")} value={ctxUser?.userName || "—"} />
           <BgrRow label={t(lang, "ds.role", "Role")} value={roleLabel(ctxUser?.role)} />
           <BgrRow label={tt("bgr.total_countries", "Total Countries")} value={visibleSummary.totalCountries} />
@@ -1405,19 +1375,19 @@ export function BranchGeneralReportView({
           <BgrRow label={tt("bgr.total_city_branches", "Total City Branches")} value={visibleSummary.totalCityBranches} />
           <BgrRow label={tt("bgr.total_users", "Total Users")} value={visibleSummary.totalUsers} />
         </BgrCard>
-        <BgrCard bar="border-t-orange-500" icon={<BarChart3 className="h-4 w-4 text-orange-600" />} title={t(lang, "ds.last_update", "Last update")} sub={t(lang, "pcc.last_update_sub", "Latest change in user records")}>
+        <BgrCard bar={DEMO_CARD_COLORS[1]} icon={<BarChart3 className="h-4 w-4" />} title={t(lang, "ds.last_update", "Last update")} sub={t(lang, "pcc.last_update_sub", "Latest change in user records")}>
           <BgrRow label={t(lang, "pcc.generated_on", "Generated on")} value={generatedAt.toLocaleString(lang, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })} />
           <BgrRow label={t(lang, "ds.updated_by", "Updated by")} value={ctxUser?.userName || "—"} />
           <BgrRow label={tt("bgr.total_main_accounts", "Total Main Accounts")} value={visibleSummary.totalMainAccounts} />
           <BgrRow label={tt("bgr.active_branches", "Active Branches")} value={<span className="text-emerald-600">{visibleSummary.activeBranches}</span>} />
           <BgrRow label={tt("bgr.inactive_branches", "Inactive Branches")} value={<span className="text-rose-600">{visibleSummary.inactiveBranches}</span>} />
         </BgrCard>
-        <BgrCard bar="border-t-emerald-600" icon={<Shield className="h-4 w-4 text-emerald-600" />} title={t(lang, "ds.record_language", "Record & language")} sub={t(lang, "pcc.report_lang_sub", "What this page shows")}>
+        <BgrCard bar={DEMO_CARD_COLORS[2]} icon={<Shield className="h-4 w-4" />} title={t(lang, "ds.record_language", "Record & language")} sub={t(lang, "pcc.report_lang_sub", "What this page shows")}>
           <BgrRow label={t(lang, "pcc.report_type", "Report type")} value={title} />
           <BgrRow label={t(lang, "pcc.rows_in_table", "Rows in table")} value={visibleSummary.totalMainBranches + visibleSummary.totalCityBranches} />
           <BgrRow label={t(lang, "ds.language", "Language")} value={String(lang).toUpperCase()} />
         </BgrCard>
-      </div>
+      </DemoCards>
       <div className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 shadow-2xs">
         <div className="flex flex-wrap items-center gap-2 text-[11px] font-black uppercase tracking-[0.14em] text-slate-500">
           <span className="rounded-full bg-indigo-600 px-3 py-1 text-white shadow-sm ring-1 ring-indigo-200">{tt("bgr.hierarchy_label", "Hierarchy")}</span>
@@ -2217,13 +2187,9 @@ export function BranchGeneralReportView({
 
 function BgrCard({ bar, icon, title, sub, children }: { bar: string; icon: ReactNode; title: ReactNode; sub: ReactNode; children: ReactNode }) {
   return (
-    <div className={`rounded-2xl border border-t-[3px] border-slate-200 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 ${bar}`}>
-      <div className="mb-2 flex items-center gap-2.5">
-        <span className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-slate-50 dark:bg-slate-800">{icon}</span>
-        <span className="min-w-0"><b className="block break-words text-sm font-black text-slate-900 dark:text-slate-100">{title}</b><small className="block break-words text-[11px] text-slate-500">{sub}</small></span>
-      </div>
+    <DemoCard color={bar} icon={icon} title={title} sub={sub}>
       <div className="divide-y divide-slate-100 text-xs dark:divide-slate-800">{children}</div>
-    </div>
+    </DemoCard>
   );
 }
 

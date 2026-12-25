@@ -228,7 +228,7 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
         <button type="button" onClick={onBack} className={btn}><ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />{tt("back", "Back")}</button>
         <div className="me-auto min-w-0">
           <h1 className="text-base font-black text-slate-800 dark:text-slate-100">{tt("title", "Load Details Form")}</h1>
-          <p className="truncate text-[11px] font-semibold text-slate-500">{tt("subtitle", "Sales booking {no} — loading quantity, checking, B/L, container and weight details", { no: order.bookingNo })}</p>
+          <p className="break-words text-[11px] font-semibold text-slate-500">{tt("subtitle", "Sales booking {no} — loading quantity, checking, B/L, container and weight details", { no: order.bookingNo })}</p>
         </div>
         <button type="button" data-testid="sld-new" className={green} disabled={!canLoad || totals.remaining <= 1e-8} title={totals.remaining <= 1e-8 ? tt("fully_loaded", "Bill is fully loaded") : undefined} onClick={() => startNewLoading()}>
           <Plus className="h-3.5 w-3.5" />{tt("new_loading", "New Loading")}
@@ -273,7 +273,7 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
                 <BookingRouteFields side="receiving" shippingMode={panel.step1.receivingMode || panel.step1.transportMode} onModeChange={(mode) => setStep1({ receivingMode: mode })} testId="sld-receiving"
                   value={{ countryId: panel.step1.receivedCountryId, countryName: panel.step1.receivedCountry, locationId: panel.step1.receivedLocationId, locationName: panel.step1.receivedPort }}
                   onChange={(l: RouteLeg) => setStep1({ receivedCountryId: l.countryId, receivedCountry: l.countryName, receivedLocationId: l.locationId, receivedPort: l.locationName })} />
-                <div className="grid grid-cols-2 gap-2">
+                <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2">
                   <label className={label}>{tt("loading_date", "Loading date")} *<input type="date" className={input} value={panel.step1.loadingDate} onChange={(e) => setStep1({ loadingDate: e.target.value })} /></label>
                   <label className={label}>{tt("receiving_date", "Receiving date")}<input type="date" className={input} min={panel.step1.loadingDate || undefined} value={panel.step1.receivedDate} onChange={(e) => setStep1({ receivedDate: e.target.value })} /></label>
                 </div>
@@ -285,7 +285,7 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
                         {SALES_TRANSPORT_MODES.map((m) => <option key={m} value={m}>{tt(`mode_${m.split(" ")[1].toLowerCase()}`, m)}</option>)}
                       </select>
                     </label>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2">
                       <label className={label}>{tt("bl_number", "B/L number")}{isSea(panel.step1.transportMode) ? " *" : ""}<input className={input} value={panel.step1.bl} placeholder="BL12345" onChange={(e) => setStep1({ bl: e.target.value })} /></label>
                       <label className={label}>{tt("vessel", "Vessel name")}{isSea(panel.step1.transportMode) ? " *" : ""}<input className={input} value={panel.step1.vessel} placeholder="MSC Anna" onChange={(e) => setStep1({ vessel: e.target.value })} /></label>
                       <label className={label}>{tt("voyage", "Voyage no.")}<input className={input} value={panel.step1.voyage} placeholder="024E" onChange={(e) => setStep1({ voyage: e.target.value })} /></label>
@@ -297,7 +297,7 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
                       try { const j = await (await fetch(`/api/erp/shipping-lines/${id}`)).json(); if (j?.shippingLine?.name) setStep1({ shippingLine: j.shippingLine.name }); } catch { /* name stays */ }
                     }} />
                     {panel.step1.shippingLine && !panel.step1.shippingLineId && <p className="text-[10px] font-semibold text-slate-500">{tt("from_booking", "From booking")}: {panel.step1.shippingLine}</p>}
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2">
                       <label className={label}>{tt("departure", "Departure date")}<input type="date" className={input} value={panel.step1.departureDate} onChange={(e) => setStep1({ departureDate: e.target.value })} /></label>
                       <label className={label}>{tt("arrival", "Expected arrival")}<input type="date" className={input} min={panel.step1.departureDate || undefined} value={panel.step1.expectedArrival} onChange={(e) => setStep1({ expectedArrival: e.target.value })} /></label>
                     </div>
@@ -328,7 +328,7 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
                       ) : (
                         <div className="text-[11px] font-bold">{tt("goods", "Goods")}: {[line?.goods, line?.brand, line?.size].filter(Boolean).join(" / ")} <span className="font-semibold text-slate-500">({tt("from_booking_ro", "from Sales Booking, read-only")})</span></div>
                       )}
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2">
                         <label className={label}>{tt("quantity", "Quantity")} ({line?.unit || unit}) *<input inputMode="decimal" className={input} value={c.quantity} onChange={(e) => setContainer(i, { quantity: e.target.value })} onBlur={() => prefillWeights(i)} /></label>
                         <div className={label}>{tt("goods_weight", "Goods weight (info)")}<div className="flex h-9 items-center rounded-lg bg-slate-100 px-2.5 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{fmt(goodsWeight(Number(c.quantity), perGross, Math.max(0, perGross - perNet)))} KG</div></div>
                         <label className={label}>{tt("container_no", "Container no.")} *<input className={cn(input, "uppercase")} value={c.containerNo} placeholder="CAAU8020851" onChange={(e) => setContainer(i, { containerNo: e.target.value.toUpperCase() })} /></label>

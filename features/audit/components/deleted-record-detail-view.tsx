@@ -386,7 +386,7 @@ export function DeletedRecordDetailView({ recordId }: { recordId: string }) {
             </div>
             <div>
               <span className="block text-[11px] font-bold text-slate-400">{th("Session ID")}</span>
-              <span className="font-mono text-slate-500 text-[11px] truncate max-w-[120px]" title={rec.session_id}>
+              <span className="font-mono text-slate-500 text-[11px] break-words max-w-[120px]" title={rec.session_id}>
                 {rec.session_id || "SID-9f3c2e7b5e1d"}
               </span>
             </div>

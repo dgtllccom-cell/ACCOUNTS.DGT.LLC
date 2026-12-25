@@ -826,13 +826,13 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
             </button>
             {actionsMenuOpen && (
               <div
-                className="absolute left-0 top-full mt-1.5 z-30 w-48 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl py-1 text-xs"
+                className="absolute start-0 top-full mt-1.5 z-30 w-48 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl py-1 text-xs"
                 onClick={() => setActionsMenuOpen(false)}
               >
                 <button
                   type="button"
                   onClick={handlePreview}
-                  className="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
+                  className="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
                 >
                   <Eye className="h-3.5 w-3.5 text-blue-600" />
                   <span>{s.t("action_preview", "Preview Report")}</span>
@@ -840,7 +840,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                 <button
                   type="button"
                   onClick={handlePrint}
-                  className="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
+                  className="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
                 >
                   <Printer className="h-3.5 w-3.5 text-slate-600" />
                   <span>{s.t("action_print", "Print Report")}</span>
@@ -848,7 +848,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                 <button
                   type="button"
                   onClick={handlePdf}
-                  className="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
+                  className="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
                 >
                   <Download className="h-3.5 w-3.5 text-red-600" />
                   <span>{s.t("action_pdf", "Export to PDF")}</span>
@@ -856,7 +856,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                 <button
                   type="button"
                   onClick={handleExcel}
-                  className="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
+                  className="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
                 >
                   <Download className="h-3.5 w-3.5 text-emerald-600" />
                   <span>{s.t("action_excel", "Export to Excel")}</span>
@@ -865,7 +865,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                 <button
                   type="button"
                   onClick={() => setShowEmail(true)}
-                  className="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
+                  className="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
                 >
                   <span>📧</span>
                   <span>{s.t("action_email", "Email Report")}</span>
@@ -873,7 +873,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                 <button
                   type="button"
                   onClick={() => setShowSaveView(true)}
-                  className="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
+                  className="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
                 >
                   <span>💾</span>
                   <span>{s.t("action_save_view", "Save View")}</span>
@@ -906,7 +906,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
           ) : (
             <ul className="space-y-1">
               {savedViews.map((v) => (
-                <li key={v.id} className="flex items-center justify-between gap-2 rounded border border-slate-100 px-3 py-1.5 text-sm dark:border-slate-800">
+                <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-100 px-3 py-1.5 text-sm dark:border-slate-800">
                   <span>{v.name}</span>
                   <span className="flex gap-2">
                     <button type="button" onClick={() => handleLoadView(v)} className="text-blue-600 hover:underline">
@@ -924,13 +924,14 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
       )}
 
       {/* Register table */}
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
         <ListBar
           title={<>{s.t("register_title", "Journal Register")}{loading && <span className="ms-2 text-xs font-medium normal-case text-slate-400">{s.t("loading", "Loading journal register…")}</span>}</>}
           count={data?.table.totalCount ?? 0}
           countLabel={s.t("entries_label", "entries")}
           pager={{ page: page - 1, pageSize: pageSizeSel, onPageChange: (p) => setPage(p + 1), onPageSizeChange: (n) => { setPageSizeSel(n); setPage(1); } }}
         />
+        <div className="overflow-x-auto">
         <table className="w-full min-w-[1100px] text-xs">
           <thead className="bg-slate-50 dark:bg-slate-800">
             <tr>
@@ -940,7 +941,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                   style={{ width: c.width }}
                   className={cn(
                     "px-2.5 py-2 font-semibold text-slate-700 dark:text-slate-200 uppercase tracking-wider text-[11px]",
-                    NUMERIC_COLUMNS.includes(c.key) ? "text-right" : ["drCr", "date", "currency", "status"].includes(c.key) ? "text-center" : s.textStart
+                    NUMERIC_COLUMNS.includes(c.key) ? "text-end" : ["drCr", "date", "currency", "status"].includes(c.key) ? "text-center" : s.textStart
                   )}
                 >
                   {columnLabel(s, c.key)}
@@ -969,7 +970,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                       style={{ width: c.width }}
                       className={cn(
                         "px-2.5 py-1.5 text-slate-700 dark:text-slate-300 whitespace-nowrap",
-                        NUMERIC_COLUMNS.includes(c.key) ? "text-right font-mono" : ["drCr", "date", "currency", "status"].includes(c.key) ? "text-center" : "text-left"
+                        NUMERIC_COLUMNS.includes(c.key) ? "text-end font-mono" : ["drCr", "date", "currency", "status"].includes(c.key) ? "text-center" : "text-start"
                       )}
                     >
                       {renderCell(row, c.key)}
@@ -999,7 +1000,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                     key={c.key}
                     className={cn(
                       "px-2.5 py-2 text-slate-800 dark:text-slate-100",
-                      NUMERIC_COLUMNS.includes(c.key) ? "text-right font-mono" : idx === 0 ? "text-left" : "text-center"
+                      NUMERIC_COLUMNS.includes(c.key) ? "text-end font-mono" : idx === 0 ? "text-start" : "text-center"
                     )}
                   >
                     {idx === 0 ? (
@@ -1032,6 +1033,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
             </tfoot>
           )}
         </table>
+        </div>
       </div>
 
       {showCustomize && (

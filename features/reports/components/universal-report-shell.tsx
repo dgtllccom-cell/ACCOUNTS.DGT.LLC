@@ -289,7 +289,7 @@ export function UniversalReportShell(props: UniversalReportShellProps) {
               className="flex h-9 w-full items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
               <Search className="h-3.5 w-3.5 shrink-0 text-blue-600" />
-              <span className="flex-1 truncate text-start">{selectedReportLabel}</span>
+              <span className="flex-1 break-words text-start">{selectedReportLabel}</span>
               <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-slate-400 transition", reportMenuOpen && "rotate-180")} />
             </button>
             {reportMenuOpen ? (
@@ -399,7 +399,7 @@ export function UniversalReportShell(props: UniversalReportShellProps) {
                   ) : null}
                 </div>
                 {props.moreFilters ? <div className="mt-3">{props.moreFilters}</div> : null}
-                <div className="mt-3 flex items-center justify-between gap-2">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => { props.onResetFilters?.(); props.onFiltersChange({ dateFrom: "", dateTo: "", countryId: "", stateId: "", cityId: "", branchId: "", status: "" }); }}

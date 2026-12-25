@@ -121,14 +121,14 @@ export function PerformanceReportView({ lang: langProp }: { lang?: string }) {
                 <tr>
                   <Th className="px-3 py-2 text-start font-semibold">{s.t("col_assignee", "Assignee")}</Th>
                   <Th className="px-3 py-2 text-start font-semibold">{s.t("col_country", "Country")}</Th>
-                  <Th className="px-3 py-2 text-right font-semibold">{s.t("k_assigned", "Assigned")}</Th>
-                  <Th className="px-3 py-2 text-right font-semibold">{s.t("k_completed", "Completed")}</Th>
-                  <Th className="px-3 py-2 text-right font-semibold">{s.t("k_verified", "Verified")}</Th>
-                  <Th className="px-3 py-2 text-right font-semibold">{s.t("k_in_progress", "In Progress")}</Th>
-                  <Th className="px-3 py-2 text-right font-semibold">{s.t("k_pending", "Pending")}</Th>
-                  <Th className="px-3 py-2 text-right font-semibold">{s.t("k_overdue", "Overdue")}</Th>
-                  <Th className="px-3 py-2 text-right font-semibold">{s.t("k_returned", "Returned")}</Th>
-                  <Th className="px-3 py-2 text-right font-semibold">{s.t("k_on_time", "On-time Rate")}</Th>
+                  <Th className="px-3 py-2 text-end font-semibold">{s.t("k_assigned", "Assigned")}</Th>
+                  <Th className="px-3 py-2 text-end font-semibold">{s.t("k_completed", "Completed")}</Th>
+                  <Th className="px-3 py-2 text-end font-semibold">{s.t("k_verified", "Verified")}</Th>
+                  <Th className="px-3 py-2 text-end font-semibold">{s.t("k_in_progress", "In Progress")}</Th>
+                  <Th className="px-3 py-2 text-end font-semibold">{s.t("k_pending", "Pending")}</Th>
+                  <Th className="px-3 py-2 text-end font-semibold">{s.t("k_overdue", "Overdue")}</Th>
+                  <Th className="px-3 py-2 text-end font-semibold">{s.t("k_returned", "Returned")}</Th>
+                  <Th className="px-3 py-2 text-end font-semibold">{s.t("k_on_time", "On-time Rate")}</Th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -140,14 +140,14 @@ export function PerformanceReportView({ lang: langProp }: { lang?: string }) {
                   <tr key={r.user_id} className="hover:bg-slate-50">
                     <td className="px-3 py-2 font-medium text-slate-800">{r.user_name || "—"}</td>
                     <td className="px-3 py-2 text-slate-500">{r.country_name || "—"}</td>
-                    <td className="px-3 py-2 text-right">{r.total_assigned}</td>
-                    <td className="px-3 py-2 text-right text-blue-600">{r.completed}</td>
-                    <td className="px-3 py-2 text-right text-emerald-600">{r.verified}</td>
-                    <td className="px-3 py-2 text-right text-indigo-600">{r.in_progress}</td>
-                    <td className="px-3 py-2 text-right text-slate-500">{r.pending}</td>
-                    <td className="px-3 py-2 text-right text-rose-600">{r.overdue}</td>
-                    <td className="px-3 py-2 text-right text-amber-600">{r.returned}</td>
-                    <td className="px-3 py-2 text-right font-semibold">{pct(r.on_time_rate)}</td>
+                    <td className="px-3 py-2 text-end">{r.total_assigned}</td>
+                    <td className="px-3 py-2 text-end text-blue-600">{r.completed}</td>
+                    <td className="px-3 py-2 text-end text-emerald-600">{r.verified}</td>
+                    <td className="px-3 py-2 text-end text-indigo-600">{r.in_progress}</td>
+                    <td className="px-3 py-2 text-end text-slate-500">{r.pending}</td>
+                    <td className="px-3 py-2 text-end text-rose-600">{r.overdue}</td>
+                    <td className="px-3 py-2 text-end text-amber-600">{r.returned}</td>
+                    <td className="px-3 py-2 text-end font-semibold">{pct(r.on_time_rate)}</td>
                   </tr>
                 ))}
               </tbody>

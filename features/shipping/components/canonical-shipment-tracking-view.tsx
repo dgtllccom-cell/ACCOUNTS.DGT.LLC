@@ -764,7 +764,7 @@ export function CanonicalShipmentTrackingView({
                     <div className="rounded-lg bg-blue-500/10 p-2"><FileText className="h-4 w-4 text-blue-600 dark:text-blue-400" /></div>
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-bold text-foreground">{s.t("doc_bl", "Bill of Lading")}</p>
-                      <p className="truncate font-mono text-[11px] text-muted-foreground" dir="ltr">{td.kpis.blNumber}</p>
+                      <p className="whitespace-normal break-words font-mono text-[11px] text-muted-foreground" dir="ltr">{td.kpis.blNumber}</p>
                     </div>
                   </div>
                 )}
@@ -773,7 +773,7 @@ export function CanonicalShipmentTrackingView({
                     <div className="rounded-lg bg-emerald-500/10 p-2"><Layers className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /></div>
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-bold text-foreground">{s.t("doc_handover", "Business Handover")}</p>
-                      <p className="truncate font-mono text-[11px] text-muted-foreground" dir="ltr">#{td.handover.handover_no}</p>
+                      <p className="whitespace-normal break-words font-mono text-[11px] text-muted-foreground" dir="ltr">#{td.handover.handover_no}</p>
                     </div>
                   </div>
                 )}
@@ -782,7 +782,7 @@ export function CanonicalShipmentTrackingView({
                     <div className="rounded-lg bg-amber-500/10 p-2"><FileText className="h-4 w-4 text-amber-600" /></div>
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-bold text-foreground">{s.t("doc_customs", "Customs")} · {s.t("leg", "Leg")} #{l.leg_no}</p>
-                      <p className="truncate font-mono text-[11px] text-muted-foreground" dir="ltr">{[l.customs_receipt_ref, l.bill_of_entry_no, l.declaration_reference].filter(Boolean).join(" · ")}</p>
+                      <p className="whitespace-normal break-words font-mono text-[11px] text-muted-foreground" dir="ltr">{[l.customs_receipt_ref, l.bill_of_entry_no, l.declaration_reference].filter(Boolean).join(" · ")}</p>
                     </div>
                   </div>
                 ))}
@@ -807,7 +807,7 @@ export function CanonicalShipmentTrackingView({
                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">{l.icon}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-xs font-bold text-foreground">{l.label}</span>
-                      {l.sub ? <span className="block truncate font-mono text-[11px] text-muted-foreground" dir="ltr">{l.sub}</span> : null}
+                      {l.sub ? <span className="block whitespace-normal break-words font-mono text-[11px] text-muted-foreground" dir="ltr">{l.sub}</span> : null}
                     </span>
                     <ChevronRight className={cn("h-4 w-4 shrink-0 text-muted-foreground", s.isRtl && "rotate-180")} />
                   </Link>
@@ -884,7 +884,7 @@ export function CanonicalShipmentTrackingView({
                   ) : (
                     <Ship className="h-5 w-5 shrink-0 text-primary" />
                   )}
-                  <h2 id="trk-drawer-title" className="truncate text-sm font-black uppercase tracking-wide text-foreground">{drawerTitle}</h2>
+                  <h2 id="trk-drawer-title" className="whitespace-normal break-words text-sm font-black uppercase tracking-wide text-foreground">{drawerTitle}</h2>
                 </div>
                 <div className="flex items-center gap-1.5">
                   {drawerView === "detail" && canRecord && trackingData && (

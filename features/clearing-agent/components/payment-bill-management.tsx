@@ -555,14 +555,14 @@ export function PaymentBillManagementView({ lang: langProp, clearingMenuOnly = f
                 <Plus className="w-3.5 h-3.5" />
                 {tt("clbill.new_entry", "New Entry")}
               </button>
-              <div className="relative">
+              <div className="relative w-full sm:w-auto">
                 <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-500" />
                 <input
                   type="text"
                   placeholder={tt("clbill.search_ph", "Search bill no, B/L, GD, agent...")}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  className="bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-4 py-2 text-xs text-slate-200 w-64 focus:outline-none focus:border-indigo-500"
+                  className="bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-4 py-2 text-xs text-slate-200 w-full sm:w-64 focus:outline-none focus:border-indigo-500"
                 />
               </div>
 

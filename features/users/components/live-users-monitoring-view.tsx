@@ -338,7 +338,7 @@ export function LiveUsersMonitoringView() {
                   <select
                     value={branchFilter}
                     onChange={(e) => setBranchFilter(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer max-w-[200px] truncate"
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer max-w-[200px] break-words"
                   >
                     <option value="all">{tt("all_branches_opt", "All Branches")}</option>
                     {availableBranches.map((b) => (
@@ -503,7 +503,7 @@ export function LiveUsersMonitoringView() {
                             {user.branchCode}
                           </span>
                         </div>
-                        <span className="text-[11px] text-slate-400 block mt-0.5 truncate max-w-[200px]">
+                        <span className="text-[11px] text-slate-400 block mt-0.5 break-words max-w-[200px]">
                           {user.branchName}
                         </span>
                       </td>
@@ -527,10 +527,10 @@ export function LiveUsersMonitoringView() {
                       <td className="py-3 px-4">
                         <div className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                           <Activity className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-                          <span className="truncate max-w-[280px]">{user.currentWork}</span>
+                          <span className="break-words max-w-[280px]">{user.currentWork}</span>
                         </div>
                         {user.lastAction ? (
-                          <span className="text-[11px] text-slate-400 block mt-0.5 truncate max-w-[280px]">
+                          <span className="text-[11px] text-slate-400 block mt-0.5 break-words max-w-[280px]">
                             {user.lastAction}
                           </span>
                         ) : null}
@@ -647,11 +647,11 @@ export function LiveUsersMonitoringView() {
 
                     <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-150 dark:border-slate-750">
                       <span className="text-[11px] font-black uppercase text-slate-400 block">{tt("current_work", "CURRENT WORK")}</span>
-                      <span className="font-bold text-blue-600 dark:text-blue-400 mt-0.5 block truncate">
+                      <span className="font-bold text-blue-600 dark:text-blue-400 mt-0.5 block break-words">
                         {user.currentWork}
                       </span>
                       {user.lastAction && (
-                        <span className="text-[11px] text-slate-500 block truncate mt-0.5">
+                        <span className="text-[11px] text-slate-500 block break-words mt-0.5">
                           {user.lastAction}
                         </span>
                       )}

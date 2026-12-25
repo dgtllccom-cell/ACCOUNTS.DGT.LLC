@@ -174,7 +174,7 @@ export function ProductUnitsManagementView({ lang }: { lang: SupportedLanguage }
                 <span className="text-[11px] font-black uppercase tracking-wide text-slate-400">{t(lang, "pu.name")}</span>
                 <input value={form.unitName} onChange={(e) => setForm({ ...form, unitName: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-800 dark:bg-slate-950" />
               </label>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block">
                   <span className="text-[11px] font-black uppercase tracking-wide text-slate-400">{t(lang, "pu.base")}</span>
                   <input value={form.baseUnitCode} onChange={(e) => setForm({ ...form, baseUnitCode: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm uppercase dark:border-slate-800 dark:bg-slate-950" />

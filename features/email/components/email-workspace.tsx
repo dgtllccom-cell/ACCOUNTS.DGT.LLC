@@ -507,9 +507,9 @@ export function EmailWorkspace({ session }: EmailWorkspaceProps) {
   const currentMailbox = availableMailboxes.find(m => m.id === selectedMailboxId) || availableMailboxes[0];
 
   return (
-    <div dir={s.dir} className="bg-slate-50/50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-3 sm:p-5 flex flex-col gap-4">
-      <MailNavTabs className="mb-1" />
+    <div dir={s.dir} className="bg-slate-50/50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-3 sm:p-4 flex flex-col gap-3">
       <EmailRolePanel
+        below={<MailNavTabs onBar className="py-0" />}
         role={mailRoleOf(session)}
         screen={s}
         mailboxCount={availableMailboxes.length}
