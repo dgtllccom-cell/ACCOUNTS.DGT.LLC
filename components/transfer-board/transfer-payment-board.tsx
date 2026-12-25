@@ -299,7 +299,7 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
               return (
                 <tr key={r.id} className="align-top hover:bg-slate-50/70 dark:hover:bg-slate-800/40" data-testid="tpb-row">
                   {cols.isOn("booking") && <td className="px-3 py-3">
-                    <div className="font-mono text-sm font-black text-indigo-700 dark:text-indigo-300" dir="ltr">{r.bookingNo || "—"}</div>
+                    <div className="whitespace-nowrap font-mono text-sm font-black text-indigo-700 dark:text-indigo-300" dir="ltr">{r.bookingNo || "—"}</div>
                     <div className="text-xs font-bold text-slate-700 dark:text-slate-200">{r.branchName || "—"}</div>
                     <div className="text-xs text-slate-500">{r.userName || "—"}</div>
                   </td>}

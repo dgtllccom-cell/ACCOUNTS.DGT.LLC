@@ -101,7 +101,7 @@ export function ColumnsButton({ prefs, testId = "tt-columns", buttonClassName }:
 
 const nf = (n: number, lang: string) => new Intl.NumberFormat(lang === "en" ? "en-US" : lang, { maximumFractionDigits: 2 }).format(Number(n) || 0);
 
-/** "2,700 PP BAGS · G 135,675 · N 135,000 kg" on one line (wraps only at the dots on narrow screens). */
+/** "2,700 PP BAGS · G 135,675 · N 135,000 kg" on one line (never wraps; tables scroll sideways on small screens). */
 export function GoodsLine({ qty, unit, gross, net, name, weightUnit = "kg", className, tone = "slate" }: {
   qty?: number | null; unit?: string | null; gross?: number | null; net?: number | null; name?: React.ReactNode;
   weightUnit?: string; className?: string; tone?: "slate" | "emerald" | "rose" | "amber" | "blue";
@@ -114,7 +114,7 @@ export function GoodsLine({ qty, unit, gross, net, name, weightUnit = "kg", clas
   if (gross != null) parts.push(<span key="g" className="whitespace-nowrap text-slate-600 dark:text-slate-300"><span className="text-[11px] font-bold text-slate-400">{t(lang, "tblt.gross_short", "G")}</span> <span className="font-mono tabular-nums" dir="ltr">{nf(gross, lang)}</span></span>);
   if (net != null) parts.push(<span key="w" className="whitespace-nowrap text-slate-600 dark:text-slate-300"><span className="text-[11px] font-bold text-slate-400">{t(lang, "tblt.net_short", "N")}</span> <span className="font-mono tabular-nums" dir="ltr">{nf(net, lang)} {weightUnit}</span></span>);
   return (
-    <span className={cn("inline-flex flex-wrap items-baseline gap-x-1.5 text-[12.5px] leading-5", className)}>
+    <span className={cn("inline-flex items-baseline gap-x-1.5 whitespace-nowrap text-[12.5px] leading-5", className)}>
       {parts.map((p, i) => <React.Fragment key={i}>{i > 0 ? <span className="text-slate-300" aria-hidden>·</span> : null}{p}</React.Fragment>)}
     </span>
   );

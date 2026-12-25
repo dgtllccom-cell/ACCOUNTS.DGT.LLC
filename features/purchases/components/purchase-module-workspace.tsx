@@ -687,12 +687,12 @@ export function PurchaseModuleWorkspace({
                   <span className="font-semibold normal-case text-slate-400">{curr.count} POs</span>
                 </div>
                 <DemoTileRow cols={2}>
-                  <DemoTile color="#334155" label={t(lang, "purchase.pmw_total_purchase", "Bill Total")} value={money(curr.invoice, curr.currency)} />
-                  <DemoTile color="#059669" label={t(lang, "purchase.pmw_advance", "Advance Paid")} value={money(curr.advance, curr.currency)} />
+                  <DemoTile color="#334155" label={t(lang, "purchase.pmw_total_purchase", "Bill Total")} value={<span className="text-[15px] xl:text-[17px]">{money(curr.invoice, curr.currency)}</span>} />
+                  <DemoTile color="#059669" label={t(lang, "purchase.pmw_advance", "Advance Paid")} value={<span className="text-[15px] xl:text-[17px]">{money(curr.advance, curr.currency)}</span>} />
                 </DemoTileRow>
                 <DemoTileRow cols={2} flushTop>
-                  <DemoTile color="#2563eb" label={translateHeader(lang, "Total Paid")} value={money(curr.totalPaid, curr.currency)} />
-                  <DemoTile color={isPaid ? "#0f172a" : "#e11d48"} label={translateHeader(lang, isPaid ? "Fully Paid" : "Remaining Due")} value={money(curr.remaining, curr.currency)} />
+                  <DemoTile color="#2563eb" label={translateHeader(lang, "Total Paid")} value={<span className="text-[15px] xl:text-[17px]">{money(curr.totalPaid, curr.currency)}</span>} />
+                  <DemoTile color={isPaid ? "#0f172a" : "#e11d48"} label={translateHeader(lang, isPaid ? "Fully Paid" : "Remaining Due")} value={<span className="text-[15px] xl:text-[17px]">{money(curr.remaining, curr.currency)}</span>} />
                 </DemoTileRow>
               </div>
             );
@@ -718,7 +718,7 @@ export function PurchaseModuleWorkspace({
         </DemoListBar>
         {error ? <div className="m-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">{error}</div> : null}
         <div className="overflow-auto">
-          <table className="w-full min-w-[1440px] border-collapse text-[12.5px]">
+          <table className="w-max min-w-full border-collapse text-[12.5px] [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
             <thead className="sticky top-0 z-10 bg-slate-50 text-[11px] uppercase tracking-wide text-slate-600 dark:bg-slate-900/60 dark:text-slate-400">
               <tr>
                 {colDefs.filter((c) => cols.isOn(c.key)).map((c) => (

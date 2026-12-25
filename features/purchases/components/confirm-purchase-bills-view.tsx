@@ -181,7 +181,6 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
       {/* Three page cards (all five figures kept): bills · loaded goods & weight · role-wise */}
       <DemoCards>
         <DemoCard title={tr("Total Confirmed Bills")} sub={tr("Bills")} icon={<FileText />} color={DEMO_CARD_COLORS[0]}>
-          <DemoBigFigure value={summary.totalBills} badge={tr("Bills")} />
           <DemoTileRow cols={2}>
             <DemoTile color={DEMO_CARD_COLORS[0]} label={tr("Bills")} value={summary.totalBills} />
             <DemoTile color={DEMO_CARD_COLORS[1]} label={tr("Purchase Booking Bills")} value={summary.bookingBills} note={tr("Purchase Booking")} />
