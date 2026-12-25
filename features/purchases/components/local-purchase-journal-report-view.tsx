@@ -592,25 +592,25 @@ export function LocalPurchaseJournalReportView({ session }: { session: any }) {
                               </span>
                             </td>
                             <td className="p-2 border-r border-slate-150 dark:border-slate-800">
-                              <div className="font-semibold text-slate-900 dark:text-slate-100 truncate max-w-[130px]">{row.branchName || row.branch_name || "—"}</div>
+                              <div className="font-semibold text-slate-900 dark:text-slate-100 break-words max-w-[130px]">{row.branchName || row.branch_name || "—"}</div>
                               {row.countryBranchName && (
-                                <div className="text-[10px] text-slate-500 truncate max-w-[130px]">{row.countryBranchName}</div>
+                                <div className="text-[10px] text-slate-500 break-words max-w-[130px]">{row.countryBranchName}</div>
                               )}
                             </td>
                             <td className="p-2 border-r border-slate-150 dark:border-slate-800">
-                              <div className="text-[11px] font-mono font-bold text-blue-600 dark:text-blue-400 truncate max-w-[140px] flex items-center gap-1">
+                              <div className="text-[11px] font-mono font-bold text-blue-600 dark:text-blue-400 break-words max-w-[140px] flex items-center gap-1">
                                 <span className="text-[9px] font-black px-1 py-0.2 rounded bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">DR</span>
-                                <span className="truncate">{row.purchaseAccountNo || row.purchase_account_no || "—"}</span>
+                                <span className="break-words">{row.purchaseAccountNo || row.purchase_account_no || "—"}</span>
                               </div>
-                              <div className="text-[10px] font-mono font-bold text-purple-600 dark:text-purple-400 truncate max-w-[140px] flex items-center gap-1 mt-0.5">
+                              <div className="text-[10px] font-mono font-bold text-purple-600 dark:text-purple-400 break-words max-w-[140px] flex items-center gap-1 mt-0.5">
                                 <span className="text-[9px] font-black px-1 py-0.2 rounded bg-purple-50 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">CR</span>
-                                <span className="truncate">{row.salesAccountNo || row.sales_account_no || row.brokerAccountNo || row.broker_account_no || "—"}</span>
+                                <span className="break-words">{row.salesAccountNo || row.sales_account_no || row.brokerAccountNo || row.broker_account_no || "—"}</span>
                               </div>
                             </td>
                             <td className="p-2 border-r border-slate-150 dark:border-slate-800">
-                              <div className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[140px]">{row.goodsName || row.goods_name || "—"}</div>
+                              <div className="font-bold text-slate-900 dark:text-slate-100 break-words max-w-[140px]">{row.goodsName || row.goods_name || "—"}</div>
                               {(row.brand || (row as any).size) && (
-                                <div className="text-[10px] text-slate-500 truncate max-w-[140px]">
+                                <div className="text-[10px] text-slate-500 break-words max-w-[140px]">
                                   {[row.brand, (row as any).size].filter(Boolean).join(" • ")}
                                 </div>
                               )}

@@ -1190,20 +1190,20 @@ export function LocalPurchaseDestinationQueueView({
 
                                 {/* 4. Branch Name (Main Branch above, City Branch below) */}
                                 <td className="p-2 border-r border-slate-150 dark:border-slate-800 whitespace-nowrap">
-                                  <div className="font-bold text-slate-800 dark:text-slate-100 text-xs truncate max-w-[130px]" title={row.countryBranchName || row.country_branch_name || row.branchName}>
+                                  <div className="font-bold text-slate-800 dark:text-slate-100 text-xs break-words max-w-[130px]" title={row.countryBranchName || row.country_branch_name || row.branchName}>
                                     {row.countryBranchName || row.country_branch_name || row.branchName || row.branch_name || "Main Branch"}
                                   </div>
-                                  <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate max-w-[130px] mt-0.5">
+                                  <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium break-words max-w-[130px] mt-0.5">
                                     {row.branchName || row.branch_name || "City Branch"}
                                   </div>
                                 </td>
 
                                 {/* 5. Purchase Account above, Sales Account below */}
                                 <td className="p-2 border-r border-slate-150 dark:border-slate-800 whitespace-nowrap">
-                                  <div className="font-bold text-slate-900 dark:text-slate-100 text-xs leading-tight truncate max-w-[140px]" title={row.purchaseAccountNo || row.purchase_account_no}>
+                                  <div className="font-bold text-slate-900 dark:text-slate-100 text-xs leading-tight break-words max-w-[140px]" title={row.purchaseAccountNo || row.purchase_account_no}>
                                     {row.purchaseAccountNo || row.purchase_account_no || "Purchase Acc"}
                                   </div>
-                                  <div className="text-[10.5px] font-semibold text-blue-600 dark:text-blue-400 mt-0.5 leading-tight truncate max-w-[140px]" title={row.supplierName || row.supplier_name || row.salesAccountNo}>
+                                  <div className="text-[10.5px] font-semibold text-blue-600 dark:text-blue-400 mt-0.5 leading-tight break-words max-w-[140px]" title={row.supplierName || row.supplier_name || row.salesAccountNo}>
                                     {row.supplierName || row.supplier_name || row.salesAccountNo || "Supplier / Sales"}
                                   </div>
                                 </td>

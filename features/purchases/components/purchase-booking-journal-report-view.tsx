@@ -1095,15 +1095,15 @@ function AccountsPopover({
       }}
     >
       <div className="flex flex-col gap-0.5 cursor-pointer">
-        <div className="truncate text-slate-900 dark:text-slate-100 font-bold flex items-center">
+        <div className="break-words text-slate-900 dark:text-slate-100 font-bold flex items-center">
           <span className="text-[9px] uppercase font-bold text-blue-600 bg-blue-50 dark:bg-blue-950 px-1 py-0.2 rounded mr-1">DR</span>
           <span className="font-mono text-[10px] text-slate-600 dark:text-slate-400 mr-1">{purchaseAccCode}</span>
-          <span className="truncate">{purchaseAccName}</span>
+          <span className="break-words">{purchaseAccName}</span>
         </div>
-        <div className="truncate text-slate-700 dark:text-slate-300 font-semibold flex items-center">
+        <div className="break-words text-slate-700 dark:text-slate-300 font-semibold flex items-center">
           <span className="text-[9px] uppercase font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950 px-1 py-0.2 rounded mr-1">CR</span>
           <span className="font-mono text-[10px] text-slate-600 dark:text-slate-400 mr-1">{salesAccCode}</span>
-          <span className="truncate">{salesAccName}</span>
+          <span className="break-words">{salesAccName}</span>
         </div>
       </div>
 
@@ -1133,7 +1133,7 @@ function AccountsPopover({
             </span>
             <span className="text-[9px] font-semibold text-slate-500">{translateHeader(lang, "PURCHASE")}</span>
           </div>
-          <div className="font-bold text-slate-900 dark:text-slate-100 truncate" title={purchaseAccName}>
+          <div className="font-bold text-slate-900 dark:text-slate-100 break-words" title={purchaseAccName}>
             {purchaseAccName}
           </div>
           <div className="flex items-center justify-between font-mono text-[10px] text-slate-600 dark:text-slate-400">
@@ -1151,7 +1151,7 @@ function AccountsPopover({
             </span>
             <span className="text-[9px] font-semibold text-slate-500">{translateHeader(lang, "SUPPLIER")}</span>
           </div>
-          <div className="font-bold text-slate-900 dark:text-slate-100 truncate" title={salesAccName}>
+          <div className="font-bold text-slate-900 dark:text-slate-100 break-words" title={salesAccName}>
             {salesAccName}
           </div>
           <div className="flex items-center justify-between font-mono text-[10px] text-slate-600 dark:text-slate-400">
@@ -1462,7 +1462,7 @@ function SuperAdminPurchaseSummary({
             <div className="bg-emerald-600 p-1 rounded-full text-white">
               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg>
             </div>
-            <h4 className="text-xs font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-400 truncate" title={tt("p3_title_long", "3. TOTAL COUNTRIES SPREAD MAIN SUMMARY (USD)")}>{tt("p3_title_long", "3. TOTAL COUNTRIES SPREAD MAIN SUMMARY (USD)")}</h4>
+            <h4 className="text-xs font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-400 break-words" title={tt("p3_title_long", "3. TOTAL COUNTRIES SPREAD MAIN SUMMARY (USD)")}>{tt("p3_title_long", "3. TOTAL COUNTRIES SPREAD MAIN SUMMARY (USD)")}</h4>
           </div>
           <div className="p-4 flex flex-col gap-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full">
             <div className="flex justify-between items-center">
@@ -2408,7 +2408,7 @@ export function PurchaseBookingJournalReportView({
       {/* Portals for Top Navigation Strip */}
       {layout !== "approved" && titleSlot && createPortal(
         <div className="min-w-0">
-          <h1 className="truncate text-sm font-black text-slate-900 dark:text-slate-100">{t(activeLang, "pb_register.title", "Purchase Booking Register")}</h1>
+          <h1 className="break-words text-sm font-black text-slate-900 dark:text-slate-100">{t(activeLang, "pb_register.title", "Purchase Booking Register")}</h1>
           <p className="hidden text-[11px] font-semibold text-slate-400 sm:block">{t(activeLang, "pb_register.subtitle", "Wholesaler / Import Export / Container Trading")}</p>
         </div>,
         titleSlot
@@ -2828,7 +2828,7 @@ export function PurchaseBookingJournalReportView({
             </div>
             <div className="flex justify-between">
               <span>{t(activeLang, "pb_register.company", "Company")}</span>
-              <span className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[120px] text-right" title={apiSummary?.quickInfo?.company}>{apiSummary?.quickInfo?.company ?? "—"}</span>
+              <span className="font-bold text-slate-900 dark:text-slate-100 break-words max-w-[120px] text-right" title={apiSummary?.quickInfo?.company}>{apiSummary?.quickInfo?.company ?? "—"}</span>
             </div>
             <div className="flex justify-between">
               <span>{t(activeLang, "pb_register.financial_year", "Financial Year")}</span>
@@ -3171,8 +3171,8 @@ export function PurchaseBookingJournalReportView({
                     {/* 6. GOODS (BRAND / SIZE) */}
                     <Td className={cn("text-[11px]", rowTextColor)}>
                       <div className="flex flex-col gap-0.5 max-w-[200px]">
-                        <span className="font-bold truncate text-slate-900 dark:text-slate-100" title={goodsName}>{goodsName}</span>
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                        <span className="font-bold break-words text-slate-900 dark:text-slate-100" title={goodsName}>{goodsName}</span>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400 break-words">
                           {brand ? `Brand: ${brand}` : ""}{brand && size ? " · " : ""}{size ? `Size: ${size}` : ""}
                         </span>
                       </div>
@@ -3629,10 +3629,10 @@ export function PurchaseBookingJournalReportView({
                       </div>
                       <table className="w-full text-[11px] font-semibold text-slate-600">
                         <tbody>
-                          <tr className="border-b border-slate-100"><td className="px-2 py-1 text-slate-400">{trUi("Supplier Name:")}</td><td className="px-2 py-1 font-bold text-slate-800 truncate max-w-[100px]">{trField(selected, "supplierName", selected.supplierName)}</td></tr>
+                          <tr className="border-b border-slate-100"><td className="px-2 py-1 text-slate-400">{trUi("Supplier Name:")}</td><td className="px-2 py-1 font-bold text-slate-800 break-words max-w-[100px]">{trField(selected, "supplierName", selected.supplierName)}</td></tr>
                           <tr className="border-b border-slate-100"><td className="px-2 py-1 text-slate-400">{trUi("Contact Person:")}</td><td className="px-2 py-1 text-slate-800">{selected.form_data?.form?.purchaseContactPerson || selected.form_data?.form?.supplierContactPerson || "—"}</td></tr>
                           <tr className="border-b border-slate-100"><td className="px-2 py-1 text-slate-400">{trUi("Mobile Number:")}</td><td className="px-2 py-1 text-slate-800 font-mono">{selected.form_data?.form?.purchaseContact || selected.form_data?.form?.supplierContact || "—"}</td></tr>
-                          <tr className="border-b border-slate-100"><td className="px-2 py-1 text-slate-400">{trUi("Email Address:")}</td><td className="px-2 py-1 text-slate-800 truncate max-w-[100px]">{selected.form_data?.form?.supplierEmail || "supplier@globalfoods.com"}</td></tr>
+                          <tr className="border-b border-slate-100"><td className="px-2 py-1 text-slate-400">{trUi("Email Address:")}</td><td className="px-2 py-1 text-slate-800 break-words max-w-[100px]">{selected.form_data?.form?.supplierEmail || "supplier@globalfoods.com"}</td></tr>
                           <tr><td className="px-2 py-1 text-slate-400">{trUi("Country:")}</td><td className="px-2 py-1 text-slate-800">{selected.countryName}</td></tr>
                         </tbody>
                       </table>
@@ -3645,10 +3645,10 @@ export function PurchaseBookingJournalReportView({
                       </div>
                       <table className="w-full text-[11px] font-semibold text-slate-600">
                         <tbody>
-                          <tr className="border-b border-slate-100"><td className="px-2 py-1 text-slate-400">{trUi("Buyer Name:")}</td><td className="px-2 py-1 font-bold text-slate-800 truncate max-w-[100px]">{trField(selected, "buyerName", selected.buyerName)}</td></tr>
+                          <tr className="border-b border-slate-100"><td className="px-2 py-1 text-slate-400">{trUi("Buyer Name:")}</td><td className="px-2 py-1 font-bold text-slate-800 break-words max-w-[100px]">{trField(selected, "buyerName", selected.buyerName)}</td></tr>
                           <tr className="border-b border-slate-100"><td className="px-2 py-1 text-slate-400">{trUi("Contact Person:")}</td><td className="px-2 py-1 text-slate-800">{(selected as any).buyerContactPerson || "—"}</td></tr>
                           <tr className="border-b border-slate-100"><td className="px-2 py-1 text-slate-400">{trUi("Mobile Number:")}</td><td className="px-2 py-1 text-slate-800 font-mono">{(selected as any).buyerPhone || (selected as any).buyerMobile || "—"}</td></tr>
-                          <tr className="border-b border-slate-100"><td className="px-2 py-1 text-slate-400">{trUi("Email Address:")}</td><td className="px-2 py-1 text-slate-800 truncate max-w-[100px]">{(selected as any).buyerEmail || "—"}</td></tr>
+                          <tr className="border-b border-slate-100"><td className="px-2 py-1 text-slate-400">{trUi("Email Address:")}</td><td className="px-2 py-1 text-slate-800 break-words max-w-[100px]">{(selected as any).buyerEmail || "—"}</td></tr>
                           <tr><td className="px-2 py-1 text-slate-400">{trUi("Country:")}</td><td className="px-2 py-1 text-slate-800">{(selected as any).buyerCountry || selected.countryName || "—"}</td></tr>
                         </tbody>
                       </table>
@@ -3761,7 +3761,7 @@ export function PurchaseBookingJournalReportView({
                           <td className="px-2 py-1 text-slate-400">{trUi("Containers:")}</td>
                           <td className="px-2 py-1 text-slate-800 font-bold">{containerCount} Containers</td>
                           <td className="px-2 py-1 text-slate-400">{trUi("Container Numbers & BL:")}</td>
-                          <td className="px-2 py-1 text-slate-800 font-mono truncate max-w-[200px]">{containerNumbersText} {billNumberText !== "-" && `/ BL: ${billNumberText}`}</td>
+                          <td className="px-2 py-1 text-slate-800 font-mono break-words max-w-[200px]">{containerNumbersText} {billNumberText !== "-" && `/ BL: ${billNumberText}`}</td>
                         </tr>
                       </tbody>
                     </table>
@@ -4081,7 +4081,7 @@ function DashboardMetricCard({ icon, label, value, tone }: { icon: React.ReactNo
         <span className="text-right text-[11px] font-black uppercase tracking-wide text-slate-400">KPI</span>
       </div>
       <p className="mt-3 text-[11px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</p>
-      <p className="mt-1 truncate text-lg font-black tabular-nums text-slate-950 dark:text-slate-100" title={String(value)}>{value}</p>
+      <p className="mt-1 break-words text-lg font-black tabular-nums text-slate-950 dark:text-slate-100" title={String(value)}>{value}</p>
     </div>
   );
 }
@@ -4090,7 +4090,7 @@ function MiniStat({ label, value, danger = false }: { label: string; value: stri
   return (
     <div className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/40">
       <p className="text-[11px] font-black uppercase tracking-wide text-slate-400">{label}</p>
-      <p className={`mt-1 truncate text-xs font-black tabular-nums ${danger ? "text-rose-600 dark:text-rose-400" : "text-slate-900 dark:text-slate-100"}`} title={String(value)}>{value}</p>
+      <p className={`mt-1 break-words text-xs font-black tabular-nums ${danger ? "text-rose-600 dark:text-rose-400" : "text-slate-900 dark:text-slate-100"}`} title={String(value)}>{value}</p>
     </div>
   );
 }

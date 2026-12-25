@@ -428,7 +428,7 @@ export function SalesBookingJournalReportView({ onNewBooking }: { onNewBooking?:
                   </td>
                   <td className="px-6 py-4">
                     <div className="font-semibold text-foreground">{localized(r, "productName", r.productName)}</div>
-                    <div className="text-[11px] text-muted-foreground truncate max-w-xs">{localized(r, "goodsDescription", r.goodsDescription)}</div>
+                    <div className="text-[11px] text-muted-foreground break-words max-w-xs">{localized(r, "goodsDescription", r.goodsDescription)}</div>
                   </td>
                   <td className="px-6 py-4 text-foreground font-medium">{r.quantity?.toLocaleString()} {r.unit}</td>
                   <td className="px-6 py-4 text-foreground font-medium">{r.totalWeight?.toLocaleString()} KG</td>
