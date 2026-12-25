@@ -85,7 +85,7 @@ export async function GET(
     // Recent messages, addressed by UID so later moves cannot shift onto another mail.
     // Only the text of each mail is read here; files are fetched when someone opens or downloads them.
     const searchResult = await client.search(folder === "starred" ? { flagged: true } : { all: true }, { uid: true });
-    const { uids, nextBeforeUid } = selectMailboxUidPage(searchResult, beforeUid);
+    const { uids, nextBeforeUid } = selectMailboxUidPage(searchResult ?? false, beforeUid);
     const headers = uids.length
       ? await client.fetchAll(uids.join(","), { envelope: true, flags: true, bodyStructure: true }, { uid: true })
       : [];
