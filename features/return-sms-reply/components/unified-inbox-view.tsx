@@ -455,7 +455,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
                 onChange={(e) => setSearch(e.target.value)}
                 className={cn(
                   "w-full text-xs rounded-xl border border-slate-200 bg-white dark:bg-slate-950 dark:border-slate-800 py-2 outline-none focus:ring-2 focus:ring-emerald-500 text-slate-800 dark:text-slate-200",
-                  isRTL ? "pe-9 ps-3 text-end" : "ps-9 pe-3"
+                  isRTL ? "ps-9 pe-3 text-start" : "ps-9 pe-3"
                 )}
               />
             </div>

@@ -180,7 +180,7 @@ export function UserTasksView({ scope, lang: langProp, autoAssign = false }: { s
         {/* filter bar */}
         <Card className="shadow-sm">
           <CardContent className="flex flex-wrap items-center gap-2 p-3">
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {(["all", "open", ...STATUS_ORDER] as const).map((st) => (
                 <button
                   key={st}
@@ -193,14 +193,14 @@ export function UserTasksView({ scope, lang: langProp, autoAssign = false }: { s
                 </button>
               ))}
             </div>
-            <div className="relative ms-auto">
+            <div className="relative w-full sm:ms-auto sm:w-auto">
               <Search className="pointer-events-none absolute start-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && load()}
                 placeholder={s.t("search_ph", "Search title, task no, reference…")}
-                className="w-56 rounded-md border border-slate-300 py-1 ps-7 pe-2 text-xs"
+                className="w-full rounded-md border border-slate-300 py-1 ps-7 pe-2 text-xs sm:w-56"
               />
             </div>
             {(statusFilter !== "all" || priorityFilter !== "all" || search) && (

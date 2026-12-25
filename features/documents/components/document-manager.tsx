@@ -1064,7 +1064,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
   }, [customFolders]);
 
   return (
-    <div className={cn("space-y-4 pb-16 min-h-screen font-sans", isRtl && "text-end")} dir={isRtl ? "rtl" : "ltr"}>
+    <div className={cn("space-y-4 pb-16 min-h-screen font-sans", isRtl && "text-start")} dir={isRtl ? "rtl" : "ltr"}>
       {/* ── Top Unified Header Bar ("Safaid Patti" / Header Toolbar) ── */}
       <div
         ref={dropdownRef}
@@ -1090,8 +1090,8 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
             <FolderOpen className="h-4 w-4" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="m-0 whitespace-nowrap text-base font-extrabold leading-tight tracking-[-0.01em] text-white">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="m-0 break-words text-base font-extrabold leading-tight tracking-[-0.01em] text-white">
                 {th("Document Management")}
               </h1>
               <span className="inline-flex items-center justify-center whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 shadow-xs leading-none">
