@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, ChevronDown, Coins, Download, Landmark, Layers, Loader2, Lock, Paperclip, Pencil, Plus, RotateCcw, Save, Search, Users, X } from "lucide-react";
+import { Banknote, BookOpen, Briefcase, ChevronDown, Coins, Download, Landmark, Layers, Loader2, Lock, Paperclip, Pencil, Plus, RotateCcw, Save, Search, Users, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { entryProblems, factorOf, parseAmount, typedRate, type BillAccount, type BillPaymentBill } from "@/lib/payments/bill-payment-model";
@@ -23,9 +23,9 @@ const OUTLINE = "inline-flex min-h-11 items-center justify-center gap-2 rounded-
 function Field({ label, required, children, className }: { label: string; required?: boolean; children: React.ReactNode; className?: string }) {
   return <label className={cn("block min-w-0", className)}><span className="mb-1 block text-[13px] font-semibold text-slate-700 dark:text-slate-300">{label}{required && <span className="text-red-700"> *</span>}</span>{children}</label>;
 }
-function Part({ number, icon, title, children }: { number: number; icon: React.ReactNode; title: string; children: React.ReactNode }) {
+function Part({ number, icon, title, children, highlight }: { number: number; icon: React.ReactNode; title: string; children: React.ReactNode; highlight?: boolean }) {
   return (
-    <section className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+    <section className={cn("space-y-3 rounded-xl border bg-white p-3.5 dark:bg-slate-900 sm:p-4", highlight ? "border-blue-300 ring-[3px] ring-blue-100 dark:border-blue-800 dark:ring-blue-950" : "border-slate-200 dark:border-slate-700")}>
       <h3 className="flex items-center gap-2.5 text-base font-bold text-slate-900 dark:text-white"><span className="grid h-7 w-7 place-items-center rounded-full bg-blue-700 text-sm text-white">{number}</span><span className="text-blue-700 dark:text-blue-300">{icon}</span>{title}</h3>
       {children}
     </section>
@@ -223,7 +223,9 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
       </div>
     );
   };
-  const grid = category === "bank" ? "grid gap-3 sm:grid-cols-2 xl:grid-cols-4" : "grid gap-3 sm:grid-cols-2 xl:grid-cols-3";
+  // Demo "Payment entry — Bank details": every details section uses the same 4-column field grid (1 on phones, 2 on tablets).
+  const grid = "grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4";
+  const detailsIcon = category === "cash" ? <Banknote className="h-5 w-5" /> : category === "business" ? <Briefcase className="h-5 w-5" /> : <Landmark className="h-5 w-5" />;
   const accountRows = (account?: BillAccount, balance?: boolean): Array<[string, React.ReactNode]> => [
     [s.t("account_name", "Account name"), account?.name], [s.t("account_no", "Account no."), account?.no], [s.t("account_type", "Account type"), account?.type], [s.t("branch", "Branch"), account?.branch],
     balance ? [s.t("current_balance", "Current balance"), account?.balance == null ? "" : `${money2(account.balance)} ${account.currency ?? ""}`] : [s.t("company", "Company"), account?.company],
@@ -254,7 +256,7 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
           {editing && <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">{s.t("edit_note", "When you save, the old entry is reversed and the corrected entry is posted. Both stay in the record.")}</p>}
 
           <Part number={1} icon={<Layers className="h-5 w-5" />} title={s.t("s_category", "Category and entry setup")}>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className={grid}>
               <Field label={s.t("category", "Category")} required>
                 <select data-testid="bpe-category" value={category} className={INPUT} onChange={(event) => { const next = event.target.value as PaymentCategory; setDraft((now) => ({ ...blank(next), reference: now.reference, remarks: now.remarks, files: now.files.filter((file) => file.slot === "slip") })); if (!accounts(next).some((account) => account.id === accountId)) setAccountId(""); }}>
                   {categories.map((item) => <option key={item} value={item}>{bookText(s.t, item)}</option>)}
@@ -269,7 +271,7 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
             <AccountPicker label={purchase ? s.t("cr_search", "CR account: search number or name") : s.t("dr_search", "DR account: search number or name")} accounts={list} value={accountId} bad={tried && problems.includes("account")} onPick={setAccountId} placeholder={s.t("search", "Search number or name")} none={s.t("no_account", "No account found.")} />
           </Part>
 
-          <Part number={3} icon={<Landmark className="h-5 w-5" />} title={category === "bank" ? s.t("s_bank", "Bank details") : category === "cash" ? s.t("s_cash", "Cash details") : category === "exchange" ? s.t("s_exchange", "Exchange transfer details") : s.t("s_business", "Business customer details")}>
+          <Part number={3} highlight icon={detailsIcon} title={category === "bank" ? s.t("s_bank", "Bank details") : category === "cash" ? s.t("s_cash", "Cash details") : category === "exchange" ? s.t("s_exchange", "Exchange transfer details") : s.t("s_business", "Business customer details")}>
             {category === "bank" && <>
               <div className={grid}>
                 <Field label={s.t("f_bank", "Bank name")} required>
