@@ -1,5 +1,5 @@
 "use client";
-import { DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
+import { DemoListBar, DemoTablePanel, DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 import { DemoKpiCards } from "@/features/settings/components/demo-list-helpers";
 
 import React, { useMemo, useState, useEffect } from "react";
@@ -325,30 +325,16 @@ export function SuperAdminShippingDashboardView({ data }: { data: SuperAdminShip
       </section>
 
       {/* 5. Country Shipping Hubs Table */}
-      <Card className="border-border/80 bg-card shadow-sm">
-        <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3">
-          <div>
-            <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
-              <Globe2 className="h-4 w-4 text-blue-600" />
-              {tr("Country Shipping Hubs")} ({data.countries.length})
-            </CardTitle>
-            <p className="text-[11px] font-semibold text-muted-foreground uppercase">
-              {tr("National operations, branch counts, and active shipping volumes")}
-            </p>
-          </div>
-
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-            <input
-              type="text"
-              placeholder={tr("Search country...")}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full h-8 pl-8 pr-3 text-xs rounded-xl border border-border bg-background focus:outline-none focus:ring-1 focus:ring-primary"
-            />
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
+      <DemoTablePanel>
+        <DemoListBar title={<span className="inline-flex items-center gap-2"><Globe2 className="h-4 w-4" />{tr("Country Shipping Hubs")}</span>} count={data.countries.length}>
+            <span className="text-[11px] font-semibold uppercase text-indigo-100">{tr("National operations, branch counts, and active shipping volumes")}</span>
+            <label className="relative block">
+              <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+              <input type="text" placeholder={tr("Search country...")} value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
+                className="h-8 w-56 rounded-[9px] border-0 bg-white ps-8 pe-3 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none" />
+            </label>
+        </DemoListBar>
+<div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-muted/50 border-y border-border/80 text-[11px] font-black uppercase text-muted-foreground">
@@ -410,8 +396,8 @@ export function SuperAdminShippingDashboardView({ data }: { data: SuperAdminShip
               </tbody>
             </table>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </DemoTablePanel>
 
       {/* 6. Bottom Super Admin Badge */}
       <section className="flex items-center justify-between border-t border-border/80 pt-4 text-xs">

@@ -1,5 +1,5 @@
 "use client";
-import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
+import { DemoListBar, DemoTablePanel, DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 import { DemoKpiCards } from "@/features/settings/components/demo-list-helpers";
 
 import React, { useMemo, useState, useEffect } from "react";
@@ -452,20 +452,13 @@ export function BranchShippingDashboardView({ data }: { data: BranchShippingData
       {/* 6. Operational Data Tables: Recent Shipments & Branch Ledgers */}
       <section className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
         {/* Recent Branch Shipments */}
-        <Card className="border-border bg-card text-card-foreground shadow-sm overflow-hidden">
-          <CardHeader className="pb-3 border-b border-border flex flex-row items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Ship className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-              <CardTitle className="text-sm font-bold text-foreground">{tr("Recent Branch Shipments")}</CardTitle>
-            </div>
-            <Link
-              href="/dashboard/shipping-line/tracking"
-              className="text-xs font-bold text-blue-600 hover:underline flex items-center gap-1"
-            >
+        <DemoTablePanel>
+          <DemoListBar level="branch" title={<span className="inline-flex items-center gap-2"><Ship className="h-4 w-4" />{tr("Recent Branch Shipments")}</span>}>
+            <Link href="/dashboard/shipping-line/tracking" className="flex items-center gap-1 text-xs font-bold text-white hover:underline">
               {tr("View All")} <ArrowRight className={`h-3 w-3 ${isRtl ? "rotate-180" : ""}`} />
             </Link>
-          </CardHeader>
-          <CardContent className="p-0">
+          </DemoListBar>
+<div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-muted/50 border-b border-border text-[11px] font-black uppercase text-muted-foreground">
@@ -514,24 +507,17 @@ export function BranchShippingDashboardView({ data }: { data: BranchShippingData
                 </tbody>
               </table>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </DemoTablePanel>
 
         {/* Branch Cash, Bank & Ledger Standing */}
-        <Card className="border-border bg-card text-card-foreground shadow-sm overflow-hidden">
-          <CardHeader className="pb-3 border-b border-border flex flex-row items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Landmark className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              <CardTitle className="text-sm font-bold text-foreground">{tr("Cash, Bank & Ledger Status")}</CardTitle>
-            </div>
-            <Link
-              href="/dashboard/ledger/general-report"
-              className="text-xs font-bold text-blue-600 hover:underline flex items-center gap-1"
-            >
+        <DemoTablePanel>
+          <DemoListBar level="branch" title={<span className="inline-flex items-center gap-2"><Landmark className="h-4 w-4" />{tr("Cash, Bank & Ledger Status")}</span>}>
+            <Link href="/dashboard/ledger/general-report" className="flex items-center gap-1 text-xs font-bold text-white hover:underline">
               {tr("Ledgers")} <ArrowRight className={`h-3 w-3 ${isRtl ? "rotate-180" : ""}`} />
             </Link>
-          </CardHeader>
-          <CardContent className="p-0">
+          </DemoListBar>
+<div>
             <div className="divide-y divide-border max-h-[300px] overflow-y-auto">
               {data.ledgers && data.ledgers.length > 0 ? (
                 data.ledgers.map((l) => (
@@ -552,8 +538,8 @@ export function BranchShippingDashboardView({ data }: { data: BranchShippingData
                 </div>
               )}
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </DemoTablePanel>
       </section>
 
       {/* 7. Bottom Badge: Reusable Branch Indicator */}

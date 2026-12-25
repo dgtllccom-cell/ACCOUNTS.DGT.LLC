@@ -1,5 +1,5 @@
 "use client";
-import { DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
+import { DemoListBar, DemoTablePanel, DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 import { DemoKpiCards } from "@/features/settings/components/demo-list-helpers";
 
 import React, { useMemo, useState, useEffect } from "react";
@@ -406,30 +406,16 @@ export function CountryShippingDashboardView({ data }: { data: CountryShippingDa
       </section>
 
       {/* 6. Country Branches Network Table */}
-      <Card className="border-border/80 bg-card shadow-sm">
-        <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3">
-          <div>
-            <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
-              <Building2 className="h-4 w-4 text-blue-600" />
-              {tr("Shipping Line Branch Network")} ({data.branches.length})
-            </CardTitle>
-            <p className="text-[11px] font-semibold text-muted-foreground uppercase">
-              {tr("Operational status, branch admins, and active volume per branch")}
-            </p>
-          </div>
-
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-            <input
-              type="text"
-              placeholder={tr("Search branch or city...")}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full h-8 pl-8 pr-3 text-xs rounded-xl border border-border bg-background focus:outline-none focus:ring-1 focus:ring-primary"
-            />
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
+      <DemoTablePanel>
+        <DemoListBar level="country" title={<span className="inline-flex items-center gap-2"><Building2 className="h-4 w-4" />{tr("Shipping Line Branch Network")}</span>} count={data.branches.length}>
+            <span className="text-[11px] font-semibold uppercase text-teal-100">{tr("Operational status, branch admins, and active volume per branch")}</span>
+            <label className="relative block">
+              <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+              <input type="text" placeholder={tr("Search branch or city...")} value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
+                className="h-8 w-56 rounded-[9px] border-0 bg-white ps-8 pe-3 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none" />
+            </label>
+        </DemoListBar>
+<div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-muted/50 border-y border-border/80 text-[11px] font-black uppercase text-muted-foreground">
@@ -489,8 +475,8 @@ export function CountryShippingDashboardView({ data }: { data: CountryShippingDa
               </tbody>
             </table>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </DemoTablePanel>
 
       {/* 7. Bottom Country Badge */}
       <section className="flex items-center justify-between border-t border-border/80 pt-4 text-xs">
