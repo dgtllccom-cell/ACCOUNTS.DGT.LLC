@@ -480,7 +480,7 @@ export function EnterpriseAuditMonitoringDashboard() {
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className="relative w-64">
+                  <div className="relative w-full sm:w-64">
                     <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                     <Input
                       placeholder={tt("eaud.search_deleted_ph", "Search deleted records...")}
