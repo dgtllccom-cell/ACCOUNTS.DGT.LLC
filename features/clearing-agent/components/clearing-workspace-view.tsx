@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 import { useEffect, useState } from "react";
 import { Loader2, RefreshCw, ArrowRight, ExternalLink } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -78,27 +79,26 @@ export function ClearingWorkspaceView({
 
   return (
     <div dir={s.dir} className="space-y-4">
-      <Card className="p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-black text-slate-900 dark:text-white">{s.t("title", "Clearing & Customs Workspace")}</h2>
-            <p className="text-sm text-slate-500">{s.t("subtitle", "Legs across every Customer Order currently needing clearing attention, by country.")}</p>
-          </div>
-          <button type="button" onClick={() => void load()} className="rounded-full p-2 hover:bg-slate-100 dark:hover:bg-slate-800">
-            <RefreshCw className={loading ? "h-4 w-4 animate-spin text-slate-400" : "h-4 w-4 text-slate-500"} />
-          </button>
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <select value={countryId} onChange={(e) => setCountryId(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900">
-            <option value="">{s.t("all_countries", "All Customs Countries")}</option>
-            {countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-          <select value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900">
-            <option value="">{s.t("all_statuses", "All Statuses")}</option>
-            {CUSTOMS_STATUSES.filter((st) => st !== "not_applicable").map((st) => <option key={st} value={st}>{s.t(`status_${st}`, st)}</option>)}
-          </select>
-        </div>
-      </Card>
+      <DemoTopBar
+        title={s.t("title", "Clearing & Customs Workspace")}
+        below={
+          <>
+            <span className="w-full text-[11px] font-semibold text-indigo-100">{s.t("subtitle", "Legs across every Customer Order currently needing clearing attention, by country.")}</span>
+            <select value={countryId} onChange={(e) => setCountryId(e.target.value)} className="h-8 rounded-[9px] border-0 bg-white px-2 text-xs font-semibold text-slate-900">
+              <option value="">{s.t("all_countries", "All Customs Countries")}</option>
+              {countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            <select value={status} onChange={(e) => setStatus(e.target.value)} className="h-8 rounded-[9px] border-0 bg-white px-2 text-xs font-semibold text-slate-900">
+              <option value="">{s.t("all_statuses", "All Statuses")}</option>
+              {CUSTOMS_STATUSES.filter((st) => st !== "not_applicable").map((st) => <option key={st} value={st}>{s.t(`status_${st}`, st)}</option>)}
+            </select>
+          </>
+        }
+      >
+        <button type="button" onClick={() => void load()} className={demoGhostBtn}>
+          <RefreshCw className={loading ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"} />
+        </button>
+      </DemoTopBar>
 
       {error && <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{error}</p>}
 
