@@ -366,7 +366,7 @@ export default function AiAssistantPage() {
                       {/* Source Record Card & Open Action */}
                       {m.sourceRecord && (
                         <div className="mt-3 p-3 rounded-xl bg-slate-950/80 border border-emerald-500/30 text-xs flex flex-col gap-2">
-                          <div className="flex items-center justify-between text-emerald-400 font-semibold">
+                          <div className="flex flex-wrap items-center justify-between text-emerald-400 font-semibold gap-x-2">
                             <span className="flex items-center gap-1.5">
                               <Database className="h-3.5 w-3.5" />
                               Source Table: {m.sourceRecord.table}
@@ -581,7 +581,7 @@ export default function AiAssistantPage() {
             </div>
 
             <div className="bg-slate-950 border border-slate-800 rounded-xl p-6 max-w-2xl flex flex-col gap-4">
-              <label className="text-xs font-semibold text-slate-300 flex items-center justify-between">
+              <label className="text-xs font-semibold text-slate-300 flex flex-wrap items-center justify-between gap-x-2">
                 <span>Demo Remarks Field (Interactive Verification):</span>
                 <span className="text-[11px] text-slate-500">Live preview & Append/Replace toggle</span>
               </label>
@@ -594,7 +594,7 @@ export default function AiAssistantPage() {
                   className="w-full bg-slate-900 border border-slate-800 rounded-xl p-3 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-cyan-500 transition"
                   placeholder="Notes, Narration, Description, or Handover instructions..."
                 />
-                <div className="absolute bottom-3 right-3">
+                <div className="absolute bottom-3 end-3">
                   <VoiceRemarksMic
                     onTranscribed={(transcript, mode) => {
                       if (mode === "replace") {
@@ -624,7 +624,7 @@ export default function AiAssistantPage() {
         {/* TAB 4: AUDIT LOGS */}
         {activeTab === "audit" && (
           <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 flex flex-col gap-4 flex-1">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
               <div>
                 <h2 className="text-lg font-bold text-white flex items-center gap-2">
                   <Database className="h-5 w-5 text-cyan-400" />
@@ -646,7 +646,7 @@ export default function AiAssistantPage() {
             </div>
 
             <div className="border border-slate-800 rounded-xl overflow-hidden bg-slate-950 flex-1 overflow-x-auto">
-              <table className="w-full text-xs text-left">
+              <table className="w-full text-xs text-start">
                 <thead className="bg-slate-900 border-b border-slate-800 text-slate-400 uppercase font-mono text-[11px]">
                   <tr>
                     <Th className="px-4 py-3">Timestamp</Th>
@@ -695,10 +695,10 @@ export default function AiAssistantPage() {
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-2.5 max-w-xs truncate" title={log.query}>
+                        <td className="px-4 py-2.5 max-w-xs break-words" title={log.query}>
                           {log.query}
                         </td>
-                        <td className="px-4 py-2.5 max-w-xs truncate text-rose-300 text-[11px]" title={log.refusal_reason || "None"}>
+                        <td className="px-4 py-2.5 max-w-xs break-words text-rose-300 text-[11px]" title={log.refusal_reason || "None"}>
                           {log.refusal_reason || "—"}
                         </td>
                       </tr>

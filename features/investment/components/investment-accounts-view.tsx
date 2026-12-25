@@ -68,7 +68,7 @@ export function InvestmentAccountsView({ lang }: { lang?: SupportedLanguage }) {
   const status = (value: string) => (value === "active" ? s.t("status_active", "Active") : value === "pending_approval" ? s.t("status_pending", "Waiting for approval") : s.t("status_inactive", "Not active"));
 
   return (
-    <section dir={s.dir} className="mx-auto max-w-7xl space-y-5 p-4 text-start">
+    <section dir={s.dir} className="mx-auto max-w-7xl space-y-5 p-2 sm:p-4 text-start">
       <DemoTopBar
         title={s.t("title", "Investment Accounts")}
         below={<span className="text-[11px] font-semibold text-indigo-100">{s.t("subtitle", "Business and Shipping Line: one ledger per account")}</span>}

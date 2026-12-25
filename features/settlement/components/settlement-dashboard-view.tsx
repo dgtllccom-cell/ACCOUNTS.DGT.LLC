@@ -229,16 +229,16 @@ export function SettlementDashboardView() {
         <p className="m-0 border-b border-slate-200 px-4 py-1.5 text-xs text-slate-500 dark:border-slate-800">{s.t("recent_sub","Live transaction feed linked from Roznamcha, Purchase, Sales, and Banks")}</p>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-start text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800 uppercase tracking-wider text-[11px]">
               <tr>
                 <Th className="py-3 px-4">{s.t("c_date_ref","Date / Ref")}</Th>
                 <Th className="py-3 px-4">{s.t("c_module_type","Module / Type")}</Th>
                 <Th className="py-3 px-4">{s.t("c_party","Party Name")}</Th>
                 <Th className="py-3 px-4">{s.t("c_dir","Dir")}</Th>
-                <Th className="py-3 px-4 text-right">{s.t("c_local_amount","Local Amount")}</Th>
-                <Th className="py-3 px-4 text-right">{s.t("c_usd_amount","USD Amount")}</Th>
-                <Th className="py-3 px-4 text-right">{s.t("c_remaining","Remaining")}</Th>
+                <Th className="py-3 px-4 text-end">{s.t("c_local_amount","Local Amount")}</Th>
+                <Th className="py-3 px-4 text-end">{s.t("c_usd_amount","USD Amount")}</Th>
+                <Th className="py-3 px-4 text-end">{s.t("c_remaining","Remaining")}</Th>
                 <Th className="py-3 px-4 text-center">{s.t("c_status","Status")}</Th>
               </tr>
             </thead>
@@ -291,13 +291,13 @@ export function SettlementDashboardView() {
                           {txn.direction}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-right font-medium">
+                      <td className="py-3 px-4 text-end font-medium">
                         <CurrencyName code={txn.local_currency} /> {Number(txn.local_amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </td>
-                      <td className="py-3 px-4 text-right font-medium text-slate-600 dark:text-slate-300">
+                      <td className="py-3 px-4 text-end font-medium text-slate-600 dark:text-slate-300">
                         ${Number(txn.original_usd_amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </td>
-                      <td className="py-3 px-4 text-right font-bold text-slate-900 dark:text-white">
+                      <td className="py-3 px-4 text-end font-bold text-slate-900 dark:text-white">
                         <CurrencyName code={txn.local_currency} /> {Number(txn.remaining_local).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </td>
                       <td className="py-3 px-4 text-center">

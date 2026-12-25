@@ -94,16 +94,16 @@ export function FxSettlementView() {
           {T("FX Realization Breakdown")}
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-start text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 font-semibold uppercase text-[11px]">
               <tr>
                 <Th className="py-3 px-4">{T("Date")}</Th>
                 <Th className="py-3 px-4">{T("CR Side (Source)")}</Th>
                 <Th className="py-3 px-4">{T("DR Side (Target)")}</Th>
-                <Th className="py-3 px-4 text-right">{T("Linked Local")}</Th>
-                <Th className="py-3 px-4 text-right">{T("CR Rate")}</Th>
-                <Th className="py-3 px-4 text-right">{T("DR Rate")}</Th>
-                <Th className="py-3 px-4 text-right">{T("FX Diff (USD)")}</Th>
+                <Th className="py-3 px-4 text-end">{T("Linked Local")}</Th>
+                <Th className="py-3 px-4 text-end">{T("CR Rate")}</Th>
+                <Th className="py-3 px-4 text-end">{T("DR Rate")}</Th>
+                <Th className="py-3 px-4 text-end">{T("FX Diff (USD)")}</Th>
                 <Th className="py-3 px-4 text-center">{T("Direction")}</Th>
               </tr>
             </thead>
@@ -122,10 +122,10 @@ export function FxSettlementView() {
                     <td className="py-3 px-4">{r.settlement_date}</td>
                     <td className="py-3 px-4 font-semibold">{r.cr_ref} ({r.cr_party || "CR"})</td>
                     <td className="py-3 px-4 font-semibold">{r.dr_ref} ({r.dr_party || "DR"})</td>
-                    <td className="py-3 px-4 text-right font-medium"><CurrencyName code={r.local_currency} /> {Number(r.linked_local_amount).toLocaleString()}</td>
-                    <td className="py-3 px-4 text-right font-mono">{r.cr_usd_rate}</td>
-                    <td className="py-3 px-4 text-right font-mono">{r.dr_usd_rate}</td>
-                    <td className={`py-3 px-4 text-right font-bold ${r.fx_direction === "gain" ? "text-emerald-600" : r.fx_direction === "loss" ? "text-rose-600" : ""}`}>
+                    <td className="py-3 px-4 text-end font-medium"><CurrencyName code={r.local_currency} /> {Number(r.linked_local_amount).toLocaleString()}</td>
+                    <td className="py-3 px-4 text-end font-mono">{r.cr_usd_rate}</td>
+                    <td className="py-3 px-4 text-end font-mono">{r.dr_usd_rate}</td>
+                    <td className={`py-3 px-4 text-end font-bold ${r.fx_direction === "gain" ? "text-emerald-600" : r.fx_direction === "loss" ? "text-rose-600" : ""}`}>
                       {r.fx_direction === "gain" ? "+" : ""}${Number(r.fx_difference_usd).toFixed(2)}
                     </td>
                     <td className="py-3 px-4 text-center">

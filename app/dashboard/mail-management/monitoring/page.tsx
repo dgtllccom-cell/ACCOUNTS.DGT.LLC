@@ -188,7 +188,7 @@ export default function DgtMailMonitoringPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
         {/* Card 1: Mail Server */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
+          <div className="flex flex-wrap items-center justify-between text-slate-500 mb-2 gap-x-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Mail Server</span>
             <Server className="h-4 w-4 text-emerald-500" />
           </div>
@@ -207,7 +207,7 @@ export default function DgtMailMonitoringPage() {
 
         {/* Card 2: DNS Health */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
+          <div className="flex flex-wrap items-center justify-between text-slate-500 mb-2 gap-x-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">DNS Health</span>
             <ShieldCheck className="h-4 w-4 text-blue-500" />
           </div>
@@ -223,20 +223,20 @@ export default function DgtMailMonitoringPage() {
 
         {/* Card 3: Email Deliverability */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
+          <div className="flex flex-wrap items-center justify-between text-slate-500 mb-2 gap-x-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Deliverability</span>
             <Layers className="h-4 w-4 text-indigo-500" />
           </div>
           <div className="space-y-1">
-            <div className="flex items-center justify-between text-[11px]">
+            <div className="flex flex-wrap items-center justify-between text-[11px] gap-x-2">
               <span className="font-semibold text-slate-600 dark:text-slate-300">SPF</span>
               <span className="font-bold text-emerald-600 text-[11px]">PASS</span>
             </div>
-            <div className="flex items-center justify-between text-[11px]">
+            <div className="flex flex-wrap items-center justify-between text-[11px] gap-x-2">
               <span className="font-semibold text-slate-600 dark:text-slate-300">DKIM</span>
               <span className="font-bold text-blue-600 text-[11px]">READY</span>
             </div>
-            <div className="flex items-center justify-between text-[11px]">
+            <div className="flex flex-wrap items-center justify-between text-[11px] gap-x-2">
               <span className="font-semibold text-slate-600 dark:text-slate-300">DMARC</span>
               <span className="font-bold text-blue-600 text-[11px]">READY</span>
             </div>
@@ -245,7 +245,7 @@ export default function DgtMailMonitoringPage() {
 
         {/* Card 4: Storage */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
+          <div className="flex flex-wrap items-center justify-between text-slate-500 mb-2 gap-x-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Storage</span>
             <HardDrive className="h-4 w-4 text-amber-500" />
           </div>
@@ -265,7 +265,7 @@ export default function DgtMailMonitoringPage() {
 
         {/* Card 5: Active Mailboxes */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
+          <div className="flex flex-wrap items-center justify-between text-slate-500 mb-2 gap-x-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Active Mailboxes</span>
             <Users className="h-4 w-4 text-purple-500" />
           </div>
@@ -281,16 +281,16 @@ export default function DgtMailMonitoringPage() {
 
         {/* Card 6: Warnings */}
         <div className="rounded-2xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/40 dark:bg-amber-950/20 p-4 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-amber-600 mb-2">
+          <div className="flex flex-wrap items-center justify-between text-amber-600 mb-2 gap-x-2">
             <span className="text-[11px] font-bold uppercase tracking-wider">Warnings</span>
             <AlertTriangle className="h-4 w-4 text-amber-600" />
           </div>
           <div className="space-y-1 text-[11px]">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
               <span className="text-amber-800 dark:text-amber-200 font-semibold">PTR Record</span>
               <span className="font-bold text-amber-600 text-[11px]">Required</span>
             </div>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
               <span className="text-amber-800 dark:text-amber-200 font-semibold">MX Cutover</span>
               <span className="font-bold text-amber-600 text-[11px]">Pending</span>
             </div>
@@ -300,7 +300,7 @@ export default function DgtMailMonitoringPage() {
 
       {/* 3. Port Status Table */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-x-2">
           <div className="flex items-center gap-2.5">
             <div className="h-7 w-7 rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300 flex items-center justify-center">
               <Cpu className="h-4 w-4" />
@@ -318,13 +318,13 @@ export default function DgtMailMonitoringPage() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-start text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 text-slate-400 uppercase font-semibold text-[11px] tracking-wider">
               <tr>
                 <Th className="px-5 py-3">Port</Th>
                 <Th className="px-5 py-3">Service</Th>
                 <Th className="px-5 py-3">Purpose</Th>
-                <Th className="px-5 py-3 text-right">Status</Th>
+                <Th className="px-5 py-3 text-end">Status</Th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -339,7 +339,7 @@ export default function DgtMailMonitoringPage() {
                   <td className="px-5 py-3.5 text-slate-500 dark:text-slate-400">
                     {p.purpose}
                   </td>
-                  <td className="px-5 py-3.5 text-right">
+                  <td className="px-5 py-3.5 text-end">
                     <MailStatusBadge status={p.status} label={p.status === "online" ? "Online" : "Offline"} size="sm" />
                   </td>
                 </tr>
@@ -351,7 +351,7 @@ export default function DgtMailMonitoringPage() {
 
       {/* 4. DNS & Deliverability Table */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-x-2">
           <div className="flex items-center gap-2.5">
             <div className="h-7 w-7 rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-300 flex items-center justify-center">
               <ShieldCheck className="h-4 w-4" />
@@ -371,13 +371,13 @@ export default function DgtMailMonitoringPage() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-start text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 text-slate-400 uppercase font-semibold text-[11px] tracking-wider">
               <tr>
                 <Th className="px-5 py-3">DNS Record</Th>
                 <Th className="px-5 py-3">Status</Th>
                 <Th className="px-5 py-3">Current Value</Th>
-                <Th className="px-5 py-3 text-right">Action</Th>
+                <Th className="px-5 py-3 text-end">Action</Th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -410,7 +410,7 @@ export default function DgtMailMonitoringPage() {
 
                   <td className="px-5 py-3.5 max-w-xs sm:max-w-sm">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300 truncate block">
+                      <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300 break-words block">
                         {item.currentValue === "Action Required" ? translateHeader(lang, "Action Required") : item.currentValue}
                       </span>
                       {item.currentValue.startsWith("v=") && (
@@ -428,7 +428,7 @@ export default function DgtMailMonitoringPage() {
                     </div>
                   </td>
 
-                  <td className="px-5 py-3.5 text-right">
+                  <td className="px-5 py-3.5 text-end">
                     {item.status === "attention" || item.status === "pending" ? (
                       <button
                         onClick={() => setActiveModalRecord(item)}
@@ -458,7 +458,7 @@ export default function DgtMailMonitoringPage() {
       {activeModalRecord && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-start justify-between">
+            <div className="flex flex-wrap items-start justify-between gap-x-2">
               <div>
                 <span className="text-xs font-bold text-blue-600 uppercase tracking-wider">DNS Record Configuration</span>
                 <h3 className="text-lg font-black text-slate-900 dark:text-white mt-0.5">

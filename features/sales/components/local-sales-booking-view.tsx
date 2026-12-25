@@ -1081,7 +1081,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
         </div>
 
         <SbkSection icon={Truck}>{tt("ls.delivery", "Delivery")}</SbkSection>
-        <div className="grid grid-cols-2 gap-2" data-testid="ls-part-delivery">
+        <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2" data-testid="ls-part-delivery">
           <Field label={tt("ls.delivery_type", "Delivery type")} required>
             <Select label={tt("ls.delivery_type", "Delivery type")} value={deliveryType} onChange={setDeliveryType} options={[
               ["warehouse_transfer", tt("ls.dt_warehouse", "Warehouse transfer")],
@@ -1107,7 +1107,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
         </div>
 
         <SbkSection icon={CreditCard}>{tt("ls.payment", "Payment")}</SbkSection>
-        <div className="grid grid-cols-2 gap-2" data-testid="ls-part-payment">
+        <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2" data-testid="ls-part-payment">
           <Field label={tt("ls.payment_condition", "Payment condition")} required>
             <Select label={tt("ls.payment_condition", "Payment condition")} value={paymentCondition} onChange={setPaymentCondition} options={[
               ["cash", tt("ls.pc_cash", "Cash pay")],
@@ -1206,7 +1206,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
         </div>
 
         <SbkSection icon={Calculator}>{tt("ls.part_qty_weight", "Quantity & Weight")}</SbkSection>
-        <div className="grid grid-cols-2 gap-2" data-testid="ls-line-form">
+        <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2" data-testid="ls-line-form">
           <Field label={tt("ls.qty", "Quantity")} required>
             <SbkNumberPick lang={lang} id="ls-qty" name="qty" value={draft.qty ?? 0} label={tt("ls.qty", "Quantity")} onChange={(value: number) => setDraft((d) => withWeights({ ...d, qty: value }))}
               invalid={Boolean(draftLot && (Number(draft.qty) || 0) > draftLot.available)} offered={draftLot && draftLot.available > 0 ? [{ value: draftLot.available, label: tt("ls.lot_balance", "Balance") }] : []} />
@@ -1219,7 +1219,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
         </div>
 
         <SbkSection icon={CreditCard}>{tt("ls.part_price_tax", "Price & Tax")}</SbkSection>
-        <div className="grid grid-cols-2 gap-2" data-testid="ls-part-price">
+        <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2" data-testid="ls-part-price">
           <Field label={tt("ls.price_basis", "Price per")}>
             <Select label={tt("ls.price_basis", "Price per")} value={draft.priceBasis || "unit"} onChange={(v) => setDraft((d) => ({ ...d, priceBasis: v as PriceBasis }))}
               options={[["unit", `${tt("ls.basis_unit", "Per unit")}${draft.unit ? ` (${draft.unit})` : ""}`], ["kg", tt("ls.basis_kg", "Per KG")], ["ton", tt("ls.basis_ton", "Per Ton (1,000 kg)")], ["custom", tt("ls.basis_custom", "Per custom KG")]] as [string, string][]} />
@@ -1310,7 +1310,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
           ))}
         </ul>
         <SbkSection icon={BookOpen}>{tt("sbk.transfer_roznamcha", "Transfer → Business Roznamcha")}</SbkSection>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2">
           {filled(tt("sbk.roznamcha", "Roznamcha"), tt("sbk.business_roznamcha", "Business Roznamcha"), true)}
           {filled(tt("sbk.dr_serial", "DR Serial No."), posted?.debitSerial)}
           {filled(tt("sbk.cr_serial", "CR Serial No."), posted?.creditSerial)}
@@ -1408,7 +1408,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
       {/* Row detail modal — View (line) / Check (stock) from the 3-dot menu */}
       {rowDetail && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setRowDetail(null)}>
-          <div dir={isRtl ? "rtl" : "ltr"} className="w-full max-w-md rounded-2xl bg-white p-4 shadow-xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
+          <div dir={isRtl ? "rtl" : "ltr"} className="max-h-[calc(100dvh-2rem)] overflow-y-auto w-full max-w-md rounded-2xl bg-white p-4 shadow-xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-sm font-black text-slate-900 dark:text-white">
                 {rowDetail.mode === "check" ? tt("ls.check_stock", "Check stock") : tt("ls.view_item", "Item details")} · {rowDetail.it.name}

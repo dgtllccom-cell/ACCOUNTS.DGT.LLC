@@ -252,7 +252,7 @@ export function CountryOperationsView({ countryId, lang }: { countryId: string; 
 
         <div className="grid gap-5 lg:grid-cols-3">
           <Section title={s.t("country_identity", "Country")} icon={<Globe2 className="h-4 w-4 text-indigo-500" />}>
-            <dl className="grid grid-cols-2 gap-4">
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field label={s.t("name", "Name")} value={c.name} />
               <Field label={s.t("code", "Code")} value={ltr(c.code)} />
               <Field label={s.t("currency", "Currency")} value={ltr(c.currency)} />
@@ -262,7 +262,7 @@ export function CountryOperationsView({ countryId, lang }: { countryId: string; 
 
           <Section title={s.t("main_branch", "Country Main Branch")} icon={<Building2 className="h-4 w-4 text-indigo-500" />}>
             {main ? (
-              <dl className="grid grid-cols-2 gap-4">
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Field label={s.t("name", "Name")} value={main.name} />
                 <Field label={s.t("code", "Code")} value={ltr(main.code)} />
                 <Field label={s.t("status", "Status")} value={<StatusBadge s={s} status={main.status} />} />
@@ -532,7 +532,7 @@ export function BranchDetailView({ branchId, lang }: { branchId: string; lang?: 
             {data.companies.length === 0 ? <Empty s={s} /> : (
               <ul className="divide-y divide-slate-100 dark:divide-slate-900">
                 {data.companies.map((c: any) => (
-                  <li key={c.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+                  <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                     <span className="font-semibold">{c.name}</span>
                     <span className="font-mono text-xs text-slate-500" dir="ltr">{c.code}</span>
                   </li>
@@ -544,7 +544,7 @@ export function BranchDetailView({ branchId, lang }: { branchId: string; lang?: 
             {data.customers.length === 0 ? <Empty s={s} /> : (
               <ul className="divide-y divide-slate-100 dark:divide-slate-900">
                 {data.customers.map((c: any) => (
-                  <li key={c.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+                  <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                     <span className="font-semibold">{c.name}</span>
                     <span className="text-xs text-slate-500" dir="ltr">{c.mobile}</span>
                   </li>

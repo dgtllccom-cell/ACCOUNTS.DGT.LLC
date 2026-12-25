@@ -873,13 +873,13 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
               />
             </label>
           )}
-          <div className="relative">
+          <div className="relative w-full sm:w-auto">
             <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               value={q}
               onChange={(e) => { setQ(e.target.value); setCurrentPage(1); }}
               placeholder={tr("Search account…")}
-              className="w-56 rounded-lg border border-slate-200 py-1.5 pl-8 pr-3 text-xs dark:border-slate-700 dark:bg-slate-900"
+              className="w-full sm:w-56 rounded-lg border border-slate-200 py-1.5 pl-8 pr-3 text-xs dark:border-slate-700 dark:bg-slate-900"
             />
           </div>
         </div>

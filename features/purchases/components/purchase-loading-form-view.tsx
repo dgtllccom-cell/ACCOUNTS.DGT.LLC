@@ -529,7 +529,7 @@ export function PurchaseLoadingFormView() {
             <div className="p-5">
               {activeTab === "bill" && (
                 <div className="space-y-4 text-xs font-mono">
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="flex flex-col sm:grid sm:grid-cols-2 gap-4">
                     <div>
                       <span className="block text-[11px] text-slate-500 font-sans font-bold mb-1">{tt("plrf.issue_date", "Issue Date")}</span>
                       <div className="font-black">{new Date(selectedPOForm.purchaseDate || selectedPO.created_at).toLocaleDateString("en-GB")}</div>
@@ -615,7 +615,7 @@ export function PurchaseLoadingFormView() {
                     onPickContainer={(c) => setLoadForm(f => ({ ...f, containerNumber: c }))}
                     lang={lang}
                   />
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[11px] text-slate-500 font-bold mb-1">{tt("plrf.container_no_req", "Container Number *")}</label>
                       <input
@@ -637,7 +637,7 @@ export function PurchaseLoadingFormView() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[11px] text-slate-500 font-bold mb-1">{tt("plrf.loading_qty_req", "Loading Quantity *")}</label>
                       <input
@@ -837,7 +837,7 @@ export function PurchaseLoadingFormView() {
             </div>
 
             <div className="bg-slate-50 border-t border-slate-200 p-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="flex justify-between items-center">
                   <span className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">{tt("plrf.total_kgs", "Total KGs:")}</span>
                   <span className="font-mono font-black text-slate-700">{poTotalQty.toLocaleString()}</span>

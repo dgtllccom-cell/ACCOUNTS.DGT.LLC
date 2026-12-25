@@ -3149,7 +3149,7 @@ export function LocalPurchaseView({
                               )}
                             </div>
                           ) : (
-                            <div className="grid grid-cols-2 gap-2 bg-white p-2 rounded-lg border border-purple-100">
+                            <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2 bg-white p-2 rounded-lg border border-purple-100">
                               <div>
                                 <label className="block text-[12px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">{t(lang, "lp.broker_name", "Broker Name *")}</label>
                                 <input
@@ -3173,7 +3173,7 @@ export function LocalPurchaseView({
                         </div>
                       )}
                     </div>
-                    <div className="grid grid-cols-2 gap-2.5">
+                    <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2.5">
                     {/* 3a. Contract No. */}
                     <div>
                       <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">
@@ -3207,7 +3207,7 @@ export function LocalPurchaseView({
                   </BkFormPart>
 
                   <BkFormPart n={3} title={t(lang, "lpw.part_payment_loading", "Payment & Loading")} testId="lpw-part-payment">
-                    <div className="grid grid-cols-2 gap-2.5">
+                    <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2.5">
                       {/* Payment Condition — carried forward to Step 3 and Step 4 */}
                       <div>
                         <label className={lbl}>{t(lang, "lpw.payment_condition_req", "Payment Condition *")}</label>
@@ -3312,7 +3312,7 @@ export function LocalPurchaseView({
                     </div>
 
                                         {/* HS Code & Allot Name/ID — Prototype Step 2 fields */}
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.hs_code", "HS Code")}</label>
                         <input
@@ -3334,7 +3334,7 @@ export function LocalPurchaseView({
                     </div>
 
 {/* 2. Chassis / Lot Code */}
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.chassis_lot", "Chassis / Lot Code")}</label>
                         <input
@@ -3360,7 +3360,7 @@ export function LocalPurchaseView({
 
                   <BkFormPart n={2} title={t(lang, "lpw.part_brand_quality", "Brand & Quality")} testId="lpw-part-brand">
                     {/* 3. Brand & 4. Size */}
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                       {/* Brand with popover + New Brand */}
                       <div>
                         <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.brand_label", "Brand")}</label>
@@ -3427,7 +3427,7 @@ export function LocalPurchaseView({
                     </div>
 
                                         {/* Variety + Quality/Extra Details — Prototype Step 2 fields */}
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.variety", "Variety")}</label>
                         <input
@@ -3452,7 +3452,7 @@ export function LocalPurchaseView({
 
                   <BkFormPart n={3} title={t(lang, "lpw.part_qty_weight", "Quantity & Weight")} testId="lpw-part-qty">
                     {/* 5. Quantity Type & 6. Quantity Number */}
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                       <OptionMasterSelect
                         kind="quantity_name"
                         lang={lang}
@@ -3476,7 +3476,7 @@ export function LocalPurchaseView({
                     </div>
 
                     {/* 7. Weight per Quantity (KG) + Empty Tare (KG) */}
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.wt_per_pkg", "Weight per Quantity (KG) *")}</label>
                         <input
@@ -3513,7 +3513,7 @@ export function LocalPurchaseView({
                     </div>
 
                     {/* 9. Divide Type & 10. Divide Value */}
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                       <OptionMasterSelect
                         kind="divide_type"
                         lang={lang}
@@ -3555,7 +3555,7 @@ export function LocalPurchaseView({
 
                   <BkFormPart n={4} title={t(lang, "lpw.part_price_tax", "Price & Tax")} testId="lpw-part-price">
                     {/* 12. Price Type & 13. Unit Price */}
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.price_type", "Price Type (Rate Basis)")}</label>
                         <select
@@ -3582,7 +3582,7 @@ export function LocalPurchaseView({
                     </div>
 
                     {/* 14. Final Amount (Auto Calculate) & 15. Tax Type */}
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.final_amount_auto", "Final Amount (Auto Calculate)")}</label>
                         <input
@@ -3607,7 +3607,7 @@ export function LocalPurchaseView({
 
                     {/* 16. Tax Percentage (Auto Calculate) */}
                     {applyTax === "Yes" && (
-                      <div className="grid grid-cols-2 gap-3 p-2.5 bg-blue-50/60 border border-blue-100 rounded-xl">
+                      <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3 p-2.5 bg-blue-50/60 border border-blue-100 rounded-xl">
                         <div>
                           <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "lp.tax_pct", "Tax Percentage (%)")}</label>
                           <input
@@ -3687,7 +3687,7 @@ export function LocalPurchaseView({
                     )}
 
                     {lpCondition === "Credit" && (
-                      <div className="grid grid-cols-2 gap-2.5">
+                      <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2.5">
                         <div>
                           <label className={lbl}>{t(lang, "lpw.credit_days", "Credit Days")}</label>
                           <select value={creditDays} onChange={e => { setCreditDays(e.target.value); applyCreditDays(e.target.value); }} className={inp} data-testid="lpw-credit-days">
@@ -3703,7 +3703,7 @@ export function LocalPurchaseView({
                     )}
 
                     {lpCondition === "Final" && (
-                      <div className="grid grid-cols-2 gap-2.5">
+                      <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2.5">
                         {!paymentMethod ? (
                           <div>
                             <label className={lbl}>{t(lang, "lpw.final_instrument", "Payment Type *")}</label>
@@ -3722,7 +3722,7 @@ export function LocalPurchaseView({
                     {(lpCondition === "Advance" || lpCondition === "Endorsed") && (
                       <div className="space-y-2">
                         {lpCondition === "Endorsed" && (
-                          <div className="grid grid-cols-2 gap-2">
+                          <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2">
                             <div>
                               <label className={lbl}>{t(lang, "lpw.endorse_ref", "Endorsement Ref. *")}</label>
                               <input value={endorsementRef} onChange={e => setEndorsementRef(e.target.value)} className={inp} data-testid="lpw-endorse-ref" placeholder={t(lang, "lpw.endorse_ref_ph", "Cheque / document no.")} />
@@ -3733,7 +3733,7 @@ export function LocalPurchaseView({
                             </div>
                           </div>
                         )}
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2">
                           <div>
                             <label className={lbl}>{lpCondition === "Endorsed" ? t(lang, "lpw.endorsed_pct", "Endorsed %") : t(lang, "lpw.advance_pct", "Advance %")}</label>
                             <input type="number" step="any" min="0" max="100" value={advancePercentage} onChange={e => { setAdvancePercentage(e.target.value); setManualAdvanceAmount(""); }} className={inp} data-testid="lpw-advance-pct" />
@@ -3789,7 +3789,7 @@ export function LocalPurchaseView({
                         {LP_LOADING_TYPE_OPTIONS.map(o => <option key={o} value={o}>{loadingTypeLabel(o)}</option>)}
                       </select>
                     </div>
-                    <div className="grid grid-cols-2 gap-2.5">
+                    <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2.5">
                       {loadingFields.includes("warehouse") && (
                         <div className="col-span-2">
                           <label className={lbl}>{t(lang, "lp.wh_master", "Warehouse Master")}</label>
@@ -4067,7 +4067,7 @@ export function LocalPurchaseView({
       {/* Modal: Select Working Location Scope */}
       {isScopeModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs animate-in fade-in">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-5">
+          <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-5">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <div>
                 <h3 className="text-sm font-black text-slate-800 uppercase flex items-center gap-2">
@@ -4176,7 +4176,7 @@ export function LocalPurchaseView({
 
       {showPostConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
-          <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 p-5 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-3">
+          <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 p-5 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-3">
             <h3 className="text-sm font-black text-slate-900 dark:text-slate-100">
               {showPostConfirm === "post" ? t(lang, "lpw.post_title", "Transfer & Post this bill?") : t(lang, "lp.queue_title", "Transfer this bill for review?")}
             </h3>
@@ -4204,7 +4204,7 @@ export function LocalPurchaseView({
       {/* Modal 1: Add New Goods Master */}
       {isAddingGoodsModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs animate-in fade-in">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
+          <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <h3 className="text-sm font-black text-slate-800 uppercase flex items-center gap-2">
                 <Package className="h-4 w-4 text-blue-600" /> {t(lang, "lp.create_goods_title", "CREATE NEW GOODS MASTER")}
@@ -4262,7 +4262,7 @@ export function LocalPurchaseView({
       {/* Modal 1b: Edit Goods Master */}
       {isEditingGoodsModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs animate-in fade-in">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
+          <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <h3 className="text-sm font-black text-slate-800 uppercase flex items-center gap-2">
                 <Pencil className="h-4 w-4 text-blue-600" /> {th("EDIT GOODS MASTER")}
@@ -4318,7 +4318,7 @@ export function LocalPurchaseView({
       {/* Modal 2: Add Brand */}
       {isAddingBrandModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs animate-in fade-in">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
+          <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <h3 className="text-sm font-black text-slate-800 uppercase flex items-center gap-2">
                 <Tag className="h-4 w-4 text-blue-600" /> {th("ADD BRAND VARIATION")}
@@ -4366,7 +4366,7 @@ export function LocalPurchaseView({
       {/* Modal 3: Add Size */}
       {isAddingSizeModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs animate-in fade-in">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
+          <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <h3 className="text-sm font-black text-slate-800 uppercase flex items-center gap-2">
                 <Layers className="h-4 w-4 text-blue-600" /> {th("ADD SIZE VARIATION")}
@@ -4539,7 +4539,7 @@ export function LocalPurchaseView({
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-3 gap-3 border-b border-slate-200 bg-slate-50 p-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border-b border-slate-200 bg-slate-50 p-4">
                           <div className="rounded-xl border border-slate-200 bg-white p-3">
                             <p className="mb-2 text-[11px] font-black uppercase tracking-[0.14em] text-slate-500">{t(lang, "lp.hdr_supplier_details", "Supplier Details")}</p>
                             <p className="text-sm font-black text-slate-900">{supplierName}</p>
@@ -4628,7 +4628,7 @@ export function LocalPurchaseView({
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-4 border-t border-slate-200 bg-slate-50 p-4 text-[11px]">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-slate-200 bg-slate-50 p-4 text-[11px]">
                           <div className="space-y-1">
                             <p className="font-black uppercase tracking-[0.14em] text-blue-800">{t(lang, "lp.bank_details", "Bank Details")}</p>
                             <p>{t(lang, "lp.f_bank_name", "Bank Name:")} <span className="font-bold">{activeBranch?.bankName || activeBranch?.bank_name || "-"}</span></p>

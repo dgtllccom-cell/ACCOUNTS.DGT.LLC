@@ -384,9 +384,9 @@ export function LogisticsDashboardOverview({
             <div className="space-y-1 pt-1 text-[11px]">
               {statusMix.map((item) => (
                 <div key={item.name} className="flex items-center justify-between text-slate-700 dark:text-slate-300">
-                  <div className="flex items-center gap-1.5 truncate">
+                  <div className="flex items-center gap-1.5 whitespace-normal break-words">
                     <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
-                    <span className="truncate">{item.name}</span>
+                    <span className="whitespace-normal break-words">{item.name}</span>
                   </div>
                   <span className="font-bold">{item.pct}</span>
                 </div>
@@ -413,7 +413,7 @@ export function LogisticsDashboardOverview({
                 <div className="h-7 w-7 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
                   <Ship className="h-3.5 w-3.5" />
                 </div>
-                <span className="text-[11px] truncate">{tt("log.qa_new_shipment", "New Shipment")}</span>
+                <span className="text-[11px] whitespace-normal break-words">{tt("log.qa_new_shipment", "New Shipment")}</span>
               </Link>
 
               <Link
@@ -423,7 +423,7 @@ export function LogisticsDashboardOverview({
                 <div className="h-7 w-7 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
                   <FileText className="h-3.5 w-3.5" />
                 </div>
-                <span className="text-[11px] truncate">{tt("ble.card_entry_title", "BL Entry")}</span>
+                <span className="text-[11px] whitespace-normal break-words">{tt("ble.card_entry_title", "BL Entry")}</span>
               </Link>
 
               <Link
@@ -433,7 +433,7 @@ export function LogisticsDashboardOverview({
                 <div className="h-7 w-7 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center shrink-0">
                   <Boxes className="h-3.5 w-3.5" />
                 </div>
-                <span className="text-[11px] truncate">{tt("log.kpi_container_tracking", "Container Tracking")}</span>
+                <span className="text-[11px] whitespace-normal break-words">{tt("log.kpi_container_tracking", "Container Tracking")}</span>
               </Link>
 
               <Link
@@ -443,7 +443,7 @@ export function LogisticsDashboardOverview({
                 <div className="h-7 w-7 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
                   <Ship className="h-3.5 w-3.5" />
                 </div>
-                <span className="text-[11px] truncate">{tt("log.qa_vessel_tracking", "Vessel Tracking")}</span>
+                <span className="text-[11px] whitespace-normal break-words">{tt("log.qa_vessel_tracking", "Vessel Tracking")}</span>
               </Link>
 
               <Link
@@ -453,7 +453,7 @@ export function LogisticsDashboardOverview({
                 <div className="h-7 w-7 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
                   <Truck className="h-3.5 w-3.5" />
                 </div>
-                <span className="text-[11px] truncate">{tt("log.qa_trucking_transport", "Trucking & Transport")}</span>
+                <span className="text-[11px] whitespace-normal break-words">{tt("log.qa_trucking_transport", "Trucking & Transport")}</span>
               </Link>
 
               <Link
@@ -463,7 +463,7 @@ export function LogisticsDashboardOverview({
                 <div className="h-7 w-7 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
                   <ArrowLeftRight className="h-3.5 w-3.5" />
                 </div>
-                <span className="text-[11px] truncate">{tt("log.qa_transfer_handover", "Transfer & Handover")}</span>
+                <span className="text-[11px] whitespace-normal break-words">{tt("log.qa_transfer_handover", "Transfer & Handover")}</span>
               </Link>
 
               <Link
@@ -473,7 +473,7 @@ export function LogisticsDashboardOverview({
                 <div className="h-7 w-7 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
                   <FileText className="h-3.5 w-3.5" />
                 </div>
-                <span className="text-[11px] truncate">{tt("log.qa_open_documents", "Open Documents")}</span>
+                <span className="text-[11px] whitespace-normal break-words">{tt("log.qa_open_documents", "Open Documents")}</span>
               </Link>
 
               <Link
@@ -483,7 +483,7 @@ export function LogisticsDashboardOverview({
                 <div className="h-7 w-7 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
                   <Users className="h-3.5 w-3.5" />
                 </div>
-                <span className="text-[11px] truncate">{tt("lgdash.customer_order", "Customer Order")}</span>
+                <span className="text-[11px] whitespace-normal break-words">{tt("lgdash.customer_order", "Customer Order")}</span>
               </Link>
             </div>
           </div>
@@ -596,7 +596,7 @@ export function LogisticsDashboardOverview({
                   {displayTasks.map((t, idx) => (
                     <tr key={t.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
                       <td className="px-3 py-2.5 text-slate-400 text-[11px]">{idx + 1}</td>
-                      <td className="px-3 py-2.5 font-bold text-slate-900 dark:text-white truncate max-w-[120px]">{t.task}</td>
+                      <td className="px-3 py-2.5 font-bold text-slate-900 dark:text-white whitespace-normal break-words max-w-[120px]">{t.task}</td>
                       <td className="px-3 py-2.5 text-slate-600 dark:text-slate-400 font-mono text-[11px] whitespace-nowrap">{t.relatedTo}</td>
                       <td className="px-3 py-2.5 text-slate-500 whitespace-nowrap text-[11px]">{t.dueDate}</td>
                       <td className="px-3 py-2.5 whitespace-nowrap">

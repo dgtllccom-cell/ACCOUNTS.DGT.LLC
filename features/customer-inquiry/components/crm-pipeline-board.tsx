@@ -178,8 +178,8 @@ export function CrmPipelineBoard({ lang }: { lang?: string }) {
       )}
 
       {quoteModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" dir={s.dir}>
-          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-900" data-testid="pipe-quote-modal">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4" dir={s.dir}>
+          <div className="max-h-[90vh] w-full overflow-y-auto max-w-sm rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-900" data-testid="pipe-quote-modal">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-sm font-bold">{s.t("stage_quotation_sent", "Quotation Sent")} · {quoteModal.customer_name}</h3>
               <button type="button" aria-label={s.tGlobal("common.close", "Close")} onClick={() => setQuoteModal(null)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-4 w-4" /></button>
@@ -206,8 +206,8 @@ export function CrmPipelineBoard({ lang }: { lang?: string }) {
       )}
 
       {lostModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" dir={s.dir}>
-          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-900" data-testid="pipe-lost-modal">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4" dir={s.dir}>
+          <div className="max-h-[90vh] w-full overflow-y-auto max-w-sm rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-900" data-testid="pipe-lost-modal">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-sm font-bold">{s.t("mark_lost", "Lost")} · {lostModal.customer_name}</h3>
               <button type="button" aria-label={s.tGlobal("common.close", "Close")} onClick={() => setLostModal(null)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-4 w-4" /></button>

@@ -663,7 +663,7 @@ export function MoneyExchangeForm({ lang: _initialLang }: { lang: SupportedLangu
                 <ArrowRightLeft className="h-4 w-4 text-blue-600" /> {tr("money_exchange.exchange_report_title", "Exchange Transactions Report")}
               </h3>
               <div className="flex flex-wrap items-center gap-1.5">
-                <Input placeholder={tr("money_exchange.search_party_placeholder", "Search by currency, party, account...")} className="h-8 w-56 text-xs" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
+                <Input placeholder={tr("money_exchange.search_party_placeholder", "Search by currency, party, account...")} className="h-8 w-full sm:w-56 text-xs" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
                 <select value={filterType} onChange={e => setFilterType(e.target.value)} className="h-8 rounded-md border border-input bg-background px-2 text-[11px] font-bold">
                   <option value="ALL">{tr("money_exchange.all_types", "All Types")}</option>
                   <option value="Purchase">{tr("money_exchange.opt_purchase", "Purchase")}</option>
@@ -876,7 +876,7 @@ export function MoneyExchangeForm({ lang: _initialLang }: { lang: SupportedLangu
                     </div>
                     <div className="space-y-1">
                       <Label className="text-[11px] font-bold uppercase text-slate-500">{tr("money_exchange.dash_user", "User")}</Label>
-                      <div className="h-9 flex items-center rounded-md border border-input bg-slate-50 dark:bg-slate-900 px-2 text-xs font-bold text-slate-700 dark:text-slate-300 truncate">{sessionInfo?.user?.fullName || "—"}</div>
+                      <div className="h-9 flex items-center rounded-md border border-input bg-slate-50 dark:bg-slate-900 px-2 text-xs font-bold text-slate-700 dark:text-slate-300 whitespace-normal break-words">{sessionInfo?.user?.fullName || "—"}</div>
                     </div>
                     <div className="space-y-1">
                       <Label className="text-[11px] font-bold uppercase text-slate-500">{tr("money_exchange.date_label", "Date")}</Label>

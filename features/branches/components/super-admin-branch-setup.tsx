@@ -188,7 +188,7 @@ function Modal({
         className={
           wide
             ? "max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-lg border bg-background shadow-2xl"
-            : "w-full max-w-lg rounded-lg border bg-background shadow-2xl"
+            : "max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg border bg-background shadow-2xl"
         }
       >
         <div className="flex items-center justify-between border-b px-5 py-4">

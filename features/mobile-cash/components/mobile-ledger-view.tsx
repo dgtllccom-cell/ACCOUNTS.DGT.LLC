@@ -149,7 +149,7 @@ export function MobileLedgerView({ langProp }: { langProp?: SupportedLanguage })
                 className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-3 text-start active:scale-[0.98] dark:border-slate-800 dark:bg-slate-900"
               >
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-bold">{l.name || l.code}</span>
+                  <span className="block break-words text-sm font-bold">{l.name || l.code}</span>
                   <span className="block font-mono text-[11px] text-slate-400">{l.code}</span>
                 </span>
                 <span className="shrink-0 font-mono text-xs font-bold">{fmt(l.current_balance)} <CurrencyName code={l.currency} /></span>

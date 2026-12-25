@@ -575,7 +575,7 @@ export function UserEntryForm({ kind }: { kind: UserEntryKind }) {
 
               <div className="flex justify-between p-2 rounded-lg bg-slate-800/60 border border-slate-700/50">
                 <span className="text-slate-400 font-medium">{tt("uf.scope_label", "Assigned Scope:")}</span>
-                <span className="font-bold text-sky-400 text-right truncate max-w-[180px]">
+                <span className="font-bold text-sky-400 text-right break-words">
                   {kind === "super_admin"
                     ? tt("uf.global_scope", "Global (All Countries)")
                     : `${selectedCountry?.name || "Any Country"} / ${selectedCityBranch?.name || selectedMainBranch?.name || "Main Branch"}`}

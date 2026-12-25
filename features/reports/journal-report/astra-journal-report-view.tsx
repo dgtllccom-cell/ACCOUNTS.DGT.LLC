@@ -849,7 +849,7 @@ function AstraJournalReportViewContent({ lang: langProp, scope }: { lang: Suppor
                         {row.accountNumber ? `${row.accountNumber} - ` : ""}{row.accountName}
                       </td>
                       <td className="px-3 py-3 text-slate-600 dark:text-slate-400 border-r border-slate-100 dark:border-slate-800">
-                        <span className="truncate max-w-[250px] inline-block align-bottom" title={row.narration}>{row.narration}</span>
+                        <span className="whitespace-normal break-words max-w-[250px] inline-block align-bottom" title={row.narration}>{row.narration}</span>
                       </td>
                       <td className="px-3 py-3 text-center font-bold text-slate-700 dark:text-slate-300 border-r border-slate-100 dark:border-slate-800">
                         {_("ajr.base_curr", "BASE CURR")}

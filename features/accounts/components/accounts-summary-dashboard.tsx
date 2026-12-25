@@ -240,13 +240,13 @@ export function AccountsSummaryDashboard() {
         <div className="bg-slate-50 border-b px-4 py-3 flex flex-wrap items-end gap-3">
           <div className="space-y-1">
             <Label className="text-[11px] text-slate-500 font-semibold uppercase">{t(lang, "common.search", "Search")}</Label>
-            <div className="relative">
+            <div className="relative w-full sm:w-auto">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t(lang, "acct.asd_name_account_no_ph", "Name / Account No...")}
-                className="h-8 pl-8 text-xs w-52 bg-white"
+                className="h-8 pl-8 text-xs w-full sm:w-52 bg-white"
               />
             </div>
           </div>
@@ -367,7 +367,7 @@ export function AccountsSummaryDashboard() {
                       <td className="px-3 py-2 border-r border-slate-200 font-bold font-mono text-blue-700 text-[11px]">
                         {row.journalCode} / {row.accountCode}
                       </td>
-                      <td className="px-3 py-2 border-r border-slate-200 font-bold text-slate-900 max-w-[180px] truncate">
+                      <td className="px-3 py-2 border-r border-slate-200 font-bold text-slate-900 max-w-[180px] whitespace-normal break-words">
                         {row.accountName}
                       </td>
                       <td className="px-3 py-2 border-r border-slate-200 text-slate-600">{row.accountCategory}</td>
@@ -377,7 +377,7 @@ export function AccountsSummaryDashboard() {
                           {row.status || t(lang, "god.active", "Active")}
                         </span>
                       </td>
-                      <td className="px-3 py-2 border-r border-slate-200 text-slate-600 font-medium max-w-[130px] truncate">
+                      <td className="px-3 py-2 border-r border-slate-200 text-slate-600 font-medium max-w-[130px] whitespace-normal break-words">
                         {row.branchName}
                       </td>
                       <td className="px-3 py-2 border-r border-slate-200 text-slate-600">{row.countryName}</td>

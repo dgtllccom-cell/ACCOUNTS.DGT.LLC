@@ -91,17 +91,17 @@ export function DailySettlementView() {
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
         <ListBar title={th("Daily Branch Settlement & Closing")} count={dailyRows.length} pager={gp.pager} />
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-start text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 font-semibold uppercase text-[11px]">
               <tr>
                 <Th className="py-3 px-4">{th("Date")}</Th>
                 <Th className="py-3 px-4">{th("Country & Branch")}</Th>
                 <Th className="py-3 px-4 text-center">{th("Entries")}</Th>
-                <Th className="py-3 px-4 text-right">{th("Total CR")}</Th>
-                <Th className="py-3 px-4 text-right">{th("Total DR")}</Th>
-                <Th className="py-3 px-4 text-right">{th("Open Balance")}</Th>
+                <Th className="py-3 px-4 text-end">{th("Total CR")}</Th>
+                <Th className="py-3 px-4 text-end">{th("Total DR")}</Th>
+                <Th className="py-3 px-4 text-end">{th("Open Balance")}</Th>
                 <Th className="py-3 px-4 text-center">{th("Settled / Open")}</Th>
-                <Th className="py-3 px-4 text-right">{th("FX Realized")}</Th>
+                <Th className="py-3 px-4 text-end">{th("FX Realized")}</Th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -124,13 +124,13 @@ export function DailySettlementView() {
                       <div className="text-[11px] text-slate-400">{r.country_name || "Country"}</div>
                     </td>
                     <td className="py-3 px-4 text-center font-bold">{r.total_entries}</td>
-                    <td className="py-3 px-4 text-right font-medium text-emerald-600">
+                    <td className="py-3 px-4 text-end font-medium text-emerald-600">
                       <CurrencyName code={r.local_currency} /> {Number(r.total_cr_local).toLocaleString()}
                     </td>
-                    <td className="py-3 px-4 text-right font-medium text-rose-600">
+                    <td className="py-3 px-4 text-end font-medium text-rose-600">
                       <CurrencyName code={r.local_currency} /> {Number(r.total_dr_local).toLocaleString()}
                     </td>
-                    <td className="py-3 px-4 text-right font-bold">
+                    <td className="py-3 px-4 text-end font-bold">
                       <CurrencyName code={r.local_currency} /> {Number(r.remaining_cr_local || r.remaining_dr_local || 0).toLocaleString()}
                     </td>
                     <td className="py-3 px-4 text-center">
@@ -138,7 +138,7 @@ export function DailySettlementView() {
                       <span className="text-slate-400 mx-1">/</span>
                       <span className="text-[11px] font-bold text-rose-600">{r.count_unsettled}</span>
                     </td>
-                    <td className="py-3 px-4 text-right font-bold text-emerald-600">
+                    <td className="py-3 px-4 text-end font-bold text-emerald-600">
                       +${Number(r.total_fx_gain_usd || 0).toFixed(2)}
                     </td>
                   </tr>

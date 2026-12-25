@@ -62,7 +62,7 @@ export function AccountSetup({ accounts, onRefresh, onAdd, onEdit }: Props) {
   return (
     <div className="space-y-4">
       {/* Add button */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
         <div>
           <h2 className="text-sm font-semibold text-foreground">{tt("wa.acct_title", "Connected WhatsApp Accounts")}</h2>
           <p className="text-xs text-muted-foreground">{tt("wa.acct_subtitle", "Manage WhatsApp Business numbers linked to this ERP")}</p>
@@ -112,7 +112,7 @@ export function AccountSetup({ accounts, onRefresh, onAdd, onEdit }: Props) {
           {accounts.map((account) => (
             <div
               key={account.id}
-              className="flex items-start justify-between rounded-xl border border-border bg-card p-4 shadow-sm"
+              className="flex flex-wrap items-start justify-between rounded-xl border border-border bg-card p-4 shadow-sm gap-x-2"
             >
               <div className="flex items-start gap-3">
                 {/* Status indicator */}

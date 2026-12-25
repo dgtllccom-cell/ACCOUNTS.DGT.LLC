@@ -902,7 +902,7 @@ export function TransitEntryManagementView({ lang: langProp = "en" }: { lang?: S
                           <tr key={doc.id} className="hover:bg-muted/30 transition-colors">
                             <td className="px-3 py-2 font-medium flex items-center gap-2">
                               <FileText className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                              <span className="truncate">{doc.name}</span>
+                              <span className="whitespace-normal break-words">{doc.name}</span>
                             </td>
                             <td className="px-3 py-2 text-center text-muted-foreground font-mono text-[11px]">{doc.size}</td>
                             <td className="px-3 py-2 text-center">

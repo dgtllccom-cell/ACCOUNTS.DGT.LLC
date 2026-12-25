@@ -137,13 +137,13 @@ export function PayrollTaxConfigView({ lang }: { lang?: string }) {
           {tab === "config" ? (
             <table className="w-full text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/60">
-                <tr className="text-left">
+                <tr className="text-start">
                   <Th className="px-3 py-2.5">{s.t("country", "Country")}</Th>
                   <Th className="px-3 py-2.5">{s.t("name", "Name")}</Th>
                   <Th className="px-3 py-2.5">{s.t("ptax_component", "Component")}</Th>
                   <Th className="px-3 py-2.5">{s.t("ptax_payer", "Payer")}</Th>
                   <Th className="px-3 py-2.5">{s.t("ptax_method", "Method")}</Th>
-                  <Th className="px-3 py-2.5 text-right">{s.t("ptax_rate", "Rate / Amount")}</Th>
+                  <Th className="px-3 py-2.5 text-end">{s.t("ptax_rate", "Rate / Amount")}</Th>
                   <Th className="px-3 py-2.5">{s.t("ptax_from", "Effective From")}</Th>
                   <Th className="px-3 py-2.5">{s.t("active", "Active")}</Th>
                   <Th className="px-3 py-2.5" />
@@ -162,12 +162,12 @@ export function PayrollTaxConfigView({ lang }: { lang?: string }) {
                       <td className="px-3 py-2 text-slate-500">{s.t(`ptax_c_${r.component_type}`, r.component_type)}</td>
                       <td className="px-3 py-2 text-slate-500">{s.t(`ptax_payer_${r.payer}`, r.payer)}</td>
                       <td className="px-3 py-2 text-slate-500">{s.t(`ptax_m_${r.calc_method}`, r.calc_method)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums text-slate-600 dark:text-slate-300">
+                      <td className="px-3 py-2 text-end tabular-nums text-slate-600 dark:text-slate-300">
                         {r.calc_method === "fixed_amount" ? `${NUM(r.fixed_amount)} ${r.currency}` : r.calc_method === "slab" ? s.t("ptax_slab_n", "{n} slabs").replace("{n}", String((r.slabs ?? []).length)) : `${NUM(r.rate_percent)}%`}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 text-slate-500">{r.effective_from?.slice?.(0, 10) || r.effective_from}</td>
                       <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${r.is_active ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-slate-100 text-slate-500 dark:bg-slate-800"}`}>{r.is_active ? s.t("yes", "Yes") : s.t("no", "No")}</span></td>
-                      <td className="px-3 py-2 text-right">
+                      <td className="px-3 py-2 text-end">
                         <div className="inline-flex gap-1">
                           <button type="button" onClick={() => { setEditing(r); setShowForm(true); }} className="rounded-lg border border-slate-200 p-1 text-slate-400 hover:bg-slate-50 dark:border-slate-700"><Pencil className="h-3.5 w-3.5" /></button>
                           <button type="button" onClick={() => void remove(r)} className="rounded-lg border border-slate-200 p-1 text-rose-500 hover:bg-rose-50 dark:border-slate-700"><Trash2 className="h-3.5 w-3.5" /></button>
@@ -181,14 +181,14 @@ export function PayrollTaxConfigView({ lang }: { lang?: string }) {
           ) : (
             <table className="w-full text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/60">
-                <tr className="text-left">
+                <tr className="text-start">
                   <Th className="px-3 py-2.5">{s.t("payroll_run_no", "Run No")}</Th>
                   <Th className="px-3 py-2.5">{s.t("payroll_period", "Period")}</Th>
                   <Th className="px-3 py-2.5">{s.t("country", "Country")}</Th>
-                  <Th className="px-3 py-2.5 text-right">{s.t("payroll_emp_count", "Employees")}</Th>
-                  <Th className="px-3 py-2.5 text-right">{s.t("ptax_employee_tax", "Employee Tax")}</Th>
-                  <Th className="px-3 py-2.5 text-right">{s.t("ptax_employer", "Employer Contributions")}</Th>
-                  <Th className="px-3 py-2.5 text-right">{s.t("ptax_total", "Total Statutory")}</Th>
+                  <Th className="px-3 py-2.5 text-end">{s.t("payroll_emp_count", "Employees")}</Th>
+                  <Th className="px-3 py-2.5 text-end">{s.t("ptax_employee_tax", "Employee Tax")}</Th>
+                  <Th className="px-3 py-2.5 text-end">{s.t("ptax_employer", "Employer Contributions")}</Th>
+                  <Th className="px-3 py-2.5 text-end">{s.t("ptax_total", "Total Statutory")}</Th>
                 </tr>
               </thead>
               <tbody>
@@ -202,10 +202,10 @@ export function PayrollTaxConfigView({ lang }: { lang?: string }) {
                       <td className="px-3 py-2 font-mono font-bold text-slate-700 dark:text-slate-200">{r.run_no}</td>
                       <td className="px-3 py-2 text-slate-500">{r.period_month}</td>
                       <td className="px-3 py-2 text-slate-500">{r.country_name || "—"}</td>
-                      <td className="px-3 py-2 text-right tabular-nums text-slate-500">{r.employees}</td>
-                      <td className="px-3 py-2 text-right tabular-nums text-slate-600 dark:text-slate-300">{NUM(r.employee_tax)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums text-slate-600 dark:text-slate-300">{NUM(r.employer_contributions)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums font-bold text-slate-800 dark:text-slate-100">{NUM(r.total_statutory)}</td>
+                      <td className="px-3 py-2 text-end tabular-nums text-slate-500">{r.employees}</td>
+                      <td className="px-3 py-2 text-end tabular-nums text-slate-600 dark:text-slate-300">{NUM(r.employee_tax)}</td>
+                      <td className="px-3 py-2 text-end tabular-nums text-slate-600 dark:text-slate-300">{NUM(r.employer_contributions)}</td>
+                      <td className="px-3 py-2 text-end tabular-nums font-bold text-slate-800 dark:text-slate-100">{NUM(r.total_statutory)}</td>
                     </tr>
                   ))
                 )}
@@ -275,7 +275,7 @@ function TaxForm({
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40" onClick={onClose}>
       <div dir={s.dir} className="h-full w-full max-w-md overflow-y-auto bg-white p-5 shadow-2xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b pb-3 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between border-b pb-3 dark:border-slate-800 gap-x-2">
           <h3 className="text-sm font-black text-slate-800 dark:text-slate-100">{initial ? s.t("edit", "Edit") : s.t("ptax_add", "Add Rule")}</h3>
           <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-4 w-4" /></button>
         </div>
@@ -288,7 +288,7 @@ function TaxForm({
             </select>
           </L>
           <L label={s.t("name", "Name")}><input value={f.name ?? ""} onChange={(e) => set("name", e.target.value)} className={INP} /></L>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <L label={s.t("ptax_component", "Component")}>
               <select value={f.component_type ?? f.componentType} onChange={(e) => set("componentType", e.target.value)} className={INP}>
                 {COMPONENTS.map((c) => <option key={c} value={c}>{s.t(`ptax_c_${c}`, c)}</option>)}
@@ -319,7 +319,7 @@ function TaxForm({
               <textarea value={f.slabsText ?? "[]"} onChange={(e) => set("slabsText", e.target.value)} rows={4} className={`${INP} font-mono`} placeholder='[{"up_to":50000,"percent":0},{"up_to":100000,"percent":5}]' />
             </L>
           )}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <L label={s.t("ptax_exemption", "Monthly Exemption")}><input type="number" value={f.monthly_exemption ?? f.monthlyExemption ?? 0} onChange={(e) => set("monthlyExemption", e.target.value)} className={INP} /></L>
             <L label={s.t("currency", "Currency")}><input value={f.currency ?? "USD"} onChange={(e) => set("currency", e.target.value)} className={INP} /></L>
             <L label={s.t("ptax_from", "Effective From")}><input type="date" value={f.effective_from?.slice?.(0, 10) ?? f.effectiveFrom} onChange={(e) => set("effectiveFrom", e.target.value)} className={INP} /></L>

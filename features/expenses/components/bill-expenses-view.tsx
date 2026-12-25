@@ -1477,6 +1477,7 @@ function BillExpenseDetailModal({
                   <CardTitle className="text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">{lt("ebl.linked_bills", "Expense bills")}</CardTitle>
                   <span className="font-mono text-xs font-bold text-rose-600">{lt("ebl.total_expenses", "Total expenses")}: {baseCurrency ? `${baseCurrency} ` : ""}{money(be.expenseTotal + linkedTotal)}</span>
                 </CardHeader>
+                <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead className="border-b bg-slate-50 text-[11px] uppercase text-slate-500 dark:bg-slate-900/40">
                     <tr>
@@ -1522,6 +1523,7 @@ function BillExpenseDetailModal({
                     ))}
                   </tbody>
                 </table>
+                </div>
               </Card>
 
               {err && <p className="rounded-md border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700">{err}</p>}

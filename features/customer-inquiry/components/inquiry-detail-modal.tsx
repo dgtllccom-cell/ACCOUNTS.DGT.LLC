@@ -136,7 +136,7 @@ export function InquiryDetailModal({
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-4 py-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="font-black text-slate-900 dark:text-white truncate">{inq?.customer_name || "…"}</span>
+              <span className="font-black text-slate-900 dark:text-white whitespace-normal break-words">{inq?.customer_name || "…"}</span>
               {inq && <span className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${statusTone(inq.status as InquiryStatus)}`}>{s.t(`status_${inq.status}`, inq.status)}</span>}
             </div>
             <span className="text-[11px] text-slate-400 font-mono">{inq?.inquiry_no}</span>
@@ -197,7 +197,7 @@ export function InquiryDetailModal({
                 <div className="mt-1 space-y-1">
                   {(inq.attachments ?? []).map((a: any) => (
                     <div key={a.id} className="flex items-center gap-2 rounded-md bg-slate-50 dark:bg-slate-800 px-2 py-1 text-[11px]">
-                      <a href={`/api/erp/customer-inquiries/${inquiryId}/attachments/${a.id}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-blue-600 hover:underline truncate">
+                      <a href={`/api/erp/customer-inquiries/${inquiryId}/attachments/${a.id}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-blue-600 hover:underline whitespace-normal break-words">
                         <Download className="h-3 w-3" /> {a.name}
                       </a>
                       <span className="text-slate-400 ms-auto">{a.uploader_name || ""}</span>

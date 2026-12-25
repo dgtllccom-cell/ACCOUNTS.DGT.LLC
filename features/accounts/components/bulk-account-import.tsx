@@ -578,8 +578,8 @@ export function BulkAccountImport({
         const row = rows.find((r) => r.rowIndex === editing);
         if (!row) return null;
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" dir={dir}>
-            <div className="w-full max-w-lg rounded-xl bg-white p-4 shadow-xl dark:bg-slate-900">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-4" dir={dir}>
+            <div className="max-h-[90vh] w-full overflow-y-auto max-w-lg rounded-xl bg-white p-4 shadow-xl dark:bg-slate-900">
               <div className="mb-3 flex items-center justify-between">
                 <h3 className="text-sm font-bold">{s.t("edit_row", "Edit account row #{n}").replace("{n}", String(row.rowIndex))}</h3>
                 <button onClick={() => setEditing(null)}><X className="h-4 w-4" /></button>

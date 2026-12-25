@@ -249,7 +249,7 @@ export function SalesBookingUpperCards({
             <Globe2 className="w-3 h-3 text-slate-400" />
             {tUi(lang, "sales.country_lbl", "Country")}
           </span>
-          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">: {country}</span>
+          <span className="font-semibold text-slate-800 dark:text-slate-200 break-words">: {country}</span>
         </div>
 
         <div className="grid grid-cols-[90px_1fr] items-center gap-1">
@@ -257,7 +257,7 @@ export function SalesBookingUpperCards({
             <Building2 className="w-3 h-3 text-slate-400" />
             {tUi(lang, "sales.branch_lbl", "Branch")}
           </span>
-          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">: {branch}</span>
+          <span className="font-semibold text-slate-800 dark:text-slate-200 break-words">: {branch}</span>
         </div>
 
         <div className="grid grid-cols-[90px_1fr] items-center gap-1">
@@ -265,7 +265,7 @@ export function SalesBookingUpperCards({
             <User className="w-3 h-3 text-slate-400" />
             {tUi(lang, "sales.created_by_lbl", "Created By")}
           </span>
-          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">: {createdBy}</span>
+          <span className="font-semibold text-slate-800 dark:text-slate-200 break-words">: {createdBy}</span>
         </div>
       </div>
     </div>
@@ -307,17 +307,17 @@ export function SalesBookingUpperCards({
 
         <div className="grid grid-cols-[90px_1fr] items-center gap-1">
           <span className="text-slate-500 font-semibold">{tUi(lang, "sales.account_name_lbl", "Account Name")}</span>
-          <span className="font-bold text-emerald-700 dark:text-emerald-400 truncate">: {salesAccountName}</span>
+          <span className="font-bold text-emerald-700 dark:text-emerald-400 break-words">: {salesAccountName}</span>
         </div>
 
         <div className="grid grid-cols-[90px_1fr] items-center gap-1">
           <span className="text-slate-500 font-semibold">{tUi(lang, "sales.branch_lbl", "Branch")}</span>
-          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">: {salesBranch}</span>
+          <span className="font-semibold text-slate-800 dark:text-slate-200 break-words">: {salesBranch}</span>
         </div>
 
         <div className="grid grid-cols-[90px_1fr] items-center gap-1">
           <span className="text-slate-500 font-semibold">{tUi(lang, "sales.business_name_lbl", "Business Name")}</span>
-          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">: {salesBusinessName}</span>
+          <span className="font-semibold text-slate-800 dark:text-slate-200 break-words">: {salesBusinessName}</span>
         </div>
 
         <div className="grid grid-cols-[90px_1fr] items-center gap-1">
@@ -379,17 +379,17 @@ export function SalesBookingUpperCards({
         <div className="space-y-1 text-slate-600 dark:text-slate-300">
           <div className="flex justify-between">
             <span className="text-slate-400 font-medium">CO :</span>
-            <span className="font-bold text-slate-800 dark:text-slate-100 truncate">{salesCompany}</span>
+            <span className="font-bold text-slate-800 dark:text-slate-100 break-words">{salesCompany}</span>
           </div>
           <div className="flex justify-between gap-1">
-            <span className="truncate">Country : {country}</span>
-            <span className="truncate">State : Dubai</span>
+            <span className="break-words">Country : {country}</span>
+            <span className="break-words">State : Dubai</span>
           </div>
           <div className="flex justify-between gap-1">
-            <span className="truncate">City : Dubai</span>
-            <span className="truncate font-mono">City Code : DXB</span>
+            <span className="break-words">City : Dubai</span>
+            <span className="break-words font-mono">City Code : DXB</span>
           </div>
-          <div className="truncate">
+          <div className="break-words">
             <span className="text-slate-400 font-medium">Address : </span>
             <span className="font-medium text-slate-700 dark:text-slate-200" title={salesAddress}>
               {salesAddress}
@@ -442,17 +442,17 @@ export function SalesBookingUpperCards({
 
         <div className="grid grid-cols-[90px_1fr] items-center gap-1">
           <span className="text-slate-500 font-semibold">{tUi(lang, "sales.account_name_lbl", "Account Name")}</span>
-          <span className="font-bold text-amber-700 dark:text-amber-400 truncate">: {customerAccountName}</span>
+          <span className="font-bold text-amber-700 dark:text-amber-400 break-words">: {customerAccountName}</span>
         </div>
 
         <div className="grid grid-cols-[90px_1fr] items-center gap-1">
           <span className="text-slate-500 font-semibold">{tUi(lang, "sales.branch_lbl", "Branch")}</span>
-          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">: {customerBranch}</span>
+          <span className="font-semibold text-slate-800 dark:text-slate-200 break-words">: {customerBranch}</span>
         </div>
 
         <div className="grid grid-cols-[90px_1fr] items-center gap-1">
           <span className="text-slate-500 font-semibold">{tUi(lang, "sales.business_name_lbl", "Business Name")}</span>
-          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">: {customerBusinessName}</span>
+          <span className="font-semibold text-slate-800 dark:text-slate-200 break-words">: {customerBusinessName}</span>
         </div>
 
         <div className="grid grid-cols-[90px_1fr] items-center gap-1">
@@ -514,17 +514,17 @@ export function SalesBookingUpperCards({
         <div className="space-y-1 text-slate-600 dark:text-slate-300">
           <div className="flex justify-between">
             <span className="text-slate-400 font-medium">CO :</span>
-            <span className="font-bold text-slate-800 dark:text-slate-100 truncate">{customerCompany}</span>
+            <span className="font-bold text-slate-800 dark:text-slate-100 break-words">{customerCompany}</span>
           </div>
           <div className="flex justify-between gap-1">
-            <span className="truncate">Country : {country}</span>
-            <span className="truncate">State : Dubai</span>
+            <span className="break-words">Country : {country}</span>
+            <span className="break-words">State : Dubai</span>
           </div>
           <div className="flex justify-between gap-1">
-            <span className="truncate">City : Dubai</span>
-            <span className="truncate font-mono">City Code : DXB</span>
+            <span className="break-words">City : Dubai</span>
+            <span className="break-words font-mono">City Code : DXB</span>
           </div>
-          <div className="truncate">
+          <div className="break-words">
             <span className="text-slate-400 font-medium">Address : </span>
             <span className="font-medium text-slate-700 dark:text-slate-200" title={customerAddress}>
               {customerAddress}

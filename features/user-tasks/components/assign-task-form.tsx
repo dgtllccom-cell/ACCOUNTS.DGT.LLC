@@ -78,7 +78,7 @@ export function AssignTaskForm({ s, onClose, onCreated }: { s: S; onClose: () =>
   const labelCls = "mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500";
 
   return (
-    <SimpleModal title={s.t("assign_task", "Assign Task")} onClose={onClose} className="max-w-[820px] w-[95vw]">
+    <SimpleModal title={s.t("assign_task", "Assign Task")} onClose={onClose} className="w-[calc(100vw-1.5rem)] max-w-[820px]">
       <div dir={s.dir} className="space-y-3 text-sm">
         {err && <div className="rounded-md bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{err}</div>}
 

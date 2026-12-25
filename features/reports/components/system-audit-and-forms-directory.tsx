@@ -726,7 +726,7 @@ export function SystemAuditAndFormsDirectoryView({ lang: langProp = "en" }: { la
 
           {/* Forms Directory Table */}
           <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-            <table className="w-full text-xs text-left">
+            <table className="w-full text-xs text-start">
               <thead className="bg-muted/60 text-[11px] font-black uppercase tracking-wider text-muted-foreground border-b border-border">
                 <tr>
                   <Th className="px-3.5 py-3">#</Th>
@@ -755,7 +755,7 @@ export function SystemAuditAndFormsDirectoryView({ lang: langProp = "en" }: { la
                         {categoryLabel(item.category)}
                       </span>
                     </td>
-                    <td className="px-3.5 py-3 font-mono text-[11px] text-blue-600 dark:text-blue-400 font-semibold truncate max-w-[180px]">
+                    <td className="px-3.5 py-3 font-mono text-[11px] text-blue-600 dark:text-blue-400 font-semibold break-words max-w-[180px]">
                       {item.route}
                     </td>
                     <td className="px-3.5 py-3 text-[11px] text-muted-foreground font-medium">

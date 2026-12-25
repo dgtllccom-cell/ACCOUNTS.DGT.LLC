@@ -621,7 +621,7 @@ export function BranchFinalReview({
               </div>
               <div className="flex justify-between items-start gap-2">
                 <span className="text-slate-400 text-[11px] shrink-0">Full Address</span>
-                <span className="font-semibold text-slate-700 dark:text-slate-300 text-right truncate max-w-[170px]" title={fullAddress}>
+                <span className="font-semibold text-slate-700 dark:text-slate-300 text-right break-words" title={fullAddress}>
                   {fullAddress || "—"}
                 </span>
               </div>
@@ -655,7 +655,7 @@ export function BranchFinalReview({
             <div className="space-y-2 text-xs">
               <div className="flex justify-between items-start gap-2">
                 <span className="text-slate-400 text-[11px]">Company</span>
-                <span className="font-bold text-slate-800 dark:text-slate-100 text-right truncate max-w-[160px]" title={companyName}>
+                <span className="font-bold text-slate-800 dark:text-slate-100 text-right break-words" title={companyName}>
                   {companyName || "—"}
                 </span>
               </div>
@@ -674,7 +674,7 @@ export function BranchFinalReview({
               {branchLevel !== "country" && (
                 <div className="flex justify-between items-start gap-2">
                   <span className="text-slate-400 text-[11px]">Main Branch</span>
-                  <span className="font-semibold text-slate-700 dark:text-slate-300 text-right truncate max-w-[150px]">
+                  <span className="font-semibold text-slate-700 dark:text-slate-300 text-right break-words">
                     {mainBranchName}
                   </span>
                 </div>
@@ -789,7 +789,7 @@ export function BranchFinalReview({
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-500 shrink-0">
                   {item.id}
                 </span>
-                <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
+                <span className="text-xs font-medium text-slate-800 dark:text-slate-200 break-words">
                   {item.title}
                 </span>
               </div>

@@ -507,7 +507,7 @@ export function SuperAdminReportView({
           <DemoCard title={tt("sarh.card4_title", "4. All Countries Report")} sub={tt("sarh.card4_sub", "Coverage across global operations")} icon={<Globe />} color={DEMO_CARD_COLORS[3]}>
             <DemoBigFigure value={totals.activeCountries} badge={tt("sarh.active_countries_colon", "Active Countries:")} />
             <DemoRows rows={[[tt("sarh.total_branches_colon", "Total Branches:"), totals.totalBranches]]} />
-            <div className="mt-2 flex items-center justify-between gap-2">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
               <button type="button" onClick={() => setColumnsModalOpen(true)} className="flex items-center gap-1 text-[11px] font-extrabold text-blue-700 hover:underline">
                 <span>{tt("sarh.show_details", "Show Details").toUpperCase()}</span>
                 <span>{isRtl ? "←" : "→"}</span>
@@ -649,7 +649,7 @@ export function SuperAdminReportView({
       {columnsModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in">
           <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between border-b pb-2 mb-3">
+            <div className="flex flex-wrap items-center justify-between border-b pb-2 mb-3 gap-x-2">
               <span className="text-xs font-black uppercase text-slate-800 dark:text-slate-100">
                 {tt("sarh.visible_columns", "Visible Columns")}
               </span>
@@ -663,7 +663,7 @@ export function SuperAdminReportView({
             </div>
             <div className="space-y-2 max-h-72 overflow-y-auto pe-1">
               {Object.keys(visibleColumns).map((col) => (
-                <label key={col} className="flex items-center justify-between px-2 py-1.5 rounded hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer text-xs">
+                <label key={col} className="flex flex-wrap items-center justify-between px-2 py-1.5 rounded hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer text-xs gap-x-2">
                   <span className="capitalize font-semibold text-slate-700 dark:text-slate-200">
                     {col.replace(/([A-Z])/g, " $1")}
                   </span>

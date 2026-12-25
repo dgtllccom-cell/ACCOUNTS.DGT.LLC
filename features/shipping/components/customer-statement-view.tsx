@@ -145,16 +145,16 @@ export function CustomerStatementView({ lang: langProp }: { lang: SupportedLangu
             <div className="py-12 text-center text-slate-500 text-sm">{tt("empty", "No transactions found for this customer in the selected range.")}</div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-slate-300">
+              <table className="w-full text-start text-xs text-slate-300">
                 <thead className="bg-slate-800/90 text-slate-200 uppercase font-bold border-b border-slate-700">
                   <tr>
                     <Th className="px-3 py-2.5">#</Th>
                     <Th className="px-3 py-2.5">{tt("th_date", "Date")}</Th>
                     <Th className="px-3 py-2.5">{tt("th_source", "Source")}</Th>
                     <Th className="px-3 py-2.5">{tt("th_remarks", "Remarks")}</Th>
-                    <Th className="px-3 py-2.5 text-right">{tt("th_debit", "Debit")}</Th>
-                    <Th className="px-3 py-2.5 text-right">{tt("th_credit", "Credit")}</Th>
-                    <Th className="px-3 py-2.5 text-right">{tt("th_balance", "Balance")}</Th>
+                    <Th className="px-3 py-2.5 text-end">{tt("th_debit", "Debit")}</Th>
+                    <Th className="px-3 py-2.5 text-end">{tt("th_credit", "Credit")}</Th>
+                    <Th className="px-3 py-2.5 text-end">{tt("th_balance", "Balance")}</Th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/50">
@@ -164,9 +164,9 @@ export function CustomerStatementView({ lang: langProp }: { lang: SupportedLangu
                       <td className="px-3 py-2 font-mono">{String(row.date).slice(0, 10)}</td>
                       <td className="px-3 py-2 font-mono">{row.roznamachaNameAndNo}</td>
                       <td className="px-3 py-2">{row.remarks}</td>
-                      <td className="px-3 py-2 text-right font-mono">{row.debit ? row.debit.toLocaleString("en-US", { minimumFractionDigits: 2 }) : "-"}</td>
-                      <td className="px-3 py-2 text-right font-mono">{row.credit ? row.credit.toLocaleString("en-US", { minimumFractionDigits: 2 }) : "-"}</td>
-                      <td className="px-3 py-2 text-right font-mono font-bold">
+                      <td className="px-3 py-2 text-end font-mono">{row.debit ? row.debit.toLocaleString("en-US", { minimumFractionDigits: 2 }) : "-"}</td>
+                      <td className="px-3 py-2 text-end font-mono">{row.credit ? row.credit.toLocaleString("en-US", { minimumFractionDigits: 2 }) : "-"}</td>
+                      <td className="px-3 py-2 text-end font-mono font-bold">
                         {row.balance.toLocaleString("en-US", { minimumFractionDigits: 2 })} {row.dcType}
                       </td>
                     </tr>

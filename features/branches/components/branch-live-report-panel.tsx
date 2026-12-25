@@ -173,7 +173,7 @@ export function BranchLiveReportPanel({
                   <>
                     <div className="bg-white dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 rounded px-2.5 py-1.5 flex flex-col min-w-[150px]">
                       <span className="text-[11px] font-extrabold text-blue-600 dark:text-blue-400 uppercase tracking-wider">{b.grandparentBranch.type}</span>
-                      <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200 truncate">{b.grandparentBranch.name}</span>
+                      <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200 break-words">{b.grandparentBranch.name}</span>
                       <span className="text-[11px] font-semibold text-slate-400">{t(lang, "branch.code_prefix", "Code:")} {b.grandparentBranch.code} ({b.grandparentBranch.status})</span>
                     </div>
                     <span className="text-slate-300 dark:text-slate-700 text-sm font-bold">➔</span>
@@ -183,7 +183,7 @@ export function BranchLiveReportPanel({
                   <>
                     <div className="bg-white dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 rounded px-2.5 py-1.5 flex flex-col min-w-[150px]">
                       <span className="text-[11px] font-extrabold text-blue-600 dark:text-blue-400 uppercase tracking-wider">{b.parentBranch.type}</span>
-                      <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200 truncate">{b.parentBranch.name}</span>
+                      <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200 break-words">{b.parentBranch.name}</span>
                       <span className="text-[11px] font-semibold text-slate-400">{t(lang, "branch.code_prefix", "Code:")} {b.parentBranch.code} ({b.parentBranch.status})</span>
                     </div>
                     <span className="text-slate-300 dark:text-slate-700 text-sm font-bold">➔</span>
@@ -191,7 +191,7 @@ export function BranchLiveReportPanel({
                 )}
                 <div className="bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/30 dark:border-blue-900/40 rounded px-2.5 py-1.5 flex flex-col min-w-[150px] shadow-sm">
                   <span className="text-[11px] font-extrabold text-blue-700 dark:text-blue-400 uppercase tracking-wider">{b.branchType || t(lang, "branch.new_badge", "NEW")}</span>
-                  <span className="text-[11px] font-black text-blue-900 dark:text-blue-200 truncate">{b.branchName || t(lang, "branch.creating_branch_placeholder", "Creating branch...")}</span>
+                  <span className="text-[11px] font-black text-blue-900 dark:text-blue-200 break-words">{b.branchName || t(lang, "branch.creating_branch_placeholder", "Creating branch...")}</span>
                   <span className="text-[11px] font-semibold text-blue-500/80">{t(lang, "branch.code_prefix", "Code:")} {b.branchCode || "-"} {t(lang, "branch.creating_suffix", "(CREATING)")}</span>
                 </div>
               </div>
@@ -204,7 +204,7 @@ export function BranchLiveReportPanel({
               <div className="h-7 w-7 rounded-lg flex items-center justify-center text-xs bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200/50 shrink-0">✓</div>
               <div className="flex flex-col min-w-0">
                 <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">{t(lang, "branch.kpi_status", "Status")}</span>
-                <span className="text-xs font-black text-emerald-600 dark:text-emerald-400 truncate">{(b.branchStatus || "Active").toUpperCase()}</span>
+                <span className="text-xs font-black text-emerald-600 dark:text-emerald-400 break-words">{(b.branchStatus || "Active").toUpperCase()}</span>
               </div>
             </div>
 
@@ -212,7 +212,7 @@ export function BranchLiveReportPanel({
               <div className="h-7 w-7 rounded-lg flex items-center justify-center text-xs bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400 border border-blue-200/50 shrink-0">📌</div>
               <div className="flex flex-col min-w-0">
                 <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">{t(lang, "branch.kpi_code", "Code")}</span>
-                <span className="text-xs font-black text-slate-800 dark:text-slate-200 truncate">{b.branchCode || "-"}</span>
+                <span className="text-xs font-black text-slate-800 dark:text-slate-200 break-words">{b.branchCode || "-"}</span>
               </div>
             </div>
 
@@ -220,7 +220,7 @@ export function BranchLiveReportPanel({
               <div className="h-7 w-7 rounded-lg flex items-center justify-center text-xs bg-pink-50 text-pink-600 dark:bg-pink-950/40 dark:text-pink-400 border border-pink-200/50 shrink-0">🏢</div>
               <div className="flex flex-col min-w-0">
                 <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">{t(lang, "branch.kpi_type", "Type")}</span>
-                <span className="text-xs font-black text-slate-800 dark:text-slate-200 truncate">{(b.branchType || "MAIN").toUpperCase()}</span>
+                <span className="text-xs font-black text-slate-800 dark:text-slate-200 break-words">{(b.branchType || "MAIN").toUpperCase()}</span>
               </div>
             </div>
 
@@ -228,7 +228,7 @@ export function BranchLiveReportPanel({
               <div className="h-7 w-7 rounded-lg flex items-center justify-center text-xs bg-green-50 text-green-700 dark:bg-green-950/40 dark:text-green-400 border border-green-200/50 shrink-0">🌍</div>
               <div className="flex flex-col min-w-0">
                 <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">{t(lang, "branch.kpi_country", "Country")}</span>
-                <span className="text-xs font-black text-slate-800 dark:text-slate-200 truncate">{(b.country || "-").toUpperCase()}</span>
+                <span className="text-xs font-black text-slate-800 dark:text-slate-200 break-words">{(b.country || "-").toUpperCase()}</span>
               </div>
             </div>
 
@@ -236,7 +236,7 @@ export function BranchLiveReportPanel({
               <div className="h-7 w-7 rounded-lg flex items-center justify-center text-xs bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200/50 shrink-0">💵</div>
               <div className="flex flex-col min-w-0">
                 <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">{t(lang, "branch.kpi_currency", "Currency")}</span>
-                <span className="text-xs font-black text-slate-800 dark:text-slate-200 truncate">{(b.currency || "USD").toUpperCase()}</span>
+                <span className="text-xs font-black text-slate-800 dark:text-slate-200 break-words">{(b.currency || "USD").toUpperCase()}</span>
               </div>
             </div>
 
@@ -244,7 +244,7 @@ export function BranchLiveReportPanel({
               <div className="h-7 w-7 rounded-lg flex items-center justify-center text-xs bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border border-slate-200/50 shrink-0">#</div>
               <div className="flex flex-col min-w-0">
                 <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">{t(lang, "branch.kpi_serial", "Serial")}</span>
-                <span className="text-xs font-black text-slate-800 dark:text-slate-200 truncate">{b.serialNumber || "0001"}</span>
+                <span className="text-xs font-black text-slate-800 dark:text-slate-200 break-words">{b.serialNumber || "0001"}</span>
               </div>
             </div>
           </div>

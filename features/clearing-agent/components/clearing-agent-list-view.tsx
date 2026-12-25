@@ -98,7 +98,7 @@ export function ClearingAgentListView({ initialAgents }: { initialAgents: Cleari
                         </span>
                         <div>
                           <p className="font-bold text-slate-900 dark:text-white">{agent.name}</p>
-                          {agent.notes && <p className="text-[11px] text-slate-400 truncate max-w-[200px]">{agent.notes}</p>}
+                          {agent.notes && <p className="text-[11px] text-slate-400 whitespace-normal break-words max-w-[200px]">{agent.notes}</p>}
                         </div>
                       </div>
                     </td>
@@ -116,7 +116,7 @@ export function ClearingAgentListView({ initialAgents }: { initialAgents: Cleari
                         {agent.email && (
                           <div className="flex items-center gap-1.5 text-slate-500">
                             <Mail className="h-3 w-3 text-slate-400" />
-                            <span className="truncate max-w-[150px]">{agent.email}</span>
+                            <span className="whitespace-normal break-words max-w-[150px]">{agent.email}</span>
                           </div>
                         )}
                         {!agent.phone && !agent.email && <span className="text-slate-400">-</span>}
