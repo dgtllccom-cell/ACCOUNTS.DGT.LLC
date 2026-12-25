@@ -10,7 +10,7 @@ export default async function StockBalanceReportPage() {
   const session = await requireErpSession();
   return (
     <Suspense fallback={null}>
-      <StockBalanceReport session={{ fullName: (session as { fullName?: string | null }).fullName ?? null, email: (session as { email?: string | null }).email ?? null }} />
+      <StockBalanceReport session={{ fullName: (session as { fullName?: string | null }).fullName ?? null, email: (session as { email?: string | null }).email ?? null, isSuperAdmin: Boolean(session.isSuperAdmin), isGlobalScope: Boolean(session.isGlobalScope), roles: [...(session.roles ?? [])] as string[] }} />
     </Suspense>
   );
 }
