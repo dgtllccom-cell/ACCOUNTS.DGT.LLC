@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoTablePanel, DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
 import { IntakeDraftPicker } from "@/features/document-intelligence/components/intake-draft-picker";
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -134,15 +135,12 @@ export function BlRecordsRegister({
 
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className="mx-auto max-w-[1680px] space-y-3 p-3">
-      <Card>
-        <CardHeader className="flex flex-col gap-3 border-b py-3 lg:flex-row lg:items-center lg:justify-between">
-          <CardTitle className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-cyan-700 dark:text-cyan-300">
-            <Ship className="h-4 w-4" />
-            {_("bler.title", "Bill of Lading Register")} ({filteredRows.length})
-          </CardTitle>
-          <div className="flex flex-wrap items-center gap-2">
+      <DemoTopBar
+        icon={<Ship />}
+        title={<>{_("bler.title", "Bill of Lading Register")} ({filteredRows.length})</>}
+      >
             <div className="relative w-64">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -150,13 +148,13 @@ export function BlRecordsRegister({
                   if (e.key === "Enter") void loadRows(query);
                 }}
                 placeholder={_("bler.search_ph", "Search B/L, container, vessel...")}
-                className="h-9 pl-9 text-xs"
+                className="h-8 rounded-[9px] border-0 bg-white ps-8 text-xs text-slate-900"
               />
             </div>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-9 rounded-md border border-input bg-background px-2.5 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+              className="h-8 rounded-[9px] border-0 bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-white/60"
             >
               <option value="">{s.t("all_statuses", "All Statuses")}</option>
               <option value="draft">{s.t("status_draft", "Draft")}</option>
@@ -168,9 +166,9 @@ export function BlRecordsRegister({
               <option value="cleared">{s.t("status_cleared", "Cleared")}</option>
               <option value="delivered">{s.t("status_delivered", "Delivered")}</option>
             </select>
-            <Button type="button" size="sm" variant="outline" className="h-9" onClick={() => void loadRows(query)} disabled={loading}>
-              <RefreshCcw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-            </Button>
+            <button type="button" className={demoGhostBtn} onClick={() => void loadRows(query)} disabled={loading}>
+              <RefreshCcw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            </button>
             <JournalPrintButton
               title={_("bler.title", "Bill of Lading Register")}
               columns={[
@@ -206,21 +204,19 @@ export function BlRecordsRegister({
                 setViewMode("form");
               }}
             />
-            <Button
+            <button
               type="button"
-              size="sm"
-              className="h-9 bg-cyan-600 text-white hover:bg-cyan-500 font-bold"
+              className={demoNewBtn}
               onClick={() => {
                 setEditingRecord(null);
                 setViewMode("form");
               }}
             >
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              <Plus className="h-3.5 w-3.5" />
               {_("bler.new_entry", "New B/L Entry")}
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
+            </button>
+      </DemoTopBar>
+      <DemoTablePanel>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1180px] text-left text-xs">
               <thead className="border-b bg-muted/50">
@@ -306,8 +302,7 @@ export function BlRecordsRegister({
               </tbody>
             </table>
           </div>
-        </CardContent>
-      </Card>
+      </DemoTablePanel>
     </div>
   );
 }

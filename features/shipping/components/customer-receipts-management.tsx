@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, CheckCircle2, XCircle, Loader2, RefreshCw, Wallet } from "lucide-react";
 import { t } from "@/lib/i18n/ui";
@@ -179,26 +180,17 @@ export function CustomerReceiptsManagementView({ lang: langProp }: { lang: Suppo
 
   return (
     <div dir={dir} className="max-w-6xl mx-auto space-y-6 pb-12">
-      <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-teal-950 border border-slate-700/50 rounded-2xl p-6 shadow-xl text-white">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <span className="bg-teal-500/20 text-teal-300 text-xs font-semibold px-2.5 py-1 rounded-md border border-teal-500/30">
-              {tt("module_badge", "Shipping / Clearing Module")}
-            </span>
-            <h1 className="text-2xl font-bold tracking-tight">{tt("title", "Customer Receipts")}</h1>
-            <p className="text-slate-400 text-sm">
-              {tt("subtitle", "Collect customer payments and allocate them to Business, Shipping, a Split, or leave Unallocated for later reconciliation.")}
-            </p>
-          </div>
-          <button
-            onClick={() => void loadReceipts()}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-xl text-sm font-medium border border-slate-700 text-slate-200"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-            {tt("refresh", "Refresh")}
-          </button>
-        </div>
-      </div>
+      <DemoTopBar
+        icon={<Wallet />}
+        title={tt("title", "Customer Receipts")}
+        chips={[tt("module_badge", "Shipping / Clearing Module")]}
+        below={<span className="text-[11px] font-semibold text-indigo-100">{tt("subtitle", "Collect customer payments and allocate them to Business, Shipping, a Split, or leave Unallocated for later reconciliation.")}</span>}
+      >
+        <button onClick={() => void loadReceipts()} className={demoGhostBtn}>
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+          {tt("refresh", "Refresh")}
+        </button>
+      </DemoTopBar>
 
       {error ? <div className="bg-rose-500/10 border border-rose-500/30 text-rose-400 rounded-xl p-4 text-sm font-medium">{error}</div> : null}
       {successMessage ? (

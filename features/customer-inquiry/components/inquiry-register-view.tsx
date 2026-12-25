@@ -1,5 +1,7 @@
 "use client";
 
+import { DemoChip, DemoListBar, DemoTablePanel } from "@/components/design/demo-kit";
+import { DemoCardsGrid, DemoStatCard } from "@/components/design/sl-demo-extras";
 import { GmailPagination } from "@/components/ui/gmail-pagination";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -117,14 +119,11 @@ export function InquiryRegisterView({ scope = "all", lang: langProp }: { scope?:
       ) : (
         <>
           {/* KPIs */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-            {kpis.map((k) => (
-              <div key={k.key} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3">
-                <div className="text-[11px] font-bold uppercase text-slate-400">{k.label}</div>
-                <div className={`mt-1 text-xl font-black ${k.tone}`}>{k.value}</div>
-              </div>
+          <DemoCardsGrid cols={5}>
+            {kpis.map((k, i) => (
+              <DemoStatCard key={k.key} index={i} label={k.label} value={k.value} />
             ))}
-          </div>
+          </DemoCardsGrid>
 
           {/* filters */}
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5">
@@ -144,20 +143,15 @@ export function InquiryRegisterView({ scope = "all", lang: langProp }: { scope?:
           </div>
 
           {/* table — owner-approved design: status chips + Gmail-style paging on one bar, two related columns per cell */}
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-3 py-2 dark:border-slate-800">
-              <span className="text-sm font-black text-slate-900 dark:text-slate-100">{s.t("register_title", "Customer Inquiry Register")}</span>
-              <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-300">{rows.length}</span>
-              <div className="flex flex-wrap gap-1">
+          <DemoTablePanel>
+            <DemoListBar title={s.t("register_title", "Customer Inquiry Register")} count={rows.length}>
                 {(["all", "new", "follow_up", "converted", "lost"] as const).map((k) => (
-                  <button key={k} type="button" onClick={() => { setStatusFilter(k as any); setPage(0); }}
-                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition ${statusFilter === k ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"}`}>
+                  <DemoChip key={k} on={statusFilter === k} onClick={() => { setStatusFilter(k as any); setPage(0); }}>
                     {k === "all" ? s.t("all", "All") : s.t(`status_${k}`, k)}
-                  </button>
+                  </DemoChip>
                 ))}
-              </div>
-              <GmailPagination className="ms-auto" total={rows.length} page={page} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(0); }} />
-            </div>
+              <span className="rounded-full bg-white px-1.5 text-slate-900"><GmailPagination total={rows.length} page={page} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(0); }} /></span>
+            </DemoListBar>
             <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800 text-slate-500 uppercase text-[11px]">
@@ -201,7 +195,7 @@ export function InquiryRegisterView({ scope = "all", lang: langProp }: { scope?:
               </tbody>
             </table>
             </div>
-          </div>
+          </DemoTablePanel>
         </>
       )}
 

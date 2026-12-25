@@ -1,5 +1,7 @@
 "use client";
 
+import { DemoCard, DemoCards, DEMO_CARD_COLORS, DemoListBar, DemoTablePanel } from "@/components/design/demo-kit";
+import { demoListBtn } from "@/components/design/sl-demo-extras";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -1179,23 +1181,15 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
       </div>
 
       {/* ================= 3 KPI SUMMARY CARDS (Matching Image 2) ================= */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <DemoCards>
         {/* Card 1: Branch & User Details (Purple) */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-xs">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-xl bg-[#2563eb] text-white flex items-center justify-center shadow-xs">
-                <Building2 className="h-4 w-4" />
-              </div>
-              <h3 className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                {getLabel("branchAndUserDetails", lang)}
-              </h3>
-            </div>
-            <span className="text-[11px] font-bold text-slate-500">
-              {session?.scopes?.summary?.branchDisplayName || t(lang, "cl.head_office", "Head Office")}
-            </span>
-          </div>
-          <div className="space-y-1.5 text-xs">
+        <DemoCard
+          color={DEMO_CARD_COLORS[0]}
+          icon={<Building2 />}
+          title={getLabel("branchAndUserDetails", lang)}
+          sub={session?.scopes?.summary?.branchDisplayName || t(lang, "cl.head_office", "Head Office")}
+        >
+          <div className="divide-y divide-slate-100 text-xs dark:divide-slate-800 [&>div]:py-1.5">
             <div className="flex justify-between items-center text-slate-600 dark:text-slate-400">
               <span>{getLabel("totalUsers", lang)}</span>
               <span className="font-black text-slate-900 dark:text-slate-100">
@@ -1233,19 +1227,11 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
               </span>
             </div>
           </div>
-        </div>
+        </DemoCard>
 
         {/* Card 2: Customer Summary (Green) */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-xs">
-          <div className="flex items-center gap-2.5 mb-3">
-            <div className="h-8 w-8 rounded-xl bg-[#10b981] text-white flex items-center justify-center shadow-xs">
-              <Users className="h-4 w-4" />
-            </div>
-            <h3 className="text-xs font-bold text-slate-800 dark:text-slate-100">
-              {getLabel("customerSummary", lang)}
-            </h3>
-          </div>
-          <div className="space-y-1.5 text-xs">
+        <DemoCard color={DEMO_CARD_COLORS[1]} icon={<Users />} title={getLabel("customerSummary", lang)}>
+          <div className="divide-y divide-slate-100 text-xs dark:divide-slate-800 [&>div]:py-1.5">
             <div className="flex justify-between items-center text-slate-600 dark:text-slate-400">
               <span>{t(lang, "cl.f_total_customers", "Total Customers")}</span>
               <span className="font-black text-slate-900 dark:text-slate-100">
@@ -1275,19 +1261,11 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
               </span>
             </div>
           </div>
-        </div>
+        </DemoCard>
 
         {/* Card 3: Status / Pipeline Summary (Orange) */}
-        <div className="bg-[#FFFDF9] dark:bg-slate-900 rounded-2xl border border-amber-200/80 dark:border-amber-900/40 p-4 shadow-xs">
-          <div className="flex items-center gap-2.5 mb-3">
-            <div className="h-8 w-8 rounded-xl bg-[#f59e0b] text-white flex items-center justify-center shadow-xs">
-              <SlidersHorizontal className="h-4 w-4" />
-            </div>
-            <h3 className="text-xs font-bold text-amber-900 dark:text-amber-300">
-              {t(lang, "cl.kpi_pipeline_summary", "Customer Status & Pipeline Summary")}
-            </h3>
-          </div>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+        <DemoCard color={DEMO_CARD_COLORS[2]} icon={<SlidersHorizontal />} title={t(lang, "cl.kpi_pipeline_summary", "Customer Status & Pipeline Summary")}>
+          <div className="grid grid-cols-2 gap-x-4 text-xs [&>div]:border-b [&>div]:border-slate-100 [&>div]:py-1.5 dark:[&>div]:border-slate-800">
             <div className="flex justify-between items-center text-slate-600 dark:text-slate-400">
               <span className="font-semibold text-emerald-700 dark:text-emerald-400">{getCustomerTabLabel("Active", "Active", lang)}</span>
               <span className="font-black text-emerald-700 dark:text-emerald-400">{statusCounts["Active"] ?? 0}</span>
@@ -1321,8 +1299,8 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
               <span className="font-black text-slate-900 dark:text-slate-100">{statusCounts["Lost"] ?? 0}</span>
             </div>
           </div>
-        </div>
-      </div>
+        </DemoCard>
+      </DemoCards>
 
       {/* ================= STATUS PILLS (Matching Image 2) ================= */}
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none pt-1">
@@ -1367,62 +1345,38 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
       ) : null}
 
       {/* ================= MAIN CUSTOMERS REGISTER TABLE (Matching Image 2) ================= */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
+      <DemoTablePanel>
         {/* Table Top Header Bar */}
-        <div className="px-4 py-3.5 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-              <UserCheck className="h-4 w-4" />
-            </div>
-            <div>
-              <h2 className="text-sm font-black text-slate-900 dark:text-white">
-                {getLabel("customerRegisterTitle", lang)}
-              </h2>
-              <p className="text-[11px] text-slate-400 font-medium">
-                {getLabel("customerRegisterSubtitle", lang)}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
+        <DemoListBar title={<span className="inline-flex items-center gap-2"><UserCheck className="h-4 w-4" />{getLabel("customerRegisterTitle", lang)}</span>} suffix={getLabel("customerRegisterSubtitle", lang)}>
+            <button type="button"
               onClick={() => printScreen()}
-              className="h-8 px-3 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold gap-1.5 text-slate-700 dark:text-slate-300 cursor-pointer"
+              className={demoListBtn}
             >
               <Printer className="h-3.5 w-3.5" />
               <span>{t(lang, "common.print", "Print")}</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
+            </button>
+            <button type="button"
               onClick={() => printScreen()}
-              className="h-8 px-3 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold gap-1.5 text-slate-700 dark:text-slate-300 cursor-pointer"
+              className={demoListBtn}
             >
-              <FileText className="h-3.5 w-3.5 text-red-500" />
+              <FileText className="h-3.5 w-3.5" />
               <span>{t(lang, "wh.pdf", "PDF")}</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
+            </button>
+            <button type="button"
               onClick={handleExportCSV}
-              className="h-8 px-3 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold gap-1.5 text-slate-700 dark:text-slate-300 cursor-pointer"
+              className={demoListBtn}
             >
-              <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+              <FileSpreadsheet className="h-3.5 w-3.5" />
               <span>{t(lang, "asr.excel", "Excel")}</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
+            </button>
+            <button type="button"
               onClick={() => setShowUniversalDirectory(true)}
-              className="h-8 px-3 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold gap-1.5 text-slate-700 dark:text-slate-300 cursor-pointer"
+              className={demoListBtn}
             >
               <MoreHorizontal className="h-3.5 w-3.5" />
               <span>... {t(lang, "cl.more", "More")}</span>
-            </Button>
-          </div>
-        </div>
+            </button>
+        </DemoListBar>
 
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-start border-collapse" dir={isRtl ? "rtl" : "ltr"}>
@@ -1797,7 +1751,7 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
             </button>
           </div>
         </div>
-      </div>
+      </DemoTablePanel>
 
       {/* ================= DRAWER & MODALS ================= */}
       <DetailDrawer

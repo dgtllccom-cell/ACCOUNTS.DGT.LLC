@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoTopBar } from "@/components/design/demo-kit";
 import { CurrencyText } from "@/components/i18n/currency-name";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, RefreshCw, Route, ShieldAlert, ShieldCheck } from "lucide-react";
@@ -64,20 +65,16 @@ export function RouteBorderInsuranceReportView({ lang }: { lang?: string }) {
 
   return (
     <div dir={s.dir} className="space-y-4" data-testid="rbi-view">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-700 text-white"><Route className="h-5 w-5" /></div>
-          <div>
-            <h1 className="text-lg font-bold text-slate-900 dark:text-white">{s.t("title", "Route, Border & Insurance Report")}</h1>
-            <p className="text-xs text-slate-500">{s.t("subtitle", "Real per-leg route, customs/border and cargo insurance status across every customer order.")}</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2 text-[11px]">
-          <span data-testid="rbi-sum-total" className="rounded-lg bg-slate-100 px-2 py-1 font-semibold dark:bg-slate-800">{s.t("total_legs", "Total Legs")}: <b className="tabular-nums">{summary.total}</b></span>
-          <span data-testid="rbi-sum-missing" className="rounded-lg bg-rose-50 px-2 py-1 font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{s.t("legs_missing_insurance", "Missing Insurance")}: <b className="tabular-nums">{summary.missing}</b></span>
-          <span data-testid="rbi-sum-expiring" className="rounded-lg bg-amber-50 px-2 py-1 font-semibold text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">{s.t("legs_expiring", "Expiring Soon")}: <b className="tabular-nums">{summary.expiring}</b></span>
-        </div>
-      </div>
+      <DemoTopBar
+        icon={<Route />}
+        title={s.t("title", "Route, Border & Insurance Report")}
+        chips={[
+          <span key="t" data-testid="rbi-sum-total">{s.t("total_legs", "Total Legs")}: <b className="tabular-nums">{summary.total}</b></span>,
+          <span key="m" data-testid="rbi-sum-missing">{s.t("legs_missing_insurance", "Missing Insurance")}: <b className="tabular-nums">{summary.missing}</b></span>,
+          <span key="e" data-testid="rbi-sum-expiring">{s.t("legs_expiring", "Expiring Soon")}: <b className="tabular-nums">{summary.expiring}</b></span>,
+        ]}
+        below={<span className="text-[11px] font-semibold text-indigo-100">{s.t("subtitle", "Real per-leg route, customs/border and cargo insurance status across every customer order.")}</span>}
+      />
 
       <section className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 md:grid-cols-5">
         <div>

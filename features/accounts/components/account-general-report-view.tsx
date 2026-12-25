@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoCard, DemoCards, DemoTile, DemoTileRow, DEMO_CARD_COLORS, DemoListBar } from "@/components/design/demo-kit";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import { DownloadActionIcon, PdfActionIcon } from "@/components/ui/download-action-icon";
 import type { ReactNode } from "react";
@@ -1736,18 +1737,10 @@ export function AccountGeneralReportView({
       </div>
 
       {/* 4 Unified Executive Summary Panels */}
-      <div className="summary-cards-container grid grid-cols-1 md:grid-cols-3 gap-2.5">
+      <DemoCards className="summary-cards-container">
         {/* Panel 1: Branch & User Details */}
-        <div className="flex flex-col rounded-xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-          <div className="flex items-center gap-2 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 bg-blue-50/60 dark:bg-blue-900/15">
-            <div className="bg-blue-600 p-1 rounded-md text-white">
-              <User className="h-3 w-3" />
-            </div>
-            <h4 className="text-[12px] font-black text-slate-900 dark:text-slate-100">
-              {t(lang, "ds.branch_user_details", "Branch & User Details")}
-            </h4>
-          </div>
-          <div className="px-3 py-1 flex flex-col divide-y divide-slate-100 dark:divide-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full">
+        <DemoCard color={DEMO_CARD_COLORS[0]} icon={<User />} title={t(lang, "ds.branch_user_details", "Branch & User Details")}>
+          <div className="flex flex-col divide-y divide-slate-100 dark:divide-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full">
             <div className="flex justify-between items-start gap-3 py-1.5">
               <span>{tr("COUNTRY:")}</span>
               <span className="font-bold text-slate-800 dark:text-slate-200">
@@ -1805,23 +1798,16 @@ export function AccountGeneralReportView({
               </span>
             </div>
           </div>
-        </div>
+        </DemoCard>
 
         {/* Panel 2: Accounts by Country (counts come from the same rows; click filters the table) */}
-        <div className="flex flex-col overflow-hidden rounded-xl border border-t-2 border-slate-200 border-t-emerald-500 bg-white shadow-2xs dark:border-slate-800 dark:border-t-emerald-500 dark:bg-slate-900">
-          <div className="flex items-center gap-2 px-3 py-1.5">
-            <div className="rounded-md bg-emerald-50 p-1 text-emerald-600 dark:bg-emerald-950/40"><Globe className="h-3.5 w-3.5" /></div>
-            <div className="min-w-0">
-              <h4 className="break-words text-[12px] font-black text-slate-900 dark:text-slate-100">{t(lang, "ds.accounts_by_country", "Accounts by Country")}</h4>
-              <p className="break-words text-[10px] font-medium text-slate-500 dark:text-slate-400">{t(lang, "ds.click_country", "Click a country for its details")}</p>
-            </div>
-          </div>
-          <div className="flex flex-col gap-1.5 px-2.5 pb-2.5">
-            <div className="grid grid-cols-3 gap-1.5 text-center">
-              <div className="rounded-lg bg-slate-50 py-1 dark:bg-slate-800/60"><div className="text-base font-black text-slate-900 dark:text-slate-100">{filteredRows.length}</div><div className="text-[10px] font-semibold text-slate-500">{t(lang, "ds.total_accounts", "Total accounts")}</div></div>
-              <div className="rounded-lg bg-emerald-50 py-1 dark:bg-emerald-950/30"><div className="text-base font-black text-emerald-600">{filteredRows.filter((r) => r.status === "active").length}</div><div className="text-[10px] font-semibold text-slate-500">{t(lang, "ds.active", "Active")}</div></div>
-              <div className="rounded-lg bg-rose-50 py-1 dark:bg-rose-950/30"><div className="text-base font-black text-rose-600">{filteredRows.filter((r) => r.status !== "active").length}</div><div className="text-[10px] font-semibold text-slate-500">{t(lang, "ds.inactive", "Inactive")}</div></div>
-            </div>
+        <DemoCard color={DEMO_CARD_COLORS[1]} icon={<Globe />} title={t(lang, "ds.accounts_by_country", "Accounts by Country")} sub={t(lang, "ds.click_country", "Click a country for its details")}>
+          <div className="flex flex-col gap-1.5">
+            <DemoTileRow cols={3}>
+              <DemoTile color="#334155" label={t(lang, "ds.total_accounts", "Total accounts")} value={filteredRows.length} />
+              <DemoTile color="#059669" label={t(lang, "ds.active", "Active")} value={filteredRows.filter((r) => r.status === "active").length} />
+              <DemoTile color="#e11d48" label={t(lang, "ds.inactive", "Inactive")} value={filteredRows.filter((r) => r.status !== "active").length} />
+            </DemoTileRow>
             <div className="max-h-[7.5rem] space-y-0.5 overflow-y-auto">
               {countrySummaries.map((c) => {
                 const isSelected = selectedCountryForSummary === c.countryName;
@@ -1836,25 +1822,18 @@ export function AccountGeneralReportView({
                     }}
                     className={cn("flex w-full items-center justify-between gap-2 rounded-md px-1.5 py-1 text-[11px] font-bold transition", isSelected ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-200" : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800")}
                   >
-                    <span className="flex items-center gap-1.5 truncate"><span>{getFlag(c.countryName)}</span><span className="truncate">{localizeCountryName(c.countryName, lang)}</span></span>
+                    <span className="flex items-center gap-1.5 break-words"><span>{getFlag(c.countryName)}</span><span className="break-words">{localizeCountryName(c.countryName, lang)}</span></span>
                     <span className="rounded-full bg-indigo-50 px-2 text-[11px] font-black text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">{c.totalAccounts}</span>
                   </button>
                 );
               })}
             </div>
           </div>
-        </div>
+        </DemoCard>
 
         {/* Panel 3: Accounts by Branch (a selected country shows its own branches inside this card) */}
-        <div className="flex flex-col overflow-hidden rounded-xl border border-t-2 border-slate-200 border-t-amber-500 bg-white shadow-2xs dark:border-slate-800 dark:border-t-amber-500 dark:bg-slate-900">
-          <div className="flex items-center gap-2 px-3 py-1.5">
-            <div className="rounded-md bg-amber-50 p-1 text-amber-600 dark:bg-amber-950/40"><Building2 className="h-3.5 w-3.5" /></div>
-            <div className="min-w-0">
-              <h4 className="break-words text-[12px] font-black text-slate-900 dark:text-slate-100">{t(lang, "ds.accounts_by_branch", "Accounts by Branch")}</h4>
-              <p className="break-words text-[10px] font-medium text-slate-500 dark:text-slate-400">{t(lang, "ds.click_branch", "Click a branch for its details")}</p>
-            </div>
-          </div>
-          <div className="max-h-[11.5rem] space-y-0.5 overflow-y-auto px-2.5 pb-2.5">
+        <DemoCard color={DEMO_CARD_COLORS[2]} icon={<Building2 />} title={t(lang, "ds.accounts_by_branch", "Accounts by Branch")} sub={t(lang, "ds.click_branch", "Click a branch for its details")}>
+          <div className="max-h-[11.5rem] space-y-0.5 overflow-y-auto">
             {countrySummaries
               .filter((c) => !selectedCountryForSummary || c.countryName === selectedCountryForSummary)
               .flatMap((c) => c.branches.map((b) => ({ ...b, countryName: c.countryName })))
@@ -1872,16 +1851,16 @@ export function AccountGeneralReportView({
                     className={cn("flex w-full items-center justify-between gap-2 rounded-md px-1.5 py-1 text-start transition", isSelected ? "bg-amber-50 ring-1 ring-amber-300 dark:bg-amber-950/40" : "hover:bg-slate-50 dark:hover:bg-slate-800")}
                   >
                     <span className="min-w-0">
-                      <span className="block truncate text-[11px] font-bold text-slate-800 dark:text-slate-100">{b.branchName}</span>
-                      <span className="block truncate font-mono text-[9.5px] font-semibold text-slate-400">{b.branchCode}</span>
+                      <span className="block break-words text-[11px] font-bold text-slate-800 dark:text-slate-100">{b.branchName}</span>
+                      <span className="block break-words font-mono text-[9.5px] font-semibold text-slate-400">{b.branchCode}</span>
                     </span>
                     <span className="rounded-full bg-indigo-50 px-2 text-[11px] font-black text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">{b.totalAccounts}</span>
                   </button>
                 );
               })}
           </div>
-        </div>
-      </div>
+        </DemoCard>
+      </DemoCards>
 
       {/* REPORT-3: SEARCH & TRANSACTION REPORT */}
       {/* Note: the actual Filter UI is the single canonical `SimpleModal` below
@@ -1906,28 +1885,16 @@ export function AccountGeneralReportView({
         ) : null}
 
         <div className={cn("grid gap-4 sm:gap-6 items-start", showProfilePanel ? "xl:grid-cols-[minmax(0,1fr)_420px]" : "xl:grid-cols-1")}>
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950 shadow-sm">
+          <div className="overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-950">
             {/* Table Header Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-slate-50/90 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="h-7 w-7 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-xs">
-                  <Building2 className="h-4 w-4" />
-                </div>
-                <div>
-                  <h2 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
-                    {tr("ACCOUNT MASTER REGISTRY")}
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-black bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 border border-blue-200 dark:border-blue-800 whitespace-nowrap">
-                      {sortedRows.length} {sortedRows.length === 1 ? tr("ACCOUNT") : tr("ACCOUNTS")}
-                    </span>
-                  </h2>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                    {tr("Enterprise Multi-Country General Ledger Directory & Live Balances")}
-                  </p>
-                </div>
-              </div>
-
-              <GmailPagination total={sortedRows.length} page={pageIndex} pageSize={pageSize} onPageChange={setPageIndex} onPageSizeChange={(n) => { setPageSize(n); setPageIndex(0); }} />
-            </div>
+            <DemoListBar
+              title={<span className="inline-flex items-center gap-2"><Building2 className="h-4 w-4" />{tr("ACCOUNT MASTER REGISTRY")}</span>}
+              suffix={tr("Enterprise Multi-Country General Ledger Directory & Live Balances")}
+              count={sortedRows.length}
+              countLabel={sortedRows.length === 1 ? tr("ACCOUNT") : tr("ACCOUNTS")}
+            >
+              <span className="rounded-full bg-white px-1.5 text-slate-900"><GmailPagination total={sortedRows.length} page={pageIndex} pageSize={pageSize} onPageChange={setPageIndex} onPageSizeChange={(n) => { setPageSize(n); setPageIndex(0); }} /></span>
+            </DemoListBar>
 
             {listDensity === "grid" && (
               <div className="print:hidden grid gap-2 p-3 sm:grid-cols-2 xl:grid-cols-3 max-h-[calc(100vh-340px)] overflow-auto">

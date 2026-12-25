@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoCard, DemoCards, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import { SavedText } from "@/components/i18n/saved-text";
 
@@ -958,7 +959,7 @@ export function AccountSetupReport({
         filtered.forEach((r) => { const k = r.branchName || "—"; byBranch.set(k, (byBranch.get(k) ?? 0) + 1); });
         const branchRows = [...byBranch.entries()].sort((x, y) => y[1] - x[1]).slice(0, 4);
         return (
-          <div className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-3">
+          <DemoCards>
             <AsrCard bar="from-blue-600 to-indigo-600" icon={<Building2 className="h-4 w-4 text-blue-600" />} title={t(lang, "asr.branch_user_details", "Branch & User Details")} sub={t(lang, "asr2.sub_who", "Who is viewing · branch")}>
               <AsrRow label={t(lang, "asr.branch", "Branch")} value={<span><SavedText value={reportContext.branchName} lang={lang} kind="name" /><span className="block text-[10.5px] font-medium text-slate-500">{translateCountry(reportContext.countryName, lang)}</span></span>} />
               <AsrRow label={t(lang, "asr.user_name", "User Name")} value={<SavedText value={reportContext.userName} lang={lang} kind="name" />} />
@@ -999,7 +1000,7 @@ export function AccountSetupReport({
                 <AsrRow label={t(lang, "asr.total_credit", "Total Credit")} value={<span className="font-mono text-emerald-600">{totalCredit.toLocaleString()}</span>} />
               </AsrCard>
             )}
-          </div>
+          </DemoCards>
         );
       })()}
 
@@ -1316,21 +1317,17 @@ function AccountNumbersPopover({ code, levels, labels }: { code: string; levels?
   );
 }
 
+const ASR_BAR_COLOR: Record<string, string> = {
+  "from-blue-600 to-indigo-600": DEMO_CARD_COLORS[0],
+  "from-emerald-500 to-teal-600": DEMO_CARD_COLORS[1],
+  "from-amber-500 to-orange-600": DEMO_CARD_COLORS[2],
+};
+
 function AsrCard({ bar, icon, title, sub, children }: { bar: string; icon: ReactNode; title: ReactNode; sub?: ReactNode; children: ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-      <div className={cn("h-1 bg-gradient-to-r", bar)} />
-      <div className="p-3">
-        <div className="mb-1.5 flex items-center gap-2.5">
-          <span className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-slate-50 dark:bg-slate-800">{icon}</span>
-          <span className="min-w-0">
-            <b className="block break-words text-sm font-black text-slate-800 dark:text-slate-100">{title}</b>
-            {sub && <small className="block break-words text-[11px] text-slate-500">{sub}</small>}
-          </span>
-        </div>
-        <div className="divide-y divide-slate-100 text-xs dark:divide-slate-800">{children}</div>
-      </div>
-    </div>
+    <DemoCard color={ASR_BAR_COLOR[bar] ?? DEMO_CARD_COLORS[0]} icon={icon} title={title} sub={sub}>
+      <div className="divide-y divide-slate-100 text-xs dark:divide-slate-800">{children}</div>
+    </DemoCard>
   );
 }
 

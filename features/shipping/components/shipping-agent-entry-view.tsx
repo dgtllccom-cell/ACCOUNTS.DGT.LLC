@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Pencil, Search, Loader2, RefreshCw, Ship, CheckCircle2, Building2, User, Phone, Mail, Globe } from "lucide-react";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
@@ -141,31 +142,16 @@ export function ShippingAgentEntryView({ lang: langProp, clearingMenuOnly = fals
   return (
     <div dir={dir} className="max-w-7xl mx-auto space-y-6 pb-12">
         {/* Ribbon Header */}
-        <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border border-slate-700/50 rounded-2xl p-6 shadow-xl text-white">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="bg-indigo-500/20 text-indigo-300 text-xs font-semibold px-2.5 py-1 rounded-md border border-indigo-500/30">
-                  {tt("sae.shipping_line_module", "Shipping Line Module")}
-                </span>
-                <span className="bg-emerald-500/20 text-emerald-300 text-xs font-semibold px-2.5 py-1 rounded-md border border-emerald-500/30">
-                  {tt("sae.lang_sync", "5-Language Translation Sync")}
-                </span>
-              </div>
-              <h1 className="text-2xl font-bold tracking-tight">{tt("sag.title", "Shipping Agent Master Entry")}</h1>
-              <p className="text-slate-400 text-sm">
-                {tt("sag.subtitle", "Register authorized shipping line agents, port representatives, and booking partners.")}
-              </p>
-            </div>
-            <button
-              onClick={loadData}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-xl text-sm font-medium transition-colors border border-slate-700 text-slate-200"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-              {tt("common.refresh", "Refresh")}
-            </button>
-          </div>
-        </div>
+        <DemoTopBar
+          title={tt("sag.title", "Shipping Agent Master Entry")}
+          chips={[tt("sae.shipping_line_module", "Shipping Line Module"), tt("sae.lang_sync", "5-Language Translation Sync")]}
+          below={<span className="text-[11px] font-semibold text-indigo-100">{tt("sag.subtitle", "Register authorized shipping line agents, port representatives, and booking partners.")}</span>}
+        >
+          <button onClick={loadData} className={demoGhostBtn}>
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            {tt("common.refresh", "Refresh")}
+          </button>
+        </DemoTopBar>
 
         {error && (
           <div className="bg-rose-500/10 border border-rose-500/30 text-rose-400 rounded-xl p-4 text-sm font-medium">
