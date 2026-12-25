@@ -161,7 +161,7 @@ ${styleLinks}
   #__frag [class*="bg-zinc-9"], #__frag [class*="bg-black"], #__frag [class*="from-slate"],
   #__frag [class*="to-indigo"], #__frag [class*="via-slate"] { background: #f8fafc !important; }
   #__frag table { width: 100%; border-collapse: collapse; table-layout: auto; }
-  #__frag th, #__frag td { border: 1px solid #d1d5db !important; padding: 3px 5px !important; text-align: ${isRtl ? "right" : "left"}; font-size: ${widestTableCols >= 9 ? "9px" : "10px"}; }
+  #__frag th, #__frag td { border: 1px solid #94a3b8 !important; padding: 3px 5px !important; text-align: ${isRtl ? "right" : "left"}; font-size: ${widestTableCols >= 9 ? "9px" : "10px"}; }
   /* headers keep whole words — never fragment "COUNTRY" into "COU / NTR / Y" */
   #__frag th { white-space: ${widestTableCols >= 12 ? "normal" : "nowrap"}; overflow-wrap: normal; word-break: keep-all; }
   /* (12+ columns cannot fit A4 landscape on one heading line each: they wrap BETWEEN words, never inside one) */
