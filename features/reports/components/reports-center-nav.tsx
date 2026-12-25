@@ -24,7 +24,7 @@ export function ReportsCenterNav({ lang, items, activeKey }: { lang: string; ite
   return (
     <nav ref={box} dir={s.dir} aria-label={s.t("nav.aria", "Report categories")} data-testid="reports-center-nav" className="relative">
       <button type="button" data-testid="rc-nav-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="inline-flex h-10 w-full items-center gap-2 rounded-lg bg-blue-700 px-3 text-[13px] font-bold text-white hover:bg-blue-800">
-        <LayoutList className="h-4 w-4 shrink-0" aria-hidden /><span className="min-w-0 flex-1 truncate text-start">{now ? s.tGlobal(now.labelKey, now.fallback) : s.t("nav.aria", "Report categories")}</span><ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", open && "rotate-180")} aria-hidden />
+        <LayoutList className="h-4 w-4 shrink-0" aria-hidden /><span className="min-w-0 flex-1 break-words text-start">{now ? s.tGlobal(now.labelKey, now.fallback) : s.t("nav.aria", "Report categories")}</span><ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", open && "rotate-180")} aria-hidden />
       </button>
       {open && (
         <div className="absolute start-0 top-full z-40 mt-1 w-full min-w-[270px] overflow-hidden rounded-lg border border-slate-300 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-900">

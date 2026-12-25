@@ -108,28 +108,28 @@ export function PayrollReconciliationView({ lang }: { lang?: string }) {
 
         {Number(summary.total_dr_minus_cr ?? 0) !== 0 ? (
           <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
-            <AlertTriangle className="mr-1 inline h-3.5 w-3.5" />
+            <AlertTriangle className="me-1 inline h-3.5 w-3.5" />
             {s.t("recon_dr_cr_warn", "Total Debit − Credit across posted payroll entries is not zero")}: {summary.total_dr_minus_cr}
           </p>
         ) : Number(summary.balanced ?? 0) > 0 ? (
           <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-            <CheckCircle2 className="mr-1 inline h-3.5 w-3.5" />{s.t("recon_dr_cr_ok", "All posted payroll accrual entries balance (Debit = Credit).")}
+            <CheckCircle2 className="me-1 inline h-3.5 w-3.5" />{s.t("recon_dr_cr_ok", "All posted payroll accrual entries balance (Debit = Credit).")}
           </p>
         ) : null}
 
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
           <table className="w-full text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60">
-              <tr className="text-left">
+              <tr className="text-start">
                 <Th className="px-3 py-2.5">{s.t("recon_c_run", "Run")}</Th>
                 <Th className="px-3 py-2.5">{s.t("recon_c_period", "Period")}</Th>
                 <Th className="px-3 py-2.5">{s.t("recon_c_emp", "Employee")}</Th>
-                <Th className="px-3 py-2.5 text-right">{s.t("recon_c_gross", "Gross")}</Th>
-                <Th className="px-3 py-2.5 text-right">{s.t("recon_c_tax", "Tax")}</Th>
-                <Th className="px-3 py-2.5 text-right">{s.t("recon_c_net", "Net")}</Th>
+                <Th className="px-3 py-2.5 text-end">{s.t("recon_c_gross", "Gross")}</Th>
+                <Th className="px-3 py-2.5 text-end">{s.t("recon_c_tax", "Tax")}</Th>
+                <Th className="px-3 py-2.5 text-end">{s.t("recon_c_net", "Net")}</Th>
                 <Th className="px-3 py-2.5">{s.t("recon_c_due", "Salary Due")}</Th>
                 <Th className="px-3 py-2.5">{s.t("recon_c_accrual", "Accrual Voucher")}</Th>
-                <Th className="px-3 py-2.5 text-right">{s.t("recon_c_drcr", "Dr − Cr")}</Th>
+                <Th className="px-3 py-2.5 text-end">{s.t("recon_c_drcr", "Dr − Cr")}</Th>
                 <Th className="px-3 py-2.5">{s.t("recon_c_check", "Check")}</Th>
               </tr>
             </thead>
@@ -143,12 +143,12 @@ export function PayrollReconciliationView({ lang }: { lang?: string }) {
                   <td className="px-3 py-2 font-mono font-bold text-slate-700 dark:text-slate-200">{r.run_no}</td>
                   <td className="px-3 py-2 text-slate-500">{r.period_month}</td>
                   <td className="px-3 py-2 text-slate-600 dark:text-slate-300">{r.employee_code}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{r.gross_salary} {r.line_currency}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{r.tax_employee}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{r.net_salary}</td>
+                  <td className="px-3 py-2 text-end tabular-nums">{r.gross_salary} {r.line_currency}</td>
+                  <td className="px-3 py-2 text-end tabular-nums">{r.tax_employee}</td>
+                  <td className="px-3 py-2 text-end tabular-nums">{r.net_salary}</td>
                   <td className="px-3 py-2 text-slate-500">{r.salary_due_status || "—"}</td>
                   <td className="px-3 py-2 font-mono text-slate-500">{r.accrual_voucher_no || "—"}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{r.accrual_dr_minus_cr ?? "—"}</td>
+                  <td className="px-3 py-2 text-end tabular-nums">{r.accrual_dr_minus_cr ?? "—"}</td>
                   <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${CHECK_TONE[r.accrual_balance_check] || CHECK_TONE.not_posted}`}>{s.t(`recon_chk_${r.accrual_balance_check}`, r.accrual_balance_check)}</span></td>
                 </tr>
               ))}

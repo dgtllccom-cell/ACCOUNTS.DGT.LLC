@@ -1762,7 +1762,7 @@ export function BlEntryView({
                 <div className="text-[11px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-800 pb-0.5">
                   {plain("ble.lbl_notify_party", "Notify Party")}
                 </div>
-                <div className="pt-0.5 text-slate-300 font-semibold truncate">
+                <div className="pt-0.5 text-slate-300 font-semibold whitespace-normal break-words">
                   {form.notifyParty || "—"}
                 </div>
               </div>
@@ -1772,7 +1772,7 @@ export function BlEntryView({
                 <div className="text-[11px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-800 pb-0.5">
                   {plain("ble.lbl_importer", "Importer")}
                 </div>
-                <div className="pt-0.5 text-slate-300 font-semibold truncate">
+                <div className="pt-0.5 text-slate-300 font-semibold whitespace-normal break-words">
                   {form.importer || "—"}
                 </div>
               </div>
@@ -1782,7 +1782,7 @@ export function BlEntryView({
                 <div className="text-[11px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-800 pb-0.5">
                   {plain("ble.lbl_exporter", "Exporter")}
                 </div>
-                <div className="pt-0.5 text-slate-300 font-semibold truncate">
+                <div className="pt-0.5 text-slate-300 font-semibold whitespace-normal break-words">
                   {form.exporter || "—"}
                 </div>
               </div>
@@ -1944,8 +1944,8 @@ export function BlEntryView({
 
       {/* Quality Report Modal */}
       {qualityModalItem ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-lg border border-slate-700 bg-[#0f172a] p-4 text-slate-100 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-4 backdrop-blur-sm">
+          <div className="max-h-[90vh] w-full overflow-y-auto max-w-md rounded-lg border border-slate-700 bg-[#0f172a] p-4 text-slate-100 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
               <div className="flex items-center gap-2">
                 <FileCheck className="h-5 w-5 text-emerald-400" />
@@ -2013,8 +2013,8 @@ export function BlEntryView({
 
       {/* View Item Details Modal */}
       {viewDetailsItem ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-lg border border-slate-700 bg-[#0f172a] p-4 text-slate-100 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-4 backdrop-blur-sm">
+          <div className="max-h-[90vh] w-full overflow-y-auto max-w-lg rounded-lg border border-slate-700 bg-[#0f172a] p-4 text-slate-100 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
               <div className="flex items-center gap-2">
                 <Eye className="h-5 w-5 text-cyan-400" />

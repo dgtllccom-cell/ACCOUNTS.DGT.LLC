@@ -278,13 +278,13 @@ export function HandoverReportView({ privileged = false }: { privileged?: boolea
           {/* Search & Filters */}
           <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row gap-3 items-center justify-between">
             <div className="relative w-full sm:w-80">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <Search className="absolute start-3 top-2.5 h-4 w-4 text-slate-400" />
               <input
                 type="text"
                 placeholder={th("Search Country, Branch, Person, Vault ID...")}
                 value={accessSearch}
                 onChange={(e) => setAccessSearch(e.target.value)}
-                className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-slate-100"
+                className="w-full ps-9 pe-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-slate-100"
               />
             </div>
 
@@ -316,7 +316,7 @@ export function HandoverReportView({ privileged = false }: { privileged?: boolea
           {/* Access Table */}
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
             <div className="max-h-[68vh] overflow-auto print:max-h-none print:overflow-visible">
-              <table className="w-full text-xs text-left">
+              <table className="w-full text-xs text-start">
                 <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 uppercase font-semibold text-[11px] shadow-sm">
                   <tr>
                     <Th className="whitespace-nowrap p-3">{th("Country")}</Th>
@@ -356,7 +356,7 @@ export function HandoverReportView({ privileged = false }: { privileged?: boolea
                             {roleLabel(entry.role)}
                           </span>
                         </td>
-                        <td className="max-w-[160px] truncate p-3 font-mono text-[11px] text-blue-700 dark:text-blue-300 font-semibold align-middle" title={entry.username}>{entry.username}</td>
+                        <td className="max-w-[160px] break-words p-3 font-mono text-[11px] text-blue-700 dark:text-blue-300 font-semibold align-middle" title={entry.username}>{entry.username}</td>
                         <td className="p-3 align-top text-[11px] text-slate-600 dark:text-slate-400" title={entry.assignedPermissions}>
                           {(() => {
                             const list = String(entry.assignedPermissions || "").split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
@@ -375,7 +375,7 @@ export function HandoverReportView({ privileged = false }: { privileged?: boolea
                             );
                           })()}
                         </td>
-                        <td className="max-w-[150px] truncate p-3 font-mono font-bold text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-800/60 rounded px-2 py-1 align-middle" title={entry.passwordVaultRef}>
+                        <td className="max-w-[150px] break-words p-3 font-mono font-bold text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-800/60 rounded px-2 py-1 align-middle" title={entry.passwordVaultRef}>
                           {entry.passwordVaultRef}
                         </td>
                         <td className="p-3 align-middle">
@@ -407,7 +407,7 @@ export function HandoverReportView({ privileged = false }: { privileged?: boolea
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
               <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700/60">
                 <h3 className="font-semibold text-sm text-slate-900 dark:text-slate-100 mb-2">{th("Core Architectures Implemented")}</h3>
-                <ul className="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc pl-4">
+                <ul className="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc ps-4">
                   <li><strong>Country / Branch Login Register:</strong> Centralized multi-tier access mapping.</li>
                   <li><strong>Account Multi-Linking:</strong> 4 junction tables linking single accounts across entities.</li>
                   <li><strong>Universal Report Modal:</strong> Standardized Journal/Ledger print, PDF & CSV suite.</li>
@@ -417,7 +417,7 @@ export function HandoverReportView({ privileged = false }: { privileged?: boolea
               </div>
               <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700/60">
                 <h3 className="font-semibold text-sm text-slate-900 dark:text-slate-100 mb-2">{th("Production Environment")}</h3>
-                <ul className="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc pl-4">
+                <ul className="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc ps-4">
                   <li><strong>VPS Host:</strong> <code>72.60.209.121</code> (Port 3000 / Port 80 via Nginx)</li>
                   <li><strong>PM2 Runtime:</strong> <code>dgt-nextjs</code> (Process ID 0, auto-restart on boot)</li>
                   <li><strong>Database:</strong> AWS AP-Southeast-2 Supabase PostgreSQL Pooler</li>
@@ -436,9 +436,9 @@ export function HandoverReportView({ privileged = false }: { privileged?: boolea
             <strong>Living Report Rule:</strong> Every developer completing work must append a new dated entry to this log and run <code>node scripts/generate-complete-erp-handover-pdf.mjs</code> to update the downloadable PDF.
           </div>
 
-          <div className="relative border-l-2 border-slate-200 dark:border-slate-800 ml-4 space-y-8 pb-4">
+          <div className="relative border-l-2 border-slate-200 dark:border-slate-800 ms-4 space-y-8 pb-4">
             {DAILY_DEVELOPMENT_LOGS.map((log, index) => (
-              <div key={index} className="relative pl-6">
+              <div key={index} className="relative ps-6">
                 <div className="absolute -left-[9px] top-1.5 w-4 h-4 rounded-full bg-blue-600 border-4 border-white dark:border-slate-900" />
                 <div className="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
@@ -463,7 +463,7 @@ export function HandoverReportView({ privileged = false }: { privileged?: boolea
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs pt-1">
                     <div>
                       <strong className="text-slate-700 dark:text-slate-200 block mb-1">{th("Modules Affected:")}</strong>
-                      <ul className="list-disc pl-4 space-y-0.5 text-slate-600 dark:text-slate-400">
+                      <ul className="list-disc ps-4 space-y-0.5 text-slate-600 dark:text-slate-400">
                         {log.modulesAffected.map((mod, i) => (
                           <li key={i}>{mod}</li>
                         ))}
@@ -471,7 +471,7 @@ export function HandoverReportView({ privileged = false }: { privileged?: boolea
                     </div>
                     <div>
                       <strong className="text-slate-700 dark:text-slate-200 block mb-1">{th("Issues Fixed:")}</strong>
-                      <ul className="list-disc pl-4 space-y-0.5 text-emerald-600 dark:text-emerald-400">
+                      <ul className="list-disc ps-4 space-y-0.5 text-emerald-600 dark:text-emerald-400">
                         {log.issuesFixed.map((fix, i) => (
                           <li key={i}>{fix}</li>
                         ))}
@@ -490,7 +490,7 @@ export function HandoverReportView({ privileged = false }: { privileged?: boolea
         <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
           <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">{th("Direct SQL Row Counts (Local vs VPS PostgreSQL)")}</h2>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
+            <table className="w-full text-xs text-start">
               <thead className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 uppercase font-semibold">
                 <tr>
                   <Th className="p-2.5">{th("Module Name")}</Th>
@@ -570,7 +570,7 @@ export function HandoverReportView({ privileged = false }: { privileged?: boolea
         <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
           <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">{th("Role-Based Access Control (RBAC) Hierarchy")}</h2>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
+            <table className="w-full text-xs text-start">
               <thead className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 uppercase font-semibold">
                 <tr>
                   <Th className="p-2.5">{th("Role")}</Th>

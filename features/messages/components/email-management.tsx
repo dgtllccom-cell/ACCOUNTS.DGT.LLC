@@ -684,8 +684,8 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                 <div className="space-y-1">
                   <Label className="text-[11px] text-muted-foreground">{tt("common.search", "Search")}</Label>
                   <div className="relative">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-                    <Input className="h-9 pl-9 text-xs" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tt("email_mgmt.search_ph", "Search subject, sender, branch, label...")} />
+                    <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                    <Input className="h-9 ps-9 text-xs" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tt("email_mgmt.search_ph", "Search subject, sender, branch, label...")} />
                   </div>
                 </div>
 
@@ -769,7 +769,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
       <section className="grid gap-4 lg:grid-cols-4">
         <Card className="border-blue-200/70 bg-blue-50/40 shadow-sm dark:border-blue-900/60 dark:bg-blue-950/20">
           <CardContent className="p-4">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-black uppercase tracking-[0.2em] text-blue-700 dark:text-blue-300">{tt("email_mgmt.smtp_email", "SMTP / Email")}</p>
                 <h3 className="mt-1 text-sm font-black text-slate-950 dark:text-white">{tt("email_mgmt.outbound_mail_control", "Outbound Mail Control")}</h3>
@@ -784,7 +784,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
         </Card>
         <Card className="border-emerald-200/70 bg-emerald-50/40 shadow-sm dark:border-emerald-900/60 dark:bg-emerald-950/20">
           <CardContent className="p-4">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-black uppercase tracking-[0.2em] text-emerald-700 dark:text-emerald-300">WhatsApp</p>
                 <h3 className="mt-1 text-sm font-black text-slate-950 dark:text-white">{tt("email_mgmt.message_templates", "Message Templates")}</h3>
@@ -799,7 +799,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
         </Card>
         <Card className="border-orange-200/70 bg-orange-50/40 shadow-sm dark:border-orange-900/60 dark:bg-orange-950/20">
           <CardContent className="p-4">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-black uppercase tracking-[0.2em] text-orange-700 dark:text-orange-300">{tt("email_mgmt.templates", "Templates")}</p>
                 <h3 className="mt-1 text-sm font-black text-slate-950 dark:text-white">{tt("email_mgmt.professional_replies", "Professional Replies")}</h3>
@@ -814,7 +814,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
         </Card>
         <Card className="border-purple-200/70 bg-purple-50/40 shadow-sm dark:border-purple-900/60 dark:bg-purple-950/20">
           <CardContent className="p-4">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-black uppercase tracking-[0.2em] text-purple-700 dark:text-purple-300">{tt("email_mgmt.audit_trail", "Audit Trail")}</p>
                 <h3 className="mt-1 text-sm font-black text-slate-950 dark:text-white">{tt("email_mgmt.comm_history", "Communication History")}</h3>
@@ -853,13 +853,13 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                     onClick={() => onSelectedFolder(folder.key)}
                     title={typeof folder.label === "string" ? folder.label : undefined}
                     className={cn(
-                      "flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left text-sm transition",
+                      "flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-start text-sm transition",
                       active ? "border-primary bg-primary/10 text-primary" : "border-transparent hover:bg-muted/60"
                     )}
                   >
                     <span className="flex min-w-0 flex-1 items-center gap-2">
                       <Icon className="h-4 w-4 shrink-0" aria-hidden />
-                      <span className="truncate">{folder.label}</span>
+                      <span className="break-words">{folder.label}</span>
                     </span>
                     <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums">{folder.count}</span>
                   </button>
@@ -871,20 +871,20 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                 onClick={() => onSelectedFolder("dashboard")}
                 title={tt("email_mgmt.branch_settings", "Branch Settings")}
                 className={cn(
-                  "flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left text-sm transition",
+                  "flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-start text-sm transition",
                   selectedFolder === "dashboard" ? "border-primary bg-primary/10 text-primary" : "border-transparent hover:bg-muted/60"
                 )}
               >
                 <span className="flex min-w-0 flex-1 items-center gap-2">
                   <Globe2 className="h-4 w-4 shrink-0" aria-hidden />
-                  <span className="truncate">{tt("email_mgmt.branch_settings", "Branch Settings")}</span>
+                  <span className="break-words">{tt("email_mgmt.branch_settings", "Branch Settings")}</span>
                 </span>
                 <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] font-bold text-foreground uppercase tracking-wider whitespace-nowrap">{tt("email_mgmt.dashboard_label", "Dashboard")}</span>
               </button>
             </div>
 
             <div className="border-t pt-3">
-              <div className="mb-2 flex items-center justify-between">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2">
                 <div className="text-sm font-semibold text-foreground">{tt("email_mgmt.labels", "Labels")}</div>
                 <Button type="button" variant="ghost" size="icon" className="h-7 w-7">
                   <Plus className="h-3.5 w-3.5" aria-hidden />
@@ -896,9 +896,9 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                     key={opt.value}
                     type="button"
                     onClick={() => setLabel(opt.value)}
-                    className="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm hover:bg-muted/60"
+                    className="flex flex-wrap w-full items-center justify-between rounded-md px-3 py-2 text-start text-sm hover:bg-muted/60 gap-x-2"
                   >
-                    <span className="truncate">{opt.label}</span>
+                    <span className="break-words">{opt.label}</span>
                     {label === opt.value ? <Check className="h-4 w-4 text-primary" aria-hidden /> : null}
                   </button>
                 ))}
@@ -915,8 +915,8 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                 <p className="text-xs text-muted-foreground mt-1">{tt("email_mgmt.branch_email_dashboard_desc", "Monitor SMTP connectivity and outbound status across all active offices.")}</p>
               </div>
               
-              <div className="rounded-lg border bg-background overflow-hidden shadow-sm">
-                <table className="w-full text-xs text-left border-collapse">
+              <div className="rounded-lg border bg-background overflow-x-auto shadow-sm">
+                <table className="w-full text-xs text-start border-collapse">
                   <thead className="bg-muted/50 text-muted-foreground uppercase text-[11px] tracking-wider border-b">
                     <tr>
                       <Th className="p-3 font-semibold">Country</Th>
@@ -996,19 +996,19 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                 <div className="border-b px-4 py-3">
                   <div className="flex items-center gap-3">
                     <div className="relative flex-1">
-                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                      <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                       <Input
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                         placeholder={tt("email_mgmt.search_placeholder", "Search emails, notifications, companies, branches...")}
-                        className="h-10 rounded-lg pl-9"
+                        className="h-10 rounded-lg ps-9"
                       />
                     </div>
                     <Button type="button" variant="outline" size="sm" onClick={() => setCompactList((value) => !value)}>
                       {compactList ? tt("email_mgmt.comfort", "Comfort") : tt("email_mgmt.compact", "Compact")}
                     </Button>
                     <Button type="button" variant="outline" size="sm" onClick={openCompose}>
-                      <FilePlus2 className="mr-2 h-4 w-4" aria-hidden />
+                      <FilePlus2 className="me-2 h-4 w-4" aria-hidden />
                       {tt("email_mgmt.new_message", "New Message")}
                     </Button>
                   </div>
@@ -1024,11 +1024,11 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                           type="button"
                           onClick={() => setProvider((current) => (current === option.value ? "all" : option.value))}
                           className={cn(
-                            "flex items-center justify-between rounded-lg border px-3 py-2 text-left text-sm transition",
+                            "flex items-center justify-between rounded-lg border px-3 py-2 text-start text-sm transition",
                             active ? "border-primary bg-primary/10 text-primary" : "hover:bg-muted/60"
                           )}
                         >
-                          <span className="truncate">{option.label}</span>
+                          <span className="break-words">{option.label}</span>
                           {active ? <Check className="h-4 w-4" aria-hidden /> : null}
                         </button>
                       );
@@ -1048,7 +1048,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                           type="button"
                           onClick={() => setSelectedId(row.id)}
                           className={cn(
-                            "flex w-full items-start gap-3 px-4 text-left transition hover:bg-muted/40",
+                            "flex w-full items-start gap-3 px-4 text-start transition hover:bg-muted/40",
                             compactList ? "py-2" : "py-3",
                             active ? "bg-muted/60" : ""
                           )}
@@ -1057,14 +1057,14 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                             <Mail className="h-4 w-4" aria-hidden />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="min-w-0">
-                                <div className="truncate text-sm font-semibold text-foreground">{row.subject}</div>
-                                <div className="truncate text-xs text-muted-foreground">
+                                <div className="break-words text-sm font-semibold text-foreground">{row.subject}</div>
+                                <div className="break-words text-xs text-muted-foreground">
                                   {row.senderName} - {row.companyName}
                                 </div>
                               </div>
-                              <div className="shrink-0 text-right text-xs text-muted-foreground">{formatDateTime(row.createdAt)}</div>
+                              <div className="shrink-0 text-end text-xs text-muted-foreground">{formatDateTime(row.createdAt)}</div>
                             </div>
                             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                               <span>{row.preview}</span>
@@ -1090,10 +1090,10 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
               <CardContent className="space-y-4 p-4 sm:p-5">
                 {selected ? (
                   <>
-                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <h2 className="min-w-0 truncate text-lg font-semibold text-foreground">{selected.subject}</h2>
+                          <h2 className="min-w-0 break-words text-lg font-semibold text-foreground">{selected.subject}</h2>
                           {selected.isUnread ? <span className="shrink-0 whitespace-nowrap rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">{tt("email_mgmt.unread", "Unread")}</span> : null}
                         </div>
                         <p className="text-sm text-muted-foreground">{selected.senderName} - {selected.companyName} - {selected.branchName}</p>
@@ -1120,7 +1120,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                     <div className="rounded-lg border bg-muted/20 p-3">
                       {selected.status === "failed" && (
                         <div className="rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-950/40 dark:bg-red-950/20">
-                          <div className="flex items-start justify-between gap-3">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
                               <div className="text-sm font-semibold text-red-800 dark:text-red-300">{tt("email_mgmt.delivery_failed", "Email Delivery Failed")}</div>
                               <p className="text-xs text-red-600 dark:text-red-400 mt-1">Error: {selected.preview || "SMTP Authentication or Connection Failure"}</p>
@@ -1141,10 +1141,10 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
 
                       {selected.attachmentCount ? (
                         <div className="rounded-lg border bg-background p-4">
-                          <div className="mb-3 flex items-center justify-between">
+                          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2">
                             <div className="text-sm font-semibold text-foreground">{tt("email_mgmt.attachments", "Attachments")} ({selected.attachmentCount})</div>
                             <Button type="button" variant="outline" size="sm" onClick={downloadAttachmentSummary}>
-                              <DownloadActionIcon className="mr-2 h-4 w-4" aria-hidden />
+                              <DownloadActionIcon className="me-2 h-4 w-4" aria-hidden />
                               {tt("email_mgmt.download_attachment", "Download")}
                             </Button>
                           </div>
@@ -1153,7 +1153,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                               <div key={`${selected.id}-att-${index}`} className="flex items-center gap-3 rounded-lg border px-3 py-2">
                                 <Paperclip className="h-4 w-4 text-primary" aria-hidden />
                                 <div className="min-w-0">
-                                  <div className="truncate text-sm font-medium text-foreground">{tt("email_mgmt.attachment_n", "Attachment")} {index + 1}</div>
+                                  <div className="break-words text-sm font-medium text-foreground">{tt("email_mgmt.attachment_n", "Attachment")} {index + 1}</div>
                                   <div className="text-xs text-muted-foreground">{selected.provider}</div>
                                 </div>
                               </div>
@@ -1163,10 +1163,10 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                       ) : null}
 
                       <div className="rounded-lg border bg-background p-4">
-                        <div className="mb-3 flex items-center justify-between">
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2">
                           <div className="text-sm font-semibold text-foreground">{tt("email_mgmt.linked_erp_info", "Linked ERP Information")}</div>
                           <Button type="button" variant="outline" size="sm" onClick={openInErp} disabled={!selected.linkedRoute}>
-                            <ExternalLink className="mr-2 h-4 w-4" aria-hidden />
+                            <ExternalLink className="me-2 h-4 w-4" aria-hidden />
                             {tt("email_mgmt.open_in_erp", "Open in ERP")}
                           </Button>
                         </div>
@@ -1180,19 +1180,19 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
 
                       <div className="flex flex-wrap items-center gap-2">
                         <Button type="button" variant="outline" onClick={openCompose}>
-                          <Reply className="mr-2 h-4 w-4" aria-hidden />
+                          <Reply className="me-2 h-4 w-4" aria-hidden />
                           {tt("email_mgmt.reply", "Reply")}
                         </Button>
                         <Button type="button" variant="outline" onClick={openReplyAll}>
-                          <ReplyAll className="mr-2 h-4 w-4" aria-hidden />
+                          <ReplyAll className="me-2 h-4 w-4" aria-hidden />
                           {tt("email_mgmt.reply_all", "Reply All")}
                         </Button>
                         <Button type="button" variant="outline" onClick={openForward}>
-                          <ArrowLeftRight className="mr-2 h-4 w-4" aria-hidden />
+                          <ArrowLeftRight className="me-2 h-4 w-4" aria-hidden />
                           {tt("email_mgmt.forward", "Forward")}
                         </Button>
                         <Button type="button" variant="outline" onClick={openInErp} disabled={!selected.linkedRoute}>
-                          <ExternalLink className="mr-2 h-4 w-4" aria-hidden />
+                          <ExternalLink className="me-2 h-4 w-4" aria-hidden />
                           {tt("email_mgmt.open_in_erp", "Open in ERP")}
                         </Button>
                       </div>
@@ -1333,7 +1333,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                         htmlFor="email-composer-file-upload"
                         className="inline-flex h-9 cursor-pointer items-center justify-center rounded-lg border border-input bg-background px-3.5 text-xs font-semibold shadow-sm transition-colors hover:bg-muted hover:text-accent-foreground"
                       >
-                        <Paperclip className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
+                        <Paperclip className="me-2 h-3.5 w-3.5 text-muted-foreground" />
                         {tt("email_mgmt.attach_files", "Attach Files")}
                       </label>
                       <span className="text-xs text-muted-foreground">
@@ -1345,10 +1345,10 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                       <div className="mt-2 flex flex-wrap gap-2">
                         {composeAttachments.map((att, idx) => (
                           <div key={idx} className="flex items-center gap-2 rounded-lg border bg-muted/30 px-2.5 py-1 text-xs">
-                            <span className="truncate max-w-[160px] font-medium">{att.filename}</span>
+                            <span className="break-words max-w-[160px] font-medium">{att.filename}</span>
                             <button
                               type="button"
-                              className="text-muted-foreground hover:text-destructive font-bold text-sm ml-1"
+                              className="text-muted-foreground hover:text-destructive font-bold text-sm ms-1"
                               onClick={() => setComposeAttachments((prev) => prev.filter((_, i) => i !== idx))}
                             >
                               &times;
@@ -1538,11 +1538,11 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                   disabled={isSendDisabled} 
                   onClick={() => saveCompose("sent")}
                 >
-                  <Send className="mr-2 h-4 w-4" aria-hidden />
+                  <Send className="me-2 h-4 w-4" aria-hidden />
                   {saving ? tt("email_mgmt.sending", "Sending...") : tt("email_mgmt.send_email", "Send Email")}
                 </Button>
                 <Button type="button" variant="outline" className="h-10 w-full leading-none" disabled={saving || configLoading} onClick={() => saveCompose("draft")}>
-                  <Pencil className="mr-2 h-4 w-4 shrink-0" aria-hidden />
+                  <Pencil className="me-2 h-4 w-4 shrink-0" aria-hidden />
                   {tt("email_mgmt.save_draft", "Save Draft")}
                 </Button>
               </div>
@@ -1658,7 +1658,7 @@ function EmailActionsMenu({
         <MoreVertical className="h-4 w-4" aria-hidden />
       </Button>
       {open ? (
-        <div className="absolute right-0 top-full z-30 mt-2 w-64 overflow-hidden rounded-lg border bg-background shadow-lg">
+        <div className="absolute end-0 top-full z-30 mt-2 w-64 overflow-hidden rounded-lg border bg-background shadow-lg">
           <ActionRow icon={Reply} label={tt("email_mgmt.reply", "Reply")} onClick={() => action(onReply)} />
           <ActionRow icon={ReplyAll} label={tt("email_mgmt.reply_all", "Reply All")} onClick={() => action(onReplyAll)} />
           <ActionRow icon={ArrowLeftRight} label={tt("email_mgmt.forward", "Forward")} onClick={() => action(onForward)} />
@@ -1677,7 +1677,7 @@ function EmailActionsMenu({
 
 function ActionRow({ icon: Icon, label, onClick }: { icon: React.ComponentType<{ className?: string }>; label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted">
+    <button type="button" onClick={onClick} className="flex w-full items-center gap-2 px-3 py-2 text-start text-sm hover:bg-muted">
       <Icon className="h-4 w-4" aria-hidden />
       {label}
     </button>

@@ -7,6 +7,7 @@
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import type { TradeDocumentInput, TradeLineItem } from "@/lib/reports/trade-documents/types";
 import type { InvoiceTemplateFlags } from "./types";
+import { localLineAmount } from "@/lib/reports/trade-documents/line-money";
 import { esc, prepareInvoiceData, documentShell, money, num, isReal, invoiceQrSvg } from "./shared";
 
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
@@ -48,7 +49,36 @@ const STANDARD_NOTES = [
   "WEIGHT & MEASUREMENT ARE ACCORDING TO SHIPPER'S DECLARATION.",
 ];
 
-export function renderTaxInvoice(input: TradeDocumentInput, flags: InvoiceTemplateFlags): string {
+
+/**
+ * Local Sales and Local Purchase print in the country's own currency (owner 25-Dec-2026): a local bill booked in another
+ * currency is shown in its local currency with the bill's own frozen rate (a line's stored local value first), and the
+ * booked currency and rate are named under Bill details. Only the paper changes; the bill and its postings stay as saved.
+ */
+export function inLocalCurrency(input: TradeDocumentInput): TradeDocumentInput {
+  const local = String(input.functionalCurrency || "").trim().toUpperCase();
+  const cur = String(input.currency || "").trim().toUpperCase();
+  const rate = Number(input.exchangeRate);
+  if (input.tradeScope !== "local" || !local || !cur || local === cur || !(rate > 0)) return input;
+  const div = Boolean(input.exchangeRateDivides);
+  const fx = (v: number | null | undefined) => (v == null || !Number.isFinite(Number(v)) ? v : Math.round((div ? Number(v) / rate : Number(v) * rate) * 100) / 100);
+  const goods = (input.goods || []).map((g) => {
+    const amount = g.amount == null ? g.amount : localLineAmount(g, rate, div);
+    const share = g.amount && amount ? amount / Number(g.amount) : (div ? 1 / rate : rate);
+    return { ...g, amount, unitPrice: g.unitPrice == null ? g.unitPrice : Math.round(Number(g.unitPrice) * share * 10000) / 10000, taxAmount: fx(g.taxAmount), discount: fx(g.discount), localAmount: null };
+  });
+  const t = input.totals || {};
+  const sum = (k: "amount" | "taxAmount") => goods.reduce((s, g) => s + (Number(g[k]) || 0), 0);
+  const priced = goods.some((g) => g.amount != null);
+  const subTotal = priced ? Math.round(sum("amount") * 100) / 100 : fx(t.subTotal);
+  const taxAmount = goods.some((g) => g.taxAmount != null) ? Math.round(sum("taxAmount") * 100) / 100 : fx(t.taxAmount);
+  const grandTotal = priced && subTotal != null ? Math.round((Number(subTotal) + (Number(taxAmount) || 0)) * 100) / 100 : fx(t.grandTotal);
+  const rateText = div ? `1 ${local} = ${rate} ${cur}` : `1 ${cur} = ${rate} ${local}`;
+  return { ...input, currency: local, goods, totals: { ...t, subTotal, taxAmount, grandTotal }, bookedIn: `BOOKED IN ${cur} AT ${rateText}` } as TradeDocumentInput;
+}
+
+export function renderTaxInvoice(booked: TradeDocumentInput, flags: InvoiceTemplateFlags): string {
+  const input = inLocalCurrency(booked);
   const d = prepareInvoiceData(input, flags);
   const lang = (input.lang || "en") as SupportedLanguage;
   // This is the owner's English Damaan layout: every label on it is English. Rendering it right-to-left in Urdu /
@@ -123,7 +153,7 @@ export function renderTaxInvoice(input: TradeDocumentInput, flags: InvoiceTempla
     firstRate != null ? `${cur} ${money(firstRate)} PER ${rateLabel}` : null,
   ].filter(Boolean) as string[];
   const billDetails = [
-    ...pricing, input.bookingReports?.final, input.bookingReports?.quantity,
+    ...pricing, (input as { bookedIn?: string }).bookedIn, input.bookingReports?.final, input.bookingReports?.quantity,
     input.delivery?.paymentTerms ? `PAYMENT TERMS: ${input.delivery.paymentTerms}` : null,
   ].filter(isReal).map((x) => String(x));
 
@@ -230,7 +260,7 @@ export function renderTaxInvoice(input: TradeDocumentInput, flags: InvoiceTempla
         </tr>
         <tr>
           <td style="width:50%">
-            <div class="sec">${isPurchaseInvoice ? "Seller:" : "Shipper:"}</div>
+            <div class="sec">${isPurchaseInvoice || input.tradeScope === "local" ? "Seller:" : "Shipper:"}</div>
             <div class="v"><b>${dash(shipperName)}</b></div>
             ${seller.accountCode || seller.accountName ? `<div class="v" style="font-size:8pt;color:#1e3a8a;font-weight:700">A/C: ${esc([seller.accountCode, seller.accountName && seller.accountName !== shipperName ? seller.accountName : null].filter(Boolean).join(" — "))}</div>` : ""}
             ${isReal(shipperAddress) ? `<div class="v">${esc(shipperAddress)}</div>` : ""}
@@ -247,7 +277,7 @@ export function renderTaxInvoice(input: TradeDocumentInput, flags: InvoiceTempla
         </tr>
         <tr>
           <td style="width:50%">
-            <div class="sec">${isPurchaseInvoice ? "Buyer:" : "Consignee (Notify Party):"}</div>
+            <div class="sec">${isPurchaseInvoice || input.tradeScope === "local" ? "Buyer:" : "Consignee (Notify Party):"}</div>
             <div class="v"><b>${dash(buyer.name)}</b></div>
             ${buyer.accountCode || buyer.accountName ? `<div class="v" style="font-size:8pt;color:#1e3a8a;font-weight:700">A/C: ${esc([buyer.accountCode, buyer.accountName && buyer.accountName !== buyer.name ? buyer.accountName : null].filter(Boolean).join(" — "))}</div>` : ""}
             ${isReal(buyer.accountNumber) && buyer.accountNumber !== buyer.accountCode ? `<div class="v">Account No: ${esc(buyer.accountNumber)}</div>` : ""}

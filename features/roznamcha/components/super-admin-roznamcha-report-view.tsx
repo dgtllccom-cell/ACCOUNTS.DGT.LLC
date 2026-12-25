@@ -1116,7 +1116,7 @@ function SuperAdminRoznamchaSummaryBody({
                     {Array.from(item.branchData.values()).map((b: any) => (
                       <div key={b.name} className="bg-white dark:bg-slate-950 rounded-lg p-2.5 border border-slate-200 dark:border-slate-800 shadow-sm">
                         <div className="flex justify-between items-center mb-2 pb-1.5 border-b border-slate-100 dark:border-slate-800">
-                          <span className="text-[11px] font-black text-slate-800 dark:text-slate-200 uppercase truncate pr-2">{b.name}</span>
+                          <span className="text-[11px] font-black text-slate-800 dark:text-slate-200 uppercase whitespace-normal break-words pr-2">{b.name}</span>
                           <span className="text-[11px] font-bold text-slate-500 bg-slate-100 dark:bg-slate-800 px-1.5 rounded">{b.entries} Trx</span>
                         </div>
                         <div className="flex justify-between items-center text-[11px] mb-1">
@@ -1861,9 +1861,9 @@ function SuperAdminRoznamchaReportViewContent({
   const afgStr = formatCompact(Math.abs(afgVal));
 
   const filtersContent = (
-        <div className="flex flex-wrap items-center gap-1.5 ml-2 border-l pl-2 border-slate-200 dark:border-slate-800">
+        <div className="flex flex-wrap items-center gap-1.5 sm:ms-2 sm:border-s sm:ps-2 border-slate-200 dark:border-slate-800">
           {/* 1. Universal date-range picker */}
-          <div className="w-56">
+          <div className="w-full sm:w-56">
             <ErpDatePicker
               mode="range"
               lang={effectiveLang}
@@ -2139,7 +2139,7 @@ function SuperAdminRoznamchaReportViewContent({
         {reportDisplayTitle}
       </h1>
       <span className="text-[11px] text-slate-400">-</span>
-      <span className="hidden lg:block text-[11px] text-slate-500 font-semibold truncate max-w-[400px]">
+      <span className="hidden lg:block text-[11px] text-slate-500 font-semibold whitespace-normal break-words max-w-[400px]">
         {effectiveTypeFilter === "super_admin"
           ? "Daily journal details - USD rate used in table columns only (not in summary)"
           : effectiveTypeFilter === "country"
@@ -2593,7 +2593,7 @@ function SummaryCard({ title, value, tone }: { title: string; value: string; ton
   return (
     <div className={cn("rounded-2xl border bg-gradient-to-br p-4 shadow-sm transition-transform hover:scale-[1.02]", toneClass)}>
       <div className="text-[11px] font-bold uppercase tracking-widest opacity-60 mb-1">{title}</div>
-      <div className="truncate text-xl font-black tabular-nums">{value}</div>
+      <div className="whitespace-normal break-words text-xl font-black tabular-nums">{value}</div>
     </div>
   );
 }

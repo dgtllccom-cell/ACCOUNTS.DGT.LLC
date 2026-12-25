@@ -172,7 +172,7 @@ export default function AIMessagesPage() {
     <div className="flex flex-col h-[calc(100vh-4rem)] bg-[#070f21] text-slate-100 font-sans" dir={s.dir}>
       {/* 1. Insecure HTTP Warning Banner */}
       {isInsecureHttp && (
-        <div className="bg-amber-500/10 border-b border-amber-500/30 px-6 py-2.5 flex items-center justify-between gap-4 text-xs shrink-0">
+        <div className="bg-amber-500/10 border-b border-amber-500/30 px-6 py-2.5 flex flex-wrap items-center justify-between gap-4 text-xs shrink-0">
           <div className="flex items-center gap-2 text-amber-300">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400 animate-pulse" />
             <span>
@@ -229,7 +229,7 @@ export default function AIMessagesPage() {
                 className="h-7 px-2 text-[11px] text-slate-400 hover:text-white"
                 title="Clear Chat"
               >
-                <RotateCcw className="h-3.5 w-3.5 mr-1" />
+                <RotateCcw className="h-3.5 w-3.5 me-1" />
                 Clear
               </Button>
             )}
@@ -261,7 +261,7 @@ export default function AIMessagesPage() {
       {/* 3. Messages Stream */}
       <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-radial from-[#0c1b3b]/40 via-[#070f21] to-[#050b18]">
         {voiceError && (
-          <div className="max-w-xl mx-auto p-3 rounded-xl border border-rose-900/50 bg-rose-950/40 text-xs text-rose-300 flex items-center justify-between gap-2">
+          <div className="max-w-xl mx-auto p-3 rounded-xl border border-rose-900/50 bg-rose-950/40 text-xs text-rose-300 flex flex-wrap items-center justify-between gap-2">
             <span>{voiceError}</span>
             <button onClick={() => setVoiceError(null)} className="text-rose-400 hover:text-white font-bold text-xs">
               ✕
@@ -285,11 +285,11 @@ export default function AIMessagesPage() {
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full pt-2">
-              <div className="p-3 rounded-xl border border-blue-900/40 bg-blue-950/20 text-left space-y-1">
+              <div className="p-3 rounded-xl border border-blue-900/40 bg-blue-950/20 text-start space-y-1">
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-cyan-400">🎙️ Voice Enabled</span>
                 <p className="text-[11px] text-slate-300 font-medium">Click the microphone below and speak your daily financial instructions.</p>
               </div>
-              <div className="p-3 rounded-xl border border-blue-900/40 bg-blue-950/20 text-left space-y-1">
+              <div className="p-3 rounded-xl border border-blue-900/40 bg-blue-950/20 text-start space-y-1">
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400">⚡ Live ERP Intelligence</span>
                 <p className="text-[11px] text-slate-300 font-medium">Instant queries on branch cash positions, bills, and payment vouchers.</p>
               </div>
@@ -315,7 +315,7 @@ export default function AIMessagesPage() {
                     : "bg-[#0c1a38] border border-blue-900/50 text-slate-200 rounded-bl-none shadow-black/40"
                 )}
               >
-                <div className="flex items-center justify-between gap-4 mb-1.5 opacity-60 text-[11px] font-bold">
+                <div className="flex flex-wrap items-center justify-between gap-4 mb-1.5 opacity-60 text-[11px] font-bold">
                   <span>{msg.type === "user" ? "You" : "ERP Assistant"}</span>
                   <div className="flex items-center gap-2">
                     {msg.type === "ai" && (
@@ -376,7 +376,7 @@ export default function AIMessagesPage() {
       <div className="p-4 sm:p-5 border-t border-blue-900/40 bg-[#071228] shrink-0">
         <div className="max-w-4xl mx-auto flex items-center gap-3 rounded-2xl border border-blue-800/40 bg-[#091733] p-2 shadow-xl focus-within:border-cyan-500/60 transition">
           {/* Voice Input Button */}
-          <div className="shrink-0 pl-1">
+          <div className="shrink-0 ps-1">
             <ErpVoiceInputButton
               context="search"
               onTranscribed={handleVoiceTranscribed}

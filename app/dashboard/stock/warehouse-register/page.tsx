@@ -806,12 +806,12 @@ export default function WarehouseStockRegisterPage() {
                         {/* 3. Account (Buyer / Supplier) */}
                         <td className="max-w-[200px] px-2 py-2 text-[10.5px] leading-snug">
                           <div className="flex flex-col gap-0.5" title={`B: ${p.buyerAccount.name} (${p.buyerAccount.number})\nS: ${p.supplierAccount.name} (${p.supplierAccount.number})`}>
-                            <div className="truncate">
+                            <div className="break-words">
                               <span className="font-bold text-slate-400">B: </span>
                               <SavedText value={p.buyerAccount.name} lang={lang} kind="name" fallback={DASH} className="font-semibold text-slate-900" />
                               {p.buyerAccount.number && <span className="font-mono text-[9.5px] text-slate-500" dir="ltr"> ({p.buyerAccount.number})</span>}
                             </div>
-                            <div className="truncate">
+                            <div className="break-words">
                               <span className="font-bold text-slate-400">S: </span>
                               <SavedText value={p.supplierAccount.name} lang={lang} kind="name" fallback={DASH} className="font-semibold text-slate-800" />
                               {p.supplierAccount.number && <span className="font-mono text-[9.5px] text-slate-500" dir="ltr"> ({p.supplierAccount.number})</span>}
@@ -843,9 +843,9 @@ export default function WarehouseStockRegisterPage() {
                         {/* 6. Lot (Name & No.) */}
                         <td className="max-w-[125px] px-2 py-2 text-[10.5px] leading-tight">
                           <div className="flex flex-col">
-                            <span className="truncate font-mono font-bold text-slate-900" dir="ltr">{topLotName}</span>
+                            <span className="break-words font-mono font-bold text-slate-900" dir="ltr">{topLotName}</span>
                             {topLotNo !== DASH && topLotNo !== topLotName && (
-                              <span className="truncate font-mono text-[9.5px] text-slate-500" dir="ltr">{topLotNo}</span>
+                              <span className="break-words font-mono text-[9.5px] text-slate-500" dir="ltr">{topLotNo}</span>
                             )}
                           </div>
                         </td>
@@ -853,8 +853,8 @@ export default function WarehouseStockRegisterPage() {
                         {/* 7. Goods (Brand · Size) */}
                         <td className="max-w-[155px] px-2 py-2 text-[10.5px] leading-tight">
                           <div className="flex flex-col">
-                            <span className="truncate font-black text-slate-900">{localizeGoods(p.goodsNames.join(", "), lang) || DASH}</span>
-                            <span className="truncate text-[9.5px] text-slate-500">
+                            <span className="break-words font-black text-slate-900">{localizeGoods(p.goodsNames.join(", "), lang) || DASH}</span>
+                            <span className="break-words text-[9.5px] text-slate-500">
                               {[localizeGoods(p.entries[0]?.brand, lang), p.entries[0]?.size].filter((v) => v && v !== DASH).join(" · ") || DASH}
                             </span>
                           </div>
@@ -886,7 +886,7 @@ export default function WarehouseStockRegisterPage() {
                         </td>
 
                         {/* 11. Destination */}
-                        <td className="max-w-[112px] truncate px-2 py-2 text-[10.5px] text-slate-800">
+                        <td className="max-w-[112px] break-words px-2 py-2 text-[10.5px] text-slate-800">
                           {p.entries[0]?.destination || DASH}
                         </td>
 
@@ -919,8 +919,8 @@ export default function WarehouseStockRegisterPage() {
                                 <span className="block font-mono text-[9.5px] text-slate-400">{p.purchaseDate || DASH}</span>
                               </td>
                               <td className="max-w-[200px] px-2 py-1 text-[10px] text-slate-500 leading-tight">
-                                <div className="truncate"><SavedText value={p.buyerAccount.name} lang={lang} kind="name" fallback={DASH} /></div>
-                                <div className="truncate"><SavedText value={p.supplierAccount.name} lang={lang} kind="name" fallback={DASH} /></div>
+                                <div className="break-words"><SavedText value={p.buyerAccount.name} lang={lang} kind="name" fallback={DASH} /></div>
+                                <div className="break-words"><SavedText value={p.supplierAccount.name} lang={lang} kind="name" fallback={DASH} /></div>
                               </td>
                               {showBranch && (
                                 <td className="whitespace-nowrap px-1.5 py-1 font-mono text-[10px] text-slate-500" dir="ltr">
@@ -954,7 +954,7 @@ export default function WarehouseStockRegisterPage() {
                                 <div>{e.loadingDate || DASH} · {fmt(e.loadedQty)}</div>
                                 <div className="text-slate-500">G: {fmt(e.loadedGross)} | N: {fmt(e.loadedNet)}</div>
                               </td>
-                              <td className="max-w-[112px] truncate px-2 py-1 text-slate-700">{e.destination}</td>
+                              <td className="max-w-[112px] break-words px-2 py-1 text-slate-700">{e.destination}</td>
                               <td className="whitespace-nowrap px-2 py-1 text-end font-mono tabular-nums leading-tight">
                                 <span className={`inline-block rounded px-1 py-0.5 text-[10px] font-bold ${e.remaining > 0 ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`} dir="ltr">
                                   {fmt(e.remaining)} {uLabel(e.unit)}
@@ -988,7 +988,7 @@ export default function WarehouseStockRegisterPage() {
                             <span className="font-mono text-slate-700">{p.purchaseNo}</span>
                             <span className="block font-mono text-[9.5px] text-slate-400">{p.purchaseDate || DASH}</span>
                           </td>
-                          <td className="max-w-[200px] truncate px-2 py-1 text-[10px] text-slate-500">
+                          <td className="max-w-[200px] break-words px-2 py-1 text-[10px] text-slate-500">
                             <SavedText value={p.buyerAccount.name} lang={lang} kind="name" fallback={DASH} />
                           </td>
                           {showBranch && (

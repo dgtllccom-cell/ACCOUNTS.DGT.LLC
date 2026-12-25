@@ -484,7 +484,7 @@ function MiniChart({
           rows.map((row) => (
             <div key={`${title}-${row.label}`} className="space-y-1">
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="truncate font-medium">{row.label}</span>
+                <span className="whitespace-normal break-words font-medium">{row.label}</span>
                 <span className="font-mono text-muted-foreground">{formatValue ? formatValue(row.value) : row.value}</span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-muted">
@@ -513,7 +513,7 @@ export function CountHover({ names, tone }: { names: string[]; tone: "emerald" |
       <span className={`inline-flex min-w-[1.6rem] items-center justify-center rounded-full border px-2 py-0.5 text-[11px] font-black ${toneClass}`}>{names.length}</span>
       <span className="pointer-events-none absolute start-1/2 top-full z-40 mt-1 hidden w-56 -translate-x-1/2 rounded-xl border border-slate-200 bg-white p-2.5 text-start text-[11px] font-semibold text-slate-700 shadow-2xl group-hover/cnt:block dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 rtl:translate-x-1/2">
         {names.map((name, i) => (
-          <span key={`${name}-${i}`} className="block truncate">{i + 1}. {name}</span>
+          <span key={`${name}-${i}`} className="block whitespace-normal break-words">{i + 1}. {name}</span>
         ))}
       </span>
     </span>
@@ -1567,7 +1567,7 @@ export function AccountGeneralReportView({
           )}
         >
           <activeReportView.icon className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate max-w-[140px] sm:max-w-none">{activeReportView.label}</span>
+          <span className="whitespace-normal break-words max-w-[140px] sm:max-w-none">{activeReportView.label}</span>
           {activeReportView.badge && (
             <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[11px] font-black bg-teal-600 text-white">
               {activeReportView.badge}
@@ -1911,8 +1911,8 @@ export function AccountGeneralReportView({
                         {row.status === "active" ? t(lang, "god.active", "Active") : t(lang, "god.inactive", "Inactive")}
                       </span>
                     </div>
-                    <div className="mt-1 truncate text-xs font-bold text-slate-900 dark:text-slate-100">{localizeName(row.accountName, lang)}</div>
-                    <div className="mt-0.5 truncate text-[11px] text-slate-500">{tr(row.accountCategory || "General")} · {localizeName(row.cityBranchName || row.branchName || "—", lang)}</div>
+                    <div className="mt-1 whitespace-normal break-words text-xs font-bold text-slate-900 dark:text-slate-100">{localizeName(row.accountName, lang)}</div>
+                    <div className="mt-0.5 whitespace-normal break-words text-[11px] text-slate-500">{tr(row.accountCategory || "General")} · {localizeName(row.cityBranchName || row.branchName || "—", lang)}</div>
                   </button>
                 ))}
               </div>
@@ -2233,7 +2233,7 @@ export function AccountGeneralReportView({
                                 className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800 text-[11px] font-bold hover:border-emerald-400 dark:hover:border-emerald-600 hover:underline cursor-pointer transition-colors whitespace-nowrap"
                               >
                                 <Landmark className="h-2.5 w-2.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                <span className="truncate max-w-[120px]">{localizeName(row.bankName, lang)}</span>
+                                <span className="whitespace-normal break-words max-w-[120px]">{localizeName(row.bankName, lang)}</span>
                               </button>
                             ) : (
                               <span className="text-slate-300 dark:text-slate-600 font-mono text-xs">—</span>
@@ -2340,7 +2340,7 @@ export function AccountGeneralReportView({
                       <div className="bg-slate-50 dark:bg-slate-900/40 p-3 rounded-lg border border-slate-100 dark:border-slate-800">
                         <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-2 flex items-center gap-1.5"><Building2 className="h-3 w-3" /> {t(lang, "acct.agrv_account_info", "Account Info")}</div>
                         <div className="grid grid-cols-2 gap-2 text-xs">
-                          <div className="col-span-2"><span className="text-slate-400 block text-[11px] uppercase">{t(lang, "purchase.f_account_name", "Account Name")}</span><span className="font-bold truncate">{selectedRow.accountName}</span></div>
+                          <div className="col-span-2"><span className="text-slate-400 block text-[11px] uppercase">{t(lang, "purchase.f_account_name", "Account Name")}</span><span className="font-bold whitespace-normal break-words">{selectedRow.accountName}</span></div>
                           <div><span className="text-slate-400 block text-[11px] uppercase">{t(lang, "common.code", "Code")}</span><span className="font-bold font-mono text-blue-700 dark:text-blue-400">{selectedRow.accountCode}</span></div>
                           <div><span className="text-slate-400 block text-[11px] uppercase">{t(lang, "god.asset_category", "Category")}</span><span className="font-bold uppercase text-[11px]">{selectedRow.accountCategory}</span></div>
                           <div><span className="text-slate-400 block text-[11px] uppercase">{t(lang, "report.col_created", "Created")}</span><span className="font-bold font-mono text-[11px]">{fmtDateTime(selectedRow.createdAt)}</span></div>
@@ -2351,12 +2351,12 @@ export function AccountGeneralReportView({
                       <div className="grid grid-cols-2 gap-3">
                         <div className="bg-slate-50 dark:bg-slate-900/40 p-3 rounded-lg border border-slate-100 dark:border-slate-800">
                           <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-2 flex items-center gap-1.5"><MapPin className="h-3 w-3" /> {t(lang, "company_form.section_location", "Location")}</div>
-                          <div><span className="text-slate-400 block text-[11px] uppercase">{t(lang, "report.country", "Country")}</span><span className="font-bold text-xs truncate block">{localizeTerm(selectedRow.countryName, lang)}</span></div>
+                          <div><span className="text-slate-400 block text-[11px] uppercase">{t(lang, "report.country", "Country")}</span><span className="font-bold text-xs whitespace-normal break-words block">{localizeTerm(selectedRow.countryName, lang)}</span></div>
                           <div className="mt-1"><span className="text-slate-400 block text-[11px] uppercase">{t(lang, "report.branch", "Branch")}</span><span className="font-bold text-xs">{selectedRow.branchName}</span></div>
                         </div>
                         <div className="bg-slate-50 dark:bg-slate-900/40 p-3 rounded-lg border border-slate-100 dark:border-slate-800">
                           <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-2">{t(lang, "acct.agrv_workspace", "Workspace")}</div>
-                          <div><span className="text-slate-400 block text-[11px] uppercase">{t(lang, "hr.pp_company", "Company")}</span><span className="font-bold text-[11px] truncate block leading-tight">{data?.workspace.companyName ?? "-"}</span></div>
+                          <div><span className="text-slate-400 block text-[11px] uppercase">{t(lang, "hr.pp_company", "Company")}</span><span className="font-bold text-[11px] whitespace-normal break-words block leading-tight">{data?.workspace.companyName ?? "-"}</span></div>
                           <div className="mt-1"><span className="text-slate-400 block text-[11px] uppercase">{t(lang, "branch.owner_label", "Owner")}</span><span className="font-bold text-[11px] leading-tight">{data?.workspace.companyOwner ?? "-"}</span></div>
                         </div>
                       </div>

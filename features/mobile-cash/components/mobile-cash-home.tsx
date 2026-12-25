@@ -34,7 +34,7 @@ export function MobileCashHome({ langProp, userName }: { langProp?: SupportedLan
             </span>
             <span className="min-w-0">
               <span className="block text-base font-black tracking-tight">{s.t(key, fb)}</span>
-              <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{s.t(subKey, subFb)}</span>
+              <span className="block break-words text-xs text-slate-500 dark:text-slate-400">{s.t(subKey, subFb)}</span>
             </span>
           </Link>
         ))}

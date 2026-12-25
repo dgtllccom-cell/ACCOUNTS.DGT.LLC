@@ -190,7 +190,7 @@ export default function SettingsPage() {
           HEADER OPTION 2: EXECUTIVE HERO BANNER (Gradient Mesh + Embedded Search + Shortcut Key)
           ────────────────────────────────────────────────────────────── */}
       {selectedLayoutOption === "option2" && (
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-900 via-indigo-950 to-slate-900 p-8 text-white shadow-xl">
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-900 via-indigo-950 to-slate-900 p-4 text-white sm:p-8 shadow-xl">
           {/* Subtle decorative background circles */}
           <div className="absolute -right-12 -top-12 h-64 w-64 rounded-full bg-blue-500/10 blur-3xl" />
           <div className="absolute -bottom-12 right-1/3 h-48 w-48 rounded-full bg-indigo-500/10 blur-2xl" />
@@ -238,7 +238,7 @@ export default function SettingsPage() {
                 </kbd>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {categories.map((cat) => (
                   <button
                     key={cat}
@@ -278,7 +278,7 @@ export default function SettingsPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <div className="relative w-64">
+              <div className="relative w-full sm:w-64">
                 <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   type="text"
@@ -295,8 +295,8 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between border-t pt-3">
-            <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+            <div className="flex flex-wrap items-center gap-1.5">
               {categories.map((cat) => (
                 <button
                   key={cat}
@@ -323,7 +323,7 @@ export default function SettingsPage() {
       {/* ──────────────────────────────────────────────────────────────
           SETTINGS MODULE CARDS GRID
           ────────────────────────────────────────────────────────────── */}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {filteredItems.map((item) => (
           <Link
             key={item.href}

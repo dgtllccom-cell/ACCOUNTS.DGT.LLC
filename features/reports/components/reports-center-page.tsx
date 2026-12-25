@@ -20,7 +20,7 @@ export function ReportsCenterPage({
   return (
     <div dir={s.dir}>
       {extra ? (
-        <div className="mb-3 flex gap-1 border-b border-slate-200 dark:border-slate-800" role="tablist">
+        <div className="mb-3 flex flex-wrap gap-1 border-b border-slate-200 dark:border-slate-800" role="tablist">
           {([["register", s.t("tab.register", "Register & documents")], ["extra", s.t(extraLabelKey ?? "tab.extra", extraLabelFallback ?? "Detailed reports")]] as const).map(([k, label]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`rc-tab-${k}`} onClick={() => setTab(k)}
               className={cn("-mb-px border-b-2 px-3 py-2 text-xs font-bold transition", tab === k ? "border-blue-600 text-blue-700 dark:text-blue-300" : "border-transparent text-slate-500 hover:text-slate-800")}>{label}</button>

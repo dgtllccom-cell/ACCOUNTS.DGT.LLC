@@ -130,7 +130,7 @@ export function SalesBookingStep1({
       </SbkField>
 
       <SbkSection icon={Coins} tone="purple">{s("sbk.currency")}</SbkSection>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2">
         <SbkField label={s("sbk.sales_currency")} required htmlFor="sbk-sales-currency">
           {currencySelect("sbk-sales-currency", sales, "salesCurrency")}
         </SbkField>
@@ -165,7 +165,7 @@ export function SalesBookingStep1({
       </p>
 
       <SbkSection icon={Building2} tone="blue">{s("sbk.bill_options")}</SbkSection>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2">
         <SbkField label={s("sbk.invoice_payment_type")} required htmlFor="sbk-payment-type">
           <SbkOptionSelect lang={lang} list="pay" id="sbk-payment-type" testId="sbk-payment-type" value={form.paymentType} onChange={(v) => setForm((p) => ({ ...p, paymentType: v }))} />
         </SbkField>
@@ -173,7 +173,7 @@ export function SalesBookingStep1({
           <SbkShipType lang={lang} id="sbk-ship-option" form={form} setForm={setForm} />
         </SbkField>
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2">
         <SbkField label={s("sbk.status")} htmlFor="sbk-status">
           <SbkSelect lang={lang} list="status" id="sbk-status" value={form.salesStatus || "Draft"} onChange={(v) => setForm((p) => ({ ...p, salesStatus: v || "Draft" }))} />
         </SbkField>

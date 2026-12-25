@@ -13,7 +13,7 @@ export default function WalkthroughVideoPage() {
   const tt = (key: string, fallback: string) => t(lang, ("wtv." + key) as never, fallback);
 
   return (
-    <div className="space-y-4 p-6 max-w-7xl mx-auto">
+    <div className="space-y-4 p-2 sm:p-4 lg:p-6 max-w-7xl mx-auto">
       {/* ── Thin demo top bar (owner-approved design) ── */}
       <DemoTopBar
         testId="walkthrough-top"

@@ -109,7 +109,7 @@ export function EmployeeSelfServiceView({ lang }: { lang?: string }) {
           ) : <p className="text-xs text-slate-400">—</p>}
           {data.documents.length ? (
             <table className="mt-3 w-full text-xs">
-              <thead className="text-left text-slate-400"><tr><Th className="py-1">{s.t("kyc_number", "Document")}</Th><Th className="py-1">{s.t("kyc_expiry_date", "Expiry")}</Th><Th className="py-1">{s.t("status_label", "Status")}</Th></tr></thead>
+              <thead className="text-start text-slate-400"><tr><Th className="py-1">{s.t("kyc_number", "Document")}</Th><Th className="py-1">{s.t("kyc_expiry_date", "Expiry")}</Th><Th className="py-1">{s.t("status_label", "Status")}</Th></tr></thead>
               <tbody>{data.documents.map((d, i) => <tr key={i} className="border-t border-slate-100 dark:border-slate-800"><td className="py-1.5">{d.document_type} {d.document_number ? `· ${d.document_number}` : ""}</td><td className="py-1.5">{d.expiry_date || "—"}</td><td className="py-1.5">{s.t(`kyc_docstatus_${d.status}`, d.status)}</td></tr>)}</tbody>
             </table>
           ) : null}
@@ -117,30 +117,30 @@ export function EmployeeSelfServiceView({ lang }: { lang?: string }) {
 
         <Card title={s.t("ess_payslips", "Payslips")}>
           <table className="w-full text-xs">
-            <thead className="text-left text-slate-400"><tr><Th className="py-1">{s.t("payroll_period", "Period")}</Th><Th className="py-1">{s.t("payroll_run_no", "Run")}</Th><Th className="py-1 text-right">{s.t("payroll_gross", "Gross")}</Th><Th className="py-1 text-right">{s.t("payroll_net", "Net")}</Th><Th className="py-1">{s.t("currency", "Ccy")}</Th><Th className="py-1">{s.t("status_label", "Status")}</Th></tr></thead>
+            <thead className="text-start text-slate-400"><tr><Th className="py-1">{s.t("payroll_period", "Period")}</Th><Th className="py-1">{s.t("payroll_run_no", "Run")}</Th><Th className="py-1 text-end">{s.t("payroll_gross", "Gross")}</Th><Th className="py-1 text-end">{s.t("payroll_net", "Net")}</Th><Th className="py-1">{s.t("currency", "Ccy")}</Th><Th className="py-1">{s.t("status_label", "Status")}</Th></tr></thead>
             <tbody>
               {data.payslips.length === 0 ? <tr><td colSpan={6} className="py-4 text-center text-slate-400">{s.t("ess_no_payslips", "No payslips yet.")}</td></tr> :
-                data.payslips.map((r, i) => <tr key={i} className="border-t border-slate-100 dark:border-slate-800"><td className="py-1.5">{r.period_month}</td><td className="py-1.5 font-mono">{r.run_no}</td><td className="py-1.5 text-right tabular-nums">{NUM(r.gross_salary)}</td><td className="py-1.5 text-right tabular-nums font-bold">{NUM(r.net_salary)}</td><td className="py-1.5">{r.currency}</td><td className="py-1.5">{s.t(`payroll_st_${r.status}`, r.status)}</td></tr>)}
+                data.payslips.map((r, i) => <tr key={i} className="border-t border-slate-100 dark:border-slate-800"><td className="py-1.5">{r.period_month}</td><td className="py-1.5 font-mono">{r.run_no}</td><td className="py-1.5 text-end tabular-nums">{NUM(r.gross_salary)}</td><td className="py-1.5 text-end tabular-nums font-bold">{NUM(r.net_salary)}</td><td className="py-1.5">{r.currency}</td><td className="py-1.5">{s.t(`payroll_st_${r.status}`, r.status)}</td></tr>)}
             </tbody>
           </table>
         </Card>
 
         <Card title={s.t("ess_leave", "Leave Balances")}>
           <table className="w-full text-xs">
-            <thead className="text-left text-slate-400"><tr><Th className="py-1">{s.t("bal_type", "Leave Type")}</Th><Th className="py-1">{s.t("bal_year", "Year")}</Th><Th className="py-1 text-right">{s.t("bal_entitled", "Entitled")}</Th><Th className="py-1 text-right">{s.t("bal_taken", "Taken")}</Th><Th className="py-1 text-right">{s.t("bal_pending", "Pending")}</Th><Th className="py-1 text-right">{s.t("bal_remaining", "Remaining")}</Th></tr></thead>
+            <thead className="text-start text-slate-400"><tr><Th className="py-1">{s.t("bal_type", "Leave Type")}</Th><Th className="py-1">{s.t("bal_year", "Year")}</Th><Th className="py-1 text-end">{s.t("bal_entitled", "Entitled")}</Th><Th className="py-1 text-end">{s.t("bal_taken", "Taken")}</Th><Th className="py-1 text-end">{s.t("bal_pending", "Pending")}</Th><Th className="py-1 text-end">{s.t("bal_remaining", "Remaining")}</Th></tr></thead>
             <tbody>
               {data.leaveBalances.length === 0 ? <tr><td colSpan={6} className="py-4 text-center text-slate-400">—</td></tr> :
-                data.leaveBalances.map((r, i) => <tr key={i} className="border-t border-slate-100 dark:border-slate-800"><td className="py-1.5">{r.leave_type_name}</td><td className="py-1.5">{r.year}</td><td className="py-1.5 text-right tabular-nums">{NUM(r.entitled_days)}</td><td className="py-1.5 text-right tabular-nums">{NUM(r.taken_days)}</td><td className="py-1.5 text-right tabular-nums">{NUM(r.pending_days)}</td><td className="py-1.5 text-right tabular-nums font-bold">{NUM(r.remaining_days)}</td></tr>)}
+                data.leaveBalances.map((r, i) => <tr key={i} className="border-t border-slate-100 dark:border-slate-800"><td className="py-1.5">{r.leave_type_name}</td><td className="py-1.5">{r.year}</td><td className="py-1.5 text-end tabular-nums">{NUM(r.entitled_days)}</td><td className="py-1.5 text-end tabular-nums">{NUM(r.taken_days)}</td><td className="py-1.5 text-end tabular-nums">{NUM(r.pending_days)}</td><td className="py-1.5 text-end tabular-nums font-bold">{NUM(r.remaining_days)}</td></tr>)}
             </tbody>
           </table>
         </Card>
 
         <Card title={s.t("ess_attendance", "Recent Attendance")}>
           <table className="w-full text-xs">
-            <thead className="text-left text-slate-400"><tr><Th className="py-1">{s.t("date", "Date")}</Th><Th className="py-1">{s.t("sh_start", "In")}</Th><Th className="py-1">{s.t("sh_end", "Out")}</Th><Th className="py-1">{s.t("status_label", "Status")}</Th><Th className="py-1 text-right">{s.t("payroll_ot", "OT Hrs")}</Th></tr></thead>
+            <thead className="text-start text-slate-400"><tr><Th className="py-1">{s.t("date", "Date")}</Th><Th className="py-1">{s.t("sh_start", "In")}</Th><Th className="py-1">{s.t("sh_end", "Out")}</Th><Th className="py-1">{s.t("status_label", "Status")}</Th><Th className="py-1 text-end">{s.t("payroll_ot", "OT Hrs")}</Th></tr></thead>
             <tbody>
               {data.attendance.length === 0 ? <tr><td colSpan={5} className="py-4 text-center text-slate-400">—</td></tr> :
-                data.attendance.map((r, i) => <tr key={i} className="border-t border-slate-100 dark:border-slate-800"><td className="py-1.5">{r.attendance_date}</td><td className="py-1.5">{r.check_in || "—"}</td><td className="py-1.5">{r.check_out || "—"}</td><td className="py-1.5">{r.status}</td><td className="py-1.5 text-right tabular-nums">{NUM(r.overtime_hours)}</td></tr>)}
+                data.attendance.map((r, i) => <tr key={i} className="border-t border-slate-100 dark:border-slate-800"><td className="py-1.5">{r.attendance_date}</td><td className="py-1.5">{r.check_in || "—"}</td><td className="py-1.5">{r.check_out || "—"}</td><td className="py-1.5">{r.status}</td><td className="py-1.5 text-end tabular-nums">{NUM(r.overtime_hours)}</td></tr>)}
             </tbody>
           </table>
         </Card>
@@ -151,7 +151,7 @@ export function EmployeeSelfServiceView({ lang }: { lang?: string }) {
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+    <div className="min-w-0 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
       <p className="mb-2 text-[11px] font-black uppercase tracking-wider text-slate-400">{title}</p>
       {children}
     </div>

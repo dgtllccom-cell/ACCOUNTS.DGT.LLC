@@ -306,7 +306,7 @@ export function HrMastersManager({ kind, lang }: { kind: Kind; lang?: string }) 
                 placeholder={s.t("search", "Search…")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className={`w-full rounded-xl border border-slate-200 bg-slate-50/50 py-1.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:border-purple-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 ${s.isRtl ? "pr-9 pl-3" : "pl-9 pr-3"}`}
+                className={`w-full rounded-xl border border-slate-200 bg-slate-50/50 py-1.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:border-purple-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 ${s.isRtl ? "ps-9 pe-3" : "ps-9 pe-3"}`}
               />
             </div>
 
@@ -577,7 +577,7 @@ function MasterForm({
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-sm" onClick={onClose}>
       <div dir={s.dir} className="h-full w-full max-w-md overflow-y-auto bg-white p-5 shadow-2xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b pb-3 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between border-b pb-3 dark:border-slate-800 gap-x-2">
           <h3 className="text-sm font-black text-slate-800 dark:text-slate-100">
             {initial ? s.t("edit", "Edit") : s.t("add", "Add")} — {isDept ? s.t("department", "Department") : s.t("designation", "Designation")}
           </h3>
@@ -612,7 +612,7 @@ function MasterForm({
           )}
 
           {isDept ? (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <Field label={s.t("budget", "Monthly Budget")}>
                 <input type="number" value={form.monthly_budget ?? form.monthlyBudget ?? 0} onChange={(e) => set("monthlyBudget", e.target.value)} className={INP} />
               </Field>
@@ -621,7 +621,7 @@ function MasterForm({
               </Field>
             </div>
           ) : (
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <Field label={s.t("min_salary", "Min Basic")}>
                 <input type="number" value={form.min_basic_salary ?? form.minBasicSalary ?? 0} onChange={(e) => set("minBasicSalary", e.target.value)} className={INP} />
               </Field>

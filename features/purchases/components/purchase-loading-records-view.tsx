@@ -1391,7 +1391,7 @@ export function LoadDetailsModal({
                             <span className="rounded bg-indigo-100 px-2 py-0.5 text-[11px] font-black text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300 whitespace-nowrap">
                               {poRow.purchase_order_no || record.purchase_order_no || "PO"}
                             </span>
-                            <span className="text-xs font-black text-slate-800 dark:text-slate-200 truncate max-w-[180px]">
+                            <span className="text-xs font-black text-slate-800 dark:text-slate-200 break-words max-w-[180px]">
                               {form.supplierName || poRow.supplier_name || tt("plr.unknown_supplier", "Supplier")}
                             </span>
                           </div>
@@ -2012,7 +2012,7 @@ export function LoadDetailsModal({
                               return (
                                 <li key={i} data-testid="ld-goods-line" className="flex items-center gap-2 px-3 py-2 text-[12px]">
                                   <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald-600 text-[11px] font-bold text-white">{i + 1}</span>
-                                  <span className="min-w-0 flex-1"><b className="block truncate" dir="auto">{l.goodsName}</b><span className="block text-[11px] text-slate-600 dark:text-slate-300"><bdi>{lineQuantity(l).toLocaleString()} {l.qtyName}</bdi>{w.gross != null && <> · {tt("plr.f_gross", "Gross:")} <bdi dir="ltr">{w.gross.toLocaleString()}</bdi></>}{w.net != null && <> · {tt("plr.f_net", "Net:")} <bdi dir="ltr">{w.net.toLocaleString()}</bdi></>}</span></span>
+                                  <span className="min-w-0 flex-1"><b className="block break-words" dir="auto">{l.goodsName}</b><span className="block text-[11px] text-slate-600 dark:text-slate-300"><bdi>{lineQuantity(l).toLocaleString()} {l.qtyName}</bdi>{w.gross != null && <> · {tt("plr.f_gross", "Gross:")} <bdi dir="ltr">{w.gross.toLocaleString()}</bdi></>}{w.net != null && <> · {tt("plr.f_net", "Net:")} <bdi dir="ltr">{w.net.toLocaleString()}</bdi></>}</span></span>
                                   <button type="button" onClick={() => editGoodsLine(i)} aria-label={`${tt("plr.a_edit_entry", "Edit Entry")} ${i + 1}`} className="grid h-8 w-8 place-items-center rounded-md text-blue-700 hover:bg-blue-50"><Pencil className="h-4 w-4" /></button>
                                   <button type="button" onClick={() => { resetWeightOverrides(); setGoodsLines(goodsLines.filter((_, k) => k !== i)); }} aria-label={`${tt("plr.a_delete_entry", "Delete Entry")} ${i + 1}`} className="grid h-8 w-8 place-items-center rounded-md text-rose-700 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
                                 </li>
@@ -2095,7 +2095,7 @@ export function LoadDetailsModal({
                                 const bal = Math.max(0, poQty - loaded);
                                 return (
                                   <tr key={gIdx} className="text-slate-655 dark:text-slate-350 hover:bg-slate-50/50 dark:hover:bg-slate-900/50 transition">
-                                    <td className="px-2 py-2 font-bold uppercase truncate max-w-[80px]" title={name}>{name}</td>
+                                    <td className="px-2 py-2 font-bold uppercase break-words max-w-[80px]" title={name}>{name}</td>
                                     <td className="px-2 py-2 text-right font-mono">{poQty.toLocaleString()}</td>
                                     <td className="px-2 py-2 text-right font-mono text-emerald-600 font-bold">{loaded.toLocaleString()}</td>
                                     <td className={cn("px-2 py-2 text-right font-mono font-bold", (bal > 0) ? "text-rose-600" : "text-emerald-650")}>{bal.toLocaleString()}</td>
@@ -2152,7 +2152,7 @@ export function LoadDetailsModal({
                   </div>
                   <div className="flex justify-between items-center text-[11px]">
                     <span className="text-slate-500">{tt("common.location", "Location")}:</span>
-                    <span className="font-semibold text-slate-700 dark:text-slate-300 text-right truncate pl-2" title={countryLabel}>{countryLabel}</span>
+                    <span className="font-semibold text-slate-700 dark:text-slate-300 text-right break-words pl-2" title={countryLabel}>{countryLabel}</span>
                   </div>
                   <div className="flex justify-between items-center text-[11px]">
                     <span className="text-slate-500">{tt("plr.booking_date", "Booking Date")}:</span>

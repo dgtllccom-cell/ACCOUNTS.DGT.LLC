@@ -25,13 +25,15 @@ import {
   RefreshCw,
   X,
   Mail,
+  Send,
+  Inbox,
 } from 'lucide-react';
 import { useErpScreen } from '@/lib/i18n/use-erp-screen';
 import { MailPageHeader } from '@/components/mail-management/mail-page-header';
 import { MailStatusBadge } from '@/components/mail-management/mail-status-badge';
 import { Th } from "@/components/ui/translated-th";
 
-import { demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
+import { DemoBigFigure, DemoCard, DemoCards, DemoListBar, DemoTablePanel, DEMO_CARD_COLORS, demoGhostBtn, demoInput, demoNewBtn } from "@/components/design/demo-kit";
 interface Mailbox {
   id: string;
   email_address: string;
@@ -338,7 +340,7 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
   });
 
   return (
-    <div dir={s.dir} className="p-4 sm:p-6 lg:p-8 space-y-6 w-full max-w-none">
+    <div dir={s.dir} className="p-3 sm:p-4 lg:p-5 space-y-3 w-full max-w-none">
       {/* 1. Standard Page Header */}
       <MailPageHeader
         title="Mailbox Management & Credentials"
@@ -705,42 +707,41 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
         </div>
       )}
 
-      {/* Search & Filter Toolbar */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search mailboxes by email or display name..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs outline-none focus:ring-2 focus:ring-blue-600/30 transition-all"
-          />
-        </div>
-      </div>
-
       {/* Live status of every mailbox: which one works, how much went out and came in */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3" data-testid="mailbox-stats">
+      <div data-testid="mailbox-stats">
+      <DemoCards cols={5}>
         {[
-          { label: s.t('stat_total', 'Mailboxes'), value: mailboxes.length, tone: 'text-slate-900 dark:text-white' },
-          { label: s.t('stat_working', 'Working'), value: mailboxes.filter(m => m.has_password && m.last_connection_status === 'success').length, tone: 'text-emerald-600' },
-          { label: s.t('stat_no_password', 'Password not set'), value: mailboxes.filter(m => !m.has_password).length, tone: 'text-amber-600' },
-          { label: s.t('stat_sent', 'Mails sent'), value: mailboxes.reduce((n, m) => n + (m.sent_count || 0), 0), tone: 'text-blue-600' },
-          { label: s.t('stat_received', 'Mails received'), value: mailboxes.reduce((n, m) => n + (m.received_count || 0), 0), tone: 'text-indigo-600' },
-        ].map(card => (
-          <div key={card.label} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{card.label}</div>
-            <div className={`mt-1 text-3xl font-black ${card.tone}`}>{card.value}</div>
-          </div>
+          { label: s.t('stat_total', 'Mailboxes'), value: mailboxes.length, icon: <Mail /> },
+          { label: s.t('stat_working', 'Working'), value: mailboxes.filter(m => m.has_password && m.last_connection_status === 'success').length, icon: <CheckCircle2 /> },
+          { label: s.t('stat_no_password', 'Password not set'), value: mailboxes.filter(m => !m.has_password).length, icon: <KeyRound /> },
+          { label: s.t('stat_sent', 'Mails sent'), value: mailboxes.reduce((n, m) => n + (m.sent_count || 0), 0), icon: <Send /> },
+          { label: s.t('stat_received', 'Mails received'), value: mailboxes.reduce((n, m) => n + (m.received_count || 0), 0), icon: <Inbox /> },
+        ].map((card, i) => (
+          <DemoCard key={card.label} color={DEMO_CARD_COLORS[i % DEMO_CARD_COLORS.length]} icon={card.icon} title={card.label}>
+            <DemoBigFigure value={card.value} />
+          </DemoCard>
         ))}
+      </DemoCards>
       </div>
 
       {/* ================================================== */}
       {/* 7. MAILBOX CARDS & LIST */}
       {/* ================================================== */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
+      <DemoTablePanel>
+        <DemoListBar title={s.t('stat_total', 'Mailboxes')} count={filteredMailboxes.length}>
+          <label className="relative block w-full sm:w-72">
+            <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={s.t('search_mailboxes', 'Search mailboxes by email or display name...')}
+              className={`${demoInput} w-full ps-8`}
+            />
+          </label>
+        </DemoListBar>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-start text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-400 uppercase font-semibold text-[11px] tracking-wider">
               <tr>
                 <Th className="px-5 py-3.5">Email Address</Th>
@@ -976,7 +977,7 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
             </tbody>
           </table>
         </div>
-      </div>
+      </DemoTablePanel>
     </div>
   );
 }

@@ -21,11 +21,11 @@ export type DemoPager = { page: number; pageSize: number; onPageChange: (p: numb
 /** White search box for a DemoListBar / DemoTopBar. */
 export function DemoBarSearch({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
   return (
-    <label className="relative block">
+    <label className="relative block w-full sm:w-auto">
       <span className="sr-only">{placeholder}</span>
       <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" aria-hidden="true" />
       <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
-        className="h-8 w-48 rounded-[9px] border-0 bg-white ps-8 pe-3 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-white/60 sm:w-56" />
+        className="h-8 w-full rounded-[9px] border-0 bg-white ps-8 pe-3 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-white/60 sm:w-56" />
     </label>
   );
 }
@@ -64,7 +64,8 @@ export function DemoListPanel({ title, suffix, count, countLabel, chips, search,
           </>
         ) : null}
       </DemoListBar>
-      {children}
+      {/* Tables scroll sideways on small screens instead of being clipped by the panel. */}
+      <div className="overflow-x-auto">{children}</div>
       {pager && count !== undefined ? (
         <div className="flex justify-end border-t border-slate-100 px-3 py-2 dark:border-slate-800">
           <GmailPagination total={count} page={pager.page} pageSize={pager.pageSize} onPageChange={pager.onPageChange} onPageSizeChange={pager.onPageSizeChange} />

@@ -336,7 +336,7 @@ export function PaymentReportView({
       render: (r: Record<string, unknown>) => {
         const row = r as unknown as PaymentRow;
         return (
-          <div className="max-w-[200px] truncate font-semibold text-slate-800 dark:text-slate-200" title={row.party}>
+          <div className="max-w-[200px] break-words font-semibold text-slate-800 dark:text-slate-200" title={row.party}>
             {row.party}
           </div>
         );
@@ -395,7 +395,7 @@ export function PaymentReportView({
               {kindLabel(row.paymentKind)}
             </span>
             {row.narration ? (
-              <span className="max-w-[170px] truncate text-[11px] text-slate-500 dark:text-slate-400" title={row.narration}>
+              <span className="max-w-[170px] break-words text-[11px] text-slate-500 dark:text-slate-400" title={row.narration}>
                 {row.narration}
               </span>
             ) : null}
@@ -766,27 +766,27 @@ export function PaymentReportView({
                   <span>{s.t("sec_order_link", "Transaction & Order Linkage")}</span>
                 </div>
                 <dl className="space-y-2 text-xs">
-                  <div className="flex justify-between gap-2">
+                  <div className="flex flex-wrap justify-between gap-2">
                     <dt className="text-slate-400">{s.t("lbl_payment_ref", "Payment / Voucher #")}:</dt>
                     <dd className="font-mono font-bold text-slate-900 dark:text-slate-100">{m.refNo}</dd>
                   </div>
-                  <div className="flex justify-between gap-2">
+                  <div className="flex flex-wrap justify-between gap-2">
                     <dt className="text-slate-400">{s.t("lbl_order_no", "Linked Order #")}:</dt>
                     <dd className="font-mono font-bold text-blue-600 dark:text-blue-400">{m.orderNo || "—"}</dd>
                   </div>
                   {m.contractNo ? (
-                    <div className="flex justify-between gap-2">
+                    <div className="flex flex-wrap justify-between gap-2">
                       <dt className="text-slate-400">{s.t("lbl_contract_no", "Contract / Ref #")}:</dt>
                       <dd className="font-mono text-slate-700 dark:text-slate-300">{m.contractNo}</dd>
                     </div>
                   ) : null}
                   {m.manualBillNo ? (
-                    <div className="flex justify-between gap-2">
+                    <div className="flex flex-wrap justify-between gap-2">
                       <dt className="text-slate-400">{s.t("lbl_manual_bill", "Manual Bill #")}:</dt>
                       <dd className="font-mono text-slate-700 dark:text-slate-300">{m.manualBillNo}</dd>
                     </div>
                   ) : null}
-                  <div className="flex justify-between gap-2">
+                  <div className="flex flex-wrap justify-between gap-2">
                     <dt className="text-slate-400">{s.t("lbl_txn_date", "Transaction Date")}:</dt>
                     <dd className="font-mono font-medium text-slate-800 dark:text-slate-200">
                       {m.date ? new Date(m.date).toLocaleDateString("en-GB") : "—"}
@@ -802,24 +802,24 @@ export function PaymentReportView({
                   <span>{s.t("sec_entity", "Entity & Location")}</span>
                 </div>
                 <dl className="space-y-2 text-xs">
-                  <div className="flex justify-between gap-2">
+                  <div className="flex flex-wrap justify-between gap-2">
                     <dt className="text-slate-400">{s.t("lbl_party_name", "Party (Client / Vendor)")}:</dt>
                     <dd className="font-bold text-slate-900 dark:text-slate-100 text-end">{m.party}</dd>
                   </div>
-                  <div className="flex justify-between gap-2">
+                  <div className="flex flex-wrap justify-between gap-2">
                     <dt className="text-slate-400">{s.t("lbl_country", "Country")}:</dt>
                     <dd className="font-semibold text-slate-800 dark:text-slate-200">{m.country}</dd>
                   </div>
-                  <div className="flex justify-between gap-2">
+                  <div className="flex flex-wrap justify-between gap-2">
                     <dt className="text-slate-400">{s.t("lbl_branch", "Branch")}:</dt>
                     <dd className="font-semibold text-slate-800 dark:text-slate-200 text-end">{m.branch}</dd>
                   </div>
-                  <div className="flex justify-between gap-2">
+                  <div className="flex flex-wrap justify-between gap-2">
                     <dt className="text-slate-400">{s.t("lbl_created_by", "Created By")}:</dt>
                     <dd className="font-medium text-slate-700 dark:text-slate-300">{m.createdBy}</dd>
                   </div>
                   {m.createdAt ? (
-                    <div className="flex justify-between gap-2">
+                    <div className="flex flex-wrap justify-between gap-2">
                       <dt className="text-slate-400">{s.t("lbl_created_at", "Created Timestamp")}:</dt>
                       <dd className="font-mono text-[11px] text-slate-500">
                         {new Date(m.createdAt).toLocaleString("en-GB")}
@@ -836,11 +836,11 @@ export function PaymentReportView({
                   <span>{s.t("sec_accounting", "Accounting Ledgers & Roznamcha Serials")}</span>
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
-                  <div className="flex justify-between rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-800">
+                  <div className="flex flex-wrap justify-between rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-800 gap-x-2">
                     <span className="font-bold text-slate-500 dark:text-slate-400">{s.t("lbl_debit_ledger", "Debit Ledger")}:</span>
                     <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{m.debitLedgerName || "—"}</span>
                   </div>
-                  <div className="flex justify-between rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-800">
+                  <div className="flex flex-wrap justify-between rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-800 gap-x-2">
                     <span className="font-bold text-slate-500 dark:text-slate-400">{s.t("lbl_credit_ledger", "Credit Ledger")}:</span>
                     <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{m.creditLedgerName || "—"}</span>
                   </div>

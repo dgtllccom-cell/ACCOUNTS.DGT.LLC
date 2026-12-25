@@ -351,7 +351,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
       {/* WhatsApp Business API Live Channel Action Banner */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-[#071d18] to-slate-950 p-5 text-white shadow-xl border border-emerald-500/20">
         {/* Glow backdrop effect */}
-        <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-emerald-500/10 blur-2xl"></div>
+        <div className="pointer-events-none absolute -end-10 -top-10 h-40 w-40 rounded-full bg-emerald-500/10 blur-2xl"></div>
 
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
@@ -439,10 +439,10 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
       </div>
 
       {/* Main Split View: Left List + Right Chat */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 h-[calc(100vh-220px)] min-h-[550px]">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:h-[calc(100vh-220px)] lg:min-h-[550px]">
         
         {/* Left Column: Conversation List */}
-        <div className="lg:col-span-4 rounded-3xl border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-800 flex flex-col overflow-hidden shadow-sm">
+        <div className="lg:col-span-4 rounded-3xl max-lg:h-[70vh] max-lg:min-h-[420px] border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-800 flex flex-col overflow-hidden shadow-sm">
           
           {/* Search bar */}
           <div className="p-3 border-b dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50">
@@ -455,7 +455,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
                 onChange={(e) => setSearch(e.target.value)}
                 className={cn(
                   "w-full text-xs rounded-xl border border-slate-200 bg-white dark:bg-slate-950 dark:border-slate-800 py-2 outline-none focus:ring-2 focus:ring-emerald-500 text-slate-800 dark:text-slate-200",
-                  isRTL ? "pr-9 pl-3 text-right" : "pl-9 pr-3"
+                  isRTL ? "ps-9 pe-3 text-start" : "ps-9 pe-3"
                 )}
               />
             </div>
@@ -491,8 +491,8 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-1">
-                      <h4 className="text-xs font-black text-slate-900 dark:text-white truncate">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <h4 className="text-xs font-black text-slate-900 dark:text-white break-words">
                         {c.senderName}
                       </h4>
                       <span className="text-[11px] text-slate-400 font-mono">
@@ -500,7 +500,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
                       </span>
                     </div>
 
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 break-words mt-0.5">
                       {c.lastMessageText || _("rsms.no_message_history", "No message history")}
                     </p>
 
@@ -532,7 +532,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
         </div>
 
         {/* Right Column: Chat Window & AI Assistant */}
-        <div className="lg:col-span-8 rounded-3xl border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-800 flex flex-col overflow-hidden shadow-sm">
+        <div className="lg:col-span-8 rounded-3xl max-lg:h-[70vh] max-lg:min-h-[420px] border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-800 flex flex-col overflow-hidden shadow-sm">
           {!selectedConv ? (
             <div className="flex flex-col items-center justify-center flex-1 p-8 text-center text-slate-400">
               <Bot className="h-12 w-12 text-slate-300 dark:text-slate-700 mb-3" />
@@ -581,7 +581,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
                 {loadingMsgs ? (
                   <div className="py-12 text-center text-xs text-slate-400">{_("rsms.loading_messages", "Loading messages…")}</div>
                 ) : messages.length === 0 && selectedConv.lastMessageText ? (
-                  <div className="flex flex-col max-w-[85%] mr-auto items-start">
+                  <div className="flex flex-col max-w-[85%] me-auto items-start">
                     <div className="rounded-2xl p-3.5 text-xs leading-relaxed shadow-sm bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-bl-none">
                       <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mb-1">
                         <MessageSquare className="h-3 w-3" /> {_("rsms.incoming_message", "Incoming Customer Message")}
@@ -600,7 +600,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
                       key={m.id}
                       className={cn(
                         "flex flex-col max-w-[80%]",
-                        m.direction === "outgoing" ? "ml-auto items-end" : "mr-auto items-start"
+                        m.direction === "outgoing" ? "ms-auto items-end" : "me-auto items-start"
                       )}
                     >
                       <div
@@ -632,7 +632,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
               <div className="p-4 border-t dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3">
                 
                 {/* AI Trigger Header */}
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <button
                       onClick={handleGenerateAi}
@@ -645,7 +645,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
 
                     {/* Language Selector */}
                     <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-xl p-1 text-xs">
-                      <Globe className="h-3.5 w-3.5 text-slate-400 ml-1" />
+                      <Globe className="h-3.5 w-3.5 text-slate-400 ms-1" />
                       {(["en", "ur", "ps", "fa"] as const).map((l) => (
                         <button
                           key={l}
@@ -678,7 +678,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
                     className="w-full text-xs rounded-2xl border border-slate-200 bg-slate-50 dark:bg-slate-950 dark:border-slate-800 p-3 outline-none focus:ring-2 focus:ring-emerald-500 text-slate-800 dark:text-slate-200"
                   />
 
-                  <div className="flex items-center justify-between mt-2">
+                  <div className="flex flex-wrap items-center justify-between mt-2 gap-x-2">
                     <div className="flex items-center gap-2 text-slate-400">
                       <Paperclip className="h-4 w-4 cursor-pointer hover:text-slate-600" />
                       <span className="text-[11px]">{_("rsms.zero_hallucination", "Zero-hallucination database mode active")}</span>
@@ -715,7 +715,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
       {showConfigModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
           <div className="w-full max-w-xl rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-5">
-            <div className="flex items-center justify-between border-b dark:border-slate-800 pb-3">
+            <div className="flex flex-wrap items-center justify-between border-b dark:border-slate-800 pb-3 gap-x-2">
               <div className="flex items-center gap-3">
                 <div className="p-2.5 rounded-2xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                   <MessageSquare className="h-6 w-6" />
@@ -759,7 +759,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
                 </select>
               </div>
 
-              <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 p-4 border border-emerald-200 dark:border-emerald-900/60 flex items-center justify-between">
+              <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 p-4 border border-emerald-200 dark:border-emerald-900/60 flex flex-wrap items-center justify-between gap-x-2">
                 <div>
                   <p className="font-extrabold text-emerald-800 dark:text-emerald-300">{_("rsms.cfg_live_status", "Live status: active & connected")}</p>
                   <p className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5">{whatsappConfig.accountName}</p>

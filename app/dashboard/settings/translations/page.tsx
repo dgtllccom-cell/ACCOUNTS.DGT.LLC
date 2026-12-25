@@ -478,7 +478,7 @@ export default function TranslationsManagementPage() {
 
       {/* Add / Edit Translation Modal */}
       <Dialog open={editModalOpen} onOpenChange={setEditModalOpen}>
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className="max-h-[90vh] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-2xl">
           <form onSubmit={handleSaveTranslation} className="space-y-4">
             <DialogHeader>
               <DialogTitle>{activeItem.id ? tt("trm.edit_key","Edit Translation Key") : tt("trm.add_new_key","Add New Translation Key")}</DialogTitle>

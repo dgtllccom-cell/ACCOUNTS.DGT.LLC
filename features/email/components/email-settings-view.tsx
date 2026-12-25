@@ -194,7 +194,7 @@ export function EmailSettingsView() {
 
                 <CardContent className="space-y-4">
                   {/* Current Configuration */}
-                  <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                     <div>
                       <label className="font-semibold block mb-1">{s.t('email_settings.smtp_host', 'SMTP Host')}</label>
                       <p className="text-gray-700">{account.smtpHost}</p>
@@ -266,7 +266,7 @@ export function EmailSettingsView() {
                         </p>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                           <label className="block text-sm font-semibold mb-2">
                             {s.t('email_settings.smtp_host_optional', 'SMTP Host (Optional)')}

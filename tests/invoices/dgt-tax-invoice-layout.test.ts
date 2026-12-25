@@ -38,3 +38,23 @@ describe("DGT invoice layout (owner 25-Dec-2026)", () => {
     expect(html).toContain("Supplier X");
   });
 });
+
+describe("Local Sales and Local Purchase in the country's own currency (owner 25-Dec-2026)", () => {
+  it("a local bill booked in USD prints in AED with the bill's own rate, and names the booked currency", () => {
+    const html = renderInvoiceHtml(bill({ tradeScope: "local", functionalCurrency: "AED", exchangeRate: 3.6725 }), "tax_invoice", DEFAULT_TEMPLATE_FLAGS);
+    expect(html).toContain("AED 1,836.25");
+    expect(html).toContain("AED 1,928.06");
+    expect(html).toContain("BOOKED IN USD AT 1 USD = 3.6725 AED");
+  });
+
+  it("a Pakistan local purchase already in PKR stays as it is", () => {
+    const html = renderInvoiceHtml(bill({ tradeScope: "local", txnKind: "purchase", currency: "PKR", functionalCurrency: "PKR", exchangeRate: 1 }), "tax_invoice", DEFAULT_TEMPLATE_FLAGS);
+    expect(html).toContain("PKR 525.00");
+    expect(html).not.toContain("BOOKED IN");
+  });
+
+  it("an import / export bill keeps its own currency", () => {
+    const html = renderInvoiceHtml(bill({ tradeScope: "international", functionalCurrency: "AED", exchangeRate: 3.6725 } as never), "tax_invoice", DEFAULT_TEMPLATE_FLAGS);
+    expect(html).toContain("USD 525.00");
+  });
+});

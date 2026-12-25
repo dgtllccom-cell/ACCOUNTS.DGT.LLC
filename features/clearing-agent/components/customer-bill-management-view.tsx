@@ -897,7 +897,7 @@ export function CustomerBillManagementView({ initialBillId }: { initialBillId?: 
           </div>
 
           <div>
-            <div className="text-sm font-black text-slate-900 dark:text-white truncate">
+            <div className="text-sm font-black text-slate-900 dark:text-white whitespace-normal break-words">
               {displayValue(bill?.customer_name)}
             </div>
             <div className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
@@ -1466,7 +1466,7 @@ export function CustomerBillManagementView({ initialBillId }: { initialBillId?: 
                   </div>
                   <div>
                     <span className="text-slate-400 block text-[11px]">{tt("cbill.customer_name", "Customer")}</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200 truncate block">
+                    <span className="font-bold text-slate-800 dark:text-slate-200 whitespace-normal break-words block">
                       {displayValue(bill?.customer_name)}
                     </span>
                   </div>
@@ -1720,8 +1720,8 @@ export function CustomerBillManagementView({ initialBillId }: { initialBillId?: 
 
       {/* Confirmation Modal for General Ledger Posting */}
       {confirmPostOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4">
+          <div className="max-h-[90vh] w-full overflow-y-auto max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4">
             <div className="flex items-center gap-3 text-purple-600">
               <ShieldCheck className="h-6 w-6" />
               <h3 className="text-base font-black text-slate-900 dark:text-white">

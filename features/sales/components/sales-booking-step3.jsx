@@ -106,7 +106,7 @@ export function SalesBookingStep3({
         <>
           <SbkSection icon={ArrowUpRight}>{t(lang, "pbk.leg_loading")}</SbkSection>
           {dateField("sbk.loading_date", "sbk-loading-date", "loadingDate")}
-          <BookingRouteFields side="loading" testId="sales-booking-loading-route" className="grid grid-cols-2 gap-2"
+          <BookingRouteFields side="loading" testId="sales-booking-loading-route" className="flex flex-col sm:grid sm:grid-cols-2 gap-2"
             shippingMode={legMode(form, "loading")} onModeChange={(v) => set({ loadingMode: v })} countryLabel={`${s("sbk.loading_country")} *`} autoPickLocation
             value={{ countryId: form.loadingCountryId || "", countryName: form.loadingCountry || "", locationId: form.loadingLocationId || "",
               locationName: form.loadingPort || form.airportName || form.loadingBorder || "" }}
@@ -134,7 +134,7 @@ export function SalesBookingStep3({
                   <button type="button" data-testid={`sbk-transit-remove-${i}`} onClick={() => removeStop(i)} aria-label={s("sbk.transit_remove")}
                     className="rounded p-1 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2">
                   <SbkField label={s("sbk.transit_mode")} required htmlFor={`sbk-transit-mode-${i}`}>
                     <SbkSelect lang={lang} list="leg" id={`sbk-transit-mode-${i}`} testId={`sbk-transit-mode-${i}`} value={stop.mode} onChange={(v) => setStop(i, { mode: v, locationId: "", locationName: "" })} />
                   </SbkField>
@@ -162,7 +162,7 @@ export function SalesBookingStep3({
           </div>
           <SbkSection icon={ArrowDownLeft}>{t(lang, "pbk.leg_receiving")}</SbkSection>
           {dateField("sbk.receiving_date", "sbk-receiving-date", "receivedDate")}
-          <BookingRouteFields side="receiving" testId="sales-booking-receiving-route" className="grid grid-cols-2 gap-2"
+          <BookingRouteFields side="receiving" testId="sales-booking-receiving-route" className="flex flex-col sm:grid sm:grid-cols-2 gap-2"
             shippingMode={legMode(form, "receiving")} onModeChange={(v) => set({ receivingMode: v })} countryLabel={`${s("sbk.receiving_country")} *`} autoPickLocation
             value={{ countryId: form.receivedCountryId || "", countryName: form.receivedCountry || form.destinationCountry || "",
               locationId: form.receivedLocationId || "", locationName: form.receivedPort || form.receivingPort || form.destinationPort || "" }}
@@ -182,14 +182,14 @@ export function SalesBookingStep3({
       )}
 
       {isLocalSale && (
-        <div className="grid grid-cols-2 gap-2">
+        <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2">
           {dateField("sbk.loading_date", "sbk-loading-date", "loadingDate")}
           {dateField("sbk.receiving_date", "sbk-receiving-date", "receivedDate")}
         </div>
       )}
 
       <SbkSection icon={Container}>{s("sbk.container")}</SbkSection>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2">
         <SbkField label={s("sbk.container_type")} htmlFor="sbk-container-type">
           <SbkOptionSelect lang={lang} list="ctype" id="sbk-container-type" value={form.containerType} onChange={(v) => set({ containerType: v })} />
         </SbkField>
@@ -198,7 +198,7 @@ export function SalesBookingStep3({
         </SbkField>
       </div>
       <SbkSection icon={CreditCard} tone="indigo">{s("sbk.payment_info")}</SbkSection>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2">
         <SbkField label={s("sbk.payment_condition")} required htmlFor="sbk-payment-condition" className="col-span-2">
           <SbkOptionSelect lang={lang} list="cond" id="sbk-payment-condition" testId="sbk-payment-condition" value={form.paymentCondition}
             onChange={(v) => set(isCreditCondition(v) ? { paymentCondition: v, advancePercent: "", advanceAmount: "", advancePaymentDate: "" } : { paymentCondition: v })} />

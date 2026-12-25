@@ -115,8 +115,8 @@ export function PurchaseLoadTracking({ laneId, lang, embedded = false }: { laneI
             <li key={r.id} className="space-y-2 px-3 py-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="truncate font-mono text-xs font-semibold">{r.purchase_ref_no}</div>
-                  <div className="truncate font-mono text-[11px] text-muted-foreground">
+                  <div className="break-words font-mono text-xs font-semibold">{r.purchase_ref_no}</div>
+                  <div className="break-words font-mono text-[11px] text-muted-foreground">
                     {r.loading_batch_no ? `${r.loading_batch_no} · ` : ""}
                     {r.loading_record_no || "—"}
                   </div>
@@ -136,11 +136,11 @@ export function PurchaseLoadTracking({ laneId, lang, embedded = false }: { laneI
                 </div>
                 <div className="min-w-0">
                   <dt className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{s.t("col_container", "Container")}</dt>
-                  <dd className="truncate font-mono">{r.container_number || "—"}</dd>
+                  <dd className="break-words font-mono">{r.container_number || "—"}</dd>
                 </div>
                 <div className="min-w-0">
                   <dt className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{s.t("col_bl", "BL no.")}</dt>
-                  <dd className="truncate font-mono">{r.bl_number || "—"}</dd>
+                  <dd className="break-words font-mono">{r.bl_number || "—"}</dd>
                 </div>
               </dl>
               <Link

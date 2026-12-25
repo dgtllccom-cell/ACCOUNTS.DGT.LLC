@@ -3,11 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { Download, MoreVertical, RefreshCw, Search, X, Pencil, History, Printer } from "lucide-react";
+import { Download, MoreVertical, RefreshCw, Search, X, Pencil, History, Printer, Truck, Users, Globe2, Wallet } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
-import { TopBarTools, ScopeFilter, useScopeFilter, TopBarSelect } from "@/components/layout/top-bar-tools";
-import { KpiCards3 } from "@/components/ui/kpi-cards3";
-import { ListBar } from "@/components/ui/list-bar";
+import { ScopeFilter, useScopeFilter } from "@/components/layout/top-bar-tools";
+import { DEMO_CARD_COLORS, DemoCard, DemoCards, DemoChip, DemoListBar, DemoRows, DemoTablePanel, DemoTile, DemoTileRow, DemoTopBar, demoGhostBtn, demoInput } from "@/components/design/demo-kit";
 import { GmailPagination } from "@/components/ui/gmail-pagination";
 import { useGmailPage } from "@/components/ui/use-gmail-page";
 import { useErpPageMenu } from "@/components/layout/erp-page-menu";
@@ -177,12 +176,16 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
   ], { hideDefaults: ["edit"] });
 
   const groupRowsForCard: Array<[string, string]> = groups.map((g) => [g.label, `${fmt(g.bills, lang)} ${s.t("bills", "Bills")} · ${g.totals.map((m) => `${m.currency} ${fmt(m.amount, lang)}`).join(" · ") || "—"}`]);
-  const moneyText = (list: Money) => list.length ? list.map((m) => `${m.currency} ${fmt(m.amount, lang)}`).join(" · ") : "—";
 
   return (
     <section dir={s.dir} className="space-y-3" data-testid="transfer-payment-board">
-      {/* One thin top bar: Back · title · role + country · search · status · Refresh · ⋮ · ✕ */}
-      <TopBarTools title={<span data-testid="tpb-title">{s.t(KIND_TITLE[kind][0], KIND_TITLE[kind][1])}</span>}>
+      {/* Demo kit: thin blue top bar (role + country · search · Refresh) · three page cards · list bar with the status chips */}
+      <DemoTopBar
+        testId="tpb-top"
+        title={<span data-testid="tpb-title">{s.t(KIND_TITLE[kind][0], KIND_TITLE[kind][1])}</span>}
+        icon={<Truck />}
+        chips={[s.t(KIND_MODULE[kind][0], KIND_MODULE[kind][1])]}
+      >
         <ScopeFilter
           scope={sf.scope}
           choices={sf.choices}
@@ -195,63 +198,59 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
             options: (["super", "country", "branch"] as BoardViewer[]).map((v) => ({ key: v, label: roleLabel(v), enabled: !loading }))
           } : undefined}
         />
-        <div className="relative">
-          <Search className="pointer-events-none absolute start-2 top-2 h-3 w-3 text-slate-400" />
+        <label className="relative block w-full sm:w-64">
+          <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} data-testid="tpb-search"
             placeholder={s.t("search", "Search booking, bill, account, goods, transporter, container…")}
-            className="h-7 w-64 rounded-lg border border-slate-200 bg-slate-50 pe-2 ps-7 text-[11.5px] outline-none focus:border-indigo-400 focus:bg-white dark:border-slate-700 dark:bg-slate-800" />
-        </div>
-        <TopBarSelect
-          testId="tpb-filter"
-          label={s.t("f_all", "All bookings")}
-          value={filter}
-          onChange={(v) => setFilter(v as BoardFilter)}
-          options={filters.map((f) => ({ value: f.id, label: `${f.label} ${fmt(counts[f.id], lang)}` }))}
-        />
-        <button type="button" onClick={() => void load()} data-testid="tpb-refresh"
-          className="inline-flex h-7 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+            className={`${demoInput} w-full ps-8`} />
+        </label>
+        <button type="button" onClick={() => void load()} data-testid="tpb-refresh" className={demoGhostBtn}>
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />{s.t("refresh", "Refresh")}
         </button>
-      </TopBarTools>
+      </DemoTopBar>
 
-      {/* Three flat cards (the panels and their six small tiles on one level) */}
-      <KpiCards3
-        cards={[
-          {
-            title: s.t("panel1", "Branch & user"),
-            sub: roleLabel(activeView),
-            rows: [
-              [s.t("col_user", "User"), me?.name || "—"],
-              [s.t("countries", "Countries"), fmt(me?.countries ?? 0, lang)],
-              [s.t("branches", "Branches"), fmt(me?.branches ?? 0, lang)],
-              [s.t("users_active", "Users active"), fmt(me?.usersActive ?? 0, lang)],
-              [s.t("open_bookings", "Open bookings"), fmt(totals.open, lang)],
-              [s.t("last_login", "Last login"), <span key="ll" dir="ltr" className="font-mono">{me?.lastLogin ? me.lastLogin.slice(0, 16).replace("T", " ") : "—"}</span>]
-            ]
-          },
-          {
-            title: groupTitle,
-            sub: s.t("bills_and_totals", "Bills and totals"),
-            rows: groupRowsForCard.length ? groupRowsForCard : [["—", s.t("empty", "No transferred bills yet.")]]
-          },
-          {
-            title: s.t("panel3", "Totals now"),
-            sub: s.t("totals_sub", "Bills, goods and transport"),
-            rows: [
-              [s.t("total_bills", "Total bills"), fmt(totals.bills, lang)],
-              [s.t("total_bill_amount", "Total bill amount"), moneyText(totals.billAmount)],
-              [isSales ? s.t("goods_to_load", "Goods still to load") : s.t("goods_balance", "Goods in purchase balance"), moneyText(totals.goodsBalance)],
-              [s.t("goods_transit", "Goods in transit"), moneyText(totals.goodsInTransit)],
-              [s.t("transport_payable", "Total transport payable"), moneyText(totals.transportPayable)],
-              [s.t("transport_due", "Transport balance due"), moneyText(totals.transportDue)]
-            ]
-          }
-        ]}
-      />
+      {/* Three page cards, as in the demo: 1 · branch & user · 2 · bills per group · 3 · totals now (tiles on one level) */}
+      <DemoCards>
+        <DemoCard title={s.t("panel1", "Branch & user")} sub={roleLabel(activeView)} icon={<Users />} color={DEMO_CARD_COLORS[0]}>
+          <div className="mb-2 break-words text-sm font-extrabold text-slate-900 dark:text-slate-100">{me?.name || "—"}</div>
+          <DemoTileRow cols={2}>
+            <DemoTile color={DEMO_CARD_COLORS[0]} label={s.t("countries", "Countries")} value={fmt(me?.countries ?? 0, lang)} />
+            <DemoTile color={DEMO_CARD_COLORS[1]} label={s.t("branches", "Branches")} value={fmt(me?.branches ?? 0, lang)} />
+          </DemoTileRow>
+          <DemoTileRow cols={2} flushTop>
+            <DemoTile color={DEMO_CARD_COLORS[2]} label={s.t("users_active", "Users active")} value={fmt(me?.usersActive ?? 0, lang)} />
+            <DemoTile color={DEMO_CARD_COLORS[3]} label={s.t("open_bookings", "Open bookings")} value={fmt(totals.open, lang)} />
+          </DemoTileRow>
+          <div className="mt-2 text-[11px] font-semibold text-slate-500">{s.t("last_login", "Last login")}: <span dir="ltr" className="font-mono">{me?.lastLogin ? me.lastLogin.slice(0, 16).replace("T", " ") : "—"}</span></div>
+        </DemoCard>
+        <DemoCard title={groupTitle} sub={s.t("bills_and_totals", "Bills and totals")} icon={<Globe2 />} color={DEMO_CARD_COLORS[1]}>
+          <DemoRows rows={groupRowsForCard.length ? groupRowsForCard : [["—", s.t("empty", "No transferred bills yet.")]]} />
+        </DemoCard>
+        <DemoCard title={s.t("panel3", "Totals now")} sub={s.t("totals_sub", "Bills, goods and transport")} icon={<Wallet />} color={DEMO_CARD_COLORS[2]}>
+          <DemoTileRow cols={2}>
+            <DemoTile color="#334155" label={s.t("total_bills", "Total bills")} value={fmt(totals.bills, lang)} />
+            <DemoTile color="#334155" label={s.t("total_bill_amount", "Total bill amount")} value={<MoneyLines list={totals.billAmount} lang={lang} className="text-xs" />} />
+          </DemoTileRow>
+          <DemoTileRow cols={2} flushTop>
+            <DemoTile color="#059669" label={isSales ? s.t("goods_to_load", "Goods still to load") : s.t("goods_balance", "Goods in purchase balance")} value={<MoneyLines list={totals.goodsBalance} lang={lang} className="text-xs" />} />
+            <DemoTile color="#0284c7" label={s.t("goods_transit", "Goods in transit")} value={<MoneyLines list={totals.goodsInTransit} lang={lang} className="text-xs" />} />
+          </DemoTileRow>
+          <DemoTileRow cols={2} flushTop>
+            <DemoTile color="#d97706" label={s.t("transport_payable", "Total transport payable")} value={<MoneyLines list={totals.transportPayable} lang={lang} className="text-xs" />} />
+            <DemoTile color="#e11d48" label={s.t("transport_due", "Transport balance due")} value={<MoneyLines list={totals.transportDue} lang={lang} className="text-xs" />} />
+          </DemoTileRow>
+        </DemoCard>
+      </DemoCards>
 
-      {/* Table: list bar on top, pager at the bottom */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <ListBar title={s.t(KIND_TITLE[kind][0], KIND_TITLE[kind][1])} count={visible.length} />
+      {/* Table: list bar (with the status chips) on top, pager at the bottom */}
+      <DemoTablePanel>
+        <DemoListBar title={s.t(KIND_TITLE[kind][0], KIND_TITLE[kind][1])} count={visible.length} testId="tpb-list-bar">
+          {filters.map((f) => (
+            <DemoChip key={f.id} on={filter === f.id} onClick={() => setFilter(f.id)} testId={`tpb-filter-${f.id}`}>
+              {f.label} <span className="opacity-70">{fmt(counts[f.id], lang)}</span>
+            </DemoChip>
+          ))}
+        </DemoListBar>
         <div className="overflow-x-auto">
         <table className="min-w-[1500px] w-full text-xs">
           <thead className="bg-slate-50 text-[10px] font-black uppercase tracking-wide text-slate-500 dark:bg-slate-800">
@@ -361,11 +360,11 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
             <GmailPagination total={visible.length} {...gp.pager} />
           </div>
         ) : null}
-      </div>
+      </DemoTablePanel>
 
       {historyRow && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" role="dialog" data-testid="tpb-history-modal">
-          <div dir={s.dir} className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-900">
+          <div dir={s.dir} className="max-h-[90vh] w-[calc(100vw-1.5rem)] max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-900">
             <div className="mb-3 flex items-center justify-between">
               <div>
                 <div className="text-sm font-black">{s.t("payment_history", "Payment history")}</div>

@@ -374,7 +374,7 @@ export function IntakeReviewWorkspace({ s, jobId, moduleId, scope, onBack, onCha
     >{label}</button>
   );
 
-  const lbl = (text: string, extra?: React.ReactNode) => <label className="mb-1 flex items-center justify-between text-[11px] font-bold text-slate-600 dark:text-slate-400"><span>{text}</span>{extra}</label>;
+  const lbl = (text: string, extra?: React.ReactNode) => <label className="mb-1 flex flex-wrap items-center justify-between text-[11px] font-bold text-slate-600 dark:text-slate-400 gap-x-2"><span>{text}</span>{extra}</label>;
   const textField = (k: keyof ReviewForm, label: string, opts: { type?: string; dir?: "ltr"; area?: boolean } = {}) => (
     <div>
       {lbl(label)}
@@ -485,7 +485,7 @@ export function IntakeReviewWorkspace({ s, jobId, moduleId, scope, onBack, onCha
       {ocrOpen && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/60 p-3" role="dialog" aria-modal="true" onClick={() => setOcrOpen(false)}>
           <div className="flex max-h-[88vh] w-full max-w-2xl flex-col rounded-2xl bg-white p-3 shadow-2xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-2 flex items-center justify-between"><p className="text-sm font-black">{T("review_ocr", "Review OCR text")}</p><button type="button" onClick={() => setOcrOpen(false)} className="text-xs font-bold text-slate-500">{T("close", "Close")}</button></div>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2"><p className="text-sm font-black">{T("review_ocr", "Review OCR text")}</p><button type="button" onClick={() => setOcrOpen(false)} className="text-xs font-bold text-slate-500">{T("close", "Close")}</button></div>
             <pre className="flex-1 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-mono text-[11px] text-slate-800 dark:bg-slate-800 dark:text-slate-100" dir="auto" data-testid="ocr-text">{bundle?.job?.ocr_text || T("ocr_empty", "OCR returned no text for this document.")}</pre>
           </div>
         </div>
@@ -525,7 +525,7 @@ export function IntakeReviewWorkspace({ s, jobId, moduleId, scope, onBack, onCha
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1.3fr_1fr]">
         {/* original document */}
         <div className="rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:sticky lg:top-16 lg:self-start">
-          <div className="flex items-center justify-between px-3 py-2 text-xs font-black text-slate-700 dark:text-slate-200">
+          <div className="flex flex-wrap items-center justify-between px-3 py-2 text-xs font-black text-slate-700 dark:text-slate-200 gap-x-2">
             <span className="inline-flex items-center gap-1.5"><FileText className="h-4 w-4 text-blue-600" />{T("original_doc", "Original document")}</span>
             {pages.length > 0 && (
               <span className="flex flex-wrap items-center gap-1 text-[11px] font-normal">
@@ -621,7 +621,7 @@ export function IntakeReviewWorkspace({ s, jobId, moduleId, scope, onBack, onCha
                 {state.items.length === 0 && <p className="rounded-lg border border-dashed border-amber-300 bg-amber-50 p-3 text-center text-xs font-semibold text-amber-700">{T("no_items", "No item lines were found. Add them below.")}</p>}
                 {state.items.map((it, i) => (
                   <div key={i} className="rounded-xl border border-slate-200 p-2.5 dark:border-slate-800" data-testid={`item-${i}`}>
-                    <div className="mb-1.5 flex items-center justify-between">
+                    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2">
                       <span className="text-[11px] font-black text-slate-500">#{i + 1}{it.sourcePage ? ` · ${T("page", "page")} ${it.sourcePage}` : ""}</span>
                       <button type="button" onClick={() => set((p) => ({ ...p, items: p.items.filter((_, x) => x !== i) }))} className="text-rose-500 hover:text-rose-700" aria-label={T("remove", "Remove")}><Trash2 className="h-3.5 w-3.5" /></button>
                     </div>

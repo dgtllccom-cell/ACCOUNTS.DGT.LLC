@@ -711,7 +711,7 @@ export function UnifiedDetailedLedgerView() {
         {/* ── Account search & filters (same bar) ── */}
         <div className="contents">
           {/* Primary Account Combobox */}
-          <div className="w-64 min-w-[200px]">
+          <div className="w-full sm:w-64 sm:min-w-[200px]">
             <SearchSelect
               label=""
               options={visibleOptions}
@@ -800,7 +800,7 @@ export function UnifiedDetailedLedgerView() {
             </select>
 
             {filterType !== "none" && filterType !== "debit" && filterType !== "credit" && (
-              <div className="w-[160px]">
+              <div className="w-full sm:w-[160px]">
                 <SearchSelect
                   label=""
                   options={filterDropdownOptions}
