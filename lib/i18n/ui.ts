@@ -400,6 +400,8 @@ export type UiKey =
   | "invacc.col_user"
   | "invacc.col_debit"
   | "invacc.col_credit"
+  | "invacc.col_rate"
+  | "invacc.col_usd"
   | "invacc.business"
   | "invacc.shipping"
   | "invacc.both"
@@ -18259,6 +18261,8 @@ const en: Dict = {
   "invacc.col_user": "User",
   "invacc.col_debit": "Debit",
   "invacc.col_credit": "Credit",
+  "invacc.col_rate": "Dollar rate",
+  "invacc.col_usd": "USD amount",
   "invacc.business": "Business",
   "invacc.shipping": "Shipping Line",
   "invacc.both": "Business + Shipping Line",
@@ -50504,6 +50508,8 @@ const ur: Dict = {
   "invacc.col_user": "صارف",
   "invacc.col_debit": "ڈیبٹ",
   "invacc.col_credit": "کریڈٹ",
+  "invacc.col_rate": "ڈالر ریٹ",
+  "invacc.col_usd": "ڈالر رقم (USD)",
   "invacc.business": "بزنس",
   "invacc.shipping": "شپنگ لائن",
   "invacc.both": "بزنس + شپنگ لائن",
@@ -82716,6 +82722,8 @@ const ar: Dict = {
   "invacc.col_user": "المستخدم",
   "invacc.col_debit": "مدين",
   "invacc.col_credit": "دائن",
+  "invacc.col_rate": "سعر الدولار",
+  "invacc.col_usd": "المبلغ بالدولار (USD)",
   "invacc.business": "الأعمال",
   "invacc.shipping": "خط الشحن",
   "invacc.both": "الأعمال + خط الشحن",
@@ -114929,6 +114937,8 @@ const fa: Dict = {
   "invacc.col_user": "کاربر",
   "invacc.col_debit": "بدهکار",
   "invacc.col_credit": "بستانکار",
+  "invacc.col_rate": "نرخ دلار",
+  "invacc.col_usd": "مبلغ به دلار (USD)",
   "invacc.business": "تجارت",
   "invacc.shipping": "خط کشتیرانی",
   "invacc.both": "تجارت + خط کشتیرانی",
@@ -147141,6 +147151,8 @@ const ps: Dict = {
   "invacc.col_user": "کارن",
   "invacc.col_debit": "ډیبټ",
   "invacc.col_credit": "کریډټ",
+  "invacc.col_rate": "د ډالر نرخ",
+  "invacc.col_usd": "د ډالر مقدار (USD)",
   "invacc.business": "سوداګري",
   "invacc.shipping": "د بار وړلو لاین",
   "invacc.both": "سوداګري + د بار وړلو لاین",
