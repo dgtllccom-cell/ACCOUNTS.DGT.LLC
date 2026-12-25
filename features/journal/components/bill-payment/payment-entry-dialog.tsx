@@ -269,6 +269,13 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
 
           <Part number={2} icon={<Users className="h-5 w-5" />} title={s.t("s_account", "Account selection")}>
             <AccountPicker label={purchase ? s.t("cr_search", "CR account: search number or name") : s.t("dr_search", "DR account: search number or name")} accounts={list} value={accountId} bad={tried && problems.includes("account")} onPick={setAccountId} placeholder={s.t("search", "Search number or name")} none={s.t("no_account", "No account found.")} />
+            {picked && (
+              <div role="status" data-testid="bpe-picked-account" className="mt-2 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100">
+                <div className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">{s.t("selected_account", "Selected account")}</div>
+                <div className="mt-0.5 font-bold" dir="auto">{picked.no} · {picked.name}</div>
+                <div className="mt-0.5 text-xs">{[picked.type, picked.branch, picked.balance == null ? "" : `${money2(picked.balance)} ${picked.currency ?? ""}`].filter(Boolean).join(" · ")}</div>
+              </div>
+            )}
           </Part>
 
           <Part number={3} highlight icon={detailsIcon} title={category === "bank" ? s.t("s_bank", "Bank details") : category === "cash" ? s.t("s_cash", "Cash details") : category === "exchange" ? s.t("s_exchange", "Exchange transfer details") : s.t("s_business", "Business customer details")}>
