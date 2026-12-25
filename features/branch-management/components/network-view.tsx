@@ -4,13 +4,11 @@
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import {
-  AlertTriangle, ArrowLeft, Building2, CheckCircle2, ChevronRight, Globe2, Loader2, Mail, MapPin, Phone, Printer,
-  ShieldCheck, Ship, Users, Wallet
-} from "lucide-react";
+import { AlertTriangle, ArrowLeft, Building2, CheckCircle2, ChevronRight, Globe2, Loader2, Mail, MapPin, Phone, Printer, ShieldCheck, Ship, Users, Wallet, Network } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { BranchRulesDrawer, type BranchRulesScope } from "./branch-rules-drawer";
 
+import { DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 type Screen = ReturnType<typeof useErpScreen>;
 
 const humanize = (v: string) => v.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
@@ -171,19 +169,24 @@ function Shell({ s, children, title, subtitle, back, printId, badges }: { s: Scr
   };
   return (
     <div dir={s.dir} className="mx-auto w-full max-w-[1400px] space-y-5 px-1 pb-10">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link href={back.href} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+      <DemoTopBar
+        icon={<Network />}
+        title={<span className="inline-flex flex-wrap items-center gap-2">{title}{badges}</span>}
+        below={subtitle ? <p className="m-0 text-xs font-medium text-indigo-100">{subtitle}</p> : undefined}
+      >
+        <Link href={back.href} className={demoGhostBtn}>
           <ArrowLeft className={`h-3.5 w-3.5 ${s.isRtl ? "rotate-180" : ""}`} />
           {back.label}
         </Link>
-        <button type="button" onClick={doPrint} className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-700">
+        <button type="button" onClick={doPrint} className={demoWhiteBtn}>
           <Printer className="h-3.5 w-3.5" />
           {s.t("print_pdf", "Print / PDF")}
         </button>
-      </div>
+      </DemoTopBar>
       <div id={printId} className="space-y-5">
-        <div>
-          <h1 className="flex flex-wrap items-center gap-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
+        {/* title for the printed copy (the top bar is screen-only) */}
+        <div className="hidden print:block">
+          <h1 className="flex flex-wrap items-center gap-3 text-2xl font-bold tracking-tight text-slate-900">
             {title}
             {badges}
           </h1>

@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, ArrowUpNarrowWide, MoveRight, LogOut, X, Check, Play, RefreshCw } from "lucide-react";
+import { Loader2, ArrowUpNarrowWide, MoveRight, LogOut, X, Check, Play, RefreshCw, History } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { apiGet, apiPost, apiPatch } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
 
+import { DemoTopBar } from "@/components/design/demo-kit";
 type Emp = {
   id: string; employee_code: string; name: string; designation: string | null; department: string | null;
   country_id: string | null; city_branch_id: string | null; country_name: string | null;
@@ -93,12 +94,11 @@ export function EmployeeLifecycleView({ lang }: { lang?: string }) {
   return (
     <section dir={s.dir} className="min-h-screen bg-slate-50/50 dark:bg-slate-950/50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-screen-xl space-y-5">
-        <header className={s.textStart}>
-          <h1 className="text-lg font-black tracking-tight text-slate-900 dark:text-slate-50">{s.t("lifecycle_title", "Employee Lifecycle & Employment History")}</h1>
-          <p className="mt-0.5 max-w-2xl text-xs text-slate-500">
-            {s.t("lifecycle_blurb", "Append-only promotion, salary-revision, transfer and separation history. Approved events are applied to the employee record; corrections are new rows, never edits.")}
-          </p>
-        </header>
+        <DemoTopBar
+          icon={<History />}
+          title={s.t("lifecycle_title", "Employee Lifecycle & Employment History")}
+          below={<p className="m-0 max-w-2xl text-xs font-medium text-indigo-100">{s.t("lifecycle_blurb", "Append-only promotion, salary-revision, transfer and separation history. Approved events are applied to the employee record; corrections are new rows, never edits.")}</p>}
+        />
 
         {error ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p> : null}
 

@@ -36,6 +36,8 @@ import { Th } from "@/components/ui/translated-th";
 import { DAILY_DEVELOPMENT_LOGS, HANDOVER_GUIDE_NOTES, type DailyLog } from "@/lib/handover/handover-content";
 
 
+import { DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
+import { DemoKpiCards } from "@/features/reports/components/demo-page-parts";
 export function HandoverReportView({ privileged = false }: { privileged?: boolean }) {
   const lang = useActiveLanguage();
   const roleLabel = (r: string) => t(lang, ("role." + r.trim().toLowerCase().replace(/[\s/]+/g, "_")) as never, translateHeader(lang, r));
@@ -156,61 +158,41 @@ export function HandoverReportView({ privileged = false }: { privileged?: boolea
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
-      {/* Header Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 rounded-xl shadow-lg border border-slate-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-300 text-xs font-semibold uppercase tracking-wider">
-            <FileCheck className="w-3.5 h-3.5" /> {th("Living Production System & Journal Report PDF")}
-          </div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">{th("Journal Report PDF ERP")}</h1>
-          <p className="text-slate-400 text-sm max-w-3xl">
+      <DemoTopBar
+        icon={<FileCheck />}
+        title={th("Journal Report PDF ERP")}
+        chips={[th("Living Production System & Journal Report PDF")]}
+        below={
+          <p className="m-0 max-w-3xl text-xs font-medium text-indigo-100">
             {privileged
               ? th("Country & Branch Login Access Register, complete ERP system architecture, database data migration proof, and living PDF handover.")
               : t(lang, "rc.handover_operational_subtitle", "Business to Shipping Line handovers inside your own country and branch scope.")}
           </p>
-        </div>
-
+        }
+      >
         {privileged && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button 
-            onClick={handleDownloadAccessExcel} 
-            className="bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs shadow-sm transition-all"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 mr-1.5" />
-            {th("Download Excel Register")}
-          </Button>
-          <Button 
-            onClick={handleDownloadAccessPdf} 
-            className="bg-purple-600 hover:bg-purple-500 text-white font-medium text-xs shadow-sm transition-all"
-          >
-            <Download className="w-3.5 h-3.5 mr-1.5" />
-            {th("Download PDF Register")}
-          </Button>
-          <Button 
-            onClick={handleDownloadPdf} 
-            disabled={isDownloading}
-            className="bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs shadow-sm transition-all"
-          >
-            <Download className="w-3.5 h-3.5 mr-1.5" />
-            {isDownloading ? th("Downloading") + "..." : th("Download Handover PDF")}
-          </Button>
-        </div>
+          <>
+            <button type="button" onClick={handleDownloadAccessExcel} className={demoGhostBtn}>
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+              {th("Download Excel Register")}
+            </button>
+            <button type="button" onClick={handleDownloadAccessPdf} className={demoGhostBtn}>
+              <Download className="h-3.5 w-3.5" />
+              {th("Download PDF Register")}
+            </button>
+            <button type="button" onClick={handleDownloadPdf} disabled={isDownloading} className={demoWhiteBtn}>
+              <Download className="h-3.5 w-3.5" />
+              {isDownloading ? th("Downloading") + "..." : th("Download Handover PDF")}
+            </button>
+          </>
         )}
-      </div>
+      </DemoTopBar>
 
-      {/* Metrics Row - real figures only */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        {[
-          [String(summary?.total ?? 0), th("Handovers in your scope"), "text-slate-900 dark:text-slate-100"],
-          ...(summary?.byStatus ?? []).slice(0, privileged ? 1 : 3).map((s) => [String(s.n), th(String(s.status).replace(/_/g, " ")), "text-blue-600"]),
-          ...(privileged ? [[String(accessRegister.length), th("Branch Logins Registered"), "text-emerald-600"], [String(summary?.system?.publicTables ?? 0), th("Verified DB Tables"), "text-indigo-600"]] : [])
-        ].slice(0, 4).map(([value, label, tone]) => (
-          <div key={String(label)} className="bg-white dark:bg-slate-900 p-3 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm text-center">
-            <div className={`text-2xl font-bold font-mono ${tone}`}>{value}</div>
-            <div className="text-xs uppercase font-semibold text-slate-500 mt-1">{label}</div>
-          </div>
-        ))}
-      </div>
+      <DemoKpiCards items={[
+        [String(summary?.total ?? 0), th("Handovers in your scope")],
+        ...(summary?.byStatus ?? []).slice(0, privileged ? 1 : 3).map((s) => [String(s.n), th(String(s.status).replace(/_/g, " "))]),
+        ...(privileged ? [[String(accessRegister.length), th("Branch Logins Registered")], [String(summary?.system?.publicTables ?? 0), th("Verified DB Tables")]] : [])
+      ].slice(0, 4).map(([value, label], i) => ({ label, value, icon: i === 0 ? <FileCheck /> : undefined }))} />
 
       {/* Interactive Tabs */}
       <div className="flex border-b border-slate-200 dark:border-slate-800 gap-2 overflow-x-auto pb-1">

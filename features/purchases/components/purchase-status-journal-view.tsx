@@ -12,7 +12,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronRight, Filter, MoreVertical, RefreshCw, Search, Truck } from "lucide-react";
+import { ChevronDown, ChevronRight, Filter, Globe2, ListChecks, MoreVertical, RefreshCw, Search, Truck } from "lucide-react";
+import { DEMO_CARD_COLORS, DemoBigFigure, DemoCard, DemoCards, DemoListBar, DemoTablePanel, DemoTile, DemoTileRow, DemoTopBar, demoGhostBtn, demoTabClass } from "@/components/design/demo-kit";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { apiGet } from "@/lib/api/client";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -160,27 +161,38 @@ export function PurchaseStatusJournalView({ lang }: { lang?: string }) {
       <style>{"@keyframes pstjG{from{background-color:rgba(34,197,94,.35)}}@keyframes pstjR{from{background-color:rgba(239,68,68,.4)}}"}</style>
 
       {/* Header */}
-      <header className={`${card} space-y-3 p-3 sm:p-4`}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-slate-800"><Truck className="h-5 w-5" aria-hidden /></span>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-base font-black sm:text-lg">{T("title", "Purchase Status Journal")}</h1>
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_0_3px_rgba(34,197,94,.2)]" aria-hidden />{T("live", "LIVE")}
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{T("subtitle", "Every loaded Purchase Booking and Local Purchase bill until it reaches its final destination")} · {T("updated", "Updated")} {fmtTime(refreshedAt)}</p>
+      <DemoTopBar
+        title={T("title", "Purchase Status Journal")}
+        icon={<Truck aria-hidden />}
+        chips={[<span key="live" className="inline-flex items-center gap-1.5 text-emerald-600"><span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_0_3px_rgba(34,197,94,.2)]" aria-hidden />{T("live", "LIVE")}</span>]}
+        below={
+          <div className="flex w-full flex-col gap-2">
+            <p className="m-0 text-xs font-medium text-indigo-100">{T("subtitle", "Every loaded Purchase Booking and Local Purchase bill until it reaches its final destination")} · {T("updated", "Updated")} {fmtTime(refreshedAt)}</p>
+            <div className="flex flex-wrap items-center gap-1.5">
+          {(["purchase_booking", "local_purchase"] as JournalSource[]).map((src) => (
+            <button key={src} type="button" aria-pressed={source === src} className={demoTabClass(source === src)} onClick={() => { setSource(src); setView("open"); setAlert(""); setOpen(new Set()); }}>
+              {srcLabel[src]}<span className="rounded-full bg-black/10 px-1.5 text-[10px] dark:bg-white/15">{openCount(src)}</span>
+            </button>
+          ))}
+          <span className="mx-1 h-5 w-px bg-white/25" aria-hidden />
+          {(["open", "transit", "awaiting", "completed"] as const).map((v) => {
+            const n = v === "open" ? sum.byCategory.transit + sum.byCategory.awaiting : sum.byCategory[v];
+            return (
+              <button key={v} type="button" aria-pressed={view === v && !alert} className={demoTabClass(view === v && !alert)} onClick={() => { setView(v); setAlert(""); }}>
+                {catLabel[v]}<span className="rounded-full bg-black/10 px-1.5 text-[10px] dark:bg-white/15">{n}</span>
+              </button>
+            );
+          })}
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+        }
+      >
             <Popover open={scopeOpen} onOpenChange={setScopeOpen}>
               <PopoverTrigger asChild>
-                <button type="button" className="inline-flex min-h-[36px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold dark:border-slate-700 dark:bg-slate-900" data-testid="pstj-scope">
+                <button type="button" className={demoGhostBtn} data-testid="pstj-scope">
                   <Filter className="h-4 w-4" aria-hidden />
-                  <span className="max-w-[260px] truncate">{scopeText}</span>
-                  {activeScope > 0 && <span className="rounded-full bg-slate-900 px-1.5 text-[10px] text-white dark:bg-slate-100 dark:text-slate-900">{activeScope}</span>}
+                  <span>{scopeText}</span>
+                  {activeScope > 0 && <span className="rounded-full bg-white px-1.5 text-[10px] text-indigo-800">{activeScope}</span>}
                   <ChevronDown className="h-4 w-4" aria-hidden />
                 </button>
               </PopoverTrigger>
@@ -225,28 +237,10 @@ export function PurchaseStatusJournalView({ lang }: { lang?: string }) {
                 </div>
               </PopoverContent>
             </Popover>
-            <button type="button" onClick={() => { setNow(Date.now()); void load(); }} className="inline-flex min-h-[36px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold dark:border-slate-700 dark:bg-slate-900">
+            <button type="button" onClick={() => { setNow(Date.now()); void load(); }} className={demoGhostBtn}>
               <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} aria-hidden />{T("refresh", "Refresh")}
             </button>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
-          {(["purchase_booking", "local_purchase"] as JournalSource[]).map((src) => (
-            <button key={src} type="button" aria-pressed={source === src} className={pill(source === src)} onClick={() => { setSource(src); setView("open"); setAlert(""); setOpen(new Set()); }}>
-              {srcLabel[src]}<span className="rounded-full bg-black/10 px-1.5 text-[10px] dark:bg-white/15">{openCount(src)}</span>
-            </button>
-          ))}
-          <span className="mx-1 h-5 w-px bg-slate-200 dark:bg-slate-800" aria-hidden />
-          {(["open", "transit", "awaiting", "completed"] as const).map((v) => {
-            const n = v === "open" ? sum.byCategory.transit + sum.byCategory.awaiting : sum.byCategory[v];
-            return (
-              <button key={v} type="button" aria-pressed={view === v && !alert} className={pill(view === v && !alert)} onClick={() => { setView(v); setAlert(""); }}>
-                {catLabel[v]}<span className="rounded-full bg-black/10 px-1.5 text-[10px] dark:bg-white/15">{n}</span>
-              </button>
-            );
-          })}
-        </div>
-      </header>
+      </DemoTopBar>
 
       {/* Alerts */}
       <section aria-label={T("alerts", "Alerts")} className={`${card} flex flex-wrap items-center gap-2 px-3 py-2`}>
@@ -266,26 +260,18 @@ export function PurchaseStatusJournalView({ lang }: { lang?: string }) {
       </section>
 
       {/* Summary panels */}
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        <section className={`${card} p-3`}>
-          <h2 className="mb-2 text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">{T("summary", "Purchase status summary")}</h2>
-          <div className="rounded-lg border border-slate-100 p-2.5 dark:border-slate-800">
-            <div className="text-[10px] font-bold uppercase text-slate-500">{T("total_bills", "Total bills")}</div>
-            <div className="text-2xl font-black tabular-nums">{sum.total}</div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400" dir="ltr">{T("qty", "Qty")} {fmt(sum.quantity)} · {T("gross", "Gross")} {fmt(sum.grossWeight, 2)} · {T("net", "Net")} {fmt(sum.netWeight, 2)} kg</div>
-          </div>
-          <div className="mt-2 grid grid-cols-3 gap-2">
+      <DemoCards>
+        <DemoCard title={T("summary", "Purchase status summary")} sub={T("total_bills", "Total bills")} icon={<ListChecks />} color={DEMO_CARD_COLORS[0]}>
+          <DemoBigFigure value={sum.total} />
+          <p className="-mt-1 mb-2 text-[11px] text-slate-500 dark:text-slate-400" dir="ltr">{T("qty", "Qty")} {fmt(sum.quantity)} · {T("gross", "Gross")} {fmt(sum.grossWeight, 2)} · {T("net", "Net")} {fmt(sum.netWeight, 2)} kg</p>
+          <DemoTileRow cols={3}>
             {(["transit", "awaiting", "completed"] as Category[]).map((c) => (
-              <button key={c} type="button" onClick={() => { setView(c); setAlert(""); }} className={`rounded-lg p-2 text-start ring-1 ${CAT_CHIP[c]}`}>
-                <div className="text-[10px] font-black uppercase">{catLabel[c]}</div>
-                <div className="text-xl font-black tabular-nums">{sum.byCategory[c]}</div>
-                <div className="text-[10px] opacity-80">{sum.loadsByCategory[c]} {T("loads", "loads")}</div>
-              </button>
+              <DemoTile key={c} color={c === "transit" ? "#2563eb" : c === "awaiting" ? "#d97706" : "#059669"} label={catLabel[c]} value={sum.byCategory[c]}
+                note={`${sum.loadsByCategory[c]} ${T("loads", "loads")}`} on={view === c && !alert} onClick={() => { setView(c); setAlert(""); }} />
             ))}
-          </div>
-        </section>
-        <section className={`${card} p-3`}>
-          <h2 className="mb-2 text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">{T("movement", "Movement status")}</h2>
+          </DemoTileRow>
+        </DemoCard>
+        <DemoCard title={T("movement", "Movement status")} icon={<Truck />} color={DEMO_CARD_COLORS[1]}>
           <ul className="divide-y divide-slate-100 text-xs dark:divide-slate-800">
             {LANE_STATUSES.map((st, i) => (
               <li key={st} className="flex items-center gap-2 py-1.5">
@@ -296,9 +282,8 @@ export function PurchaseStatusJournalView({ lang }: { lang?: string }) {
               </li>
             ))}
           </ul>
-        </section>
-        <section className={`${card} p-3 md:col-span-2 xl:col-span-1`}>
-          <h2 className="mb-2 text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">{T("by_country", "Country wise status")}</h2>
+        </DemoCard>
+        <DemoCard title={T("by_country", "Country wise status")} icon={<Globe2 />} color={DEMO_CARD_COLORS[2]}>
           <table className="w-full text-xs">
             <thead><tr className="text-[10px] uppercase text-slate-500">
               <th className="py-1 text-start">{T("country", "Country")}</th><th className="text-end">{T("bills", "Bills")}</th>
@@ -317,19 +302,18 @@ export function PurchaseStatusJournalView({ lang }: { lang?: string }) {
             </tbody>
           </table>
           <p className="mt-2 text-[10px] text-slate-500">{T("owner_note", "Each bill counts under its own country and branch, wherever the goods are.")}</p>
-        </section>
-      </div>
+        </DemoCard>
+      </DemoCards>
 
       {/* Journal table */}
-      <section className={`${card} overflow-hidden`}>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2.5 dark:border-slate-800">
-          <h2 className="text-sm font-black">{srcLabel[source]} — {alert ? alertLabel[alert] : catLabel[view]} <span className="text-slate-500">({shown.length})</span></h2>
-          <div className="flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+      <DemoTablePanel>
+        <DemoListBar title={<>{srcLabel[source]} — {alert ? alertLabel[alert] : catLabel[view]}</>} count={shown.length}>
+          <div className="flex items-center gap-3 text-[11px] text-indigo-100">
             <span className="inline-flex items-center gap-1"><span className={`h-2 w-2 rounded-full ${TONE_DOT.green}`} />{T("legend_green", "Moving / done")}</span>
             <span className="inline-flex items-center gap-1"><span className={`h-2 w-2 rounded-full ${TONE_DOT.amber}`} />{T("legend_amber", "Step waiting")}</span>
             <span className="inline-flex items-center gap-1"><span className={`h-2 w-2 rounded-full ${TONE_DOT.red}`} />{T("legend_red", "Late or stuck")}</span>
           </div>
-        </div>
+        </DemoListBar>
         {error && <div className="border-b border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">{T("load_error", "Could not load the journal.")} {error}</div>}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[2200px] text-[12px]">
@@ -386,7 +370,7 @@ export function PurchaseStatusJournalView({ lang }: { lang?: string }) {
         </div>
         {!loading && shown.length === 0 && <p className="px-3 py-8 text-center text-sm text-slate-500">{T("empty", "No bills in this view.")}</p>}
         {loading && rows.length === 0 && <p className="px-3 py-8 text-center text-sm text-slate-500">{T("loading", "Loading…")}</p>}
-      </section>
+      </DemoTablePanel>
       <p className="text-[11px] text-slate-500 dark:text-slate-400">{T("footnote", "Read-only view of the P/S General Transfer Journal. Every action opens the existing screen that does the work, so no stock, bill or ledger entry is created twice. Refreshes every minute.")}</p>
       <TransferToWarehouseModal
         open={Boolean(transferTarget)}

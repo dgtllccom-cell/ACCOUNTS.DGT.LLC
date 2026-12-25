@@ -1,5 +1,6 @@
 "use client";
 
+import { DEMO_CARD_COLORS, DemoCard, DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -202,34 +203,23 @@ export function BusinessEditInvoiceView({ lang: langProp, salesBill }: { lang?: 
       <div className="mx-auto max-w-[1700px] p-4 sm:p-6 lg:p-7 space-y-5">
 
         {/* 1. TOP BREADCRUMB & HEADER */}
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
-          <div className="flex items-center gap-2">
-            <span className="text-slate-400">{s.tGlobal("common.dashboard", "Dashboard")}</span>
-            <span className="text-slate-300 dark:text-slate-700">{s.isRtl ? "<" : ">"}</span>
-            <span className="font-semibold text-blue-600 dark:text-blue-400">{s.t("title", "Business Edit Invoice")}</span>
-          </div>
-
-          <div className="flex items-center gap-2">
+        <DemoTopBar
+          title={s.t("title", "Business Edit Invoice")}
+          icon={<FileText />}
+          chips={[<span key="bc">{s.tGlobal("common.dashboard", "Dashboard")} {s.isRtl ? "<" : ">"} {s.t("title", "Business Edit Invoice")}</span>]}
+          below={<p className="m-0 text-xs font-medium text-indigo-100">{s.t("blurb", "Generate a separate editable document invoice from a finalized Purchase Booking, Sales Booking, Local Purchase or Local Sales bill.")}</p>}
+        >
             <button
               type="button"
               onClick={() => void load()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              className={demoGhostBtn}
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin text-blue-600" : ""}`} />
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
               {s.t("refresh", "Refresh")}
             </button>
-          </div>
-        </div>
+        </DemoTopBar>
 
-        {/* 2. TITLE HEADER */}
-        <div>
-          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50">
-            {s.t("title", "Business Edit Invoice")}
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {s.t("blurb", "Generate a separate editable document invoice from a finalized Purchase Booking, Sales Booking, Local Purchase or Local Sales bill.")}
-          </p>
-        </div>
+
 
         {/* 3. YELLOW ALERT WARNING BANNER */}
         <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200 shadow-xs">
@@ -244,17 +234,9 @@ export function BusinessEditInvoiceView({ lang: langProp, salesBill }: { lang?: 
         </div>
 
         {/* 4. FOUR KPI CARDS (Screenshot 3 layout) */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3.5 rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-800 dark:bg-slate-900">
           {/* Card 1: Branch & User Details (Blue) */}
-          <div className="rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50/70 via-white to-blue-50/20 p-4 shadow-sm dark:border-blue-950/60 dark:from-blue-950/30 dark:via-slate-900 dark:to-slate-900">
-            <div className="flex items-center justify-between pb-3 border-b border-blue-100/70 dark:border-blue-900/40">
-              <div className="flex items-center gap-2">
-                <div className="rounded-lg bg-blue-100 p-1.5 text-blue-600 dark:bg-blue-900/60 dark:text-blue-300">
-                  <Building2 className="h-4 w-4" />
-                </div>
-                <span className="text-xs font-bold text-blue-950 dark:text-blue-200">{s.t("branch_user_details", "Branch & User Details")}</span>
-              </div>
-            </div>
+          <DemoCard title={<>{s.t("branch_user_details", "Branch & User Details")}</>} icon={<Building2 />} color={DEMO_CARD_COLORS[0]}>
             <div className="mt-3 space-y-1.5 text-xs">
               <div className="flex items-center justify-between">
                 <span className="text-slate-500 dark:text-slate-400">{s.tGlobal("common.branch", "Branch")}</span>
@@ -279,18 +261,10 @@ export function BusinessEditInvoiceView({ lang: langProp, salesBill }: { lang?: 
                 </span>
               </div>
             </div>
-          </div>
+          </DemoCard>
 
           {/* Card 2: Edit Invoice Summary (Emerald) */}
-          <div className="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50/70 via-white to-emerald-50/20 p-4 shadow-sm dark:border-emerald-950/60 dark:from-emerald-950/30 dark:via-slate-900 dark:to-slate-900">
-            <div className="flex items-center justify-between pb-3 border-b border-emerald-100/70 dark:border-emerald-900/40">
-              <div className="flex items-center gap-2">
-                <div className="rounded-lg bg-emerald-100 p-1.5 text-emerald-600 dark:bg-emerald-900/60 dark:text-emerald-300">
-                  <FileText className="h-4 w-4" />
-                </div>
-                <span className="text-xs font-bold text-emerald-950 dark:text-emerald-200">{s.t("edit_invoice_summary", "Edit Invoice Summary")}</span>
-              </div>
-            </div>
+          <DemoCard title={<>{s.t("edit_invoice_summary", "Edit Invoice Summary")}</>} icon={<FileText />} color={DEMO_CARD_COLORS[1]}>
             <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-2 text-center text-xs">
               <div className="rounded-xl bg-slate-50/80 p-2 dark:bg-slate-800/60">
                 <div className="text-lg font-black text-slate-900 dark:text-slate-100">{rows.length}</div>
@@ -309,18 +283,10 @@ export function BusinessEditInvoiceView({ lang: langProp, salesBill }: { lang?: 
                 <div className="text-[11px] font-bold text-rose-600 uppercase">{s.t("void", "Void")}</div>
               </div>
             </div>
-          </div>
+          </DemoCard>
 
           {/* Card 3: Source Document Summary (Purple) */}
-          <div className="rounded-2xl border border-purple-100 bg-gradient-to-br from-purple-50/70 via-white to-purple-50/20 p-4 shadow-sm dark:border-purple-950/60 dark:from-purple-950/30 dark:via-slate-900 dark:to-slate-900">
-            <div className="flex items-center justify-between pb-3 border-b border-purple-100/70 dark:border-purple-900/40">
-              <div className="flex items-center gap-2">
-                <div className="rounded-lg bg-purple-100 p-1.5 text-purple-600 dark:bg-purple-900/60 dark:text-purple-300">
-                  <Layers className="h-4 w-4" />
-                </div>
-                <span className="text-xs font-bold text-purple-950 dark:text-purple-200">{s.t("source_document_summary", "Source Document Summary")}</span>
-              </div>
-            </div>
+          <DemoCard title={<>{s.t("source_document_summary", "Source Document Summary")}</>} icon={<Layers />} color={DEMO_CARD_COLORS[2]}>
             <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-2 text-center text-xs">
               <div className="rounded-xl bg-slate-50/80 p-2 dark:bg-slate-800/60">
                 <div className="text-lg font-black text-purple-700 dark:text-purple-300">{stats.bySource("purchase_booking")}</div>
@@ -339,18 +305,14 @@ export function BusinessEditInvoiceView({ lang: langProp, salesBill }: { lang?: 
                 <div className="text-[11px] font-bold text-slate-500 uppercase">{s.t("m_local_sales", "Local Sales")}</div>
               </div>
             </div>
-          </div>
+          </DemoCard>
 
           {/* Card 4: All Countries Edit Invoice Report (Amber + Super Admin Only) */}
           {isSuperAdmin ? (
-            <div className="rounded-2xl border border-amber-100 bg-gradient-to-br from-amber-50/70 via-white to-amber-50/20 p-4 shadow-sm dark:border-amber-950/60 dark:from-amber-950/30 dark:via-slate-900 dark:to-slate-900">
-              <div className="flex items-center justify-between pb-3 border-b border-amber-100/70 dark:border-amber-900/40">
-                <span className="text-xs font-bold text-amber-950 dark:text-amber-200">{s.t("all_countries_report", "All Countries Edit Invoice Report")}</span>
-                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-black text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 uppercase tracking-wider whitespace-nowrap">
+            <DemoCard title={<>{s.t("all_countries_report", "All Countries Edit Invoice Report")}</>} color={DEMO_CARD_COLORS[3]} right={<span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-black text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 uppercase tracking-wider whitespace-nowrap">
                   {s.t("super_admin_only", "Super Admin Only")}
-                </span>
-              </div>
-              <div className="mt-3 space-y-1 text-xs">
+                </span>}>
+              <div className="space-y-1 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 dark:text-slate-400">{s.t("countries", "Countries")}: <b>{stats.countries}</b></span>
                   <span className="text-slate-500 dark:text-slate-400">{s.tGlobal("common.branch", "Branches")}: <b>{stats.branches}</b></span>
@@ -364,7 +326,7 @@ export function BusinessEditInvoiceView({ lang: langProp, salesBill }: { lang?: 
                   <span className="font-black text-emerald-600 dark:text-emerald-400">{fmt(stats.documentValue)}</span>
                 </div>
               </div>
-            </div>
+            </DemoCard>
           ) : null}
         </div>
 

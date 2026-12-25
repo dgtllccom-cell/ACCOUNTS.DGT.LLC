@@ -1,4 +1,5 @@
 "use client";
+import { DemoTopBar } from "@/components/design/demo-kit";
 import { useEffect, useState } from "react";
 import { translateHeader } from "@/lib/i18n/table-headers";
 type Line = { id: string; debit: number|string|null; credit: number|string|null; currency: string|null; usd_rate?: number|string|null; usd_amount?: number|string|null; posting_rate?: number|null; posting_usd?: number|null; ledgers?: {name?:string;code?:string} };
@@ -30,7 +31,7 @@ export function PostedRoznamchaSpreadsheet({lang}:{lang:string}) {
   function download(){const text="\uFEFF"+[headers,...rows.map(values)].map(r=>r.map(csvCell).join(",")).join("\r\n");const url=URL.createObjectURL(new Blob([text],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=`posted-roznamcha-page-${page}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
   const control="rounded-md border bg-background px-3 py-2 text-sm";
   return <section className="space-y-3 p-4 sm:p-6" dir={["ur","ar","fa","ps"].includes(lang)?"rtl":"ltr"}>
-    <h1 className="text-xl font-semibold">{t("All Posted Entries")}</h1>
+    <DemoTopBar title={t("All Posted Entries")} />
     <div className="flex flex-wrap items-end gap-3"><label className="flex flex-col gap-1 text-xs">{t("From Date")}<input className={control} type="date" value={from} onChange={e=>{setFrom(e.target.value);setPage(1)}}/></label><label className="flex flex-col gap-1 text-xs">{t("To Date")}<input className={control} type="date" value={to} onChange={e=>{setTo(e.target.value);setPage(1)}}/></label><label className="flex flex-col gap-1 text-xs">{t("Search")}<input className={control} value={query} onChange={e=>{setQuery(e.target.value);setPage(1)}}/></label><button className={control} onClick={()=>setRefresh(x=>x+1)}>{t("Refresh")}</button><button className={control} disabled={!state.data} onClick={download}>{t("Export CSV (page)")}</button></div>
     {state.failed?<p role="alert">{t("Report unavailable")}</p>:!state.data?<p role="status">{t("Loading")}</p>:<>
       <div className="overflow-x-auto rounded border"><table className="w-full whitespace-nowrap text-sm"><thead className="bg-muted"><tr>{headers.map(h=><th key={h} className="border-b px-3 py-2 text-start">{t(h)}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r.e.id+":"+r.l.id} className="border-b">{values(r).map((v,i)=><td className="px-3 py-2" key={i}>{i===9||i===10||showUsd&&(i===11||i===12||i===13)?fmt(v,i===11?6:2):v??"—"}</td>)}</tr>)}</tbody></table>{!rows.length&&<p className="p-3">{t("No records")}</p>}</div>

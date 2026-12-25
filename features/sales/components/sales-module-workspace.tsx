@@ -1,5 +1,7 @@
 "use client";
 
+import { DEMO_CARD_COLORS, DemoCard, DemoCards, DemoListBar, DemoTile, DemoTileRow, DemoTopBar, demoWhiteBtn } from "@/components/design/demo-kit";
+import { Globe2, Package, ShoppingCart } from "lucide-react";
 import { useErpPageMenu } from "@/components/layout/erp-page-menu";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -329,18 +331,12 @@ export function SalesModuleWorkspace({
     <div className="w-full max-w-[1600px] mx-auto p-2 sm:p-4 md:p-6 space-y-6 text-slate-900 dark:text-slate-100 font-sans min-h-screen">
       
       {/* Header Banner — Standard ERP Gradient Hero */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-slate-900 via-slate-850 to-slate-900 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 text-white rounded-3xl border border-slate-800 p-5 sm:p-7 shadow-lg">
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="truncate text-xl sm:text-2xl md:text-3xl font-black text-white">{displayTitle || title}</h1>
-                <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-black uppercase text-emerald-400 border border-emerald-500/30 whitespace-nowrap">{t(lang, "purchase.pmw_spreadsheet_dashboard", "Spreadsheet Dashboard")}</span>
-              </div>
-              <p className="truncate text-xs sm:text-sm text-slate-300 font-medium mt-0.5">{description}</p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
+      <DemoTopBar
+        title={displayTitle || title}
+        icon={<ShoppingCart />}
+        chips={[t(lang, "purchase.pmw_spreadsheet_dashboard", "Spreadsheet Dashboard")]}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{description}</p>}
+      >
             <JournalPrintButton
               title={`${displayTitle || title} ${t(lang, "sales.smw_journal_suffix", "Journal")}`}
               fetchFullData={async () => rows as Record<string, unknown>[]}
@@ -356,12 +352,9 @@ export function SalesModuleWorkspace({
                 { key: "order_total", label: "Total Amount", align: "right" },
                 { key: "payment_status", label: "Status" },
               ]}
-              className="h-9 font-extrabold shadow-md"
+              className={demoWhiteBtn}
             />
-          </div>
-        </div>
-        <div className="absolute top-0 right-0 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-      </div>
+      </DemoTopBar>
 
       {/* Toolbar & Filters */}
       <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm space-y-3">
@@ -421,63 +414,60 @@ export function SalesModuleWorkspace({
           <span>{t(lang, "common.time", "Time")}: <b className="text-slate-900 dark:text-slate-100">{reportNow?.time || "-"}</b></span>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 pt-2">
-          {countryCards.length ? countryCards.map((countryCard) => (
-            <div key={countryCard.country} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950 p-4 shadow-xs">
-              <div className="mb-3 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
-                <div className="font-black uppercase tracking-wide text-cyan-600 dark:text-cyan-400">{countryCard.country}</div>
-                <span className="rounded-full bg-cyan-500/10 border border-cyan-300 dark:border-cyan-800 px-2.5 py-0.5 text-[11px] font-black text-cyan-700 dark:text-cyan-400 whitespace-nowrap">{countryCard.totalOrders} SOs</span>
-              </div>
-              
-              <div className="space-y-4">
+        <DemoCards boxed={false}>
+          {countryCards.length ? countryCards.map((countryCard, ci) => (
+            <DemoCard
+              key={countryCard.country}
+              title={<span className="uppercase">{countryCard.country}</span>}
+              icon={<Globe2 />}
+              color={DEMO_CARD_COLORS[ci % DEMO_CARD_COLORS.length]}
+              right={<span className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-[3px] text-[10.5px] font-extrabold text-slate-600">{countryCard.totalOrders} SOs</span>}
+            >
                 {countryCard.currencies.map(curr => (
-                  <div key={curr.currency} className="space-y-2">
-                    <div className="text-[11px] font-black uppercase text-slate-500 dark:text-slate-400">{curr.currency} <span className="font-bold lowercase text-slate-400">({curr.count} SOs)</span></div>
-                    <div className="grid grid-cols-2 gap-2 text-[11px] sm:text-xs">
-                      <div className="rounded-xl bg-white dark:bg-slate-900 p-2.5 border border-slate-200 dark:border-slate-800"><span className="block text-slate-400 font-bold uppercase text-[11px]">{t(lang, "sales.smw_total_sales", "Total Sales")}</span><b className="text-slate-900 dark:text-slate-100 font-mono">{money(curr.invoice, curr.currency)}</b></div>
-                      <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 p-2.5 border border-emerald-200 dark:border-emerald-900/40"><span className="block text-emerald-600 dark:text-emerald-400 font-bold uppercase text-[11px]">{t(lang, "sales.smw_paid", "Paid")}</span><b className="text-emerald-700 dark:text-emerald-300 font-mono">{money(curr.advance, curr.currency)}</b></div>
-                      <div className="col-span-2 rounded-xl bg-rose-50 dark:bg-rose-950/30 p-2.5 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900/40"><span className="block text-slate-400 font-bold uppercase text-[11px]">{t(lang, "sales.smw_receivable_balance", "Receivable Balance")}</span><b className="text-xs font-mono font-black">{money(curr.remaining, curr.currency)}</b></div>
-                    </div>
+                  <div key={curr.currency} className="mb-2">
+                    <div className="mb-1 text-[11px] font-black uppercase text-slate-500 dark:text-slate-400">{curr.currency} <span className="font-bold lowercase text-slate-400">({curr.count} SOs)</span></div>
+                    <DemoTileRow cols={3}>
+                      <DemoTile color="#334155" label={t(lang, "sales.smw_total_sales", "Total Sales")} value={money(curr.invoice, curr.currency)} />
+                      <DemoTile color="#059669" label={t(lang, "sales.smw_paid", "Paid")} value={money(curr.advance, curr.currency)} />
+                      <DemoTile color="#e11d48" label={t(lang, "sales.smw_receivable_balance", "Receivable Balance")} value={money(curr.remaining, curr.currency)} />
+                    </DemoTileRow>
                   </div>
                 ))}
-              </div>
-            </div>
+            </DemoCard>
           )) : (
             <div className="col-span-full rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 p-6 text-center text-sm font-medium text-slate-500">{t(lang, "sales.smw_no_dashboard_records", "No sales records found for this dashboard scope.")}</div>
           )}
-        </div>
+        </DemoCards>
       </section>
 
       {/* Mini Stats Summary Cards */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-black text-slate-900 dark:text-slate-100">{t(lang, "sales.smw_quantity_items_summary", "Quantity / Items Summary")}</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">{t(lang, "purchase.pmw_quantity_report_subtitle", "Containers, quantity, weight, and workflow totals.")}</p>
-          </div>
+      <DemoCard
+        title={t(lang, "sales.smw_quantity_items_summary", "Quantity / Items Summary")}
+        sub={t(lang, "purchase.pmw_quantity_report_subtitle", "Containers, quantity, weight, and workflow totals.")}
+        icon={<Package />}
+        color={DEMO_CARD_COLORS[1]}
+        right={
           <Button type="button" variant="outline" size="sm" className="h-8 border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 hover:bg-slate-100 font-bold text-xs rounded-xl" onClick={() => exportCsv(rows, title)}>
             {t(lang, "purchase.pmw_view_full_report", "View Full Report")}
           </Button>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <MiniStat label={t(lang, "smw.sales_bookings", "Sales Bookings")} value={totals.orders.toLocaleString()} />
-          <MiniStat label={t(lang, "smw.total_quantity", "Total Quantity")} value={totals.quantity.toLocaleString()} />
-          <MiniStat label={t(lang, "smw.total_containers", "Total Containers")} value={totals.containers.toLocaleString()} />
-          <MiniStat label={t(lang, "smw.total_weight", "Total Weight")} value={`${totals.weight.toLocaleString()} KG`} />
-        </div>
-      </section>
+        }
+      >
+        <DemoTileRow cols={4}>
+          <DemoTile color={DEMO_CARD_COLORS[0]} label={t(lang, "smw.sales_bookings", "Sales Bookings")} value={totals.orders.toLocaleString()} />
+          <DemoTile color={DEMO_CARD_COLORS[1]} label={t(lang, "smw.total_quantity", "Total Quantity")} value={totals.quantity.toLocaleString()} />
+          <DemoTile color={DEMO_CARD_COLORS[2]} label={t(lang, "smw.total_containers", "Total Containers")} value={totals.containers.toLocaleString()} />
+          <DemoTile color={DEMO_CARD_COLORS[3]} label={t(lang, "smw.total_weight", "Total Weight")} value={`${totals.weight.toLocaleString()} KG`} />
+        </DemoTileRow>
+      </DemoCard>
 
       {/* Confirmed Sales Bookings Spreadsheet Table */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-4 py-3 bg-slate-50/50 dark:bg-slate-950">
-          <div>
-            <h2 className="text-base font-black text-slate-900 dark:text-slate-100">{displayTitle || title} — {t(lang, "sales.smw_spreadsheet_register", "Spreadsheet Register")}</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">{t(lang, "sales.smw_live_records_subtitle", "Live sales workflow records and transaction details")}</p>
-          </div>
-          <span className="px-3 py-1 bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 rounded-xl text-xs font-bold font-mono">
-            {rows.length} {t(lang, "sales.smw_records_word", "Records")}
-          </span>
-        </div>
+      <section className="rounded-[18px] border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] overflow-hidden">
+        <DemoListBar
+          title={<>{displayTitle || title} — {t(lang, "sales.smw_spreadsheet_register", "Spreadsheet Register")}</>}
+          suffix={t(lang, "sales.smw_live_records_subtitle", "Live sales workflow records and transaction details")}
+          count={rows.length}
+          countLabel={t(lang, "sales.smw_records_word", "Records")}
+        />
 
         {error ? <div className="m-4 rounded-xl border border-rose-300 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/20 px-4 py-3 text-xs font-bold text-rose-600 dark:text-rose-400">{error}</div> : null}
 

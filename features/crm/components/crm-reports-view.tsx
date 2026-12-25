@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoTopBar, demoTabClass } from "@/components/design/demo-kit";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useEffect, useState } from "react";
 import { ErpSession } from "@/lib/auth/session";
@@ -147,59 +148,44 @@ export function CrmReportsView({ session }: CrmReportsViewProps) {
   return (
     <div className={`space-y-6 p-4 md:p-8 font-sans ${isRtl ? "rtl" : "ltr"}`}>
       {/* Top Header Card with Universal Traceability */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
-        <div className="flex items-center gap-3">
-          <div className="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 rounded-xl">
-            <BarChart3 className="h-7 w-7" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl md:text-2xl font-black tracking-tight text-slate-900 dark:text-slate-100">
-                {t(lang, "crm.menu_reports", "CRM Universal Reports & Due Center")}
-              </h1>
-              <span className="bg-emerald-100 text-emerald-800 text-[11px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider whitespace-nowrap">
-                {t(lang, "crmr.enterprise_live", "Enterprise Live")}
-              </span>
-            </div>
-            <p className="text-xs font-medium text-slate-500 mt-1">
+      <DemoTopBar
+        icon={<BarChart3 />}
+        title={t(lang, "crm.menu_reports", "CRM Universal Reports & Due Center")}
+        chips={[t(lang, "crmr.enterprise_live", "Enterprise Live")]}
+        below={
+          <>
+            <span className="w-full text-[11px] font-semibold text-indigo-100">
               {t(lang, "crmr.subtitle", "Multi-Tier Scope Consolidated Reports • 100+ Countries • Universal Print & PDF Ready")}
-            </p>
-          </div>
+            </span>
+            {/* Report Type Selector Tabs */}
+            {REPORT_TYPES.map((rt) => {
+              const Icon = rt.icon;
+              const active = reportType === rt.id;
+              return (
+                <button
+                  key={rt.id}
+                  type="button"
+                  onClick={() => setReportType(rt.id)}
+                  className={demoTabClass(active)}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{t(lang, rt.labelKey, rt.defaultLabel)}</span>
+                </button>
+              );
+            })}
+            {/* Global Serials Bar */}
+            <div className="ms-auto">
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-indigo-100">
+          <span className="text-indigo-200">GS: <strong className="text-white">GS-CRM-REP-01</strong></span>
+          <span className="text-white/40">|</span>
+          <span className="text-indigo-200">USER: <strong className="text-white">{session.fullName || session.email || "SUPERADMIN"}</strong></span>
+          <span className="text-white/40">|</span>
+          <span className="text-indigo-200">SCOPE: <strong className="text-white">{session.isSuperAdmin ? "GLOBAL" : "BRANCH"}</strong></span>
         </div>
-
-        {/* Global Serials Bar */}
-        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] bg-slate-50 dark:bg-slate-950 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
-          <span className="text-slate-500">GS: <strong className="text-slate-800 dark:text-slate-200">GS-CRM-REP-01</strong></span>
-          <span className="text-slate-300">|</span>
-          <span className="text-slate-500">USER: <strong className="text-blue-600">{session.fullName || session.email || "SUPERADMIN"}</strong></span>
-          <span className="text-slate-300">|</span>
-          <span className="text-slate-500">SCOPE: <strong className="text-emerald-600">{session.isSuperAdmin ? "GLOBAL" : "BRANCH"}</strong></span>
-        </div>
-      </div>
-
-      {/* Report Type Selector Tabs */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 gap-2">
-        {REPORT_TYPES.map((rt) => {
-          const Icon = rt.icon;
-          const active = reportType === rt.id;
-          return (
-            <button
-              key={rt.id}
-              onClick={() => setReportType(rt.id)}
-              className={`flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-all ${
-                active
-                  ? "bg-blue-600 text-white border-blue-600 shadow-md ring-2 ring-blue-600/20"
-                  : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700"
-              }`}
-            >
-              <Icon className={`h-4 w-4 mb-1.5 ${active ? "text-white" : "text-blue-600"}`} />
-              <span className="text-[11px] font-bold leading-tight">
-                {t(lang, rt.labelKey, rt.defaultLabel)}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+            </div>
+          </>
+        }
+      />
 
       {/* Controls & Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-xl shadow-sm">

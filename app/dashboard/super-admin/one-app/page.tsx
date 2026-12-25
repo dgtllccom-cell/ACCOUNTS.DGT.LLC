@@ -1,3 +1,5 @@
+import { DemoListBar, DemoTablePanel } from "@/components/design/demo-kit";
+import { DemoKpiCards, DemoServerTopBar } from "@/features/settings/components/demo-list-helpers";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { redirect, forbidden } from "next/navigation";
@@ -49,18 +51,12 @@ export default async function OneAppMasterStatus({searchParams}:{searchParams:Pr
  const keys=["verified","testing","progress","blocked","unknown"];
  const counts=Object.fromEntries(keys.map(k=>[k,rows.filter(x=>x.state===k).length]));
  const shown=rows.filter(r=>(s==="all"||r.state===s)&&(!q||[r.id,r.module,r.evidence].some(v=>v.toLocaleLowerCase().includes(q))));
- return <main dir={rtl?"rtl":"ltr"} className="mx-auto max-w-7xl space-y-6 p-4 md:p-8">
-  <header className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-   <div className="text-xs font-bold uppercase tracking-wider text-slate-500">DGT · OWNER REVIEW</div>
-   <h1 className="mt-2 text-3xl font-bold text-slate-900">{t.title}</h1>
-   <p className="mt-2 text-sm text-slate-600">{t.subtitle}</p>
-  </header>
+ return <main dir={rtl?"rtl":"ltr"} className="mx-auto max-w-7xl space-y-4 p-4 md:p-8">
+  <DemoServerTopBar testId="one-app-top" title={t.title} chips={["DGT · OWNER REVIEW"]}
+   below={<p className="m-0 text-xs font-medium text-indigo-100">{t.subtitle}</p>} />
   <aside className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950" role="note">{t.notice}</aside>
-  <section aria-label={t.all} className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-   {[{key:"all",count:rows.length},...keys.map(key=>({key,count:counts[key]}))].map(item=><div key={item.key} className="rounded-xl border bg-white p-4 shadow-sm">
-    <div className="text-2xl font-bold tabular-nums">{item.count}</div>
-    <div className="mt-1 text-xs font-medium text-slate-600">{t[item.key]}</div>
-   </div>)}
+  <section aria-label={t.all}>
+   <DemoKpiCards items={[{key:"all",count:rows.length},...keys.map(key=>({key,count:counts[key]}))].map(item=>({label:t[item.key],value:item.count}))} />
   </section>
   <form className="flex flex-col gap-3 rounded-xl border bg-white p-4 md:flex-row" method="get">
    <label className="flex-1 text-sm font-medium">{t.search}<input name="q" defaultValue={q} type="search" maxLength={100} className="mt-1 w-full rounded-lg border p-2 text-slate-900" /></label>
@@ -68,14 +64,14 @@ export default async function OneAppMasterStatus({searchParams}:{searchParams:Pr
    <button className="self-end rounded-lg bg-slate-900 px-5 py-2 text-white" type="submit">{t.search}</button>
   </form>
   {error?<p role="alert" className="rounded-lg bg-rose-50 p-4 text-rose-900">{t.error}</p>:
-  <div className="overflow-x-auto rounded-xl border bg-white shadow-sm"><table className="w-full min-w-[750px] text-sm">
+  <DemoTablePanel><DemoListBar title={t.title} count={shown.length} /><div className="overflow-x-auto"><table className="w-full min-w-[750px] text-sm">
    <thead className="bg-slate-100 text-slate-700"><tr>{[t.id,t.module,t.evidence,t.status].map(v=><th key={v} scope="col" className="p-3 text-start">{v}</th>)}</tr></thead>
    <tbody>{shown.map(row=><tr key={row.id} className="border-t align-top">
     <td className="p-3 font-semibold">{row.id}</td><td className="p-3 font-semibold">{row.module}</td>
     <td className="p-3 text-slate-600">{row.evidence}</td>
     <td className="p-3"><span className={`inline-block whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${color[row.state]}`}>{t[row.state]}</span></td>
    </tr>)}</tbody>
-  </table>{shown.length===0&&<p className="p-6 text-center text-slate-500">{t.empty}</p>}</div>}
+  </table></div>{shown.length===0&&<p className="p-6 text-center text-slate-500">{t.empty}</p>}</DemoTablePanel>}
   <footer className="flex flex-wrap justify-between gap-3 text-xs text-slate-500"><span>{t.updated}</span><a className="font-semibold underline" href={repoLink} target="_blank" rel="noopener noreferrer">{t.source}</a></footer>
  </main>;
 }

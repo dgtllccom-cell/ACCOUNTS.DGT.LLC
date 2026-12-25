@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoTopBar, demoGhostBtn, demoTabClass, demoWhiteBtn } from "@/components/design/demo-kit";
 import { useState, useMemo, useEffect, useRef } from "react";
 import {
   Truck,
@@ -417,33 +418,20 @@ export function TransitEntryManagementView({ lang: langProp = "en" }: { lang?: S
       )}
 
       {/* Top Header Controls / Switcher Bar */}
-      <div className="no-print flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-border bg-card p-3 shadow-xs">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-md shadow-blue-600/20">
-            <Truck className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="text-base font-black tracking-tight text-foreground sm:text-lg flex items-center gap-2">
-              {tt("transit.title", "TRANSIT ENTRY")}
-              <span className="rounded-md bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800 flex items-center gap-1 whitespace-nowrap">
-                <Database className="h-3 w-3 text-emerald-500" />
-                {tt("transit.db_active", "DB ACTIVE")}
-              </span>
-            </h1>
-            <p className="text-xs text-muted-foreground font-medium">{tt("transit.subtitle", "Create / Manage Transit Entries & Public Verification Reports")}</p>
-          </div>
-        </div>
-
-        {/* View Mode Selector & Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center rounded-xl bg-muted/60 p-1 border border-border">
+      <DemoTopBar
+        className="no-print"
+        icon={<Truck />}
+        title={tt("transit.title", "TRANSIT ENTRY")}
+        chips={[<><Database className="h-3 w-3" />{tt("transit.db_active", "DB ACTIVE")}</>]}
+        below={
+          <>
+            <span className="text-[11px] font-semibold text-indigo-100">{tt("transit.subtitle", "Create / Manage Transit Entries & Public Verification Reports")}</span>
+            <div className="ms-auto">
+          <div className="flex flex-wrap items-center gap-1">
             <button
               type="button"
               onClick={() => setActiveTab("split")}
-              className={cn(
-                "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
-                activeTab === "split" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
-              )}
+              className={cn(demoTabClass(activeTab === "split"), "cursor-pointer")}
             >
               <Layers className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{tt("transit.split_view", "Split View")}</span>
@@ -451,10 +439,7 @@ export function TransitEntryManagementView({ lang: langProp = "en" }: { lang?: S
             <button
               type="button"
               onClick={() => setActiveTab("form")}
-              className={cn(
-                "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
-                activeTab === "form" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
-              )}
+              className={cn(demoTabClass(activeTab === "form"), "cursor-pointer")}
             >
               <FileText className="h-3.5 w-3.5" />
               <span>{tt("transit.form_view", "Form View")}</span>
@@ -462,10 +447,7 @@ export function TransitEntryManagementView({ lang: langProp = "en" }: { lang?: S
             <button
               type="button"
               onClick={() => setActiveTab("report")}
-              className={cn(
-                "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
-                activeTab === "report" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
-              )}
+              className={cn(demoTabClass(activeTab === "report"), "cursor-pointer")}
             >
               <FileCheck2 className="h-3.5 w-3.5" />
               <span>{tt("transit.public_check", "Public Check")}</span>
@@ -473,37 +455,34 @@ export function TransitEntryManagementView({ lang: langProp = "en" }: { lang?: S
             <button
               type="button"
               onClick={() => setActiveTab("list")}
-              className={cn(
-                "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
-                activeTab === "list" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
-              )}
+              className={cn(demoTabClass(activeTab === "list"), "cursor-pointer")}
             >
               <Search className="h-3.5 w-3.5" />
               <span>{tt("transit.entries_tab", "Entries")} ({savedEntries.length})</span>
             </button>
           </div>
-
-          <Button
+            </div>
+          </>
+        }
+      >
+          <button
             type="button"
-            variant="outline"
-            size="sm"
             onClick={handleNewEntry}
-            className="h-9 gap-1.5 rounded-xl font-bold cursor-pointer"
+            className={demoWhiteBtn}
           >
-            <Plus className="h-4 w-4 text-emerald-600" />
+            <Plus className="h-3.5 w-3.5 text-emerald-600" />
             <span className="hidden sm:inline">{tt("transit.new_entry", "New Entry")}</span>
-          </Button>
+          </button>
 
-          <Button
+          <button
             type="button"
             onClick={handlePrint}
-            className="h-9 gap-1.5 rounded-xl bg-blue-600 font-bold text-white hover:bg-blue-700 shadow-sm cursor-pointer"
+            className={demoGhostBtn}
           >
-            <Printer className="h-4 w-4" />
+            <Printer className="h-3.5 w-3.5" />
             <span>{tt("transit.print_a4", "Print A4")}</span>
-          </Button>
-        </div>
-      </div>
+          </button>
+      </DemoTopBar>
 
       {/* Main Workspace Layout */}
       <div className={cn(

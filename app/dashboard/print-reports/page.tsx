@@ -40,6 +40,8 @@ import { Th } from "@/components/ui/translated-th";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 
+import { DemoTopBar, demoGhostBtn, demoTabClass } from "@/components/design/demo-kit";
+import { DemoKpiCards } from "@/features/reports/components/demo-page-parts";
 /* ──────────────────────────────────────────────────────────────
    TYPES
    ────────────────────────────────────────────────────────────── */
@@ -1030,83 +1032,45 @@ export default function PrintReportsHubPage() {
     <div className="space-y-6 p-4 sm:p-6 text-slate-900 dark:text-slate-100 bg-slate-50/50 dark:bg-slate-950 min-h-screen">
 
       {/* ═══════ TOP BANNER BAR WITH ROLE SCOPE SWITCHER ═══════ */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-bold text-blue-600 dark:text-blue-400">
-            <span>{tp("nav.dashboard", "Dashboard")}</span><span>›</span><span>{tp("prep.reports_hub", "Reports Hub")}</span><span>›</span>
-            <span className="font-extrabold text-slate-800 dark:text-slate-200">{tp("prep.hub_crumb", "All Super Admin Journal Reporting")}</span>
-          </div>
-          <h1 className="mt-1 text-2xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
-            <Printer className="h-7 w-7 text-blue-600" />
-            {tp("prep.hub_title", "All Super Admin Journal Reporting & Print Hub")}
-          </h1>
-          <p className="text-xs text-slate-500 font-medium mt-1">
-            {tp("prep.hub_desc_1", "Control ERP reporting hub with")} {reportCards.length} {tp("prep.hub_desc_2", "reports connected to live database • Auto-refresh every 60s")}
-          </p>
-        </div>
-
-        {/* Role Scope & Toolbar Controls */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Role Scope Switcher Tabs */}
-          <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
-            <button
-              type="button"
-              onClick={() => setRoleScope("super_admin")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                roleScope === "super_admin"
-                  ? "bg-slate-900 text-white shadow-xs dark:bg-slate-950"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-              }`}
-            >
+      <DemoTopBar
+        icon={<Printer />}
+        title={<>{tp("prep.hub_title", "All Super Admin Journal Reporting & Print Hub")}<span className="sr-only"> — {tp("nav.dashboard", "Dashboard")} › {tp("prep.reports_hub", "Reports Hub")} › {tp("prep.hub_crumb", "All Super Admin Journal Reporting")}</span></>}
+        below={
+          <>
+            <p className="m-0 w-full text-xs font-medium text-indigo-100">
+              {tp("prep.hub_desc_1", "Control ERP reporting hub with")} {reportCards.length} {tp("prep.hub_desc_2", "reports connected to live database • Auto-refresh every 60s")}
+            </p>
+            <button type="button" onClick={() => setRoleScope("super_admin")} className={demoTabClass(roleScope === "super_admin")}>
               {tp("prep.scope_super_admin", "Super Admin Scope")}
             </button>
-            <button
-              type="button"
-              onClick={() => setRoleScope("country_admin")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                roleScope === "country_admin"
-                  ? "bg-blue-600 text-white shadow-xs"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-              }`}
-            >
+            <button type="button" onClick={() => setRoleScope("country_admin")} className={demoTabClass(roleScope === "country_admin")}>
               {tp("prep.scope_country_admin", "Country Admin Scope")}
             </button>
-            <button
-              type="button"
-              onClick={() => setRoleScope("branch_admin")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                roleScope === "branch_admin"
-                  ? "bg-emerald-600 text-white shadow-xs"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-              }`}
-            >
+            <button type="button" onClick={() => setRoleScope("branch_admin")} className={demoTabClass(roleScope === "branch_admin")}>
               {tp("prep.scope_branch_admin", "Branch Admin Scope")}
             </button>
-          </div>
-
-          {/* View Mode Toggle */}
-          <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
-            <Button type="button" variant={viewMode === "table" ? "default" : "ghost"} size="sm" onClick={() => setViewMode("table")} className={`h-8 text-xs font-bold gap-1.5 px-3 rounded-lg ${viewMode === "table" ? "bg-blue-600 text-white shadow-xs" : "text-slate-600 dark:text-slate-300"}`}>
+            <span className="mx-1 h-5 w-px bg-white/25" aria-hidden />
+            <button type="button" onClick={() => setViewMode("table")} className={demoTabClass(viewMode === "table")}>
               <TableIcon className="h-3.5 w-3.5" /> {tp("prep.table_view", "Table View")}
-            </Button>
-            <Button type="button" variant={viewMode === "grid" ? "default" : "ghost"} size="sm" onClick={() => setViewMode("grid")} className={`h-8 text-xs font-bold gap-1.5 px-3 rounded-lg ${viewMode === "grid" ? "bg-blue-600 text-white shadow-xs" : "text-slate-600 dark:text-slate-300"}`}>
+            </button>
+            <button type="button" onClick={() => setViewMode("grid")} className={demoTabClass(viewMode === "grid")}>
               <LayoutGrid className="h-3.5 w-3.5" /> {tp("prep.grid_cards", "Grid Cards")}
-            </Button>
-          </div>
-
-          <Button type="button" variant="outline" size="sm" onClick={() => { void fetchActivitySummary(); void fetchLiveData(); }} className="h-9 text-xs font-semibold">
-            <RefreshCcw className={`mr-1.5 h-3.5 w-3.5 text-slate-600 ${loading || activityLoading ? "animate-spin" : ""}`} /> {tp("prep.refresh_all", "Refresh All")}
-          </Button>
-        </div>
-      </div>
+            </button>
+          </>
+        }
+      >
+        <button type="button" onClick={() => { void fetchActivitySummary(); void fetchLiveData(); }} className={demoGhostBtn}>
+          <RefreshCcw className={`h-3.5 w-3.5 ${loading || activityLoading ? "animate-spin" : ""}`} /> {tp("prep.refresh_all", "Refresh All")}
+        </button>
+      </DemoTopBar>
 
       {/* ═══════ ERP ACTIVITY SUMMARY DASHBOARD ═══════ */}
       {showActivityDashboard && (
         <div className="space-y-4">
           {/* KPI Summary Strip */}
           {activityData && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
-              {[
+            <DemoKpiCards items={(
+              [
                 { label: tp("prep.kpi_purchases", "Purchases"), value: activityData.grandTotal.purchases, icon: ClipboardList, color: "text-purple-600 dark:text-purple-400", bg: "bg-purple-50 dark:bg-purple-950/40" },
                 { label: tp("prep.kpi_sales", "Sales"), value: activityData.grandTotal.sales, icon: CreditCard, color: "text-indigo-600 dark:text-indigo-400", bg: "bg-indigo-50 dark:bg-indigo-950/40" },
                 { label: tp("prep.kpi_journal", "Journal"), value: activityData.grandTotal.journalEntries, icon: BookOpen, color: "text-blue-600 dark:text-blue-400", bg: "bg-blue-50 dark:bg-blue-950/40" },
@@ -1115,21 +1079,8 @@ export default function PrintReportsHubPage() {
                 { label: tp("prep.kpi_ledgers", "Ledgers"), value: activityData.grandTotal.ledgerEntries, icon: BarChart3, color: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-50 dark:bg-emerald-950/40" },
                 { label: tp("prep.kpi_accounts", "Accounts"), value: activityData.grandTotal.accounts, icon: Landmark, color: "text-sky-600 dark:text-sky-400", bg: "bg-sky-50 dark:bg-sky-950/40" },
                 { label: tp("prep.kpi_active", "Active"), value: `${activityData.grandTotal.activeBranches}/${activityData.grandTotal.totalBranches}`, icon: Building2, color: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-50 dark:bg-emerald-950/40" },
-              ].map((kpi) => {
-                const KpiIcon = kpi.icon;
-                return (
-                  <Card key={kpi.label} className={`${kpi.bg} border-0 shadow-xs`}>
-                    <CardContent className="p-3 flex items-center gap-2.5">
-                      <KpiIcon className={`h-5 w-5 ${kpi.color} shrink-0`} />
-                      <div>
-                        <div className="text-lg font-black text-slate-900 dark:text-white leading-none">{kpi.value}</div>
-                        <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mt-0.5">{kpi.label}</div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
+              ]
+            ).map((kpi) => ({ label: kpi.label, value: kpi.value, icon: <kpi.icon /> }))} />
           )}
         </div>
       )}

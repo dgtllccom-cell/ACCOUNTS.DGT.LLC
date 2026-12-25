@@ -8,6 +8,7 @@ import { apiGet, apiPost, apiPatch } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
 import { UniversalPrintActionButton } from "@/components/reports/universal-print-action-button";
 
+import { DemoTopBar, demoGhostBtn, demoNewBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 type Row = Record<string, any>;
 const INP = "w-full rounded-lg border border-slate-200 bg-transparent px-2.5 py-1.5 text-xs outline-none focus:border-emerald-400 dark:border-slate-700";
 const NUM = (v: any) => new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v) || 0);
@@ -53,22 +54,18 @@ export function GratuitySettlementView({ lang }: { lang?: string }) {
   return (
     <section dir={s.dir} className="min-h-screen bg-slate-50/50 dark:bg-slate-950/50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-screen-xl space-y-5">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div className={s.textStart}>
-            <h1 className="text-lg font-black tracking-tight text-slate-900 dark:text-slate-50">{s.t("grat_title", "Gratuity & Final Settlement")}</h1>
-            <p className="mt-0.5 max-w-2xl text-xs text-slate-500">
-              {s.t("grat_blurb", "End-of-service worksheet: pending salary + paid-leave encashment + gratuity (per the country policy) + other additions − outstanding advances − other deductions = net settlement. Payment posts one balanced Roznamcha entry.")}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={() => void load()} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-              <RefreshCw className="h-3.5 w-3.5" />{s.t("refresh", "Refresh")}
-            </button>
-            <button type="button" onClick={() => setShowCalc(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500">
-              <Calculator className="h-3.5 w-3.5" />{s.t("grat_calc", "Calculate Settlement")}
-            </button>
-          </div>
-        </header>
+        <DemoTopBar
+          icon={<Banknote />}
+          title={s.t("grat_title", "Gratuity & Final Settlement")}
+          below={<p className="m-0 max-w-2xl text-xs font-medium text-indigo-100">{s.t("grat_blurb", "End-of-service worksheet: pending salary + paid-leave encashment + gratuity (per the country policy) + other additions − outstanding advances − other deductions = net settlement. Payment posts one balanced Roznamcha entry.")}</p>}
+        >
+          <button type="button" onClick={() => void load()} className={demoGhostBtn}>
+            <RefreshCw className="h-3.5 w-3.5" />{s.t("refresh", "Refresh")}
+          </button>
+          <button type="button" onClick={() => setShowCalc(true)} className={demoNewBtn}>
+            <Calculator className="h-3.5 w-3.5" />{s.t("grat_calc", "Calculate Settlement")}
+          </button>
+        </DemoTopBar>
 
         {error ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p> : null}
 
@@ -234,28 +231,30 @@ function SettlementDetail({ s, id, onBack }: { s: ReturnType<typeof useErpScreen
   return (
     <section dir={s.dir} className="min-h-screen bg-slate-50/50 dark:bg-slate-950/50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-3xl space-y-5">
-        <button type="button" onClick={onBack} className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"><ChevronLeft className="h-3.5 w-3.5" />{s.t("grat_back", "All Settlements")}</button>
 
         {loading || !row ? (
-          <div className="py-16 text-center"><Loader2 className="mx-auto h-5 w-5 animate-spin text-slate-400" /></div>
+          <>
+            <button type="button" onClick={onBack} className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"><ChevronLeft className="h-3.5 w-3.5" />{s.t("grat_back", "All Settlements")}</button>
+            <div className="py-16 text-center"><Loader2 className="mx-auto h-5 w-5 animate-spin text-slate-400" /></div>
+          </>
         ) : (
           <>
-            <header className="flex flex-wrap items-start justify-between gap-3">
-              <div className={s.textStart}>
-                <h1 className="text-lg font-black text-slate-900 dark:text-slate-50">{row.settlement_no}</h1>
-                <p className="text-xs text-slate-500">{row.employee_name} · {row.employee_code} · {s.t(`lc_sub_${row.separation_type}`, row.separation_type)}</p>
-                <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${TONE[row.status] || TONE.draft}`}>{s.t(`grat_st_${row.status}`, row.status)}</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <UniversalPrintActionButton reportConfig={printConfig} />
-                {row.status === "calculated" ? (
-                  <button type="button" disabled={busy} onClick={() => void act("approve")} className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3 py-2 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-50"><ShieldCheck className="h-3.5 w-3.5" />{s.t("payroll_approve", "Approve")}</button>
-                ) : null}
-                {["calculated", "approved"].includes(row.status) ? (
-                  <button type="button" disabled={busy} onClick={() => { if (window.confirm(s.t("grat_cancel_confirm", "Cancel this settlement?"))) void act("cancel"); }} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-500 hover:bg-slate-50 dark:border-slate-700">{s.t("cancel", "Cancel")}</button>
-                ) : null}
-              </div>
-            </header>
+            <DemoTopBar
+              icon={<Banknote />}
+              title={row.settlement_no}
+              chips={[s.t(`grat_st_${row.status}`, row.status)]}
+              onBack={onBack}
+              backLabel={s.t("grat_back", "All Settlements")}
+              below={<p className="m-0 text-xs font-medium text-indigo-100">{row.employee_name} · {row.employee_code} · {s.t(`lc_sub_${row.separation_type}`, row.separation_type)}</p>}
+            >
+              <UniversalPrintActionButton reportConfig={printConfig} />
+              {row.status === "calculated" ? (
+                <button type="button" disabled={busy} onClick={() => void act("approve")} className={demoWhiteBtn}><ShieldCheck className="h-3.5 w-3.5" />{s.t("payroll_approve", "Approve")}</button>
+              ) : null}
+              {["calculated", "approved"].includes(row.status) ? (
+                <button type="button" disabled={busy} onClick={() => { if (window.confirm(s.t("grat_cancel_confirm", "Cancel this settlement?"))) void act("cancel"); }} className={demoGhostBtn}>{s.t("cancel", "Cancel")}</button>
+              ) : null}
+            </DemoTopBar>
 
             {error ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p> : null}
 

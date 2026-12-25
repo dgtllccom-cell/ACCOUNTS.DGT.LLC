@@ -7,6 +7,7 @@
  * Intelligence file → preview (summary, decisions, requirements, action items, important dates,
  * draft replies) → the user edits and confirms → existing Inquiry + User Tasks. Nothing is sent.
  */
+import { DemoTopBar } from "@/components/design/demo-kit";
 import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, CheckCircle2, ClipboardCopy, FileText, Loader2, Mail, MessageCircle, Sparkles, Users } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -95,13 +96,11 @@ export function ConversationIntelligenceView({ lang }: { lang?: string }) {
 
   return (
     <section dir={s.dir} className="space-y-4" data-testid="ci-view">
-      <header className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-600/10 text-emerald-700 dark:text-emerald-300"><Sparkles className="h-5 w-5" /></span>
-        <div>
-          <h1 className="text-lg font-black text-slate-900 dark:text-slate-50">{s.t("title", "Meeting & Conversation Intelligence")}</h1>
-          <p className="text-xs text-slate-500">{s.t("subtitle", "Turn meeting notes, a WhatsApp chat or an email / document into a CRM inquiry, action items with owners and due dates, reminders and a draft reply. You review everything first; nothing is sent automatically.")}</p>
-        </div>
-      </header>
+      <DemoTopBar
+        icon={<Sparkles />}
+        title={s.t("title", "Meeting & Conversation Intelligence")}
+        below={<span className="text-[11px] font-semibold text-indigo-100">{s.t("subtitle", "Turn meeting notes, a WhatsApp chat or an email / document into a CRM inquiry, action items with owners and due dates, reminders and a draft reply. You review everything first; nothing is sent automatically.")}</span>}
+      />
 
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap gap-2">

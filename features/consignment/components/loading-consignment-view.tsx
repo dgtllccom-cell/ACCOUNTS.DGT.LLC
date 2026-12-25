@@ -1,5 +1,8 @@
 "use client";
 
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
+import { DemoStatCards } from "@/features/trade-stock/demo-stats";
+import { ListChecks, MapPin, ShoppingCart, Store, Wallet } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRightLeft, ChevronDown, ChevronRight, Package, RefreshCw, Search, Ship, Truck, Warehouse } from "lucide-react";
@@ -80,34 +83,25 @@ export function LoadingConsignmentView({ initialSource, initialQuery }: { initia
 
   return (
     <div className="w-full space-y-3 text-xs" dir={isRtl ? "rtl" : "ltr"}>
-      <div className="flex flex-col gap-2 rounded-xl border border-slate-200/80 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h2 className="text-sm font-black text-slate-900 dark:text-slate-100">{tr("Loading Consignments")}</h2>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            {tr("Every saved loading from Purchase Booking and Local Purchase appears here automatically. Choose the next destination for the untransferred balance.")}
-          </p>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading} className="h-8 gap-1.5">
+      <DemoTopBar
+        title={tr("Loading Consignments")}
+        icon={<Truck />}
+        below={<p className="m-0 text-[11px] font-medium text-indigo-100">{tr("Every saved loading from Purchase Booking and Local Purchase appears here automatically. Choose the next destination for the untransferred balance.")}</p>}
+      >
+        <button type="button" onClick={() => void load()} disabled={loading} className={demoGhostBtn}>
           <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
           {tr("Refresh")}
-        </Button>
-      </div>
+        </button>
+      </DemoTopBar>
 
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6">
-        {[
-          ["Total Loadings", summary.total, "text-slate-900 dark:text-slate-100"],
-          ["Purchase Booking", summary.booking, "text-indigo-700 dark:text-indigo-300"],
-          ["Local Purchase", summary.local, "text-emerald-700 dark:text-emerald-300"],
-          ["Ready for Destination", summary.ready, "text-blue-700 dark:text-blue-300"],
-          ["Awaiting Payment", summary.awaitingPayment, "text-rose-700 dark:text-rose-300"],
-          ["Available Quantity", fmt(summary.availableQty), "text-amber-700 dark:text-amber-300"],
-        ].map(([label, value, cls]) => (
-          <div key={String(label)} className="rounded-xl border border-slate-200/80 bg-white p-2.5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-            <div className="text-[10px] font-bold text-slate-500">{tr(String(label))}</div>
-            <div className={cn("mt-1 text-lg font-black", String(cls))}>{value}</div>
-          </div>
-        ))}
-      </div>
+      <DemoStatCards items={([
+          ["Total Loadings", summary.total, <ListChecks key="i" />],
+          ["Purchase Booking", summary.booking, <ShoppingCart key="i" />],
+          ["Local Purchase", summary.local, <Store key="i" />],
+          ["Ready for Destination", summary.ready, <MapPin key="i" />],
+          ["Awaiting Payment", summary.awaitingPayment, <Wallet key="i" />],
+          ["Available Quantity", fmt(summary.availableQty), <Package key="i" />],
+        ] as Array<[string, React.ReactNode, React.ReactNode]>).map(([label, value, icon]) => ({ label: tr(label), value, icon }))} />
 
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white p-2.5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">

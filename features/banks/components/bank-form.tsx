@@ -1,4 +1,5 @@
 "use client";
+import { DemoTopBar } from "@/components/design/demo-kit";
 
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -466,7 +467,18 @@ export function BankForm({
         }}
       />
 
-      {/* Header */}
+      {/* Header — thin demo top bar on the standalone page (owner-approved design); the embedded form keeps its small header */}
+      {mode === "standalone" ? (
+        <DemoTopBar
+          icon={<Landmark />}
+          title={tr("bank.master_form_title", "Bank Master Form")}
+          chips={[
+            tr("bank.settings_master_forms", "Settings / Master Forms"),
+            <><CheckCircle2 aria-hidden />{isReady ? tr("bank.ready_to_save", "Ready to Save") : tr("bank.draft", "Draft")}</>,
+          ]}
+          below={<p className="m-0 text-xs font-medium text-indigo-100">{tr("bank.subtitle", "Create and manage bank information for personal or business use")}</p>}
+        />
+      ) : (
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary shrink-0">
@@ -474,12 +486,12 @@ export function BankForm({
           </div>
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-primary">
-              {mode === "standalone" ? tr("bank.settings_master_forms", "Settings / Master Forms") : tr("bank.master_form_title", "Bank Master Form")}
+              {(mode as string) === "standalone" ? tr("bank.settings_master_forms", "Settings / Master Forms") : tr("bank.master_form_title", "Bank Master Form")}
             </p>
-            <h1 className={mode === "standalone" ? "mt-0.5 text-2xl font-bold tracking-tight" : "text-lg font-bold"}>
+            <h1 className={(mode as string) === "standalone" ? "mt-0.5 text-2xl font-bold tracking-tight" : "text-lg font-bold"}>
               {tr("bank.master_form_title", "Bank Master Form")}
             </h1>
-            {mode === "standalone" && (
+            {(mode as string) === "standalone" && (
               <p className="text-sm text-muted-foreground">
                 {tr("bank.subtitle", "Create and manage bank information for personal or business use")}
               </p>
@@ -497,6 +509,7 @@ export function BankForm({
           {isReady ? tr("bank.ready_to_save", "Ready to Save") : tr("bank.draft", "Draft")}
         </span>
       </div>
+      )}
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-xs font-semibold text-slate-500 mb-2">
         {[

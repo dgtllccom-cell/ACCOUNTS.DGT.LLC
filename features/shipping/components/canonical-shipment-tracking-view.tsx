@@ -14,6 +14,8 @@
  * are enforced on the server). Nothing here creates a second shipment, BL, container or history record.
  */
 
+import { DemoBigFigure, DemoCard, DemoTopBar, DEMO_CARD_COLORS, demoGhostBtn, demoWhiteBtn, DemoListBar, DemoTablePanel } from "@/components/design/demo-kit";
+import { DemoCardsGrid } from "@/components/design/sl-demo-extras";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -514,31 +516,20 @@ export function CanonicalShipmentTrackingView({
     </div>
   );
 
-  const kpiTile = (opts: { key: string; label: string; value: number | string; icon: React.ReactNode; tone: string; onClick?: () => void; active?: boolean; sub?: string }) => {
-    const body = (
-      <>
-        <div className="flex items-center justify-between gap-2">
-          <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl ring-1 ring-inset ring-white/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_8px_14px_-8px_rgba(15,23,42,0.55)] sm:h-10 sm:w-10", opts.tone)}>{opts.icon}</span>
-          <span className="font-mono text-xl font-black leading-none sm:text-2xl tabular-nums text-foreground" dir="ltr">{summaryLoading && !summary ? <span className="inline-block h-6 w-10 animate-pulse rounded bg-muted" /> : opts.value}</span>
-        </div>
-        <div className="mt-2 min-w-0">
-          <div className="text-xs font-bold leading-tight text-foreground">{opts.label}</div>
-          {opts.sub ? <div className="mt-0.5 text-[11px] leading-tight text-muted-foreground">{opts.sub}</div> : null}
-        </div>
-      </>
-    );
-    const cls = cn(
-      "block w-full min-w-0 rounded-2xl border bg-gradient-to-b from-card to-muted/40 p-3 text-start transition-all duration-200 sm:p-4",
-      "shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_2px_0_rgba(15,23,42,0.05),0_14px_26px_-16px_rgba(15,23,42,0.5)]",
-      opts.active ? "border-blue-500/70 ring-2 ring-blue-500/25" : "border-border/70",
-      opts.onClick && "cursor-pointer hover:-translate-y-0.5 hover:border-blue-500/50 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_4px_0_rgba(15,23,42,0.05),0_20px_34px_-16px_rgba(37,99,235,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    );
-    return opts.onClick ? (
-      <button key={opts.key} type="button" onClick={opts.onClick} aria-pressed={opts.active} className={cls}>{body}</button>
-    ) : (
-      <div key={opts.key} className={cls}>{body}</div>
-    );
-  };
+  const KPI_COLOR: Record<string, string> = { total: DEMO_CARD_COLORS[0], transit: DEMO_CARD_COLORS[1], arrived: DEMO_CARD_COLORS[2], delivered: DEMO_CARD_COLORS[3], pending: DEMO_CARD_COLORS[4], delayed: "#e11d48" };
+  const kpiTile = (opts: { key: string; label: string; value: number | string; icon: React.ReactNode; tone: string; onClick?: () => void; active?: boolean; sub?: string }) => (
+    <DemoCard
+      key={opts.key}
+      color={KPI_COLOR[opts.key] ?? DEMO_CARD_COLORS[0]}
+      icon={opts.icon}
+      title={opts.label}
+      sub={opts.sub}
+      onClick={opts.onClick}
+      className={cn(opts.active && "ring-2 ring-blue-500/30")}
+    >
+      <DemoBigFigure value={<span dir="ltr">{summaryLoading && !summary ? <span className="inline-block h-6 w-10 animate-pulse rounded bg-muted" /> : opts.value}</span>} />
+    </DemoCard>
+  );
 
   const detailRow = (label: string, value: React.ReactNode, mono = false) => (
     <div key={label} className="min-w-0">
@@ -1055,29 +1046,20 @@ export function CanonicalShipmentTrackingView({
 
   return (
     <div className="min-w-0 space-y-4" dir={s.dir} data-shtrk-root>
-      <header className="relative overflow-hidden rounded-3xl border border-border/60 bg-gradient-to-br from-card via-card to-blue-500/5 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_30px_60px_-30px_rgba(15,23,42,0.4)] sm:p-5 dark:to-blue-500/10">
-        <div aria-hidden="true" className="pointer-events-none absolute -end-24 -top-28 h-80 w-80 rounded-full bg-blue-500/20 blur-3xl" />
-        <div aria-hidden="true" className="pointer-events-none absolute -start-20 -bottom-24 h-64 w-64 rounded-full bg-cyan-400/15 blur-3xl" />
-        <div className="relative flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="flex items-center gap-3 text-xl font-black tracking-tight text-foreground sm:text-3xl">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-blue-500 via-blue-600 to-indigo-700 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_14px_24px_-10px_rgba(37,99,235,0.7)]"><Anchor className="h-6 w-6" /></span>
-            <span className="min-w-0">{title || s.t("title", "Container & Vessel Tracking")}</span>
-          </h1>
-          <p className="mt-1.5 max-w-3xl text-sm text-muted-foreground">{description || s.t("subtitle", "Track shipments, containers and vessels in real-time with complete journey details.")}</p>
-          {bu && (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-              <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-1"><Building2 className="h-3 w-3" />{bu.isSuperAdmin ? s.t("all_branches", "All Branches (Global)") : bu.branchName || DASH}</span>
-              {!bu.isSuperAdmin && bu.countryName ? <span className="rounded-full bg-muted px-2 py-1">{bu.countryName}</span> : null}
-              <span className="rounded-full bg-muted px-2 py-1">{bu.userName} · {bu.roleKey ? s.tGlobal(`role.${bu.roleKey}`, bu.roleLabel) : bu.roleLabel}</span>
-            </div>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border/60 bg-background/70 p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.5),0_8px_18px_-12px_rgba(15,23,42,0.4)] backdrop-blur">
-          <Button type="button" variant="outline" onClick={() => { void loadSummary(); void loadList(); if (selectedOrderId) void loadDetail(selectedOrderId); }} className="h-10 gap-1.5 rounded-xl text-xs font-bold sm:h-9">
+      <DemoTopBar
+        icon={<Anchor />}
+        title={title || s.t("title", "Container & Vessel Tracking")}
+        chips={bu ? [
+          <><Building2 className="h-3 w-3" />{bu.isSuperAdmin ? s.t("all_branches", "All Branches (Global)") : bu.branchName || DASH}</>,
+          ...(!bu.isSuperAdmin && bu.countryName ? [<>{bu.countryName}</>] : []),
+          <>{bu.userName} · {bu.roleKey ? s.tGlobal(`role.${bu.roleKey}`, bu.roleLabel) : bu.roleLabel}</>,
+        ] : undefined}
+        below={<span className="text-[11px] font-semibold text-indigo-100">{description || s.t("subtitle", "Track shipments, containers and vessels in real-time with complete journey details.")}</span>}
+      >
+          <button type="button" onClick={() => { void loadSummary(); void loadList(); if (selectedOrderId) void loadDetail(selectedOrderId); }} className={demoGhostBtn}>
             <RefreshCw className={cn("h-3.5 w-3.5", (listLoading || summaryLoading) && "animate-spin")} />
             {s.t("refresh", "Refresh")}
-          </Button>
+          </button>
           <JournalPrintButton
             title={title || s.t("title", "Container & Vessel Tracking")}
             columns={[
@@ -1103,44 +1085,35 @@ export function CanonicalShipmentTrackingView({
             ]}
             orientation="landscape"
             variant="outline"
-            className="h-10 rounded-xl text-xs font-bold sm:h-9"
+            className="h-8 rounded-[9px] text-xs font-bold"
           />
-          <Button type="button" onClick={() => void exportCsv()} className="h-10 gap-1.5 rounded-xl bg-gradient-to-b from-blue-500 to-blue-700 text-xs font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_10px_20px_-8px_rgba(37,99,235,0.8)] hover:from-blue-500 hover:to-blue-800 sm:h-9">
+          <button type="button" onClick={() => void exportCsv()} className={demoWhiteBtn}>
             <Download className="h-3.5 w-3.5" />
             {s.t("export_csv", "Export CSV")}
-          </Button>
-        </div>
-        </div>
-        <div className="relative mt-4">
+          </button>
+      </DemoTopBar>
+
         <section aria-label={s.t("card_summary", "Shipment & Container Summary")}>
-          <div className="grid grid-cols-3 gap-2 sm:gap-2.5 xl:grid-cols-6">
+          <DemoCardsGrid cols={6}>
             {kpiTile({ key: "total", label: s.t("lbl_total_shipments", "Total Shipments"), value: sm?.totalShipments ?? 0, icon: <Boxes className="h-4 w-4 text-slate-600 dark:text-slate-300" />, tone: "bg-slate-500/10", onClick: () => { setStatusFilter("all"); setModeFilter("all"); setViewTab("all"); }, active: statusFilter === "all" && modeFilter === "all", sub: `${s.t("lbl_total_containers", "Total Containers")}: ${sm?.totalContainers ?? 0}` })}
             {kpiTile({ key: "transit", label: s.t("lbl_in_transit", "In Transit"), value: sm?.inTransit ?? 0, icon: <Navigation className="h-4 w-4 text-blue-600 dark:text-blue-400" />, tone: "bg-blue-500/10" })}
             {kpiTile({ key: "arrived", label: s.t("st_destination_review", "Arrived"), value: sm?.arrived ?? 0, icon: <Anchor className="h-4 w-4 text-teal-600 dark:text-teal-400" />, tone: "bg-teal-500/10", onClick: () => setStatusFilter("destination_review"), active: statusFilter === "destination_review" })}
             {kpiTile({ key: "delivered", label: s.t("st_completed", "Delivered"), value: sm?.delivered ?? 0, icon: <CircleDot className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />, tone: "bg-emerald-500/10", onClick: () => setStatusFilter("completed"), active: statusFilter === "completed" })}
             {kpiTile({ key: "pending", label: s.t("lbl_pending", "Pending"), value: sm?.pending ?? 0, icon: <Clock className="h-4 w-4 text-orange-600 dark:text-orange-400" />, tone: "bg-orange-500/10", onClick: () => setStatusFilter("booking"), active: statusFilter === "booking" })}
             {kpiTile({ key: "delayed", label: s.t("lbl_delayed", "Delayed / Pending"), value: summary?.trackingStatus.delayedPending ?? 0, icon: <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400" />, tone: "bg-rose-500/10", onClick: () => setStatusFilter("delayed"), active: statusFilter === "delayed" })}
-          </div>
+          </DemoCardsGrid>
           <p className="mt-1.5 text-[11px] text-muted-foreground">{s.t("kpi_hint", "Tap a figure to filter the list.")}</p>
         </section>
 
-        </div>
-        {topSlot ? <div className="relative mt-4">{topSlot}</div> : null}
-      </header>
+      {topSlot ? <div>{topSlot}</div> : null}
 
       {toast && (
         <div role="status" className={cn("rounded-lg border px-3 py-2 text-xs font-semibold", toast.kind === "ok" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-red-200 bg-red-50 text-red-700")}>{toast.text}</div>
       )}
 
-      <section className="min-w-0 rounded-3xl border border-border/70 bg-card shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_24px_48px_-32px_rgba(15,23,42,0.45)]">
-        <div className="space-y-4 border-b border-border/60 p-3 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-700 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_16px_-8px_rgba(37,99,235,0.7)]"><Ship className="h-4 w-4" /></span>
-              <h2 className="text-sm font-black text-foreground sm:text-base">{s.t("list_title", "Shipment & Container Tracking List")}</h2>
-              <span className="rounded-full bg-blue-500/10 px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-blue-700 whitespace-nowrap dark:text-blue-300" dir="ltr" aria-label={s.t("total_records", "Total Records")}>{totalRows}</span>
-            </div>
-            <div className="w-full sm:w-60 sm:shrink-0">
+      <DemoTablePanel className="min-w-0">
+        <DemoListBar title={<span className="inline-flex items-center gap-2"><Ship className="h-4 w-4" />{s.t("list_title", "Shipment & Container Tracking List")}</span>} count={totalRows}>
+            <div className="w-full rounded-xl bg-white p-0.5 text-slate-900 sm:w-60 sm:shrink-0">
               <TrackingFilterDropdown<"all" | "containers" | "shipments" | "trucks">
                 label={s.t("list_views", "List views")}
                 ariaLabel={s.t("list_views", "List views")}
@@ -1155,8 +1128,8 @@ export function CanonicalShipmentTrackingView({
                 ]}
               />
             </div>
-          </div>
-
+        </DemoListBar>
+        <div className="space-y-4 border-b border-border/60 p-3 sm:p-5">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
             <div className="w-full lg:w-56 lg:shrink-0">
               <TrackingFilterDropdown<SearchField>
@@ -1259,7 +1232,7 @@ export function CanonicalShipmentTrackingView({
             </nav>
           </div>
         )}
-      </section>
+      </DemoTablePanel>
 
       {drawer}
     </div>

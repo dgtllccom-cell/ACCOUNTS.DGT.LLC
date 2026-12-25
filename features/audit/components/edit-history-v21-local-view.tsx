@@ -1,4 +1,5 @@
 "use client";
+import { DemoListBar, DemoTopBar } from "@/components/design/demo-kit";
 
 // DGT ERP V21 LOCAL visual upgrade of the existing Super Admin edit-history route.
 // Read-only audit interface. All rows/KPIs come from the ORIGINAL authenticated ERP API.
@@ -269,25 +270,22 @@ export function EditHistoryV21LocalView() {
 
   return (
     <main data-dgt-v21-local="edit-history" dir={rtl ? "rtl" : "ltr"} className="mx-auto w-full max-w-[1720px] space-y-3 p-3 text-slate-900 antialiased sm:p-4 lg:p-5 dark:text-slate-100">
-      <div className="flex items-center gap-2 text-[11px] text-slate-500">
-        <button type="button" onClick={() => window.history.back()} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold hover:text-blue-600 dark:border-slate-700 dark:bg-slate-900" aria-label={tt("common.back", "Back")}>
-          <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
-        </button>
-        <span>{tt("audit.edit_history_title", "All Edit / Version History - All Countries & Branches")}</span>
-      </div>
-      <section className="relative rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4 dark:border-slate-700 dark:bg-slate-900">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-sm"><History className="h-5 w-5" /></div>
-            <div className="min-w-0">
-              <h1 className="text-base font-extrabold leading-tight tracking-tight sm:text-xl">{tt("audit.edit_history_title", "All Edit / Version History - All Countries & Branches")}</h1>
-              <p className="mt-1 text-[11px] font-medium text-slate-500">{tt("audit.edit_history_subtitle_v2", "Track every change. Ensure compliance. Maintain a complete and immutable audit trail.")}</p>
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
+      <DemoTopBar
+        testId="edit-history-top"
+        icon={<History />}
+        title={tt("audit.edit_history_title", "All Edit / Version History - All Countries & Branches")}
+        onBack={() => window.history.back()}
+        backLabel={tt("common.back", "Back")}
+        below={
+          <>
+            <p className="m-0 text-xs font-medium text-indigo-100">{tt("audit.edit_history_subtitle_v2", "Track every change. Ensure compliance. Maintain a complete and immutable audit trail.")}</p>
+            <span className="ms-auto inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-200"><ShieldCheck className="h-3.5 w-3.5 shrink-0" />{tt("audit.immutable_banner", "Immutable Audit Trail - All records are read-only and cannot be altered or deleted.")}</span>
+          </>
+        }
+      >
             <Popover open={filterOpen} onOpenChange={setFilterOpen}>
               <PopoverTrigger asChild>
-                <Button type="button" variant="outline" className="h-9 gap-1.5 rounded-xl border-blue-200 px-3 text-xs font-bold text-blue-700 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-300">
+                <Button type="button" variant="outline" className="h-8 gap-1.5 rounded-[9px] border-0 bg-white px-3 text-xs font-bold text-indigo-800 hover:bg-white/90">
                   <SlidersHorizontal className="h-4 w-4" />{tt("common.filter", "Filters")}
                   {filteredCount > 0 && <span className="rounded-full bg-blue-600 px-1.5 py-0.5 text-[11px] text-white">{filteredCount}</span>}
                 </Button>
@@ -304,11 +302,11 @@ export function EditHistoryV21LocalView() {
                   <label className="space-y-1"><span className="text-[11px] font-semibold">{tt("audit.approval_status", "Status")}</span><select value={draft.approval} onChange={(e) => update("approval", e.target.value)} className={selectClass}><option value="all">{tt("audit.filter_all_statuses", "All Statuses")}</option><option value="Completed">{tt("audit.status_approved", "Approved")}</option><option value="Pending">{tt("audit.status_pending", "Pending")}</option><option value="Rejected">{tt("audit.status_rejected", "Rejected")}</option></select></label>
                 </div>
                 <div className="space-y-1"><span className="text-[11px] font-semibold">{tt("audit.date_range", "Date Range")}</span><ErpDatePicker mode="range" lang={lang} size="sm" value={{ from: draft.from || null, to: draft.to || null }} onApply={(v) => setDraft((d) => ({ ...d, from: v.from ?? "", to: v.to ?? "" }))} /></div>
-                <div className="flex gap-2 border-t border-slate-100 pt-3 dark:border-slate-800"><Button type="button" variant="outline" onClick={resetFilters} className="h-9 flex-1 text-xs">{tt("common.reset", "Reset")}</Button><Button type="button" onClick={applyFilters} className="h-9 flex-1 bg-blue-600 text-xs hover:bg-blue-700">{tt("report.apply_filters", "Apply Filters")}</Button></div>
+                <div className="flex gap-2 border-t border-slate-100 pt-3 dark:border-slate-800"><Button type="button" variant="outline" onClick={resetFilters} className="text-slate-900 h-9 flex-1 text-xs">{tt("common.reset", "Reset")}</Button><Button type="button" onClick={applyFilters} className="h-9 flex-1 bg-blue-600 text-xs hover:bg-blue-700">{tt("report.apply_filters", "Apply Filters")}</Button></div>
               </PopoverContent>
             </Popover>
             <Popover open={actionsOpen} onOpenChange={setActionsOpen}>
-              <PopoverTrigger asChild><Button type="button" variant="outline" aria-label={tt("common.actions", "More actions")} className="h-9 w-9 rounded-xl border-slate-200 p-0"><MoreVertical className="h-4 w-4" /></Button></PopoverTrigger>
+              <PopoverTrigger asChild><Button type="button" variant="outline" aria-label={tt("common.actions", "More actions")} className="h-8 w-8 rounded-[9px] border-white/30 bg-white/10 p-0 text-white hover:bg-white/20 hover:text-white"><MoreVertical className="h-4 w-4" /></Button></PopoverTrigger>
               <PopoverContent align={rtl ? "start" : "end"} className="z-[1000010] w-48 space-y-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
                 <button type="button" onClick={exportCsv} disabled={!records.length} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-slate-800"><Download className="h-4 w-4 text-blue-600" />{tt("audit.export_csv", "Export CSV")}</button>
                 <button type="button" onClick={printReport} disabled={!records.length} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-slate-800"><FileText className="h-4 w-4 text-violet-600" />{tt("audit.audit_pdf", "Audit PDF")}</button>
@@ -316,10 +314,7 @@ export function EditHistoryV21LocalView() {
                 <button type="button" onClick={() => { setActionsOpen(false); refresh(); }} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"><RefreshCw className="h-4 w-4 text-slate-500" />{tt("audit.refresh", "Refresh")}</button>
               </PopoverContent>
             </Popover>
-          </div>
-        </div>
-        <div className="mt-3 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"><ShieldCheck className="h-4 w-4 shrink-0" />{tt("audit.immutable_banner", "Immutable Audit Trail - All records are read-only and cannot be altered or deleted.")}</div>
-      </section>
+      </DemoTopBar>
 
       {/* Three flat cards (owner-approved demo): edits · approvals · role-wise */}
       <section aria-label={tt("audit.edit_activity_summary", "Edit Activity Summary")}>
@@ -330,8 +325,8 @@ export function EditHistoryV21LocalView() {
         ]} />
       </section>
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-3 dark:border-slate-800 sm:px-4"><h2 className="text-xs font-extrabold sm:text-sm">{tt("audit.register_title", "Version History & Audit Register")}</h2><span className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-300">{total.toLocaleString()} {tt("audit.showing_records", "records")}</span></div>
+      <section className="overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
+        <DemoListBar title={tt("audit.register_title", "Version History & Audit Register")} count={total.toLocaleString()} countLabel={tt("audit.showing_records", "records")} />
         {error && <div role="alert" className="border-b border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-300">{error}</div>}
         <div className="hidden overflow-x-auto xl:block"><table className="w-full min-w-[1000px] text-left text-[11px]"><thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase text-slate-500 dark:border-slate-700 dark:bg-slate-800/70"><tr><th className="px-3 py-3">#</th><th className="px-3 py-3">{tt("audit.last_edited_at", "Date & Time")}</th><th className="px-3 py-3">{tt("audit.th_module", "Module")}</th><th className="px-3 py-3">{tt("audit.th_bill_ref", "Record / Reference")}</th><th className="px-3 py-3">{tt("audit.th_change_type", "Change Type")}</th><th className="px-3 py-3">{tt("audit.th_edited_by", "User")}</th><th className="px-3 py-3">{tt("audit.th_risk", "Risk")}</th><th className="px-3 py-3">{tt("audit.th_status", "Status")}</th><th className="px-3 py-3">{tt("audit.th_edits", "Edits")}</th><th className="px-3 py-3 text-center">{tt("audit.th_action", "Action")}</th></tr></thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">{loading ? <tr><td colSpan={10} className="p-10 text-center text-slate-500"><RefreshCw className="mx-auto mb-2 h-5 w-5 animate-spin" />{tt("audit.loading_edit_history", "Loading enterprise edit & version history...")}</td></tr> : records.length === 0 ? <tr><td colSpan={10} className="p-10 text-center text-slate-500">{tt("audit.no_versioned_records", "No versioned records found matching current criteria.")}</td></tr> : records.map((row, idx) => <tr key={`${row.entity_type}:${row.entity_id}:${idx}`} className="hover:bg-slate-50 dark:hover:bg-slate-800/50"><td className="px-3 py-3 text-slate-500">{(page - 1) * pageSize + idx + 1}</td><td className="px-3 py-3">{dateText(row.created_at)}</td><td className="px-3 py-3 font-semibold">{row.module}</td><td className="px-3 py-3 font-mono font-bold text-blue-700 dark:text-blue-300">{row.reference_no || row.entity_id}</td><td className="px-3 py-3">{row.reason || tt("audit.field_update", "Field Update")}</td><td className="px-3 py-3">{row.user_name || "-"}</td><td className="px-3 py-3"><span className={`${pillClass} ${riskBadge(row.risk_level)}`}>{tt(`audit.risk_${String(row.risk_level).toLowerCase()}`, row.risk_level)}</span></td><td className="px-3 py-3"><span className={`${pillClass} ${statusBadge(row.approval_status)}`}>{statusText(row.approval_status)}</span></td><td className="px-3 py-3"><EditsCounter count={Math.max(1, Number(row.edit_count || (row.total_versions || 1) - 1 || 1))} label={tt("audit.edit_n", "Edit")} /></td><td className="px-3 py-3 text-center"><Button type="button" variant="outline" size="sm" onClick={() => void openVersion(row)} className="h-8 rounded-lg border-blue-200 px-2.5 text-blue-700"><Eye className="h-4 w-4" /><span className="sr-only">{tt("audit.view_changes", "View Changes")}</span></Button></td></tr>)}</tbody></table></div>

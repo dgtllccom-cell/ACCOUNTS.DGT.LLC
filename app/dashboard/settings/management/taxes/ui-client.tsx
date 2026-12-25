@@ -1,4 +1,6 @@
 "use client";
+import { DemoListBar, DemoTablePanel, DemoTopBar, demoNewBtn } from "@/components/design/demo-kit";
+import { Calculator } from "lucide-react";
 
 import React, { useEffect, useState } from "react";
 import { Plus, Trash2, Pencil, Save, FileText, Anchor, Settings2 } from "lucide-react";
@@ -91,22 +93,21 @@ export default function TaxesManagementClient({ session }: { session: any }) {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <div className="text-xs font-semibold uppercase tracking-[0.24em] text-primary">{tt("taxmgmt.breadcrumb", "Settings / Management")}</div>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">{tt("taxmgmt.title", "Tax Codes")}</h1>
-          <p className="mt-2 text-sm text-slate-500">
-            {tt("taxmgmt.subtitle", "Define global tax codes by country. These will appear in dropdowns across the ERP (e.g. Expenses Bill).")}
-          </p>
-        </div>
-        <Button onClick={() => { setEditingId(null); setIsModalOpen(true); }} className="gap-2 shadow-sm font-semibold">
-          <Plus className="h-4 w-4" /> {tt("taxmgmt.add_short", "Add Tax Code")}
-        </Button>
-      </div>
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4">
+      <DemoTopBar
+        icon={<Calculator />}
+        title={tt("taxmgmt.title", "Tax Codes")}
+        chips={[tt("taxmgmt.breadcrumb", "Settings / Management")]}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{tt("taxmgmt.subtitle", "Define global tax codes by country. These will appear in dropdowns across the ERP (e.g. Expenses Bill).")}</p>}
+      >
+        <button type="button" onClick={() => { setEditingId(null); setIsModalOpen(true); }} className={demoNewBtn}>
+          <Plus className="h-3.5 w-3.5" /> {tt("taxmgmt.add_short", "Add Tax Code")}
+        </button>
+      </DemoTopBar>
 
-      <Card className="shadow-sm">
-        <CardContent className="p-0">
+      <DemoTablePanel>
+        <DemoListBar title={tt("taxmgmt.title", "Tax Codes")} />
+        <div className="overflow-x-auto">
           <table className="w-full text-left text-sm whitespace-nowrap">
             <thead className="bg-slate-50 border-b">
               <tr>
@@ -142,8 +143,8 @@ export default function TaxesManagementClient({ session }: { session: any }) {
               )}
             </tbody>
           </table>
-        </CardContent>
-      </Card>
+        </div>
+      </DemoTablePanel>
 
       {isModalOpen && (
       <SimpleModal onClose={closeModal} title={editingId ? tt("common.edit", "Edit") : tt("taxmgmt.add_new", "Add New Tax Code")}>

@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useState, useCallback } from "react";
-import { Loader2, CheckCircle2, AlertTriangle, Search } from "lucide-react";
+import { Loader2, CheckCircle2, AlertTriangle, Search, ShieldCheck } from "lucide-react";
 import { Th } from "@/components/ui/translated-th";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { UniversalPrintActionButton } from "@/components/reports/universal-print-action-button";
 import { translateHeader } from "@/lib/i18n/table-headers";
 
+import { DemoTopBar, demoTabClass } from "@/components/design/demo-kit";
 type QvcRow = {
   id: string; manualNumber: string; accountCode: string; accountName: string;
   companyName: string; businessName: string; country: string; branch: string;
@@ -89,28 +90,26 @@ export function QvcQueueView({ initialQuery = "", initialFilter = "qvc_pending" 
 
   return (
     <div className="p-4 sm:p-6 space-y-4" dir={isRtl ? "rtl" : "ltr"}>
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">{tt("qvc.title", "QVC Review Queue")}</h1>
-          <p className="text-xs text-slate-500">{tt("qvc.subtitle", "Excel → Import Completed → QVC Pending → Manual Review → QVC Approved. Review each account, complete translations, then approve.")}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <UniversalPrintActionButton variant="menu" reportConfig={printConfig} />
-          <div className="relative">
-            <Search className="absolute left-2 top-2 h-3.5 w-3.5 text-slate-400" />
-            <input value={q} onChange={e => setQ(e.target.value)} placeholder={tt("qvc.search", "Search manual # / name / code")} className="w-64 rounded-lg border border-slate-200 py-1.5 pl-7 pr-2 text-xs dark:border-slate-700 dark:bg-slate-900" />
-          </div>
-        </div>
-      </div>
+      <DemoTopBar
+        icon={<ShieldCheck />}
+        title={tt("qvc.title", "QVC Review Queue")}
+        search={q}
+        onSearch={setQ}
+        searchPlaceholder={tt("qvc.search", "Search manual # / name / code")}
+        below={
+          <>
+            <p className="m-0 w-full text-xs font-medium text-indigo-100">{tt("qvc.subtitle", "Excel → Import Completed → QVC Pending → Manual Review → QVC Approved. Review each account, complete translations, then approve.")}</p>
+            {FILTERS.map(f => (
+              <button key={f.key} type="button" onClick={() => setFilter(f.key)} className={demoTabClass(filter === f.key)}>
+                {tt(f.labelKey, f.labelFallback)}{f.key && counts[f.key] != null ? ` (${counts[f.key]})` : ""}
+              </button>
+            ))}
+          </>
+        }
+      >
+        <UniversalPrintActionButton variant="menu" reportConfig={printConfig} />
+      </DemoTopBar>
 
-      <div className="flex flex-wrap gap-1.5">
-        {FILTERS.map(f => (
-          <button key={f.key} onClick={() => setFilter(f.key)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-bold ${filter === f.key ? "bg-blue-600 text-white" : "border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"}`}>
-            {tt(f.labelKey, f.labelFallback)}{f.key && counts[f.key] != null ? ` (${counts[f.key]})` : ""}
-          </button>
-        ))}
-      </div>
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
         <table className="w-full min-w-[1400px] text-xs">

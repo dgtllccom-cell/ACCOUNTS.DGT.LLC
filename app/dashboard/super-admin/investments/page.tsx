@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { DemoListBar, DemoTablePanel, DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
+import { DemoKpiCards } from "@/features/settings/components/demo-list-helpers";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
@@ -193,29 +195,23 @@ export default function SuperAdminInvestmentsPage() {
   };
 
   return (
-    <div className="space-y-6 p-4 md:p-8">
-      {/* Header */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <ShieldCheck className="h-6 w-6 text-primary" />
-            {t("SUPER ADMIN ACCOUNTING")} &amp; {t("COUNTRY INVESTMENT LEDGER")}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {t("Protected capital, equity movements, and country investment ledger strictly isolated from operating P&L")}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={fetchData} disabled={loading}>
-            <RefreshCw className={`h-4 w-4 mr-1 ${loading ? "animate-spin" : ""}`} />
-            {t("REFRESH")}
-          </Button>
-          <Button variant="outline" size="sm" onClick={handlePrintInvestmentLedger}>
-            <Printer className="h-4 w-4 mr-1" />
-            {t("PRINT REPORT")}
-          </Button>
-        </div>
-      </div>
+    <div className="space-y-4 p-4 md:p-8">
+      {/* Header — thin demo top bar (owner-approved design) */}
+      <DemoTopBar
+        testId="investments-top"
+        icon={<ShieldCheck />}
+        title={<>{t("SUPER ADMIN ACCOUNTING")} &amp; {t("COUNTRY INVESTMENT LEDGER")}</>}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{t("Protected capital, equity movements, and country investment ledger strictly isolated from operating P&L")}</p>}
+      >
+        <button type="button" onClick={fetchData} disabled={loading} className={demoGhostBtn}>
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+          {t("REFRESH")}
+        </button>
+        <button type="button" onClick={handlePrintInvestmentLedger} className={demoWhiteBtn}>
+          <Printer className="h-3.5 w-3.5" />
+          {t("PRINT REPORT")}
+        </button>
+      </DemoTopBar>
 
       {feedback && (
         <div
@@ -231,67 +227,13 @@ export default function SuperAdminInvestmentsPage() {
       )}
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <Card className="border-border">
-          <CardContent className="p-4 space-y-1">
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-xs font-semibold">{t("OPENING CAPITAL")}</span>
-              <Building2 className="h-4 w-4 text-blue-500" />
-            </div>
-            <p className="text-xl font-bold text-foreground">
-              ${Number(summary.total_opening_capital || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-border">
-          <CardContent className="p-4 space-y-1">
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-xs font-semibold">{t("ADDITIONAL INVESTMENT")}</span>
-              <TrendingUp className="h-4 w-4 text-emerald-500" />
-            </div>
-            <p className="text-xl font-bold text-emerald-600">
-              +${Number(summary.total_additional_investment || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-border">
-          <CardContent className="p-4 space-y-1">
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-xs font-semibold">{t("CAPITAL RETURNED")}</span>
-              <DollarSign className="h-4 w-4 text-amber-500" />
-            </div>
-            <p className="text-xl font-bold text-amber-600">
-              -${Number(summary.total_capital_returned || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-border">
-          <CardContent className="p-4 space-y-1">
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-xs font-semibold">{t("OWNER DRAWINGS")}</span>
-              <Wallet className="h-4 w-4 text-rose-500" />
-            </div>
-            <p className="text-xl font-bold text-rose-600">
-              -${Number(summary.total_owner_drawings || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-border bg-primary/5">
-          <CardContent className="p-4 space-y-1">
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-xs font-semibold">{t("NET CAPITAL")}</span>
-              <ShieldCheck className="h-4 w-4 text-primary" />
-            </div>
-            <p className="text-xl font-bold text-primary">
-              ${netCapital.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+      <DemoKpiCards items={[
+        { label: t("OPENING CAPITAL"), icon: <Building2 />, value: <>${Number(summary.total_opening_capital || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</> },
+        { label: t("ADDITIONAL INVESTMENT"), value: <span className="text-emerald-600">+${Number(summary.total_additional_investment || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span> },
+        { label: t("CAPITAL RETURNED"), icon: <DollarSign />, value: <span className="text-amber-600">-${Number(summary.total_capital_returned || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span> },
+        { label: t("OWNER DRAWINGS"), value: <span className="text-rose-600">-${Number(summary.total_owner_drawings || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span> },
+        { label: t("NET CAPITAL"), icon: <ShieldCheck />, value: <span className="text-primary">${netCapital.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span> },
+      ]} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Capital Entry Form */}
@@ -395,14 +337,9 @@ export default function SuperAdminInvestmentsPage() {
         </Card>
 
         {/* Country Investment Breakdown */}
-        <Card className="lg:col-span-2">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-base flex items-center gap-2">
-              <Building2 className="h-5 w-5 text-primary" />
-              {t("COUNTRY INVESTMENT LEDGER")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
+        <DemoTablePanel className="lg:col-span-2">
+          <DemoListBar title={<span className="inline-flex items-center gap-2"><Building2 className="h-4 w-4" />{t("COUNTRY INVESTMENT LEDGER")}</span>} />
+          <div>
             <div className="overflow-x-auto">
               <table className="w-full text-xs md:text-sm">
                 <thead className="bg-muted/50 border-y border-border">
@@ -455,16 +392,14 @@ export default function SuperAdminInvestmentsPage() {
                 </tbody>
               </table>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </DemoTablePanel>
       </div>
 
       {/* Recent Capital Movements */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t("AUDIT TRAIL")} - Recent Capital Movements</CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
+      <DemoTablePanel>
+        <DemoListBar title={<>{t("AUDIT TRAIL")} - Recent Capital Movements</>} count={recentEntries.length} />
+        <div>
           <div className="overflow-x-auto">
             <table className="w-full text-xs md:text-sm">
               <thead className="bg-muted/50 border-y border-border">
@@ -509,8 +444,8 @@ export default function SuperAdminInvestmentsPage() {
               </tbody>
             </table>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </DemoTablePanel>
     </div>
   );
 }

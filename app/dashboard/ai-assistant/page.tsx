@@ -30,6 +30,7 @@ import { VoiceRemarksMic } from "@/components/erp/voice-remarks-mic";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { Th } from "@/components/ui/translated-th";
 
+import { DEMO_THEME } from "@/components/design/demo-kit";
 type ChatMessage = {
   id: string;
   sender: "user" | "ai";
@@ -208,17 +209,15 @@ export default function AiAssistantPage() {
   return (
     <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-slate-950 text-slate-100 font-sans" dir={s.dir}>
       {/* Top Banner */}
-      <div className="border-b border-slate-800 bg-gradient-to-r from-slate-900 via-indigo-950/40 to-slate-900 px-6 py-4">
+      <div data-testid="demo-top" className="px-3.5 py-2 text-white shadow-[0_10px_24px_-14px_rgba(37,99,235,0.55),inset_0_1px_0_rgba(255,255,255,0.15)]" style={{ backgroundImage: `linear-gradient(120deg, ${DEMO_THEME.super.from} 0%, ${DEMO_THEME.super.mid} 45%, ${DEMO_THEME.super.to} 100%)` }}>
         <div className="flex flex-wrap items-center justify-between gap-4 max-w-7xl mx-auto">
           <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-xl bg-gradient-to-tr from-cyan-500 via-blue-600 to-indigo-600 p-0.5 shadow-lg shadow-cyan-500/20">
-              <div className="h-full w-full rounded-[10px] bg-slate-950 flex items-center justify-center">
-                <Bot className="h-6 w-6 text-cyan-400" />
-              </div>
+            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-white/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">
+              <Bot className="h-4 w-4" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold tracking-tight text-white">
+                <h1 className="m-0 text-base font-extrabold leading-tight tracking-[-0.01em] text-white">
                   DGT ERP AI Business Assistant
                 </h1>
                 <span className="rounded-full bg-emerald-500/10 border border-emerald-400/30 px-2.5 py-0.5 text-xs font-semibold text-emerald-400 flex items-center gap-1 whitespace-nowrap">
@@ -229,7 +228,7 @@ export default function AiAssistantPage() {
                   DEV TEST ONLY
                 </span>
               </div>
-              <p className="text-xs text-slate-400">
+              <p className="m-0 text-xs font-medium text-indigo-100">
                 Connected to real DEV database • Context-isolated Voice Entry • Strict field-level access • Real-time audit trail
               </p>
             </div>

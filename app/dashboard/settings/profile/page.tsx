@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Camera, KeyRound, Lock, Mail, ShieldCheck, UserRound } from "lucide-react";
+import { KeyRound, Lock, Mail, ShieldCheck, UserRound } from "lucide-react";
 import { getCurrentErpSession } from "@/lib/auth/session";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { t, type UiKey } from "@/lib/i18n/ui";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { DemoServerTopBar } from "@/features/settings/components/demo-list-helpers";
 
 export const metadata = { title: "Settings — Profile" };
 
@@ -92,31 +93,23 @@ export default async function UserProfileSettingsPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-5">
-      {/* Header */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-4">
-            <div className="relative grid h-20 w-20 place-items-center rounded-3xl bg-gradient-to-br from-blue-700 to-cyan-500 text-2xl font-black text-white shadow-lg shadow-blue-700/20">
-              {initials(session.fullName, session.email)}
-              <span className="absolute -bottom-2 -right-2 grid h-8 w-8 place-items-center rounded-xl border border-white bg-white text-blue-700 shadow dark:border-slate-800 dark:bg-slate-950">
-                <Camera className="h-4 w-4" aria-hidden />
-              </span>
-            </div>
-            <div>
-              <p className="text-[11px] font-black uppercase tracking-[0.24em] text-blue-700 dark:text-blue-300">{t(lang, "nav.my_profile", "My Profile")}</p>
-              <h1 className="mt-1 text-2xl font-black text-slate-950 dark:text-white">{session.fullName || t(lang, "prof.erp_user", "ERP User")}</h1>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-bold text-slate-500">
-                <span className="rounded-full bg-emerald-50 px-3 py-1 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{t(lang, "common.active", "Active")}</span>
-                <span className="rounded-full bg-blue-50 px-3 py-1 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">{roleLabel}</span>
-                <span>{session.email || t(lang, "bdash.no_email", "No email")}</span>
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-700 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300">
-            <Lock className="h-4 w-4" /> {t(lang, "prof.readonly_notice", "Read-only. Only login credentials can be changed.")}
-          </div>
-        </div>
-      </div>
+      {/* Header — thin demo top bar (owner-approved design) */}
+      <DemoServerTopBar
+        testId="profile-top"
+        icon={<span className="text-[11px] font-black">{initials(session.fullName, session.email)}</span>}
+        title={session.fullName || t(lang, "prof.erp_user", "ERP User")}
+        chips={[
+          t(lang, "nav.my_profile", "My Profile"),
+          t(lang, "common.active", "Active"),
+          roleLabel,
+          session.email || t(lang, "bdash.no_email", "No email"),
+        ]}
+        below={
+          <span className="flex items-center gap-1.5 text-xs font-bold text-amber-200">
+            <Lock className="h-3.5 w-3.5" /> {t(lang, "prof.readonly_notice", "Read-only. Only login credentials can be changed.")}
+          </span>
+        }
+      />
 
       {/* Read-only profile information */}
       <Card>

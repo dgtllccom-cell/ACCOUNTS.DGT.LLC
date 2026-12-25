@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, Circle, Clock, MapPin } from "lucide-react";
+import { CheckCircle2, Circle, Clock, History, MapPin, Package, PackageCheck, User, Wallet } from "lucide-react";
+import { DemoListBar, DemoTablePanel, DemoTopBar } from "@/components/design/demo-kit";
+import { DemoStatCards } from "@/features/trade-stock/demo-stats";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { Th } from "@/components/ui/translated-th";
@@ -169,37 +171,29 @@ export function CountryPurchaseTimelineView({ purchaseOrderId }: { purchaseOrder
 
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className="space-y-4">
-      <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
-        <h1 className="text-lg font-black text-slate-900 dark:text-white">
-          {tt("ctimeline.title", "Country Purchase Timeline")} — {data.purchaseOrderNo}
-        </h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400">{data.referenceNo}</p>
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div>
-            <div className="text-[11px] font-black uppercase text-slate-500">{tt("ctimeline.goods", "Goods")}</div>
-            <div className="text-sm font-bold text-slate-800 dark:text-slate-100">{data.goodsName || "-"}</div>
-          </div>
-          <div>
-            <div className="text-[11px] font-black uppercase text-slate-500">{tt("ctimeline.supplier", "Supplier")}</div>
-            <div className="text-sm font-bold text-slate-800 dark:text-slate-100">{data.supplierName || "-"}</div>
-          </div>
-          <div>
-            <div className="text-[11px] font-black uppercase text-slate-500">{tt("ctimeline.qty_progress", "Qty (Purchased / Loaded / Received)")}</div>
-            <div className="text-sm font-bold text-slate-800 dark:text-slate-100">{data.purchasedQty} / {data.loadedQty} / {data.receivedQty}</div>
-          </div>
-          <div>
-            <div className="text-[11px] font-black uppercase text-slate-500">{tt("ctimeline.balance", "Remaining Balance")}</div>
-            <div className="text-sm font-bold text-amber-600">{money(data.remainingDue, data.currency)}</div>
-          </div>
-        </div>
-        <div className="mt-3 flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-          <MapPin className="h-3.5 w-3.5 text-indigo-500" /> {data.sourceScope || "-"}
-          <span className="text-slate-400">→</span>
-          <MapPin className="h-3.5 w-3.5 text-emerald-500" /> {data.destScope || "-"}
-        </div>
-      </div>
+      <DemoTopBar
+        title={<>{tt("ctimeline.title", "Country Purchase Timeline")} — {data.purchaseOrderNo}</>}
+        icon={<History />}
+        chips={data.referenceNo ? [data.referenceNo] : undefined}
+        below={
+          <span className="flex items-center gap-2 text-xs font-semibold text-indigo-100">
+            <MapPin className="h-3.5 w-3.5" /> {data.sourceScope || "-"}
+            <span className="text-white/60">→</span>
+            <MapPin className="h-3.5 w-3.5" /> {data.destScope || "-"}
+          </span>
+        }
+      />
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+      <DemoStatCards items={[
+        { label: tt("ctimeline.goods", "Goods"), value: data.goodsName || "-", icon: <Package />, text: true },
+        { label: tt("ctimeline.supplier", "Supplier"), value: data.supplierName || "-", icon: <User />, text: true },
+        { label: tt("ctimeline.qty_progress", "Qty (Purchased / Loaded / Received)"), value: `${data.purchasedQty} / ${data.loadedQty} / ${data.receivedQty}`, icon: <PackageCheck /> },
+        { label: tt("ctimeline.balance", "Remaining Balance"), value: money(data.remainingDue, data.currency), icon: <Wallet /> },
+      ]} />
+
+      <DemoTablePanel>
+      <DemoListBar title={tt("ctimeline.title", "Country Purchase Timeline")} suffix={data.purchaseOrderNo} count={data.events.length} />
+      <div className="overflow-x-auto">
         <table className="w-full min-w-[1100px] text-xs">
           <thead className="bg-slate-50 dark:bg-slate-900">
             <tr className="text-[11px] font-black uppercase tracking-wider text-slate-500">
@@ -246,6 +240,7 @@ export function CountryPurchaseTimelineView({ purchaseOrderId }: { purchaseOrder
           </tbody>
         </table>
       </div>
+      </DemoTablePanel>
     </div>
   );
 }

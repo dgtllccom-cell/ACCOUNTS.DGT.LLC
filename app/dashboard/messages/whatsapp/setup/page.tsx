@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import { MobileAppLinkCard } from "@/features/mobile-messages/components/mobile-app-link-card";
 import { AccountSetup } from "@/features/whatsapp/components/account-setup";
@@ -10,6 +10,7 @@ import type { WhatsAppAccount } from "@/features/whatsapp/types";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 const tw = (lang: string, key: string, fallback: string) => t(lang, key as never, fallback);
 
 type BranchOption = { id: string; name: string };
@@ -222,21 +223,16 @@ export default function WhatsAppSetupPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      {/* Back link */}
-      <Link
-        href="/dashboard/messages/whatsapp"
-        className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+      <DemoTopBar
+        icon={<MessageSquare />}
+        title={tw(lang, "wa.setup_title", "WhatsApp Account Setup")}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{tw(lang, "wa.setup_desc", "Connect and manage WhatsApp Business numbers for each country and branch. Uses the official Meta WhatsApp Cloud API — numbers are safe from being blocked.")}</p>}
       >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        {tw(lang, "wa.back_inbox", "Back to Inbox")}
-      </Link>
-
-      <div>
-        <h1 className="text-lg font-bold text-foreground">{tw(lang, "wa.setup_title", "WhatsApp Account Setup")}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {tw(lang, "wa.setup_desc", "Connect and manage WhatsApp Business numbers for each country and branch. Uses the official Meta WhatsApp Cloud API — numbers are safe from being blocked.")}
-        </p>
-      </div>
+        <Link href="/dashboard/messages/whatsapp" className={demoGhostBtn}>
+          <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
+          {tw(lang, "wa.back_inbox", "Back to Inbox")}
+        </Link>
+      </DemoTopBar>
 
       <MobileAppLinkCard />
 

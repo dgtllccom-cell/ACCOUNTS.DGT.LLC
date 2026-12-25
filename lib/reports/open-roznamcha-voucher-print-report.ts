@@ -1,3 +1,4 @@
+import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { escapeHtml, formatMoney, formatDate, type ERPCompanyInfo } from "./erp-report-template-builder";
 import { documentAmountInWords } from "@/lib/utils/number-to-words-i18n";
 import { t } from "@/lib/i18n/ui";
@@ -352,7 +353,7 @@ export function openRoznamchaVoucherPrintReport(input: {
   const printWindow = window.open("", "_blank");
   if (printWindow) {
     printWindow.document.open();
-    printWindow.document.write(finalHtml);
+    printWindow.document.write(withGroupSeal(finalHtml));
     printWindow.document.close();
   }
 }

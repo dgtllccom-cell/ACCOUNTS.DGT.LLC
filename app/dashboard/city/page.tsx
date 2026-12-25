@@ -1,3 +1,4 @@
+import { DemoListBar, DemoTablePanel } from "@/components/design/demo-kit";
 import { filterInvestmentRows } from "@/lib/investment/access";
 import Link from "next/link";
 import type { Route } from "next";
@@ -352,29 +353,21 @@ export default async function CityDashboardPage(props: { searchParams?: Promise<
     <div className="space-y-6">
       {/* Super Admin Branch Switcher Bar */}
       {isSuperAdmin && allBranches.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center gap-2">
-            <MapPin className="h-5 w-5 text-primary" />
-            <span className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-              {t(lang, "cpage.city_branch_scope", "City / Branch Scope:")}
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
+        <DemoTablePanel>
+          <DemoListBar level="branch" title={<span className="inline-flex items-center gap-2"><MapPin className="h-4 w-4" />{t(lang, "cpage.city_branch_scope", "City / Branch Scope:")}</span>}>
             {allBranches.map((b) => (
-              <Button
+              <Link
                 key={b.id}
-                asChild
-                size="sm"
-                variant={activeBranchId === b.id ? "default" : "outline"}
-                className="h-8 rounded-lg text-xs font-bold"
+                href={`/dashboard/city?branchId=${b.id}&type=${b.type}` as Route}
+                className={activeBranchId === b.id
+                  ? "inline-flex h-[30px] items-center gap-1 rounded-full border border-white bg-white px-3 text-xs font-bold text-violet-900"
+                  : "inline-flex h-[30px] items-center gap-1 rounded-full border border-white/35 bg-white/[0.08] px-3 text-xs font-bold text-white hover:bg-white/20"}
               >
-                <Link href={`/dashboard/city?branchId=${b.id}&type=${b.type}` as Route}>
-                  {b.name} ({b.countryName || b.currency})
-                </Link>
-              </Button>
+                {b.name} ({b.countryName || b.currency})
+              </Link>
             ))}
-          </div>
-        </div>
+          </DemoListBar>
+        </DemoTablePanel>
       )}
 
       {!data.databaseReady ? (

@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Globe, RefreshCcw, Search } from "lucide-react";
+import { Activity, ArrowRight, Banknote, Globe, ListChecks, RefreshCcw } from "lucide-react";
+import { DemoListBar, DemoTablePanel, DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
+import { DemoStatCards } from "@/features/trade-stock/demo-stats";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { JournalPrintButton } from "@/components/reports/journal-print-button";
@@ -85,29 +87,17 @@ export function CountryTransferRegisterView() {
 
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-lg font-black text-slate-900 dark:text-white">
-            <Globe className="h-5 w-5 text-indigo-600" />
-            {tt("ctransfer.title", "Country Transfer Register")}
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {tt("ctransfer.subtitle", "Purchase orders scoped for transfer from a source country/branch to a destination country/branch.")}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={tt("ctransfer.search", "Search PO / goods / supplier...")}
-              className="h-9 rounded-lg border border-slate-200 bg-white ps-8 pe-3 text-xs font-semibold outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
-            />
-          </div>
+      <DemoTopBar
+        title={tt("ctransfer.title", "Country Transfer Register")}
+        icon={<Globe />}
+        search={query}
+        onSearch={setQuery}
+        searchPlaceholder={tt("ctransfer.search", "Search PO / goods / supplier...")}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{tt("ctransfer.subtitle", "Purchase orders scoped for transfer from a source country/branch to a destination country/branch.")}</p>}
+      >
           <button
             onClick={() => void load()}
-            className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200"
+            className={demoGhostBtn}
           >
             <RefreshCcw className="h-3.5 w-3.5" /> {tt("common.refresh", "Refresh")}
           </button>
@@ -128,25 +118,17 @@ export function CountryTransferRegisterView() {
             rows={filtered as unknown as Record<string, unknown>[]}
             orientation="landscape"
           />
-        </div>
-      </div>
+      </DemoTopBar>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
-          <div className="text-[11px] font-black uppercase tracking-widest text-slate-500">{tt("ctransfer.total_transfers", "Total Country Transfers")}</div>
-          <div className="text-xl font-black text-slate-900 dark:text-white">{filtered.length}</div>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
-          <div className="text-[11px] font-black uppercase tracking-widest text-slate-500">{tt("ctransfer.total_value", "Total Transfer Value")}</div>
-          <div className="text-xl font-black text-slate-900 dark:text-white">{money(totalTransferValue)}</div>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
-          <div className="text-[11px] font-black uppercase tracking-widest text-slate-500">{tt("common.status", "Status")}</div>
-          <div className="text-xl font-black text-emerald-600">{loading ? tt("common.loading", "Loading...") : tt("common.active", "Active")}</div>
-        </div>
-      </div>
+      <DemoStatCards items={[
+        { label: tt("ctransfer.total_transfers", "Total Country Transfers"), value: filtered.length, icon: <ListChecks /> },
+        { label: tt("ctransfer.total_value", "Total Transfer Value"), value: money(totalTransferValue), icon: <Banknote /> },
+        { label: tt("common.status", "Status"), value: loading ? tt("common.loading", "Loading...") : tt("common.active", "Active"), icon: <Activity />, text: true },
+      ]} />
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+      <DemoTablePanel>
+      <DemoListBar title={tt("ctransfer.title", "Country Transfer Register")} count={filtered.length} />
+      <div className="overflow-x-auto">
         <table className="w-full min-w-[1100px] text-xs">
           <thead className="bg-slate-50 dark:bg-slate-900">
             <tr className="text-start text-[11px] font-black uppercase tracking-wider text-slate-500">
@@ -207,6 +189,7 @@ export function CountryTransferRegisterView() {
           </tbody>
         </table>
       </div>
+      </DemoTablePanel>
     </div>
   );
 }

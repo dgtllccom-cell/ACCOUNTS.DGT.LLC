@@ -1,3 +1,4 @@
+import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { t } from "@/lib/i18n/ui";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
@@ -356,7 +357,7 @@ export function openSalesA4ReportWindow(input: {
 
   const printWindow = window.open("", "_blank", "width=800,height=1000");
   if (printWindow) {
-    printWindow.document.write(htmlContent);
+    printWindow.document.write(withGroupSeal(htmlContent));
     printWindow.document.close();
     if (input.autoPrint) {
       printWindow.onload = () => {

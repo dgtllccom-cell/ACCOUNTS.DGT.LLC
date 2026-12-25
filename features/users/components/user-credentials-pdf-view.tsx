@@ -25,6 +25,8 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { Th } from "@/components/ui/translated-th";
 
+import { DemoTopBar, demoGhostBtn, demoWhiteBtn, DemoCard, DemoBigFigure, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
+import { DemoCardsBox } from "@/features/reports/components/demo-page-parts";
 interface CredentialUser {
   id: string;
   name: string;
@@ -137,92 +139,48 @@ export function UserCredentialsPdfView() {
   return (
     <div className="space-y-6" dir={isRtl ? "rtl" : "ltr"}>
       {/* Top Security Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
-        <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 dark:bg-rose-950/60 px-3 py-1 text-xs font-bold text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900">
-            <Lock className="h-3.5 w-3.5" />
-            <span>{tt("super_admin_exclusive", "Super Admin Exclusive • Confidential Clearance")}</span>
-          </div>
-          <h1 className="mt-2 text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-            {tt("user_credentials_pdf_title", "Enterprise User Accounts, Usernames & Credentials")}
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            {tt("user_credentials_pdf_sub", "Official verified usernames, logins and passwords (••••••••) directory for all system users.")}
-          </p>
-        </div>
+      <DemoTopBar
+        icon={<Lock />}
+        title={tt("user_credentials_pdf_title", "Enterprise User Accounts, Usernames & Credentials")}
+        chips={[<><Lock className="h-3 w-3" />{tt("super_admin_exclusive", "Super Admin Exclusive • Confidential Clearance")}</>]}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{tt("user_credentials_pdf_sub", "Official verified usernames, logins and passwords (••••••••) directory for all system users.")}</p>}
+      >
+        <Link href="/dashboard/users/live" className={demoGhostBtn}>
+          <Radio className="h-3.5 w-3.5 animate-pulse" />
+          <span>{tt("live_users_monitoring", "Live Users Monitoring")}</span>
+        </Link>
+        <Link href="/dashboard/new-entry/users/all" className={demoGhostBtn}>
+          <Users className="h-3.5 w-3.5" />
+          <span>{tt("all_users_directory", "All Users Directory")}</span>
+        </Link>
+        <a
+          href="/api/erp/users/credentials-pdf/download"
+          download="ACCOUNTS_DGT_LLC_USERS_CREDENTIALS.pdf"
+          onClick={() => {
+            setDownloading(true);
+            setTimeout(() => setDownloading(false), 2500);
+          }}
+          className={demoWhiteBtn}
+        >
+          <Download className={`h-3.5 w-3.5 ${downloading ? "animate-bounce" : ""}`} />
+          <span>{tt("download_pdf_now", "Download PDF File")}</span>
+        </a>
+      </DemoTopBar>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <Link href="/dashboard/users/live">
-            <Button variant="outline" size="sm" className="gap-2 border-cyan-300 dark:border-cyan-800 text-cyan-700 dark:text-cyan-400 hover:bg-cyan-50 dark:hover:bg-cyan-950/40">
-              <Radio className="h-4 w-4 text-cyan-600 animate-pulse" />
-              <span>{tt("live_users_monitoring", "Live Users Monitoring")}</span>
-            </Button>
-          </Link>
-
-          <Link href="/dashboard/new-entry/users/all">
-            <Button variant="outline" size="sm" className="gap-2">
-              <Users className="h-4 w-4 text-slate-500" />
-              <span>{tt("all_users_directory", "All Users Directory")}</span>
-            </Button>
-          </Link>
-
-          <a
-            href="/api/erp/users/credentials-pdf/download"
-            download="ACCOUNTS_DGT_LLC_USERS_CREDENTIALS.pdf"
-            onClick={() => {
-              setDownloading(true);
-              setTimeout(() => setDownloading(false), 2500);
-            }}
-          >
-            <Button
-              size="sm"
-              className="gap-2 bg-rose-600 hover:bg-rose-700 text-white font-bold shadow-md shadow-rose-600/20 px-5"
-            >
-              <Download className={`h-4 w-4 ${downloading ? "animate-bounce" : ""}`} />
-              <span>{tt("download_pdf_now", "Download PDF File")}</span>
-            </Button>
-          </a>
-        </div>
-      </div>
-
-      {/* Summary KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-[11px] font-bold uppercase tracking-wider">{tt("total_system_users", "Total System Users")}</span>
-            <Users className="h-4 w-4 text-blue-500" />
-          </div>
-          <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white">30 Users</div>
-          <p className="text-[11px] text-emerald-600 font-semibold mt-0.5">✓ 100% Tested & Verified</p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-[11px] font-bold uppercase tracking-wider">{tt("master_password", "Master Password")}</span>
-            <Lock className="h-4 w-4 text-rose-500" />
-          </div>
-          <div className="mt-2 font-mono text-xl font-bold text-rose-600 dark:text-rose-400">••••••••</div>
-          <p className="text-[11px] text-slate-400 mt-0.5">Restricted security credentials</p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-[11px] font-bold uppercase tracking-wider">{tt("scope_coverage", "Operational Coverage")}</span>
-            <Globe2 className="h-4 w-4 text-emerald-500" />
-          </div>
-          <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white">4 Levels</div>
-          <p className="text-[11px] text-slate-400 mt-0.5">Global, Country, Branch, Logistics</p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-[11px] font-bold uppercase tracking-wider">{tt("live_monitoring", "Real-Time Tracking")}</span>
-            <Radio className="h-4 w-4 text-cyan-500" />
-          </div>
-          <div className="mt-2 text-2xl font-black text-cyan-600 dark:text-cyan-400">15s Auto-Sync</div>
-          <p className="text-[11px] text-slate-400 mt-0.5">Online, Idle, and Task Presence</p>
-        </div>
-      </div>
+      <DemoCardsBox four>
+        <DemoCard title={tt("total_system_users", "Total System Users")} icon={<Users />} color={DEMO_CARD_COLORS[0]} sub={<span className="text-emerald-600">✓ 100% Tested & Verified</span>}>
+          <DemoBigFigure value="30 Users" />
+        </DemoCard>
+        <DemoCard title={tt("master_password", "Master Password")} icon={<Lock />} color={DEMO_CARD_COLORS[1]} sub="Restricted security credentials">
+          <DemoBigFigure value={<span className="text-rose-600 dark:text-rose-400">••••••••</span>} />
+        </DemoCard>
+        <DemoCard title={tt("scope_coverage", "Operational Coverage")} icon={<Globe2 />} color={DEMO_CARD_COLORS[2]} sub="Global, Country, Branch, Logistics">
+          <DemoBigFigure value="4 Levels" />
+        </DemoCard>
+        <DemoCard title={tt("live_monitoring", "Real-Time Tracking")} icon={<Radio />} color={DEMO_CARD_COLORS[3]} sub="Online, Idle, and Task Presence">
+          <DemoBigFigure value="15s Auto-Sync" />
+        </DemoCard>
+      </DemoCardsBox>
 
       {/* Interactive Quick-Copy Credentials Table */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">

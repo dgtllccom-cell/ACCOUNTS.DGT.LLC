@@ -24,6 +24,7 @@ import { MailPageHeader } from "@/components/mail-management/mail-page-header";
 import { MailStatusBadge } from "@/components/mail-management/mail-status-badge";
 import { Th } from "@/components/ui/translated-th";
 
+import { demoWhiteBtn } from "@/components/design/demo-kit";
 interface DnsRecordItem {
   id: string;
   recordType: string;
@@ -175,7 +176,7 @@ export default function DgtMailMonitoringPage() {
           <button
             onClick={fetchHealthCheck}
             disabled={loading}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-sm shadow-blue-500/20 active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
+            className={demoWhiteBtn}
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>Run Health Check</span>

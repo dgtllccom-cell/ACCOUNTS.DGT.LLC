@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoListBar } from "@/components/design/demo-kit";
 import { pl } from "@/lib/reports/print-label";
 import { useEffect, useState, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -538,11 +539,12 @@ export function SalesOrderManagementDashboard({ initialStage, transferOnly = fal
       ) : null}
 
       {/* Register: the same section frame as the Purchase Booking table */}
-      <section className="w-full rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-950 sm:p-4 space-y-4">
-        <div className="flex flex-col items-center justify-center text-center w-full py-3 border-b border-slate-100 dark:border-slate-800/60">
-          <h2 className="text-sm font-black tracking-widest text-slate-800 dark:text-slate-100 uppercase">{tr("Transaction Log & Search Report")}</h2>
-          <p className="text-[11px] text-slate-400 mt-1.5 font-medium tracking-wide">{t(activeLang, "sales.sodash_subtitle", "Real-time sales order tracking across every country and branch.")}</p>
-        </div>
+      <section className="w-full overflow-hidden rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-950 sm:p-4 space-y-4">
+        <DemoListBar
+          className="-mx-3 -mt-3 sm:-mx-4 sm:-mt-4"
+          title={tr("Transaction Log & Search Report")}
+          suffix={t(activeLang, "sales.sodash_subtitle", "Real-time sales order tracking across every country and branch.")}
+        />
 
       {/* Master Data Grid with grouped header columns */}
       <div className={ERP_TABLE_STYLES.container}>

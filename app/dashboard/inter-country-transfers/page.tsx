@@ -1,5 +1,6 @@
 "use client";
 
+import { DEMO_CARD_COLORS, DemoCard, DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -456,42 +457,29 @@ export default function InterCountryTransfersPage() {
   return (
     <div className="space-y-6 p-4 md:p-8">
       {/* ─── HEADER & ACTIONS ────────────────────────────────────────── */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="p-2 rounded-lg bg-primary/10 text-primary">
-              <ArrowRightLeft className="h-6 w-6" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                {t("INTER-COUNTRY TRANSFERS & CLAIMS")}
-              </h1>
-              <p className="text-xs md:text-sm text-muted-foreground">
-                {t("Country-to-country transfer, claim & settlement across Pakistan, Afghanistan, India & Dubai")}
-              </p>
-            </div>
-          </div>
-        </div>
+      <DemoTopBar
+        title={t("INTER-COUNTRY TRANSFERS & CLAIMS")}
+        icon={<ArrowRightLeft />}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{t("Country-to-country transfer, claim & settlement across Pakistan, Afghanistan, India & Dubai")}</p>}
+      >
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={fetchTransfers} disabled={loading}>
+          <Button size="sm" className={demoGhostBtn} onClick={fetchTransfers} disabled={loading}>
             <RefreshCw className={`h-4 w-4 mr-1.5 ${loading ? "animate-spin" : ""}`} />
             {t("REFRESH")}
           </Button>
-          <Button variant="outline" size="sm" onClick={handlePrintRegister}>
+          <Button size="sm" className={demoGhostBtn} onClick={handlePrintRegister}>
             <Printer className="h-4 w-4 mr-1.5" />
             {t("PRINT REGISTER")}
           </Button>
           <Button
             size="sm"
-            className="bg-primary text-primary-foreground font-semibold shadow-sm hover:bg-primary/90"
+            className={demoNewBtn}
             onClick={() => setShowNewModal(true)}
           >
             <Send className="h-4 w-4 mr-1.5" />
             {t("NEW TRANSFER / CLAIM")}
           </Button>
-        </div>
-      </div>
+              </DemoTopBar>
 
       {/* ─── TOP NOTIFICATION / ALERT BANNER ─────────────────────────── */}
       {pendingIncomingCount > 0 && activeTab !== "incoming" && (
@@ -540,34 +528,29 @@ export default function InterCountryTransfersPage() {
       )}
 
       {/* ─── 4 AUTHORITATIVE COUNTRY ACCOUNTS BAR ────────────────────── */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 gap-3.5 rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] sm:grid-cols-2 md:grid-cols-4 dark:border-slate-800 dark:bg-slate-900">
         {[
           { code: "PAK", name: "Pakistan Country Account", ledger: "PAK-CORP-GEN-001", flag: "🇵🇰", currency: "PKR" },
           { code: "AFG", name: "Afghanistan Country Account", ledger: "AFG-CORP-GEN-001", flag: "🇦🇫", currency: "AFN" },
           { code: "IND", name: "India Country Account", ledger: "IND-CORP-GEN-001", flag: "🇮🇳", currency: "INR" },
           { code: "UAE", name: "Dubai / UAE Country Account", ledger: "UAE-CORP-GEN-001", flag: "🇦🇪", currency: "AED" },
-        ].map((item) => {
+        ].map((item, idx) => {
           const liveAcct = countryAccounts.find((a) => a.code?.toUpperCase().includes(item.code) || a.countryName?.toUpperCase().includes(item.name.split(" ")[0].toUpperCase()));
           return (
-            <div
+            <DemoCard
               key={item.code}
-              className="p-3 rounded-lg border border-border bg-card/60 backdrop-blur-sm flex flex-col justify-between"
+              title={item.name}
+              icon={<span className="text-base">{item.flag}</span>}
+              color={DEMO_CARD_COLORS[idx % DEMO_CARD_COLORS.length]}
+              right={<span className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-[3px] font-mono text-[10.5px] font-extrabold text-slate-600">{liveAcct?.currency || item.currency}</span>}
             >
-              <div className="flex items-center justify-between text-xs text-muted-foreground font-medium mb-1">
-                <span className="flex items-center gap-1.5">
-                  <span className="text-base">{item.flag}</span> {item.name}
-                </span>
-                <span className="px-1.5 py-0.5 rounded bg-muted text-[11px] font-mono font-bold whitespace-nowrap">
-                  {liveAcct?.currency || item.currency}
-                </span>
-              </div>
-              <div className="text-xs font-mono font-semibold text-foreground truncate" title={liveAcct?.name || item.ledger}>
+              <div className="break-words font-mono text-xs font-semibold text-foreground">
                 {liveAcct?.code || item.ledger}
               </div>
-              <div className="text-[11px] text-muted-foreground truncate mt-0.5">
+              <div className="mt-0.5 break-words text-[11px] text-muted-foreground">
                 {liveAcct?.name || "Authoritative Clearing Ledger"}
               </div>
-            </div>
+            </DemoCard>
           );
         })}
       </div>

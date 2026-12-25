@@ -1,5 +1,6 @@
 "use client";
 
+import { DEMO_CARD_COLORS, DemoCard, DemoCards, DemoListBar, DemoRows, DemoTablePanel } from "@/components/design/demo-kit";
 import { A4DocumentViewer } from "@/components/ui/a4-document-viewer";
 import { pl } from "@/lib/reports/print-label";
 import React, { useMemo, useState, useEffect, Fragment } from "react";
@@ -854,103 +855,37 @@ export function LocalPurchaseDestinationQueueView({
 
       {/* Country Specific Cards Grid (When records exist and not simple loading view) */}
       {stage !== "loading" && countryGroups.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {countryGroups.map((cg) => (
-            <Card
+        <DemoCards>
+          {countryGroups.map((cg, ci) => (
+            <DemoCard
               key={cg.countryName}
-              className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm rounded-2xl overflow-hidden"
+              title={<span className="uppercase">{cg.countryName}</span>}
+              icon={<Globe />}
+              color={DEMO_CARD_COLORS[ci % DEMO_CARD_COLORS.length]}
+              right={<span className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-[3px] font-mono text-[10.5px] font-extrabold text-slate-600">{cg.branches.length} {th("BRANCHES")}</span>}
             >
-              <CardHeader className="p-3.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Globe className="h-4 w-4 text-blue-600" />
-                  <span className="font-black text-xs uppercase text-slate-800 dark:text-slate-100">
-                    {cg.countryName}
-                  </span>
-                </div>
-                <span className="text-[11px] font-mono font-bold bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-800 whitespace-nowrap">
-                  {cg.branches.length} {th("BRANCHES")}
-                </span>
-              </CardHeader>
-              <CardContent className="p-4 space-y-3 text-xs">
-                <div className="space-y-1.5 font-semibold">
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">CURRENCY:</span>{" "}
-                    <span className="font-mono font-black text-slate-800 dark:text-slate-200">
-                      {cg.currency}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">{th("TOTAL PURCHASE")}:</span>{" "}
-                    <span className="font-mono font-black text-slate-900 dark:text-slate-100">
-                      {cg.totalPurchase.toLocaleString(undefined, {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">{th("TOTAL TRANSFERRED")}:</span>{" "}
-                    <span className="font-mono font-black text-emerald-600">
-                      {cg.totalPosted.toLocaleString(undefined, {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </span>
-                  </div>
-                  <div className="flex justify-between border-t border-slate-100 dark:border-slate-800 pt-1.5">
-                    <span className="text-slate-400">{th("REMAINING BALANCE")}:</span>{" "}
-                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                      0.00
-                    </span>
-                  </div>
-                </div>
-
-                {/* Branch Breakdown Section */}
-                <div className="border-t border-slate-100 dark:border-slate-800 pt-2.5 space-y-2">
-                  <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider">
-                    {th("BRANCH BREAKDOWN")}
-                  </span>
-                  <div className="space-y-1.5">
-                    {cg.branches.map((b) => (
-                      <div
-                        key={b.branchName}
-                        className="flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-slate-800/40 text-[11px]"
-                      >
-                        <span className="font-bold text-slate-700 dark:text-slate-300">
-                          {b.branchName}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <span className="text-slate-400 text-[11px]">
-                            {b.totalBills} bills
-                          </span>
-                          <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
-                            {b.totalPurchase.toLocaleString(undefined, {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+              <DemoRows rows={[
+                ["CURRENCY:", <span key="c" className="font-mono">{cg.currency}</span>],
+                [`${th("TOTAL PURCHASE")}:`, <span key="p" className="font-mono">{cg.totalPurchase.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>],
+                [`${th("TOTAL TRANSFERRED")}:`, <span key="t" className="font-mono text-emerald-600">{cg.totalPosted.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>],
+                [`${th("REMAINING BALANCE")}:`, <span key="r" className="font-mono">0.00</span>],
+              ]} />
+              <div className="mt-2 text-[11px] font-black uppercase tracking-wider text-slate-400">{th("BRANCH BREAKDOWN")}</div>
+              <DemoRows rows={cg.branches.map((b) => [
+                b.branchName,
+                <span key={b.branchName} className="inline-flex items-center gap-2"><span className="text-[11px] font-semibold text-slate-400">{b.totalBills} bills</span><span className="font-mono">{b.totalPurchase.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></span>,
+              ] as [string, React.ReactNode])} />
+            </DemoCard>
           ))}
-        </div>
+        </DemoCards>
       )}
 
       {/* Main Destination Report Table (Matching Local Purchase Journal Report) */}
-      <Card className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-xl overflow-hidden">
-        <CardHeader className="bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 py-3 px-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Layers className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              <CardTitle className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                {tableTitle}
-              </CardTitle>
-            </div>
-            <div className="flex items-center gap-3">
+      <DemoTablePanel>
+                <DemoListBar
+          title={<span className="inline-flex items-center gap-2"><Layers className="w-4 h-4" />{tableTitle}</span>}
+          count={filteredPurchases.length}
+        >
               <JournalPrintButton
                 variant="menu"
                 title={tableTitle}
@@ -986,14 +921,12 @@ export function LocalPurchaseDestinationQueueView({
                 ]}
                 orientation="landscape"
               />
-              <span className="text-[11px] font-mono font-bold text-slate-500">
+              <span className="text-[11px] font-mono font-bold text-indigo-100">
                 Total Scoped Entries: {filteredPurchases.length}
               </span>
-            </div>
-          </div>
-        </CardHeader>
+        </DemoListBar>
 
-        <CardContent className="p-0">
+        <div>
           <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-320px)]">
             <table className="w-full text-left text-xs whitespace-nowrap border-collapse">
               <thead className="sticky top-0 z-10 bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200 text-[11px] font-extrabold uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
@@ -1772,8 +1705,8 @@ export function LocalPurchaseDestinationQueueView({
               </tbody>
             </table>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </DemoTablePanel>
 
       {/* Printable A4 Voucher Modal (Identical to Local Purchase Journal Report) */}
       {/* Shared New Loading Entry Side Panel */}

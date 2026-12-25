@@ -2,29 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  AlertTriangle,
-  BellRing,
-  CalendarClock,
-  ExternalLink,
-  FileWarning,
-  Loader2,
-  RefreshCw,
-  Search,
-  ShieldAlert,
-  ShieldCheck,
-  ShieldQuestion,
-  SlidersHorizontal,
-  Sparkles,
-  Wallet,
-  X,
-} from "lucide-react";
+import { AlertTriangle, BellRing, CalendarClock, ExternalLink, FileWarning, Loader2, RefreshCw, Search, ShieldAlert, ShieldCheck, ShieldQuestion, SlidersHorizontal, Sparkles, Wallet, X, FileSignature } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { apiGet, apiPatch, apiPost } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
 import { UniversalPrintActionButton } from "@/components/reports/universal-print-action-button";
 
+import { DemoTopBar, demoGhostBtn, demoWhiteBtn, DemoCards, DemoCard, DemoBigFigure, DemoRows, DemoTileRow, DemoTile, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
 type ContractRow = {
   source_module: "purchase_order" | "sales_order" | "hr_employee";
   source_id: string;
@@ -201,68 +186,62 @@ export function ContractControlCenter({ lang: langProp }: { lang?: string }) {
   return (
     <section dir={s.dir} className="min-h-screen bg-slate-50/50 dark:bg-slate-950/50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-screen-2xl space-y-5">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div className={s.textStart}>
-            <h1 className="text-lg font-black tracking-tight text-slate-900 dark:text-slate-50">
-              {s.t("title", "Central Contract Control Center")}
-            </h1>
-            <p className="mt-0.5 max-w-2xl text-xs leading-5 text-slate-500">
-              {s.t("blurb", "Every employment, purchase and sales contract in one linked register — each row is a live link to its source module, never a copy.")}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <UniversalPrintActionButton reportConfig={printConfig} />
-            <button
-              type="button"
-              onClick={() => void load()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              {s.t("refresh", "Refresh")}
-            </button>
-            <button
-              type="button"
-              onClick={() => void runReminderSync()}
-              disabled={syncing}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 disabled:opacity-50"
-            >
-              {syncing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BellRing className="h-3.5 w-3.5" />}
-              {s.t("sync_reminders", "Generate CRM Reminders")}
-            </button>
-          </div>
-        </header>
+        <DemoTopBar
+          icon={<FileSignature />}
+          title={s.t("title", "Central Contract Control Center")}
+          below={<p className="m-0 max-w-2xl text-xs font-medium text-indigo-100">{s.t("blurb", "Every employment, purchase and sales contract in one linked register — each row is a live link to its source module, never a copy.")}</p>}
+        >
+          <UniversalPrintActionButton reportConfig={printConfig} />
+          <button
+            type="button"
+            onClick={() => void load()}
+            className={demoGhostBtn}
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            {s.t("refresh", "Refresh")}
+          </button>
+          <button
+            type="button"
+            onClick={() => void runReminderSync()}
+            disabled={syncing}
+            className={demoWhiteBtn}
+          >
+            {syncing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BellRing className="h-3.5 w-3.5" />}
+            {s.t("sync_reminders", "Generate CRM Reminders")}
+          </button>
+        </DemoTopBar>
 
         {syncNote ? (
           <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{syncNote}</p>
         ) : null}
 
-        {/* KPIs */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          <Kpi label={s.t("k_total", "Total Contracts")} value={kpis.total ?? rows.length} />
-          <Kpi label={s.t("k_purchase", "Purchase")} value={kpis.purchase ?? 0} />
-          <Kpi label={s.t("k_sales", "Sales")} value={kpis.sales ?? 0} />
-          <Kpi label={s.t("k_employment", "Employment")} value={kpis.employment ?? 0} />
-          <Kpi label={s.t("k_expiring", "Expiring ≤ 30d")} value={kpis.expiring_30d ?? 0} icon={CalendarClock} tone="text-amber-600" />
-          <Kpi label={s.t("k_missing_attachment", "Missing Attachment")} value={kpis.missing_attachment ?? 0} icon={FileWarning} tone="text-rose-600" />
-        </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <Kpi label={s.t("k_pending_approval", "Pending Approval")} value={kpis.pending_approval ?? 0} icon={AlertTriangle} tone="text-amber-600" />
-          <Kpi label={s.t("k_pending_payment", "Pending Payment")} value={kpis.pending_payment ?? 0} icon={Wallet} tone="text-rose-600" />
-          <Kpi label={s.t("k_action_due", "Action Due")} value={kpis.action_due ?? 0} icon={BellRing} tone="text-blue-600" />
-        </div>
-
-        {/* Contract Intelligence — portfolio risk summary */}
-        <div className={s.textStart}>
-          <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-slate-400">
-            <Sparkles className="h-3 w-3" /> {s.t("intel_portfolio_title", "Contract Intelligence — Portfolio Risk")}
-          </p>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Kpi label={s.t("intel_risk_high", "High Risk")} value={riskSummary.counts.high ?? 0} icon={ShieldAlert} tone="text-rose-600" />
-            <Kpi label={s.t("intel_risk_medium", "Medium Risk")} value={riskSummary.counts.medium ?? 0} icon={ShieldQuestion} tone="text-amber-600" />
-            <Kpi label={s.t("intel_risk_low", "Low Risk")} value={riskSummary.counts.low ?? 0} icon={ShieldCheck} tone="text-emerald-600" />
-            <Kpi label={s.t("intel_not_analyzed", "Not Yet Analyzed")} value={riskSummary.counts.not_analyzed ?? 0} icon={ShieldQuestion} tone="text-slate-400" />
-          </div>
-        </div>
+        <DemoCards>
+          <DemoCard title={s.t("k_total", "Total Contracts")} icon={<FileSignature />} color={DEMO_CARD_COLORS[0]}>
+            <DemoBigFigure value={kpis.total ?? rows.length} />
+            <DemoRows rows={[
+              [s.t("k_purchase", "Purchase"), kpis.purchase ?? 0],
+              [s.t("k_sales", "Sales"), kpis.sales ?? 0],
+              [s.t("k_employment", "Employment"), kpis.employment ?? 0],
+              [s.t("k_expiring", "Expiring ≤ 30d"), kpis.expiring_30d ?? 0],
+              [s.t("k_missing_attachment", "Missing Attachment"), kpis.missing_attachment ?? 0],
+            ]} />
+          </DemoCard>
+          <DemoCard title={s.t("k_pending_approval", "Pending Approval")} icon={<AlertTriangle />} color={DEMO_CARD_COLORS[1]}>
+            <DemoBigFigure value={kpis.pending_approval ?? 0} />
+            <DemoRows rows={[
+              [s.t("k_pending_payment", "Pending Payment"), kpis.pending_payment ?? 0],
+              [s.t("k_action_due", "Action Due"), kpis.action_due ?? 0],
+            ]} />
+          </DemoCard>
+          <DemoCard title={s.t("intel_portfolio_title", "Contract Intelligence — Portfolio Risk")} icon={<Sparkles />} color={DEMO_CARD_COLORS[2]}>
+            <DemoTileRow cols={3}>
+              <DemoTile color="#e11d48" label={s.t("intel_risk_high", "High Risk")} value={riskSummary.counts.high ?? 0} />
+              <DemoTile color="#d97706" label={s.t("intel_risk_medium", "Medium Risk")} value={riskSummary.counts.medium ?? 0} />
+              <DemoTile color="#059669" label={s.t("intel_risk_low", "Low Risk")} value={riskSummary.counts.low ?? 0} />
+            </DemoTileRow>
+            <DemoRows rows={[[s.t("intel_not_analyzed", "Not Yet Analyzed"), riskSummary.counts.not_analyzed ?? 0]]} />
+          </DemoCard>
+        </DemoCards>
 
         {/* Filters */}
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
@@ -368,18 +347,6 @@ export function ContractControlCenter({ lang: langProp }: { lang?: string }) {
         />
       ) : null}
     </section>
-  );
-}
-
-function Kpi({ label, value, icon: Icon, tone }: { label: string; value: number | string; icon?: any; tone?: string }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex items-center gap-1.5">
-        {Icon ? <Icon className={`h-3.5 w-3.5 ${tone || "text-slate-400"}`} /> : null}
-        <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">{label}</span>
-      </div>
-      <div className="mt-1 text-xl font-black text-slate-900 dark:text-slate-50">{value}</div>
-    </div>
   );
 }
 

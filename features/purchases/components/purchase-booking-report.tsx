@@ -16,6 +16,7 @@
  * print modal (printDomFragmentViaModal) in the active language with the right dir.
  */
 
+import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -663,7 +664,7 @@ export function PurchaseBookingReportViewer({
         <iframe
           ref={frameRef}
           title={title}
-          srcDoc={documents.preview}
+          srcDoc={withGroupSeal(documents.preview)}
           sandbox="allow-same-origin"
           onLoad={fitHeight}
           className="block w-full border-0 bg-white"

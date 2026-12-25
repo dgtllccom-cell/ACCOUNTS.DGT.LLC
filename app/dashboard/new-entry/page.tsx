@@ -1,13 +1,14 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { cookies } from "next/headers";
-import { Building2, ChevronDown, Landmark, Layers3, LockKeyhole, Ship, Users } from "lucide-react";
+import { Building2, ChevronDown, Landmark, Layers3, LockKeyhole, Ship, Users, FilePlus2 } from "lucide-react";
 import type { EnterpriseRole } from "@/lib/permissions/enterprise-roles";
 import { getCurrentErpSession } from "@/lib/auth/session";
 import { isDemoAuthEnabled } from "@/lib/supabase/config";
 import { translateHeader } from "@/lib/i18n/table-headers";
 
 
+import { DemoTopBar } from "@/components/design/demo-kit";
 export const metadata = { title: "New Entry" };
 
 type EntryStatus = "Ready" | "Next" | "Planned";
@@ -151,13 +152,12 @@ export default async function NewEntryPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.24em] text-primary">{th("Workspace")}</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{th("New Entry")}</h1>
-        <p className="text-sm text-muted-foreground">
-          {th("Start new branch, account, document, purchase, sale, and ledger workflows from one place.")}
-        </p>
-      </div>
+      <DemoTopBar
+        icon={<FilePlus2 />}
+        title={th("New Entry")}
+        chips={[th("Workspace")]}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{th("Start new branch, account, document, purchase, sale, and ledger workflows from one place.")}</p>}
+      />
 
       <div className="grid gap-5 xl:grid-cols-2">
         <section className="rounded-lg border bg-card">

@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, ShieldCheck, ShieldAlert } from "lucide-react";
+import { Loader2, ShieldCheck, ShieldAlert, UserCircle2 } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { apiGet } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
 import { UniversalPrintActionButton } from "@/components/reports/universal-print-action-button";
 
+import { DemoTopBar } from "@/components/design/demo-kit";
 type Bundle = {
   profile: any;
   payslips: any[];
@@ -68,13 +69,13 @@ export function EmployeeSelfServiceView({ lang }: { lang?: string }) {
   return (
     <section dir={s.dir} className="min-h-screen bg-slate-50/50 dark:bg-slate-950/50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-screen-lg space-y-5">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div className={s.textStart}>
-            <h1 className="text-lg font-black tracking-tight text-slate-900 dark:text-slate-50">{s.t("ess_title", "My Employee Profile")}</h1>
-            <p className="mt-0.5 text-xs text-slate-500">{p.name} · {p.employee_code} · {p.designation || "—"} · {p.country || "—"}</p>
-          </div>
+        <DemoTopBar
+          icon={<UserCircle2 />}
+          title={s.t("ess_title", "My Employee Profile")}
+          below={<p className="m-0 text-xs font-medium text-indigo-100">{p.name} · {p.employee_code} · {p.designation || "—"} · {p.country || "—"}</p>}
+        >
           <UniversalPrintActionButton reportConfig={printConfig} />
-        </header>
+        </DemoTopBar>
 
         <Card title={s.t("ess_profile", "Profile")}>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-3">

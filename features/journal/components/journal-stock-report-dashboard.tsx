@@ -1,5 +1,6 @@
 "use client";
 
+import { DEMO_CARD_COLORS, DemoCard, DemoListBar } from "@/components/design/demo-kit";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { createPortal } from "react-dom";
@@ -565,16 +566,10 @@ export default function JournalStockReportDashboard({
 
       {/* --- Executive 4-Panel Summary Header & Country Accordion --- */}
       <div className="space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 gap-3.5 rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] md:grid-cols-2 xl:grid-cols-4 dark:border-slate-800 dark:bg-slate-900">
           {/* Panel 1: Branch & User Details */}
-          <div className="flex flex-col rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-            <div className="flex items-center gap-2 px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 bg-blue-50/50 dark:bg-blue-900/10">
-              <div className="bg-blue-600 p-1 rounded-full text-white">
-                <User className="h-3.5 w-3.5" />
-              </div>
-              <h4 className="text-xs font-black uppercase tracking-wider text-blue-800 dark:text-blue-400">1. {t(lang, "report.branch_user_details", "BRANCH & USER DETAILS")}</h4>
-            </div>
-            <div className="p-4 flex flex-col gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full justify-between">
+<DemoCard title={<>1. {t(lang, "report.branch_user_details", "BRANCH & USER DETAILS")}</>} icon={<User />} color={DEMO_CARD_COLORS[0]}>
+            <div className="flex flex-col gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full justify-between">
               <div className="flex justify-between items-center">
                 <span>{t(lang, "ledger.country", "COUNTRY")}:</span>
                 <span className="font-extrabold text-slate-800 dark:text-slate-200">{session?.branchName?.includes("UAE") ? "AE UNITED ARAB EMIRATES" : "PK PAKISTAN"}</span>
@@ -608,17 +603,11 @@ export default function JournalStockReportDashboard({
                 <span className="font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded text-[11px] uppercase tracking-wider whitespace-nowrap">{t(lang, "status.active", "ACTIVE")}</span>
               </div>
             </div>
-          </div>
+          </DemoCard>
 
           {/* Panel 2: Global Financial Summary */}
-          <div className="flex flex-col rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-            <div className="flex items-center gap-2 px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 bg-emerald-50/50 dark:bg-emerald-900/10">
-              <div className="bg-emerald-600 p-1 rounded-full text-white">
-                <Coins className="h-3.5 w-3.5" />
-              </div>
-              <h4 className="text-xs font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-400">2. {t(lang, "report.global_financial_summary", "GLOBAL FINANCIAL SUMMARY")}</h4>
-            </div>
-            <div className="p-4 flex flex-col gap-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full justify-between">
+<DemoCard title={<>2. {t(lang, "report.global_financial_summary", "GLOBAL FINANCIAL SUMMARY")}</>} icon={<Coins />} color={DEMO_CARD_COLORS[1]}>
+            <div className="flex flex-col gap-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full justify-between">
               <div className="flex justify-between items-center">
                 <span>{t(lang, "report.total_global_entries", "TOTAL GLOBAL ENTRIES")}:</span>
                 <span className="font-black text-slate-800 dark:text-slate-200 font-mono text-xs">{summary?.totalBills || records.length || 5}</span>
@@ -642,17 +631,11 @@ export default function JournalStockReportDashboard({
                 </span>
               </div>
             </div>
-          </div>
+          </DemoCard>
 
           {/* Panel 3: Bill Entries Summary */}
-          <div className="flex flex-col rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-            <div className="flex items-center gap-2 px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 bg-purple-50/50 dark:bg-purple-900/10">
-              <div className="bg-purple-600 p-1 rounded-full text-white">
-                <FileText className="h-3.5 w-3.5" />
-              </div>
-              <h4 className="text-xs font-black uppercase tracking-wider text-purple-800 dark:text-purple-400">3. {t(lang, "report.bill_entries_summary", "BILL ENTRIES SUMMARY")}</h4>
-            </div>
-            <div className="p-4 flex flex-col gap-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full justify-between">
+<DemoCard title={<>3. {t(lang, "report.bill_entries_summary", "BILL ENTRIES SUMMARY")}</>} icon={<FileText />} color={DEMO_CARD_COLORS[2]}>
+            <div className="flex flex-col gap-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full justify-between">
               <div className="flex justify-between items-center">
                 <span>{t(lang, "report.total_bill_entries", "TOTAL BILL ENTRIES")}:</span>
                 <span className="font-black text-purple-700 dark:text-purple-300 font-mono text-xs">{summary?.totalBills || records.length || 5}</span>
@@ -674,31 +657,15 @@ export default function JournalStockReportDashboard({
                 <span className="font-black text-emerald-600 dark:text-emerald-400 uppercase text-[11px]">{t(lang, "status.online_synced", "ONLINE & SYNCED")}</span>
               </div>
             </div>
-          </div>
+          </DemoCard>
 
           {/* Panel 4: All Countries Report (Interactive Accordion Header) */}
-          <div
-            onClick={() => setShowAllCountries(!showAllCountries)}
-            className={`flex flex-col rounded-2xl border-2 bg-white dark:bg-slate-900 shadow-xs overflow-hidden cursor-pointer transition-all duration-200 ${
-              showAllCountries
-                ? "border-amber-500 shadow-md ring-2 ring-amber-500/20"
-                : "border-slate-200 dark:border-slate-800 hover:border-amber-400"
-            }`}
-          >
-            <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 bg-amber-50/50 dark:bg-amber-950/20">
-              <div className="flex items-center gap-2">
-                <div className="bg-amber-600 p-1 rounded-full text-white">
-                  <Globe className="h-3.5 w-3.5" />
-                </div>
-                <h4 className="text-xs font-black uppercase tracking-wider text-amber-800 dark:text-amber-400">4. {t(lang, "report.all_countries_report", "ALL COUNTRIES REPORT")}</h4>
-              </div>
-              <span className="text-[11px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded font-black text-slate-600 dark:text-slate-300 uppercase whitespace-nowrap">
+<DemoCard title={<>4. {t(lang, "report.all_countries_report", "ALL COUNTRIES REPORT")}</>} icon={<Globe />} color={DEMO_CARD_COLORS[3]} right={<span className="text-[11px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded font-black text-slate-600 dark:text-slate-300 uppercase whitespace-nowrap">
                 {showAllCountries ? t(lang, "report.hide_details", "HIDE DETAILS") : t(lang, "report.show_details", "SHOW DETAILS")}
-              </span>
-            </div>
-            <div className="p-3 flex flex-col gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full justify-between">
+              </span>} onClick={() => setShowAllCountries(!showAllCountries)}>
+            <div className="flex flex-col gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full justify-between">
               {countrySummaryRows.map((r, idx) => (
-                <div key={idx} className="flex justify-between items-center bg-slate-50 dark:bg-slate-850 p-2 rounded-xl border border-slate-200/60 dark:border-slate-800">
+                <div key={idx} className="flex justify-between items-center border-b border-slate-100 py-1.5 last:border-0 dark:border-slate-800">
                   <span className="font-extrabold text-slate-800 dark:text-slate-200 uppercase">{r.country}</span>
                   <span className="bg-white dark:bg-slate-800 px-2 py-0.5 rounded text-[11px] font-black text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
                     {r.branches.length} BRANCHES
@@ -706,7 +673,7 @@ export default function JournalStockReportDashboard({
                 </div>
               ))}
             </div>
-          </div>
+          </DemoCard>
         </div>
 
         {/* Country Cards Breakdown Grid */}
@@ -760,16 +727,15 @@ export default function JournalStockReportDashboard({
       </div>
 
       {/* --- Main Summary Table --- */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
-        <div className="bg-slate-50 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between">
-          <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
-            <FileText className="w-4 h-4 text-blue-600" />
-            {t(lang, "report.consolidated", "Consolidated")} {activeTab === "salesman" ? t(lang, "report.salesperson", "Salesperson") : activeTab === "country" ? t(lang, "report.country", "Country") : t(lang, "report.branch", "Branch")} {t(lang, "report.performance_overview", "Performance Overview")}
-          </h3>
-          <span className="text-[11px] font-mono font-black text-slate-400">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[18px] shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] overflow-hidden">
+        <DemoListBar
+          title={<span className="inline-flex items-center gap-2"><FileText className="w-4 h-4" />{t(lang, "report.consolidated", "Consolidated")} {activeTab === "salesman" ? t(lang, "report.salesperson", "Salesperson") : activeTab === "country" ? t(lang, "report.country", "Country") : t(lang, "report.branch", "Branch")} {t(lang, "report.performance_overview", "Performance Overview")}</span>}
+          count={groupedData.length}
+        >
+          <span className="text-[11px] font-mono font-black text-indigo-100">
             {t(lang, "report.records_found", "Records Found")}: {groupedData.length}
           </span>
-        </div>
+        </DemoListBar>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs whitespace-nowrap border-collapse">

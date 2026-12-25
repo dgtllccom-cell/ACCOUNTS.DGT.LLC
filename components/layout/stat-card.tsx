@@ -1,24 +1,11 @@
 import type { LucideIcon } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DemoBigFigure, DemoCard } from "@/components/design/demo-kit";
 
-export function StatCard({
-  label,
-  value,
-  icon: Icon
-}: {
-  label: string;
-  value: string;
-  icon: LucideIcon;
-}) {
+/** Demo-kit card: coloured icon tile + label, big figure. */
+export function StatCard({ label, value, icon: Icon, color }: { label: string; value: string; icon: LucideIcon; color?: string }) {
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
-        <Icon className="h-4 w-4 text-primary" aria-hidden />
-      </CardHeader>
-      <CardContent>
-        <div className="text-2xl font-semibold">{value}</div>
-      </CardContent>
-    </Card>
+    <DemoCard title={label} icon={<Icon aria-hidden />} color={color}>
+      <DemoBigFigure value={value} />
+    </DemoCard>
   );
 }

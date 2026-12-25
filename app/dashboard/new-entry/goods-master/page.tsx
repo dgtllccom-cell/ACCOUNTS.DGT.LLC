@@ -21,7 +21,7 @@ export default async function GoodsMasterPage() {
         titleFallback="Goods Master & Variations"
         descKey="dph.goods_master_desc"
         descFallback="Manage root Goods entries (Name, HS Code) and their associated Variations (Origin, Size, Brand)."
-        icon={<PackageOpen className="h-6 w-6 text-primary" />}
+        icon={<PackageOpen />}
       />
 
       <div className="rounded-lg border bg-card overflow-hidden">

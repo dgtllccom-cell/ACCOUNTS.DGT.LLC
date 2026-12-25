@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ScrollText, RefreshCw, Printer } from "lucide-react";
+import { ScrollText, RefreshCw, Printer, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
@@ -12,6 +12,7 @@ import { openScopedGenericReport, type GenericReportColumn } from "@/lib/reports
 import { fmtDateTime } from "../lib/shared";
 import { Th } from "@/components/ui/translated-th";
 
+import { DemoTopBar } from "@/components/design/demo-kit";
 export function TaskAuditView({ lang: langProp }: { lang?: string }) {
   const s = useErpScreen("utask", langProp);
   const erpScope = useErpScope();
@@ -85,10 +86,11 @@ export function TaskAuditView({ lang: langProp }: { lang?: string }) {
           portalNode
         )}
 
-        <div>
-          <h1 className="text-lg font-bold text-slate-800 dark:text-slate-100">{s.t("audit", "Task Audit History")}</h1>
-          <p className="text-xs text-slate-500">{s.t("subtitle", "Assign work, track progress, and verify completion across your team.")}</p>
-        </div>
+        <DemoTopBar
+          icon={<History />}
+          title={s.t("audit", "Task Audit History")}
+          below={<p className="m-0 text-xs font-medium text-indigo-100">{s.t("subtitle", "Assign work, track progress, and verify completion across your team.")}</p>}
+        />
 
         <Card className="shadow-sm">
           <CardContent className="flex flex-wrap items-end gap-3 p-3">

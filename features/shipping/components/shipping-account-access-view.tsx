@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoTopBar } from "@/components/design/demo-kit";
 import { useEffect, useState, useCallback } from "react";
 import { Search, Wallet, ShieldAlert, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -192,14 +193,11 @@ export function ShippingAccountAccessView({ lang: langProp }: { lang?: Supported
 
   return (
     <div dir={s.dir} className="mx-auto max-w-5xl space-y-6 p-4 md:p-6">
-      <div className={s.textStart}>
-        <h1 className="flex items-center gap-2 text-xl font-bold">
-          <Wallet className="h-5 w-5" /> {s.t("title", "Shipping Account Access")}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {s.t("subtitle", "Search Account Master, create a shipping account in your own country, and post authorized cross-branch payments.")}
-        </p>
-      </div>
+      <DemoTopBar
+        icon={<Wallet />}
+        title={s.t("title", "Shipping Account Access")}
+        below={<span className="text-[11px] font-semibold text-indigo-100">{s.t("subtitle", "Search Account Master, create a shipping account in your own country, and post authorized cross-branch payments.")}</span>}
+      />
 
       <Card>
         <CardHeader>

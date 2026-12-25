@@ -14,7 +14,7 @@ import {
   Trash2
 } from "lucide-react";
 import { DetailDrawer } from "@/components/ui/detail-drawer";
-import { PageStrip } from "@/components/ui/page-strip";
+import { DemoPageStrip as PageStrip } from "@/features/reports/components/demo-page-parts";
 import { PrintHeader } from "@/components/ui/print-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -39,6 +39,7 @@ import { t } from "@/lib/i18n/ui";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { BranchFinalReview } from "./branch-final-review";
 
+import { demoWhiteBtn } from "@/components/design/demo-kit";
 function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
@@ -1004,6 +1005,7 @@ function SuperAdminBranchSetupContent() {
     <div className="space-y-6" dir={isRtl ? "rtl" : "ltr"}>
       <PrintHeader title={tt("sab.title", "Super Admin Branch")} />
       <PageStrip
+        icon={<Building2 />}
         title={tt("sab.title", "Super Admin Branch")}
         subtitle={tt("sab.desc", "Create the root (Head Office) branch. Country Main Branch and City Branch records will be created under this hierarchy.")}
       >
@@ -1011,7 +1013,7 @@ function SuperAdminBranchSetupContent() {
           type="button"
           size="sm"
           onClick={() => setIsReviewMode(true)}
-          className="h-8 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs cursor-pointer"
+          className={demoWhiteBtn}
         >
           Final Review & Approval →
         </Button>

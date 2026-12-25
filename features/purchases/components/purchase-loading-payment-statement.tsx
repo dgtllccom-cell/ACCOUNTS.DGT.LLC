@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoListBar, DemoTablePanel } from "@/components/design/demo-kit";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useMemo, useRef, useState } from "react";
@@ -667,16 +668,14 @@ export function PurchaseLoadingPaymentStatement({
       {/* The five small cards are folded into the three header cards above (owner-approved demo: one row of 3 cards);
           the purchase balance per currency now sits in the statement's list bar. */}
       {/* ── Main Statement Table ── */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-3 py-2.5 dark:border-slate-800" data-testid="plb-list-bar">
-          <h2 className="text-sm font-black uppercase tracking-wide text-slate-900 dark:text-slate-100">{tt("plr.statement_title", "Loading & Payment Statement")}</h2>
-          <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-300">{filteredRows.length}</span>
-          <span className="ms-auto flex flex-wrap items-center gap-3 text-[11px] font-bold text-slate-500">
+      <DemoTablePanel>
+        <DemoListBar title={tt("plr.statement_title", "Loading & Payment Statement")} count={filteredRows.length} testId="plb-list-bar">
+          <span className="flex flex-wrap items-center gap-3 text-[11px] font-bold text-indigo-100">
             {Object.entries(summaryFigures.currencyTotals).map(([ccy, val]) => (
-              <span key={ccy}><CurrencyName code={ccy} /> {tt("plr.balance_short", "Bal")}: <b className="font-mono text-rose-600 dark:text-rose-400" dir="ltr">{fmt(val.remaining, 0)}</b></span>
+              <span key={ccy}><CurrencyName code={ccy} /> {tt("plr.balance_short", "Bal")}: <b className="font-mono text-white" dir="ltr">{fmt(val.remaining, 0)}</b></span>
             ))}
           </span>
-        </div>
+        </DemoListBar>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1240px] border-collapse text-left text-xs">
             {/* Sticky Compact Header */}
@@ -917,7 +916,7 @@ export function PurchaseLoadingPaymentStatement({
             </tbody>
           </table>
         </div>
-      </div>
+      </DemoTablePanel>
 
       {/* ── Separate Full-Detail Modal (Requirement 9) ── */}
       {viewModalRecord && (

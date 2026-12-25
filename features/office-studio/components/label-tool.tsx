@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Printer } from "lucide-react";
+import { Printer, Barcode } from "lucide-react";
 import { BARCODE_TYPES, checkBarcode, drawBarcode, type BarcodeCheck, type BarcodeTypeId } from "@/lib/barcodes/barcode-types";
 import { PAPERS, sheetSize } from "@/lib/print-templates/paper";
 import { defaultOptions, renderLabelDocuments } from "@/lib/print-templates/render";
@@ -13,6 +13,7 @@ import { CompanyForm } from "./company-form";
 import { PrintPreview, type PrintPreviewHandle } from "./print-preview";
 import s from "../office-studio.module.css";
 
+import { DemoTopBar, demoWhiteBtn } from "@/components/design/demo-kit";
 const MAX_LABELS = 500;
 
 export function LabelTool({ useBranch = true, canPrint = true }: { useBranch?: boolean; canPrint?: boolean }) {
@@ -66,7 +67,7 @@ export function LabelTool({ useBranch = true, canPrint = true }: { useBranch?: b
 
   return (
     <div className={s.root} dir={dir}>
-      <div className={s.bar}><h1>{w("labels")}</h1>{canPrint && <button type="button" className={`${s.b} ${s.main}`} disabled={!html} onClick={() => preview.current?.print()}><Printer aria-hidden="true" />{w("print")}</button>}</div>
+      <DemoTopBar icon={<Barcode />} title={w("labels")}>{canPrint && <button type="button" className={demoWhiteBtn} disabled={!html} onClick={() => preview.current?.print()}><Printer aria-hidden="true" />{w("print")}</button>}</DemoTopBar>
       <div className={s.work}>
         <div className={s.panel}>
           <label className={s.f}>{w("code_type")}<select value={type} onChange={(e) => setType(e.target.value as BarcodeTypeId)}>{BARCODE_TYPES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>

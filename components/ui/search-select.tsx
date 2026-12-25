@@ -39,6 +39,13 @@ export type SearchSelectOption = {
   details?: string;
 };
 
+/** Every space-separated word typed must appear somewhere in the text, in any order ("Dubai Investment" finds "Dubai City Branch Investment Account"). */
+export function matchesAllWords(text: string, query: string): boolean {
+  const haystack = String(text ?? "").toLowerCase();
+  const words = String(query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+  return words.every((w) => haystack.includes(w));
+}
+
 /** The complete detail of a dropdown option, one value per line (business data only, no labels). */
 export function searchOptionDetails(opt: SearchSelectOption): string {
   if (opt.details && opt.details.trim()) return opt.details.trim();
@@ -218,7 +225,7 @@ export function SearchSelect({
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
-      return haystack.includes(q);
+      return matchesAllWords(haystack, q);
     });
   }, [richList, isAccountCardMode, uniqueOptions, searchQuery]);
 
@@ -313,7 +320,7 @@ export function SearchSelect({
             shouldFilter={!richList && !isAccountCardMode}
             filter={(value, search, keywords) => {
               const extendValue = value + " " + (keywords?.join(" ") ?? "");
-              if (extendValue.toLowerCase().includes(search.toLowerCase())) return 1;
+              if (matchesAllWords(extendValue, search)) return 1;
               return 0;
             }}
           >

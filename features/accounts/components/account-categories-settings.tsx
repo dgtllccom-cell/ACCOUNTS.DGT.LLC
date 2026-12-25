@@ -1,7 +1,8 @@
 "use client";
+import { DemoListBar, DemoTablePanel, DemoTopBar } from "@/components/design/demo-kit";
 
 import { useEffect, useState } from "react";
-import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Loader2, Pencil, Plus, Trash2, X, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -197,23 +198,22 @@ export function AccountCategoriesSettings() {
 
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className="mx-auto w-full max-w-5xl space-y-4">
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-1">
-            <CardTitle>{tt("acctcat.title", "Account Categories")}</CardTitle>
-            <p className="text-sm text-slate-600 dark:text-slate-400">
-              {tt("acctcat.subtitle", "Categories offered in the New Account form. You can rename a category, change its description, or turn it active or inactive. The code and domain stay fixed.")}
-            </p>
-          </div>
+      <DemoTopBar
+        icon={<Layers />}
+        title={tt("acctcat.title", "Account Categories")}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{tt("acctcat.subtitle", "Categories offered in the New Account form. You can rename a category, change its description, or turn it active or inactive. The code and domain stay fixed.")}</p>}
+      >
           {canEdit && (
             <Button type="button" onClick={openAdd} className="shrink-0">
               <Plus className="h-4 w-4" />
               {tt("acctcat.add", "Add Category")}
             </Button>
           )}
-        </CardHeader>
+      </DemoTopBar>
+      <DemoTablePanel>
+        <DemoListBar title={tt("acctcat.title", "Account Categories")} />
 
-        <CardContent className="space-y-3">
+        <div className="space-y-3 p-4">
           {!scope.loading && !scope.isSuperAdmin && (
             <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
               {tt("acctcat.read_only_note", "Only super admins can add or edit categories. You can view them here.")}
@@ -316,8 +316,8 @@ export function AccountCategoriesSettings() {
               </table>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </DemoTablePanel>
 
       {form && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
