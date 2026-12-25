@@ -72,14 +72,14 @@ export function PayrollRunView({ lang }: { lang?: string }) {
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
           <table className="w-full text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60">
-              <tr className="text-left">
+              <tr className="text-start">
                 <Th className="px-3 py-2.5">{s.t("payroll_run_no", "Run No")}</Th>
                 <Th className="px-3 py-2.5">{s.t("payroll_period", "Period")}</Th>
                 <Th className="px-3 py-2.5">{s.t("country", "Country / Branch")}</Th>
-                <Th className="px-3 py-2.5 text-right">{s.t("payroll_emp_count", "Employees")}</Th>
-                <Th className="px-3 py-2.5 text-right">{s.t("payroll_gross", "Gross")}</Th>
-                <Th className="px-3 py-2.5 text-right">{s.t("payroll_net", "Net")}</Th>
-                <Th className="px-3 py-2.5 text-right">{s.t("payroll_net_usd", "Net (USD)")}</Th>
+                <Th className="px-3 py-2.5 text-end">{s.t("payroll_emp_count", "Employees")}</Th>
+                <Th className="px-3 py-2.5 text-end">{s.t("payroll_gross", "Gross")}</Th>
+                <Th className="px-3 py-2.5 text-end">{s.t("payroll_net", "Net")}</Th>
+                <Th className="px-3 py-2.5 text-end">{s.t("payroll_net_usd", "Net (USD)")}</Th>
                 <Th className="px-3 py-2.5">{s.t("status_label", "Status")}</Th>
               </tr>
             </thead>
@@ -94,10 +94,10 @@ export function PayrollRunView({ lang }: { lang?: string }) {
                     <td className="px-3 py-2 font-mono font-bold text-slate-700 dark:text-slate-200">{r.run_no}</td>
                     <td className="px-3 py-2 text-slate-500">{r.period_month}</td>
                     <td className="px-3 py-2 text-slate-500">{[r.country_name, r.city_branch_name || r.country_branch_name].filter(Boolean).join(" / ") || "—"}</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-slate-500">{r.employee_count}</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-slate-600 dark:text-slate-300">{NUM(r.total_gross)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums font-bold text-slate-800 dark:text-slate-100">{NUM(r.total_net)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-slate-500">{NUM(r.total_net_usd)}</td>
+                    <td className="px-3 py-2 text-end tabular-nums text-slate-500">{r.employee_count}</td>
+                    <td className="px-3 py-2 text-end tabular-nums text-slate-600 dark:text-slate-300">{NUM(r.total_gross)}</td>
+                    <td className="px-3 py-2 text-end tabular-nums font-bold text-slate-800 dark:text-slate-100">{NUM(r.total_net)}</td>
+                    <td className="px-3 py-2 text-end tabular-nums text-slate-500">{NUM(r.total_net_usd)}</td>
                     <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_TONE[r.status] || STATUS_TONE.draft}`}>{s.t(`payroll_st_${r.status}`, r.status)}</span></td>
                   </tr>
                 ))
@@ -324,18 +324,18 @@ function PayrollRunDetail({ s, runId, onBack }: { s: ReturnType<typeof useErpScr
             <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
               <table className="w-full text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-800/60">
-                  <tr className="text-left">
+                  <tr className="text-start">
                     <Th className="px-3 py-2.5">{s.t("employee", "Employee")}</Th>
-                    <Th className="px-3 py-2.5 text-right">{s.t("payroll_basic", "Basic")}</Th>
-                    <Th className="px-3 py-2.5 text-right">{s.t("payroll_allow", "Allow.")}</Th>
-                    <Th className="px-3 py-2.5 text-right">{s.t("payroll_ot", "OT")}</Th>
-                    <Th className="px-3 py-2.5 text-right">{s.t("payroll_bonus", "Bonus")}</Th>
-                    <Th className="px-3 py-2.5 text-right">{s.t("payroll_adv", "Adv. Rec.")}</Th>
-                    <Th className="px-3 py-2.5 text-right">{s.t("payroll_tax", "Tax")}</Th>
-                    <Th className="px-3 py-2.5 text-right">{s.t("payroll_ded", "Other Ded.")}</Th>
-                    <Th className="px-3 py-2.5 text-right">{s.t("payroll_net", "Net")}</Th>
+                    <Th className="px-3 py-2.5 text-end">{s.t("payroll_basic", "Basic")}</Th>
+                    <Th className="px-3 py-2.5 text-end">{s.t("payroll_allow", "Allow.")}</Th>
+                    <Th className="px-3 py-2.5 text-end">{s.t("payroll_ot", "OT")}</Th>
+                    <Th className="px-3 py-2.5 text-end">{s.t("payroll_bonus", "Bonus")}</Th>
+                    <Th className="px-3 py-2.5 text-end">{s.t("payroll_adv", "Adv. Rec.")}</Th>
+                    <Th className="px-3 py-2.5 text-end">{s.t("payroll_tax", "Tax")}</Th>
+                    <Th className="px-3 py-2.5 text-end">{s.t("payroll_ded", "Other Ded.")}</Th>
+                    <Th className="px-3 py-2.5 text-end">{s.t("payroll_net", "Net")}</Th>
                     <Th className="px-3 py-2.5">{s.t("currency", "Ccy")}</Th>
-                    <Th className="px-3 py-2.5 text-right">{s.t("payroll_net_usd", "Net USD")}</Th>
+                    <Th className="px-3 py-2.5 text-end">{s.t("payroll_net_usd", "Net USD")}</Th>
                     <Th className="px-3 py-2.5">{s.t("status_label", "Status")}</Th>
                   </tr>
                 </thead>
@@ -345,28 +345,28 @@ function PayrollRunDetail({ s, runId, onBack }: { s: ReturnType<typeof useErpScr
                     return (
                       <tr key={l.id} className={`border-t border-slate-100 dark:border-slate-800 ${l.status === "excluded" ? "opacity-40" : ""}`}>
                         <td className="px-3 py-2 font-semibold text-slate-700 dark:text-slate-200">{l.employee_name}<div className="font-mono text-[11px] text-slate-400">{l.employee_code}</div></td>
-                        <td className="px-3 py-2 text-right tabular-nums text-slate-500">{NUM(l.basic_salary)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums text-slate-500">{NUM(l.allowances_total)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums text-slate-500">{NUM(l.overtime_amount)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">
+                        <td className="px-3 py-2 text-end tabular-nums text-slate-500">{NUM(l.basic_salary)}</td>
+                        <td className="px-3 py-2 text-end tabular-nums text-slate-500">{NUM(l.allowances_total)}</td>
+                        <td className="px-3 py-2 text-end tabular-nums text-slate-500">{NUM(l.overtime_amount)}</td>
+                        <td className="px-3 py-2 text-end tabular-nums">
                           {editable ? (
-                            <input type="number" defaultValue={Number(l.bonus_amount)} onBlur={(e) => { const v = Number(e.target.value); if (v !== Number(l.bonus_amount)) void editLine(l.id, { bonusAmount: v }); }} className="w-20 rounded border border-slate-200 bg-transparent px-1 py-0.5 text-right text-xs dark:border-slate-700" />
+                            <input type="number" defaultValue={Number(l.bonus_amount)} onBlur={(e) => { const v = Number(e.target.value); if (v !== Number(l.bonus_amount)) void editLine(l.id, { bonusAmount: v }); }} className="w-20 rounded border border-slate-200 bg-transparent px-1 py-0.5 text-end text-xs dark:border-slate-700" />
                           ) : NUM(l.bonus_amount)}
                         </td>
-                        <td className="px-3 py-2 text-right tabular-nums text-slate-500">{NUM(l.advance_recovery)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">
+                        <td className="px-3 py-2 text-end tabular-nums text-slate-500">{NUM(l.advance_recovery)}</td>
+                        <td className="px-3 py-2 text-end tabular-nums">
                           {editable ? (
-                            <input type="number" defaultValue={Number(l.tax_employee)} onBlur={(e) => { const v = Number(e.target.value); if (v !== Number(l.tax_employee)) void editLine(l.id, { taxEmployee: v }); }} className="w-20 rounded border border-slate-200 bg-transparent px-1 py-0.5 text-right text-xs dark:border-slate-700" />
+                            <input type="number" defaultValue={Number(l.tax_employee)} onBlur={(e) => { const v = Number(e.target.value); if (v !== Number(l.tax_employee)) void editLine(l.id, { taxEmployee: v }); }} className="w-20 rounded border border-slate-200 bg-transparent px-1 py-0.5 text-end text-xs dark:border-slate-700" />
                           ) : NUM(l.tax_employee)}
                         </td>
-                        <td className="px-3 py-2 text-right tabular-nums">
+                        <td className="px-3 py-2 text-end tabular-nums">
                           {editable ? (
-                            <input type="number" defaultValue={Number(l.other_deductions)} onBlur={(e) => { const v = Number(e.target.value); if (v !== Number(l.other_deductions)) void editLine(l.id, { otherDeductions: v }); }} className="w-20 rounded border border-slate-200 bg-transparent px-1 py-0.5 text-right text-xs dark:border-slate-700" />
+                            <input type="number" defaultValue={Number(l.other_deductions)} onBlur={(e) => { const v = Number(e.target.value); if (v !== Number(l.other_deductions)) void editLine(l.id, { otherDeductions: v }); }} className="w-20 rounded border border-slate-200 bg-transparent px-1 py-0.5 text-end text-xs dark:border-slate-700" />
                           ) : NUM(l.other_deductions)}
                         </td>
-                        <td className="px-3 py-2 text-right tabular-nums font-bold text-slate-800 dark:text-slate-100">{NUM(l.net_salary)}</td>
+                        <td className="px-3 py-2 text-end tabular-nums font-bold text-slate-800 dark:text-slate-100">{NUM(l.net_salary)}</td>
                         <td className="px-3 py-2 text-slate-500">{l.currency}</td>
-                        <td className="px-3 py-2 text-right tabular-nums text-slate-500">{NUM(l.usd_amount)}</td>
+                        <td className="px-3 py-2 text-end tabular-nums text-slate-500">{NUM(l.usd_amount)}</td>
                         <td className="px-3 py-2">
                           <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_TONE[l.status] || STATUS_TONE.calculated}`}>{s.t(`payroll_lst_${l.status}`, l.status)}</span>
                           {editable ? (

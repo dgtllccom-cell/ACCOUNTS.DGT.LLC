@@ -290,7 +290,7 @@ export function EmployeeKycView({ lang }: { lang?: string }) {
                 placeholder={s.t("kyc_search_placeholder", "Search by employee name, ID or country...")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-9 pr-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:border-purple-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 ps-9 pe-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:border-purple-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               />
             </div>
 
@@ -386,7 +386,7 @@ export function EmployeeKycView({ lang }: { lang?: string }) {
 
           {/* Table */}
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+            <table className="w-full text-start text-xs border-collapse">
               <thead>
                 <tr className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-black uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
                   <Th className="w-12 px-3 py-3 text-center">#</Th>
@@ -401,7 +401,7 @@ export function EmployeeKycView({ lang }: { lang?: string }) {
                   <Th className="px-3 py-3 text-center font-black text-slate-700 dark:text-slate-200">{s.t("kyc_k_expiring_soon", "Expiring Soon")}</Th>
                   <Th className="px-4 py-3 font-black text-slate-700 dark:text-slate-200 min-w-[140px]">{s.t("kyc_col_compliance", "Compliance %")}</Th>
                   <Th className="px-3 py-3 font-black text-slate-700 dark:text-slate-200">{s.tGlobal("common.status", "Status")}</Th>
-                  <Th className="w-28 px-3 py-3 text-right font-black text-slate-700 dark:text-slate-200">{s.t("actions", "Actions")}</Th>
+                  <Th className="w-28 px-3 py-3 text-end font-black text-slate-700 dark:text-slate-200">{s.t("actions", "Actions")}</Th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -470,7 +470,7 @@ export function EmployeeKycView({ lang }: { lang?: string }) {
                                 style={{ width: `${row.compliance_rate}%` }}
                               />
                             </div>
-                            <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300 w-10 text-right">
+                            <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300 w-10 text-end">
                               {row.compliance_rate}%
                             </span>
                           </div>
@@ -498,7 +498,7 @@ export function EmployeeKycView({ lang }: { lang?: string }) {
                             </span>
                           )}
                         </td>
-                        <td className="px-3 py-2.5 text-right">
+                        <td className="px-3 py-2.5 text-end">
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               type="button"

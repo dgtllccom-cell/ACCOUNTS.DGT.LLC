@@ -381,7 +381,7 @@ export function BranchRulesDrawer({
                       placeholder="Search modules..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="h-8 pl-8 pr-3 text-xs rounded-lg"
+                      className="h-8 ps-8 pe-3 text-xs rounded-lg"
                     />
                   </div>
                   <Button
@@ -392,7 +392,7 @@ export function BranchRulesDrawer({
                     className="h-8 text-xs font-bold text-slate-700"
                     title="Revert all modules to parent inherited permissions"
                   >
-                    <RotateCcw className="h-3 w-3 mr-1" />
+                    <RotateCcw className="h-3 w-3 me-1" />
                     Inherit All
                   </Button>
                   <Button
@@ -403,7 +403,7 @@ export function BranchRulesDrawer({
                     className="h-8 text-xs font-bold text-blue-600 hover:bg-blue-50"
                     title="Enable all actions for visible modules"
                   >
-                    <Check className="h-3 w-3 mr-1" />
+                    <Check className="h-3 w-3 me-1" />
                     Grant All
                   </Button>
                 </div>
@@ -411,7 +411,7 @@ export function BranchRulesDrawer({
 
               {/* Module Table */}
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-x-auto shadow-xs">
-                <table className="w-full text-left border-collapse text-xs">
+                <table className="w-full text-start border-collapse text-xs">
                   <thead>
                     <tr className="bg-slate-100/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-200">
                       <Th className="p-3">Module Name</Th>

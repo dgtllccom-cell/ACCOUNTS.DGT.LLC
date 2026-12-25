@@ -380,7 +380,7 @@ export function ShareFormsTab({ lang }: ShareFormsTabProps) {
               <select
                 value={expiryHours}
                 onChange={(e) => setExpiryHours(Number(e.target.value))}
-                className="w-full h-10 px-3 pr-8 rounded-lg bg-slate-50 border border-slate-200 text-slate-900 text-sm font-medium focus:bg-white focus:border-blue-500 focus:outline-none appearance-none cursor-pointer"
+                className="w-full h-10 px-3 pe-8 rounded-lg bg-slate-50 border border-slate-200 text-slate-900 text-sm font-medium focus:bg-white focus:border-blue-500 focus:outline-none appearance-none cursor-pointer"
               >
                 {expiryOptions.map((o) => (
                   <option key={o.value} value={o.value}>
@@ -433,7 +433,7 @@ export function ShareFormsTab({ lang }: ShareFormsTabProps) {
           </div>
 
           <div className="flex items-center gap-2 bg-white border border-emerald-200 rounded-xl p-2.5">
-            <Link2 size={16} className="text-blue-600 shrink-0 ml-1" />
+            <Link2 size={16} className="text-blue-600 shrink-0 ms-1" />
             <input
               readOnly
               value={generatedUrl}
@@ -512,7 +512,7 @@ export function ShareFormsTab({ lang }: ShareFormsTabProps) {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-start border-collapse">
               <thead>
                 <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                   <Th className="py-3 px-4">{tx("colSerial", lang)}</Th>
@@ -522,7 +522,7 @@ export function ShareFormsTab({ lang }: ShareFormsTabProps) {
                   <Th className="py-3 px-4">{tx("colCreatedAt", lang)}</Th>
                   <Th className="py-3 px-4">{tx("colExpiry", lang)}</Th>
                   <Th className="py-3 px-4">{tx("colSubmission", lang)}</Th>
-                  <Th className="py-3 px-4 text-right">{tx("colActions", lang)}</Th>
+                  <Th className="py-3 px-4 text-end">{tx("colActions", lang)}</Th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
@@ -568,7 +568,7 @@ export function ShareFormsTab({ lang }: ShareFormsTabProps) {
                           <span className="text-slate-400">{tx("pending", lang)}</span>
                         )}
                       </td>
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-3 px-4 text-end">
                         <div className="flex items-center justify-end gap-1.5">
                           {/* Re-send Fresh 48-Hour Link (WhatsApp & Copy) */}
                           <button

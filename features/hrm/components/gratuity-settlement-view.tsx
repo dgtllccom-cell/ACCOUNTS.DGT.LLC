@@ -72,13 +72,13 @@ export function GratuitySettlementView({ lang }: { lang?: string }) {
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
           <table className="w-full text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60">
-              <tr className="text-left">
+              <tr className="text-start">
                 <Th className="px-3 py-2.5">{s.t("grat_no", "Settlement No")}</Th>
                 <Th className="px-3 py-2.5">{s.t("employee", "Employee")}</Th>
                 <Th className="px-3 py-2.5">{s.t("grat_type", "Type")}</Th>
-                <Th className="px-3 py-2.5 text-right">{s.t("grat_service", "Service Yrs")}</Th>
-                <Th className="px-3 py-2.5 text-right">{s.t("grat_gratuity", "Gratuity")}</Th>
-                <Th className="px-3 py-2.5 text-right">{s.t("grat_net", "Net Settlement")}</Th>
+                <Th className="px-3 py-2.5 text-end">{s.t("grat_service", "Service Yrs")}</Th>
+                <Th className="px-3 py-2.5 text-end">{s.t("grat_gratuity", "Gratuity")}</Th>
+                <Th className="px-3 py-2.5 text-end">{s.t("grat_net", "Net Settlement")}</Th>
                 <Th className="px-3 py-2.5">{s.t("currency", "Ccy")}</Th>
                 <Th className="px-3 py-2.5">{s.t("status_label", "Status")}</Th>
               </tr>
@@ -94,9 +94,9 @@ export function GratuitySettlementView({ lang }: { lang?: string }) {
                     <td className="px-3 py-2 font-mono font-bold text-slate-700 dark:text-slate-200">{r.settlement_no}</td>
                     <td className="px-3 py-2 text-slate-600 dark:text-slate-300">{r.employee_name} <span className="font-mono text-[11px] text-slate-400">{r.employee_code}</span></td>
                     <td className="px-3 py-2 text-slate-500">{s.t(`lc_sub_${r.separation_type}`, r.separation_type)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-slate-500">{Number(r.service_years).toFixed(2)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-slate-500">{NUM(r.gratuity_amount)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums font-bold text-slate-800 dark:text-slate-100">{NUM(r.net_settlement)}</td>
+                    <td className="px-3 py-2 text-end tabular-nums text-slate-500">{Number(r.service_years).toFixed(2)}</td>
+                    <td className="px-3 py-2 text-end tabular-nums text-slate-500">{NUM(r.gratuity_amount)}</td>
+                    <td className="px-3 py-2 text-end tabular-nums font-bold text-slate-800 dark:text-slate-100">{NUM(r.net_settlement)}</td>
                     <td className="px-3 py-2 text-slate-500"><CurrencyName code={r.currency} /></td>
                     <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${TONE[r.status] || TONE.draft}`}>{s.t(`grat_st_${r.status}`, r.status)}</span></td>
                   </tr>
@@ -264,15 +264,15 @@ function SettlementDetail({ s, id, onBack }: { s: ReturnType<typeof useErpScreen
                   {lines.map((l, i) => (
                     <tr key={i} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
                       <td className="py-2 text-slate-600 dark:text-slate-300">{l.k}</td>
-                      <td className={`py-2 text-right tabular-nums ${l.sign < 0 ? "text-rose-600" : "text-slate-700 dark:text-slate-200"}`}>{l.sign < 0 ? "−" : ""}{NUM(l.v)}</td>
+                      <td className={`py-2 text-end tabular-nums ${l.sign < 0 ? "text-rose-600" : "text-slate-700 dark:text-slate-200"}`}>{l.sign < 0 ? "−" : ""}{NUM(l.v)}</td>
                     </tr>
                   ))}
                   <tr className="border-t-2 border-slate-300 dark:border-slate-600">
                     <td className="py-2.5 font-black text-slate-900 dark:text-slate-50">{s.t("grat_net", "Net Settlement")}</td>
-                    <td className="py-2.5 text-right font-black tabular-nums text-slate-900 dark:text-slate-50">{NUM(row.net_settlement)} <CurrencyName code={row.currency} /></td>
+                    <td className="py-2.5 text-end font-black tabular-nums text-slate-900 dark:text-slate-50">{NUM(row.net_settlement)} <CurrencyName code={row.currency} /></td>
                   </tr>
                   {row.currency !== "USD" ? (
-                    <tr><td className="py-1 text-[11px] text-slate-400">{s.t("grat_usd", "USD equivalent")}</td><td className="py-1 text-right text-[11px] text-slate-400">{NUM(row.usd_amount)} USD @ {Number(row.exchange_rate).toFixed(4)}</td></tr>
+                    <tr><td className="py-1 text-[11px] text-slate-400">{s.t("grat_usd", "USD equivalent")}</td><td className="py-1 text-end text-[11px] text-slate-400">{NUM(row.usd_amount)} USD @ {Number(row.exchange_rate).toFixed(4)}</td></tr>
                   ) : null}
                 </tbody>
               </table>

@@ -149,7 +149,7 @@ export function SettlementReportsView() {
       {data.length > 0 && (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-start text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 font-semibold uppercase text-[11px]">
                 <tr>
                   <Th className="py-3 px-4">Date</Th>
@@ -157,8 +157,8 @@ export function SettlementReportsView() {
                   <Th className="py-3 px-4">Module</Th>
                   <Th className="py-3 px-4">Party</Th>
                   <Th className="py-3 px-4 text-center">Dir</Th>
-                  <Th className="py-3 px-4 text-right">Amount</Th>
-                  <Th className="py-3 px-4 text-right">Remaining</Th>
+                  <Th className="py-3 px-4 text-end">Amount</Th>
+                  <Th className="py-3 px-4 text-end">Remaining</Th>
                   <Th className="py-3 px-4 text-center">Status</Th>
                 </tr>
               </thead>
@@ -170,8 +170,8 @@ export function SettlementReportsView() {
                     <td className="py-3 px-4 uppercase">{r.source_module}</td>
                     <td className="py-3 px-4">{r.party_name || "—"}</td>
                     <td className="py-3 px-4 text-center uppercase font-bold">{r.direction}</td>
-                    <td className="py-3 px-4 text-right font-medium"><CurrencyName code={r.local_currency} /> {num(r.local_amount)}</td>
-                    <td className="py-3 px-4 text-right font-bold"><CurrencyName code={r.local_currency} /> {num(r.remaining_local)}</td>
+                    <td className="py-3 px-4 text-end font-medium"><CurrencyName code={r.local_currency} /> {num(r.local_amount)}</td>
+                    <td className="py-3 px-4 text-end font-bold"><CurrencyName code={r.local_currency} /> {num(r.remaining_local)}</td>
                     <td className="py-3 px-4 text-center">
                       <span className="px-2 py-0.5 rounded text-[11px] uppercase font-bold bg-slate-100 dark:bg-slate-800 whitespace-nowrap">
                         {r.settlement_status}

@@ -114,8 +114,8 @@ export function TemplateManagerView({ lang }: Props) {
       {/* Language Switcher Bar */}
       <div className="flex items-center justify-between gap-2 border-b pb-3 dark:border-slate-800">
         <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-xl p-1 text-xs">
-          <Globe className="h-4 w-4 text-slate-400 ml-2" />
-          <span className="font-bold text-slate-600 dark:text-slate-400 mr-2">{_("tmv.preview_lang", "Preview Language:")}</span>
+          <Globe className="h-4 w-4 text-slate-400 ms-2" />
+          <span className="font-bold text-slate-600 dark:text-slate-400 me-2">{_("tmv.preview_lang", "Preview Language:")}</span>
           {(["en", "ur", "ps", "fa"] as const).map((l) => (
             <button
               key={l}
@@ -222,7 +222,7 @@ export function TemplateManagerView({ lang }: Props) {
                   dir="rtl"
                   value={editingTemplate.bodyUr || ""}
                   onChange={(e) => setEditingTemplate({ ...editingTemplate, bodyUr: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 outline-none font-medium dark:bg-slate-950 dark:border-slate-800 text-right"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 outline-none font-medium dark:bg-slate-950 dark:border-slate-800 text-end"
                 />
               </div>
 
@@ -233,7 +233,7 @@ export function TemplateManagerView({ lang }: Props) {
                   dir="rtl"
                   value={editingTemplate.bodyPs || ""}
                   onChange={(e) => setEditingTemplate({ ...editingTemplate, bodyPs: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 outline-none font-medium dark:bg-slate-950 dark:border-slate-800 text-right"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 outline-none font-medium dark:bg-slate-950 dark:border-slate-800 text-end"
                 />
               </div>
 
@@ -244,7 +244,7 @@ export function TemplateManagerView({ lang }: Props) {
                   dir="rtl"
                   value={editingTemplate.bodyFa || ""}
                   onChange={(e) => setEditingTemplate({ ...editingTemplate, bodyFa: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 outline-none font-medium dark:bg-slate-950 dark:border-slate-800 text-right"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 outline-none font-medium dark:bg-slate-950 dark:border-slate-800 text-end"
                 />
               </div>
 

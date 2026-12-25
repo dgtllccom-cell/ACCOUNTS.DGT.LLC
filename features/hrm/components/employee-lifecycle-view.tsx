@@ -147,7 +147,7 @@ export function EmployeeLifecycleView({ lang }: { lang?: string }) {
           <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
             <table className="w-full text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/60">
-                <tr className="text-left">
+                <tr className="text-start">
                   <Th className="px-3 py-2.5">{s.t("date", "Effective Date")}</Th>
                   <Th className="px-3 py-2.5">{s.t("kind", "Kind")}</Th>
                   <Th className="px-3 py-2.5">{s.t("detail", "Detail")}</Th>
@@ -190,12 +190,12 @@ export function EmployeeLifecycleView({ lang }: { lang?: string }) {
           <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
             <table className="w-full text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/60">
-                <tr className="text-left">
+                <tr className="text-start">
                   <Th className="px-3 py-2.5">{s.t("employee", "Employee")}</Th>
                   <Th className="px-3 py-2.5">{s.t("kind", "Kind")}</Th>
                   <Th className="px-3 py-2.5">{s.t("date", "Effective Date")}</Th>
                   <Th className="px-3 py-2.5">{s.t("status_label", "Status")}</Th>
-                  <Th className="px-3 py-2.5 text-right">{s.t("actions", "Actions")}</Th>
+                  <Th className="px-3 py-2.5 text-end">{s.t("actions", "Actions")}</Th>
                 </tr>
               </thead>
               <tbody>
@@ -208,7 +208,7 @@ export function EmployeeLifecycleView({ lang }: { lang?: string }) {
                       <td className="px-3 py-2 text-slate-500">{s.t(`lc_${r._kind}`, r._kind)} · {s.t(`lc_sub_${r.event_type || r.transfer_type || r.separation_type}`, r.event_type || r.transfer_type || r.separation_type)}</td>
                       <td className="whitespace-nowrap px-3 py-2 text-slate-500">{r.effective_date || r.last_working_date}</td>
                       <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_TONE[r.status] || STATUS_TONE.pending}`}>{s.t(`lc_status_${r.status}`, r.status)}</span></td>
-                      <td className="px-3 py-2 text-right">
+                      <td className="px-3 py-2 text-end">
                         <div className="inline-flex gap-1">
                           {r.status === "pending" ? (
                             <>

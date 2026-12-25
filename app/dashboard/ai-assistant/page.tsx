@@ -646,7 +646,7 @@ export default function AiAssistantPage() {
             </div>
 
             <div className="border border-slate-800 rounded-xl overflow-hidden bg-slate-950 flex-1 overflow-x-auto">
-              <table className="w-full text-xs text-left">
+              <table className="w-full text-xs text-start">
                 <thead className="bg-slate-900 border-b border-slate-800 text-slate-400 uppercase font-mono text-[11px]">
                   <tr>
                     <Th className="px-4 py-3">Timestamp</Th>

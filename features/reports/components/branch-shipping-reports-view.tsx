@@ -337,7 +337,7 @@ export function BranchShippingReportsView({ data }: { data: BranchReportData }) 
             placeholder={tr("Filter report records...")}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="h-8 pl-8 text-xs rounded-xl"
+            className="h-8 ps-8 text-xs rounded-xl"
           />
         </div>
 
@@ -363,7 +363,7 @@ export function BranchShippingReportsView({ data }: { data: BranchReportData }) 
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             {activeTab === "operations" && (
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="bg-muted/60 text-muted-foreground font-black text-[11px] uppercase border-b border-border">
                   <tr>
                     <th className="p-3.5">{tr("BL Number")}</th>
@@ -412,7 +412,7 @@ export function BranchShippingReportsView({ data }: { data: BranchReportData }) 
             )}
 
             {activeTab === "tracking" && (
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="bg-muted/60 text-muted-foreground font-black text-[11px] uppercase border-b border-border">
                   <tr>
                     <th className="p-3.5">{tr("Container No")}</th>
@@ -452,7 +452,7 @@ export function BranchShippingReportsView({ data }: { data: BranchReportData }) 
             )}
 
             {(activeTab === "payments" || activeTab === "transactions") && (
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="bg-muted/60 text-muted-foreground font-black text-[11px] uppercase border-b border-border">
                   <tr>
                     <th className="p-3.5">{tr("Voucher No")}</th>
@@ -497,7 +497,7 @@ export function BranchShippingReportsView({ data }: { data: BranchReportData }) 
             )}
 
             {activeTab === "expenses" && (
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="bg-muted/60 text-muted-foreground font-black text-[11px] uppercase border-b border-border">
                   <tr>
                     <th className="p-3.5">{tr("Voucher No")}</th>
@@ -532,7 +532,7 @@ export function BranchShippingReportsView({ data }: { data: BranchReportData }) 
             )}
 
             {activeTab === "cash_bank" && (
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="bg-muted/60 text-muted-foreground font-black text-[11px] uppercase border-b border-border">
                   <tr>
                     <th className="p-3.5">{tr("Account Code")}</th>
@@ -571,7 +571,7 @@ export function BranchShippingReportsView({ data }: { data: BranchReportData }) 
             )}
 
             {activeTab === "ledgers" && (
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="bg-muted/60 text-muted-foreground font-black text-[11px] uppercase border-b border-border">
                   <tr>
                     <th className="p-3.5">{tr("Account Code")}</th>

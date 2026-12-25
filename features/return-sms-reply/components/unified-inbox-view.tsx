@@ -455,7 +455,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
                 onChange={(e) => setSearch(e.target.value)}
                 className={cn(
                   "w-full text-xs rounded-xl border border-slate-200 bg-white dark:bg-slate-950 dark:border-slate-800 py-2 outline-none focus:ring-2 focus:ring-emerald-500 text-slate-800 dark:text-slate-200",
-                  isRTL ? "pr-9 pl-3 text-right" : "pl-9 pr-3"
+                  isRTL ? "pe-9 ps-3 text-end" : "ps-9 pe-3"
                 )}
               />
             </div>
@@ -581,7 +581,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
                 {loadingMsgs ? (
                   <div className="py-12 text-center text-xs text-slate-400">{_("rsms.loading_messages", "Loading messages…")}</div>
                 ) : messages.length === 0 && selectedConv.lastMessageText ? (
-                  <div className="flex flex-col max-w-[85%] mr-auto items-start">
+                  <div className="flex flex-col max-w-[85%] me-auto items-start">
                     <div className="rounded-2xl p-3.5 text-xs leading-relaxed shadow-sm bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-bl-none">
                       <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mb-1">
                         <MessageSquare className="h-3 w-3" /> {_("rsms.incoming_message", "Incoming Customer Message")}
@@ -600,7 +600,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
                       key={m.id}
                       className={cn(
                         "flex flex-col max-w-[80%]",
-                        m.direction === "outgoing" ? "ml-auto items-end" : "mr-auto items-start"
+                        m.direction === "outgoing" ? "ms-auto items-end" : "me-auto items-start"
                       )}
                     >
                       <div
@@ -645,7 +645,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
 
                     {/* Language Selector */}
                     <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-xl p-1 text-xs">
-                      <Globe className="h-3.5 w-3.5 text-slate-400 ml-1" />
+                      <Globe className="h-3.5 w-3.5 text-slate-400 ms-1" />
                       {(["en", "ur", "ps", "fa"] as const).map((l) => (
                         <button
                           key={l}

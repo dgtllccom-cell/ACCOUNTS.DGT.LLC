@@ -253,14 +253,14 @@ export function SettlementModuleView({
         <div className="lg:col-span-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden flex flex-col">
           <ListBar title={title} count={transactions.length} pager={gp.pager} />
           <div className="overflow-x-auto flex-1">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-start text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800 uppercase tracking-wider text-[11px]">
                 <tr>
                   <Th className="py-3 px-3">{th("Date / Serial")}</Th>
                   <Th className="py-3 px-3">{th("Party & Narration")}</Th>
                   <Th className="py-3 px-2 text-center">{th("Dir")}</Th>
-                  <Th className="py-3 px-3 text-right">{th("Total")}</Th>
-                  <Th className="py-3 px-3 text-right">{th("Remaining")}</Th>
+                  <Th className="py-3 px-3 text-end">{th("Total")}</Th>
+                  <Th className="py-3 px-3 text-end">{th("Remaining")}</Th>
                   <Th className="py-3 px-2 text-center">{th("Status")}</Th>
                   <Th className="py-3 px-2 text-center">{th("Action")}</Th>
                 </tr>
@@ -318,11 +318,11 @@ export function SettlementModuleView({
                             {txn.direction}
                           </span>
                         </td>
-                        <td className="py-3 px-3 text-right">
+                        <td className="py-3 px-3 text-end">
                           <div className="font-medium"><CurrencyName code={txn.local_currency} /> {Number(txn.local_amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
                           <div className="text-[11px] text-slate-400">${Number(txn.original_usd_amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
                         </td>
-                        <td className="py-3 px-3 text-right font-bold text-slate-900 dark:text-white">
+                        <td className="py-3 px-3 text-end font-bold text-slate-900 dark:text-white">
                           <CurrencyName code={txn.local_currency} /> {Number(txn.remaining_local).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                         </td>
                         <td className="py-3 px-2 text-center">

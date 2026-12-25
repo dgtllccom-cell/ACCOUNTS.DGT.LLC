@@ -162,8 +162,8 @@ export function ReminderSettingsView({ lang: langProp }: Props) {
           <table className="w-full text-xs border-collapse">
             <thead>
               <tr className="bg-slate-900 text-slate-100 dark:bg-slate-950">
-                <Th className="px-4 py-3 text-left font-black uppercase">{_("rsv.rule_name", "Rule Name")}</Th>
-                <Th className="px-4 py-3 text-left font-black uppercase">{_("rsv.trigger_event", "Trigger Event")}</Th>
+                <Th className="px-4 py-3 text-start font-black uppercase">{_("rsv.rule_name", "Rule Name")}</Th>
+                <Th className="px-4 py-3 text-start font-black uppercase">{_("rsv.trigger_event", "Trigger Event")}</Th>
                 <Th className="px-4 py-3 text-center font-black uppercase">{_("rsv.offset", "Offset")}</Th>
                 <Th className="px-4 py-3 text-center font-black uppercase">{_("rsv.channel", "Channel")}</Th>
                 <Th className="px-4 py-3 text-center font-black uppercase">{_("rsv.language_col", "Language")}</Th>

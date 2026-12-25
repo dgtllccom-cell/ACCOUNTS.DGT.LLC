@@ -229,7 +229,7 @@ export function CommunicationCenterDashboard({ session }: Props) {
                       </button>
                     </div>
                     <div className="overflow-x-auto rounded-xl border border-slate-200">
-                      <table className="w-full min-w-[760px] text-left text-sm">
+                      <table className="w-full min-w-[760px] text-start text-sm">
                         <thead className="bg-slate-900 text-xs uppercase tracking-wide text-white">
                           <tr>
                             <Th className="px-4 py-3">Channel</Th>

@@ -229,7 +229,7 @@ export default function AIMessagesPage() {
                 className="h-7 px-2 text-[11px] text-slate-400 hover:text-white"
                 title="Clear Chat"
               >
-                <RotateCcw className="h-3.5 w-3.5 mr-1" />
+                <RotateCcw className="h-3.5 w-3.5 me-1" />
                 Clear
               </Button>
             )}
@@ -285,11 +285,11 @@ export default function AIMessagesPage() {
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full pt-2">
-              <div className="p-3 rounded-xl border border-blue-900/40 bg-blue-950/20 text-left space-y-1">
+              <div className="p-3 rounded-xl border border-blue-900/40 bg-blue-950/20 text-start space-y-1">
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-cyan-400">🎙️ Voice Enabled</span>
                 <p className="text-[11px] text-slate-300 font-medium">Click the microphone below and speak your daily financial instructions.</p>
               </div>
-              <div className="p-3 rounded-xl border border-blue-900/40 bg-blue-950/20 text-left space-y-1">
+              <div className="p-3 rounded-xl border border-blue-900/40 bg-blue-950/20 text-start space-y-1">
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400">⚡ Live ERP Intelligence</span>
                 <p className="text-[11px] text-slate-300 font-medium">Instant queries on branch cash positions, bills, and payment vouchers.</p>
               </div>
@@ -376,7 +376,7 @@ export default function AIMessagesPage() {
       <div className="p-4 sm:p-5 border-t border-blue-900/40 bg-[#071228] shrink-0">
         <div className="max-w-4xl mx-auto flex items-center gap-3 rounded-2xl border border-blue-800/40 bg-[#091733] p-2 shadow-xl focus-within:border-cyan-500/60 transition">
           {/* Voice Input Button */}
-          <div className="shrink-0 pl-1">
+          <div className="shrink-0 ps-1">
             <ErpVoiceInputButton
               context="search"
               onTranscribed={handleVoiceTranscribed}

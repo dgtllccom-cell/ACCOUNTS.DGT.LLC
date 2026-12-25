@@ -278,7 +278,7 @@ export default function SearchPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-              className="pl-11 pr-24 h-12 bg-white text-slate-900 border-slate-200 text-sm rounded-xl shadow-sm focus-visible:ring-teal-505"
+              className="ps-11 pe-24 h-12 bg-white text-slate-900 border-slate-200 text-sm rounded-xl shadow-sm focus-visible:ring-teal-505"
             />
             <Button
               className="absolute right-1.5 top-1.5 h-9 bg-teal-600 hover:bg-teal-700 text-xs font-bold px-4 rounded-lg"
@@ -430,7 +430,7 @@ export default function SearchPage() {
               )}
             >
               {tab.label}
-              <span className="ml-1.5 bg-slate-100 dark:bg-slate-800 text-[11px] px-2 py-0.5 rounded-full font-black text-slate-500 whitespace-nowrap">
+              <span className="ms-1.5 bg-slate-100 dark:bg-slate-800 text-[11px] px-2 py-0.5 rounded-full font-black text-slate-500 whitespace-nowrap">
                 {tab.count}
               </span>
             </button>
@@ -532,17 +532,17 @@ export default function SearchPage() {
                 📝 TRANSACTION LEDGER & SEQUENCE MATCHES ({filteredTransactions.length})
               </h3>
               <div className="overflow-x-auto border rounded-xl bg-white shadow-sm dark:bg-slate-950 dark:border-slate-850">
-                <table className="w-full text-xs text-left">
+                <table className="w-full text-xs text-start">
                   <thead className="bg-slate-50 uppercase text-[11px] font-black text-slate-500 border-b dark:bg-slate-900 dark:border-slate-850 dark:text-slate-400">
                     <tr>
                       <Th className="px-4 py-3">Voucher</Th>
                       <Th className="px-4 py-3">Triple Sequence Serials</Th>
                       <Th className="px-4 py-3">Date</Th>
                       <Th className="px-4 py-3">Lines & Accounts</Th>
-                      <Th className="px-4 py-3 text-right">Debit Amount</Th>
-                      <Th className="px-4 py-3 text-right">Credit Amount</Th>
+                      <Th className="px-4 py-3 text-end">Debit Amount</Th>
+                      <Th className="px-4 py-3 text-end">Credit Amount</Th>
                       <Th className="px-4 py-3 text-center">Status</Th>
-                      <Th className="px-4 py-3 text-right">Actions</Th>
+                      <Th className="px-4 py-3 text-end">Actions</Th>
                     </tr>
                   </thead>
                   <tbody className="divide-y dark:divide-slate-850 font-medium text-slate-800 dark:text-slate-200">
@@ -564,10 +564,10 @@ export default function SearchPage() {
                             <div className="font-bold text-slate-900 dark:text-slate-100">{firstLine?.ledgers?.name || "Counterparty"}</div>
                             <div className="text-[11px] text-slate-400">vs {secondLine?.ledgers?.name || "Cash/Bank Account"}</div>
                           </td>
-                          <td className="px-4 py-3 text-right font-mono text-emerald-600 font-bold">
+                          <td className="px-4 py-3 text-end font-mono text-emerald-600 font-bold">
                             {debitAmount > 0 ? `${fmtAmount(debitAmount)} ${currencyText}` : "—"}
                           </td>
-                          <td className="px-4 py-3 text-right font-mono text-rose-600 font-bold">
+                          <td className="px-4 py-3 text-end font-mono text-rose-600 font-bold">
                             {creditAmount > 0 ? `${fmtAmount(creditAmount)} ${currencyText}` : "—"}
                           </td>
                           <td className="px-4 py-3 text-center">
@@ -582,7 +582,7 @@ export default function SearchPage() {
                               {t.status}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-right">
+                          <td className="px-4 py-3 text-end">
                             <div className="flex gap-1 justify-end">
                               <Button size="icon" variant="ghost" className="h-7 w-7 text-blue-600" title={th("View Transaction")} onClick={() => handleViewTransaction(t.id)}>
                                 <Eye className="h-3.5 w-3.5" />

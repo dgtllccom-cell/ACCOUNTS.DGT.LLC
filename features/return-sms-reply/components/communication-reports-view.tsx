@@ -147,11 +147,11 @@ export function CommunicationReportsView({ lang }: Props) {
         <table className="w-full text-xs border-collapse">
           <thead>
             <tr className="bg-slate-900 text-slate-100 dark:bg-slate-950">
-              <Th className="px-4 py-3 text-left font-black uppercase">Timestamp</Th>
-              <Th className="px-4 py-3 text-left font-black uppercase">User</Th>
-              <Th className="px-4 py-3 text-left font-black uppercase">Action</Th>
+              <Th className="px-4 py-3 text-start font-black uppercase">Timestamp</Th>
+              <Th className="px-4 py-3 text-start font-black uppercase">User</Th>
+              <Th className="px-4 py-3 text-start font-black uppercase">Action</Th>
               <Th className="px-4 py-3 text-center font-black uppercase">Channel</Th>
-              <Th className="px-4 py-3 text-left font-black uppercase">Recipient</Th>
+              <Th className="px-4 py-3 text-start font-black uppercase">Recipient</Th>
               <Th className="px-4 py-3 text-center font-black uppercase">Delivery Result</Th>
             </tr>
           </thead>

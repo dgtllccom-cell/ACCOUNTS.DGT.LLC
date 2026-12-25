@@ -318,13 +318,13 @@ export default function DgtMailMonitoringPage() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-start text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 text-slate-400 uppercase font-semibold text-[11px] tracking-wider">
               <tr>
                 <Th className="px-5 py-3">Port</Th>
                 <Th className="px-5 py-3">Service</Th>
                 <Th className="px-5 py-3">Purpose</Th>
-                <Th className="px-5 py-3 text-right">Status</Th>
+                <Th className="px-5 py-3 text-end">Status</Th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -339,7 +339,7 @@ export default function DgtMailMonitoringPage() {
                   <td className="px-5 py-3.5 text-slate-500 dark:text-slate-400">
                     {p.purpose}
                   </td>
-                  <td className="px-5 py-3.5 text-right">
+                  <td className="px-5 py-3.5 text-end">
                     <MailStatusBadge status={p.status} label={p.status === "online" ? "Online" : "Offline"} size="sm" />
                   </td>
                 </tr>
@@ -371,13 +371,13 @@ export default function DgtMailMonitoringPage() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-start text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 text-slate-400 uppercase font-semibold text-[11px] tracking-wider">
               <tr>
                 <Th className="px-5 py-3">DNS Record</Th>
                 <Th className="px-5 py-3">Status</Th>
                 <Th className="px-5 py-3">Current Value</Th>
-                <Th className="px-5 py-3 text-right">Action</Th>
+                <Th className="px-5 py-3 text-end">Action</Th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -428,7 +428,7 @@ export default function DgtMailMonitoringPage() {
                     </div>
                   </td>
 
-                  <td className="px-5 py-3.5 text-right">
+                  <td className="px-5 py-3.5 text-end">
                     {item.status === "attention" || item.status === "pending" ? (
                       <button
                         onClick={() => setActiveModalRecord(item)}

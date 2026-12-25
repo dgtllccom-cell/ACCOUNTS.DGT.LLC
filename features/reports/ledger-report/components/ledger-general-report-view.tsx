@@ -1110,7 +1110,7 @@ export function LedgerReportView({
             <span className={badgeClass(selectedLedger.status === "inactive" ? "inactive" : "active")}>
               {selectedLedger.status === "inactive" ? "Inactive" : "Active"}
             </span>
-            <Button type="button" variant="outline" size="sm" className="ml-2 gap-2" onClick={() => {
+            <Button type="button" variant="outline" size="sm" className="ms-2 gap-2" onClick={() => {
               if (selectedLedger && (selectedLedger.accountCode || selectedLedger.ledgerCode)) {
                 router.push(`/dashboard/ledger/new?account=${encodeURIComponent(selectedLedger.accountCode || selectedLedger.ledgerCode)}`);
               } else if (selectedLedger?.ledgerId) {
@@ -1139,7 +1139,7 @@ export function LedgerReportView({
                 {(sessionInfo as any)?.scopes?.summary?.countryName || "—"} / {(sessionInfo as any)?.scopes?.summary?.branchDisplayName || (sessionInfo as any)?.scopes?.summary?.branchName || "—"} / {th("All Locations")} / {fromDate} → {toDate}
               </span>
             </span>
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ms-auto flex items-center gap-2">
               <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => void loadReport(ledgerId, accountSearch)} disabled={loading}>
                 <RefreshCcw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
                 {t(lang, "common.refresh", "Refresh")}
@@ -2017,19 +2017,19 @@ export function LedgerReportView({
             <div className="space-y-2">
               <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">{t(lang, "ledger.lgrv_statement_entries", "Statement Entries")}</h3>
               <HoverCellsArea className="overflow-x-auto rounded-lg border dark:border-slate-800" data-testid="ledger-statement-area">
-                <table className="w-full text-xs text-left">
+                <table className="w-full text-xs text-start">
                   <thead className="bg-slate-900 text-white dark:bg-slate-800">
                     <tr>
                       <th className="px-3 py-2">{t(lang, "bdash.col_date", "Date")}</th>
                       <th className="px-3 py-2">{t(lang, "ledger.lgrv_voucher_ref", "Voucher / Ref")}</th>
                       <th className="px-3 py-2">{t(lang, "common.description", "Description")}</th>
                       {canViewConversionColumns ? <th className="px-3 py-2 text-center">{t(effectiveLang, "lgr.orig_currency", "Original Currency")}</th> : null}
-                      <th className="px-3 py-2 text-right">{t(lang, "cdash.col_debit", "Debit")}</th>
-                      <th className="px-3 py-2 text-right">{t(lang, "cdash.col_credit", "Credit")}</th>
-                      {canViewConversionColumns ? <th className="px-3 py-2 text-right">{t(effectiveLang, "lgr.exchange_rate", "Exchange Rate")}</th> : null}
-                      {canViewConversionColumns ? <th className="px-3 py-2 text-right">{t(effectiveLang, "lgr.debit_usd", "Debit (USD)")}</th> : null}
-                      {canViewConversionColumns ? <th className="px-3 py-2 text-right">{t(effectiveLang, "lgr.credit_usd", "Credit (USD)")}</th> : null}
-                      <th className="px-3 py-2 text-right">{t(lang, "cdash.col_balance", "Balance")}</th>
+                      <th className="px-3 py-2 text-end">{t(lang, "cdash.col_debit", "Debit")}</th>
+                      <th className="px-3 py-2 text-end">{t(lang, "cdash.col_credit", "Credit")}</th>
+                      {canViewConversionColumns ? <th className="px-3 py-2 text-end">{t(effectiveLang, "lgr.exchange_rate", "Exchange Rate")}</th> : null}
+                      {canViewConversionColumns ? <th className="px-3 py-2 text-end">{t(effectiveLang, "lgr.debit_usd", "Debit (USD)")}</th> : null}
+                      {canViewConversionColumns ? <th className="px-3 py-2 text-end">{t(effectiveLang, "lgr.credit_usd", "Credit (USD)")}</th> : null}
+                      <th className="px-3 py-2 text-end">{t(lang, "cdash.col_balance", "Balance")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y dark:divide-slate-800">
@@ -2043,12 +2043,12 @@ export function LedgerReportView({
                           <td className="px-3 py-2 font-mono whitespace-nowrap">{line.referenceNo || line.sourceId.slice(0, 8)}</td>
                           <td className="px-3 py-2 max-w-[260px] break-words" title={line.description ?? undefined}>{line.description || "-"}</td>
                           {canViewConversionColumns ? <td className="px-3 py-2 text-center font-mono"><CurrencyName code={line.currency || selectedLedger?.ledgerCurrency || "-"} /></td> : null}
-                          <td className="px-3 py-2 text-right font-mono">{line.debit ? fmtNumber(line.debit) : "-"}</td>
-                          <td className="px-3 py-2 text-right font-mono">{line.credit ? fmtNumber(line.credit) : "-"}</td>
-                          {canViewConversionColumns ? <td className="px-3 py-2 text-right font-mono">{lineRate ? fmtRate(lineRate) : "-"}</td> : null}
-                          {canViewConversionColumns ? <td className="px-3 py-2 text-right font-mono">{line.debit > 0 ? fmtNumber(lineUsd(line.debit)) : "-"}</td> : null}
-                          {canViewConversionColumns ? <td className="px-3 py-2 text-right font-mono">{line.credit > 0 ? fmtNumber(lineUsd(line.credit)) : "-"}</td> : null}
-                          <td className="px-3 py-2 text-right font-mono font-bold">{lineBal.text}</td>
+                          <td className="px-3 py-2 text-end font-mono">{line.debit ? fmtNumber(line.debit) : "-"}</td>
+                          <td className="px-3 py-2 text-end font-mono">{line.credit ? fmtNumber(line.credit) : "-"}</td>
+                          {canViewConversionColumns ? <td className="px-3 py-2 text-end font-mono">{lineRate ? fmtRate(lineRate) : "-"}</td> : null}
+                          {canViewConversionColumns ? <td className="px-3 py-2 text-end font-mono">{line.debit > 0 ? fmtNumber(lineUsd(line.debit)) : "-"}</td> : null}
+                          {canViewConversionColumns ? <td className="px-3 py-2 text-end font-mono">{line.credit > 0 ? fmtNumber(lineUsd(line.credit)) : "-"}</td> : null}
+                          <td className="px-3 py-2 text-end font-mono font-bold">{lineBal.text}</td>
                         </tr>
                       );
                     })}
@@ -2111,7 +2111,7 @@ function ExportOptions({ lang, onPrint, onExportCsv }: { lang: string; onPrint: 
         {t(lang, "report.builder_excel", "Excel")}
       </Button>
       <Button type="button" variant="default" size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={() => onPrint(true)}>
-        <Printer className="mr-2 h-4 w-4" />
+        <Printer className="me-2 h-4 w-4" />
         {t(lang, "report.builder_print", "Print")}
       </Button>
     </div>
@@ -2176,7 +2176,7 @@ function MenuAction({
   onClick: () => void;
 }) {
   return (
-    <button type="button" onClick={onClick} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted">
+    <button type="button" onClick={onClick} className="flex w-full items-center gap-2 px-3 py-2 text-start text-sm hover:bg-muted">
       <span className="text-muted-foreground">{icon}</span>
       <span>{label}</span>
     </button>

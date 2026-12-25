@@ -700,7 +700,7 @@ export function BranchUserPermissionManagementView({
                     placeholder={tr("Search forms or modules...")}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="h-8 pl-8 text-xs rounded-xl border-border bg-card"
+                    className="h-8 ps-8 text-xs rounded-xl border-border bg-card"
                   />
                 </div>
               </div>
@@ -709,7 +709,7 @@ export function BranchUserPermissionManagementView({
               <Card className="rounded-2xl border-border/80 shadow-xs overflow-hidden">
                 <CardContent className="p-0">
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
+                    <table className="w-full text-start text-xs">
                       <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-600 dark:text-slate-400 font-black text-[11px] border-b border-border/80">
                         <tr>
                           <th className="py-3 px-4 font-bold">{tr("Module / Form")}</th>
@@ -843,7 +843,7 @@ export function BranchUserPermissionManagementView({
                                       key={child.id}
                                       className="bg-slate-50/40 dark:bg-slate-900/20 hover:bg-slate-50 dark:hover:bg-slate-900/40 transition-colors"
                                     >
-                                      <td className="py-2.5 px-4 pl-11">
+                                      <td className="py-2.5 px-4 ps-11">
                                         <div className="flex items-center gap-2">
                                           <div className="h-1.5 w-1.5 rounded-full bg-slate-300 dark:bg-slate-600 shrink-0" />
                                           <span className="font-semibold text-slate-700 dark:text-slate-300">

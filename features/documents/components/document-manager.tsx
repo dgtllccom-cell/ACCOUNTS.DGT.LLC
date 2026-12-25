@@ -1064,7 +1064,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
   }, [customFolders]);
 
   return (
-    <div className={cn("space-y-4 pb-16 min-h-screen font-sans", isRtl && "text-right")} dir={isRtl ? "rtl" : "ltr"}>
+    <div className={cn("space-y-4 pb-16 min-h-screen font-sans", isRtl && "text-end")} dir={isRtl ? "rtl" : "ltr"}>
       {/* ── Top Unified Header Bar ("Safaid Patti" / Header Toolbar) ── */}
       <div
         ref={dropdownRef}
@@ -1095,7 +1095,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                 {th("Document Management")}
               </h1>
               <span className="inline-flex items-center justify-center whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 shadow-xs leading-none">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 mr-1 shrink-0" />
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 me-1 shrink-0" />
                 {filteredDocuments.length} {t("active_docs", "Active")}
               </span>
             </div>
@@ -1113,7 +1113,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t("search_placeholder", "Search documents by title, party, code...")}
-              className="h-8.5 pl-9 pr-3 text-xs bg-slate-50/70 dark:bg-slate-950 border-slate-200 dark:border-slate-700 rounded-xl w-full"
+              className="h-8.5 ps-9 pe-3 text-xs bg-slate-50/70 dark:bg-slate-950 border-slate-200 dark:border-slate-700 rounded-xl w-full"
             />
           </div>
 
@@ -1172,7 +1172,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                           setIsDateMenuOpen(false);
                         }}
                         className={cn(
-                          "px-2 py-1.5 rounded-lg text-left text-xs font-semibold flex items-center justify-between transition-colors",
+                          "px-2 py-1.5 rounded-lg text-start text-xs font-semibold flex items-center justify-between transition-colors",
                           dateFilter === item.key
                             ? "bg-blue-50 text-blue-700 dark:bg-blue-950 font-bold"
                             : "hover:bg-slate-100 text-slate-700 dark:text-slate-300 dark:hover:bg-slate-900"
@@ -1280,7 +1280,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                     setIsActionsMenuOpen(false);
                     setIsScannerOpen(true);
                   }}
-                  className="w-full text-left px-3 py-2 rounded-xl flex items-center gap-2.5 hover:bg-emerald-50 text-emerald-800 dark:hover:bg-emerald-950 dark:text-emerald-300 transition-colors"
+                  className="w-full text-start px-3 py-2 rounded-xl flex items-center gap-2.5 hover:bg-emerald-50 text-emerald-800 dark:hover:bg-emerald-950 dark:text-emerald-300 transition-colors"
                 >
                   <div className="h-7 w-7 rounded-lg bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
                     <Camera className="h-3.5 w-3.5" />
@@ -1299,7 +1299,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                     setSmartUploadOpen(true);
                   }}
                   disabled={isUploading}
-                  className="w-full text-left px-3 py-2 rounded-xl flex items-center gap-2.5 hover:bg-blue-50 text-blue-800 dark:hover:bg-blue-950 dark:text-blue-300 transition-colors"
+                  className="w-full text-start px-3 py-2 rounded-xl flex items-center gap-2.5 hover:bg-blue-50 text-blue-800 dark:hover:bg-blue-950 dark:text-blue-300 transition-colors"
                 >
                   <div className="h-7 w-7 rounded-lg bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 flex items-center justify-center">
                     <Upload className="h-3.5 w-3.5" />
@@ -1317,7 +1317,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                     setIsActionsMenuOpen(false);
                     setIsNewFolderOpen(true);
                   }}
-                  className="w-full text-left px-3 py-2 rounded-xl flex items-center gap-2.5 hover:bg-purple-50 text-purple-850 dark:hover:bg-purple-950 dark:text-purple-300 transition-colors border-t border-slate-100 dark:border-slate-800 pt-1.5"
+                  className="w-full text-start px-3 py-2 rounded-xl flex items-center gap-2.5 hover:bg-purple-50 text-purple-850 dark:hover:bg-purple-950 dark:text-purple-300 transition-colors border-t border-slate-100 dark:border-slate-800 pt-1.5"
                 >
                   <div className="h-7 w-7 rounded-lg bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300 flex items-center justify-center">
                     <FolderPlus className="h-3.5 w-3.5" />
@@ -1360,7 +1360,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                     setIsScopeMenuOpen(false);
                   }}
                   className={cn(
-                    "w-full text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between transition-colors",
+                    "w-full text-start px-2.5 py-1.5 rounded-lg flex items-center justify-between transition-colors",
                     scopeRole === "super_admin" ? "bg-blue-50 text-blue-700 dark:bg-blue-950 font-bold" : "hover:bg-slate-50 text-slate-700 dark:text-slate-300"
                   )}
                 >
@@ -1376,7 +1376,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                     setIsScopeMenuOpen(false);
                   }}
                   className={cn(
-                    "w-full text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between transition-colors",
+                    "w-full text-start px-2.5 py-1.5 rounded-lg flex items-center justify-between transition-colors",
                     scopeRole === "country_admin" ? "bg-blue-50 text-blue-700 dark:bg-blue-950 font-bold" : "hover:bg-slate-50 text-slate-700 dark:text-slate-300"
                   )}
                 >
@@ -1392,7 +1392,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                     setIsScopeMenuOpen(false);
                   }}
                   className={cn(
-                    "w-full text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between transition-colors",
+                    "w-full text-start px-2.5 py-1.5 rounded-lg flex items-center justify-between transition-colors",
                     scopeRole === "branch_user" ? "bg-blue-50 text-blue-700 dark:bg-blue-950 font-bold" : "hover:bg-slate-50 text-slate-700 dark:text-slate-300"
                   )}
                 >
@@ -1611,15 +1611,15 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
           <div className="mt-2.5 space-y-1 text-[11px] font-semibold text-slate-600 dark:text-slate-400">
             <div className="flex justify-between gap-2">
               <span className="shrink-0">{t("country", "Country")}:</span>
-              <span className="min-w-0 break-words text-right font-bold text-slate-900 dark:text-slate-100">{activeCountry?.name || sessionCtx?.countryName || "—"}</span>
+              <span className="min-w-0 break-words text-end font-bold text-slate-900 dark:text-slate-100">{activeCountry?.name || sessionCtx?.countryName || "—"}</span>
             </div>
             <div className="flex justify-between gap-2">
               <span className="shrink-0">{t("branch_name", "Branch Name")}:</span>
-              <span className="min-w-0 break-words text-right font-bold text-slate-900 dark:text-slate-100 uppercase">{activeCityBranch?.name || activeMainBranch?.name || sessionCtx?.branchName || "—"}</span>
+              <span className="min-w-0 break-words text-end font-bold text-slate-900 dark:text-slate-100 uppercase">{activeCityBranch?.name || activeMainBranch?.name || sessionCtx?.branchName || "—"}</span>
             </div>
             <div className="flex justify-between gap-2">
               <span className="shrink-0">{t("user_id_name", "User ID / Name")}:</span>
-              <span className="min-w-0 break-words text-right font-bold text-slate-900 dark:text-slate-100">{sessionCtx?.userName || "—"}</span>
+              <span className="min-w-0 break-words text-end font-bold text-slate-900 dark:text-slate-100">{sessionCtx?.userName || "—"}</span>
             </div>
             <div className="flex justify-between gap-2 text-emerald-600 dark:text-emerald-400 font-bold">
               <span className="shrink-0">{t("status", "Status")}:</span>
@@ -1782,7 +1782,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
             </div>
 
             {/* Countries & Branches Tree */}
-            <div className="pl-2 space-y-1">
+            <div className="ps-2 space-y-1">
               {countries.map((c) => {
                 const isSelectedC = selectedCountryId === c.id;
                 const cDocCount = documents.filter((d) => d.country_id === c.id || d.country_name === c.name).length;
@@ -1811,7 +1811,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
 
                     {/* Main Branches */}
                     {isSelectedC && (
-                      <div className="pl-3 space-y-0.5">
+                      <div className="ps-3 space-y-0.5">
                         {(c.mainBranches || []).map((mb: any) => {
                           const isSelectedMB = selectedMainBranchId === mb.id;
                           return (
@@ -1840,7 +1840,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
 
                               {/* City Branches */}
                               {isSelectedMB && (
-                                <div className="pl-3 space-y-0.5">
+                                <div className="ps-3 space-y-0.5">
                                   {(mb.cityBranches || []).map((cb: any) => {
                                     const isSelectedCB = selectedCityBranchId === cb.id;
                                     const branchAccounts = accountsList.filter(
@@ -1871,7 +1871,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
 
                                         {/* Account Folders under City Branch */}
                                         {isSelectedCB && branchAccounts.length > 0 && (
-                                          <div className="pl-3 space-y-0.5 border-l border-slate-100 dark:border-slate-800 ml-1">
+                                          <div className="ps-3 space-y-0.5 border-l border-slate-100 dark:border-slate-800 ms-1">
                                             {branchAccounts.map((acc) => {
                                               const isSelectedAcc = selectedAccountId === acc.accountId || selectedAccountCode === acc.accountCode;
                                               const accDocCount = documents.filter(
@@ -1909,7 +1909,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
 
                                                   {/* Level 5: 10 Canonical Categories directly nested under this Account Folder */}
                                                   {isSelectedAcc && (
-                                                    <div className="pl-3 space-y-0.5 border-l-2 border-amber-400 dark:border-amber-600 ml-1.5 my-1">
+                                                    <div className="ps-3 space-y-0.5 border-l-2 border-amber-400 dark:border-amber-600 ms-1.5 my-1">
                                                       {DEFAULT_MODULE_FOLDERS.map((catName) => {
                                                         const isCatSelected = selectedModule === catName;
                                                         const catCount = documents.filter(
@@ -2002,7 +2002,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
           {/* Active Clickable Breadcrumb Path Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 flex-wrap">
-              <span className="text-slate-400 mr-1">{t("active_path", "Active Path:")}</span>
+              <span className="text-slate-400 me-1">{t("active_path", "Active Path:")}</span>
 
               {/* 1. Super Admin Storage Root Link */}
               <button
@@ -2132,7 +2132,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                     onClick={() => setSmartUploadOpen(true)}
                     className="rounded-xl bg-blue-600 text-white text-xs font-bold"
                   >
-                    <Upload className="h-3.5 w-3.5 mr-1" />
+                    <Upload className="h-3.5 w-3.5 me-1" />
                     {t("upload_first_doc", "Upload Document")}
                   </Button>
                   <Button
@@ -2141,7 +2141,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                     onClick={() => setIsScannerOpen(true)}
                     className="rounded-xl border-emerald-300 text-emerald-700 bg-emerald-50 text-xs font-bold"
                   >
-                    <Camera className="h-3.5 w-3.5 mr-1" />
+                    <Camera className="h-3.5 w-3.5 me-1" />
                     {t("start_scan", "Camera Capture")}
                   </Button>
                 </div>
@@ -2269,7 +2269,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
             ) : (
               /* Table View */
               <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-                <table className="w-full text-xs text-left">
+                <table className="w-full text-xs text-start">
                   <thead className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 font-bold uppercase text-[11px]">
                     <tr>
                       <Th className="p-2.5">{th("Title / File")}</Th>
@@ -2278,7 +2278,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                       <Th className="p-2.5">{th("Party / Company")}</Th>
                       <Th className="p-2.5">{th("Size")}</Th>
                       <Th className="p-2.5">{th("Date")}</Th>
-                      <Th className="p-2.5 text-right">{th("Actions")}</Th>
+                      <Th className="p-2.5 text-end">{th("Actions")}</Th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -2304,7 +2304,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                         <td className="p-2.5 text-slate-500 font-mono text-[11px]">
                           {new Date(doc.scanned_at || doc.created_at).toLocaleDateString()}
                         </td>
-                        <td className="p-2.5 text-right space-x-1">
+                        <td className="p-2.5 text-end space-x-1">
                           <button
                             onClick={() => setPreviewDoc(doc)}
                             className="p-1 text-blue-600 hover:bg-blue-50 rounded"
@@ -2507,12 +2507,12 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
             >
               {isUploading ? (
                 <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin me-1.5" />
                   {t("uploading", "Uploading...")}
                 </>
               ) : (
                 <>
-                  <Upload className="h-3.5 w-3.5 mr-1.5" />
+                  <Upload className="h-3.5 w-3.5 me-1.5" />
                   {t("confirm_upload", "Confirm & Upload Document")}
                 </>
               )}
@@ -2556,7 +2556,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
             {scanError && (
               <div className="rounded-xl bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-900 p-2.5 text-red-700 dark:text-red-300 text-[11px] font-semibold">
                 {scanError}
-                <button type="button" onClick={() => startCamera()} className="ml-2 underline">{t("retry", "Retry")}</button>
+                <button type="button" onClick={() => startCamera()} className="ms-2 underline">{t("retry", "Retry")}</button>
               </div>
             )}
 
@@ -2602,7 +2602,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
               disabled={!cameraReady || !!scanStatus}
               className="rounded-xl text-xs font-bold"
             >
-              <Camera className="h-3.5 w-3.5 mr-1" />
+              <Camera className="h-3.5 w-3.5 me-1" />
               {t("capture_page", "Capture Page")}
             </Button>
             <Button
@@ -2747,7 +2747,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
       <Dialog open={!!previewDoc} onOpenChange={(open) => !open && setPreviewDoc(null)}>
         <DialogContent className="w-[calc(100vw-1.5rem)] max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl p-5 font-sans">
           <DialogHeader>
-            <DialogTitle className="flex items-center justify-between text-base font-black text-slate-900 pr-6">
+            <DialogTitle className="flex items-center justify-between text-base font-black text-slate-900 pe-6">
               <span className="break-words">{previewDoc?.title}</span>
               <span className="text-xs font-mono font-normal text-slate-400">{previewDoc?.file_name}</span>
             </DialogTitle>

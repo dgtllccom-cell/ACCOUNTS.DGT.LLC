@@ -137,13 +137,13 @@ export function PayrollTaxConfigView({ lang }: { lang?: string }) {
           {tab === "config" ? (
             <table className="w-full text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/60">
-                <tr className="text-left">
+                <tr className="text-start">
                   <Th className="px-3 py-2.5">{s.t("country", "Country")}</Th>
                   <Th className="px-3 py-2.5">{s.t("name", "Name")}</Th>
                   <Th className="px-3 py-2.5">{s.t("ptax_component", "Component")}</Th>
                   <Th className="px-3 py-2.5">{s.t("ptax_payer", "Payer")}</Th>
                   <Th className="px-3 py-2.5">{s.t("ptax_method", "Method")}</Th>
-                  <Th className="px-3 py-2.5 text-right">{s.t("ptax_rate", "Rate / Amount")}</Th>
+                  <Th className="px-3 py-2.5 text-end">{s.t("ptax_rate", "Rate / Amount")}</Th>
                   <Th className="px-3 py-2.5">{s.t("ptax_from", "Effective From")}</Th>
                   <Th className="px-3 py-2.5">{s.t("active", "Active")}</Th>
                   <Th className="px-3 py-2.5" />
@@ -162,12 +162,12 @@ export function PayrollTaxConfigView({ lang }: { lang?: string }) {
                       <td className="px-3 py-2 text-slate-500">{s.t(`ptax_c_${r.component_type}`, r.component_type)}</td>
                       <td className="px-3 py-2 text-slate-500">{s.t(`ptax_payer_${r.payer}`, r.payer)}</td>
                       <td className="px-3 py-2 text-slate-500">{s.t(`ptax_m_${r.calc_method}`, r.calc_method)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums text-slate-600 dark:text-slate-300">
+                      <td className="px-3 py-2 text-end tabular-nums text-slate-600 dark:text-slate-300">
                         {r.calc_method === "fixed_amount" ? `${NUM(r.fixed_amount)} ${r.currency}` : r.calc_method === "slab" ? s.t("ptax_slab_n", "{n} slabs").replace("{n}", String((r.slabs ?? []).length)) : `${NUM(r.rate_percent)}%`}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 text-slate-500">{r.effective_from?.slice?.(0, 10) || r.effective_from}</td>
                       <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${r.is_active ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-slate-100 text-slate-500 dark:bg-slate-800"}`}>{r.is_active ? s.t("yes", "Yes") : s.t("no", "No")}</span></td>
-                      <td className="px-3 py-2 text-right">
+                      <td className="px-3 py-2 text-end">
                         <div className="inline-flex gap-1">
                           <button type="button" onClick={() => { setEditing(r); setShowForm(true); }} className="rounded-lg border border-slate-200 p-1 text-slate-400 hover:bg-slate-50 dark:border-slate-700"><Pencil className="h-3.5 w-3.5" /></button>
                           <button type="button" onClick={() => void remove(r)} className="rounded-lg border border-slate-200 p-1 text-rose-500 hover:bg-rose-50 dark:border-slate-700"><Trash2 className="h-3.5 w-3.5" /></button>
@@ -181,14 +181,14 @@ export function PayrollTaxConfigView({ lang }: { lang?: string }) {
           ) : (
             <table className="w-full text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/60">
-                <tr className="text-left">
+                <tr className="text-start">
                   <Th className="px-3 py-2.5">{s.t("payroll_run_no", "Run No")}</Th>
                   <Th className="px-3 py-2.5">{s.t("payroll_period", "Period")}</Th>
                   <Th className="px-3 py-2.5">{s.t("country", "Country")}</Th>
-                  <Th className="px-3 py-2.5 text-right">{s.t("payroll_emp_count", "Employees")}</Th>
-                  <Th className="px-3 py-2.5 text-right">{s.t("ptax_employee_tax", "Employee Tax")}</Th>
-                  <Th className="px-3 py-2.5 text-right">{s.t("ptax_employer", "Employer Contributions")}</Th>
-                  <Th className="px-3 py-2.5 text-right">{s.t("ptax_total", "Total Statutory")}</Th>
+                  <Th className="px-3 py-2.5 text-end">{s.t("payroll_emp_count", "Employees")}</Th>
+                  <Th className="px-3 py-2.5 text-end">{s.t("ptax_employee_tax", "Employee Tax")}</Th>
+                  <Th className="px-3 py-2.5 text-end">{s.t("ptax_employer", "Employer Contributions")}</Th>
+                  <Th className="px-3 py-2.5 text-end">{s.t("ptax_total", "Total Statutory")}</Th>
                 </tr>
               </thead>
               <tbody>
@@ -202,10 +202,10 @@ export function PayrollTaxConfigView({ lang }: { lang?: string }) {
                       <td className="px-3 py-2 font-mono font-bold text-slate-700 dark:text-slate-200">{r.run_no}</td>
                       <td className="px-3 py-2 text-slate-500">{r.period_month}</td>
                       <td className="px-3 py-2 text-slate-500">{r.country_name || "—"}</td>
-                      <td className="px-3 py-2 text-right tabular-nums text-slate-500">{r.employees}</td>
-                      <td className="px-3 py-2 text-right tabular-nums text-slate-600 dark:text-slate-300">{NUM(r.employee_tax)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums text-slate-600 dark:text-slate-300">{NUM(r.employer_contributions)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums font-bold text-slate-800 dark:text-slate-100">{NUM(r.total_statutory)}</td>
+                      <td className="px-3 py-2 text-end tabular-nums text-slate-500">{r.employees}</td>
+                      <td className="px-3 py-2 text-end tabular-nums text-slate-600 dark:text-slate-300">{NUM(r.employee_tax)}</td>
+                      <td className="px-3 py-2 text-end tabular-nums text-slate-600 dark:text-slate-300">{NUM(r.employer_contributions)}</td>
+                      <td className="px-3 py-2 text-end tabular-nums font-bold text-slate-800 dark:text-slate-100">{NUM(r.total_statutory)}</td>
                     </tr>
                   ))
                 )}

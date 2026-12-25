@@ -306,7 +306,7 @@ export function HrMastersManager({ kind, lang }: { kind: Kind; lang?: string }) 
                 placeholder={s.t("search", "Search…")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className={`w-full rounded-xl border border-slate-200 bg-slate-50/50 py-1.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:border-purple-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 ${s.isRtl ? "pr-9 pl-3" : "pl-9 pr-3"}`}
+                className={`w-full rounded-xl border border-slate-200 bg-slate-50/50 py-1.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:border-purple-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 ${s.isRtl ? "pe-9 ps-3" : "ps-9 pe-3"}`}
               />
             </div>
 
