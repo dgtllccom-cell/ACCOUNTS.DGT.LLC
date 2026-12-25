@@ -3538,6 +3538,7 @@ export const HEADER_TRANSLATIONS: Record<string, Row> = {
   "BRANCH KYC OFFICER": { ur: "برانچ KYC آفیسر", ar: "مسؤول KYC للفرع", fa: "مسئول KYC شعبه", ps: "د څانګې KYC افسر" },
   "DOCUMENT OFFICER": { ur: "دستاویزات آفیسر", ar: "مسؤول المستندات", fa: "مسئول اسناد", ps: "د اسنادو افسر" },
   "AGENT BASIC": { ur: "بنیادی ایجنٹ", ar: "وكيل أساسي", fa: "نماینده پایه", ps: "بنسټیز اجنټ" },
+  "PORT STOCK (BOOKING & IMPORT)": { ur: "پورٹ اسٹاک (بکنگ اور درآمد)", ar: "مخزون الميناء (الحجز والاستيراد)", fa: "موجودی بندر (رزرو و واردات)", ps: "د بندر زېرمه (بکنګ او وارد)" },
 };
 
 // Concise 5-language headings (new entries + shorter replacements) — see table-headers-extra.ts

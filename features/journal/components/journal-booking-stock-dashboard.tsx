@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { SimpleModal } from "@/components/ui/simple-modal";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import { DemoTopBar, demoGhostBtn, demoNewBtn, demoInput } from "@/components/design/demo-kit";
 import { openScopedGenericReport } from "@/lib/reports/open-scoped-report";
 import type { CardTotals, StockJournalRow, StockJournalSummary } from "@/lib/services/stock-journal-service";
 import { stockJournalCountryQuantities } from "@/lib/stock-journal/country-quantities";
@@ -997,32 +998,16 @@ export function JournalBookingStockDashboard({
   return (
     <div dir={s.dir} data-testid="stock-journal" className="w-full min-h-screen max-w-none space-y-2.5 p-2 sm:p-4">
       {/* ── Compact Unified Header Strip ── */}
-      <header className="flex flex-col gap-2.5 rounded-xl border border-slate-200/90 bg-white p-2.5 sm:p-3 shadow-xs dark:border-slate-700/80 dark:bg-slate-800 xl:flex-row xl:items-center xl:justify-between print:hidden">
-        {/* Left: Compact Title, Eyebrow & Icon */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white shadow-xs">
-            <Boxes className="h-5 w-5" />
-          </span>
-          <div>
-            <div className="flex items-center gap-1.5 leading-none">
-              <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">
-                {s.t("eyebrow_inventory_journal", "INVENTORY / STOCK JOURNAL")}
-              </span>
-              <span className="hidden text-[11px] font-bold text-slate-300 dark:text-slate-600 md:inline">•</span>
-              <span className="hidden text-[11px] font-medium text-slate-400 md:inline">
-                {s.t("subtitle_purchase_general_stock", "Your stock, from booking to delivery.")}
-              </span>
-            </div>
-            <h1 className="text-[17px] font-black tracking-tight text-slate-900 dark:text-slate-50 leading-tight">
-              {s.t("title_purchase_general_stock", "Purchase General Stock")}
-            </h1>
-          </div>
-        </div>
-
+      <DemoTopBar
+        testId="sj-top"
+        icon={<Boxes />}
+        title={s.t("title_purchase_general_stock", "Purchase General Stock")}
+        chips={[s.t("eyebrow_inventory_journal", "INVENTORY / STOCK JOURNAL"), s.t("subtitle_purchase_general_stock", "Your stock, from booking to delivery.")]}
+      >
         {/* Right: Search, Source Filters, Filters, Three-dot Menu, New Entry */}
-        <div className="flex flex-wrap items-center gap-1.5 xl:justify-end">
+        <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
           {/* Search Input */}
-          <div className="relative min-w-[200px] flex-1 sm:w-56 sm:flex-initial">
+          <div className="relative w-full sm:w-56">
             <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               data-testid="sj-search"
@@ -1036,12 +1021,12 @@ export function JournalBookingStockDashboard({
                 }
               }}
               placeholder={s.t("search_ph_entry", "Search purchase, supplier, product or invoice…")}
-              className="h-8 w-full rounded-lg border border-slate-300 bg-white ps-8 pe-2.5 text-[12px] placeholder:text-slate-400 dark:border-slate-600 dark:bg-slate-900"
+              className={`${demoInput.replace("px-2.5", "pe-2.5")} w-full ps-8`}
             />
           </div>
 
           {/* Source filters: All Purchases / Local Purchase / Purchase Booking */}
-          <div className="flex items-center rounded-lg border border-slate-200 bg-slate-50/80 p-0.5 dark:border-slate-700 dark:bg-slate-900/60">
+          <div className="flex flex-wrap items-center rounded-[9px] border border-white/25 bg-white/10 p-0.5">
             <button
               type="button"
               onClick={() => {
@@ -1050,8 +1035,8 @@ export function JournalBookingStockDashboard({
               }}
               className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-bold transition ${
                 sourceType === "all"
-                  ? "bg-blue-600 text-white shadow-xs font-black"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                  ? "bg-white text-indigo-800 shadow-xs font-black"
+                  : "text-white/85 hover:bg-white/15 hover:text-white"
               }`}
               title={s.t("source_all_purchases", "All Purchases")}
             >
@@ -1066,12 +1051,12 @@ export function JournalBookingStockDashboard({
               }}
               className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-bold transition ${
                 sourceType === "local_purchase"
-                  ? "bg-emerald-600 text-white shadow-xs font-black"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                  ? "bg-white text-indigo-800 shadow-xs font-black"
+                  : "text-white/85 hover:bg-white/15 hover:text-white"
               }`}
               title={s.t("source_local_purchase", "Local Purchase")}
             >
-              <ShoppingBag className="h-3 w-3 text-emerald-500" />
+              <ShoppingBag className="h-3 w-3" />
               <span>{s.t("source_local_purchase", "Local Purchase")}</span>
             </button>
             <button
@@ -1082,12 +1067,12 @@ export function JournalBookingStockDashboard({
               }}
               className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-bold transition ${
                 sourceType === "purchase_booking"
-                  ? "bg-indigo-600 text-white shadow-xs font-black"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                  ? "bg-white text-indigo-800 shadow-xs font-black"
+                  : "text-white/85 hover:bg-white/15 hover:text-white"
               }`}
               title={s.t("source_purchase_booking", "Purchase Booking")}
             >
-              <FileText className="h-3 w-3 text-indigo-500" />
+              <FileText className="h-3 w-3" />
               <span>{s.t("source_purchase_booking", "Purchase Booking")}</span>
             </button>
           </div>
@@ -1096,12 +1081,12 @@ export function JournalBookingStockDashboard({
           <button
             type="button"
             onClick={() => setFiltersOpen(true)}
-            className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            className={demoGhostBtn}
           >
-            <Filter className="h-3.5 w-3.5 text-blue-600" />
+            <Filter className="h-3.5 w-3.5" />
             <span>{s.t("filters", "Filters")}</span>
             {activeChips.length > 0 && (
-              <span className="rounded-full bg-blue-100 px-1.5 py-0.2 text-[11px] font-black text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+              <span className="rounded-full bg-white px-1.5 py-0.2 text-[11px] font-black text-indigo-700">
                 {activeChips.length}
               </span>
             )}
@@ -1111,7 +1096,7 @@ export function JournalBookingStockDashboard({
           <button
             type="button"
             onClick={() => void load(page)}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            className={`${demoGhostBtn.replace("px-3", "px-0")} w-8 shrink-0 justify-center`}
             title={s.t("refresh_records", "Refresh records")}
             aria-label={s.t("refresh_records", "Refresh records")}
           >
@@ -1126,7 +1111,7 @@ export function JournalBookingStockDashboard({
                 e.stopPropagation();
                 setThreeDotOpen((v) => !v);
               }}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+              className={`${demoGhostBtn.replace("px-3", "px-0")} w-8 shrink-0 justify-center`}
               aria-label={s.t("more_actions", "More actions")}
               title={s.t("more_actions", "More actions")}
             >
@@ -1167,13 +1152,13 @@ export function JournalBookingStockDashboard({
           {/* New Purchase Entry */}
           <a
             href="/dashboard/purchase/purchase-order"
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-[12px] font-bold text-white shadow-xs hover:bg-blue-700"
+            className={demoNewBtn}
           >
             <Plus className="h-3.5 w-3.5" />
             <span>{s.t("btn_new_entry", "New Purchase Entry")}</span>
           </a>
         </div>
-      </header>
+      </DemoTopBar>
 
       {/* ── Active Filter Chips (if any) ── */}
       {activeChips.length > 0 && (
@@ -1201,7 +1186,7 @@ export function JournalBookingStockDashboard({
       )}
 
       {/* ── Three Compact Stock Report Panels (Requirement 3) ── */}
-      <section className="grid grid-cols-1 gap-2.5 lg:grid-cols-12 print:hidden">
+      <section className="grid grid-cols-1 gap-3.5 rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900 lg:grid-cols-12 print:hidden">
         {/* Panel 1: Stock Summary */}
         <article className="min-w-0 rounded-2xl border border-t-[3px] border-slate-200 border-t-blue-600 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-4 flex flex-col justify-between">
           <div>
@@ -1629,14 +1614,14 @@ export function JournalBookingStockDashboard({
                   className="grid w-full grid-cols-2 items-center gap-3 p-3.5 text-start hover:bg-slate-50 dark:hover:bg-slate-700/40 md:grid-cols-6"
                 >
                   <span className="col-span-2 min-w-0 md:col-span-2">
-                    <span className="block truncate text-[15px] font-black text-slate-900 dark:text-slate-50">{g.productName || "—"}</span>
-                    <span className="block truncate text-[12px] text-slate-500">
+                    <span className="block break-words text-[15px] font-black text-slate-900 dark:text-slate-50">{g.productName || "—"}</span>
+                    <span className="block break-words text-[12px] text-slate-500">
                       {g.countryName} · {g.branchName}
                     </span>
                   </span>
                   <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-slate-700 dark:text-slate-200">
                     <WarehouseIcon className="h-4 w-4 shrink-0 text-slate-400" />
-                    <span className="truncate">{g.warehouseName || "—"}</span>
+                    <span className="break-words">{g.warehouseName || "—"}</span>
                   </span>
                   <span>
                     <span className="block text-[11px] font-bold uppercase text-slate-500">{s.t("avail_available", "Available")}</span>
@@ -1764,9 +1749,9 @@ export function JournalBookingStockDashboard({
       ) : (
         <>
           {/* ── Table Header matching Reference ── */}
-          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between px-1 print:hidden">
+          <div data-testid="sj-list-bar" className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] md:rounded-b-none bg-[linear-gradient(120deg,#1e1b4b,#2563eb)] px-4 py-2 text-white md:-mb-2.5 print:hidden">
             <div className="flex items-center gap-2.5">
-              <h2 className="text-[16px] font-black text-slate-900 dark:text-slate-100">
+              <h2 className="text-sm font-extrabold uppercase tracking-[0.02em] text-white">
                 {metricFilter
                   ? {
                       total: s.t("metric_total_stock", "Total Stock"),
@@ -1775,11 +1760,11 @@ export function JournalBookingStockDashboard({
                     }[metricFilter]
                   : tabLabel(tab)}
               </h2>
-              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300 whitespace-nowrap">
+              <span className="whitespace-nowrap rounded-full bg-white px-[9px] py-0.5 text-[11px] font-extrabold text-indigo-700">
                 {displayRows.length} {s.t("records", "records")}
               </span>
             </div>
-            <span className="text-[11px] font-medium text-slate-400">
+            <span className="text-[11px] font-medium text-indigo-100">
               {s.t("scroll_hint", "Scroll horizontally to see all 16 columns →")}
             </span>
           </div>
@@ -1787,7 +1772,7 @@ export function JournalBookingStockDashboard({
           {/* ── Desktop Table with 16 Exact Columns ── */}
           <div
             aria-busy={loading}
-            className={`hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs transition-opacity dark:border-slate-700 dark:bg-slate-800 md:block ${
+            className={`hidden overflow-x-auto rounded-b-[18px] rounded-t-none border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] transition-opacity dark:border-slate-700 dark:bg-slate-800 md:block ${
               loading ? "opacity-60" : ""
             }`}
           >
@@ -2115,12 +2100,12 @@ export function JournalBookingStockDashboard({
                       className="flex items-center gap-1.5 text-start font-black text-blue-600 dark:text-blue-400"
                     >
                       <span className="text-lg leading-none">{getCountryFlag(r.countryCode, r.countryName)}</span>
-                      <span className="truncate text-[15px]" dir="ltr">
+                      <span className="break-words text-[15px]" dir="ltr">
                         {r.billNumber}
                       </span>
                     </button>
-                    <div className="truncate text-[13px] font-bold">{r.productName || s.t("goods_not_entered", "Goods not entered")}</div>
-                    <div className="truncate text-[12px] text-slate-500">{r.supplierName}</div>
+                    <div className="break-words text-[13px] font-bold">{r.productName || s.t("goods_not_entered", "Goods not entered")}</div>
+                    <div className="break-words text-[12px] text-slate-500">{r.supplierName}</div>
                   </div>
                   <span
                     className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-bold ${
