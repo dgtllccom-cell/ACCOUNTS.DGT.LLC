@@ -3706,7 +3706,7 @@ export function EmployeeDetailModal({
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">{s.t("address", "Address")}:</span>
-                <span className="font-medium break-words max-w-[180px]">{address}</span>
+                <span className="font-medium break-words">{address}</span>
               </div>
             </div>
           </div>

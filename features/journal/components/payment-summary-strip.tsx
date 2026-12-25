@@ -42,11 +42,11 @@ function Tile({ id, tone, label, value, unit, sub, subTone, children }: { id: st
     <div data-testid={`psum-${id}`} className={cn("min-w-0 rounded-lg border px-2.5 py-2", c.box)}>
       <div className={cn("line-clamp-2 min-h-[24px] text-[10px] font-extrabold uppercase leading-[12px] tracking-wide", c.label)} title={label}>{label}</div>
       <div className={cn("mt-1 flex items-baseline gap-1 tabular-nums", c.value)} dir="ltr">
-        <span className="truncate text-[15px] font-black leading-none">{value}</span>
+        <span className="break-words text-[15px] font-black leading-none">{value}</span>
         {unit ? <span className="text-[10px] font-bold opacity-70">{unit}</span> : null}
       </div>
       {sub ? (
-        <div className={cn("mt-0.5 truncate text-[10px] font-semibold tabular-nums", subTone === "warn" ? "text-amber-700 dark:text-amber-300" : subTone === "ok" ? "text-emerald-700 dark:text-emerald-300" : "text-slate-500 dark:text-slate-400")} dir="ltr" title={sub}>{sub}</div>
+        <div className={cn("mt-0.5 break-words text-[10px] font-semibold tabular-nums", subTone === "warn" ? "text-amber-700 dark:text-amber-300" : subTone === "ok" ? "text-emerald-700 dark:text-emerald-300" : "text-slate-500 dark:text-slate-400")} dir="ltr" title={sub}>{sub}</div>
       ) : (
         <div className="mt-0.5 text-[10px] leading-none">&nbsp;</div>
       )}

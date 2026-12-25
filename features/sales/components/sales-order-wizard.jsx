@@ -3117,14 +3117,14 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                 <div className="space-y-1.5 text-[11px]">
                   <div className="space-y-0.5 border-b border-border/40 pb-1.5 mb-1.5">
                     <span className="text-muted-foreground block text-[11px] uppercase font-bold">{t(lang, "cdash.col_branch_name", "Branch Name")}</span>
-                    <span className="font-black text-primary block truncate text-xs" title={loginBranchName}>{loginBranchName || "N/A"}</span>
+                    <span className="font-black text-primary block break-words text-xs" title={loginBranchName}>{loginBranchName || "N/A"}</span>
                   </div>
                   <div className="flex justify-between"><span className="text-muted-foreground">{t(lang, "purchase.card_branch_code_colon", "Branch Code:")}</span> <span className="font-semibold text-foreground font-mono">{loginBranchCode || "N/A"}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">{t(lang, "purchase.card_user_admin_colon", "User Admin:")}</span> <span className="font-black text-emerald-600 dark:text-emerald-450 uppercase">{form.userName}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">{t(lang, "purchase.card_user_id_colon", "User ID:")}</span> <span className="font-semibold text-foreground font-mono text-[11px]">{form.userId || "N/A"}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">{t(lang, "purchase.card_role_colon", "Role:")}</span> <span className="font-semibold text-foreground capitalize text-[11px]">{primaryRole}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">{t(lang, "purchase.card_location_colon", "Location:")}</span> <span className="font-semibold text-foreground truncate" title={`${loginCityName || "N/A"}, ${loginCountryName || "N/A"}`}>{loginCityName || "N/A"}, {loginCountryName || "N/A"}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">{t(lang, "purchase.card_country_colon", "Country:")}</span> <span className="font-semibold text-foreground truncate" title={loginCountryName}>{loginCountryName || "N/A"}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">{t(lang, "purchase.card_location_colon", "Location:")}</span> <span className="font-semibold text-foreground break-words" title={`${loginCityName || "N/A"}, ${loginCountryName || "N/A"}`}>{loginCityName || "N/A"}, {loginCountryName || "N/A"}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">{t(lang, "purchase.card_country_colon", "Country:")}</span> <span className="font-semibold text-foreground break-words" title={loginCountryName}>{loginCountryName || "N/A"}</span></div>
                 </div>
               </div>
 
@@ -3139,13 +3139,13 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                 <div className="space-y-1.5 text-[11px]">
                   <div className="flex justify-between"><span className="text-muted-foreground">{t(lang, "purchase.card_booking_date_colon", "Booking Date:")}</span> <span className="font-semibold text-foreground">{form.salesDate}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">{t(lang, "purchase.card_fiscal_year_colon", "Fiscal Year:")}</span> <span className="font-semibold">2025-26</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground font-bold">{t(lang, "purchase.card_booking_branch_colon", "Booking Branch:")}</span> <span className="font-bold text-emerald-600 dark:text-emerald-450 truncate" title={loginBranchName}>{loginBranchName || "N/A"}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground font-bold">{t(lang, "purchase.card_booking_branch_colon", "Booking Branch:")}</span> <span className="font-bold text-emerald-600 dark:text-emerald-450 break-words" title={loginBranchName}>{loginBranchName || "N/A"}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">{t(lang, "purchase.card_status_colon", "Status:")}</span> <span className="inline-flex items-center rounded-full bg-yellow-500/10 px-1.5 py-0.2 text-[11px] font-bold text-yellow-600 dark:text-yellow-450 uppercase">{translateOptionLabel(lang, form.salesStatus)}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">{t(lang, "purchase.card_system_serial_colon", "System Serial:")}</span> <span className="font-bold text-foreground truncate font-mono" title={form.salesOrderNo}>{form.salesOrderNo}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground font-bold text-primary">{t(lang, "purchase.card_branch_serial_colon", "Branch Serial:")}</span> <span className="font-bold text-primary truncate font-mono" title={form.billNo}>{form.billNo}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">{t(lang, "purchase.card_contract_no_colon", "Contract No:")}</span> <span className="font-semibold text-foreground truncate font-mono" title={form.salesContractNo}>{form.salesContractNo}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">{t(lang, "purchase.card_loading_mode_colon", "Loading Mode:")}</span> <span className="font-semibold text-foreground truncate" title={form.shippingMode}>{form.shippingMode ? translateOptionLabel(lang, form.shippingMode) : "N/A"}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">{t(lang, "purchase.card_origin_country_colon", "Origin Country:")}</span> <span className="font-semibold text-foreground truncate" title={form.origin || form.branchCountry}>{form.origin || form.branchCountry || "N/A"}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">{t(lang, "purchase.card_system_serial_colon", "System Serial:")}</span> <span className="font-bold text-foreground break-words font-mono" title={form.salesOrderNo}>{form.salesOrderNo}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground font-bold text-primary">{t(lang, "purchase.card_branch_serial_colon", "Branch Serial:")}</span> <span className="font-bold text-primary break-words font-mono" title={form.billNo}>{form.billNo}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">{t(lang, "purchase.card_contract_no_colon", "Contract No:")}</span> <span className="font-semibold text-foreground break-words font-mono" title={form.salesContractNo}>{form.salesContractNo}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">{t(lang, "purchase.card_loading_mode_colon", "Loading Mode:")}</span> <span className="font-semibold text-foreground break-words" title={form.shippingMode}>{form.shippingMode ? translateOptionLabel(lang, form.shippingMode) : "N/A"}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">{t(lang, "purchase.card_origin_country_colon", "Origin Country:")}</span> <span className="font-semibold text-foreground break-words" title={form.origin || form.branchCountry}>{form.origin || form.branchCountry || "N/A"}</span></div>
                 </div>
               </div>
 
@@ -3158,17 +3158,17 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                   <h4 className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">{t(lang, "purchase.sales_account_cr_badge", "Sales Account (CR)")}</h4>
                 </div>
                 <div className="space-y-1.5 text-[11px]">
-                  <div className="flex justify-between"><span className="text-muted-foreground">{t(lang, "purchase.card_account_code_colon", "Account Code:")}</span> <span className="font-bold text-foreground truncate block w-full text-right font-mono" title={form.salesAccountNo}>{form.salesAccountNo}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">{t(lang, "purchase.card_account_code_colon", "Account Code:")}</span> <span className="font-bold text-foreground break-words block w-full text-right font-mono" title={form.salesAccountNo}>{form.salesAccountNo}</span></div>
                   <div className="space-y-0.5 pt-1">
                     <span className="text-muted-foreground block text-[11px]">{t(lang, "purchase.card_account_name_colon", "Account Name:")}</span>
-                    <span className="font-semibold text-foreground block truncate text-xs text-primary" title={form.salesAccountName}>{form.salesAccountName}</span>
+                    <span className="font-semibold text-foreground block break-words text-xs text-primary" title={form.salesAccountName}>{form.salesAccountName}</span>
                   </div>
-                  <div className="flex justify-between pt-1"><span className="text-muted-foreground">{t(lang, "purchase.branch_colon_label", "Branch:")}</span> <span className="font-semibold text-foreground truncate" title={form.salesAccountBranch}>{form.salesAccountBranch}</span></div>
+                  <div className="flex justify-between pt-1"><span className="text-muted-foreground">{t(lang, "purchase.branch_colon_label", "Branch:")}</span> <span className="font-semibold text-foreground break-words" title={form.salesAccountBranch}>{form.salesAccountBranch}</span></div>
                   <div className="flex justify-between pt-0.5"><span className="text-muted-foreground">{t(lang, "purchase.currency_colon_label", "Currency:")}</span> <span className="font-bold text-foreground">{form.salesAccountCurrency || form.salesCurrency || form.secondaryCurrency || "-"}</span></div>
                   <div className="flex justify-between items-center pt-0.5 border-t border-border/20 mt-1 relative" ref={salesCompanyDropdownRef}>
                     <span className="text-muted-foreground font-semibold">{t(lang, "purchase.card_company_colon", "Company:")}</span>
                     <div className="flex items-center gap-1">
-                      <span className="font-bold text-foreground truncate max-w-[100px] text-[11px] text-right font-mono" title={form.salesCompanyName ? `${form.salesCompanyName} (${form.salesCompanyCode || "COM-N/A"})` : t(lang, "purchase.card_none_label", "None")}>
+                      <span className="font-bold text-foreground break-words text-[11px] text-right font-mono" title={form.salesCompanyName ? `${form.salesCompanyName} (${form.salesCompanyCode || "COM-N/A"})` : t(lang, "purchase.card_none_label", "None")}>
                         {form.salesCompanyName ? `${form.salesCompanyName} (${form.salesCompanyCode || "COM-N/A"})` : t(lang, "purchase.card_none_label", "None")}
                       </span>
                       <button
@@ -3230,15 +3230,15 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                 <div className="space-y-1.5 text-[11px]">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">{t(lang, "purchase.card_account_code_colon", "Account Code:")}</span>
-                    <span className="font-bold text-foreground truncate block font-mono text-right" title={form.customerAccountNo}>{form.customerAccountNo || "N/A"}</span>
+                    <span className="font-bold text-foreground break-words block font-mono text-right" title={form.customerAccountNo}>{form.customerAccountNo || "N/A"}</span>
                   </div>
                   <div className="space-y-0.5 pt-1">
                     <span className="text-muted-foreground block text-[11px]">{t(lang, "purchase.card_account_name_colon", "Account Name:")}</span>
-                    <span className="font-semibold text-rose-700 dark:text-rose-400 block truncate text-xs" title={form.customerAccountName}>{form.customerAccountName || "N/A"}</span>
+                    <span className="font-semibold text-rose-700 dark:text-rose-400 block break-words text-xs" title={form.customerAccountName}>{form.customerAccountName || "N/A"}</span>
                   </div>
                   <div className="flex justify-between pt-1">
                     <span className="text-muted-foreground">{t(lang, "purchase.branch_colon_label", "Branch:")}</span>
-                    <span className="font-semibold text-foreground truncate" title={form.customerAccountBranch}>{form.customerAccountBranch || "N/A"}</span>
+                    <span className="font-semibold text-foreground break-words" title={form.customerAccountBranch}>{form.customerAccountBranch || "N/A"}</span>
                   </div>
                   <div className="flex justify-between pt-0.5">
                     <span className="text-muted-foreground">{t(lang, "purchase.currency_colon_label", "Currency:")}</span>
@@ -3246,7 +3246,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                   </div>
                   <div className="flex justify-between items-center pt-0.5 border-t border-border/20 mt-1">
                     <span className="text-muted-foreground font-semibold">{t(lang, "purchase.card_company_colon", "Company:")}</span>
-                    <span className="font-bold text-foreground truncate max-w-[120px] text-[11px] text-right font-mono" title={form.salesCompanyName || t(lang, "purchase.card_none_label", "None")}>
+                    <span className="font-bold text-foreground break-words text-[11px] text-right font-mono" title={form.salesCompanyName || t(lang, "purchase.card_none_label", "None")}>
                       {form.salesCompanyName || t(lang, "purchase.card_none_label", "None")}
                     </span>
                   </div>
@@ -4253,7 +4253,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                                       )}
                                       <div><span className="font-semibold text-foreground/80">{t(lang, "purchase.curr_colon", "Curr:")}</span> <span className="font-bold text-emerald-600 dark:text-emerald-400">{acc.ledgerCurrency || "PKR"}</span></div>
                                     </div>
-                                    <div><span className="font-semibold text-foreground/80">{t(lang, "purchase.card_company_colon", "Company:")}</span> <span className="truncate inline-block max-w-[120px] align-bottom">{compName}</span></div>
+                                    <div><span className="font-semibold text-foreground/80">{t(lang, "purchase.card_company_colon", "Company:")}</span> <span className="break-words inline-block align-bottom">{compName}</span></div>
                                   </div>
                                 </button>
                               );
@@ -4333,7 +4333,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                                       )}
                                       <div><span className="font-semibold text-foreground/80">{t(lang, "purchase.curr_colon", "Curr:")}</span> <span className="font-bold text-emerald-600 dark:text-emerald-400">{acc.ledgerCurrency || "PKR"}</span></div>
                                     </div>
-                                    <div><span className="font-semibold text-foreground/80">{t(lang, "purchase.card_company_colon", "Company:")}</span> <span className="truncate inline-block max-w-[120px] align-bottom">{compName}</span></div>
+                                    <div><span className="font-semibold text-foreground/80">{t(lang, "purchase.card_company_colon", "Company:")}</span> <span className="break-words inline-block align-bottom">{compName}</span></div>
                                   </div>
                                 </button>
                               );
@@ -4375,7 +4375,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 mt-3">
+                    <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3 mt-3">
                       <div>
                         <label className="block text-[11px] text-muted-foreground mb-1">{t(lang, "purchase.invoice_payment_select_label", "Invoice / Payment Select")}</label>
                         <select
@@ -4671,8 +4671,8 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                                         className="cursor-pointer"
                                       />
                                     </td>
-                                    <td className="py-1.5 px-2 truncate max-w-[110px]">{lot.branchName || "Main Branch"}</td>
-                                    <td className="py-1.5 px-2 truncate max-w-[120px]">{lot.warehouseName || lot.location}</td>
+                                    <td className="py-1.5 px-2 break-words">{lot.branchName || "Main Branch"}</td>
+                                    <td className="py-1.5 px-2 break-words">{lot.warehouseName || lot.location}</td>
                                     <td className="py-1.5 px-2 font-mono font-bold text-blue-600">{lot.lotNo}</td>
                                     <td className="py-1.5 px-2 text-right font-mono font-bold">
                                       {Number(lot.availableQty || 0).toLocaleString()} {translateOptionLabel(lang, lot.qtyName)}
@@ -4856,7 +4856,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                       </select>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                       <div>
                         <div className="flex items-center justify-between mb-1">
                           <label className="block text-[11px] text-muted-foreground">{t(lang, "purchase.th_hs_code", "HS Code")}</label>
@@ -4895,7 +4895,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                       <div>
                         <div className="flex items-center justify-between mb-1">
                           <label className="block text-[11px] text-muted-foreground">{t(lang, "purchase.th_brand", "Brand")}</label>
@@ -5002,7 +5002,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                       <div>
                         <div className="flex items-center justify-between mb-1">
                           <label className="block text-[11px] text-muted-foreground">{t(lang, "purchase.variety_label", "Variety")}</label>
@@ -5080,7 +5080,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-[11px] text-muted-foreground mb-1">{t(lang, "purchase.qty_name_label", "Qty Name")}</label>
                         <SearchableSelect
@@ -5120,7 +5120,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-[11px] text-muted-foreground mb-1">{t(lang, "purchase.qty_kgs_1", "1 Qty KGS")}</label>
                         <input
@@ -5157,7 +5157,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-[11px] text-muted-foreground mb-1">{t(lang, "purchase.divide_type", "Divide Type")}</label>
                         <select
@@ -5184,7 +5184,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-[11px] text-muted-foreground mb-1">{t(lang, "purchase.price_type", "Price Type")}</label>
                         <select
@@ -5213,7 +5213,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
  
                     <div className="bg-emerald-50/50 dark:bg-emerald-950/20 p-3 rounded-lg border border-emerald-100 dark:border-emerald-900 mt-2">
                       <h4 className="text-[11px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-400 mb-2">{t(lang, "sales.currency_conversion_title", "Sales Currency & Conversion")}</h4>
-                      <div className="grid grid-cols-2 gap-3 mb-2">
+                      <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3 mb-2">
                         <div>
                           <label className="block text-[11px] text-emerald-700 dark:text-emerald-500 mb-1 font-bold">{t(lang, "purchase.pricing_currency", "Pricing Currency")}</label>
                           <select
@@ -5253,7 +5253,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                           </div>
                         </div>
                       </div>
-                      <div className="grid grid-cols-2 gap-3 mt-2">
+                      <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3 mt-2">
                         <div>
                           <label className="block text-[11px] text-emerald-700 dark:text-emerald-500 mb-1 font-bold">Amount ({form.currencyType || "USD"})</label>
                           <input
@@ -5422,7 +5422,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                 {/* Loading Details */}
                 <div className="mb-4 border border-slate-300 rounded p-3 text-[11px]">
                   <h3 className="font-black border-b border-slate-200 pb-1 mb-2 uppercase text-slate-800">{t(lang, "purchase.loading_transit_report", "Loading & Transit Report")}</h3>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="grid grid-cols-[100px_1fr] gap-1">
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.shipping_mode_colon", "Shipping Mode:")}</span><span className="font-bold">{form.shippingMode || "N/A"}</span>
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.card_origin_country_colon", "Origin Country:")}</span><span className="font-bold">{form.origin || "N/A"}</span>
@@ -5441,7 +5441,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                 {/* Payment Condition */}
                 <div className="mb-4 border border-slate-300 rounded p-3 text-[11px]">
                   <h3 className="font-black border-b border-slate-200 pb-1 mb-2 uppercase text-slate-800">{t(lang, "purchase.payment_conditions_report", "Payment Conditions Report")}</h3>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="grid grid-cols-[120px_1fr] gap-1">
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.payment_term_colon", "Payment Term:")}</span><span className="font-bold">{form.paymentType || "N/A"}</span>
                       <span className="text-slate-500 font-semibold">{t(lang, "purchase.advance_pct_colon", "Advance (%):")}</span><span className="font-bold">{form.advancePercent || 0}%</span>
@@ -5505,7 +5505,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
       {/* --- NEW COUNTRY MODAL --- */}
       {newCountryModal && (
         <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-xs rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+          <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto w-full max-w-xs rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between px-5 py-4 border-b border-border">
               <div>
                 <h3 className="text-sm font-bold tracking-tight text-foreground">{t(lang, "purchase.add_new_country_label", "Add New Country")}</h3>
@@ -5555,7 +5555,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
       {/* --- NEW GOOD MODAL --- */}
       {newGoodModal && (
         <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+          <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto w-full max-w-sm rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between px-5 py-4 border-b border-border">
               <div>
                 <h3 className="text-sm font-bold tracking-tight text-foreground">{t(lang, "purchase.add_new_good", "Add New Good")}</h3>
@@ -5571,7 +5571,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
               {newGoodError && (
                 <div className="bg-destructive/10 border border-destructive/30 text-destructive text-[11px] rounded px-3 py-2">{newGoodError}</div>
               )}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                 <div className="col-span-2">
                   <label className="block text-[11px] text-muted-foreground mb-1">{t(lang, "tl.goods_name_label", "Goods Name *")}</label>
                   <input
@@ -5615,7 +5615,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
       {/* --- NEW PORT / BORDER / AIRPORT MODAL --- */}
       {newPortModal && (
         <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-xs rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+          <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto w-full max-w-xs rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between px-5 py-4 border-b border-border">
               <div>
                 <h3 className="text-sm font-bold tracking-tight text-foreground uppercase">
@@ -5691,7 +5691,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
       {/* --- NEW GOOD VARIATION MODAL --- */}
       {customVariationModal && (
         <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-xs rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+          <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto w-full max-w-xs rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between px-5 py-4 border-b border-border">
               <div>
                 <h3 className="text-sm font-bold tracking-tight text-foreground uppercase">
@@ -5763,7 +5763,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
       {/* --- CREATE NEW ACCOUNT MODAL --- */}
       {createAccountModalOpen && (
         <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+          <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto w-full max-w-sm rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between px-5 py-4 border-b border-border">
               <div>
                 <h3 className="text-sm font-bold tracking-tight text-foreground">
@@ -5797,7 +5797,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] text-muted-foreground mb-1">{t(lang, "sales.account_code_star", "Account Code *")}</label>
                   <input
@@ -5822,7 +5822,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] text-muted-foreground mb-1">{t(lang, "sales.account_category_star", "Account Category *")}</label>
                   <select
@@ -5876,7 +5876,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
       {/* New Report Modal */}
       {isNewReportModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-background rounded-xl border border-border shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200">
+          <div className="max-h-[calc(100dvh-2rem)] bg-background rounded-xl border border-border shadow-2xl w-full max-w-md overflow-y-auto animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between p-4 border-b border-border/60 bg-muted/30">
               <h3 className="font-bold text-base text-foreground flex items-center gap-2">
                 {t(lang, "purchase.wiz_create_new_report", "Create New Report")}
@@ -5945,7 +5945,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
       {/* --- CREATE NEW COMPANY MODAL --- */}
       {createCompanyModalOpen && (
         <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+          <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto w-full max-w-sm rounded-xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between px-5 py-4 border-b border-border">
               <div>
                 <h3 className="text-sm font-bold tracking-tight text-foreground">
@@ -6031,7 +6031,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
       {/* --- TRANSFER CONFIRMATION MODAL --- */}
       {transferConfirmModal && (
         <div className="fixed inset-0 z-[150] grid place-items-center bg-slate-950/80 p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-xl shadow-2xl overflow-hidden w-full max-w-lg animate-in zoom-in-95 duration-200">
+          <div className="max-h-[calc(100dvh-2rem)] bg-white rounded-xl shadow-2xl overflow-y-auto w-full max-w-lg animate-in zoom-in-95 duration-200">
             <div className="bg-blue-900 text-white p-4 flex items-center justify-between border-b border-blue-800">
               <h2 className="font-black tracking-wider uppercase text-sm flex items-center gap-2">
                 <FileSignature className="h-4 w-4 text-blue-300" /> {t(lang, "purchase.wiz_transfer_to_payment_module", "Transfer to Payment Module")}
@@ -6086,7 +6086,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
       {/* LOT DETAILS MODAL ("Parda") */}
       {isLotModalOpen && (
         <div className="fixed inset-0 z-[150] grid place-items-center bg-slate-950/70 p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-xl shadow-2xl border border-border overflow-hidden w-full max-w-md animate-in zoom-in-95 duration-200 text-slate-800">
+          <div className="max-h-[calc(100dvh-2rem)] bg-white rounded-xl shadow-2xl border border-border overflow-y-auto w-full max-w-md animate-in zoom-in-95 duration-200 text-slate-800">
             <div className="bg-slate-50 border-b border-slate-200 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white p-4 flex items-center justify-between">
               <h3 className="font-black text-xs uppercase tracking-wider flex items-center gap-2">
                 <Package className="h-4 w-4 text-blue-600 dark:text-sky-400" />

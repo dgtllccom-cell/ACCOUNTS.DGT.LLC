@@ -220,7 +220,7 @@ export function BillCard({ lang, bill }: { lang: Lang; bill: BillInfo }) {
         <div className="shrink-0 border-s border-slate-200 ps-3 text-end dark:border-slate-700">
           <small className="block text-[10.5px] text-slate-500">{t(lang, "lpw.branch_code", "Branch Code")}</small>
           <b className="block font-mono text-[12px] text-blue-700 dark:text-blue-300">{bill.branchCode || "—"}</b>
-          <small className="block max-w-[160px] truncate text-[10.5px] text-slate-500">{bill.countryBranch}</small>
+          <small className="block break-words text-[10.5px] text-slate-500">{bill.countryBranch}</small>
         </div>
       </div>
     </PanelCard>
@@ -686,7 +686,7 @@ export function PostedNextPanel({ lang, purchaseId, refreshKey, billNo, amount, 
             <span className={cn("mt-1 h-2.5 w-2.5 shrink-0 rounded-full", st.done ? "bg-blue-700" : "bg-amber-500")} />
             <div className="min-w-0">
               <div className="text-[12.5px] font-bold text-slate-800 dark:text-slate-100">{st.label}</div>
-              <div className="truncate text-[11px] text-slate-500">{st.sub || "—"}</div>
+              <div className="break-words text-[11px] text-slate-500">{st.sub || "—"}</div>
             </div>
           </li>
         ))}

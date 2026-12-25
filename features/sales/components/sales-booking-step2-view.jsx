@@ -387,7 +387,7 @@ export function SalesBookingStep2({
         )}
       </SbkField>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2">
         <SbkField label={s("sbk.hs_code")} htmlFor="sbk-hs"><input id="sbk-hs" dir="ltr" value={hsCode} placeholder={s("sbk.auto_enter")} onChange={(e) => setForm((p) => ({ ...p, hsCode: e.target.value }))} className={sbkInput} /></SbkField>
         <SbkField label={s("sbk.lot_item_id")} htmlFor="sbk-lot"><input id="sbk-lot" dir="ltr" value={itemId} readOnly placeholder={s("sbk.auto_enter")} className={sbkInput} /></SbkField>
         <SbkField label={s("sbk.brand")} htmlFor="sbk-brand"><input id="sbk-brand" value={brand} placeholder={s("sbk.enter_brand")} onChange={(e) => setForm((p) => ({ ...p, brand: e.target.value }))} className={sbkInput} /></SbkField>
@@ -397,7 +397,7 @@ export function SalesBookingStep2({
       </div>
 
       <SbkSection icon={Calculator} tone="indigo">{s("sbk.qty_price")}</SbkSection>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2">
         <SbkField label={s("sbk.qty_per_unit")} required htmlFor="sbk-unit">
           <SbkUnitSelect lang={lang} id="sbk-unit" testId="sbk-unit" name={qtyName} netKg={unitGross - unitEmpty} onChange={setUnit} />
         </SbkField>

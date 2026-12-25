@@ -202,7 +202,7 @@ export function MobileCashEntryView({ langProp }: { langProp?: SupportedLanguage
                 className="mt-1 flex w-full items-center justify-between rounded-xl border border-slate-300 bg-white px-3 py-3 text-start dark:border-slate-700 dark:bg-slate-900"
               >
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-bold">{account.name || account.code}</span>
+                  <span className="block break-words text-sm font-bold">{account.name || account.code}</span>
                   <span className="block font-mono text-[11px] text-slate-400">{account.code} · {cur}</span>
                 </span>
                 <span className="text-xs font-bold text-sky-600">{s.t("change", "Change")}</span>
@@ -227,7 +227,7 @@ export function MobileCashEntryView({ langProp }: { langProp?: SupportedLanguage
                           onClick={() => setAccount(l)}
                           className="flex w-full items-center justify-between border-b border-slate-100 px-3 py-2.5 text-start last:border-0 dark:border-slate-800"
                         >
-                          <span className="truncate text-sm">{l.name || l.code}</span>
+                          <span className="break-words text-sm">{l.name || l.code}</span>
                           <span className="shrink-0 font-mono text-[11px] text-slate-400">{l.code} · {(l.currency || "").toUpperCase()}</span>
                         </button>
                       </li>

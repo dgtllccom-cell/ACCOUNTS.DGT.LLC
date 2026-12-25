@@ -78,7 +78,7 @@ export function AccountCompanyPartyPicker({ role, lang, value, onChange, disable
       {value ? (
         <div className="rounded-md bg-emerald-50 px-2.5 py-1.5 text-xs dark:bg-emerald-950/30" data-testid={`party-${role}-value`}>
           <div className="flex items-center gap-1.5 font-bold text-emerald-900 dark:text-emerald-200"><Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{value.companyName}</span></div>
-          <div className="mt-0.5 truncate text-[11px] text-slate-600 dark:text-slate-400"><bdi dir="ltr" className="font-mono">{value.accountNo}</bdi> · {value.accountName}</div>
+          <div className="mt-0.5 break-words text-[11px] text-slate-600 dark:text-slate-400"><bdi dir="ltr" className="font-mono">{value.accountNo}</bdi> · {value.accountName}</div>
         </div>
       ) : account ? (
         <div className="space-y-1.5">
