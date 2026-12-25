@@ -10,7 +10,7 @@ export function parseMailboxBeforeUid(value: string | null): number | null {
   return uid;
 }
 
-export function selectMailboxUidPage(searchResult: number[] | false, beforeUid: number | null) {
+export function selectMailboxUidPage(searchResult: number[] | false | undefined, beforeUid: number | null) {
   const ordered = Array.isArray(searchResult)
     ? [...new Set(searchResult.filter(uid => Number.isSafeInteger(uid) && uid > 0 && uid <= MAX_UID && (beforeUid === null || uid < beforeUid)))].sort((a, b) => b - a)
     : [];
