@@ -161,26 +161,27 @@ export function WhatsAppDirectory() {
                 const isOpen = open === r.id;
                 const chatName = directoryChatName(r);
                 const recipients = roleRecipientRows(groupsOf(r), chatName);
-                const accountChat = singleContactHref(recipients.flatMap((v) => v.numbers), chatName);
-                const ownerChat = singleContactHref(r.ownerWhatsapp, chatName);
+                const toggleRow = () => setOpen(isOpen ? null : r.id);
+                const roleGroups = groupsOf(r).filter((g) => g.numbers.length);
+                const roleTitle = (role: WhatsAppRole) => role === "E" ? tt("wa.dir_account", "Account") : role === "O" ? tt("wa.dir_owner", "Owner") : tt("c360.pr_sec_company", "Company");
                 return (
                   <Fragment key={r.id}>
-                    <tr data-testid="wa-directory-row" onClick={() => setOpen(isOpen ? null : r.id)} className="cursor-pointer border-t border-border align-top hover:bg-muted/30">
+                    <tr data-testid="wa-directory-row" onClick={toggleRow} className="cursor-pointer border-t border-border align-top hover:bg-muted/30">
                       <td className="px-1 py-2 text-muted-foreground">{isOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}</td>
                       <td className="max-w-[220px] px-3 py-2 font-medium" title={cells(r)[0].join("")}>
                         {r.accountName ? <>
-                          {accountChat ? <a href={accountChat} onClick={(e) => e.stopPropagation()} className="block break-words text-primary hover:underline">{r.accountName}</a> : <div className="break-words">{r.accountName}</div>}
+                          <button type="button" data-testid="wa-directory-account-toggle" aria-expanded={isOpen} onClick={(e) => { e.stopPropagation(); toggleRow(); }} className="block break-words text-start text-primary hover:underline">{r.accountName}</button>
                           <div className="text-[11px] font-normal text-muted-foreground" dir="ltr">{r.accountNo}</div>
-                          {recipients.length > 0 && <button type="button" onClick={(e) => { e.stopPropagation(); setBulkRows(recipients); }} className="mt-1 text-xs text-emerald-600 hover:underline">{tt("wa.bc_title", "Send to many")} ({recipients.length})</button>}
+                          {recipients.length > 0 && <button type="button" aria-expanded={isOpen} onClick={(e) => { e.stopPropagation(); toggleRow(); }} className="mt-1 text-xs text-emerald-600 hover:underline">{tt("wa.ct_whatsapp", "WhatsApp")} ({recipients.length})</button>}
                         </> : <span className="text-muted-foreground">—</span>}
                       </td>
                       <td className="px-3 py-2"><Lines kind="whatsapp" values={r.accountWhatsapp} chatName={chatName} role="E" /></td>
                       <td className="px-3 py-2"><Lines kind="call" values={r.accountPhones} /></td>
                       <td className="max-w-[200px] px-3 py-2"><Lines kind="email" values={r.accountEmails} /></td>
-                      <td className="max-w-[180px] break-words px-3 py-2" title={r.ownerName}>{r.ownerName ? (ownerChat ? <a href={ownerChat} onClick={(e) => e.stopPropagation()} className="text-primary hover:underline">{r.ownerName}</a> : r.ownerName) : <span className="text-muted-foreground">—</span>}{!r.accountName && recipients.length > 0 && <button type="button" onClick={(e) => { e.stopPropagation(); setBulkRows(recipients); }} className="block mt-1 text-xs text-emerald-600 hover:underline">{tt("wa.bc_title", "Send to many")} ({recipients.length})</button>}</td>
+                      <td className="max-w-[180px] break-words px-3 py-2" title={r.ownerName}>{r.ownerName ? <button type="button" aria-expanded={isOpen} onClick={(e) => { e.stopPropagation(); toggleRow(); }} className="text-start text-primary hover:underline">{r.ownerName}</button> : <span className="text-muted-foreground">—</span>}{!r.accountName && recipients.length > 0 && <button type="button" onClick={(e) => { e.stopPropagation(); setBulkRows(recipients); }} className="block mt-1 text-xs text-emerald-600 hover:underline">{tt("wa.bc_title", "Send to many")} ({recipients.length})</button>}</td>
                       <td className="px-3 py-2"><Lines kind="whatsapp" values={r.ownerWhatsapp} chatName={chatName} role="O" /></td>
                       <td className="max-w-[200px] px-3 py-2"><Lines kind="email" values={r.ownerEmails} /></td>
-                      <td className="max-w-[180px] break-words px-3 py-2">{r.companyName || "—"}</td>
+                      <td className="max-w-[180px] break-words px-3 py-2">{r.companyName ? <button type="button" aria-expanded={isOpen} onClick={(e) => { e.stopPropagation(); toggleRow(); }} className="text-start text-primary hover:underline">{r.companyName}</button> : "—"}</td>
                       <td className="px-3 py-2"><Lines kind="whatsapp" values={r.companyWhatsapp ?? []} chatName={chatName} role="C" /></td>
                       <td className="whitespace-nowrap px-3 py-2">{r.country || "—"}</td>
                       <td className="whitespace-nowrap px-3 py-2">{r.mainBranch || "—"}</td>
@@ -194,8 +195,29 @@ export function WhatsAppDirectory() {
                       <tr data-testid="wa-directory-detail" className="bg-muted/20">
                         <td />
                         <td colSpan={header.length} className="px-3 py-3">
+                          <div data-testid="wa-directory-role-choices" className="mb-4 max-w-4xl space-y-3 rounded-xl border border-border bg-card p-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div>
+                                <div className="font-semibold">{r.accountName || r.ownerName || r.companyName}</div>
+                                {r.accountNo && <div className="text-[11px] font-normal text-muted-foreground" dir="ltr">{r.accountNo}</div>}
+                              </div>
+                              {recipients.length > 0 && <button type="button" onClick={() => setBulkRows(recipients)} className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white">{tt("wa.bc_title", "Send to many")} ({recipients.length})</button>}
+                            </div>
+                            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                              {roleGroups.map((g) => (
+                                <section key={g.role} className="rounded-lg border border-border p-3">
+                                  <div className="mb-2 flex items-center justify-between gap-2">
+                                    <h3 className="text-sm font-semibold">{g.role} · {roleTitle(g.role)}</h3>
+                                    <span className="text-xs text-muted-foreground" dir="ltr">{g.numbers.length}</span>
+                                  </div>
+                                  <Lines kind="whatsapp" values={g.numbers} chatName={chatName} role={g.role} />
+                                </section>
+                              ))}
+                            </div>
+                            {!recipients.length && <p className="text-xs text-muted-foreground">{tt("wa.acc_none", "Nothing saved yet")}</p>}
+                          </div>
                           <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
-                            {header.map((h, i) => (
+                            {header.map((h, i) => ROLE_BY_COLUMN[i] ? null : (
                               <div key={h}>
                                 <dt className="text-xs font-semibold text-muted-foreground">{h}</dt>
                                 <dd className="break-words" dir="auto">{cells(r)[i].length ? (LINK_KINDS[i] === "text" ? cells(r)[i].map((v) => <div key={v}>{v}</div>) : <Lines kind={LINK_KINDS[i]} values={cells(r)[i]} chatName={chatName} role={ROLE_BY_COLUMN[i]} />) : "—"}</dd>
