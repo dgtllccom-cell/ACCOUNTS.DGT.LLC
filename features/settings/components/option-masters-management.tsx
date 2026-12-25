@@ -11,14 +11,18 @@ import type { OptionKind, OptionMaster } from "@/lib/master-data/option-masters-
 
 const TABS: { kind: OptionKind; key: "om.tab_quantity" | "om.tab_divide" | "om.tab_price" | "om.tab_quality"
   | "om.tab_pay_type" | "om.tab_pay_method" | "om.tab_pay_condition" | "om.tab_container_type" | "om.tab_container_size" | "om.tab_sales_unit"
-  | "om.tab_transfer_destination" | "om.tab_expense_bill_type" | "om.tab_next_action"; fallback: string }[] = [
+  | "om.tab_transfer_destination" | "om.tab_expense_bill_type" | "om.tab_next_action"
+  | "om.tab_booking_pay_condition" | "om.tab_booking_pay_method" | "om.tab_send_receive_term" | "om.tab_container_name"; fallback: string }[] = [
   { kind: "quantity_name", key: "om.tab_quantity", fallback: "Quantity Names" },
   { kind: "divide_type", key: "om.tab_divide", fallback: "Divide Types" },
   { kind: "price_type", key: "om.tab_price", fallback: "Price Types" },
   { kind: "quality_detail", key: "om.tab_quality", fallback: "Quality / Extra Details" },
+  // Shared by Purchase Booking and Sales Booking
+  { kind: "payment_condition", key: "om.tab_booking_pay_condition", fallback: "Payment Conditions (Purchase & Sales)" },
+  { kind: "payment_method", key: "om.tab_booking_pay_method", fallback: "Payment Methods (Purchase & Sales)" },
+  { kind: "send_receive_term", key: "om.tab_send_receive_term", fallback: "Send / Receive Terms" },
+  { kind: "container_name", key: "om.tab_container_name", fallback: "Container Names" },
   { kind: "sales_payment_type", key: "om.tab_pay_type", fallback: "Payment Types" },
-  { kind: "sales_payment_method", key: "om.tab_pay_method", fallback: "Payment Methods" },
-  { kind: "sales_payment_condition", key: "om.tab_pay_condition", fallback: "Payment Conditions" },
   { kind: "container_type", key: "om.tab_container_type", fallback: "Container Types" },
   { kind: "container_size", key: "om.tab_container_size", fallback: "Container Sizes" },
   { kind: "sales_unit", key: "om.tab_sales_unit", fallback: "Units with Weight" },

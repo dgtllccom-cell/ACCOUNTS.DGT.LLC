@@ -8,7 +8,10 @@ import { SALES_OPTION_KINDS } from "@/lib/sales/booking-options";
 const KINDS = ["quantity_name", "divide_type", "price_type", "quality_detail",
   "sales_payment_type", "sales_payment_method", "sales_payment_condition", "container_type", "container_size", "sales_unit",
   // P/S Journal → Transfer form lists (owner 23-Dec-2026, migration 20261290)
-  "transfer_destination", "expense_bill_type", "next_action"] as const;
+  "transfer_destination", "expense_bill_type", "next_action",
+  // Booking forms: Purchase + Sales share these lists
+  "payment_condition", "payment_method", "send_receive_term", "container_name"] as const;
+const BOOKING_OPTION_KINDS: readonly string[] = ["payment_condition", "payment_method", "send_receive_term", "container_name", "container_size", "price_type", "quality_detail", "quantity_name", "divide_type"];
 const TRANSFER_OPTION_KINDS: readonly string[] = ["transfer_destination", "expense_bill_type", "next_action"];
 type Kind = (typeof KINDS)[number];
 const isKind = (v: unknown): v is Kind => KINDS.includes(v as Kind);
@@ -17,6 +20,10 @@ const isKind = (v: unknown): v is Kind => KINDS.includes(v as Kind);
 function authorizeOptions(session: Awaited<ReturnType<typeof requireErpSession>>, kind: Kind | null, action: "read" | "create") {
   if (kind && SALES_OPTION_KINDS.includes(kind)) {
     try { authorizeApiScope(session, { resource: "sales", action: action === "read" ? "read" : "update" }); return; } catch { /* settings permission below */ }
+  }
+  // Purchase Booking users read and add to the booking pick-lists from the form itself.
+  if (kind && BOOKING_OPTION_KINDS.includes(kind)) {
+    try { authorizeApiScope(session, { resource: "purchases", action: action === "read" ? "read" : "update" }); return; } catch { /* settings permission below */ }
   }
   // The transfer form's lists may be read and added to by the users who transfer loads in the P/S Journal.
   if (kind && TRANSFER_OPTION_KINDS.includes(kind)) {

@@ -751,6 +751,23 @@ export function PurchaseOrderWizard({
   const divideMasters = useOptionMasters("divide_type");
   const priceMasters = useOptionMasters("price_type");
   const containerSizeMasters = useOptionMasters("container_size");
+  const containerNameMasters = useOptionMasters("container_name");
+  const paymentConditionMasters = useOptionMasters("payment_condition");
+  const paymentMethodMasters = useOptionMasters("payment_method");
+  const sendReceiveTermMasters = useOptionMasters("send_receive_term");
+  const qualityDetailMasters = useOptionMasters("quality_detail");
+  // Pick-list entries from a Settings master: built-in codes keep their translated label, names added with "+ New" show as typed.
+  const masterChoices = (masters, builtIn, labelOf, current) =>
+    Array.from(new Set([...builtIn, ...masters.options.map((o) => o.code), current].filter(Boolean))).map((code) => {
+      const m = masters.options.find((o) => o.code === code);
+      return { value: code, label: builtIn.includes(code) || !m ? labelOf(code) : m.name };
+    });
+  const addMasterChoice = (kind, masters, promptText, onPicked) => {
+    const v = window.prompt(promptText)?.trim();
+    if (!v) return;
+    onPicked(v.slice(0, 80));
+    void addOptionMaster(kind, v.slice(0, 80)).then(() => masters.reload());
+  };
 
   const applyDraft = useCallback((d) => {
     const p = d.draft_payload || d.payload || {};
@@ -5452,37 +5469,32 @@ export function PurchaseOrderWizard({
                             {/* Payment Condition — Step 3 inherits it (read-only there) */}
                             <div>
                               <label className={pbkLabelCls}>{pbkT("payment_condition", "Payment Condition")} *</label>
-                              <select
-                                data-testid="pbk-payment-condition"
+                              <SearchableSelect
                                 value={form.paymentType || ""}
-                                onChange={(e) => {
-                                  const val = e.target.value;
-                                  // Credit never carries an advance (existing rule); other conditions keep their own fields.
-                                  setForm((prev) => ({ ...prev, paymentType: val, ...(paymentConditionKind(val) === "credit" ? { advancePercent: 0 } : {}) }));
+                                onChange={(val) => {
+                                  const apply = (v) => setForm((prev) => ({ ...prev, paymentType: v, ...(paymentConditionKind(v) === "credit" ? { advancePercent: 0 } : {}) }));
+                                  if (val !== "__ADD_NEW__") return apply(val);
+                                  addMasterChoice("payment_condition", paymentConditionMasters, pbkT("new_payment_condition", "New Payment Condition"), apply);
                                 }}
-                                className={pbkFieldCls}
-                              >
-                                <option value="">{t(lang, "common.select", "Select…")}</option>
-                                {PAYMENT_TYPES.map((type) => (
-                                  <option key={type} value={type}>{paymentConditionLabel(pbkT, type)}</option>
-                                ))}
-                              </select>
+                                options={masterChoices(paymentConditionMasters, PAYMENT_TYPES, (c) => paymentConditionLabel(pbkT, c), form.paymentType)}
+                                placeholder={t(lang, "common.select", "Select…")}
+                                addOptionLabel={pbkT("new_payment_condition", "New Payment Condition")}
+                              />
                             </div>
 
                             {/* Send / Receive Term */}
                             <div>
                               <label className={pbkLabelCls}>{pbkT("send_receive_term", "Send / Receive Term")} *</label>
-                              <select
-                                data-testid="pbk-send-receive-term"
+                              <SearchableSelect
                                 value={form.sendReceiveTerm || ""}
-                                onChange={(e) => setValue("sendReceiveTerm", e.target.value)}
-                                className={pbkFieldCls}
-                              >
-                                <option value="">{t(lang, "common.select", "Select…")}</option>
-                                {SEND_RECEIVE_TERMS.map((term) => (
-                                  <option key={term} value={term}>{pbkT(`term_${term}`, term === "send_at_origin" ? "Send at Origin (Send-up)" : "Receive at Destination (Receive-up)")}</option>
-                                ))}
-                              </select>
+                                onChange={(val) => {
+                                  if (val !== "__ADD_NEW__") return setValue("sendReceiveTerm", val);
+                                  addMasterChoice("send_receive_term", sendReceiveTermMasters, pbkT("new_send_receive_term", "New Send / Receive Term"), (v) => setValue("sendReceiveTerm", v));
+                                }}
+                                options={masterChoices(sendReceiveTermMasters, SEND_RECEIVE_TERMS, (term) => pbkT(`term_${term}`, term === "send_at_origin" ? "Send at Origin (Send-up)" : "Receive at Destination (Receive-up)"), form.sendReceiveTerm)}
+                                placeholder={t(lang, "common.select", "Select…")}
+                                addOptionLabel={pbkT("new_send_receive_term", "New Send / Receive Term")}
+                              />
                             </div>
 
                             {/* Payment Country */}
@@ -5499,17 +5511,16 @@ export function PurchaseOrderWizard({
                             {/* Payment Method — a name only (Cash / Bank / Transfer Account), so the other side knows how the money comes. No posting logic. */}
                             <div>
                               <label className={pbkLabelCls}>{pbkT("payment_method", "Payment Method")}</label>
-                              <select
-                                data-testid="pbk-payment-method"
+                              <SearchableSelect
                                 value={form.paymentMethod || ""}
-                                onChange={(e) => setValue("paymentMethod", e.target.value)}
-                                className={pbkFieldCls}
-                              >
-                                <option value="">{t(lang, "common.select", "Select…")}</option>
-                                {PAYMENT_METHODS.map((m) => (
-                                  <option key={m} value={m}>{paymentMethodLabel(pbkT, m)}</option>
-                                ))}
-                              </select>
+                                onChange={(val) => {
+                                  if (val !== "__ADD_NEW__") return setValue("paymentMethod", val);
+                                  addMasterChoice("payment_method", paymentMethodMasters, pbkT("new_payment_method", "New Payment Method"), (v) => setValue("paymentMethod", v));
+                                }}
+                                options={masterChoices(paymentMethodMasters, PAYMENT_METHODS, (m) => paymentMethodLabel(pbkT, m), form.paymentMethod)}
+                                placeholder={t(lang, "common.select", "Select…")}
+                                addOptionLabel={pbkT("new_payment_method", "New Payment Method")}
+                              />
                             </div>
 
                             </FormPart>
@@ -5552,9 +5563,12 @@ export function PurchaseOrderWizard({
                                     onChange={(val) => {
                                       if (val !== "__ADD_NEW__") return setValue("containerName", val);
                                       const v = window.prompt(pbkT("new_container_name", "New Container Name"))?.trim();
-                                      if (v) setValue("containerName", v.slice(0, 80));
+                                      if (v) {
+                                        setValue("containerName", v.slice(0, 80));
+                                        void addOptionMaster("container_name", v.slice(0, 80)).then(() => containerNameMasters.reload());
+                                      }
                                     }}
-                                    options={distinctOptions(transportOptions.containerName, [form.containerName]).map((v) => ({ label: v, value: v }))}
+                                    options={distinctOptions(containerNameMasters.options.map((o) => o.name), transportOptions.containerName, [form.containerName]).map((v) => ({ label: v, value: v }))}
                                     placeholder={pbkT("select_container_name", "Select Container Name")}
                                     addOptionLabel={pbkT("new_container_name", "New Container Name")}
                                   />
@@ -5960,12 +5974,15 @@ export function PurchaseOrderWizard({
                               </div>
                               <div>
                                 <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.extra_details_label", "Quality / Extra Details")}</label>
-                                <input
-                                  type="text"
+                                <SearchableSelect
                                   value={form.extraDetails || ""}
-                                  onChange={(e) => setValue("extraDetails", e.target.value)}
-                                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500 text-xs h-9"
+                                  onChange={(val) => {
+                                    if (val !== "__ADD_NEW__") return setValue("extraDetails", val);
+                                    addMasterChoice("quality_detail", qualityDetailMasters, t(lang, "purchase.new_quality_detail", "New Quality / Extra Detail"), (v) => setValue("extraDetails", v));
+                                  }}
+                                  options={masterChoices(qualityDetailMasters, [], (c) => c, form.extraDetails)}
                                   placeholder={t(lang, "purchase.extra_details_placeholder", "e.g. Soft Shell / Light Color")}
+                                  addOptionLabel={t(lang, "purchase.new_quality_detail", "New Quality / Extra Detail")}
                                 />
                               </div>
                             </div>
@@ -6123,18 +6140,20 @@ export function PurchaseOrderWizard({
                             <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2.5">
                               <div>
                                 <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t(lang, "purchase.price_type", "Price Type")}</label>
-                                <select
-                                  data-testid="pbk-price-type"
+                                <SearchableSelect
                                   value={form.priceType || "P/KGs"}
-                                  onChange={(e) => setValue("priceType", e.target.value)}
-                                  className={pbkFieldCls}
-                                >
-                                  {Array.from(new Set([...priceMasters.options.map((o) => o.code), ...PRICE_TYPES])).map((pt) => {
+                                  onChange={(val) => {
+                                    if (val !== "__ADD_NEW__") return setValue("priceType", val);
+                                    addMasterChoice("price_type", priceMasters, pbkT("new_price_type", "New Price Type"), (v) => setValue("priceType", v));
+                                  }}
+                                  options={Array.from(new Set([...priceMasters.options.map((o) => o.code), ...PRICE_TYPES])).map((pt) => {
                                     const m = priceMasters.options.find((o) => o.code === pt);
                                     const builtIn = PRICE_TYPES.includes(pt);
-                                    return <option key={pt} value={pt}>{builtIn || !m ? priceTypeLabel(pbkT, pt, translateOptionLabel(lang, form.qtyName || "")) : m.name}</option>;
+                                    return { value: pt, label: builtIn || !m ? priceTypeLabel(pbkT, pt, translateOptionLabel(lang, form.qtyName || "")) : m.name };
                                   })}
-                                </select>
+                                  placeholder={t(lang, "common.select", "Select…")}
+                                  addOptionLabel={pbkT("new_price_type", "New Price Type")}
+                                />
                               </div>
                               <div>
                                 <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
