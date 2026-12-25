@@ -93,6 +93,7 @@ function goodsFrom(entries: AnyRec[]): TradeLineItem[] {
     return {
       description: pick(g, "goodsName", "description", "productName", "goods_name", "name"),
       hsCode: pick(g, "hsCode", "chsCode", "hs_code", "pctCode", "hsPctCode"),
+      origin: pick(g, "origin", "countryOfOrigin", "originCountry", "origin_country"),
       brand: pick(g, "brand", "brandName"),
       size: pick(g, "size", "sizeSpec", "grade"),
       packing: pick(g, "packing") || (qty && unit ? `${qty} ${unit}` : undefined),

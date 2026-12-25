@@ -1,5 +1,6 @@
 "use client";
 
+import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { paginateSheets, type PaginateReport } from "@/lib/print-templates/paginate";
 import s from "../office-studio.module.css";
@@ -48,7 +49,7 @@ export const PrintPreview = forwardRef<PrintPreviewHandle, Props>(function Print
   return (
     <div ref={box} className={s.view} style={{ height: Math.max(200, (height || sheetPx) * scale), overflowX: zoom > 1 ? "auto" : undefined }} dir="ltr">
       <iframe
-        ref={frame} title={label} srcDoc={html} sandbox="allow-same-origin allow-modals" onLoad={loaded}
+        ref={frame} title={label} srcDoc={withGroupSeal(html)} sandbox="allow-same-origin allow-modals" onLoad={loaded}
         style={{ width, height: height || sheetPx, transformOrigin: "0 0", transform: `translateX(${Math.max(0, (room - width * scale) / 2)}px) scale(${scale})` }}
       />
     </div>

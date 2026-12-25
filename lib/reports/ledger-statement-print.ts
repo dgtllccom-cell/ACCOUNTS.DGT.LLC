@@ -23,6 +23,7 @@
  *    - Zero SAMPLE DATA watermarks on production reports.
  */
 
+import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { t } from "@/lib/i18n/ui";
 import { printStore } from "@/lib/store/print-store";
 import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
@@ -1233,7 +1234,7 @@ export function openLedgerStatementPrint(
     const w = window.open("", "_blank");
     if (w) {
       w.document.open();
-      w.document.write(html);
+      w.document.write(withGroupSeal(html));
       w.document.close();
     }
   }

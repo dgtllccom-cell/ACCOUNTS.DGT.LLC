@@ -1,3 +1,4 @@
+import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { describe, expect, it } from "vitest";
 import { sameHeading } from "@/lib/i18n/print-documents";
 import { t } from "@/lib/i18n/ui";
@@ -42,7 +43,13 @@ describe("purchase and sales documents on the new template", () => {
   });
 
   it("has no built-in company name or logo", () => {
-    expect(renderInvoiceHtml(bill({ branding: { countryName: "UAE", entityName: "UAE" } as TradeDocumentInput["branding"] }), "dgt_office", FLAGS)).not.toMatch(/damaan|digital dock/i);
+    expect(renderInvoiceHtml(bill({ branding: { countryName: "UAE", entityName: "UAE" } as TradeDocumentInput["branding"] }), "dgt_office", FLAGS).replace(/damaan-business-group-seal\.svg/g, "")).not.toMatch(/damaan|digital dock/i);
+  });
+
+  it("carries the Damaan Business Group seal once, in the centre (owner 25-Dec-2026)", () => {
+    const html = renderInvoiceHtml(bill(), "dgt_office", FLAGS);
+    expect(html.match(/damaan-business-group-seal\.svg/g)).toHaveLength(1);
+    expect(withGroupSeal(html)).toBe(html);
   });
 
   it("keeps text from the bill as text", () => {

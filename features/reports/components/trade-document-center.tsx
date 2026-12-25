@@ -8,6 +8,7 @@
  * The live preview and print action use the same booking, settings and renderer.
  */
 
+import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { useEffect, useMemo, useState } from "react";
 import { fetchSalesInvoiceBuyer } from "@/lib/sales/invoice-buyer-client";
 import type { TradeParty } from "@/lib/reports/trade-documents/types";
@@ -227,7 +228,7 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
               <iframe
                 title={tt("tdoc.preview", "Preview Document")}
                 sandbox=""
-                srcDoc={previewHtml}
+                srcDoc={withGroupSeal(previewHtml)}
                 className="block h-[min(52dvh,620px)] w-full bg-white lg:h-[min(72dvh,900px)]"
               />
             ) : (

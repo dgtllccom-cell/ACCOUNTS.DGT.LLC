@@ -1,3 +1,4 @@
+import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { generateReportHtml, escapeHtml, formatMoney, formatNumber, formatDate, type ERPCompanyInfo, type ERPFilterPill, type ERPKpiCard } from "./erp-report-template-builder";
 import { printStore } from "@/lib/store/print-store";
 
@@ -206,7 +207,7 @@ export function openLoadingRecordsPrintReport(input: {
   const printWindow = window.open("", "_blank");
   if (printWindow) {
     printWindow.document.open();
-    printWindow.document.write(html);
+    printWindow.document.write(withGroupSeal(html));
     printWindow.document.close();
   }
 }
