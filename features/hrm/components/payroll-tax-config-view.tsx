@@ -288,7 +288,7 @@ function TaxForm({
             </select>
           </L>
           <L label={s.t("name", "Name")}><input value={f.name ?? ""} onChange={(e) => set("name", e.target.value)} className={INP} /></L>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <L label={s.t("ptax_component", "Component")}>
               <select value={f.component_type ?? f.componentType} onChange={(e) => set("componentType", e.target.value)} className={INP}>
                 {COMPONENTS.map((c) => <option key={c} value={c}>{s.t(`ptax_c_${c}`, c)}</option>)}
@@ -319,7 +319,7 @@ function TaxForm({
               <textarea value={f.slabsText ?? "[]"} onChange={(e) => set("slabsText", e.target.value)} rows={4} className={`${INP} font-mono`} placeholder='[{"up_to":50000,"percent":0},{"up_to":100000,"percent":5}]' />
             </L>
           )}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <L label={s.t("ptax_exemption", "Monthly Exemption")}><input type="number" value={f.monthly_exemption ?? f.monthlyExemption ?? 0} onChange={(e) => set("monthlyExemption", e.target.value)} className={INP} /></L>
             <L label={s.t("currency", "Currency")}><input value={f.currency ?? "USD"} onChange={(e) => set("currency", e.target.value)} className={INP} /></L>
             <L label={s.t("ptax_from", "Effective From")}><input type="date" value={f.effective_from?.slice?.(0, 10) ?? f.effectiveFrom} onChange={(e) => set("effectiveFrom", e.target.value)} className={INP} /></L>

@@ -1026,7 +1026,7 @@ export function BranchUserPermissionManagementView({
                   <Mail className="h-3.5 w-3.5 text-slate-400" />
                   {tr("Email")}
                 </span>
-                <span className="font-mono text-muted-foreground truncate max-w-[170px]">
+                <span className="font-mono text-muted-foreground break-words max-w-[170px]">
                   {selectedUser?.email || "—"}
                 </span>
               </div>

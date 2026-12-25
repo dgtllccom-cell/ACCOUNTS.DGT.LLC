@@ -337,7 +337,7 @@ function NotificationsPanel({
                   <span className="text-xs font-semibold text-slate-700">{s.t(`ev_${n.kind}`, n.kind)}</span>
                   <span className="ms-auto text-[11px] text-slate-400">{fmtDateTime(n.created_at)}</span>
                 </div>
-                <p className="truncate text-xs text-slate-500">{n.title} · {n.task_no}</p>
+                <p className="break-words text-xs text-slate-500">{n.title} · {n.task_no}</p>
               </button>
             </li>
           ))}

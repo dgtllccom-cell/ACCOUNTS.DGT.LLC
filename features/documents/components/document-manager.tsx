@@ -1452,7 +1452,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
           <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
             <div className="flex min-w-0 items-center gap-2">
               <SlidersHorizontal className="h-4 w-4 shrink-0 text-indigo-600" />
-              <span className="truncate text-xs font-black uppercase tracking-wider text-slate-900 dark:text-slate-100">
+              <span className="break-words text-xs font-black uppercase tracking-wider text-slate-900 dark:text-slate-100">
                 {t("hierarchy_selectors", "Directory Scope & Hierarchy Dropdowns")}
               </span>
             </div>
@@ -1611,15 +1611,15 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
           <div className="mt-2.5 space-y-1 text-[11px] font-semibold text-slate-600 dark:text-slate-400">
             <div className="flex justify-between gap-2">
               <span className="shrink-0">{t("country", "Country")}:</span>
-              <span className="min-w-0 truncate text-right font-bold text-slate-900 dark:text-slate-100">{activeCountry?.name || sessionCtx?.countryName || "—"}</span>
+              <span className="min-w-0 break-words text-right font-bold text-slate-900 dark:text-slate-100">{activeCountry?.name || sessionCtx?.countryName || "—"}</span>
             </div>
             <div className="flex justify-between gap-2">
               <span className="shrink-0">{t("branch_name", "Branch Name")}:</span>
-              <span className="min-w-0 truncate text-right font-bold text-slate-900 dark:text-slate-100 uppercase">{activeCityBranch?.name || activeMainBranch?.name || sessionCtx?.branchName || "—"}</span>
+              <span className="min-w-0 break-words text-right font-bold text-slate-900 dark:text-slate-100 uppercase">{activeCityBranch?.name || activeMainBranch?.name || sessionCtx?.branchName || "—"}</span>
             </div>
             <div className="flex justify-between gap-2">
               <span className="shrink-0">{t("user_id_name", "User ID / Name")}:</span>
-              <span className="min-w-0 truncate text-right font-bold text-slate-900 dark:text-slate-100">{sessionCtx?.userName || "—"}</span>
+              <span className="min-w-0 break-words text-right font-bold text-slate-900 dark:text-slate-100">{sessionCtx?.userName || "—"}</span>
             </div>
             <div className="flex justify-between gap-2 text-emerald-600 dark:text-emerald-400 font-bold">
               <span className="shrink-0">{t("status", "Status")}:</span>
@@ -1772,7 +1772,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                   : "hover:bg-slate-50 text-slate-700 dark:text-slate-300 dark:hover:bg-slate-900"
               )}
             >
-              <span className="flex items-center gap-1.5 truncate">
+              <span className="flex items-center gap-1.5 break-words">
                 <Globe className="h-3.5 w-3.5 text-blue-600 shrink-0" />
                 {rootIcon} {rootLabel} ({th("All")})
               </span>
@@ -1802,7 +1802,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                           : "hover:bg-slate-50 text-slate-700 dark:text-slate-300 dark:hover:bg-slate-900"
                       )}
                     >
-                      <span className="flex items-center gap-1.5 truncate">
+                      <span className="flex items-center gap-1.5 break-words">
                         <Folder className="h-3.5 w-3.5 text-amber-500 shrink-0" />
                         {c.name}
                       </span>
@@ -1832,7 +1832,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                                     : "hover:bg-slate-50 text-slate-600 dark:text-slate-400"
                                 )}
                               >
-                                <span className="flex items-center gap-1 truncate">
+                                <span className="flex items-center gap-1 break-words">
                                   <FolderOpen className="h-3 w-3 text-indigo-500 shrink-0" />
                                   {mb.name}
                                 </span>
@@ -1863,7 +1863,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                                               : "hover:bg-slate-50 text-slate-600 dark:text-slate-400"
                                           )}
                                         >
-                                          <span className="truncate flex items-center gap-1">
+                                          <span className="break-words flex items-center gap-1">
                                             <Folder className="h-2.5 w-2.5" />
                                             {cb.name}
                                           </span>
@@ -1897,10 +1897,10 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                                                   >
                                                     <span className="flex min-w-0 items-center gap-1">
                                                       <CreditCard className="h-2.5 w-2.5 text-amber-600 shrink-0" />
-                                                      <span className="max-w-[84px] shrink-0 truncate font-mono font-bold text-[11px] text-blue-600 dark:text-blue-400">
+                                                      <span className="max-w-[84px] shrink-0 break-words font-mono font-bold text-[11px] text-blue-600 dark:text-blue-400">
                                                         {acc.manualReferenceNumber || acc.accountCode}
                                                       </span>
-                                                      <span className="min-w-0 truncate">{acc.accountName}</span>
+                                                      <span className="min-w-0 break-words">{acc.accountName}</span>
                                                     </span>
                                                     <span className="ms-1 text-[11px] font-mono text-slate-400 shrink-0">
                                                       {accDocCount}
@@ -1934,7 +1934,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                                                                 : "hover:bg-slate-100 text-slate-600 dark:text-slate-400 font-semibold"
                                                             )}
                                                           >
-                                                            <span className="truncate flex items-center gap-1">
+                                                            <span className="break-words flex items-center gap-1">
                                                               <Folder className="h-2 w-2 shrink-0" />
                                                               {th(catName)}
                                                             </span>
@@ -1985,7 +1985,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                         : "hover:bg-slate-50 text-slate-600 dark:text-slate-400"
                     )}
                   >
-                    <span className="flex items-center gap-1.5 truncate">
+                    <span className="flex items-center gap-1.5 break-words">
                       <Folder className="h-3 w-3 text-amber-500 shrink-0" />
                       {th(folderName)}
                     </span>
@@ -2178,10 +2178,10 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                               )}
                             </div>
                             <div className="overflow-hidden">
-                              <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate" title={doc.title}>
+                              <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 break-words" title={doc.title}>
                                 {doc.title}
                               </h3>
-                              <p className="text-[11px] font-mono text-slate-400 truncate" title={doc.file_name}>
+                              <p className="text-[11px] font-mono text-slate-400 break-words" title={doc.file_name}>
                                 {doc.file_name}
                               </p>
                             </div>
@@ -2193,26 +2193,26 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                         </div>
 
                         <div className="mt-2.5 flex max-w-full flex-wrap gap-1 overflow-hidden">
-                          <span className="max-w-full truncate text-[11px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                          <span className="max-w-full break-words text-[11px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
                             {doc.module_type}
                           </span>
                           {doc.country_name && (
-                            <span className="max-w-full truncate text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            <span className="max-w-full break-words text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                               🌍 {doc.country_name}
                             </span>
                           )}
                           {doc.main_branch_name && (
-                            <span className="max-w-full truncate text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            <span className="max-w-full break-words text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                               🏢 {doc.main_branch_name}
                             </span>
                           )}
                           {doc.company_name && (
-                            <span className="max-w-full truncate text-[11px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300" title={doc.company_name}>
+                            <span className="max-w-full break-words text-[11px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300" title={doc.company_name}>
                               {doc.company_name}
                             </span>
                           )}
                           {doc.person_account_name && (
-                            <span className="max-w-full truncate text-[11px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" title={doc.person_account_name}>
+                            <span className="max-w-full break-words text-[11px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" title={doc.person_account_name}>
                               👤 {doc.person_account_name}
                             </span>
                           )}
@@ -2285,8 +2285,8 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                     {filteredDocuments.map((doc) => (
                       <tr key={doc.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/50">
                         <td className="p-2.5 font-bold text-slate-900 dark:text-slate-100">
-                          <div className="truncate max-w-[180px]">{doc.title}</div>
-                          <div className="text-[11px] font-mono text-slate-400 truncate max-w-[180px]">{doc.file_name}</div>
+                          <div className="break-words max-w-[180px]">{doc.title}</div>
+                          <div className="text-[11px] font-mono text-slate-400 break-words max-w-[180px]">{doc.file_name}</div>
                         </td>
                         <td className="p-2.5 text-slate-600 dark:text-slate-300">
                           <div>{doc.country_name || "—"}</div>
@@ -2346,7 +2346,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
 
       {/* ── Modal: Smart Document Upload with Mandatory Name ── */}
       <Dialog open={smartUploadOpen} onOpenChange={setSmartUploadOpen}>
-        <DialogContent className="max-w-lg rounded-2xl p-6 font-sans">
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl p-6 font-sans">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base font-black text-slate-900 dark:text-slate-100">
               <Upload className="h-5 w-5 text-blue-600" />
@@ -2369,31 +2369,31 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
               <div className="grid grid-cols-2 gap-2 text-[11px]">
                 <div>
                   <span className="text-slate-400 block text-[11px] font-semibold">{t("country", "Country")}</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200 truncate block">
+                  <span className="font-bold text-slate-800 dark:text-slate-200 break-words block">
                     {activeCountry?.name || sessionCtx?.countryName || "All Countries"}
                   </span>
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[11px] font-semibold">{t("branch", "Branch / City")}</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200 truncate block">
+                  <span className="font-bold text-slate-800 dark:text-slate-200 break-words block">
                     {activeCityBranch?.name || activeMainBranch?.name || sessionCtx?.branchName || "Main Office"}
                   </span>
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[11px] font-semibold">{t("account_folder", "Account Folder")}</span>
-                  <span className="font-bold text-amber-700 dark:text-amber-400 truncate block">
+                  <span className="font-bold text-amber-700 dark:text-amber-400 break-words block">
                     {selectedAccountCode ? `${selectedAccountCode} — ${selectedAccountName}` : "General (No Account Folder)"}
                   </span>
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[11px] font-semibold">{t("category_folder", "Category Folder")}</span>
-                  <span className="font-bold text-emerald-700 dark:text-emerald-400 truncate block">
+                  <span className="font-bold text-emerald-700 dark:text-emerald-400 break-words block">
                     {selectedModule === "all" ? "Purchase Documents" : selectedModule}
                   </span>
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[11px] font-semibold">{t("uploaded_by", "Uploaded By")}</span>
-                  <span className="font-bold text-slate-700 dark:text-slate-300 truncate block">
+                  <span className="font-bold text-slate-700 dark:text-slate-300 break-words block">
                     {sessionCtx?.userName || "Admin User"}
                   </span>
                 </div>
@@ -2418,7 +2418,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                 <Upload className="mx-auto h-6 w-6 text-slate-400 mb-1.5" />
                 {smartUploadFile ? (
                   <div>
-                    <p className="font-mono font-bold text-xs text-blue-600 dark:text-blue-400 truncate">
+                    <p className="font-mono font-bold text-xs text-blue-600 dark:text-blue-400 break-words">
                       {smartUploadFile.name}
                     </p>
                     <p className="text-[11px] text-slate-400 mt-0.5">
@@ -2523,7 +2523,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
 
       {/* ── Modal 1: Camera Document Capture ── */}
       <Dialog open={isScannerOpen} onOpenChange={setIsScannerOpen}>
-        <DialogContent className="max-w-lg rounded-2xl p-5 font-sans">
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl p-5 font-sans">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base font-black text-slate-900 dark:text-slate-100">
               <Camera className="h-5 w-5 text-emerald-600" />
@@ -2538,7 +2538,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
 
             <div className="rounded-xl bg-slate-50 dark:bg-slate-800 p-2.5 border border-slate-200 dark:border-slate-700 space-y-1">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{th("Destination Filing Path")}</span>
-              <div className="text-[11px] font-mono text-slate-700 dark:text-slate-300 truncate">
+              <div className="text-[11px] font-mono text-slate-700 dark:text-slate-300 break-words">
                 {activeCountry?.name || rootLabel} › {activeMainBranch?.name || th("All Branches")} › {selectedModule}
               </div>
             </div>
@@ -2618,7 +2618,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
 
       {/* ── Modal 2: Create Custom Folder ── */}
       <Dialog open={isNewFolderOpen} onOpenChange={setIsNewFolderOpen}>
-        <DialogContent className="max-w-sm rounded-2xl p-5 font-sans">
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-sm max-h-[90vh] overflow-y-auto rounded-2xl p-5 font-sans">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base font-black text-slate-900">
               <FolderPlus className="h-5 w-5 text-purple-600" />
@@ -2658,7 +2658,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
 
       {/* ── Modal 3: Edit / Move Document ── */}
       <Dialog open={!!editingDoc} onOpenChange={(open) => !open && setEditingDoc(null)}>
-        <DialogContent className="max-w-md rounded-2xl p-5 font-sans">
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-md max-h-[90vh] overflow-y-auto rounded-2xl p-5 font-sans">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base font-black text-slate-900">
               <Move className="h-5 w-5 text-indigo-600" />
@@ -2678,7 +2678,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">{t("module_folder", "Module Folder")}</label>
                   <select
@@ -2745,10 +2745,10 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
 
       {/* ── Modal 4: Document Viewer & Details ── */}
       <Dialog open={!!previewDoc} onOpenChange={(open) => !open && setPreviewDoc(null)}>
-        <DialogContent className="max-w-2xl rounded-2xl p-5 font-sans">
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl p-5 font-sans">
           <DialogHeader>
             <DialogTitle className="flex items-center justify-between text-base font-black text-slate-900 pr-6">
-              <span className="truncate">{previewDoc?.title}</span>
+              <span className="break-words">{previewDoc?.title}</span>
               <span className="text-xs font-mono font-normal text-slate-400">{previewDoc?.file_name}</span>
             </DialogTitle>
           </DialogHeader>
@@ -2777,7 +2777,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
               </div>
 
               {previewDoc.document_path && (
-                <div className="rounded-xl bg-slate-100/70 dark:bg-slate-800 p-2 text-[11px] font-mono text-slate-600 dark:text-slate-300 truncate">
+                <div className="rounded-xl bg-slate-100/70 dark:bg-slate-800 p-2 text-[11px] font-mono text-slate-600 dark:text-slate-300 break-words">
                   📂 {previewDoc.document_path}
                 </div>
               )}
@@ -2789,7 +2789,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                 </div>
                 <div className="rounded-xl bg-slate-50 dark:bg-slate-800 p-2">
                   <span className="text-slate-400 font-bold uppercase tracking-wide text-[11px]">{th("Checksum")}</span>
-                  <p className="font-mono text-slate-600 dark:text-slate-300 truncate">{((previewDoc as any).checksum_sha256 || "—").slice(0, 16)}</p>
+                  <p className="font-mono text-slate-600 dark:text-slate-300 break-words">{((previewDoc as any).checksum_sha256 || "—").slice(0, 16)}</p>
                 </div>
               </div>
 
@@ -2843,11 +2843,11 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
 
       {/* ── Audit History Modal ── */}
       <Dialog open={!!auditDoc} onOpenChange={(open) => !open && setAuditDoc(null)}>
-        <DialogContent className="max-w-2xl rounded-2xl p-5 font-sans">
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl p-5 font-sans">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base font-black text-slate-900 dark:text-slate-100">
               <Activity className="h-5 w-5 text-indigo-600" />
-              {t("audit_history", "Audit History")} — <span className="font-mono text-xs truncate">{auditDoc?.file_name}</span>
+              {t("audit_history", "Audit History")} — <span className="font-mono text-xs break-words">{auditDoc?.file_name}</span>
             </DialogTitle>
           </DialogHeader>
           <div className="max-h-[60vh] overflow-y-auto py-2">

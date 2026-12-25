@@ -695,10 +695,10 @@ export default function AiAssistantPage() {
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-2.5 max-w-xs truncate" title={log.query}>
+                        <td className="px-4 py-2.5 max-w-xs break-words" title={log.query}>
                           {log.query}
                         </td>
-                        <td className="px-4 py-2.5 max-w-xs truncate text-rose-300 text-[11px]" title={log.refusal_reason || "None"}>
+                        <td className="px-4 py-2.5 max-w-xs break-words text-rose-300 text-[11px]" title={log.refusal_reason || "None"}>
                           {log.refusal_reason || "—"}
                         </td>
                       </tr>

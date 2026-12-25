@@ -612,7 +612,7 @@ function MasterForm({
           )}
 
           {isDept ? (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <Field label={s.t("budget", "Monthly Budget")}>
                 <input type="number" value={form.monthly_budget ?? form.monthlyBudget ?? 0} onChange={(e) => set("monthlyBudget", e.target.value)} className={INP} />
               </Field>
@@ -621,7 +621,7 @@ function MasterForm({
               </Field>
             </div>
           ) : (
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <Field label={s.t("min_salary", "Min Basic")}>
                 <input type="number" value={form.min_basic_salary ?? form.minBasicSalary ?? 0} onChange={(e) => set("minBasicSalary", e.target.value)} className={INP} />
               </Field>

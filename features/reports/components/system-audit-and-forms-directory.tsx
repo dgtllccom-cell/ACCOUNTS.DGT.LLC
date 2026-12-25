@@ -755,7 +755,7 @@ export function SystemAuditAndFormsDirectoryView({ lang: langProp = "en" }: { la
                         {categoryLabel(item.category)}
                       </span>
                     </td>
-                    <td className="px-3.5 py-3 font-mono text-[11px] text-blue-600 dark:text-blue-400 font-semibold truncate max-w-[180px]">
+                    <td className="px-3.5 py-3 font-mono text-[11px] text-blue-600 dark:text-blue-400 font-semibold break-words max-w-[180px]">
                       {item.route}
                     </td>
                     <td className="px-3.5 py-3 text-[11px] text-muted-foreground font-medium">

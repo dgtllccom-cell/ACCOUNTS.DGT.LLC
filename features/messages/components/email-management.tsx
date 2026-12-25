@@ -859,7 +859,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                   >
                     <span className="flex min-w-0 flex-1 items-center gap-2">
                       <Icon className="h-4 w-4 shrink-0" aria-hidden />
-                      <span className="truncate">{folder.label}</span>
+                      <span className="break-words">{folder.label}</span>
                     </span>
                     <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums">{folder.count}</span>
                   </button>
@@ -877,7 +877,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
               >
                 <span className="flex min-w-0 flex-1 items-center gap-2">
                   <Globe2 className="h-4 w-4 shrink-0" aria-hidden />
-                  <span className="truncate">{tt("email_mgmt.branch_settings", "Branch Settings")}</span>
+                  <span className="break-words">{tt("email_mgmt.branch_settings", "Branch Settings")}</span>
                 </span>
                 <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] font-bold text-foreground uppercase tracking-wider whitespace-nowrap">{tt("email_mgmt.dashboard_label", "Dashboard")}</span>
               </button>
@@ -898,7 +898,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                     onClick={() => setLabel(opt.value)}
                     className="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm hover:bg-muted/60"
                   >
-                    <span className="truncate">{opt.label}</span>
+                    <span className="break-words">{opt.label}</span>
                     {label === opt.value ? <Check className="h-4 w-4 text-primary" aria-hidden /> : null}
                   </button>
                 ))}
@@ -915,7 +915,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                 <p className="text-xs text-muted-foreground mt-1">{tt("email_mgmt.branch_email_dashboard_desc", "Monitor SMTP connectivity and outbound status across all active offices.")}</p>
               </div>
               
-              <div className="rounded-lg border bg-background overflow-hidden shadow-sm">
+              <div className="rounded-lg border bg-background overflow-x-auto shadow-sm">
                 <table className="w-full text-xs text-left border-collapse">
                   <thead className="bg-muted/50 text-muted-foreground uppercase text-[11px] tracking-wider border-b">
                     <tr>
@@ -1028,7 +1028,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                             active ? "border-primary bg-primary/10 text-primary" : "hover:bg-muted/60"
                           )}
                         >
-                          <span className="truncate">{option.label}</span>
+                          <span className="break-words">{option.label}</span>
                           {active ? <Check className="h-4 w-4" aria-hidden /> : null}
                         </button>
                       );
@@ -1059,8 +1059,8 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-2">
                               <div className="min-w-0">
-                                <div className="truncate text-sm font-semibold text-foreground">{row.subject}</div>
-                                <div className="truncate text-xs text-muted-foreground">
+                                <div className="break-words text-sm font-semibold text-foreground">{row.subject}</div>
+                                <div className="break-words text-xs text-muted-foreground">
                                   {row.senderName} - {row.companyName}
                                 </div>
                               </div>
@@ -1093,7 +1093,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <h2 className="min-w-0 truncate text-lg font-semibold text-foreground">{selected.subject}</h2>
+                          <h2 className="min-w-0 break-words text-lg font-semibold text-foreground">{selected.subject}</h2>
                           {selected.isUnread ? <span className="shrink-0 whitespace-nowrap rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">{tt("email_mgmt.unread", "Unread")}</span> : null}
                         </div>
                         <p className="text-sm text-muted-foreground">{selected.senderName} - {selected.companyName} - {selected.branchName}</p>
@@ -1153,7 +1153,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                               <div key={`${selected.id}-att-${index}`} className="flex items-center gap-3 rounded-lg border px-3 py-2">
                                 <Paperclip className="h-4 w-4 text-primary" aria-hidden />
                                 <div className="min-w-0">
-                                  <div className="truncate text-sm font-medium text-foreground">{tt("email_mgmt.attachment_n", "Attachment")} {index + 1}</div>
+                                  <div className="break-words text-sm font-medium text-foreground">{tt("email_mgmt.attachment_n", "Attachment")} {index + 1}</div>
                                   <div className="text-xs text-muted-foreground">{selected.provider}</div>
                                 </div>
                               </div>
@@ -1345,7 +1345,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                       <div className="mt-2 flex flex-wrap gap-2">
                         {composeAttachments.map((att, idx) => (
                           <div key={idx} className="flex items-center gap-2 rounded-lg border bg-muted/30 px-2.5 py-1 text-xs">
-                            <span className="truncate max-w-[160px] font-medium">{att.filename}</span>
+                            <span className="break-words max-w-[160px] font-medium">{att.filename}</span>
                             <button
                               type="button"
                               className="text-muted-foreground hover:text-destructive font-bold text-sm ml-1"

@@ -149,7 +149,7 @@ function CalcForm({ s, employees, onClose, onDone }: { s: ReturnType<typeof useE
           <L label={s.t("grat_as_of", "Calculate As Of")}><input type="date" value={f.calcAsOf} onChange={(e) => set("calcAsOf", e.target.value)} className={INP} /></L>
           <L label={s.t("grat_pending_salary", "Pending Salary")}><input type="number" value={f.pendingSalaryAmount} onChange={(e) => set("pendingSalaryAmount", e.target.value)} className={INP} /></L>
           <L label={s.t("grat_notice_pay", "Notice Pay")}><input type="number" value={f.noticePayAmount} onChange={(e) => set("noticePayAmount", e.target.value)} className={INP} /></L>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <L label={s.t("grat_other_add", "Other Additions")}><input type="number" value={f.otherAdditions} onChange={(e) => set("otherAdditions", e.target.value)} className={INP} /></L>
             <L label={s.t("grat_other_ded", "Other Deductions")}><input type="number" value={f.otherDeductions} onChange={(e) => set("otherDeductions", e.target.value)} className={INP} /></L>
           </div>
@@ -258,7 +258,7 @@ function SettlementDetail({ s, id, onBack }: { s: ReturnType<typeof useErpScreen
 
             {error ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p> : null}
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
               <table className="w-full text-xs">
                 <tbody>
                   {lines.map((l, i) => (

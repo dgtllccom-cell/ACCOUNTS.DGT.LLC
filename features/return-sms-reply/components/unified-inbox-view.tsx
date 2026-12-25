@@ -492,7 +492,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-1">
-                      <h4 className="text-xs font-black text-slate-900 dark:text-white truncate">
+                      <h4 className="text-xs font-black text-slate-900 dark:text-white break-words">
                         {c.senderName}
                       </h4>
                       <span className="text-[11px] text-slate-400 font-mono">
@@ -500,7 +500,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
                       </span>
                     </div>
 
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 break-words mt-0.5">
                       {c.lastMessageText || _("rsms.no_message_history", "No message history")}
                     </p>
 

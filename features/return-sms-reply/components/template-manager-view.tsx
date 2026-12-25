@@ -184,7 +184,7 @@ export function TemplateManagerView({ lang }: Props) {
             </div>
 
             <form onSubmit={handleSaveTemplate} className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="font-bold text-slate-600">{_("tmv.code_lbl", "Template Code")}</label>
                   <input

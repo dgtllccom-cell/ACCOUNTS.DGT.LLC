@@ -252,7 +252,7 @@ export function CountryOperationsView({ countryId, lang }: { countryId: string; 
 
         <div className="grid gap-5 lg:grid-cols-3">
           <Section title={s.t("country_identity", "Country")} icon={<Globe2 className="h-4 w-4 text-indigo-500" />}>
-            <dl className="grid grid-cols-2 gap-4">
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field label={s.t("name", "Name")} value={c.name} />
               <Field label={s.t("code", "Code")} value={ltr(c.code)} />
               <Field label={s.t("currency", "Currency")} value={ltr(c.currency)} />
@@ -262,7 +262,7 @@ export function CountryOperationsView({ countryId, lang }: { countryId: string; 
 
           <Section title={s.t("main_branch", "Country Main Branch")} icon={<Building2 className="h-4 w-4 text-indigo-500" />}>
             {main ? (
-              <dl className="grid grid-cols-2 gap-4">
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Field label={s.t("name", "Name")} value={main.name} />
                 <Field label={s.t("code", "Code")} value={ltr(main.code)} />
                 <Field label={s.t("status", "Status")} value={<StatusBadge s={s} status={main.status} />} />

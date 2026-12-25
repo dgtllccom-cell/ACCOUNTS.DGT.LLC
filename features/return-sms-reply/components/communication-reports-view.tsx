@@ -143,7 +143,7 @@ export function CommunicationReportsView({ lang }: Props) {
       </div>
 
       {/* Audit Log Table */}
-      <div className="rounded-2xl border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-800 overflow-hidden shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-800 overflow-x-auto shadow-sm">
         <table className="w-full text-xs border-collapse">
           <thead>
             <tr className="bg-slate-900 text-slate-100 dark:bg-slate-950">

@@ -289,7 +289,7 @@ export function FinancialStatementsView({ lang: langProp }: { lang?: string }) {
             <div className="space-y-6">
               {sections.map((section) =>
                 section.rows.length ? (
-                  <div key={section.label}>
+                  <div key={section.label} className="overflow-x-auto">
                     <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">{section.label}</h3>
                     <table className="w-full text-xs">
                       <thead>

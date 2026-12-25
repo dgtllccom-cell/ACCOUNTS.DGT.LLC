@@ -541,7 +541,7 @@ export function ShareFormsTab({ lang }: ShareFormsTabProps) {
                           {tx(link.form_type, lang)}
                         </span>
                         {link.notes && (
-                          <div className="text-[11px] text-slate-500 truncate max-w-[160px]">
+                          <div className="text-[11px] text-slate-500 break-words max-w-[160px]">
                             {link.notes}
                           </div>
                         )}

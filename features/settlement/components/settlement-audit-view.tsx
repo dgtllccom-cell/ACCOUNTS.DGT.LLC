@@ -112,7 +112,7 @@ export function SettlementAuditView() {
                     <td className="py-3 px-4 text-[11px]">
                       {row.previous_status ? `${row.previous_status} → ${row.new_status}` : row.new_status || "—"}
                     </td>
-                    <td className="py-3 px-4 text-slate-500 max-w-[200px] truncate">{row.reason || "—"}</td>
+                    <td className="py-3 px-4 text-slate-500 max-w-[200px] break-words">{row.reason || "—"}</td>
                   </tr>
                 ))
               )}

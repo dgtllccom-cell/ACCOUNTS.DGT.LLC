@@ -150,7 +150,7 @@ export function ReminderSettingsView({ lang: langProp }: Props) {
       </div>
 
       {/* Rules Table */}
-      <div className="rounded-2xl border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-800 overflow-hidden shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-800 overflow-x-auto shadow-sm">
         {loading ? (
           <div className="py-16 text-center text-xs text-slate-400">{_("rsv.loading", "Loading reminder rules...")}</div>
         ) : rules.length === 0 ? (
@@ -216,7 +216,7 @@ export function ReminderSettingsView({ lang: langProp }: Props) {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="font-bold text-slate-600">{_("rsv.trigger_event", "Trigger Event")}</label>
                   <select
@@ -243,7 +243,7 @@ export function ReminderSettingsView({ lang: langProp }: Props) {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="font-bold text-slate-600">{_("rsv.channel", "Channel")}</label>
                   <select

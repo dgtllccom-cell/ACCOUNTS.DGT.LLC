@@ -336,7 +336,7 @@ export function PaymentReportView({
       render: (r: Record<string, unknown>) => {
         const row = r as unknown as PaymentRow;
         return (
-          <div className="max-w-[200px] truncate font-semibold text-slate-800 dark:text-slate-200" title={row.party}>
+          <div className="max-w-[200px] break-words font-semibold text-slate-800 dark:text-slate-200" title={row.party}>
             {row.party}
           </div>
         );
@@ -395,7 +395,7 @@ export function PaymentReportView({
               {kindLabel(row.paymentKind)}
             </span>
             {row.narration ? (
-              <span className="max-w-[170px] truncate text-[11px] text-slate-500 dark:text-slate-400" title={row.narration}>
+              <span className="max-w-[170px] break-words text-[11px] text-slate-500 dark:text-slate-400" title={row.narration}>
                 {row.narration}
               </span>
             ) : null}

@@ -410,7 +410,7 @@ export default function DgtMailMonitoringPage() {
 
                   <td className="px-5 py-3.5 max-w-xs sm:max-w-sm">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300 truncate block">
+                      <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300 break-words block">
                         {item.currentValue === "Action Required" ? translateHeader(lang, "Action Required") : item.currentValue}
                       </span>
                       {item.currentValue.startsWith("v=") && (

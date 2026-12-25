@@ -292,7 +292,7 @@ export function SmartDueView() {
                   <td className="px-3 py-2 font-mono text-xs text-gray-800 dark:text-gray-200 whitespace-nowrap">
                     {item.referenceNo || "—"}
                   </td>
-                  <td className="px-3 py-2 text-gray-700 dark:text-gray-300 max-w-[140px] truncate">
+                  <td className="px-3 py-2 text-gray-700 dark:text-gray-300 max-w-[140px] break-words">
                     {item.partyName || "—"}
                   </td>
                   <td className="px-3 py-2 text-gray-600 dark:text-gray-400 whitespace-nowrap">
@@ -316,7 +316,7 @@ export function SmartDueView() {
                   <td className="px-3 py-2 text-gray-600 dark:text-gray-400 whitespace-nowrap">
                     {item.responsibleUser || "—"}
                   </td>
-                  <td className="px-3 py-2 text-gray-500 dark:text-gray-500 max-w-[160px] truncate text-xs">
+                  <td className="px-3 py-2 text-gray-500 dark:text-gray-500 max-w-[160px] break-words text-xs">
                     {item.remarks || "—"}
                   </td>
                 </tr>

@@ -410,7 +410,7 @@ export function BranchRulesDrawer({
               </div>
 
               {/* Module Table */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-x-auto shadow-xs">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-slate-100/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-200">

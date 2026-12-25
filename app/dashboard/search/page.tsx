@@ -291,7 +291,7 @@ export default function SearchPage() {
         </div>
 
         {/* Small stats cards */}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="bg-white border rounded-xl p-3 shadow-sm flex items-center gap-3 dark:bg-slate-900/40 dark:border-slate-800">
             <Building2 className="h-8 w-8 text-teal-600/30" />
             <div>

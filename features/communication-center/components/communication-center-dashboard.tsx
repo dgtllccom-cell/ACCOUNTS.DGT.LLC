@@ -228,7 +228,7 @@ export function CommunicationCenterDashboard({ session }: Props) {
                         {tt("crm.refresh", "Refresh")}
                       </button>
                     </div>
-                    <div className="overflow-hidden rounded-xl border border-slate-200">
+                    <div className="overflow-x-auto rounded-xl border border-slate-200">
                       <table className="w-full min-w-[760px] text-left text-sm">
                         <thead className="bg-slate-900 text-xs uppercase tracking-wide text-white">
                           <tr>

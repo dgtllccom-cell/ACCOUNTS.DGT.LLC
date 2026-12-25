@@ -151,7 +151,7 @@ export function EmployeeSelfServiceView({ lang }: { lang?: string }) {
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+    <div className="min-w-0 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
       <p className="mb-2 text-[11px] font-black uppercase tracking-wider text-slate-400">{title}</p>
       {children}
     </div>

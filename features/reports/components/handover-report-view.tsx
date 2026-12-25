@@ -356,7 +356,7 @@ export function HandoverReportView({ privileged = false }: { privileged?: boolea
                             {roleLabel(entry.role)}
                           </span>
                         </td>
-                        <td className="max-w-[160px] truncate p-3 font-mono text-[11px] text-blue-700 dark:text-blue-300 font-semibold align-middle" title={entry.username}>{entry.username}</td>
+                        <td className="max-w-[160px] break-words p-3 font-mono text-[11px] text-blue-700 dark:text-blue-300 font-semibold align-middle" title={entry.username}>{entry.username}</td>
                         <td className="p-3 align-top text-[11px] text-slate-600 dark:text-slate-400" title={entry.assignedPermissions}>
                           {(() => {
                             const list = String(entry.assignedPermissions || "").split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
@@ -375,7 +375,7 @@ export function HandoverReportView({ privileged = false }: { privileged?: boolea
                             );
                           })()}
                         </td>
-                        <td className="max-w-[150px] truncate p-3 font-mono font-bold text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-800/60 rounded px-2 py-1 align-middle" title={entry.passwordVaultRef}>
+                        <td className="max-w-[150px] break-words p-3 font-mono font-bold text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-800/60 rounded px-2 py-1 align-middle" title={entry.passwordVaultRef}>
                           {entry.passwordVaultRef}
                         </td>
                         <td className="p-3 align-middle">

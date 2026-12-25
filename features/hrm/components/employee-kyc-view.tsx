@@ -778,8 +778,8 @@ function KycChecklistDrawer({
           <div dir={s.dir} className="flex h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between gap-2 border-b px-4 py-2.5 dark:border-slate-800">
               <div className="min-w-0">
-                <div className="truncate text-sm font-black text-slate-900 dark:text-slate-100">{preview.label}</div>
-                <div className="truncate text-[11px] text-slate-500">
+                <div className="break-words text-sm font-black text-slate-900 dark:text-slate-100">{preview.label}</div>
+                <div className="break-words text-[11px] text-slate-500">
                   {s.t("kyc_preview_title", "Employee document")}
                   {data?.employee ? ` · ${data.employee.employee_code} (${data.employee.name})` : ""}
                 </div>

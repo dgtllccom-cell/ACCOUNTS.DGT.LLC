@@ -324,7 +324,7 @@ function LifecycleForm({
               </L>
               <L label={s.t("effective_date", "Effective Date")}><input type="date" value={f.effectiveDate} onChange={(e) => set("effectiveDate", e.target.value)} className={INP} /></L>
               <L label={s.t("new_designation", "New Designation")}><input value={f.newDesignation ?? ""} onChange={(e) => set("newDesignation", e.target.value)} className={INP} /></L>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <L label={s.t("new_basic", "New Basic")}><input type="number" value={f.newBasicSalary ?? 0} onChange={(e) => set("newBasicSalary", e.target.value)} className={INP} /></L>
                 <L label={s.t("new_monthly", "New Monthly")}><input type="number" value={f.newMonthlySalary ?? 0} onChange={(e) => set("newMonthlySalary", e.target.value)} className={INP} /></L>
                 <L label={s.t("currency", "Currency")}><input value={f.salaryCurrency ?? "USD"} onChange={(e) => set("salaryCurrency", e.target.value)} className={INP} /></L>
@@ -356,7 +356,7 @@ function LifecycleForm({
                   ))}
                 </select>
               </L>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <L label={s.t("notice_date", "Notice Date")}><input type="date" value={f.noticeDate ?? ""} onChange={(e) => set("noticeDate", e.target.value)} className={INP} /></L>
                 <L label={s.t("last_working_date", "Last Working Date")}><input type="date" value={f.lastWorkingDate} onChange={(e) => set("lastWorkingDate", e.target.value)} className={INP} /></L>
               </div>
