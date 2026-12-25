@@ -1435,7 +1435,7 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
             <span>{tr("addNewUser")}</span>
           </Button>
         )}
-        <span className="hidden whitespace-nowrap text-xs font-bold text-slate-500 sm:inline">{centralT(activeLang, "ds.step_of" as never, "Step {a} of {b}").replace("{a}", String(step)).replace("{b}", String(steps.length))}</span>
+        <span className="hidden whitespace-nowrap text-xs font-bold text-indigo-100 sm:inline">{centralT(activeLang, "ds.step_of" as never, "Step {a} of {b}").replace("{a}", String(step)).replace("{b}", String(steps.length))}</span>
         <Button type="button" variant="outline" size="sm" onClick={prev} disabled={step === 1} className="gap-1 text-xs font-semibold">
           <ChevronLeft className="h-3.5 w-3.5" />
           <span>{tr("previous")}</span>
