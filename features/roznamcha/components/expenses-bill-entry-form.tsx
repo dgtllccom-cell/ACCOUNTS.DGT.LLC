@@ -3,7 +3,6 @@
 import { CurrencyName } from "@/components/i18n/currency-name";
 import { pl } from "@/lib/reports/print-label";
 import { useState, useEffect, useRef, useMemo } from "react";
-import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,6 +28,7 @@ import { useIntakeDraft } from "@/lib/document-intelligence/use-intake-draft";
 import { VoiceFormFill } from "@/components/voice-form-fill";
 import { StepForm, StepPane } from "@/components/ui/step-form";
 import { Sparkles, ArrowLeft, X } from "lucide-react";
+import { DemoTopBar, DemoListBar, DemoTablePanel, demoGhostBtn, demoNewBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 import { calculateExpenseLine, ExpenseCalcError, type TaxMode } from "@/lib/finance/expense-line-calculator";
 import { newUuid } from "@/lib/client/new-uuid";
 
@@ -1100,7 +1100,7 @@ export function ExpensesBillEntryForm({
   }, [ledgers, selectedCountry, branch]);
 
   return (
-    <div dir={isRtl ? "rtl" : "ltr"} className="min-h-screen bg-slate-50 p-4 md:p-6 pb-24 text-sm font-sans">
+    <div dir={isRtl ? "rtl" : "ltr"} className="min-h-screen bg-slate-50 p-3 sm:p-4 md:p-6 pb-24 text-sm font-sans">
       <div id="pdf-print-container" className="hidden print:block">
         {printStyle === 1 ? (
           <ExpensesInvoicePrint bill={previewBill} />
@@ -1117,7 +1117,7 @@ export function ExpensesBillEntryForm({
           <button type="button" onClick={() => onLinkedClose?.()} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-[12px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
             <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" /> {tt("common.back", "Back")}
           </button>
-          <div className="min-w-0 flex-1 truncate text-center text-[13px] font-black text-slate-800 dark:text-slate-100">
+          <div className="min-w-0 flex-1 break-words text-center text-[13px] font-black text-slate-800 dark:text-slate-100">
             {tt("ebl.title", "Expenses Bill")} — {tt(`ebl.kind_${linkedBill.kind}`, linkedBill.kind)} · <bdi className="font-mono">{linkedBill.billNo}</bdi>
           </div>
           <button type="button" aria-label={tt("common.close", "Close")} onClick={() => onLinkedClose?.()} className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-rose-50 hover:text-rose-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
@@ -1125,11 +1125,11 @@ export function ExpensesBillEntryForm({
           </button>
         </div>
       )}
-      {/* Page Header Portal */}
-      {portalNode && createPortal(
-        <div className="flex items-center gap-3">
-          <h1 className="text-sm font-black text-slate-800 dark:text-slate-100 flex items-center gap-2 mr-2">
-            <FileText className="h-4 w-4 text-primary" />
+      {/* Page header — the demo kit's thin blue top bar (same title, NEW badge and buttons as before) */}
+      <DemoTopBar
+        className="mb-4"
+        icon={<FileText />}
+        title={<span className="inline-flex flex-wrap items-center gap-2">
             {linkedBill
               ? `${tt("ebl.title", "Expenses Bill")} — ${tt(`ebl.kind_${linkedBill.kind}`, linkedBill.kind)}`
               : initialBillCategory === "daily_expenses"
@@ -1146,25 +1146,26 @@ export function ExpensesBillEntryForm({
               ? tt("exp.other_bill_title", "Other Expenses Bill")
               : tt("exp.office_bill_title", "Office / Home Expenses Bill")}
             <span className="bg-amber-400 text-amber-950 text-[11px] font-black px-1.5 py-0.5 rounded shadow-xs uppercase tracking-wider whitespace-nowrap">NEW</span>
-          </h1>
+          </span>}
+      >
           {viewMode === "list" ? (
-            <Button size="sm" onClick={() => setViewMode("form")} className="h-7 text-xs bg-primary hover:bg-primary/90 text-white shadow-sm">
-              <Plus className="h-3 w-3 mr-1" /> {tt("exp.new_bill", "New Bill")}
-            </Button>
+            <button type="button" onClick={() => setViewMode("form")} className={demoNewBtn}>
+              <Plus className="h-3.5 w-3.5" /> {tt("exp.new_bill", "New Bill")}
+            </button>
           ) : (
-            <div className="flex gap-2 items-center" ref={headerMenuRef}>
-              <Button size="sm" variant="outline" onClick={() => (linkedBill ? onLinkedClose?.() : setViewMode("list"))} className="h-7 text-xs shadow-sm">
+            <div className="flex flex-wrap gap-1.5 items-center" ref={headerMenuRef}>
+              <button type="button" onClick={() => (linkedBill ? onLinkedClose?.() : setViewMode("list"))} className={demoGhostBtn}>
                 {linkedBill ? tt("ebl.close", "Back to bill") : tt("common.cancel", "Cancel")}
-              </Button>
-              <Button size="sm" className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white shadow-sm" onClick={() => setViewMode("list")}>
-                <Eye className="h-3 w-3 mr-1" /> {tt("exp.view_history", "View History")}
-              </Button>
+              </button>
+              <button type="button" className={demoWhiteBtn} onClick={() => setViewMode("list")}>
+                <Eye className="h-3.5 w-3.5" /> {tt("exp.view_history", "View History")}
+              </button>
               <div className="relative">
-                <Button size="sm" variant="outline" className="h-7 px-2 shadow-sm bg-white" onClick={() => setHeaderMenuOpen(!headerMenuOpen)}>
-                  {tt("exp.actions", "Actions")} <MoreHorizontal className="h-4 w-4 text-slate-600 ml-1" />
-                </Button>
+                <button type="button" className={demoGhostBtn} onClick={() => setHeaderMenuOpen(!headerMenuOpen)}>
+                  {tt("exp.actions", "Actions")} <MoreHorizontal className="h-4 w-4" />
+                </button>
                 {headerMenuOpen && (
-                  <div className="absolute right-0 mt-1 w-48 bg-white border rounded-md shadow-lg z-50 overflow-hidden text-left text-sm py-1">
+                  <div className="absolute end-0 mt-1 w-56 max-w-[calc(100vw-1.5rem)] bg-white border rounded-md shadow-lg z-50 overflow-hidden text-start text-sm py-1 text-slate-900">
                     <button className="flex w-full px-3 py-2 text-slate-700 hover:bg-slate-50 items-center gap-2" onClick={() => { setHeaderMenuOpen(false); handleGeneratePdf(1); }}>
                       <Printer className="w-4 h-4" /> {tt("exp.pdf_style1", "PDF / Print (Style 1)")}
                     </button>
@@ -1179,9 +1180,7 @@ export function ExpensesBillEntryForm({
               </div>
             </div>
           )}
-        </div>,
-        portalNode
-      )}
+      </DemoTopBar>
 
       <div className={viewMode === "list" ? "hidden" : "space-y-4 mb-8"}>
           {intake.draft ? (
@@ -1202,13 +1201,13 @@ export function ExpensesBillEntryForm({
             { title: tt("exp.add_new_entry", "Add New Entry"), hint: tt("exp.step_entries", "Bill lines") },
           ]}>
           {/* TOP REPORTS ROW (5 Steps) */}
-          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
             
             <StepPane index={0} paneKey="expenses-bill">
             {/* Linked mode — card 1 is the ORIGINAL bill (Purchase / Sales) this expense bill belongs to */}
             {linkedBill && (
-              <Card data-testid="linked-source-card" className="shadow-sm border-t-4 border-t-indigo-500">
-                <CardHeader className="py-2 px-3 bg-slate-50 border-b border-slate-100">
+              <Card data-testid="linked-source-card" className="rounded-2xl border-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_10px_24px_-18px_rgba(15,23,42,0.3)] border-t-[3px] border-t-indigo-500">
+                <CardHeader className="pt-3 pb-2 px-3.5 bg-white border-b border-slate-100 dark:bg-slate-900 dark:border-slate-800">
                   <CardTitle className="text-xs uppercase font-bold text-slate-600 flex items-center gap-1.5"><Building2 className="w-3.5 h-3.5" /> {linkedBill.sourceKind === "purchase" ? tt("ebl.card_src_purchase", "1. Purchase Bill") : linkedBill.sourceKind === "sales" ? tt("ebl.card_src_sales", "1. Sales Bill") : tt("ebl.card_src_other", "1. Source Bill")}</CardTitle>
                 </CardHeader>
                 <CardContent className="p-3 space-y-1.5">
@@ -1224,8 +1223,8 @@ export function ExpensesBillEntryForm({
 
             {/* Report 1: Branch & Session Details */}
             {!linkedBill && (
-            <Card className="shadow-sm border-t-4 border-t-indigo-500 opacity-90 hover:opacity-100 transition-opacity">
-              <CardHeader className="py-2 px-3 bg-slate-50 border-b border-slate-100">
+            <Card className="rounded-2xl border-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_10px_24px_-18px_rgba(15,23,42,0.3)] border-t-[3px] border-t-indigo-500 opacity-90 hover:opacity-100 transition-opacity">
+              <CardHeader className="pt-3 pb-2 px-3.5 bg-white border-b border-slate-100 dark:bg-slate-900 dark:border-slate-800">
                 <CardTitle className="text-xs uppercase font-bold text-slate-600 flex items-center gap-1.5"><Building2 className="w-3.5 h-3.5" /> {tt("exp.branch_session", "1. Branch & Session Details")}</CardTitle>
               </CardHeader>
               <CardContent className="p-3 space-y-3">
@@ -1328,8 +1327,8 @@ export function ExpensesBillEntryForm({
             </StepPane>
             <StepPane index={1} paneKey="expenses-bill">
             {/* Report 2: Bill Info */}
-            <Card className={`shadow-sm border-t-4 transition-colors duration-300 opacity-90 hover:opacity-100 ${headerLocked ? "border-t-emerald-500 bg-emerald-50/10" : "border-t-amber-400"}`}>
-              <CardHeader className="py-2 px-3 bg-slate-50 border-b border-slate-100">
+            <Card className={`rounded-2xl border-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_10px_24px_-18px_rgba(15,23,42,0.3)] border-t-[3px] transition-colors duration-300 opacity-90 hover:opacity-100 ${headerLocked ? "border-t-emerald-500 bg-emerald-50/10" : "border-t-amber-400"}`}>
+              <CardHeader className="pt-3 pb-2 px-3.5 bg-white border-b border-slate-100 dark:bg-slate-900 dark:border-slate-800">
                 <CardTitle className="text-xs uppercase font-bold text-slate-600 flex items-center gap-1.5"><FileText className="w-3.5 h-3.5" /> {linkedBill ? tt("ebl.card_new_bill", "2. New Expense Bill") : tt("exp.bill_info", "2. Bill Info")}</CardTitle>
               </CardHeader>
               <CardContent className="p-3 space-y-2">
@@ -1398,8 +1397,8 @@ export function ExpensesBillEntryForm({
             </StepPane>
             <StepPane index={2} paneKey="expenses-bill">
             {/* Report 3: Debit Account */}
-            <Card className={`shadow-sm border-t-4 transition-colors duration-300 opacity-90 hover:opacity-100 flex flex-col ${headerLocked ? "border-t-emerald-500 bg-emerald-50/10" : "border-t-blue-500"}`}>
-              <CardHeader className="py-2 px-3 bg-slate-50 border-b border-slate-100">
+            <Card className={`rounded-2xl border-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_10px_24px_-18px_rgba(15,23,42,0.3)] border-t-[3px] transition-colors duration-300 opacity-90 hover:opacity-100 flex flex-col ${headerLocked ? "border-t-emerald-500 bg-emerald-50/10" : "border-t-blue-500"}`}>
+              <CardHeader className="pt-3 pb-2 px-3.5 bg-white border-b border-slate-100 dark:bg-slate-900 dark:border-slate-800">
                 <CardTitle className="text-xs uppercase font-bold text-blue-600 flex justify-between items-center">
                   <span className="flex items-center gap-1.5"><ArrowRightLeft className="w-3.5 h-3.5" /> {tt("exp.debit_account", "3. Debit Account")}</span>
                   <Button variant="ghost" size="sm" className={`h-5 w-5 p-0 text-blue-600 hover:bg-blue-100 ${linkedBill ? "hidden" : ""}`} onClick={() => setIsDebitSearchOpen(!isDebitSearchOpen)} disabled={headerLocked}>
@@ -1450,8 +1449,8 @@ export function ExpensesBillEntryForm({
             </StepPane>
             <StepPane index={3} paneKey="expenses-bill">
             {/* Report 4: Credit Account */}
-            <Card className={`shadow-sm border-t-4 transition-colors duration-300 opacity-90 hover:opacity-100 flex flex-col ${headerLocked ? "border-t-emerald-500 bg-emerald-50/10" : "border-t-emerald-500"}`}>
-              <CardHeader className="py-2 px-3 bg-slate-50 border-b border-slate-100">
+            <Card className={`rounded-2xl border-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_10px_24px_-18px_rgba(15,23,42,0.3)] border-t-[3px] transition-colors duration-300 opacity-90 hover:opacity-100 flex flex-col ${headerLocked ? "border-t-emerald-500 bg-emerald-50/10" : "border-t-emerald-500"}`}>
+              <CardHeader className="pt-3 pb-2 px-3.5 bg-white border-b border-slate-100 dark:bg-slate-900 dark:border-slate-800">
                 <CardTitle className="text-xs uppercase font-bold text-emerald-600 flex justify-between items-center">
                   <span className="flex items-center gap-1.5"><ArrowRightLeft className="w-3.5 h-3.5" /> {tt("exp.credit_account", "4. Credit Account")}</span>
                   <Button variant="ghost" size="sm" className="h-5 w-5 p-0 text-emerald-600 hover:bg-emerald-100" onClick={() => setIsCreditSearchOpen(!isCreditSearchOpen)} disabled={headerLocked}>
@@ -1500,8 +1499,8 @@ export function ExpensesBillEntryForm({
             </StepPane>
             <StepPane index={4} paneKey="expenses-bill">
             {/* Report 5: Summary & Action */}
-            <Card className={`shadow-sm border-t-4 transition-colors duration-300 opacity-90 hover:opacity-100 ${headerLocked ? "border-t-emerald-500 bg-emerald-50/10" : "border-t-amber-400"}`}>
-              <CardHeader className="py-2 px-3 bg-slate-50 border-b border-slate-100">
+            <Card className={`rounded-2xl border-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_10px_24px_-18px_rgba(15,23,42,0.3)] border-t-[3px] transition-colors duration-300 opacity-90 hover:opacity-100 ${headerLocked ? "border-t-emerald-500 bg-emerald-50/10" : "border-t-amber-400"}`}>
+              <CardHeader className="pt-3 pb-2 px-3.5 bg-white border-b border-slate-100 dark:bg-slate-900 dark:border-slate-800">
                 <CardTitle className="text-xs uppercase font-bold text-slate-600 flex justify-between items-center">
                   <span className="flex items-center gap-1.5"><Settings2 className="w-3.5 h-3.5" /> {tt("exp.summary_card", "5. Summary")}</span>
                   <span className="text-[11px] font-mono text-amber-600 bg-amber-50 px-1 rounded border border-amber-200">{billSerial.split("-")[2] || billSerial}</span>
@@ -1544,13 +1543,8 @@ export function ExpensesBillEntryForm({
 
       <StepPane index={5} paneKey="expenses-bill" wide>
       {/* ENTRY CARD */}
-      <Card className={`shadow-sm transition-opacity duration-300 ${!headerLocked ? "opacity-50 pointer-events-none" : "opacity-100"}`}>
-        <CardHeader className="pb-3 bg-slate-50 border-b border-slate-100">
-          <CardTitle className="text-base flex items-center gap-2">
-            <LayoutDashboard className="h-4 w-4" />
-            {tt("exp.add_new_entry", "Add New Entry")}
-          </CardTitle>
-        </CardHeader>
+      <Card className={`overflow-hidden rounded-[18px] border-slate-200 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] transition-opacity duration-300 ${!headerLocked ? "opacity-50 pointer-events-none" : "opacity-100"}`}>
+        <DemoListBar testId="exp-entry-bar" title={<span className="inline-flex items-center gap-2"><LayoutDashboard className="h-4 w-4" />{tt("exp.add_new_entry", "Add New Entry")}</span>} />
         <CardContent className="pt-4">
           <div className="mb-3">
             <VoiceFormFill
@@ -1714,7 +1708,7 @@ export function ExpensesBillEntryForm({
       </Card>
 
       {/* TABLE DATA */}
-      <Card className="shadow-sm overflow-hidden">
+      <Card className="mt-3 overflow-hidden rounded-[18px] border-slate-200 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)]">
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b">
@@ -1746,7 +1740,7 @@ export function ExpensesBillEntryForm({
                 rows.map((r, i) => (
                   <tr key={r.id} className="hover:bg-slate-50/50 transition-colors">
                     <td className="px-3 py-2 text-center font-bold text-slate-400">{r.rowSerial}</td>
-                    <td className="px-3 py-2 text-slate-700 max-w-[150px] truncate" title={r.details}>{r.details}</td>
+                    <td className="px-3 py-2 text-slate-700 min-w-[160px] max-w-[260px] whitespace-normal break-words" title={r.details}>{r.details}</td>
                     <td className="px-3 py-2 text-right font-mono">{r.qty}</td>
                     <td className="px-3 py-2 text-right font-mono">{Number(r.unitPrice || 0).toFixed(2)}</td>
                     <td className="px-3 py-2 text-right font-mono text-slate-500">{Number(r.amount || 0).toFixed(2)}</td>
@@ -1796,11 +1790,9 @@ export function ExpensesBillEntryForm({
       </div>
       
       {/* ALWAYS SHOW HISTORY LIST AT THE BOTTOM */}
-      <div className="mt-8">
-        <h3 className="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
-          <FileText className="w-4 h-4 text-primary" />
-          {tt("exp.recent_bills", "Recent Expenses Bills")}
-          <span className="ms-auto">
+      <DemoTablePanel className="mt-8">
+        <DemoListBar testId="exp-recent-bar" title={<span className="inline-flex items-center gap-2"><FileText className="w-4 h-4" />{tt("exp.recent_bills", "Recent Expenses Bills")}</span>} count={recentBills.length}>
+          <span className="text-slate-900">
             <JournalPrintButton
               title={tt("exp.recent_bills", "Recent Expenses Bills")}
               columns={[
@@ -1824,8 +1816,8 @@ export function ExpensesBillEntryForm({
               orientation="landscape"
             />
           </span>
-        </h3>
-        <Card className="shadow-sm overflow-hidden">
+        </DemoListBar>
+        <div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
               <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b">
@@ -1881,8 +1873,8 @@ export function ExpensesBillEntryForm({
               </tbody>
             </table>
           </div>
-        </Card>
-      </div>
+        </div>
+      </DemoTablePanel>
       
       {/* New Tax Modal */}
       {newTaxOpen && (
