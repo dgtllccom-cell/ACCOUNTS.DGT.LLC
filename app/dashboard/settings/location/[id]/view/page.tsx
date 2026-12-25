@@ -65,7 +65,7 @@ export default function ViewLocationPage() {
           <CardTitle>{location.name}</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div>
               <label className="text-xs font-semibold text-slate-500 uppercase">{th("Location Name")}</label>
               <p className="text-lg font-semibold text-slate-900 mt-1">{location.name}</p>

@@ -232,7 +232,7 @@ export function TransferModeRegistry() {
                     <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
                       <td className="p-2.5 text-center text-slate-500 font-mono text-[11px]">{idx + 1}</td>
                       <td className="p-2.5 font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                        <span className="truncate">{item.name}</span>
+                        <span className="break-words">{item.name}</span>
                       </td>
                       <td className="p-2.5 font-mono text-[11px] text-slate-600 dark:text-slate-400">{item.code}</td>
                       <td className="p-2.5 text-slate-700 dark:text-slate-300 font-medium">{item.reference_label}</td>

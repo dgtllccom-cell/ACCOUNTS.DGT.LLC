@@ -1,5 +1,7 @@
 "use client";
 
+import { Warehouse } from "lucide-react";
+import { DemoTopBar } from "@/components/design/demo-kit";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -307,11 +309,11 @@ export function WarehouseEntryView({ detail, t, direction, autoPrint }: {
   return (
     <main className="mx-auto max-w-5xl space-y-3 p-3 sm:p-4" dir={direction}>
       <style>{SHEET_CSS}</style>
-      <div className="flex flex-wrap items-center gap-2">
+      <DemoTopBar icon={<Warehouse />} title={label("ENTRY DETAILS")} chips={[label("WAREHOUSE STOCK REGISTER")]}>
         <Link href={ROOT} className={buttonClass}>{label("CLOSE")}</Link>
         <button type="button" className={buttonClass} onClick={() => { setPaper("a4"); setPreview(true); }}>{label("PRINT PREVIEW")}</button>
         {controls}
-      </div>
+      </DemoTopBar>
       {error && <p role="alert" className="text-sm text-red-700">{label("PDF DOWNLOAD FAILED. USE PRINT PREVIEW TO SAVE AS PDF.")}</p>}
       <EntrySheet detail={detail} t={label} direction={direction} allowLinks />
       <nav aria-label={label("ENTRY DETAILS")} className="flex flex-wrap justify-between gap-2">

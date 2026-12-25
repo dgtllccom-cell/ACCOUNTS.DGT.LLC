@@ -434,8 +434,8 @@ export function SuperAdminOverviewCharts({ countrySummaries, monthlyFinancials }
                           <Icon className="h-4 w-4" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-xs font-bold text-foreground truncate">{act.title}</p>
-                          <p className="text-[11px] font-medium text-muted-foreground truncate">{act.subtitle}</p>
+                          <p className="text-xs font-bold text-foreground break-words">{act.title}</p>
+                          <p className="text-[11px] font-medium text-muted-foreground break-words">{act.subtitle}</p>
                         </div>
                       </div>
                       <span className="text-[11px] font-medium text-muted-foreground whitespace-nowrap shrink-0">
@@ -509,7 +509,7 @@ export function SuperAdminOverviewCharts({ countrySummaries, monthlyFinancials }
                   <div key={item.name} className="flex items-center justify-between gap-3 text-muted-foreground">
                     <div className="flex min-w-0 items-center gap-2">
                       <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
-                      <span className="truncate text-foreground font-medium">{translateCountry(item.name, lang)}</span>
+                      <span className="break-words text-foreground font-medium">{translateCountry(item.name, lang)}</span>
                     </div>
                     {/* a share is meaningful only within one currency */}
                     <span className="shrink-0 font-bold text-foreground" dir="ltr">
@@ -561,7 +561,7 @@ export function SuperAdminOverviewCharts({ countrySummaries, monthlyFinancials }
                         <td className="py-2 px-2.5 font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">
                           {shp.code}
                         </td>
-                        <td className="py-2 px-2 text-foreground font-medium truncate max-w-[90px]">{shp.customer}</td>
+                        <td className="py-2 px-2 text-foreground font-medium break-words max-w-[90px]">{shp.customer}</td>
                         <td className="py-2 px-1.5 text-muted-foreground">{shp.country}</td>
                         <td className="py-2 px-1 text-center">
                           <span className="text-[11px] text-muted-foreground font-semibold">{shp.mode}</span>

@@ -310,7 +310,7 @@ export default function DashboardSettingsPage() {
           </span>
         </CardHeader>
 
-        <CardContent className="p-6 space-y-8">
+        <CardContent className="p-3 sm:p-4 lg:p-6 space-y-8">
           {(["dashboards", "shipping_clearing", "finance_operations", "inventory_stock", "reports"] as const).map((catKey) => {
             const catMeta = categoryLabels[catKey];
             const CatIcon = catMeta.icon;

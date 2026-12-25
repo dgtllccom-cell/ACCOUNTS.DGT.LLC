@@ -187,7 +187,7 @@ function StatCard({
         </div>
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</p>
-          <p className="truncate text-xl font-semibold tracking-tight">{value}</p>
+          <p className="break-words text-xl font-semibold tracking-tight">{value}</p>
         </div>
       </CardContent>
     </Card>

@@ -5,7 +5,7 @@ export const metadata = { title: "Settings — Account Categories" };
 
 export default function AccountCategoriesPage() {
   return (
-    <div className="p-6">
+    <div className="p-2 sm:p-4 lg:p-6">
       <AccountCategoriesSettings />
     </div>
   );

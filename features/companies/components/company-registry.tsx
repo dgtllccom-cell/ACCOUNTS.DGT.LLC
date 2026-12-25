@@ -197,7 +197,7 @@ export function CompanyRegistry({
       {/* KPI cards are replaced by the Company Setup dashboard cards (owner brief p.3) */}
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-        <div className="relative min-w-[220px] flex-1">
+        <div className="relative w-full flex-1 sm:w-auto sm:min-w-[220px]">
           <Search className="pointer-events-none absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             data-testid="registry-search"

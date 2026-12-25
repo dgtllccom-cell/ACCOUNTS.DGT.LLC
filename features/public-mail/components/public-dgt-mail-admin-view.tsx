@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { Plus, Eye, EyeOff, Trash2, RotateCcw, Check, X } from 'lucide-react';
 import { useErpScreen } from '@/lib/i18n/use-erp-screen';
 
-import { DemoTopBar, demoNewBtn } from "@/components/design/demo-kit";
+import { DemoListBar, DemoTablePanel, DemoTopBar, demoNewBtn } from "@/components/design/demo-kit";
 import { Mail } from "lucide-react";
 interface PublicMailUser {
   id: string;
@@ -97,7 +97,7 @@ export function PublicDgtMailAdminView() {
   }
 
   return (
-    <div dir={s.dir} className="space-y-6 p-6">
+    <div dir={s.dir} className="space-y-3 p-3 sm:p-4">
       <DemoTopBar
         icon={<Mail />}
         title={s.t('public_mail_title', 'PUBLIC DGT MAIL')}
@@ -110,9 +110,9 @@ export function PublicDgtMailAdminView() {
       </DemoTopBar>
 
       {showForm && (
-        <div className="border rounded-lg p-6 bg-slate-50">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900">
           <form onSubmit={handleCreateAccount} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-sm font-semibold mb-2">
                   {s.t('username', 'Username')}
@@ -153,7 +153,7 @@ export function PublicDgtMailAdminView() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-sm font-semibold mb-2">
                   {s.t('password', 'Initial Password')}
@@ -227,14 +227,16 @@ export function PublicDgtMailAdminView() {
       {loading ? (
         <div className="text-center py-8">{s.t('loading', 'Loading accounts...')}</div>
       ) : (
-        <div className="grid gap-4">
+        <DemoTablePanel>
+        <DemoListBar title={s.t('public_mail_title', 'PUBLIC DGT MAIL')} count={users.length} />
+        <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {users.map((user) => (
-            <div key={user.id} className="border rounded-lg p-4 bg-white hover:shadow-md transition">
+            <div key={user.id} className="p-4 bg-white hover:bg-slate-50 transition dark:bg-slate-900">
               <div className="flex justify-between items-start">
-                <div className="flex-1">
-                  <h3 className="font-semibold">{user.username}@dgt.llc</h3>
+                <div className="min-w-0 flex-1">
+                  <h3 className="break-all font-semibold">{user.username}@dgt.llc</h3>
                   <p className="text-sm text-slate-500">{user.display_name}</p>
-                  <div className="flex items-center gap-4 mt-2 text-sm">
+                  <div className="flex flex-wrap items-center gap-4 mt-2 text-sm">
                     <span>{user.storage_used_mb}/{user.storage_quota_mb} MB</span>
                     <span className="bg-blue-100 text-blue-700 px-2 py-1 rounded text-xs">
                       {user.plan_type}
@@ -256,6 +258,7 @@ export function PublicDgtMailAdminView() {
             </div>
           ))}
         </div>
+        </DemoTablePanel>
       )}
     </div>
   );
