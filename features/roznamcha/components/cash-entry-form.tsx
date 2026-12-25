@@ -1,5 +1,6 @@
 "use client";
 
+import { openCashVoucher } from "@/lib/reports/open-cash-voucher";
 import { PageStripActions } from "@/components/layout/page-strip-actions";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import { ReportViewModal } from "@/features/reports/components/report-view-modal";
@@ -7202,6 +7203,18 @@ export function CashEntryForm({
                                     >
                                       <Printer className="h-3.5 w-3.5" />
                                       {t(lang, "roz.cef_print_a4", "Print A4")}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      data-testid="cash-voucher-print"
+                                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-emerald-700 hover:bg-slate-50 dark:text-emerald-300 dark:hover:bg-slate-800 cursor-pointer"
+                                      onClick={() => {
+                                        setActiveRowMenuId(null);
+                                        void openCashVoucher(row.id).catch((err) => console.error(err));
+                                      }}
+                                    >
+                                      <Printer className="h-3.5 w-3.5" />
+                                      {t(lang, "roz.cef_print_voucher", "Receipt / Voucher (2 copies)")}
                                     </button>
                                     {canEditOrDelete && (
                                       <button
