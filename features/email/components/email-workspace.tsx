@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { Fragment, useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   Mail,
   Send,
@@ -942,7 +942,7 @@ ${activeEmail.body}`,
               <div className="min-w-0 text-sm md:text-base text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] max-w-none mb-6 font-normal" dir="auto">
                 {splitMailBody(activeEmail.body).map((part, index) => part.kind === 'link'
                   ? <a key={index} className="text-blue-700 dark:text-blue-300 underline decoration-blue-400 underline-offset-2" href={part.href} target="_blank" rel="noopener noreferrer" dir="ltr">{part.text}</a>
-                  : <React.Fragment key={index}>{part.text}</React.Fragment>)}
+                  : <Fragment key={index}>{part.text}</Fragment>)}
               </div>
 
               <MessageAttachments
