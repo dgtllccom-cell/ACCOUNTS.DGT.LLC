@@ -11,7 +11,7 @@ import { sendBroadcast, type BroadcastResult } from "../api";
 const BATCH = 10;
 
 /** Sends one message, and optionally one file, to many people at once. Each person gets it in their own chat. */
-export function BroadcastDialog({ open, onClose, onSent }: { open: boolean; onClose: () => void; onSent: () => void }) {
+export function BroadcastDialog({ open, onClose, onSent, recipientRows }: { open: boolean; onClose: () => void; onSent: () => void; recipientRows?: DirectoryRow[] }) {
   const lang = useActiveLanguage();
   const tt = (key: string, fallback: string) => t(lang, key as never, fallback);
   const [rows, setRows] = useState<DirectoryRow[] | null>(null);
@@ -27,20 +27,22 @@ export function BroadcastDialog({ open, onClose, onSent }: { open: boolean; onCl
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (!open || rows) return;
+    if (!open || rows || recipientRows) return;
     fetch(`/api/erp/whatsapp/directory?lang=${lang}`)
       .then((r) => r.json())
       .then((res) => (res?.ok ? setRows(res.data.rows) : setFailedToLoad(true)))
       .catch(() => setFailedToLoad(true));
-  }, [open, rows, lang]);
+  }, [open, rows, lang, recipientRows]);
+
+  const allRows = recipientRows ?? rows;
 
   const shown = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    return (rows ?? []).filter((r) => !needle || [...r.numbers, ...r.names].join(" ").toLowerCase().includes(needle));
-  }, [rows, search]);
+    return (allRows ?? []).filter((r) => !needle || [...r.numbers, ...r.names].join(" ").toLowerCase().includes(needle));
+  }, [allRows, search]);
 
   if (!open) return null;
-  // One number per person: the first is the WhatsApp one when the account lists it.
+  // Scoped account recipients are one row per distinct phone; general broadcast retains its existing rows.
   const key = (r: DirectoryRow) => r.numbers[0];
   const toggle = (k: string) => setPicked((prev) => { const next = new Set(prev); if (!next.delete(k)) next.add(k); return next; });
   const allShown = shown.length > 0 && shown.every((r) => picked.has(key(r)));
@@ -77,6 +79,7 @@ export function BroadcastDialog({ open, onClose, onSent }: { open: boolean; onCl
   }
 
   function close() {
+    if (sending) return;
     setPicked(new Set());
     setText("");
     setFile(null);
@@ -86,14 +89,14 @@ export function BroadcastDialog({ open, onClose, onSent }: { open: boolean; onCl
   }
 
   const okCount = results?.filter((r) => r.ok).length ?? 0;
-  const nameOf = (phone: string) => rows?.find((r) => r.numbers[0] === phone)?.names[0] ?? phone;
+  const nameOf = (phone: string) => allRows?.find((r) => r.numbers[0] === phone)?.names[0] ?? phone;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3" role="dialog" aria-modal="true">
       <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-card shadow-2xl">
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <h2 className="text-sm font-semibold">{tt("wa.bc_title", "Send to many")}</h2>
-          <button type="button" onClick={close} className="rounded-md p-1 hover:bg-accent" title={tt("common.close", "Close")}><X className="h-4 w-4" /></button>
+          <button type="button" onClick={close} disabled={sending} className="rounded-md p-1 hover:bg-accent" title={tt("common.close", "Close")}><X className="h-4 w-4" /></button>
         </div>
 
         {results ? (
@@ -124,16 +127,16 @@ export function BroadcastDialog({ open, onClose, onSent }: { open: boolean; onCl
                 placeholder={tt("wa.dir_search", "Search name or number")}
               />
               <label className="flex items-center gap-2 text-xs">
-                <input type="checkbox" checked={allShown} onChange={() => setPicked((prev) => { const next = new Set(prev); shown.forEach((r) => (allShown ? next.delete(key(r)) : next.add(key(r)))); return next; })} />
+                <input type="checkbox" checked={allShown} disabled={sending} onChange={() => setPicked((prev) => { const next = new Set(prev); shown.forEach((r) => (allShown ? next.delete(key(r)) : next.add(key(r)))); return next; })} />
                 {tt("wa.bc_all", "Select all")} <span className="text-muted-foreground" dir="ltr">({picked.size})</span>
               </label>
             </div>
             <div className="min-h-[140px] flex-1 overflow-y-auto p-2">
               {failedToLoad && <p className="p-3 text-sm text-destructive">{tt("wa.dir_failed", "The list could not be loaded.")}</p>}
-              {!rows && !failedToLoad && <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>}
+              {!allRows && !failedToLoad && <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>}
               {shown.map((r) => (
                 <label key={key(r)} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-accent">
-                  <input type="checkbox" checked={picked.has(key(r))} onChange={() => toggle(key(r))} />
+                  <input type="checkbox" checked={picked.has(key(r))} disabled={sending} onChange={() => toggle(key(r))} />
                   <span className="min-w-0 flex-1 truncate">{r.names.join(", ")}</span>
                   <span className="text-xs text-muted-foreground" dir="ltr">{key(r)}</span>
                 </label>

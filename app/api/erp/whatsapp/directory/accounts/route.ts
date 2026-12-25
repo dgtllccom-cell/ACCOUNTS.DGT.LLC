@@ -48,7 +48,7 @@ export async function GET(request: NextRequest) {
         "id, account_number, name, category, category_id, contacts, customer_id, company_id, country_id, country_branch_id, city_branch_id, address_country_id, address_state_id, address_city_id, full_address, account_address",
       ).is("deleted_at", null)),
       all(() => supabase.from("customers").select("id, customer_name, company_name, mobile, whatsapp, email, address, country_id, state_province_id, city_id").is("deleted_at", null)),
-      all(() => supabase.from("companies").select("id, owner_name, contacts").is("deleted_at", null)),
+      all(() => supabase.from("companies").select("id, name, owner_name, owner_person_id, contacts, country_id, address_country_id").is("deleted_at", null)),
       all(() => supabase.from("countries").select("id, name, iso2, phone_code")),
       all(() => supabase.from("country_branches").select("id, name")),
       all(() => supabase.from("city_branches").select("id, name, city_name")),
@@ -58,6 +58,8 @@ export async function GET(request: NextRequest) {
     const visibleAccounts = accounts.filter((a) => canSeeWhatsAppRow(session, a));
     // A branch sees a customer through its own accounts; a country admin sees the whole country.
     const linked = new Set(visibleAccounts.map((a) => a.customer_id).filter(Boolean));
+    const visibleCompanyIds = new Set(visibleAccounts.map((a) => a.company_id).filter(Boolean));
+    for (const company of companies) if (visibleCompanyIds.has(company.id) && company.owner_person_id) linked.add(company.owner_person_id);
     const visibleCustomers = customers.filter((c) => linked.has(c.id) || canSeeWhatsAppRow(session, { country_id: c.country_id }));
 
     const stateIds = [...new Set([...visibleAccounts.map((a) => a.address_state_id), ...visibleCustomers.map((c) => c.state_province_id)].filter(Boolean))] as string[];

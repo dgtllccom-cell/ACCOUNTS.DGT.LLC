@@ -4,6 +4,7 @@ import { apiError, apiOk, handleApiError } from "@/lib/api/response";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { requireErpSession } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { canonicalWhatsAppPhone } from "@/lib/whatsapp/phone";
 import { checkFile } from "@/lib/whatsapp/files";
 import { deliver, openChat, pickAccount, storeSentFile, uploadMetaMedia, type Content } from "@/lib/whatsapp/outbound";
 
@@ -28,6 +29,8 @@ export async function POST(request: NextRequest) {
     }
     const parsed = numbers.safeParse(list);
     if (!parsed.success) return apiError("BAD_NUMBERS", `Choose 1 to ${MAX_PEOPLE} numbers`, 422);
+    const canonical = parsed.data.map(canonicalWhatsAppPhone);
+    if (canonical.some(phone => !phone)) return apiError("BAD_NUMBERS", "Choose valid international WhatsApp numbers", 422);
     const text = String(form.get("text") ?? "").trim().slice(0, 4096);
     const file = form.get("file");
     const hasFile = file instanceof File && file.size > 0;
@@ -49,11 +52,11 @@ export async function POST(request: NextRequest) {
     const results: Array<{ phone: string; ok: boolean; error?: string; code?: number }> = [];
     const seen = new Set<string>();
     for (const phone of parsed.data) {
-      const key = phone.replace(/\D/g, "").slice(-9);
+      const key = canonicalWhatsAppPhone(phone)!;
       if (seen.has(key)) continue; // the same person is never sent the message twice
       seen.add(key);
       try {
-        const chat = await openChat(supabase, account, phone);
+        const chat = await openChat(supabase, account, key);
         const sent = await deliver(supabase, { account, conversationId: chat.conversationId, userId: session.userId, to: chat.phone, content });
         results.push(sent.ok ? { phone, ok: true } : { phone, ok: false, error: sent.error, code: sent.code });
       } catch (err) {

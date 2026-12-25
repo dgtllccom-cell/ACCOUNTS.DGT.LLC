@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { saveDocumentBlob } from "@/lib/documents/document-storage";
 import { limitToViewer, type WhatsAppViewer } from "@/lib/whatsapp/visibility";
+import { canonicalWhatsAppPhone } from "@/lib/whatsapp/phone";
 import { matchCustomerByPhone } from "@/lib/whatsapp/customer-match";
 import { safeFileName, type FileKind } from "@/lib/whatsapp/files";
 
@@ -63,16 +64,17 @@ export async function pickAccount(supabase: any, viewer: WhatsAppViewer): Promis
 
 /** Finds or creates the contact and the chat for a phone number on this account. */
 export async function openChat(supabase: any, account: SendingAccount, phone: string): Promise<{ conversationId: string; phone: string }> {
-  const normalized = phone.startsWith("+") ? phone : `+${phone.replace(/\D/g, "")}`;
-  const tail = normalized.replace(/\D/g, "").slice(-10);
+  const normalized = canonicalWhatsAppPhone(phone);
+  if (!normalized) throw new Error("Invalid international WhatsApp number");
 
-  let { data: contact } = await supabase
+  let { data: contact, error: contactError } = await supabase
     .from("whatsapp_contacts")
     .select("id, phone_number")
     .eq("whatsapp_account_id", account.id)
-    .ilike("phone_number", `%${tail}`)
+    .in("phone_number", [normalized, normalized.slice(1)])
     .is("deleted_at", null)
     .maybeSingle();
+  if (contactError) throw new Error(contactError.message);
 
   if (!contact) {
     const customer = await matchCustomerByPhone(supabase, normalized, account.country_id ?? null);

@@ -4,9 +4,10 @@ import { Fragment, useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, Download, Loader2, BookUser } from "lucide-react";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
-import { toCsv } from "@/lib/whatsapp/directory";
-import { accountRowText, type AccountDirectoryRow } from "@/lib/whatsapp/account-directory";
+import { toCsv, type DirectoryRow } from "@/lib/whatsapp/directory";
+import { accountRowText, roleRecipientRows, type AccountDirectoryRow, type RoleWhatsAppGroup, type WhatsAppRole } from "@/lib/whatsapp/account-directory";
 
+import { BroadcastDialog } from "./broadcast-dialog";
 import { DemoTopBar, demoWhiteBtn } from "@/components/design/demo-kit";
 type LinkKind = "whatsapp" | "call" | "email" | "text";
 
@@ -26,11 +27,11 @@ export function contactHref(kind: LinkKind, value: string, name?: string): strin
 }
 
 /** Numbers and e-mails, one per line, always left-to-right so a "+" stays in front in Urdu / Arabic / Persian / Pashto. Each one is a link. */
-function Lines({ values, kind, chatName }: { values: string[]; kind: LinkKind; chatName?: string }) {
+function Lines({ values, kind, chatName, role }: { values: string[]; kind: LinkKind; chatName?: string; role?: WhatsAppRole }) {
   if (!values.length) return <span className="text-muted-foreground">—</span>;
   return (
     <div className="space-y-0.5">
-      {values.map((v) => {
+      {values.map((v, index) => {
         const href = contactHref(kind, v, chatName);
         return href ? (
           <a
@@ -41,7 +42,7 @@ function Lines({ values, kind, chatName }: { values: string[]; kind: LinkKind; c
             className="block whitespace-nowrap text-start text-primary hover:underline"
             title={v}
           >
-            {v}
+            {role ? <span className="me-2 text-xs font-semibold text-muted-foreground">{role}{index + 1}</span> : null}{v}
           </a>
         ) : (
           <div key={v} dir="ltr" className="whitespace-nowrap text-start" title={v}>{v}</div>
@@ -64,7 +65,9 @@ export function singleContactHref(numbers: string[], name?: string): string | nu
 }
 
 /** Link type of each column, in header order. */
-const LINK_KINDS: LinkKind[] = ["text", "whatsapp", "call", "email", "text", "whatsapp", "email", "text", "text", "text", "text", "text"];
+const LINK_KINDS: LinkKind[] = ["text", "whatsapp", "call", "email", "text", "whatsapp", "email", "text", "whatsapp", "text", "text", "text", "text", "text"];
+const ROLE_BY_COLUMN: Partial<Record<number, WhatsAppRole>> = { 1: "E", 5: "O", 8: "C" };
+const groupsOf = (r: AccountDirectoryRow): RoleWhatsAppGroup[] => [ { role: "E", numbers: r.accountWhatsapp }, { role: "O", numbers: r.ownerWhatsapp }, { role: "C", numbers: r.companyWhatsapp ?? [] } ];
 
 export function WhatsAppDirectory() {
   const lang = useActiveLanguage();
@@ -73,6 +76,7 @@ export function WhatsAppDirectory() {
   const [failed, setFailed] = useState(false);
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  const [bulkRows, setBulkRows] = useState<DirectoryRow[] | null>(null);
 
   useEffect(() => {
     let current = true;
@@ -92,12 +96,14 @@ export function WhatsAppDirectory() {
 
   const header = [
     tt("wa.dir_account", "Account"),
-    tt("wa.dir_account_whatsapp", "Account WhatsApp"),
+    `E · ${tt("wa.dir_account_whatsapp", "Account WhatsApp")}`,
     tt("wa.dir_phone", "Phone"),
     tt("wa.dir_email", "Account email"),
     tt("wa.dir_owner", "Owner"),
-    tt("wa.dir_owner_whatsapp", "Owner WhatsApp"),
+    `O · ${tt("wa.dir_owner_whatsapp", "Owner WhatsApp")}`,
     tt("wa.dir_owner_email", "Owner email"),
+    tt("c360.pr_sec_company", "Company"),
+    `C · ${tt("wa.ct_whatsapp", "WhatsApp")}`,
     tt("wa.dir_country", "Country"),
     tt("wa.dir_main_branch", "Main branch"),
     tt("wa.dir_city_branch", "City branch"),
@@ -109,7 +115,7 @@ export function WhatsAppDirectory() {
   // One list per column; the detail panel and the Excel file show each value on its own line.
   const cells = (r: AccountDirectoryRow): string[][] => [
     [[r.accountName, r.accountNo].filter(Boolean).join(" · ")], r.accountWhatsapp, r.accountPhones, r.accountEmails,
-    [r.ownerName], r.ownerWhatsapp, r.ownerEmails, [r.country], [r.mainBranch], [r.cityBranch], [r.locationFull], [r.category],
+    [r.ownerName], r.ownerWhatsapp, r.ownerEmails, [r.companyName], r.companyWhatsapp ?? [], [r.country], [r.mainBranch], [r.cityBranch], [r.locationFull], [r.category],
   ].map((values) => values.filter(Boolean));
 
   function download() {
@@ -154,7 +160,8 @@ export function WhatsAppDirectory() {
               {shown.map((r) => {
                 const isOpen = open === r.id;
                 const chatName = directoryChatName(r);
-                const accountChat = singleContactHref(r.accountWhatsapp.length ? r.accountWhatsapp : r.ownerWhatsapp, chatName);
+                const recipients = roleRecipientRows(groupsOf(r), chatName);
+                const accountChat = singleContactHref(recipients.flatMap((v) => v.numbers), chatName);
                 const ownerChat = singleContactHref(r.ownerWhatsapp, chatName);
                 return (
                   <Fragment key={r.id}>
@@ -164,14 +171,17 @@ export function WhatsAppDirectory() {
                         {r.accountName ? <>
                           {accountChat ? <a href={accountChat} onClick={(e) => e.stopPropagation()} className="block break-words text-primary hover:underline">{r.accountName}</a> : <div className="break-words">{r.accountName}</div>}
                           <div className="text-[11px] font-normal text-muted-foreground" dir="ltr">{r.accountNo}</div>
+                          {recipients.length > 0 && <button type="button" onClick={(e) => { e.stopPropagation(); setBulkRows(recipients); }} className="mt-1 text-xs text-emerald-600 hover:underline">{tt("wa.bc_title", "Send to many")} ({recipients.length})</button>}
                         </> : <span className="text-muted-foreground">—</span>}
                       </td>
-                      <td className="px-3 py-2"><Lines kind="whatsapp" values={r.accountWhatsapp} chatName={chatName} /></td>
+                      <td className="px-3 py-2"><Lines kind="whatsapp" values={r.accountWhatsapp} chatName={chatName} role="E" /></td>
                       <td className="px-3 py-2"><Lines kind="call" values={r.accountPhones} /></td>
                       <td className="max-w-[200px] px-3 py-2"><Lines kind="email" values={r.accountEmails} /></td>
-                      <td className="max-w-[180px] break-words px-3 py-2" title={r.ownerName}>{r.ownerName ? (ownerChat ? <a href={ownerChat} onClick={(e) => e.stopPropagation()} className="text-primary hover:underline">{r.ownerName}</a> : r.ownerName) : <span className="text-muted-foreground">—</span>}</td>
-                      <td className="px-3 py-2"><Lines kind="whatsapp" values={r.ownerWhatsapp} chatName={chatName} /></td>
+                      <td className="max-w-[180px] break-words px-3 py-2" title={r.ownerName}>{r.ownerName ? (ownerChat ? <a href={ownerChat} onClick={(e) => e.stopPropagation()} className="text-primary hover:underline">{r.ownerName}</a> : r.ownerName) : <span className="text-muted-foreground">—</span>}{!r.accountName && recipients.length > 0 && <button type="button" onClick={(e) => { e.stopPropagation(); setBulkRows(recipients); }} className="block mt-1 text-xs text-emerald-600 hover:underline">{tt("wa.bc_title", "Send to many")} ({recipients.length})</button>}</td>
+                      <td className="px-3 py-2"><Lines kind="whatsapp" values={r.ownerWhatsapp} chatName={chatName} role="O" /></td>
                       <td className="max-w-[200px] px-3 py-2"><Lines kind="email" values={r.ownerEmails} /></td>
+                      <td className="max-w-[180px] break-words px-3 py-2">{r.companyName || "—"}</td>
+                      <td className="px-3 py-2"><Lines kind="whatsapp" values={r.companyWhatsapp ?? []} chatName={chatName} role="C" /></td>
                       <td className="whitespace-nowrap px-3 py-2">{r.country || "—"}</td>
                       <td className="whitespace-nowrap px-3 py-2">{r.mainBranch || "—"}</td>
                       <td className="whitespace-nowrap px-3 py-2">{r.cityBranch || "—"}</td>
@@ -188,7 +198,7 @@ export function WhatsAppDirectory() {
                             {header.map((h, i) => (
                               <div key={h}>
                                 <dt className="text-xs font-semibold text-muted-foreground">{h}</dt>
-                                <dd className="break-words" dir="auto">{cells(r)[i].length ? (LINK_KINDS[i] === "text" ? cells(r)[i].map((v) => <div key={v}>{v}</div>) : <Lines kind={LINK_KINDS[i]} values={cells(r)[i]} chatName={chatName} />) : "—"}</dd>
+                                <dd className="break-words" dir="auto">{cells(r)[i].length ? (LINK_KINDS[i] === "text" ? cells(r)[i].map((v) => <div key={v}>{v}</div>) : <Lines kind={LINK_KINDS[i]} values={cells(r)[i]} chatName={chatName} role={ROLE_BY_COLUMN[i]} />) : "—"}</dd>
                               </div>
                             ))}
                           </dl>
@@ -202,6 +212,7 @@ export function WhatsAppDirectory() {
           </table>
         </div>
       )}
+      {bulkRows && <BroadcastDialog open recipientRows={bulkRows} onClose={() => setBulkRows(null)} onSent={() => {}} />}
     </div>
   );
 }

@@ -40,3 +40,10 @@ export function toInternational(value: string | null | undefined, code: string):
   d = withCode;
   return d.length >= 10 && d.length <= 15 ? `+${d}` : null;
 }
+
+/** Exact international identity for routing and deduplication, never a suffix. */
+export function canonicalWhatsAppPhone(value: string): string | null {
+  let digits = value.replace(/\D/g, "");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  return /^[1-9]\d{6,14}$/.test(digits) ? `+${digits}` : null;
+}
