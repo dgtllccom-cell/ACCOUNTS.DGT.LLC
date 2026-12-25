@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { BarChart3, RefreshCw, Printer } from "lucide-react";
+import { BarChart3, RefreshCw, Printer, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
@@ -11,6 +11,7 @@ import { useErpScope } from "@/lib/hooks/use-erp-scope";
 import { openScopedGenericReport, type GenericReportColumn } from "@/lib/reports/open-scoped-report";
 import { Th } from "@/components/ui/translated-th";
 
+import { DemoTopBar } from "@/components/design/demo-kit";
 export function PerformanceReportView({ lang: langProp }: { lang?: string }) {
   const s = useErpScreen("utask", langProp);
   const erpScope = useErpScope();
@@ -88,10 +89,11 @@ export function PerformanceReportView({ lang: langProp }: { lang?: string }) {
           portalNode
         )}
 
-        <div>
-          <h1 className="text-lg font-bold text-slate-800 dark:text-slate-100">{s.t("performance", "User Performance")}</h1>
-          <p className="text-xs text-slate-500">{s.t("subtitle", "Assign work, track progress, and verify completion across your team.")}</p>
-        </div>
+        <DemoTopBar
+          icon={<TrendingUp />}
+          title={s.t("performance", "User Performance")}
+          below={<p className="m-0 text-xs font-medium text-indigo-100">{s.t("subtitle", "Assign work, track progress, and verify completion across your team.")}</p>}
+        />
 
         <Card className="shadow-sm">
           <CardContent className="flex flex-wrap items-end gap-3 p-3">

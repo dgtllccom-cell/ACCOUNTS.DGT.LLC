@@ -2,13 +2,14 @@
 
 import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useState, useEffect } from "react";
-import { DollarSign, TrendingUp, TrendingDown, RefreshCw, Calendar, Globe } from "lucide-react";
+import { DollarSign, TrendingUp, TrendingDown, RefreshCw, Calendar, Globe, Scale } from "lucide-react";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { translateHeader as th } from "@/lib/i18n/table-headers";
 import { JournalPrintButton } from "@/components/reports/journal-print-button";
 import { getLanguageDirection } from "@/lib/i18n/languages";
 import { Th } from "@/components/ui/translated-th";
 
+import { DemoTopBar, demoGhostBtn, DemoCards, DemoCard, DemoBigFigure, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
 export function FxSettlementView() {
   const lang = useActiveLanguage();
   const T = (s: string) => th(lang, s);
@@ -46,15 +47,11 @@ export function FxSettlementView() {
 
   return (
     <div dir={getLanguageDirection(lang)} className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white">{T("Multi-Currency & FX Gain/Loss Center")}</h1>
-          <p className="text-xs text-slate-500">
-            {T("Historical exchange rate preservation and directional currency profit/loss audit")}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
+      <DemoTopBar
+        icon={<DollarSign />}
+        title={T("Multi-Currency & FX Gain/Loss Center")}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{T("Historical exchange rate preservation and directional currency profit/loss audit")}</p>}
+      >
         <JournalPrintButton
           title={T("FX Realization Breakdown")}
           columns={[
@@ -73,30 +70,23 @@ export function FxSettlementView() {
         />
         <button
           onClick={loadData}
-          className="inline-flex items-center gap-2 p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold"
+          className={demoGhostBtn}
         >
-          <RefreshCw className="h-4 w-4" /> {T("Refresh")}
+          <RefreshCw className="h-3.5 w-3.5" /> {T("Refresh")}
         </button>
-        </div>
-      </div>
+      </DemoTopBar>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-5">
-          <div className="text-xs font-semibold text-emerald-800 uppercase">{T("FX Gain")}</div>
-          <div className="text-2xl font-bold text-emerald-700 mt-2">+${totalGain.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
-        </div>
-        <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-5">
-          <div className="text-xs font-semibold text-rose-800 uppercase">{T("FX Loss")}</div>
-          <div className="text-2xl font-bold text-rose-700 mt-2">-${totalLoss.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
-        </div>
-        <div className={`rounded-xl border p-5 ${netFx >= 0 ? "border-emerald-300 bg-emerald-100/40" : "border-rose-300 bg-rose-100/40"}`}>
-          <div className="text-xs font-semibold text-slate-700 uppercase">{T("Net FX Realized")}</div>
-          <div className={`text-2xl font-bold mt-2 ${netFx >= 0 ? "text-emerald-800" : "text-rose-800"}`}>
-            {netFx >= 0 ? "+" : ""}${netFx.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-          </div>
-        </div>
-      </div>
+      <DemoCards>
+        <DemoCard title={T("FX Gain")} icon={<TrendingUp />} color={DEMO_CARD_COLORS[0]}>
+          <DemoBigFigure value={<span className="text-emerald-700">+${totalGain.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>} />
+        </DemoCard>
+        <DemoCard title={T("FX Loss")} icon={<TrendingDown />} color={DEMO_CARD_COLORS[1]}>
+          <DemoBigFigure value={<span className="text-rose-700">-${totalLoss.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>} />
+        </DemoCard>
+        <DemoCard title={T("Net FX Realized")} icon={<Scale />} color={DEMO_CARD_COLORS[2]}>
+          <DemoBigFigure value={<span className={netFx >= 0 ? "text-emerald-800" : "text-rose-800"}>{netFx >= 0 ? "+" : ""}${netFx.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>} />
+        </DemoCard>
+      </DemoCards>
 
       {/* Table */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">

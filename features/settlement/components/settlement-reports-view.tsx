@@ -2,7 +2,7 @@
 
 import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useState } from "react";
-import { ArrowRight, Printer, Download, RefreshCw, Filter, Calendar } from "lucide-react";
+import { ArrowRight, Printer, Download, RefreshCw, Filter, Calendar, FileBarChart } from "lucide-react";
 import { openUniversalPrintReport } from "@/lib/reports/universal-print-engine";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { useErpScope } from "@/lib/hooks/use-erp-scope";
@@ -10,6 +10,7 @@ import { t } from "@/lib/i18n/ui";
 import { Th } from "@/components/ui/translated-th";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 
+import { DemoTopBar } from "@/components/design/demo-kit";
 const num = (v: unknown) => {
   const n = Number(v);
   return Number.isFinite(n) ? n.toLocaleString() : "0";
@@ -89,12 +90,11 @@ export function SettlementReportsView() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white">{_("settr.title","Settlement & Reconciliation Reports")}</h1>
-          <p className="text-xs text-slate-500">{_("settr.subtitle","Universal printable reports, aging analyses, and ledger reconciliation sheets")}</p>
-        </div>
-      </div>
+      <DemoTopBar
+        icon={<FileBarChart />}
+        title={_("settr.title","Settlement & Reconciliation Reports")}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{_("settr.subtitle","Universal printable reports, aging analyses, and ledger reconciliation sheets")}</p>}
+      />
 
       {/* Filter panel */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">

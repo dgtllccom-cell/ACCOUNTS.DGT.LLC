@@ -2,16 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  Loader2, Plus, Pencil, Trash2, X, RefreshCw, Building2, Users,
-  Layers, Search, ChevronLeft, ChevronRight,
-} from "lucide-react";
+import { Loader2, Plus, Pencil, Trash2, X, RefreshCw, Building2, Users, Layers, Search, ChevronLeft, ChevronRight, Globe2 } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { apiGet, apiPost, apiPatch, apiDelete } from "@/lib/api/client";
 import { UniversalPrintActionButton } from "@/components/reports/universal-print-action-button";
 import { Th } from "@/components/ui/translated-th";
 import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 
+import { DemoTopBar, demoGhostBtn, DemoCard, DemoBigFigure, DemoRows, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
+import { DemoCardsBox } from "@/features/reports/components/demo-page-parts";
 type Kind = "department" | "designation";
 type Row = Record<string, any>;
 
@@ -239,169 +238,63 @@ export function HrMastersManager({ kind, lang }: { kind: Kind; lang?: string }) 
     <div dir={s.dir} className="min-h-screen bg-[#f8fafc] dark:bg-[#0b1120] text-slate-800 dark:text-slate-100 pb-16 font-sans">
       <div className="mx-auto max-w-[1700px] p-4 sm:p-6 lg:p-7 space-y-6">
 
-        {/* 1. TOP BREADCRUMB */}
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
-          <div className="flex items-center gap-2">
-            <span className="text-slate-400">{s.tGlobal("common.dashboard", "Dashboard")}</span>
-            <span className="text-slate-300 dark:text-slate-700">{s.isRtl ? "<" : ">"}</span>
-            <span className="font-semibold text-purple-600 dark:text-purple-400">{title}</span>
-          </div>
+        <DemoTopBar
+          icon={isDept ? <Building2 /> : <Layers />}
+          title={<>{title}<span className="sr-only"> — {s.tGlobal("common.dashboard", "Dashboard")}</span></>}
+          below={
+            <p className="m-0 text-xs font-medium text-indigo-100">
+              {isDept
+                ? s.t("dept_blurb", "Corporate departments, assigned heads, budgets and employee distribution. The employee free-text field keeps working; this master is additive.")
+                : s.t("desig_blurb", "Designation grades, titles and base salary scales. Additive to the employee free-text designation.")}
+            </p>
+          }
+        >
+          <UniversalPrintActionButton reportConfig={printConfig} />
+          <button type="button" onClick={() => void load()} className={demoGhostBtn}>
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            {s.t("refresh", "Refresh")}
+          </button>
+        </DemoTopBar>
 
-          <div className="flex items-center gap-2">
-            <UniversalPrintActionButton reportConfig={printConfig} />
-            <button
-              type="button"
-              onClick={() => void load()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin text-purple-600" : ""}`} />
-              {s.t("refresh", "Refresh")}
-            </button>
-          </div>
-        </div>
 
-        {/* 2. TITLE HEADER */}
-        <div>
-          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50">
-            {title}
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {isDept
-              ? s.t("dept_blurb", "Corporate departments, assigned heads, budgets and employee distribution. The employee free-text field keeps working; this master is additive.")
-              : s.t("desig_blurb", "Designation grades, titles and base salary scales. Additive to the employee free-text designation.")}
-          </p>
-        </div>
-
-        {/* 3. KPI CARDS */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {/* Card 1: Branch & User Details */}
-          <div className="rounded-2xl border border-purple-100 bg-gradient-to-br from-purple-50/70 via-white to-purple-50/20 p-4 shadow-sm dark:border-purple-950/60 dark:from-purple-950/30 dark:via-slate-900 dark:to-slate-900">
-            <div className="flex items-center justify-between pb-3 border-b border-purple-100/70 dark:border-purple-900/40">
-              <div className="flex items-center gap-2">
-                <div className="rounded-lg bg-purple-100 p-1.5 text-purple-600 dark:bg-purple-900/60 dark:text-purple-300">
-                  <Building2 className="h-4 w-4" />
-                </div>
-                <span className="text-xs font-bold text-purple-950 dark:text-purple-200">{s.t("branch_user_details", "Branch & User Details")}</span>
-              </div>
-            </div>
-            <div className="mt-3 space-y-1.5 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{s.tGlobal("common.branch", "Branch")}:</span>
-                <span className="font-bold text-slate-800 dark:text-slate-200">{session?.scopes?.summary?.branchDisplayName || "—"}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{s.t("country", "Country")}:</span>
-                <span className="font-bold text-slate-800 dark:text-slate-200">{session?.scopes?.summary?.countryName || "—"}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{s.tGlobal("common.user_name", "User Name")}:</span>
-                <span className="font-bold text-slate-800 dark:text-slate-200">{session?.user?.fullName || "—"}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{s.t("user_email", "User Email")}:</span>
-                <span className="font-mono text-slate-600 dark:text-slate-300 truncate max-w-[120px]" title={session?.user?.email || ""}>{session?.user?.email || "—"}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{s.t("role", "Role")}:</span>
-                <span className="inline-flex items-center rounded-full bg-purple-100 px-2 py-0.5 text-[11px] font-bold text-purple-700 dark:bg-purple-900/50 dark:text-purple-300 whitespace-nowrap">
-                  {isSuperAdmin ? s.t("super_admin", "Super Admin") : (session?.scopes?.summary?.scopeLabel || "—")}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Card 2: Register Summary */}
-          <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/70 via-white to-indigo-50/20 p-4 shadow-sm dark:border-indigo-950/60 dark:from-indigo-950/30 dark:via-slate-900 dark:to-slate-900">
-            <div className="flex items-center justify-between pb-3 border-b border-indigo-100/70 dark:border-indigo-900/40">
-              <div className="flex items-center gap-2">
-                <div className="rounded-lg bg-indigo-100 p-1.5 text-indigo-600 dark:bg-indigo-900/60 dark:text-indigo-300">
-                  <Layers className="h-4 w-4" />
-                </div>
-                <span className="text-xs font-bold text-indigo-950 dark:text-indigo-200">{title} {s.t("summary", "Summary")}</span>
-              </div>
-            </div>
-            <div className="mt-3 space-y-1.5 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{s.tGlobal("common.total", "Total")} {title}</span>
-                <span className="font-black text-indigo-700 dark:text-indigo-300 text-sm">{normalizedRows.length}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{s.tGlobal("common.active", "Active")}</span>
-                <span className="font-bold text-emerald-600 dark:text-emerald-400">{stats.activeCount}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{s.tGlobal("common.inactive", "Inactive")}</span>
-                <span className="font-bold text-rose-600 dark:text-rose-400">{stats.inactiveCount}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{s.t("new_this_month", "New This Month")}</span>
-                <span className="font-bold text-blue-600 dark:text-blue-400">{stats.newThisMonth}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Card 3: Employees & Budget/Salary Summary */}
-          <div className="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50/70 via-white to-emerald-50/20 p-4 shadow-sm dark:border-emerald-950/60 dark:from-emerald-950/30 dark:via-slate-900 dark:to-slate-900">
-            <div className="flex items-center justify-between pb-3 border-b border-emerald-100/70 dark:border-emerald-900/40">
-              <div className="flex items-center gap-2">
-                <div className="rounded-lg bg-emerald-100 p-1.5 text-emerald-600 dark:bg-emerald-900/60 dark:text-emerald-300">
-                  <Users className="h-4 w-4" />
-                </div>
-                <span className="text-xs font-bold text-emerald-950 dark:text-emerald-200">{s.t("employees", "Employees")} {isDept ? `& ${s.t("budget", "Monthly Budget")}` : ""}</span>
-              </div>
-            </div>
-            <div className="mt-3 space-y-1.5 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{s.t("total_employees", "Total Employees")}</span>
-                <span className="font-black text-emerald-700 dark:text-emerald-300 text-sm">{stats.totalEmployees}</span>
-              </div>
-              {isDept ? (
-                <>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-slate-400">{s.t("department_heads", "Department Heads")}</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{stats.distinctHeads}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-slate-400">{s.t("total_monthly_budget", "Total Monthly Budget")}</span>
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400">{stats.budgetLabel}</span>
-                  </div>
-                </>
-              ) : null}
-            </div>
-          </div>
-
-          {/* Card 4: All Countries Report (Super Admin Only) */}
+        <DemoCardsBox four={isSuperAdmin}>
+          <DemoCard title={s.t("branch_user_details", "Branch & User Details")} icon={<Building2 />} color={DEMO_CARD_COLORS[0]}>
+            <DemoRows rows={[
+              [`${s.tGlobal("common.branch", "Branch")}:`, session?.scopes?.summary?.branchDisplayName || "—"],
+              [`${s.t("country", "Country")}:`, session?.scopes?.summary?.countryName || "—"],
+              [`${s.tGlobal("common.user_name", "User Name")}:`, session?.user?.fullName || "—"],
+              [`${s.t("user_email", "User Email")}:`, <span key="e" className="break-all font-mono font-semibold">{session?.user?.email || "—"}</span>],
+              [`${s.t("role", "Role")}:`, isSuperAdmin ? s.t("super_admin", "Super Admin") : (session?.scopes?.summary?.scopeLabel || "—")],
+            ]} />
+          </DemoCard>
+          <DemoCard title={<>{title} {s.t("summary", "Summary")}</>} icon={<Layers />} color={DEMO_CARD_COLORS[1]}>
+            <DemoBigFigure value={normalizedRows.length} badge={<>{s.tGlobal("common.total", "Total")} {title}</>} />
+            <DemoRows rows={[
+              [s.tGlobal("common.active", "Active"), stats.activeCount],
+              [s.tGlobal("common.inactive", "Inactive"), stats.inactiveCount],
+              [s.t("new_this_month", "New This Month"), stats.newThisMonth],
+            ]} />
+          </DemoCard>
+          <DemoCard title={<>{s.t("employees", "Employees")} {isDept ? `& ${s.t("budget", "Monthly Budget")}` : ""}</>} icon={<Users />} color={DEMO_CARD_COLORS[2]}>
+            <DemoBigFigure value={stats.totalEmployees} badge={s.t("total_employees", "Total Employees")} />
+            {isDept ? (
+              <DemoRows rows={[
+                [s.t("department_heads", "Department Heads"), stats.distinctHeads],
+                [s.t("total_monthly_budget", "Total Monthly Budget"), stats.budgetLabel],
+              ]} />
+            ) : null}
+          </DemoCard>
           {isSuperAdmin ? (
-            <div className="rounded-2xl border border-amber-100 bg-gradient-to-br from-amber-50/70 via-white to-amber-50/20 p-4 shadow-sm dark:border-amber-950/60 dark:from-amber-950/30 dark:via-slate-900 dark:to-slate-900">
-              <div className="flex items-center justify-between pb-3 border-b border-amber-100/70 dark:border-amber-900/40">
-                <span className="text-xs font-bold text-amber-950 dark:text-amber-200">{s.t("all_countries_report", "All Countries Report")}</span>
-                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-black text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 uppercase tracking-wider whitespace-nowrap">
-                  {s.t("super_admin_only", "Super Admin Only")}
-                </span>
-              </div>
-              <div className="mt-3 space-y-1.5 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">{s.t("countries", "Countries")}</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">{stats.countries}</span>
-                </div>
-                {isDept ? (
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-slate-400">{s.tGlobal("common.branch", "Branches")}</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{stats.branches}</span>
-                  </div>
-                ) : null}
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">{title}</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">{normalizedRows.length}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">{s.t("employees", "Employees")}</span>
-                  <span className="font-black text-amber-600 dark:text-amber-400">{stats.totalEmployees}</span>
-                </div>
-              </div>
-            </div>
+            <DemoCard title={s.t("all_countries_report", "All Countries Report")} sub={s.t("super_admin_only", "Super Admin Only")} icon={<Globe2 />} color={DEMO_CARD_COLORS[3]}>
+              <DemoRows rows={[
+                [s.t("countries", "Countries"), stats.countries],
+                ...(isDept ? [[s.tGlobal("common.branch", "Branches"), stats.branches] as [React.ReactNode, React.ReactNode]] : []),
+                [title, normalizedRows.length],
+                [s.t("employees", "Employees"), stats.totalEmployees],
+              ]} />
+            </DemoCard>
           ) : null}
-        </div>
+        </DemoCardsBox>
 
         {/* 4. FILTER ROW TOOLBAR */}
         <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">

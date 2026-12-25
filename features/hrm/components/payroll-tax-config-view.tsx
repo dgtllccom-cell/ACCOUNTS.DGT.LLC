@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Plus, Pencil, Trash2, X, RefreshCw } from "lucide-react";
+import { Loader2, Plus, Pencil, Trash2, X, RefreshCw, Landmark } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { apiGet, apiPost, apiPatch, apiDelete } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
 import { UniversalPrintActionButton } from "@/components/reports/universal-print-action-button";
+import { DemoTopBar, demoGhostBtn, demoNewBtn, demoTabClass } from "@/components/design/demo-kit";
+import { demoInput } from "@/features/reports/components/demo-page-parts";
 
 type Row = Record<string, any>;
 const INP = "w-full rounded-lg border border-slate-200 bg-transparent px-2.5 py-1.5 text-xs outline-none focus:border-emerald-400 dark:border-slate-700";
@@ -100,35 +102,34 @@ export function PayrollTaxConfigView({ lang }: { lang?: string }) {
   return (
     <section dir={s.dir} className="min-h-screen bg-slate-50/50 dark:bg-slate-950/50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-screen-xl space-y-5">
-        <header className={s.textStart}>
-          <h1 className="text-lg font-black tracking-tight text-slate-900 dark:text-slate-50">{s.t("ptax_title", "Payroll Tax Configuration")}</h1>
-          <p className="mt-0.5 max-w-2xl text-xs text-slate-500">
-            {s.t("ptax_blurb", "Per-country income tax, social security and pension rules that the payroll engine applies. Flat %, fixed amount or progressive slabs. Salary tax has its own payable ledgers and its own report — it never enters a VAT return.")}
-          </p>
-        </header>
-
-        <div className="flex gap-1 border-b border-slate-200 dark:border-slate-800">
-          {(["config", "report"] as const).map((t) => (
-            <button key={t} type="button" onClick={() => setTab(t)}
-              className={`rounded-t-lg px-3 py-2 text-xs font-bold ${tab === t ? "border-b-2 border-emerald-500 text-emerald-600 dark:text-emerald-400" : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"}`}>
-              {s.t(`ptax_tab_${t}`, t)}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+        <DemoTopBar
+          icon={<Landmark />}
+          title={s.t("ptax_title", "Payroll Tax Configuration")}
+          below={
+            <>
+              <p className="m-0 w-full max-w-2xl text-xs font-medium text-indigo-100">
+                {s.t("ptax_blurb", "Per-country income tax, social security and pension rules that the payroll engine applies. Flat %, fixed amount or progressive slabs. Salary tax has its own payable ledgers and its own report — it never enters a VAT return.")}
+              </p>
+              {(["config", "report"] as const).map((t) => (
+                <button key={t} type="button" onClick={() => setTab(t)} className={demoTabClass(tab === t)}>
+                  {s.t(`ptax_tab_${t}`, t)}
+                </button>
+              ))}
+            </>
+          }
+        >
           <UniversalPrintActionButton reportConfig={printConfig} />
-          <button type="button" onClick={() => void load()} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+          <button type="button" onClick={() => void load()} className={demoGhostBtn}>
             <RefreshCw className="h-3.5 w-3.5" />{s.t("refresh", "Refresh")}
           </button>
           {tab === "config" ? (
-            <button type="button" onClick={() => { setEditing(null); setShowForm(true); }} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500">
+            <button type="button" onClick={() => { setEditing(null); setShowForm(true); }} className={demoNewBtn}>
               <Plus className="h-3.5 w-3.5" />{s.t("ptax_add", "Add Rule")}
             </button>
           ) : (
-            <input type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800" />
+            <input type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className={demoInput} />
           )}
-        </div>
+        </DemoTopBar>
 
         {error ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p> : null}
 
