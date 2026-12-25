@@ -12,11 +12,12 @@ import { newUuid } from "@/lib/client/new-uuid";
 type PostingBranch = { id: string; code: string; name: string; domain: string; debit: boolean; credit: boolean };
 type Account = {
   id: string; code: string; name: string; currency: string; status: string; operational_domain: string; country_name: string | null; branch_name: string | null;
-  branch_code: string | null; current_balance: number | null; can_read: boolean; can_view_history: boolean; can_manage: boolean; posting_branches: PostingBranch[];
+  branch_code: string | null; investment_level?: string | null; current_balance: number | null; can_read: boolean; can_view_history: boolean; can_manage: boolean; posting_branches: PostingBranch[];
 };
 type Entry = {
   id: string; entry_date: string; voucher_no: string; description: string | null; debit: number; credit: number; currency: string; domain: string;
   country_name: string | null; branch_name: string | null; branch_code: string | null; user_name: string | null;
+  usd_rate?: number | null; usd_debit?: number; usd_credit?: number;
 };
 type Visibility = "own_branch" | "selected_branches" | "all_authorized";
 type Branch = { id: string; code: string; name: string; country_id: string; country_name: string; domain: string };
@@ -122,6 +123,7 @@ export function InvestmentAccountsView({ lang }: { lang?: SupportedLanguage }) {
 }
 
 function Journal({ s, account }: { s: Screen; account: Account }) {
+  const rolled = account.investment_level === "country" || account.investment_level === "global";
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [data, setData] = useState<{ mode: "today" | "history"; entries: Entry[] } | null>(null);
@@ -159,6 +161,8 @@ function Journal({ s, account }: { s: Screen; account: Account }) {
               {head.map(([k, label]) => <th key={k} className="p-2 text-start font-medium">{s.t(k, label)}</th>)}
               <th className="p-2 text-end font-medium">{s.t("col_debit", "Debit")}</th>
               <th className="p-2 text-end font-medium">{s.t("col_credit", "Credit")}</th>
+              {rolled && <th className="p-2 text-end font-medium">{s.t("col_rate", "Dollar rate")}</th>}
+              {rolled && <th className="p-2 text-end font-medium">{s.t("col_usd", "USD amount")}</th>}
             </tr></thead>
             <tbody>
               {data.entries.map((e, i) => (
@@ -170,6 +174,8 @@ function Journal({ s, account }: { s: Screen; account: Account }) {
                   <td className="p-2">{e.user_name}</td>
                   <td className="whitespace-nowrap p-2 text-end tabular-nums">{e.debit ? <bdi>{money(e.debit)} {e.currency}</bdi> : ""}</td>
                   <td className="whitespace-nowrap p-2 text-end tabular-nums">{e.credit ? <bdi>{money(e.credit)} {e.currency}</bdi> : ""}</td>
+                  {rolled && <td className="whitespace-nowrap p-2 text-end tabular-nums"><bdi>{e.usd_rate ? e.usd_rate.toFixed(6) : ""}</bdi></td>}
+                  {rolled && <td className="whitespace-nowrap p-2 text-end tabular-nums"><bdi>{money((e.usd_credit || 0) - (e.usd_debit || 0))} USD</bdi></td>}
                 </tr>
               ))}
             </tbody>
