@@ -71,8 +71,10 @@ export function WhatsAppInbox({ session, fill }: Props) {
   useEffect(() => {
     if (phoneParamHandled || typeof window === "undefined") return;
     setPhoneParamHandled(true);
-    const phone = new URLSearchParams(window.location.search).get("phone")?.trim();
-    if (phone) void handleNewChat(phone);
+    const params = new URLSearchParams(window.location.search);
+    const phone = params.get("phone")?.trim();
+    const name = params.get("name")?.trim().slice(0, 200) || undefined;
+    if (phone) void handleNewChat(phone, name);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phoneParamHandled]);
 
