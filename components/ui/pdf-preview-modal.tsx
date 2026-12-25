@@ -1,5 +1,6 @@
 "use client";
 
+import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { DocumentEmailDialog, type EmailDocument } from "@/features/email/components/document-email-dialog";
 import { documentShareMessage } from "@/lib/whatsapp/share-messages";
 import { renderPaginatedPdf } from "@/lib/reports/pdf-paginate";
@@ -532,10 +533,11 @@ export function PdfPreviewModal() {
   // preview iframe that script fires an *immediate* native print dialog on load,
   // bypassing the preview and freezing the renderer. Strip any auto-print
   // script — the user drives Print / Save-as-PDF from the toolbar above.
-  const sanitizedHtml = (htmlContent || "").replace(
+  // ...and every form printed from here carries the Damaan Business Group seal faint in the centre (owner 25-Dec-2026).
+  const sanitizedHtml = withGroupSeal((htmlContent || "").replace(
     /<script\b[^>]*>[\s\S]*?<\/script>/gi,
     (block) => (/window\.print\s*\(|__ERP_A4_AUTOPRINT__/.test(block) ? "" : block)
-  );
+  ));
   const fixedVoucherPortrait = fixedA4Pages || /^<!doctype html>\s*<html\b[^>]*\bdata-voucher-portrait="true"/i.test(sanitizedHtml);
   const scrollPreview = fixedA4Pages || /<html\b[^>]*\bdata-scroll-print-preview="true"/i.test(sanitizedHtml);
 

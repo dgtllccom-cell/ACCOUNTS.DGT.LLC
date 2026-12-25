@@ -1,3 +1,4 @@
+import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { generateReportHtml, escapeHtml, formatMoney, formatDate, type ERPCompanyInfo } from "./erp-report-template-builder";
 
 /**
@@ -150,7 +151,7 @@ export function openEntryTypePrintReport(input: {
   const w = window.open("", "_blank");
   if (w) {
     w.document.open();
-    w.document.write(html);
+    w.document.write(withGroupSeal(html));
     w.document.close();
   }
 }
