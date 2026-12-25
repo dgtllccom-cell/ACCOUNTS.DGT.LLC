@@ -4061,7 +4061,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
     const calcs = resolvePurchaseCalculations(row);
     const verified = verifiedReportView ? postedBillFigures(postedByKey.get(postedBillKey(row.id,(row as any).order_type === "local_sales" ? "local" : "booking"))) : null;
     const fmtVerified = (amount: number | null | undefined, currency: string) => amount == null ? "—" : `${currency} ${amount.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}`;
-    const actualFigures = (original: number | null, final: number | null, tone: string) => <><div className={`font-bold ${tone}`}>{fmtVerified(verified!.originalCurrency === verified!.currency ? final : original,verified!.originalCurrency || verified!.currency)}</div>{verified!.originalCurrency && verified!.originalCurrency !== verified!.currency && <div className="font-semibold text-[11px]">{fmtVerified(final,verified!.currency)}</div>}</>;
+    const actualFigures = (original: number | null, final: number | null, usd: number | null, tone: string) => <><div className={`font-bold ${tone}`}>{fmtVerified(verified!.originalCurrency === verified!.currency ? final : original,verified!.originalCurrency || verified!.currency)}</div>{verified!.originalCurrency && verified!.originalCurrency !== verified!.currency && <div className="font-semibold text-[11px]">{fmtVerified(final,verified!.currency)}</div>}{postedRegister.data?.showUsd === true && verified!.currency !== "USD" && <div className="font-semibold text-[11px]"><bdi dir="ltr">{usd == null ? "— USD" : fmtVerified(usd,"USD")}</bdi></div>}</>;
     const form = row.form_data?.form || {};
     const goods = row.form_data?.goodsEntries || [];
     const transport = (row.form_data?.transportDetails || row.form_data?.transport || {}) as any;
@@ -4217,7 +4217,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
           </td>
 
           {/* 9. TOTAL SALES (PC / FC) */}
-          <td className="py-3 px-2.5 text-right font-mono whitespace-nowrap">{verified ? actualFigures(verified.originalTotal, verified.total, "text-blue-700 dark:text-blue-400") : <>
+          <td className="py-3 px-2.5 text-right font-mono whitespace-nowrap">{verified ? actualFigures(verified.originalTotal, verified.total, verified.totalUsd, "text-blue-700 dark:text-blue-400") : <>
             <div className="font-bold text-blue-700 dark:text-blue-400">
               <span className="text-[10px] text-blue-500/70 font-semibold mr-1">{calcs.purchCurr}</span>
               {calcs.totalPurchaseFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -4234,7 +4234,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
           </td>
 
           {/* 11. ADVANCE AMOUNT (PC / FC) */}
-          <td className="py-3 px-2.5 text-right font-mono whitespace-nowrap">{verified ? actualFigures(verified.paidOriginal, verified.paid, "text-emerald-600 dark:text-emerald-400") : <>
+          <td className="py-3 px-2.5 text-right font-mono whitespace-nowrap">{verified ? actualFigures(verified.paidOriginal, verified.paid, verified.paidUsd, "text-emerald-600 dark:text-emerald-400") : <>
             <div className="font-bold text-emerald-600 dark:text-emerald-400">
               <span className="text-[10px] text-emerald-500/70 font-semibold mr-1">{calcs.purchCurr}</span>
               {calcs.advanceAmountFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -4246,7 +4246,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
           </>}</td>
 
           {/* 12. REMAINING AMOUNT (PC / FC) */}
-          <td className="py-3 px-2.5 text-right font-mono whitespace-nowrap">{verified ? actualFigures(verified.dueOriginal, verified.due, "text-rose-600 dark:text-rose-400") : <>
+          <td className="py-3 px-2.5 text-right font-mono whitespace-nowrap">{verified ? actualFigures(verified.dueOriginal, verified.due, verified.dueUsd, "text-rose-600 dark:text-rose-400") : <>
             <div className="font-bold text-rose-600 dark:text-rose-400">
               <span className="text-[10px] text-rose-500/70 font-semibold mr-1">{calcs.purchCurr}</span>
               {calcs.remainingPurchaseFC.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}

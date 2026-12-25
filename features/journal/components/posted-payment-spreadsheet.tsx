@@ -45,17 +45,17 @@ export function PostedPaymentSpreadsheet({ lang, initialArea, initialSource }: {
   function download() {
     if (!register.data) return;
     const header = ["Bill No.","Country","Branch","Posting Date","Voucher No.","Original Currency","Original Amount","Final Currency","Final Amount",
-      ...(showUsd ? ["DR Rate","CR Rate","Rate ID","Rate Effective From","USD Equivalent","Paid (bill-date USD)","Remaining (bill-date USD)"] : []), paidLabel,"Remaining Balance","Status"];
+      ...(showUsd ? ["DR Rate","CR Rate","Rate ID","Rate Effective From","Saved USD","USD Equivalent","Paid (bill-date USD)","Remaining (bill-date USD)"] : []), paidLabel,"Remaining Balance","Status"];
     const data = rows.map(r => {
       const b = r.vouchers.find(v=>v.role==="bill");
       return [r.billNo,r.countryDisplay??r.country,r.branchDisplay??r.branch,r.postingDate,r.voucherNo,r.originalCurrency,r.originalTotal,r.currency,r.total,
-        ...(showUsd ? [b?.debitRate,b?.creditRate,b?.rateId,b?.rateEffectiveFrom,r.totalUsd,r.paidUsd,r.dueUsd] : []),
+        ...(showUsd ? [b?.debitRate,b?.creditRate,b?.rateId,b?.rateEffectiveFrom,b?.savedUsd,r.totalUsd,r.paidUsd,r.dueUsd] : []),
         r.paid,r.due,r.issues.join("; ") || "Verified"];
     });
     const paymentHeader = ["Bill No.","Payment Type","Voucher No.","Posting Date","Final Currency","Payment Amount","Applied Amount",
-      ...(showUsd ? ["DR Rate","CR Rate","Payment-date USD","Rate ID","Rate Effective From"] : [])];
+      ...(showUsd ? ["DR Rate","CR Rate","Payment-date USD","Rate ID","Rate Effective From","Saved USD"] : [])];
     const paymentData = rows.flatMap(r => r.payments.map(p => [r.billNo,p.kind,p.voucherNo,p.date,r.currency,p.local,p.appliedLocal,
-      ...(showUsd ? [p.debitRate,p.creditRate,p.usd,p.rateId,p.rateEffectiveFrom] : [])]));
+      ...(showUsd ? [p.debitRate,p.creditRate,p.usd,p.rateId,p.rateEffectiveFrom,p.savedUsd] : [])]));
     const csv = "\uFEFF" + [header,...data,[],paymentHeader,...paymentData].map(r=>r.map(cell).join(",")).join("\r\n");
     const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
     const a=document.createElement("a"); a.href=url; a.download=`posted-payment-${area}-${source}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -87,7 +87,7 @@ export function PostedPaymentSpreadsheet({ lang, initialArea, initialSource }: {
             const b=r.vouchers.find(v=>v.role==="bill");
             return <Row key={r.id} expanded={expanded===r.id} toggle={()=>setExpanded(expanded===r.id?null:r.id)} values={[
               r.billNo,r.countryDisplay??r.country,r.branchDisplay??r.branch,r.postingDate??"—",r.voucherNo??"—",money(r.originalTotal,r.originalCurrency),money(r.total,r.currency),
-              ...(showUsd?[fmt(r.currency==="USD"?1:b?.debitRate,6),fmt(r.currency==="USD"?1:b?.creditRate,6),money(r.totalUsd,"USD")]:[]),
+              ...(showUsd?[fmt(r.currency==="USD"?1:b?.debitRate,6),fmt(r.currency==="USD"?1:b?.creditRate,6),(money(r.totalUsd,"USD") + (b?.rateSource === "saved" ? " · " + t("Saved USD") : ""))]:[]),
               showUsd?money(r.paidUsd,"USD"):money(r.paid,r.currency),showUsd?money(r.dueUsd,"USD"):money(r.due,r.currency),
               r.issues.length?r.issues.map(t).join("; "):t("Verified")
             ]}>
@@ -96,7 +96,7 @@ export function PostedPaymentSpreadsheet({ lang, initialArea, initialSource }: {
                 {r.payments.length ? r.payments.map(p=><div key={p.id} className="flex flex-wrap gap-x-4 gap-y-1 border-t py-2">
                   <span>{t("Voucher No.")}: {p.voucherNo??"—"}</span><span>{t("Posting Date")}: {p.date??"—"}</span>
                   <span>{t(p.kind)}: {money(p.local,r.currency)}</span><span>{t("Applied Amount")}: {money(p.appliedLocal,r.currency)}</span>
-                  {showUsd&&<><span>{t("DR Rate")}: {fmt(r.currency==="USD"?1:p.debitRate,6)}</span><span>{t("CR Rate")}: {fmt(r.currency==="USD"?1:p.creditRate,6)}</span><span>{t("Payment-date USD")}: {money(p.usd,"USD")}</span></>}
+                  {showUsd&&<><span>{t("DR Rate")}: {fmt(r.currency==="USD"?1:p.debitRate,6)}</span><span>{t("CR Rate")}: {fmt(r.currency==="USD"?1:p.creditRate,6)}</span><span>{t("Payment-date USD")}: {money(p.usd,"USD")}{p.rateSource === "saved" ? " · " + t("Saved USD") : ""}</span></>}
                 </div>):<p>{r.paid===0?t("No posted payments"):t("Requires review")}</p>}
                 {showUsd&&b&&<div className="text-xs text-muted-foreground">{t("Rate Effective From")}: {b.rateEffectiveFrom??"—"} · {t("Posted At")}: {b.postedAt??"—"} · {t("Saved USD")}: {money(b.savedUsd,"USD")}</div>}
               </div>

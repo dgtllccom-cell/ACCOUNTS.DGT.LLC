@@ -58,15 +58,52 @@ describe("posted payment register — no invented payment / historical FX", () =
     expect(reconcilePostedBill(bill({vouchers:[voucher({credit:5})]}),true).total).toBeNull();
   });
   it("missing historical rate never falls back to a fake USD 1 or today's rate", () => {
-    const r = reconcilePostedBill(bill({vouchers:[voucher({rate:null})]}),true);
+    const r = reconcilePostedBill(bill({vouchers:[voucher({rate:null,savedRate:null,savedUsd:null,savedSnapshotVerified:false})]}),true);
     expect(r.totalUsd).toBeNull(); expect(r.paidUsd).toBe(0);
     expect(postedSummary([r],true).total).toBeNull();
     expect(usdAtPosting(4,"USD",null)).toBe(4);
+  });
+  it("recovers missing daily history from a complete immutable posted snapshot across all four options", () => {
+    const missingHistory = { rate:null,rateId:null,rateEffectiveFrom:null,debitRate:null,creditRate:null,
+      debit:735,credit:735,savedRate:3.675,savedUsd:200,savedSnapshotVerified:true };
+    for (const area of ["purchase","sales"] as const) {
+      for (const source of ["booking","local"] as const) {
+        const row=reconcilePostedBill(bill({area,source,originalCurrency:"AED",vouchers:[voucher(missingHistory)]}),true);
+        expect(row).toMatchObject({total:735,paid:0,due:735,rate:3.675,totalUsd:200,paidUsd:0,dueUsd:200});
+        expect(row.vouchers[0]).toMatchObject({rateSource:"saved",rateId:null});
+        expect(area==="purchase"?row.vouchers[0].debitRate:row.vouchers[0].creditRate).toBe(3.675);
+        expect(postedBillFigures(row)).toMatchObject({totalUsd:200,paidUsd:0,dueUsd:200});
+        expect(postedSummary([row],true)).toMatchObject({total:200,paid:0,due:200});
+      }
+    }
+  });
+  it("rejects placeholder 1, zero, inconsistent, incomplete and unbalanced saved snapshots", () => {
+    const base={rate:null,debit:735,credit:735,savedRate:3.675,savedUsd:200,savedSnapshotVerified:true};
+    for (const invalid of [{savedRate:1,savedUsd:735},{savedRate:0,savedUsd:0},{savedUsd:999},
+      {savedSnapshotVerified:false},{credit:734},{verified:false},{currency:"PKR"}]) {
+      const row=reconcilePostedBill(bill({vouchers:[voucher({...base,...invalid})]}),true);
+      expect(row.totalUsd).toBeNull();
+      expect(row.issues).toContain("Missing posting rate");
+    }
+  });
+  it("prioritizes the exact historical rate over a conflicting saved snapshot", () => {
+    const row=reconcilePostedBill(bill({vouchers:[voucher({debit:735,credit:735,rate:3.5,savedRate:3.675,savedUsd:200,savedSnapshotVerified:true})]}),true);
+    expect(row.totalUsd).toBe(210);
+    expect(row.vouchers[0].rateSource).toBe("historical");
+    expect(row.issues).toContain("Saved USD differs from posting rate");
+  });
+  it("values only actual payments from the saved payment-side snapshot; bill-date values reconcile",()=>{
+    const row=reconcilePostedBill(bill({originalCurrency:"AED",vouchers:[voucher({debit:735,credit:735,rate:null,savedRate:3.675,savedUsd:200,savedSnapshotVerified:true}),
+      voucher({id:"p",role:"payment",kind:"credit",journalId:"j2",debit:147,credit:147,rate:null,savedRate:4,savedUsd:36.75,savedSnapshotVerified:true})]}),true);
+    expect(row).toMatchObject({paid:147,totalUsd:200,paidUsd:40,dueUsd:160});
+    expect(row.payments[0]).toMatchObject({usd:36.75,rateSource:"saved"});
   });
   it("country admin never receives USD/rates in any nested voucher", () => {
     const r = reconcilePostedBill(bill({originalCurrency:"AED",vouchers:[voucher(),voucher({id:"p",journalId:"j2",role:"payment",debit:10,credit:10})]}),false);
     expect(r.rate).toBeNull(); expect(r.totalUsd).toBeNull(); expect(r.vouchers[0].debitRate).toBeNull();
     expect(r.payments[0].savedUsd).toBeNull(); expect(r.payments[0].usd).toBeNull();
+    expect(r.vouchers[0].rateSource).toBeNull(); expect(r.vouchers[0].savedSnapshotVerified).toBe(false);
+    expect(postedBillFigures(r)).toMatchObject({totalUsd:null,paidUsd:null,dueUsd:null});
   });
   it("unposted contract advance stays in payment history, excluded from posted bill total", () => {
     const r = reconcilePostedBill(bill({posted:false,originalCurrency:"AED",vouchers:[voucher({id:"p",role:"payment",kind:"advance",journalId:"j2",debit:10,credit:10})]}),true);

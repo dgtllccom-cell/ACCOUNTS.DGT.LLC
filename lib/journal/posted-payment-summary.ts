@@ -9,6 +9,7 @@ export type AuditVoucher = {
   kind: string; date: string | null; postedAt: string | null;
   currency: string | null; debit: number | null; credit: number | null; rate: number | null;
   rateId: string | null; rateEffectiveFrom: string | null; savedRate: number | null; savedUsd: number | null;
+  savedSnapshotVerified?: boolean; rateSource?: "historical" | "saved" | "usd" | null;
   debitRate: number | null; creditRate: number | null;
   voucherNo: string | null; appliedOriginal: number | null; paymentAmount: number | null;
   paymentCurrency: string | null; verified: boolean;
@@ -37,6 +38,23 @@ export function voucherLocal(v: AuditVoucher, currency: string): number | null {
       v.debit === null || v.credit === null || !positive(v.debit) || !positive(v.credit) || !close(v.debit, v.credit)) return null;
   return round4(v.debit);
 }
+/** Prefer the approved rate known at posting. A legacy gap in daily-rate history can
+ * be recovered only from the original validated, balanced journal-side snapshot.
+ * In particular, a local-currency rate of 1 may be a legacy placeholder, not FX.
+ */
+function valueVoucherRate(v: AuditVoucher, input: PostedBillInput): AuditVoucher {
+  const local = voucherLocal(v, input.currency);
+  if (local === null || v.role === "unknown") return { ...v, rate: null, rateSource: null };
+  if (input.currency === "USD") return { ...v, rate: 1, rateSource: "usd" };
+  if (positive(v.rate)) return { ...v, rateSource: "historical" };
+  if (v.savedSnapshotVerified === true && positive(v.savedRate) && v.savedRate !== 1 &&
+      positive(v.savedUsd) && close(round4(local / v.savedRate!), v.savedUsd!)) {
+    const useDebit = (v.role === "bill") === (input.area === "purchase");
+    return { ...v, rate: v.savedRate, rateSource: "saved", rateId: null, rateEffectiveFrom: null,
+      debitRate: useDebit ? v.savedRate : null, creditRate: useDebit ? null : v.savedRate };
+  }
+  return { ...v, rate: null, rateSource: null };
+}
 export function reconcilePostedBill(input: PostedBillInput, showUsd: boolean): PostedBill {
   const issues = new Set<string>();
   const seen = new Map<string, AuditVoucher>();
@@ -46,7 +64,7 @@ export function reconcilePostedBill(input: PostedBillInput, showUsd: boolean): P
     if (old && (old.role !== v.role || old.role === "payment")) issues.add("Unverified voucher");
     if (!old || (!old.verified && v.verified)) seen.set(key, v);
   }
-  const vouchers = [...seen.values()];
+  const vouchers = [...seen.values()].map(v => showUsd ? valueVoucherRate(v, input) : redactVoucherUsd(v));
   const billVouchers = vouchers.filter(v => v.role === "bill");
   const bill = billVouchers.length === 1 ? billVouchers[0] : null;
   const total = bill ? voucherLocal(bill, input.currency) : null;
@@ -91,7 +109,7 @@ export function reconcilePostedBill(input: PostedBillInput, showUsd: boolean): P
     payments: showUsd ? payments : payments.map(p => ({ ...p, ...redactVoucherUsd(p), usd: null })) };
 }
 function redactVoucherUsd(v: AuditVoucher): AuditVoucher {
-  return { ...v, rate: null, rateId: null, rateEffectiveFrom: null, savedRate: null, savedUsd: null, debitRate: null, creditRate: null };
+  return { ...v, rate: null, rateId: null, rateEffectiveFrom: null, savedRate: null, savedUsd: null, debitRate: null, creditRate: null, savedSnapshotVerified: false, rateSource: null };
 }
 export function sumVerified(values: readonly (number | null)[]): number | null {
   return values.some(v => v === null || !Number.isFinite(v)) ? null : round4(values.reduce<number>((a, b) => a + b!, 0));
@@ -156,6 +174,7 @@ export function postedBillFigures(row: PostedBill | undefined) {
   return {
     currency: row?.currency || "", originalCurrency, originalTotal,
     total: row?.total ?? null, paid: known ? row!.paid : null, due: known ? row!.due : null,
+    totalUsd: row?.totalUsd ?? null, paidUsd: row?.paidUsd ?? null, dueUsd: row?.dueUsd ?? null,
     paidOriginal: known && factor !== null ? round4(row!.paid! * factor) : null,
     dueOriginal: known && factor !== null ? round4(row!.due! * factor) : null,
     status: verifiedBillStatus(row),

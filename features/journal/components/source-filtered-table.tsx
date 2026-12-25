@@ -1747,7 +1747,7 @@ export function SourceFilteredTable({
                     const paid = verified ? verified.paid : Number(r.advance_paid || 0) + Number(r.remaining_paid || 0);
                     const bal = verified ? verified.due : Math.max(0, Number(r.remaining_due ?? ((total ?? 0) - (paid ?? 0))));
                     const ccy = verified?.currency || r.currency_code || form.currency || "—";
-                    const amount = (v: number | null) => v === null ? "—" : <>{fmt(v)} <CurrencyName code={ccy} /></>;
+                    const amount = (v: number | null, usd?: number | null) => <>{v === null ? "—" : <>{fmt(v)} <CurrencyName code={ccy} /></>}{showUsd && verified && ccy !== "USD" && <span className="block text-xs"><bdi dir="ltr">{usd == null ? "—" : fmt(usd)} USD</bdi></span>}</>;
 
                     return (
                       <tr key={r.id || i} data-marked-bill={isMarkedBill(r, markedBill) || undefined} className={isMarkedBill(r, markedBill) ? MARKED_ROW : "hover:bg-slate-50 dark:hover:bg-slate-800/50"}>
@@ -1763,9 +1763,9 @@ export function SourceFilteredTable({
                         <td className="py-2.5 px-3 bg-slate-50/70 dark:bg-slate-900/60 border-r border-slate-200 dark:border-slate-800 align-top">
                           <LoadingReceivingCell row={r} loadingRecords={loadingRecords} lang={lang} />
                         </td>
-                        <td className="py-3 px-3 text-right font-mono font-black">{amount(total)}</td>
-                        <td className="py-3 px-2.5 text-right font-mono font-bold text-emerald-600">{amount(paid)}</td>
-                        <td className="py-3 px-2.5 text-right font-mono font-bold text-rose-600">{amount(bal)}{verified?.status === "review" && <span className="block text-xs">{label("Requires review")}</span>}</td>
+                        <td className="py-3 px-3 text-right font-mono font-black">{amount(total, verified?.totalUsd)}</td>
+                        <td className="py-3 px-2.5 text-right font-mono font-bold text-emerald-600">{amount(paid, verified?.paidUsd)}</td>
+                        <td className="py-3 px-2.5 text-right font-mono font-bold text-rose-600">{amount(bal, verified?.dueUsd)}{verified?.status === "review" && <span className="block text-xs">{label("Requires review")}</span>}</td>
                         <td className="py-3 px-3 text-center">
                           <JournalRowMenu lang={lang} onJournal={() => onSelectOrder(r.id)} onView={() => onOpenFullBill(r)} onInvoice={onInvoice ? () => onInvoice(r) : undefined} onEdit={onEditBill ? () => onEditBill(r) : undefined} />
                         </td>

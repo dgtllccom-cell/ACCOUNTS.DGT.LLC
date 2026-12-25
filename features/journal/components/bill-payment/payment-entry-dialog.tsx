@@ -273,7 +273,7 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
             {category === "bank" && <>
               <div className={grid}>
                 <Field label={s.t("f_bank", "Bank name")} required>
-                  {otherBank || (!masterBankOnly && draft.bankName && !draft.bankId && !banks.some((bank) => bank.bank_name === draft.bankName))
+                  {otherBank || (!masterBankOnly && draft.bankName && !draft.bankId)
                     ? <input data-testid="bpe-bankName" autoFocus={otherBank} value={draft.bankName ?? ""} onChange={(event) => set({ bankName: event.target.value, bankId: undefined })} className={cn(INPUT, red("bankName"))} dir="auto" />
                     : <select data-testid="bpe-bank" value={draft.bankId ?? ""} className={cn(INPUT, red("bankName"))} onChange={(event) => {
                         if (event.target.value === "other") { setOtherBank(true); set({ bankId: undefined, bankName: "" }); return; }
@@ -296,7 +296,7 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
                     {modes.length
                       ? modes.map((mode) => <option key={mode.id} value={mode.name}>{mode.name}</option>)
                       : TRANSFER_TYPES.map((type) => <option key={type} value={type}>{transferText(s.t, type)}</option>)}
-                    {draft.transferType && !modes.some((m) => m.name === draft.transferType) && !(TRANSFER_TYPES as readonly string[]).includes(draft.transferType) && <option value={draft.transferType}>{draft.transferType}</option>}
+                    {draft.transferType && (modes.length ? !modes.some((m) => m.name === draft.transferType) : !(TRANSFER_TYPES as readonly string[]).includes(draft.transferType)) && <option value={draft.transferType}>{transferText(s.t, draft.transferType)}</option>}
                     <option value="__new">＋ {s.t("new_transfer_type", "New transfer type")}</option>
                   </select>
                 </Field>

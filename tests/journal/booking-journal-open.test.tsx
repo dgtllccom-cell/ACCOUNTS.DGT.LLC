@@ -28,6 +28,8 @@ let batches = due.loadings;
 let postedPayload: Record<string, any> | null = null;
 let permitFixturePayment = false;
 let savedPayments: any[] = [];
+let settingsTransferModes: any[] = [];
+let settingsBanks: any[] = [];
 const ledgers = [
   { id: "ae2c732c-2dea-4e4e-b5a4-475702ce88a0", name: "Payable Supplier", code: "CR-1", currency: "USD", account_type: "liability" },
   { id: "9b091cfb-4514-493f-9ad1-4b153d5656aa", name: "Cash AED", code: "CASH-1", currency: "AED", account_type: "asset" },
@@ -35,7 +37,7 @@ const ledgers = [
 beforeEach(() => {
   configure({ asyncUtilTimeout: 10000 });
   window.history.replaceState({}, "", "/dashboard/journal/purchase-order-payment/remaining");
-  fixtureOrder = order; localRecords = []; dueFailure = false; batches = due.loadings; postedPayload = null; permitFixturePayment = false; savedPayments = [];
+  fixtureOrder = order; localRecords = []; dueFailure = false; batches = due.loadings; postedPayload = null; permitFixturePayment = false; savedPayments = []; settingsTransferModes = []; settingsBanks = [];
   vi.stubGlobal("React", React);
   vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
   HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -53,6 +55,8 @@ beforeEach(() => {
     else if (input.includes("loading-records")) data = { records: [loading] };
     else if (input.includes("local-purchase")) data = { purchases: localRecords };
     else if (input.includes("/payments")) data = { payments: savedPayments };
+    else if (input.includes("/transfer-modes")) data = settingsTransferModes;
+    else if (input.includes("/banks?")) data = { banks: settingsBanks };
     else if (input.includes("orders?")) data = { orders: [fixtureOrder] };
     else if (input.includes("auth/session")) data = { id: "user", isSuperAdmin: true, scopes: { isSuperAdmin: true } };
     else if (input.includes("countries")) data = { countries: [] };
@@ -245,3 +249,25 @@ it.each([["credit", "Credit", "Credit payment"], ["endorsement", "Endorsement", 
     expect(vi.mocked(fetch).mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
   }
 );
+
+it("preserves a legacy bank and transfer mode when editing a payment after Settings modes load", async () => {
+  permitFixturePayment = true;
+  settingsTransferModes = [{id:"mode-1",name:"Wire transfer"}];
+  settingsBanks = [{id:"bank-1",bank_name:"Fixture Bank"}];
+  savedPayments = [{ id: "77777777-7777-4777-8777-777777777777", kind: "remaining", loading_record_id: loading.id, entry_date: "2026-11-20", amount: 3670, currency_code: "AED", exchange_rate: 3.67, base_currency_amount: 3670,
+    applied_purchase_amount: 1000, debit_ledger_id: ledgers[0].id, credit_ledger_id: ledgers[1].id, status: "posted",
+    entry: { category:"bank",bankName:"Fixture Bank",transferType:"cheque",number:"CHQ-77",paymentDate:"2026-11-20",files:[] } }];
+  render(<PurchaseOrderPaymentJournal mode="remaining" paymentPage />);
+  openNewEntry(within((await screen.findByText(order.purchase_order_no)).closest("tr")!));
+  const row=await screen.findByTestId("bpe-entry-row");
+  fireEvent.click(within(row).getByTestId("bpe-row-menu"));
+  fireEvent.click(screen.getByTestId("bpe-menu-edit"));
+  const dialog=await screen.findByRole("dialog",{name:"Edit Roznamcha entry"});
+  const mode=within(dialog).getByTestId("bpe-transferType") as HTMLSelectElement;
+  await waitFor(()=>expect([...mode.options].map(o=>o.value)).toContain("Wire transfer"));
+  expect(mode.value).toBe("cheque");
+  expect((within(dialog).getByTestId("bpe-bankName") as HTMLInputElement).value).toBe("Fixture Bank");
+  fireEvent.change(within(dialog).getByTestId("bpe-amount"),{target:{value:"900"}});
+  fireEvent.click(within(dialog).getByTestId("bpe-save"));
+  await waitFor(()=>expect(postedPayload).toMatchObject({replacePaymentId:savedPayments[0].id,entryDate:"2026-11-20",purchaseAppliedAmount:900,entry:{category:"bank",bankName:"Fixture Bank",transferType:"cheque"}}));
+});

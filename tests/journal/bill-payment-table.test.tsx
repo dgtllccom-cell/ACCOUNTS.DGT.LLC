@@ -3,6 +3,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { BillPaymentTable, billPaymentRow } from "@/features/journal/components/bill-payment-table";
+import { postedBillIndex, reconcilePostedBill, type PostedBillInput } from "@/lib/journal/posted-payment-summary";
 
 vi.mock("@/lib/i18n/use-active-language", () => ({ useActiveLanguage: () => "en" }));
 beforeEach(() => { vi.stubGlobal("React", React); });
@@ -46,4 +47,29 @@ it("adds a USD column (total, paid, balance) only when the register allows USD",
 it("shows a dash, not an invented number, when the dated rate is missing", () => {
   render(<BillPaymentTable rows={[booking]} lang="en" finalCurrencyOf={() => "AED"} postedByKey={posted(null)} showUsd onPay={vi.fn()} onView={vi.fn()} />);
   expect(screen.getByTestId("bill-usd-cell").textContent).toBe("—");
+});
+
+it("shows the recovered bill-date USD in the dedicated column only when the server authorizes USD", () => {
+  const input: PostedBillInput = {id:booking.id,source:"booking",area:"purchase",billNo:"TEST-BILL",countryId:"ae",country:"UAE",branch:"Dubai",currency:"AED",originalCurrency:"PKR",originalTotal:10000,posted:true,endorsement:false,
+    vouchers:[{id:"v1",journalId:"j1",role:"bill",kind:"booking",date:"2026-12-23",postedAt:"2026-12-23T08:00:00Z",currency:"AED",debit:735,credit:735,rate:null,rateId:null,rateEffectiveFrom:null,savedRate:3.675,savedUsd:200,savedSnapshotVerified:true,debitRate:null,creditRate:null,voucherNo:"J1",appliedOriginal:null,paymentAmount:null,paymentCurrency:null,verified:true}]};
+  const postedByKey=postedBillIndex([reconcilePostedBill(input,true)]);
+  const props={rows:[booking],lang:"en",finalCurrencyOf:()=>"AED",postedByKey,onPay:vi.fn(),onView:vi.fn()};
+  const view=render(<BillPaymentTable {...props} showUsd />);
+  const row=screen.getByTestId("bill-payment-row");
+  expect(row.textContent).toContain("735.00");
+  const cell=screen.getByTestId("bill-usd-cell");
+  expect(cell.textContent).toContain("200.00");
+  expect(cell.textContent).toContain("0.00");
+  view.rerender(<BillPaymentTable {...props} showUsd={false} />);
+  expect(screen.queryByTestId("bill-usd-cell")).toBeNull();
+});
+
+it("does not invent zero when payment or remaining USD is unverified", () => {
+  const rows=posted(100);
+  const bill=rows.get("booking:1")!;
+  bill.paidUsd=null; bill.dueUsd=null;
+  render(<BillPaymentTable rows={[booking]} lang="en" finalCurrencyOf={()=>"AED"} postedByKey={rows} showUsd onPay={vi.fn()} onView={vi.fn()} />);
+  const cell=screen.getByTestId("bill-usd-cell");
+  expect(cell.textContent).toContain("Paid —");
+  expect(cell.textContent).toContain("Balance —");
 });

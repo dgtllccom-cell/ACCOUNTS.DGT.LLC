@@ -116,7 +116,7 @@ export async function GET(request: NextRequest) {
                else 'unknown' end as role,
           e.id::text as journal_id,e.entry_date::text as entry_date,e.posted_at::text,e.voucher_no,
           e.status='posted' and e.posted_at is not null and x.linked as verified,
-          lines.currency,lines.debit,lines.credit,lines.saved_rate,lines.saved_usd,
+          lines.currency,lines.debit,lines.credit,lines.saved_rate,lines.saved_usd,lines.saved_snapshot_verified,
           case when upper(c.currency_code)='USD' then 1
                when (coalesce(x.is_bill,false) or e.source_transaction_type=any(${billTypes}::text[])) = ${area === "purchase"} then dr.debit_rate else dr.credit_rate end as rate,
           dr.id::text as rate_id, dr.effective_from::text as rate_effective_from,dr.debit_rate,dr.credit_rate
@@ -133,10 +133,17 @@ export async function GET(request: NextRequest) {
           select case when count(distinct upper(l.currency))=1 and count(*) filter(where l.currency is null)=0
                        then max(upper(l.currency)) end as currency,
              sum(l.debit) as debit,sum(l.credit) as credit,
-             case when count(distinct l.usd_rate) filter(where case when (coalesce(x.is_bill,false) or e.source_transaction_type=any(${billTypes}::text[])) = ${area === "purchase"} then l.debit>0 else l.credit>0 end)=1
-               then max(l.usd_rate) filter(where case when (coalesce(x.is_bill,false) or e.source_transaction_type=any(${billTypes}::text[])) = ${area === "purchase"} then l.debit>0 else l.credit>0 end) end as saved_rate,
-             sum(l.usd_amount) filter(where case when (coalesce(x.is_bill,false) or e.source_transaction_type=any(${billTypes}::text[])) = ${area === "purchase"} then l.debit>0 else l.credit>0 end) as saved_usd
-          from public.roznamcha_lines l where l.roznamcha_entry_id=e.id
+             case when count(distinct l.usd_rate) filter(where a.report_amount>0)=1
+               then max(l.usd_rate) filter(where a.report_amount>0) end as saved_rate,
+             sum(l.usd_amount) filter(where a.report_amount>0) as saved_usd,
+             (count(*) filter(where a.report_amount>0)>0
+               and count(distinct l.usd_rate) filter(where a.report_amount>0)=1
+               and coalesce(bool_and(l.usd_rate is not null and l.usd_rate>0 and l.usd_amount is not null
+                 and l.usd_amount>0 and abs(l.usd_amount-round(a.report_amount/nullif(l.usd_rate,0),4))<=0.0001)
+                 filter(where a.report_amount>0),false)) as saved_snapshot_verified
+          from public.roznamcha_lines l
+          cross join lateral (select case when (coalesce(x.is_bill,false) or e.source_transaction_type=any(${billTypes}::text[])) = ${area === "purchase"} then l.debit else l.credit end as report_amount) a
+          where l.roznamcha_entry_id=e.id
         ) lines on true
         left join lateral (
           select r.id,r.effective_from,coalesce(r.debit_rate,r.buying_rate) as debit_rate,coalesce(r.credit_rate,r.selling_rate) as credit_rate
@@ -187,6 +194,7 @@ export async function GET(request: NextRequest) {
         kind: String(r.kind ?? ""), date: str(r.entry_date), postedAt: str(r.posted_at), currency: upper(r.currency),
         debit: numeric(r.debit), credit: numeric(r.credit), rate: numeric(r.rate), rateId: str(r.rate_id),
         rateEffectiveFrom: str(r.rate_effective_from), savedRate: numeric(r.saved_rate), savedUsd: numeric(r.saved_usd),
+        savedSnapshotVerified: Boolean(r.saved_snapshot_verified),
         debitRate: numeric(r.debit_rate), creditRate: numeric(r.credit_rate), voucherNo: str(r.voucher_no),
         appliedOriginal: numeric(r.applied_original), paymentAmount: numeric(r.payment_amount), paymentCurrency: upper(r.payment_currency),
         verified: Boolean(r.verified) };
