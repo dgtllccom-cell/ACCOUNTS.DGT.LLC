@@ -1,4 +1,5 @@
 import { assertPayableBankId } from "@/lib/services/payment-bank-guard";
+import { bookingCurrencies } from "@/lib/purchases/booking-currency";
 import { billFxOperator, effectiveFxRate } from "@/lib/purchases/fx-operator";
 import { NextRequest } from "next/server";
 import type postgres from "postgres";
@@ -548,7 +549,7 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
       //  - body.exchangeRate = base-currency units per 1 body.currencyCode unit
       //    (the historical FX rate for this payment).
       // All balance validation below is done in the PURCHASE currency.
-      const orderCcy = (orderRow.currency_code || orderRow.purchase_currency || "USD").toUpperCase();
+      const orderCcy = (bookingCurrencies(orderRow).purchase || orderRow.currency_code || orderRow.purchase_currency || "USD").toUpperCase();
       // the bill's own ÷ / × operator: a "÷ 77.2" bill means 1 purchase unit = 1/77.2 base units
       const orderRate = effectiveFxRate(Number(orderRow.exchange_rate || form.exchangeRate || 1), billFxOperator(orderRow.form_data));
       const bodyCcy = (body.currencyCode || orderCcy).toUpperCase();
