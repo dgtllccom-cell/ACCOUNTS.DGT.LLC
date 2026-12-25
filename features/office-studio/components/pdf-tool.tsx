@@ -131,7 +131,7 @@ export function PdfTool({ renderer = drawPages, onSave = download }: { renderer?
           <ol className={s.pages}>
             {items.map((x, i) => (
               <li key={x.id} className={s.page} data-on={chosen.has(x.id)}>
-                <label className={s.pt}><span className={s.ck}><input type="checkbox" checked={chosen.has(x.id)} onChange={() => toggle(x.id)} aria-label={`${w("select")} ${i + 1}`} /><strong>{i + 1}</strong></span><span className={s.quiet} dir="ltr" title={x.name} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 13 }}>{x.name}</span></label>
+                <label className={s.pt}><span className={s.ck}><input type="checkbox" checked={chosen.has(x.id)} onChange={() => toggle(x.id)} aria-label={`${w("select")} ${i + 1}`} /><strong>{i + 1}</strong></span><span className={s.quiet} dir="ltr" title={x.name} style={{ overflowWrap: "anywhere", fontSize: 13 }}>{x.name}</span></label>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <div className={s.thumb}>{x.picture ? <img src={x.picture} alt="" style={{ transform: `rotate(${x.turn}deg)` }} /> : <span className={s.quiet}>{x.page + 1}</span>}</div>
                 <div className={s.pt}>
