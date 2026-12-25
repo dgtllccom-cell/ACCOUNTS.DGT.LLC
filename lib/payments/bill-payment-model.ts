@@ -15,7 +15,19 @@ export type BillPaymentBill = {
   /** final units for one bill unit, e.g. 1/78.3 for a PKR bill that divides by 78.3 */
   factor: number; operator: FxOperator;
   total: number; totalFinal: number; paid: number; paidFinal: number; balance: number; balanceFinal: number;
-  goods: Array<{ name: string; size?: string; brand?: string; origin?: string; quantity: number; gross: number; net: number; price?: number | null; per?: string; amount: number; final: number }>;
+  goods: BillGoodsLine[];
+  /** display only: the agreed advance % of an advance bill (0 / undefined = no advance lines) */
+  advancePercent?: number;
+  /** display only: the bill's country, for the print's company header (branding) */
+  countryId?: string | null;
+  /** display only: a short branch code, when the record has one */
+  branchCode?: string;
+};
+
+export type BillGoodsLine = {
+  name: string; size?: string; brand?: string; origin?: string; quantity: number; gross: number; net: number; price?: number | null; per?: string; amount: number; final: number;
+  /** display only (goods table): HS code, packing name, divide / price basis as saved on the bill */
+  hsCode?: string; qtyName?: string; divideType?: string; divideWeight?: number; priceType?: string;
 };
 
 export type BillPaymentRow = {
@@ -24,6 +36,10 @@ export type BillPaymentRow = {
   category: PaymentCategory | null; rozSerial: string;
   amount: number; factor: number; final: number; balance: number;
   narration: string; entry: PaymentEntryDetails | null;
+  /** display only: the user's profile code, when the data has one */
+  userCode?: string;
+  /** display only: the branch the entry was posted in, when the data has it */
+  branch?: string;
 };
 
 const round = (value: number, digits: number) => Math.round(value * 10 ** digits) / 10 ** digits;
@@ -79,7 +95,7 @@ export function entryProblems(input: { amount: string; rate: string; needsRate: 
 const firstNumber = (...values: unknown[]) => values.map(Number).find((value) => Number.isFinite(value) && value !== 0) ?? 0;
 
 /** One goods line of a saved bill; the saved final amount wins over a computed one. */
-export function billGoodsLine(g: Record<string, any>, factor: number): BillPaymentBill["goods"][number] {
+export function billGoodsLine(g: Record<string, any>, factor: number): BillGoodsLine {
   const amount = firstNumber(g.totalAmount, g.amount);
   const perKg = String(g.priceType || "").toLowerCase().includes("kg");
   return {
@@ -87,7 +103,42 @@ export function billGoodsLine(g: Record<string, any>, factor: number): BillPayme
     quantity: firstNumber(g.qtyNo, g.quantity, g.qty), gross: firstNumber(g.grossWeight, g.qtyKgs), net: firstNumber(g.netWeight, g.netKgs),
     price: firstNumber(g.coursePrice, g.unitPrice, g.price) || null, per: Number(g.divideWeight) > 1 ? `${Number(g.divideWeight)} kg` : perKg ? "kg" : String(g.qtyName || g.unit || ""),
     amount, final: firstNumber(g.finalAmount, g.localAmount) || amount * factor,
+    hsCode: String(g.hsCode || g.hs_code || ""), qtyName: String(g.qtyName || g.unit || ""),
+    divideType: String(g.divideType || ""), divideWeight: Number(g.divideWeight) > 0 ? Number(g.divideWeight) : undefined, priceType: String(g.priceType || ""),
   };
+}
+
+/** Advance figures of an advance bill, for display (no advance % = null). */
+export function advanceOf(bill: Pick<BillPaymentBill, "advancePercent" | "total" | "totalFinal" | "kind">) {
+  const pct = Number(bill.advancePercent || 0);
+  if (bill.kind !== "advance" || !(pct > 0)) return null;
+  return { percent: pct, amount: round((bill.total * pct) / 100, 4), final: round((bill.totalFinal * pct) / 100, 4) };
+}
+
+/** "Divide total" of one goods line: net weight divided by the saved divide weight (1 when none). */
+export function divideTotalOf(g: Pick<BillGoodsLine, "net" | "divideWeight">) {
+  const w = Number(g.divideWeight || 1);
+  return w > 0 ? g.net / w : g.net;
+}
+
+/** The short code of a transfer type: TT, CHQ, TR, MOB (a Settings transfer mode keeps its own short name). */
+export function transferShort(type?: string): string {
+  const t = String(type || "").trim();
+  const low = t.toLowerCase();
+  if (!t) return "";
+  if (low === "bank" || /\btt\b|telegraph|bank transfer/.test(low)) return "TT";
+  if (/cheque|check|chq/.test(low)) return "CHQ";
+  if (/mobile|mob\b|app/.test(low)) return "MOB";
+  if (/transfer|online|tr\b/.test(low)) return "TR";
+  return t.length <= 4 ? t.toUpperCase() : t.replace(/[^A-Za-z0-9]/g, "").slice(0, 3).toUpperCase();
+}
+
+/** "B/TT 0010-A2" for a bank entry; the saved number alone for other kinds; "" when there is none (cash). */
+export function transferNoOf(row: Pick<BillPaymentRow, "entry" | "category">): string {
+  const e = row.entry;
+  if (!e?.number) return "";
+  const short = (row.category ?? e.category) === "bank" ? transferShort(e.transferType) : "";
+  return short ? `B/${short} ${e.number}` : e.number;
 }
 
 /** Today on the user's own calendar (toISOString would give yesterday until 04:00 in Dubai). */

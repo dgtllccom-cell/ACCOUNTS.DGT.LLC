@@ -4004,12 +4004,13 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
       paymentType: /credit/i.test(String(form.paymentType || form.paymentCondition || "")) ? tGlobal(currentLanguage, "bpe.kind_credit_s", "Credit receipt") : translateHeader(currentLanguage, String(form.paymentType || form.paymentCondition || "")),
       billCurrency, finalCurrency, factor, operator, total, totalFinal, paid, paidFinal: Math.max(0, totalFinal - balanceFinal), balance, balanceFinal,
       goods: goods.map((g) => ({ ...billGoodsLine(g, factor * scale), ...(scale === 1 ? {} : { amount: Number(g.totalAmount || 0) * scale }) })),
+      advancePercent: Number(form.advancePercent || 0), countryId: order.country_id ?? null,
     };
     const payments = selectedOrderPayments.filter((p: any) => p.kind !== "booking" && String(p.status || "posted") === "posted");
     const toBill = acceptedSettlement && foreign ? acceptedSettlement.original / acceptedSettlement.final : 1;
     const rows: BillPaymentRow[] = withBalances(payments.map((p: any) => ({
       id: String(p.id), kind: String(p.kind || ""), date: String(p.entry_date || p.created_at || ""), serial: String(p.entry_serial || p.receipt?.number || ""),
-      user: String(p.roznamcha_entries?.profiles?.full_name || ""), rozSerial: String(p.roznamcha_entries?.branch_transaction_serial_number || p.roznamcha_entries?.super_admin_serial_number || ""),
+      user: String(p.roznamcha_entries?.profiles?.full_name || ""), userCode: String(p.roznamcha_entries?.profiles?.user_code || ""), rozSerial: String(p.roznamcha_entries?.branch_transaction_serial_number || p.roznamcha_entries?.super_admin_serial_number || ""),
       dr: { no: p.debit_account?.code || "", name: p.debit_account?.name || "" }, cr: { no: p.credit_account?.code || "", name: p.credit_account?.name || "" },
       category: categoryOfSaved(p.entry, p.roznamcha_entries?.entry_category, p.debit_account?.name),
       amount: Math.round(Number(p.amount || 0) * toBill * 100) / 100, factor, final: Number(p.amount || 0), narration: String(p.narration || p.roznamcha_entries?.source_reference_no || ""), entry: p.entry ?? null,

@@ -48,6 +48,9 @@ export type PrintDocumentKind = {
 /** The purchase bill shown and printed by the Purchase Booking "Transfer payment" window (and its full-bill view). */
 export const PURCHASE_BILL_FORM_KEY = "purchase|bill-with-payments";
 export const PURCHASE_TRANSFER_BILL_KIND = "purchase-booking-transfer-bill";
+/** The bill payment screen's own prints (Advance / Remaining / Credit, Purchase and Sales): A4 landscape statement, A4 portrait entry voucher. */
+export const BILL_PAYMENT_STATEMENT_KIND = "bill-payment-statement";
+export const BILL_PAYMENT_VOUCHER_KIND = "bill-payment-entry-voucher";
 
 type Extra = Partial<Pick<PrintDocumentKind, "paper" | "orientation" | "parties" | "fields" | "signatures" | "design" | "formKey">>;
 const kind = (category: PrintCategory, family: PrintFamily, id: string, columns: keyof typeof C = "none", extra: Extra = {}): PrintDocumentKind => ({
@@ -75,6 +78,8 @@ export const PRINT_DOCUMENTS: readonly PrintDocumentKind[] = [
   kind("purchase", "trade", "goods-received-note", "receiving", { parties: ["supplier"], fields: ["reference", "truck"], signatures: ["received_by", "checked_by"] }),
   kind("purchase", "trade", "debit-note", "goods", { parties: ["supplier"], fields: ["reference"] }),
   kind("purchase", "trade", PURCHASE_TRANSFER_BILL_KIND, "none", { formKey: PURCHASE_BILL_FORM_KEY, signatures: ["prepared_by", "approved_by"] }),
+  kind("purchase", "report", BILL_PAYMENT_STATEMENT_KIND, "ledger", { orientation: "landscape", signatures: THREE }),
+  kind("accounts", "voucher", BILL_PAYMENT_VOUCHER_KIND, "none", { parties: ["paid_to"], fields: ["payment_method", "purpose"], signatures: ["prepared_by", "received_by", "approved_by"] }),
   kind("purchase", "report", "purchase-register", "register", { orientation: "landscape", fields: ["period"], signatures: THREE }),
   // Shipping
   kind("shipping", "trade", "packing-list", "packing", { parties: ["shipper", "consignee"], fields: [...SHIP] }),

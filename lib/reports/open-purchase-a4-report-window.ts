@@ -144,6 +144,8 @@ export function openPurchaseA4ReportWindow(input: {
   presentation?: "purchase-booking-wizard";
   /** Opt the wizard template into complete, measured A4 preview/download pages. */
   paginateInPreview?: boolean;
+  /** Company details for the header (Settings → Company, via /api/erp/branding); without it the header stays as before. */
+  company?: { name?: string | null; logoUrl?: string | null; branchLine?: string | null; contact?: string | null } | null;
 }) {
   if (typeof window === "undefined") return;
 
@@ -579,6 +581,18 @@ export function openPurchaseA4ReportWindow(input: {
       .sign-line { border-bottom: 1px solid #cbd5e1; height: 16px; margin-bottom: 3px; font-weight: bold; color: #0f172a; display: flex; align-items: flex-end; justify-content: center; font-style: italic; }
       .sign-lbl { font-size: 6.5px; font-weight: 700; color: #64748b; }
 
+      /* Company header lines and full grid lines on every table and box (owner 26-Dec-2026) */
+      .brand-logo-img { width: 40px; height: 40px; object-fit: contain; }
+      .brand-line { font-size: 7.5px; color: #475569; font-weight: 600; margin-top: 2px; }
+      .border-box { border: 1.2px solid #334155; border-radius: 0; }
+      .box-header { border-bottom: 1px solid #334155; }
+      .info-table td { border: 1px solid #cbd5e1; }
+      .data-table { border: 1.2px solid #334155; }
+      .data-table th, .data-table td { border: 1px solid #94a3b8 !important; }
+      .data-table tr:last-child td { border-bottom: 1px solid #94a3b8 !important; }
+      .aggregates-grid { border: 1.2px solid #334155; border-radius: 0; }
+      .aggregate-box { border-right: 1px solid #94a3b8 !important; border-bottom: 1px solid #94a3b8 !important; }
+
       @media print {
         body { background: #ffffff; }
         .wrap { padding: 0; gap: 0; }
@@ -625,14 +639,17 @@ export function openPurchaseA4ReportWindow(input: {
         <!-- Branding Header -->
         <div class="brand-header">
           <div class="brand-logo-title">
-            <div class="brand-logo-icon">
+            ${input.company?.logoUrl ? `<img class="brand-logo-img" src="${escapeHtml(input.company.logoUrl)}" alt="" />` : ""}
+            <div class="brand-logo-icon"${input.company?.logoUrl ? ' style="display:none"' : ""}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 32px; height: 32px;">
                 <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path>
               </svg>
             </div>
             <div>
-              ${(b.companyName || b.purchaseCompanyName || b.countryName) ? `<div class="brand-name">${escapeHtml(b.companyName || b.purchaseCompanyName || b.countryName)}</div>` : ""}
+              ${(input.company?.name || b.companyName || b.purchaseCompanyName || b.countryName) ? `<div class="brand-name">${escapeHtml(input.company?.name || b.companyName || b.purchaseCompanyName || b.countryName)}</div>` : ""}
               <div class="brand-tagline">${translateHeader(lang, "Enterprise ERP / Logistics Platform")}</div>
+              ${input.company?.branchLine ? `<div class="brand-line">${escapeHtml(input.company.branchLine)}</div>` : ""}
+              ${input.company?.contact ? `<div class="brand-line">${escapeHtml(input.company.contact)}</div>` : ""}
             </div>
           </div>
           <div class="doc-title-sec">

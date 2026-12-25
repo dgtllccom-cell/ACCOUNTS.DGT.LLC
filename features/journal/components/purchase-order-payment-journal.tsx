@@ -2,6 +2,7 @@
 
 import { DemoCard, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
 import { DemoCardsGrid } from "@/components/design/sl-demo-extras";
+import { fetchBranding, brandingName } from "@/lib/branding/client";
 import { BillPaymentScreen } from "@/features/journal/components/bill-payment/bill-payment-screen";
 import { PaymentEntryDialog, type PaymentEntryValues } from "@/features/journal/components/bill-payment/payment-entry-dialog";
 import { billGoodsLine, categoryOfSaved, localToday, withBalances, type BillAccount, type BillPaymentBill, type BillPaymentRow } from "@/lib/payments/bill-payment-model";
@@ -2936,11 +2937,20 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
       }
     };
 
+    // company details for the header: the same branding resolver every print uses (Settings → Company)
+    const brand = await fetchBranding(row.country_id ?? null).catch(() => null);
+    const company = brand ? {
+      name: brandingName(brand, currentLanguage) || brand.legalName || null, logoUrl: brand.logoUrl ?? null,
+      branchLine: purchaseData.branchName && purchaseData.branchName !== "—" ? purchaseData.branchName : null,
+      contact: [brand.address, brand.taxNumber ? `${tGlobal(currentLanguage, "bpe.trn", "TRN")} ${brand.taxNumber}` : "", brand.phone, brand.email].filter(Boolean).join(" · ") || null,
+    } : null;
+
     openPurchaseA4ReportWindow({
       title: t("verification_report_title", currentLanguage),
       purchaseData,
       autoPrint,
-      lang: currentLanguage
+      lang: currentLanguage,
+      company,
     });
   };
 
@@ -5568,10 +5578,11 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                 goods: due
                   ? [{ name: goods.map((g: any) => g.goodsName || g.name).filter(Boolean).join(" / "), quantity: due.quantity, gross: due.grossWeightKg ?? 0, net: due.netWeightKg ?? 0, amount: due.value, final: due.value * factor }]
                   : goods.map((g: any) => billGoodsLine(g, factor)),
+                advancePercent, countryId: selected.country_id ?? null,
               };
               const rows: BillPaymentRow[] = withBalances(history.map((p) => ({
                 id: String(p.id), kind: String(p.kind || ""), date: String(p.entry_date || p.created_at || ""),
-                serial: String(p.entry_serial || p.reference_no || ""), user: String(p.roznamcha_entries?.profiles?.full_name || ""),
+                serial: String(p.entry_serial || p.reference_no || ""), user: String(p.roznamcha_entries?.profiles?.full_name || ""), userCode: String(p.roznamcha_entries?.profiles?.user_code || ""),
                 rozSerial: String(p.roznamcha_entries?.branch_transaction_serial_number || p.roznamcha_entries?.super_admin_serial_number || ""),
                 dr: accountOf(p.debit_ledger_id, p.debit_ledger_name || ""), cr: accountOf(p.credit_ledger_id, p.credit_ledger_name || ""),
                 category: categoryOfSaved(p.entry, p.credit_ledger_name), amount: p.amtUSD, final: p.amtAED,
