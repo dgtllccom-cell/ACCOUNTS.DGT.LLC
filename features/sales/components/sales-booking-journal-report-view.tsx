@@ -19,6 +19,7 @@ import { Th } from "@/components/ui/translated-th";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { resolveVerifiedTranslation, translationPendingLabel } from "@/lib/i18n/verified-record-translations";
 import { t } from "@/lib/i18n/ui";
+import { SalesColumnsButton, useSalesColumns } from "@/features/sales/components/sales-page-chrome";
 import { RecordTranslationCorrectionDialog } from "@/features/translations/components/record-translation-correction-dialog";
 type SalesReport = {
   [key: string]: any;
@@ -196,6 +197,11 @@ export function SalesBookingJournalReportView({ onNewBooking }: { onNewBooking?:
     }
   }), [reports, draftReports, acceptedReports, transferredReports, completedReports, summary.amount, acceptedAmount, transferredAmount, completedAmount, branches]);
 
+  const tableHeads = ["SO Number", "Date", "Customer Details", "Products / Description", "Quantity", "Weight", "Containers", "Sales Total", "Status", "Print"];
+  const colDefs = useMemo(() => tableHeads.map((h) => ({ key: h, label: translateHeader(activeLang, h) })), [activeLang]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cols = useSalesColumns("sales-booking-journal-report", colDefs);
+  const on = cols.show;
+
   const localized = (row: SalesReport, field: string, fallback: string) =>
     resolveVerifiedTranslation(row.translations?.[field], activeLang) || fallback || translationPendingLabel(activeLang);
 
@@ -332,36 +338,29 @@ export function SalesBookingJournalReportView({ onNewBooking }: { onNewBooking?:
 
       {/* Report Table */}
       <DemoTablePanel>
-        <DemoListBar title={t(activeLang, "sales.sbjr_title", "Sales Booking Journal Report")} count={reports.length} />
+        <DemoListBar title={t(activeLang, "sales.sbjr_title", "Sales Booking Journal Report")} count={reports.length}>
+          <SalesColumnsButton cols={cols} />
+        </DemoListBar>
         <div className="overflow-x-auto">
-        <table className="min-w-full text-xs text-left">
-          <thead className="bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700 uppercase text-[11px] font-bold tracking-wider">
+        <table className="w-full min-w-[1360px] border-collapse text-start text-[12.5px]">
+          <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-300">
             <tr>
-              <Th className="px-6 py-3.5">SO Number</Th>
-              <Th className="px-6 py-3.5">Date</Th>
-              <Th className="px-6 py-3.5">Customer Details</Th>
-              <Th className="px-6 py-3.5">Products / Description</Th>
-              <Th className="px-6 py-3.5">Quantity</Th>
-              <Th className="px-6 py-3.5">Weight</Th>
-              <Th className="px-6 py-3.5">Containers</Th>
-              <Th className="px-6 py-3.5">Sales Total</Th>
-              <Th className="px-6 py-3.5">Status</Th>
-              <Th className="px-6 py-3.5 text-center">Print</Th>
+              {tableHeads.filter(on).map((h) => <Th key={h} className={`whitespace-nowrap px-3 py-2.5 ${h === "Print" ? "text-center" : "text-start"}`}>{h}</Th>)}
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
             {loading ? (
               <tr>
-                <td colSpan={10} className="px-6 py-12 text-center text-muted-foreground font-medium">{t(activeLang, "sales.sbjr_loading_registry", "Loading sales booking registry...")}</td>
+                <td colSpan={cols.visibleCount} className="px-6 py-12 text-center text-muted-foreground font-medium">{t(activeLang, "sales.sbjr_loading_registry", "Loading sales booking registry...")}</td>
               </tr>
             ) : reports.length === 0 ? (
               <tr>
-                <td colSpan={10} className="px-6 py-12 text-center text-muted-foreground">{t(activeLang, "sales.sbjr_no_orders_found", "No sales orders found.")}</td>
+                <td colSpan={cols.visibleCount} className="px-6 py-12 text-center text-muted-foreground">{t(activeLang, "sales.sbjr_no_orders_found", "No sales orders found.")}</td>
               </tr>
             ) : (
               reports.map((r) => (
-                <tr key={r.id} className="hover:bg-muted/50 transition-colors">
-                  <td className="px-6 py-4 font-mono">
+                <tr key={r.id} className="align-top transition-colors hover:bg-blue-50/30 dark:hover:bg-slate-800/50">
+                  {on("SO Number") && <td className="whitespace-nowrap px-3 py-2.5 font-mono">
                     <button
                       type="button"
                       onClick={() => {
@@ -420,21 +419,21 @@ export function SalesBookingJournalReportView({ onNewBooking }: { onNewBooking?:
                     >
                       {r.salesBookingOrderNumber}
                     </button>
-                  </td>
-                  <td className="px-6 py-4 text-muted-foreground">{r.salesDate?.split("T")[0]}</td>
-                  <td className="px-6 py-4">
+                  </td>}
+                  {on("Date") && <td className="whitespace-nowrap px-3 py-2.5 text-muted-foreground">{r.salesDate?.split("T")[0]}</td>}
+                  {on("Customer Details") && <td className="min-w-[200px] px-3 py-2.5">
                     <div className="font-bold text-foreground">{localized(r, "customerName", r.customerName)}</div>
-                    <div className="text-[11px] text-muted-foreground">{localized(r, "branchName", r.branchName)} &quot;  {localized(r, "countryName", r.countryName)}</div>
-                  </td>
-                  <td className="px-6 py-4">
+                    <div className="text-[11px] text-muted-foreground">{localized(r, "branchName", r.branchName)} · {localized(r, "countryName", r.countryName)}</div>
+                  </td>}
+                  {on("Products / Description") && <td className="min-w-[220px] px-3 py-2.5">
                     <div className="font-semibold text-foreground">{localized(r, "productName", r.productName)}</div>
                     <div className="text-[11px] text-muted-foreground break-words max-w-xs">{localized(r, "goodsDescription", r.goodsDescription)}</div>
-                  </td>
-                  <td className="px-6 py-4 text-foreground font-medium">{r.quantity?.toLocaleString()} {r.unit}</td>
-                  <td className="px-6 py-4 text-foreground font-medium">{r.totalWeight?.toLocaleString()} KG</td>
-                  <td className="px-6 py-4 font-mono font-bold text-primary">{r.containerCount}</td>
-                  <td className="px-6 py-4 font-extrabold text-foreground">{r.totalSalesAmount?.toLocaleString()} <CurrencyName code={r.currency} /></td>
-                  <td className="px-6 py-4">
+                  </td>}
+                  {on("Quantity") && <td className="whitespace-nowrap px-3 py-2.5 text-foreground font-semibold">{r.quantity?.toLocaleString()} {r.unit}</td>}
+                  {on("Weight") && <td className="whitespace-nowrap px-3 py-2.5 text-foreground font-medium">{r.totalWeight?.toLocaleString()} KG</td>}
+                  {on("Containers") && <td className="px-3 py-2.5 font-mono font-bold text-primary">{r.containerCount}</td>}
+                  {on("Sales Total") && <td className="whitespace-nowrap px-3 py-2.5 font-extrabold text-foreground">{r.totalSalesAmount?.toLocaleString()} <CurrencyName code={r.currency} /></td>}
+                  {on("Status") && <td className="px-3 py-2.5">
                     <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                       r.status === "Finalized" || r.status === "Confirmed"
                         ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"
@@ -442,8 +441,8 @@ export function SalesBookingJournalReportView({ onNewBooking }: { onNewBooking?:
                     }`}>
                       {r.status}
                     </span>
-                  </td>
-                  <td className="px-6 py-4 text-center">
+                  </td>}
+                  {on("Print") && <td className="whitespace-nowrap px-3 py-2.5 text-center">
                     <RecordTranslationCorrectionDialog recordTable="sales_orders" recordId={r.id} onSaved={() => loadReports(query)} />
                     <Button
                       onClick={() => {
@@ -504,7 +503,7 @@ export function SalesBookingJournalReportView({ onNewBooking }: { onNewBooking?:
                     >
                       <Printer className="h-3.5 w-3.5 mr-1" /> Print
                     </Button>
-                  </td>
+                  </td>}
                 </tr>
               ))
             )}

@@ -2,6 +2,13 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "salesf.branch_details"
+  | "salesf.all_cities"
+  | "salesf.saved"
+  | "salesf.save_filter"
+  | "salesf.quick_status"
+  | "salesf.subtitle"
+  | "salesf.title"
   | "pst.title"
   | "pst.search"
   | "pst.all_qualities"
@@ -17942,6 +17949,13 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "salesf.branch_details": "Branch details",
+  "salesf.all_cities": "All Cities",
+  "salesf.saved": "Saved!",
+  "salesf.save_filter": "Save Filter",
+  "salesf.quick_status": "Quick Status",
+  "salesf.subtitle": "Set filters to view specific records",
+  "salesf.title": "Search & Filters",
   "pst.title": "Port Stock",
   "pst.search": "Search lot, bill, container…",
   "pst.all_qualities": "All qualities",
@@ -50268,6 +50282,13 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "salesf.branch_details": "برانچ کی تفصیل",
+  "salesf.all_cities": "تمام شہر",
+  "salesf.saved": "محفوظ ہو گیا!",
+  "salesf.save_filter": "فلٹر محفوظ کریں",
+  "salesf.quick_status": "فوری حیثیت",
+  "salesf.subtitle": "مخصوص ریکارڈ دیکھنے کے لیے فلٹر لگائیں",
+  "salesf.title": "تلاش اور فلٹرز",
   "pst.title": "پورٹ اسٹاک",
   "pst.search": "لاٹ، بل، کنٹینر تلاش کریں…",
   "pst.all_qualities": "تمام کوالٹیز",
@@ -82561,6 +82582,13 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "salesf.branch_details": "تفاصيل الفرع",
+  "salesf.all_cities": "كل المدن",
+  "salesf.saved": "تم الحفظ!",
+  "salesf.save_filter": "حفظ عامل التصفية",
+  "salesf.quick_status": "الحالة السريعة",
+  "salesf.subtitle": "اضبط عوامل التصفية لعرض سجلات محددة",
+  "salesf.title": "البحث والتصفية",
   "pst.title": "مخزون الميناء",
   "pst.search": "ابحث عن اللوط أو الفاتورة أو الحاوية…",
   "pst.all_qualities": "كل الأصناف",
@@ -114855,6 +114883,13 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "salesf.branch_details": "جزئیات شعبه",
+  "salesf.all_cities": "همه شهرها",
+  "salesf.saved": "ذخیره شد!",
+  "salesf.save_filter": "ذخیره فیلتر",
+  "salesf.quick_status": "وضعیت سریع",
+  "salesf.subtitle": "برای دیدن رکوردهای مشخص فیلتر بگذارید",
+  "salesf.title": "جستجو و فیلترها",
   "pst.title": "موجودی بندر",
   "pst.search": "جستجوی لات، صورتحساب، کانتینر…",
   "pst.all_qualities": "همه کیفیت‌ها",
@@ -147148,6 +147183,13 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "salesf.branch_details": "د څانګې جزییات",
+  "salesf.all_cities": "ټول ښارونه",
+  "salesf.saved": "خوندي شو!",
+  "salesf.save_filter": "فلټر خوندي کړئ",
+  "salesf.quick_status": "چټک حالت",
+  "salesf.subtitle": "د ځانګړو ریکارډونو لیدو لپاره فلټر وټاکئ",
+  "salesf.title": "لټون او فلټرونه",
   "pst.title": "د بندر زېرمه",
   "pst.search": "لاټ، بل، کانټینر ولټوئ…",
   "pst.all_qualities": "ټول کیفیتونه",
