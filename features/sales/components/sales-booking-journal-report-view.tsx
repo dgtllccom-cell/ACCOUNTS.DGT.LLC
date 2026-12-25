@@ -19,7 +19,7 @@ import { Th } from "@/components/ui/translated-th";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { resolveVerifiedTranslation, translationPendingLabel } from "@/lib/i18n/verified-record-translations";
 import { t } from "@/lib/i18n/ui";
-import { SalesColumnsButton, useSalesColumns } from "@/features/sales/components/sales-page-chrome";
+import { ColumnsButton, useColumnPrefs } from "@/components/design/table-tools";
 import { RecordTranslationCorrectionDialog } from "@/features/translations/components/record-translation-correction-dialog";
 type SalesReport = {
   [key: string]: any;
@@ -199,8 +199,8 @@ export function SalesBookingJournalReportView({ onNewBooking }: { onNewBooking?:
 
   const tableHeads = ["SO Number", "Date", "Customer Details", "Products / Description", "Quantity", "Weight", "Containers", "Sales Total", "Status", "Print"];
   const colDefs = useMemo(() => tableHeads.map((h) => ({ key: h, label: translateHeader(activeLang, h) })), [activeLang]); // eslint-disable-line react-hooks/exhaustive-deps
-  const cols = useSalesColumns("sales-booking-journal-report", colDefs);
-  const on = cols.show;
+  const cols = useColumnPrefs("sales-booking-journal-report", colDefs);
+  const on = cols.isOn;
 
   const localized = (row: SalesReport, field: string, fallback: string) =>
     resolveVerifiedTranslation(row.translations?.[field], activeLang) || fallback || translationPendingLabel(activeLang);
@@ -339,7 +339,7 @@ export function SalesBookingJournalReportView({ onNewBooking }: { onNewBooking?:
       {/* Report Table */}
       <DemoTablePanel>
         <DemoListBar title={t(activeLang, "sales.sbjr_title", "Sales Booking Journal Report")} count={reports.length}>
-          <SalesColumnsButton cols={cols} />
+          <ColumnsButton prefs={cols} testId="sales-columns" />
         </DemoListBar>
         <div className="overflow-x-auto">
         <table className="w-full min-w-[1360px] border-collapse text-start text-[12.5px]">
@@ -351,11 +351,11 @@ export function SalesBookingJournalReportView({ onNewBooking }: { onNewBooking?:
           <tbody className="divide-y divide-border">
             {loading ? (
               <tr>
-                <td colSpan={cols.visibleCount} className="px-6 py-12 text-center text-muted-foreground font-medium">{t(activeLang, "sales.sbjr_loading_registry", "Loading sales booking registry...")}</td>
+                <td colSpan={cols.shownCount} className="px-6 py-12 text-center text-muted-foreground font-medium">{t(activeLang, "sales.sbjr_loading_registry", "Loading sales booking registry...")}</td>
               </tr>
             ) : reports.length === 0 ? (
               <tr>
-                <td colSpan={cols.visibleCount} className="px-6 py-12 text-center text-muted-foreground">{t(activeLang, "sales.sbjr_no_orders_found", "No sales orders found.")}</td>
+                <td colSpan={cols.shownCount} className="px-6 py-12 text-center text-muted-foreground">{t(activeLang, "sales.sbjr_no_orders_found", "No sales orders found.")}</td>
               </tr>
             ) : (
               reports.map((r) => (

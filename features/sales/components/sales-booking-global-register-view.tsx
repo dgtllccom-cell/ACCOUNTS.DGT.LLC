@@ -49,7 +49,8 @@ import { AdvancedRegisterSearch } from "@/components/purchase-ui/advanced-regist
 import { bookingSearchFields, bookingSearchRow } from "@/lib/sales/booking-register-search";
 import { loadScopedRegister, registerPageParams, type RegisterCursor } from "@/lib/sales/register-pagination";
 import { matchesRegisterSearch } from "@/lib/sales/register-search";
-import { SalesColumnsButton, useSalesColumns } from "@/features/sales/components/sales-page-chrome";
+import { ColumnsButton, useColumnPrefs } from "@/components/design/table-tools";
+import { SearchFilterField, SearchFiltersModal, inDateRange, readSavedFilter } from "@/components/filters/search-filters-modal";
 import { ViewportActionMenu } from "@/components/ui/viewport-action-menu";
 import { openUniversalPrintReport } from "@/lib/reports/universal-print-engine";
 import { downloadBlob, registerCsv, registerExportColumns, registerExportRows, registerXlsx, totalsByCurrency } from "@/lib/sales/sales-register-export";
@@ -72,6 +73,8 @@ interface SalesBookingGlobalRegisterViewProps {
 
 // Column headings of the Sales Booking global register (also each cell's data-label for the phone card layout).
 const SALES_GLOBAL_COLUMNS = ["#", "Sales Booking No. / Date", "Location", "User Name (Posted By)", "Purchase DR (Acc. No. / Name)", "Sales CR (Acc. No. / Name)", "Goods Name (Brand / Size)", "Lot Name", "Qty (Unit)", "Weight (KG) Gross / Net", "Exchange Rate", "Amount (Sales / Final)", "Payment Type", "Loading Country / Port", "Received Country / Port", "Dates (Loading / Received)", "Actions"];
+const LOCAL_SALES_COLUMNS = ["#", "BILL NO. / DATE", "LOCATION", "ACCOUNTS", "GOODS NAME (BRAND / SIZE)", "QTY (UNIT)", "WEIGHT (KG)", "SALES AMOUNT", "PAYMENT / STATUS", "ACTIONS"] as const;
+const LOCAL_SALES_COL_WIDTHS = ["3%", "11%", "11%", "16%", "16%", "7%", "9%", "11%", "10%", "6%"];
 
 export function SalesBookingGlobalRegisterView({
   session,
@@ -165,6 +168,9 @@ export function SalesBookingGlobalRegisterView({
   const [advancedFilters, setAdvancedFilters] = useState<Record<string, string>>({});
   const [filterCountry, setFilterCountry] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
+  // Display-only date range (Search & Filters modal), same as Purchase Booking.
+  const [filterDateFrom, setFilterDateFrom] = useState<string>("");
+  const [filterDateTo, setFilterDateTo] = useState<string>("");
   // Branch picked on the Branch-wise card (drill-down) or in the Filter panel
   const [filterBranch, setFilterBranch] = useState<string>("all");
   const [filterPopOpen, setFilterPopOpen] = useState<boolean>(false);
@@ -301,6 +307,7 @@ export function SalesBookingGlobalRegisterView({
         if (filterStatus === "transferred" && !transferred) return false;
         if (filterStatus === "pending" && transferred) return false;
       }
+      if ((filterDateFrom || filterDateTo) && !inDateRange(String(r.salesDate || r.bookingDate || r.createdAt || ""), filterDateFrom, filterDateTo)) return false;
       if (q) {
         const hay = [
           r.salesBookingOrderNumber,
@@ -322,12 +329,12 @@ export function SalesBookingGlobalRegisterView({
       }
       return true;
     });
-  }, [reports, isRowLocalSale, filterCountry, filterBranch, filterStatus, isRowTransferred, searchQuery, isLocalSalesPage, searchRows, advancedFilters]);
+  }, [reports, isRowLocalSale, filterCountry, filterBranch, filterStatus, filterDateFrom, filterDateTo, isRowTransferred, searchQuery, isLocalSalesPage, searchRows, advancedFilters]);
 
   // Reset to page 1 when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, filterCountry, filterBranch, filterStatus, isLocalSalesPage, advancedFilters]);
+  }, [searchQuery, filterCountry, filterBranch, filterStatus, filterDateFrom, filterDateTo, isLocalSalesPage, advancedFilters]);
 
   // Awaiting transfer in red at top, transferred in black at bottom (matching Purchase Booking)
   const sortedRows = useMemo(() => {
@@ -349,8 +356,22 @@ export function SalesBookingGlobalRegisterView({
   }, [sortedRows, currentPage, pageSize]);
   // ⚙ Columns (Sales Booking list): which register columns are shown; default all, remembered per browser.
   const salesColDefs = useMemo(() => SALES_GLOBAL_COLUMNS.map((c) => ({ key: c, label: translateHeader(lang, c) })), [lang]);
-  const salesCols = useSalesColumns("sales-booking-register", salesColDefs);
-  const colOn = (index: number) => salesCols.show(SALES_GLOBAL_COLUMNS[index]);
+  const salesCols = useColumnPrefs("sales-booking-register", salesColDefs);
+  const colOn = (index: number) => salesCols.isOn(SALES_GLOBAL_COLUMNS[index]);
+  // ⚙ Columns (Local Sales list) — same chooser as Local Purchase; "#" and Actions always shown.
+  const localColDefs = useMemo(() => LOCAL_SALES_COLUMNS.map((c, i) => ({ key: c, label: tr(c), locked: i === 0 || i === LOCAL_SALES_COLUMNS.length - 1 })), [tr]);
+  const localCols = useColumnPrefs("local-sales-register", localColDefs);
+  const lcOn = (index: number) => localCols.isOn(LOCAL_SALES_COLUMNS[index]);
+  // Restore a "Save Filter" preset once.
+  useEffect(() => {
+    const v = readSavedFilter<Record<string, string>>(isLocalSalesPage ? "erp_filter_preset:local-sales-register" : "erp_filter_preset:sales-booking-register");
+    if (!v) return;
+    if (v.filterCountry) setFilterCountry(v.filterCountry);
+    if (v.filterBranch) setFilterBranch(v.filterBranch);
+    if (v.filterStatus) setFilterStatus(v.filterStatus);
+    if (v.filterDateFrom) setFilterDateFrom(v.filterDateFrom);
+    if (v.filterDateTo) setFilterDateTo(v.filterDateTo);
+  }, [isLocalSalesPage]);
 
   // Summary metrics (per-currency — never sum different currencies together)
   const summary = useMemo(() => {
@@ -467,7 +488,7 @@ export function SalesBookingGlobalRegisterView({
     : viewLevel === "branch" && baseLevel !== "branch"
       ? { label: tr("All Branches"), run: () => setFilterBranch("all") }
       : null;
-  const activeFilterCount = [filterCountry, filterBranch, filterStatus].filter((v) => v !== "all").length + Object.keys(advancedFilters).length;
+  const activeFilterCount = [filterCountry, filterBranch, filterStatus].filter((v) => v !== "all").length + (filterDateFrom || filterDateTo ? 1 : 0) + Object.keys(advancedFilters).length;
 
   const fmt = (n: number) =>
     Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -794,6 +815,26 @@ export function SalesBookingGlobalRegisterView({
                   type="button"
                   onClick={() => {
                     setReportsOpen(false);
+                    router.push("/dashboard/sales/sales-payments" as any);
+                  }}
+                  className="w-full text-start rounded-lg px-3 py-2 text-xs font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  {tr("Payment Report")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReportsOpen(false);
+                    router.push("/dashboard/sales/finalized-sales-orders" as any);
+                  }}
+                  className="w-full text-start rounded-lg px-3 py-2 text-xs font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  {tr("Finalized Sales Orders")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReportsOpen(false);
                     handleExportCsv();
                   }}
                   disabled={!reportCoverage || loading}
@@ -881,44 +922,41 @@ export function SalesBookingGlobalRegisterView({
           )}
 
       {/* Filter: country · branch · status (· advanced search on Sales Booking) — opened by the top bar's Filter button */}
-      {filterPopOpen && (
-        <div data-testid="sales-reg-filter" className="relative z-20 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-800 dark:bg-slate-900">
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <label className="text-[11px] font-bold uppercase text-slate-500">{tr("Country")}
-              <select value={filterCountry} onChange={(e) => { setFilterCountry(e.target.value); setFilterBranch("all"); }} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                <option value="all">{tr("All Countries")}</option>
-                {availableCountries.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </label>
-            <label className="text-[11px] font-bold uppercase text-slate-500">{tr("Branch")}
-              <select value={filterBranch} onChange={(e) => setFilterBranch(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                <option value="all">{tr("All Branches")}</option>
-                {availableBranches.map((b) => <option key={b} value={b}>{b}</option>)}
-              </select>
-            </label>
-            <label className="text-[11px] font-bold uppercase text-slate-500">{tr("Status")}
-              <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                <option value="all">{tr("All Status")}</option>
-                <option value="pending">{tr("Awaiting Transfer")}</option>
-                <option value="transferred">{tr("Transferred")}</option>
-              </select>
-            </label>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
-            {!isLocalSalesPage && (
-              <button type="button" onClick={() => { setFilterPopOpen(false); setAdvancedOpen(true); }} aria-haspopup="dialog"
-                className="me-auto inline-flex h-9 items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 text-xs font-bold text-blue-800">
-                <Search className="h-4 w-4" aria-hidden="true" />{tr("Advanced Search & Filter")}
-                {Object.keys(advancedFilters).length > 0 && <span>({Object.keys(advancedFilters).length})</span>}
-              </button>
-            )}
-            <button type="button" onClick={() => { setFilterCountry("all"); setFilterBranch("all"); setFilterStatus("all"); setAdvancedFilters({}); }}
-              className="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700">{tr("Reset")}</button>
-            <button type="button" onClick={() => setFilterPopOpen(false)}
-              className="inline-flex h-9 items-center rounded-lg px-4 text-xs font-bold text-white" style={{ background: REGISTER_THEME[viewLevel].accent }}>{tr("Apply")}</button>
-          </div>
-        </div>
-      )}
+      <SearchFiltersModal
+        isOpen={filterPopOpen}
+        onClose={() => setFilterPopOpen(false)}
+        level={baseLevel === "super" ? "super" : baseLevel === "country" ? "country" : "branch"}
+        country={filterCountry === "all" ? "" : filterCountry}
+        onCountryChange={(v) => { setFilterCountry(v || "all"); setFilterBranch("all"); }}
+        countryOptions={availableCountries.map((c) => ({ label: c, value: c }))}
+        branch={filterBranch === "all" ? "" : filterBranch}
+        onBranchChange={(v) => setFilterBranch(v || "all")}
+        branchOptions={availableBranches.map((b) => ({ label: b, value: b }))}
+        status={filterStatus === "all" ? "" : filterStatus}
+        onStatusChange={(v) => setFilterStatus(v || "all")}
+        statuses={[
+          { value: "", label: tr("All Status"), tone: "slate" },
+          { value: "pending", label: tr("Awaiting Transfer"), tone: "rose" },
+          { value: "transferred", label: tr("Transferred"), tone: "emerald" },
+        ]}
+        dateRange={{ from: filterDateFrom, to: filterDateTo }}
+        onDateRangeChange={(a, b) => { setFilterDateFrom(a); setFilterDateTo(b); }}
+        searchQuery={searchQuery}
+        onSearchQueryChange={setSearchQuery}
+        onReset={() => { setFilterCountry("all"); setFilterBranch("all"); setFilterStatus("all"); setFilterDateFrom(""); setFilterDateTo(""); setAdvancedFilters({}); }}
+        saveKey={isLocalSalesPage ? "erp_filter_preset:local-sales-register" : "erp_filter_preset:sales-booking-register"}
+        preset={{ filterCountry, filterBranch, filterStatus, filterDateFrom, filterDateTo }}
+      >
+        {!isLocalSalesPage && (
+          <SearchFilterField label={tr("Advanced Search & Filter")} wide>
+            <button type="button" data-testid="sales-reg-filter" onClick={() => { setFilterPopOpen(false); setAdvancedOpen(true); }} aria-haspopup="dialog"
+              className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 text-xs font-bold text-blue-800 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
+              <Search className="h-4 w-4" aria-hidden="true" />{tr("Advanced Search & Filter")}
+              {Object.keys(advancedFilters).length > 0 && <span>({Object.keys(advancedFilters).length})</span>}
+            </button>
+          </SearchFilterField>
+        )}
+      </SearchFiltersModal>
 
       {/* 2. Summary · Booking status (bills) · Country / Branch / Payment-type wise */}
       <RegisterCards>
@@ -963,7 +1001,7 @@ export function SalesBookingGlobalRegisterView({
                 {[20, 25, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
               </select>
             </label>
-            {!isLocalSalesPage && <SalesColumnsButton cols={salesCols} />}
+            {isLocalSalesPage ? <ColumnsButton prefs={localCols} testId="local-sales-columns" /> : <ColumnsButton prefs={salesCols} testId="sales-columns" />}
         </RegisterListBar>
 
         {error && (
@@ -977,24 +1015,22 @@ export function SalesBookingGlobalRegisterView({
             {isLocalSalesPage && (
               // Fixed lanes so every column lines up row after row (accounts, goods, amounts, status).
               <colgroup>
-                <col style={{ width: "3%" }} /><col style={{ width: "11%" }} /><col style={{ width: "11%" }} /><col style={{ width: "16%" }} />
-                <col style={{ width: "16%" }} /><col style={{ width: "7%" }} /><col style={{ width: "9%" }} /><col style={{ width: "11%" }} />
-                <col style={{ width: "10%" }} /><col style={{ width: "6%" }} />
+                {LOCAL_SALES_COL_WIDTHS.map((w, i) => lcOn(i) && <col key={i} style={{ width: w }} />)}
               </colgroup>
             )}
-            <thead className="bg-slate-100 text-[10px] font-black uppercase tracking-wider text-slate-700 border-b border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700">
+            <thead className="bg-slate-100 text-[11px] font-black uppercase tracking-wider text-slate-700 border-b border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700">
               {isLocalSalesPage ? (
               <tr>
-                <th className="px-2.5 py-2.5 text-center w-10">#</th>
-                <th className="px-3 py-2.5 text-start">{tr("BILL NO. / DATE")}</th>
-                <th className="px-3 py-2.5 text-start">{tr("LOCATION")}</th>
-                <th className="px-3 py-2.5 text-start">{tr("ACCOUNTS")}</th>
-                <th className="px-3 py-2.5 text-start">{tr("GOODS NAME (BRAND / SIZE)")}</th>
-                <th className="px-2.5 py-2.5 text-center">{tr("QTY (UNIT)")}</th>
-                <th className="px-3 py-2.5 text-end">{tr("WEIGHT (KG)")}</th>
-                <th className="px-3 py-2.5 text-end">{tr("SALES AMOUNT")}</th>
-                <th className="px-3 py-2.5 text-center">{tr("PAYMENT / STATUS")}</th>
-                <th className="px-2.5 py-2.5 text-center">{tr("ACTIONS")}</th>
+                {lcOn(0) && <th className="px-2.5 py-2.5 text-center w-10">#</th>}
+                {lcOn(1) && <th className="px-3 py-2.5 text-start">{tr("BILL NO. / DATE")}</th>}
+                {lcOn(2) && <th className="px-3 py-2.5 text-start">{tr("LOCATION")}</th>}
+                {lcOn(3) && <th className="px-3 py-2.5 text-start">{tr("ACCOUNTS")}</th>}
+                {lcOn(4) && <th className="px-3 py-2.5 text-start">{tr("GOODS NAME (BRAND / SIZE)")}</th>}
+                {lcOn(5) && <th className="px-2.5 py-2.5 text-center">{tr("QTY (UNIT)")}</th>}
+                {lcOn(6) && <th className="px-3 py-2.5 text-end">{tr("WEIGHT (KG)")}</th>}
+                {lcOn(7) && <th className="px-3 py-2.5 text-end">{tr("SALES AMOUNT")}</th>}
+                {lcOn(8) && <th className="px-3 py-2.5 text-center">{tr("PAYMENT / STATUS")}</th>}
+                {lcOn(9) && <th className="px-2.5 py-2.5 text-center">{tr("ACTIONS")}</th>}
               </tr>
               ) : (
                 <tr>
@@ -1008,13 +1044,13 @@ export function SalesBookingGlobalRegisterView({
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
-                  <td colSpan={isLocalSalesPage ? 10 : salesCols.visibleCount} className="px-4 py-12 text-center text-slate-400 font-semibold">
+                  <td colSpan={isLocalSalesPage ? localCols.shownCount : salesCols.shownCount} className="px-4 py-12 text-center text-slate-400 font-semibold">
                     {tr("Loading sales register...")}
                   </td>
                 </tr>
               ) : paginatedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={isLocalSalesPage ? 10 : salesCols.visibleCount} className="px-4 py-12 text-center">
+                  <td colSpan={isLocalSalesPage ? localCols.shownCount : salesCols.shownCount} className="px-4 py-12 text-center">
                     <p className="text-sm font-bold text-slate-600 dark:text-slate-300">
                       {isLocalSalesPage ? tr("No local sales bills found yet.") : tr("No sales booking bills found yet.")}
                     </p>
@@ -1137,12 +1173,12 @@ export function SalesBookingGlobalRegisterView({
                       )}
                     >
                       {/* 1. # */}
-                      <td className="px-2.5 py-2.5 text-center font-mono text-[11px] text-slate-500 border-r border-slate-100 dark:border-slate-800">
+                      {lcOn(0) && <td className="px-2.5 py-2.5 text-center font-mono text-[11px] text-slate-500 border-r border-slate-100 dark:border-slate-800">
                         {rowNum}
-                      </td>
+                      </td>}
 
                       {/* 2. Bill No. (with 4-Serial Popover) & Bold Date */}
-                      <td className="px-3 py-2 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
+                      {lcOn(1) && <td className="px-3 py-2 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
                         <div className="relative group inline-block">
                           <button
                             type="button"
@@ -1188,10 +1224,10 @@ export function SalesBookingGlobalRegisterView({
                         <div className="text-[11px] font-bold text-slate-800 dark:text-slate-200 font-mono mt-0.5">
                           {formatDashDate(r.salesDate || r.bookingDate || r.createdAt)}
                         </div>
-                      </td>
+                      </td>}
 
                       {/* 3. Location: Country, Branch, City stacked */}
-                      <td className="px-3 py-2 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
+                      {lcOn(2) && <td className="px-3 py-2 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
                         <div className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1 leading-tight">
                           <span>{getCountryFlag(r.countryName)}</span>
                           <span>{shortenCountry(r.countryName)}</span>
@@ -1204,10 +1240,10 @@ export function SalesBookingGlobalRegisterView({
                             {r.cityName}
                           </div>
                         )}
-                      </td>
+                      </td>}
 
                       {/* 4. Accounts: Customer (DR) + Sales Account (CR) with message-style popup */}
-                      <td className="px-3 py-2 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap relative group" data-sales-account-popup="true">
+                      {lcOn(3) && <td className="px-3 py-2 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap relative group" data-sales-account-popup="true">
                         <button
                           type="button"
                           onClick={(e) => {
@@ -1216,10 +1252,10 @@ export function SalesBookingGlobalRegisterView({
                           }}
                           className="text-start w-full cursor-pointer focus:outline-none"
                         >
-                          <div className="font-bold text-slate-900 dark:text-slate-100 leading-tight truncate max-w-[165px]" title={r.customerName}>
+                          <div className="font-bold text-slate-900 dark:text-slate-100 leading-tight whitespace-normal break-words" title={r.customerName}>
                             {r.customerName || "—"}
                           </div>
-                          <div className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 mt-0.5 leading-tight truncate max-w-[165px]" title={r.salesAccountName}>
+                          <div className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 mt-0.5 leading-tight whitespace-normal break-words" title={r.salesAccountName}>
                             {r.salesAccountName && r.salesAccountName !== "-" ? r.salesAccountName : "—"}
                           </div>
                         </button>
@@ -1257,46 +1293,46 @@ export function SalesBookingGlobalRegisterView({
                             </div>
                           </div>
                         </div>
-                      </td>
+                      </td>}
 
                       {/* 5. Goods Name (Brand / Size stacked underneath) */}
-                      <td className="px-3 py-2 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap max-w-[240px]">
-                        <div className="font-bold text-slate-900 dark:text-slate-100 truncate" title={r.productName || r.goodsDescription}>
+                      {lcOn(4) && <td className="px-3 py-2 border-r border-slate-100 dark:border-slate-800 whitespace-normal">
+                        <div className="font-bold text-slate-900 dark:text-slate-100 break-words" title={r.productName || r.goodsDescription}>
                           {r.productName || "—"}
                         </div>
                         {(brand || size) ? (
-                          <div className="text-[10px] text-slate-500 truncate">
+                          <div className="text-[11px] text-slate-500 break-words">
                             {brand ? `Brand: ${brand}` : ""}{brand && size ? " | " : ""}{size ? `Size: ${size}` : ""}
                           </div>
                         ) : r.goodsDescription && r.goodsDescription !== r.productName ? (
-                          <div className="text-[10px] text-slate-500 truncate" title={r.goodsDescription}>
+                          <div className="text-[11px] text-slate-500 break-words" title={r.goodsDescription}>
                             {r.goodsDescription}
                           </div>
                         ) : null}
-                      </td>
+                      </td>}
 
                       {/* 6. Qty stacked on top, Unit underneath */}
-                      <td className="px-2.5 py-2 text-center border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
+                      {lcOn(5) && <td className="px-2.5 py-2 text-center border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
                         <div className="font-mono font-bold text-slate-900 dark:text-slate-100 text-xs">
                           {Number(r.quantity || 0).toLocaleString()}
                         </div>
                         <div className="text-[10px] font-semibold uppercase text-slate-500 dark:text-slate-400">
                           {r.unit || "—"}
                         </div>
-                      </td>
+                      </td>}
 
                       {/* 7. Gross Wt on top, Net Wt underneath */}
-                      <td className="px-3 py-2 text-end font-mono border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
+                      {lcOn(6) && <td className="px-3 py-2 text-end font-mono border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
                         <div className="font-bold text-slate-900 dark:text-slate-100">
                           {fmt(Number(r.totalGrossWeight || r.totalWeight || 0))}
                         </div>
                         <div className="text-[10px] text-slate-500">
                           {fmt(Number(r.totalNetWeight || r.totalWeight || 0))}
                         </div>
-                      </td>
+                      </td>}
 
                       {/* 8. Sales Amount (Sales Currency + Final Currency) */}
-                      <td className="px-3 py-2 text-end font-mono border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
+                      {lcOn(7) && <td className="px-3 py-2 text-end font-mono border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
                         <div className="font-black text-slate-900 dark:text-slate-100">
                           <span className="text-[10px] opacity-70 me-1">{r.currency || "AED"}</span>
                           {fmt(salesAmt)}
@@ -1307,10 +1343,10 @@ export function SalesBookingGlobalRegisterView({
                             {fmt(finalAmt)}
                           </div>
                         )}
-                      </td>
+                      </td>}
 
                       {/* 9. Consolidated Payment & Transfer Status */}
-                      <td className="px-3 py-2 text-center border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
+                      {lcOn(8) && <td className="px-3 py-2 text-center border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
                         <div className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800 capitalize">
                           {r.paymentStatus || "Pending"}
                         </div>
@@ -1327,10 +1363,10 @@ export function SalesBookingGlobalRegisterView({
                             </span>
                           )}
                         </div>
-                      </td>
+                      </td>}
 
                       {/* 10. Actions (Three-dot menu with View Invoice, Edit Order) */}
-                      <td className="px-2.5 py-2 text-center whitespace-nowrap" data-sales-row-menu="true">
+                      {lcOn(9) && <td className="px-2.5 py-2 text-center whitespace-nowrap" data-sales-row-menu="true">
                         <div className="relative inline-flex items-center gap-1">
                           <button
                             type="button"
@@ -1384,7 +1420,7 @@ export function SalesBookingGlobalRegisterView({
                             )}
                           </ViewportActionMenu>
                         </div>
-                      </td>
+                      </td>}
                     </tr>
                   );
                 })

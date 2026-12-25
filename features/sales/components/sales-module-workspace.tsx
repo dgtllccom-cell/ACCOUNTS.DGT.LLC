@@ -4,7 +4,8 @@ import { DEMO_CARD_COLORS, DemoCard, DemoCards, DemoListBar, DemoRows, DemoTable
 import { FileText, Globe2, Package, ShoppingCart } from "lucide-react";
 import { ScopeFilter, roleLabel, useScopeFilter } from "@/components/layout/top-bar-tools";
 import { translateHeader } from "@/lib/i18n/table-headers";
-import { SalesColumnsButton, SalesFilterButton, SalesFilterField, salesFieldClass, useSalesColumns } from "@/features/sales/components/sales-page-chrome";
+import { SearchFilters, readSavedFilter, useFilterLevel } from "@/components/filters/search-filters-modal";
+import { ColumnsButton, useColumnPrefs } from "@/components/design/table-tools";
 import { useErpPageMenu } from "@/components/layout/erp-page-menu";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -368,8 +369,16 @@ export function SalesModuleWorkspace({
   const roleTitle = sf.level === "super_admin" ? t(lang, "tb.country_wise", "Country-wise") : sf.level === "country" ? t(lang, "tb.branch_wise", "Branch-wise") : t(lang, "salesf.branch_details", "Branch details");
   const tableHeads = ["Order ID", "Super S/N", "Cty S/N", "Br. S/N", "Contract & Date", "Branch & Country", "Customer Account", "Sales Account", "Goods & Brand", "Weights & Qty", "Total & Exchange", "Paid Details", "Receivable Balance", "Action"];
   const colDefs = useMemo(() => tableHeads.map((h) => ({ key: h, label: translateHeader(lang, h) })), [lang]); // eslint-disable-line react-hooks/exhaustive-deps
-  const cols = useSalesColumns("sales-confirm", colDefs);
-  const on = cols.show;
+  const cols = useColumnPrefs(title === "Sales Booking Confirm" ? "sales-confirm" : `smw:${title}`, colDefs);
+  const on = cols.isOn;
+  const filterLevel = useFilterLevel();
+  // "Save Filter" (shared modal) — restore the saved preset once.
+  useEffect(() => {
+    const v = readSavedFilter<Record<string, string>>(`erp_filter_preset:smw:${title}`);
+    if (!v) return;
+    setCountryFilter(v.countryFilter || ""); setBranchFilter(v.branchFilter || ""); setStatusFilter(v.statusFilter || "");
+    setDateFrom(v.dateFrom || ""); setDateTo(v.dateTo || ""); setQuery(v.query || "");
+  }, [title]);
   const td = "px-3 py-2.5 align-top";
   const activeFilters = [countryFilter, branchFilter, statusFilter, dateFrom || dateTo].filter(Boolean).length;
 
@@ -391,45 +400,17 @@ export function SalesModuleWorkspace({
             className={cn(demoInput, "w-full ps-8")}
           />
         </label>
-        <SalesFilterButton
-          dateFrom={dateFrom}
-          dateTo={dateTo}
-          onDateFrom={setDateFrom}
-          onDateTo={setDateTo}
+        <SearchFilters testId="sales-filter" level={filterLevel}
           activeCount={activeFilters}
-          onClear={() => { setCountryFilter(""); setBranchFilter(""); setStatusFilter(""); setDateFrom(""); setDateTo(""); setQuery(""); }}
-          storageKey="sales-confirm"
-          saveState={{ countryFilter, branchFilter, statusFilter, dateFrom, dateTo }}
-          onRestore={(v) => { setCountryFilter(v.countryFilter || ""); setBranchFilter(v.branchFilter || ""); setStatusFilter(v.statusFilter || ""); setDateFrom(v.dateFrom || ""); setDateTo(v.dateTo || ""); }}
-          quickStatus={{ value: statusFilter, onChange: setStatusFilter, options: [{ value: "", label: translateHeader(lang, "All"), tone: "blue" as const }, ...statuses.map((st, i) => ({ value: st, label: st, tone: (["green", "amber", "sky", "rose", "slate"] as const)[i % 5] }))] }}
-        >
-          {sf.level === "super_admin" ? (
-            <SalesFilterField label={t(lang, "tb.scope_country", "Country")}>
-              <select value={countryFilter} onChange={(event) => { setCountryFilter(event.target.value); setBranchFilter(""); }} className={salesFieldClass}>
-                <option value="">{t(lang, "common.all_countries", "All Countries")}</option>
-                {countries.map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-            </SalesFilterField>
-          ) : null}
-          <SalesFilterField label={t(lang, "common.status", "Status")}>
-            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className={salesFieldClass}>
-              <option value="">{t(lang, "common.all_status", "All Status")}</option>
-              {statuses.map((item) => <option key={item} value={item}>{item}</option>)}
-            </select>
-          </SalesFilterField>
-          {sf.level !== "branch" ? (
-            <SalesFilterField label={t(lang, "tb.scope_branch", "Branch")}>
-              <select value={branchFilter} onChange={(event) => setBranchFilter(event.target.value)} className={salesFieldClass}>
-                <option value="">{t(lang, "common.all_branches", "All Branches")}</option>
-                {branches.map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-            </SalesFilterField>
-          ) : null}
-          <SalesFilterField label={translateHeader(lang, "Search")}>
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t(lang, "sales.smw_search_placeholder", "Search SO, Customer, Goods, Branch...")} className={salesFieldClass} />
-          </SalesFilterField>
-        </SalesFilterButton>
-        <SalesColumnsButton cols={cols} />
+          country={countryFilter} onCountryChange={(v) => { setCountryFilter(v); setBranchFilter(""); }} countryOptions={countries.map((c) => ({ label: c, value: c }))}
+          branch={branchFilter} onBranchChange={setBranchFilter} branchOptions={branches.map((b) => ({ label: b, value: b }))}
+          status={statusFilter} onStatusChange={setStatusFilter}
+          statuses={[{ value: "", label: t(lang, "common.all_status", "All Status"), tone: "slate" as const }, ...statuses.map((st, i) => ({ value: st, label: st, tone: (["emerald", "amber", "sky", "rose", "blue"] as const)[i % 5] }))]}
+          dateRange={{ from: dateFrom, to: dateTo }} onDateRangeChange={(a, b) => { setDateFrom(a); setDateTo(b); }}
+          searchQuery={query} onSearchQueryChange={setQuery} searchPlaceholder={t(lang, "sales.smw_search_placeholder", "Search SO, Customer, Goods, Branch...")}
+          onReset={() => { setCountryFilter(""); setBranchFilter(""); setStatusFilter(""); setDateFrom(""); setDateTo(""); setQuery(""); }}
+          saveKey={`erp_filter_preset:smw:${title}`} preset={{ countryFilter, branchFilter, statusFilter, dateFrom, dateTo, query }} />
+        <ColumnsButton prefs={cols} testId="sales-columns" />
         <button type="button" onClick={() => { setQuery(""); setCountryFilter(""); setBranchFilter(""); setStatusFilter(""); void loadOrders(); }} disabled={loading} className={demoGhostBtn}>
           <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
           <span>{t(lang, "common.refresh", "Refresh")}</span>
@@ -459,22 +440,22 @@ export function SalesModuleWorkspace({
           right={<span className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-[3px] text-[11px] font-extrabold text-slate-600">{shown.length} SOs</span>}>
           {currencyTotals.length ? (
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-[12.5px]">
+              <table className="w-full border-collapse text-[12px] sm:text-[12.5px]">
                 <thead>
                   <tr className="border-b border-slate-100 text-[11px] font-bold text-slate-500 dark:border-slate-800">
                     <th className="py-1.5 pe-2 text-start"><span className="sr-only">CUR</span></th>
-                    <th className="px-2 py-1.5 text-end">{t(lang, "sales.smw_total_sales", "Total Sales")}</th>
-                    <th className="px-2 py-1.5 text-end text-emerald-600">{t(lang, "sales.smw_paid", "Paid")}</th>
-                    <th className="ps-2 py-1.5 text-end text-rose-600">{t(lang, "sales.smw_receivable_balance", "Receivable Balance")}</th>
+                    <th className="px-1 py-1.5 text-end sm:px-2">{t(lang, "sales.smw_total_sales", "Total Sales")}</th>
+                    <th className="px-1 py-1.5 text-end sm:px-2 text-emerald-600">{t(lang, "sales.smw_paid", "Paid")}</th>
+                    <th className="ps-1 py-1.5 text-end sm:ps-2 text-rose-600">{t(lang, "sales.smw_receivable_balance", "Receivable Balance")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {currencyTotals.map((curr) => (
                     <tr key={curr.currency}>
-                      <td className="py-2 pe-2 whitespace-nowrap font-black text-slate-700 dark:text-slate-200">{curr.currency} <span className="text-[11px] font-semibold text-slate-400">· {curr.count} SOs</span></td>
-                      <td className="px-2 py-2 text-end font-extrabold tabular-nums text-slate-900 dark:text-slate-100">{money(curr.invoice, curr.currency)}</td>
-                      <td className="px-2 py-2 text-end font-bold tabular-nums text-emerald-700">{money(curr.advance, curr.currency)}</td>
-                      <td className="ps-2 py-2 text-end font-extrabold tabular-nums text-rose-600">{money(curr.remaining, curr.currency)}</td>
+                      <td className="py-2 pe-1 font-black text-slate-700 sm:pe-2 dark:text-slate-200">{curr.currency} <span className="block whitespace-nowrap text-[11px] font-semibold text-slate-400 sm:inline">· {curr.count} SOs</span></td>
+                      <td className="px-1 py-2 text-end sm:px-2 font-extrabold tabular-nums text-slate-900 dark:text-slate-100">{money(curr.invoice, curr.currency)}</td>
+                      <td className="px-1 py-2 text-end sm:px-2 font-bold tabular-nums text-emerald-700">{money(curr.advance, curr.currency)}</td>
+                      <td className="ps-1 py-2 text-end sm:ps-2 font-extrabold tabular-nums text-rose-600">{money(curr.remaining, curr.currency)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -520,7 +501,7 @@ export function SalesModuleWorkspace({
             </thead>
             <tbody className="divide-y divide-slate-100 font-medium dark:divide-slate-800/60">
               {loading ? (
-                <tr><td colSpan={cols.visibleCount} className="px-4 py-12 text-center font-medium text-slate-500">{t(lang, "sales.smw_loading", "Loading sales records...")}</td></tr>
+                <tr><td colSpan={cols.shownCount} className="px-4 py-12 text-center font-medium text-slate-500">{t(lang, "sales.smw_loading", "Loading sales records...")}</td></tr>
               ) : shown.length ? shown.map((row) => {
                 const g0 = goods(row)[0];
                 return (
@@ -555,7 +536,7 @@ export function SalesModuleWorkspace({
                   </td>}
                 </tr>
               ); }) : (
-                <tr><td colSpan={cols.visibleCount} className="px-4 py-12 text-center font-medium text-slate-500">{t(lang, "sales.smw_no_live_records", "No live sales records found for this stage.")}</td></tr>
+                <tr><td colSpan={cols.shownCount} className="px-4 py-12 text-center font-medium text-slate-500">{t(lang, "sales.smw_no_live_records", "No live sales records found for this stage.")}</td></tr>
               )}
             </tbody>
           </table>
