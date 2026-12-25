@@ -1,5 +1,6 @@
 "use client";
 
+import { PageStripActions } from "@/components/layout/page-strip-actions";
 import { DemoListBar } from "@/components/design/demo-kit";
 import { newIdempotencyKey } from "@/lib/api/idempotency-client";
 import { DownloadActionIcon, PdfActionIcon } from "@/components/ui/download-action-icon";
@@ -2073,7 +2074,7 @@ export function PurchaseOrderManagementDashboard() {
         onRefresh={() => void loadReports()}
         onApply={() => { setFiltersOpen(false); void loadReports(); }}
         loading={loading}
-        menu={<PurchaseReportActionsMenu lang={activeLang} rows={filtered} onExport={() => downloadCsv(filtered, activeLang)} />}
+        menu={<PageStripActions testId="pob-strip-actions" scopeClassName="dgt-pa"><PurchaseReportActionsMenu lang={activeLang} rows={filtered} onExport={() => downloadCsv(filtered, activeLang)} /></PageStripActions>}
       />
 
       {/* Branch Scope Header Bar (For Country Admin & Branch Admin) */}

@@ -1,5 +1,6 @@
 "use client";
 
+import { PageStripActions } from "@/components/layout/page-strip-actions";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import { ReportViewModal } from "@/features/reports/components/report-view-modal";
 import { canViewUsd as mayViewUsd } from "@/lib/roznamcha/can-view-usd";
@@ -3727,7 +3728,8 @@ export function CashEntryForm({
         {t(lang, "roz.new_entry", "New Entry")}
       </Button>
 
-      {/* 10. Actions (⋮) */}
+      {/* 10. Actions (⋮) — shown in the white page strip next to Back (owner, 25 Dec 2026) */}
+      <PageStripActions testId="cj-strip-actions">
       <CjActionsMenu
         lang={lang}
         items={[
@@ -3759,6 +3761,7 @@ export function CashEntryForm({
           }] : [])
         ]}
       />
+      </PageStripActions>
     </div>
   );
 

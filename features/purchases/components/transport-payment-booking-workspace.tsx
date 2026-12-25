@@ -1,5 +1,6 @@
 "use client";
 
+import { PageStripActions } from "@/components/layout/page-strip-actions";
 import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 import { DemoStatCards } from "@/features/trade-stock/demo-stats";
 import React, { useState, useEffect, useMemo } from "react";
@@ -442,12 +443,14 @@ export function TransportPaymentBookingWorkspace() {
         chips={["Workflow Stage 4", "Purchase Booking Module"]}
         below={<p className="m-0 max-w-2xl text-xs font-medium text-indigo-100">Track and settle freight charges and payments linked to each booking and transporter. Transport accounts remain strictly separate from purchase bill settlements.</p>}
       >
+          <PageStripActions testId="tpb-strip-actions">
           <button type="button" onClick={exportCsv} className={demoGhostBtn}>
             <Download className="h-3.5 w-3.5" /> {translateHeader(activeLang, "Export CSV")}
           </button>
           <button type="button" onClick={() => void loadRecords()} className={demoGhostBtn}>
             <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} /> {translateHeader(activeLang, "Refresh")}
           </button>
+          </PageStripActions>
       </DemoTopBar>
 
       {actionError && (
