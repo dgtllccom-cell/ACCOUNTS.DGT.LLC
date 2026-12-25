@@ -15963,6 +15963,24 @@ export type UiKey =
   | "ostudio.part_totals"
   | "ostudio.part_lines"
   | "ostudio.parts_all"
+  | "ostudio.rb_title"
+  | "ostudio.rb_hint"
+  | "ostudio.rb_purchase_booking"
+  | "ostudio.rb_local_purchase"
+  | "ostudio.rb_sales_booking"
+  | "ostudio.rb_search"
+  | "ostudio.rb_loading"
+  | "ostudio.rb_failed"
+  | "ostudio.rb_none"
+  | "ostudio.inv_title"
+  | "ostudio.inv_hint"
+  | "ostudio.inv_sample"
+  | "ostudio.inv_goods"
+  | "ostudio.zoom_fit"
+  | "ostudio.zoom_in"
+  | "ostudio.zoom_out"
+  | "ostudio.full_screen"
+  | "ostudio.exit_full"
   | "tdoc.t_air_waybill"
   | "tdoc.t_air_office"
   | "tdoc.flight"
@@ -46633,6 +46651,24 @@ const en: Dict = {
   "ostudio.part_totals": "Totals",
   "ostudio.part_lines": "Lines in the details box",
   "ostudio.parts_all": "Show everything again",
+  "ostudio.rb_title": "Real bill",
+  "ostudio.rb_hint": "Choose a real bill: it opens in its print design with its own data. Print and PDF from there.",
+  "ostudio.rb_purchase_booking": "Purchase Booking",
+  "ostudio.rb_local_purchase": "Local Purchase",
+  "ostudio.rb_sales_booking": "Sales Booking",
+  "ostudio.rb_search": "Bill no. / party / date",
+  "ostudio.rb_loading": "Loading bills…",
+  "ostudio.rb_failed": "The bills could not be loaded.",
+  "ostudio.rb_none": "No bill found.",
+  "ostudio.inv_title": "The ERP's invoice designs",
+  "ostudio.inv_hint": "Every invoice design the ERP already has, on a sample paper. Choose one to see it big.",
+  "ostudio.inv_sample": "Sample paper — not a real bill",
+  "ostudio.inv_goods": "Sample goods",
+  "ostudio.zoom_fit": "Fit",
+  "ostudio.zoom_in": "Zoom in",
+  "ostudio.zoom_out": "Zoom out",
+  "ostudio.full_screen": "Full screen",
+  "ostudio.exit_full": "Close full screen",
   "tdoc.t_air_waybill": "Air Waybill Receipt",
   "tdoc.t_air_office": "Air Waybill (Office Copy)",
   "tdoc.flight": "Flight",
@@ -78604,6 +78640,24 @@ const ur: Dict = {
   "ostudio.part_totals": "ٹوٹل",
   "ostudio.part_lines": "تفصیل کے ڈبے کی لائنیں",
   "ostudio.parts_all": "سب کچھ دوبارہ دکھائیں",
+  "ostudio.rb_title": "اصل بل",
+  "ostudio.rb_hint": "اصل بل چنیں: یہ اپنے ڈیٹا کے ساتھ پرنٹ ڈیزائن میں کھلے گا۔ وہیں سے پرنٹ اور PDF کریں۔",
+  "ostudio.rb_purchase_booking": "پرچیز بکنگ",
+  "ostudio.rb_local_purchase": "لوکل پرچیز",
+  "ostudio.rb_sales_booking": "سیلز بکنگ",
+  "ostudio.rb_search": "بل نمبر / پارٹی / تاریخ",
+  "ostudio.rb_loading": "بل لوڈ ہو رہے ہیں…",
+  "ostudio.rb_failed": "بل لوڈ نہیں ہو سکے۔",
+  "ostudio.rb_none": "کوئی بل نہیں ملا۔",
+  "ostudio.inv_title": "ERP کے انوائس ڈیزائن",
+  "ostudio.inv_hint": "ERP میں پہلے سے موجود ہر انوائس ڈیزائن، نمونے کے کاغذ پر۔ بڑا دیکھنے کے لیے ایک چنیں۔",
+  "ostudio.inv_sample": "نمونے کا کاغذ — اصل بل نہیں",
+  "ostudio.inv_goods": "نمونے کا سامان",
+  "ostudio.zoom_fit": "فٹ",
+  "ostudio.zoom_in": "بڑا کریں",
+  "ostudio.zoom_out": "چھوٹا کریں",
+  "ostudio.full_screen": "پوری اسکرین",
+  "ostudio.exit_full": "پوری اسکرین بند کریں",
   "tdoc.t_air_waybill": "ایئر وے بل رسید (بائی ایئر)",
   "tdoc.t_air_office": "ایئر وے بل (دفتر کی کاپی)",
   "tdoc.flight": "فلائٹ",
@@ -110809,6 +110863,24 @@ const ar: Dict = {
   "ostudio.part_totals": "الإجماليات",
   "ostudio.part_lines": "أسطر مربع التفاصيل",
   "ostudio.parts_all": "إظهار الكل من جديد",
+  "ostudio.rb_title": "فاتورة حقيقية",
+  "ostudio.rb_hint": "اختر فاتورة حقيقية: تُفتح بتصميم الطباعة مع بياناتها. اطبع أو احفظ PDF من هناك.",
+  "ostudio.rb_purchase_booking": "حجز الشراء",
+  "ostudio.rb_local_purchase": "شراء محلي",
+  "ostudio.rb_sales_booking": "حجز المبيعات",
+  "ostudio.rb_search": "رقم الفاتورة / الطرف / التاريخ",
+  "ostudio.rb_loading": "جارٍ تحميل الفواتير…",
+  "ostudio.rb_failed": "تعذّر تحميل الفواتير.",
+  "ostudio.rb_none": "لم يتم العثور على فاتورة.",
+  "ostudio.inv_title": "تصاميم فواتير النظام",
+  "ostudio.inv_hint": "كل تصميم فاتورة موجود في النظام على ورقة نموذجية. اختر واحدًا لرؤيته بحجم كبير.",
+  "ostudio.inv_sample": "ورقة نموذجية — ليست فاتورة حقيقية",
+  "ostudio.inv_goods": "بضاعة نموذجية",
+  "ostudio.zoom_fit": "ملاءمة",
+  "ostudio.zoom_in": "تكبير",
+  "ostudio.zoom_out": "تصغير",
+  "ostudio.full_screen": "ملء الشاشة",
+  "ostudio.exit_full": "إغلاق ملء الشاشة",
   "tdoc.t_air_waybill": "إيصال بوليصة الشحن الجوي",
   "tdoc.t_air_office": "بوليصة الشحن الجوي (نسخة المكتب)",
   "tdoc.flight": "الرحلة الجوية",
@@ -143013,6 +143085,24 @@ const fa: Dict = {
   "ostudio.part_totals": "جمع‌ها",
   "ostudio.part_lines": "سطرهای کادر جزئیات",
   "ostudio.parts_all": "نمایش دوباره همه",
+  "ostudio.rb_title": "صورت‌حساب واقعی",
+  "ostudio.rb_hint": "یک صورت‌حساب واقعی انتخاب کنید: با داده‌های خودش در طرح چاپ باز می‌شود. چاپ و PDF از همان‌جا.",
+  "ostudio.rb_purchase_booking": "رزرو خرید",
+  "ostudio.rb_local_purchase": "خرید محلی",
+  "ostudio.rb_sales_booking": "رزرو فروش",
+  "ostudio.rb_search": "شماره صورت‌حساب / طرف / تاریخ",
+  "ostudio.rb_loading": "در حال بارگذاری صورت‌حساب‌ها…",
+  "ostudio.rb_failed": "صورت‌حساب‌ها بارگذاری نشدند.",
+  "ostudio.rb_none": "صورت‌حسابی پیدا نشد.",
+  "ostudio.inv_title": "طرح‌های فاکتور ERP",
+  "ostudio.inv_hint": "هر طرح فاکتوری که ERP دارد، روی کاغذ نمونه. یکی را برای دیدن بزرگ انتخاب کنید.",
+  "ostudio.inv_sample": "کاغذ نمونه — صورت‌حساب واقعی نیست",
+  "ostudio.inv_goods": "کالای نمونه",
+  "ostudio.zoom_fit": "اندازه صفحه",
+  "ostudio.zoom_in": "بزرگ‌نمایی",
+  "ostudio.zoom_out": "کوچک‌نمایی",
+  "ostudio.full_screen": "تمام صفحه",
+  "ostudio.exit_full": "بستن تمام صفحه",
   "tdoc.t_air_waybill": "رسید بارنامه هوایی",
   "tdoc.t_air_office": "بارنامه هوایی (نسخه دفتر)",
   "tdoc.flight": "پرواز",
@@ -175222,6 +175312,24 @@ const ps: Dict = {
   "ostudio.part_totals": "ټولټال",
   "ostudio.part_lines": "د جزئیاتو د بکس کرښې",
   "ostudio.parts_all": "ټول بیا وښایاست",
+  "ostudio.rb_title": "اصلي بل",
+  "ostudio.rb_hint": "یو اصلي بل وټاکئ: د خپل معلوماتو سره د چاپ په ډیزاین کې خلاصیږي. چاپ او PDF له همدې ځایه.",
+  "ostudio.rb_purchase_booking": "د پیرود بکنګ",
+  "ostudio.rb_local_purchase": "محلي پیرود",
+  "ostudio.rb_sales_booking": "د پلور بکنګ",
+  "ostudio.rb_search": "د بل شمېره / لوری / نېټه",
+  "ostudio.rb_loading": "بلونه پورته کېږي…",
+  "ostudio.rb_failed": "بلونه پورته نه شول.",
+  "ostudio.rb_none": "هیڅ بل ونه موندل شو.",
+  "ostudio.inv_title": "د ERP د انوائس ډیزاینونه",
+  "ostudio.inv_hint": "هر انوائس ډیزاین چې ERP یې لري، په نمونه پاڼه. د لوی لیدو لپاره یو وټاکئ.",
+  "ostudio.inv_sample": "نمونه پاڼه — اصلي بل نه دی",
+  "ostudio.inv_goods": "نمونه توکي",
+  "ostudio.zoom_fit": "برابر",
+  "ostudio.zoom_in": "لوی کړئ",
+  "ostudio.zoom_out": "کوچنی کړئ",
+  "ostudio.full_screen": "بشپړه پرده",
+  "ostudio.exit_full": "بشپړه پرده وتړئ",
   "tdoc.t_air_waybill": "د هوايي بار نامې رسید",
   "tdoc.t_air_office": "هوايي بار نامه (د دفتر کاپي)",
   "tdoc.flight": "الوتنه",
