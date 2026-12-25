@@ -140,7 +140,7 @@ export function DemoCard({ title, sub, icon, color = DEMO_CARD_COLORS[0], right,
 export function DemoBigFigure({ currency, value, badge, testId }: { currency?: React.ReactNode; value: React.ReactNode; badge?: React.ReactNode; testId?: string }) {
   return (
     <div className="mb-2.5 flex items-baseline gap-2">
-      <b data-testid={testId} className="min-w-0 whitespace-normal break-words font-mono text-[clamp(18px,1.9vw,26px)] font-extrabold leading-none tracking-[-0.02em] text-slate-900 tabular-nums dark:text-slate-100">
+      <b data-testid={testId} className="min-w-0 whitespace-normal break-words font-mono text-[clamp(18px,1.9vw,26px)] font-extrabold leading-tight tracking-[-0.02em] text-slate-900 tabular-nums dark:text-slate-100">
         {currency ? <small className="me-1.5 font-sans text-xs font-extrabold text-slate-500">{currency}</small> : null}{currency ? " " : ""}{value}
       </b>
       {badge ? <span className="ms-auto shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-2 py-[3px] text-[10.5px] font-extrabold text-slate-600 dark:bg-slate-800 dark:text-slate-200">{badge}</span> : null}
