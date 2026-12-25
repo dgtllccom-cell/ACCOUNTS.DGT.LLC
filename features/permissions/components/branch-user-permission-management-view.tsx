@@ -694,13 +694,13 @@ export function BranchUserPermissionManagementView({
 
                 {/* Search forms or modules */}
                 <div className="relative w-full sm:w-56 shrink-0">
-                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                  <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                   <Input
                     type="text"
                     placeholder={tr("Search forms or modules...")}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="h-8 pl-8 text-xs rounded-xl border-border bg-card"
+                    className="h-8 ps-8 text-xs rounded-xl border-border bg-card"
                   />
                 </div>
               </div>
@@ -709,7 +709,7 @@ export function BranchUserPermissionManagementView({
               <Card className="rounded-2xl border-border/80 shadow-xs overflow-hidden">
                 <CardContent className="p-0">
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
+                    <table className="w-full text-start text-xs">
                       <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-600 dark:text-slate-400 font-black text-[11px] border-b border-border/80">
                         <tr>
                           <th className="py-3 px-4 font-bold">{tr("Module / Form")}</th>
@@ -843,7 +843,7 @@ export function BranchUserPermissionManagementView({
                                       key={child.id}
                                       className="bg-slate-50/40 dark:bg-slate-900/20 hover:bg-slate-50 dark:hover:bg-slate-900/40 transition-colors"
                                     >
-                                      <td className="py-2.5 px-4 pl-11">
+                                      <td className="py-2.5 px-4 ps-11">
                                         <div className="flex items-center gap-2">
                                           <div className="h-1.5 w-1.5 rounded-full bg-slate-300 dark:bg-slate-600 shrink-0" />
                                           <span className="font-semibold text-slate-700 dark:text-slate-300">
@@ -983,7 +983,7 @@ export function BranchUserPermissionManagementView({
         <div className="lg:col-span-4 space-y-4">
           {/* Card 1: User Information */}
           <Card className="rounded-2xl border-border/80 shadow-xs overflow-hidden">
-            <div className="p-4 border-b border-border/70 flex items-center justify-between">
+            <div className="p-4 border-b border-border/70 flex flex-wrap items-center justify-between gap-x-2">
               <div className="flex items-center gap-2.5">
                 <div className="grid h-8 w-8 place-items-center rounded-full bg-blue-600 text-white font-black text-xs shrink-0 shadow-xs">
                   {selectedUser?.name ? selectedUser.name.substring(0, 2).toUpperCase() : "—"}
@@ -997,7 +997,7 @@ export function BranchUserPermissionManagementView({
             </div>
 
             <CardContent className="p-4 space-y-3 text-xs">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-x-2">
                 <span className="text-muted-foreground flex items-center gap-1.5">
                   <User className="h-3.5 w-3.5 text-slate-400" />
                   {tr("Full Name")}
@@ -1005,7 +1005,7 @@ export function BranchUserPermissionManagementView({
                 <span className="font-bold text-foreground">{selectedUser?.name === "Branch User" ? tr("Branch User") : selectedUser?.name || "—"}</span>
               </div>
 
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-x-2">
                 <span className="text-muted-foreground flex items-center gap-1.5">
                   <FileText className="h-3.5 w-3.5 text-slate-400" />
                   {tr("User ID")}
@@ -1013,7 +1013,7 @@ export function BranchUserPermissionManagementView({
                 <span className="font-mono font-bold text-foreground">{selectedUser?.userCode || "—"}</span>
               </div>
 
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-x-2">
                 <span className="text-muted-foreground flex items-center gap-1.5">
                   <span className="text-slate-400 font-mono">@</span>
                   {tr("Username")}
@@ -1021,17 +1021,17 @@ export function BranchUserPermissionManagementView({
                 <span className="font-mono text-muted-foreground">{selectedUser?.username || "—"}</span>
               </div>
 
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-x-2">
                 <span className="text-muted-foreground flex items-center gap-1.5">
                   <Mail className="h-3.5 w-3.5 text-slate-400" />
                   {tr("Email")}
                 </span>
-                <span className="font-mono text-muted-foreground truncate max-w-[170px]">
+                <span className="font-mono text-muted-foreground break-words max-w-[170px]">
                   {selectedUser?.email || "—"}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-x-2">
                 <span className="text-muted-foreground flex items-center gap-1.5">
                   <Phone className="h-3.5 w-3.5 text-slate-400" />
                   {tr("Phone")}
@@ -1039,7 +1039,7 @@ export function BranchUserPermissionManagementView({
                 <span className="font-mono text-muted-foreground">{selectedUser?.phone || "—"}</span>
               </div>
 
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-x-2">
                 <span className="text-muted-foreground flex items-center gap-1.5">
                   <Shield className="h-3.5 w-3.5 text-slate-400" />
                   {tr("Role")}
@@ -1050,7 +1050,7 @@ export function BranchUserPermissionManagementView({
                 </span>
               </div>
 
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-x-2">
                 <span className="text-muted-foreground flex items-center gap-1.5">
                   <Building2 className="h-3.5 w-3.5 text-slate-400" />
                   {tr("Branch")}
@@ -1058,7 +1058,7 @@ export function BranchUserPermissionManagementView({
                 <span className="font-bold text-foreground">{branch.name}</span>
               </div>
 
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-x-2">
                 <span className="text-muted-foreground flex items-center gap-1.5">
                   <Globe className="h-3.5 w-3.5 text-slate-400" />
                   {tr("Country")}
@@ -1066,7 +1066,7 @@ export function BranchUserPermissionManagementView({
                 <span className="font-semibold text-foreground">{branch.countryName ? localizeCountryName(branch.countryName, lang) : "—"}</span>
               </div>
 
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-x-2">
                 <span className="text-muted-foreground flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-emerald-500" />
                   {tr("Status")}
@@ -1076,7 +1076,7 @@ export function BranchUserPermissionManagementView({
                 </span>
               </div>
 
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-x-2">
                 <span className="text-muted-foreground flex items-center gap-1.5">
                   <Calendar className="h-3.5 w-3.5 text-slate-400" />
                   {tr("ASSIGNED ON")}
@@ -1084,7 +1084,7 @@ export function BranchUserPermissionManagementView({
                 <span className="text-[11px] text-muted-foreground">{selectedUser?.assignedOn || "—"}</span>
               </div>
 
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-x-2">
                 <span className="text-muted-foreground flex items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5 text-slate-400" />
                   {tr("Last Login")}
@@ -1092,7 +1092,7 @@ export function BranchUserPermissionManagementView({
                 <span className="text-[11px] text-muted-foreground">{selectedUser?.lastLogin || "—"}</span>
               </div>
 
-              <div className="flex items-center justify-between pt-1 border-t border-border/50">
+              <div className="flex flex-wrap items-center justify-between pt-1 border-t border-border/50 gap-x-2">
                 <span className="text-muted-foreground flex items-center gap-1.5">
                   <ShieldCheck className="h-3.5 w-3.5 text-slate-400" />
                   {tr("ACCESS LEVEL")}

@@ -380,7 +380,7 @@ export function VipRegisterEmployeeView() {
       <div className="flex flex-wrap items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-2.5 rounded-2xl shadow-xs">
         {/* Search Employee Input */}
         <div className="relative flex-1 min-w-[240px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
           <input
             type="text"
             value={searchQuery}
@@ -389,7 +389,7 @@ export function VipRegisterEmployeeView() {
               setCurrentPage(1);
             }}
             placeholder={T("empdir.search_placeholder", "Search Employee (name, ID, mobile...)")}
-            className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-800 dark:text-slate-200 placeholder:text-slate-400 outline-none focus:ring-1 focus:ring-blue-500 font-medium"
+            className="w-full h-9 ps-9 pe-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-800 dark:text-slate-200 placeholder:text-slate-400 outline-none focus:ring-1 focus:ring-blue-500 font-medium"
           />
         </div>
 
@@ -401,15 +401,15 @@ export function VipRegisterEmployeeView() {
               setSelectedCountry(e.target.value);
               setCurrentPage(1);
             }}
-            className="h-9 pl-7 pr-7 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-700 dark:text-slate-300 outline-none cursor-pointer appearance-none"
+            className="h-9 ps-7 pe-7 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-700 dark:text-slate-300 outline-none cursor-pointer appearance-none"
           >
             <option value="All">{T("bankroz.all_countries", "All Countries")}</option>
             {filterOptions.countries.map((c) => (
               <option key={c} value={c}>{c}</option>
             ))}
           </select>
-          <Globe className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
-          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 pointer-events-none">▼</span>
+          <Globe className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+          <span className="absolute end-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 pointer-events-none">▼</span>
         </div>
 
         {/* All Branches Select */}
@@ -420,15 +420,15 @@ export function VipRegisterEmployeeView() {
               setSelectedBranch(e.target.value);
               setCurrentPage(1);
             }}
-            className="h-9 pl-7 pr-7 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-700 dark:text-slate-300 outline-none cursor-pointer appearance-none"
+            className="h-9 ps-7 pe-7 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-700 dark:text-slate-300 outline-none cursor-pointer appearance-none"
           >
             <option value="All">{T("bankroz.all_branches", "All Branches")}</option>
             {filterOptions.branches.map((b) => (
               <option key={b} value={b}>{b}</option>
             ))}
           </select>
-          <Building2 className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
-          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 pointer-events-none">▼</span>
+          <Building2 className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+          <span className="absolute end-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 pointer-events-none">▼</span>
         </div>
 
         {/* All Departments Select */}
@@ -439,15 +439,15 @@ export function VipRegisterEmployeeView() {
               setSelectedDepartment(e.target.value);
               setCurrentPage(1);
             }}
-            className="h-9 pl-7 pr-7 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-700 dark:text-slate-300 outline-none cursor-pointer appearance-none"
+            className="h-9 ps-7 pe-7 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-700 dark:text-slate-300 outline-none cursor-pointer appearance-none"
           >
             <option value="All">{T("empdir.all_departments", "All Departments")}</option>
             {filterOptions.departments.map((d) => (
               <option key={d} value={d}>{d}</option>
             ))}
           </select>
-          <Layers className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
-          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 pointer-events-none">▼</span>
+          <Layers className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+          <span className="absolute end-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 pointer-events-none">▼</span>
         </div>
 
         {/* All Statuses Select */}
@@ -458,22 +458,22 @@ export function VipRegisterEmployeeView() {
               setSelectedStatus(e.target.value);
               setCurrentPage(1);
             }}
-            className="h-9 pl-7 pr-7 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-700 dark:text-slate-300 outline-none cursor-pointer appearance-none"
+            className="h-9 ps-7 pe-7 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-700 dark:text-slate-300 outline-none cursor-pointer appearance-none"
           >
             <option value="All">{T("clbill.all_statuses", "All Statuses")}</option>
             <option value="Active">{T("common.active", "Active")}</option>
             <option value="On Leave">{T("common.on_leave", "On Leave")}</option>
             <option value="Inactive">{T("common.inactive", "Inactive")}</option>
           </select>
-          <Users className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
-          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 pointer-events-none">▼</span>
+          <Users className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+          <span className="absolute end-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 pointer-events-none">▼</span>
         </div>
 
         {/* Date Range Box */}
         <div className="flex items-center gap-1.5 h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-700 dark:text-slate-300">
           <Calendar className="h-3.5 w-3.5 text-slate-400" />
           <span>01 Jan 2026 - 31 Dec 2026</span>
-          <Calendar className="h-3.5 w-3.5 text-slate-400 ml-1" />
+          <Calendar className="h-3.5 w-3.5 text-slate-400 ms-1" />
         </div>
 
         {/* Refresh Button */}
@@ -566,7 +566,7 @@ export function VipRegisterEmployeeView() {
 
         {/* Interactive Table */}
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full text-start border-collapse text-xs">
             <thead>
               <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 text-slate-500 dark:text-slate-400 font-bold text-[11px] uppercase tracking-wider">
                 <Th className="py-3 px-4 w-10">
@@ -701,7 +701,7 @@ export function VipRegisterEmployeeView() {
                         {isMobileOpen && (
                           <div
                             onClick={e => e.stopPropagation()}
-                            className="absolute z-40 left-4 top-10 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-1.5 space-y-0.5 text-xs animate-in zoom-in-95 duration-150"
+                            className="absolute z-40 start-4 top-10 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-1.5 space-y-0.5 text-xs animate-in zoom-in-95 duration-150"
                           >
                             <a
                               href={`https://wa.me/${emp.whatsapp.replace(/\D/g, "")}`}
@@ -776,7 +776,7 @@ export function VipRegisterEmployeeView() {
                         {isActionOpen && (
                           <div
                             onClick={e => e.stopPropagation()}
-                            className="absolute z-40 right-4 top-10 w-32 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-1.5 space-y-0.5 text-xs text-left animate-in zoom-in-95 duration-150"
+                            className="absolute z-40 end-4 top-10 w-32 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-1.5 space-y-0.5 text-xs text-start animate-in zoom-in-95 duration-150"
                           >
                             <button
                               type="button"
@@ -889,7 +889,7 @@ export function VipRegisterEmployeeView() {
       {isRegisterOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-xl w-full border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div className="flex flex-wrap items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 gap-x-2">
               <div className="flex items-center gap-2">
                 <div className="h-8 w-8 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center">
                   <UserPlus className="h-4 w-4" />
@@ -1053,7 +1053,7 @@ export function VipRegisterEmployeeView() {
       {viewEmployee && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-5 animate-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div className="flex flex-wrap items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 gap-x-2">
               <div className="flex items-center gap-3">
                 <div
                   className={cn(
@@ -1142,7 +1142,7 @@ export function VipRegisterEmployeeView() {
       {isReportModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-3xl w-full border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div className="flex flex-wrap items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 gap-x-2">
               <div className="flex items-center gap-2">
                 <FileText className="h-5 w-5 text-indigo-600" />
                 <h3 className="font-black text-slate-900 dark:text-white text-base">
@@ -1159,7 +1159,7 @@ export function VipRegisterEmployeeView() {
             </div>
 
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3 text-xs">
-              <div className="flex items-center justify-between font-black text-slate-900 dark:text-white border-b border-slate-200 pb-2">
+              <div className="flex flex-wrap items-center justify-between font-black text-slate-900 dark:text-white border-b border-slate-200 pb-2 gap-x-2">
                 <span>Damaan Business Group • Digital Dock ERP</span>
                 <span>Date: {new Date().toLocaleDateString()}</span>
               </div>
@@ -1211,7 +1211,7 @@ export function VipRegisterEmployeeView() {
       {isImportOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div className="flex flex-wrap items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 gap-x-2">
               <div className="flex items-center gap-2">
                 <UploadCloud className="h-5 w-5 text-blue-600" />
                 <h3 className="font-black text-slate-900 dark:text-white text-base">

@@ -147,7 +147,7 @@ export function EmployeeLifecycleView({ lang }: { lang?: string }) {
           <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
             <table className="w-full text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/60">
-                <tr className="text-left">
+                <tr className="text-start">
                   <Th className="px-3 py-2.5">{s.t("date", "Effective Date")}</Th>
                   <Th className="px-3 py-2.5">{s.t("kind", "Kind")}</Th>
                   <Th className="px-3 py-2.5">{s.t("detail", "Detail")}</Th>
@@ -190,12 +190,12 @@ export function EmployeeLifecycleView({ lang }: { lang?: string }) {
           <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
             <table className="w-full text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/60">
-                <tr className="text-left">
+                <tr className="text-start">
                   <Th className="px-3 py-2.5">{s.t("employee", "Employee")}</Th>
                   <Th className="px-3 py-2.5">{s.t("kind", "Kind")}</Th>
                   <Th className="px-3 py-2.5">{s.t("date", "Effective Date")}</Th>
                   <Th className="px-3 py-2.5">{s.t("status_label", "Status")}</Th>
-                  <Th className="px-3 py-2.5 text-right">{s.t("actions", "Actions")}</Th>
+                  <Th className="px-3 py-2.5 text-end">{s.t("actions", "Actions")}</Th>
                 </tr>
               </thead>
               <tbody>
@@ -208,7 +208,7 @@ export function EmployeeLifecycleView({ lang }: { lang?: string }) {
                       <td className="px-3 py-2 text-slate-500">{s.t(`lc_${r._kind}`, r._kind)} · {s.t(`lc_sub_${r.event_type || r.transfer_type || r.separation_type}`, r.event_type || r.transfer_type || r.separation_type)}</td>
                       <td className="whitespace-nowrap px-3 py-2 text-slate-500">{r.effective_date || r.last_working_date}</td>
                       <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_TONE[r.status] || STATUS_TONE.pending}`}>{s.t(`lc_status_${r.status}`, r.status)}</span></td>
-                      <td className="px-3 py-2 text-right">
+                      <td className="px-3 py-2 text-end">
                         <div className="inline-flex gap-1">
                           {r.status === "pending" ? (
                             <>
@@ -302,7 +302,7 @@ function LifecycleForm({
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40" onClick={onClose}>
       <div dir={s.dir} className="h-full w-full max-w-md overflow-y-auto bg-white p-5 shadow-2xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b pb-3 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between border-b pb-3 dark:border-slate-800 gap-x-2">
           <h3 className="text-sm font-black text-slate-800 dark:text-slate-100">
             {kind === "position" ? s.t("record_promotion", "Promotion / Salary Revision") : kind === "transfer" ? s.t("record_transfer", "Transfer") : s.t("record_separation", "Resignation / Termination")}
             <span className="ms-2 font-mono text-xs font-normal text-slate-400">{emp.employee_code}</span>
@@ -324,7 +324,7 @@ function LifecycleForm({
               </L>
               <L label={s.t("effective_date", "Effective Date")}><input type="date" value={f.effectiveDate} onChange={(e) => set("effectiveDate", e.target.value)} className={INP} /></L>
               <L label={s.t("new_designation", "New Designation")}><input value={f.newDesignation ?? ""} onChange={(e) => set("newDesignation", e.target.value)} className={INP} /></L>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <L label={s.t("new_basic", "New Basic")}><input type="number" value={f.newBasicSalary ?? 0} onChange={(e) => set("newBasicSalary", e.target.value)} className={INP} /></L>
                 <L label={s.t("new_monthly", "New Monthly")}><input type="number" value={f.newMonthlySalary ?? 0} onChange={(e) => set("newMonthlySalary", e.target.value)} className={INP} /></L>
                 <L label={s.t("currency", "Currency")}><input value={f.salaryCurrency ?? "USD"} onChange={(e) => set("salaryCurrency", e.target.value)} className={INP} /></L>
@@ -356,7 +356,7 @@ function LifecycleForm({
                   ))}
                 </select>
               </L>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <L label={s.t("notice_date", "Notice Date")}><input type="date" value={f.noticeDate ?? ""} onChange={(e) => set("noticeDate", e.target.value)} className={INP} /></L>
                 <L label={s.t("last_working_date", "Last Working Date")}><input type="date" value={f.lastWorkingDate} onChange={(e) => set("lastWorkingDate", e.target.value)} className={INP} /></L>
               </div>

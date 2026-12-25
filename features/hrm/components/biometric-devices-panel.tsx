@@ -112,7 +112,7 @@ export function BiometricDevicesPanel({ lang, employees }: { lang?: string; empl
 
       {shownKey && (
         <div data-testid="dev-key" className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs dark:border-amber-800 dark:bg-amber-950/40">
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="font-bold text-amber-900 dark:text-amber-200">{s.t("dev_key_once", "Device key — shown only once. Configure it on the device now; it cannot be displayed again.")}</p>
               <p className="mt-2 text-slate-600 dark:text-slate-300">{s.t("dev_code", "Device Code")}: <span className="font-mono font-bold" dir="ltr">{shownKey.code}</span></p>
@@ -281,7 +281,7 @@ function RegisterDeviceModal({ s, onClose, onRegistered }: { s: ReturnType<typeo
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" dir={s.dir}>
       <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-900" data-testid="dev-register-modal">
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-x-2">
           <h3 className="text-sm font-bold">{s.t("dev_register", "Register Device")}</h3>
           <button type="button" aria-label={s.t("close", "Close")} onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-4 w-4" /></button>
         </div>

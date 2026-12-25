@@ -150,7 +150,7 @@ export function ReminderSettingsView({ lang: langProp }: Props) {
       </div>
 
       {/* Rules Table */}
-      <div className="rounded-2xl border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-800 overflow-hidden shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-800 overflow-x-auto shadow-sm">
         {loading ? (
           <div className="py-16 text-center text-xs text-slate-400">{_("rsv.loading", "Loading reminder rules...")}</div>
         ) : rules.length === 0 ? (
@@ -162,8 +162,8 @@ export function ReminderSettingsView({ lang: langProp }: Props) {
           <table className="w-full text-xs border-collapse">
             <thead>
               <tr className="bg-slate-900 text-slate-100 dark:bg-slate-950">
-                <Th className="px-4 py-3 text-left font-black uppercase">{_("rsv.rule_name", "Rule Name")}</Th>
-                <Th className="px-4 py-3 text-left font-black uppercase">{_("rsv.trigger_event", "Trigger Event")}</Th>
+                <Th className="px-4 py-3 text-start font-black uppercase">{_("rsv.rule_name", "Rule Name")}</Th>
+                <Th className="px-4 py-3 text-start font-black uppercase">{_("rsv.trigger_event", "Trigger Event")}</Th>
                 <Th className="px-4 py-3 text-center font-black uppercase">{_("rsv.offset", "Offset")}</Th>
                 <Th className="px-4 py-3 text-center font-black uppercase">{_("rsv.channel", "Channel")}</Th>
                 <Th className="px-4 py-3 text-center font-black uppercase">{_("rsv.language_col", "Language")}</Th>
@@ -200,7 +200,7 @@ export function ReminderSettingsView({ lang: langProp }: Props) {
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
           <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:bg-slate-900 dark:border-slate-800 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between border-b pb-3 dark:border-slate-800 gap-x-2">
               <h3 className="text-sm font-black text-slate-900 dark:text-white">{_("rsv.modal_title", "Add Payment Reminder Rule")}</h3>
               <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
             </div>
@@ -216,7 +216,7 @@ export function ReminderSettingsView({ lang: langProp }: Props) {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="font-bold text-slate-600">{_("rsv.trigger_event", "Trigger Event")}</label>
                   <select
@@ -243,7 +243,7 @@ export function ReminderSettingsView({ lang: langProp }: Props) {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="font-bold text-slate-600">{_("rsv.channel", "Channel")}</label>
                   <select

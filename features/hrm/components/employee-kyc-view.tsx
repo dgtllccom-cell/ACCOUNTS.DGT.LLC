@@ -284,13 +284,13 @@ export function EmployeeKycView({ lang }: { lang?: string }) {
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Search Input */}
             <div className="relative min-w-[240px] flex-1">
-              <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Search className="absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 placeholder={s.t("kyc_search_placeholder", "Search by employee name, ID or country...")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-9 pr-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:border-purple-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 ps-9 pe-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:border-purple-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               />
             </div>
 
@@ -386,7 +386,7 @@ export function EmployeeKycView({ lang }: { lang?: string }) {
 
           {/* Table */}
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+            <table className="w-full text-start text-xs border-collapse">
               <thead>
                 <tr className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-black uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
                   <Th className="w-12 px-3 py-3 text-center">#</Th>
@@ -401,7 +401,7 @@ export function EmployeeKycView({ lang }: { lang?: string }) {
                   <Th className="px-3 py-3 text-center font-black text-slate-700 dark:text-slate-200">{s.t("kyc_k_expiring_soon", "Expiring Soon")}</Th>
                   <Th className="px-4 py-3 font-black text-slate-700 dark:text-slate-200 min-w-[140px]">{s.t("kyc_col_compliance", "Compliance %")}</Th>
                   <Th className="px-3 py-3 font-black text-slate-700 dark:text-slate-200">{s.tGlobal("common.status", "Status")}</Th>
-                  <Th className="w-28 px-3 py-3 text-right font-black text-slate-700 dark:text-slate-200">{s.t("actions", "Actions")}</Th>
+                  <Th className="w-28 px-3 py-3 text-end font-black text-slate-700 dark:text-slate-200">{s.t("actions", "Actions")}</Th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -470,7 +470,7 @@ export function EmployeeKycView({ lang }: { lang?: string }) {
                                 style={{ width: `${row.compliance_rate}%` }}
                               />
                             </div>
-                            <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300 w-10 text-right">
+                            <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300 w-10 text-end">
                               {row.compliance_rate}%
                             </span>
                           </div>
@@ -498,7 +498,7 @@ export function EmployeeKycView({ lang }: { lang?: string }) {
                             </span>
                           )}
                         </td>
-                        <td className="px-3 py-2.5 text-right">
+                        <td className="px-3 py-2.5 text-end">
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               type="button"
@@ -664,7 +664,7 @@ function KycChecklistDrawer({
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-sm" onClick={onClose}>
       <div dir={s.dir} className="h-full w-full max-w-2xl overflow-y-auto bg-white p-5 shadow-2xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b pb-3 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between border-b pb-3 dark:border-slate-800 gap-x-2">
           <h3 className="text-sm font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
             <span>{s.t("kyc_checklist", "Employee KYC / QVC Checklist")}</span>
             {data?.employee ? (
@@ -776,10 +776,10 @@ function KycChecklistDrawer({
       {preview ? (
         <div data-testid="kyc-preview-modal" className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 p-3 backdrop-blur-sm" onClick={(e) => { e.stopPropagation(); setPreview(null); }}>
           <div dir={s.dir} className="flex h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between gap-2 border-b px-4 py-2.5 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 dark:border-slate-800">
               <div className="min-w-0">
-                <div className="truncate text-sm font-black text-slate-900 dark:text-slate-100">{preview.label}</div>
-                <div className="truncate text-[11px] text-slate-500">
+                <div className="break-words text-sm font-black text-slate-900 dark:text-slate-100">{preview.label}</div>
+                <div className="break-words text-[11px] text-slate-500">
                   {s.t("kyc_preview_title", "Employee document")}
                   {data?.employee ? ` · ${data.employee.employee_code} (${data.employee.name})` : ""}
                 </div>

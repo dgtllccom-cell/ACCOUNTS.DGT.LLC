@@ -107,7 +107,7 @@ export function CommunicationReportsView({ lang }: Props) {
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         {kpis.map((kpi, i) => (
           <div key={i} className="rounded-2xl border border-slate-200 bg-white p-4 dark:bg-slate-900 dark:border-slate-800 shadow-sm">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
               <span className="text-[11px] font-bold uppercase text-slate-500">{kpi.label}</span>
               <div className={cn("rounded-xl p-1.5 border", kpi.color)}>
                 {kpi.icon}
@@ -119,7 +119,7 @@ export function CommunicationReportsView({ lang }: Props) {
       </div>
 
       {/* Controls & Export Toolbar */}
-      <div className="flex items-center justify-between gap-2 border-b pb-3 dark:border-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 dark:border-slate-800">
         <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
           <BarChart3 className="h-4 w-4 text-emerald-500" />
           {_("crv.audit_trail", "Communication Audit Trail & Delivery History")}
@@ -143,15 +143,15 @@ export function CommunicationReportsView({ lang }: Props) {
       </div>
 
       {/* Audit Log Table */}
-      <div className="rounded-2xl border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-800 overflow-hidden shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-800 overflow-x-auto shadow-sm">
         <table className="w-full text-xs border-collapse">
           <thead>
             <tr className="bg-slate-900 text-slate-100 dark:bg-slate-950">
-              <Th className="px-4 py-3 text-left font-black uppercase">Timestamp</Th>
-              <Th className="px-4 py-3 text-left font-black uppercase">User</Th>
-              <Th className="px-4 py-3 text-left font-black uppercase">Action</Th>
+              <Th className="px-4 py-3 text-start font-black uppercase">Timestamp</Th>
+              <Th className="px-4 py-3 text-start font-black uppercase">User</Th>
+              <Th className="px-4 py-3 text-start font-black uppercase">Action</Th>
               <Th className="px-4 py-3 text-center font-black uppercase">Channel</Th>
-              <Th className="px-4 py-3 text-left font-black uppercase">Recipient</Th>
+              <Th className="px-4 py-3 text-start font-black uppercase">Recipient</Th>
               <Th className="px-4 py-3 text-center font-black uppercase">Delivery Result</Th>
             </tr>
           </thead>

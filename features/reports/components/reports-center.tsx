@@ -251,7 +251,7 @@ export function ReportsCenter({ nav, lang, initialDomain, titleKey = "title", ti
                 [s.t("hdr.role", "Role"), viewer.roles.map((r) => translateValue(s.lang, humanRole(r))).join(", ") || "—"],
                 [s.t("hdr.country", "Country"), viewer.assigned.countries.map((c) => translateCountry(c, s.lang)).join(", ") || (viewer.level === "global" ? s.t("hdr.all_countries", "All countries") : "—")],
                 [s.t("hdr.branch", "Branch"), [...viewer.assigned.mainBranches, ...viewer.assigned.cityBranches].map((b) => localizeName(b, s.lang)).join(", ") || (viewer.level === "global" || viewer.level === "country" ? s.t("hdr.all_branches", "All branches") : "—")],
-              ] as Array<[string, string]>).map(([k, v]) => <div key={k} className="flex justify-between gap-3 py-1.5 text-xs"><dt className="font-semibold text-slate-500">{k}</dt><dd className="m-0 min-w-0 break-words text-end font-bold text-slate-900 dark:text-slate-100" title={v}>{v}</dd></div>)}
+              ] as Array<[string, string]>).map(([k, v]) => <div key={k} className="flex flex-wrap justify-between gap-3 py-1.5 text-xs"><dt className="font-semibold text-slate-500">{k}</dt><dd className="m-0 min-w-0 break-words text-end font-bold text-slate-900 dark:text-slate-100" title={v}>{v}</dd></div>)}
             </dl>
           ) : null}
         </DemoCard>
@@ -375,13 +375,13 @@ export function ReportsCenter({ nav, lang, initialDomain, titleKey = "title", ti
                       case "bl": return <td key={c} className={td} dir="auto">{r.blNumber || "—"}</td>;
                       case "container": return <td key={c} className={td} dir="auto">{r.container || "—"}</td>;
                       case "truck": return <td key={c} className={td} dir="auto">{r.truck || "—"}</td>;
-                      case "vessel": return <td key={c} className={cn(td, "max-w-[130px] truncate")} title={r.vessel}>{localizeName(r.vessel, s.lang) || "—"}</td>;
-                      case "port": return <td key={c} className={cn(td, "max-w-[160px] truncate")} title={r.port}>{centerCell(r, "port", s.lang, typeLabel) || "—"}</td>;
-                      case "shipment": return <td key={c} className={cn(td, "max-w-[130px] truncate")} title={r.shipment}>{r.shipment || "—"}</td>;
+                      case "vessel": return <td key={c} className={cn(td, "max-w-[130px] break-words")} title={r.vessel}>{localizeName(r.vessel, s.lang) || "—"}</td>;
+                      case "port": return <td key={c} className={cn(td, "max-w-[160px] break-words")} title={r.port}>{centerCell(r, "port", s.lang, typeLabel) || "—"}</td>;
+                      case "shipment": return <td key={c} className={cn(td, "max-w-[130px] break-words")} title={r.shipment}>{r.shipment || "—"}</td>;
                       case "clearing": return <td key={c} className={td}>{r.clearingStatus ? translateValue(s.lang, r.clearingStatus.replace(/_/g, " ")) : "—"}</td>;
                       case "country": return <td key={c} className={td}>{r.countryName ? translateCountry(r.countryName, s.lang) : "—"}</td>;
-                      case "branch": { const p = branchPatch(r.branchName); const name = localizeName(r.branchName, s.lang) || "—"; return <td key={c} className={cn(td, "max-w-[130px]")}>{p ? <button type="button" data-testid="rc-branch" title={s.t("col.branch_only", "Show only this branch")} onClick={() => choose(p)} className="block max-w-full truncate text-[12px] font-semibold text-blue-800 underline underline-offset-2 dark:text-blue-300">{name}</button> : <span className="block truncate text-[12px]" title={r.branchName}>{name}</span>}</td>; }
-                      case "user": return <td key={c} className={cn(td, "max-w-[120px] truncate text-[12px]")} title={r.userName}>{localizeName(r.userName, s.lang) || "—"}</td>;
+                      case "branch": { const p = branchPatch(r.branchName); const name = localizeName(r.branchName, s.lang) || "—"; return <td key={c} className={cn(td, "max-w-[130px]")}>{p ? <button type="button" data-testid="rc-branch" title={s.t("col.branch_only", "Show only this branch")} onClick={() => choose(p)} className="block max-w-full break-words text-[12px] font-semibold text-blue-800 underline underline-offset-2 dark:text-blue-300">{name}</button> : <span className="block break-words text-[12px]" title={r.branchName}>{name}</span>}</td>; }
+                      case "user": return <td key={c} className={cn(td, "max-w-[120px] break-words text-[12px]")} title={r.userName}>{localizeName(r.userName, s.lang) || "—"}</td>;
                       case "currency": return <td key={c} className={td}>{currencyLabel(r.currency, s.lang) || "—"}</td>;
                       case "amount": return <td key={c} className={cn(td, "text-end tabular-nums")}><span className="block font-bold"><bdi dir="ltr">{r.amount == null ? "—" : fmt(r.amount)}</bdi></span><span className="block text-[12px] text-slate-600 dark:text-slate-400">{currencyLabel(r.currency, s.lang)}</span></td>;
                       case "status": { const st = r.status.toLowerCase(); return <td key={c} className={td}><span className={cn("inline-block rounded px-2 py-0.5 text-[12px] font-bold", /posted|paid|complete|received|approved/.test(st) && !/un|partial|not/.test(st) ? "bg-emerald-100 text-emerald-900" : /cancel|reject|revers/.test(st) ? "bg-slate-200 text-slate-700" : st ? "bg-amber-100 text-amber-950" : "")}>{r.status ? translateValue(s.lang, r.status) : "—"}</span></td>; }
@@ -427,7 +427,7 @@ function SerialCell({ serials, label }: { serials?: CenterRow["serials"]; label:
       <button ref={box} type="button" data-testid="rc-serial" onMouseEnter={show} onMouseLeave={() => setAt(null)} onFocus={show} onBlur={() => setAt(null)} onClick={show} className="font-bold text-blue-800 underline decoration-dotted underline-offset-2 dark:text-blue-300"><bdi dir="ltr">{shown}</bdi></button>
       {at ? (
         <dl role="tooltip" data-testid="rc-serials" style={{ position: "fixed", top: at.top, left: at.left, width: 240 }} className="pointer-events-none z-50 divide-y divide-slate-700 whitespace-normal rounded-lg bg-slate-900 px-3 py-1.5 text-[13px] text-white shadow-xl">
-          {([["serial.global", "Global", serials.global], ["serial.country", "Country", serials.country], ["serial.branch", "Branch", serials.branch], ["serial.entry", "Entry", serials.entry]] as const).map(([k, en, v]) => <div key={k} className="flex justify-between gap-3 py-1"><dt className="text-slate-300">{label(k, en)}</dt><dd className="font-bold"><bdi dir="ltr">{v || "—"}</bdi></dd></div>)}
+          {([["serial.global", "Global", serials.global], ["serial.country", "Country", serials.country], ["serial.branch", "Branch", serials.branch], ["serial.entry", "Entry", serials.entry]] as const).map(([k, en, v]) => <div key={k} className="flex flex-wrap justify-between gap-3 py-1"><dt className="text-slate-300">{label(k, en)}</dt><dd className="font-bold"><bdi dir="ltr">{v || "—"}</bdi></dd></div>)}
         </dl>
       ) : null}
     </>
