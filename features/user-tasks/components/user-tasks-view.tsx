@@ -322,7 +322,7 @@ function NotificationsPanel({
   return (
     <div className="fixed inset-0 z-[70] flex justify-end bg-black/20" onClick={onClose}>
       <div dir={s.dir} className="h-full w-full max-w-sm overflow-y-auto bg-white p-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2">
           <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-700"><Bell className="h-4 w-4" /> {s.t("notif_title", "Task Notifications")}</h2>
           <button onClick={onClose} aria-label={s.tGlobal("common.close", "Close")} className="rounded p-1 text-slate-400 hover:bg-slate-100"><X className="h-4 w-4" /></button>
         </div>

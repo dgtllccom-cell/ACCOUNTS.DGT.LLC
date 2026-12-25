@@ -352,7 +352,7 @@ export function SettlementModuleView({
           {selectedTxn ? (
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-5">
               <div>
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-x-2">
                   <span className="text-xs font-bold uppercase tracking-wider text-blue-600">{th("Selected Entry")}</span>
                   <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase ${
                     selectedTxn.direction === "cr" ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"
@@ -368,15 +368,15 @@ export function SettlementModuleView({
 
               {/* Balances card */}
               <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1.5 text-xs">
-                <div className="flex justify-between">
+                <div className="flex flex-wrap justify-between gap-x-2">
                   <span className="text-slate-500">{th("Total Amount")}:</span>
                   <span className="font-semibold"><CurrencyName code={selectedTxn.local_currency} /> {Number(selectedTxn.local_amount).toLocaleString()}</span>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex flex-wrap justify-between gap-x-2">
                   <span className="text-slate-500">{th("Historical USD")}:</span>
                   <span className="font-semibold">${Number(selectedTxn.original_usd_amount).toLocaleString()} (@ {selectedTxn.original_usd_rate})</span>
                 </div>
-                <div className="flex justify-between pt-1 border-t border-slate-200 dark:border-slate-700">
+                <div className="flex flex-wrap justify-between pt-1 border-t border-slate-200 dark:border-slate-700 gap-x-2">
                   <span className="text-slate-700 dark:text-slate-300 font-bold">{th("Remaining to Settle")}:</span>
                   <span className="font-bold text-blue-600"><CurrencyName code={selectedTxn.local_currency} /> {Number(selectedTxn.remaining_local).toLocaleString()}</span>
                 </div>
@@ -394,7 +394,7 @@ export function SettlementModuleView({
                     {activeLinks.map((link) => (
                       <div
                         key={link.id}
-                        className="p-2 rounded border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs"
+                        className="p-2 rounded border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between text-xs gap-x-2"
                       >
                         <div>
                           <div className="font-semibold">{link.dr_reference_no || th("DR Link")}</div>

@@ -318,7 +318,7 @@ export function AllReportsView() {
               )}
             >
               <div className="space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-x-2">
                   <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
                     <Icon className="h-5 w-5" />
                   </div>

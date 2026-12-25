@@ -532,7 +532,7 @@ export function BranchDetailView({ branchId, lang }: { branchId: string; lang?: 
             {data.companies.length === 0 ? <Empty s={s} /> : (
               <ul className="divide-y divide-slate-100 dark:divide-slate-900">
                 {data.companies.map((c: any) => (
-                  <li key={c.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+                  <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                     <span className="font-semibold">{c.name}</span>
                     <span className="font-mono text-xs text-slate-500" dir="ltr">{c.code}</span>
                   </li>
@@ -544,7 +544,7 @@ export function BranchDetailView({ branchId, lang }: { branchId: string; lang?: 
             {data.customers.length === 0 ? <Empty s={s} /> : (
               <ul className="divide-y divide-slate-100 dark:divide-slate-900">
                 {data.customers.map((c: any) => (
-                  <li key={c.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+                  <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                     <span className="font-semibold">{c.name}</span>
                     <span className="text-xs text-slate-500" dir="ltr">{c.mobile}</span>
                   </li>

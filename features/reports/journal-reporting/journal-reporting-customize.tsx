@@ -117,7 +117,7 @@ export function JournalReportingCustomize({
           </label>
         </section>
 
-        <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
           <button
             type="button"
             onClick={() => setDraft(defaultJournalReportConfig())}

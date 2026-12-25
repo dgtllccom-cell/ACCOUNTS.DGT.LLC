@@ -491,7 +491,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-1">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
                       <h4 className="text-xs font-black text-slate-900 dark:text-white break-words">
                         {c.senderName}
                       </h4>
@@ -632,7 +632,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
               <div className="p-4 border-t dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3">
                 
                 {/* AI Trigger Header */}
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <button
                       onClick={handleGenerateAi}
@@ -678,7 +678,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
                     className="w-full text-xs rounded-2xl border border-slate-200 bg-slate-50 dark:bg-slate-950 dark:border-slate-800 p-3 outline-none focus:ring-2 focus:ring-emerald-500 text-slate-800 dark:text-slate-200"
                   />
 
-                  <div className="flex items-center justify-between mt-2">
+                  <div className="flex flex-wrap items-center justify-between mt-2 gap-x-2">
                     <div className="flex items-center gap-2 text-slate-400">
                       <Paperclip className="h-4 w-4 cursor-pointer hover:text-slate-600" />
                       <span className="text-[11px]">{_("rsms.zero_hallucination", "Zero-hallucination database mode active")}</span>
@@ -715,7 +715,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
       {showConfigModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
           <div className="w-full max-w-xl rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-5">
-            <div className="flex items-center justify-between border-b dark:border-slate-800 pb-3">
+            <div className="flex flex-wrap items-center justify-between border-b dark:border-slate-800 pb-3 gap-x-2">
               <div className="flex items-center gap-3">
                 <div className="p-2.5 rounded-2xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                   <MessageSquare className="h-6 w-6" />
@@ -759,7 +759,7 @@ export function UnifiedInboxView({ lang: langProp }: Props) {
                 </select>
               </div>
 
-              <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 p-4 border border-emerald-200 dark:border-emerald-900/60 flex items-center justify-between">
+              <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 p-4 border border-emerald-200 dark:border-emerald-900/60 flex flex-wrap items-center justify-between gap-x-2">
                 <div>
                   <p className="font-extrabold text-emerald-800 dark:text-emerald-300">{_("rsms.cfg_live_status", "Live status: active & connected")}</p>
                   <p className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5">{whatsappConfig.accountName}</p>

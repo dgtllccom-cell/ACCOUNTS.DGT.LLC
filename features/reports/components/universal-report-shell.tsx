@@ -399,7 +399,7 @@ export function UniversalReportShell(props: UniversalReportShellProps) {
                   ) : null}
                 </div>
                 {props.moreFilters ? <div className="mt-3">{props.moreFilters}</div> : null}
-                <div className="mt-3 flex items-center justify-between gap-2">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => { props.onResetFilters?.(); props.onFiltersChange({ dateFrom: "", dateTo: "", countryId: "", stateId: "", cityId: "", branchId: "", status: "" }); }}

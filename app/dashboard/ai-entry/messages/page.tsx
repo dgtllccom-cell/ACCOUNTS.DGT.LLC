@@ -172,7 +172,7 @@ export default function AIMessagesPage() {
     <div className="flex flex-col h-[calc(100vh-4rem)] bg-[#070f21] text-slate-100 font-sans" dir={s.dir}>
       {/* 1. Insecure HTTP Warning Banner */}
       {isInsecureHttp && (
-        <div className="bg-amber-500/10 border-b border-amber-500/30 px-6 py-2.5 flex items-center justify-between gap-4 text-xs shrink-0">
+        <div className="bg-amber-500/10 border-b border-amber-500/30 px-6 py-2.5 flex flex-wrap items-center justify-between gap-4 text-xs shrink-0">
           <div className="flex items-center gap-2 text-amber-300">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400 animate-pulse" />
             <span>
@@ -261,7 +261,7 @@ export default function AIMessagesPage() {
       {/* 3. Messages Stream */}
       <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-radial from-[#0c1b3b]/40 via-[#070f21] to-[#050b18]">
         {voiceError && (
-          <div className="max-w-xl mx-auto p-3 rounded-xl border border-rose-900/50 bg-rose-950/40 text-xs text-rose-300 flex items-center justify-between gap-2">
+          <div className="max-w-xl mx-auto p-3 rounded-xl border border-rose-900/50 bg-rose-950/40 text-xs text-rose-300 flex flex-wrap items-center justify-between gap-2">
             <span>{voiceError}</span>
             <button onClick={() => setVoiceError(null)} className="text-rose-400 hover:text-white font-bold text-xs">
               ✕
@@ -315,7 +315,7 @@ export default function AIMessagesPage() {
                     : "bg-[#0c1a38] border border-blue-900/50 text-slate-200 rounded-bl-none shadow-black/40"
                 )}
               >
-                <div className="flex items-center justify-between gap-4 mb-1.5 opacity-60 text-[11px] font-bold">
+                <div className="flex flex-wrap items-center justify-between gap-4 mb-1.5 opacity-60 text-[11px] font-bold">
                   <span>{msg.type === "user" ? "You" : "ERP Assistant"}</span>
                   <div className="flex items-center gap-2">
                     {msg.type === "ai" && (

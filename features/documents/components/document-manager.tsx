@@ -1194,7 +1194,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                     value={{ from: customDateFrom || null, to: customDateTo || null }}
                     onApply={(v) => { setCustomDateFrom(v.from ?? ""); setCustomDateTo(v.to ?? ""); }}
                   />
-                  <div className="flex items-center justify-between pt-1">
+                  <div className="flex flex-wrap items-center justify-between pt-1 gap-x-2">
                     <button
                       type="button"
                       onClick={() => {
@@ -1449,7 +1449,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
       {/* ── Collapsible Scope & Hierarchy Filters Curtain ("Chhota Sa Parda") ── */}
       {isFilterDrawerOpen && (
         <div className="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 shadow-md font-sans space-y-3 animate-in fade-in slide-in-from-top-2 duration-200 relative z-10">
-          <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
             <div className="flex min-w-0 items-center gap-2">
               <SlidersHorizontal className="h-4 w-4 shrink-0 text-indigo-600" />
               <span className="break-words text-xs font-black uppercase tracking-wider text-slate-900 dark:text-slate-100">
@@ -1609,19 +1609,19 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
             <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">1. {t("card_1_title", "BRANCH & USER DETAILS")}</span>
           </div>
           <div className="mt-2.5 space-y-1 text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-            <div className="flex justify-between gap-2">
+            <div className="flex flex-wrap justify-between gap-2">
               <span className="shrink-0">{t("country", "Country")}:</span>
               <span className="min-w-0 break-words text-end font-bold text-slate-900 dark:text-slate-100">{activeCountry?.name || sessionCtx?.countryName || "—"}</span>
             </div>
-            <div className="flex justify-between gap-2">
+            <div className="flex flex-wrap justify-between gap-2">
               <span className="shrink-0">{t("branch_name", "Branch Name")}:</span>
               <span className="min-w-0 break-words text-end font-bold text-slate-900 dark:text-slate-100 uppercase">{activeCityBranch?.name || activeMainBranch?.name || sessionCtx?.branchName || "—"}</span>
             </div>
-            <div className="flex justify-between gap-2">
+            <div className="flex flex-wrap justify-between gap-2">
               <span className="shrink-0">{t("user_id_name", "User ID / Name")}:</span>
               <span className="min-w-0 break-words text-end font-bold text-slate-900 dark:text-slate-100">{sessionCtx?.userName || "—"}</span>
             </div>
-            <div className="flex justify-between gap-2 text-emerald-600 dark:text-emerald-400 font-bold">
+            <div className="flex flex-wrap justify-between gap-2 text-emerald-600 dark:text-emerald-400 font-bold">
               <span className="shrink-0">{t("status", "Status")}:</span>
               <span className="bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded text-[11px] flex items-center gap-1">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
@@ -1638,15 +1638,15 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
             <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">2. {t("card_2_title", "DOCUMENTS SUMMARY")}</span>
           </div>
           <div className="mt-2.5 space-y-1 text-[11px] font-semibold">
-            <div className="flex justify-between text-slate-600 dark:text-slate-400">
+            <div className="flex flex-wrap justify-between text-slate-600 dark:text-slate-400 gap-x-2">
               <span>{t("total_docs", "Total Documents")}:</span>
               <span className="font-bold text-slate-900 dark:text-slate-100">{summaryStats.totalDocs}</span>
             </div>
-            <div className="flex justify-between text-emerald-600 font-bold">
+            <div className="flex flex-wrap justify-between text-emerald-600 font-bold gap-x-2">
               <span>{t("active_files", "Active Files")}:</span>
               <span>{filteredDocuments.length}</span>
             </div>
-            <div className="flex justify-between text-blue-600 font-bold">
+            <div className="flex flex-wrap justify-between text-blue-600 font-bold gap-x-2">
               <span>{t("hardware_scans", "Hardware Scans")}:</span>
               <span>{summaryStats.scannedCount}</span>
             </div>
@@ -1660,15 +1660,15 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
             <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">3. {t("card_3_title", "STORAGE & SCANNER")}</span>
           </div>
           <div className="mt-2.5 space-y-1 text-[11px] font-semibold">
-            <div className="flex justify-between text-slate-600 dark:text-slate-400">
+            <div className="flex flex-wrap justify-between text-slate-600 dark:text-slate-400 gap-x-2">
               <span>{t("storage_used", "Storage Size")}:</span>
               <span className="font-bold font-mono text-slate-900 dark:text-slate-100">{summaryStats.totalBytes}</span>
             </div>
-            <div className="flex justify-between text-purple-600 font-bold">
+            <div className="flex flex-wrap justify-between text-purple-600 font-bold gap-x-2">
               <span>{t("direct_scan_bridge", "Scanner Bridge")}:</span>
               <span className="text-[11px] bg-purple-50 dark:bg-purple-950/40 px-1 py-0.5 rounded">{th("Camera Ready")}</span>
             </div>
-            <div className="flex justify-between text-indigo-600 font-bold">
+            <div className="flex flex-wrap justify-between text-indigo-600 font-bold gap-x-2">
               <span>{t("cloud_bucket", "Cloud Bucket")}:</span>
               <span className="text-[11px]">erp-documents</span>
             </div>
@@ -1682,15 +1682,15 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
             <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">4. {t("card_4_title", "BRANCHES & COMPANIES")}</span>
           </div>
           <div className="mt-2.5 space-y-1 text-[11px] font-semibold">
-            <div className="flex justify-between text-slate-600 dark:text-slate-400">
+            <div className="flex flex-wrap justify-between text-slate-600 dark:text-slate-400 gap-x-2">
               <span>{t("total_countries", "Total Countries")}:</span>
               <span className="font-bold text-slate-900 dark:text-slate-100">{summaryStats.totalCountriesCount}</span>
             </div>
-            <div className="flex justify-between text-indigo-600 font-bold">
+            <div className="flex flex-wrap justify-between text-indigo-600 font-bold gap-x-2">
               <span>{t("total_branches", "Total Branches")}:</span>
               <span>{summaryStats.totalBranchesCount}</span>
             </div>
-            <div className="flex justify-between text-emerald-600 font-bold">
+            <div className="flex flex-wrap justify-between text-emerald-600 font-bold gap-x-2">
               <span>{t("linked_companies", "Linked Companies")}:</span>
               <span>{summaryStats.linkedCompaniesCount}</span>
             </div>
@@ -1706,28 +1706,28 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
           <div className="mt-2 space-y-1 text-[11px] font-semibold">
             <div
               onClick={() => setDateFilter("today")}
-              className="flex justify-between items-center text-slate-600 dark:text-slate-400 hover:text-blue-600 cursor-pointer"
+              className="flex flex-wrap justify-between items-center text-slate-600 dark:text-slate-400 hover:text-blue-600 cursor-pointer gap-x-2"
             >
               <span>{t("today_scanned", "Today Scanned")}</span>
               <span className="text-blue-600 font-bold">📈 {t("view", "View")}</span>
             </div>
             <div
               onClick={() => setIsScannerOpen(true)}
-              className="flex justify-between items-center text-slate-600 dark:text-slate-400 hover:text-emerald-600 cursor-pointer"
+              className="flex flex-wrap justify-between items-center text-slate-600 dark:text-slate-400 hover:text-emerald-600 cursor-pointer gap-x-2"
             >
               <span>{t("direct_scan_studio", "Camera Capture")}</span>
               <span className="text-emerald-600 font-bold">📷 {t("open", "Open")}</span>
             </div>
             <div
               onClick={() => setIsNewFolderOpen(true)}
-              className="flex justify-between items-center text-slate-600 dark:text-slate-400 hover:text-purple-600 cursor-pointer"
+              className="flex flex-wrap justify-between items-center text-slate-600 dark:text-slate-400 hover:text-purple-600 cursor-pointer gap-x-2"
             >
               <span>{t("custom_folder_maker", "Custom Folder")}</span>
               <span className="text-purple-600 font-bold">📁 {t("create", "Create")}</span>
             </div>
             <div
               onClick={() => fetchDocs()}
-              className="flex justify-between items-center text-slate-600 dark:text-slate-400 hover:text-indigo-600 cursor-pointer"
+              className="flex flex-wrap justify-between items-center text-slate-600 dark:text-slate-400 hover:text-indigo-600 cursor-pointer gap-x-2"
             >
               <span>{t("reload_repository", "Reload Repository")}</span>
               <span className="text-indigo-600 font-bold">🔄 {t("sync", "Sync")}</span>
@@ -1745,7 +1745,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
             !sidebarOpen && "hidden lg:block"
           )}
         >
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+          <div className="flex flex-wrap items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2 gap-x-2">
             <div className="flex items-center gap-2">
               <Layers className="h-4 w-4 text-blue-600" />
               <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
@@ -2095,7 +2095,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
 
           {/* ── Files & Documents List / Grid ── */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
               <div className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                 <FileText className="h-4 w-4 text-blue-600" />
                 <span>
@@ -2164,7 +2164,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                       className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-950 p-3.5 hover:shadow-md transition-all flex flex-col justify-between space-y-3 group"
                     >
                       <div>
-                        <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="flex items-center gap-2">
                             <div className="h-8 w-8 rounded-lg bg-slate-100 dark:bg-slate-900 flex items-center justify-center shrink-0">
                               {isPdf ? (
@@ -2219,7 +2219,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
                         </div>
                       </div>
 
-                      <div className="pt-2 border-t border-slate-100 dark:border-slate-850 flex items-center justify-between gap-2">
+                      <div className="pt-2 border-t border-slate-100 dark:border-slate-850 flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[11px] text-slate-400 font-mono">
                           {new Date(doc.scanned_at || doc.created_at).toLocaleDateString()}
                         </span>
@@ -2357,7 +2357,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
           <div className="space-y-4 py-2 text-xs">
             {/* Inherited Pre-populated Metadata (Read-Only) */}
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-900/60 space-y-2.5">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-x-2">
                 <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">
                   {t("inherited_metadata", "INHERITED HIERARCHY & CONTEXT")}
                 </span>
@@ -2452,7 +2452,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
 
             {/* Mandatory Document Name / Title */}
             <div>
-              <div className="flex items-center justify-between mb-1">
+              <div className="flex flex-wrap items-center justify-between mb-1 gap-x-2">
                 <label className="font-bold text-slate-800 dark:text-slate-200">
                   {t("doc_title_mandatory", "Document Name / Title *")}
                 </label>
@@ -2747,7 +2747,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
       <Dialog open={!!previewDoc} onOpenChange={(open) => !open && setPreviewDoc(null)}>
         <DialogContent className="w-[calc(100vw-1.5rem)] max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl p-5 font-sans">
           <DialogHeader>
-            <DialogTitle className="flex items-center justify-between text-base font-black text-slate-900 pe-6">
+            <DialogTitle className="flex flex-wrap items-center justify-between text-base font-black text-slate-900 pe-6 gap-x-2">
               <span className="break-words">{previewDoc?.title}</span>
               <span className="text-xs font-mono font-normal text-slate-400">{previewDoc?.file_name}</span>
             </DialogTitle>

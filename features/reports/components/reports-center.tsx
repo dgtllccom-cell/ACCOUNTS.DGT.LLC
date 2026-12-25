@@ -251,7 +251,7 @@ export function ReportsCenter({ nav, lang, initialDomain, titleKey = "title", ti
                 [s.t("hdr.role", "Role"), viewer.roles.map((r) => translateValue(s.lang, humanRole(r))).join(", ") || "—"],
                 [s.t("hdr.country", "Country"), viewer.assigned.countries.map((c) => translateCountry(c, s.lang)).join(", ") || (viewer.level === "global" ? s.t("hdr.all_countries", "All countries") : "—")],
                 [s.t("hdr.branch", "Branch"), [...viewer.assigned.mainBranches, ...viewer.assigned.cityBranches].map((b) => localizeName(b, s.lang)).join(", ") || (viewer.level === "global" || viewer.level === "country" ? s.t("hdr.all_branches", "All branches") : "—")],
-              ] as Array<[string, string]>).map(([k, v]) => <div key={k} className="flex justify-between gap-3 py-1.5 text-xs"><dt className="font-semibold text-slate-500">{k}</dt><dd className="m-0 min-w-0 break-words text-end font-bold text-slate-900 dark:text-slate-100" title={v}>{v}</dd></div>)}
+              ] as Array<[string, string]>).map(([k, v]) => <div key={k} className="flex flex-wrap justify-between gap-3 py-1.5 text-xs"><dt className="font-semibold text-slate-500">{k}</dt><dd className="m-0 min-w-0 break-words text-end font-bold text-slate-900 dark:text-slate-100" title={v}>{v}</dd></div>)}
             </dl>
           ) : null}
         </DemoCard>
@@ -427,7 +427,7 @@ function SerialCell({ serials, label }: { serials?: CenterRow["serials"]; label:
       <button ref={box} type="button" data-testid="rc-serial" onMouseEnter={show} onMouseLeave={() => setAt(null)} onFocus={show} onBlur={() => setAt(null)} onClick={show} className="font-bold text-blue-800 underline decoration-dotted underline-offset-2 dark:text-blue-300"><bdi dir="ltr">{shown}</bdi></button>
       {at ? (
         <dl role="tooltip" data-testid="rc-serials" style={{ position: "fixed", top: at.top, left: at.left, width: 240 }} className="pointer-events-none z-50 divide-y divide-slate-700 whitespace-normal rounded-lg bg-slate-900 px-3 py-1.5 text-[13px] text-white shadow-xl">
-          {([["serial.global", "Global", serials.global], ["serial.country", "Country", serials.country], ["serial.branch", "Branch", serials.branch], ["serial.entry", "Entry", serials.entry]] as const).map(([k, en, v]) => <div key={k} className="flex justify-between gap-3 py-1"><dt className="text-slate-300">{label(k, en)}</dt><dd className="font-bold"><bdi dir="ltr">{v || "—"}</bdi></dd></div>)}
+          {([["serial.global", "Global", serials.global], ["serial.country", "Country", serials.country], ["serial.branch", "Branch", serials.branch], ["serial.entry", "Entry", serials.entry]] as const).map(([k, en, v]) => <div key={k} className="flex flex-wrap justify-between gap-3 py-1"><dt className="text-slate-300">{label(k, en)}</dt><dd className="font-bold"><bdi dir="ltr">{v || "—"}</bdi></dd></div>)}
         </dl>
       ) : null}
     </>

@@ -664,7 +664,7 @@ function KycChecklistDrawer({
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-sm" onClick={onClose}>
       <div dir={s.dir} className="h-full w-full max-w-2xl overflow-y-auto bg-white p-5 shadow-2xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b pb-3 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between border-b pb-3 dark:border-slate-800 gap-x-2">
           <h3 className="text-sm font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
             <span>{s.t("kyc_checklist", "Employee KYC / QVC Checklist")}</span>
             {data?.employee ? (
@@ -776,7 +776,7 @@ function KycChecklistDrawer({
       {preview ? (
         <div data-testid="kyc-preview-modal" className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 p-3 backdrop-blur-sm" onClick={(e) => { e.stopPropagation(); setPreview(null); }}>
           <div dir={s.dir} className="flex h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between gap-2 border-b px-4 py-2.5 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 dark:border-slate-800">
               <div className="min-w-0">
                 <div className="break-words text-sm font-black text-slate-900 dark:text-slate-100">{preview.label}</div>
                 <div className="break-words text-[11px] text-slate-500">

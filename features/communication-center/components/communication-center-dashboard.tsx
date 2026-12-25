@@ -222,7 +222,7 @@ export function CommunicationCenterDashboard({ session }: Props) {
               <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
                 {activeTab === "activity" ? (
                   <div className="p-4">
-                    <div className="mb-3 flex items-center justify-between">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2">
                       <h2 className="text-base font-bold text-slate-950">{tt("cc.recent_comms", "Recent Communications")}</h2>
                       <button type="button" onClick={loadOverview} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">
                         {tt("crm.refresh", "Refresh")}

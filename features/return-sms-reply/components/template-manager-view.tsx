@@ -112,7 +112,7 @@ export function TemplateManagerView({ lang }: Props) {
       </div>
 
       {/* Language Switcher Bar */}
-      <div className="flex items-center justify-between gap-2 border-b pb-3 dark:border-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 dark:border-slate-800">
         <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-xl p-1 text-xs">
           <Globe className="h-4 w-4 text-slate-400 ms-2" />
           <span className="font-bold text-slate-600 dark:text-slate-400 me-2">{_("tmv.preview_lang", "Preview Language:")}</span>
@@ -144,7 +144,7 @@ export function TemplateManagerView({ lang }: Props) {
           return (
             <div key={tmpl.id} className="rounded-2xl border border-slate-200 bg-white p-5 dark:bg-slate-900 dark:border-slate-800 shadow-sm flex flex-col justify-between space-y-3">
               <div>
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono text-[11px] font-black rounded-lg bg-emerald-100 text-emerald-700 px-2 py-0.5 dark:bg-emerald-950 dark:text-emerald-400 whitespace-nowrap">
                     {tmpl.code}
                   </span>
@@ -158,7 +158,7 @@ export function TemplateManagerView({ lang }: Props) {
                 </p>
               </div>
 
-              <div className="flex items-center justify-between pt-2 border-t dark:border-slate-800">
+              <div className="flex flex-wrap items-center justify-between pt-2 border-t dark:border-slate-800 gap-x-2">
                 <span className="text-[11px] font-bold text-slate-400">
                   {_("tmv.langs_count", "4 Languages Configured")}
                 </span>
@@ -178,7 +178,7 @@ export function TemplateManagerView({ lang }: Props) {
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
           <div className="w-full max-w-xl rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:bg-slate-900 dark:border-slate-800 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b pb-3 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between border-b pb-3 dark:border-slate-800 gap-x-2">
               <h3 className="text-sm font-black text-slate-900 dark:text-white">{_("tmv.modal_title", "Edit 4-Language Template")}</h3>
               <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
             </div>

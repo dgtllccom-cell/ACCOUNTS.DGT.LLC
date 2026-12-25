@@ -200,7 +200,7 @@ export function ReminderSettingsView({ lang: langProp }: Props) {
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
           <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:bg-slate-900 dark:border-slate-800 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between border-b pb-3 dark:border-slate-800 gap-x-2">
               <h3 className="text-sm font-black text-slate-900 dark:text-white">{_("rsv.modal_title", "Add Payment Reminder Rule")}</h3>
               <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
             </div>

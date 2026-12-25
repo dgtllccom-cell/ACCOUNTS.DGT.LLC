@@ -412,7 +412,7 @@ export default function SearchPage() {
       )}
 
       {/* Tabs list */}
-      <div className="border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+      <div className="border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-x-2">
         <div className="flex gap-4">
           {[
             { id: "all", label: th("All Results"), count: filteredCustomers.length + filteredTransactions.length },
@@ -471,7 +471,7 @@ export default function SearchPage() {
                   return (
                     <Card key={c.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:bg-slate-950 dark:border-slate-850 hover:border-teal-300 transition-colors">
                       <CardContent className="p-4 space-y-4">
-                        <div className="flex justify-between items-start">
+                        <div className="flex flex-wrap justify-between items-start gap-x-2">
                           <div>
                             <strong className="text-sm font-extrabold text-slate-900 dark:text-slate-100">{c.customer_name}</strong>
                             <p className="text-xs text-slate-400 mt-0.5">{parsed.companyBusinessType || th("Sole Proprietorship")} · {c.mobile || th("No Contact")}</p>

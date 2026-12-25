@@ -769,7 +769,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
       <section className="grid gap-4 lg:grid-cols-4">
         <Card className="border-blue-200/70 bg-blue-50/40 shadow-sm dark:border-blue-900/60 dark:bg-blue-950/20">
           <CardContent className="p-4">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-black uppercase tracking-[0.2em] text-blue-700 dark:text-blue-300">{tt("email_mgmt.smtp_email", "SMTP / Email")}</p>
                 <h3 className="mt-1 text-sm font-black text-slate-950 dark:text-white">{tt("email_mgmt.outbound_mail_control", "Outbound Mail Control")}</h3>
@@ -784,7 +784,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
         </Card>
         <Card className="border-emerald-200/70 bg-emerald-50/40 shadow-sm dark:border-emerald-900/60 dark:bg-emerald-950/20">
           <CardContent className="p-4">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-black uppercase tracking-[0.2em] text-emerald-700 dark:text-emerald-300">WhatsApp</p>
                 <h3 className="mt-1 text-sm font-black text-slate-950 dark:text-white">{tt("email_mgmt.message_templates", "Message Templates")}</h3>
@@ -799,7 +799,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
         </Card>
         <Card className="border-orange-200/70 bg-orange-50/40 shadow-sm dark:border-orange-900/60 dark:bg-orange-950/20">
           <CardContent className="p-4">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-black uppercase tracking-[0.2em] text-orange-700 dark:text-orange-300">{tt("email_mgmt.templates", "Templates")}</p>
                 <h3 className="mt-1 text-sm font-black text-slate-950 dark:text-white">{tt("email_mgmt.professional_replies", "Professional Replies")}</h3>
@@ -814,7 +814,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
         </Card>
         <Card className="border-purple-200/70 bg-purple-50/40 shadow-sm dark:border-purple-900/60 dark:bg-purple-950/20">
           <CardContent className="p-4">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-black uppercase tracking-[0.2em] text-purple-700 dark:text-purple-300">{tt("email_mgmt.audit_trail", "Audit Trail")}</p>
                 <h3 className="mt-1 text-sm font-black text-slate-950 dark:text-white">{tt("email_mgmt.comm_history", "Communication History")}</h3>
@@ -884,7 +884,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
             </div>
 
             <div className="border-t pt-3">
-              <div className="mb-2 flex items-center justify-between">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2">
                 <div className="text-sm font-semibold text-foreground">{tt("email_mgmt.labels", "Labels")}</div>
                 <Button type="button" variant="ghost" size="icon" className="h-7 w-7">
                   <Plus className="h-3.5 w-3.5" aria-hidden />
@@ -896,7 +896,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                     key={opt.value}
                     type="button"
                     onClick={() => setLabel(opt.value)}
-                    className="flex w-full items-center justify-between rounded-md px-3 py-2 text-start text-sm hover:bg-muted/60"
+                    className="flex flex-wrap w-full items-center justify-between rounded-md px-3 py-2 text-start text-sm hover:bg-muted/60 gap-x-2"
                   >
                     <span className="break-words">{opt.label}</span>
                     {label === opt.value ? <Check className="h-4 w-4 text-primary" aria-hidden /> : null}
@@ -1057,7 +1057,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                             <Mail className="h-4 w-4" aria-hidden />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="min-w-0">
                                 <div className="break-words text-sm font-semibold text-foreground">{row.subject}</div>
                                 <div className="break-words text-xs text-muted-foreground">
@@ -1090,7 +1090,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
               <CardContent className="space-y-4 p-4 sm:p-5">
                 {selected ? (
                   <>
-                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           <h2 className="min-w-0 break-words text-lg font-semibold text-foreground">{selected.subject}</h2>
@@ -1120,7 +1120,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                     <div className="rounded-lg border bg-muted/20 p-3">
                       {selected.status === "failed" && (
                         <div className="rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-950/40 dark:bg-red-950/20">
-                          <div className="flex items-start justify-between gap-3">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
                               <div className="text-sm font-semibold text-red-800 dark:text-red-300">{tt("email_mgmt.delivery_failed", "Email Delivery Failed")}</div>
                               <p className="text-xs text-red-600 dark:text-red-400 mt-1">Error: {selected.preview || "SMTP Authentication or Connection Failure"}</p>
@@ -1141,7 +1141,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
 
                       {selected.attachmentCount ? (
                         <div className="rounded-lg border bg-background p-4">
-                          <div className="mb-3 flex items-center justify-between">
+                          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2">
                             <div className="text-sm font-semibold text-foreground">{tt("email_mgmt.attachments", "Attachments")} ({selected.attachmentCount})</div>
                             <Button type="button" variant="outline" size="sm" onClick={downloadAttachmentSummary}>
                               <DownloadActionIcon className="me-2 h-4 w-4" aria-hidden />
@@ -1163,7 +1163,7 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
                       ) : null}
 
                       <div className="rounded-lg border bg-background p-4">
-                        <div className="mb-3 flex items-center justify-between">
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2">
                           <div className="text-sm font-semibold text-foreground">{tt("email_mgmt.linked_erp_info", "Linked ERP Information")}</div>
                           <Button type="button" variant="outline" size="sm" onClick={openInErp} disabled={!selected.linkedRoute}>
                             <ExternalLink className="me-2 h-4 w-4" aria-hidden />

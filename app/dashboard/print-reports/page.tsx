@@ -1349,7 +1349,7 @@ export default function PrintReportsHubPage() {
                     </div>
                   </div>
                   <CardContent className="p-4 space-y-3">
-                    <div className="flex items-center justify-between text-[11px]">
+                    <div className="flex flex-wrap items-center justify-between text-[11px] gap-x-2">
                       <span className={`px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider ${card.badgeColor}`}>{card.format}</span>
                       <span className={`font-bold flex items-center gap-1 ${card.dataCount > 0 ? "text-emerald-600" : "text-slate-400"}`}>
                         {card.dataCount > 0 ? <><CheckCircle2 className="h-3 w-3" /> {card.dataCount} {t(lang, "prr.rows", "rows")}</> : t(lang, "prr.awaiting_data", "Awaiting data")}

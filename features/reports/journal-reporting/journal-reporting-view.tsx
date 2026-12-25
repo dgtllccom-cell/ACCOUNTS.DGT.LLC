@@ -906,7 +906,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
           ) : (
             <ul className="space-y-1">
               {savedViews.map((v) => (
-                <li key={v.id} className="flex items-center justify-between gap-2 rounded border border-slate-100 px-3 py-1.5 text-sm dark:border-slate-800">
+                <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-100 px-3 py-1.5 text-sm dark:border-slate-800">
                   <span>{v.name}</span>
                   <span className="flex gap-2">
                     <button type="button" onClick={() => handleLoadView(v)} className="text-blue-600 hover:underline">

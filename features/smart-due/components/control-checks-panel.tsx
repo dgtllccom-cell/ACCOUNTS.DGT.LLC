@@ -109,7 +109,7 @@ export function ControlChecksPanel() {
       <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {(["critical", "needs_review", "reminder", "resolved"] as const).map((k) => (
           <button key={k} type="button" data-testid={`cc-sev-${k}`} onClick={() => setSev(sev === k ? "all" : k)} className={cn("rounded-xl border p-2.5 text-start", SEV_TONE[k], sev === k && "ring-2 ring-offset-1 ring-blue-500 dark:ring-offset-slate-900")}>
-            <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wide">
+            <div className="flex flex-wrap items-center justify-between text-[11px] font-bold uppercase tracking-wide gap-x-2">
               {sevName(k)}
               {k === "critical" ? <AlertOctagon className="h-4 w-4" /> : k === "resolved" ? <CheckCircle2 className="h-4 w-4" /> : <BellRing className="h-4 w-4" />}
             </div>
@@ -137,7 +137,7 @@ export function ControlChecksPanel() {
           const isOpen = open[r.detector];
           return (
             <div key={r.detector} data-testid={`cc-${r.detector}`} data-count={r.count} className={cn("rounded-xl border", resolved ? SEV_TONE.resolved : SEV_TONE[r.severity])}>
-              <button type="button" disabled={resolved} onClick={() => setOpen((o) => ({ ...o, [r.detector]: !o[r.detector] }))} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-start text-xs">
+              <button type="button" disabled={resolved} onClick={() => setOpen((o) => ({ ...o, [r.detector]: !o[r.detector] }))} className="flex flex-wrap w-full items-center justify-between gap-2 px-3 py-2 text-start text-xs">
                 <span className="flex items-center gap-2 font-semibold">
                   {!resolved && (isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />)}
                   {name(r.detector)}

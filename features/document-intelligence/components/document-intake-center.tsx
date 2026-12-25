@@ -250,7 +250,7 @@ export function DocumentIntakeCenter({ lang }: { lang?: string }) {
 
   const selectCls = "w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-50 disabled:text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100";
   const lockedBox = (txt: string) => (
-    <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-700 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-200">
+    <div className="flex flex-wrap items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-700 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-200 gap-x-2">
       <span className="break-words">{txt || "—"}</span><Lock className="h-3 w-3 shrink-0 text-slate-400" />
     </div>
   );
@@ -278,7 +278,7 @@ export function DocumentIntakeCenter({ lang }: { lang?: string }) {
 
       <div className="mx-auto mt-4 max-w-[1500px] space-y-3 px-3 sm:px-6">
         {error && (
-          <div className="flex items-center justify-between gap-3 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white" role="alert" data-testid="intake-error">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white" role="alert" data-testid="intake-error">
             <span>{error}</span>
             <button type="button" onClick={() => setError(null)} aria-label={T("dismiss", "Dismiss")}><X className="h-3.5 w-3.5" /></button>
           </div>

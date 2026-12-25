@@ -328,7 +328,7 @@ export function ShareFormsTab({ lang }: ShareFormsTabProps) {
     <div className="space-y-6">
       {/* ── Generate Section (Clean White ERP Theme) ─────────────────────────── */}
       <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
+        <div className="flex flex-wrap items-center justify-between border-b border-slate-100 pb-3.5 gap-x-2">
           <div className="flex items-center gap-2.5">
             <div className="h-8 w-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
               <Shield className="h-4 w-4" />
@@ -663,7 +663,7 @@ export function ShareFormsTab({ lang }: ShareFormsTabProps) {
           <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 shadow-2xl p-6 space-y-6 animate-in fade-in zoom-in-95 duration-200">
             
             {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+            <div className="flex flex-wrap items-center justify-between border-b border-slate-100 pb-4 gap-x-2">
               <div className="flex items-center gap-3">
                 <div className="h-10 w-10 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
                   <FormTypeIcon type={viewSubmissionModal.form_type} />
@@ -796,7 +796,7 @@ export function ShareFormsTab({ lang }: ShareFormsTabProps) {
                     {Array.isArray(viewSubmissionModal.submission_data.documents) && viewSubmissionModal.submission_data.documents.length > 0 ? (
                       viewSubmissionModal.submission_data.documents.map((doc: any, i: number) => (
                         <div key={i} className="bg-white border border-slate-200 p-3.5 rounded-2xl space-y-2.5">
-                          <div className="flex items-center justify-between text-xs font-bold text-slate-800">
+                          <div className="flex flex-wrap items-center justify-between text-xs font-bold text-slate-800 gap-x-2">
                             <span className="flex items-center gap-1.5 text-blue-700">
                               <FileText size={14} /> {doc.type || "Document"}
                             </span>
@@ -856,7 +856,7 @@ export function ShareFormsTab({ lang }: ShareFormsTabProps) {
                     </h4>
                     <div className="space-y-2">
                       {viewSubmissionModal.submission_data.contracts.map((cnt: any, i: number) => (
-                        <div key={i} className="flex items-center justify-between bg-slate-50 border border-slate-200 p-3 rounded-xl text-xs">
+                        <div key={i} className="flex flex-wrap items-center justify-between bg-slate-50 border border-slate-200 p-3 rounded-xl text-xs gap-x-2">
                           <span className="font-bold text-slate-800">{cnt.type || "Contract"}</span>
                           <span className="font-mono text-slate-500">{cnt.contractNo || cnt.fileName || "CNT-ATTACHMENT"}</span>
                         </div>

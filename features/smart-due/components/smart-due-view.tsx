@@ -327,7 +327,7 @@ export function SmartDueView() {
 
         {/* Pagination */}
         {!loading && total > pageSize && (
-          <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
+          <div className="flex flex-wrap items-center justify-between px-4 py-3 border-t border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 gap-x-2">
             <span className="text-sm text-gray-500 dark:text-gray-400">
               {tt("smart_due.page", "Page")} {page} {tt("smart_due.of_pages", "of")} {totalPages}
             </span>

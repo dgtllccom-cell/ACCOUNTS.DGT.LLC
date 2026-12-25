@@ -889,7 +889,7 @@ export function VipRegisterEmployeeView() {
       {isRegisterOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-xl w-full border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div className="flex flex-wrap items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 gap-x-2">
               <div className="flex items-center gap-2">
                 <div className="h-8 w-8 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center">
                   <UserPlus className="h-4 w-4" />
@@ -1053,7 +1053,7 @@ export function VipRegisterEmployeeView() {
       {viewEmployee && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-5 animate-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div className="flex flex-wrap items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 gap-x-2">
               <div className="flex items-center gap-3">
                 <div
                   className={cn(
@@ -1142,7 +1142,7 @@ export function VipRegisterEmployeeView() {
       {isReportModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-3xl w-full border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div className="flex flex-wrap items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 gap-x-2">
               <div className="flex items-center gap-2">
                 <FileText className="h-5 w-5 text-indigo-600" />
                 <h3 className="font-black text-slate-900 dark:text-white text-base">
@@ -1159,7 +1159,7 @@ export function VipRegisterEmployeeView() {
             </div>
 
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3 text-xs">
-              <div className="flex items-center justify-between font-black text-slate-900 dark:text-white border-b border-slate-200 pb-2">
+              <div className="flex flex-wrap items-center justify-between font-black text-slate-900 dark:text-white border-b border-slate-200 pb-2 gap-x-2">
                 <span>Damaan Business Group • Digital Dock ERP</span>
                 <span>Date: {new Date().toLocaleDateString()}</span>
               </div>
@@ -1211,7 +1211,7 @@ export function VipRegisterEmployeeView() {
       {isImportOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div className="flex flex-wrap items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 gap-x-2">
               <div className="flex items-center gap-2">
                 <UploadCloud className="h-5 w-5 text-blue-600" />
                 <h3 className="font-black text-slate-900 dark:text-white text-base">

@@ -198,7 +198,7 @@ export default function DgtMailUsersDirectoryPage() {
 
       {/* Feedback Banner */}
       {feedbackMessage && (
-        <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs flex items-center justify-between shadow-xs">
+        <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs flex flex-wrap items-center justify-between shadow-xs gap-x-2">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
             <span className="font-semibold">{feedbackMessage}</span>
@@ -319,7 +319,7 @@ export default function DgtMailUsersDirectoryPage() {
 
                       {/* 4. Storage Used / Quota */}
                       <td className="px-5 py-3.5 min-w-[140px]">
-                        <div className="flex items-center justify-between text-[11px] mb-1">
+                        <div className="flex flex-wrap items-center justify-between text-[11px] mb-1 gap-x-2">
                           <span className="font-semibold text-slate-700 dark:text-slate-300">{usedMB} MB</span>
                           <span className="text-slate-400">{quotaGB} GB</span>
                         </div>

@@ -1382,7 +1382,7 @@ export function LedgerReportView({
                   aria-label={th("Filters")}
                   className="absolute end-3 top-full z-30 mt-2 w-[min(44rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
                 >
-                  <div className="mb-4 flex items-center justify-between">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-x-2">
                     <h2 className="text-[15px] font-bold text-slate-900 dark:text-slate-100">{th("Filters")}</h2>
                     <button
                       type="button"
@@ -1567,9 +1567,9 @@ export function LedgerReportView({
           <div className="text-[11px] flex flex-col gap-2">
             {card2Branch ? (
               <>
-                <div className="flex justify-between gap-3"><span className="text-slate-400 uppercase font-bold">{t(effectiveLang, "lgen.branch_code", "Branch Code")}</span><span className="font-black font-mono text-slate-800 dark:text-slate-200">{card2Branch.code || branchDirectory[card2Branch.id]?.code || "—"}</span></div>
-                <div className="flex justify-between gap-3"><span className="text-slate-400 uppercase font-bold">{t(effectiveLang, "lgr.country", "Country")}</span><span className="font-bold text-slate-800 dark:text-slate-200 text-end"><SavedText value={card2Branch.countryName || branchDirectory[card2Branch.id]?.country || "—"} lang={effectiveLang} kind="name" /></span></div>
-                <div className="flex justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-2"><span className="text-slate-400 uppercase font-bold">{t(effectiveLang, "lgen.branch_users", "Branch Users")}</span><span className="font-black text-slate-800 dark:text-slate-200">{branchDirectory[card2Branch.id]?.userCount ?? "—"}</span></div>
+                <div className="flex flex-wrap justify-between gap-3"><span className="text-slate-400 uppercase font-bold">{t(effectiveLang, "lgen.branch_code", "Branch Code")}</span><span className="font-black font-mono text-slate-800 dark:text-slate-200">{card2Branch.code || branchDirectory[card2Branch.id]?.code || "—"}</span></div>
+                <div className="flex flex-wrap justify-between gap-3"><span className="text-slate-400 uppercase font-bold">{t(effectiveLang, "lgr.country", "Country")}</span><span className="font-bold text-slate-800 dark:text-slate-200 text-end"><SavedText value={card2Branch.countryName || branchDirectory[card2Branch.id]?.country || "—"} lang={effectiveLang} kind="name" /></span></div>
+                <div className="flex flex-wrap justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-2"><span className="text-slate-400 uppercase font-bold">{t(effectiveLang, "lgen.branch_users", "Branch Users")}</span><span className="font-black text-slate-800 dark:text-slate-200">{branchDirectory[card2Branch.id]?.userCount ?? "—"}</span></div>
                 <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 pt-0.5">{t(effectiveLang, "lgen.users", "Users")}</div>
                 {(branchDirectory[card2Branch.id]?.users ?? []).length > 0 ? (
                   (branchDirectory[card2Branch.id]?.users ?? []).map((u, k) => (

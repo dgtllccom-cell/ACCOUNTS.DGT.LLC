@@ -422,7 +422,7 @@ export function ShippingJobCostView({ lang: langProp }: { lang: SupportedLanguag
                         b.payments?.map((pmt) => (
                           <div
                             key={pmt.id}
-                            className="flex items-center justify-between rounded-lg border border-slate-800/80 bg-slate-900/60 p-2.5 text-xs"
+                            className="flex flex-wrap items-center justify-between rounded-lg border border-slate-800/80 bg-slate-900/60 p-2.5 text-xs gap-x-2"
                           >
                             <div>
                               <span className="font-bold text-white">{b.providerName}</span>
