@@ -3390,6 +3390,8 @@ export type UiKey =
   | "common.loading_wizard"
   | "common.loading_user_reg_form"
   | "smw.sales_booking_confirm_title"
+  | "smw.finalized_so_title"
+  | "smw.finalized_so_desc"
   | "smw.sales_booking_confirm_desc"
   | "sales.smw_journal_suffix"
   | "pmw.booking_confirm_title"
@@ -35064,6 +35066,8 @@ const en: Dict = {
   "common.loading_user_reg_form": "Loading User Registration Form...",
 
 
+  "smw.finalized_so_title": "Finalized Sales Orders",
+  "smw.finalized_so_desc": "Closed sales orders with final receipt, shipping documents and delivery status.",
   "smw.sales_booking_confirm_title": "Sales Booking Confirm",
 
 
@@ -67250,6 +67254,8 @@ const ur: Dict = {
   "common.loading_user_reg_form": "یوزر رجسٹریشن فارم لوڈ ہو رہا ہے...",
 
 
+  "smw.finalized_so_title": "حتمی سیلز آرڈرز",
+  "smw.finalized_so_desc": "حتمی وصولی، شپنگ دستاویزات اور ڈیلیوری اسٹیٹس کے ساتھ بند سیلز آرڈرز۔",
   "smw.sales_booking_confirm_title": "سیلز بکنگ کنفرم",
 
 
@@ -99548,6 +99554,8 @@ const ar: Dict = {
   "common.loading_user_reg_form": "جارٍ تحميل نموذج تسجيل المستخدم...",
 
 
+  "smw.finalized_so_title": "أوامر البيع النهائية",
+  "smw.finalized_so_desc": "أوامر بيع مغلقة مع التحصيل النهائي ومستندات الشحن وحالة التسليم.",
   "smw.sales_booking_confirm_title": "تأكيد حجز المبيعات",
 
 
@@ -131896,6 +131904,8 @@ const fa: Dict = {
   "common.loading_user_reg_form": "در حال بارگذاری فرم ثبت‌نام کاربر...",
 
 
+  "smw.finalized_so_title": "سفارش\u200cهای فروش نهایی",
+  "smw.finalized_so_desc": "سفارش\u200cهای فروش بسته\u200cشده با دریافت نهایی، اسناد حمل و وضعیت تحویل.",
   "smw.sales_booking_confirm_title": "تأیید رزرو فروش",
 
 
@@ -164240,6 +164250,8 @@ const ps: Dict = {
   "common.loading_user_reg_form": "د کارن راجسټریشن فورمه پورته کیږي...",
 
 
+  "smw.finalized_so_title": "وروستي د پلور امرونه",
+  "smw.finalized_so_desc": "تړل شوي د پلور امرونه د وروستي ترلاسه کولو، بار وړلو اسنادو او سپارلو حالت سره.",
   "smw.sales_booking_confirm_title": "د پلور بکینګ تصدیق",
 
 

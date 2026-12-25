@@ -355,6 +355,9 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
           { label: nt("Sales Loading"), href: "/dashboard/sales/sales-loading", icon: Truck },
           { label: nt("Confirmed Sales Orders"), href: "/dashboard/sales/sales-confirm", icon: CheckSquare },
           { label: nt("Sales Booking Journal Report"), href: "/dashboard/sales/sales-booking-journal-report", icon: FileBarChart },
+          // Owner (2026-12-25): Sales Booking has the same pages as Purchase Booking — Payment Report + Finalized Orders counterparts.
+          { label: nt("Sales Payments"), href: "/dashboard/sales/sales-payments", icon: CreditCard },
+          { label: nt("Finalized Sales Orders"), href: "/dashboard/sales/finalized-sales-orders", icon: CheckCircle2 },
           { label: nt("Invoice Templates"), href: "/dashboard/sales/sales-order?templates=1", icon: FileSpreadsheet },
         ],
       },

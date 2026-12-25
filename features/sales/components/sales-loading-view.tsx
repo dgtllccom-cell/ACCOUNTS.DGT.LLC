@@ -18,7 +18,7 @@ import { SalesLoadDetails } from "./sales-load-details";
 import { billLedger, billTotals } from "@/lib/sales/load-details-model";
 import { LoadingPartiesFields } from "@/components/erp/loading-parties";
 import { ScopeFilter, useScopeFilter } from "@/components/layout/top-bar-tools";
-import { SalesColumnsButton, useSalesColumns } from "@/features/sales/components/sales-page-chrome";
+import { ColumnsButton, useColumnPrefs } from "@/components/design/table-tools";
 import type { LoadingParties } from "@/lib/sales/loading-workflow";
 
 type ViewOrder = LoadingRegisterOrder;
@@ -176,8 +176,8 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
     ["", "#"], ["sales_loading.entry_no", "Loading Entry No. / Date"], local ? ["", "Local Sales Bill No. / Date"] : ["sales_loading.booking_no", "Sales Booking No. / Date"], ["sales_loading.vessel_bl", "Vessel Name / B/L Number"], ["sales_loading.branch", "Branch Name (Main / City Branch)"], ["sales_loading.posted_by", "User Name (Posted By)"], ["sales_loading.purchase_dr", "Purchase DR (Acc. No. / Name)"], ["sales_loading.sales_cr", "Sales CR (Acc. No. / Name)"], ["sales_loading.goods", "Goods Name (Brand / Size)"], ["sales_loading.lot", "Lot Name"], ["sales_loading.qty_unit", "Qty (Unit)"], ["sales_loading.weight", "Weight (KG) Gross / Net"], ["sales_loading.load_route", "Loading Country / Port"], ["sales_loading.receive_route", "Received Country / Port"],
     ...(local ? [] : [["sld.col_quantity", "Quantity"], ["sld.col_status", "Status"]] as const), ["sales_loading.actions", "Actions"],
   ] as ReadonlyArray<readonly [string, string]>).map(([key, fallback]) => ({ key: fallback, label: key ? tt(key, fallback) : fallback }));
-  const cols = useSalesColumns(local ? "local-sales-loading" : "sales-loading", headCols);
-  const on = cols.show;
+  const cols = useColumnPrefs(local ? "local-sales-loading" : "sales-loading", headCols);
+  const on = cols.isOn;
   // Role card grouping: Country-wise (Super Admin) · Branch-wise (Country Admin) · City-branch details (Branch).
   // While the session is unknown the card stays Country-wise, as before.
   const roleLevel = sf.scope.loading || sf.scope.error || sf.scope.mode === "unknown" ? "super_admin" : sf.level;
@@ -249,7 +249,7 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
         {reportsOpen && <div className="absolute end-0 z-20 mt-1 w-44 rounded-lg border bg-white p-1 text-sm text-slate-900 shadow-lg dark:border-slate-700 dark:bg-slate-950"><button type="button" onClick={() => { setReportsOpen(false); printScreen(); }} className="w-full rounded-md p-2 text-start hover:bg-slate-100 dark:hover:bg-slate-800">{tt("sales_loading.print", "Print Register")}</button><button type="button" onClick={() => { setFilter(f => ({ ...f, status: "loaded" })); setReportsOpen(false); }} className="w-full rounded-md p-2 text-start hover:bg-slate-100 dark:hover:bg-slate-800">{(local ? tt("", "Confirmed Local Sales Loading") : tt("sales_loading.confirmed", "Confirmed Sales Loading"))}</button></div>}
       </div></PageStripActions>
       <button type="button" className={demoGhostBtn} aria-haspopup="dialog" aria-expanded={filterOpen} onClick={() => setFilterOpen(true)}><Filter className="h-4 w-4"/>{searchLabel}</button>
-      <SalesColumnsButton cols={cols} />
+      <ColumnsButton prefs={cols} testId="sales-columns" />
       <PageStripActions><button type="button" onClick={() => void refresh()} className={demoGhostBtn} aria-label={tt("sales_loading.refresh", "Refresh")}><RefreshCw className="h-4 w-4"/></button></PageStripActions>
       {data.canLoad && <button type="button" className={demoNewBtn} disabled={isLoading} onClick={() => {
         // Brief §1: top-right "New Loading" opens the first bill that still has remaining quantity.
@@ -271,7 +271,7 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
     <section className="overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-700 dark:bg-slate-900">
       <DemoListBar title={<span className="inline-flex items-center gap-2"><Truck className="h-4 w-4"/>{(local ? tt("", "Local Sales Loading List") : tt("sales_loading.list", "Sales Loading List"))}{filter.country ? ` (${countryChoices.find(option => option.value === filter.country)?.label ?? "–"})` : ""}</span>} count={rowCount} countLabel={tt("sales_loading.records", "Records")} />
       <div className="overflow-x-auto"><table className="w-full min-w-[1850px] text-[12.5px]"><thead className="bg-slate-50/80 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300"><tr>{headCols.filter(c => on(c.key)).map((c) => <th key={c.key} scope="col" className={`border-e border-slate-200 px-2.5 py-2.5 text-start font-bold dark:border-slate-700 ${c.key === "#" ? "" : "min-w-[120px]"}`}>{c.label}</th>)}</tr></thead><tbody>
-        {!visible.length && <tr><td colSpan={cols.visibleCount} className="p-8 text-center text-slate-500">{isLoading ? tt("sales_loading.wait", "Loading sales bookings…") : data.complete ? tt("sales_loading.empty", "No matching sales loading records") : "–"}</td></tr>}
+        {!visible.length && <tr><td colSpan={cols.shownCount} className="p-8 text-center text-slate-500">{isLoading ? tt("sales_loading.wait", "Loading sales bookings…") : data.complete ? tt("sales_loading.empty", "No matching sales loading records") : "–"}</td></tr>}
         {visible.flatMap(({ order, records, status }) => (records.length ? records : [undefined]).map(r => {
           const rowId = r?.id ?? order.id;
           const rowNo = ++rowIndex;

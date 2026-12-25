@@ -92,6 +92,8 @@ const BASE_ROUTE_PERMISSION_MAP: Record<string, string[]> = {
   "/dashboard/sales/new-sales-booking-order": ["sales:read", "sales:create", "route:/dashboard/sales/new-sales-booking-order"],
   "/dashboard/sales/sales-confirm": ["sales:read", "sales:update", "route:/dashboard/sales/sales-confirm"],
   "/dashboard/sales/sales-booking-journal-report": ["sales:read", "reports:read", "route:/dashboard/sales/sales-booking-journal-report"],
+  "/dashboard/sales/sales-payments": ["sales:read", "route:/dashboard/sales/sales-payments"],
+  "/dashboard/sales/finalized-sales-orders": ["sales:read", "route:/dashboard/sales/finalized-sales-orders"],
   "/dashboard/sales/local-sales": ["sales:read", "sales:create", "route:/dashboard/sales/local-sales"],
   "/dashboard/sales/sales-loading": ["sales:read"],
   "/dashboard/sales/sales-order": ["sales:read", "sales:create", "route:/dashboard/sales/sales-order"],
@@ -322,7 +324,7 @@ export const AMOUNT_ROUTE_PREFIXES: readonly string[] = [
   "/dashboard/general-office/payroll", "/dashboard/general-office/wps-sif", "/dashboard/general-office/gratuity",
   "/dashboard/general-office/payroll-tax", "/dashboard/general-office/payroll-reconciliation",
   "/dashboard/investment-accounts", "/dashboard/reports/payments", "/dashboard/reports/financial-statements", "/dashboard/reports/journal", "/dashboard/reports/exchange-rate",
-  "/dashboard/purchase/purchase-payments", "/dashboard/temp-bills", "/dashboard/super-admin", "/dashboard/all-release-entries", "/dashboard/crm"
+  "/dashboard/purchase/purchase-payments", "/dashboard/sales/sales-payments", "/dashboard/temp-bills", "/dashboard/super-admin", "/dashboard/all-release-entries", "/dashboard/crm"
 ];
 
 /**
