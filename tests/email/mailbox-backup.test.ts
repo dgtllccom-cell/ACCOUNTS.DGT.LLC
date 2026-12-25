@@ -21,7 +21,7 @@ function fakeClient({ count=26, badUid=false, changedValidity=false } = {}): Bac
       expect(p).not.toBe("Container");
       folder = p;
       openCount++;
-      return { uidValidity: changedValidity && openCount > 2 ? 200n : 100n };
+      return { uidValidity: changedValidity && openCount > 2 ? BigInt(200) : BigInt(100) };
     },
     async search() {
       return folder === "INBOX" ? Array.from({ length: count }, (_,i) => i+1) : [1];
