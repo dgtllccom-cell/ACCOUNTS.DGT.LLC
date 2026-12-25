@@ -125,7 +125,7 @@ export function BkFormPart({ n, title, icon: Icon, actions, children, testId, gr
         <span className="min-w-0 flex-1">{title}</span>
         {actions}
       </h4>
-      <div className={grid ? "grid grid-cols-2 items-start gap-2.5 p-3" : "space-y-2.5 p-3"}>{children}</div>
+      <div className={grid ? "flex flex-col gap-2.5 p-3 sm:grid sm:grid-cols-2 sm:items-start" : "space-y-2.5 p-3"}>{children}</div>
     </section>
   );
 }

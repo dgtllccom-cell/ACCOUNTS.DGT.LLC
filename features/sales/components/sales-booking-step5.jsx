@@ -143,7 +143,7 @@ export function SalesBookingStep5({
       )}
 
       <SbkSection icon={BookOpen}>{s("sbk.transfer_roznamcha")}</SbkSection>
-      <div data-testid="sbk-transfer-block" className="grid grid-cols-2 gap-2">
+      <div data-testid="sbk-transfer-block" className="flex flex-col sm:grid sm:grid-cols-2 gap-2">
         {filled("sbk.roznamcha", s("sbk.business_roznamcha"), { wide: true })}
         {filled("sbk.dr_serial", rz?.debitSerial, { testId: "sbk-dr-serial", link: true })}
         {filled("sbk.cr_serial", rz?.creditSerial, { testId: "sbk-cr-serial", link: true })}

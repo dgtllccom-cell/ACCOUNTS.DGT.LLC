@@ -534,7 +534,7 @@ export function ShippingLineMasterSetup() {
                         ) : (
                           <Square className="h-4 w-4 text-slate-400 shrink-0" />
                         )}
-                        <span className="truncate">{localizeTerm(c.name, lang)} ({c.iso2 || "-"})</span>
+                        <span className="break-words">{localizeTerm(c.name, lang)} ({c.iso2 || "-"})</span>
                       </button>
                     );
                   })}

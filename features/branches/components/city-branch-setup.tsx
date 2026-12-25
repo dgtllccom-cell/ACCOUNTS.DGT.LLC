@@ -2356,7 +2356,7 @@ function CityBranchSetupContent() {
                       </div>
                     )}
 
-                    <div className="grid gap-2 grid-cols-2 pt-2 border-t">
+                    <div className="flex flex-col gap-2 sm:grid sm:grid-cols-2 pt-2 border-t">
                       <div className="space-y-1">
                         <Label className="text-[11px] text-slate-500">{t(lang, "cbs.smtp_username")}</Label>
                         <Input value={smtpUser} onChange={(e) => setSmtpUser(e.target.value)} placeholder={generatedEmail} className="h-8 text-xs" />
@@ -2619,7 +2619,7 @@ function CityBranchSetupContent() {
                         {rows.map(({ label, value }) => (
                           <div key={label} className="flex items-start justify-between gap-2">
                             <span className="shrink-0 w-24 text-[11px] text-slate-400 dark:text-slate-500 leading-5">{label}</span>
-                            <span className={`text-right text-xs font-semibold leading-5 truncate max-w-[130px] ${!value ? "italic text-slate-300 dark:text-slate-600" : "text-slate-800 dark:text-slate-100"}`}>{value || "—"}</span>
+                            <span className={`text-right text-xs font-semibold leading-5 break-words ${!value ? "italic text-slate-300 dark:text-slate-600" : "text-slate-800 dark:text-slate-100"}`}>{value || "—"}</span>
                           </div>
                         ))}
                       </div>
@@ -2644,7 +2644,7 @@ function CityBranchSetupContent() {
                         <div className="flex items-center gap-3 mb-3">
                           <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${doc.color} text-white text-[11px] font-black flex-shrink-0`}>{doc.type}</div>
                           <div className="min-w-0">
-                            <p className="text-[11px] font-bold text-slate-800 dark:text-slate-100 leading-tight truncate">{doc.name}</p>
+                            <p className="text-[11px] font-bold text-slate-800 dark:text-slate-100 leading-tight break-words">{doc.name}</p>
                             <p className="text-[11px] text-slate-400 mt-0.5">{doc.size} · {t(lang, "cbs.uploaded_on_label")} 25 Jul 2025</p>
                           </div>
                         </div>
@@ -2831,7 +2831,7 @@ function CityBranchSetupContent() {
               ].map(({ label, value }) => (
                 <div key={label} className="px-3 py-2 text-center">
                   <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{label}</div>
-                  <div className="mt-0.5 truncate text-xs font-black text-slate-800 dark:text-slate-100">{value}</div>
+                  <div className="mt-0.5 break-words text-xs font-black text-slate-800 dark:text-slate-100">{value}</div>
                 </div>
               ))}
             </div>
@@ -2860,7 +2860,7 @@ function CityBranchSetupContent() {
                   ].map(({ label, value }) => (
                     <div key={label} className="flex items-baseline justify-between gap-2 border-b border-dashed border-slate-100 py-1.5 last:border-0 dark:border-slate-800/60">
                       <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{label}</span>
-                      <span className={`text-right text-[11px] font-semibold truncate max-w-[150px] ${!value || value === "-" ? "text-rose-400 italic" : "text-slate-800 dark:text-slate-100"}`}>
+                      <span className={`text-right text-[11px] font-semibold break-words ${!value || value === "-" ? "text-rose-400 italic" : "text-slate-800 dark:text-slate-100"}`}>
                         {value || "—"}
                       </span>
                     </div>
@@ -2883,7 +2883,7 @@ function CityBranchSetupContent() {
                   ].map(({ label, value }) => (
                     <div key={label} className="flex items-baseline justify-between gap-2 border-b border-dashed border-slate-100 py-1.5 last:border-0 dark:border-slate-800/60">
                       <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{label}</span>
-                      <span className="text-right text-[11px] font-semibold text-slate-800 dark:text-slate-100 truncate max-w-[150px]">{value}</span>
+                      <span className="text-right text-[11px] font-semibold text-slate-800 dark:text-slate-100 break-words">{value}</span>
                     </div>
                   ))}
                 </div>
@@ -2906,7 +2906,7 @@ function CityBranchSetupContent() {
                   ].map(({ label, value }) => (
                     <div key={label} className="flex items-baseline justify-between gap-2 border-b border-dashed border-slate-100 py-1.5 last:border-0 dark:border-slate-800/60">
                       <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{label}</span>
-                      <span className={`text-right text-[11px] font-semibold truncate max-w-[150px] ${!value ? "text-rose-400 italic" : "text-slate-800 dark:text-slate-100"}`}>
+                      <span className={`text-right text-[11px] font-semibold break-words ${!value ? "text-rose-400 italic" : "text-slate-800 dark:text-slate-100"}`}>
                         {value || "—"}
                       </span>
                     </div>
@@ -2926,7 +2926,7 @@ function CityBranchSetupContent() {
                     contacts.filter(c => c.type || c.value).map((c, i) => (
                       <div key={i} className="flex items-baseline justify-between gap-2 border-b border-dashed border-slate-100 py-1.5 last:border-0 dark:border-slate-800/60">
                         <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{c.type || "—"}</span>
-                        <span className="text-right text-[11px] font-semibold text-slate-800 dark:text-slate-100 truncate max-w-[150px]">{c.value}</span>
+                        <span className="text-right text-[11px] font-semibold text-slate-800 dark:text-slate-100 break-words">{c.value}</span>
                       </div>
                     ))
                   ) : (
@@ -2970,7 +2970,7 @@ function CityBranchSetupContent() {
                   ].map(({ label, value }) => (
                     <div key={label} className="flex items-baseline justify-between gap-2 border-b border-dashed border-slate-100 py-1.5 last:border-0 dark:border-slate-800/60">
                       <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{label}</span>
-                      <span className={`text-right text-[11px] font-semibold truncate max-w-[150px] ${
+                      <span className={`text-right text-[11px] font-semibold break-words ${
                         !value || value === "Not Configured" || value === t(lang, "cbs.not_configured", "Not Configured") ? "text-rose-400 italic"
                         : value === "Ready" || value === t(lang, "cbs.ready", "Ready") ? "text-emerald-600 dark:text-emerald-400"
                         : "text-slate-800 dark:text-slate-100"

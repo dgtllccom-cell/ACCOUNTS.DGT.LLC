@@ -1679,7 +1679,7 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate block">
+                        <span className="font-bold text-sm text-slate-900 dark:text-slate-100 break-words block">
                           {employeeProfile.fullName || fullName}
                         </span>
                         <span
@@ -1695,7 +1695,7 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
                       <div className="text-[11px] text-slate-500 flex items-center gap-1.5 font-mono">
                         <span className="text-emerald-600 font-bold">{employeeProfile.employeeCode || employeeCode}</span>
                         <span>•</span>
-                        <span className="truncate">{employeeProfile.designation || designation}</span>
+                        <span className="break-words">{employeeProfile.designation || designation}</span>
                       </div>
                       <div className="text-[11px] text-slate-400">
                         {employeeProfile.department || department}
@@ -1813,11 +1813,11 @@ function UserRegistrationWizardContent({ userIdProp }: { userIdProp?: string } =
                     </div>
                     <div className="col-span-2">
                       <span className="text-slate-400">{th("Email")}:</span>{" "}
-                      <span className="font-mono truncate block">{personalEmail || "user@dgt.llc"}</span>
+                      <span className="font-mono break-words block">{personalEmail || "user@dgt.llc"}</span>
                     </div>
                     <div className="col-span-2">
                       <span className="text-slate-400">{th("Address")}:</span>{" "}
-                      <span className="truncate block">{residentialAddress || employeeProfile.address || "Not Provided"}</span>
+                      <span className="break-words block">{residentialAddress || employeeProfile.address || "Not Provided"}</span>
                     </div>
                   </div>
                 </div>
@@ -3706,7 +3706,7 @@ export function EmployeeDetailModal({
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">{s.t("address", "Address")}:</span>
-                <span className="font-medium truncate max-w-[180px]">{address}</span>
+                <span className="font-medium break-words">{address}</span>
               </div>
             </div>
           </div>
