@@ -182,14 +182,14 @@ export function BookingLedgerTransferDialog(props: {
     const serials = h?.posting ? ([[s.t("serial_group", "Group"), h.posting.superAdminSerial], [s.t("serial_country", "Country"), h.posting.countrySerial], [s.t("serial_branch", "Branch"), h.posting.branchSerial]] as const).filter(([, v]) => v) : [];
 
     body = (
-      <div className="mx-auto flex w-full max-w-[1170px] flex-col gap-3 px-2 pb-6 sm:px-4 lg:flex-row lg:items-start lg:justify-center">
+      <div data-testid="transfer-layout" className="mx-auto flex w-full max-w-[1200px] flex-col gap-3 px-2 pb-6 sm:px-4 lg:flex-row lg:items-start lg:justify-center">
         {/* the bill: the same document Print sends, in the template chosen for it */}
-        <article data-testid="transfer-sheet" aria-label={s.t("bill", "Bill")} className="order-2 w-full min-w-0 max-w-[794px] overflow-hidden bg-white lg:order-1 lg:flex-1">
+        <article data-testid="transfer-sheet" aria-label={s.t("bill", "Bill")} className="mx-auto w-full min-w-0 max-w-[794px] overflow-hidden rounded-sm bg-white shadow-lg shadow-black/30 lg:mx-0 lg:w-[794px] lg:flex-none">
           <div ref={holder}><iframe ref={frame} title={`${s.t("doc_title", "Purchase bill")} ${billNo}`} srcDoc={withGroupSeal(html)} sandbox="allow-same-origin" onLoad={fit} data-testid="transfer-frame" className="block border-0 bg-white" style={{ width: A4_PAGE_WIDTH_PX, height, zoom }} /></div>
         </article>
 
-        {/* beside it: the button and three small boxes */}
-        <aside className="order-1 flex w-full min-w-0 flex-col gap-2.5 text-[13px] text-slate-900 lg:sticky lg:top-2 lg:order-2 lg:w-[360px] lg:shrink-0">
+        {/* beside it (under it on a phone or tablet): the button and three small boxes, their top on the paper's top */}
+        <aside className="mx-auto flex w-full min-w-0 max-w-[794px] flex-col gap-2.5 text-[13px] text-slate-900 lg:sticky lg:top-[50px] lg:mx-0 lg:max-h-[calc(100vh-58px)] lg:w-[360px] lg:shrink-0 lg:overflow-y-auto">
           {posted ? (
             <div role="status" data-testid="transfer-done" className={`flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-3 text-center text-[15px] font-bold text-white ${unsure ? "bg-amber-700" : "bg-green-800"}`}>{unsure ? <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden /> : <Check className="h-4 w-4 shrink-0" aria-hidden />}{unsure ? s.t("posted_unverified", "Posted, but the entry needs checking") : s.t("transferred", "Transferred")}</div>
           ) : (
@@ -239,8 +239,8 @@ export function BookingLedgerTransferDialog(props: {
 
   return (
     <div role="dialog" aria-modal="true" aria-label={`${s.t("title", "Transfer payment")} ${billNo}`} data-a4-viewer="" data-testid="booking-transfer" dir={s.dir} className="fixed inset-0 z-[200] !m-0 overflow-y-auto bg-slate-800">
-      <header className="sticky top-0 z-10 mx-auto flex w-full max-w-[1170px] items-center gap-2 bg-slate-800 px-2 py-2.5 text-white sm:px-4">
-        <h1 className="min-w-0 flex-1 truncate text-[16px] font-bold sm:text-[18px]">{s.t("title", "Transfer payment")} <bdi dir="ltr">{billNo}</bdi></h1>
+      <header className="sticky top-0 z-10 mx-auto flex w-full max-w-[1200px] items-center gap-2 bg-slate-800 px-2 py-2.5 text-white sm:px-4">
+        <h1 className="min-w-0 flex-1 break-words text-[16px] font-bold leading-tight sm:text-[18px]">{s.t("title", "Transfer payment")} <bdi dir="ltr">{billNo}</bdi></h1>
         <button type="button" data-testid="transfer-print" disabled={!preview} onClick={print} className="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-3.5 text-[13px] font-bold text-slate-900 hover:bg-slate-100 disabled:opacity-50"><Printer className="h-4 w-4" aria-hidden />{s.tGlobal("common.print", "Print")}</button>
         <button type="button" ref={closeRef} data-testid="transfer-close" disabled={posting} onClick={onClose} aria-label={s.tGlobal("common.close", "Close")} className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-white text-slate-900 hover:bg-slate-100 disabled:opacity-50"><X className="h-4 w-4" aria-hidden /></button>
       </header>

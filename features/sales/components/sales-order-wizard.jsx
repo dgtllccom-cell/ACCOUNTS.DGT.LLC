@@ -3429,6 +3429,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
                 onReport={() => handleOpenA4Report(false)}
                 onHandover={() => setHandoverModalOpen(true)}
                 onClose={() => router.push(isLocalSale ? "/dashboard/sales/local-sales" : "/dashboard/sales/new-sales-booking-order")}
+                step={stepOfTab(activeTab)}
                 actions={[
                   { key: "save", label: isTransferred ? t(lang, "ls.save_changes", "Save changes") : t(lang, "sbk.save_draft"), icon: SBK_ICONS.Save, disabled: (isTransferred && !canEditPostedBill) || savingOrder, onClick: () => saveBookingStep() },
                   { key: "save-close", label: t(lang, "sbk.save_close"), icon: SBK_ICONS.Save, disabled: (isTransferred && !canEditPostedBill) || savingOrder, onClick: () => saveBookingStep(true) },

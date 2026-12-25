@@ -1,9 +1,12 @@
 "use client";
 
-import { DEMO_CARD_COLORS, DemoCard, DemoCards, DemoListBar, DemoTile, DemoTileRow, DemoTopBar, demoWhiteBtn } from "@/components/design/demo-kit";
-import { Globe2, Package, ShoppingCart } from "lucide-react";
+import { DEMO_CARD_COLORS, DemoCard, DemoCards, DemoListBar, DemoRows, DemoTablePanel, DemoTile, DemoTileRow, DemoTopBar, demoGhostBtn, demoInput, demoWhiteBtn } from "@/components/design/demo-kit";
+import { FileText, Globe2, Package, ShoppingCart } from "lucide-react";
+import { ScopeFilter, roleLabel, useScopeFilter } from "@/components/layout/top-bar-tools";
+import { translateHeader } from "@/lib/i18n/table-headers";
+import { SalesColumnsButton, SalesFilterButton, SalesFilterField, salesFieldClass, useSalesColumns } from "@/features/sales/components/sales-page-chrome";
 import { useErpPageMenu } from "@/components/layout/erp-page-menu";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   CalendarDays,
@@ -154,10 +157,10 @@ function money(value: number, code: string) {
 
 function statusClass(value: string) {
   const s = value.toLowerCase();
-  if (s.includes("confirm") || s.includes("paid") || s.includes("posted") || s.includes("complete")) return "border-emerald-250 bg-emerald-950/20 text-emerald-400";
-  if (s.includes("loading") || s.includes("transit")) return "border-blue-850 bg-blue-950/20 text-blue-400";
-  if (s.includes("partial") || s.includes("pending")) return "border-amber-850 bg-amber-950/20 text-amber-400";
-  return "border-slate-850 bg-slate-950/20 text-slate-400";
+  if (s.includes("confirm") || s.includes("paid") || s.includes("posted") || s.includes("complete")) return "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300";
+  if (s.includes("loading") || s.includes("transit")) return "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300";
+  if (s.includes("partial") || s.includes("pending")) return "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300";
+  return "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300";
 }
 
 function stageMatches(row: SalesOrderRow, title: string, type: SalesModuleType) {
@@ -206,6 +209,7 @@ export function SalesModuleWorkspace({
   const [query, setQuery] = useState("");
   const [countryFilter, setCountryFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [branchFilter, setBranchFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -272,12 +276,14 @@ export function SalesModuleWorkspace({
     { key: "payment_status", label: "Status" }
   ], []);
   const statuses = useMemo(() => Array.from(new Set(stageRows.map(status))).sort(), [stageRows]);
+  const branches = useMemo(() => Array.from(new Set(stageRows.filter((r) => !countryFilter || country(r) === countryFilter).map(branch))).filter((b) => b && b !== "—").sort(), [stageRows, countryFilter]);
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     return stageRows.filter((row) => {
       if (countryFilter && country(row) !== countryFilter) return false;
       if (statusFilter && status(row) !== statusFilter) return false;
+      if (branchFilter && branch(row) !== branchFilter) return false;
       if (dateFrom || dateTo) {
         const d = String(row.created_at ?? "").slice(0, 10);
         if (!d) return false;
@@ -288,7 +294,7 @@ export function SalesModuleWorkspace({
       return [soNumber(row), contractNumber(row), customer(row), product(row), branch(row), country(row), status(row)]
         .some((value) => String(value).toLowerCase().includes(q));
     });
-  }, [countryFilter, query, stageRows, statusFilter, dateFrom, dateTo]);
+  }, [countryFilter, branchFilter, query, stageRows, statusFilter, dateFrom, dateTo]);
 
   const countryCards = useMemo(() => {
     const map = new Map<string, { country: string; totalOrders: number; currencies: Map<string, { currency: string; count: number; invoice: number; advance: number; remaining: number }> }>();
@@ -327,202 +333,234 @@ export function SalesModuleWorkspace({
     containers: rows.reduce((sum, row) => sum + containers(row), 0)
   }), [rows]);
 
+  // Same page layout as Confirm Purchase Bills: thin top bar (role + scope, search, Filter panel, Columns) · 3 cards · list bar + table.
+  const sf = useScopeFilter(rows, country, branch);
+  const shown = sf.filtered;
+  const currencyTotals = useMemo(() => {
+    const m = new Map<string, { currency: string; count: number; invoice: number; advance: number; remaining: number }>();
+    shown.forEach((row) => {
+      const c = currency(row) || "USD";
+      const cur = m.get(c) || { currency: c, count: 0, invoice: 0, advance: 0, remaining: 0 };
+      cur.count += 1; cur.invoice += amount(row); cur.advance += advance(row); cur.remaining += remaining(row);
+      m.set(c, cur);
+    });
+    return Array.from(m.values()).sort((a, b) => a.currency.localeCompare(b.currency));
+  }, [shown]);
+  const shownTotals = useMemo(() => ({
+    orders: shown.length,
+    quantity: shown.reduce((sum, row) => sum + quantity(row), 0),
+    weight: shown.reduce((sum, row) => sum + weight(row), 0),
+    containers: shown.reduce((sum, row) => sum + containers(row), 0)
+  }), [shown]);
+  // Role card: Country-wise (Super Admin) · Branch-wise (Country Admin) · Branch details (Branch) — counts + amounts per currency.
+  const roleCard = useMemo(() => {
+    const pick = sf.level === "super_admin" ? country : branch;
+    const m = new Map<string, { key: string; count: number; money: Map<string, number> }>();
+    shown.forEach((row) => {
+      const k = pick(row) || "—";
+      const cur = m.get(k) || { key: k, count: 0, money: new Map<string, number>() };
+      cur.count += 1;
+      cur.money.set(currency(row), (cur.money.get(currency(row)) || 0) + amount(row));
+      m.set(k, cur);
+    });
+    return Array.from(m.values()).sort((a, b) => b.count - a.count);
+  }, [shown, sf.level]);
+  const roleTitle = sf.level === "super_admin" ? t(lang, "tb.country_wise", "Country-wise") : sf.level === "country" ? t(lang, "tb.branch_wise", "Branch-wise") : t(lang, "salesf.branch_details", "Branch details");
+  const tableHeads = ["Order ID", "Super S/N", "Cty S/N", "Br. S/N", "Contract & Date", "Branch & Country", "Customer Account", "Sales Account", "Goods & Brand", "Weights & Qty", "Total & Exchange", "Paid Details", "Receivable Balance", "Action"];
+  const colDefs = useMemo(() => tableHeads.map((h) => ({ key: h, label: translateHeader(lang, h) })), [lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cols = useSalesColumns("sales-confirm", colDefs);
+  const on = cols.show;
+  const td = "px-3 py-2.5 align-top";
+  const activeFilters = [countryFilter, branchFilter, statusFilter, dateFrom || dateTo].filter(Boolean).length;
+
   return (
-    <div className="w-full max-w-[1600px] mx-auto p-2 sm:p-4 md:p-6 space-y-6 text-slate-900 dark:text-slate-100 font-sans min-h-screen">
-      
-      {/* Header Banner — Standard ERP Gradient Hero */}
+    <div className="w-full space-y-4 pb-10 font-sans text-xs text-slate-900 dark:text-slate-100">
       <DemoTopBar
+        testId="smw-top"
         title={displayTitle || title}
         icon={<ShoppingCart />}
-        chips={[t(lang, "purchase.pmw_spreadsheet_dashboard", "Spreadsheet Dashboard")]}
-        below={<p className="m-0 text-xs font-medium text-indigo-100">{description}</p>}
+        chips={[<span key="c">{t(lang, "smw.sales_bookings", "Sales Bookings")} ({stageRows.length})</span>, reportNow ? <span key="d" className="inline-flex items-center gap-1"><CalendarDays />{reportNow.date}, {reportNow.time}</span> : null].filter(Boolean)}
       >
-            <JournalPrintButton
-              title={`${displayTitle || title} ${t(lang, "sales.smw_journal_suffix", "Journal")}`}
-              fetchFullData={async () => rows as Record<string, unknown>[]}
-              columns={[
-                { key: "sales_order_no", label: "SO Number" },
-                { key: "sales_contract_no", label: "Contract No" },
-                { key: "created_at", label: "Date" },
-                { key: "countryName", label: "Country" },
-                { key: "branchName", label: "Branch" },
-                { key: "customerName", label: "Customer" },
-                { key: "productName", label: "Goods" },
-                { key: "quantity", label: "Qty", align: "right" },
-                { key: "order_total", label: "Total Amount", align: "right" },
-                { key: "payment_status", label: "Status" },
-              ]}
-              className={demoWhiteBtn}
-            />
-      </DemoTopBar>
-
-      {/* Toolbar & Filters */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative flex-1 min-w-[240px]">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t(lang, "sales.smw_search_placeholder", "Search SO, Customer, Goods, Branch...")}
-              className="h-10 w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 pl-9 pr-3 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-emerald-500 text-slate-900 dark:text-slate-100 placeholder-slate-400 font-medium"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="outline" size="sm" className="h-10 border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 hover:bg-slate-100 font-bold px-3.5 rounded-xl" onClick={() => setFiltersOpen((value) => !value)}>
-              <Filter className="h-4 w-4 mr-1.5 text-slate-500" /> {t(lang, "purchase.pmw_filter", "Filter")}
-            </Button>
-            <Button type="button" variant="outline" size="sm" className="h-10 border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 hover:bg-slate-100 font-bold px-3.5 rounded-xl" onClick={() => { setQuery(""); setCountryFilter(""); setStatusFilter(""); void loadOrders(); }}>
-              <RefreshCw className={cn("h-4 w-4 mr-1.5 text-slate-500", loading && "animate-spin")} /> {t(lang, "common.refresh", "Refresh")}
-            </Button>
-            <span className="hidden h-10 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 text-xs font-bold text-slate-600 dark:text-slate-400 lg:inline-flex">
-              <CalendarDays className="h-4 w-4 text-emerald-500" /> {reportNow ? `${reportNow.date}, ${reportNow.time}` : "-"}
-            </span>
-          </div>
-        </div>
-
-        {filtersOpen ? (
-          <div className="mt-3 grid gap-3 border-t border-slate-200 dark:border-slate-800 pt-3 sm:grid-cols-3">
-            <select value={countryFilter} onChange={(event) => setCountryFilter(event.target.value)} className="h-10 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 text-xs sm:text-sm text-slate-900 dark:text-slate-100 font-semibold">
-              <option value="">{t(lang, "common.all_countries", "All Countries")}</option>
-              {countries.map((item) => <option key={item} value={item}>{item}</option>)}
-            </select>
-            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="h-10 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 text-xs sm:text-sm text-slate-900 dark:text-slate-100 font-semibold">
+        <ScopeFilter scope={sf.scope} choices={sf.choices} value={sf.value} onChange={sf.setValue} />
+        <label className="relative block w-full sm:w-60">
+          <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t(lang, "sales.smw_search_placeholder", "Search SO, Customer, Goods, Branch...")}
+            className={cn(demoInput, "w-full ps-8")}
+          />
+        </label>
+        <SalesFilterButton
+          dateFrom={dateFrom}
+          dateTo={dateTo}
+          onDateFrom={setDateFrom}
+          onDateTo={setDateTo}
+          activeCount={activeFilters}
+          onClear={() => { setCountryFilter(""); setBranchFilter(""); setStatusFilter(""); setDateFrom(""); setDateTo(""); setQuery(""); }}
+          storageKey="sales-confirm"
+          saveState={{ countryFilter, branchFilter, statusFilter, dateFrom, dateTo }}
+          onRestore={(v) => { setCountryFilter(v.countryFilter || ""); setBranchFilter(v.branchFilter || ""); setStatusFilter(v.statusFilter || ""); setDateFrom(v.dateFrom || ""); setDateTo(v.dateTo || ""); }}
+          quickStatus={{ value: statusFilter, onChange: setStatusFilter, options: [{ value: "", label: translateHeader(lang, "All"), tone: "blue" as const }, ...statuses.map((st, i) => ({ value: st, label: st, tone: (["green", "amber", "sky", "rose", "slate"] as const)[i % 5] }))] }}
+        >
+          {sf.level === "super_admin" ? (
+            <SalesFilterField label={t(lang, "tb.scope_country", "Country")}>
+              <select value={countryFilter} onChange={(event) => { setCountryFilter(event.target.value); setBranchFilter(""); }} className={salesFieldClass}>
+                <option value="">{t(lang, "common.all_countries", "All Countries")}</option>
+                {countries.map((item) => <option key={item} value={item}>{item}</option>)}
+              </select>
+            </SalesFilterField>
+          ) : null}
+          <SalesFilterField label={t(lang, "common.status", "Status")}>
+            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className={salesFieldClass}>
               <option value="">{t(lang, "common.all_status", "All Status")}</option>
               {statuses.map((item) => <option key={item} value={item}>{item}</option>)}
             </select>
-            <ErpDatePicker
-              mode="range"
-              lang={lang}
-              value={{ from: dateFrom || null, to: dateTo || null }}
-              onApply={(v) => {
-                setDateFrom(v.from ?? "");
-                setDateTo(v.to ?? "");
-              }}
-            />
-          </div>
-        ) : null}
-      </section>
+          </SalesFilterField>
+          {sf.level !== "branch" ? (
+            <SalesFilterField label={t(lang, "tb.scope_branch", "Branch")}>
+              <select value={branchFilter} onChange={(event) => setBranchFilter(event.target.value)} className={salesFieldClass}>
+                <option value="">{t(lang, "common.all_branches", "All Branches")}</option>
+                {branches.map((item) => <option key={item} value={item}>{item}</option>)}
+              </select>
+            </SalesFilterField>
+          ) : null}
+          <SalesFilterField label={translateHeader(lang, "Search")}>
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t(lang, "sales.smw_search_placeholder", "Search SO, Customer, Goods, Branch...")} className={salesFieldClass} />
+          </SalesFilterField>
+        </SalesFilterButton>
+        <SalesColumnsButton cols={cols} />
+        <button type="button" onClick={() => { setQuery(""); setCountryFilter(""); setBranchFilter(""); setStatusFilter(""); void loadOrders(); }} disabled={loading} className={demoGhostBtn}>
+          <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+          <span>{t(lang, "common.refresh", "Refresh")}</span>
+        </button>
+        <JournalPrintButton
+          title={`${displayTitle || title} ${t(lang, "sales.smw_journal_suffix", "Journal")}`}
+          fetchFullData={async () => shown as Record<string, unknown>[]}
+          columns={[
+            { key: "sales_order_no", label: translateHeader(lang, "SO Number") },
+            { key: "sales_contract_no", label: translateHeader(lang, "Contract No") },
+            { key: "created_at", label: translateHeader(lang, "Date") },
+            { key: "countryName", label: translateHeader(lang, "Country") },
+            { key: "branchName", label: translateHeader(lang, "Branch") },
+            { key: "customerName", label: translateHeader(lang, "Customer") },
+            { key: "productName", label: translateHeader(lang, "Goods") },
+            { key: "quantity", label: translateHeader(lang, "Qty"), align: "right" },
+            { key: "order_total", label: translateHeader(lang, "Total Amount"), align: "right" },
+            { key: "payment_status", label: translateHeader(lang, "Status") },
+          ]}
+          className={demoWhiteBtn}
+        />
+      </DemoTopBar>
 
-      {/* Country Breakdown Cards */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm space-y-3">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-slate-200 dark:border-slate-800 pb-3 text-xs font-bold uppercase text-slate-500 dark:text-slate-400">
-          <span>{t(lang, "purchase.pmw_branch_name_label", "Branch Name:")} <b className="text-slate-900 dark:text-slate-100">{rows[0] ? branch(rows[0]) : t(lang, "common.all_branches", "All Branches")}</b></span>
-          <span>{t(lang, "purchase.pmw_user_name_label", "User Name:")} <b className="text-slate-900 dark:text-slate-100">{t(lang, "purchase.pmw_super_admin", "Super Admin")}</b></span>
-          <span>{t(lang, "common.date", "Date")}: <b className="text-slate-900 dark:text-slate-100">{reportNow?.date || "-"}</b></span>
-          <span>{t(lang, "common.time", "Time")}: <b className="text-slate-900 dark:text-slate-100">{reportNow?.time || "-"}</b></span>
-        </div>
+      {/* 3 cards: sales money per currency · quantity / items · role card */}
+      <DemoCards>
+        <DemoCard title={displayTitle || title} sub={description} icon={<FileText />} color={DEMO_CARD_COLORS[0]}
+          right={<span className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-[3px] text-[11px] font-extrabold text-slate-600">{shown.length} SOs</span>}>
+          {currencyTotals.length ? (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-[12.5px]">
+                <thead>
+                  <tr className="border-b border-slate-100 text-[11px] font-bold text-slate-500 dark:border-slate-800">
+                    <th className="py-1.5 pe-2 text-start"><span className="sr-only">CUR</span></th>
+                    <th className="px-2 py-1.5 text-end">{t(lang, "sales.smw_total_sales", "Total Sales")}</th>
+                    <th className="px-2 py-1.5 text-end text-emerald-600">{t(lang, "sales.smw_paid", "Paid")}</th>
+                    <th className="ps-2 py-1.5 text-end text-rose-600">{t(lang, "sales.smw_receivable_balance", "Receivable Balance")}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {currencyTotals.map((curr) => (
+                    <tr key={curr.currency}>
+                      <td className="py-2 pe-2 whitespace-nowrap font-black text-slate-700 dark:text-slate-200">{curr.currency} <span className="text-[11px] font-semibold text-slate-400">· {curr.count} SOs</span></td>
+                      <td className="px-2 py-2 text-end font-extrabold tabular-nums text-slate-900 dark:text-slate-100">{money(curr.invoice, curr.currency)}</td>
+                      <td className="px-2 py-2 text-end font-bold tabular-nums text-emerald-700">{money(curr.advance, curr.currency)}</td>
+                      <td className="ps-2 py-2 text-end font-extrabold tabular-nums text-rose-600">{money(curr.remaining, curr.currency)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <p className="m-0 text-xs font-medium text-slate-500">{t(lang, "sales.smw_no_dashboard_records", "No sales records found for this dashboard scope.")}</p>}
+        </DemoCard>
+        <DemoCard title={t(lang, "sales.smw_quantity_items_summary", "Quantity / Items Summary")} sub={t(lang, "purchase.pmw_quantity_report_subtitle", "Containers, quantity, weight, and workflow totals.")} icon={<Package />} color={DEMO_CARD_COLORS[1]}>
+          <DemoTileRow cols={2}>
+            <DemoTile color={DEMO_CARD_COLORS[0]} label={t(lang, "smw.sales_bookings", "Sales Bookings")} value={shownTotals.orders.toLocaleString()} />
+            <DemoTile color={DEMO_CARD_COLORS[1]} label={t(lang, "smw.total_quantity", "Total Quantity")} value={shownTotals.quantity.toLocaleString()} />
+            <DemoTile color={DEMO_CARD_COLORS[2]} label={t(lang, "smw.total_containers", "Total Containers")} value={shownTotals.containers.toLocaleString()} />
+            <DemoTile color={DEMO_CARD_COLORS[3]} label={t(lang, "smw.total_weight", "Total Weight")} value={`${shownTotals.weight.toLocaleString()} KG`} />
+          </DemoTileRow>
+        </DemoCard>
+        <DemoCard title={roleTitle} sub={roleLabel(lang, sf.scope)} icon={<Globe2 />} color={DEMO_CARD_COLORS[3]}>
+          <DemoRows rows={roleCard.length ? roleCard.map((r) => [
+            <span key="k" className="font-bold">{r.key} <span className="font-semibold text-slate-400">· {r.count} SOs</span></span>,
+            <span key="v" className="text-end">{Array.from(r.money.entries()).map(([c, v]) => money(v, c)).join(" · ")}</span>
+          ] as [ReactNode, ReactNode]) : [["—", t(lang, "tb.no_records_yet", "No records yet")]]} />
+        </DemoCard>
+      </DemoCards>
 
-        <DemoCards boxed={false}>
-          {countryCards.length ? countryCards.map((countryCard, ci) => (
-            <DemoCard
-              key={countryCard.country}
-              title={<span className="uppercase">{countryCard.country}</span>}
-              icon={<Globe2 />}
-              color={DEMO_CARD_COLORS[ci % DEMO_CARD_COLORS.length]}
-              right={<span className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-[3px] text-[10.5px] font-extrabold text-slate-600">{countryCard.totalOrders} SOs</span>}
-            >
-                {countryCard.currencies.map(curr => (
-                  <div key={curr.currency} className="mb-2">
-                    <div className="mb-1 text-[11px] font-black uppercase text-slate-500 dark:text-slate-400">{curr.currency} <span className="font-bold lowercase text-slate-400">({curr.count} SOs)</span></div>
-                    <DemoTileRow cols={3}>
-                      <DemoTile color="#334155" label={t(lang, "sales.smw_total_sales", "Total Sales")} value={money(curr.invoice, curr.currency)} />
-                      <DemoTile color="#059669" label={t(lang, "sales.smw_paid", "Paid")} value={money(curr.advance, curr.currency)} />
-                      <DemoTile color="#e11d48" label={t(lang, "sales.smw_receivable_balance", "Receivable Balance")} value={money(curr.remaining, curr.currency)} />
-                    </DemoTileRow>
-                  </div>
-                ))}
-            </DemoCard>
-          )) : (
-            <div className="col-span-full rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 p-6 text-center text-sm font-medium text-slate-500">{t(lang, "sales.smw_no_dashboard_records", "No sales records found for this dashboard scope.")}</div>
-          )}
-        </DemoCards>
-      </section>
-
-      {/* Mini Stats Summary Cards */}
-      <DemoCard
-        title={t(lang, "sales.smw_quantity_items_summary", "Quantity / Items Summary")}
-        sub={t(lang, "purchase.pmw_quantity_report_subtitle", "Containers, quantity, weight, and workflow totals.")}
-        icon={<Package />}
-        color={DEMO_CARD_COLORS[1]}
-        right={
-          <Button type="button" variant="outline" size="sm" className="h-8 border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 hover:bg-slate-100 font-bold text-xs rounded-xl" onClick={() => exportCsv(rows, title)}>
-            {t(lang, "purchase.pmw_view_full_report", "View Full Report")}
-          </Button>
-        }
-      >
-        <DemoTileRow cols={4}>
-          <DemoTile color={DEMO_CARD_COLORS[0]} label={t(lang, "smw.sales_bookings", "Sales Bookings")} value={totals.orders.toLocaleString()} />
-          <DemoTile color={DEMO_CARD_COLORS[1]} label={t(lang, "smw.total_quantity", "Total Quantity")} value={totals.quantity.toLocaleString()} />
-          <DemoTile color={DEMO_CARD_COLORS[2]} label={t(lang, "smw.total_containers", "Total Containers")} value={totals.containers.toLocaleString()} />
-          <DemoTile color={DEMO_CARD_COLORS[3]} label={t(lang, "smw.total_weight", "Total Weight")} value={`${totals.weight.toLocaleString()} KG`} />
-        </DemoTileRow>
-      </DemoCard>
-
-      {/* Confirmed Sales Bookings Spreadsheet Table */}
-      <section className="rounded-[18px] border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] overflow-hidden">
+      {/* Confirmed Sales Bookings table */}
+      <DemoTablePanel>
         <DemoListBar
           title={<>{displayTitle || title} — {t(lang, "sales.smw_spreadsheet_register", "Spreadsheet Register")}</>}
           suffix={t(lang, "sales.smw_live_records_subtitle", "Live sales workflow records and transaction details")}
-          count={rows.length}
+          count={shown.length}
           countLabel={t(lang, "sales.smw_records_word", "Records")}
         />
 
-        {error ? <div className="m-4 rounded-xl border border-rose-300 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/20 px-4 py-3 text-xs font-bold text-rose-600 dark:text-rose-400">{error}</div> : null}
+        {error ? <div className="m-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-600 dark:border-rose-900/50 dark:bg-rose-950/20 dark:text-rose-400">{error}</div> : null}
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1320px] text-xs sm:text-sm text-left text-slate-700 dark:text-slate-300">
-            <thead className="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-200 uppercase font-black text-[11px] sm:text-xs border-b border-slate-200 dark:border-slate-800">
-              <tr>
-                {["Order ID", "Super S/N", "Cty S/N", "Br. S/N", "Contract & Date", "Branch & Country", "Customer Account", "Sales Account", "Goods & Brand", "Weights & Qty", "Total & Exchange", "Paid Details", "Receivable Balance", "Action"].map((head) => (
-                  <Th key={head} className="px-4 py-3.5 text-left font-black">{head}</Th>
+          <table className="w-full min-w-[1200px] border-collapse text-start text-[12.5px] text-slate-700 dark:text-slate-300">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-bold text-slate-600 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300">
+                {tableHeads.filter(on).map((head) => (
+                  <Th key={head} className="whitespace-nowrap px-3 py-2.5 text-start">{head}</Th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800 font-medium">
+            <tbody className="divide-y divide-slate-100 font-medium dark:divide-slate-800/60">
               {loading ? (
-                <tr><td colSpan={14} className="px-4 py-12 text-center text-slate-500 font-medium">{t(lang, "sales.smw_loading", "Loading sales records...")}</td></tr>
-              ) : rows.length ? rows.map((row) => (
-                <tr key={row.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
-                  <td className="px-4 py-3.5 font-mono font-bold text-slate-900 dark:text-slate-100">{soNumber(row)}</td>
-                  <td className="px-4 py-3.5 font-mono text-[11px] font-bold text-emerald-600 dark:text-emerald-400">{row.super_admin_serial_number || "-"}</td>
-                  <td className="px-4 py-3.5 font-mono text-[11px] font-bold text-amber-600 dark:text-amber-400">{row.country_transaction_serial_number || "-"}</td>
-                  <td className="px-4 py-3.5 font-mono text-[11px] font-bold text-cyan-600 dark:text-cyan-400">{row.branch_transaction_serial_number || "-"}</td>
-                  <td className="px-4 py-3.5"><b>{contractNumber(row)}</b><br /><span className="text-slate-400 text-[11px]">{date(row.created_at)}</span></td>
-                  <td className="px-4 py-3.5"><b>{branch(row)}</b><br /><span className="text-slate-400 text-[11px]">{country(row)}</span></td>
-                  <td className="px-4 py-3.5"><b>{form(row).purchaseAccountName || customer(row)}</b><br /><span className="text-slate-400 text-[11px]">{form(row).purchaseAccountNo || "-"}</span></td>
-                  <td className="px-4 py-3.5"><b>{form(row).salesAccountName || "-"}</b><br /><span className="text-slate-400 text-[11px]">{form(row).salesAccountNo || "-"}</span></td>
-                  <td className="px-4 py-3.5"><b>{product(row)}</b><br /><span className="text-slate-400 text-[11px]">{goods(row)[0]?.brand || "-"}</span></td>
-                  <td className="px-4 py-3.5">{t(lang, "purchase.pmw_qty_label", "Qty:")} <b>{quantity(row).toLocaleString()}</b><br />{t(lang, "purchase.pmw_net_label", "Net:")} <b>{weight(row).toLocaleString()} KG</b></td>
-                  <td className="px-4 py-3.5 font-mono"><b>{money(amount(row), currency(row))}</b><br /><span className="text-slate-400 text-[11px]">Rate: {Number(row.exchange_rate || form(row).exchangeRate || 1)}</span></td>
-                  <td className="px-4 py-3.5 font-mono">
-                    <b>{money(advance(row), currency(row))}</b><br />
-                    <span className={cn("inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-black uppercase mt-1", statusClass(status(row)))}>
-                      {status(row)}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3.5 font-mono font-black text-cyan-600 dark:text-cyan-400">{money(remaining(row), currency(row))}</td>
-                  <td className="px-4 py-3.5">
+                <tr><td colSpan={cols.visibleCount} className="px-4 py-12 text-center font-medium text-slate-500">{t(lang, "sales.smw_loading", "Loading sales records...")}</td></tr>
+              ) : shown.length ? shown.map((row) => {
+                const g0 = goods(row)[0];
+                return (
+                <tr key={row.id} className="transition-colors hover:bg-blue-50/30 dark:hover:bg-slate-800/50">
+                  {on("Order ID") && <td className={cn(td, "whitespace-nowrap font-mono font-black text-blue-700 dark:text-blue-400")}>{soNumber(row)}</td>}
+                  {on("Super S/N") && <td className={cn(td, "font-mono text-[11px] font-bold text-emerald-600 dark:text-emerald-400")}>{row.super_admin_serial_number || "-"}</td>}
+                  {on("Cty S/N") && <td className={cn(td, "font-mono text-[11px] font-bold text-amber-600 dark:text-amber-400")}>{row.country_transaction_serial_number || "-"}</td>}
+                  {on("Br. S/N") && <td className={cn(td, "font-mono text-[11px] font-bold text-cyan-600 dark:text-cyan-400")}>{row.branch_transaction_serial_number || "-"}</td>}
+                  {on("Contract & Date") && <td className={cn(td, "whitespace-nowrap")}><b className="text-slate-900 dark:text-slate-100">{contractNumber(row)}</b><div className="text-[11px] text-slate-400">{date(row.created_at)}</div></td>}
+                  {on("Branch & Country") && <td className={cn(td, "min-w-[150px]")}><b className="text-slate-900 dark:text-slate-100">{branch(row)}</b><div className="text-[11px] text-slate-500">{country(row)}</div></td>}
+                  {on("Customer Account") && <td className={cn(td, "min-w-[210px]")}><b className="text-slate-900 dark:text-slate-100">{form(row).purchaseAccountName || customer(row)}</b><div className="font-mono text-[11px] text-slate-400">{form(row).purchaseAccountNo || "-"}</div></td>}
+                  {on("Sales Account") && <td className={cn(td, "min-w-[200px]")}><b className="text-slate-900 dark:text-slate-100">{form(row).salesAccountName || "-"}</b><div className="font-mono text-[11px] text-slate-400">{form(row).salesAccountNo || "-"}</div></td>}
+                  {on("Goods & Brand") && <td className={cn(td, "min-w-[170px]")}><b className="text-slate-900 dark:text-slate-100">{product(row)}</b>{g0?.brand ? <span className="text-slate-500"> · {g0.brand}</span> : null}</td>}
+                  {on("Weights & Qty") && <td className={cn(td, "whitespace-nowrap")}>{t(lang, "purchase.pmw_qty_label", "Qty:")} <b>{quantity(row).toLocaleString()}</b> <span className="text-slate-300">·</span> {t(lang, "purchase.pmw_net_label", "Net:")} <b>{weight(row).toLocaleString()} KG</b></td>}
+                  {on("Total & Exchange") && <td className={cn(td, "whitespace-nowrap font-mono")}><b>{money(amount(row), currency(row))}</b><div className="text-[11px] text-slate-400">Rate: {Number(row.exchange_rate || form(row).exchangeRate || 1)}</div></td>}
+                  {on("Paid Details") && <td className={cn(td, "whitespace-nowrap font-mono")}>
+                    <b>{money(advance(row), currency(row))}</b>
+                    <div><span className={cn("mt-1 inline-flex rounded-full border px-2 py-0.5 text-[11px] font-black uppercase", statusClass(status(row)))}>{status(row)}</span></div>
+                  </td>}
+                  {on("Receivable Balance") && <td className={cn(td, "whitespace-nowrap font-mono font-black text-cyan-600 dark:text-cyan-400")}>{money(remaining(row), currency(row))}</td>}
+                  {on("Action") && <td className={td}>
                     <Button
                       type="button"
                       variant="outline"
                       size="icon"
-                      className="h-8 w-8 border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 hover:bg-slate-100 rounded-xl"
+                      className="h-8 w-8 rounded-xl border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200"
                       title={t(lang, "sales.smw_view_post_payments_title", "View & Post Payments")}
                       onClick={() => router.push(`/dashboard/sales/sales-order/view?id=${row.id}`)}
                     >
                       <Eye className="h-4 w-4 text-cyan-600 dark:text-cyan-400" />
                     </Button>
-                  </td>
+                  </td>}
                 </tr>
-              )) : (
-                <tr><td colSpan={14} className="px-4 py-12 text-center text-slate-500 font-medium">{t(lang, "sales.smw_no_live_records", "No live sales records found for this stage.")}</td></tr>
+              ); }) : (
+                <tr><td colSpan={cols.visibleCount} className="px-4 py-12 text-center font-medium text-slate-500">{t(lang, "sales.smw_no_live_records", "No live sales records found for this stage.")}</td></tr>
               )}
             </tbody>
           </table>
         </div>
-      </section>
+      </DemoTablePanel>
     </div>
   );
 }

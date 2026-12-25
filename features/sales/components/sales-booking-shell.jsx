@@ -174,7 +174,7 @@ export function SbkCard({ title, icon, children, className = "", testId, actions
 }
 
 /* ───────────────────────────── top bar + step pills ───────────────────────────── */
-export function SbkTopBar({ lang, orderNo, isLocal = false, posted = false, busy = false, onLoadBooking, onRegister, onNew, onReport, onHandover, actions = [], onClose }) {
+export function SbkTopBar({ lang, orderNo, isLocal = false, posted = false, busy = false, onLoadBooking, onRegister, onNew, onReport, onHandover, actions = [], onClose, step = 0 }) {
   const s = useSbk(lang);
   const [searchOpen, setSearchOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -205,10 +205,10 @@ export function SbkTopBar({ lang, orderNo, isLocal = false, posted = false, busy
           {onLoadBooking && <button type="button" onClick={() => { setSearchOpen((v) => !v); setActionsOpen(false); }} className={btn}>
             <Search className="h-3.5 w-3.5" aria-hidden="true" />{s("sbk.search_load")}
           </button>}
-          <button type="button" onClick={onRegister} className={btn}>{s("sbk.register")}</button>
+          <button type="button" onClick={onRegister} className={btn}><ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />{s("sbk.register")}</button>
           <button type="button" onClick={onNew} disabled={busy} className={btn}>+ {s("sbk.new")}</button>
-          {onReport && <button type="button" onClick={onReport} className={btn}>{s("sbk.report")}</button>}
-          {onHandover && <button type="button" onClick={onHandover} className={btn}>{s("sbk.handover")}</button>}
+          {onReport && <button type="button" onClick={onReport} className={btn}><FileText className="h-3.5 w-3.5" aria-hidden="true" />{s("sbk.report")}</button>}
+          {onHandover && <button type="button" onClick={onHandover} className={btn}><Send className="h-3.5 w-3.5" aria-hidden="true" />{s("sbk.handover")}</button>}
           <button type="button" aria-expanded={actionsOpen} onClick={() => { setActionsOpen((v) => !v); setSearchOpen(false); }} className={btn}>
             {s("sbk.actions")}<ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -217,6 +217,28 @@ export function SbkTopBar({ lang, orderNo, isLocal = false, posted = false, busy
           </button>
         </div>
       </div>
+      {step > 0 && (
+        // Same five-step strip as the Purchase Booking top bar (display only: the step forms keep their own Next / Back).
+        <nav aria-label={t(lang, "pbk.steps_label", "Booking steps")} data-testid="sbk-steps" className="mt-2 w-full overflow-x-auto border-t border-blue-100 pt-2 dark:border-slate-800">
+          <ol className="grid min-w-max grid-cols-5 gap-1.5 sm:min-w-0">
+            {SBK_STEPS.map(({ n, key }) => {
+              const on = n === step;
+              const done = n < step;
+              return (
+                <li key={key} className="min-w-0">
+                  <span aria-current={on ? "step" : undefined}
+                    className={cn("flex h-9 w-full items-center justify-center gap-2 rounded-xl border px-3 text-[13px] font-bold",
+                      on ? "border-blue-700 bg-blue-700 text-white shadow-sm" : "border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100")}>
+                    <span className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px]",
+                      on ? "bg-white text-blue-700" : done ? "bg-blue-700 text-white" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300")}>{n}</span>
+                    <span className="whitespace-nowrap">{s(key)}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+      )}
       {searchOpen && (
         <form data-testid="sbk-load-form" className="absolute end-2 top-full z-50 mt-1 flex w-[min(22rem,calc(100vw-2rem))] gap-2 rounded-lg border border-slate-200 bg-white p-2 text-slate-900 shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           onSubmit={(event) => { event.preventDefault(); const v = needle.trim(); if (v) { onLoadBooking?.(v); setSearchOpen(false); } }}>

@@ -5,6 +5,8 @@ import { toLoadingOrder } from "@/lib/sales/loading-workflow";
 import { SalesLoadingView } from "@/features/sales/components/sales-loading-view";
 
 vi.mock("@/lib/i18n/use-active-language", () => ({ useActiveLanguage: () => "en" }));
+// The top bar's role + scope dropdown reads the session; keep these tests' fetch counts about Sales Loading only.
+vi.mock("@/lib/hooks/use-erp-scope", () => ({ useErpScope: () => ({ loading: false, error: null, isSuperAdmin: true, mode: "super_admin", countryName: null, branchDisplayName: null, cityBranchName: null }) }));
 // The existing shared ERP controls use the browser JSX runtime. Vitest's
 // classic SWC transform needs React in the global scope to mount them.
 beforeEach(() => {

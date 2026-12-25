@@ -2,6 +2,13 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "salesf.branch_details"
+  | "salesf.all_cities"
+  | "salesf.saved"
+  | "salesf.save_filter"
+  | "salesf.quick_status"
+  | "salesf.subtitle"
+  | "salesf.title"
   | "plb.f_supplier"
   | "plb.f_currency"
   | "plb.no_rows"
@@ -17859,6 +17866,7 @@ export type UiKey =
   | "printdoc.t_sales_register"
   | "printdoc.t_purchase_order"
   | "printdoc.t_purchase_bill"
+  | "printdoc.t_purchase_booking_transfer_bill"
   | "printdoc.t_request_for_quotation"
   | "printdoc.t_goods_received_note"
   | "printdoc.t_debit_note"
@@ -17979,6 +17987,13 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "salesf.branch_details": "Branch details",
+  "salesf.all_cities": "All Cities",
+  "salesf.saved": "Saved!",
+  "salesf.save_filter": "Save Filter",
+  "salesf.quick_status": "Quick Status",
+  "salesf.subtitle": "Set filters to view specific records",
+  "salesf.title": "Search & Filters",
   "plb.f_supplier": "Supplier",
   "plb.f_currency": "Currency",
   "plb.no_rows": "No matching purchase loading and statement records found.",
@@ -50220,6 +50235,7 @@ const en: Dict = {
   "printdoc.t_sales_register": "Sales register",
   "printdoc.t_purchase_order": "Purchase order",
   "printdoc.t_purchase_bill": "Purchase bill",
+  "printdoc.t_purchase_booking_transfer_bill": "Purchase Booking — Transfer payment bill",
   "printdoc.t_request_for_quotation": "Request for quotation",
   "printdoc.t_goods_received_note": "Goods received note",
   "printdoc.t_debit_note": "Debit note",
@@ -50342,6 +50358,13 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "salesf.branch_details": "برانچ کی تفصیل",
+  "salesf.all_cities": "تمام شہر",
+  "salesf.saved": "محفوظ ہو گیا!",
+  "salesf.save_filter": "فلٹر محفوظ کریں",
+  "salesf.quick_status": "فوری حیثیت",
+  "salesf.subtitle": "مخصوص ریکارڈ دیکھنے کے لیے فلٹر لگائیں",
+  "salesf.title": "تلاش اور فلٹرز",
   "plb.f_supplier": "سپلائر",
   "plb.f_currency": "کرنسی",
   "plb.no_rows": "کوئی مماثل پرچیز لوڈنگ اور اسٹیٹمنٹ ریکارڈ نہیں ملا۔",
@@ -82550,6 +82573,7 @@ const ur: Dict = {
   "printdoc.t_sales_register": "فروخت رجسٹر",
   "printdoc.t_purchase_order": "خرید کا آرڈر",
   "printdoc.t_purchase_bill": "خرید کا بل",
+  "printdoc.t_purchase_booking_transfer_bill": "پرچیز بکنگ — ٹرانسفر ادائیگی بل",
   "printdoc.t_request_for_quotation": "ریٹ کی درخواست",
   "printdoc.t_goods_received_note": "مال وصولی نوٹ",
   "printdoc.t_debit_note": "ڈیبٹ نوٹ",
@@ -82672,6 +82696,13 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "salesf.branch_details": "تفاصيل الفرع",
+  "salesf.all_cities": "كل المدن",
+  "salesf.saved": "تم الحفظ!",
+  "salesf.save_filter": "حفظ عامل التصفية",
+  "salesf.quick_status": "الحالة السريعة",
+  "salesf.subtitle": "اضبط عوامل التصفية لعرض سجلات محددة",
+  "salesf.title": "البحث والتصفية",
   "plb.f_supplier": "المورد",
   "plb.f_currency": "العملة",
   "plb.no_rows": "لم يتم العثور على سجلات تحميل وكشف شراء مطابقة.",
@@ -114881,6 +114912,7 @@ const ar: Dict = {
   "printdoc.t_sales_register": "سجل المبيعات",
   "printdoc.t_purchase_order": "أمر شراء",
   "printdoc.t_purchase_bill": "فاتورة مشتريات",
+  "printdoc.t_purchase_booking_transfer_bill": "حجز المشتريات — فاتورة تحويل الدفعة",
   "printdoc.t_request_for_quotation": "طلب عرض سعر",
   "printdoc.t_goods_received_note": "سند استلام بضاعة",
   "printdoc.t_debit_note": "إشعار مدين",
@@ -115003,6 +115035,13 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "salesf.branch_details": "جزئیات شعبه",
+  "salesf.all_cities": "همه شهرها",
+  "salesf.saved": "ذخیره شد!",
+  "salesf.save_filter": "ذخیره فیلتر",
+  "salesf.quick_status": "وضعیت سریع",
+  "salesf.subtitle": "برای دیدن رکوردهای مشخص فیلتر بگذارید",
+  "salesf.title": "جستجو و فیلترها",
   "plb.f_supplier": "تأمین‌کننده",
   "plb.f_currency": "ارز",
   "plb.no_rows": "هیچ رکورد بارگیری و صورت‌حساب خرید مطابق یافت نشد.",
@@ -147211,6 +147250,7 @@ const fa: Dict = {
   "printdoc.t_sales_register": "دفتر فروش",
   "printdoc.t_purchase_order": "سفارش خرید",
   "printdoc.t_purchase_bill": "فاکتور خرید",
+  "printdoc.t_purchase_booking_transfer_bill": "رزرو خرید — فاکتور انتقال پرداخت",
   "printdoc.t_request_for_quotation": "درخواست قیمت",
   "printdoc.t_goods_received_note": "رسید کالا",
   "printdoc.t_debit_note": "یادداشت بدهکار",
@@ -147333,6 +147373,13 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "salesf.branch_details": "د څانګې جزییات",
+  "salesf.all_cities": "ټول ښارونه",
+  "salesf.saved": "خوندي شو!",
+  "salesf.save_filter": "فلټر خوندي کړئ",
+  "salesf.quick_status": "چټک حالت",
+  "salesf.subtitle": "د ځانګړو ریکارډونو لیدو لپاره فلټر وټاکئ",
+  "salesf.title": "لټون او فلټرونه",
   "plb.f_supplier": "عرضه کوونکی",
   "plb.f_currency": "اسعار",
   "plb.no_rows": "د پېرود بارولو او بیان هېڅ ورته ریکارډ ونه موندل شو.",
@@ -179548,6 +179595,7 @@ const ps: Dict = {
   "printdoc.t_sales_register": "د پلور راجستر",
   "printdoc.t_purchase_order": "د پېر امر",
   "printdoc.t_purchase_bill": "د پېر بل",
+  "printdoc.t_purchase_booking_transfer_bill": "د پېر بکنګ — د تادیې لېږد بل",
   "printdoc.t_request_for_quotation": "د بیې غوښتنه",
   "printdoc.t_goods_received_note": "د مال ترلاسه کولو سند",
   "printdoc.t_debit_note": "ډېبېټ نوټ",

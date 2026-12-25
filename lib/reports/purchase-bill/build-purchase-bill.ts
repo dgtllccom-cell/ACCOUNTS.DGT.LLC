@@ -5,18 +5,20 @@
  * Figures come from the transfer preview, the saved bill and its posted records; a value that is not saved is left out, never guessed.
  */
 import { t } from "@/lib/i18n/ui";
+import { printName } from "@/lib/i18n/print-documents";
 import { localizeUom } from "@/lib/i18n/uom";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { cleanFormDesign, DEFAULT_FORM_DESIGN, designMargin, frameCss, OFFICE_DEFAULT_DESIGN, ORIGINAL_DESIGN, type FormDesign, leaveOutParts } from "@/lib/print-templates/form-design";
 import { defaultOptions, renderFlowDocument } from "@/lib/print-templates/render";
+import { PURCHASE_BILL_FORM_KEY, PURCHASE_TRANSFER_BILL_KIND } from "@/lib/print-templates/documents";
 import type { PrintColumn, PrintDocument, PrintOrientation } from "@/lib/print-templates/types";
 import { bookingGoods, goodsPlace, type AccountCard, type BookingMoney, type BookingTransferHistory, type GoodsPlace } from "@/lib/purchases/booking-position";
 import { toBaseAmount } from "@/lib/purchases/fx-operator";
 import type { LedgerTransferPreview } from "@/lib/purchases/ledger-transfer-preview";
 import type { DocumentBranding } from "@/lib/reports/resolve-document-branding";
 
-/** The name this document's design is kept under (Design panel in the print preview). */
-export const PURCHASE_BILL_FORM_KEY = "purchase|bill-with-payments";
+/** The name this document's design is kept under (Design panel in the print preview, Print Templates → this document). */
+export { PURCHASE_BILL_FORM_KEY };
 
 export const money = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const figure = (v: number) => (v ? v.toLocaleString("en-US", { maximumFractionDigits: 3 }) : "—");
@@ -83,7 +85,7 @@ export function purchaseBillDocument(i: PurchaseBillInput): PrintDocument {
   const payments = h?.payments ?? [];
 
   return {
-    kind: "commercial-invoice",
+    kind: PURCHASE_TRANSFER_BILL_KIND,
     title: w("doc_title", "Purchase bill"), number: systemNo, date: day(form.purchaseDate || order.purchaseDate || order.created_at || order.createdAt),
     company: { name: br?.legalName || br?.entityName || "", address: br?.address ?? null, phone: br?.phone ?? null, email: br?.email ?? null, website: br?.website ?? null, taxNumber: br?.taxNumber ?? null, logoUrl: br?.logoUrl ?? null, stampUrl: br?.stampUrl ?? null },
     parties: [
@@ -127,7 +129,25 @@ export function renderPurchaseBill(i: PurchaseBillInput): string {
   const chosen = cleanFormDesign(i.design) ?? DEFAULT_FORM_DESIGN;
   const design = { ...chosen, design: chosen.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : chosen.design };
   return renderFlowDocument(leaveOutParts(purchaseBillDocument(i), chosen), {
-    ...defaultOptions("commercial-invoice", i.lang), textSize: 86, design: design.design, accent: design.accent ?? "", pageColour: design.pageColour, paper: design.paper, orientation: i.orientation ?? design.orientation ?? "portrait",
+    ...defaultOptions(PURCHASE_TRANSFER_BILL_KIND, i.lang), textSize: Math.round((86 * chosen.textSize) / 100), design: design.design, accent: design.accent ?? "", pageColour: design.pageColour, paper: design.paper, orientation: i.orientation ?? design.orientation ?? "portrait",
     customWidthMm: design.customWidthMm, customHeightMm: design.customHeightMm, marginMm: designMargin(design), showQr: false,
   }, frameCss(design));
+}
+
+/**
+ * The same document with round sample figures, for Print Templates → "Purchase Booking — Transfer payment bill": the user sees
+ * the real layout of the transfer window's bill while choosing its design. Nothing here can be mistaken for a record.
+ */
+export function samplePurchaseBillDocument(lang: SupportedLanguage, company: PrintDocument["company"]): PrintDocument {
+  const person = printName("s", "person", lang), place = printName("s", "place", lang);
+  const ledger = (id: string, code: string) => ({ id, code, name: person });
+  const card = (number: string): AccountCard => ({ number, reference: null, category: null, company: null, phone: "+000 000 0000", email: null, address: place, branch: place, city: null, country: place, currency: "AED" } as AccountCard);
+  const doc = purchaseBillDocument({
+    lang, finalCurrency: "AED", branding: null,
+    order: { purchaseBookingOrderNumber: "0001", form_data: { form: { purchaseDate: "2027-01-01", goodsName: `${printName("s", "goods", lang)} 1`, qtyNo: 100, qtyName: "Bags", grossWeight: 1040, netWeight: 1000, totalAmount: 1000, loadingPort: place, loadingDate: "2027-01-05", receivedPort: place, receivingDate: "2027-01-20" } } },
+    preview: { billNo: "0001", paymentType: "Credit", currency: "USD", operator: "*", rate: 3.675, originalAmount: 1000, baseAmount: 3675, savedBase: 3675, debit: ledger("d", "A-001"), credit: ledger("c", "A-002"), alreadyPosted: false, postedEntryId: null, canPost: true, blockers: [] },
+    history: { evidence: "none", createdAt: "2027-01-01", createdBy: person, editedAfterTransfer: false, posting: null, lastAdvanceOn: null, lastPaymentOn: null, loadings: [], payments: [], billSerials: { superAdmin: null, country: null, branch: null }, accounts: { debit: card("A-001"), credit: card("A-002") }, expenseBills: 0 },
+    bill: { condition: "credit", advancePercent: 0, total: 1000, advanceAgreed: 0, paid: 0, remaining: 1000 },
+  });
+  return { ...doc, company };
 }
