@@ -15,6 +15,7 @@ import { JournalPrintButton } from "@/components/reports/journal-print-button";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { Th } from "@/components/ui/translated-th";
 
+import { DemoTopBar, demoGhostBtn, demoWhiteBtn, DemoCards, DemoCard, DemoBigFigure, DemoBar, DemoRows, DemoTileRow, DemoTile, DemoListBar, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
 export function SettlementDashboardView() {
   const s = useErpScreen("sett");
   const [kpis, setKpis] = useState<SettlementKPIs | null>(null);
@@ -94,140 +95,64 @@ export function SettlementDashboardView() {
 
   return (
     <div dir={s.dir} className="space-y-6">
-      {/* Top Header Card */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 p-6 text-white shadow-xl border border-slate-700/60">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-3">
-              <span className="p-2 rounded-xl bg-blue-500/20 text-blue-400 ring-1 ring-blue-500/30">
-                <Scale className="h-6 w-6" />
-              </span>
-              <div>
-                <h1 className="text-2xl font-bold tracking-tight text-white">
-                  {s.t("dash_title","Settlement & Reconciliation Control Center")}
-                </h1>
-                <p className="text-sm text-slate-300">
-                  {s.t("dash_sub","System-wide multi-currency transaction reconciliation, CR/DR matching, and historical FX audit")}
-                </p>
-              </div>
-            </div>
-          </div>
+      <DemoTopBar
+        icon={<Scale />}
+        title={s.t("dash_title","Settlement & Reconciliation Control Center")}
+        below={
+          <>
+            <p className="m-0 w-full text-xs font-medium text-indigo-100">{s.t("dash_sub","System-wide multi-currency transaction reconciliation, CR/DR matching, and historical FX audit")}</p>
+            {syncMsg && <p className="m-0 w-full text-xs font-semibold text-white">{syncMsg}</p>}
+          </>
+        }
+      >
+        <a
+          href="/docs/Settlement-and-Reconciliation-System-Report.pdf"
+          target="_blank"
+          rel="noopener noreferrer"
+          className={demoGhostBtn}
+        >
+          <ExternalLink className="h-3.5 w-3.5" />
+          {s.t("download_pdf","Download System PDF Report")}
+        </a>
+        <button onClick={handleSync} disabled={syncing} className={demoWhiteBtn}>
+          <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
+          {syncing ? s.t("syncing","Syncing ERP…") : s.t("sync_erp","Sync ERP Records")}
+        </button>
+        <button onClick={loadData} className={demoGhostBtn}>
+          <RefreshCw className="h-3.5 w-3.5" />
+        </button>
+      </DemoTopBar>
 
-          <div className="flex items-center gap-3">
-            <a
-              href="/docs/Settlement-and-Reconciliation-System-Report.pdf"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600/90 hover:bg-emerald-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-md transition-all"
-            >
-              <ExternalLink className="h-4 w-4" />
-              {s.t("download_pdf","Download System PDF Report")}
-            </a>
-            <button
-              onClick={handleSync}
-              disabled={syncing}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md hover:from-blue-500 hover:to-indigo-500 transition-all disabled:opacity-50"
-            >
-              <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
-              {syncing ? s.t("syncing","Syncing ERP…") : s.t("sync_erp","Sync ERP Records")}
-            </button>
-            <button
-              onClick={loadData}
-              className="inline-flex items-center gap-2 rounded-xl bg-slate-800/80 px-3 py-2.5 text-sm font-medium text-slate-200 border border-slate-700 hover:bg-slate-700 transition"
-            >
-              <RefreshCw className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-
-        {syncMsg && (
-          <div className="mt-4 rounded-lg bg-blue-500/20 border border-blue-500/30 px-3 py-2 text-xs text-blue-200">
-            {syncMsg}
-          </div>
-        )}
-      </div>
-
-      {/* KPI Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {/* Card 1: Total CR vs Settled */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{s.t("total_cr","Total Credit (CR)")}</span>
-            <span className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
-              <TrendingUp className="h-4 w-4" />
-            </span>
-          </div>
-          <div className="mt-3">
-            <div className="text-2xl font-bold text-slate-900 dark:text-white">
-              ${kpis?.totalCrUsd ? kpis.totalCrUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "0.00"}
-            </div>
-            <div className="mt-1 flex items-center justify-between text-xs text-slate-500">
-              <span>{s.t("remaining","Remaining")}: ${kpis?.remainingCrUsd?.toLocaleString() ?? "0.00"}</span>
-              <span className="font-medium text-emerald-600">
-                {kpis?.totalCrUsd ? Math.round(((kpis.totalCrUsd - (kpis.remainingCrUsd || 0)) / kpis.totalCrUsd) * 100) : 0}% {s.t("settled_pct","Settled")}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Card 2: Total DR vs Settled */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{s.t("total_dr","Total Debit (DR)")}</span>
-            <span className="p-2 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400">
-              <TrendingDown className="h-4 w-4" />
-            </span>
-          </div>
-          <div className="mt-3">
-            <div className="text-2xl font-bold text-slate-900 dark:text-white">
-              ${kpis?.totalDrUsd ? kpis.totalDrUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "0.00"}
-            </div>
-            <div className="mt-1 flex items-center justify-between text-xs text-slate-500">
-              <span>{s.t("remaining","Remaining")}: ${kpis?.remainingDrUsd?.toLocaleString() ?? "0.00"}</span>
-              <span className="font-medium text-rose-600">
-                {kpis?.totalDrUsd ? Math.round(((kpis.totalDrUsd - (kpis.remainingDrUsd || 0)) / kpis.totalDrUsd) * 100) : 0}% {s.t("settled_pct","Settled")}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Card 3: Status Summary */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{s.t("status_counts","Status Counts")}</span>
-            <span className="p-2 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400">
-              <Layers className="h-4 w-4" />
-            </span>
-          </div>
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <div className="text-center flex-1">
-              <div className="text-lg font-bold text-emerald-600">{kpis?.countSettled ?? 0}</div>
-              <div className="text-[11px] text-slate-400 uppercase">{s.t("settled","Settled")}</div>
-            </div>
-            <div className="text-center flex-1 border-x border-slate-100 dark:border-slate-800">
-              <div className="text-lg font-bold text-amber-600">{kpis?.countPartial ?? 0}</div>
-              <div className="text-[11px] text-slate-400 uppercase">{s.t("partial","Partial")}</div>
-            </div>
-            <div className="text-center flex-1">
-              <div className="text-lg font-bold text-rose-600">{kpis?.countUnsettled ?? 0}</div>
-              <div className="text-[11px] text-slate-400 uppercase">{s.t("unsettled","Unsettled")}</div>
-            </div>
-          </div>
-          {/* Net FX Realized (same card, one level) */}
-          <div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{s.t("net_fx","Net FX Realized")}</span>
-              <span className={`text-lg font-bold ${isFxGain ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
-                {isFxGain ? "+" : ""}${Math.abs(netFx).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </span>
-            </div>
-            <div className="mt-1 flex items-center justify-between text-xs text-slate-500">
-              <span>{s.t("gain","Gain")}: +${kpis?.totalFxGainUsd?.toLocaleString() ?? "0.00"}</span>
-              <span>{s.t("loss","Loss")}: -${kpis?.totalFxLossUsd?.toLocaleString() ?? "0.00"}</span>
-            </div>
-          </div>
-        </div>
-      </div>
+      <DemoCards>
+        <DemoCard title={s.t("total_cr","Total Credit (CR)")} icon={<TrendingUp />} color={DEMO_CARD_COLORS[0]}>
+          <DemoBigFigure
+            value={<>${kpis?.totalCrUsd ? kpis.totalCrUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "0.00"}</>}
+            badge={<>{kpis?.totalCrUsd ? Math.round(((kpis.totalCrUsd - (kpis.remainingCrUsd || 0)) / kpis.totalCrUsd) * 100) : 0}% {s.t("settled_pct","Settled")}</>}
+          />
+          <DemoBar pct={kpis?.totalCrUsd ? ((kpis.totalCrUsd - (kpis.remainingCrUsd || 0)) / kpis.totalCrUsd) * 100 : 0} />
+          <DemoRows rows={[[s.t("remaining","Remaining"), <>${kpis?.remainingCrUsd?.toLocaleString() ?? "0.00"}</>]]} />
+        </DemoCard>
+        <DemoCard title={s.t("total_dr","Total Debit (DR)")} icon={<TrendingDown />} color={DEMO_CARD_COLORS[1]}>
+          <DemoBigFigure
+            value={<>${kpis?.totalDrUsd ? kpis.totalDrUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "0.00"}</>}
+            badge={<>{kpis?.totalDrUsd ? Math.round(((kpis.totalDrUsd - (kpis.remainingDrUsd || 0)) / kpis.totalDrUsd) * 100) : 0}% {s.t("settled_pct","Settled")}</>}
+          />
+          <DemoBar pct={kpis?.totalDrUsd ? ((kpis.totalDrUsd - (kpis.remainingDrUsd || 0)) / kpis.totalDrUsd) * 100 : 0} />
+          <DemoRows rows={[[s.t("remaining","Remaining"), <>${kpis?.remainingDrUsd?.toLocaleString() ?? "0.00"}</>]]} />
+        </DemoCard>
+        <DemoCard title={s.t("status_counts","Status Counts")} icon={<Layers />} color={DEMO_CARD_COLORS[2]}>
+          <DemoTileRow cols={3}>
+            <DemoTile color="#059669" label={s.t("settled","Settled")} value={kpis?.countSettled ?? 0} />
+            <DemoTile color="#d97706" label={s.t("partial","Partial")} value={kpis?.countPartial ?? 0} />
+            <DemoTile color="#e11d48" label={s.t("unsettled","Unsettled")} value={kpis?.countUnsettled ?? 0} />
+          </DemoTileRow>
+          <DemoRows rows={[
+            [s.t("net_fx","Net FX Realized"), <span key="fx" className={isFxGain ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}>{isFxGain ? "+" : ""}${Math.abs(netFx).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>],
+            [s.t("gain","Gain"), <>+${kpis?.totalFxGainUsd?.toLocaleString() ?? "0.00"}</>],
+            [s.t("loss","Loss"), <>-${kpis?.totalFxLossUsd?.toLocaleString() ?? "0.00"}</>],
+          ]} />
+        </DemoCard>
+      </DemoCards>
 
       {/* Module Navigation Grid */}
       <div>
@@ -274,17 +199,8 @@ export function SettlementDashboardView() {
       </div>
 
       {/* Recent Settlement Transactions Table */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-        <div className="flex items-center justify-between p-4 border-b border-slate-200 dark:border-slate-800">
-          <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              {s.t("recent_title","Recent Settlement Registry Records")}
-            </h2>
-            <p className="text-xs text-slate-500">
-              {s.t("recent_sub","Live transaction feed linked from Roznamcha, Purchase, Sales, and Banks")}
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
+      <div className="overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
+        <DemoListBar title={s.t("recent_title","Recent Settlement Registry Records")} count={recentTransactions.length}>
           <JournalPrintButton
             title={s.t("recent_title","Recent Settlement Registry Records")}
             columns={[
@@ -305,12 +221,12 @@ export function SettlementDashboardView() {
           />
           <Link
             href="/dashboard/settlement/unsettled"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400"
+            className="inline-flex h-[30px] items-center gap-1.5 rounded-full border border-white/35 bg-white/[0.08] px-3 text-xs font-bold text-white hover:bg-white/20"
           >
-            {s.t("view_all_open","View All Open Entries")} <ArrowRight className="h-3.5 w-3.5" />
+            {s.t("view_all_open","View All Open Entries")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
           </Link>
-          </div>
-        </div>
+        </DemoListBar>
+        <p className="m-0 border-b border-slate-200 px-4 py-1.5 text-xs text-slate-500 dark:border-slate-800">{s.t("recent_sub","Live transaction feed linked from Roznamcha, Purchase, Sales, and Banks")}</p>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">

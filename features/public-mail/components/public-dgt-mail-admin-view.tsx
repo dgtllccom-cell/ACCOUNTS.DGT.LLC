@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import { Plus, Eye, EyeOff, Trash2, RotateCcw, Check, X } from 'lucide-react';
 import { useErpScreen } from '@/lib/i18n/use-erp-screen';
 
+import { DemoTopBar, demoNewBtn } from "@/components/design/demo-kit";
+import { Mail } from "lucide-react";
 interface PublicMailUser {
   id: string;
   username: string;
@@ -96,19 +98,16 @@ export function PublicDgtMailAdminView() {
 
   return (
     <div dir={s.dir} className="space-y-6 p-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-red-600">{s.t('public_mail_title', 'PUBLIC DGT MAIL')}</h1>
-          <p className="text-sm text-slate-500">{s.t('public_mail_subtitle', 'Create and manage public email accounts')}</p>
-        </div>
-        <button
-          onClick={() => setShowForm(!showForm)}
-          className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
-        >
-          <Plus className="w-4 h-4" />
+      <DemoTopBar
+        icon={<Mail />}
+        title={s.t('public_mail_title', 'PUBLIC DGT MAIL')}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{s.t('public_mail_subtitle', 'Create and manage public email accounts')}</p>}
+      >
+        <button type="button" onClick={() => setShowForm(!showForm)} className={demoNewBtn}>
+          <Plus className="h-3.5 w-3.5" />
           {s.t('create_account', 'Create Account')}
         </button>
-      </div>
+      </DemoTopBar>
 
       {showForm && (
         <div className="border rounded-lg p-6 bg-slate-50">

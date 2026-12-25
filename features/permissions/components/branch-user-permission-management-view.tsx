@@ -51,6 +51,8 @@ import { t } from "@/lib/i18n/ui";
 import { localizeCountryName } from "@/lib/i18n/country-names";
 import { enterpriseRolePermissions } from "@/lib/permissions/enterprise-roles";
 
+import { DemoTopBar } from "@/components/design/demo-kit";
+import { demoSelect } from "@/features/reports/components/demo-page-parts";
 export type BranchUserDetails = {
   id: string;
   name: string;
@@ -549,47 +551,24 @@ export function BranchUserPermissionManagementView({
 
   return (
     <div className="space-y-4 text-foreground p-3 sm:p-5 lg:p-6 min-h-screen" dir={isRtl ? "rtl" : "ltr"}>
-      {/* 1. Header Banner: Exact Match with Screenshot */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0d47a1] via-[#1565c0] to-[#1e88e5] p-5 sm:p-6 text-white shadow-lg">
-        {/* Subtle wavy backdrop */}
-        <div
-          className="absolute inset-0 bg-cover bg-center opacity-20 pointer-events-none mix-blend-overlay"
-          style={{ backgroundImage: `url('/assets/dgt-maritime-banner.png')` }}
-        />
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="grid h-12 w-12 place-items-center rounded-full bg-white/20 text-white border border-white/30 shrink-0 shadow-inner">
-              <User className="h-6 w-6" />
-            </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white drop-shadow-xs">
-                {tr("USER RIGHTS & FORM ALLOCATION")}
-              </h1>
-              <p className="text-xs sm:text-sm text-blue-100/90 font-medium mt-0.5">
-                {tr(
-                  "ASSIGN PERMISSIONS AND FORM ACCESS FOR THE SELECTED USER. CONTROL WHAT THE USER CAN SEE AND DO IN THE SYSTEM."
-                )}
-              </p>
-            </div>
-          </div>
-
-          {/* User Selector Dropdown for Admins */}
-          <div className="flex items-center gap-2 self-start md:self-center shrink-0">
-            <span className="text-xs font-bold text-blue-100">{tr("Selected User:")}</span>
-            <select
-              value={selectedUserId}
-              onChange={(e) => setSelectedUserId(e.target.value)}
-              className="h-9 px-3 rounded-xl border border-white/30 bg-white/20 backdrop-blur-md text-xs font-bold text-white outline-none cursor-pointer hover:bg-white/30 transition-colors"
-            >
-              {users.map((u) => (
-                <option key={u.id} value={u.id} className="text-slate-900 bg-white">
-                  {u.name === "Branch User" ? tr("Branch User") : u.name} ({roleText(u.role)})
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </section>
+      <DemoTopBar
+        icon={<User />}
+        title={tr("USER RIGHTS & FORM ALLOCATION")}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{tr("ASSIGN PERMISSIONS AND FORM ACCESS FOR THE SELECTED USER. CONTROL WHAT THE USER CAN SEE AND DO IN THE SYSTEM.")}</p>}
+      >
+        <span className="text-xs font-bold text-indigo-100">{tr("Selected User:")}</span>
+        <select
+          value={selectedUserId}
+          onChange={(e) => setSelectedUserId(e.target.value)}
+          className={demoSelect}
+        >
+          {users.map((u) => (
+            <option key={u.id} value={u.id} className="text-slate-900 bg-white">
+              {u.name === "Branch User" ? tr("Branch User") : u.name} ({roleText(u.role)})
+            </option>
+          ))}
+        </select>
+      </DemoTopBar>
 
       {/* Toast Feedback */}
       {toast && (

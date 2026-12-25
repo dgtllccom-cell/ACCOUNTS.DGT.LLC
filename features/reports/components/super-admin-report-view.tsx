@@ -2,22 +2,7 @@
 
 import { printDomFragmentViaModal, printScreen } from "@/lib/reports/print-dom-fragment";
 import { useState, useEffect, useMemo, useCallback } from "react";
-import {
-  Globe,
-  Search,
-  ChevronDown,
-  Users,
-  Building2,
-  FileText,
-  DollarSign,
-  Download,
-  Printer,
-  Columns3,
-  Calendar,
-  ArrowUpRight,
-  Filter,
-  BarChart3
-} from "lucide-react";
+import { Globe, Search, ChevronDown, Users, Building2, FileText, DollarSign, Download, Printer, Columns3, Calendar, ArrowUpRight, Filter, BarChart3, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -29,6 +14,8 @@ import { t } from "@/lib/i18n/ui";
 import { getLanguageDirection } from "@/lib/i18n/languages";
 import { Th } from "@/components/ui/translated-th";
 
+import { DemoTopBar, DemoCard, DemoBigFigure, DemoRows, DemoTileRow, DemoTile, DemoListBar, DemoChip, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
+import { DemoCardsBox } from "@/features/reports/components/demo-page-parts";
 interface CountryPerformanceRow {
   id: string;
   name: string;
@@ -261,69 +248,18 @@ export function SuperAdminReportView({
       {/* Top Main Content Container */}
       <div id="super-admin-report-shell" className="flex-1 w-full max-w-[1600px] mx-auto p-3 sm:p-5 lg:p-6 space-y-4">
 
-        {/* 1. Hero Banner */}
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#071329] via-[#0c1f42] to-[#08152e] border border-blue-900/40 shadow-xl text-white p-6 sm:p-8">
-          <div className="absolute right-0 top-0 bottom-0 w-full md:w-[65%] pointer-events-none opacity-40 md:opacity-85 mix-blend-screen overflow-hidden flex items-center justify-end">
-            <svg viewBox="0 0 800 500" className="w-full h-full object-cover">
-              <defs>
-                <radialGradient id="globeGlow" cx="60%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.6" />
-                  <stop offset="40%" stopColor="#0284c7" stopOpacity="0.3" />
-                  <stop offset="80%" stopColor="#0369a1" stopOpacity="0.08" />
-                  <stop offset="100%" stopColor="#000" stopOpacity="0" />
-                </radialGradient>
-                <linearGradient id="netGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.8" />
-                  <stop offset="100%" stopColor="#818cf8" stopOpacity="0.2" />
-                </linearGradient>
-              </defs>
-              <circle cx="520" cy="240" r="190" fill="url(#globeGlow)" />
-              <ellipse cx="520" cy="240" rx="190" ry="190" fill="none" stroke="#38bdf8" strokeWidth="1.2" strokeOpacity="0.4" />
-              <ellipse cx="520" cy="240" rx="140" ry="190" fill="none" stroke="#38bdf8" strokeWidth="1" strokeOpacity="0.3" strokeDasharray="4 4" />
-              <ellipse cx="520" cy="240" rx="90" ry="190" fill="none" stroke="#38bdf8" strokeWidth="1" strokeOpacity="0.3" />
-              <ellipse cx="520" cy="240" rx="40" ry="190" fill="none" stroke="#38bdf8" strokeWidth="1" strokeOpacity="0.3" strokeDasharray="3 3" />
-              <ellipse cx="520" cy="240" rx="190" ry="60" fill="none" stroke="#38bdf8" strokeWidth="1" strokeOpacity="0.3" />
-              <ellipse cx="520" cy="240" rx="190" ry="120" fill="none" stroke="#38bdf8" strokeWidth="1" strokeOpacity="0.25" strokeDasharray="4 4" />
-              <circle cx="480" cy="180" r="4" fill="#38bdf8" className="animate-ping" />
-              <circle cx="480" cy="180" r="3" fill="#ffffff" />
-              <circle cx="560" cy="220" r="3.5" fill="#34d399" />
-              <circle cx="420" cy="270" r="4" fill="#fbbf24" />
-              <circle cx="610" cy="290" r="3" fill="#60a5fa" />
-              <path d="M 480 180 Q 520 200 560 220" stroke="url(#netGrad)" strokeWidth="1.5" fill="none" />
-              <path d="M 480 180 Q 450 225 420 270" stroke="url(#netGrad)" strokeWidth="1.5" fill="none" />
-              <path d="M 560 220 Q 585 255 610 290" stroke="url(#netGrad)" strokeWidth="1.5" fill="none" />
-            </svg>
-          </div>
-
-          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="space-y-2 max-w-2xl">
-              <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-blue-500/10 border border-blue-400/20 text-blue-300 text-[11px] font-extrabold uppercase tracking-widest whitespace-nowrap">
-                <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 animate-pulse" />
-                <span>{tt("sarh.badge", "Reports & Analytics")}</span>
-              </div>
-              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white flex items-center gap-3">
-                <span>{tt("sarh.title", "Super Admin Reports")}</span>
-              </h1>
-              <p className="text-sm sm:text-base font-bold text-cyan-300">
-                {tt("sarh.tagline", "Global visibility. Complete control.")}
-              </p>
-              <p className="text-xs sm:text-sm text-slate-300 font-medium leading-relaxed max-w-xl">
-                {tt("sarh.subtitle", "Monitor branches, users, financials and billing activities across all countries from a single, powerful view.")}
-              </p>
-            </div>
-
-            <div className="lg:self-center">
-              <div className="relative rounded-xl border border-blue-400/30 bg-blue-950/40 backdrop-blur-md px-5 py-4 shadow-lg max-w-[260px]">
-                <div className="text-blue-400 mb-1 text-lg font-serif">&quot;</div>
-                <div className="text-xs font-black tracking-wide text-slate-100 space-y-0.5">
-                  <p>{tt("sarh.quote_one_world", "One World")}</p>
-                  <p>{tt("sarh.quote_one_erp", "One ERP")}</p>
-                  <p className="text-cyan-300">{tt("sarh.quote_infinite", "Infinite Possibilities")}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <DemoTopBar
+          icon={<ShieldCheck />}
+          title={tt("sarh.title", "Super Admin Reports")}
+          chips={[tt("sarh.badge", "Reports & Analytics")]}
+          below={
+            <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-medium text-indigo-100">
+              <b className="font-bold text-cyan-200">{tt("sarh.tagline", "Global visibility. Complete control.")}</b>
+              <span>{tt("sarh.subtitle", "Monitor branches, users, financials and billing activities across all countries from a single, powerful view.")}</span>
+              <span className="font-bold text-white">{tt("sarh.quote_one_world", "One World")} · {tt("sarh.quote_one_erp", "One ERP")} · <span className="text-cyan-200">{tt("sarh.quote_infinite", "Infinite Possibilities")}</span></span>
+            </p>
+          }
+        />
 
         {/* 2. Primary Filter Bar Card */}
         <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900 flex flex-wrap items-center justify-between gap-3">
@@ -540,251 +476,67 @@ export function SuperAdminReportView({
           </div>
         </div>
 
-        {/* 4. Four KPI Summary Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Card 1: Branch & User Details */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center gap-2.5 mb-1">
-                <div className="h-8 w-8 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-600 dark:text-blue-300 flex items-center justify-center font-bold">
-                  <Users className="h-4 w-4" />
-                </div>
-                <div>
-                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
-                    {tt("sarh.card1_title", "1. Branch & User Details")}
-                  </h3>
-                  <p className="text-[11px] text-slate-400 font-medium">
-                    {tt("sarh.card1_sub", "Global user and branch information")}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-3.5 space-y-1.5 text-xs font-semibold">
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-slate-400 font-bold uppercase text-[11px]">{tt("sarh.country_colon", "Country:")}</span>
-                  <span className="font-extrabold text-slate-850 dark:text-slate-100">{tt("sarh.all_countries_global", "All Countries (Global)")}</span>
-                </div>
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-slate-400 font-bold uppercase text-[11px]">{tt("sarh.branch_name_colon", "Branch Name:")}</span>
-                  <span className="font-extrabold text-slate-850 dark:text-slate-100">{tt("sarh.all_branches", "All Branches")}</span>
-                </div>
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-slate-400 font-bold uppercase text-[11px]">{tt("sarh.user_id_colon", "User ID:")}</span>
-                  <span className="font-mono text-[11px] font-bold text-slate-600 dark:text-slate-300">{viewerId.slice(0, 16)}…</span>
-                </div>
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-slate-400 font-bold uppercase text-[11px]">{tt("sarh.user_name_colon", "User Name:")}</span>
-                  <span className="font-black text-slate-900 dark:text-slate-100 uppercase">{viewerName}</span>
-                </div>
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-slate-400 font-bold uppercase text-[11px]">{tt("sarh.role_colon", "Role:")}</span>
-                  <span className="font-bold text-blue-600 uppercase">{viewerRole}</span>
-                </div>
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-slate-400 font-bold uppercase text-[11px]">{tt("sarh.date_time_colon", "Date & Time:")}</span>
-                  <span className="font-bold text-slate-700 dark:text-slate-300 text-[11px]">{currentDateTime}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center">
-              <span className="text-[11px] font-bold text-slate-400 uppercase">{tt("sarh.status_colon", "Status:")}</span>
-              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-[11px] font-extrabold tracking-wider whitespace-nowrap">
-                {t(lang, "common.active", "Active").toUpperCase()}
-              </span>
-            </div>
-          </div>
-
-          {/* Card 2: Global Financial Summary */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center gap-2.5 mb-1">
-                <div className="h-8 w-8 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-300 flex items-center justify-center font-bold">
-                  <BarChart3 className="h-4 w-4" />
-                </div>
-                <div>
-                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
-                    {tt("sarh.card2_title", "2. Global Financial Summary")}
-                  </h3>
-                  <p className="text-[11px] text-slate-400 font-medium">
-                    {tt("sarh.card2_sub", "Financial overview across all countries")}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-3.5 space-y-2 text-xs font-semibold">
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-slate-500 font-medium">{tt("sarh.total_records_colon", "Total Records:")}</span>
-                  <span className="font-mono font-black text-slate-850 dark:text-slate-100">{ledgerSummary?.totalRecords ?? 0}</span>
-                </div>
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-slate-500 font-medium">{tt("sarh.total_credit_colon", "Total Credit (USD):")}</span>
-                  <span className="font-mono font-black text-emerald-600">{(ledgerSummary?.totalCredit ?? 0).toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-slate-500 font-medium">{tt("sarh.total_debit_colon", "Total Debit (USD):")}</span>
-                  <span className="font-mono font-black text-rose-600">{(ledgerSummary?.totalDebit ?? 0).toFixed(2)}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center">
-              <span className="text-xs font-black text-slate-700 dark:text-slate-300">{tt("sarh.net_balance_colon", "Net Balance (USD):")}</span>
-              <span className="font-mono font-black text-blue-600 text-sm">
-                {netBalance.toFixed(2)}
-              </span>
-            </div>
-          </div>
-
-          {/* Card 3: Bill Entries Summary */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center gap-2.5 mb-1">
-                <div className="h-8 w-8 rounded-full bg-purple-100 dark:bg-purple-900/60 text-purple-600 dark:text-purple-300 flex items-center justify-center font-bold">
-                  <FileText className="h-4 w-4" />
-                </div>
-                <div>
-                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
-                    {tt("sarh.card3_title", "3. Bill Entries Summary")}
-                  </h3>
-                  <p className="text-[11px] text-slate-400 font-medium">
-                    {tt("sarh.card3_sub", "Status of bill entries worldwide")}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-3.5 space-y-2 text-xs font-semibold">
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-slate-500 font-medium uppercase text-[11px]">{tt("sarh.total_bill_entries_colon", "Total Bill Entries:")}</span>
-                  <span className="font-mono font-black text-slate-850 dark:text-slate-100">{ledgerSummary?.totalRecords ?? 0}</span>
-                </div>
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-slate-500 font-medium uppercase text-[11px]">{tt("sarh.cleared_entries_colon", "Cleared Entries:")}</span>
-                  <span className="font-mono font-black text-emerald-600">{ledgerSummary?.posted ?? 0}</span>
-                </div>
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-slate-500 font-medium uppercase text-[11px]">{tt("sarh.remaining_entries_colon", "Remaining Entries:")}</span>
-                  <span className="font-mono font-black text-rose-600">{ledgerSummary?.pending ?? 0}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center">
-              <span className="text-[11px] font-bold text-slate-400 uppercase">{tt("sarh.system_status_colon", "System Status:")}</span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 text-[11px] font-bold whitespace-nowrap">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                <span>{tt("sarh.online_synced", "Online & Synced")}</span>
-              </span>
-            </div>
-          </div>
-
-          {/* Card 4: All Countries Report */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between relative overflow-hidden">
-            <div>
-              <div className="flex items-center gap-2.5 mb-1">
-                <div className="h-8 w-8 rounded-full bg-orange-100 dark:bg-orange-900/60 text-orange-600 dark:text-orange-300 flex items-center justify-center font-bold">
-                  <Globe className="h-4 w-4" />
-                </div>
-                <div>
-                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
-                    {tt("sarh.card4_title", "4. All Countries Report")}
-                  </h3>
-                  <p className="text-[11px] text-slate-400 font-medium">
-                    {tt("sarh.card4_sub", "Coverage across global operations")}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-3.5 space-y-1.5 text-xs font-semibold">
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-slate-500 font-medium uppercase text-[11px]">{tt("sarh.active_countries_colon", "Active Countries:")}</span>
-                  <span className="font-mono font-black text-orange-600 text-sm">{totals.activeCountries}</span>
-                </div>
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-slate-500 font-medium">{tt("sarh.total_branches_colon", "Total Branches:")}</span>
-                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{totals.totalBranches}</span>
-                </div>
-              </div>
-
-              <div className="mt-2 h-10 w-full opacity-30 flex items-center justify-center pointer-events-none">
-                <svg viewBox="0 0 300 120" className="w-full h-full stroke-orange-500 fill-orange-500/10">
-                  <path d="M30 40 Q 50 30 70 45 T 110 50 T 150 40 T 190 60 T 230 45 T 270 55" strokeWidth="1.5" fill="none" strokeDasharray="3 3" />
-                  <circle cx="60" cy="40" r="3" fill="#f97316" />
-                  <circle cx="120" cy="50" r="3" fill="#f97316" />
-                  <circle cx="180" cy="55" r="3" fill="#f97316" />
-                  <circle cx="240" cy="45" r="3" fill="#f97316" />
-                </svg>
-              </div>
-            </div>
-
-            <div className="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center">
-              <button
-                type="button"
-                onClick={() => setColumnsModalOpen(true)}
-                className="text-[11px] font-extrabold text-orange-600 hover:text-orange-700 flex items-center gap-1 hover:underline"
-              >
+        <DemoCardsBox four>
+          <DemoCard title={tt("sarh.card1_title", "1. Branch & User Details")} sub={tt("sarh.card1_sub", "Global user and branch information")} icon={<Users />} color={DEMO_CARD_COLORS[0]}>
+            <DemoRows rows={[
+              [tt("sarh.country_colon", "Country:"), tt("sarh.all_countries_global", "All Countries (Global)")],
+              [tt("sarh.branch_name_colon", "Branch Name:"), tt("sarh.all_branches", "All Branches")],
+              [tt("sarh.user_id_colon", "User ID:"), <span key="id" className="break-all font-mono text-[11px]">{viewerId}</span>],
+              [tt("sarh.user_name_colon", "User Name:"), <span key="n" className="uppercase">{viewerName}</span>],
+              [tt("sarh.role_colon", "Role:"), <span key="r" className="uppercase text-blue-600">{viewerRole}</span>],
+              [tt("sarh.date_time_colon", "Date & Time:"), currentDateTime],
+              [tt("sarh.status_colon", "Status:"), <span key="s" className="text-emerald-700 dark:text-emerald-300">{t(lang, "common.active", "Active").toUpperCase()}</span>],
+            ]} />
+          </DemoCard>
+          <DemoCard title={tt("sarh.card2_title", "2. Global Financial Summary")} sub={tt("sarh.card2_sub", "Financial overview across all countries")} icon={<BarChart3 />} color={DEMO_CARD_COLORS[1]}>
+            <DemoBigFigure value={netBalance.toFixed(2)} badge={tt("sarh.net_balance_colon", "Net Balance (USD):")} />
+            <DemoRows rows={[
+              [tt("sarh.total_records_colon", "Total Records:"), ledgerSummary?.totalRecords ?? 0],
+              [tt("sarh.total_credit_colon", "Total Credit (USD):"), <span key="c" className="font-mono text-emerald-600">{(ledgerSummary?.totalCredit ?? 0).toFixed(2)}</span>],
+              [tt("sarh.total_debit_colon", "Total Debit (USD):"), <span key="d" className="font-mono text-rose-600">{(ledgerSummary?.totalDebit ?? 0).toFixed(2)}</span>],
+            ]} />
+          </DemoCard>
+          <DemoCard title={tt("sarh.card3_title", "3. Bill Entries Summary")} sub={tt("sarh.card3_sub", "Status of bill entries worldwide")} icon={<FileText />} color={DEMO_CARD_COLORS[2]}>
+            <DemoTileRow cols={3}>
+              <DemoTile color="#334155" label={tt("sarh.total_bill_entries_colon", "Total Bill Entries:")} value={ledgerSummary?.totalRecords ?? 0} />
+              <DemoTile color="#059669" label={tt("sarh.cleared_entries_colon", "Cleared Entries:")} value={ledgerSummary?.posted ?? 0} />
+              <DemoTile color="#e11d48" label={tt("sarh.remaining_entries_colon", "Remaining Entries:")} value={ledgerSummary?.pending ?? 0} />
+            </DemoTileRow>
+            <DemoRows rows={[[tt("sarh.system_status_colon", "System Status:"), <span key="o" className="text-emerald-700 dark:text-emerald-300">{tt("sarh.online_synced", "Online & Synced")}</span>]]} />
+          </DemoCard>
+          <DemoCard title={tt("sarh.card4_title", "4. All Countries Report")} sub={tt("sarh.card4_sub", "Coverage across global operations")} icon={<Globe />} color={DEMO_CARD_COLORS[3]}>
+            <DemoBigFigure value={totals.activeCountries} badge={tt("sarh.active_countries_colon", "Active Countries:")} />
+            <DemoRows rows={[[tt("sarh.total_branches_colon", "Total Branches:"), totals.totalBranches]]} />
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <button type="button" onClick={() => setColumnsModalOpen(true)} className="flex items-center gap-1 text-[11px] font-extrabold text-blue-700 hover:underline">
                 <span>{tt("sarh.show_details", "Show Details").toUpperCase()}</span>
                 <span>{isRtl ? "←" : "→"}</span>
               </button>
-              <button
-                type="button"
-                onClick={handlePrint}
-                className="px-2 py-0.5 rounded border border-orange-200 text-orange-700 hover:bg-orange-50 dark:border-orange-800 dark:text-orange-300 text-[11px] font-bold flex items-center gap-1 whitespace-nowrap"
-              >
+              <button type="button" onClick={handlePrint} className="flex items-center gap-1 whitespace-nowrap rounded-full border border-slate-300 px-2.5 py-0.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200">
                 <span>{tt("sarh.explore", "Explore").toUpperCase()}</span>
                 <ArrowUpRight className="h-3 w-3" />
               </button>
             </div>
-          </div>
-        </div>
+          </DemoCard>
+        </DemoCardsBox>
 
         {/* 5. Country Performance Table Card */}
-        <div className="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-          <div className="border-b border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/80 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="h-7 w-7 rounded-lg bg-blue-100 dark:bg-blue-900/60 text-blue-600 dark:text-blue-300 flex items-center justify-center font-bold">
-                <FileText className="h-3.5 w-3.5" />
-              </div>
-              <div>
-                <h2 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
-                  {tt("sarh.country_performance_title", "Country Performance")}
-                </h2>
-                <p className="text-[11px] text-slate-400 font-medium">
-                  {tt("sarh.country_performance_sub", "Country-wise branch and user coverage")}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 text-[11px] font-extrabold">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                <span>{tt("sarh.records_loaded", "Records Loaded")}</span>
-              </div>
-
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setColumnsModalOpen(!columnsModalOpen)}
-                className="h-8 px-2.5 text-xs font-bold text-slate-700 dark:text-slate-300 gap-1.5"
-              >
-                <Columns3 className="h-3.5 w-3.5 text-slate-500" />
-                <span>{translateHeader(lang, "Columns")}</span>
-              </Button>
-
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleExportCsv}
-                className="h-8 px-2.5 text-xs font-bold text-slate-700 dark:text-slate-300 gap-1.5"
-              >
-                <Download className="h-3.5 w-3.5 text-slate-500" />
-                <span>{t(lang, "common.export", "Export")}</span>
-                <ChevronDown className="h-3 w-3 text-slate-400" />
-              </Button>
-            </div>
-          </div>
+        <div className="overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
+          <DemoListBar title={tt("sarh.country_performance_title", "Country Performance")} suffix={tt("sarh.country_performance_sub", "Country-wise branch and user coverage")}>
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.12] px-2.5 py-1 text-[11px] font-extrabold text-white">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              <span>{tt("sarh.records_loaded", "Records Loaded")}</span>
+            </span>
+            <DemoChip on={columnsModalOpen} onClick={() => setColumnsModalOpen(!columnsModalOpen)}>
+              <Columns3 className="h-3.5 w-3.5" />
+              <span>{translateHeader(lang, "Columns")}</span>
+            </DemoChip>
+            <DemoChip on={false} onClick={handleExportCsv}>
+              <Download className="h-3.5 w-3.5" />
+              <span>{t(lang, "common.export", "Export")}</span>
+              <ChevronDown className="h-3 w-3" />
+            </DemoChip>
+          </DemoListBar>
 
           <div className="overflow-x-auto">
             <table className="w-full text-start text-xs">

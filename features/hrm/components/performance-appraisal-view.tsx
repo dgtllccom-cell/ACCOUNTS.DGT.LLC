@@ -15,6 +15,7 @@ import { apiGet, apiPatch, apiPost } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
 import { UniversalPrintActionButton } from "@/components/reports/universal-print-action-button";
 
+import { DemoTopBar, demoNewBtn, demoTabClass } from "@/components/design/demo-kit";
 type Row = Record<string, any>;
 type Tab = "list" | "mine" | "report";
 const INP = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 dark:border-slate-700 dark:bg-slate-800";
@@ -73,25 +74,23 @@ export function PerformanceAppraisalView({ lang }: { lang?: string }) {
 
   return (
     <div dir={s.dir} className="space-y-4" data-testid="perf-view">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-700 text-white"><Award className="h-5 w-5" /></div>
-          <div>
-            <h1 className="text-lg font-bold text-slate-900 dark:text-white">{s.t("title", "Employee Performance & Appraisal")}</h1>
-            <p className="text-xs text-slate-500">{s.t("subtitle", "Goals and KPIs per review period, manager review, employee acknowledgement and improvement plans. Task and attendance KPIs come from the real User Tasks and attendance records.")}</p>
-          </div>
-        </div>
-        <button type="button" data-testid="perf-new" onClick={() => setShowNew(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-indigo-800">
+      <DemoTopBar
+        icon={<Award />}
+        title={s.t("title", "Employee Performance & Appraisal")}
+        below={
+          <>
+            <p className="m-0 w-full max-w-3xl text-xs font-medium text-indigo-100">{s.t("subtitle", "Goals and KPIs per review period, manager review, employee acknowledgement and improvement plans. Task and attendance KPIs come from the real User Tasks and attendance records.")}</p>
+            {([["list", s.t("tab_list", "Appraisals")], ["mine", s.t("tab_mine", "My appraisals")], ["report", s.t("tab_report", "Quarterly / annual report")]] as Array<[Tab, string]>).map(([id, label]) => (
+              <button key={id} type="button" data-testid={`perf-tab-${id}`} onClick={() => { setTab(id); setOpenId(null); }} className={demoTabClass(tab === id)}>{label}</button>
+            ))}
+          </>
+        }
+      >
+        <button type="button" data-testid="perf-new" onClick={() => setShowNew(true)} className={demoNewBtn}>
           <Plus className="h-4 w-4" /> {s.t("new", "New appraisal")}
         </button>
-      </div>
+      </DemoTopBar>
 
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2 dark:border-slate-800">
-        {([["list", s.t("tab_list", "Appraisals")], ["mine", s.t("tab_mine", "My appraisals")], ["report", s.t("tab_report", "Quarterly / annual report")]] as Array<[Tab, string]>).map(([id, label]) => (
-          <button key={id} type="button" data-testid={`perf-tab-${id}`} onClick={() => { setTab(id); setOpenId(null); }}
-            className={`rounded-xl px-4 py-2 text-xs font-bold ${tab === id ? "bg-indigo-700 text-white" : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"}`}>{label}</button>
-        ))}
-      </div>
       {error && <p data-testid="perf-error" className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p>}
       {notice && <p data-testid="perf-notice" className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{notice}</p>}
 

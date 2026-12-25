@@ -1,12 +1,13 @@
 "use client";
 
 import { Fragment, useEffect, useState } from "react";
-import { ChevronDown, ChevronUp, Download, Loader2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Download, Loader2, BookUser } from "lucide-react";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { toCsv } from "@/lib/whatsapp/directory";
 import { accountRowText, type AccountDirectoryRow } from "@/lib/whatsapp/account-directory";
 
+import { DemoTopBar, demoWhiteBtn } from "@/components/design/demo-kit";
 type LinkKind = "whatsapp" | "call" | "email" | "text";
 
 /** The address a click opens: WhatsApp chat, phone call or a new e-mail to that address. */
@@ -107,23 +108,20 @@ export function WhatsAppDirectory() {
 
   return (
     <div className="space-y-3 p-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="me-auto text-lg font-bold">
-          {tt("nav.whatsapp_contacts", "WhatsApp Contacts")}
-          {rows && <span className="ms-2 text-sm font-normal text-muted-foreground" dir="ltr">{shown.length}</span>}
-        </h1>
-        <input
-          className="rounded-lg border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={tt("wa.dir_search", "Search name or number")}
-        />
-        <button type="button" onClick={download} disabled={!shown.length} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
-          <Download className="h-4 w-4" />
+      <DemoTopBar
+        icon={<BookUser />}
+        title={tt("nav.whatsapp_contacts", "WhatsApp Contacts")}
+        chips={rows ? [<span key="n" dir="ltr">{shown.length}</span>] : undefined}
+        search={search}
+        onSearch={setSearch}
+        searchPlaceholder={tt("wa.dir_search", "Search name or number")}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{tt("wa.dir_hint", "Move the mouse over a cell, or click a row, to see everything about it.")}</p>}
+      >
+        <button type="button" onClick={download} disabled={!shown.length} className={demoWhiteBtn}>
+          <Download className="h-3.5 w-3.5" />
           {tt("wa.dir_download", "Download Excel")}
         </button>
-      </div>
-      <p className="text-xs text-muted-foreground">{tt("wa.dir_hint", "Move the mouse over a cell, or click a row, to see everything about it.")}</p>
+      </DemoTopBar>
 
       {failed && <p className="text-sm text-destructive">{tt("wa.dir_failed", "The list could not be loaded.")}</p>}
       {!rows && !failed && <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>}

@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Download, FilePlus2, RotateCw, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Download, FilePlus2, RotateCw, Trash2, Undo2, FileStack } from "lucide-react";
 import { PdfToolError, buildPdf, openPdf, type PdfPageRef, type StampPlace } from "@/lib/pdf/pdf-tools";
 import type { StudioWordKey } from "@/lib/i18n/office-studio";
 import { useStudioWords } from "../use-studio";
 import s from "../office-studio.module.css";
 
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 type Item = PdfPageRef & { id: string; name: string; picture: string };
 type Stamp = { name: string; bytes: Uint8Array; type: "png" | "jpg" };
 const PLACES: ReadonlyArray<[StampPlace, StudioWordKey]> = [["bottom-end", "p_bottom_end"], ["bottom-start", "p_bottom_start"], ["top-end", "p_top_end"], ["top-start", "p_top_start"], ["center", "p_center"]];
@@ -96,11 +97,11 @@ export function PdfTool({ renderer = drawPages, onSave = download }: { renderer?
 
   return (
     <div className={s.root} dir={dir}>
-      <div className={s.bar}><h1>{w("pdf")}</h1>
-        {!!items.length && <div className={s.seg}>{pick}
-          <button type="button" className={s.b} disabled={!past.length || busy} onClick={() => { setItems(past[past.length - 1]); setPast(past.slice(0, -1)); }}><Undo2 aria-hidden="true" />{w("undo")}</button>
-          <button type="button" className={s.b} disabled={busy} onClick={() => { files.current = []; setItems([]); setPast([]); setChosen(new Set()); setProblems([]); }}>{w("start_again")}</button></div>}
-      </div>
+      <DemoTopBar icon={<FileStack />} title={w("pdf")}>
+        {!!items.length && <>{pick}
+          <button type="button" className={demoGhostBtn} disabled={!past.length || busy} onClick={() => { setItems(past[past.length - 1]); setPast(past.slice(0, -1)); }}><Undo2 aria-hidden="true" />{w("undo")}</button>
+          <button type="button" className={demoGhostBtn} disabled={busy} onClick={() => { files.current = []; setItems([]); setPast([]); setChosen(new Set()); setProblems([]); }}>{w("start_again")}</button></>}
+      </DemoTopBar>
       <div role="alert" hidden={!problems.length}>{problems.map((p, i) => <p key={i} className={s.warn}>{p}</p>)}</div>
       {!items.length ? (
         <div className={s.drop} data-over={over} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); void add(Array.from(e.dataTransfer.files)); }}>

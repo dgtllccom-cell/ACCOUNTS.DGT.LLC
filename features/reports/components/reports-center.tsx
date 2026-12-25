@@ -11,7 +11,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Eye, FileSpreadsheet, Loader2, Printer, RefreshCw, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, FileSpreadsheet, Loader2, Printer, RefreshCw, RotateCcw, Search, SlidersHorizontal, X, FileBarChart, ShieldCheck, CalendarDays } from "lucide-react";
 import { apiGet } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -24,6 +24,7 @@ import { openScopedGenericReport } from "@/lib/reports/open-scoped-report";
 import { ReportViewModal, type ViewTarget } from "@/features/reports/components/report-view-modal";
 import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 
+import { DemoTopBar, DemoCard, demoGhostBtn, demoTabClass, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
 type Options = {
   countries: Array<{ id: string; name: string }>;
   mainBranches: Array<{ id: string; name: string; countryId: string }>;
@@ -223,36 +224,41 @@ export function ReportsCenter({ nav, lang, initialDomain, titleKey = "title", ti
 
   return (
     <div dir={s.dir} className="space-y-3" data-testid="reports-center">
-      <div className="grid gap-3 lg:grid-cols-3" data-testid="rc-cards">
-        {/* card 1: whose report this is and what the login may see */}
-        <section className={cardBox} data-testid="rc-header">
-          <div className="flex items-start justify-between gap-2">
-            <h1 className="text-[17px] font-extrabold leading-6 text-slate-900 dark:text-white">{s.t(titleKey, titleFallback)}</h1>
-            <div className="flex shrink-0 items-center gap-0.5 rounded-lg border border-slate-300 p-0.5 dark:border-slate-700" role="tablist" aria-label={s.t("hdr.domain", "Domain")}>
-              {(["business", "shipping"] as const).filter((d) => !viewer || viewer.domains[d]).map((d) => (
-                <button key={d} type="button" role="tab" aria-selected={dom === d} data-testid={`rc-domain-${d}`} onClick={() => switchDomain(d)} className={cn("min-h-8 rounded-md px-2.5 text-[12px] font-bold", dom === d ? "bg-blue-700 text-white" : "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800")}>{s.t(`domain.${d}`, d === "business" ? "Business" : "Shipping Line")}</button>
-              ))}
-            </div>
+      <DemoTopBar
+        testId="rc-top"
+        icon={<FileBarChart />}
+        title={s.t(titleKey, titleFallback)}
+        below={
+          <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label={s.t("hdr.domain", "Domain")}>
+            {(["business", "shipping"] as const).filter((d) => !viewer || viewer.domains[d]).map((d) => (
+              <button key={d} type="button" role="tab" aria-selected={dom === d} data-testid={`rc-domain-${d}`} onClick={() => switchDomain(d)} className={demoTabClass(dom === d)}>{s.t(`domain.${d}`, d === "business" ? "Business" : "Shipping Line")}</button>
+            ))}
           </div>
+        }
+      >
+        <button type="button" data-testid="rc-refresh" onClick={() => void load()} disabled={loading} className={demoGhostBtn}>{loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <RefreshCw className="h-3.5 w-3.5" aria-hidden />}{s.t("f.refresh", "Refresh")}</button>
+        <button type="button" data-testid="rc-print" disabled={Boolean(busy) || !data} onClick={() => void output("print")} className={demoGhostBtn}><Printer className="h-3.5 w-3.5" aria-hidden />{busy === "print" ? s.t("print_preparing", "Preparing…") : s.t("print", "Print")}</button>
+        <button type="button" data-testid="rc-excel" disabled={Boolean(busy) || !data} onClick={() => void output("excel")} className={demoGhostBtn}><FileSpreadsheet className="h-3.5 w-3.5" aria-hidden />{busy === "excel" ? s.t("print_preparing", "Preparing…") : s.t("excel", "Excel")}</button>
+      </DemoTopBar>
+      <div className="rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
+      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-3" data-testid="rc-cards">
+        {/* card 1: whose report this is and what the login may see */}
+        <DemoCard testId="rc-header" color={DEMO_CARD_COLORS[0]} icon={<ShieldCheck />} title={s.t("hdr.scope", "Access scope")} sub={viewer ? s.t(`scope.${viewer.level}`, humanRole(viewer.level)) : undefined}>
           {viewer ? (
-            <dl className="mt-2 divide-y divide-slate-200 dark:divide-slate-800" data-testid="rc-identity">
+            <dl className="m-0 divide-y divide-slate-100 dark:divide-slate-800" data-testid="rc-identity">
               {([
                 [s.t("hdr.user", "User"), localizeName(viewer.name, s.lang) || "—"],
                 [s.t("hdr.role", "Role"), viewer.roles.map((r) => translateValue(s.lang, humanRole(r))).join(", ") || "—"],
                 [s.t("hdr.country", "Country"), viewer.assigned.countries.map((c) => translateCountry(c, s.lang)).join(", ") || (viewer.level === "global" ? s.t("hdr.all_countries", "All countries") : "—")],
                 [s.t("hdr.branch", "Branch"), [...viewer.assigned.mainBranches, ...viewer.assigned.cityBranches].map((b) => localizeName(b, s.lang)).join(", ") || (viewer.level === "global" || viewer.level === "country" ? s.t("hdr.all_branches", "All branches") : "—")],
-                [s.t("hdr.scope", "Access scope"), s.t(`scope.${viewer.level}`, humanRole(viewer.level))]
-              ] as Array<[string, string]>).map(([k, v]) => <div key={k} className="flex justify-between gap-3 py-1 text-[13px]"><dt className="text-slate-600 dark:text-slate-400">{k}</dt><dd className="min-w-0 break-words text-end font-bold text-slate-900 dark:text-slate-100" title={v}>{v}</dd></div>)}
+              ] as Array<[string, string]>).map(([k, v]) => <div key={k} className="flex justify-between gap-3 py-1.5 text-xs"><dt className="font-semibold text-slate-500">{k}</dt><dd className="m-0 min-w-0 break-words text-end font-bold text-slate-900 dark:text-slate-100" title={v}>{v}</dd></div>)}
             </dl>
           ) : null}
-        </section>
+        </DemoCard>
 
         {/* card 2: the day's entries, then the whole selection; amounts per currency, never added across currencies */}
-        <section className={cardBox} data-testid="rc-kpis" aria-label={s.t("kpi.daily", "Daily entries")}>
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[15px] font-bold text-slate-900 dark:text-white">{s.t("kpi.daily", "Daily entries")}</h2>
-            {data?.daily ? <button type="button" data-testid="rc-day" onClick={() => choose({ from: data.daily!.day, to: data.daily!.day })} className="min-h-8 rounded-md border border-blue-700 px-2.5 text-[12px] font-bold text-blue-800 hover:bg-blue-50 dark:text-blue-200"><bdi dir="ltr">{shortDate(data.daily.day)}</bdi></button> : null}
-          </div>
+        <DemoCard testId="rc-kpis" color={DEMO_CARD_COLORS[1]} icon={<CalendarDays />} title={s.t("kpi.daily", "Daily entries")}
+          right={data?.daily ? <button type="button" data-testid="rc-day" onClick={() => choose({ from: data.daily!.day, to: data.daily!.day })} className="min-h-8 rounded-md border border-blue-700 px-2.5 text-[12px] font-bold text-blue-800 hover:bg-blue-50 dark:text-blue-200"><bdi dir="ltr">{shortDate(data.daily.day)}</bdi></button> : null}>
           <table data-no-cards className="!table mt-1 w-full text-[13px] tabular-nums">
             <thead><tr className="text-[12px] text-slate-600 dark:text-slate-400"><th className="px-0 py-1 !text-start font-semibold">{s.t("col.currency", "Currency")}</th><th className="py-1 !text-end font-semibold">{s.t("kpi.day", "This day")}</th><th className="py-1 !text-end font-semibold">{s.t("kpi.all", "All in this list")}</th></tr></thead>
             <tbody>
@@ -263,20 +269,18 @@ export function ReportsCenter({ nav, lang, initialDomain, titleKey = "title", ti
             </tbody>
           </table>
           {data?.daily && data.daily.total > 0 ? <p className="mt-1 border-t border-slate-200 pt-1 text-[12px] text-slate-700 dark:border-slate-800 dark:text-slate-300">{Object.entries(data.daily.countsByType).filter(([, v]) => v > 0).map(([k, v]) => `${typeLabel(k)} ${v}`).join(" · ")}</p> : null}
-        </section>
+        </DemoCard>
 
-        {/* card 3: which report, search, filters, print */}
-        <section className={cn(cardBox, "flex flex-col gap-2")} data-testid="rc-tools">
+        {/* card 3: which report, search, filters */}
+        <DemoCard testId="rc-tools" color={DEMO_CARD_COLORS[2]} icon={<SlidersHorizontal />} title={s.t("f.filters", "Filters")}>
+          <div className="flex flex-col gap-2">
           {nav}
           <span className="relative block"><Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden />
             <input data-testid="rc-search" aria-label={s.t("f.search", "Search")} className={cn(sel, "!h-10 !ps-9 !text-[13px]")} value={draft.search} placeholder={s.t("f.search_ph", "Entry no, reference, party…")} onChange={(e) => setDraft({ ...draft, search: e.target.value })} onBlur={() => { if (draft.search !== applied.search) apply(); }} onKeyDown={(e) => { if (e.key === "Enter") apply(); }} /></span>
-          <div className="grid grid-cols-2 gap-2">
-            <button type="button" data-testid="rc-filters-toggle" aria-expanded={curtain} onClick={() => setCurtain((v) => !v)} className={cn(tool, curtain && "!border-blue-700 !bg-blue-50 !text-blue-900")}><SlidersHorizontal className="h-4 w-4" aria-hidden />{s.t("f.filters", "Filters")}{active.length ? <span className="rounded-full bg-blue-700 px-1.5 text-[11px] text-white">{active.length}</span> : null}</button>
-            <button type="button" data-testid="rc-refresh" onClick={() => void load()} disabled={loading} className={tool}>{loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="h-4 w-4" aria-hidden />}{s.t("f.refresh", "Refresh")}</button>
-            <button type="button" data-testid="rc-print" disabled={Boolean(busy) || !data} onClick={() => void output("print")} className={tool}><Printer className="h-4 w-4" aria-hidden />{busy === "print" ? s.t("print_preparing", "Preparing…") : s.t("print", "Print")}</button>
-            <button type="button" data-testid="rc-excel" disabled={Boolean(busy) || !data} onClick={() => void output("excel")} className={tool}><FileSpreadsheet className="h-4 w-4" aria-hidden />{busy === "excel" ? s.t("print_preparing", "Preparing…") : s.t("excel", "Excel")}</button>
+          <button type="button" data-testid="rc-filters-toggle" aria-expanded={curtain} onClick={() => setCurtain((v) => !v)} className={cn(tool, "w-full", curtain && "!border-blue-700 !bg-blue-50 !text-blue-900")}><SlidersHorizontal className="h-4 w-4" aria-hidden />{s.t("f.filters", "Filters")}{active.length ? <span className="rounded-full bg-blue-700 px-1.5 text-[11px] text-white">{active.length}</span> : null}</button>
           </div>
-        </section>
+        </DemoCard>
+      </div>
       </div>
 
       {/* the curtain: every list holds only what the login's own scope allows, and works as soon as something is chosen */}

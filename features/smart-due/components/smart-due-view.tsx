@@ -8,6 +8,8 @@ import { SmartSummary, smartDueSummaryToItems } from "@/components/ui/smart-summ
 import type { DueItem } from "@/app/api/erp/smart-due/items/route";
 import { Th } from "@/components/ui/translated-th";
 
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
+import { BellRing } from "lucide-react";
 type Summary = {
   total: number;
   overdue: number;
@@ -156,20 +158,16 @@ export function SmartDueView() {
 
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className="flex flex-col gap-4 p-4 min-h-screen bg-gray-50 dark:bg-gray-950">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100">{tt("smart_due.title", "Smart Due / Follow-up Control Center")}</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">{tt("smart_due.subtitle", "All pending, overdue, and upcoming items")}</p>
-        </div>
-        <button
-          onClick={() => { fetchSummary(); fetchItems(); }}
-          className="flex items-center gap-2 px-3 py-1.5 text-sm bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 transition-colors"
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+      <DemoTopBar
+        icon={<BellRing />}
+        title={tt("smart_due.title", "Smart Due / Follow-up Control Center")}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{tt("smart_due.subtitle", "All pending, overdue, and upcoming items")}</p>}
+      >
+        <button type="button" onClick={() => { fetchSummary(); fetchItems(); }} className={demoGhostBtn}>
+          <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
           {tt("smart_due.refresh", "Refresh")}
         </button>
-      </div>
+      </DemoTopBar>
 
       {/* Management alert */}
       {!summaryLoading && summary && totalActionable > 0 && (

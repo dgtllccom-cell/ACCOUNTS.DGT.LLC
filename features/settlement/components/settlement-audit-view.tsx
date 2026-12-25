@@ -8,6 +8,7 @@ import { JournalPrintButton } from "@/components/reports/journal-print-button";
 import { ShieldCheck, RefreshCw, Clock, Filter } from "lucide-react";
 import { Th } from "@/components/ui/translated-th";
 
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 export function SettlementAuditView() {
   const [history, setHistory] = useState<any[]>([]);
   const _lang = useActiveLanguage();
@@ -43,12 +44,11 @@ export function SettlementAuditView() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white">{th("Settlement Audit Trail")}</h1>
-          <p className="text-xs text-slate-500">Immutable chronological log of all settlement links, adjustments, and review actions</p>
-        </div>
-        <div className="flex items-center gap-2">
+      <DemoTopBar
+        icon={<ShieldCheck />}
+        title={th("Settlement Audit Trail")}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">Immutable chronological log of all settlement links, adjustments, and review actions</p>}
+      >
         <JournalPrintButton
           title={th("Settlement Audit Trail")}
           columns={[
@@ -66,12 +66,11 @@ export function SettlementAuditView() {
         />
         <button
           onClick={loadData}
-          className="inline-flex items-center gap-2 p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold"
+          className={demoGhostBtn}
         >
-          <RefreshCw className="h-4 w-4" /> {th("Refresh Log")}
+          <RefreshCw className="h-3.5 w-3.5" /> {th("Refresh Log")}
         </button>
-        </div>
-      </div>
+      </DemoTopBar>
 
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">

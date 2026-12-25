@@ -13,6 +13,7 @@ import { openScopedGenericReport, type GenericReportColumn } from "@/lib/reports
 import { DataEmptyState } from "@/components/ui/data-empty-state";
 import { Th } from "@/components/ui/translated-th";
 
+import { DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 export function DailySettlementView() {
   const [dailyRows, setDailyRows] = useState<SettlementDailySummary[]>([]);
   const gp = useGmailPage(dailyRows);
@@ -74,26 +75,18 @@ export function DailySettlementView() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white">{th("Daily Branch Settlement & Closing")}</h1>
-          <p className="text-xs text-slate-500">Day-by-day reconciliation summary per branch with status breakdown and realized FX</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={printReport}
-            className="inline-flex items-center gap-2 p-2 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold text-blue-600 disabled:opacity-40"
-          >
-            <Printer className="h-4 w-4" /> {th("Print Report")}
-          </button>
-          <button
-            onClick={loadData}
-            className="inline-flex items-center gap-2 p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold"
-          >
-            <RefreshCw className="h-4 w-4" /> {th("Refresh")}
-          </button>
-        </div>
-      </div>
+      <DemoTopBar
+        icon={<Clock />}
+        title={th("Daily Branch Settlement & Closing")}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">Day-by-day reconciliation summary per branch with status breakdown and realized FX</p>}
+      >
+        <button onClick={printReport} className={demoWhiteBtn}>
+          <Printer className="h-3.5 w-3.5" /> {th("Print Report")}
+        </button>
+        <button onClick={loadData} className={demoGhostBtn}>
+          <RefreshCw className="h-3.5 w-3.5" /> {th("Refresh")}
+        </button>
+      </DemoTopBar>
 
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
         <ListBar title={th("Daily Branch Settlement & Closing")} count={dailyRows.length} pager={gp.pager} />

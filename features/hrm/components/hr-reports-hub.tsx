@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, RefreshCw, ExternalLink } from "lucide-react";
+import { Loader2, RefreshCw, ExternalLink, BarChart3 } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { apiGet } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
 import { UniversalPrintActionButton } from "@/components/reports/universal-print-action-button";
 
+import { DemoTopBar } from "@/components/design/demo-kit";
 type Col = { key: string; label: string; align?: "right" };
 type Row = Record<string, any>;
 
@@ -92,10 +93,11 @@ export function HrReportsHub({ lang }: { lang?: string }) {
   return (
     <section dir={s.dir} className="min-h-screen bg-slate-50/50 dark:bg-slate-950/50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-screen-2xl space-y-5">
-        <header className={s.textStart}>
-          <h1 className="text-lg font-black tracking-tight text-slate-900 dark:text-slate-50">{s.t("rpt_hub_title", "HRM Reports")}</h1>
-          <p className="mt-0.5 text-xs text-slate-500">{s.t("rpt_hub_blurb", "Every report supports active filters, Print, PDF, HTML, Excel and CSV, with Page X of Y and the five languages. Amounts are in each employee's official country currency.")}</p>
-        </header>
+        <DemoTopBar
+          icon={<BarChart3 />}
+          title={s.t("rpt_hub_title", "HRM Reports")}
+          below={<p className="m-0 max-w-3xl text-xs font-medium text-indigo-100">{s.t("rpt_hub_blurb", "Every report supports active filters, Print, PDF, HTML, Excel and CSV, with Page X of Y and the five languages. Amounts are in each employee's official country currency.")}</p>}
+        />
 
         <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
           <div className="min-w-[14rem]">

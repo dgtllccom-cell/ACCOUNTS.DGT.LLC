@@ -2,27 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  BarChart3,
-  BookOpen,
-  Building2,
-  Calendar,
-  ChevronRight,
-  ClipboardList,
-  Coins,
-  FileSpreadsheet,
-  Globe,
-  Receipt,
-  Search,
-  Shield,
-  ShieldAlert,
-  ShieldCheck,
-  Users,
-  Wallet,
-  ArrowRight,
-  Lock,
-  Printer
-} from "lucide-react";
+import { BarChart3, BookOpen, Building2, Calendar, ChevronRight, ClipboardList, Coins, FileSpreadsheet, Globe, Receipt, Search, Shield, ShieldAlert, ShieldCheck, Users, Wallet, ArrowRight, Lock, Printer, FileBarChart } from "lucide-react";
 import { apiGet } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n/ui";
@@ -30,6 +10,7 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { openUniversalPrintReport } from "@/lib/reports/universal-print-engine";
 import { translateHeader } from "@/lib/i18n/table-headers";
 
+import { DemoTopBar, demoWhiteBtn } from "@/components/design/demo-kit";
 export interface ReportItem {
   id: string;
   title: string;
@@ -270,35 +251,20 @@ export function AllReportsView() {
 
   return (
     <div className="space-y-6 font-sans">
-      {/* Header */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="text-[11px] font-black uppercase tracking-widest text-indigo-600">{t(lang, "arv.arv_centralized_reports_suite", "Centralized Reports Suite")}</div>
-          <h1 className="text-xl font-black text-slate-950 tracking-tight">{t(lang, "arv.arv_all_erp_reports_catalog", "All ERP Reports & Analytical Catalog")}</h1>
-          <p className="text-xs text-slate-500 font-medium mt-0.5">
-            Role-based permissions automatically restrict reports to authorized Country or Branch scopes.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          {/* Print Catalog Button */}
-          <button
-            onClick={handlePrintCatalog}
-            type="button"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-sm hover:bg-slate-50 transition"
-          >
-            <Printer className="h-4 w-4 text-blue-600" />
-            <span>{t(lang, "common.print", "Print Directory")}</span>
-          </button>
-
-          {/* Active Role Scope Badge */}
-          <div className="flex items-center gap-2 rounded-xl bg-slate-900 px-3 py-2 text-xs text-white font-bold">
-            <Shield className="h-4 w-4 text-emerald-400" />
-            <span>{t(lang, "arv.arv_active_role_scope_colon", "Active Role Scope:")}</span>
-            <span className="text-emerald-400 capitalize">{userRole.replace("_", " ")}</span>
-          </div>
-        </div>
-      </div>
+      <DemoTopBar
+        icon={<FileBarChart />}
+        title={t(lang, "arv.arv_all_erp_reports_catalog", "All ERP Reports & Analytical Catalog")}
+        chips={[
+          t(lang, "arv.arv_centralized_reports_suite", "Centralized Reports Suite"),
+          <><Shield className="h-3 w-3" />{t(lang, "arv.arv_active_role_scope_colon", "Active Role Scope:")} <span className="capitalize">{userRole.replace("_", " ")}</span></>,
+        ]}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">Role-based permissions automatically restrict reports to authorized Country or Branch scopes.</p>}
+      >
+        <button onClick={handlePrintCatalog} type="button" className={demoWhiteBtn}>
+          <Printer className="h-3.5 w-3.5" />
+          <span>{t(lang, "common.print", "Print Directory")}</span>
+        </button>
+      </DemoTopBar>
 
       {/* Filter Tabs & Search Bar */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-4">

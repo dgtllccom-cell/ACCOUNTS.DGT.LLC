@@ -23,6 +23,7 @@ import { IntakeReviewWorkspace } from "@/features/document-intelligence/componen
 import { INTAKE_MODULES, INTAKE_MODULE_GROUPS, getIntakeModule, moduleForTarget, resolveModule, type IntakeModule } from "@/lib/document-intelligence/intake-modules";
 import { Th } from "@/components/ui/translated-th";
 
+import { DemoTopBar, demoTabClass } from "@/components/design/demo-kit";
 type Row = Record<string, any>;
 
 const STATUS_TONE: Record<string, string> = {
@@ -258,25 +259,22 @@ export function DocumentIntakeCenter({ lang }: { lang?: string }) {
 
   return (
     <section dir={s.dir} className="min-h-screen bg-[#f8fafc] pb-16 font-sans text-slate-900 dark:bg-slate-950 dark:text-slate-50">
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 px-3 py-2.5 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 sm:px-6">
-        <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white"><Sparkles className="h-4.5 w-4.5" /></div>
-            <div>
-              <h1 className="text-base font-black tracking-tight">{s.t("title", "AI Document Intake")}</h1>
-              <p className="text-[11px] text-slate-500">{T("tagline", "Scan a document into the right ERP form — you review everything before it goes anywhere.")}</p>
-            </div>
-          </div>
-          <div className="flex items-center rounded-xl bg-slate-200/80 p-1 dark:bg-slate-800">
-            {([["intake", T("tab_intake", "New / Open Document"), Sparkles], ["queue", s.t("tab_queue", "Queue & History"), Layers]] as const).map(([id, label, Icon]) => (
-              <button key={id} type="button" onClick={() => setTab(id as "intake" | "queue")} data-testid={`main-tab-${id}`}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-bold ${tab === id ? "bg-white text-blue-700 shadow-xs dark:bg-slate-900 dark:text-blue-400" : "text-slate-600 dark:text-slate-400"}`}>
-                <Icon className="h-3.5 w-3.5" /><span>{label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </header>
+      <div className="mx-auto max-w-[1500px] px-3 pt-3 sm:px-6">
+        <DemoTopBar
+          icon={<Sparkles />}
+          title={s.t("title", "AI Document Intake")}
+          below={
+            <>
+              <p className="m-0 w-full text-xs font-medium text-indigo-100">{T("tagline", "Scan a document into the right ERP form — you review everything before it goes anywhere.")}</p>
+              {([["intake", T("tab_intake", "New / Open Document"), Sparkles], ["queue", s.t("tab_queue", "Queue & History"), Layers]] as const).map(([id, label, Icon]) => (
+                <button key={id} type="button" onClick={() => setTab(id as "intake" | "queue")} data-testid={`main-tab-${id}`} className={demoTabClass(tab === id)}>
+                  <Icon className="h-3.5 w-3.5" /><span>{label}</span>
+                </button>
+              ))}
+            </>
+          }
+        />
+      </div>
 
       <div className="mx-auto mt-4 max-w-[1500px] space-y-3 px-3 sm:px-6">
         {error && (

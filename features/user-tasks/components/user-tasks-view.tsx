@@ -19,6 +19,8 @@ import { TaskDetailModal } from "./task-detail-modal";
 import { AssignTaskForm } from "./assign-task-form";
 import { Th } from "@/components/ui/translated-th";
 
+import { DemoTopBar } from "@/components/design/demo-kit";
+import { DemoKpiCards } from "@/features/reports/components/demo-page-parts";
 type Scope = "my" | "team" | "overdue" | "completed";
 
 export function UserTasksView({ scope, lang: langProp, autoAssign = false }: { scope: Scope; lang?: string; autoAssign?: boolean }) {
@@ -163,28 +165,17 @@ export function UserTasksView({ scope, lang: langProp, autoAssign = false }: { s
           portalNode
         )}
 
-        <div>
-          <h1 className="text-lg font-bold text-slate-800 dark:text-slate-100">{s.t(titleKey, titleFallback)}</h1>
-          <p className="text-xs text-slate-500">{s.t("subtitle", "Assign work, track progress, and verify completion across your team.")}</p>
-        </div>
+        <DemoTopBar
+          icon={<ListChecks />}
+          title={s.t(titleKey, titleFallback)}
+          below={<p className="m-0 text-xs font-medium text-indigo-100">{s.t("subtitle", "Assign work, track progress, and verify completion across your team.")}</p>}
+        />
 
-        {/* summary tiles */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {tiles.map((tile) => {
-            const Icon = tile.icon;
-            return (
-              <Card key={tile.key} className={`border-t-4 ${tile.accent} shadow-sm`}>
-                <CardContent className="flex items-center justify-between p-3">
-                  <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{s.t(tile.key, tile.fallback)}</div>
-                    <div className={`text-xl font-bold ${tile.tone}`}>{tile.value}</div>
-                  </div>
-                  <Icon className={`h-5 w-5 opacity-30 ${tile.tone}`} />
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
+        <DemoKpiCards groups={[
+          tiles.slice(0, 2).map((tile, i) => ({ label: s.t(tile.key, tile.fallback), value: tile.value, icon: i === 0 ? <tile.icon /> : undefined })),
+          tiles.slice(2, 3).map((tile) => ({ label: s.t(tile.key, tile.fallback), value: tile.value, icon: <tile.icon /> })),
+          tiles.slice(3).map((tile, i) => ({ label: s.t(tile.key, tile.fallback), value: tile.value, icon: i === 0 ? <tile.icon /> : undefined })),
+        ]} />
 
         {/* filter bar */}
         <Card className="shadow-sm">

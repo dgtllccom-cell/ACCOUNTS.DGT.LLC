@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Plus, RefreshCw, X, Calculator, ClipboardCheck, ShieldCheck, Banknote, Undo2, ChevronLeft } from "lucide-react";
+import { Loader2, Plus, RefreshCw, X, Calculator, ClipboardCheck, ShieldCheck, Banknote, Undo2, ChevronLeft, Wallet } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { apiGet, apiPost, apiPatch } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
 import { UniversalPrintActionButton } from "@/components/reports/universal-print-action-button";
 
+import { DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
 type Row = Record<string, any>;
 const INP = "w-full rounded-lg border border-slate-200 bg-transparent px-2.5 py-1.5 text-xs outline-none focus:border-emerald-400 dark:border-slate-700";
 const NUM = (v: any) => new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v) || 0);
@@ -53,22 +54,18 @@ export function PayrollRunView({ lang }: { lang?: string }) {
   return (
     <section dir={s.dir} className="min-h-screen bg-slate-50/50 dark:bg-slate-950/50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-screen-xl space-y-5">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div className={s.textStart}>
-            <h1 className="text-lg font-black tracking-tight text-slate-900 dark:text-slate-50">{s.t("payroll_title", "Payroll Runs")}</h1>
-            <p className="mt-0.5 max-w-2xl text-xs text-slate-500">
-              {s.t("payroll_blurb", "Batch payroll with the Draft → Calculated → Reviewed → Approved → Posted → Paid workflow. Only an approved run posts accounting; a run can never post twice; reversal is a controlled contra entry.")}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={() => void load()} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-              <RefreshCw className="h-3.5 w-3.5" />{s.t("refresh", "Refresh")}
-            </button>
-            <button type="button" onClick={() => setShowCreate(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500">
-              <Plus className="h-3.5 w-3.5" />{s.t("payroll_new", "New Payroll Run")}
-            </button>
-          </div>
-        </header>
+        <DemoTopBar
+          icon={<Wallet />}
+          title={s.t("payroll_title", "Payroll Runs")}
+          below={<p className="m-0 max-w-3xl text-xs font-medium text-indigo-100">{s.t("payroll_blurb", "Batch payroll with the Draft → Calculated → Reviewed → Approved → Posted → Paid workflow. Only an approved run posts accounting; a run can never post twice; reversal is a controlled contra entry.")}</p>}
+        >
+          <button type="button" onClick={() => void load()} className={demoGhostBtn}>
+            <RefreshCw className="h-3.5 w-3.5" />{s.t("refresh", "Refresh")}
+          </button>
+          <button type="button" onClick={() => setShowCreate(true)} className={demoNewBtn}>
+            <Plus className="h-3.5 w-3.5" />{s.t("payroll_new", "New Payroll Run")}
+          </button>
+        </DemoTopBar>
 
         {error ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p> : null}
 

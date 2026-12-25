@@ -7,6 +7,7 @@ import { supportedLanguages, type SupportedLanguage } from "@/lib/i18n/languages
 import { Button } from "@/components/ui/button";
 import { resolveVoiceSupport } from "@/lib/voice/voice-support";
 
+import { DemoTopBar } from "@/components/design/demo-kit";
 // All derived from the central language registry — NOT a parallel UI dictionary.
 const LANG_CODES = supportedLanguages.map((l) => l.code) as SupportedLanguage[];
 const LANG_LABEL = Object.fromEntries(
@@ -266,14 +267,11 @@ export function VoiceTextEntryView({ lang: langProp }: { lang?: SupportedLanguag
 
   return (
     <div className="mx-auto max-w-3xl p-4 sm:p-6 space-y-5" dir={s.dir}>
-      <header className="space-y-1">
-        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100">
-          {s.t("title", "Voice or Text Entry")}
-        </h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          {s.t("subtitle", "Speak or type an instruction. The AI prepares a reviewed draft — nothing posts until an authorized person approves it.")}
-        </p>
-      </header>
+      <DemoTopBar
+        icon={<Mic />}
+        title={s.t("title", "Voice or Text Entry")}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{s.t("subtitle", "Speak or type an instruction. The AI prepares a reviewed draft — nothing posts until an authorized person approves it.")}</p>}
+      />
 
       {/* Scope row */}
       <div className="grid gap-3 sm:grid-cols-3">
