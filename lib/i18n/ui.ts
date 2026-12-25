@@ -9012,7 +9012,7 @@ export type UiKey =
   | "roz.cef_method_label" | "roz.cef_select_method" | "roz.cef_new_method_option" | "roz.cef_ref_no"
   | "roz.cef_upload_label" | "roz.cef_multiply_opt" | "roz.cef_divide_opt" | "roz.cef_global_label"
   | "roz.cef_ctry_label" | "roz.cef_brn_label" | "roz.cef_order_label" | "roz.cef_manual_label"
-  | "roz.cef_cust_label" | "roz.cef_print_a4" | "roz.cef_bank_address" | "roz.cef_add_new_payment_method"
+  | "roz.cef_cust_label" | "roz.cef_print_a4" | "roz.cef_print_voucher" | "roz.cef_bank_address" | "roz.cef_add_new_payment_method"
   | "roz.cef_custom_methods_list" | "roz.cef_no_custom_methods"
   | "roz.cef_serial_example_ph" | "roz.cef_receiver_sender_ph" | "roz.cef_mobile_number_ph" | "roz.cef_whatsapp_number_ph"
   | "roz.cef_trx_number_ph" | "roz.cef_invoice_number_ph" | "roz.cef_purchase_info_ph" | "roz.cef_from_account_ph"
@@ -25036,6 +25036,7 @@ const en: Dict = {
   "roz.cef_manual_label": "Manual:",
   "roz.cef_cust_label": "Cust:",
   "roz.cef_print_a4": "Print A4",
+  "roz.cef_print_voucher": "Receipt / Voucher (2 copies)",
   "roz.cef_bank_address": "Bank Address",
   "roz.cef_add_new_payment_method": "Add New Payment Method",
   "roz.cef_custom_methods_list": "Custom Methods List (Click text to rename, or Blur to save)",
@@ -59544,6 +59545,7 @@ const ur: Dict = {
   "roz.cef_manual_label": "دستی:",
   "roz.cef_cust_label": "کسٹمر:",
   "roz.cef_print_a4": "A4 پرنٹ کریں",
+  "roz.cef_print_voucher": "رسید / واؤچر (2 کاپیاں)",
   "roz.cef_bank_address": "بینک کا پتہ",
   "roz.cef_add_new_payment_method": "نیا ادائیگی کا طریقہ شامل کریں",
   "roz.cef_custom_methods_list": "کسٹم طریقوں کی فہرست (نام تبدیل کرنے کے لیے متن پر کلک کریں، یا محفوظ کرنے کے لیے فوکس ہٹائیں)",
@@ -91868,6 +91870,7 @@ const ar: Dict = {
   "roz.cef_manual_label": "يدوي:",
   "roz.cef_cust_label": "العميل:",
   "roz.cef_print_a4": "طباعة A4",
+  "roz.cef_print_voucher": "إيصال / سند (نسختان)",
   "roz.cef_bank_address": "عنوان البنك",
   "roz.cef_add_new_payment_method": "إضافة طريقة دفع جديدة",
   "roz.cef_custom_methods_list": "قائمة الطرق المخصصة (انقر على النص لإعادة التسمية، أو أزل التركيز للحفظ)",
@@ -124218,6 +124221,7 @@ const fa: Dict = {
   "roz.cef_manual_label": "دستی:",
   "roz.cef_cust_label": "مشتری:",
   "roz.cef_print_a4": "چاپ A4",
+  "roz.cef_print_voucher": "رسید / سند (2 نسخه)",
   "roz.cef_bank_address": "آدرس بانک",
   "roz.cef_add_new_payment_method": "افزودن روش پرداخت جدید",
   "roz.cef_custom_methods_list": "فهرست روش‌های سفارشی (برای تغییر نام روی متن کلیک کنید، یا برای ذخیره از آن خارج شوید)",
@@ -156595,6 +156599,7 @@ const ps: Dict = {
   "roz.cef_manual_label": "لاسي:",
   "roz.cef_cust_label": "پیرودونکی:",
   "roz.cef_print_a4": "A4 چاپ کړئ",
+  "roz.cef_print_voucher": "رسید / واؤچر (2 کاپي)",
   "roz.cef_bank_address": "د بانک پته",
   "roz.cef_add_new_payment_method": "نوې تادیه طریقه اضافه کړئ",
   "roz.cef_custom_methods_list": "د دودیزو طریقو لیست (د نوم بدلولو لپاره متن کلیک کړئ، یا د خوندي کولو لپاره تمرکز لرې کړئ)",
