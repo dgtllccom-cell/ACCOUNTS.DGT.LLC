@@ -52,6 +52,12 @@ export function renderDgtContract(booked: TradeDocumentInput, flags: InvoiceTemp
   const kv = (rows: Array<[string, unknown]>) => rows.map(([k, v]) => `<div>${esc(k)}</div><div>:</div><div>${typeof v === "string" && v.startsWith("<") ? v : dash(v)}</div>`).join("");
   const remark = (v: unknown) => `<div class="rm"><b>Remarks:</b><span>${dash(v)}</span></div>`;
 
+  // the price is per KG when price × net weight gives the amount (as on the DGT invoice), else per package
+  const perUnit = (g: TradeLineItem) => {
+    const byKg = g.unitPrice != null && g.amount != null && Number(g.netWeight) > 0
+      && Math.abs(Number(g.netWeight) * Number(g.unitPrice) - Number(g.amount)) <= Math.max(1, Math.abs(Number(g.amount)) * 0.005);
+    return byKg ? "KG" : String(g.unit || "UNIT").toUpperCase();
+  };
   const goodsRows = goods.map((g) => {
     const spec = [isReal(g.brand) ? `Brand: ${esc(String(g.brand))}` : "", isReal(g.size) ? `Size: ${esc(String(g.size))}` : "",
       isReal(g.origin) ? `Origin: ${esc(String(g.origin))}` : "", isReal(g.hsCode) ? `HS ${esc(String(g.hsCode))}` : ""].filter(Boolean).join("<br/>");
@@ -60,7 +66,7 @@ export function renderDgtContract(booked: TradeDocumentInput, flags: InvoiceTemp
       <td class="l"><b class="gn">${dash(g.description)}</b>${spec ? `<br/>${spec}` : ""}</td>
       <td>${g.quantity != null ? `${esc(num(g.quantity))} ${esc(String(g.unit || ""))}` : g.packages != null ? `${esc(num(g.packages))} ${esc(String(g.unit || ""))}` : "—"}</td>
       <td>${packing}</td>
-      <td>${isReal(input.delivery?.incoterms) ? `${esc(String(input.delivery?.incoterms))}<br/>` : ""}<b class="big">${g.unitPrice != null ? `${esc(cur)} ${esc(money(g.unitPrice))}${g.unit ? ` / ${esc(String(g.unit))}` : ""}` : "—"}</b></td>
+      <td>${isReal(input.delivery?.incoterms) ? `${esc(String(input.delivery?.incoterms))}<br/>` : ""}<b class="big">${g.unitPrice != null ? `${esc(cur)} ${esc(money(g.unitPrice))} / ${esc(perUnit(g))}` : "—"}</b></td>
       <td><b class="big">${amt(g.amount)}</b></td>
     </tr>`;
   }).join("");
