@@ -6,8 +6,9 @@ import type { OptionKind } from "@/lib/master-data/option-masters-client";
  */
 export const SBK_OPTION_KINDS = {
   pay: "sales_payment_type",
-  paymethod: "sales_payment_method",
-  cond: "sales_payment_condition",
+  // One shared list for Purchase Booking and Sales Booking (Settings → Option Masters)
+  paymethod: "payment_method",
+  cond: "payment_condition",
   ctype: "container_type",
   csize: "container_size",
 } as const satisfies Record<string, OptionKind>;

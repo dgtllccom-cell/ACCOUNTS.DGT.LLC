@@ -13214,6 +13214,10 @@ export type UiKey =
   | "om.tab_transfer_destination"
   | "om.tab_expense_bill_type"
   | "om.tab_next_action"
+  | "om.tab_booking_pay_condition"
+  | "om.tab_booking_pay_method"
+  | "om.tab_send_receive_term"
+  | "om.tab_container_name"
   | "om.transfer_hint"
   | "bexp.tx_bill_word"
   | "bexp.tx_open_amount"
@@ -16903,6 +16907,11 @@ export type UiKey =
   | "pbk.new_cargo_plane_name"
   | "pbk.new_container_name"
   | "pbk.new_container_size"
+  | "pbk.new_payment_condition"
+  | "pbk.new_send_receive_term"
+  | "pbk.new_payment_method"
+  | "pbk.new_price_type"
+  | "purchase.new_quality_detail"
   | "pbk.new_train_name"
   | "pbk.new_truck_name"
   | "pbk.next"
@@ -34010,6 +34019,11 @@ const en: Dict = {
   "pbk.new_cargo_plane_name": "New Cargo Plane Name",
   "pbk.new_container_name": "New Container Name",
   "pbk.new_container_size": "New Container Size",
+  "pbk.new_payment_condition": "New Payment Condition",
+  "pbk.new_send_receive_term": "New Send / Receive Term",
+  "pbk.new_payment_method": "New Payment Method",
+  "pbk.new_price_type": "New Price Type",
+  "purchase.new_quality_detail": "New Quality / Extra Detail",
   "pbk.new_train_name": "New Train Name",
   "pbk.new_truck_name": "New Truck Name",
   "pbk.next": "Next",
@@ -43707,6 +43721,10 @@ const en: Dict = {
   "om.tab_transfer_destination": "Transfer Destinations",
   "om.tab_expense_bill_type": "Expense Bill Types",
   "om.tab_next_action": "Next Actions",
+  "om.tab_booking_pay_condition": "Payment Conditions (Purchase & Sales)",
+  "om.tab_booking_pay_method": "Payment Methods (Purchase & Sales)",
+  "om.tab_send_receive_term": "Send / Receive Terms",
+  "om.tab_container_name": "Container Names",
   "om.transfer_hint": "Used in the P/S Journal transfer form (and Expenses). The form's own choices stay; the names added here are listed under them.",
   "bexp.tx_bill_word": "Expenses Bill",
   "bexp.tx_open_amount": "Open to enter amount",
@@ -66188,6 +66206,11 @@ const ur: Dict = {
   "pbk.new_cargo_plane_name": "نیا کارگو طیارے کا نام",
   "pbk.new_container_name": "نیا کنٹینر نام",
   "pbk.new_container_size": "نیا کنٹینر سائز",
+  "pbk.new_payment_condition": "نئی ادائیگی کی شرط",
+  "pbk.new_send_receive_term": "نئی بھیجنے / وصولی کی شرط",
+  "pbk.new_payment_method": "ادائیگی کا نیا طریقہ",
+  "pbk.new_price_type": "قیمت کی نئی قسم",
+  "purchase.new_quality_detail": "نئی کوالٹی / اضافی تفصیل",
   "pbk.new_train_name": "نیا ٹرین کا نام",
   "pbk.new_truck_name": "نیا ٹرک کا نام",
   "pbk.next": "اگلا",
@@ -75813,6 +75836,10 @@ const ur: Dict = {
   "om.tab_transfer_destination": "ٹرانسفر منزلیں",
   "om.tab_expense_bill_type": "اخراجات بل کی اقسام",
   "om.tab_next_action": "اگلے اقدام",
+  "om.tab_booking_pay_condition": "ادائیگی کی شرائط (خریداری اور فروخت)",
+  "om.tab_booking_pay_method": "ادائیگی کے طریقے (خریداری اور فروخت)",
+  "om.tab_send_receive_term": "بھیجنے / وصولی کی شرائط",
+  "om.tab_container_name": "کنٹینر کے نام",
   "om.transfer_hint": "P/S جرنل کے ٹرانسفر فارم (اور Expenses) میں استعمال ہوتا ہے۔ فارم کے اپنے انتخاب رہتے ہیں؛ یہاں شامل کیے گئے نام ان کے نیچے آتے ہیں۔",
   "bexp.tx_bill_word": "اخراجات بل",
   "bexp.tx_open_amount": "رقم لکھنے کے لیے کھولیں",
@@ -98477,6 +98504,11 @@ const ar: Dict = {
   "pbk.new_cargo_plane_name": "اسم طائرة شحن جديد",
   "pbk.new_container_name": "اسم حاوية جديد",
   "pbk.new_container_size": "حجم حاوية جديد",
+  "pbk.new_payment_condition": "شرط دفع جديد",
+  "pbk.new_send_receive_term": "شرط إرسال / استلام جديد",
+  "pbk.new_payment_method": "طريقة دفع جديدة",
+  "pbk.new_price_type": "نوع سعر جديد",
+  "purchase.new_quality_detail": "جودة / تفصيل إضافي جديد",
   "pbk.new_train_name": "اسم قطار جديد",
   "pbk.new_truck_name": "اسم شاحنة جديد",
   "pbk.next": "التالي",
@@ -108153,6 +108185,10 @@ const ar: Dict = {
   "om.tab_transfer_destination": "وجهات التحويل",
   "om.tab_expense_bill_type": "أنواع فواتير المصروفات",
   "om.tab_next_action": "الإجراءات التالية",
+  "om.tab_booking_pay_condition": "شروط الدفع (الشراء والبيع)",
+  "om.tab_booking_pay_method": "طرق الدفع (الشراء والبيع)",
+  "om.tab_send_receive_term": "شروط الإرسال / الاستلام",
+  "om.tab_container_name": "أسماء الحاويات",
   "om.transfer_hint": "يُستخدم في نموذج التحويل في دفتر P/S (والمصروفات). تبقى خيارات النموذج، وتظهر الأسماء المضافة هنا تحتها.",
   "bexp.tx_bill_word": "فاتورة مصروفات",
   "bexp.tx_open_amount": "افتح لإدخال المبلغ",
@@ -130816,6 +130852,11 @@ const fa: Dict = {
   "pbk.new_cargo_plane_name": "نام هواپیمای باری جدید",
   "pbk.new_container_name": "نام کانتینر جدید",
   "pbk.new_container_size": "اندازه کانتینر جدید",
+  "pbk.new_payment_condition": "شرط پرداخت جدید",
+  "pbk.new_send_receive_term": "شرط ارسال / دریافت جدید",
+  "pbk.new_payment_method": "روش پرداخت جدید",
+  "pbk.new_price_type": "نوع قیمت جدید",
+  "purchase.new_quality_detail": "کیفیت / جزئیات اضافی جدید",
   "pbk.new_train_name": "نام قطار جدید",
   "pbk.new_truck_name": "نام کامیون جدید",
   "pbk.next": "بعدی",
@@ -140492,6 +140533,10 @@ const fa: Dict = {
   "om.tab_transfer_destination": "مقصدهای انتقال",
   "om.tab_expense_bill_type": "انواع صورت‌حساب هزینه",
   "om.tab_next_action": "اقدام‌های بعدی",
+  "om.tab_booking_pay_condition": "شرایط پرداخت (خرید و فروش)",
+  "om.tab_booking_pay_method": "روش‌های پرداخت (خرید و فروش)",
+  "om.tab_send_receive_term": "شرایط ارسال / دریافت",
+  "om.tab_container_name": "نام‌های کانتینر",
   "om.transfer_hint": "در فرم انتقال دفتر P/S (و هزینه‌ها) استفاده می‌شود. گزینه‌های خود فرم می‌مانند و نام‌های افزوده اینجا زیر آن‌ها می‌آیند.",
   "bexp.tx_bill_word": "صورت‌حساب هزینه",
   "bexp.tx_open_amount": "برای وارد کردن مبلغ باز کنید",
@@ -163151,6 +163196,11 @@ const ps: Dict = {
   "pbk.new_cargo_plane_name": "د بار الوتکې نوی نوم",
   "pbk.new_container_name": "د کانټینر نوی نوم",
   "pbk.new_container_size": "د کانټینر نوې اندازه",
+  "pbk.new_payment_condition": "د تادیې نوی شرط",
+  "pbk.new_send_receive_term": "د لېږلو / ترلاسه کولو نوی شرط",
+  "pbk.new_payment_method": "د تادیې نوې طریقه",
+  "pbk.new_price_type": "د بیې نوی ډول",
+  "purchase.new_quality_detail": "نوې کیفیت / اضافي توضیح",
   "pbk.new_train_name": "د اورګاډي نوی نوم",
   "pbk.new_truck_name": "د لارۍ نوی نوم",
   "pbk.next": "بل",
@@ -172836,6 +172886,10 @@ const ps: Dict = {
   "om.tab_transfer_destination": "د لیږد منزلونه",
   "om.tab_expense_bill_type": "د لګښت بل ډولونه",
   "om.tab_next_action": "راتلونکي کارونه",
+  "om.tab_booking_pay_condition": "د تادیې شرطونه (پېرود او پلور)",
+  "om.tab_booking_pay_method": "د تادیې طریقې (پېرود او پلور)",
+  "om.tab_send_receive_term": "د لېږلو / ترلاسه کولو شرطونه",
+  "om.tab_container_name": "د کانټینر نومونه",
   "om.transfer_hint": "د P/S ژورنال د لیږد په فورمه (او لګښتونو) کې کارول کیږي. د فورمې خپل انتخابونه پاتې کیږي؛ دلته اضافه شوي نومونه یې لاندې راځي.",
   "bexp.tx_bill_word": "د لګښت بل",
   "bexp.tx_open_amount": "د مقدار لیکلو لپاره پرانیزئ",

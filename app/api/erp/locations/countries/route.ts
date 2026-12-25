@@ -6,7 +6,7 @@ import { linkEmailAccount } from "@/lib/api/email-link";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeRecordNames } from "@/lib/i18n/localize-records";
 import { withLocalPg } from "@/lib/db/local-postgres";
-import { lookupCountryIso } from "@/lib/geo/country-iso";
+import { lookupCountryIso, lookupCountryIsoByName } from "@/lib/geo/country-iso";
 
 export async function GET(request: NextRequest) {
   try {
@@ -111,17 +111,20 @@ export async function POST(request: NextRequest) {
       throw new Error("Country Name and Country Code (ISO2) are required");
     }
 
-    const details = getCountryDetails(body.iso2);
+    // A real ISO country typed by name (e.g. "Kyrgyzstan") gets its true ISO2/ISO3/currency/phone code,
+    // never the first-letters guess a form may send; unknown names keep the submitted values.
+    const byName = lookupCountryIsoByName(body.name);
+    const details = getCountryDetails(byName?.iso2 ?? body.iso2);
 
     const country = await locationsRepository.createCountry({
       name: body.name,
       iso2: details.iso2,
-      iso3: body.iso3 || details.iso3,
-      currencyCode: body.currencyCode || details.currency,
+      iso3: byName ? details.iso3 : body.iso3 || details.iso3,
+      currencyCode: byName ? details.currency : body.currencyCode || details.currency,
       defaultLanguageCode: body.defaultLanguageCode || "en",
       phoneCode: details.phoneCode,
-      officialEmail: body.officialEmail || details.officialEmail,
-      adminEmail: body.adminEmail || details.adminEmail,
+      officialEmail: byName ? details.officialEmail : body.officialEmail || details.officialEmail,
+      adminEmail: byName ? details.adminEmail : body.adminEmail || details.adminEmail,
       whatsappNumber: body.whatsappNumber || null,
       originalLanguage: session.preferredLanguage ?? "en"
     });
