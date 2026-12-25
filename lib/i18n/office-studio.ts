@@ -14,7 +14,7 @@ export const STUDIO_KEYS = [
   "co_phone", "co_email", "co_website", "co_tax", "co_logo", "co_stamp", "co_no_logo", "co_no_stamp", "co_clear", "co_example", "co_bad_picture",
   "original", "close", "fixed_form", "keep_form", "share_form", "share_all", "forget_form", "shared", "share_failed",
   "columns", "col_new", "col_add", "col_remove", "col_note", "hidden_design", "page_colour", "settings", "sec_paper", "sec_look", "parts", "parts_note", ...(["logo", "contact", "tax_no", "number", "date", "details", "goods", "totals", "words", "qr", "bank", "terms", "notes", "signatures", "stamp"] as const).map((p) => `part_${p}` as const), "part_lines", "parts_all",
-  "rb_title", "rb_hint", "rb_purchase_booking", "rb_local_purchase", "rb_sales_booking", "rb_search", "rb_loading", "rb_failed", "rb_none",
+  "rb_title", "rb_hint", "rb_purchase_booking", "rb_local_purchase", "rb_sales_booking", "rb_local_sales", "rb_template", "rb_other_bills", "rb_pending", "rb_customers_bill", "rb_customs_clearing_bill", "rb_shipping_line_bill", "rb_trucks_bill", "rb_cash_entry_bills", "rb_search", "rb_loading", "rb_failed", "rb_none",
   "inv_title", "inv_hint", "inv_sample", "inv_goods", "zoom_fit", "zoom_in", "zoom_out", "full_screen", "exit_full",
 ] as const;
 
