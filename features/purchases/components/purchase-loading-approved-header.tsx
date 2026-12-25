@@ -1,12 +1,11 @@
 "use client";
 
 import { useMemo, type ReactNode } from "react";
-import { PurchaseApprovedHeader, type PapCountryRow, type PapStageRow } from "@/components/purchase-ui/purchase-approved-header";
 import { countryLabel } from "@/lib/purchase-ui/country-name";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { fmtInt, fmtPct } from "@/lib/purchase-ui/money-unit";
-import { DemoTopBar } from "@/components/design/demo-kit";
-import { Truck } from "lucide-react";
+import { DEMO_CARD_COLORS, DemoCard, DemoCards, DemoRows, DemoTile, DemoTileRow, DemoTopBar } from "@/components/design/demo-kit";
+import { Globe2, Layers, ShoppingCart, Truck } from "lucide-react";
 
 /**
  * Approved header for "Purchase Loading Records". Quantities and record counts are the page's OWN already-computed numbers
@@ -47,41 +46,44 @@ export function LoadingApprovedHeader({
   const scope = (scopeCountry ? countryLabel(scopeCountry, s.t) : "") || (only ? countryLabel(only, s.t) : "") || s.t("allCountries", "All Countries");
   const q = (n: number) => (m.hasData ? `${fmtInt(n)} ${unitLabel}` : "—");
   const rec = s.t("records", "Records");
-  const stageRows: PapStageRow[] = [
-    { key: "l", label: s.t("loaded", "Loaded"), value: fmtInt(m.count.loaded), countLabel: rec, tone: "purple", valueTone: "blue" },
-    { key: "t", label: s.t("inTransit", "In Transit"), value: fmtInt(m.count.transit), countLabel: rec, tone: "blue", valueTone: "blue" },
-    { key: "d", label: s.t("delivered", "Delivered"), value: fmtInt(m.count.delivered), countLabel: rec, tone: "red", valueTone: "red" },
-    { key: "p", label: s.t("pendingLoad", "Pending Load"), value: fmtInt(m.count.pending), countLabel: rec, tone: "green", valueTone: "green" },
+  const stageRows = [
+    { key: "l", label: s.t("loaded", "Loaded"), value: m.count.loaded, dot: "#7c3aed" },
+    { key: "t", label: s.t("inTransit", "In Transit"), value: m.count.transit, dot: "#2563eb" },
+    { key: "d", label: s.t("delivered", "Delivered"), value: m.count.delivered, dot: "#e11d48" },
+    { key: "p", label: s.t("pendingLoad", "Pending Load"), value: m.count.pending, dot: "#059669" },
   ];
-  const countryRows: PapCountryRow[] = [...summaryRows]
-    .sort((a, b) => b.totalQuantity - a.totalQuantity)
-    .map((r) => ({
-      key: r.country, name: countryLabel(r.country, s.t), value: `${fmtInt(r.totalQuantity)} ${unitLabel}`, count: fmtInt(r.totalPOs.size),
-      onClick: onCountryOpen ? () => onCountryOpen(r.country) : undefined,
-    }));
+  const countryRows = [...summaryRows].sort((a, b) => b.totalQuantity - a.totalQuantity);
+  const loadedPct = fmtPct(m.loaded, m.booked);
+  const leftPct = fmtPct(m.left, m.booked);
 
   return (
     <>
-    {/* One thin top bar (owner-approved demo): the page title and its search / filters / refresh / print go into the Back bar. */}
+    {/* One thin top bar (owner-approved demo): the page title and its scope dropdown. */}
     <DemoTopBar testId="plr-top" title={s.t("loadingBooking", "Purchase Loading Booking")} icon={<Truck />}>
       <div className="dgt-pa-toolbar flex flex-wrap items-center gap-1.5">{toolbar}</div>
     </DemoTopBar>
-    <PurchaseApprovedHeader
-      page="loading-records"
-      title={s.t("loadingBooking", "Purchase Loading Booking")}
-      hideHead
-      summary={{
-        title: `${s.t("loadingSummary", "Loading Summary")} (${scope})`,
-        subtitle: unitLabel,
-        metrics: [
-          { label: s.t("bookedQuantity", "Booked Quantity"), value: q(m.booked), note: m.hasData ? `${fmtInt(m.bookings)} ${s.t("records", "Records")}` : undefined, tone: "dark" },
-          { label: s.t("loadedQuantity", "Loaded Quantity"), value: q(m.loaded), note: fmtPct(m.loaded, m.booked) && `${fmtPct(m.loaded, m.booked)} ${s.t("loaded", "Loaded")}`, tone: "green" },
-          { label: s.t("leftToLoad", "Left to Load"), value: q(m.left), note: fmtPct(m.left, m.booked) && `${fmtPct(m.left, m.booked)} ${s.t("pendingLoad", "Pending Load")}`, tone: "red" },
-        ],
-      }}
-      stages={{ title: `${s.t("loadingStatus", "Loading Status")} (${scope})`, subtitle: s.t("currentPeriod", "Current period"), rows: stageRows }}
-      countries={{ title: `${s.t("countries", "Countries")} (${countryRows.length})`, subtitle: scope, rows: countryRows, emptyLabel: "—" }}
-    />
+    {/* Three page cards (same figures as before): loading summary · loading status · countries (role card) */}
+    <DemoCards className="mb-3">
+      <DemoCard title={`${s.t("loadingSummary", "Loading Summary")} (${scope})`} sub={unitLabel} icon={<ShoppingCart />} color={DEMO_CARD_COLORS[0]} testId="plr-card-summary">
+        <DemoTileRow cols={3}>
+          <DemoTile color="#334155" label={s.t("bookedQuantity", "Booked Quantity")} value={q(m.booked)} note={m.hasData ? `${fmtInt(m.bookings)} ${rec}` : undefined} />
+          <DemoTile color="#059669" label={s.t("loadedQuantity", "Loaded Quantity")} value={<span className="text-emerald-700">{q(m.loaded)}</span>} note={loadedPct ? `${loadedPct} ${s.t("loaded", "Loaded")}` : undefined} />
+          <DemoTile color="#e11d48" label={s.t("leftToLoad", "Left to Load")} value={<span className="text-rose-600">{q(m.left)}</span>} note={leftPct ? `${leftPct} ${s.t("pendingLoad", "Pending Load")}` : undefined} />
+        </DemoTileRow>
+      </DemoCard>
+      <DemoCard title={`${s.t("loadingStatus", "Loading Status")} (${scope})`} sub={s.t("currentPeriod", "Current period")} icon={<Layers />} color={DEMO_CARD_COLORS[1]} testId="plr-card-status">
+        <DemoRows rows={stageRows.map((r) => [
+          <span key={r.key} className="inline-flex items-center gap-2"><i className="h-2 w-2 rounded-full" style={{ background: r.dot }} />{r.label}</span>,
+          <span key={`${r.key}-v`} className="font-mono">{fmtInt(r.value)} <small className="font-sans text-[11px] font-semibold text-slate-500">{rec}</small></span>,
+        ])} />
+      </DemoCard>
+      <DemoCard title={`${s.t("countries", "Countries")} (${countryRows.length})`} sub={scope} icon={<Globe2 />} color={DEMO_CARD_COLORS[2]} testId="plr-card-countries">
+        <DemoRows rows={countryRows.length ? countryRows.map((r) => [
+          onCountryOpen ? <button key={r.country} type="button" onClick={() => onCountryOpen(r.country)} className="text-start font-semibold text-slate-700 hover:text-blue-700 hover:underline">{countryLabel(r.country, s.t)}</button> : countryLabel(r.country, s.t),
+          <span key={`${r.country}-v`} className="font-mono">{fmtInt(r.totalQuantity)} {unitLabel} <small className="ms-1 rounded-full bg-emerald-50 px-1.5 py-0.5 font-sans text-[11px] font-bold text-emerald-700">{fmtInt(r.totalPOs.size)}</small></span>,
+        ]) : [["—", "—"]]} />
+      </DemoCard>
+    </DemoCards>
     </>
   );
 }

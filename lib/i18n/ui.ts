@@ -2,6 +2,36 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "plb.f_supplier"
+  | "plb.f_currency"
+  | "plb.no_rows"
+  | "tblt.sf_title"
+  | "tblt.sf_sub"
+  | "tblt.country"
+  | "tblt.all_countries"
+  | "tblt.status"
+  | "tblt.branch"
+  | "tblt.all_branches"
+  | "tblt.date_range"
+  | "tblt.city"
+  | "tblt.all_cities"
+  | "tblt.search"
+  | "tblt.quick_status"
+  | "tblt.saved"
+  | "tblt.save_filter"
+  | "tblt.reset"
+  | "tblt.apply_filters"
+  | "tblt.filters"
+  | "tblt.filter"
+  | "tblt.close"
+  | "tblt.date_from"
+  | "tblt.date_to"
+  | "tblt.clear"
+  | "tblt.done"
+  | "tblt.columns"
+  | "tblt.show_all"
+  | "tblt.gross_short"
+  | "tblt.net_short"
   | "pst.title"
   | "pst.search"
   | "pst.all_qualities"
@@ -16546,6 +16576,13 @@ export type UiKey =
   | "bexp.tx_click_number"
   | "sbr.edited_times"
   | "sbr.title_short"
+  | "sbr.card_purchase_stock"
+  | "sbr.card_lots_treatment"
+  | "sbr.flt_title"
+  | "sbr.flt_sub"
+  | "sbr.flt_quick"
+  | "sbr.flt_save"
+  | "sbr.flt_saved"
   | "sbr.search"
   | "sbr.clear"
   | "sbr.apply_close"
@@ -17942,6 +17979,36 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "plb.f_supplier": "Supplier",
+  "plb.f_currency": "Currency",
+  "plb.no_rows": "No matching purchase loading and statement records found.",
+  "tblt.sf_title": "Search & Filters",
+  "tblt.sf_sub": "Set filters to view specific records",
+  "tblt.country": "Country",
+  "tblt.all_countries": "All Countries",
+  "tblt.status": "Status",
+  "tblt.branch": "Branch",
+  "tblt.all_branches": "All Branches",
+  "tblt.date_range": "Date Range",
+  "tblt.city": "City",
+  "tblt.all_cities": "All Cities",
+  "tblt.search": "Search",
+  "tblt.quick_status": "Quick Status",
+  "tblt.saved": "Saved!",
+  "tblt.save_filter": "Save Filter",
+  "tblt.reset": "Reset",
+  "tblt.apply_filters": "Apply Filters",
+  "tblt.filters": "Filters",
+  "tblt.filter": "Filter",
+  "tblt.close": "Close",
+  "tblt.date_from": "Date from",
+  "tblt.date_to": "Date to",
+  "tblt.clear": "Clear",
+  "tblt.done": "Done",
+  "tblt.columns": "Columns",
+  "tblt.show_all": "Show all",
+  "tblt.gross_short": "G",
+  "tblt.net_short": "N",
   "pst.title": "Port Stock",
   "pst.search": "Search lot, bill, container…",
   "pst.all_qualities": "All qualities",
@@ -47039,6 +47106,13 @@ const en: Dict = {
   "btr.transferred": "Transferred",
   "btr.where": "Where is this bill now?",
   "sbr.title_short": "Goods movement and stock",
+  "sbr.card_purchase_stock": "Purchase & Stock",
+  "sbr.card_lots_treatment": "Lots & treatment",
+  "sbr.flt_title": "Search & Filters",
+  "sbr.flt_sub": "Set filters to view specific records",
+  "sbr.flt_quick": "Quick Status",
+  "sbr.flt_save": "Save Filter",
+  "sbr.flt_saved": "Saved!",
   "sbr.search": "Search",
   "sbr.clear": "Clear",
   "sbr.apply_close": "Apply and close",
@@ -50268,6 +50342,36 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "plb.f_supplier": "سپلائر",
+  "plb.f_currency": "کرنسی",
+  "plb.no_rows": "کوئی مماثل پرچیز لوڈنگ اور اسٹیٹمنٹ ریکارڈ نہیں ملا۔",
+  "tblt.sf_title": "تلاش اور فلٹرز",
+  "tblt.sf_sub": "مخصوص ریکارڈ دیکھنے کے لیے فلٹر لگائیں",
+  "tblt.country": "ملک",
+  "tblt.all_countries": "تمام ممالک",
+  "tblt.status": "اسٹیٹس",
+  "tblt.branch": "برانچ",
+  "tblt.all_branches": "تمام برانچز",
+  "tblt.date_range": "تاریخ کی حد",
+  "tblt.city": "شہر",
+  "tblt.all_cities": "تمام شہر",
+  "tblt.search": "تلاش",
+  "tblt.quick_status": "فوری اسٹیٹس",
+  "tblt.saved": "محفوظ ہو گیا!",
+  "tblt.save_filter": "فلٹر محفوظ کریں",
+  "tblt.reset": "ری سیٹ",
+  "tblt.apply_filters": "فلٹرز لگائیں",
+  "tblt.filters": "فلٹرز",
+  "tblt.filter": "فلٹر",
+  "tblt.close": "بند کریں",
+  "tblt.date_from": "تاریخ سے",
+  "tblt.date_to": "تاریخ تک",
+  "tblt.clear": "صاف کریں",
+  "tblt.done": "ٹھیک ہے",
+  "tblt.columns": "کالمز",
+  "tblt.show_all": "سب دکھائیں",
+  "tblt.gross_short": "مجموعی",
+  "tblt.net_short": "خالص",
   "pst.title": "پورٹ اسٹاک",
   "pst.search": "لاٹ، بل، کنٹینر تلاش کریں…",
   "pst.all_qualities": "تمام کوالٹیز",
@@ -79099,6 +79203,13 @@ const ur: Dict = {
   "btr.transferred": "ٹرانسفر ہو گیا",
   "btr.where": "بل اس وقت کہاں ہے؟",
   "sbr.title_short": "مال کی نقل و حرکت اور اسٹاک",
+  "sbr.card_purchase_stock": "خریداری اور اسٹاک",
+  "sbr.card_lots_treatment": "لاٹس اور ٹریٹمنٹ",
+  "sbr.flt_title": "تلاش اور فلٹرز",
+  "sbr.flt_sub": "مخصوص ریکارڈ دیکھنے کے لیے فلٹر لگائیں",
+  "sbr.flt_quick": "فوری حیثیت",
+  "sbr.flt_save": "فلٹر محفوظ کریں",
+  "sbr.flt_saved": "محفوظ ہو گیا!",
   "sbr.search": "تلاش",
   "sbr.clear": "صاف کریں",
   "sbr.apply_close": "لگائیں اور بند کریں",
@@ -82561,6 +82672,36 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "plb.f_supplier": "المورد",
+  "plb.f_currency": "العملة",
+  "plb.no_rows": "لم يتم العثور على سجلات تحميل وكشف شراء مطابقة.",
+  "tblt.sf_title": "البحث والتصفية",
+  "tblt.sf_sub": "عيّن عوامل التصفية لعرض سجلات محددة",
+  "tblt.country": "الدولة",
+  "tblt.all_countries": "كل الدول",
+  "tblt.status": "الحالة",
+  "tblt.branch": "الفرع",
+  "tblt.all_branches": "كل الفروع",
+  "tblt.date_range": "نطاق التاريخ",
+  "tblt.city": "المدينة",
+  "tblt.all_cities": "كل المدن",
+  "tblt.search": "بحث",
+  "tblt.quick_status": "حالة سريعة",
+  "tblt.saved": "تم الحفظ!",
+  "tblt.save_filter": "حفظ التصفية",
+  "tblt.reset": "إعادة تعيين",
+  "tblt.apply_filters": "تطبيق عوامل التصفية",
+  "tblt.filters": "عوامل التصفية",
+  "tblt.filter": "تصفية",
+  "tblt.close": "إغلاق",
+  "tblt.date_from": "من تاريخ",
+  "tblt.date_to": "إلى تاريخ",
+  "tblt.clear": "مسح",
+  "tblt.done": "تم",
+  "tblt.columns": "الأعمدة",
+  "tblt.show_all": "عرض الكل",
+  "tblt.gross_short": "إجمالي",
+  "tblt.net_short": "صافي",
   "pst.title": "مخزون الميناء",
   "pst.search": "ابحث عن اللوط أو الفاتورة أو الحاوية…",
   "pst.all_qualities": "كل الأصناف",
@@ -111393,6 +111534,13 @@ const ar: Dict = {
   "btr.transferred": "تم الترحيل",
   "btr.where": "أين هذه الفاتورة الآن؟",
   "sbr.title_short": "حركة البضائع والمخزون",
+  "sbr.card_purchase_stock": "المشتريات والمخزون",
+  "sbr.card_lots_treatment": "الدفعات والمعالجة",
+  "sbr.flt_title": "البحث والتصفية",
+  "sbr.flt_sub": "اضبط عوامل التصفية لعرض سجلات محددة",
+  "sbr.flt_quick": "الحالة السريعة",
+  "sbr.flt_save": "حفظ التصفية",
+  "sbr.flt_saved": "تم الحفظ!",
   "sbr.search": "بحث",
   "sbr.clear": "مسح",
   "sbr.apply_close": "تطبيق وإغلاق",
@@ -114855,6 +115003,36 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "plb.f_supplier": "تأمین‌کننده",
+  "plb.f_currency": "ارز",
+  "plb.no_rows": "هیچ رکورد بارگیری و صورت‌حساب خرید مطابق یافت نشد.",
+  "tblt.sf_title": "جستجو و فیلترها",
+  "tblt.sf_sub": "فیلترها را برای دیدن رکوردهای مشخص تنظیم کنید",
+  "tblt.country": "کشور",
+  "tblt.all_countries": "همه کشورها",
+  "tblt.status": "وضعیت",
+  "tblt.branch": "شعبه",
+  "tblt.all_branches": "همه شعبه‌ها",
+  "tblt.date_range": "بازه تاریخ",
+  "tblt.city": "شهر",
+  "tblt.all_cities": "همه شهرها",
+  "tblt.search": "جستجو",
+  "tblt.quick_status": "وضعیت سریع",
+  "tblt.saved": "ذخیره شد!",
+  "tblt.save_filter": "ذخیره فیلتر",
+  "tblt.reset": "بازنشانی",
+  "tblt.apply_filters": "اعمال فیلترها",
+  "tblt.filters": "فیلترها",
+  "tblt.filter": "فیلتر",
+  "tblt.close": "بستن",
+  "tblt.date_from": "از تاریخ",
+  "tblt.date_to": "تا تاریخ",
+  "tblt.clear": "پاک کردن",
+  "tblt.done": "انجام شد",
+  "tblt.columns": "ستون‌ها",
+  "tblt.show_all": "نمایش همه",
+  "tblt.gross_short": "ناخالص",
+  "tblt.net_short": "خالص",
   "pst.title": "موجودی بندر",
   "pst.search": "جستجوی لات، صورتحساب، کانتینر…",
   "pst.all_qualities": "همه کیفیت‌ها",
@@ -143686,6 +143864,13 @@ const fa: Dict = {
   "btr.transferred": "منتقل شد",
   "btr.where": "این بل اکنون کجاست؟",
   "sbr.title_short": "گردش کالا و موجودی",
+  "sbr.card_purchase_stock": "خرید و موجودی",
+  "sbr.card_lots_treatment": "لات‌ها و عملیات",
+  "sbr.flt_title": "جستجو و فیلترها",
+  "sbr.flt_sub": "برای دیدن رکوردهای مشخص فیلتر تنظیم کنید",
+  "sbr.flt_quick": "وضعیت سریع",
+  "sbr.flt_save": "ذخیره فیلتر",
+  "sbr.flt_saved": "ذخیره شد!",
   "sbr.search": "جستجو",
   "sbr.clear": "پاک کردن",
   "sbr.apply_close": "اعمال و بستن",
@@ -147148,6 +147333,36 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "plb.f_supplier": "عرضه کوونکی",
+  "plb.f_currency": "اسعار",
+  "plb.no_rows": "د پېرود بارولو او بیان هېڅ ورته ریکارډ ونه موندل شو.",
+  "tblt.sf_title": "لټون او فلټرونه",
+  "tblt.sf_sub": "د ځانګړو ریکارډونو لیدو لپاره فلټرونه وټاکئ",
+  "tblt.country": "هېواد",
+  "tblt.all_countries": "ټول هېوادونه",
+  "tblt.status": "حالت",
+  "tblt.branch": "څانګه",
+  "tblt.all_branches": "ټولې څانګې",
+  "tblt.date_range": "د نېټې حد",
+  "tblt.city": "ښار",
+  "tblt.all_cities": "ټول ښارونه",
+  "tblt.search": "لټون",
+  "tblt.quick_status": "چټک حالت",
+  "tblt.saved": "خوندي شو!",
+  "tblt.save_filter": "فلټر خوندي کړئ",
+  "tblt.reset": "بیا تنظیم",
+  "tblt.apply_filters": "فلټرونه پلي کړئ",
+  "tblt.filters": "فلټرونه",
+  "tblt.filter": "فلټر",
+  "tblt.close": "بندول",
+  "tblt.date_from": "له نېټې",
+  "tblt.date_to": "تر نېټې",
+  "tblt.clear": "پاکول",
+  "tblt.done": "بشپړ",
+  "tblt.columns": "کالمونه",
+  "tblt.show_all": "ټول وښایه",
+  "tblt.gross_short": "ناخالص",
+  "tblt.net_short": "خالص",
   "pst.title": "د بندر زېرمه",
   "pst.search": "لاټ، بل، کانټینر ولټوئ…",
   "pst.all_qualities": "ټول کیفیتونه",
@@ -175984,6 +176199,13 @@ const ps: Dict = {
   "btr.transferred": "ولېږدول شو",
   "btr.where": "دا بل اوس چېرته دی؟",
   "sbr.title_short": "د توکو حرکت او سټاک",
+  "sbr.card_purchase_stock": "پیرود او سټاک",
+  "sbr.card_lots_treatment": "لاټونه او درملنه",
+  "sbr.flt_title": "لټون او فلټرونه",
+  "sbr.flt_sub": "د ځانګړو ریکارډونو لیدو لپاره فلټر وټاکئ",
+  "sbr.flt_quick": "چټک حالت",
+  "sbr.flt_save": "فلټر خوندي کړئ",
+  "sbr.flt_saved": "خوندي شو!",
   "sbr.search": "لټون",
   "sbr.clear": "پاکول",
   "sbr.apply_close": "پلي او بند کړئ",

@@ -6,7 +6,9 @@ import Link from "next/link";
 import { Download, MoreVertical, RefreshCw, Search, X, Pencil, History, Printer, Truck, Users, Globe2, Wallet } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { ScopeFilter, useScopeFilter } from "@/components/layout/top-bar-tools";
-import { DEMO_CARD_COLORS, DemoCard, DemoCards, DemoChip, DemoListBar, DemoRows, DemoTablePanel, DemoTile, DemoTileRow, DemoTopBar, demoGhostBtn, demoInput } from "@/components/design/demo-kit";
+import { DEMO_CARD_COLORS, DemoCard, DemoCards, DemoChip, DemoListBar, DemoRows, DemoTablePanel, DemoTile, DemoTileRow, DemoTopBar, demoGhostBtn, demoInput, demoListBtn } from "@/components/design/demo-kit";
+import { ColumnsButton, GoodsLine, useColumnPrefs, type ColumnDef } from "@/components/design/table-tools";
+import { SearchFilters, inDateRange, optionsOf } from "@/components/filters/search-filters-modal";
 import { GmailPagination } from "@/components/ui/gmail-pagination";
 import { useGmailPage } from "@/components/ui/use-gmail-page";
 import { useErpPageMenu } from "@/components/layout/erp-page-menu";
@@ -85,6 +87,10 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<BoardFilter>("all");
   const [search, setSearch] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [fCountry, setFCountry] = useState("");
+  const [fBranch, setFBranch] = useState("");
   const [menuId, setMenuId] = useState<string | null>(null);
   const [historyRow, setHistoryRow] = useState<BoardRow | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -120,7 +126,7 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
   const activeView: BoardViewer = viewer === "super" ? (viewAs ?? "super") : viewer;
   // The one role + country/branch dropdown narrows the rows already loaded (the server still scopes them).
   const sf = useScopeFilter(rows, (r) => r.countryName, (r) => r.branchName);
-  const visible = useMemo(() => filterRows(sf.filtered, filter, search), [sf.filtered, filter, search]);
+  const visible = useMemo(() => filterRows(sf.filtered, filter, search).filter((r) => inDateRange(r.date, dateFrom, dateTo) && (!fCountry || r.countryName === fCountry) && (!fBranch || r.branchName === fBranch)), [sf.filtered, filter, search, dateFrom, dateTo, fCountry, fBranch]);
   const gp = useGmailPage(visible);
   const totals = useMemo(() => boardTotals(rows), [rows]);
   const groups = useMemo(() => groupRows(rows, activeView), [rows, activeView]);
@@ -163,6 +169,19 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
     printStore.openPrint(html, `${kind}-${r.bookingNo}`);
   };
 
+  const colDefs: ColumnDef[] = [
+    { key: "booking", label: s.t("h_booking", "Booking no") },
+    { key: "bill", label: s.t("h_bill_date", "Bill / Invoice & date") },
+    { key: "account", label: s.t("h_account", "Relevant account") },
+    { key: "goods", label: s.t("h_goods", "Goods") },
+    { key: "transport", label: s.t("h_transport", "Transporter & mode") },
+    { key: "tstatus", label: s.t("h_transport_status", "Transport payment status") },
+    { key: "billpos", label: isSales ? s.t("h_sales_bill", "Sales bill position") : s.t("h_purchase_bill", "Purchase bill position") },
+    { key: "goodspos", label: s.t("h_goods_pos", "Goods position — live") },
+    { key: "actions", label: s.t("h_actions", "Actions"), locked: true },
+  ];
+  const cols = useColumnPrefs(`tpb:${kind}`, colDefs);
+  const colSpan = Math.max(1, cols.shownCount);
   const filters: { id: BoardFilter; label: string }[] = [
     { id: "all", label: s.t("f_all", "All bookings") },
     { id: "outstanding", label: s.t("f_outstanding", "Outstanding") },
@@ -204,6 +223,16 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
             placeholder={s.t("search", "Search booking, bill, account, goods, transporter, container…")}
             className={`${demoInput} w-full ps-8`} />
         </label>
+        <SearchFilters testId="tpb-filters" level={activeView}
+          activeCount={(dateFrom || dateTo ? 1 : 0) + (filter !== "all" ? 1 : 0) + (search ? 1 : 0) + (fCountry ? 1 : 0) + (fBranch ? 1 : 0)}
+          country={fCountry} onCountryChange={(v) => { setFCountry(v); setFBranch(""); }} countryOptions={optionsOf(rows, (r) => r.countryName)}
+          branch={fBranch} onBranchChange={setFBranch} branchOptions={optionsOf(rows.filter((r) => !fCountry || r.countryName === fCountry), (r) => r.branchName)}
+          status={filter === "all" ? "" : filter} onStatusChange={(v) => setFilter((v || "all") as BoardFilter)}
+          statuses={filters.map((f) => ({ value: f.id === "all" ? "" : f.id, label: f.label, count: counts[f.id], tone: f.id === "paid" ? "emerald" as const : f.id === "outstanding" ? "rose" as const : "slate" as const }))}
+          dateRange={{ from: dateFrom, to: dateTo }} onDateRangeChange={(a, b) => { setDateFrom(a); setDateTo(b); }}
+          searchQuery={search} onSearchQueryChange={setSearch} searchPlaceholder={s.t("search", "Search booking, bill, account, goods, transporter, container…")}
+          onReset={() => { setDateFrom(""); setDateTo(""); setFilter("all"); setSearch(""); setFCountry(""); setFBranch(""); }}
+          saveKey={`erp_filter_preset:tpb:${kind}`} preset={{ dateFrom, dateTo, filter, search, fCountry, fBranch }} />
         <button type="button" onClick={() => void load()} data-testid="tpb-refresh" className={demoGhostBtn}>
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />{s.t("refresh", "Refresh")}
         </button>
@@ -211,22 +240,7 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
 
       {/* Three page cards, as in the demo: 1 · branch & user · 2 · bills per group · 3 · totals now (tiles on one level) */}
       <DemoCards>
-        <DemoCard title={s.t("panel1", "Branch & user")} sub={roleLabel(activeView)} icon={<Users />} color={DEMO_CARD_COLORS[0]}>
-          <div className="mb-2 break-words text-sm font-extrabold text-slate-900 dark:text-slate-100">{me?.name || "—"}</div>
-          <DemoTileRow cols={2}>
-            <DemoTile color={DEMO_CARD_COLORS[0]} label={s.t("countries", "Countries")} value={fmt(me?.countries ?? 0, lang)} />
-            <DemoTile color={DEMO_CARD_COLORS[1]} label={s.t("branches", "Branches")} value={fmt(me?.branches ?? 0, lang)} />
-          </DemoTileRow>
-          <DemoTileRow cols={2} flushTop>
-            <DemoTile color={DEMO_CARD_COLORS[2]} label={s.t("users_active", "Users active")} value={fmt(me?.usersActive ?? 0, lang)} />
-            <DemoTile color={DEMO_CARD_COLORS[3]} label={s.t("open_bookings", "Open bookings")} value={fmt(totals.open, lang)} />
-          </DemoTileRow>
-          <div className="mt-2 text-[11px] font-semibold text-slate-500">{s.t("last_login", "Last login")}: <span dir="ltr" className="font-mono">{me?.lastLogin ? me.lastLogin.slice(0, 16).replace("T", " ") : "—"}</span></div>
-        </DemoCard>
-        <DemoCard title={groupTitle} sub={s.t("bills_and_totals", "Bills and totals")} icon={<Globe2 />} color={DEMO_CARD_COLORS[1]}>
-          <DemoRows rows={groupRowsForCard.length ? groupRowsForCard : [["—", s.t("empty", "No transferred bills yet.")]]} />
-        </DemoCard>
-        <DemoCard title={s.t("panel3", "Totals now")} sub={s.t("totals_sub", "Bills, goods and transport")} icon={<Wallet />} color={DEMO_CARD_COLORS[2]}>
+        <DemoCard title={s.t("panel3", "Totals now")} sub={s.t("totals_sub", "Bills, goods and transport")} icon={<Wallet />} color={DEMO_CARD_COLORS[0]}>
           <DemoTileRow cols={2}>
             <DemoTile color="#334155" label={s.t("total_bills", "Total bills")} value={fmt(totals.bills, lang)} />
             <DemoTile color="#334155" label={s.t("total_bill_amount", "Total bill amount")} value={<MoneyLines list={totals.billAmount} lang={lang} className="text-xs" />} />
@@ -240,11 +254,27 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
             <DemoTile color="#e11d48" label={s.t("transport_due", "Transport balance due")} value={<MoneyLines list={totals.transportDue} lang={lang} className="text-xs" />} />
           </DemoTileRow>
         </DemoCard>
+        <DemoCard title={s.t("panel1", "Branch & user")} sub={roleLabel(activeView)} icon={<Users />} color={DEMO_CARD_COLORS[1]}>
+          <div className="mb-2 break-words text-sm font-extrabold text-slate-900 dark:text-slate-100">{me?.name || "—"}</div>
+          <DemoTileRow cols={2}>
+            <DemoTile color={DEMO_CARD_COLORS[0]} label={s.t("countries", "Countries")} value={fmt(me?.countries ?? 0, lang)} />
+            <DemoTile color={DEMO_CARD_COLORS[1]} label={s.t("branches", "Branches")} value={fmt(me?.branches ?? 0, lang)} />
+          </DemoTileRow>
+          <DemoTileRow cols={2} flushTop>
+            <DemoTile color={DEMO_CARD_COLORS[2]} label={s.t("users_active", "Users active")} value={fmt(me?.usersActive ?? 0, lang)} />
+            <DemoTile color={DEMO_CARD_COLORS[3]} label={s.t("open_bookings", "Open bookings")} value={fmt(totals.open, lang)} />
+          </DemoTileRow>
+          <div className="mt-2 text-[11px] font-semibold text-slate-500">{s.t("last_login", "Last login")}: <span dir="ltr" className="font-mono">{me?.lastLogin ? me.lastLogin.slice(0, 16).replace("T", " ") : "—"}</span></div>
+        </DemoCard>
+        <DemoCard title={groupTitle} sub={s.t("bills_and_totals", "Bills and totals")} icon={<Globe2 />} color={DEMO_CARD_COLORS[2]}>
+          <DemoRows rows={groupRowsForCard.length ? groupRowsForCard : [["—", s.t("empty", "No transferred bills yet.")]]} />
+        </DemoCard>
       </DemoCards>
 
       {/* Table: list bar (with the status chips) on top, pager at the bottom */}
       <DemoTablePanel>
         <DemoListBar title={s.t(KIND_TITLE[kind][0], KIND_TITLE[kind][1])} count={visible.length} testId="tpb-list-bar">
+          <ColumnsButton prefs={cols} testId="tpb-columns" buttonClassName={demoListBtn} />
           {filters.map((f) => (
             <DemoChip key={f.id} on={filter === f.id} onClick={() => setFilter(f.id)} testId={`tpb-filter-${f.id}`}>
               {f.label} <span className="opacity-70">{fmt(counts[f.id], lang)}</span>
@@ -252,91 +282,86 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
           ))}
         </DemoListBar>
         <div className="overflow-x-auto">
-        <table className="min-w-[1500px] w-full text-xs">
-          <thead className="bg-slate-50 text-[10px] font-black uppercase tracking-wide text-slate-500 dark:bg-slate-800">
+        <table className="min-w-[1500px] w-full text-[12.5px]">
+          <thead className="bg-slate-50 text-[11px] font-extrabold uppercase tracking-wide text-slate-500 dark:bg-slate-800">
             <tr>
-              {[s.t("h_booking", "Booking no"), s.t("h_bill_date", "Bill / Invoice & date"), s.t("h_account", "Relevant account"), s.t("h_goods", "Goods"),
-                s.t("h_transport", "Transporter & mode"), s.t("h_transport_status", "Transport payment status"),
-                isSales ? s.t("h_sales_bill", "Sales bill position") : s.t("h_purchase_bill", "Purchase bill position"), s.t("h_goods_pos", "Goods position — live"), s.t("h_actions", "Actions")]
-                .map((h) => <th key={h} className={`px-3 py-3 ${s.textStart} whitespace-nowrap`}>{h}</th>)}
+              {colDefs.filter((c) => cols.isOn(c.key)).map((c) => <th key={c.key} className={`px-3 py-3 ${s.textStart} whitespace-nowrap`}>{c.label}</th>)}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {loading && <tr><td colSpan={9} className="px-3 py-10 text-center text-slate-400">{s.t("loading", "Loading…")}</td></tr>}
-            {!loading && error && <tr><td colSpan={9} className="px-3 py-10 text-center text-rose-600" data-testid="tpb-error">{s.t("load_error", "Could not load the bills.")} {error}</td></tr>}
-            {!loading && !error && visible.length === 0 && <tr><td colSpan={9} className="px-3 py-10 text-center text-slate-400" data-testid="tpb-empty">{s.t("empty", "No transferred bills yet.")}</td></tr>}
+            {loading && <tr><td colSpan={colSpan} className="px-3 py-10 text-center text-slate-400">{s.t("loading", "Loading…")}</td></tr>}
+            {!loading && error && <tr><td colSpan={colSpan} className="px-3 py-10 text-center text-rose-600" data-testid="tpb-error">{s.t("load_error", "Could not load the bills.")} {error}</td></tr>}
+            {!loading && !error && visible.length === 0 && <tr><td colSpan={colSpan} className="px-3 py-10 text-center text-slate-400" data-testid="tpb-empty">{s.t("empty", "No transferred bills yet.")}</td></tr>}
             {!loading && !error && gp.pageRows.map((r) => {
               const t = r.transport;
               const tState = !t || t.payable <= 0 ? "none" : t.remaining <= 0.005 ? "paid" : t.paid > 0 ? "partial" : "unpaid";
               const billPct = r.bill.total > 0 ? Math.min(100, Math.round((r.bill.paid / r.bill.total) * 100)) : 0;
               return (
                 <tr key={r.id} className="align-top hover:bg-slate-50/70 dark:hover:bg-slate-800/40" data-testid="tpb-row">
-                  <td className="px-3 py-3">
-                    <div className="font-mono text-sm font-black text-indigo-700 dark:text-indigo-300" dir="ltr">{r.bookingNo || "—"}</div>
-                    <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200">{r.branchName || "—"}</div>
-                    <div className="text-[11px] text-slate-500">{r.userName || "—"}</div>
-                  </td>
-                  <td className="px-3 py-3">
+                  {cols.isOn("booking") && <td className="px-3 py-3">
+                    <div className="whitespace-nowrap font-mono text-sm font-black text-indigo-700 dark:text-indigo-300" dir="ltr">{r.bookingNo || "—"}</div>
+                    <div className="text-xs font-bold text-slate-700 dark:text-slate-200">{r.branchName || "—"}</div>
+                    <div className="text-xs text-slate-500">{r.userName || "—"}</div>
+                  </td>}
+                  {cols.isOn("bill") && <td className="px-3 py-3">
                     <div className="font-mono font-bold" dir="ltr">{r.billNo || "—"}</div>
-                    <div className="text-[10px] text-slate-500" dir="ltr">{[r.superSerial, r.countrySerial, r.branchSerial].filter(Boolean).join(" · ") || "—"}</div>
-                    <div className="text-[11px] text-slate-500" dir="ltr">{r.date}</div>
-                    <div className="text-[10px] text-slate-400">{r.countryName}</div>
-                  </td>
-                  <td className="px-3 py-3">
-                    <div className="text-[10px] font-black uppercase text-slate-400">{isSales ? s.t("acc_customer", "Customer account") : s.t("acc_purchase", "Purchase account")}</div>
-                    <div className="font-bold">{r.purchaseAccount.name || "—"} <span className="font-mono text-[10px] text-slate-400" dir="ltr">{r.purchaseAccount.code}</span></div>
-                    <div className="mt-1 text-[10px] font-black uppercase text-slate-400">{isSales ? s.t("acc_sales", "Sales account") : s.t("acc_supplier", "Supplier / sales account")}</div>
-                    <div className="font-bold">{r.salesAccount.name || "—"} <span className="font-mono text-[10px] text-slate-400" dir="ltr">{r.salesAccount.code}</span></div>
-                  </td>
-                  <td className="px-3 py-3">
+                    <div className="text-xs text-slate-500" dir="ltr">{[r.superSerial, r.countrySerial, r.branchSerial].filter(Boolean).join(" · ") || "—"}</div>
+                    <div className="text-xs text-slate-500" dir="ltr">{r.date}</div>
+                    <div className="text-xs text-slate-400">{r.countryName}</div>
+                  </td>}
+                  {cols.isOn("account") && <td className="px-3 py-3">
+                    <div className="text-xs font-black uppercase text-slate-400">{isSales ? s.t("acc_customer", "Customer account") : s.t("acc_purchase", "Purchase account")}</div>
+                    <div className="font-bold">{r.purchaseAccount.name || "—"} <span className="font-mono text-xs text-slate-400" dir="ltr">{r.purchaseAccount.code}</span></div>
+                    <div className="mt-1 text-xs font-black uppercase text-slate-400">{isSales ? s.t("acc_sales", "Sales account") : s.t("acc_supplier", "Supplier / sales account")}</div>
+                    <div className="font-bold">{r.salesAccount.name || "—"} <span className="font-mono text-xs text-slate-400" dir="ltr">{r.salesAccount.code}</span></div>
+                  </td>}
+                  {cols.isOn("goods") && <td className="px-3 py-3">
                     <div className="font-bold">{r.goodsName || "—"}</div>
-                    <div className="font-mono" dir="ltr">{fmt(r.qty, lang)} {r.unit}</div>
-                    <div className="text-[11px] text-slate-500">{s.t("gross", "Gross")} <span className="font-mono" dir="ltr">{fmt(r.grossKg, lang)} kg</span></div>
-                    <div className="text-[11px] text-slate-500">{s.t("net", "Net")} <span className="font-mono" dir="ltr">{fmt(r.netKg, lang)} kg</span></div>
-                  </td>
-                  <td className="px-3 py-3">
+                    <GoodsLine qty={r.qty} unit={r.unit} gross={r.grossKg} net={r.netKg} className="whitespace-nowrap" />
+                  </td>}
+                  {cols.isOn("transport") && <td className="px-3 py-3">
                     {t ? <>
                       <div className="font-bold">{t.company || "—"}</div>
-                      <div className="text-[11px] text-indigo-600">{t.mode || "—"}</div>
-                      <div className="font-mono text-[11px]" dir="ltr">{t.container || "—"}</div>
-                      <div className="text-[11px] text-slate-500">{t.driver || "—"} <span className="font-mono" dir="ltr">{t.mobile}</span></div>
+                      <div className="text-xs text-indigo-600">{t.mode || "—"}</div>
+                      <div className="font-mono text-xs" dir="ltr">{t.container || "—"}</div>
+                      <div className="text-xs text-slate-500">{t.driver || "—"} <span className="font-mono" dir="ltr">{t.mobile}</span></div>
                     </> : <span className="text-slate-400">—</span>}
-                  </td>
-                  <td className="px-3 py-3">
+                  </td>}
+                  {cols.isOn("tstatus") && <td className="px-3 py-3">
                     {t && t.payable > 0 ? <>
-                      <div className="grid grid-cols-[auto_1fr] gap-x-2 text-[11px] [&>span:nth-child(odd)]:whitespace-nowrap">
+                      <div className="grid grid-cols-[auto_1fr] gap-x-2 text-xs [&>span:nth-child(odd)]:whitespace-nowrap">
                         <span className="text-slate-500">{s.t("payable", "Payable")}</span><span className="font-mono font-bold" dir="ltr">{t.currency} {fmt(t.payable, lang)}</span>
                         <span className="text-slate-500">{s.t("paid", "Paid")}</span><span className="font-mono text-emerald-700" dir="ltr">{fmt(t.paid, lang)}</span>
                         <span className="text-slate-500">{s.t("remaining", "Remaining")}</span><span className="font-mono font-bold text-rose-600" dir="ltr">{fmt(t.remaining, lang)}</span>
                       </div>
-                      <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${tState === "paid" ? "bg-emerald-100 text-emerald-700" : tState === "partial" ? "bg-amber-100 text-amber-700" : "bg-rose-100 text-rose-700"}`}>
+                      <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-black uppercase ${tState === "paid" ? "bg-emerald-100 text-emerald-700" : tState === "partial" ? "bg-amber-100 text-amber-700" : "bg-rose-100 text-rose-700"}`}>
                         {tState === "paid" ? s.t("st_paid", "Paid") : tState === "partial" ? s.t("st_partial", "Partial") : s.t("st_unpaid", "Unpaid")}
                       </span>
-                      {t.due && <div className="text-[10px] text-slate-400">{s.t("due", "Due")} <span dir="ltr">{t.due}</span></div>}
-                    </> : <span className="text-[11px] text-slate-400">{s.t("no_transport_charge", "No transport charge")}</span>}
-                  </td>
-                  <td className="px-3 py-3">
-                    <div className="grid grid-cols-[auto_1fr] gap-x-2 text-[11px] [&>span:nth-child(odd)]:whitespace-nowrap">
+                      {t.due && <div className="text-xs text-slate-400">{s.t("due", "Due")} <span dir="ltr">{t.due}</span></div>}
+                    </> : <span className="text-xs text-slate-400">{s.t("no_transport_charge", "No transport charge")}</span>}
+                  </td>}
+                  {cols.isOn("billpos") && <td className="px-3 py-3">
+                    <div className="grid grid-cols-[auto_1fr] gap-x-2 text-xs [&>span:nth-child(odd)]:whitespace-nowrap">
                       <span className="text-slate-500">{s.t("bill_total", "Bill total")}</span><span className="font-mono font-bold" dir="ltr">{r.bill.currency} {fmt(r.bill.total, lang)}</span>
                       <span className="text-slate-500">{isSales ? s.t("advance_received", "Advance received") : s.t("advance_paid", "Advance paid")}</span><span className="font-mono" dir="ltr">{fmt(r.bill.advance, lang)}</span>
                       <span className="text-slate-500">{isSales ? s.t("total_received", "Total received") : s.t("total_paid", "Total paid")}</span><span className="font-mono text-emerald-700" dir="ltr">{fmt(r.bill.paid, lang)}</span>
                       <span className="text-slate-500">{s.t("remaining", "Remaining")}</span><span className="font-mono font-bold text-rose-600" dir="ltr">{fmt(r.bill.remaining, lang)}</span>
                     </div>
-                    <div className="mt-1.5 flex items-center gap-2"><Bar parts={[{ value: r.bill.paid, color: "bg-emerald-500" }, { value: r.bill.remaining, color: "bg-rose-400" }]} /><span className="font-mono text-[10px] text-slate-500">{billPct}%</span></div>
-                  </td>
-                  <td className="px-3 py-3">
-                    <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${STAGE[r.goods.stage][2]}`} data-testid="tpb-stage">{s.t("now", "Now")}: {s.t(STAGE[r.goods.stage][0], STAGE[r.goods.stage][1])}</span>
-                    {r.goods.eta && <div className="text-[10px] text-slate-400">{s.t("eta", "ETA")} <span dir="ltr">{r.goods.eta}</span></div>}
-                    <div className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 text-[11px] [&>span:nth-child(odd)]:whitespace-nowrap">
+                    <div className="mt-1.5 flex items-center gap-2"><Bar parts={[{ value: r.bill.paid, color: "bg-emerald-500" }, { value: r.bill.remaining, color: "bg-rose-400" }]} /><span className="font-mono text-xs text-slate-500">{billPct}%</span></div>
+                  </td>}
+                  {cols.isOn("goodspos") && <td className="px-3 py-3">
+                    <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-black uppercase ${STAGE[r.goods.stage][2]}`} data-testid="tpb-stage">{s.t("now", "Now")}: {s.t(STAGE[r.goods.stage][0], STAGE[r.goods.stage][1])}</span>
+                    {r.goods.eta && <div className="text-xs text-slate-400">{s.t("eta", "ETA")} <span dir="ltr">{r.goods.eta}</span></div>}
+                    <div className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 text-xs [&>span:nth-child(odd)]:whitespace-nowrap">
                       <span className="text-slate-500">{s.t("bill_qty", "Bill quantity")}</span><span className="font-mono" dir="ltr">{fmt(r.goods.billQty, lang)}</span>
                       <span className="text-slate-500">{isSales ? s.t("for_bill", "Taken for bill") : s.t("entered", "Entered / received")}</span><span className="font-mono" dir="ltr">{fmt(r.goods.entered, lang)}</span>
                       <span className="text-slate-500">{isSales ? s.t("loaded_out", "Loaded / out") : s.t("gone_out", "Gone out")}</span><span className="font-mono" dir="ltr">{fmt(r.goods.goneOut, lang)}</span>
                       <span className="text-slate-500">{s.t("balance", "Balance")}</span><span className="font-mono font-bold" dir="ltr">{fmt(r.goods.balance, lang)}</span>
                     </div>
                     <div className="mt-1.5"><Bar parts={[{ value: r.goods.goneOut, color: "bg-violet-500" }, { value: r.goods.balance, color: "bg-emerald-500" }, { value: r.goods.pending, color: "bg-amber-400" }]} /></div>
-                    <div className="mt-0.5 flex gap-2 whitespace-nowrap text-[9px] text-slate-400"><span>■ {s.t("legend_out", "Out")}</span><span className="text-emerald-600">■ {s.t("legend_store", "In store")}</span><span className="text-amber-500">■ {s.t("legend_pending", "Pending")}</span></div>
-                  </td>
-                  <td className="relative px-3 py-3 text-center">
+                    <div className="mt-0.5 flex gap-2 whitespace-nowrap text-xs text-slate-400"><span>■ {s.t("legend_out", "Out")}</span><span className="text-emerald-600">■ {s.t("legend_store", "In store")}</span><span className="text-amber-500">■ {s.t("legend_pending", "Pending")}</span></div>
+                  </td>}
+                  {cols.isOn("actions") && <td className="relative px-3 py-3 text-center">
                     <button type="button" aria-label={s.t("h_actions", "Actions")} onClick={() => setMenuId((m) => (m === r.id ? null : r.id))} data-testid="tpb-menu"
                       className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">
                       <MoreVertical className="h-4 w-4" />
@@ -348,7 +373,7 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
                         <button type="button" onClick={() => { printRow(r); setMenuId(null); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800" data-testid="tpb-print"><Printer className="h-3.5 w-3.5" />{s.t("print", "Print")}</button>
                       </div>
                     )}
-                  </td>
+                  </td>}
                 </tr>
               );
             })}

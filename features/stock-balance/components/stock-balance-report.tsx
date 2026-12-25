@@ -7,13 +7,15 @@
  * the central dictionary (sbr.*) so the whole screen follows EN / UR / AR / FA / PS with RTL; the numbers never change with the language.
  */
 
-import { DEMO_THEME, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
+import { DEMO_CARD_COLORS, DemoBar, DemoBigFigure, DemoCard, DemoCards, DemoListBar, DemoTablePanel, DemoTopBar, demoGhostBtn, demoWhiteBtn, type DemoLevel } from "@/components/design/demo-kit";
+import { registerLevelOf } from "@/components/registers/register-chrome";
+import { ColumnsButton, useHiddenColumns, type ColDef } from "./sbr-columns";
 import { CurrencyName, CurrencyText } from "@/components/i18n/currency-name";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  AlertCircle, ArrowLeft, BarChart3, Boxes, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Eye, FileSpreadsheet, FileText, LayoutGrid, List, Loader2,
-  MoreVertical, Plus, Printer, RefreshCw, Search, Truck, Wallet, X, XCircle, Stethoscope,
+  AlertCircle, ArrowLeft, Bookmark, Boxes, Building2, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Eye, FileSpreadsheet, FileText, Globe2, LayoutGrid, List, Loader2,
+  MapPin, MoreVertical, Plus, Printer, RefreshCw, RotateCcw, Search, SlidersHorizontal, Truck, Wallet, X, XCircle, Stethoscope,
 } from "lucide-react";
 import { SimpleModal } from "@/components/ui/simple-modal";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -27,13 +29,14 @@ import { buildStockBalanceHtml, type ReportInput, type ReportKind } from "@/lib/
 import type { BalanceBill, BalanceCards, BalanceSale, BalanceTreatment, Perms } from "@/lib/services/stock-balance-report-service";
 import type { BalanceEntry, GoodsSummaryRow } from "@/lib/stock-balance/model";
 import type { BillSummary, PaymentRow, StockRow } from "@/lib/stock-balance/views";
-import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
+import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 
 type TabKey = "bills" | "sales" | "stock" | "payments" | "treatments";
 type Opt = { id: string; name: string; country_id?: string | null; country_branch_id?: string | null; company_id?: string | null };
 type Options = { countries: Opt[]; branches: Opt[]; cities: Opt[]; companies: Opt[]; warehouses: Opt[]; perms: Perms };
 type Filters = { countryId: string; companyId: string; countryBranchId: string; cityBranchId: string; warehouseId: string; search: string; salesBillNo: string; lotNo: string; goodsName: string; dateFrom: string; dateTo: string; status: string; type: string };
-type ListData = { view: TabKey; cards: BalanceCards; perms: Perms; rows: any[]; unlinkedSalesCount: number; pagination: { page: number; limit: number; totalRecords: number; totalPages: number } };
+type ScopeRow = { key: string; label: string; countryCode: string; countryId: string | null; countryBranchId: string | null; cityBranchId: string | null; bills: number; lots: number; entries: number; purchased: { unit: string; qty: number; more: number }; remaining: { unit: string; qty: number; more: number }; remainingGross: number; remainingNet: number };
+type ListData = { view: TabKey; cards: BalanceCards; breakdown?: { country: ScopeRow[]; branch: ScopeRow[] }; perms: Perms; rows: any[]; unlinkedSalesCount: number; pagination: { page: number; limit: number; totalRecords: number; totalPages: number } };
 type BillData = { bill: BalanceBill; cards: BalanceCards; goodsWise: GoodsSummaryRow[]; perms: Perms };
 type LotData = { bill: any; lotNo: string; entries: BalanceEntry[]; sales: BalanceSale[]; treatments: BalanceTreatment[]; transfers: any[]; totals: any; perms: Perms };
 
@@ -56,7 +59,9 @@ async function api<T = any>(url: string, init?: RequestInit): Promise<{ ok: bool
   }
 }
 
-export function StockBalanceReport({ session, initialTab = "bills" }: { session?: { fullName?: string | null; email?: string | null } | null; initialTab?: TabKey }) {
+type ReportSession = { fullName?: string | null; email?: string | null; isSuperAdmin?: boolean; isGlobalScope?: boolean; roles?: string[] };
+
+export function StockBalanceReport({ session, initialTab = "bills" }: { session?: ReportSession | null; initialTab?: TabKey }) {
   const s = useErpScreen("sbr");
   const tr = (key: UiKey, en: string) => t(s.lang, key, en);
   const router = useRouter();
@@ -64,9 +69,13 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
   const [tab, setTab] = useState<TabKey>(initialTab);
   const [f, setF] = useState<Filters>(EMPTY);
   const [applied, setApplied] = useState<Filters>(EMPTY);
-  const [curtainOpen, setCurtainOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [tabsOpen, setTabsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const tabsRef = useRef<HTMLDivElement | null>(null);
+  // the viewer's own level (super / country / branch); a country or branch picked on the role card narrows the view below it
+  const baseLevel: DemoLevel = registerLevelOf(session ? { isSuperAdmin: session.isSuperAdmin, isGlobalScope: session.isGlobalScope, roles: session.roles } : null);
   const nav = useErpPageNav();
   const view = useViewMode();
   const [opts, setOpts] = useState<Options | null>(null);
@@ -88,6 +97,14 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
   const rowsOf = (view: TabKey): any[] => (list && list.view === view ? list.rows : []);
   const perms = list?.perms ?? bill?.perms ?? opts?.perms ?? { view: true, add: false, edit: false, delete: false, print: true, export: false, money: false };
   const money = perms.money;
+  const hasBranch = Boolean(applied.countryBranchId || applied.cityBranchId);
+  const level: DemoLevel = baseLevel === "super" ? (hasBranch ? "branch" : applied.countryId ? "country" : "super") : baseLevel === "country" ? (hasBranch ? "branch" : "country") : "branch";
+  const user = session?.email || session?.fullName || null;
+  const colBills = useHiddenColumns("bills", user);
+  const colSales = useHiddenColumns("sales", user);
+  const colStock = useHiddenColumns("stock", user);
+  const colPay = useHiddenColumns("payments", user);
+  const colTr = useHiddenColumns("treatments", user);
 
   const qs = useCallback((extra: Record<string, string> = {}) => {
     const p = new URLSearchParams();
@@ -99,6 +116,17 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
 
   // master-filter options follow the logged-in user's scope
   useEffect(() => { void api<Options>("/api/erp/reports/stock-balance/filters").then((r) => { if (r.ok) setOpts(r.data!); }); }, []);
+  // a filter the user saved with "Save Filter" opens with the page again (per user; a broken or blocked storage is ignored)
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(`dgt_erp_sbr_filter_preset:${(session?.email || session?.fullName || "me").toLowerCase()}`);
+      if (!raw) return;
+      const v = JSON.parse(raw);
+      if (!v || typeof v !== "object") return;
+      const next = { ...EMPTY, ...Object.fromEntries(Object.entries(v).filter(([k, x]) => k in EMPTY && typeof x === "string")) } as Filters;
+      if (Object.values(next).some(Boolean)) { setF(next); setApplied(next); }
+    } catch { /* ignore */ }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const load = useCallback(async (pg = 1) => {
     abortRef.current?.abort();
@@ -125,19 +153,19 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
   const flash = (m: string) => { setBanner(m); window.setTimeout(() => setBanner(null), 6000); };
   const openBill = (type: string, id: string) => { setBill(null); setLoading(true); setBillRef({ type, id }); router.replace(`?bill=${type}:${id}`, { scroll: false }); };
   const closeBill = () => { setBillRef(null); setBill(null); router.replace("?", { scroll: false }); };
-  const goTab = (t: TabKey) => { setCurtainOpen(false); if (!billRef && t === tab) return; if (billRef) closeBill(); setLoading(true); setTab(t); setPage(1); };
-  const apply = () => { if (billRef) closeBill(); setLoading(true); setApplied({ ...f }); setPage(1); setCurtainOpen(false); };
+  const goTab = (t: TabKey) => { setTabsOpen(false); if (!billRef && t === tab) return; if (billRef) closeBill(); setLoading(true); setTab(t); setPage(1); };
+  const apply = () => { if (billRef) closeBill(); setLoading(true); setApplied({ ...f }); setPage(1); setFilterOpen(false); };
   const reset = () => { setLoading(true); setF(EMPTY); setApplied(EMPTY); setPage(1); };
 
-  // the ⋮ menu closes on an outside click; Escape closes the menu first, then the curtain
+  // the ⋮ menu and the report switcher close on an outside click or Escape (the filter panel handles its own Escape)
   useEffect(() => {
-    if (!menuOpen && !curtainOpen) return;
-    const down = (e: MouseEvent) => { if (menuOpen && !menuRef.current?.contains(e.target as Node)) setMenuOpen(false); };
-    const key = (e: KeyboardEvent) => { if (e.key !== "Escape") return; if (menuOpen) setMenuOpen(false); else setCurtainOpen(false); };
+    if (!menuOpen && !tabsOpen) return;
+    const down = (e: MouseEvent) => { if (menuOpen && !menuRef.current?.contains(e.target as Node)) setMenuOpen(false); if (tabsOpen && !tabsRef.current?.contains(e.target as Node)) setTabsOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key !== "Escape") return; setMenuOpen(false); setTabsOpen(false); };
     document.addEventListener("mousedown", down);
     document.addEventListener("keydown", key);
     return () => { document.removeEventListener("mousedown", down); document.removeEventListener("keydown", key); };
-  }, [menuOpen, curtainOpen]);
+  }, [menuOpen, tabsOpen]);
 
   // ── printing / PDF / Excel ──
   const scopeLabel = () => {
@@ -191,8 +219,8 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
 
   // ── pieces ──
   const cards = (billRef ? bill?.cards : list?.cards) ?? null;
-  const colHead = "px-2.5 py-2 text-start text-[12px] font-extrabold text-slate-700 dark:text-slate-200 whitespace-nowrap bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700";
-  const cell = "px-2.5 py-2 text-[13px] border border-slate-100 dark:border-slate-700 align-top";
+  const colHead = "px-2.5 py-2 text-start text-[12px] font-extrabold text-slate-600 dark:text-slate-200 whitespace-nowrap bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700";
+  const cell = "px-2.5 py-2 text-[13px] border-b border-slate-100 dark:border-slate-800 align-top";
   const num = `${cell} text-end tabular-nums whitespace-nowrap`;
   const lotLabel = (e: { lotNo: string; entryNo: number }) => `${e.lotNo === "—" ? s.t("not_loaded_lot", "Not loaded") : e.lotNo} / ${s.t("entry", "Entry")} ${e.entryNo}`;
   const statusPill = (st: string) => {
@@ -205,36 +233,119 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
   const payStatus = (st: string) => ({ paid: s.t("pay_paid", "Paid"), completed: s.t("pay_paid", "Paid"), partial: s.t("pay_partial", "Part paid"), partially_paid: s.t("pay_partial", "Part paid"), unpaid: s.t("pay_unpaid", "Unpaid"), pending: s.t("pay_unpaid", "Unpaid"), posted: s.t("pay_posted", "Posted"), cancelled: s.t("sale_cancelled", "Cancelled"), none: s.t("pay_none", "No payment yet") } as Record<string, string>)[st] || st;
   const typeLabel = (t: string) => (t === "booking" ? s.t("type_booking", "Booking") : s.t("type_local", "Local"));
 
-  // ONE strip of six totals. Amounts are never added across currencies: PKR is the large figure, then AED, USD and the rest under it.
+  // Amounts are never added across currencies: PKR is the large figure, then AED, USD and the rest under it.
   const CUR_ORDER = ["PKR", "AED", "USD"];
   const curRank = (c: string) => { const i = CUR_ORDER.indexOf(c); return i < 0 ? CUR_ORDER.length : i; };
   const payLines = Object.entries(cards?.payment.byCurrency ?? {}).filter(([, v]) => v.total || v.paid).sort((a, b) => curRank(a[0]) - curRank(b[0]) || b[1].total - a[1].total);
-  const weights = (w: { gross: number; net: number }) => [`${s.t("col_gross_short", "Gross")} ${nf(w.gross)} ${U("KG")}`, `${s.t("col_net_short", "Net")} ${nf(w.net)} ${U("KG")}`];
   const qtyBig = (top: { unit: string; qty: number; more: number }) => <><bdi>{nf(top.qty)} {U(top.unit)}</bdi>{top.more > 0 && <span className="ms-1.5 text-[11px] font-semibold text-slate-500"><bdi dir="ltr">+{top.more}</bdi></span>}</>;
   const qtyTitle = (m: Record<string, { qty: number }>) => Object.entries(m).filter(([, w]) => w.qty).map(([u, w]) => `${nf(w.qty)} ${U(u)}`).join(" · ");
 
-  const Total = ({ id, tone, label, big, lines, hint, onClick }: { id: string; tone: string; label: string; big: React.ReactNode; lines: React.ReactNode[]; hint?: string; onClick: () => void }) => (
-    <button type="button" id={id} title={hint || undefined} onClick={onClick} className="flex min-w-0 flex-col !items-stretch !justify-start !rounded-none bg-white px-3.5 py-2 text-start transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 dark:bg-slate-900 dark:hover:bg-slate-800">
-      <span className={`block break-words text-[12px] font-bold lowercase first-letter:uppercase ${tone}`}>{label}</span>
-      <span className="block text-[17px] font-extrabold leading-6 tabular-nums text-slate-900 dark:text-slate-50">{big}</span>
-      {lines.map((l, i) => <span key={i} className="block text-[12px] leading-[18px] tabular-nums text-slate-600 dark:text-slate-300">{l}</span>)}
+  // ── the 3 cards: every figure of the old six kept, merged by subject ──
+  /** one figure row inside a card (flush, one level): coloured dot + label and its small lines at the start, the big figure on the
+   *  same line at the end — quantity and unit never break apart; a click opens its tab */
+  const Fig = ({ id, color, label, big, lines, hint, onClick }: { id: string; color: string; label: string; big: React.ReactNode; lines: React.ReactNode[]; hint?: string; onClick: () => void }) => (
+    <button type="button" id={id} data-testid={`${id}-card`} title={hint || undefined} onClick={onClick}
+      className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3.5 py-2 text-start hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-600 dark:hover:bg-slate-800/60">
+      <span className="min-w-0">
+        <span className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.03em] text-slate-500"><i className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} aria-hidden />{label}</span>
+        {lines.length > 0 && <span className="mt-0.5 block break-words text-[11.5px] font-semibold leading-[17px] tabular-nums text-slate-500 dark:text-slate-400">{lines.map((l, i) => <React.Fragment key={i}>{i > 0 && <span className="text-slate-300"> · </span>}{l}</React.Fragment>)}</span>}
+      </span>
+      <b className="whitespace-nowrap text-end text-[clamp(16px,1.3vw,19px)] font-extrabold leading-tight tracking-[-0.01em] text-slate-900 tabular-nums dark:text-slate-100">{big}</b>
     </button>
   );
+  const figGrid = "-mx-3.5 -mb-3 divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800";
+  const kgLines = (w: { gross: number; net: number }) => [<bdi key="g">{s.t("col_gross_short", "Gross")} {nf(w.gross)} {U("KG")}</bdi>, <bdi key="n">{s.t("col_net_short", "Net")} {nf(w.net)} {U("KG")}</bdi>];
+  const roleRows = level === "super" ? (list?.breakdown?.country ?? []) : (list?.breakdown?.branch ?? []);
+  const setScope = (next: Filters) => { setLoading(true); setF(next); setApplied(next); setPage(1); };
+  const pickScope = (r: ScopeRow) => setScope(level === "super" ? { ...applied, countryId: r.countryId || "", countryBranchId: "", cityBranchId: "" } : { ...applied, countryId: applied.countryId || r.countryId || "", countryBranchId: r.countryBranchId || "", cityBranchId: r.cityBranchId || "" });
+  const scopeUp = () => setScope(level === "branch" ? { ...applied, countryBranchId: "", cityBranchId: "" } : { ...applied, countryId: "", countryBranchId: "", cityBranchId: "" });
+  const upBtn = <button type="button" data-testid="sbr-scope-up" onClick={(e) => { e.stopPropagation(); scopeUp(); }} className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"><ArrowLeft className="h-3 w-3 rtl:rotate-180" aria-hidden />{tr("pa.back", "Back")}</button>;
+  const canGoUp = level !== baseLevel;
 
   const CardsRow = () => {
     if (!cards) return null;
     const [main, ...rest] = payLines;
+    const paidPct = main && main[1].total > 0 ? (main[1].paid / main[1].total) * 100 : 0;
+    const lotsLine = <bdi dir="ltr">{cards.lots.lots} / {cards.lots.entries}</bdi>;
     return (
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-slate-200 dark:border-slate-700 dark:bg-slate-700 md:grid-cols-3 xl:grid-cols-6" data-testid="sbr-cards">
-        <Total id="sbr-card-purchase" tone="text-blue-700 dark:text-blue-300" label={s.t("card_purchase", "TOTAL PURCHASE")} big={qtyBig(cards.purchase.top)} hint={qtyTitle(cards.purchase.byUnit)} lines={weights(cards.purchase)} onClick={() => goTab("bills")} />
-        <Total id="sbr-card-sales" tone="text-green-700 dark:text-green-300" label={s.t("card_sales", "TOTAL SALES")} big={qtyBig(cards.sales.top)} hint={qtyTitle(cards.sales.byUnit)} lines={weights(cards.sales)} onClick={() => goTab("sales")} />
-        <Total id="sbr-card-remaining" tone="text-orange-700 dark:text-orange-300" label={s.t("card_remaining", "REMAINING STOCK")} big={qtyBig(cards.remaining.top)} hint={qtyTitle(cards.remaining.byUnit)} lines={weights(cards.remaining)} onClick={() => goTab("stock")} />
-        <Total id="sbr-card-payment" tone="text-purple-700 dark:text-purple-300" label={s.t("card_payment", "TOTAL PAYMENT")} onClick={() => goTab("payments")}
-          big={!money ? s.t("not_shown", "Not Shown") : main ? <bdi>{nf(main[1].total)} <CurrencyName code={main[0]} /></bdi> : "0"}
-          lines={!money || !main ? [] : [...(rest.length ? [rest.map(([c, v], i) => <React.Fragment key={c}>{i > 0 && " · "}<bdi>{nf(v.total)} <CurrencyName code={c} /></bdi></React.Fragment>)] : []), `${s.t("paid", "Paid")} ${nf(main[1].paid)} · ${s.t("pending", "Pending")} ${nf(main[1].pending)}`]}
-          hint={money ? payLines.map(([c, v]) => `${c}: ${s.t("total", "Total")} ${nf(v.total)}, ${s.t("paid", "Paid")} ${nf(v.paid)}, ${s.t("pending", "Pending")} ${nf(v.pending)}`).join("\n") : undefined} />
-        <Total id="sbr-card-treatment" tone="text-teal-700 dark:text-teal-300" label={s.t("card_treatment", "STOCK TREATMENT")} big={<bdi>{nf(cards.treatment.received)} {U(cards.purchase.top.unit)}</bdi>} lines={[`${s.t("treated", "Treated")} ${nf(cards.treatment.treated)}`, `${s.t("pending", "Pending")} ${nf(cards.treatment.pending)}`]} onClick={() => goTab("treatments")} />
-        <Total id="sbr-card-lots" tone="text-slate-700 dark:text-slate-200" label={s.t("card_lots", "TOTAL LOTS")} big={<span dir="ltr">{cards.lots.lots} / {cards.lots.entries}</span>} lines={[`${s.t("bills", "Purchase Bills")} ${cards.lots.bills}`, `${s.t("entries", "Goods Entries")} ${cards.lots.entries}`]} onClick={() => goTab("stock")} />
+      <div data-testid="sbr-cards">
+        <DemoCards>
+          {/* card 1 — Purchase & Stock */}
+          <DemoCard testId="sbr-card-stock" color={DEMO_CARD_COLORS[0]} icon={<ClipboardList />} title={s.t("card_purchase_stock", "Purchase & Stock")} sub={scopeLabel()}>
+            <div className={figGrid}>
+              <Fig id="sbr-card-purchase" color="#2563eb" label={s.t("card_purchase", "TOTAL PURCHASE")} big={qtyBig(cards.purchase.top)} hint={qtyTitle(cards.purchase.byUnit)} lines={kgLines(cards.purchase)} onClick={() => goTab("bills")} />
+              <Fig id="sbr-card-sales" color="#059669" label={s.t("card_sales", "TOTAL SALES")} big={qtyBig(cards.sales.top)} hint={qtyTitle(cards.sales.byUnit)} lines={kgLines(cards.sales)} onClick={() => goTab("sales")} />
+              <Fig id="sbr-card-remaining" color="#ea580c" label={s.t("card_remaining", "REMAINING STOCK")} big={qtyBig(cards.remaining.top)} hint={qtyTitle(cards.remaining.byUnit)} lines={kgLines(cards.remaining)} onClick={() => goTab("stock")} />
+            </div>
+          </DemoCard>
+
+          {/* card 2 — Payment: one line per currency, never added together */}
+          <DemoCard testId="sbr-card-pay" color={DEMO_CARD_COLORS[1]} icon={<Wallet />} title={s.t("card_payment", "TOTAL PAYMENT")} onClick={() => goTab("payments")}
+            right={money && payLines.length > 1 ? <span className="whitespace-nowrap rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-extrabold text-violet-700"><bdi dir="ltr">{payLines.length}</bdi> × {s.t("col_currency", "Currency")}</span> : undefined}>
+            <div id="sbr-card-payment" title={money ? payLines.map(([c, v]) => `${c}: ${s.t("total", "Total")} ${nf(v.total)}, ${s.t("paid", "Paid")} ${nf(v.paid)}, ${s.t("pending", "Pending")} ${nf(v.pending)}`).join("\n") : undefined}>
+              {!money ? <DemoBigFigure value={s.t("not_shown", "Not Shown")} /> : !main ? <DemoBigFigure value="0" /> : (
+                <>
+                  <DemoBigFigure value={<bdi>{nf(main[1].total)} <CurrencyName code={main[0]} /></bdi>} />
+                  <DemoBar pct={paidPct} />
+                  <div className="-mt-1 mb-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] font-bold tabular-nums">
+                    <span className="text-emerald-700 dark:text-emerald-400">{s.t("paid", "Paid")} {nf(main[1].paid)}</span>
+                    <span className="text-orange-700 dark:text-orange-400">{s.t("pending", "Pending")} {nf(main[1].pending)}</span>
+                  </div>
+                  {rest.length > 0 && (
+                    <div className="-mx-3.5 -mb-3 divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800">
+                      {rest.map(([c, v]) => (
+                        <div key={c} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-3.5 py-1.5 text-[12px] tabular-nums">
+                          <b className="font-extrabold text-slate-900 dark:text-slate-100"><bdi>{nf(v.total)} <CurrencyName code={c} /></bdi></b>
+                          <span className="font-semibold"><span className="text-emerald-700 dark:text-emerald-400">{s.t("paid", "Paid")} {nf(v.paid)}</span><span className="text-slate-400"> · </span><span className="text-orange-700 dark:text-orange-400">{s.t("pending", "Pending")} {nf(v.pending)}</span></span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </DemoCard>
+
+          {/* card 3 — the role card: Country-wise (super) · Branch-wise (country) · Lots & treatment (branch) */}
+          {level === "branch" ? (
+            <DemoCard testId="sbr-card-role" color={DEMO_CARD_COLORS[2]} icon={<Stethoscope />} title={s.t("card_lots_treatment", "Lots & treatment")} sub={scopeLabel()} right={canGoUp ? upBtn : undefined}>
+              <div className={figGrid}>
+                <Fig id="sbr-card-lots" color="#475569" label={s.t("card_lots", "TOTAL LOTS")} big={lotsLine} lines={[`${s.t("bills", "Purchase Bills")} ${cards.lots.bills}`, `${s.t("entries", "Goods Entries")} ${cards.lots.entries}`]} onClick={() => goTab("stock")} />
+                <Fig id="sbr-card-treatment" color="#0d9488" label={s.t("card_treatment", "STOCK TREATMENT")} big={<bdi>{nf(cards.treatment.received)} {U(cards.purchase.top.unit)}</bdi>} lines={[`${s.t("treated", "Treated")} ${nf(cards.treatment.treated)}`, `${s.t("pending", "Pending")} ${nf(cards.treatment.pending)}`]} onClick={() => goTab("treatments")} />
+              </div>
+            </DemoCard>
+          ) : (
+            <DemoCard testId="sbr-card-role" color={DEMO_CARD_COLORS[2]} icon={level === "super" ? <Globe2 /> : <Building2 />} title={level === "super" ? tr("tb.country_wise", "Country-wise") : tr("tb.branch_wise", "Branch-wise")} sub={scopeLabel()} right={canGoUp ? upBtn : undefined}>
+              <div className="-mx-3.5 border-t border-slate-100 dark:border-slate-800">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-3 bg-slate-50 px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.02em] text-slate-500 dark:bg-slate-800/60">
+                  <span>{level === "super" ? s.t("col_country", "Country") : s.t("col_branch", "Branch")}</span><span className="text-end">{s.t("bills", "Purchase Bills")}</span><span className="text-end">{s.t("col_lots", "Lots")}</span><span className="text-end">{s.t("grp_remaining", "Remaining")}</span>
+                </div>
+                <div className="max-h-[118px] divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800" data-testid="sbr-role-rows">
+                  {roleRows.length === 0 && <div className="px-3.5 py-2 text-[12px] text-slate-500">{s.t("empty", "No records match these filters.")}</div>}
+                  {roleRows.map((r) => (
+                    <button key={r.key} type="button" data-testid="sbr-role-row" onClick={() => pickScope(r)} title={`${r.label}: ${s.t("col_gross_short", "Gross")} ${nf(r.remainingGross)} · ${s.t("col_net_short", "Net")} ${nf(r.remainingNet)} ${U("KG")}`}
+                      className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto_auto] items-baseline gap-x-3 px-3.5 py-1.5 text-start text-[12.5px] tabular-nums hover:bg-cyan-50/70 dark:hover:bg-slate-800">
+                      <span className="break-words font-bold text-slate-900 dark:text-slate-100">{level === "super" && flag(r.countryCode) ? <span className="me-1" aria-hidden>{flag(r.countryCode)}</span> : null}{r.label}</span>
+                      <span className="text-end font-semibold text-slate-600 dark:text-slate-300">{r.bills}</span>
+                      <span className="text-end font-semibold text-slate-600 dark:text-slate-300"><bdi dir="ltr">{r.lots}/{r.entries}</bdi></span>
+                      <span className="whitespace-nowrap text-end font-extrabold text-orange-700"><bdi>{nf(r.remaining.qty)} {U(r.remaining.unit)}</bdi></span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="-mx-3.5 -mb-3 grid grid-cols-1 divide-y divide-slate-100 border-t border-slate-100 min-[480px]:grid-cols-2 min-[480px]:divide-x min-[480px]:divide-y-0 rtl:min-[480px]:divide-x-reverse dark:divide-slate-800 dark:border-slate-800">
+                <button type="button" id="sbr-card-lots" onClick={() => goTab("stock")} className="px-3.5 py-2 text-start text-[11.5px] font-semibold leading-[17px] text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                  <span className="flex flex-wrap items-baseline gap-x-1.5 text-[11px] font-extrabold uppercase text-slate-500">{s.t("card_lots", "TOTAL LOTS")} <b className="text-[14px] text-slate-900 dark:text-slate-100">{lotsLine}</b></span>
+                  {s.t("bills", "Purchase Bills")} {cards.lots.bills} · {s.t("entries", "Goods Entries")} {cards.lots.entries}
+                </button>
+                <button type="button" id="sbr-card-treatment" onClick={() => goTab("treatments")} className="px-3.5 py-2 text-start text-[11.5px] font-semibold leading-[17px] text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                  <span className="flex flex-wrap items-baseline gap-x-1.5 text-[11px] font-extrabold uppercase text-slate-500">{s.t("card_treatment", "STOCK TREATMENT")} <b className="text-[14px] normal-case text-slate-900 dark:text-slate-100"><bdi>{nf(cards.treatment.received)} {U(cards.purchase.top.unit)}</bdi></b></span>
+                  {s.t("treated", "Treated")} {nf(cards.treatment.treated)} · {s.t("pending", "Pending")} {nf(cards.treatment.pending)}
+                </button>
+              </div>
+            </DemoCard>
+          )}
+        </DemoCards>
       </div>
     );
   };
@@ -249,152 +360,220 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
     </div>
   ) : null;
 
-  const Empty = ({ cols }: { cols: number }) => <tr><td colSpan={cols} className="p-8 text-center text-[13px] text-slate-500">{loading ? <Loader2 className="mx-auto h-5 w-5 animate-spin" /> : s.t("empty", "No records match these filters.")}</td></tr>;
+  const Empty = ({ cols }: { cols: number }) => <tr><td colSpan={Math.max(1, cols)} className="p-8 text-center text-[13px] text-slate-500">{loading ? <Loader2 className="mx-auto h-5 w-5 animate-spin" /> : s.t("empty", "No records match these filters.")}</td></tr>;
   const LotLink = ({ type, billId, lotNo, label }: { type: string; billId: string; lotNo: string; label?: string }) => (
-    <button type="button" data-testid="sbr-lot-link" onClick={() => setLotRef({ type, billId, lotNo })} className="font-bold text-blue-700 underline-offset-2 hover:underline dark:text-blue-300">{label ?? (lotNo === "—" ? s.t("not_loaded_lot", "Not loaded") : lotNo)}</button>
+    <button type="button" data-testid="sbr-lot-link" onClick={() => setLotRef({ type, billId, lotNo })} className="whitespace-nowrap font-bold text-blue-700 underline-offset-2 hover:underline dark:text-blue-300">{label ?? (lotNo === "—" ? s.t("not_loaded_lot", "Not loaded") : lotNo)}</button>
   );
   const BillLink = ({ type, id, no }: { type: string; id: string; no: string }) => (
     <button type="button" data-testid="sbr-bill-link" onClick={() => openBill(type, id)} className="whitespace-nowrap font-black text-blue-700 underline-offset-2 hover:underline dark:text-blue-300" dir="ltr">{no}</button>
   );
+  const notLinked = <span className="whitespace-nowrap text-amber-700">{s.t("not_linked", "Not linked to a lot")}</span>;
+
+  // ── ⚙ Columns: every column of each table is listed; action columns always stay ──
+  const defs = (pairs: Array<[string, string] | false>): ColDef[] => pairs.filter((p): p is [string, string] => Boolean(p)).map(([key, label]) => ({ key, label }));
+  const billCols = defs([["sno", s.t("col_sno", "S.No")], ["bill", s.t("col_purchase_bill", "Purchase Bill")], ["date", s.t("col_date", "Date")], ["type", s.t("col_type", "Type")], ["account", s.t("col_account", "Purchase Account")], ["country", s.t("col_country", "Country")], ["branch", s.t("col_branch", "Branch")], ["origin", s.t("col_origin", "Origin Country")], ["lots", s.t("col_lots", "Lots")], ["entries", s.t("col_entries", "Entries")], ["purchased", s.t("grp_purchased", "Purchased")], ["sold", s.t("grp_sold", "Sold")], ["remaining", s.t("grp_remaining", "Remaining")], ["payment", s.t("col_payment", "Payment")], ["journal", s.t("col_journal", "Journal")]]);
+  const saleCols = (withBill: boolean) => defs([["sno", s.t("col_sno", "S.No")], ["sales_bill", s.t("col_sales_bill", "Sales Bill No")], ["date", s.t("col_sales_date", "Sales Date")], ["sale_type", s.t("col_sales_type", "Sales Type")], ["seller", s.t("col_seller", "Seller Sales Account")], ["buyer", s.t("col_buyer", "Buyer / Customer Account")], ["truck", s.t("col_truck", "Truck Bill No")], withBill && ["bill", s.t("col_purchase_bill", "Purchase Bill")], ["lot", s.t("col_lot_entry", "Lot & Entry No")], ["qty", s.t("col_sold_qty", "Sold Quantity")], ["gross", s.t("col_gross", "Gross Weight (KG)")], ["net", s.t("col_net", "Net Weight (KG)")], money && ["amount", s.t("col_amount", "Amount")], ["status", s.t("col_status", "Status")]]);
+  const balCols = (withBill: boolean) => defs([["sno", s.t("col_sno", "S.No")], withBill && ["bill", s.t("col_purchase_bill", "Purchase Bill")], ["lot", s.t("col_lot_entry", "Lot & Entry No")], ["goods", s.t("col_goods", "Goods Name")], ["brand", s.t("col_brand", "Brand")], ["size", s.t("col_size", "Size")], ["purchased", s.t("grp_purchased", "Purchased")], ["sold", s.t("grp_sold", "Sold")], ["adjusted", s.t("col_adjusted", "Adjusted / Transferred")], ["remaining", s.t("grp_remaining", "Remaining")], ["status", s.t("col_status", "Status")]]);
+  const payCols = defs([["bill", s.t("col_purchase_bill_no", "Purchase Bill Number")], ["supplier", s.t("col_supplier", "Supplier Account")], ["purchase_amount", s.t("col_purchase_amount", "Purchase Amount")], ["currency", s.t("col_currency", "Currency")], ["exchange", s.t("col_exchange", "Exchange Rate")], ["paid", s.t("col_paid", "Paid Amount")], ["remaining", s.t("col_remaining_payable", "Remaining Payable")], ["pay_date", s.t("col_pay_date", "Payment Date")], ["method", s.t("col_pay_method", "Payment Method")], ["payment", s.t("col_pay_amount", "Payment")], ["status", s.t("col_pay_status", "Payment Status")]]);
+  const trCols = (withBill: boolean) => defs([["goods", s.t("col_goods", "Goods Name")], ["lot", s.t("col_lot", "Lot Number")], withBill && ["bill", s.t("col_purchase_bill", "Purchase Bill")], ["ttype", s.t("col_treatment_type", "Treatment Type")], ["tdate", s.t("col_treatment_date", "Treatment Date")], ["received", s.t("col_tr_received", "Qty Received for Treatment")], ["treated", s.t("col_tr_treated", "Qty Treated")], ["pending", s.t("col_tr_pending", "Qty Pending")], ["loss", s.t("col_tr_loss", "Treatment Loss / Adjustment")], ["final", s.t("col_tr_final", "Final Quantity")], ["wh", s.t("col_wh_branch", "Warehouse / Branch")], ["status", s.t("col_tr_status", "Treatment Status")]]);
+  const ALL = (_k: string) => true;
+  const colsBtn = (testId: string, cols: ColDef[], c: { show: (k: string) => boolean; toggle: (k: string) => void; reset: () => void }) => <ColumnsButton testId={testId} cols={cols} show={c.show} toggle={c.toggle} reset={c.reset} label={tr("common.columns", "Columns")} resetLabel={tr("brl.show_all", "Show all")} />;
 
   // ── list views ──
   const BillsTable = () => {
     const rows = (rowsOf(tab) ?? []) as BillSummary[];
+    const v = colBills.show;
+    const shown = billCols.filter((c) => v(c.key));
+    const endKeys = ["sno", "lots", "entries", "purchased", "sold", "remaining"];
     return (
-      <div className="overflow-x-auto rounded-xl border bg-white dark:bg-slate-900">
-        <table className="w-full min-w-[1100px] border-collapse" data-testid="sbr-bills-table">
-          <thead><tr>{[s.t("col_sno", "S.No"), s.t("col_purchase_bill", "Purchase Bill"), s.t("col_date", "Date"), s.t("col_type", "Type"), s.t("col_account", "Purchase Account"), s.t("col_country", "Country"), s.t("col_branch", "Branch"), s.t("col_origin", "Origin Country"), s.t("col_lots", "Lots"), s.t("col_entries", "Entries"), s.t("grp_purchased", "Purchased"), s.t("grp_sold", "Sold"), s.t("grp_remaining", "Remaining"), s.t("col_payment", "Payment"), s.t("col_journal", "Journal")].map((h, i) => <th key={i} className={colHead}>{h}</th>)}</tr></thead>
+      <DemoTablePanel>
+        <DemoListBar testId="sbr-bills-bar" level={level} title={s.t("tab_bills", "Purchase Bill Journal")} suffix={scopeLabel()} count={list && list.view === "bills" ? list.pagination.totalRecords : rows.length}>{colsBtn("sbr-cols-bills", billCols, colBills)}</DemoListBar>
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[900px] border-collapse" data-testid="sbr-bills-table">
+          <thead><tr>{shown.map((c) => <th key={c.key} className={`${colHead} ${endKeys.includes(c.key) ? "!text-end" : ""}`}>{c.label}</th>)}</tr></thead>
           <tbody>
-            {rows.length === 0 && <Empty cols={15} />}
+            {rows.length === 0 && <Empty cols={shown.length} />}
             {rows.map((r, i) => (
-              <tr key={r.id} data-testid="sbr-bill-row" className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
-                <td className={num}>{(page - 1) * LIMIT + i + 1}</td>
-                <td className={cell}><BillLink type={r.type} id={r.id} no={r.billNo} />{r.manualBillNo && <div className="text-[11px] text-slate-500" dir="ltr">{r.manualBillNo}</div>}</td>
-                <td className={`${cell} whitespace-nowrap`} dir="ltr">{dt(r.date)}</td>
-                <td className={cell}><span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${r.type === "booking" ? "bg-blue-100 text-blue-900" : "bg-emerald-100 text-emerald-900"}`}>{typeLabel(r.type)}</span></td>
-                <td className={cell}>{r.purchaseAccountName || "—"}</td>
-                <td className={cell}>{r.countryName}</td>
-                <td className={cell}>{r.branchName}</td>
-                <td className={cell}>{r.originCountry || "—"}</td>
-                <td className={num}>{r.totals.lots}</td>
-                <td className={num}>{r.totals.entries}</td>
-                <td className={num}>{nf(r.totals.purchased.qty)}</td>
-                <td className={num}>{nf(r.totals.sold.qty)}</td>
-                <td className={`${num} font-black`}>{nf(r.totals.remaining.qty)}</td>
-                <td className={cell}>{money ? <span className="whitespace-nowrap">{r.paid != null ? nf(r.paid) : "—"} / {r.amount != null ? nf(r.amount) : "—"} <CurrencyName code={r.currency} /></span> : s.t("not_shown", "Not Shown")}</td>
-                <td className={cell}><button type="button" data-testid="sbr-view-journal" title={s.t("view_journal", "View Full Journal")} onClick={() => openBill(r.type, r.id)} className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-[12px] font-bold text-white hover:bg-blue-700"><Eye className="h-3.5 w-3.5" />{s.t("view", "View")}</button></td>
+              <tr key={r.id} data-testid="sbr-bill-row" className="even:bg-slate-50/50 hover:bg-blue-50/60 dark:even:bg-slate-800/30 dark:hover:bg-slate-800/60">
+                {v("sno") && <td className={num}>{(page - 1) * LIMIT + i + 1}</td>}
+                {v("bill") && <td className={cell}><BillLink type={r.type} id={r.id} no={r.billNo} />{r.manualBillNo && <div className="text-[11px] text-slate-500" dir="ltr">{r.manualBillNo}</div>}</td>}
+                {v("date") && <td className={`${cell} whitespace-nowrap`} dir="ltr">{dt(r.date)}</td>}
+                {v("type") && <td className={cell}><span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-bold ${r.type === "booking" ? "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-200" : "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200"}`}><i className={`h-1.5 w-1.5 rounded-full ${r.type === "booking" ? "bg-blue-600" : "bg-emerald-600"}`} aria-hidden />{typeLabel(r.type)}</span></td>}
+                {v("account") && <td className={`${cell} min-w-[180px]`}>{r.purchaseAccountName || "—"}</td>}
+                {v("country") && <td className={`${cell} whitespace-nowrap`}>{r.countryName}</td>}
+                {v("branch") && <td className={`${cell} whitespace-nowrap`}>{r.branchName}</td>}
+                {v("origin") && <td className={`${cell} whitespace-nowrap`}>{r.originCountry || "—"}</td>}
+                {v("lots") && <td className={num}>{r.totals.lots}</td>}
+                {v("entries") && <td className={num}>{r.totals.entries}</td>}
+                {v("purchased") && <td className={num}>{nf(r.totals.purchased.qty)}</td>}
+                {v("sold") && <td className={num}>{nf(r.totals.sold.qty)}</td>}
+                {v("remaining") && <td className={`${num} font-black`}>{nf(r.totals.remaining.qty)}</td>}
+                {v("payment") && <td className={cell}>{money ? <span className="whitespace-nowrap tabular-nums">{r.paid != null ? nf(r.paid) : "—"} / {r.amount != null ? nf(r.amount) : "—"} <CurrencyName code={r.currency} /></span> : s.t("not_shown", "Not Shown")}</td>}
+                {v("journal") && <td className={cell}><button type="button" data-testid="sbr-view-journal" title={s.t("view_journal", "View Full Journal")} onClick={() => openBill(r.type, r.id)} className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md bg-blue-600 px-2.5 text-[12px] font-bold text-white shadow-sm hover:bg-blue-700"><Eye className="h-3.5 w-3.5" />{s.t("view", "View")}</button></td>}
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+        </div>
+      </DemoTablePanel>
     );
   };
 
-  const SalesTable = ({ rows, withBill = true }: { rows: BalanceSale[]; withBill?: boolean }) => {
+  const SalesTable = ({ rows, withBill = true, v = ALL }: { rows: BalanceSale[]; withBill?: boolean; v?: (k: string) => boolean }) => {
     const counted = rows.filter((x) => x.status === "completed" || x.status === "issued");
+    const cols = saleCols(withBill).filter((c) => v(c.key));
+    const firstNum = cols.findIndex((c) => c.key === "qty" || c.key === "gross" || c.key === "net");
+    const leadN = firstNum < 0 ? cols.length : firstNum;
+    const numN = ["qty", "gross", "net"].filter((k) => v(k)).length;
+    const afterN = cols.length - leadN - numN + 1;
     return (
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[1000px] border-collapse" data-testid="sbr-sales-table">
-          <thead><tr>{[s.t("col_sno", "S.No"), s.t("col_sales_bill", "Sales Bill No"), s.t("col_sales_date", "Sales Date"), s.t("col_sales_type", "Sales Type"), s.t("col_seller", "Seller Sales Account"), s.t("col_buyer", "Buyer / Customer Account"), s.t("col_truck", "Truck Bill No"), ...(withBill ? [s.t("col_purchase_bill", "Purchase Bill")] : []), s.t("col_lot_entry", "Lot & Entry No"), s.t("col_sold_qty", "Sold Quantity"), s.t("col_gross", "Gross Weight (KG)"), s.t("col_net", "Net Weight (KG)"), ...(money ? [s.t("col_amount", "Amount")] : []), s.t("col_status", "Status"), ""].map((h, i) => <th key={i} className={colHead}>{h}</th>)}</tr></thead>
+        <table className="w-full min-w-[900px] border-collapse" data-testid="sbr-sales-table">
+          <thead><tr>{cols.map((c) => <th key={c.key} className={`${colHead} ${["sno", "qty", "gross", "net", "amount"].includes(c.key) ? "!text-end" : ""}`}>{c.label}</th>)}<th className={colHead} /></tr></thead>
           <tbody>
-            {rows.length === 0 && <Empty cols={14} />}
+            {rows.length === 0 && <Empty cols={cols.length + 1} />}
             {rows.map((r, i) => (
-              <tr key={r.id} data-testid="sbr-sale-row" className={r.status === "cancelled" ? "opacity-50 line-through" : ""}>
-                <td className={num}>{i + 1}</td>
-                <td className={`${cell} font-bold`} dir="ltr">{r.salesBillNo}</td>
-                <td className={cell} dir="ltr">{dt(r.date)}</td>
-                <td className={cell}>{r.saleType}</td>
-                <td className={cell}>{r.sellerAccount || "—"}</td>
-                <td className={cell}>{r.buyerAccount || "—"}</td>
-                <td className={cell}>{r.truckBillNo || "—"}</td>
-                {withBill && <td className={cell}>{r.billId && r.billType ? <BillLink type={r.billType} id={r.billId} no={r.billNo ?? ""} /> : <span className="text-amber-700">{s.t("not_linked", "Not linked to a lot")}</span>}</td>}
-                <td className={cell}>{r.linked && r.billId && r.billType && r.lotNo !== "—" ? <LotLink type={r.billType} billId={r.billId} lotNo={r.lotNo} label={r.lotEntryLabel} /> : r.linked ? "—" : <span className="text-amber-700">{s.t("not_linked", "Not linked to a lot")}</span>}</td>
-                <td className={num}>{nf(r.qty)} {U(r.unit)}</td>
-                <td className={num}>{kg(r.gross)}</td>
-                <td className={num}>{kg(r.net)}</td>
-                {money && <td className={num}><CurrencyText text={r.amount != null ? `${nf(r.amount)} ${r.currency}` : "—"} /></td>}
-                <td className={cell}>{saleStatus(r.status)}</td>
+              <tr key={r.id} data-testid="sbr-sale-row" className={r.status === "cancelled" ? "opacity-50 line-through" : "even:bg-slate-50/50 hover:bg-emerald-50/50 dark:even:bg-slate-800/30"}>
+                {v("sno") && <td className={num}>{i + 1}</td>}
+                {v("sales_bill") && <td className={`${cell} whitespace-nowrap font-bold`} dir="ltr">{r.salesBillNo}</td>}
+                {v("date") && <td className={`${cell} whitespace-nowrap`} dir="ltr">{dt(r.date)}</td>}
+                {v("sale_type") && <td className={`${cell} whitespace-nowrap`}>{r.saleType}</td>}
+                {v("seller") && <td className={cell}>{r.sellerAccount || "—"}</td>}
+                {v("buyer") && <td className={cell}>{r.buyerAccount || "—"}</td>}
+                {v("truck") && <td className={`${cell} whitespace-nowrap`}>{r.truckBillNo || "—"}</td>}
+                {withBill && v("bill") && <td className={cell}>{r.billId && r.billType ? <BillLink type={r.billType} id={r.billId} no={r.billNo ?? ""} /> : notLinked}</td>}
+                {v("lot") && <td className={cell}>{r.linked && r.billId && r.billType && r.lotNo !== "—" ? <LotLink type={r.billType} billId={r.billId} lotNo={r.lotNo} label={r.lotEntryLabel} /> : r.linked ? "—" : notLinked}</td>}
+                {v("qty") && <td className={num}>{nf(r.qty)} {U(r.unit)}</td>}
+                {v("gross") && <td className={num}>{kg(r.gross)}</td>}
+                {v("net") && <td className={num}>{kg(r.net)}</td>}
+                {money && v("amount") && <td className={num}><CurrencyText text={r.amount != null ? `${nf(r.amount)} ${r.currency}` : "—"} /></td>}
+                {v("status") && <td className={`${cell} whitespace-nowrap`}>{saleStatus(r.status)}</td>}
                 <td className={cell}><button type="button" onClick={() => void printSalesBill(r.salesBillNo)} title={s.t("print_sales_bill", "Print this sales bill report")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border hover:bg-slate-50"><Printer className="h-3.5 w-3.5" /></button></td>
               </tr>
             ))}
-            {rows.length > 0 && <tr className="bg-green-700 text-white"><td colSpan={withBill ? 9 : 8} className="px-2.5 py-2 text-[13px] font-extrabold">{s.t("total_sales", "TOTAL SALES")} ({counted.length})</td><td className={`${num} font-extrabold text-white`}>{nf(counted.reduce((a, x) => a + x.qty, 0))}</td><td className={`${num} font-extrabold text-white`}>{nf(counted.reduce((a, x) => a + x.gross, 0))}</td><td className={`${num} font-extrabold text-white`}>{nf(counted.reduce((a, x) => a + x.net, 0))}</td>{money && <td />}<td /><td /></tr>}
+            {rows.length > 0 && (
+              <tr className="bg-green-700 text-white">
+                {leadN > 0 && <td colSpan={leadN} className="px-2.5 py-2 text-[13px] font-extrabold">{s.t("total_sales", "TOTAL SALES")} ({counted.length})</td>}
+                {v("qty") && <td className={`${num} font-extrabold text-white`}>{nf(counted.reduce((a, x) => a + x.qty, 0))}</td>}
+                {v("gross") && <td className={`${num} font-extrabold text-white`}>{nf(counted.reduce((a, x) => a + x.gross, 0))}</td>}
+                {v("net") && <td className={`${num} font-extrabold text-white`}>{nf(counted.reduce((a, x) => a + x.net, 0))}</td>}
+                <td colSpan={Math.max(1, afterN)} />
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
     );
   };
 
-  const BalanceTable = ({ rows, withBill }: { rows: Array<BalanceEntry & Partial<StockRow>>; withBill: boolean }) => (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[1150px] border-collapse" data-testid="sbr-balance-table">
-        <thead>
-          <tr>
-            <th rowSpan={2} className={colHead}>{s.t("col_sno", "S.No")}</th>
-            {withBill && <th rowSpan={2} className={colHead}>{s.t("col_purchase_bill", "Purchase Bill")}</th>}
-            <th rowSpan={2} className={colHead}>{s.t("col_lot_entry", "Lot & Entry No")}</th><th rowSpan={2} className={colHead}>{s.t("col_goods", "Goods Name")}</th><th rowSpan={2} className={colHead}>{s.t("col_brand", "Brand")}</th><th rowSpan={2} className={colHead}>{s.t("col_size", "Size")}</th>
-            <th colSpan={3} className={`${colHead} text-center`}>{s.t("grp_purchased", "Purchased")}</th><th colSpan={3} className={`${colHead} text-center`}>{s.t("grp_sold", "Sold")}</th><th rowSpan={2} className={colHead}>{s.t("col_adjusted", "Adjusted / Transferred")}</th><th colSpan={3} className={`${colHead} text-center`}>{s.t("grp_remaining", "Remaining")}</th><th rowSpan={2} className={colHead}>{s.t("col_status", "Status")}</th><th rowSpan={2} className={colHead} />
-          </tr>
-          <tr>{[0, 1, 2].flatMap(() => [s.t("col_qty_short", "Qty"), s.t("col_gross_short", "Gross"), s.t("col_net_short", "Net")]).map((h, i) => <th key={i} className={colHead}>{h}</th>)}</tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 && <Empty cols={17} />}
-          {rows.map((e, i) => (
-            <tr key={e.entryId} data-testid="sbr-balance-row" data-status={e.status}>
-              <td className={num}>{i + 1}</td>
-              {withBill && <td className={cell}>{e.billId && e.billType ? <BillLink type={e.billType} id={e.billId} no={e.billNo ?? ""} /> : "—"}</td>}
-              <td className={cell}>{e.billId && e.billType ? <LotLink type={e.billType} billId={e.billId} lotNo={e.lotNo} label={lotLabel(e)} /> : lotLabel(e)}</td>
-              <td className={`${cell} font-bold`}>{e.goodsName}</td><td className={cell}>{e.brand || "—"}</td><td className={cell}>{e.size || "—"}</td>
-              <td className={num}>{nf(e.purchased.qty)}</td><td className={num}>{kg(e.purchased.gross)}</td><td className={num}>{kg(e.purchased.net)}</td>
-              <td className={num}>{nf(e.sold.qty)}</td><td className={num}>{kg(e.sold.gross)}</td><td className={num}>{kg(e.sold.net)}</td>
-              <td className={num}>{nf(e.adjusted.qty + e.transferred.qty)}</td>
-              <td className={`${num} font-black text-orange-700`}>{nf(e.remaining.qty)}</td><td className={num}>{kg(e.remaining.gross)}</td><td className={num}>{kg(e.remaining.net)}</td>
-              <td className={cell}>{statusPill(e.status)}{e.reservedQty > 0 && <div className="mt-1 text-[11px] text-violet-700">{s.t("reserved", "Reserved")}: {nf(e.reservedQty)}</div>}</td>
-              <td className={cell}>{perms.add && e.remaining.qty > 0 && e.billId && e.billType && e.lotNo !== "—" && <button type="button" data-testid="sbr-add-treatment" onClick={() => setTreatTarget({ billType: e.billType!, billId: e.billId!, billNo: e.billNo ?? "", lotNo: e.lotNo, entry: e })} title={s.t("add_treatment", "Record treatment")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-teal-300 text-teal-700 hover:bg-teal-50"><Plus className="h-3.5 w-3.5" /></button>}</td>
+  const BalanceTable = ({ rows, withBill, v = ALL }: { rows: Array<BalanceEntry & Partial<StockRow>>; withBill: boolean; v?: (k: string) => boolean }) => {
+    const leadKeys = ["sno", ...(withBill ? ["bill"] : []), "lot", "goods", "brand", "size"].filter((k) => v(k));
+    const groups = (["purchased", "sold", "remaining"] as const).filter((k) => v(k));
+    const total = leadKeys.length + groups.length * 3 + (v("adjusted") ? 1 : 0) + (v("status") ? 1 : 0) + 1;
+    const leadHead: Record<string, string> = { sno: s.t("col_sno", "S.No"), bill: s.t("col_purchase_bill", "Purchase Bill"), lot: s.t("col_lot_entry", "Lot & Entry No"), goods: s.t("col_goods", "Goods Name"), brand: s.t("col_brand", "Brand"), size: s.t("col_size", "Size") };
+    const grpHead = (k: "purchased" | "sold" | "remaining") => <th key={k} colSpan={3} className={`${colHead} !text-center`}>{k === "purchased" ? s.t("grp_purchased", "Purchased") : k === "sold" ? s.t("grp_sold", "Sold") : s.t("grp_remaining", "Remaining")}</th>;
+    return (
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[960px] border-collapse" data-testid="sbr-balance-table">
+          <thead>
+            <tr>
+              {leadKeys.map((k) => <th key={k} rowSpan={2} className={`${colHead} ${k === "sno" ? "!text-end" : ""}`}>{leadHead[k]}</th>)}
+              {v("purchased") && grpHead("purchased")}{v("sold") && grpHead("sold")}
+              {v("adjusted") && <th rowSpan={2} className={`${colHead} !text-end`}>{s.t("col_adjusted", "Adjusted / Transferred")}</th>}
+              {v("remaining") && grpHead("remaining")}
+              {v("status") && <th rowSpan={2} className={colHead}>{s.t("col_status", "Status")}</th>}
+              <th rowSpan={2} className={colHead} />
             </tr>
-          ))}
-          {rows.length > 0 && (() => { const S = (fn: (x: BalanceEntry) => number) => rows.reduce((a, x) => a + fn(x), 0); return <tr className="bg-orange-600 text-white"><td colSpan={withBill ? 6 : 5} className="px-2.5 py-2 text-[13px] font-extrabold">{s.t("grand_total", "GRAND TOTAL")} ({rows.length})</td>{[S((x) => x.purchased.qty), S((x) => x.purchased.gross), S((x) => x.purchased.net), S((x) => x.sold.qty), S((x) => x.sold.gross), S((x) => x.sold.net), S((x) => x.adjusted.qty + x.transferred.qty), S((x) => x.remaining.qty), S((x) => x.remaining.gross), S((x) => x.remaining.net)].map((v, i) => <td key={i} className={`${num} font-extrabold text-white`}>{nf(v)}</td>)}<td /><td /></tr>; })()}
-        </tbody>
-      </table>
-    </div>
-  );
+            <tr>{groups.flatMap((g) => [s.t("col_qty_short", "Qty"), s.t("col_gross_short", "Gross"), s.t("col_net_short", "Net")].map((h, i) => <th key={`${g}${i}`} className={`${colHead} !text-end`}>{h}</th>))}</tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 && <Empty cols={total} />}
+            {rows.map((e, i) => (
+              <tr key={e.entryId} data-testid="sbr-balance-row" data-status={e.status} className="even:bg-slate-50/50 hover:bg-orange-50/50 dark:even:bg-slate-800/30">
+                {v("sno") && <td className={num}>{i + 1}</td>}
+                {withBill && v("bill") && <td className={cell}>{e.billId && e.billType ? <BillLink type={e.billType} id={e.billId} no={e.billNo ?? ""} /> : "—"}</td>}
+                {v("lot") && <td className={cell}>{e.billId && e.billType ? <LotLink type={e.billType} billId={e.billId} lotNo={e.lotNo} label={lotLabel(e)} /> : <span className="whitespace-nowrap">{lotLabel(e)}</span>}</td>}
+                {v("goods") && <td className={`${cell} whitespace-nowrap font-bold`}>{e.goodsName}</td>}
+                {v("brand") && <td className={cell}>{e.brand || "—"}</td>}
+                {v("size") && <td className={cell}>{e.size || "—"}</td>}
+                {v("purchased") && <><td className={num}>{nf(e.purchased.qty)}</td><td className={num}>{kg(e.purchased.gross)}</td><td className={num}>{kg(e.purchased.net)}</td></>}
+                {v("sold") && <><td className={num}>{nf(e.sold.qty)}</td><td className={num}>{kg(e.sold.gross)}</td><td className={num}>{kg(e.sold.net)}</td></>}
+                {v("adjusted") && <td className={num}>{nf(e.adjusted.qty + e.transferred.qty)}</td>}
+                {v("remaining") && <><td className={`${num} font-black text-orange-700`}>{nf(e.remaining.qty)}</td><td className={num}>{kg(e.remaining.gross)}</td><td className={num}>{kg(e.remaining.net)}</td></>}
+                {v("status") && <td className={cell}>{statusPill(e.status)}{e.reservedQty > 0 && <div className="mt-1 whitespace-nowrap text-[11px] text-violet-700">{s.t("reserved", "Reserved")}: {nf(e.reservedQty)}</div>}</td>}
+                <td className={cell}>{perms.add && e.remaining.qty > 0 && e.billId && e.billType && e.lotNo !== "—" && <button type="button" data-testid="sbr-add-treatment" onClick={() => setTreatTarget({ billType: e.billType!, billId: e.billId!, billNo: e.billNo ?? "", lotNo: e.lotNo, entry: e })} title={s.t("add_treatment", "Record treatment")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-teal-300 text-teal-700 hover:bg-teal-50"><Plus className="h-3.5 w-3.5" /></button>}</td>
+              </tr>
+            ))}
+            {rows.length > 0 && (() => {
+              const S = (fn: (x: BalanceEntry) => number) => rows.reduce((a, x) => a + fn(x), 0);
+              const vals = [
+                ...(v("purchased") ? [S((x) => x.purchased.qty), S((x) => x.purchased.gross), S((x) => x.purchased.net)] : []),
+                ...(v("sold") ? [S((x) => x.sold.qty), S((x) => x.sold.gross), S((x) => x.sold.net)] : []),
+                ...(v("adjusted") ? [S((x) => x.adjusted.qty + x.transferred.qty)] : []),
+                ...(v("remaining") ? [S((x) => x.remaining.qty), S((x) => x.remaining.gross), S((x) => x.remaining.net)] : []),
+              ];
+              return <tr className="bg-orange-600 text-white">{leadKeys.length > 0 && <td colSpan={leadKeys.length} className="px-2.5 py-2 text-[13px] font-extrabold">{s.t("grand_total", "GRAND TOTAL")} ({rows.length})</td>}{vals.map((x, i) => <td key={i} className={`${num} font-extrabold text-white`}>{nf(x)}</td>)}<td colSpan={(v("status") ? 1 : 0) + 1} /></tr>;
+            })()}
+          </tbody>
+        </table>
+      </div>
+    );
+  };
 
-  const TreatmentTable = ({ rows, withBill }: { rows: BalanceTreatment[]; withBill: boolean }) => (
-    <div className="overflow-x-auto rounded-xl border bg-white dark:bg-slate-900">
-      <table className="w-full min-w-[1100px] border-collapse" data-testid="sbr-treatment-table">
-        <thead><tr>{[s.t("col_goods", "Goods Name"), s.t("col_lot", "Lot Number"), ...(withBill ? [s.t("col_purchase_bill", "Purchase Bill")] : []), s.t("col_treatment_type", "Treatment Type"), s.t("col_treatment_date", "Treatment Date"), s.t("col_tr_received", "Qty Received for Treatment"), s.t("col_tr_treated", "Qty Treated"), s.t("col_tr_pending", "Qty Pending"), s.t("col_tr_loss", "Treatment Loss / Adjustment"), s.t("col_tr_final", "Final Quantity"), s.t("col_wh_branch", "Warehouse / Branch"), s.t("col_tr_status", "Treatment Status"), ""].map((h, i) => <th key={i} className={colHead}>{h}</th>)}</tr></thead>
-        <tbody>
-          {rows.length === 0 && <Empty cols={13} />}
-          {rows.map((r) => (
-            <tr key={r.id} data-testid="sbr-treatment-row" className={r.status === "cancelled" ? "opacity-50 line-through" : ""}>
-              <td className={`${cell} font-bold`}>{r.goodsName}</td><td className={cell}><LotLink type={r.billType} billId={r.billId} lotNo={r.lotNo} /></td>
-              {withBill && <td className={cell}><BillLink type={r.billType} id={r.billId} no={r.billNo} /></td>}
-              <td className={cell}>{r.treatmentType}</td><td className={cell} dir="ltr">{dt(r.treatmentDate)}</td>
-              <td className={num}>{nf(r.received)} {U(r.unit)}</td><td className={num}>{nf(r.treated)}</td><td className={num}>{nf(r.pending)}</td><td className={num}>{nf(r.loss)}</td><td className={num}>{nf(r.finalQty)}</td>
-              <td className={cell}>{[r.warehouseName, r.branchName].filter(Boolean).join(" · ") || "—"}</td><td className={cell}>{trStatus(r.status)}</td>
-              <td className={cell}><div className="flex gap-1">{perms.edit && r.status !== "cancelled" && <button type="button" data-testid="sbr-edit-treatment" onClick={() => setEditTreat(r)} className="rounded-lg border px-2 py-1 text-[12px] font-bold hover:bg-slate-50">{s.t("update", "Update")}</button>}{perms.delete && r.status !== "cancelled" && <button type="button" data-testid="sbr-cancel-treatment" onClick={() => setCancelTreat(r)} className="rounded-lg border border-red-300 px-2 py-1 text-[12px] font-bold text-red-700 hover:bg-red-50">{s.t("cancel_treatment", "Cancel")}</button>}</div></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
+  const TreatmentTable = ({ rows, withBill, flat, v = ALL }: { rows: BalanceTreatment[]; withBill: boolean; flat?: boolean; v?: (k: string) => boolean }) => {
+    const cols = trCols(withBill).filter((c) => v(c.key));
+    return (
+      <div className={flat ? "overflow-x-auto" : "overflow-x-auto rounded-xl border bg-white dark:bg-slate-900"}>
+        <table className="w-full min-w-[960px] border-collapse" data-testid="sbr-treatment-table">
+          <thead><tr>{cols.map((c) => <th key={c.key} className={`${colHead} ${["received", "treated", "pending", "loss", "final"].includes(c.key) ? "!text-end" : ""}`}>{c.label}</th>)}<th className={colHead} /></tr></thead>
+          <tbody>
+            {rows.length === 0 && <Empty cols={cols.length + 1} />}
+            {rows.map((r) => (
+              <tr key={r.id} data-testid="sbr-treatment-row" className={r.status === "cancelled" ? "opacity-50 line-through" : "even:bg-slate-50/50 dark:even:bg-slate-800/30"}>
+                {v("goods") && <td className={`${cell} whitespace-nowrap font-bold`}>{r.goodsName}</td>}
+                {v("lot") && <td className={cell}><LotLink type={r.billType} billId={r.billId} lotNo={r.lotNo} /></td>}
+                {withBill && v("bill") && <td className={cell}><BillLink type={r.billType} id={r.billId} no={r.billNo} /></td>}
+                {v("ttype") && <td className={`${cell} whitespace-nowrap`}>{r.treatmentType}</td>}
+                {v("tdate") && <td className={`${cell} whitespace-nowrap`} dir="ltr">{dt(r.treatmentDate)}</td>}
+                {v("received") && <td className={num}>{nf(r.received)} {U(r.unit)}</td>}
+                {v("treated") && <td className={num}>{nf(r.treated)}</td>}
+                {v("pending") && <td className={num}>{nf(r.pending)}</td>}
+                {v("loss") && <td className={num}>{nf(r.loss)}</td>}
+                {v("final") && <td className={num}>{nf(r.finalQty)}</td>}
+                {v("wh") && <td className={cell}>{[r.warehouseName, r.branchName].filter(Boolean).join(" · ") || "—"}</td>}
+                {v("status") && <td className={`${cell} whitespace-nowrap`}>{trStatus(r.status)}</td>}
+                <td className={cell}><div className="flex gap-1">{perms.edit && r.status !== "cancelled" && <button type="button" data-testid="sbr-edit-treatment" onClick={() => setEditTreat(r)} className="whitespace-nowrap rounded-lg border px-2 py-1 text-[12px] font-bold hover:bg-slate-50">{s.t("update", "Update")}</button>}{perms.delete && r.status !== "cancelled" && <button type="button" data-testid="sbr-cancel-treatment" onClick={() => setCancelTreat(r)} className="whitespace-nowrap rounded-lg border border-red-300 px-2 py-1 text-[12px] font-bold text-red-700 hover:bg-red-50">{s.t("cancel_treatment", "Cancel")}</button>}</div></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  };
 
   const PaymentsTable = () => {
     const rows = (rowsOf(tab) ?? []) as PaymentRow[];
+    const v = colPay.show;
+    const cols = payCols.filter((c) => v(c.key));
     return (
-      <div className="overflow-x-auto rounded-xl border bg-white dark:bg-slate-900">
-        <table className="w-full min-w-[1100px] border-collapse" data-testid="sbr-payments-table">
-          <thead><tr>{[s.t("col_purchase_bill_no", "Purchase Bill Number"), s.t("col_supplier", "Supplier Account"), s.t("col_purchase_amount", "Purchase Amount"), s.t("col_currency", "Currency"), s.t("col_exchange", "Exchange Rate"), s.t("col_paid", "Paid Amount"), s.t("col_remaining_payable", "Remaining Payable"), s.t("col_pay_date", "Payment Date"), s.t("col_pay_method", "Payment Method"), s.t("col_pay_amount", "Payment"), s.t("col_pay_status", "Payment Status")].map((h, i) => <th key={i} className={colHead}>{h}</th>)}</tr></thead>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[960px] border-collapse" data-testid="sbr-payments-table">
+          <thead><tr>{cols.map((c) => <th key={c.key} className={`${colHead} ${["purchase_amount", "exchange", "paid", "remaining", "payment"].includes(c.key) ? "!text-end" : ""}`}>{c.label}</th>)}</tr></thead>
           <tbody>
-            {rows.length === 0 && <Empty cols={11} />}
+            {rows.length === 0 && <Empty cols={cols.length} />}
             {rows.map((r) => (
-              <tr key={r.id}>
-                <td className={cell}><BillLink type={r.billType} id={r.billId} no={r.billNo} /></td><td className={cell}>{r.supplierAccount || "—"}</td>
-                <td className={num}>{money && r.purchaseAmount != null ? nf(r.purchaseAmount) : money ? "—" : s.t("not_shown", "Not Shown")}</td><td className={cell}><CurrencyName code={r.billCurrency} /></td><td className={num}>{r.billExchangeRate != null ? nf(r.billExchangeRate, 4) : "—"}</td>
-                <td className={num}>{money && r.paidTotal != null ? nf(r.paidTotal) : "—"}</td><td className={num}>{money && r.remainingPayable != null ? nf(r.remainingPayable) : "—"}</td>
-                <td className={cell} dir="ltr">{dt(r.date)}</td><td className={cell}>{[r.kind, r.method].filter(Boolean).join(" · ") || "—"}</td><td className={num}>{money && r.status !== "none" ? nf(r.amount) : "—"}</td>
-                <td className={cell}>{payStatus(r.status === "none" ? r.billPaymentStatus || "none" : r.status)}</td>
+              <tr key={r.id} className="even:bg-slate-50/50 hover:bg-violet-50/50 dark:even:bg-slate-800/30">
+                {v("bill") && <td className={cell}><BillLink type={r.billType} id={r.billId} no={r.billNo} /></td>}
+                {v("supplier") && <td className={cell}>{r.supplierAccount || "—"}</td>}
+                {v("purchase_amount") && <td className={num}>{money && r.purchaseAmount != null ? nf(r.purchaseAmount) : money ? "—" : s.t("not_shown", "Not Shown")}</td>}
+                {v("currency") && <td className={`${cell} whitespace-nowrap`}><CurrencyName code={r.billCurrency} /></td>}
+                {v("exchange") && <td className={num}>{r.billExchangeRate != null ? nf(r.billExchangeRate, 4) : "—"}</td>}
+                {v("paid") && <td className={num}>{money && r.paidTotal != null ? nf(r.paidTotal) : "—"}</td>}
+                {v("remaining") && <td className={num}>{money && r.remainingPayable != null ? nf(r.remainingPayable) : "—"}</td>}
+                {v("pay_date") && <td className={`${cell} whitespace-nowrap`} dir="ltr">{dt(r.date)}</td>}
+                {v("method") && <td className={cell}>{[r.kind, r.method].filter(Boolean).join(" · ") || "—"}</td>}
+                {v("payment") && <td className={num}>{money && r.status !== "none" ? nf(r.amount) : "—"}</td>}
+                {v("status") && <td className={`${cell} whitespace-nowrap`}>{payStatus(r.status === "none" ? r.billPaymentStatus || "none" : r.status)}</td>}
               </tr>
             ))}
           </tbody>
@@ -465,11 +644,7 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
     { key: "bills", label: s.t("tab_bills", "Purchase Bill Journal"), icon: FileText }, { key: "sales", label: s.t("tab_sales", "Sales Details"), icon: Truck }, { key: "stock", label: s.t("tab_stock", "Stock Summary"), icon: Boxes },
     { key: "payments", label: s.t("tab_payments", "Payment Report"), icon: Wallet }, { key: "treatments", label: s.t("tab_treatments", "Treatment Report"), icon: Stethoscope },
   ];
-  const input = "min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-2.5 text-[13px] dark:border-slate-600 dark:bg-slate-900";
-  const lab = (t: string, node: React.ReactNode) => <label className="block space-y-1"><span className="text-[12px] font-bold text-slate-700 dark:text-slate-200">{t}</span>{node}</label>;
-  const branchOpts = (opts?.branches ?? []).filter((b) => (!f.countryId || b.country_id === f.countryId) && (!f.companyId || b.company_id === f.companyId));
-  const cityOpts = (opts?.cities ?? []).filter((c) => (!f.countryBranchId || c.country_branch_id === f.countryBranchId) && (!f.companyId || c.company_id === f.companyId));
-  const activeFilterCount = Object.values(applied).filter(Boolean).length;
+  const activeFilterCount = Object.entries(applied).filter(([k, v]) => v && k !== "search").length;
   const reportDate = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
   const current = tabs.find((t) => t.key === tab)!;
   const goBack = () => { if (billRef) closeBill(); else nav.back(); };
@@ -478,24 +653,33 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
   const menuItem = (testId: string, icon: React.ReactNode, label: string, onSelect: () => void, opt: { disabled?: boolean; checked?: boolean } = {}) => (
     <button type="button" role={opt.checked === undefined ? "menuitem" : "menuitemradio"} aria-checked={opt.checked} data-testid={testId} disabled={opt.disabled} onClick={() => runMenu(onSelect)} className={`flex min-h-[42px] w-full items-center gap-2.5 px-3.5 text-start text-[13px] font-bold hover:bg-slate-50 disabled:opacity-50 dark:hover:bg-slate-800 ${opt.checked ? "text-blue-700 dark:text-blue-300" : ""}`}>{icon}<span className="flex-1">{label}</span>{opt.checked && <CheckCircle2 className="h-4 w-4" aria-hidden />}</button>
   );
+  const roleChip = level === "super" ? tr("reg.view_super", "Super Admin View") : level === "country" ? tr("reg.view_country", "Country View") : tr("reg.view_branch", "Branch View");
+  const RoleIcon = level === "super" ? Globe2 : level === "country" ? Building2 : MapPin;
 
   return (
-    <div dir={s.dir} data-testid="stock-balance-report" className="mx-auto max-w-[1920px] space-y-3 p-3 sm:p-5">
-      {/* ONE top line. data-page-chrome: this page draws its own Back / ⋮ / Close, so the global page bar steps aside.
+    <div dir={s.dir} data-testid="stock-balance-report" data-level={level} className="mx-auto max-w-[1920px] space-y-3 p-3 sm:p-5">
+      {/* ONE thin top line on the design kit: Back · title · role chip · search · report switcher · Filter · ⋮ · ✕.
+          data-page-chrome: this page draws its own Back / ⋮ / Close, so the global page bar steps aside.
           data-view-toggle-in-menu: list / card view lives in the ⋮ menu, so no second toggle is drawn. */}
-      <header data-page-chrome data-view-toggle-in-menu className="no-print relative z-30 flex flex-wrap items-center gap-2 rounded-[14px] px-3.5 py-2 text-white shadow-[0_10px_24px_-14px_rgba(37,99,235,0.55),inset_0_1px_0_rgba(255,255,255,0.15)] lg:flex-nowrap" style={{ backgroundImage: `linear-gradient(120deg, ${DEMO_THEME.super.from} 0%, ${DEMO_THEME.super.mid} 45%, ${DEMO_THEME.super.to} 100%)` }}>
-        <button type="button" data-testid="sbr-back" onClick={goBack} title={billRef ? s.t("back_to_list", "Back to all bills") : undefined} className={`order-1 ${demoGhostBtn}`}><ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden /><span className="max-sm:sr-only">{tr("pa.back", "Back")}</span></button>
-        <div className="order-2 flex min-w-0 flex-1 items-center gap-2.5 lg:flex-none">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-white/15 text-[11px] font-black text-white max-sm:hidden" dir="ltr" aria-hidden>DGT</span>
-          <div className="min-w-0 leading-tight"><div className="text-[11px] font-bold text-indigo-100"><bdi>DGT LLC</bdi></div><h1 className="m-0 text-base font-extrabold text-white">{s.t("title_short", "Goods movement and stock")}</h1></div>
-        </div>
-        <form role="search" onSubmit={(e) => { e.preventDefault(); apply(); }} className="relative order-5 w-full min-w-0 lg:order-3 lg:w-auto lg:flex-1">
-          <button type="button" onClick={apply} aria-label={s.t("search", "Search")} className="absolute start-0 top-0 inline-flex h-10 w-10 items-center justify-center text-slate-500"><Search className="h-4 w-4" aria-hidden /></button>
-          <input data-testid="sbr-search" value={f.search} onChange={(e) => setF({ ...f, search: e.target.value })} aria-label={s.t("search_ph", "Search purchase bill, goods, lot, brand, origin…")} placeholder={s.t("search_ph", "Search purchase bill, goods, lot, brand, origin…")} className={`${input} !ps-10 ${f.search || applied.search ? "!pe-10" : ""}`} />
-          {(f.search || applied.search) && <button type="button" data-testid="sbr-search-clear" aria-label={s.t("clear", "Clear")} onClick={() => { setF({ ...f, search: "" }); if (applied.search) { setLoading(true); setApplied({ ...applied, search: "" }); setPage(1); } }} className="absolute end-0 top-0 inline-flex h-10 w-10 items-center justify-center text-slate-500"><X className="h-4 w-4" aria-hidden /></button>}
+      <div data-page-chrome data-view-toggle-in-menu className="no-print">
+      <DemoTopBar testId="sbr-top" level={level} chips={[<span key="role" data-testid="sbr-role-chip" className="inline-flex items-center gap-1"><RoleIcon aria-hidden />{roleChip}</span>, <bdi key="scope">{scopeLabel()}</bdi>]}
+        title={<span className="inline-flex items-center gap-2.5"><button type="button" data-testid="sbr-back" onClick={goBack} title={billRef ? s.t("back_to_list", "Back to all bills") : undefined} className={demoGhostBtn}><ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden /><span className="max-sm:sr-only">{tr("pa.back", "Back")}</span></button><span>{s.t("title_short", "Goods movement and stock")}</span></span>}>
+        <form role="search" onSubmit={(e) => { e.preventDefault(); apply(); }} className="relative w-full min-w-0 sm:w-64 xl:w-80">
+          <button type="button" onClick={apply} aria-label={s.t("search", "Search")} className="absolute start-0 top-0 inline-flex h-8 w-8 items-center justify-center text-slate-500"><Search className="h-3.5 w-3.5" aria-hidden /></button>
+          <input data-testid="sbr-search" value={f.search} onChange={(e) => setF({ ...f, search: e.target.value })} aria-label={s.t("search_ph", "Search purchase bill, goods, lot, brand, origin…")} placeholder={s.t("search_ph", "Search purchase bill, goods, lot, brand, origin…")} className={`h-8 w-full rounded-[9px] border-0 bg-white text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-white/60 ps-8 ${f.search || applied.search ? "pe-8" : "pe-3"}`} />
+          {(f.search || applied.search) && <button type="button" data-testid="sbr-search-clear" aria-label={s.t("clear", "Clear")} onClick={() => { setF({ ...f, search: "" }); if (applied.search) { setLoading(true); setApplied({ ...applied, search: "" }); setPage(1); } }} className="absolute end-0 top-0 inline-flex h-8 w-8 items-center justify-center text-slate-500"><X className="h-3.5 w-3.5" aria-hidden /></button>}
         </form>
-        <button type="button" data-testid="sbr-curtain-toggle" aria-expanded={curtainOpen} aria-controls="sbr-curtain" onClick={() => setCurtainOpen((v) => !v)} className={`order-6 w-full justify-center lg:order-4 lg:w-auto ${demoWhiteBtn}`}>{current.label}{activeFilterCount > 0 && <span className="rounded-full bg-blue-700 px-1.5 text-[11px] text-white" title={s.t("filters", "Filters")}>{activeFilterCount}</span>}<ChevronDown className={`h-4 w-4 transition-transform ${curtainOpen ? "rotate-180" : ""}`} aria-hidden /></button>
-        <div ref={menuRef} className="relative order-3 lg:order-5">
+        {/* the five reports: one small switcher */}
+        <div ref={tabsRef} className="relative">
+          <button type="button" data-testid="sbr-tabs-toggle" aria-haspopup="menu" aria-expanded={tabsOpen} onClick={() => setTabsOpen((v) => !v)} className={demoWhiteBtn}><current.icon className="h-3.5 w-3.5" aria-hidden />{billRef ? s.t("tab_bills", "Purchase Bill Journal") : current.label}<ChevronDown className={`h-4 w-4 transition-transform ${tabsOpen ? "rotate-180" : ""}`} aria-hidden /></button>
+          {tabsOpen && (
+            <div role="menu" data-testid="sbr-tabs" className="absolute end-0 top-full z-40 mt-1.5 w-60 overflow-hidden rounded-xl border bg-white py-1 text-slate-900 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+              {tabs.map((t) => { const Icon = t.icon; const on = !billRef && tab === t.key; return <button key={t.key} role="menuitemradio" aria-checked={on} data-testid={`sbr-tab-${t.key}`} type="button" onClick={() => goTab(t.key)} className={`flex min-h-[40px] w-full items-center gap-2.5 px-3.5 text-start text-[13px] font-bold hover:bg-slate-50 dark:hover:bg-slate-800 ${on ? "bg-blue-50 text-blue-700 dark:bg-slate-800 dark:text-blue-300" : ""}`}><Icon className="h-4 w-4" aria-hidden /><span className="flex-1">{t.label}</span>{on && <CheckCircle2 className="h-4 w-4" aria-hidden />}</button>; })}
+            </div>
+          )}
+        </div>
+        <button type="button" data-testid="sbr-filter-toggle" aria-haspopup="dialog" aria-expanded={filterOpen} onClick={() => { setF({ ...applied }); setFilterOpen(true); }} className={demoGhostBtn}><SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />{tr("common.filter", "Filter")}{activeFilterCount > 0 && <span className="rounded-full bg-amber-400 px-1.5 text-[11px] font-extrabold text-slate-900">{activeFilterCount}</span>}</button>
+        <div ref={menuRef} className="relative">
           <button type="button" data-testid="sbr-menu" aria-haspopup="menu" aria-expanded={menuOpen} aria-label={tr("pa.open_actions_menu", "Open page actions menu")} onClick={() => setMenuOpen((v) => !v)} className={iconBtn}>{busyPrint || loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <MoreVertical className="h-5 w-5" aria-hidden />}</button>
           {menuOpen && (
             <div role="menu" className="absolute end-0 top-full z-40 mt-1.5 w-64 overflow-hidden rounded-xl border bg-white text-slate-900 shadow-xl dark:border-slate-700 dark:bg-slate-900">
@@ -508,33 +692,12 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
             </div>
           )}
         </div>
-        <button type="button" data-testid="sbr-close" aria-label={tr("pa.close_current_page", "Close current page")} title={tr("pa.close", "Close")} onClick={nav.close} className={`${iconBtn} order-4 lg:order-6`}><X className="h-5 w-5" aria-hidden /></button>
-      </header>
+        <button type="button" data-testid="sbr-close" aria-label={tr("pa.close_current_page", "Close current page")} title={tr("pa.close", "Close")} onClick={nav.close} className={iconBtn}><X className="h-5 w-5" aria-hidden /></button>
+      </DemoTopBar>
+      </div>
 
-      {/* the curtain: the five reports and every filter, drawn down only when asked for */}
-      {curtainOpen && (
-        <section id="sbr-curtain" data-testid="sbr-curtain" aria-label={current.label} className="no-print rounded-xl border bg-white p-3 shadow-md dark:border-slate-700 dark:bg-slate-900">
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5" role="tablist">
-            {tabs.map((t) => { const Icon = t.icon; const on = !billRef && tab === t.key; return <button key={t.key} role="tab" aria-selected={on} data-testid={`sbr-tab-${t.key}`} type="button" onClick={() => goTab(t.key)} className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-3 text-[13px] font-bold transition ${on ? "bg-blue-700 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100"}`}><Icon className="h-4 w-4" aria-hidden />{t.label}</button>; })}
-          </div>
-          <div onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) apply(); }} className="mt-3 border-t pt-3 dark:border-slate-700">
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-              {lab(s.t("f_country", "Country"), <select value={f.countryId} onChange={(e) => setF({ ...f, countryId: e.target.value, countryBranchId: "", cityBranchId: "" })} className={input}><option value="">{s.t("all", "All")}</option>{opts?.countries.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>)}
-              {lab(s.t("f_company", "Company"), <select value={f.companyId} onChange={(e) => setF({ ...f, companyId: e.target.value, countryBranchId: "", cityBranchId: "" })} className={input}><option value="">{s.t("all", "All")}</option>{opts?.companies.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>)}
-              {lab(s.t("f_branch", "Branch"), <select value={f.countryBranchId} onChange={(e) => setF({ ...f, countryBranchId: e.target.value, cityBranchId: "" })} className={input}><option value="">{s.t("all", "All")}</option>{branchOpts.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>)}
-              {lab(s.t("f_city", "City"), <select value={f.cityBranchId} onChange={(e) => setF({ ...f, cityBranchId: e.target.value })} className={input}><option value="">{s.t("all", "All")}</option>{cityOpts.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>)}
-              {lab(s.t("f_warehouse", "Warehouse"), <select value={f.warehouseId} onChange={(e) => setF({ ...f, warehouseId: e.target.value })} className={input}><option value="">{s.t("all", "All")}</option>{opts?.warehouses.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>)}
-              {lab(s.t("f_type", "Purchase Type"), <select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} className={input}><option value="">{s.t("all", "All")}</option><option value="booking">{s.t("type_booking", "Booking")}</option><option value="local">{s.t("type_local", "Local")}</option></select>)}
-              {lab(s.t("f_status", "Stock Status"), <select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} className={input}><option value="">{s.t("all", "All")}</option>{["available", "in_transit", "not_loaded", "sold_out", "over_sold"].map((st) => <option key={st} value={st}>{({ available: s.t("st_available", "Available"), in_transit: s.t("st_in_transit", "In transit"), not_loaded: s.t("st_not_loaded", "Not loaded"), sold_out: s.t("st_sold_out", "Sold out"), over_sold: s.t("st_over_sold", "Over-sold") } as Record<string, string>)[st]}</option>)}</select>)}
-              {lab(s.t("f_lot", "Lot Number"), <input value={f.lotNo} onChange={(e) => setF({ ...f, lotNo: e.target.value })} className={input} dir="ltr" />)}
-              {lab(s.t("f_goods", "Goods Name"), <input value={f.goodsName} onChange={(e) => setF({ ...f, goodsName: e.target.value })} className={input} />)}
-              {lab(s.t("f_sales_bill", "Sales Bill Number"), <input value={f.salesBillNo} onChange={(e) => setF({ ...f, salesBillNo: e.target.value })} className={input} dir="ltr" />)}
-              {lab(s.t("f_date_from", "From date"), <ErpDateRangeField from={f.dateFrom} to={f.dateTo} onChange={(from, to) => { setF({ ...f, dateFrom: from, dateTo: to }); }} />)}
-            </div>
-            <div className="mt-3 flex justify-end gap-2"><button type="button" data-testid="sbr-reset" onClick={reset} className="min-h-[40px] rounded-lg border px-4 text-[13px] font-bold dark:border-slate-700">{s.t("clear", "Clear")}</button><button type="button" data-testid="sbr-apply" onClick={apply} className="min-h-[40px] rounded-lg bg-blue-700 px-4 text-[13px] font-bold text-white hover:bg-blue-800">{s.t("apply_close", "Apply and close")}</button></div>
-          </div>
-        </section>
-      )}
+      {/* Search & Filters — the same panel as the Payment Journal's; selectors follow the viewer's role */}
+      <SbrFilterPanel s={s} open={filterOpen} onClose={() => setFilterOpen(false)} level={baseLevel} f={f} setF={setF} opts={opts} onApply={apply} onReset={reset} userKey={user} />
 
       {banner && <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-[13px] font-semibold text-emerald-900"><span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4" />{banner}</span><button type="button" onClick={() => setBanner(null)} aria-label={s.t("close", "Close")}><X className="h-4 w-4" /></button></div>}
       {error && <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-2.5 text-[13px] font-semibold text-red-900"><span className="flex items-center gap-2"><AlertCircle className="h-4 w-4" />{error}</span><button type="button" onClick={() => void load(page)} className="underline">{s.t("retry", "Try again")}</button></div>}
@@ -545,10 +708,10 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
           <div className="space-y-3">
             <CardsRow />
             {tab === "bills" && <BillsTable />}
-            {tab === "sales" && <div className="overflow-hidden rounded-xl border bg-white dark:bg-slate-900"><div className="bg-green-700 px-3 py-2 text-[14px] font-black text-white">{s.t("s_sales_all", "SALES DETAILS")}</div><SalesTable rows={(rowsOf(tab) ?? []) as BalanceSale[]} />{(list?.unlinkedSalesCount ?? 0) > 0 && <p className="border-t bg-amber-50 px-3 py-2 text-[12px] font-semibold text-amber-900">{s.t("unlinked_note", "Sales marked 'Not linked to a lot' exist in the ERP but are not tied to any purchase lot, so they are listed here and never mixed into a purchase bill.")} ({list?.unlinkedSalesCount})</p>}</div>}
-            {tab === "stock" && <div className="overflow-hidden rounded-xl border bg-white dark:bg-slate-900"><div className="bg-orange-600 px-3 py-2 text-[14px] font-black text-white">{s.t("s_lotwise", "LOT-WISE REMAINING BALANCE (BY ENTRY)")}</div><BalanceTable rows={(rowsOf(tab) ?? []) as StockRow[]} withBill /></div>}
-            {tab === "payments" && <PaymentsTable />}
-            {tab === "treatments" && <TreatmentTable rows={(rowsOf(tab) ?? []) as BalanceTreatment[]} withBill />}
+            {tab === "sales" && <DemoTablePanel><DemoListBar testId="sbr-sales-bar" level={level} title={s.t("s_sales_all", "SALES DETAILS")} suffix={scopeLabel()} count={list && list.view === "sales" ? list.pagination.totalRecords : 0}>{colsBtn("sbr-cols-sales", saleCols(true), colSales)}</DemoListBar><SalesTable rows={(rowsOf(tab) ?? []) as BalanceSale[]} v={colSales.show} />{(list?.unlinkedSalesCount ?? 0) > 0 && <p className="border-t bg-amber-50 px-3 py-2 text-[12px] font-semibold text-amber-900">{s.t("unlinked_note", "Sales marked 'Not linked to a lot' exist in the ERP but are not tied to any purchase lot, so they are listed here and never mixed into a purchase bill.")} ({list?.unlinkedSalesCount})</p>}</DemoTablePanel>}
+            {tab === "stock" && <DemoTablePanel><DemoListBar testId="sbr-stock-bar" level={level} title={s.t("s_lotwise", "LOT-WISE REMAINING BALANCE (BY ENTRY)")} suffix={scopeLabel()} count={list && list.view === "stock" ? list.pagination.totalRecords : 0}>{colsBtn("sbr-cols-stock", balCols(true), colStock)}</DemoListBar><BalanceTable rows={(rowsOf(tab) ?? []) as StockRow[]} withBill v={colStock.show} /></DemoTablePanel>}
+            {tab === "payments" && <DemoTablePanel><DemoListBar testId="sbr-payments-bar" level={level} title={s.t("tab_payments", "Payment Report")} suffix={scopeLabel()} count={list && list.view === "payments" ? list.pagination.totalRecords : 0}>{colsBtn("sbr-cols-payments", payCols, colPay)}</DemoListBar><PaymentsTable /></DemoTablePanel>}
+            {tab === "treatments" && <DemoTablePanel><DemoListBar testId="sbr-treatments-bar" level={level} title={s.t("tab_treatments", "Treatment Report")} suffix={scopeLabel()} count={list && list.view === "treatments" ? list.pagination.totalRecords : 0}>{colsBtn("sbr-cols-treatments", trCols(true), colTr)}</DemoListBar><TreatmentTable rows={(rowsOf(tab) ?? []) as BalanceTreatment[]} withBill flat v={colTr.show} /></DemoTablePanel>}
             <Pager />
           </div>
         )}
@@ -558,6 +721,102 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
       {treatTarget && <TreatmentModal s={s} target={treatTarget} onClose={() => setTreatTarget(null)} onDone={(m) => { setTreatTarget(null); flash(m); void load(page); }} />}
       {editTreat && <UpdateTreatmentModal s={s} row={editTreat} onClose={() => setEditTreat(null)} onDone={(m) => { setEditTreat(null); flash(m); void load(page); }} />}
       {cancelTreat && <CancelTreatmentModal s={s} row={cancelTreat} onClose={() => setCancelTreat(null)} onDone={(m) => { setCancelTreat(null); flash(m); void load(page); }} />}
+    </div>
+  );
+}
+
+/* ───────────────────────── Search & Filters panel ─────────────────────────
+   Same look and behaviour as features/journal/components/payment-journal-v2-filter-modal.tsx (header with icon, 2-column grid,
+   Quick Status chips, footer Save Filter · Reset · Apply Filters), holding only the fields this report really filters on.
+   Role-wise: Super Admin → Country + Branch + City; Country Admin → Branch + City (its country is fixed); Branch → none of them. */
+const STOCK_STATUSES = ["available", "in_transit", "not_loaded", "sold_out", "over_sold"] as const;
+const PRESET_KEY = (u?: string | null) => `dgt_erp_sbr_filter_preset:${(u || "me").toLowerCase()}`;
+const fSelect = "w-full h-10 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-[12.5px] font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 transition";
+const fLabel = "block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5";
+
+function SbrFilterPanel({ s, open, onClose, level, f, setF, opts, onApply, onReset, userKey }: {
+  s: ReturnType<typeof useErpScreen>; open: boolean; onClose: () => void; level: DemoLevel; f: Filters; setF: (f: Filters) => void; opts: Options | null; onApply: () => void; onReset: () => void; userKey?: string | null;
+}) {
+  const tr = (key: UiKey, en: string) => t(s.lang, key, en);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [open, onClose]);
+  if (!open) return null;
+  const stLabel: Record<string, string> = { available: s.t("st_available", "Available"), in_transit: s.t("st_in_transit", "In transit"), not_loaded: s.t("st_not_loaded", "Not loaded"), sold_out: s.t("st_sold_out", "Sold out"), over_sold: s.t("st_over_sold", "Over-sold") };
+  const chipCls: Record<string, [string, string]> = {
+    "": ["bg-blue-600 text-white shadow-sm", "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"],
+    available: ["bg-emerald-600 text-white shadow-sm", "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800"],
+    in_transit: ["bg-amber-600 text-white shadow-sm", "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200/80 dark:border-amber-800"],
+    not_loaded: ["bg-sky-600 text-white shadow-sm", "bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-400 border border-sky-200/80 dark:border-sky-800"],
+    sold_out: ["bg-slate-600 text-white shadow-sm", "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"],
+    over_sold: ["bg-rose-600 text-white shadow-sm", "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200/80 dark:border-rose-800"],
+  };
+  const branchOpts = (opts?.branches ?? []).filter((b) => (!f.countryId || b.country_id === f.countryId) && (!f.companyId || b.company_id === f.companyId));
+  const cityOpts = (opts?.cities ?? []).filter((c) => (!f.countryBranchId || c.country_branch_id === f.countryBranchId) && (!f.companyId || c.company_id === f.companyId));
+  const save = () => { try { window.localStorage.setItem(PRESET_KEY(userKey), JSON.stringify(f)); setSaved(true); window.setTimeout(() => setSaved(false), 2000); } catch { /* storage blocked */ } };
+  const field = (label: string, node: React.ReactNode, wide = false) => <div className={wide ? "sm:col-span-2" : undefined}><label className={fLabel}>{label}</label>{node}</div>;
+  const txt = (key: "lotNo" | "goodsName" | "salesBillNo", ltr = false) => <input value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} dir={ltr ? "ltr" : undefined} className={fSelect} />;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-3 backdrop-blur-[2px] sm:p-4" onClick={onClose} data-testid="sbr-filter-backdrop">
+      <div role="dialog" aria-modal="true" aria-labelledby="sbr-filter-title" data-testid="sbr-filter-panel" dir={s.dir} onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) { onApply(); } }}
+        className="relative max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl overflow-y-auto rounded-3xl border border-slate-200/90 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+        {/* header */}
+        <div className="flex items-start justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-50 text-[#2563eb] dark:bg-blue-950"><SlidersHorizontal className="h-5 w-5" aria-hidden /></div>
+            <div>
+              <h2 id="sbr-filter-title" className="text-base font-extrabold text-slate-900 dark:text-white">{s.t("flt_title", "Search & Filters")}</h2>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{s.t("flt_sub", "Set filters to view specific records")}</p>
+            </div>
+          </div>
+          <button type="button" onClick={onClose} aria-label={s.t("close", "Close")} className="rounded-xl p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"><X className="h-4 w-4" /></button>
+        </div>
+
+        {/* 2-column grid */}
+        <div className="space-y-4 py-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {level === "super" && field(s.t("f_country", "Country"), <select data-testid="sbr-f-country" value={f.countryId} onChange={(e) => setF({ ...f, countryId: e.target.value, countryBranchId: "", cityBranchId: "" })} className={fSelect}><option value="">{tr("ujr.all_countries", "All Countries")}</option>{opts?.countries.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>)}
+            {field(s.t("f_status", "Stock Status"), <select data-testid="sbr-f-status" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} className={fSelect}><option value="">{s.t("all", "All")}</option>{STOCK_STATUSES.map((st) => <option key={st} value={st}>{stLabel[st]}</option>)}</select>)}
+            {level !== "branch" && field(s.t("f_branch", "Branch"), <select data-testid="sbr-f-branch" value={f.countryBranchId} onChange={(e) => setF({ ...f, countryBranchId: e.target.value, cityBranchId: "" })} className={fSelect}><option value="">{tr("ujr.all_branches", "All Branches")}</option>{branchOpts.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>)}
+            {field(tr("ujr.date_range", "Date Range"), <ErpDatePicker mode="range" lang={s.lang} size="sm" value={{ from: f.dateFrom || null, to: f.dateTo || null }} onApply={(v: { from?: string | null; to?: string | null }) => setF({ ...f, dateFrom: v.from ?? "", dateTo: v.to ?? "" })} />)}
+            {level !== "branch" && field(s.t("f_city", "City"), <select data-testid="sbr-f-city" value={f.cityBranchId} onChange={(e) => setF({ ...f, cityBranchId: e.target.value })} className={fSelect}><option value="">{tr("wh.all_cities", "All Cities")}</option>{cityOpts.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>)}
+            {field(tr("common.search", "Search"), <div className="relative"><Search className="absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden /><input data-testid="sbr-f-search" value={f.search} onChange={(e) => setF({ ...f, search: e.target.value })} title={s.t("search_ph", "Search purchase bill, goods, lot, brand, origin…")} placeholder={tr("common.search", "Search")} className={`${fSelect} ps-9`} /></div>)}
+            {field(s.t("f_company", "Company"), <select data-testid="sbr-f-company" value={f.companyId} onChange={(e) => setF({ ...f, companyId: e.target.value, countryBranchId: "", cityBranchId: "" })} className={fSelect}><option value="">{s.t("all", "All")}</option>{opts?.companies.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>)}
+            {field(s.t("f_warehouse", "Warehouse"), <select data-testid="sbr-f-warehouse" value={f.warehouseId} onChange={(e) => setF({ ...f, warehouseId: e.target.value })} className={fSelect}><option value="">{s.t("all", "All")}</option>{opts?.warehouses.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>)}
+            {field(s.t("f_type", "Purchase Type"), <select data-testid="sbr-f-type" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} className={fSelect}><option value="">{s.t("all", "All")}</option><option value="booking">{s.t("type_booking", "Booking")}</option><option value="local">{s.t("type_local", "Local")}</option></select>)}
+            {field(s.t("f_lot", "Lot Number"), txt("lotNo", true))}
+            {field(s.t("f_goods", "Goods Name"), txt("goodsName"))}
+            {field(s.t("f_sales_bill", "Sales Bill Number"), txt("salesBillNo", true))}
+          </div>
+
+          {/* Quick Status = the report's own stock statuses */}
+          <div className="pt-1">
+            <span className="mb-2 block text-xs font-bold text-slate-700 dark:text-slate-300">{s.t("flt_quick", "Quick Status")}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              {(["", ...STOCK_STATUSES] as string[]).map((st) => {
+                const on = (f.status || "") === st;
+                return <button key={st || "all"} type="button" data-testid={`sbr-q-${st || "all"}`} aria-pressed={on} onClick={() => setF({ ...f, status: st })} className={`cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-bold transition active:scale-95 ${on ? chipCls[st][0] : chipCls[st][1]}`}>{st ? stLabel[st] : s.t("all", "All")}</button>;
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* footer */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+          <button type="button" data-testid="sbr-save-filter" onClick={save} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800">
+            {saved ? <Check className="h-4 w-4 text-emerald-600" aria-hidden /> : <Bookmark className="h-4 w-4 text-blue-600" aria-hidden />}<span>{saved ? s.t("flt_saved", "Saved!") : s.t("flt_save", "Save Filter")}</span>
+          </button>
+          <div className="flex items-center gap-2">
+            <button type="button" data-testid="sbr-reset" onClick={onReset} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800"><RotateCcw className="h-3.5 w-3.5" aria-hidden /><span>{tr("pstj.reset", "Reset")}</span></button>
+            <button type="button" data-testid="sbr-apply" onClick={onApply} className="inline-flex items-center gap-2 rounded-xl bg-[#2563eb] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700 active:scale-[0.98]"><SlidersHorizontal className="h-3.5 w-3.5" aria-hidden /><span>{tr("ujr.apply_filters", "Apply Filters")}</span></button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
