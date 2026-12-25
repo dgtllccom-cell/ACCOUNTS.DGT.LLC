@@ -1,4 +1,5 @@
 "use client";
+import { DemoTopBar } from "@/components/design/demo-kit";
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import {
@@ -275,15 +276,12 @@ export function EmailAccountsManagement() {
   return (
     <div className="space-y-6" dir={isRtl ? "rtl" : "ltr"}>
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-primary">{tt("nav.settings", "Settings")}</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{tt("email_acct.title", "Email Accounts")}</h1>
-          <p className="text-sm text-muted-foreground">
-            {tt("email_acct.security_notice", "Manage official branch email accounts, SMTP settings, passwords, and connection status.")}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
+      <DemoTopBar
+        icon={<Mail />}
+        title={tt("email_acct.title", "Email Accounts")}
+        chips={[tt("nav.settings", "Settings")]}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{tt("email_acct.security_notice", "Manage official branch email accounts, SMTP settings, passwords, and connection status.")}</p>}
+      >
           <Button variant="outline" size="sm" onClick={refresh} disabled={loading}>
             <RefreshCw className={cn("mr-2 h-3.5 w-3.5", loading && "animate-spin")} />
             {tt("common.refresh", "Refresh")}
@@ -292,8 +290,7 @@ export function EmailAccountsManagement() {
             <Plus className="mr-2 h-3.5 w-3.5" />
             {tt("email_acct.create", "Create Email Account")}
           </Button>
-        </div>
-      </div>
+      </DemoTopBar>
 
       {/* Summary Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

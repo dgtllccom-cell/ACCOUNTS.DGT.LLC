@@ -1,5 +1,6 @@
 "use client";
-import { ListBar } from "@/components/ui/list-bar";
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
+import { DemoListBarLB } from "@/features/settings/components/demo-list-helpers";
 import { translateHeader } from "@/lib/i18n/table-headers";
 
 import { useEffect, useMemo, useState } from "react";
@@ -238,42 +239,30 @@ export function WarehouseManagement() {
 
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className="min-h-screen bg-[#f8fafc] dark:bg-[#0b1120] text-slate-800 dark:text-slate-100 pb-16 font-sans">
-      <div className="mx-auto max-w-[1700px] p-4 sm:p-6 lg:p-7 space-y-6">
+      <div className="mx-auto max-w-[1700px] p-4 sm:p-6 lg:p-7 space-y-4">
 
-        {/* 1. TOP BREADCRUMB & HEADER */}
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
-          <div className="flex items-center gap-2">
-            <span className="text-slate-400">{tt("common.dashboard", "Dashboard")}</span>
-            <span className="text-slate-300 dark:text-slate-700">{isRtl ? "<" : ">"}</span>
-            <span className="font-semibold text-blue-600 dark:text-blue-400">{tt("wh.title", "Warehouse Registry & Master Setup")}</span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void loadWarehouses()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin text-blue-600" : ""}`} />
-              {tt("wh.refresh", "Refresh")}
-            </button>
-          </div>
-        </div>
-
-        {/* 2. TITLE HEADER */}
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 shadow-inner">
-            <Building2 className="h-6 w-6" />
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50">
-              {tt("wh.title", "Warehouse Registry & Master Setup")}
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {tt("wh.subtitle", "Real warehouse records linked with customer owners, location scope, and master-data controls.")}
-            </p>
-          </div>
-        </div>
+        {/* 1–2. Thin demo top bar (owner-approved design): title · Refresh; breadcrumb and subtitle on the second line */}
+        <DemoTopBar
+          icon={<Building2 />}
+          title={tt("wh.title", "Warehouse Registry & Master Setup")}
+          below={
+            <>
+              <span className="flex items-center gap-2 text-[11px] font-semibold text-indigo-100">
+                <span>{tt("common.dashboard", "Dashboard")}</span>
+                <span className="text-white/50">{isRtl ? "<" : ">"}</span>
+                <span className="font-bold text-white">{tt("wh.title", "Warehouse Registry & Master Setup")}</span>
+              </span>
+              <p className="m-0 w-full text-xs font-medium text-indigo-100">
+                {tt("wh.subtitle", "Real warehouse records linked with customer owners, location scope, and master-data controls.")}
+              </p>
+            </>
+          }
+        >
+          <button type="button" onClick={() => void loadWarehouses()} className={demoGhostBtn}>
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            {tt("wh.refresh", "Refresh")}
+          </button>
+        </DemoTopBar>
 
         {/* 3. FOUR KPI CARDS (Screenshot 2 layout) */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -562,20 +551,7 @@ export function WarehouseManagement() {
             </div>
           </div>
 
-          <ListBar
-            title={tt("wh.title", "Warehouse Registry & Master Setup")}
-            count={displayList.length}
-            countLabel={tt("wh.records", "records")}
-            chips={[
-              { key: "all", label: tt("wh.chip_all", "All"), on: statusFilter === "all", onClick: () => setStatusFilter("all") },
-              { key: "active", label: tt("common.active", "Active"), dot: "bg-emerald-500", on: statusFilter.toLowerCase() === "active", onClick: () => setStatusFilter("Active") },
-              { key: "inactive", label: tt("common.inactive", "Inactive"), dot: "bg-slate-400", on: statusFilter.toLowerCase() === "inactive", onClick: () => setStatusFilter("Inactive") },
-            ]}
-            search={search}
-            onSearch={setSearch}
-            searchPlaceholder={tt("wh.search_short", "Search…")}
-            pager={{ page: currentPage, pageSize, onPageChange: setCurrentPage, onPageSizeChange: (n) => { setPageSize(n); setCurrentPage(1); } }}
-          />
+          <DemoListBarLB title={tt("wh.title", "Warehouse Registry & Master Setup")} count={displayList.length} countLabel={tt("wh.records", "records")} chips={[ { key: "all", label: tt("wh.chip_all", "All"), on: statusFilter === "all", onClick: () => setStatusFilter("all") }, { key: "active", label: tt("common.active", "Active"), dot: "bg-emerald-500", on: statusFilter.toLowerCase() === "active", onClick: () => setStatusFilter("Active") }, { key: "inactive", label: tt("common.inactive", "Inactive"), dot: "bg-slate-400", on: statusFilter.toLowerCase() === "inactive", onClick: () => setStatusFilter("Inactive") }, ]} search={search} onSearch={setSearch} searchPlaceholder={tt("wh.search_short", "Search…")} pager={{ page: currentPage, pageSize, onPageChange: setCurrentPage, onPageSizeChange: (n) => { setPageSize(n); setCurrentPage(1); } }} />
 
           {/* Table — paired columns (owner-approved demo): two related values top / bottom in one cell */}
           <div className="overflow-x-auto">

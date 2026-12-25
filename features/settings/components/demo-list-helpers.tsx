@@ -206,3 +206,27 @@ export function DemoGroupedKpiCards({ groups, className }: { groups: DemoLinkKpi
     </DemoCards>
   );
 }
+
+/** Drop-in for components/ui/list-bar.tsx `<ListBar>` where the bar sits inside an existing panel: the demo gradient bar
+ *  with the same chips / search, and the Gmail pager on a white pill at the end of the bar. */
+export function DemoListBarLB({ title, count, countLabel, chips, search, onSearch, searchPlaceholder, pager, level }: {
+  title: ReactNode; count: number; countLabel?: ReactNode; chips?: ListBarChip[]; search?: string; onSearch?: (v: string) => void;
+  searchPlaceholder?: string; pager?: DemoPager; level?: DemoLevel;
+}) {
+  return (
+    <DemoListBar title={title} count={count} countLabel={countLabel} level={level}>
+      {chips?.map((c) => (
+        <DemoChip key={c.key} on={c.on} onClick={c.onClick}>
+          {c.dot ? <i className={`h-1.5 w-1.5 rounded-full ${c.dot}`} /> : null}
+          {c.label}{c.count !== undefined ? <span className="opacity-70">{c.count}</span> : null}
+        </DemoChip>
+      ))}
+      {onSearch ? <DemoBarSearch value={search ?? ""} onChange={onSearch} placeholder={searchPlaceholder} /> : null}
+      {pager ? (
+        <span className="rounded-[9px] bg-white px-2 py-0.5">
+          <GmailPagination total={count} page={pager.page} pageSize={pager.pageSize} onPageChange={pager.onPageChange} onPageSizeChange={pager.onPageSizeChange} />
+        </span>
+      ) : null}
+    </DemoListBar>
+  );
+}

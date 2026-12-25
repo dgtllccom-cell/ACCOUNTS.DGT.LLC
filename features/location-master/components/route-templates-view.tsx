@@ -1,5 +1,8 @@
 "use client";
 
+import { DemoListPanel } from "@/features/settings/components/demo-list-helpers";
+import { DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
+
 /**
  * Reusable Route Templates — ordered leg blueprints (from/to country+location,
  * transport mode, clearance type) that can be applied to a real Customer Order
@@ -9,7 +12,6 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
-import { ListBar } from "@/components/ui/list-bar";
 import { Plus, RefreshCcw, Trash2, X as XIcon, Route as RouteIcon, GripVertical } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { Th } from "@/components/ui/translated-th";
@@ -191,32 +193,24 @@ export function RouteTemplatesView({ lang: langProp }: { lang?: string }) {
   return (
     <ReviewMarker label={s.t("review_marker", "NEW: Dynamic Location & Route Management")}>
       <div dir={s.dir} className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h1 className="flex items-center gap-2 text-sm font-black uppercase text-slate-900 dark:text-slate-100">
-              <RouteIcon className="h-4 w-4 text-cyan-600" /> {s.t("title", "Reusable Route Templates")}
-            </h1>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              {s.t("subtitle", "Save common multi-country routes once, then apply and edit them per Customer Order")}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={() => void loadRows()} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+        <DemoTopBar
+          icon={<RouteIcon />}
+          title={s.t("title", "Reusable Route Templates")}
+          below={<p className="m-0 text-xs font-medium text-indigo-100">{s.t("subtitle", "Save common multi-country routes once, then apply and edit them per Customer Order")}</p>}
+        >
+            <button type="button" onClick={() => void loadRows()} className={demoGhostBtn}>
               <RefreshCcw className="h-3.5 w-3.5" /> {s.t("refresh", "Refresh")}
             </button>
-            <button type="button" onClick={openNew} className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-600 px-3.5 py-2 text-xs font-black text-white shadow-sm hover:bg-cyan-500">
+            <button type="button" onClick={openNew} className={demoNewBtn}>
               <Plus className="h-3.5 w-3.5" /> {s.t("new_template", "New Route Template")}
             </button>
-          </div>
-        </div>
+        </DemoTopBar>
 
         {error && !editing ? (
           <div className="rounded-md border border-rose-300 bg-rose-50 p-2 text-xs text-rose-700 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-300">{error}</div>
         ) : null}
 
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <ListBar title={s.t("title", "Reusable Route Templates")} count={rows.length}
-            pager={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (n) => { setPageSize(n); setPage(0); } }} />
+        <DemoListPanel title={s.t("title", "Reusable Route Templates")} count={rows.length} pager={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (n) => { setPageSize(n); setPage(0); } }}>
           <div className="overflow-x-auto">
           <table className="w-full min-w-[600px] border-separate border-spacing-0 text-xs">
             <thead className="bg-slate-50 dark:bg-slate-900">
@@ -258,7 +252,7 @@ export function RouteTemplatesView({ lang: langProp }: { lang?: string }) {
             </tbody>
           </table>
           </div>
-        </div>
+        </DemoListPanel>
 
         {editing && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto">
