@@ -153,7 +153,7 @@ export function OrderTrackingDesk() {
       <DemoTablePanel>
         <DemoListBar title={s.t("t_title", "Orders from Customer Order Transfer")} count={rows.length}>
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={s.t("search", "Search order, customer, truck…")} aria-label={s.t("search", "Search order, customer, truck…")}
-            className="h-[30px] w-56 rounded-full border-0 bg-white px-3 text-[11.5px] text-slate-900 outline-none focus:ring-2 focus:ring-white/60" data-testid="otd-search" />
+            className="h-[30px] w-full sm:w-56 rounded-full border-0 bg-white px-3 text-[11.5px] text-slate-900 outline-none focus:ring-2 focus:ring-white/60" data-testid="otd-search" />
         </DemoListBar>
         {notice ? <p role="status" className={`px-3 py-1.5 text-[11.5px] font-semibold ${notice.ok ? "text-emerald-700" : "text-rose-600"}`}>{notice.text}</p> : null}
         <div className="overflow-x-auto">

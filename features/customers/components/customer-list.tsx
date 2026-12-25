@@ -606,10 +606,10 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
               <Users className="h-4 w-4" />
             </span>
             <div className="min-w-0 leading-tight">
-              <h1 className="break-words text-sm font-black tracking-tight text-slate-900 dark:text-white">
+              <h1 className="whitespace-normal break-words text-sm font-black tracking-tight text-slate-900 dark:text-white">
                 {getLabel("customersTitle", lang) || "Customer Management"}
               </h1>
-              <p className="hidden break-words text-[11px] font-medium text-slate-400 xl:block">
+              <p className="hidden whitespace-normal break-words text-[11px] font-medium text-slate-400 xl:block">
                 {t(lang, "cl.subtitle", "Manage and track your customers, from inquiry to close.")}
               </p>
             </div>
@@ -1508,19 +1508,19 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
                               <Building2 className="h-3 w-3" />
                               {c.linked_companies.length} {t(lang, "cl.companies", "Companies")}
                             </span>
-                            <span className="text-[11px] text-slate-500 dark:text-slate-400 break-words max-w-[160px]" title={c.linked_companies.map((co) => co.name).join(", ")}>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-normal break-words max-w-[160px]" title={c.linked_companies.map((co) => co.name).join(", ")}>
                               {c.linked_companies.map((co) => co.name).join(", ")}
                             </span>
                           </div>
                         ) : c.linked_companies && c.linked_companies.length === 1 ? (
-                          <div className="break-words max-w-[160px]" title={c.linked_companies[0].name}>
+                          <div className="whitespace-normal break-words max-w-[160px]" title={c.linked_companies[0].name}>
                             <span className="text-slate-800 dark:text-slate-200 font-bold">{c.linked_companies[0].name}</span>
                             {c.linked_companies[0].code && (
                               <span className="block text-[11px] font-mono text-slate-400">{c.linked_companies[0].code}</span>
                             )}
                           </div>
                         ) : (
-                          <span className="break-words">{c.company_name || c.meta.companyName || "—"}</span>
+                          <span className="whitespace-normal break-words">{c.company_name || c.meta.companyName || "—"}</span>
                         )}
                       </td>
 

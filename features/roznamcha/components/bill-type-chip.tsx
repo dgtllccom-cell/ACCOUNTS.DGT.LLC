@@ -77,7 +77,7 @@ export function BillTypeChip({ row, lang }: { row: any; lang: SupportedLanguage 
             {facts.filter(([, value]) => value).map(([label, value]) => (
               <div key={label} className="flex justify-between gap-3">
                 <dt className="text-slate-400">{label}</dt>
-                <dd className="truncate font-semibold text-slate-700 dark:text-slate-200" title={value}>{value}</dd>
+                <dd className="whitespace-normal break-words font-semibold text-slate-700 dark:text-slate-200" title={value}>{value}</dd>
               </div>
             ))}
           </dl>

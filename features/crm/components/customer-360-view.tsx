@@ -719,11 +719,11 @@ export function Customer360View() {
                             {c.avatarInitials}
                           </div>
                           <div className="min-w-0">
-                            <span className="font-bold text-slate-900 dark:text-slate-100 truncate block">
+                            <span className="font-bold text-slate-900 dark:text-slate-100 whitespace-normal break-words block">
                               {c.companyName}
                             </span>
                             {c.companyName !== c.customerName && (
-                              <span className="text-[11px] text-slate-400 truncate block">
+                              <span className="text-[11px] text-slate-400 whitespace-normal break-words block">
                                 {c.customerName}
                               </span>
                             )}
@@ -772,7 +772,7 @@ export function Customer360View() {
                             <Clock className="h-3.5 w-3.5 text-amber-600 shrink-0" />
                           )}
                           <div className="min-w-0 leading-tight">
-                            <div className="font-bold text-[11px] truncate">{c.nextActionType}</div>
+                            <div className="font-bold text-[11px] whitespace-normal break-words">{c.nextActionType}</div>
                             <div className="text-[11px] text-slate-400">{c.nextActionDate}</div>
                           </div>
                         </div>
@@ -929,7 +929,7 @@ export function Customer360View() {
                   upcomingFollowUps.slice(0, 5).map((fu, idx) => (
                     <tr key={fu.id} className="hover:bg-slate-50/60">
                       <td className="p-2.5 font-mono text-slate-400">{idx + 1}</td>
-                      <td className="p-2.5 font-bold text-slate-800 dark:text-slate-200 max-w-[140px] truncate">
+                      <td className="p-2.5 font-bold text-slate-800 dark:text-slate-200 max-w-[140px] whitespace-normal break-words">
                         {fu.customerName}
                       </td>
                       <td className="p-2.5">
@@ -944,7 +944,7 @@ export function Customer360View() {
                           <span>{fu.type}</span>
                         </span>
                       </td>
-                      <td className="p-2.5 text-slate-600 max-w-[160px] truncate">
+                      <td className="p-2.5 text-slate-600 max-w-[160px] whitespace-normal break-words">
                         {fu.subject}
                       </td>
                       <td className="p-2.5">
@@ -952,7 +952,7 @@ export function Customer360View() {
                           <span className="h-5 w-5 rounded-full bg-purple-100 text-purple-700 flex items-center justify-center text-[11px] font-black">
                             {fu.assignedToInitials}
                           </span>
-                          <span className="truncate max-w-[100px]">{fu.assignedTo}</span>
+                          <span className="whitespace-normal break-words max-w-[100px]">{fu.assignedTo}</span>
                         </div>
                       </td>
                       <td className="p-2.5 text-slate-600 font-mono text-[11px] whitespace-nowrap">

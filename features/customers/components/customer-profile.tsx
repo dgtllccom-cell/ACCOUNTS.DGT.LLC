@@ -501,7 +501,7 @@ export function CustomerProfile({
                 </div>
                 <div className="flex justify-between pb-0.5">
                   <span className="text-slate-500 font-medium">{t(lang, "purchase.f_address", "Full Address")}</span>
-                  <span className="font-bold text-slate-900 dark:text-slate-100 text-right truncate max-w-[200px]" title={customer.address || ""}>{customer.address || "-"}</span>
+                  <span className="font-bold text-slate-900 dark:text-slate-100 text-right whitespace-normal break-words max-w-[200px]" title={customer.address || ""}>{customer.address || "-"}</span>
                 </div>
               </div>
             </div>
@@ -515,7 +515,7 @@ export function CustomerProfile({
                 <Phone className="h-3.5 w-3.5 text-teal-600" />
                 {getLabel("contacts", lang)}
               </h3>
-              <div className="border rounded-xl overflow-hidden dark:border-slate-800">
+              <div className="border rounded-xl overflow-x-auto dark:border-slate-800">
                 <table className="w-full text-xs text-left">
                   <thead className="bg-slate-50 text-slate-600 uppercase font-bold border-b dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-800">
                     <tr>
@@ -541,7 +541,7 @@ export function CustomerProfile({
                 <FileText className="h-3.5 w-3.5 text-teal-600" />
                 {getLabel("documents", lang)}
               </h3>
-              <div className="border rounded-xl overflow-hidden dark:border-slate-800">
+              <div className="border rounded-xl overflow-x-auto dark:border-slate-800">
                 <table className="w-full text-xs text-left">
                   <thead className="bg-slate-50 text-slate-600 uppercase font-bold border-b dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-800">
                     <tr>
@@ -792,7 +792,7 @@ export function CustomerProfile({
                   </div>
                   <div className="flex justify-between pb-0.5">
                     <span className="text-slate-500">{t(lang, "purchase.f_address", "Address")}</span>
-                    <span className="font-bold text-slate-900 text-right max-w-[150px] truncate" title={customer.address || ""}>{customer.address || "-"}</span>
+                    <span className="font-bold text-slate-900 text-right max-w-[150px] whitespace-normal break-words" title={customer.address || ""}>{customer.address || "-"}</span>
                   </div>
                 </div>
               </div>
@@ -801,7 +801,7 @@ export function CustomerProfile({
             {/* Contacts Table style */}
             <div className="space-y-2">
               <h3 className="text-[11px] font-bold text-teal-800 uppercase tracking-wider border-b pb-1">{getLabel("communicationChannels", lang)}</h3>
-              <div className="border rounded-lg overflow-hidden">
+              <div className="border rounded-lg overflow-x-auto">
                 <table className="w-full text-xs text-left">
                   <thead className="bg-slate-50 text-slate-600 uppercase font-bold border-b">
                     <tr>
@@ -831,7 +831,7 @@ export function CustomerProfile({
             {/* Documents Table style */}
             <div className="space-y-2">
               <h3 className="text-[11px] font-bold text-teal-800 uppercase tracking-wider border-b pb-1">{getLabel("registeredVerificationDocuments", lang)}</h3>
-              <div className="border rounded-lg overflow-hidden">
+              <div className="border rounded-lg overflow-x-auto">
                 <table className="w-full text-xs text-left">
                   <thead className="bg-slate-50 text-slate-600 uppercase font-bold border-b">
                     <tr>

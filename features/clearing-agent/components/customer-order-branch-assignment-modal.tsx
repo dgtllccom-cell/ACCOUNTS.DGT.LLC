@@ -153,7 +153,7 @@ export function CustomerOrderBranchAssignmentModal({
             </div>
             <div>
               <span className="block text-[11px] font-semibold text-slate-500">{tt("customer_name", "Customer / Party")}</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200 truncate block max-w-[150px]">{customerName || "—"}</span>
+              <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words block max-w-[150px]">{customerName || "—"}</span>
             </div>
             <div>
               <span className="block text-[11px] font-semibold text-slate-500">{tt("transport_mode", "Transport Mode")}</span>

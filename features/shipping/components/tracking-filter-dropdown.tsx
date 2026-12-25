@@ -83,7 +83,7 @@ export function TrackingFilterDropdown<T extends string>({
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-blue-500/20 to-blue-500/5 text-blue-600 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:text-blue-300">
           {current.icon ?? fallbackIcon}
         </span>
-        <span className="min-w-0 flex-1 truncate text-start">{current.label}</span>
+        <span className="min-w-0 flex-1 whitespace-normal break-words text-start">{current.label}</span>
         {current.count !== undefined && (
           <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-muted-foreground" dir="ltr">
             {current.count}
@@ -121,7 +121,7 @@ export function TrackingFilterDropdown<T extends string>({
                   >
                     {o.icon ?? fallbackIcon}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-start">{o.label}</span>
+                  <span className="min-w-0 flex-1 whitespace-normal break-words text-start">{o.label}</span>
                   {o.count !== undefined && (
                     <span className="font-mono text-[11px] tabular-nums text-muted-foreground" dir="ltr">
                       {o.count}
