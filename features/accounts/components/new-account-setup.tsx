@@ -3484,7 +3484,7 @@ export function NewAccountSetup({
                     <p>{getLabel("noCompaniesLinked", lang)}</p>
                   </div>
                 ) : (
-                  <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+                  <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
                     <table className="w-full text-left text-xs">
                       <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
                         <tr>
@@ -3723,7 +3723,7 @@ export function NewAccountSetup({
                     <p>{getLabel("noBanksLinked", lang)}</p>
                   </div>
                 ) : (
-                  <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+                  <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
                     <table className="w-full text-left text-xs">
                       <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
                         <tr>
@@ -3938,7 +3938,7 @@ export function NewAccountSetup({
                     <p>{getLabel("noWarehousesLinked", lang)}</p>
                   </div>
                 ) : (
-                  <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+                  <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
                     <table className="w-full text-left text-xs">
                       <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
                         <tr>
