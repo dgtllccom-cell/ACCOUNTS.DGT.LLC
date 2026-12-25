@@ -189,7 +189,7 @@ describe("Commercial Document Center: preview and default behaviour", () => {
     expect(screen.getByTitle("Preview Document").getAttribute("srcdoc")).toContain("CI-SO-0001");
     fireEvent.click(previewButton());
     await waitFor(() => expect(openMock).toHaveBeenCalledTimes(1));
-    expect(openMock.mock.calls[0][1]).toBe("dgt_office");
+    expect(openMock.mock.calls[0][1]).toBe("tax_invoice"); // invoices open in the DGT layout (owner 25-Dec-2026)
   });
 
   it("keeps the design picked here for this document type, and no longer offers the old templates", async () => {
