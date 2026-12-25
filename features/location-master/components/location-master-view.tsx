@@ -145,7 +145,7 @@ export function LocationMasterView({ lang: langProp, start }: { lang?: string; s
 
   async function loadCountries() {
     try {
-      setCountries(await listCountries({ all: true }));
+      setCountries(await listCountries({ all: true, fresh: true }));
     } catch {
       setCountries([]);
     }
@@ -210,7 +210,8 @@ export function LocationMasterView({ lang: langProp, start }: { lang?: string; s
   }, []);
 
   useEffect(() => {
-    if (activeTab === "locations") {
+    // Locations feed the header counts and the location pickers on every tab, so load them whichever tab opened first.
+    if (activeTab === "locations" || activeTab === "countries") {
       void loadLocations();
     } else if (activeTab === "terminals") {
       void loadTerminals();
