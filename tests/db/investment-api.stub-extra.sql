@@ -8,3 +8,6 @@ create table enterprise_account_history(id uuid primary key default gen_random_u
 alter table ledger_balances add column balance_date date, add column opening_balance numeric, add column debit_total numeric, add column credit_total numeric, add column closing_balance numeric, add column updated_at timestamptz; create unique index on ledger_balances(ledger_id, balance_date);
 create function get_daily_rate(uuid, uuid, text) returns table(buying_rate numeric, selling_rate numeric, credit_rate numeric, debit_rate numeric) language sql as $$ select 280::numeric, 280::numeric, 280::numeric, 280::numeric $$;
 create sequence stub_serial; create function next_entity_serial(p_scope_type text, p_scope_key text, p_entity_type text, p_prefix text) returns text language sql as $$ select p_prefix || '-' || nextval('stub_serial') $$;
+
+-- 20261291 (hierarchy roll-up): the service reads the level column; the stub has no country/global accounts.
+alter table public.enterprise_accounts add column if not exists investment_level text;
