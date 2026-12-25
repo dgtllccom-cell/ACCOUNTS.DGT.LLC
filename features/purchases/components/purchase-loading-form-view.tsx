@@ -8,7 +8,7 @@ import React, { useMemo, useState, useEffect } from "react";
 import {
   Check, ChevronLeft, Package, Search, Ship,
   Globe2, FileText, ArrowLeft, Anchor, ShieldCheck,
-  Link2, Printer, Plus, MoreVertical, Layers, RefreshCcw
+  Printer, Plus, MoreVertical, Layers, RefreshCcw
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,8 @@ import { derivePurchaseStockLifecycle, normalizePurchaseStockDestination, purcha
 import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { LoadingBatchPanel } from "./loading-batch-panel";
+import { LoadingDashboardTable } from "./loading-dashboard-table";
+import { buildLoadingDashboardRow } from "@/lib/purchases/loading-dashboard-model";
 import { VoiceFormFill } from "@/components/voice-form-fill";
 import { useIntakeDraft } from "@/lib/document-intelligence/use-intake-draft";
 
@@ -190,6 +192,11 @@ export function PurchaseLoadingFormView() {
     });
   }, [orders, loadingRecords, query, filterTab]);
 
+  const dashboardRows = useMemo(
+    () => dashboardOrders.map((o, i) => buildLoadingDashboardRow(o, loadingRecords, i + 1)),
+    [dashboardOrders, loadingRecords],
+  );
+
   async function handleSaveLoading() {
     if (!selectedPO) return;
     if (!loadForm.containerNumber || !loadForm.loadingQuantity) {
@@ -328,152 +335,35 @@ export function PurchaseLoadingFormView() {
 
         <DemoTablePanel>
           <DemoListBar title={tt("plrf.dashboard_title", "Loading & Dispatch Dashboard")} count={dashboardOrders.length} />
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs whitespace-nowrap">
-              <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:bg-slate-900/60 dark:border-slate-800">
-                <tr>
-                  <Th className="px-4 py-3">{tt("plrf.col_po_bill", "PO / Bill Serial")}</Th>
-                  <Th className="px-4 py-3">{tt("plrf.col_bl_vessel", "B/L & Vessel")}</Th>
-                  <Th className="px-4 py-3">{tt("plrf.col_ports", "Loading & Receiving Ports")}</Th>
-                  <Th className="px-4 py-3 text-right">{tt("cpb.contract_qty", "Contract Qty")}</Th>
-                  <Th className="px-4 py-3 text-right">{tt("cpb.loaded_qty", "Loaded Qty")}</Th>
-                  <Th className="px-4 py-3 text-right">{tt("plrf.col_balance_qty", "Balance Qty")}</Th>
-                  <Th className="px-4 py-3 text-right">{tt("plrf.col_gross_net", "Gross Wt / Net Wt")}</Th>
-                  <Th className="px-4 py-3 text-right">{tt("cpb.purchase_amount", "Purchase Amount")}</Th>
-                  <Th className="px-4 py-3 text-right">{tt("plrf.col_advance_paid", "Advance Paid")}</Th>
-                  <Th className="px-4 py-3 text-right">{tt("cpb.remaining_balance", "Balance Remaining")}</Th>
-                  <Th className="px-4 py-3 text-center">{tt("common.actions", "Actions")}</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {dashboardOrders.map((row) => {
-                  const form = row.form_data?.form || {};
-                  const goods = row.form_data?.goodsEntries || [];
-                  const unitLabel = String(form.qtyName || goods?.[0]?.qtyName || "Bags");
-
-                  const poRecords = loadingRecords.filter(r => r.purchase_order_no === row.purchase_order_no && r.loading_status === "loaded");
-                  const loadedQty = poRecords.reduce((sum: number, r: any) => sum + Number(r.report_payload?.loadedQuantity || r.report_payload?.loadingQuantity || r.loadedQuantity || 0), 0);
-                  const totalContractQty = goods.reduce((sum: number, g: any) => sum + Number(g.qtyNo || g.quantity || 0), 0) || Number(form.quantity || form.qtyNo || 0);
-                  const balanceQty = Math.max(0, totalContractQty - loadedQty);
-
-                  const grossWt = poRecords.length > 0 
-                    ? poRecords.reduce((s: number, r: any) => s + Number(r.report_payload?.grossWeight || 0), 0)
-                    : goods.reduce((s: number, g: any) => s + Number(g.grossWeight || 0), 0) || Number(form.grossWeight || 0);
-
-                  const netWt = poRecords.length > 0 
-                    ? poRecords.reduce((s: number, r: any) => s + Number(r.report_payload?.netWeight || 0), 0)
-                    : goods.reduce((s: number, g: any) => s + Number(g.netWeight || 0), 0) || Number(form.netWeight || 0);
-
-                  const poTotalUSD = goods.reduce((sum: number, g: any) => sum + Number(g.finalAmount || g.totalAmount || 0), 0) || Number(form.totalAmount || form.finalAmount || 0);
-                  const exRate = Number(poRecords[0]?.report_payload?.exchangeRatePKR || form.exchangeRate || row.exchange_rate || 1);
-
-                  const rawAdvance = Number(row.advance_paid || form.advanceAmount || 0);
-                  const poTotalLocal = poTotalUSD * exRate;
-                  const advanceLocal = Math.min(poTotalLocal, rawAdvance * exRate);
-                  const remainingLocal = Math.max(0, poTotalLocal - advanceLocal);
-
-                  const blNumbers = Array.from(new Set(poRecords.map(r => r.report_payload?.blNumber).filter(Boolean))).join(", ") || "-";
-                  const vesselName = poRecords[0]?.report_payload?.vesselName || poRecords[0]?.carrier_name || "-";
-                  const loadingPort = poRecords[0]?.report_payload?.loadingPort || form.loadingPort || form.exitPort || "-";
-                  const receivingPort = poRecords[0]?.report_payload?.receivingPort || form.receivedPort || form.destinationPort || "-";
-
-                  return (
-                    <tr key={row.id} className="hover:bg-slate-50/80 transition-colors dark:hover:bg-slate-800/50">
-                      <td className="px-4 py-3">
-                        <div className="font-mono font-black text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
-                          {row.purchase_order_no}
-                          {poRecords.length > 0 && (
-                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-black uppercase text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-800 whitespace-nowrap">
-                              {poRecords.length} {poRecords.length === 1 ? "Entry" : "Entries"}
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[11px] text-slate-500 font-semibold mt-0.5">{form.salesAccountName || form.supplierName || tt("common.supplier", "Supplier")}</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="font-mono font-bold text-slate-800 dark:text-slate-200">BL: {blNumbers}</div>
-                        <div className="text-[11px] font-semibold text-slate-500">Vessel: {vesselName}</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-slate-700 dark:text-slate-300">{loadingPort} &rarr; {receivingPort}</div>
-                        <div className="text-[11px] text-slate-400 font-mono">{new Date(row.created_at).toLocaleDateString("en-GB")}</div>
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono font-bold text-slate-700 dark:text-slate-200">{totalContractQty.toLocaleString()} {unitLabel}</td>
-                      <td className="px-4 py-3 text-right font-mono font-black text-emerald-600 dark:text-emerald-400">{loadedQty.toLocaleString()} {unitLabel}</td>
-                      <td className="px-4 py-3 text-right font-mono font-bold text-rose-600 dark:text-rose-400">{balanceQty.toLocaleString()} {unitLabel}</td>
-                      <td className="px-4 py-3 text-right font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                        <div><span className="text-slate-400">{tt("plrf.f_gross", "Gross:")}</span> {grossWt.toLocaleString()} kg</div>
-                        <div><span className="text-slate-400">Net:</span> {netWt.toLocaleString()} kg</div>
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono font-black text-slate-800 dark:text-slate-100">
-                        <div>{poTotalUSD.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD</div>
-                        <div className="text-[11px] font-semibold text-blue-600">@ {exRate.toFixed(2)}</div>
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono font-black text-emerald-600 dark:text-emerald-400">
-                        {advanceLocal > 0 ? `${advanceLocal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} AED` : "-"}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono font-black text-rose-600 dark:text-rose-400">
-                        {remainingLocal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} AED
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <div className="inline-flex items-center gap-1.5">
-                          {poRecords.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const queryParams = new URLSearchParams({
-                                  purchaseOrderNo: row.purchase_order_no,
-                                  fromLoading: "true",
-                                  loadingRecordId: poRecords[0]?.id || "",
-                                  blNumber: blNumbers,
-                                  loadedQty: String(loadedQty),
-                                  grossWeight: String(grossWt),
-                                  netWeight: String(netWt),
-                                  purchaseAmount: String(poTotalUSD),
-                                  finalAmount: String(poTotalLocal),
-                                  advanceApplied: String(rawAdvance),
-                                  advanceAppliedLocal: String(advanceLocal),
-                                  remainingBalance: String(poTotalUSD - rawAdvance),
-                                  remainingBalanceLocal: String(remainingLocal),
-                                  amount: String(poTotalUSD - rawAdvance),
-                                  exchangeRate: String(exRate),
-                                  currency: form.currency || "USD",
-                                  amountPKR: String(remainingLocal)
-                                }).toString();
-                                window.open(`/dashboard/journal/purchase-order-payment/remaining?${queryParams}`, "_self");
-                              }}
-                              className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1 text-[11px] font-black uppercase text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 transition shadow-2xs"
-                              title={tt("plf.transfer_remaining_balance", "Transfer Remaining Balance to Journal")}
-                            >
-                              <Link2 className="h-3 w-3 text-emerald-600" />
-                              {tt("plrf.transfer_remaining", "Transfer Remaining")}
-                            </button>
-                          )}
-
-                          <Button
-                            onClick={() => setSelectedPO(row)}
-                            size="sm"
-                            className="h-7 bg-blue-600 hover:bg-blue-700 text-[11px] font-bold uppercase tracking-wider px-2.5 rounded-md"
-                          >
-                            {tt("plrf.open_workflow", "Open Workflow")}
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-                {dashboardOrders.length === 0 && (
-                  <tr>
-                    <td colSpan={11} className="px-6 py-12 text-center text-muted-foreground">
-                      <Package className="h-10 w-10 mx-auto text-slate-300 mb-3" />
-                      <p className="font-bold text-slate-700">{tt("plrf.no_bills", "No Bills Found")}</p>
-                      <p className="text-xs">{tt("plrf.no_bills_desc", "No matching purchase order records available.")}</p>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          <LoadingDashboardTable
+            rows={dashboardRows}
+            loading={loading}
+            tt={tt}
+            onOpen={(order) => setSelectedPO(order)}
+            onTransfer={(r) => {
+              const a = r.amounts;
+              const queryParams = new URLSearchParams({
+                purchaseOrderNo: r.bookingNo,
+                fromLoading: "true",
+                loadingRecordId: r.containers[0]?.id || "",
+                blNumber: r.blNos,
+                loadedQty: String(r.loadedQty),
+                grossWeight: String(r.gross),
+                netWeight: String(r.net),
+                purchaseAmount: String(a.purchase),
+                finalAmount: String(a.final),
+                advanceApplied: String(a.advance),
+                advanceAppliedLocal: String(a.advanceFinal),
+                remainingBalance: String(a.remaining),
+                remainingBalanceLocal: String(a.remainingFinal),
+                amount: String(a.remaining),
+                exchangeRate: String(r.rate),
+                currency: r.purchaseCurrency,
+                amountPKR: String(a.remainingFinal)
+              }).toString();
+              window.open(`/dashboard/journal/purchase-order-payment/remaining?${queryParams}`, "_self");
+            }}
+          />
         </DemoTablePanel>
       </div>
     );
