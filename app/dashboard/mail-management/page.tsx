@@ -20,6 +20,8 @@ import {
 import { MailPageHeader } from "@/components/mail-management/mail-page-header";
 import { MailStatusBadge } from "@/components/mail-management/mail-status-badge";
 
+import { demoGhostBtn, demoNewBtn, DemoCard, DemoBigFigure, DemoBar, DemoRows, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
+import { DemoCardsBox } from "@/features/reports/components/demo-page-parts";
 interface MailStats {
   overview: {
     totalUsers: number;
@@ -91,7 +93,7 @@ export default function DgtMailManagementOverviewPage() {
           <button
             onClick={fetchStats}
             disabled={loading}
-            className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
+            className={demoGhostBtn}
             title="Refresh statistics"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
@@ -101,7 +103,7 @@ export default function DgtMailManagementOverviewPage() {
           <Link
             href="/mail/register"
             target="_blank"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-sm shadow-blue-500/20 active:scale-95 transition-all"
+            className={demoNewBtn}
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Create Mailbox</span>
@@ -109,23 +111,12 @@ export default function DgtMailManagementOverviewPage() {
         }
       />
 
-      {/* 2. Top Summary KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* KPI 1: Active Mailboxes */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500 mb-3">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Mailbox Accounts</span>
-            <div className="h-8 w-8 rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-300 flex items-center justify-center">
-              <Users className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-black text-slate-900 dark:text-white">
-            {stats?.overview?.activeUsers ?? 0}
-            <span className="text-xs text-slate-400 font-normal ml-1">
-              / {stats?.overview?.totalUsers ?? 0} active
-            </span>
-          </div>
-          <div className="flex items-center gap-2 mt-3">
+      <DemoCardsBox four>
+        <DemoCard title="Mailbox Accounts" icon={<Users />} color={DEMO_CARD_COLORS[0]}>
+          <DemoBigFigure
+            value={<>{stats?.overview?.activeUsers ?? 0}<small className="ms-1 font-sans text-xs font-normal text-slate-400">/ {stats?.overview?.totalUsers ?? 0} active</small></>}
+          />
+          <div className="flex items-center gap-2">
             <MailStatusBadge
               status={(stats?.overview?.totalUsers ?? 0) > 0 && stats?.overview?.activeUsers === stats?.overview?.totalUsers ? "active" : "pending"}
               label={`${stats?.overview?.totalUsers ? Math.round(((stats?.overview?.activeUsers ?? 0) / stats.overview.totalUsers) * 100) : 0}% Active`}
@@ -133,64 +124,27 @@ export default function DgtMailManagementOverviewPage() {
             />
             <span className="text-[11px] text-slate-400">@dgt.llc</span>
           </div>
-        </div>
-
-        {/* KPI 2: Storage Quota */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500 mb-3">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Storage Used</span>
-            <div className="h-8 w-8 rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-300 flex items-center justify-center">
-              <HardDrive className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-black text-slate-900 dark:text-white">
-            {usedGB} <span className="text-xs text-slate-400 font-normal">/ {quotaGB} GB</span>
-          </div>
-          <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden mt-3">
-            <div
-              className="bg-blue-600 h-full rounded-full transition-all"
-              style={{ width: `${Math.max(storagePercent, 3)}%` }}
-            />
-          </div>
-        </div>
-
-        {/* KPI 3: Server Health */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500 mb-3">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Server Health</span>
-            <div className="h-8 w-8 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300 flex items-center justify-center">
-              <Server className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <MailStatusBadge status="healthy" label="Online & Healthy" size="sm" />
-          </div>
-          <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 mt-2">
-            Stalwart v0.8.0 &bull; 4/4 Ports
-          </p>
-          <p className="text-[11px] font-mono text-slate-400 mt-0.5">
-            Hostinger VPS 72.60.209.121
-          </p>
-        </div>
-
-        {/* KPI 4: DNS Deliverability */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500 mb-3">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Deliverability</span>
-            <div className="h-8 w-8 rounded-xl bg-purple-50 text-purple-600 dark:bg-purple-950/50 dark:text-purple-300 flex items-center justify-center">
-              <ShieldCheck className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 whitespace-nowrap">SPF: PASS</span>
-            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 whitespace-nowrap">DKIM: READY</span>
-          </div>
-          <div className="flex items-center justify-between text-[11px] text-slate-500 mt-2">
-            <span>DMARC: Quarantine</span>
-            <span className="text-amber-600 font-semibold">PTR: Pending</span>
-          </div>
-        </div>
-      </div>
+        </DemoCard>
+        <DemoCard title="Storage Used" icon={<HardDrive />} color={DEMO_CARD_COLORS[1]}>
+          <DemoBigFigure value={<>{usedGB} <small className="font-sans text-xs font-normal text-slate-400">/ {quotaGB} GB</small></>} />
+          <DemoBar pct={Math.max(storagePercent, 3)} a="#2563eb" b="#e2e8f0" />
+        </DemoCard>
+        <DemoCard title="Server Health" icon={<Server />} color={DEMO_CARD_COLORS[2]}>
+          <MailStatusBadge status="healthy" label="Online & Healthy" size="sm" />
+          <DemoRows rows={[
+            ["Stalwart v0.8.0", "4/4 Ports"],
+            ["Hostinger VPS", <span key="ip" className="font-mono">72.60.209.121</span>],
+          ]} />
+        </DemoCard>
+        <DemoCard title="Deliverability" icon={<ShieldCheck />} color={DEMO_CARD_COLORS[3]}>
+          <DemoRows rows={[
+            ["SPF", <span key="spf" className="text-emerald-700">PASS</span>],
+            ["DKIM", <span key="dkim" className="text-blue-700">READY</span>],
+            ["DMARC", "Quarantine"],
+            ["PTR", <span key="ptr" className="text-amber-600">Pending</span>],
+          ]} />
+        </DemoCard>
+      </DemoCardsBox>
 
       {/* 3. Operational Hub Sections */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
