@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { escapeHtml, formatMoney, formatNumber, formatDate, reportVerifyPayload, type ERPCompanyInfo } from "./erp-report-template-builder";
 import { qrCodeSvgMarkup } from "@/components/ui/qr-code";
 import { autoTranslate5Languages } from "@/lib/i18n/multilingual-translator";
@@ -143,7 +144,7 @@ export function openUniversalPrintReport(input: UniversalPrintInput) {
   const printWindow = window.open("", "_blank");
   if (printWindow) {
     printWindow.document.open();
-    printWindow.document.write(html);
+    printWindow.document.write(withGroupSeal(html));
     printWindow.document.close();
   }
 }
