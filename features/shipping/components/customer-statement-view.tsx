@@ -2,7 +2,7 @@
 
 import { CurrencyName } from "@/components/i18n/currency-name";
 import { useState } from "react";
-import { Printer, Search, Loader2, FileBarChart } from "lucide-react";
+import { Printer, Search, Loader2, FileBarChart, FileText } from "lucide-react";
 import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
@@ -12,6 +12,7 @@ import { CustomerPicker } from "@/features/customers/components/customer-picker"
 import { openCustomerLedgerPrintReport, type CustomerLedgerReportData } from "@/lib/reports/open-customer-ledger-print-report";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 
+import { DemoTopBar } from "@/components/design/demo-kit";
 export function CustomerStatementView({ lang: langProp }: { lang: SupportedLanguage }) {
   const lang = useActiveLanguage(langProp);
   const tt = (key: string, fallback: string) => t(lang, ("shipstmt." + key) as never, fallback);
@@ -55,17 +56,12 @@ export function CustomerStatementView({ lang: langProp }: { lang: SupportedLangu
 
   return (
     <div dir={dir} className="max-w-6xl mx-auto space-y-6 pb-12">
-      <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-blue-950 border border-slate-700/50 rounded-2xl p-6 shadow-xl text-white">
-        <div className="space-y-1">
-          <span className="bg-blue-500/20 text-blue-300 text-xs font-semibold px-2.5 py-1 rounded-md border border-blue-500/30">
-            {tt("module_badge", "Shipping / Clearing Reports")}
-          </span>
-          <h1 className="text-2xl font-bold tracking-tight">{tt("title", "Combined Customer Statement")}</h1>
-          <p className="text-slate-400 text-sm">
-            {tt("subtitle", "Every posted Business and Shipping transaction for one customer, in one running-balance statement.")}
-          </p>
-        </div>
-      </div>
+      <DemoTopBar
+        icon={<FileText />}
+        title={tt("title", "Combined Customer Statement")}
+        chips={[tt("module_badge", "Shipping / Clearing Reports")]}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{tt("subtitle", "Every posted Business and Shipping transaction for one customer, in one running-balance statement.")}</p>}
+      />
 
       {error ? <div className="bg-rose-500/10 border border-rose-500/30 text-rose-400 rounded-xl p-4 text-sm font-medium">{error}</div> : null}
 

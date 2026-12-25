@@ -13,6 +13,7 @@ import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { formatErpRange } from "@/lib/datetime/erp-date";
 import { Th } from "@/components/ui/translated-th";
 
+import { DemoTopBar, demoGhostBtn, demoWhiteBtn, demoTabClass } from "@/components/design/demo-kit";
 const STATEMENTS = ["profit_loss", "balance_sheet", "cash_flow"] as const;
 type Statement = (typeof STATEMENTS)[number];
 
@@ -202,37 +203,24 @@ export function FinancialStatementsView({ lang: langProp }: { lang?: string }) {
 
   return (
     <section dir={s.dir} className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <FileSpreadsheet className="h-5 w-5 text-indigo-500" />
-          <h1 className="text-lg font-semibold">{s.t("title", "Financial Statements")}</h1>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
-            {loading ? <Loader2 className="me-1 h-4 w-4 animate-spin" /> : <RefreshCw className="me-1 h-4 w-4" />}
-            {s.t("run", "Run")}
-          </Button>
-          <Button variant="outline" size="sm" onClick={printStatement} disabled={!data || !sections.some((sec) => sec.rows.length)}>
-            <Printer className="me-1 h-4 w-4" /> {s.t("print", "Print / PDF")}
-          </Button>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {STATEMENTS.map((k) => (
-          <button
-            key={k}
-            onClick={() => setStatement(k)}
-            className={`rounded-full border px-3 py-1 text-xs ${
-              statement === k
-                ? "border-indigo-500 bg-indigo-50 font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300"
-                : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-            }`}
-          >
+      <DemoTopBar
+        icon={<FileSpreadsheet />}
+        title={s.t("title", "Financial Statements")}
+        below={STATEMENTS.map((k) => (
+          <button key={k} type="button" onClick={() => setStatement(k)} className={demoTabClass(statement === k)}>
             {statementLabel(k)}
           </button>
         ))}
-      </div>
+      >
+        <button type="button" className={demoGhostBtn} onClick={() => void load()} disabled={loading}>
+          {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+          {s.t("run", "Run")}
+        </button>
+        <button type="button" className={demoWhiteBtn} onClick={printStatement} disabled={!data || !sections.some((sec) => sec.rows.length)}>
+          <Printer className="h-3.5 w-3.5" /> {s.t("print", "Print / PDF")}
+        </button>
+      </DemoTopBar>
+
 
       <Card>
         <CardHeader className="pb-2">

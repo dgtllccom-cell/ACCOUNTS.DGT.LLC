@@ -33,6 +33,8 @@ import { cn } from "@/lib/utils";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { Th } from "@/components/ui/translated-th";
 
+import { DemoTopBar, DemoCard, DemoBigFigure, DemoRows, DemoListBar, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
+import { DemoCardsBox } from "@/features/reports/components/demo-page-parts";
 // ── Types ────────────────────────────────────────────────────────────────────
 
 export type ReportOptionGroup = {
@@ -260,44 +262,22 @@ export function UniversalReportShell(props: UniversalReportShellProps) {
       <div className="mx-auto w-full max-w-[1600px] space-y-4 p-3 sm:p-4 lg:p-6">
 
         {/* ── 1. Context banner ─────────────────────────────────────────── */}
-        <div className={cn("relative overflow-hidden rounded-2xl border border-slate-200/70 shadow-sm dark:border-slate-800",
-          props.compactHeader && "rounded-xl bg-white dark:bg-slate-900")}>
-          {!props.compactHeader && <>
-          <div className="absolute inset-0 -z-10 bg-gradient-to-br from-slate-800 via-slate-900 to-slate-800" />
-          {props.bannerImage ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={props.bannerImage} alt="" aria-hidden className="absolute inset-0 -z-10 h-full w-full object-cover opacity-45" />
-          ) : null}
-          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-slate-950/80 via-slate-900/45 to-transparent" />
-          </>}
-          <div className={cn("relative flex flex-col",
-            props.compactHeader ? "gap-2 px-4 py-3 text-slate-900 dark:text-slate-100" : "gap-3 p-5 text-white sm:p-6 lg:p-7")}>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className={cn("space-y-1", s.textStart)}>
-                <h1 className={cn("font-black tracking-tight", props.compactHeader ? "text-lg" : "text-xl sm:text-2xl lg:text-3xl")} style={{ textWrap: "balance" } as React.CSSProperties}>
-                  {props.title}
-                </h1>
-                {props.subtitle ? (
-                  <p className={cn("text-xs font-semibold", props.compactHeader ? "text-slate-600 dark:text-slate-300" : "text-cyan-200 sm:text-sm")}>{props.subtitle}</p>
-                ) : null}
-              </div>
-              {props.scopeBadge ? (
-                <span className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-300/40 bg-emerald-400/15 px-3 py-1 text-[11px] font-bold",
-                  props.compactHeader ? "text-emerald-800 dark:text-emerald-200" : "text-emerald-200")}>
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                  {scopeText(props.scopeBadge)}
-                </span>
+        <DemoTopBar
+          icon={<ClipboardList />}
+          title={props.title}
+          chips={props.scopeBadge ? [scopeText(props.scopeBadge)] : undefined}
+          below={props.subtitle || props.locationLine ? (
+            <>
+              {props.subtitle ? <p className="m-0 text-xs font-semibold text-cyan-100">{props.subtitle}</p> : null}
+              {props.locationLine ? (
+                <p className="m-0 flex items-center gap-1.5 text-[11px] font-semibold text-indigo-100">
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-cyan-300" />
+                  <span>{locationText(props.locationLine)}</span>
+                </p>
               ) : null}
-            </div>
-            {props.locationLine ? (
-              <p className={cn("flex items-center gap-1.5 text-[11px] font-semibold sm:text-xs", s.textStart,
-                props.compactHeader ? "text-slate-600 dark:text-slate-300" : "text-slate-200")}>
-                <MapPin className="h-3.5 w-3.5 shrink-0 text-cyan-300" />
-                <span>{locationText(props.locationLine)}</span>
-              </p>
-            ) : null}
-          </div>
-        </div>
+            </>
+          ) : undefined}
+        />
 
         {/* ── 2. Unified toolbar ────────────────────────────────────────── */}
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2.5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -484,97 +464,42 @@ export function UniversalReportShell(props: UniversalReportShellProps) {
         </div>
 
         {/* ── 3. Four universal cards ───────────────────────────────────── */}
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+        <DemoCardsBox four={props.cards.length >= 3}>
           {/* Card 1 — Branch & User Details */}
-          <div className="flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-            <div className="mb-3 flex items-center gap-2.5">
-              <span className={cn("flex h-8 w-8 items-center justify-center rounded-full", ACCENT.blue.chip)}>
-                <Building2 className="h-4 w-4" />
-              </span>
-              <div className={s.textStart}>
-                <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
-                  {s.t("card_branch_user", "Branch & User Details")}
-                </h3>
-              </div>
-            </div>
-            <dl className="space-y-1.5">
-              {budRows.map(([k, v, kind]) => (
-                <div key={k} className="flex items-baseline justify-between gap-3 text-[11px]">
-                  <dt className="shrink-0 font-bold uppercase tracking-wide text-slate-400 text-[11px]">{k}</dt>
-                  <dd suppressHydrationWarning className={cn("truncate text-end font-bold", kind === "role" ? "text-blue-600 dark:text-blue-400" : "text-slate-800 dark:text-slate-100")} title={v}>
-                    {v || "—"}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-2.5 dark:border-slate-800">
-              <span className="text-[11px] font-bold uppercase text-slate-400">{s.t("bud_status", "Status")}</span>
-              <span className={cn(
-                "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-black uppercase tracking-wider",
-                bud.online ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300" : "bg-slate-100 text-slate-500 dark:bg-slate-800",
-              )}>
-                <span className={cn("h-1.5 w-1.5 rounded-full", bud.online ? "bg-emerald-500" : "bg-slate-400")} />
-                {bud.online ? s.t("bud_online", "Online") : s.t("bud_offline", "Offline")}
-              </span>
-            </div>
-          </div>
+          <DemoCard title={s.t("card_branch_user", "Branch & User Details")} icon={<Building2 />} color={DEMO_CARD_COLORS[0]}>
+            <DemoRows rows={[
+              ...budRows.map(([k, v, kind]) => [k, <span key={k} suppressHydrationWarning className={cn("break-words", kind === "role" && "text-blue-600 dark:text-blue-400")}>{v || "—"}</span>] as [React.ReactNode, React.ReactNode]),
+              [s.t("bud_status", "Status"), <span key="st" className={bud.online ? "text-emerald-700 dark:text-emerald-300" : "text-slate-500"}>{bud.online ? s.t("bud_online", "Online") : s.t("bud_offline", "Offline")}</span>],
+            ]} />
+          </DemoCard>
 
           {/* Cards 2–4 — module supplied */}
-          {props.cards.map((card) => {
-            const a = ACCENT[card.accent];
-            return (
-              <div key={card.key} className="flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                <div className="mb-3 flex items-center gap-2.5">
-                  <span className={cn("flex h-8 w-8 items-center justify-center rounded-full", a.chip)}>
-                    {card.icon ?? <ClipboardList className="h-4 w-4" />}
-                  </span>
-                  <div className={s.textStart}>
-                    <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">{card.title}</h3>
-                    {card.subtitle ? <p className="text-[11px] font-medium text-slate-400">{card.subtitle}</p> : null}
-                  </div>
-                </div>
-                <dl className="space-y-1.5">
-                  {card.rows.map((r) => (
-                    <div key={r.label} className="flex items-baseline justify-between gap-3 text-[11px]">
-                      <dt className="shrink-0 font-medium text-slate-500 dark:text-slate-400">{r.label}</dt>
-                      <dd className={cn("text-end", r.mono && "font-mono tabular-nums", "font-bold", toneClass(r.tone))}>
-                        {typeof r.value === "number" ? r.value.toLocaleString("en-US") : (r.value || "—")}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                {card.footer ? (
-                  <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-2.5 dark:border-slate-800">
-                    <span className="text-[11px] font-black text-slate-700 dark:text-slate-300">{card.footer.label}</span>
-                    <span className={cn("font-mono text-sm font-black tabular-nums", toneClass(card.footer.tone ?? "strong"))}>
-                      {typeof card.footer.value === "number" ? card.footer.value.toLocaleString("en-US") : card.footer.value}
-                    </span>
-                  </div>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
+          {props.cards.map((card, ci) => (
+            <DemoCard key={card.key} title={card.title} sub={card.subtitle} icon={card.icon ?? <ClipboardList />} color={DEMO_CARD_COLORS[(ci + 1) % DEMO_CARD_COLORS.length]}>
+              {card.footer ? (
+                <DemoBigFigure
+                  value={<span className={toneClass(card.footer.tone ?? "strong")}>{typeof card.footer.value === "number" ? card.footer.value.toLocaleString("en-US") : card.footer.value}</span>}
+                  badge={card.footer.label}
+                />
+              ) : null}
+              <DemoRows rows={card.rows.map((r) => [
+                r.label,
+                <span key={r.label} className={cn(r.mono && "font-mono tabular-nums", toneClass(r.tone))}>{typeof r.value === "number" ? r.value.toLocaleString("en-US") : (r.value || "—")}</span>,
+              ] as [React.ReactNode, React.ReactNode])} />
+            </DemoCard>
+          ))}
+        </DemoCardsBox>
 
         {/* ── 4. Detailed data table ────────────────────────────────────── */}
-        <div className={cn("rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900", !props.table.toolbar && "overflow-hidden")}>
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-xl border-b border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/70">
-            <div className={cn("flex items-center gap-2.5", s.textStart)}>
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-100 text-blue-600 dark:bg-blue-950/50 dark:text-blue-300">
-                <ClipboardList className="h-3.5 w-3.5" />
-              </span>
-              <div>
-                <h2 className="text-[11px] font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">{props.table.title}</h2>
-                {props.table.subtitle ? <p className="text-[11px] font-medium text-slate-400">{props.table.subtitle}</p> : null}
-              </div>
-            </div>
-            <div className="ms-auto flex items-center gap-3">
-              <span className="text-[11px] font-semibold text-slate-400">
-                {s.t("rows_count", "{n} records").replace("{n}", String(props.table.totalCount ?? props.table.rows.length))}
-              </span>
-              {props.table.toolbar}
-            </div>
-          </div>
+        <div className={cn("rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900", !props.table.toolbar && "overflow-hidden")}>
+          <DemoListBar
+            className="rounded-t-[18px]"
+            title={props.table.title}
+            suffix={props.table.subtitle || undefined}
+            count={s.t("rows_count", "{n} records").replace("{n}", String(props.table.totalCount ?? props.table.rows.length))}
+          >
+            {props.table.toolbar}
+          </DemoListBar>
           <div className="overflow-x-auto">
             <table className="w-full text-start text-xs">
               <thead>
