@@ -1,5 +1,7 @@
 "use client";
 
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
+import { DemoStatCards } from "@/features/trade-stock/demo-stats";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -174,31 +176,23 @@ export function BillDrilldownView({ id, lang: langProp, focusExpenseBillId }: { 
 
   return (
     <section dir={s.dir} className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link href="/dashboard/bill-cost-profit">
-            <Button variant="ghost" size="sm"><ArrowLeft className="h-4 w-4" /></Button>
-          </Link>
-          <div>
-            <h1 className="text-lg font-semibold">{s.t("dd_title", "Bill Cost, Expenses & Profit — Drill-down")}</h1>
-            <p className="text-xs text-slate-500">
-              {b.billNo || "—"} · {s.t(`tab_${b.sourceModule}`, b.sourceModule)} · {b.branchLabel}
-            </p>
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => void load()}>
+      <DemoTopBar
+        title={s.t("dd_title", "Bill Cost, Expenses & Profit — Drill-down")}
+        icon={<Receipt />}
+        chips={[<span key="b">{b.billNo || "—"} · {s.t(`tab_${b.sourceModule}`, b.sourceModule)} · {b.branchLabel}</span>]}
+      >
+          <Link href="/dashboard/bill-cost-profit" className={demoGhostBtn}><ArrowLeft className="h-4 w-4 rtl:rotate-180" /></Link>
+
+          <Button size="sm" className={demoGhostBtn} onClick={() => void load()}>
             <RefreshCw className="me-1 h-4 w-4" /> {s.t("refresh", "Refresh")}
           </Button>
-          <Button variant="outline" size="sm" onClick={printA4}>
+          <Button size="sm" className={demoGhostBtn} onClick={printA4}>
             <Printer className="me-1 h-4 w-4" /> {s.t("dd_print", "Print A4")}
           </Button>
-        </div>
-      </div>
+              </DemoTopBar>
 
       {/* KPI band */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[
+      <DemoStatCards items={[
           { label: s.t("dd_original_cost", "Original Bill (Functional)"), value: data.cost.originalBillFunctional, icon: Receipt, note: "" },
           {
             label: s.t("dd_all_expenses", "Total Expenses"), value: data.expenseTotals.all ?? 0, icon: Coins,
@@ -206,16 +200,13 @@ export function BillDrilldownView({ id, lang: langProp, focusExpenseBillId }: { 
           },
           { label: s.t("dd_final_total", "Final Total (Bill + all expenses)"), value: data.cost.originalBillFunctional + (data.expenseTotals.all ?? 0), icon: Layers, note: "" },
           { label: s.t("dd_paid", "Paid"), value: paidTotal, icon: CreditCard, note: "" }
-        ].map((c, i) => (
-          <Card key={i} data-testid="bill-kpi">
-            <CardContent className="pt-4">
-              <div className="flex items-center gap-2 text-xs text-slate-500"><c.icon className="h-3.5 w-3.5 shrink-0" /> {c.label}</div>
-              <div className="mt-1 text-base font-semibold tabular-nums"><bdi>{fc} {fmt(c.value)}</bdi></div>
-              {c.note && <div className="mt-0.5 text-[11px] text-amber-700"><bdi>{c.note}</bdi></div>}
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+        ].map((c) => ({
+        label: c.label,
+        value: <bdi>{fc} {fmt(c.value)}</bdi>,
+        icon: <c.icon />,
+        note: c.note ? <bdi className="text-amber-700">{c.note}</bdi> : undefined,
+        testId: "bill-kpi",
+      }))} />
 
       <Section n={1} icon={Package} title={s.t("dd_s_goods", "Goods")}>
         {data.goods.length === 0 ? (

@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoTopBar, demoGhostBtn, demoTabClass } from "@/components/design/demo-kit";
 import { CurrencyName, CurrencyText } from "@/components/i18n/currency-name";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw, Printer, BarChart3, Loader2, Filter } from "lucide-react";
@@ -185,38 +186,33 @@ export function BillCostReportsView({ lang: langProp }: { lang?: string }) {
 
   return (
     <section dir={s.dir} className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <BarChart3 className="h-5 w-5 text-indigo-500" />
-          <h1 className="text-lg font-semibold">{s.t("rc_title", "Bill Cost, Expenses & Profit — Reports")}</h1>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
-            {loading ? <Loader2 className="me-1 h-4 w-4 animate-spin" /> : <RefreshCw className="me-1 h-4 w-4" />}
-            {s.t("rc_run", "Run")}
-          </Button>
-          <Button variant="outline" size="sm" onClick={printReport} disabled={!data || !data.rows.length}>
-            <Printer className="me-1 h-4 w-4" /> {s.t("rc_print", "Print / PDF")}
-          </Button>
-        </div>
-      </div>
-
-      {/* Report picker */}
-      <div className="flex flex-wrap gap-2">
+      <DemoTopBar
+        title={s.t("rc_title", "Bill Cost, Expenses & Profit — Reports")}
+        icon={<BarChart3 />}
+        below={<>
         {REPORT_KEYS.map((k) => (
           <button
             key={k}
             onClick={() => setReport(k)}
-            className={`rounded-full border px-3 py-1 text-xs ${
-              report === k
-                ? "border-indigo-500 bg-indigo-50 font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300"
-                : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-            }`}
+            className={demoTabClass(report === k)}
           >
             {reportLabel(k)}
           </button>
         ))}
-      </div>
+      </>}
+      >
+
+          <Button size="sm" className={demoGhostBtn} onClick={() => void load()} disabled={loading}>
+            {loading ? <Loader2 className="me-1 h-4 w-4 animate-spin" /> : <RefreshCw className="me-1 h-4 w-4" />}
+            {s.t("rc_run", "Run")}
+          </Button>
+          <Button size="sm" className={demoGhostBtn} onClick={printReport} disabled={!data || !data.rows.length}>
+            <Printer className="me-1 h-4 w-4" /> {s.t("rc_print", "Print / PDF")}
+          </Button>
+              </DemoTopBar>
+
+      {/* Report picker */}
+
 
       {/* Filter bar */}
       <Card>

@@ -35,10 +35,12 @@ const COLS: Record<number, string> = {
   4: "sm:grid-cols-2 md:grid-cols-4",
   5: "sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5",
   6: "sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6",
+  7: "sm:grid-cols-2 md:grid-cols-4",
+  8: "sm:grid-cols-2 md:grid-cols-4",
 };
 
 export function DemoStatCards({ items, className, testId }: { items: DemoStat[]; className?: string; testId?: string }) {
-  const cols = COLS[Math.min(items.length, 6)] ?? COLS[6];
+  const cols = COLS[Math.min(items.length, 8)] ?? COLS[8];
   return (
     <div data-testid={testId} className={cn("rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900 print:hidden", className)}>
       <DemoCards boxed={false} className={cols}>

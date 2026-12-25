@@ -1,5 +1,7 @@
 "use client";
 
+import { FileText } from "lucide-react";
+import { DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
 import { useGmailPage } from "@/components/ui/use-gmail-page";
 import { ListBar } from "@/components/ui/list-bar";
 import { KpiThreeCards } from "@/components/ui/kpi-three-cards";
@@ -149,30 +151,25 @@ export function TempBillsRegisterView({ lang: langProp, section = "all" }: { lan
 
   return (
     <section dir={dir} className="space-y-4 p-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">{s.t("group", "Temporary Bills Register")}</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight">
-            {section === "purchase" ? s.t("title_purchase", "Temporary Purchase Bills")
+      <DemoTopBar
+        title={<>{section === "purchase" ? s.t("title_purchase", "Temporary Purchase Bills")
               : section === "sale" ? s.t("title_sale", "Temporary Sales Bills")
               : section === "reports" ? s.t("title_reports", "Temporary Bills — Reports & Search")
-              : s.t("title", "Temporary Purchase & Sales Bills Register")}
-          </h1>
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-            {s.t("subtitle", "Historical / temporary tracking only. These bills are NOT main ERP accounting — no Ledger, Roznamcha, Journal, DR/CR, Stock or Voucher posting, and no accounting transfer. The main ERP is used only to pick existing Party / Account and Goods.")}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button onClick={runReport} className="rounded-lg border border-border px-3 py-2 text-sm font-semibold hover:bg-muted">
+              : s.t("title", "Temporary Purchase & Sales Bills Register")}</>}
+        icon={<FileText />}
+        chips={[s.t("group", "Temporary Bills Register")]}
+        below={<p className="m-0 max-w-3xl text-xs font-medium text-indigo-100">{s.t("subtitle", "Historical / temporary tracking only. These bills are NOT main ERP accounting — no Ledger, Roznamcha, Journal, DR/CR, Stock or Voucher posting, and no accounting transfer. The main ERP is used only to pick existing Party / Account and Goods.")}</p>}
+      >
+
+          <button onClick={runReport} className={demoGhostBtn}>
             {s.t("btn_report", "Report / Print PDF")}
           </button>
           {section !== "reports" && (
-            <button onClick={() => { setEditRow(null); setShowForm(true); }} className="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">
+            <button onClick={() => { setEditRow(null); setShowForm(true); }} className={demoNewBtn}>
               + {s.t("btn_new", "New Temporary Bill")}
             </button>
           )}
-        </div>
-      </header>
+              </DemoTopBar>
 
       {setupPending && (
         <div className="rounded-lg border-2 border-amber-400 bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
