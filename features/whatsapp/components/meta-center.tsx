@@ -74,7 +74,7 @@ export function MetaCenter() {
     <div className="mx-auto max-w-3xl space-y-4">
       <DemoTopBar
         testId="meta-top"
-        title="Meta · WhatsApp"
+        title={<>Meta · WhatsApp</>}
         below={<p className="m-0 text-xs font-medium text-indigo-100">{tt("meta.intro", "Save the Meta token here once. Then give each number to the Super Admin, a country or a branch.")}</p>}
       />
       {error && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{explain(error)}</p>}
