@@ -22,6 +22,7 @@ import { ErpVoiceInputButton, type VoiceTranscriptionResult } from "@/components
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { cn } from "@/lib/utils";
 
+import { DEMO_THEME } from "@/components/design/demo-kit";
 type Message = {
   id: string;
   type: "user" | "ai";
@@ -189,17 +190,15 @@ export default function AIMessagesPage() {
       )}
 
       {/* 2. Cybernetic Hero Header */}
-      <div className="relative border-b border-blue-900/40 bg-gradient-to-r from-[#071329] via-[#0c1f42] to-[#08152e] px-6 py-4 shadow-lg shrink-0">
+      <div data-testid="demo-top" className="relative shrink-0 px-3.5 py-2 text-white shadow-[0_10px_24px_-14px_rgba(37,99,235,0.55),inset_0_1px_0_rgba(255,255,255,0.15)]" style={{ backgroundImage: `linear-gradient(120deg, ${DEMO_THEME.super.from} 0%, ${DEMO_THEME.super.mid} 45%, ${DEMO_THEME.super.to} 100%)` }}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 p-0.5 shadow-md shadow-cyan-500/20">
-              <div className="h-full w-full rounded-[10px] bg-[#071329] flex items-center justify-center">
-                <Bot className="h-5 w-5 text-cyan-400" />
-              </div>
+            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-white/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">
+              <Bot className="h-4 w-4" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-lg font-black tracking-tight text-white">
+                <h1 className="m-0 text-base font-extrabold leading-tight tracking-[-0.01em] text-white">
                   {s.t("ai_messages", "AI Voice & Chat Messaging")}
                 </h1>
                 <span className="inline-flex items-center gap-1 rounded-full bg-cyan-500/10 border border-cyan-400/20 px-2 py-0.5 text-[11px] font-extrabold text-cyan-300 whitespace-nowrap">
@@ -207,7 +206,7 @@ export default function AIMessagesPage() {
                   ERP CO-PILOT
                 </span>
               </div>
-              <p className="text-xs text-slate-400 font-medium">
+              <p className="m-0 text-xs font-medium text-indigo-100">
                 Multilingual Speech-to-Text & Intelligent Operations Assistant
               </p>
             </div>
