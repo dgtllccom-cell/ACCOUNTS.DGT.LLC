@@ -4,10 +4,26 @@ import { apiOk, handleApiError } from "@/lib/api/response";
 import { uuidSchema } from "@/lib/api/erp-validation";
 import { requireErpSession } from "@/lib/auth/session";
 import { getRequestLanguage } from "@/lib/i18n/server";
-import { loadBalance } from "@/lib/services/stock-balance-report-service";
+import { cardsOf, loadBalance, type BalanceBill } from "@/lib/services/stock-balance-report-service";
 import { billSummaries, paymentRows, saleRows, stockRows, treatmentRows } from "@/lib/stock-balance/views";
 
 export const dynamic = "force-dynamic";
+
+/** Country-wise / branch-wise rows for the role card: the SAME card figures (cardsOf), only grouped — no second formula. */
+function scopeRows(bills: BalanceBill[], by: "country" | "branch", money: boolean) {
+  const groups = new Map<string, BalanceBill[]>();
+  const keyOf = (b: BalanceBill) => (by === "country" ? b.countryId || b.countryName || "—" : b.cityBranchId ? `city:${b.cityBranchId}` : b.countryBranchId ? `cb:${b.countryBranchId}` : b.branchName || "—");
+  for (const b of bills) { const k = keyOf(b); const g = groups.get(k); if (g) g.push(b); else groups.set(k, [b]); }
+  return [...groups.entries()].map(([key, g]) => {
+    const c = cardsOf(g, money);
+    const b = g[0];
+    return {
+      key, label: (by === "country" ? b.countryName : b.branchName) || "—", countryCode: b.countryCode || "",
+      countryId: b.countryId, countryBranchId: by === "branch" ? b.countryBranchId : null, cityBranchId: by === "branch" ? b.cityBranchId : null,
+      bills: c.lots.bills, lots: c.lots.lots, entries: c.lots.entries, purchased: c.purchase.top, remaining: c.remaining.top, remainingGross: c.remaining.gross, remainingNet: c.remaining.net,
+    };
+  }).sort((x, y) => y.bills - x.bills || x.label.localeCompare(y.label));
+}
 
 const querySchema = z.object({
   view: z.enum(["bills", "stock", "sales", "payments", "treatments"]).default("bills"),
@@ -48,6 +64,7 @@ export async function GET(request: NextRequest) {
     return apiOk({
       view,
       cards,
+      breakdown: { country: scopeRows(bills, "country", perms.money), branch: scopeRows(bills, "branch", perms.money) },
       perms,
       warehouses,
       rows: (rows as unknown[]).slice(offset, offset + limit),
