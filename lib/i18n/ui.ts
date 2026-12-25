@@ -12216,6 +12216,7 @@ export type UiKey =
   | "react.risk_low"
   | "email_system.to_followup"
   | "mail_management.stat_total"
+  | "mail_management.search_mailboxes"
   | "mail_management.stat_working"
   | "mail_management.stat_no_password"
   | "mail_management.stat_sent"
@@ -42613,6 +42614,7 @@ const en: Dict = {
   "react.risk_low": "low risk",
   "email_system.to_followup": "Create follow-up / task",
   "mail_management.stat_total": "Mailboxes",
+  "mail_management.search_mailboxes": "Search mailboxes by email or display name...",
   "mail_management.stat_working": "Working",
   "mail_management.stat_no_password": "Password not set",
   "mail_management.stat_sent": "Mails sent",
@@ -74624,6 +74626,7 @@ const ur: Dict = {
   "react.risk_low": "کم خطرہ",
   "email_system.to_followup": "فالو اپ / ٹاسک بنائیں",
   "mail_management.stat_total": "میل باکس",
+  "mail_management.search_mailboxes": "ای میل یا ڈسپلے نام سے میل باکس تلاش کریں...",
   "mail_management.stat_working": "چل رہے ہیں",
   "mail_management.stat_no_password": "پاس ورڈ نہیں لگا",
   "mail_management.stat_sent": "بھیجی گئی ای میلیں",
@@ -106869,6 +106872,7 @@ const ar: Dict = {
   "react.risk_low": "خطر منخفض",
   "email_system.to_followup": "إنشاء متابعة / مهمة",
   "mail_management.stat_total": "صناديق البريد",
+  "mail_management.search_mailboxes": "ابحث في صناديق البريد بالبريد الإلكتروني أو الاسم المعروض...",
   "mail_management.stat_working": "تعمل",
   "mail_management.stat_no_password": "كلمة المرور غير محددة",
   "mail_management.stat_sent": "الرسائل المرسلة",
@@ -139113,6 +139117,7 @@ const fa: Dict = {
   "react.risk_low": "ریسک پایین",
   "email_system.to_followup": "ایجاد پیگیری / وظیفه",
   "mail_management.stat_total": "صندوق‌های ایمیل",
+  "mail_management.search_mailboxes": "جستجوی صندوق‌ها با ایمیل یا نام نمایشی...",
   "mail_management.stat_working": "فعال و سالم",
   "mail_management.stat_no_password": "گذرواژه تنظیم نشده",
   "mail_management.stat_sent": "ایمیل‌های ارسالی",
@@ -171362,6 +171367,7 @@ const ps: Dict = {
   "react.risk_low": "ټیټ خطر",
   "email_system.to_followup": "تعقیب / دنده جوړه کړئ",
   "mail_management.stat_total": "د ایمیل بکسونه",
+  "mail_management.search_mailboxes": "د ایمیل یا ښودل شوي نوم له مخې بکسونه ولټوئ...",
   "mail_management.stat_working": "کار کوي",
   "mail_management.stat_no_password": "پټنوم نه دی ټاکل شوی",
   "mail_management.stat_sent": "لیږل شوي ایمیلونه",

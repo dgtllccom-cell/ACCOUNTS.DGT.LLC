@@ -16,6 +16,7 @@ import type { WhatsAppAccount, WhatsAppConversation } from "../types";
 import type { ErpSession } from "@/lib/auth/session";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
+import { DemoTopBar } from "@/components/design/demo-kit";
 
 type Props = {
   session: ErpSession;
@@ -115,12 +116,47 @@ export function WhatsAppInbox({ session, fill }: Props) {
   });
 
   const activeConversation = conversations.find((c) => c.id === activeConversationId) ?? null;
+  const openCount = conversations.filter((c) => c.status === "open").length;
+
+  const iconBtn = "inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#25D366]/10 text-[#25D366] hover:bg-[#25D366]/20 transition-colors";
+  const plainBtn = "inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors";
+  const barBtn = "inline-flex h-8 w-8 items-center justify-center rounded-[9px] border border-white/30 bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer";
+  const renderActions = (onBar: boolean) => (
+    <>
+      <button onClick={() => setAccountsOpen(true)} title={tt("wai.new_chat", "New Chat")} aria-label={tt("wai.new_chat", "New Chat")} className={onBar ? barBtn : iconBtn}>
+        <Plus className="h-3.5 w-3.5" />
+      </button>
+      <button onClick={() => setAccountsOpen(true)} title={tt("wa.acc_title", "Accounts")} aria-label={tt("wa.acc_title", "Accounts")} className={onBar ? barBtn : iconBtn}>
+        <BookUser className="h-3.5 w-3.5" />
+      </button>
+      <button onClick={() => setBroadcastOpen(true)} title={tt("wa.bc_title", "Send to many")} aria-label={tt("wa.bc_title", "Send to many")} className={onBar ? barBtn : iconBtn}>
+        <Users className="h-3.5 w-3.5" />
+      </button>
+      <button onClick={() => refreshConversations()} title={tt("common.refresh", "Refresh")} aria-label={tt("common.refresh", "Refresh")} className={onBar ? barBtn : plainBtn}>
+        <RefreshCw className={`h-3.5 w-3.5 ${convLoading ? "animate-spin" : ""}`} />
+      </button>
+      <Link href="/dashboard/messages/whatsapp/setup" title={tt("wai.manage_accounts", "Manage WhatsApp Accounts")} aria-label={tt("wai.manage_accounts", "Manage WhatsApp Accounts")} className={onBar ? barBtn : plainBtn}>
+        <Settings className="h-3.5 w-3.5" />
+      </Link>
+    </>
+  );
 
   return (
-    <div className={`relative flex ${fill ? "h-full" : "h-[calc(100vh-8rem)] min-h-[520px]"} overflow-hidden rounded-lg border border-border/50 bg-[hsl(var(--background))]`}>
+    <div className={fill ? "h-full" : "space-y-3"}>
+    {!fill ? (
+      <DemoTopBar
+        icon={<MessageSquare />}
+        title={tt("wa.inbox_title", "WhatsApp Inbox")}
+        chips={[`${openCount} ${tt("wa.open", "open")}`]}
+      >
+        {renderActions(true)}
+      </DemoTopBar>
+    ) : null}
+    <div className={`relative flex ${fill ? "h-full" : "h-[calc(100vh-11rem)] min-h-[520px]"} overflow-hidden rounded-lg border border-border/50 bg-[hsl(var(--background))]`}>
       {/* ── Left Panel: Conversation List (phones: the whole width until a conversation is opened) ── */}
       <div className={`${activeConversationId ? "hidden md:flex" : "flex"} w-full md:w-[320px] flex-shrink-0 flex-col border-e border-border/50 bg-card/80 backdrop-blur-sm`}>
-        {/* Header */}
+        {/* Header (phone app only — the dashboard shows the kit's top bar above the panels) */}
+        {fill ? (
         <div className="flex items-center justify-between gap-2 border-b border-border/50 px-4 py-3">
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#25D366]/15">
@@ -129,48 +165,13 @@ export function WhatsAppInbox({ session, fill }: Props) {
             <div>
               <h1 className="text-sm font-semibold text-foreground">{tt("wa.inbox_title", "WhatsApp Inbox")}</h1>
               <p className="text-[11px] text-muted-foreground">
-                {conversations.filter((c) => c.status === "open").length} {tt("wa.open", "open")}
+                {openCount} {tt("wa.open", "open")}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => setAccountsOpen(true)}
-              title={tt("wai.new_chat", "New Chat")}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#25D366]/10 text-[#25D366] hover:bg-[#25D366]/20 transition-colors"
-            >
-              <Plus className="h-3.5 w-3.5" />
-            </button>
-            <button
-              onClick={() => setAccountsOpen(true)}
-              title={tt("wa.acc_title", "Accounts")}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#25D366]/10 text-[#25D366] hover:bg-[#25D366]/20 transition-colors"
-            >
-              <BookUser className="h-3.5 w-3.5" />
-            </button>
-            <button
-              onClick={() => setBroadcastOpen(true)}
-              title={tt("wa.bc_title", "Send to many")}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#25D366]/10 text-[#25D366] hover:bg-[#25D366]/20 transition-colors"
-            >
-              <Users className="h-3.5 w-3.5" />
-            </button>
-            <button
-              onClick={() => refreshConversations()}
-              title={tt("common.refresh", "Refresh")}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${convLoading ? "animate-spin" : ""}`} />
-            </button>
-            <Link
-              href="/dashboard/messages/whatsapp/setup"
-              title={tt("wai.manage_accounts", "Manage WhatsApp Accounts")}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
-            >
-              <Settings className="h-3.5 w-3.5" />
-            </Link>
-          </div>
+          <div className="flex items-center gap-1">{renderActions(false)}</div>
         </div>
+        ) : null}
 
         {chatError ? (
           <div role="alert" className="border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
@@ -231,6 +232,7 @@ export function WhatsAppInbox({ session, fill }: Props) {
 
       <AccountCardsDialog open={accountsOpen} onClose={() => setAccountsOpen(false)} onChat={(phone, name) => handleNewChat(phone, name)} />
       <BroadcastDialog open={broadcastOpen} onClose={() => setBroadcastOpen(false)} onSent={() => refreshConversations()} />
+    </div>
     </div>
   );
 }

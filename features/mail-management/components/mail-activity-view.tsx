@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Inbox, Send, RefreshCw, Search } from 'lucide-react';
 import { useErpScreen } from '@/lib/i18n/use-erp-screen';
 import { MailPageHeader } from '@/components/mail-management/mail-page-header';
+import { DemoChip, DemoListBar, DemoTablePanel, demoGhostBtn } from '@/components/design/demo-kit';
 import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 
 type Box = 'sent' | 'received';
@@ -59,36 +60,21 @@ export function MailActivityView() {
     void load();
   }, [load]);
 
-  const tabCls = (active: boolean) =>
-    `inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold border transition-all ${
-      active
-        ? 'bg-blue-600 text-white border-blue-600'
-        : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800'
-    }`;
   const fieldCls =
     'rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm';
 
   return (
-    <div dir={s.dir} className="w-full max-w-none space-y-5 p-4 md:p-6">
+    <div dir={s.dir} className="w-full max-w-none space-y-3 p-3 md:p-4">
       <MailPageHeader
         title={s.t('title', 'Mail Activity')}
         description={s.t('description', 'Every mail sent or received by any branch mailbox — who, and when. Only the Super Admin can see and delete emails.')}
+        secondaryAction={
+          <button type="button" onClick={() => void load()} className={demoGhostBtn}>
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            {s.t('refresh', 'Refresh')}
+          </button>
+        }
       />
-
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={tabCls(box === 'sent')} onClick={() => setBox('sent')}>
-          <Send className="h-4 w-4" />
-          {s.t('sent_box', 'Sent box')}
-        </button>
-        <button type="button" className={tabCls(box === 'received')} onClick={() => setBox('received')}>
-          <Inbox className="h-4 w-4" />
-          {s.t('received_box', 'Received box')}
-        </button>
-        <button type="button" onClick={() => void load()} className={`${fieldCls} inline-flex items-center gap-2 font-semibold`}>
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          {s.t('refresh', 'Refresh')}
-        </button>
-      </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <select value={mailbox} onChange={e => setMailbox(e.target.value)} className={fieldCls} aria-label={s.t('mailbox', 'Mailbox')}>
@@ -99,13 +85,13 @@ export function MailActivityView() {
             </option>
           ))}
         </select>
-        <div className="relative">
+        <div className="relative w-full sm:w-auto">
           <Search className="pointer-events-none absolute start-2 top-2.5 h-4 w-4 text-slate-400" />
           <input
             value={q}
             onChange={e => setQ(e.target.value)}
             placeholder={s.t('search', 'Search subject or address')}
-            className={`${fieldCls} ps-8`}
+            className={`${fieldCls} w-full ps-8 sm:w-64`}
           />
         </div>
         <ErpDateRangeField from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); }} />
@@ -113,7 +99,18 @@ export function MailActivityView() {
 
       {error && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
 
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <DemoTablePanel>
+        <DemoListBar title={s.t('title', 'Mail Activity')} suffix={mailbox || s.t('all_mailboxes', 'All mailboxes')} count={items.length}>
+          <DemoChip on={box === 'sent'} onClick={() => setBox('sent')}>
+            <Send className="h-3.5 w-3.5" />
+            {s.t('sent_box', 'Sent box')}
+          </DemoChip>
+          <DemoChip on={box === 'received'} onClick={() => setBox('received')}>
+            <Inbox className="h-3.5 w-3.5" />
+            {s.t('received_box', 'Received box')}
+          </DemoChip>
+        </DemoListBar>
+        <div className="overflow-x-auto">
         <table className="w-full text-sm" data-testid="mail-activity-table">
           <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500">
             <tr>
@@ -152,7 +149,8 @@ export function MailActivityView() {
             )}
           </tbody>
         </table>
-      </div>
+        </div>
+      </DemoTablePanel>
     </div>
   );
 }
