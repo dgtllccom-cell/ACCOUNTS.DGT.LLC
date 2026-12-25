@@ -19,6 +19,7 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { apiGet } from "@/lib/api/client";
 import { resolveDocumentBranding, type BrandingScope } from "@/lib/reports/resolve-document-branding";
+import { DGT_TEMPLATE_ID, isInvoicePaper } from "@/lib/reports/invoice-templates/dgt-layout";
 import { renderInvoiceHtml } from "@/lib/reports/invoice-templates/render-invoice-html";
 import {
   purchaseOrderToTradeInput,
@@ -120,6 +121,9 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
   useEffect(() => { if (open && props.initialDocType) setDocType(props.initialDocType); }, [open, props.initialDocType]);
   const [lang, setLang] = useState<"en" | "ur" | "ps" | "fa" | "ar">(activeLang as never);
   const [orientation, setOrientation] = useState<"portrait" | "landscape">("portrait");
+  // owner 25-Dec-2026: invoices open in the DGT invoice layout; the Office layout stays one tap away
+  const [layout, setLayout] = useState<"dgt" | "office">("dgt");
+  const templateId = isInvoicePaper(docType) && layout === "dgt" ? DGT_TEMPLATE_ID : OFFICE_TEMPLATE_ID;
   const [banks, setBanks] = useState<BeneficiaryBank[]>([]);
   const [bankIdx, setBankIdx] = useState<number>(-1);
   const [loading, setLoading] = useState(true);
@@ -183,12 +187,12 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
         : source === "local_purchase" ? localPurchaseToTradeInput(record, opts)
         : purchaseOrderToTradeInput(record, opts);
       const flags = { ...DEFAULT_TEMPLATE_FLAGS, showLogo, showBankDetails, showTerms, design: form.design };
-      return { input, flags, html: renderInvoiceHtml(input, OFFICE_TEMPLATE_ID, { ...flags, finalColumns: true }) };
+      return { input, flags, html: renderInvoiceHtml(input, templateId, { ...flags, finalColumns: true }) };
     } catch {
       return null;
     }
   }, [open, loading, branding, docType, lang, orientation, bankIdx, banks,
-    source, record, buyerOrderId, buyerSnapshot, form.design, showLogo, showBankDetails, showTerms]);
+    source, record, buyerOrderId, buyerSnapshot, form.design, showLogo, showBankDetails, showTerms, templateId]);
   const previewHtml = invoice?.html;
 
   async function handlePreview() {
@@ -197,7 +201,7 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
     setPreviewError(null);
     try {
       if (form.isChanged) form.keep();
-      await openInvoiceDocument(invoice.input, OFFICE_TEMPLATE_ID, invoice.flags);
+      await openInvoiceDocument(invoice.input, templateId, invoice.flags);
       onClose();
     } catch {
       setPreviewError(tt("tdoc.preview_failed", "Could not build this document. Please try again."));
@@ -274,6 +278,20 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
               })}
             </div>
           </div>
+
+          {isInvoicePaper(docType) && (
+            <div className="mt-3" role="group" aria-label={tt("idv.layout", "Paper layout")}>
+              <SectionLabel>{tt("idv.layout", "Paper layout")}</SectionLabel>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(["dgt", "office"] as const).map((l) => (
+                  <button key={l} type="button" data-testid={`tdoc-layout-${l}`} aria-pressed={layout === l} onClick={() => setLayout(l)}
+                    className="h-9 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300 aria-pressed:border-emerald-500 aria-pressed:bg-emerald-50 aria-pressed:text-emerald-700 dark:aria-pressed:bg-emerald-950/40">
+                    {tt(l === "dgt" ? "idv.layout_dgt" : "idv.layout_office", l === "dgt" ? "DGT invoice" : "Office layout")}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <Divider />
 
