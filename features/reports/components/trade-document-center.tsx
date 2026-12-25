@@ -9,7 +9,7 @@
  */
 
 import { withGroupSeal } from "@/lib/print-templates/group-seal";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchSalesInvoiceBuyer } from "@/lib/sales/invoice-buyer-client";
 import type { TradeParty } from "@/lib/reports/trade-documents/types";
 import { FileText, Package, FileSpreadsheet, Loader2, Eye } from "lucide-react";
@@ -132,6 +132,13 @@ export function TradeDocumentCenter(props: TradeDocumentCenterProps) {
   const [busy, setBusy] = useState(false);
 
   const form = useFormDesign(invoiceFormKey(docType), open);
+  // a design or colour picked here belongs to the Office layout: picking one switches to it (owner 25-Dec-2026)
+  const lookRef = useRef<string | null>(null);
+  const look = `${form.design.design}|${form.design.accent ?? ""}|${form.design.pageColour ?? ""}`;
+  useEffect(() => {
+    if (lookRef.current !== null && lookRef.current !== look) setLayout("office");
+    lookRef.current = look;
+  }, [look]);
   const [showLogo, setShowLogo] = useState(true);
   const [showBankDetails, setShowBankDetails] = useState(true);
   const [showTerms, setShowTerms] = useState(true);
