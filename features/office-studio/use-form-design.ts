@@ -7,6 +7,11 @@ import { ALL_FORMS, DEFAULT_FORM_DESIGN, cleanFormDesigns, findFormDesign, type 
 const DEVICE_KEY = "erp-form-designs";
 const readDevice = (): FormDesigns => { try { return cleanFormDesigns(JSON.parse(localStorage.getItem(DEVICE_KEY) ?? "null")); } catch { return {}; } };
 
+/** Keeps a design for one form on this device (Print Templates → Save as default for an ERP document). */
+export function keepFormDesignOnDevice(key: string, design: FormDesign): void {
+  localStorage.setItem(DEVICE_KEY, JSON.stringify({ ...readDevice(), [key]: design }));
+}
+
 /** The design a form has now: this device, then everyone's, then the one for all forms. */
 const pick = (device: FormDesigns, shared: FormDesigns, key: string) => findFormDesign(device, key) ?? findFormDesign(shared, key) ?? shared[ALL_FORMS] ?? DEFAULT_FORM_DESIGN;
 
