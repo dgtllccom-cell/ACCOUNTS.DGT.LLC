@@ -1,5 +1,7 @@
 "use client";
+import { DemoTopBar } from "@/components/design/demo-kit";
 
+import { DemoListPanel } from "@/features/settings/components/demo-list-helpers";
 /** Settings → Loading Types: the ship types offered in Purchase Booking, Sales Booking and Loading. */
 
 import React, { useState } from "react";
@@ -7,7 +9,6 @@ import { Loader2, Ship, Trash2 } from "lucide-react";
 import { MODE_WORD, ShipTypeForm } from "@/components/forms/ship-type-form";
 import { useShipTypes } from "@/components/forms/use-ship-types";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
-import { ListBar } from "@/components/ui/list-bar";
 import { SHIP_ROUTES, sameRoute, type ShipRoute } from "@/lib/purchases/booking-steps";
 
 export function LoadingTypesManager() {
@@ -28,18 +29,17 @@ export function LoadingTypesManager() {
   const cell = "px-3 py-2.5 text-start text-[13px]";
   return (
     <section dir={s.dir} className="mx-auto w-full max-w-5xl space-y-4 p-2 sm:p-4">
-      <header className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
-        <span className="grid h-10 w-10 place-items-center rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"><Ship className="h-5 w-5" /></span>
-        <div><h1 className="text-lg font-bold text-slate-900 dark:text-slate-100">{s.t("ltypes_title", "Loading Types")}</h1>
-          <p className="text-[13px] text-slate-600 dark:text-slate-300">{s.t("ltypes_sub", "Write a type once: it is offered in Purchase Booking, Sales Booking and Loading.")}</p></div>
-      </header>
+      <DemoTopBar
+        icon={<Ship />}
+        title={s.t("ltypes_title", "Loading Types")}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{s.t("ltypes_sub", "Write a type once: it is offered in Purchase Booking, Sales Booking and Loading.")}</p>}
+      />
       <div className="grid items-start gap-4 md:grid-cols-[320px_1fr]">
         <div className="rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
           <h2 className="px-2 pt-2 text-sm font-bold text-slate-900 dark:text-slate-100">{s.t("ship_new", "New ship type")}</h2>
           <ShipTypeForm key={formKey} busy={busy} error={error} onSave={save} />
         </div>
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <ListBar title={s.t("ltypes_title", "Loading Types")} count={SHIP_ROUTES.length + entries.length} />
+        <DemoListPanel title={s.t("ltypes_title", "Loading Types")} count={SHIP_ROUTES.length + entries.length}>
           <div className="overflow-x-auto">
           <table className="w-full"><thead className="bg-slate-50 text-[11px] uppercase text-slate-500 dark:bg-slate-800"><tr>
             <th className={cell}>{s.t("ship_type", "Ship Type")}<span className="block text-[10px] font-medium normal-case">{s.t("ship_new_modes", "How the goods travel")}</span></th><th className={cell}>{s.t("ltypes_by", "Added by")}</th><th className="w-14" />
@@ -51,7 +51,7 @@ export function LoadingTypesManager() {
           </tbody></table>
           </div>
           {loading && <p className="flex justify-center p-4"><Loader2 className="h-5 w-5 animate-spin text-slate-500" /></p>}
-        </div>
+        </DemoListPanel>
       </div>
     </section>
   );

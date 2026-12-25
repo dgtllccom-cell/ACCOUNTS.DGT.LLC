@@ -23,6 +23,7 @@
 import React from "react";
 import { ArrowLeft, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { demoGhostBtn } from "./demo-kit-classes";
 
 export type DemoLevel = "super" | "country" | "branch";
 
@@ -35,14 +36,7 @@ export const DEMO_THEME: Record<DemoLevel, { from: string; mid: string; to: stri
 /** Card colours in page order: card 1 blue, card 2 violet, card 3 cyan (then green, amber). */
 export const DEMO_CARD_COLORS = ["#2563eb", "#7c3aed", "#0891b2", "#059669", "#d97706"] as const;
 
-export const demoGhostBtn =
-  "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[9px] border border-white/30 bg-white/10 px-3 text-xs font-bold text-white hover:bg-white/20 cursor-pointer disabled:opacity-50";
-export const demoWhiteBtn =
-  "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[9px] bg-white px-3 text-xs font-bold text-indigo-800 shadow-xs hover:bg-white/90 cursor-pointer disabled:opacity-50";
-export const demoNewBtn =
-  "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[9px] bg-gradient-to-b from-green-500 to-green-600 px-3.5 text-xs font-extrabold text-white shadow-[0_6px_16px_-6px_rgba(22,163,74,0.7),inset_0_1px_0_rgba(255,255,255,0.3)] hover:from-green-600 hover:to-green-700 cursor-pointer disabled:opacity-50";
-export const demoTabClass = (on: boolean) =>
-  cn("inline-flex h-7 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition", on ? "bg-white text-slate-900" : "text-white/85 hover:bg-white/15");
+export { demoGhostBtn, demoWhiteBtn, demoNewBtn, demoTabClass, demoListBtn, demoInput, demoSelect } from "./demo-kit-classes";
 
 /* ------------------------------------------------------------------ top bar */
 
@@ -70,7 +64,7 @@ export function DemoTopBar({
   return (
     <section
       data-testid={testId}
-      className={cn("relative z-30 rounded-[14px] px-3.5 py-2 text-white shadow-[0_10px_24px_-14px_rgba(37,99,235,0.55),inset_0_1px_0_rgba(255,255,255,0.15)] print:hidden", className)}
+      className={cn("relative z-30 rounded-[14px] px-3.5 py-2 text-white [&_[role=menu]]:text-slate-900 [&_[role=listbox]]:text-slate-900 [&_[role=dialog]]:text-slate-900 shadow-[0_10px_24px_-14px_rgba(37,99,235,0.55),inset_0_1px_0_rgba(255,255,255,0.15)] print:hidden", className)}
       style={{ backgroundImage: `linear-gradient(120deg, ${th.from} 0%, ${th.mid} 45%, ${th.to} 100%)` }}
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -108,8 +102,14 @@ export function DemoTopBar({
 
 /* ------------------------------------------------------------------ cards */
 
-export function DemoCards({ children, className, boxed = true }: { children: React.ReactNode; className?: string; boxed?: boolean }) {
-  const grid = <div className={cn("grid grid-cols-1 gap-3.5 md:grid-cols-3", !boxed && className)}>{children}</div>;
+const DEMO_COLS: Record<number, string> = {
+  1: "md:grid-cols-1", 2: "md:grid-cols-2", 3: "md:grid-cols-3", 4: "md:grid-cols-2 xl:grid-cols-4",
+  5: "md:grid-cols-3 xl:grid-cols-5", 6: "md:grid-cols-3", 8: "md:grid-cols-2 xl:grid-cols-4",
+};
+
+/** The page's cards in one white box. Default 3 in a row; `cols` for pages that really have 2, 4, 5, 6 or 8 cards. */
+export function DemoCards({ children, className, boxed = true, cols = 3 }: { children: React.ReactNode; className?: string; boxed?: boolean; cols?: number }) {
+  const grid = <div className={cn("grid grid-cols-1 gap-3.5", DEMO_COLS[cols] ?? "md:grid-cols-3", !boxed && className)}>{children}</div>;
   if (!boxed) return grid;
   return <div className={cn("rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900 print:hidden", className)}>{grid}</div>;
 }

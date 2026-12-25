@@ -1,4 +1,5 @@
 "use client";
+import { DemoListBar } from "@/components/design/demo-kit";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, PackageCheck, Truck } from "lucide-react";
@@ -39,22 +40,10 @@ export function PurchaseLoadTracking({ laneId, lang, embedded = false }: { laneI
           : "mb-5 border-border bg-card shadow-sm"
       )}
     >
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200/70 bg-gradient-to-r from-amber-50 via-amber-50/70 to-white px-4 py-3 dark:border-slate-700 dark:from-slate-800 dark:via-slate-800 dark:to-slate-900">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_10px_18px_-8px_rgba(234,88,12,0.75)]">
-            <Truck className="h-4 w-4" />
-          </span>
-          <h2 className="truncate text-sm font-black text-foreground sm:text-base">
-            {s.tGlobal("purchase.lgr_label_loading", "Loading")} · {s.tGlobal("log.seg_tracking", "Tracking")}
-          </h2>
-        </div>
-        {!loading && !error ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-1 font-mono text-[11px] font-bold tabular-nums text-amber-800 dark:text-amber-300" dir="ltr">
-            <PackageCheck className="h-3.5 w-3.5" />
-            {rows.length}
-          </span>
-        ) : null}
-      </header>
+      <DemoListBar
+        title={<span className="inline-flex items-center gap-2"><Truck className="h-4 w-4" />{s.tGlobal("purchase.lgr_label_loading", "Loading")} · {s.tGlobal("log.seg_tracking", "Tracking")}</span>}
+        count={!loading && !error ? rows.length : undefined}
+      />
 
       {error ? (
         <p className="p-4 text-sm text-rose-600" role="alert">{error}</p>

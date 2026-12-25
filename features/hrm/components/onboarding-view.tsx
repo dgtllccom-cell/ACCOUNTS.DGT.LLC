@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, RefreshCw, Plus, Check } from "lucide-react";
+import { Loader2, RefreshCw, Plus, Check, ClipboardCheck } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { apiGet, apiPost, apiPatch } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
 import { UniversalPrintActionButton } from "@/components/reports/universal-print-action-button";
 
+import { DemoTopBar } from "@/components/design/demo-kit";
 type Row = Record<string, any>;
 
 const STATUS_TONE: Record<string, string> = {
@@ -96,10 +97,11 @@ export function OnboardingView({ lang }: { lang?: string }) {
   return (
     <section dir={s.dir} className="min-h-screen bg-slate-50/50 dark:bg-slate-950/50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-screen-xl space-y-5">
-        <header className={s.textStart}>
-          <h1 className="text-lg font-black tracking-tight text-slate-900 dark:text-slate-50">{s.t("ob_title", "Onboarding / Offboarding")}</h1>
-          <p className="mt-0.5 text-xs text-slate-500">{s.t("ob_blurb", "Per-employee checklist from the configurable template — documentation, KYC, IT, finance, orientation for joiners; clearance, asset return, final settlement, relieving letter for leavers.")}</p>
-        </header>
+        <DemoTopBar
+          icon={<ClipboardCheck />}
+          title={s.t("ob_title", "Onboarding / Offboarding")}
+          below={<p className="m-0 max-w-3xl text-xs font-medium text-indigo-100">{s.t("ob_blurb", "Per-employee checklist from the configurable template — documentation, KYC, IT, finance, orientation for joiners; clearance, asset return, final settlement, relieving letter for leavers.")}</p>}
+        />
 
         <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex gap-1">

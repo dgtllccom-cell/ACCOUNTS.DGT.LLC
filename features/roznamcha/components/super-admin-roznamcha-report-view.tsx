@@ -1,5 +1,7 @@
 "use client";
 
+import { DemoCard, DEMO_CARD_COLORS, DemoTile, DemoTileRow, DemoListBar, DemoTablePanel } from "@/components/design/demo-kit";
+import { DemoCardsGrid, DemoStatCard, demoListBtn } from "@/components/design/sl-demo-extras";
 import { CurrencyName, CurrencyText } from "@/components/i18n/currency-name";
 import { openScopedGenericReport } from "@/lib/reports/open-scoped-report";
 import { pl } from "@/lib/reports/print-label";
@@ -955,18 +957,10 @@ function SuperAdminRoznamchaSummaryBody({
   return (
     <div className="flex flex-col mb-6 space-y-4">
       {/* 4 Panels Container */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+      <DemoCardsGrid cols={4}>
         {/* Panel 1: Branch & User Details */}
-        <div className="flex flex-col rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-          <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-100 dark:border-slate-800 bg-blue-50/50 dark:bg-blue-900/10">
-            <div className="bg-blue-600 p-1 rounded-full text-white">
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            </div>
-            <h4 className="text-xs font-black uppercase tracking-wider text-blue-800 dark:text-blue-400">
-              {th(typeFilter === "branch" ? "1. BRANCH & USER DETAILS" : typeFilter === "country" ? "1. COUNTRY & USER DETAILS" : "1. BRANCH & USER DETAILS")}
-            </h4>
-          </div>
-          <div className="p-4 flex flex-col gap-2.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full">
+        <DemoCard color={DEMO_CARD_COLORS[0]} icon=<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> title={<>{th(typeFilter === "branch" ? "1. BRANCH & USER DETAILS" : typeFilter === "country" ? "1. COUNTRY & USER DETAILS" : "1. BRANCH & USER DETAILS")}</>}>
+          <div className="flex h-full flex-col divide-y divide-slate-100 text-[11px] font-semibold text-slate-500 dark:divide-slate-800 dark:text-slate-400 [&>div]:py-1.5">
             <div className="flex justify-between items-center">
               <span>{th("Country:")}</span>
               <span className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">{getFlag(country)} {country}</span>
@@ -991,24 +985,16 @@ function SuperAdminRoznamchaSummaryBody({
               <span>{th("Date & Time:")}</span>
               <span className="font-bold text-slate-800 dark:text-slate-200">{dateStr}, {timeStr}</span>
             </div>
-            <div className="flex justify-between items-center mt-auto">
+            <div className="flex justify-between items-center">
               <span>{th("Scope:")}</span>
               <span className="font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded text-[11px] whitespace-nowrap">{scopeLabel}</span>
             </div>
           </div>
-        </div>
+        </DemoCard>
 
         {/* Panel 2: Global Financial Summary */}
-        <div className="flex flex-col rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-          <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-100 dark:border-slate-800 bg-emerald-50/50 dark:bg-emerald-900/10">
-            <div className="bg-emerald-600 p-1 rounded-full text-white">
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg>
-            </div>
-            <h4 className="text-xs font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-400">
-              {th(typeFilter === "branch" ? "2. BRANCH FINANCIAL SUMMARY" : typeFilter === "country" ? "2. COUNTRY FINANCIAL SUMMARY" : "2. GLOBAL FINANCIAL SUMMARY (USD)")}
-            </h4>
-          </div>
-          <div className="p-4 flex flex-col gap-2.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full">
+        <DemoCard color={DEMO_CARD_COLORS[1]} icon=<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg> title={<>{th(typeFilter === "branch" ? "2. BRANCH FINANCIAL SUMMARY" : typeFilter === "country" ? "2. COUNTRY FINANCIAL SUMMARY" : "2. GLOBAL FINANCIAL SUMMARY (USD)")}</>}>
+          <div className="flex h-full flex-col divide-y divide-slate-100 text-[11px] font-semibold text-slate-500 dark:divide-slate-800 dark:text-slate-400 [&>div]:py-1.5">
             <div className="flex justify-between items-center">
               <span>{th(typeFilter === "branch" ? "Total Branch Entries:" : typeFilter === "country" ? "Total Country Entries:" : "Total Global Entries:")}</span>
               <span className="font-black text-slate-800 dark:text-slate-200">{totalGlobalEntries}</span>
@@ -1021,7 +1007,7 @@ function SuperAdminRoznamchaSummaryBody({
               <span>{th("Posted / Pending:")}</span>
               <span className="font-bold text-slate-800 dark:text-slate-200"><span className="text-emerald-600">{postedCount}</span> / <span className="text-amber-600">{pendingCount}</span></span>
             </div>
-            <div className="flex justify-between items-center mt-1 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex justify-between items-center">
               <span>{th("Total Credit:")}</span>
               <span className="font-black text-emerald-700 dark:text-emerald-400 font-mono">{formatMoney(totalCreditUSD)}</span>
             </div>
@@ -1029,22 +1015,16 @@ function SuperAdminRoznamchaSummaryBody({
               <span className="text-rose-600 dark:text-rose-500">{th("Total Debit:")}</span>
               <span className="font-black text-rose-700 dark:text-rose-400 font-mono">{formatMoney(totalDebitUSD)}</span>
             </div>
-            <div className="flex justify-between items-center mt-auto pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex justify-between items-center">
               <span className="text-slate-600 dark:text-slate-400 uppercase font-bold">{th("Balance:")}</span>
               <span className="font-black text-slate-900 dark:text-slate-100 font-mono text-sm">{formatMoney(Math.abs(totalBalanceUSD))}</span>
             </div>
           </div>
-        </div>
+        </DemoCard>
 
         {/* Panel 3: Scope Coverage Summary */}
-        <div className="flex flex-col rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-          <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-100 dark:border-slate-800 bg-purple-50/50 dark:bg-purple-900/10">
-            <div className="bg-purple-600 p-1 rounded-full text-white">
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
-            </div>
-            <h4 className="text-xs font-black uppercase tracking-wider text-purple-800 dark:text-purple-400 truncate">{th("3. SCOPE COVERAGE SUMMARY")}</h4>
-          </div>
-          <div className="p-4 flex flex-col gap-2.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400 h-full">
+        <DemoCard color={DEMO_CARD_COLORS[2]} icon=<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg> title={<>{th("3. SCOPE COVERAGE SUMMARY")}</>}>
+          <div className="flex h-full flex-col divide-y divide-slate-100 text-[11px] font-semibold text-slate-500 dark:divide-slate-800 dark:text-slate-400 [&>div]:py-1.5">
             <div className="flex justify-between items-center">
               <span>{th("Countries in Scope:")}</span>
               <span className="font-black text-slate-800 dark:text-slate-200">{activeCountriesCount}</span>
@@ -1061,48 +1041,23 @@ function SuperAdminRoznamchaSummaryBody({
               <span>{th("Selected Currency Mode:")}</span>
               <span className="font-bold text-slate-800 dark:text-slate-200 uppercase">{showAllCountries ? "Expanded" : "Summary"}</span>
             </div>
-            <div className="flex justify-between items-center mt-auto pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex justify-between items-center">
               <span>{th("Live Rows:")}</span>
               <span className="font-black text-purple-700 dark:text-purple-400">{rows.length}</span>
             </div>
           </div>
-        </div>
+        </DemoCard>
 
         {/* Panel 4: All Countries Report Details Toggle */}
-        <button
+        <DemoCard
+          color={DEMO_CARD_COLORS[3]}
+          icon={<Globe />}
           onClick={() => setShowAllCountries(!showAllCountries)}
-          className={cn(
-            "flex flex-col rounded-xl border transition-all duration-200 text-left overflow-hidden h-full group",
-            showAllCountries
-              ? "border-orange-500 bg-orange-50/30 shadow-md dark:border-orange-500/50 dark:bg-orange-950/20"
-              : "border-slate-200 bg-white shadow-sm hover:border-orange-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
-          )}
+          className={cn(showAllCountries && "ring-2 ring-emerald-500/30")}
+          title={typeFilter === "country" ? "4. SCOPED BRANCHES REPORT DETAILS" : typeFilter === "branch" ? "4. BRANCH DETAILS BREAKDOWN" : "4. ALL COUNTRIES REPORT DETAILS"}
+          right={<ChevronDown className={cn("h-4 w-4 text-slate-400 transition-transform", showAllCountries && "rotate-180")} />}
         >
-          <div className={cn(
-            "flex items-center justify-between px-4 py-3 border-b w-full transition-colors",
-            showAllCountries
-              ? "border-orange-200 bg-orange-100/50 dark:border-orange-900/50 dark:bg-orange-900/30"
-              : "border-slate-100 bg-orange-50/50 dark:border-slate-800 dark:bg-orange-900/10"
-          )}>
-            <div className="flex items-center gap-2">
-              <div className={cn(
-                "p-1 rounded-full text-white transition-colors",
-                showAllCountries ? "bg-orange-500" : "bg-orange-600"
-              )}>
-                <Globe className="h-3.5 w-3.5" />
-              </div>
-              <h4 className="text-xs font-black uppercase tracking-wider text-orange-800 dark:text-orange-400">
-                {typeFilter === "country" ? "4. SCOPED BRANCHES REPORT DETAILS" : typeFilter === "branch" ? "4. BRANCH DETAILS BREAKDOWN" : "4. ALL COUNTRIES REPORT DETAILS"}
-              </h4>
-            </div>
-            <div className={cn(
-              "flex h-6 w-6 items-center justify-center rounded-full transition-all duration-300",
-              showAllCountries ? "bg-orange-200 text-orange-700 rotate-180 dark:bg-orange-800/50 dark:text-orange-300" : "bg-slate-100 text-slate-500 group-hover:bg-orange-100 group-hover:text-orange-600 dark:bg-slate-800 dark:text-slate-400"
-            )}>
-              <ChevronDown className="h-3.5 w-3.5" />
-            </div>
-          </div>
-          <div className="p-4 flex flex-col justify-center flex-1 w-full gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+          <div className="flex w-full flex-1 flex-col justify-center gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
             <p className="leading-relaxed">
               Click to {showAllCountries ? "hide" : "view"} detailed breakdown for <span className="font-black text-slate-800 dark:text-slate-200">{activeCountriesCount}</span> {th("scoped countries and their branches.")}
             </p>
@@ -1111,8 +1066,8 @@ function SuperAdminRoznamchaSummaryBody({
               <span className="text-[11px] uppercase font-bold text-emerald-600 dark:text-emerald-400">{th("Live Updating")}</span>
             </div>
           </div>
-        </button>
-      </div>
+        </DemoCard>
+      </DemoCardsGrid>
 
       {/* Collapsible Country Dashboard Section */}
       {showAllCountries && (
@@ -2309,31 +2264,18 @@ function SuperAdminRoznamchaReportViewContent({
         ];
 
         return (
-          <div className="mt-4 rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
-            <div className="border-b bg-slate-50/80 px-4 py-3 dark:bg-slate-900/50 flex justify-between items-center">
-              <div>
-                <h3 className="text-sm font-black text-slate-950 dark:text-slate-100">
-                  {reportDisplayTitle}
-                </h3>
-                <p className="text-[11px] font-semibold text-slate-500">{th("Detailed roznamcha transactions matching your filters")}</p>
-              </div>
-              <div className="flex items-center gap-4">
-                <div className="text-xs text-muted-foreground dark:text-slate-500">
-                  {th("Rows")}: <b className="text-foreground dark:text-slate-200">{visibleRows.length}</b>
-                </div>
-                <Button
+          <DemoTablePanel className="mt-4">
+            <DemoListBar title={reportDisplayTitle} suffix={th("Detailed roznamcha transactions matching your filters")} count={visibleRows.length} countLabel={th("Rows")}>
+                <button
                   type="button"
-                  variant="outline"
-                  size="sm"
-                  className="gap-2 bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100 hover:text-blue-800 dark:bg-blue-900/20 dark:border-blue-800/50 dark:text-blue-300 dark:hover:bg-blue-900/40"
+                  className={demoListBtn}
                   onClick={() => setPrintMode(true)}
                   data-testid="print-action"
                 >
-                  <Printer className="h-4 w-4" />
+                  <Printer className="h-3.5 w-3.5" />
                   {th("Print Preview")}
-                </Button>
-              </div>
-            </div>
+                </button>
+            </DemoListBar>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1400px] border-collapse text-xs">
                 <thead className="sticky top-0 z-10 bg-[#071327] text-white">
@@ -2374,7 +2316,7 @@ function SuperAdminRoznamchaReportViewContent({
             <div className="border-t bg-slate-50/80 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/50 flex justify-between items-center text-xs text-slate-500">
               <span>Showing {visibleRows.length} entries</span>
             </div>
-          </div>
+          </DemoTablePanel>
         );
       })()}
 
@@ -2615,44 +2557,26 @@ function BranchJournalGeneralStyleSummary({
         </Button>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        {statCards.map((card) => (
-          <div key={card.title} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
-            <div className="flex items-center gap-3">
-              <div className="rounded-2xl bg-purple-50 p-3 text-purple-600 ring-1 ring-purple-100">{card.icon}</div>
-              <div>
-                <div className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">{th(card.title)}</div>
-                <div className="mt-1 text-2xl font-black text-slate-950">{card.value}</div>
-                <div className="text-[11px] font-semibold text-slate-500">{card.subtitle}</div>
-              </div>
-            </div>
-          </div>
+      <DemoCardsGrid cols={5}>
+        {statCards.map((card, i) => (
+          <DemoStatCard key={card.title} index={i} icon={card.icon} label={th(card.title)} sub={card.subtitle} value={card.value} />
         ))}
-      </div>
+      </DemoCardsGrid>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
+        <div className="grid grid-cols-1 gap-px bg-[#e9eef5] sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 dark:bg-slate-800">
           {infoCards.map((card) => (
-            <div key={card.label} className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-[0_1px_0_rgba(15,23,42,0.03)]">
-              <div className="text-[11px] font-black uppercase tracking-[0.16em] text-slate-400">{th(card.label)}</div>
-              <div className="mt-1 text-sm font-black text-slate-950">{card.value || "-"}</div>
+            <div key={card.label} className="min-w-0 bg-white px-3 py-2.5 dark:bg-slate-900">
+              <span className="block text-[10px] font-extrabold uppercase tracking-[0.06em] text-slate-500">{th(card.label)}</span>
+              <b className="mt-[3px] block break-words text-sm font-extrabold text-slate-900 dark:text-slate-100">{card.value || "-"}</b>
             </div>
           ))}
         </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-rose-100 bg-rose-50 px-4 py-3">
-            <div className="text-[11px] font-black uppercase tracking-[0.16em] text-rose-500">{th("Total Debit")}</div>
-            <div className="mt-1 text-lg font-black text-rose-700">{fmtNumber(totalDebit)}</div>
-          </div>
-          <div className="rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3">
-            <div className="text-[11px] font-black uppercase tracking-[0.16em] text-emerald-600">{th("Total Credit")}</div>
-            <div className="mt-1 text-lg font-black text-emerald-700">{fmtNumber(totalCredit)}</div>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-            <div className="text-[11px] font-black uppercase tracking-[0.16em] text-slate-500">{th("Balance")}</div>
-            <div className="mt-1 text-lg font-black text-slate-950">{fmtNumber(balance)}</div>
-          </div>
-        </div>
+        <DemoTileRow cols={3}>
+          <DemoTile color="#e11d48" label={th("Total Debit")} value={fmtNumber(totalDebit)} />
+          <DemoTile color="#059669" label={th("Total Credit")} value={fmtNumber(totalCredit)} />
+          <DemoTile color="#334155" label={th("Balance")} value={fmtNumber(balance)} />
+        </DemoTileRow>
       </div>
     </div>
   );

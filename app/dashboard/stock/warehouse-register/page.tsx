@@ -1,5 +1,6 @@
 "use client";
 
+import { DEMO_THEME, DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 import { localizeGoods } from "@/lib/i18n/transliteration";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -530,45 +531,48 @@ export default function WarehouseStockRegisterPage() {
   return (
     <div dir={isRtl ? "rtl" : "ltr"} data-page-chrome="true" className="w-full space-y-3 p-3 md:p-4">
       {/* ══ CONSOLIDATED TOP WHITE TOOLBAR ══ */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 shadow-2xs">
-        {/* Left: Back button + Title & Subtitle */}
-        <div className="flex items-center gap-3">
-          <Link
-            href="/dashboard/stock"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition hover:bg-slate-100 hover:text-slate-900 active:scale-95"
-          >
-            <span aria-hidden="true">←</span>
+      <DemoTopBar
+        title={t("WAREHOUSE STOCK REGISTER")}
+        icon={<Warehouse />}
+        chips={[t("PURCHASE • LOT • LOADING • TRANSFER • STOCK BALANCE")]}
+        search={query}
+        onSearch={setQuery}
+        searchPlaceholder={t("SEARCH BILL NO., SUPPLIER, GOODS...")}
+        below={!failed && role ? (
+          <fieldset className="flex flex-wrap items-center gap-1" aria-label={t("ROLE")} disabled={loading}>
+          {REGISTER_ROLES.map((value) => {
+            const selected = (loading && requestedRole ? requestedRole : role) === value;
+            return (
+              <button key={value} type="button" aria-pressed={selected}
+                disabled={value !== role && !roleOptions.includes(value)}
+                onClick={() => {
+                  if (!roleOptions.includes(value) || value === role) return;
+                  setRequestedRole(value);
+                  setLoading(true);
+                  setOpenDest(new Set());
+                  setSerialPurchase(null);
+                }}
+                className={`min-h-11 rounded-full border px-3 text-[10px] font-black uppercase tracking-wide transition focus-visible:outline-2 focus-visible:outline-white lg:min-h-8 ${selected
+                  ? "border-white bg-white text-indigo-950"
+                  : "border-white/35 bg-white/[0.08] text-white enabled:hover:bg-white/20 disabled:opacity-55"}`}>
+                {t(ROLE_LABEL[value])}
+              </button>
+            );
+          })}
+        </fieldset>
+        ) : undefined}
+      >
+          <Link href="/dashboard/stock" className={demoGhostBtn}>
+            <span aria-hidden="true" className="rtl:rotate-180">←</span>
             <span>{t("BACK")}</span>
           </Link>
-          <div className="h-6 w-px bg-slate-200" />
-          <div>
-            <h1 className="text-base font-black tracking-tight text-slate-950 sm:text-lg">
-              {t("WAREHOUSE STOCK REGISTER")}
-            </h1>
-            <p className="text-[10px] font-semibold text-slate-500">
-              {t("PURCHASE • LOT • LOADING • TRANSFER • STOCK BALANCE")}
-            </p>
-          </div>
-        </div>
 
-        {/* Right: Search, Refresh, Print, Actions menu */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("SEARCH BILL NO., SUPPLIER, GOODS...")}
-              className="h-8.5 w-48 rounded-xl border border-slate-200 bg-slate-50/80 pl-8 pr-3 text-[11px] font-semibold text-slate-800 shadow-2xs outline-none transition focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-100 sm:w-56"
-            />
-            <svg className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-          </div>
+
           <button
             type="button"
             onClick={() => setRefreshKey((k) => k + 1)}
             disabled={loading}
-            className="inline-flex h-8.5 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-bold text-slate-700 shadow-2xs transition hover:bg-slate-50 hover:text-teal-800 disabled:opacity-50"
+            className={demoGhostBtn}
           >
             <span aria-hidden="true">↻</span>
             <span>{t("REFRESH")}</span>
@@ -577,7 +581,7 @@ export default function WarehouseStockRegisterPage() {
             type="button"
             onClick={printRegister}
             disabled={loading}
-            className="inline-flex h-8.5 items-center gap-1.5 rounded-xl bg-teal-800 px-3.5 text-[11px] font-black text-white shadow-xs transition hover:bg-teal-700 active:scale-95 disabled:opacity-50"
+            className={demoWhiteBtn}
           >
             <span aria-hidden="true">⎙</span>
             <span>{t("PRINT")}</span>
@@ -587,13 +591,13 @@ export default function WarehouseStockRegisterPage() {
             <button
               type="button"
               onClick={() => setActionsOpen((v) => !v)}
-              className="grid h-8.5 w-8.5 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-2xs transition hover:bg-slate-50 hover:text-slate-900"
+              className={demoGhostBtn}
               title={t("ACTIONS")}
             >
               <span className="text-sm font-black">⋮</span>
             </button>
             {actionsOpen && (
-              <div className="absolute right-0 top-10 z-30 w-44 rounded-xl border border-slate-200 bg-white p-1 shadow-lg animate-in fade-in zoom-in-95 duration-150">
+              <div className="absolute end-0 top-10 z-30 w-44 rounded-xl border border-slate-200 bg-white p-1 shadow-lg animate-in fade-in zoom-in-95 duration-150">
                 <Link
                   href="/dashboard/stock/reports"
                   className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900"
@@ -613,8 +617,7 @@ export default function WarehouseStockRegisterPage() {
               </div>
             )}
           </div>
-        </div>
-      </div>
+              </DemoTopBar>
 
       {failed && (
         <div className="rounded-xl border border-rose-300 bg-rose-50 p-2 text-[11px] text-rose-800">
@@ -623,29 +626,7 @@ export default function WarehouseStockRegisterPage() {
       )}
 
       {/* Scope follows the authenticated session; every change is verified by the server. */}
-      {!failed && role && (
-        <fieldset className="flex flex-wrap items-center gap-1" aria-label={t("ROLE")} disabled={loading}>
-          {REGISTER_ROLES.map((value) => {
-            const selected = (loading && requestedRole ? requestedRole : role) === value;
-            return (
-              <button key={value} type="button" aria-pressed={selected}
-                disabled={value !== role && !roleOptions.includes(value)}
-                onClick={() => {
-                  if (!roleOptions.includes(value) || value === role) return;
-                  setRequestedRole(value);
-                  setLoading(true);
-                  setOpenDest(new Set());
-                  setSerialPurchase(null);
-                }}
-                className={`min-h-11 rounded-full border px-3 text-[10px] font-black uppercase tracking-wide transition focus-visible:outline-2 focus-visible:outline-teal-700 lg:min-h-8 ${selected
-                  ? "border-teal-900 bg-teal-900 text-white"
-                  : "border-slate-200 bg-white text-slate-600 enabled:hover:border-teal-500 enabled:hover:text-teal-900 disabled:opacity-55"}`}>
-                {t(ROLE_LABEL[value])}
-              </button>
-            );
-          })}
-        </fieldset>
-      )}
+
 
       {!loading && !failed && (
         <section className="grid grid-cols-1 gap-3 md:grid-cols-3" data-testid="wsr-3-cards">
@@ -724,9 +705,10 @@ export default function WarehouseStockRegisterPage() {
 
 
       {/* ══ UNIFIED REGISTER CARD (FLUSH TITLE TABS + COMPACT FULL-GRID TABLE) ══ */}
-      <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-300 bg-white shadow-2xs">
+      <section className="flex min-w-0 flex-col overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)]">
         <nav
-          className="flex flex-wrap items-center justify-between gap-2 bg-teal-800 px-2.5 py-2"
+          className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2"
+          style={{ backgroundImage: `linear-gradient(120deg, ${DEMO_THEME.super.from}, ${DEMO_THEME.super.to})` }}
           role="tablist"
         >
           <div className="flex flex-wrap items-center gap-1">
@@ -738,7 +720,7 @@ export default function WarehouseStockRegisterPage() {
                 aria-selected={view === v}
                 onClick={() => setView(v)}
                 className={`min-h-11 rounded-lg px-3 py-2 text-[11px] font-black uppercase tracking-wide transition ${
-                  view === v ? "bg-white text-teal-900 shadow-xs" : "text-teal-50 hover:bg-teal-700"
+                  view === v ? "bg-white text-indigo-950 shadow-xs" : "text-white/85 hover:bg-white/15"
                 }`}
               >
                 {v === "purchase" ? t("PURCHASE STOCK DETAILS") : v === "in_transit" ? t("IN TRANSIT") : t("DESTINATION & RE-EXPORT STOCK")}

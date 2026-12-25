@@ -1,6 +1,6 @@
 "use client";
 
-import { DemoCard } from "@/components/ui/demo-card";
+import { DemoBigFigure, DemoCard as KitCard, DemoCards, DemoTile, DemoTileRow, DemoTopBar, DEMO_CARD_COLORS, demoGhostBtn, demoNewBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { LocationHierarchySelect } from "@/features/locations/components/location-hierarchy-select";
 import { LiveReportCardMenu } from "@/features/clearing-agent/components/live-report-card-menu";
@@ -3716,53 +3716,41 @@ export function CustomerOrderManagementView() {
         /* ========================================================================= */
         <div className="space-y-4 animate-in fade-in duration-200">
           {/* Top Action Bar — Live Customer Order Report */}
-          <div className="rounded-2xl border border-slate-200/90 bg-white px-5 py-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-              {/* Left Title & Scope */}
-              <div className="flex items-center gap-3">
+          <DemoTopBar
+            icon={<ShoppingCart />}
+            title={tt("live_report_title", "Live Customer Order Report")}
+            chips={[tt("super_admin_all_countries", "Super Admin • All countries and branches")]}
+          >
                 <Link
                   href="/dashboard"
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 transition shadow-2xs shrink-0"
+                  className={demoGhostBtn}
                   title={tt("back_to_dashboard", "Back to Dashboard")}
                 >
-                  <ChevronLeft className="h-4 w-4" />
+                  <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" />
                   <span>{tt("back", "Back")}</span>
                 </Link>
-
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h1 className="text-xl font-black tracking-tight text-slate-900 dark:text-white">
-                      {tt("live_report_title", "Live Customer Order Report")}
-                    </h1>
-                  </div>
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-                    {tt("super_admin_all_countries", "Super Admin • All countries and branches")}
-                  </p>
-                </div>
-              </div>
-
               {/* Right Controls: Search, Filters, Date-Range, Refresh, Export/Print, + New Order */}
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {/* Search in this page dropdown / input */}
                 <div className="relative min-w-[210px]">
-                  <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <Search className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder={tt("search_in_this_page", "Search in this page...")}
-                    className="w-full h-9 rounded-xl border border-slate-200 bg-slate-50/70 pl-8 pr-7 text-xs font-medium text-slate-800 outline-none transition focus:border-blue-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    className="h-8 w-full rounded-[9px] border-0 bg-white ps-8 pe-7 text-xs font-medium text-slate-900 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-white/60"
                   />
                   {searchQuery ? (
                     <button
                       type="button"
                       onClick={() => setSearchQuery("")}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      className="absolute end-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
                   ) : (
-                    <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+                    <ChevronDown className="absolute end-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
                   )}
                 </div>
 
@@ -3790,7 +3778,7 @@ export function CustomerOrderManagementView() {
                   <button
                     type="button"
                     onClick={() => setIsRegistryFiltersOpen(!isRegistryFiltersOpen)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 transition shadow-2xs"
+                    className={demoWhiteBtn}
                   >
                     <Filter className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
                     <span>{tt("filters", "Filters")}</span>
@@ -3802,7 +3790,7 @@ export function CustomerOrderManagementView() {
                 <button
                   type="button"
                   onClick={() => setIsRegistryFiltersOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 transition shadow-2xs"
+                  className={demoWhiteBtn}
                 >
                   <Calendar className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
                   <span>
@@ -3817,7 +3805,7 @@ export function CustomerOrderManagementView() {
                 <button
                   type="button"
                   onClick={fetchInitialData}
-                  className="inline-flex items-center justify-center h-9 w-9 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 transition shadow-2xs"
+                  className={demoGhostBtn}
                   title={refreshLabel}
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
@@ -3828,7 +3816,7 @@ export function CustomerOrderManagementView() {
                   <button
                     type="button"
                     onClick={() => setIsMoreActionsOpen(!isMoreActionsOpen)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 transition shadow-2xs"
+                    className={demoWhiteBtn}
                   >
                     <FileText className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
                     <span>{tt("export_print", "Export / Print")}</span>
@@ -3869,14 +3857,13 @@ export function CustomerOrderManagementView() {
                 <button
                   type="button"
                   onClick={handleStartNewOrder}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-md shadow-blue-600/25 transition hover:bg-blue-700 active:scale-95"
+                  className={demoNewBtn}
                 >
-                  <Plus className="h-4 w-4" />
+                  <Plus className="h-3.5 w-3.5" />
                   <span>{tt("new_order", "+ New Order")}</span>
                 </button>
               </div>
-            </div>
-          </div>
+          </DemoTopBar>
 
           {/* Error Banner when initial loading or refresh fails */}
           {loadError && (
@@ -3900,51 +3887,41 @@ export function CustomerOrderManagementView() {
             const total = scopedOrders.length;
             const active = orderCounts.confirmed + orderCounts.inTransit;
             const pct = (n: number) => (total > 0 ? `${Math.round((n / total) * 100)}%` : "0%");
+            const DOT: Record<string, string> = { "bg-blue-600": "#2563eb", "bg-emerald-500": "#10b981", "bg-amber-500": "#f59e0b", "bg-slate-500": "#64748b" };
             const cell = (dot: string, label: string, value: number, sub?: string, onClick?: () => void, on?: boolean) => (
-              <div
-                role={onClick ? "button" : undefined}
-                onClick={onClick}
-                className={`min-w-0 p-2.5 ${onClick ? "cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50" : ""} ${on ? "bg-blue-50/70 dark:bg-blue-950/30" : ""}`}
-              >
-                <span className="flex items-center gap-1.5 text-[10.5px] font-black uppercase text-slate-500"><span className={`h-1.5 w-1.5 flex-none rounded-full ${dot}`} />{label}</span>
-                <b className="block font-mono text-xl font-black text-slate-900 dark:text-slate-100" dir="ltr">{value}</b>
-                {sub && <small className="block text-[10.5px] text-slate-500">{sub}</small>}
-              </div>
+              <DemoTile color={DOT[dot] ?? "#334155"} label={label} value={<span dir="ltr">{value}</span>} note={sub} onClick={onClick} on={on} />
             );
             return (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3" data-testid="co-3-cards">
-                <DemoCard tone="blue" icon={<ShoppingCart className="h-4 w-4" />} title={tt("card_order_summary", "Order Summary")} sub={tt("all_countries_and_branches", "All countries and branches")}>
-                  <div className="flex items-end justify-between gap-2">
-                    <span className="font-mono text-2xl font-black text-slate-900 dark:text-slate-100" dir="ltr">{total}</span>
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{tt("all_orders_in_system", "All orders in system")}</span>
-                  </div>
-                  <div className="my-2 flex h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+              <DemoCards className="" ><div className="contents" data-testid="co-3-cards">
+                <KitCard color={DEMO_CARD_COLORS[0]} icon={<ShoppingCart />} title={tt("card_order_summary", "Order Summary")} sub={tt("all_countries_and_branches", "All countries and branches")}>
+                  <DemoBigFigure value={<span dir="ltr">{total}</span>} badge={tt("all_orders_in_system", "All orders in system")} />
+                  <div className="mb-3 flex h-2 overflow-hidden rounded-[9px] bg-slate-100 dark:bg-slate-800">
                     <span className="h-full bg-amber-500" style={{ width: total ? `${(orderCounts.draft / total) * 100}%` : "0%" }} />
                     <span className="h-full bg-blue-600" style={{ width: total ? `${(active / total) * 100}%` : "0%" }} />
                     <span className="h-full bg-emerald-500" style={{ width: total ? `${(orderCounts.cleared / total) * 100}%` : "0%" }} />
                   </div>
-                  <div className="grid grid-cols-2 divide-x divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800 rtl:divide-x-reverse">
+                  <DemoTileRow cols={2}>
                     {cell("bg-blue-600", tt("currently_active", "Currently active"), active)}
                     {cell("bg-emerald-500", tt("delivered_and_invoiced", "Delivered & invoiced"), orderCounts.cleared)}
-                  </div>
-                </DemoCard>
+                  </DemoTileRow>
+                </KitCard>
 
-                <DemoCard tone="orange" icon={<Boxes className="h-4 w-4" />} title={tt("co2_status_transport", "Order Status & Transport")} sub={tt("co2_click_filter", "Click to filter the registry")}>
-                  <div className="grid grid-cols-3 divide-x divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800 rtl:divide-x-reverse">
+                <KitCard color={DEMO_CARD_COLORS[1]} icon={<Boxes />} title={tt("co2_status_transport", "Order Status & Transport")} sub={tt("co2_click_filter", "Click to filter the registry")}>
+                  <DemoTileRow cols={3}>
                     {cell("bg-amber-500", tt("pending_approval", "Pending Approval"), orderCounts.draft, pct(orderCounts.draft), () => setStatusFilter(statusFilter === "draft" ? "all" : "draft"), statusFilter === "draft")}
                     {cell("bg-blue-600", tt("in_transit", "In Transit"), orderCounts.inTransit, pct(orderCounts.inTransit), () => setStatusFilter(statusFilter === "in_transit" ? "all" : "in_transit"), statusFilter === "in_transit")}
                     {cell("bg-emerald-500", tt("completed", "Completed"), orderCounts.cleared, pct(orderCounts.cleared), () => setStatusFilter(statusFilter === "completed" ? "all" : "completed"), statusFilter === "completed")}
-                  </div>
-                  <p className="pt-2 text-[10.5px] font-black uppercase text-slate-500">{tt("card_transport_modes", "Transport Modes")}</p>
-                  <div className="grid grid-cols-4 divide-x divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800 rtl:divide-x-reverse">
+                  </DemoTileRow>
+                  <p className="pb-1.5 pt-2.5 text-[10px] font-extrabold uppercase tracking-[0.06em] text-slate-500">{tt("card_transport_modes", "Transport Modes")}</p>
+                  <DemoTileRow cols={4}>
                     {cell("bg-slate-500", tt("tm_road", "Road"), transportModeCounts.road)}
                     {cell("bg-slate-500", tt("tm_sea", "Sea"), transportModeCounts.sea)}
                     {cell("bg-slate-500", tt("tm_air", "Air"), transportModeCounts.air)}
                     {cell("bg-slate-500", tt("tm_train", "Train"), transportModeCounts.train)}
-                  </div>
-                </DemoCard>
+                  </DemoTileRow>
+                </KitCard>
 
-                <DemoCard tone="violet" icon={<Globe2 className="h-4 w-4" />} title={tt("card_countries", "Countries")} sub={tt("co2_country_sub", "Orders per country — click to filter")}>
+                <KitCard color={DEMO_CARD_COLORS[2]} icon={<Globe2 />} title={tt("card_countries", "Countries")} sub={tt("co2_country_sub", "Orders per country — click to filter")}>
                   <ul className="divide-y divide-slate-100 dark:divide-slate-800" role="list">
                     {countryReportCounts.map((c) => {
                       const match = countries.find((x) => (c.id === "pk" ? /pakistan/i : /emirates|uae/i).test(x.name || ""));
@@ -3964,8 +3941,8 @@ export function CustomerOrderManagementView() {
                       );
                     })}
                   </ul>
-                </DemoCard>
-              </div>
+                </KitCard>
+              </div></DemoCards>
             );
           })()}
 

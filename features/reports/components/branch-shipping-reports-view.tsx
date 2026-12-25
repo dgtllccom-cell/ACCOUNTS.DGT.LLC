@@ -34,6 +34,7 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { headerLabel, translateHeader } from "@/lib/i18n/table-headers";
 
+import { DemoTopBar, demoGhostBtn, demoWhiteBtn, demoTabClass, DemoCards, DemoCard, DemoBigFigure, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
 export type BranchReportBranch = {
   id: string;
   name: string;
@@ -264,102 +265,17 @@ export function BranchShippingReportsView({ data }: { data: BranchReportData }) 
 
   return (
     <div id="branch-shipping-report-shell" className="space-y-6 text-foreground p-3 sm:p-5 lg:p-6 min-h-screen" dir={isRtl ? "rtl" : "ltr"}>
-      {/* 1. Header Bar: Title + Department Links */}
-      <section className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border/80 pb-4">
-        <div className="flex items-center gap-3">
-          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-amber-600 text-white shadow-md shadow-amber-600/20 shrink-0">
-            <FileText className="h-6 w-6" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
-                {tr("Shipping Line Branch Reports")}
-              </h1>
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-black uppercase text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300 whitespace-nowrap">
-                <Ship className="h-3 w-3" />
-                {branch.name}
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {tr("Official reports for branch shipments, container tracking, roznamcha vouchers, expenses, and ledger balances.")}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <Button
-            onClick={handlePrint}
-            variant="outline"
-            size="sm"
-            className="h-8 rounded-xl border-slate-200 bg-white font-bold text-xs hover:bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 shadow-xs cursor-pointer"
-          >
-            <Printer className="h-3.5 w-3.5 me-1.5" />
-            <span>{tr("Print A4")}</span>
-          </Button>
-
-          <Button
-            onClick={handleExportCsv}
-            variant="outline"
-            size="sm"
-            className="h-8 rounded-xl border-slate-200 bg-white font-bold text-xs hover:bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 shadow-xs cursor-pointer"
-          >
-            <Download className="h-3.5 w-3.5 me-1.5" />
-            <span>{tr("Export CSV")}</span>
-          </Button>
-
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="h-8 rounded-xl border-blue-200 bg-blue-50/60 font-bold text-xs hover:bg-blue-100 text-blue-700 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-300 shadow-xs"
-          >
-            <Link href={`/dashboard/city/shipping-line?branchId=${branch.id}` as Route}>
-              <Ship className="h-3.5 w-3.5 text-blue-600 me-1.5" />
-              <span>{tr("Branch Dashboard")}</span>
-            </Link>
-          </Button>
-        </div>
-      </section>
-
-      {/* 2. Hero Banner */}
-      <section className="relative overflow-hidden rounded-3xl border border-amber-900/20 bg-gradient-to-r from-[#181102] via-[#2c1d04] to-[#452d06] p-6 text-white shadow-xl">
-        <div
-          className="absolute inset-0 bg-cover bg-center opacity-30 mix-blend-overlay"
-          style={{ backgroundImage: `url('/images/maritime_hero.jpg')` }}
-        />
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2 max-w-2xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/20 px-3 py-1 text-xs font-bold text-amber-300 ring-1 ring-inset ring-amber-400/30">
-              <Building2 className="h-3.5 w-3.5" />
-              {branch.name} • {branch.code}
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-              {tr("Branch Operational & Financial Reports")}
-            </h2>
-            <p className="text-xs sm:text-sm text-amber-100/90 leading-relaxed">
+      <DemoTopBar
+        icon={<FileText />}
+        title={tr("Shipping Line Branch Reports")}
+        chips={[<><Ship className="h-3 w-3" />{branch.name}</>, <><Building2 className="h-3 w-3" />{branch.name} • {branch.code}</>]}
+        below={
+          <>
+            <p className="m-0 w-full text-xs font-medium text-indigo-100">
+              <b className="font-extrabold text-white">{tr("Branch Operational & Financial Reports")}</b>{" "}
+              {tr("Official reports for branch shipments, container tracking, roznamcha vouchers, expenses, and ledger balances.")}{" "}
               {tr("Real-time verified records covering container operations, live tracking status, cash voucher postings, branch expenses, and customer ledgers.")}
             </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2 shrink-0">
-            <div className="rounded-2xl border border-white/10 bg-white/10 p-3 text-center backdrop-blur-md min-w-[110px]">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-200">{tr("Shipments")}</p>
-              <p className="text-xl font-black text-white">{shipments.length}</p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-white/10 p-3 text-center backdrop-blur-md min-w-[110px]">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-200">{tr("Vouchers")}</p>
-              <p className="text-xl font-black text-white">{roznamcha.length}</p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-white/10 p-3 text-center backdrop-blur-md min-w-[110px]">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-200">{tr("Ledgers")}</p>
-              <p className="text-xl font-black text-white">{ledgers.length}</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Report Categories Navigation Tabs */}
-      <section className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-border/80">
         {[
           { id: "operations", label: headerLabel("Operations & Shipments"), icon: Ship, count: shipments.length },
           { id: "tracking", label: headerLabel("Shipping Tracking"), icon: Compass, count: tracking.length },
@@ -376,25 +292,41 @@ export function BranchShippingReportsView({ data }: { data: BranchReportData }) 
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id as TabType)}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
-                isActive
-                  ? "bg-amber-500 text-white shadow-sm shadow-amber-500/20"
-                  : "bg-card hover:bg-accent border border-border/60 text-muted-foreground hover:text-foreground"
-              }`}
+              className={demoTabClass(isActive)}
             >
-              <Icon className="h-4 w-4 shrink-0" />
+              <Icon className="h-3.5 w-3.5 shrink-0" />
               <span>{tr(tab.label)}</span>
               <span
-                className={`text-[11px] px-1.5 py-0.2 rounded-md font-mono ${
-                  isActive ? "bg-white/20 text-white" : "bg-muted text-muted-foreground"
-                }`}
+                className={`rounded-md px-1.5 font-mono text-[11px] ${isActive ? "bg-slate-100 text-slate-700" : "bg-white/15 text-white"}`}
               >
                 {tab.count}
               </span>
             </button>
           );
         })}
-      </section>
+          </>
+        }
+      >
+        <button type="button" onClick={handlePrint} className={demoGhostBtn}>
+          <Printer className="h-3.5 w-3.5" />
+          <span>{tr("Print A4")}</span>
+        </button>
+        <button type="button" onClick={handleExportCsv} className={demoGhostBtn}>
+          <Download className="h-3.5 w-3.5" />
+          <span>{tr("Export CSV")}</span>
+        </button>
+        <Link href={`/dashboard/city/shipping-line?branchId=${branch.id}` as Route} className={demoWhiteBtn}>
+          <Ship className="h-3.5 w-3.5" />
+          <span>{tr("Branch Dashboard")}</span>
+        </Link>
+      </DemoTopBar>
+
+      <DemoCards>
+        <DemoCard title={tr("Shipments")} icon={<Ship />} color={DEMO_CARD_COLORS[0]}><DemoBigFigure value={shipments.length} /></DemoCard>
+        <DemoCard title={tr("Vouchers")} icon={<CreditCard />} color={DEMO_CARD_COLORS[1]}><DemoBigFigure value={roznamcha.length} /></DemoCard>
+        <DemoCard title={tr("Ledgers")} icon={<Layers />} color={DEMO_CARD_COLORS[2]}><DemoBigFigure value={ledgers.length} /></DemoCard>
+      </DemoCards>
+
 
       {/* 4. Filter Bar */}
       <section className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-card p-3 rounded-2xl border border-border/80">

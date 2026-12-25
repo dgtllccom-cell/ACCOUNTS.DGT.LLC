@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoListBar } from "@/components/design/demo-kit";
 import { newIdempotencyKey } from "@/lib/api/idempotency-client";
 import { DownloadActionIcon, PdfActionIcon } from "@/components/ui/download-action-icon";
 import { DocumentAttachmentIcon } from "@/components/documents/document-attachment-icon";
@@ -2105,14 +2106,13 @@ export function PurchaseOrderManagementDashboard() {
       )}
 
       {/* REPORT-3: SEARCH & TRANSACTION REPORT */}
-      <section className="w-full rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-950 sm:p-4 space-y-4">
-        <div className="flex flex-col items-center justify-center text-center w-full py-3 border-b border-slate-100 dark:border-slate-800/60">
-          <h2 className="text-sm font-black tracking-widest text-slate-800 dark:text-slate-100 uppercase flex items-center gap-2 justify-center">
-            <SlidersHorizontal className="h-4 w-4 text-blue-600 dark:text-blue-500" />
-            {tr("Transaction Log & Search Report")}
-          </h2>
-          <p className="text-[11px] text-slate-400 mt-1.5 font-medium tracking-wide">{tr("Enterprise Registry & Financial Ledger Details")}</p>
-        </div>
+      <section className="w-full overflow-hidden rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-950 sm:p-4 space-y-4">
+        <DemoListBar
+          className="-mx-3 -mt-3 sm:-mx-4 sm:-mt-4"
+          title={<span className="inline-flex items-center gap-2"><SlidersHorizontal className="h-4 w-4" />{tr("Transaction Log & Search Report")}</span>}
+          suffix={tr("Enterprise Registry & Financial Ledger Details")}
+          count={filtered.length}
+        />
 
         {/* FILTER DIALOG (opened from the page toolbar) */}
         {filtersOpen ? (

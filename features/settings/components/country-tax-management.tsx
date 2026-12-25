@@ -1,4 +1,7 @@
 "use client";
+import { DemoTopBar } from "@/components/design/demo-kit";
+import { DemoKpiCards } from "@/features/settings/components/demo-list-helpers";
+import { Calculator, ListChecks } from "lucide-react";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import {
@@ -264,79 +267,27 @@ export function CountryTaxManagementView({ lang: langProp, initialCountryId }: P
   }, [countries, selectedCountryId]);
 
   return (
-    <div className="space-y-6" dir={isRTL ? "rtl" : "ltr"}>
-
-      {/* ================= 1. DUBAI SKYLINE HERO BANNER (Screenshot 4) ================= */}
-      <div className="relative overflow-hidden rounded-2xl bg-[#0B1528] text-white p-6 sm:p-8 shadow-xl min-h-[160px] flex flex-col justify-between">
-        {/* Dubai Skyline SVG Silhouette in background */}
-        <div className="absolute inset-0 opacity-25 pointer-events-none flex items-end justify-center overflow-hidden">
-          <svg className="w-full h-36" viewBox="0 0 1200 200" preserveAspectRatio="none" fill="currentColor">
-            {/* Burj Khalifa Spire & Dubai Skyline Silhouette */}
-            <rect x="50" y="140" width="30" height="60" />
-            <rect x="85" y="110" width="25" height="90" />
-            <rect x="115" y="130" width="40" height="70" />
-            <polygon points="170,90 190,120 190,200 150,200 150,120" />
-            <rect x="200" y="80" width="35" height="120" />
-            <rect x="240" y="125" width="20" height="75" />
-            <rect x="270" y="100" width="45" height="100" />
-            <polygon points="350,60 370,100 370,200 330,200 330,100" />
-            <rect x="380" y="90" width="30" height="110" />
-            <rect x="420" y="130" width="25" height="70" />
-            <rect x="450" y="115" width="40" height="85" />
-            {/* Burj Khalifa (Tall central spire) */}
-            <polygon points="600,0 603,60 608,120 615,200 585,200 592,120 597,60" />
-            <rect x="590" y="140" width="20" height="60" />
-            <rect x="630" y="85" width="30" height="115" />
-            <polygon points="680,70 700,105 700,200 660,200 660,105" />
-            <rect x="710" y="120" width="35" height="80" />
-            <rect x="755" y="95" width="25" height="105" />
-            <rect x="790" y="135" width="40" height="65" />
-            <polygon points="850,80 870,110 870,200 830,200 830,110" />
-            <rect x="880" y="105" width="35" height="95" />
-            <rect x="925" y="75" width="30" height="125" />
-            <rect x="965" y="130" width="40" height="70" />
-            <rect x="1015" y="110" width="30" height="90" />
-            <polygon points="1070,85 1090,115 1090,200 1050,200 1050,115" />
-            <rect x="1100" y="125" width="45" height="75" />
-          </svg>
-        </div>
-
-        {/* Content Row */}
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-1.5 max-w-xl">
-            <div className="text-[11px] font-black uppercase tracking-widest text-sky-400">
-              {_("ctm.hero_kicker", "TAX MANAGEMENT")}
-            </div>
-            <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white">
-              {translateHeader(lang, "All Taxes")}
-            </h1>
-            <p className="text-xs sm:text-sm font-medium text-slate-300">
-              {_("ctm.hero_desc", "Manage tax configurations, rates, TRN and compliance across all countries and branches")}
-            </p>
-          </div>
-
-          {/* Quote Block on Right */}
-          <div className="self-start lg:self-auto text-right bg-white/5 backdrop-blur-xs border border-white/10 rounded-xl px-5 py-3 shrink-0">
-            <p className="text-xs sm:text-sm font-serif italic text-slate-200">
-              &ldquo;{_("ctm.hero_quote", "Compliant today. A stronger tomorrow.")}&rdquo;
-            </p>
-            <p className="text-[11px] font-black uppercase tracking-wider text-sky-300 mt-1">
-              {currentCountryName}
-            </p>
-          </div>
-        </div>
-      </div>
+    <div className="space-y-4" dir={isRTL ? "rtl" : "ltr"}>
+      {/* Thin demo top bar (owner-approved design) replaces the hero banner — same texts */}
+      <DemoTopBar
+        testId="tax-top"
+        icon={<Calculator />}
+        title={translateHeader(lang, "All Taxes")}
+        chips={[_("ctm.hero_kicker", "TAX MANAGEMENT"), currentCountryName]}
+        below={
+          <>
+            <p className="m-0 text-xs font-medium text-indigo-100">{_("ctm.hero_desc", "Manage tax configurations, rates, TRN and compliance across all countries and branches")}</p>
+            <span className="ms-auto text-xs font-serif italic text-indigo-100">&ldquo;{_("ctm.hero_quote", "Compliant today. A stronger tomorrow.")}&rdquo;</span>
+          </>
+        }
+      />
 
       {/* Real counts from the tax settings below (this block used to show invented figures: 38 users, 5 jurisdictions, 12 profiles) */}
-      <div className="grid grid-cols-2 gap-3 sm:max-w-md" data-testid="tax-stats">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <div className="text-2xl font-black tabular-nums text-slate-900 dark:text-slate-100">{taxes.length}</div>
-          <div className="text-[11px] font-bold text-slate-500">{_("ctm.stat_rates", "Tax rates configured")}</div>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <div className="text-2xl font-black tabular-nums text-emerald-700 dark:text-emerald-400">{activeCount}</div>
-          <div className="text-[11px] font-bold text-slate-500">{_("ctm.stat_active", "Active")}</div>
-        </div>
+      <div data-testid="tax-stats">
+        <DemoKpiCards items={[
+          { label: _("ctm.stat_rates", "Tax rates configured"), value: taxes.length, icon: <ListChecks /> },
+          { label: _("ctm.stat_active", "Active"), value: <span className="text-emerald-700 dark:text-emerald-400">{activeCount}</span>, icon: <CheckCircle2 /> },
+        ]} />
       </div>
 
       {/* Control Toolbar */}

@@ -1,5 +1,6 @@
 "use client";
 
+import { DEMO_THEME, DemoCard, DemoCards, DEMO_CARD_COLORS, DemoListBar, DemoTablePanel } from "@/components/design/demo-kit";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import { localizeGoods, localizeName } from "@/lib/i18n/transliteration";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
@@ -624,7 +625,7 @@ export function UnifiedDetailedLedgerView() {
     <div className="w-full space-y-4 p-3 sm:p-5 lg:p-6" dir={isRtl ? "rtl" : "ltr"}>
       {/* ── Top Navigation & Page Actions Strip ── */}
       {/* Owner-approved demo: ONE thin bar — Back · small title · one role + country/branch dropdown · account search · view · dates · filter · Apply · Refresh · ⋮ */}
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 shadow-xs dark:border-slate-800 dark:bg-slate-900" data-testid="ledger-top-bar">
+      <div className="relative z-30 flex flex-wrap items-center gap-2 rounded-[14px] px-3.5 py-2 text-white shadow-[0_10px_24px_-14px_rgba(37,99,235,0.55),inset_0_1px_0_rgba(255,255,255,0.15)] print:hidden" style={{ backgroundImage: `linear-gradient(120deg, ${DEMO_THEME.super.from} 0%, ${DEMO_THEME.super.mid} 45%, ${DEMO_THEME.super.to} 100%)` }} data-testid="ledger-top-bar">
         <div className="contents">
           <div className="flex items-center gap-2">
             <Button
@@ -640,7 +641,7 @@ export function UnifiedDetailedLedgerView() {
             </Button>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-xs font-black text-slate-900 dark:text-slate-100 sm:text-sm">
+                <h1 className="m-0 text-base font-extrabold leading-tight tracking-[-0.01em] text-white">
                   {tr("Detailed Ledger Statement")}
                 </h1>
               </div>
@@ -732,7 +733,7 @@ export function UnifiedDetailedLedgerView() {
           </div>
 
           {/* Ledger view type: Admin Ledger / Full Ledger */}
-          <label className="flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400">
+          <label className="flex items-center gap-1.5 text-xs font-bold text-indigo-100">
             <span>{L("lgdet.ledger_view", "Ledger")}</span>
             <select
               data-testid="ledger-view-type"
@@ -835,22 +836,18 @@ export function UnifiedDetailedLedgerView() {
       </div>
 
       {/* ── Top Three Information Panels (Branch Details, Customer / Account Details, Ledger / Balance Summary) ── */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+      <DemoCards>
         {/* Panel 1: Branch Details */}
-        <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-2.5 dark:border-slate-800">
-            <h5 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-              <Building className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-              <span>{tr("Branch Details")}</span>
-            </h5>
-            <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-mono font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-              {(header as any)?.cityBranchCode || (header as any)?.countryBranchCode || (header as any)?.branchCode || "—"}
-            </span>
-          </div>
+        <DemoCard
+          color={DEMO_CARD_COLORS[0]}
+          icon={<Building />}
+          title={tr("Branch Details")}
+          right={<span className="shrink-0 rounded-full bg-slate-100 px-2 py-[3px] font-mono text-[10.5px] font-extrabold text-slate-600 dark:bg-slate-800 dark:text-slate-200">{(header as any)?.cityBranchCode || (header as any)?.countryBranchCode || (header as any)?.branchCode || "—"}</span>}
+        >
           <div className="space-y-1.5 text-xs">
             <div className="flex justify-between gap-2">
               <span className="text-slate-400 font-medium">{tr("Branch Name")}:</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200 text-end truncate">
+              <span className="font-semibold text-slate-800 dark:text-slate-200 text-end break-words">
                 {header?.cityBranchName || header?.countryBranchName || tr("Main Office")}
               </span>
             </div>
@@ -874,24 +871,20 @@ export function UnifiedDetailedLedgerView() {
             </div>
             <div className="flex justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
               <span className="text-slate-400 font-medium shrink-0">{tr("Address")}:</span>
-              <span className="font-medium text-slate-700 dark:text-slate-300 text-end text-[11px] truncate">
+              <span className="font-medium text-slate-700 dark:text-slate-300 text-end text-[11px] break-words">
                 {header?.address || [header?.cityName, header?.countryName].filter(Boolean).join(", ") || "—"}
               </span>
             </div>
           </div>
-        </div>
+        </DemoCard>
 
         {/* Panel 2: Customer / Account Details */}
-        <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-2.5 dark:border-slate-800">
-            <h5 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-              <BookOpen className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>{tr("Customer / Account Details")}</span>
-            </h5>
-            <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-mono font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-              <CurrencyName code={header?.ledgerCurrency || "—"} />
-            </span>
-          </div>
+        <DemoCard
+          color={DEMO_CARD_COLORS[1]}
+          icon={<BookOpen />}
+          title={tr("Customer / Account Details")}
+          right={<span className="shrink-0 rounded-full bg-slate-100 px-2 py-[3px] font-mono text-[10.5px] font-extrabold text-slate-600 dark:bg-slate-800 dark:text-slate-200"><CurrencyName code={header?.ledgerCurrency || "—"} /></span>}
+        >
           <div className="text-xs">
             {/* Identity: avatar + name + account no + real category / account-type badges */}
             <div className="flex items-start gap-2.5 pb-2.5">
@@ -899,7 +892,7 @@ export function UnifiedDetailedLedgerView() {
                 {((header?.accountName || header?.ledgerName || "?").trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("") || "?").toUpperCase()}
               </span>
               <div className="min-w-0 flex-1">
-                <div className="font-black text-slate-900 dark:text-slate-100 text-sm truncate">
+                <div className="font-black text-slate-900 dark:text-slate-100 text-sm break-words">
                   {header?.accountName || header?.ledgerName || "—"}
                 </div>
                 <div className="font-mono text-[11px] text-slate-400"><bdi dir="ltr">{header?.accountCode || header?.ledgerCode || "—"}</bdi></div>
@@ -929,7 +922,7 @@ export function UnifiedDetailedLedgerView() {
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-slate-400 font-medium"><Mail className="h-3.5 w-3.5 text-violet-500" />{tr("Email")}</span>
-                <span className="font-mono text-slate-700 dark:text-slate-300 text-[11px] truncate">{pickContact(["email"]) || (header as any)?.accountEmail || "—"}</span>
+                <span className="font-mono text-slate-700 dark:text-slate-300 text-[11px] break-words">{pickContact(["email"]) || (header as any)?.accountEmail || "—"}</span>
               </div>
             </div>
             {/* Account location */}
@@ -939,23 +932,19 @@ export function UnifiedDetailedLedgerView() {
                 <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{tr("Country")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-end">{header?.countryName || "—"}</span></div>
                 <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{tr("State")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-end">{(header as any)?.stateName || "—"}</span></div>
                 <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium">{centralT(lang, "dtl.city_code", "City / City Code")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-end">{[(header as any)?.cityName, (header as any)?.cityBranchCode].filter(Boolean).join(" · ") || "—"}</span></div>
-                <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium shrink-0">{tr("Final Address")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-end text-[11px] truncate">{(header as any)?.accountAddress || header?.address || "—"}</span></div>
+                <div className="flex justify-between gap-2"><span className="text-slate-400 font-medium shrink-0">{tr("Final Address")}</span><span className="font-medium text-slate-700 dark:text-slate-300 text-end text-[11px] break-words">{(header as any)?.accountAddress || header?.address || "—"}</span></div>
               </div>
             </div>
           </div>
-        </div>
+        </DemoCard>
 
         {/* Panel 3: Ledger / Balance Summary */}
-        <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-2.5 dark:border-slate-800">
-            <h5 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-              <Layers className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-              <span>{centralT(lang, "dtl.balance_summary", "Ledger / Balance Summary")}</span>
-            </h5>
-            <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-mono font-bold text-amber-700 dark:bg-amber-950 dark:text-amber-300">
-              {calculatedTotals.lines.length} {tr("Entries")}
-            </span>
-          </div>
+        <DemoCard
+          color={DEMO_CARD_COLORS[2]}
+          icon={<Layers />}
+          title={centralT(lang, "dtl.balance_summary", "Ledger / Balance Summary")}
+          right={<span className="shrink-0 rounded-full bg-slate-100 px-2 py-[3px] font-mono text-[10.5px] font-extrabold text-slate-600 dark:bg-slate-800 dark:text-slate-200">{calculatedTotals.lines.length} {tr("Entries")}</span>}
+        >
           <div className="text-xs">
             {/* Hero balance */}
             <div className={`font-mono font-black text-2xl leading-tight ${
@@ -964,16 +953,16 @@ export function UnifiedDetailedLedgerView() {
               <bdi dir="ltr"><CurrencyName code={header?.ledgerCurrency || ""} /> {fmt(calculatedTotals.running)}</bdi>
             </div>
             {/* 3-col totals */}
-            <div className="mt-2.5 grid grid-cols-3 gap-2">
-              <div className="rounded-lg bg-slate-50 p-1.5 dark:bg-slate-800/50">
+            <div className="-mx-px mt-2.5 grid grid-cols-3 gap-px border-y border-[#e9eef5] bg-[#e9eef5] dark:border-slate-800 dark:bg-slate-800">
+              <div className="bg-white px-2 py-1.5 dark:bg-slate-900">
                 <div className="text-[10px] font-bold uppercase text-slate-400">{tr("Total Debit")}</div>
                 <div className="font-mono font-bold text-rose-600 dark:text-rose-400 text-[11px]"><bdi dir="ltr">{fmt(calculatedTotals.sumDr)}</bdi></div>
               </div>
-              <div className="rounded-lg bg-slate-50 p-1.5 dark:bg-slate-800/50">
+              <div className="bg-white px-2 py-1.5 dark:bg-slate-900">
                 <div className="text-[10px] font-bold uppercase text-slate-400">{tr("Total Credit")}</div>
                 <div className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-[11px]"><bdi dir="ltr">{fmt(calculatedTotals.sumCr)}</bdi></div>
               </div>
-              <div className="rounded-lg bg-slate-50 p-1.5 dark:bg-slate-800/50">
+              <div className="bg-white px-2 py-1.5 dark:bg-slate-900">
                 <div className="text-[10px] font-bold uppercase text-slate-400">{centralT(lang, "dtl.remaining", "Remaining")}</div>
                 <div className="font-mono font-black text-slate-800 dark:text-slate-200 text-[11px]"><bdi dir="ltr">{fmt(calculatedTotals.running)}</bdi></div>
               </div>
@@ -998,27 +987,20 @@ export function UnifiedDetailedLedgerView() {
               </div>
             </div>
           </div>
-        </div>
-      </div>
+        </DemoCard>
+      </DemoCards>
 
       {/* ── Main Ledger Entries Table Card (Original Yellow Header Style) ── */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-3 dark:border-slate-800">
-          <div className="flex items-center gap-2">
-            <h3 className="text-sm font-black text-slate-900 dark:text-slate-100">
-              {tr("Ledger Statement & Activity Audit")}
-            </h3>
-            {header && (
-              <span className="text-xs text-slate-400 font-medium hidden md:inline">
-                ({header.ledgerCode} • <CurrencyName code={header.ledgerCurrency} />)
-              </span>
-            )}
-          </div>
-          <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
+      <DemoTablePanel>
+        <DemoListBar
+          title={tr("Ledger Statement & Activity Audit")}
+          suffix={header ? <>{header.ledgerCode} • <CurrencyName code={header.ledgerCurrency} /></> : undefined}
+        >
+          <span className="font-mono text-xs font-bold text-white">
             {tr("Showing")} {calculatedTotals.lines.length} {tr("Records")}
           </span>
-        </div>
-
+        </DemoListBar>
+        <div className="p-4">
         <HoverCellsArea className="overflow-x-auto rounded-xl border border-amber-300 dark:border-amber-800/80 shadow-xs" data-testid="detailed-ledger-entries-area">
           <table className="w-full min-w-[1180px] text-start border-collapse text-xs">
             <thead>
@@ -1157,7 +1139,8 @@ export function UnifiedDetailedLedgerView() {
             {/* No Grand Totals row: the totals are already in the Ledger / Balance card above (owner-approved demo). */}
           </table>
         </HoverCellsArea>
-      </div>
+        </div>
+      </DemoTablePanel>
     </div>
   );
 }

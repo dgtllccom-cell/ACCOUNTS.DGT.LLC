@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { DEMO_CARD_COLORS, DemoBigFigure, DemoCard, DemoCards, DemoTopBar, demoGhostBtn, demoNewBtn, demoTabClass } from "@/components/design/demo-kit";
 import { TemplateColorPicker } from "@/components/layout/template-color-picker";
 
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
@@ -71,7 +72,64 @@ export default function SettingsPage() {
   });
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="space-y-4 pb-12">
+      {/* ──────────────────────────────────────────────────────────────
+          HEADER OPTION 1: thin demo top bar (owner-approved design) + the 3 demo cards
+          ────────────────────────────────────────────────────────────── */}
+      {selectedLayoutOption === "option1" && (
+        <div className="space-y-4">
+          <DemoTopBar
+            testId="settings-top"
+            icon={<Settings />}
+            title={t(lang, "setmenu.system_settings_controls", "System Settings & Controls")}
+            search={searchQuery}
+            onSearch={setSearchQuery}
+            searchPlaceholder={t(lang, "setmenu.search_modules_ph", "Search settings modules, parameters...")}
+            below={
+              <>
+                {categories.map((cat) => (
+                  <button key={cat} type="button" onClick={() => setActiveCategory(cat)} className={demoTabClass(activeCategory === cat)}>
+                    {catLabel(cat)}
+                  </button>
+                ))}
+                <span className="ms-auto flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-indigo-100">
+                  <Link href="/dashboard" className="hover:text-white">{t(lang, "nav.dashboard", "Dashboard")}</Link>
+                  <ChevronRight className="h-3 w-3 rtl:rotate-180" />
+                  <span>{t(lang, "setmenu.workspace", "Workspace")}</span>
+                  <ChevronRight className="h-3 w-3 rtl:rotate-180" />
+                  <span className="font-bold text-white">{t(lang, "setmenu.settings_controls", "Settings & Controls")}</span>
+                </span>
+                <p className="m-0 w-full text-xs font-medium text-indigo-100">
+                  {t(lang, "setmenu.hub_desc", "Enterprise configuration hub for branch, company, account, and permission workflows.")}
+                </p>
+              </>
+            }
+          >
+            <button type="button" className={demoGhostBtn}>
+              <RefreshCcw className="h-3.5 w-3.5" />
+              {t(lang, "setmenu.sync_system", "Sync System")}
+            </button>
+            <button type="button" className={demoNewBtn}>
+              <Plus className="h-3.5 w-3.5" />
+              {t(lang, "setmenu.new_parameter", "New Parameter")}
+            </button>
+          </DemoTopBar>
+
+          {/* Summary Metric Cards */}
+          <DemoCards>
+            <DemoCard color={DEMO_CARD_COLORS[0]} icon={<Layers />} title={t(lang, "setmenu.active_setup_modules", "Active Setup Modules")}>
+              <DemoBigFigure value={<>9 {t(lang, "common.active", "Active")}</>} badge={<span className="text-emerald-600">+100% {t(lang, "setmenu.operational", "operational")}</span>} />
+            </DemoCard>
+            <DemoCard color={DEMO_CARD_COLORS[1]} icon={<Mail />} title={t(lang, "setmenu.official_mailboxes", "Official Mailboxes")}>
+              <DemoBigFigure value="Titan SMTP" badge="SSL / STARTTLS" />
+            </DemoCard>
+            <DemoCard color={DEMO_CARD_COLORS[2]} icon={<ShieldCheck />} title={t(lang, "setmenu.system_security", "System Security")}>
+              <DemoBigFigure value={<span className="text-emerald-600">{t(lang, "setmenu.protected", "Protected")}</span>} badge={t(lang, "setmenu.multi_tenant_scoped", "Multi-tenant Scoped")} />
+            </DemoCard>
+          </DemoCards>
+        </div>
+      )}
+
       {/* Existing ERP color preference restored to the production Settings page. */}
       <section className="rounded-xl border bg-card p-4 shadow-sm" aria-label={t(lang, "setmenu.theme_colors", "Theme Colors")}>
         <h2 className="text-sm font-semibold">{t(lang, "common.settings", "Settings")} — {t(lang, "setmenu.theme_colors", "Theme Colors")}</h2>
@@ -126,116 +184,6 @@ export default function SettingsPage() {
           </div>
         </div>
       </div>
-      )}
-
-      {/* ──────────────────────────────────────────────────────────────
-          HEADER OPTION 1: COMMAND CENTER (Glowing Badge + Search + 3 KPI Cards)
-          ────────────────────────────────────────────────────────────── */}
-      {selectedLayoutOption === "option1" && (
-        <div className="space-y-5 rounded-2xl border bg-gradient-to-br from-slate-900 via-slate-850 to-slate-900 p-6 text-white shadow-xl dark:border-slate-800">
-          {/* Top Bar: Breadcrumbs & Actions */}
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div>
-              <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
-                <Link href="/dashboard" className="hover:text-white">{t(lang, "nav.dashboard", "Dashboard")}</Link>
-                <ChevronRight className="h-3 w-3" />
-                <span className="text-slate-300">{t(lang, "setmenu.workspace", "Workspace")}</span>
-                <ChevronRight className="h-3 w-3" />
-                <span className="font-semibold text-blue-400">{t(lang, "setmenu.settings_controls", "Settings & Controls")}</span>
-              </div>
-
-              <div className="mt-2 flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 text-white shadow-lg shadow-blue-500/25">
-                  <Settings className="h-6 w-6" />
-                </div>
-                <div>
-                  <h1 className="text-2xl font-bold tracking-tight text-white">{t(lang, "setmenu.system_settings_controls", "System Settings & Controls")}</h1>
-                  <p className="text-xs text-slate-400">
-                    {t(lang, "setmenu.hub_desc", "Enterprise configuration hub for branch, company, account, and permission workflows.")}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Button size="sm" variant="outline" className="border-slate-700 bg-slate-800/80 text-xs font-medium text-slate-200 hover:bg-slate-700 hover:text-white">
-                <RefreshCcw className="mr-1.5 h-3.5 w-3.5" />
-                {t(lang, "setmenu.sync_system", "Sync System")}
-              </Button>
-              <Button size="sm" className="bg-blue-600 text-xs font-semibold text-white shadow-md hover:bg-blue-500">
-                <Plus className="mr-1.5 h-3.5 w-3.5" />
-                {t(lang, "setmenu.new_parameter", "New Parameter")}
-              </Button>
-            </div>
-          </div>
-
-          {/* Search & Category Filter Row */}
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between border-t border-slate-800 pt-4">
-            <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <Input
-                type="text"
-                placeholder={t(lang, "setmenu.search_modules_ph", "Search settings modules, parameters...")}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-9 border-slate-700 bg-slate-800/90 pl-9 text-xs text-white placeholder:text-slate-400 focus:border-blue-500 focus:ring-blue-500"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              {categories.map((cat) => (
-                <button
-                  key={cat}
-                  onClick={() => setActiveCategory(cat)}
-                  className={cn(
-                    "rounded-full px-3 py-1 text-[11px] font-medium transition",
-                    activeCategory === cat
-                      ? "bg-blue-500 text-white shadow-sm"
-                      : "bg-slate-800 text-slate-300 hover:bg-slate-750 hover:text-slate-100"
-                  )}
-                >
-                  {catLabel(cat)}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Summary Metric Cards */}
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-slate-800 bg-slate-800/50 p-3.5 backdrop-blur">
-              <div className="flex items-center justify-between text-xs text-slate-400">
-                <span>{t(lang, "setmenu.active_setup_modules", "Active Setup Modules")}</span>
-                <Layers className="h-4 w-4 text-blue-400" />
-              </div>
-              <div className="mt-2 flex items-baseline gap-3">
-                <span className="text-xl font-bold text-white">9 {t(lang, "common.active", "Active")}</span>
-                <span className="text-[11px] text-emerald-400 font-medium">+100% {t(lang, "setmenu.operational", "operational")}</span>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-slate-800 bg-slate-800/50 p-3.5 backdrop-blur">
-              <div className="flex items-center justify-between text-xs text-slate-400">
-                <span>{t(lang, "setmenu.official_mailboxes", "Official Mailboxes")}</span>
-                <Mail className="h-4 w-4 text-cyan-400" />
-              </div>
-              <div className="mt-2 flex items-baseline gap-3">
-                <span className="text-xl font-bold text-white">Titan SMTP</span>
-                <span className="text-[11px] text-blue-400 font-medium">SSL / STARTTLS</span>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-slate-800 bg-slate-800/50 p-3.5 backdrop-blur">
-              <div className="flex items-center justify-between text-xs text-slate-400">
-                <span>{t(lang, "setmenu.system_security", "System Security")}</span>
-                <ShieldCheck className="h-4 w-4 text-emerald-400" />
-              </div>
-              <div className="mt-2 flex items-baseline gap-3">
-                <span className="text-xl font-bold text-emerald-400">{t(lang, "setmenu.protected", "Protected")}</span>
-                <span className="text-[11px] text-slate-400 font-medium">{t(lang, "setmenu.multi_tenant_scoped", "Multi-tenant Scoped")}</span>
-              </div>
-            </div>
-          </div>
-        </div>
       )}
 
       {/* ──────────────────────────────────────────────────────────────

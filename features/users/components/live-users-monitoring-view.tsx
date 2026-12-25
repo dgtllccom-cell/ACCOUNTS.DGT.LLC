@@ -42,6 +42,7 @@ import { t } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
 import { DemoCard, DemoRow, DemoRows, DemoWho } from "@/components/ui/demo-card";
+import { DemoCards as KitDemoCards, DemoListBar, demoGhostBtn, demoNewBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 import { UserLiveReportPanel } from "./user-live-report-panel";
 import { Th } from "@/components/ui/translated-th";
 
@@ -228,19 +229,19 @@ export function LiveUsersMonitoringView() {
       <PrintHeader title={tt("live_users_title", "LIVE USERS / CURRENT WORK")} />
       {/* Top Header */}
       <PageStrip title={tt("live_users_title", "LIVE USERS / CURRENT WORK")}>
-        <button type="button" onClick={() => setAutoRefresh(!autoRefresh)} className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-bold ${autoRefresh ? "border-emerald-300 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-white text-slate-500"}`}>
+        <button type="button" onClick={() => setAutoRefresh(!autoRefresh)} className={autoRefresh ? demoWhiteBtn : demoGhostBtn}>
           <span className={`h-2 w-2 rounded-full ${autoRefresh ? "bg-emerald-500 animate-pulse" : "bg-slate-400"}`} />
           <span>{autoRefresh ? tt("auto_refresh_on", "Live (15s)") : tt("auto_refresh_paused", "Paused")}</span>
         </button>
-        <button type="button" onClick={() => fetchLiveUsers()} disabled={refreshing} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin text-blue-500" : ""}`} />
+        <button type="button" onClick={() => fetchLiveUsers()} disabled={refreshing} className={demoGhostBtn}>
+          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
           <span>{tt("refresh", "Refresh")}</span>
         </button>
-        <Link href="/dashboard/users" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+        <Link href="/dashboard/users" className={demoGhostBtn}>
           <Users className="h-3.5 w-3.5" />
           <span>{tt("all_users_registry", "Users Registry")}</span>
         </Link>
-        <Link href="/dashboard/users/new" className="inline-flex h-8 items-center rounded-lg bg-blue-600 px-3 text-[11px] font-bold text-white hover:bg-blue-700">
+        <Link href="/dashboard/users/new" className={demoNewBtn}>
           + {tt("register_new_user", "Register User")}
         </Link>
         <PageSortMenu
@@ -254,7 +255,8 @@ export function LiveUsersMonitoringView() {
       </PageStrip>
 
       {/* 3 flat cards (owner-approved design, real counts) */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3 print:hidden" data-testid="live-users-3-cards">
+      <div className="print:hidden" data-testid="live-users-3-cards">
+      <KitDemoCards>
         <DemoCard tone="blue" icon={<UserCheck className="h-4 w-4" />} title={tt("report_by", "Report by")} sub={tt("lu2.sub_viewer", "User viewing this page")}>
           <DemoWho name={userContext?.userName} sub={[userContext?.role ? userContext.role.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : null, userContext?.scopeLabel].filter(Boolean).join(" • ")} />
           <DemoRows>
@@ -263,7 +265,7 @@ export function LiveUsersMonitoringView() {
             <DemoRow label={tt("lu2.idle", "Idle / Away")} value={stats.idle} ltr />
           </DemoRows>
         </DemoCard>
-        <DemoCard tone="orange" icon={<Activity className="h-4 w-4" />} title={tt("lu2.last_update", "Last update")} sub={tt("lu2.sub_update", "Latest change in user records")}>
+        <DemoCard tone="violet" icon={<Activity className="h-4 w-4" />} title={tt("lu2.last_update", "Last update")} sub={tt("lu2.sub_update", "Latest change in user records")}>
           <DemoRows>
             <DemoRow label={tt("lu2.generated_on", "Generated on")} value={new Date().toLocaleString(lang, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })} />
             <DemoRow label={tt("lu2.business", "Business Desk")} value={stats.business} ltr />
@@ -271,7 +273,7 @@ export function LiveUsersMonitoringView() {
             <DemoRow label={tt("lu2.clearing", "Clearing Agents")} value={stats.clearing} ltr />
           </DemoRows>
         </DemoCard>
-        <DemoCard tone="green" icon={<Layers className="h-4 w-4" />} title={tt("lu2.report_lang", "Report & language")} sub={tt("lu2.sub_report", "What this page shows")} pill={tt("lu2.live", "Live")}>
+        <DemoCard tone="teal" icon={<Layers className="h-4 w-4" />} title={tt("lu2.report_lang", "Report & language")} sub={tt("lu2.sub_report", "What this page shows")} pill={tt("lu2.live", "Live")}>
           <DemoRows>
             <DemoRow label={tt("lu2.rows", "Rows in table")} value={filteredUsers.length} ltr />
             <DemoRow label={tt("lu2.offline", "Offline")} value={stats.offline} ltr />
@@ -279,10 +281,12 @@ export function LiveUsersMonitoringView() {
             <DemoRow label={tt("lu2.language", "Language")} value={String(lang).toUpperCase()} />
           </DemoRows>
         </DemoCard>
+      </KitDemoCards>
       </div>
 
       {/* Main Monitoring Board */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900/90 shadow-sm overflow-hidden">
+      <div className="rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
+        <DemoListBar title={tt("live_users_title", "LIVE USERS / CURRENT WORK")} count={filteredUsers.length} />
         {/* Controls & Filter Bar */}
         <div className="p-4 border-b border-slate-100 dark:border-slate-800 space-y-3.5 bg-slate-50/50 dark:bg-slate-850/50">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">

@@ -1,5 +1,6 @@
 "use client";
 
+import { DEMO_CARD_COLORS, DemoCard } from "@/components/design/demo-kit";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, Printer, Download, MapPin, Truck, Building2, User, FileText, CheckCircle2 } from "lucide-react";
@@ -143,14 +144,7 @@ function PurchaseLoadingRecordDetailsViewContent({ recordId }: { recordId: strin
 
       <div className="grid gap-6 md:grid-cols-3">
         {/* Purchase & Sales Details */}
-        <Card className="md:col-span-1 shadow-sm border-slate-200">
-          <CardHeader className="pb-3 border-b bg-slate-50">
-            <CardTitle className="text-sm font-bold flex items-center gap-2 text-primary">
-              <FileText className="h-4 w-4" />
-              {tt("plr.purchase_account_details", "Purchase & Sales Details")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="pt-4 space-y-3">
+        <DemoCard className="md:col-span-1" title={<>{tt("plr.purchase_account_details", "Purchase & Sales Details")}</>} icon={<FileText />} color={DEMO_CARD_COLORS[0]}>
             <div className="flex justify-between border-b border-dashed pb-2">
               <span className="text-xs text-muted-foreground font-semibold uppercase">{tt("plr.purchase_code", "Purchase Booking No")}</span>
               <span className="text-xs font-bold">{record.purchase_order_no || "-"}</span>
@@ -165,20 +159,12 @@ function PurchaseLoadingRecordDetailsViewContent({ recordId }: { recordId: strin
             </div>
             <div className="flex justify-between pb-2">
               <span className="text-xs text-muted-foreground font-semibold uppercase">{tt("plr.sales_account_cr", "Sales Account")}</span>
-              <span className="text-xs font-bold truncate max-w-[150px]" title={form.salesAccountName || "-"}>{form.salesAccountName || "-"}</span>
+              <span className="text-xs font-bold break-words text-end" title={form.salesAccountName || "-"}>{form.salesAccountName || "-"}</span>
             </div>
-          </CardContent>
-        </Card>
+          </DemoCard>
 
         {/* Branch Details */}
-        <Card className="md:col-span-1 shadow-sm border-slate-200">
-          <CardHeader className="pb-3 border-b bg-slate-50">
-            <CardTitle className="text-sm font-bold flex items-center gap-2 text-primary">
-              <Building2 className="h-4 w-4" />
-              {tt("plr.branch_bill_details", "Branch Details")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="pt-4 space-y-3">
+        <DemoCard className="md:col-span-1" title={<>{tt("plr.branch_bill_details", "Branch Details")}</>} icon={<Building2 />} color={DEMO_CARD_COLORS[1]}>
             <div className="flex justify-between border-b border-dashed pb-2">
               <span className="text-xs text-muted-foreground font-semibold uppercase">{tt("cpb.country_branch", "Country Branch")}</span>
               <span className="text-xs font-bold">{record.country_branches?.name || "-"}</span>
@@ -191,43 +177,27 @@ function PurchaseLoadingRecordDetailsViewContent({ recordId }: { recordId: strin
               <span className="text-xs text-muted-foreground font-semibold uppercase">{tt("plr.receiving_country", "Target Location")}</span>
               <span className="text-xs font-bold">{record.receiving_location || form.receivedCountry || "-"}</span>
             </div>
-          </CardContent>
-        </Card>
+          </DemoCard>
 
         {/* Supplier Details */}
-        <Card className="md:col-span-1 shadow-sm border-slate-200">
-          <CardHeader className="pb-3 border-b bg-slate-50">
-            <CardTitle className="text-sm font-bold flex items-center gap-2 text-primary">
-              <User className="h-4 w-4" />
-              {tt("common.supplier", "Supplier / Vendor Details")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="pt-4 space-y-3">
+        <DemoCard className="md:col-span-1" title={<>{tt("common.supplier", "Supplier / Vendor Details")}</>} icon={<User />} color={DEMO_CARD_COLORS[2]}>
             <div className="flex justify-between border-b border-dashed pb-2">
               <span className="text-xs text-muted-foreground font-semibold uppercase">{tt("common.supplier", "Supplier Name")}</span>
-              <span className="text-xs font-bold truncate max-w-[150px]" title={supplierName}>{supplierName}</span>
+              <span className="text-xs font-bold break-words text-end" title={supplierName}>{supplierName}</span>
             </div>
             <div className="flex justify-between border-b border-dashed pb-2">
               <span className="text-xs text-muted-foreground font-semibold uppercase">{tt("plr.account_name", "Account Detail")}</span>
-              <span className="text-xs font-bold truncate max-w-[150px]" title={form.supplierDetails || poData.accountDetail || "-"}>{form.supplierDetails || poData.accountDetail || "-"}</span>
+              <span className="text-xs font-bold break-words text-end" title={form.supplierDetails || poData.accountDetail || "-"}>{form.supplierDetails || poData.accountDetail || "-"}</span>
             </div>
             <div className="flex justify-between pb-2">
               <span className="text-xs text-muted-foreground font-semibold uppercase">{tt("plr.origin_country", "Origin Country")}</span>
               <span className="text-xs font-bold">{form.loadingCountry || form.originCountry || "-"}</span>
             </div>
-          </CardContent>
-        </Card>
+          </DemoCard>
       </div>
 
       {/* Goods Table */}
-      <Card className="shadow-sm border-slate-200">
-        <CardHeader className="pb-3 border-b bg-slate-50">
-          <CardTitle className="text-sm font-bold flex items-center gap-2 text-primary">
-            <FileText className="h-4 w-4" />
-            {tt("plr.goods_entry", "Goods Details")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
+      <DemoCard title={<>{tt("plr.goods_entry", "Goods Details")}</>} icon={<FileText />} color={DEMO_CARD_COLORS[3]}>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-slate-100/50">
@@ -266,19 +236,11 @@ function PurchaseLoadingRecordDetailsViewContent({ recordId }: { recordId: strin
               </tbody>
             </table>
           </div>
-        </CardContent>
-      </Card>
+        </DemoCard>
 
       <div className="grid gap-6 md:grid-cols-2">
         {/* Loading Details */}
-        <Card className="shadow-sm border-slate-200">
-          <CardHeader className="pb-3 border-b bg-slate-50">
-            <CardTitle className="text-sm font-bold flex items-center gap-2 text-primary">
-              <Truck className="h-4 w-4" />
-              {tt("plr.loading_mode", "Loading & Logistics")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="pt-4">
+        <DemoCard title={<>{tt("plr.loading_mode", "Loading & Logistics")}</>} icon={<Truck />} color={DEMO_CARD_COLORS[4]}>
             <div className="grid grid-cols-2 gap-y-4 gap-x-6">
               <div>
                 <p className="text-[11px] text-muted-foreground font-semibold uppercase mb-1">{tt("plr.branch_serial", "Loading Record No")}</p>
@@ -332,18 +294,10 @@ function PurchaseLoadingRecordDetailsViewContent({ recordId }: { recordId: strin
                 <p className="text-sm font-bold">{record.carrier_name || "-"}</p>
               </div>
             </div>
-          </CardContent>
-        </Card>
+          </DemoCard>
 
         {/* Financial & Payment Details */}
-        <Card className="shadow-sm border-slate-200">
-          <CardHeader className="pb-3 border-b bg-emerald-50/50">
-            <CardTitle className="text-sm font-bold flex items-center gap-2 text-emerald-700">
-              <CheckCircle2 className="h-4 w-4" />
-              {tt("plr.purchase_account_details", "Financial & Payment Details")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="pt-4">
+        <DemoCard title={<>{tt("plr.purchase_account_details", "Financial & Payment Details")}</>} icon={<CheckCircle2 />} color={DEMO_CARD_COLORS[0]}>
             <div className="grid grid-cols-2 gap-y-4 gap-x-6">
               <div>
                 <p className="text-[11px] text-muted-foreground font-semibold uppercase mb-1">{tt("plr.contract_purchase_amount", "Total Purchase Amount")}</p>
@@ -366,8 +320,7 @@ function PurchaseLoadingRecordDetailsViewContent({ recordId }: { recordId: strin
                 <p className="text-sm font-semibold text-emerald-700">{tt("plr.po_items_status", "Advance Cleared / Payment Nil Completed")}</p>
               </div>
             </div>
-          </CardContent>
-        </Card>
+          </DemoCard>
       </div>
 
       {printMode && typeof document !== "undefined" && createPortal(

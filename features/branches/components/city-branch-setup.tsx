@@ -2,9 +2,9 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
-import { Pencil, Eye, ArrowLeft, ArrowRight, Printer, Download, History } from "lucide-react";
+import { Pencil, Eye, ArrowLeft, ArrowRight, Printer, Download, History, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { PageStrip } from "@/components/ui/page-strip";
+import { DemoPageStrip as PageStrip } from "@/features/reports/components/demo-page-parts";
 import { PrintHeader } from "@/components/ui/print-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -1707,7 +1707,7 @@ function CityBranchSetupContent() {
   return (
     <div className="space-y-6">
       <PrintHeader title={t(lang, "cbs.title")} />
-      <PageStrip title={t(lang, "cbs.title")} />
+      <PageStrip icon={<Building2 />} title={t(lang, "cbs.title")} />
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4 dark:border-slate-800 bg-white dark:bg-slate-950 p-4 rounded-xl shadow-sm">
         {/* Left Section: Back button & Breadcrumbs */}
         <div className="flex items-center gap-3">

@@ -9,6 +9,7 @@ import {
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { cn } from "@/lib/utils";
+import { DEMO_CARD_COLORS, DemoCard, DemoRows, DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 import type { LocalPurchasePaymentStatementData } from "@/lib/purchases/local-purchase-payment-statement";
 import { fetchLocalPurchasePaymentStatement, openLocalPurchasePaymentStatement } from "@/lib/reports/local-purchase-payment-statement-sheet";
 
@@ -24,27 +25,22 @@ const dash = (v: unknown) => {
 const money = (amount: number | null | undefined, currency: string) =>
   amount == null || !currency ? "—" : `${n2(amount)} ${currency}`;
 function Kv({ rows }: { rows: Array<[string, React.ReactNode]> }) {
-  return (
-    <dl className="grid grid-cols-[minmax(0,44%)_minmax(0,1fr)] gap-x-2 gap-y-1 text-[11.5px]">
-      {rows.map(([k, v], i) => (
-        <React.Fragment key={i}>
-          <dt className="text-slate-500 dark:text-slate-400 font-semibold truncate">{k}</dt>
-          <dd className="text-slate-900 dark:text-slate-100 font-bold text-end break-words">{v}</dd>
-        </React.Fragment>
-      ))}
-    </dl>
-  );
+  return <DemoRows rows={rows} />;
+}
+
+const TONE_COLOR: Array<[string, string]> = [
+  ["blue", DEMO_CARD_COLORS[0]], ["indigo", DEMO_CARD_COLORS[1]], ["emerald", DEMO_CARD_COLORS[3]],
+  ["rose", "#e11d48"], ["amber", DEMO_CARD_COLORS[4]], ["cyan", DEMO_CARD_COLORS[2]], ["teal", DEMO_CARD_COLORS[2]], ["violet", DEMO_CARD_COLORS[1]],
+];
+function toneColor(tone: string) {
+  return TONE_COLOR.find(([k]) => tone.includes(`text-${k}`))?.[1] ?? "#334155";
 }
 
 function InfoCard({ title, icon, tone, children, testId }: { title: string; icon: React.ReactNode; tone: string; children: React.ReactNode; testId?: string }) {
   return (
-    <section data-testid={testId} className="rounded-xl border border-slate-200 bg-white p-3 shadow-2xs dark:border-slate-800 dark:bg-slate-900 min-w-0">
-      <h3 className={cn("mb-2 flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wide", tone)}>
-        {icon}
-        <span className="truncate">{title}</span>
-      </h3>
+    <DemoCard testId={testId} title={title} icon={icon} color={toneColor(tone)}>
       {children}
-    </section>
+    </DemoCard>
   );
 }
 
@@ -214,24 +210,20 @@ export function LocalPurchasePaymentCenter({ id, mode, printedBy }: { id: string
 
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className="mx-auto w-full max-w-[1500px] space-y-3 p-2 sm:p-4" data-testid="lpp-page" data-mode="view">
-      <div className="flex flex-wrap items-center gap-2">
-        <Link href="/dashboard/purchase/local-purchase" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-xs font-bold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
+      <DemoTopBar
+        title={<span data-testid="lpp-title">{tr("Payment Statement")} {data ? `— ${data.billNo}` : ""}</span>}
+        icon={<Receipt />}
+        below={data ? <p className="m-0 text-[11.5px] font-medium text-indigo-100">{dash(data.supplierName || data.supplierAccount.name)} · {dash(data.contractNo)}</p> : undefined}
+      >
+        <Link href="/dashboard/purchase/local-purchase" className={demoGhostBtn}>
           <ArrowLeft className="h-4 w-4 rtl:rotate-180" /> {tr("Back to Register")}
         </Link>
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-base font-black text-slate-900 dark:text-slate-50" data-testid="lpp-title">
-            {tr("Payment Statement")} {data ? `— ${data.billNo}` : ""}
-          </h1>
-          {data ? <p className="truncate text-[11.5px] text-slate-500">{dash(data.supplierName || data.supplierAccount.name)} · {dash(data.contractNo)}</p> : null}
-        </div>
         {data ? (
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={print} data-testid="lpp-print" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-xs font-bold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
+            <button type="button" onClick={print} data-testid="lpp-print" className={demoWhiteBtn}>
               <Printer className="h-4 w-4" /> {tr("Print")}
             </button>
-          </div>
         ) : null}
-      </div>
+      </DemoTopBar>
 
       <div role="status" data-testid="lpp-read-only" className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-900">
         <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />

@@ -1,4 +1,5 @@
 "use client";
+import { DemoTablePanel, DemoTile, DemoTileRow, DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -177,51 +178,24 @@ export function DeletedRecordDetailView({ recordId }: { recordId: string }) {
   return (
     <div className="mx-auto w-full max-w-[1720px] p-4 lg:p-6 space-y-6 font-sans antialiased text-slate-900 dark:text-slate-100" dir={isRtl ? "rtl" : "ltr"}>
       
-      {/* ── TOP HEADER WITH ACTIONS ── */}
-      <header className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <button
-            type="button"
-            onClick={() => router.push("/dashboard/super-admin/deleted-records")}
-            className="flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-blue-600 mb-2 transition"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>{t(lang, "audit.back_to_deleted", "Back to Deleted Records")}</span>
-          </button>
-          <h1 className="text-xl lg:text-2xl font-black text-slate-950 dark:text-white tracking-tight flex items-center gap-2.5">
-            <span>{t(lang, "audit.deleted_details_title", "Deleted Record Details")}</span>
-            <span className="text-slate-400">—</span>
-            <span className="font-mono text-rose-600">{billNo}</span>
-          </h1>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handlePrint}
-            className="flex items-center gap-1.5 h-9.5 px-4 font-bold text-xs border-slate-200 dark:border-slate-700 hover:bg-slate-50"
-          >
-            <Download className="h-4 w-4 text-slate-600" />
-            <span>{t(lang, "audit.download_audit_pdf", "Download Audit PDF")}</span>
-          </Button>
-
-          <Button
-            type="button"
-            onClick={handleRestore}
-            disabled={restoring || rec.is_restored}
-            className="flex items-center gap-1.5 h-9.5 px-4 font-black text-xs bg-blue-600 hover:bg-blue-700 text-white shadow-xs"
-          >
-            <RotateCcw className={`h-4 w-4 ${restoring ? "animate-spin" : ""}`} />
-            <span>{rec.is_restored ? t(lang, "audit.status_restored", "Restored") : t(lang, "audit.restore_record", "Restore Record")}</span>
-          </Button>
-
-          <div className="flex items-center gap-1.5 h-9.5 px-3.5 rounded-lg font-black text-xs bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-900">
-            <Lock className="h-3.5 w-3.5" />
-            <span>{t(lang, "audit.permanently_locked", "Permanently Locked")}</span>
-          </div>
-        </div>
-      </header>
+      {/* ── Thin demo top bar (owner-approved design) ── */}
+      <DemoTopBar
+        testId="deleted-detail-top"
+        icon={<Trash2 />}
+        title={<>{t(lang, "audit.deleted_details_title", "Deleted Record Details")} <span className="text-white/60">—</span> <span className="font-mono text-rose-200">{billNo}</span></>}
+        onBack={() => router.push("/dashboard/super-admin/deleted-records")}
+        backLabel={t(lang, "audit.back_to_deleted", "Back to Deleted Records")}
+        chips={[<><Lock />{t(lang, "audit.permanently_locked", "Permanently Locked")}</>]}
+      >
+        <button type="button" onClick={handlePrint} className={demoGhostBtn}>
+          <Download className="h-3.5 w-3.5" />
+          <span>{t(lang, "audit.download_audit_pdf", "Download Audit PDF")}</span>
+        </button>
+        <button type="button" onClick={handleRestore} disabled={restoring || rec.is_restored} className={demoWhiteBtn}>
+          <RotateCcw className={`h-3.5 w-3.5 ${restoring ? "animate-spin" : ""}`} />
+          <span>{rec.is_restored ? t(lang, "audit.status_restored", "Restored") : t(lang, "audit.restore_record", "Restore Record")}</span>
+        </button>
+      </DemoTopBar>
 
       {restoreMessage && (
         <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-bold flex items-center gap-2">
@@ -230,118 +204,19 @@ export function DeletedRecordDetailView({ recordId }: { recordId: string }) {
         </div>
       )}
 
-      {/* ── 8 TOP META STRIP CARDS ── */}
-      <section className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 text-xs">
-        
-        {/* 1. Created At */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 shadow-xs">
-          <div className="flex items-center gap-1 text-[11px] font-bold text-slate-500 mb-1">
-            <Calendar className="h-3.5 w-3.5 text-blue-600" />
-            <span>{th("Created At")}</span>
-          </div>
-          <div className="font-bold text-slate-900 dark:text-white text-[11px]">
-            {new Date(rec.created_at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}
-          </div>
-          <div className="text-[11px] text-slate-400 mt-0.5 font-medium">
-            {th("by")} {rec.user_name || "—"}
-          </div>
-        </div>
-
-        {/* 2. Deleted At */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 shadow-xs">
-          <div className="flex items-center gap-1 text-[11px] font-bold text-rose-600 mb-1">
-            <Trash2 className="h-3.5 w-3.5" />
-            <span>{th("Deleted At")}</span>
-          </div>
-          <div className="font-bold text-rose-700 dark:text-rose-400 text-[11px]">
-            {new Date(rec.deleted_at || rec.created_at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}
-          </div>
-        </div>
-
-        {/* 3. Deleted By */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 shadow-xs">
-          <div className="flex items-center gap-1 text-[11px] font-bold text-slate-500 mb-1">
-            <User className="h-3.5 w-3.5 text-slate-600" />
-            <span>{th("Deleted By")}</span>
-          </div>
-          <div className="font-bold text-slate-900 dark:text-white text-[11px] truncate">
-            {rec.user_name || "—"}
-          </div>
-          <div className="text-[11px] text-slate-400 mt-0.5 font-mono">
-            {rec.user_id ? `@${rec.user_id}` : "—"}
-          </div>
-        </div>
-
-        {/* 4. User Role */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 shadow-xs">
-          <div className="flex items-center gap-1 text-[11px] font-bold text-slate-500 mb-1">
-            <ShieldCheck className="h-3.5 w-3.5 text-slate-600" />
-            <span>{th("User Role")}</span>
-          </div>
-          <div className="font-bold text-slate-900 dark:text-white text-[11px]">
-            {rec.user_role ? translateHeader(lang, rec.user_role) : "—"}
-          </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">
-            {th("System Role")}
-          </div>
-        </div>
-
-        {/* 5. Country */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 shadow-xs">
-          <div className="flex items-center gap-1 text-[11px] font-bold text-slate-500 mb-1">
-            <Globe className="h-3.5 w-3.5 text-blue-600" />
-            <span>{th("Country")}</span>
-          </div>
-          <div className="font-bold text-slate-900 dark:text-white text-[11px]">
-            {rec.country_name || "—"}
-          </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">
-            {th("Operating Country")}
-          </div>
-        </div>
-
-        {/* 6. Branch */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 shadow-xs">
-          <div className="flex items-center gap-1 text-[11px] font-bold text-slate-500 mb-1">
-            <Building2 className="h-3.5 w-3.5 text-teal-600" />
-            <span>{th("Branch")}</span>
-          </div>
-          <div className="font-bold text-slate-900 dark:text-white text-[11px] truncate">
-            {rec.branch_name || "—"}
-          </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">
-            {th("Main Operating Branch")}
-          </div>
-        </div>
-
-        {/* 7. Module */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 shadow-xs">
-          <div className="flex items-center gap-1 text-[11px] font-bold text-slate-500 mb-1">
-            <Package className="h-3.5 w-3.5 text-blue-600" />
-            <span>{th("Module")}</span>
-          </div>
-          <div className="font-bold text-blue-600 dark:text-blue-400 text-[11px]">
-            {rec.module || "—"}
-          </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">
-            {th("Financial Module")}
-          </div>
-        </div>
-
-        {/* 8. Deletion Risk */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 shadow-xs">
-          <div className="flex items-center gap-1 text-[11px] font-bold text-rose-600 mb-1">
-            <ShieldAlert className="h-3.5 w-3.5" />
-            <span>{th("Deletion Risk")}</span>
-          </div>
-          <div className="font-black text-rose-700 dark:text-rose-400 text-[11px]">
-            {rec.risk_level ? translateHeader(lang, rec.risk_level) : "—"}
-          </div>
-          <div className="text-[11px] text-rose-600 mt-0.5 font-medium">
-            {th("High Risk Deletion")}
-          </div>
-        </div>
-      </section>
+      {/* ── 8 META FIELDS — flush demo tiles in one panel (owner-approved design) ── */}
+      <DemoTablePanel>
+        <DemoTileRow cols={4} flushTop>
+          <DemoTile color="#2563eb" label={th("Created At")} value={<span className="text-sm">{new Date(rec.created_at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</span>} note={<>{th("by")} {rec.user_name || "—"}</>} />
+          <DemoTile color="#e11d48" label={th("Deleted At")} value={<span className="text-sm text-rose-700">{new Date(rec.deleted_at || rec.created_at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</span>} />
+          <DemoTile color="#475569" label={th("Deleted By")} value={<span className="text-sm">{rec.user_name || "—"}</span>} note={<span className="font-mono">{rec.user_id ? `@${rec.user_id}` : "—"}</span>} />
+          <DemoTile color="#475569" label={th("User Role")} value={<span className="text-sm">{rec.user_role ? translateHeader(lang, rec.user_role) : "—"}</span>} note={th("System Role")} />
+          <DemoTile color="#2563eb" label={th("Country")} value={<span className="text-sm">{rec.country_name || "—"}</span>} note={th("Operating Country")} />
+          <DemoTile color="#0d9488" label={th("Branch")} value={<span className="text-sm">{rec.branch_name || "—"}</span>} note={th("Main Operating Branch")} />
+          <DemoTile color="#2563eb" label={th("Module")} value={<span className="text-sm text-blue-600">{rec.module || "—"}</span>} note={th("Financial Module")} />
+          <DemoTile color="#e11d48" label={th("Deletion Risk")} value={<span className="text-sm text-rose-700">{rec.risk_level ? translateHeader(lang, rec.risk_level) : "—"}</span>} note={<span className="text-rose-600">{th("High Risk Deletion")}</span>} />
+        </DemoTileRow>
+      </DemoTablePanel>
 
       {/* ── 3 MAIN PANELS ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

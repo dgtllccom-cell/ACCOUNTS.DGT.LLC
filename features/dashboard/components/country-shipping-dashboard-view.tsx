@@ -1,4 +1,6 @@
 "use client";
+import { DemoListBar, DemoTablePanel, DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
+import { DemoKpiCards } from "@/features/settings/components/demo-list-helpers";
 
 import React, { useMemo, useState, useEffect } from "react";
 import {
@@ -174,177 +176,53 @@ export function CountryShippingDashboardView({ data }: { data: CountryShippingDa
   }, [data.branchWiseShipments, lang]);
 
   return (
-    <div className="space-y-6 text-foreground p-3 sm:p-5 lg:p-6 min-h-screen" dir={isRtl ? "rtl" : "ltr"}>
-      {/* 1. Top Header Bar: Country Title + Badges + Switcher + Localized Date */}
-      <section className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-border/80 pb-4">
-        <div className="flex items-center gap-3">
-          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-indigo-600 text-white shadow-md shadow-indigo-500/20 shrink-0">
-            <Globe2 className="h-6 w-6" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
-                {localizeCountryName(data.countryName, lang)}
-              </h1>
-              <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-black uppercase text-indigo-700 dark:border-indigo-900/50 dark:bg-indigo-950/40 dark:text-indigo-300 whitespace-nowrap">
-                <Ship className="h-3 w-3" />
-                {tr("Shipping Line Dashboard")}
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-purple-200 bg-purple-50 px-2 py-0.5 text-[11px] font-black uppercase text-purple-700 dark:border-purple-900/50 dark:bg-purple-950/40 dark:text-purple-300 whitespace-nowrap">
-                <ShieldCheck className="h-3 w-3" />
-                {tr("Country Admin")}
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground mt-0.5">
+    <div className="space-y-4 text-foreground p-3 sm:p-5 lg:p-6 min-h-screen" dir={isRtl ? "rtl" : "ltr"}>
+            {/* Thin demo top bar (owner-approved design): title · badges · date · switchers; hero texts and figures on the second line */}
+      <DemoTopBar
+        testId="country-shipping-top"
+        level="country"
+        icon={<Globe2 />}
+        title={<>{localizeCountryName(data.countryName, lang)}</>}
+        chips={[
+          <><Ship />{tr("Shipping Line Dashboard")}</>,
+          <><ShieldCheck />{tr("Country Admin")}</>,
+          <><Calendar /><span className="font-mono">{localizedDate}</span></>,
+        ]}
+        below={
+          <>
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white"><Ship className="h-3.5 w-3.5" />{tr("Country Shipping Line Authority")} · {localizeCountryName(data.countryName, lang)} · {tr("Shipping Line Operations")}</span>
+            <span className="ms-auto flex flex-wrap items-center gap-3 text-[11px] font-bold uppercase tracking-wider text-teal-100">
+              <span>{tr("Country")}: <b className="text-white">{data.countryCode || "PK"}</b></span>
+              <span>{tr("Currency")}: <b className="text-white">{data.currency || "PKR"}</b></span>
+              <span>{tr("Branches")}: <b className="text-white">{data.totalBranches}</b></span>
+            </span>
+            <p className="m-0 w-full text-xs font-medium text-teal-100">
               {tr("National overview for cargo lines, port operations, vessel manifests, and regional branch tracking.")}
             </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="h-8 rounded-xl border-slate-200 bg-white font-bold text-xs hover:bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 shadow-xs"
-          >
-            <Link href={`/dashboard/country?countryId=${data.countryId}` as Route}>
-              <Building2 className="h-3.5 w-3.5 text-amber-600 me-1.5" />
-              <span>{tr("Business Dashboard")}</span>
-            </Link>
-          </Button>
-
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="h-8 rounded-xl border-blue-200 bg-blue-50/60 font-bold text-xs hover:bg-blue-100 text-blue-700 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-300 shadow-xs"
-          >
-            <Link href={"/dashboard/shipping-line/tracking" as Route}>
-              <Compass className="h-3.5 w-3.5 text-blue-600 me-1.5" />
-              <span>{tr("Shipping Tracking")}</span>
-            </Link>
-          </Button>
-
-          <div className="rounded-xl border border-border bg-card px-3 py-1.5 backdrop-blur shrink-0 flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300 shadow-xs">
-            <Calendar className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-            <span className="font-mono">{localizedDate}</span>
-          </div>
-        </div>
-      </section>
-
-      {/* 2. Maritime National Logistics Hero Banner */}
-      <section className="relative overflow-hidden rounded-3xl border border-indigo-950/20 bg-gradient-to-r from-[#071d38] via-[#092952] to-[#0c3970] p-6 text-white shadow-xl">
-        <div
-          className="absolute inset-0 bg-cover bg-center opacity-25 mix-blend-overlay"
-          style={{ backgroundImage: `url('/images/cyber_earth_globe.jpg')` }}
-        />
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2 max-w-2xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/20 px-3 py-1 text-xs font-bold text-indigo-300 ring-1 ring-inset ring-indigo-400/30">
-              <Ship className="h-3.5 w-3.5" />
-              {tr("Country Shipping Line Authority")}
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-              {localizeCountryName(data.countryName, lang)} · {tr("Shipping Line Operations")}
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            <p className="m-0 w-full text-[11px] font-medium text-teal-200">
               {tr("Manage nation-wide shipping branches, container vessel manifests, port clearance, and tracking operations across all national hubs.")}
             </p>
-          </div>
-          <div className="flex flex-wrap gap-2 shrink-0">
-            <div className="rounded-2xl border border-white/10 bg-white/10 p-3 text-center backdrop-blur-md min-w-[100px]">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">{tr("Country")}</p>
-              <p className="text-sm font-black text-white">{data.countryCode || "PK"}</p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-white/10 p-3 text-center backdrop-blur-md min-w-[100px]">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">{tr("Currency")}</p>
-              <p className="text-sm font-black text-white">{data.currency || "PKR"}</p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-white/10 p-3 text-center backdrop-blur-md min-w-[100px]">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">{tr("Branches")}</p>
-              <p className="text-sm font-black text-white">{data.totalBranches}</p>
-            </div>
-          </div>
-        </div>
-      </section>
+          </>
+        }
+      >
+        <Link href={`/dashboard/country?countryId=${data.countryId}` as Route} className={demoGhostBtn}>
+          <Building2 className="h-3.5 w-3.5" />
+          <span>{tr("Business Dashboard")}</span>
+        </Link>
+        <Link href={"/dashboard/shipping-line/tracking" as Route} className={demoWhiteBtn}>
+          <Compass className="h-3.5 w-3.5" />
+          <span>{tr("Shipping Tracking")}</span>
+        </Link>
+      </DemoTopBar>
 
-      {/* 3. Four Core Operational Cards Matching Image 2 Design 3 */}
-      <section className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4">
-        {/* Total Branches */}
-        <div className="bg-card text-card-foreground border border-border/80 p-4 sm:p-5 rounded-2xl flex items-center justify-between shadow-sm hover:shadow-md transition-all">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              {tr("Total Branches")}
-            </p>
-            <p className="mt-2 text-2xl sm:text-3xl font-black tracking-tight text-foreground">
-              {data.totalBranches}
-            </p>
-            <p className="mt-1 text-[11px] font-semibold text-muted-foreground/80">
-              {tr("Active branches")}
-            </p>
-          </div>
-          <div className="grid h-11 w-11 place-items-center rounded-2xl bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400 shrink-0">
-            <Building2 className="h-5 w-5" />
-          </div>
-        </div>
+      <DemoKpiCards items={[
+        { label: tr("Total Branches"), value: data.totalBranches, sub: tr("Active branches"), icon: <Building2 /> },
+        { label: tr("Total Shipments"), value: data.totalShipments, sub: tr("All branches"), icon: <Ship /> },
+        { label: tr("In Transit"), value: <span className="text-blue-600">{data.inTransitCount}</span>, sub: tr("Active shipments"), icon: <Truck /> },
+        { label: tr("Arrived"), value: <span className="text-emerald-600">{data.arrivedCount}</span>, sub: tr("This month"), icon: <CheckCircle2 /> },
+      ]} />
 
-        {/* Total Shipments */}
-        <div className="bg-card text-card-foreground border border-border/80 p-4 sm:p-5 rounded-2xl flex items-center justify-between shadow-sm hover:shadow-md transition-all">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              {tr("Total Shipments")}
-            </p>
-            <p className="mt-2 text-2xl sm:text-3xl font-black tracking-tight text-foreground">
-              {data.totalShipments}
-            </p>
-            <p className="mt-1 text-[11px] font-semibold text-muted-foreground/80">
-              {tr("All branches")}
-            </p>
-          </div>
-          <div className="grid h-11 w-11 place-items-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400 shrink-0">
-            <Ship className="h-5 w-5" />
-          </div>
-        </div>
-
-        {/* In Transit */}
-        <div className="bg-card text-card-foreground border border-border/80 p-4 sm:p-5 rounded-2xl flex items-center justify-between shadow-sm hover:shadow-md transition-all">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              {tr("In Transit")}
-            </p>
-            <p className="mt-2 text-2xl sm:text-3xl font-black tracking-tight text-blue-600 dark:text-blue-400">
-              {data.inTransitCount}
-            </p>
-            <p className="mt-1 text-[11px] font-semibold text-muted-foreground/80">
-              {tr("Active shipments")}
-            </p>
-          </div>
-          <div className="grid h-11 w-11 place-items-center rounded-2xl bg-cyan-50 text-cyan-600 dark:bg-cyan-950/40 dark:text-cyan-400 shrink-0">
-            <Truck className="h-5 w-5" />
-          </div>
-        </div>
-
-        {/* Arrived */}
-        <div className="bg-card text-card-foreground border border-border/80 p-4 sm:p-5 rounded-2xl flex items-center justify-between shadow-sm hover:shadow-md transition-all">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              {tr("Arrived")}
-            </p>
-            <p className="mt-2 text-2xl sm:text-3xl font-black tracking-tight text-emerald-600 dark:text-emerald-400">
-              {data.arrivedCount}
-            </p>
-            <p className="mt-1 text-[11px] font-semibold text-muted-foreground/80">
-              {tr("This month")}
-            </p>
-          </div>
-          <div className="grid h-11 w-11 place-items-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400 shrink-0">
-            <CheckCircle2 className="h-5 w-5" />
-          </div>
-        </div>
-      </section>
-
-      {/* 4. Two Recharts Visualizations: Branch Wise Shipments + Shipment Status */}
+{/* 4. Two Recharts Visualizations: Branch Wise Shipments + Shipment Status */}
       <section className="grid gap-6 lg:grid-cols-2">
         {/* Branch Wise Shipments Bar */}
         <Card className="border-border/80 bg-card shadow-sm">
@@ -528,30 +406,16 @@ export function CountryShippingDashboardView({ data }: { data: CountryShippingDa
       </section>
 
       {/* 6. Country Branches Network Table */}
-      <Card className="border-border/80 bg-card shadow-sm">
-        <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3">
-          <div>
-            <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
-              <Building2 className="h-4 w-4 text-blue-600" />
-              {tr("Shipping Line Branch Network")} ({data.branches.length})
-            </CardTitle>
-            <p className="text-[11px] font-semibold text-muted-foreground uppercase">
-              {tr("Operational status, branch admins, and active volume per branch")}
-            </p>
-          </div>
-
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-            <input
-              type="text"
-              placeholder={tr("Search branch or city...")}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full h-8 pl-8 pr-3 text-xs rounded-xl border border-border bg-background focus:outline-none focus:ring-1 focus:ring-primary"
-            />
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
+      <DemoTablePanel>
+        <DemoListBar level="country" title={<span className="inline-flex items-center gap-2"><Building2 className="h-4 w-4" />{tr("Shipping Line Branch Network")}</span>} count={data.branches.length}>
+            <span className="text-[11px] font-semibold uppercase text-teal-100">{tr("Operational status, branch admins, and active volume per branch")}</span>
+            <label className="relative block">
+              <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+              <input type="text" placeholder={tr("Search branch or city...")} value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
+                className="h-8 w-56 rounded-[9px] border-0 bg-white ps-8 pe-3 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none" />
+            </label>
+        </DemoListBar>
+<div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-muted/50 border-y border-border/80 text-[11px] font-black uppercase text-muted-foreground">
@@ -611,8 +475,8 @@ export function CountryShippingDashboardView({ data }: { data: CountryShippingDa
               </tbody>
             </table>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </DemoTablePanel>
 
       {/* 7. Bottom Country Badge */}
       <section className="flex items-center justify-between border-t border-border/80 pt-4 text-xs">

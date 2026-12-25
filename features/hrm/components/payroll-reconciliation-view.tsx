@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, RefreshCw, CheckCircle2, AlertTriangle, Scale } from "lucide-react";
+import { Loader2, RefreshCw, CheckCircle2, AlertTriangle, Scale, ListChecks, Wallet, Banknote } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { apiGet } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
 import { UniversalPrintActionButton } from "@/components/reports/universal-print-action-button";
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
+import { DemoKpiCards, demoInput } from "@/features/reports/components/demo-page-parts";
 
 type Row = Record<string, any>;
 
@@ -76,35 +78,33 @@ export function PayrollReconciliationView({ lang }: { lang?: string }) {
   return (
     <section dir={s.dir} className="min-h-screen bg-slate-50/50 dark:bg-slate-950/50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-screen-2xl space-y-5">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div className={s.textStart}>
-            <h1 className="inline-flex items-center gap-2 text-lg font-black tracking-tight text-slate-900 dark:text-slate-50">
-              <Scale className="h-5 w-5 text-slate-400" />{s.t("recon_title", "Payroll ↔ Accounting ↔ Tax Reconciliation")}
-            </h1>
-            <p className="mt-0.5 max-w-3xl text-xs text-slate-500">
-              {s.t("recon_blurb", "Payroll Register → Salary Due → Roznamcha → Journal / Ledger → Payroll Tax. Each posted line is checked for Total Debit = Total Credit. This report does not post anything.")}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <UniversalPrintActionButton variant="menu" reportConfig={printConfig} />
-            <input value={period} onChange={(e) => setPeriod(e.target.value)} placeholder="YYYY-MM" className="w-28 rounded-lg border border-slate-200 bg-transparent px-2.5 py-1.5 text-xs dark:border-slate-700" />
-            <button type="button" onClick={() => void load()} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-              <RefreshCw className="h-3.5 w-3.5" />{s.t("refresh", "Refresh")}
-            </button>
-          </div>
-        </header>
+        <DemoTopBar
+          icon={<Scale />}
+          title={s.t("recon_title", "Payroll ↔ Accounting ↔ Tax Reconciliation")}
+          below={<p className="m-0 max-w-3xl text-xs font-medium text-indigo-100">{s.t("recon_blurb", "Payroll Register → Salary Due → Roznamcha → Journal / Ledger → Payroll Tax. Each posted line is checked for Total Debit = Total Credit. This report does not post anything.")}</p>}
+        >
+          <UniversalPrintActionButton variant="menu" reportConfig={printConfig} />
+          <input value={period} onChange={(e) => setPeriod(e.target.value)} placeholder="YYYY-MM" className={`w-28 ${demoInput}`} />
+          <button type="button" onClick={() => void load()} className={demoGhostBtn}>
+            <RefreshCw className="h-3.5 w-3.5" />{s.t("refresh", "Refresh")}
+          </button>
+        </DemoTopBar>
 
         {error ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p> : null}
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-          <Kpi label={s.t("recon_k_lines", "Lines")} value={summary.lines ?? 0} />
-          <Kpi label={s.t("recon_k_balanced", "Balanced")} value={summary.balanced ?? 0} tone="text-emerald-600" icon={CheckCircle2} />
-          <Kpi label={s.t("recon_k_unbalanced", "Unbalanced")} value={summary.unbalanced ?? 0} tone="text-rose-600" icon={AlertTriangle} />
-          <Kpi label={s.t("recon_k_not_posted", "Not Posted")} value={summary.not_posted ?? 0} />
-          <Kpi label={s.t("recon_k_gross", "Gross")} value={summary.total_gross ?? 0} />
-          <Kpi label={s.t("recon_k_tax", "Tax")} value={summary.total_tax ?? 0} />
-          <Kpi label={s.t("recon_k_net", "Net")} value={summary.total_net ?? 0} />
-        </div>
+        <DemoKpiCards groups={[
+          [
+            { label: s.t("recon_k_lines", "Lines"), value: summary.lines ?? 0, icon: <ListChecks /> },
+            { label: s.t("recon_k_balanced", "Balanced"), value: summary.balanced ?? 0 },
+            { label: s.t("recon_k_unbalanced", "Unbalanced"), value: summary.unbalanced ?? 0 },
+            { label: s.t("recon_k_not_posted", "Not Posted"), value: summary.not_posted ?? 0 },
+          ],
+          [
+            { label: s.t("recon_k_gross", "Gross"), value: summary.total_gross ?? 0, icon: <Wallet /> },
+            { label: s.t("recon_k_tax", "Tax"), value: summary.total_tax ?? 0 },
+          ],
+          [{ label: s.t("recon_k_net", "Net"), value: summary.total_net ?? 0, icon: <Banknote /> }],
+        ]} />
 
         {Number(summary.total_dr_minus_cr ?? 0) !== 0 ? (
           <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
@@ -157,17 +157,5 @@ export function PayrollReconciliationView({ lang }: { lang?: string }) {
         </div>
       </div>
     </section>
-  );
-}
-
-function Kpi({ label, value, tone, icon: Icon }: { label: string; value: number | string; tone?: string; icon?: any }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex items-center gap-1.5">
-        {Icon ? <Icon className={`h-3.5 w-3.5 ${tone || "text-slate-400"}`} /> : null}
-        <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">{label}</span>
-      </div>
-      <div className="mt-1 text-xl font-black text-slate-900 dark:text-slate-50">{value}</div>
-    </div>
   );
 }

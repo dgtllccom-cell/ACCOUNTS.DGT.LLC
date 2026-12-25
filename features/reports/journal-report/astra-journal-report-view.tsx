@@ -1,5 +1,7 @@
 "use client";
 
+import { DemoCard, DemoListBar, DemoRows, DemoTablePanel, DemoTopBar, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
+import { DemoCardsGrid, DemoStatCard } from "@/components/design/sl-demo-extras";
 import { DownloadActionIcon } from "@/components/ui/download-action-icon";
 import { useEffect, useMemo, useState, Suspense } from "react";
 import {
@@ -439,7 +441,15 @@ function AstraJournalReportViewContent({ lang: langProp, scope }: { lang: Suppor
     <div className="w-full space-y-3 font-sans text-foreground animate-in fade-in duration-200" dir={isRtl ? "rtl" : "ltr"}>
 
       {/* Top Standard ERP Report Toolbar Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white/95 px-3 py-1.5 shadow-xs transition-all dark:border-slate-800 dark:bg-slate-900/90">
+      <DemoTopBar
+        icon={<ClipboardList />}
+        title={scope === "country" ? _("ajr.country_admin_report", "Country Admin Report") : _("ajr.general_ledger_report", "General Ledger Report")}
+        chips={[
+          <>{brandCompany || t(lang, "acct.brand_short", "Digital Dock ERP")} · {_("ajr.erp_system", "ERP System")}</>,
+          <>{_("ajr.report_date_time", "Report Date & Time")}: {generatedAt ? new Date(generatedAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) : new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })}</>,
+        ]}
+        below={<span className="text-[11px] font-semibold text-indigo-100">{scope === "country" ? _("ajr.country_summary_sub", "Complete Financial Summary by Branches") : _("ajr.city_summary_sub", "Country & City Branch Consolidated")}</span>}
+      >
         <div className="flex flex-wrap items-center gap-2">
           {/* Back Button */}
           <Button
@@ -573,42 +583,8 @@ function AstraJournalReportViewContent({ lang: langProp, scope }: { lang: Suppor
             ) : null}
           </div>
         </div>
-      </div>
+      </DemoTopBar>
 
-      {/* Report Header Title Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center gap-3">
-          <div className="flex flex-col items-center justify-center text-blue-900 dark:text-blue-500">
-            <div className="text-2xl font-black tracking-tighter flex items-center">
-              {brandCompany || t(lang, "acct.brand_short", "Digital Dock ERP")}
-              <div className="w-2 h-2 rounded-full bg-emerald-500 ml-1 mb-2.5"></div>
-            </div>
-            <div className="text-[11px] font-bold tracking-widest text-slate-500 uppercase -mt-1">
-              {_("ajr.erp_system", "ERP System")}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex-1 text-center">
-          <h1 className="text-lg font-black tracking-tight text-[#0f2942] dark:text-slate-100 uppercase sm:text-xl">
-            {scope === "country" ? _("ajr.country_admin_report", "Country Admin Report") : _("ajr.general_ledger_report", "General Ledger Report")}
-          </h1>
-          <div className="flex items-center justify-center gap-2 mt-0.5">
-            <div className="h-px w-10 bg-slate-300 dark:bg-slate-700"></div>
-            <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-              {scope === "country" ? _("ajr.country_summary_sub", "Complete Financial Summary by Branches") : _("ajr.city_summary_sub", "Country & City Branch Consolidated")}
-            </p>
-            <div className="h-px w-10 bg-slate-300 dark:bg-slate-700"></div>
-          </div>
-        </div>
-
-        <div className="text-right">
-          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase">{_("ajr.report_date_time", "Report Date & Time")}</p>
-          <p className="text-[11px] font-black text-slate-800 dark:text-slate-200 uppercase">
-            {generatedAt ? new Date(generatedAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) : new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })}
-          </p>
-        </div>
-      </div>
 
       {/* Filter Drawer */}
       {filtersOpen ? (
@@ -638,8 +614,9 @@ function AstraJournalReportViewContent({ lang: langProp, scope }: { lang: Suppor
       ) : null}
 
       {/* 4 Executive Summary Details Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+      <DemoCardsGrid cols={4}>
         <DetailBox
+            index={0}
           title={_("ajr.country_details", "Country Details")}
           icon={<div className="h-4 w-4 rounded-full border-2 border-blue-600/50 flex items-center justify-center"><div className="h-1.5 w-1.5 rounded-full bg-blue-600"></div></div>}
           items={[
@@ -650,6 +627,7 @@ function AstraJournalReportViewContent({ lang: langProp, scope }: { lang: Suppor
         />
         {scope === "country" ? (
           <DetailBox
+            index={1}
             title={_("ajr.admin_details", "Admin Details")}
             icon={<span className="text-blue-600 text-sm">👤</span>}
             items={[
@@ -660,6 +638,7 @@ function AstraJournalReportViewContent({ lang: langProp, scope }: { lang: Suppor
           />
         ) : (
           <DetailBox
+            index={1}
             title={_("ajr.branch_details", "Branch Details")}
             icon={<Building2 className="h-4 w-4 text-blue-600" />}
             items={[
@@ -671,6 +650,7 @@ function AstraJournalReportViewContent({ lang: langProp, scope }: { lang: Suppor
         )}
         {scope === "country" ? (
           <DetailBox
+            index={2}
             title={_("ajr.report_details", "Report Details")}
             icon={<CalendarDays className="h-4 w-4 text-blue-600" />}
             items={[
@@ -681,6 +661,7 @@ function AstraJournalReportViewContent({ lang: langProp, scope }: { lang: Suppor
           />
         ) : (
           <DetailBox
+            index={2}
             title={_("ajr.user_details", "User Details")}
             icon={<span className="text-blue-600 text-sm">👤</span>}
             items={[
@@ -692,6 +673,7 @@ function AstraJournalReportViewContent({ lang: langProp, scope }: { lang: Suppor
         )}
         {scope === "country" ? (
           <DetailBox
+            index={3}
             title={_("ajr.summary_overview", "Summary Overview")}
             icon={<ClipboardList className="h-4 w-4 text-blue-600" />}
             items={[
@@ -702,6 +684,7 @@ function AstraJournalReportViewContent({ lang: langProp, scope }: { lang: Suppor
           />
         ) : (
           <DetailBox
+            index={3}
             title={_("ajr.report_details", "Report Details")}
             icon={<CalendarDays className="h-4 w-4 text-blue-600" />}
             items={[
@@ -711,70 +694,23 @@ function AstraJournalReportViewContent({ lang: langProp, scope }: { lang: Suppor
             ]}
           />
         )}
-      </div>
+      </DemoCardsGrid>
 
       {/* 5 Executive KPI Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5 pt-1">
-        <div className="bg-rose-50/60 dark:bg-rose-950/20 border border-rose-100 dark:border-rose-900/50 rounded-xl p-3 flex items-center gap-3">
-          <div className="h-9 w-9 shrink-0 bg-rose-100 dark:bg-rose-900/50 rounded-lg flex items-center justify-center">
-            <ClipboardList className="h-4.5 w-4.5 text-rose-600 dark:text-rose-400" />
-          </div>
-          <div>
-            <p className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-0.5">{_("ajr.total_debit", "Total Debit (Base Curr)")}</p>
-            <p className="text-base font-black text-rose-600 dark:text-rose-400 tracking-tight">{fmt(summary.debit)}</p>
-          </div>
-        </div>
-        <div className="bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/50 rounded-xl p-3 flex items-center gap-3">
-          <div className="h-9 w-9 shrink-0 bg-emerald-100 dark:bg-emerald-900/50 rounded-lg flex items-center justify-center">
-            <ClipboardList className="h-4.5 w-4.5 text-emerald-600 dark:text-emerald-400" />
-          </div>
-          <div>
-            <p className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-0.5">{_("ajr.total_credit", "Total Credit (Base Curr)")}</p>
-            <p className="text-base font-black text-emerald-600 dark:text-emerald-400 tracking-tight">{fmt(summary.credit)}</p>
-          </div>
-        </div>
-        <div className="bg-blue-50/60 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/50 rounded-xl p-3 flex items-center gap-3">
-          <div className="h-9 w-9 shrink-0 bg-blue-100 dark:bg-blue-900/50 rounded-lg flex items-center justify-center">
-            <span className="text-blue-600 dark:text-blue-400 font-bold text-base">⚖</span>
-          </div>
-          <div>
-            <p className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-0.5">{_("ajr.total_balance", "Total Balance (Base Curr)")}</p>
-            <p className="text-base font-black text-blue-600 dark:text-blue-400 tracking-tight">{fmt(summary.balance)}</p>
-          </div>
-        </div>
-        <div className="bg-amber-50/60 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/50 rounded-xl p-3 flex items-center gap-3">
-          <div className="h-9 w-9 shrink-0 bg-amber-100 dark:bg-amber-900/50 rounded-lg flex items-center justify-center">
-            <span className="text-amber-600 dark:text-amber-400 font-bold text-base">≡</span>
-          </div>
-          <div>
-            <p className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-0.5">{_("ajr.total_transactions", "Total Transactions")}</p>
-            <p className="text-base font-black text-amber-600 dark:text-amber-400 tracking-tight">{filtered.length}</p>
-          </div>
-        </div>
-        <div className="bg-purple-50/60 dark:bg-purple-950/20 border border-purple-100 dark:border-purple-900/50 rounded-xl p-3 flex items-center gap-3 col-span-2 md:col-span-1">
-          <div className="h-9 w-9 shrink-0 bg-purple-100 dark:bg-purple-900/50 rounded-lg flex items-center justify-center">
-            <span className="text-purple-600 dark:text-purple-400 font-bold text-base">🪙</span>
-          </div>
-          <div>
-            <p className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-0.5">{_("ajr.exchange_rate", "Exchange Rate")}</p>
-            <p className="text-xs font-black text-purple-700 dark:text-purple-400 tracking-tight">1 Base = 1 Base Currency</p>
-          </div>
-        </div>
-      </div>
+      <DemoCardsGrid cols={5}>
+        <DemoStatCard color="#e11d48" icon={<ClipboardList />} label={_("ajr.total_debit", "Total Debit (Base Curr)")} value={fmt(summary.debit)} />
+        <DemoStatCard color="#059669" icon={<ClipboardList />} label={_("ajr.total_credit", "Total Credit (Base Curr)")} value={fmt(summary.credit)} />
+        <DemoStatCard index={0} icon={<span className="text-base font-bold">⚖</span>} label={_("ajr.total_balance", "Total Balance (Base Curr)")} value={fmt(summary.balance)} />
+        <DemoStatCard index={4} icon={<span className="text-base font-bold">≡</span>} label={_("ajr.total_transactions", "Total Transactions")} value={filtered.length} />
+        <DemoStatCard index={1} icon={<span className="text-base font-bold">🪙</span>} label={_("ajr.exchange_rate", "Exchange Rate")} value={<span className="text-sm">1 Base = 1 Base Currency</span>} />
+      </DemoCardsGrid>
 
       {/* Main Table Section */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs mt-3 overflow-hidden">
-        <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">
-          <div className="flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-[#0f2942] dark:text-slate-300" />
-            <h2 className="text-xs font-black tracking-wider text-[#0f2942] dark:text-slate-200 uppercase">
-              {scope === "country" ? _("ajr.branch_wise_summary", "Branch Wise Summary") : _("ajr.ledger_transactions", "Ledger Transactions")}
-            </h2>
-          </div>
-          {scope === "country" && (
-            <p className="text-[11px] font-bold text-slate-500">{_("ajr.all_amounts_base", "All amounts are in Base Currency")}</p>
-          )}
-        </div>
+      <DemoTablePanel className="mt-3">
+        <DemoListBar
+          title={<span className="inline-flex items-center gap-2"><Building2 className="h-4 w-4" />{scope === "country" ? _("ajr.branch_wise_summary", "Branch Wise Summary") : _("ajr.ledger_transactions", "Ledger Transactions")}</span>}
+          suffix={scope === "country" ? _("ajr.all_amounts_base", "All amounts are in Base Currency") : undefined}
+        />
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1250px] text-xs text-left whitespace-nowrap">
             <thead className="bg-[#0f2942] text-white">
@@ -977,34 +913,17 @@ function AstraJournalReportViewContent({ lang: langProp, scope }: { lang: Suppor
             </div>
           )}
         </div>
-      </div>
+      </DemoTablePanel>
 
     </div>
   );
 }
 
-function DetailBox({ title, icon, items }: { title: string, icon: React.ReactNode, items: { label: string, value: string, hasFlag?: boolean }[] }) {
+function DetailBox({ title, icon, items, index = 0 }: { title: string, icon: React.ReactNode, items: { label: string, value: string, hasFlag?: boolean }[], index?: number }) {
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-xs">
-      <div className="px-3.5 py-2 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2 bg-slate-50/50 dark:bg-slate-800/30">
-        {icon}
-        <h3 className="text-[11px] font-black uppercase tracking-widest text-slate-800 dark:text-slate-200">{title}</h3>
-      </div>
-      <div className="px-3.5 py-2.5 space-y-2">
-        {items.map((item, i) => (
-          <div key={i} className="flex flex-wrap items-center">
-            <span className="w-28 text-[11px] font-bold text-slate-500 dark:text-slate-400">{item.label}</span>
-            <span className="text-[11px] font-black text-slate-800 dark:text-slate-200 ml-1 flex items-center gap-1.5">
-              : 
-              {item.hasFlag && <span className="inline-block w-4 h-3 bg-green-700 border border-white rounded-[2px] ml-1 shadow-xs flex items-center justify-center text-[6px] text-white overflow-hidden">
-                <span className="bg-white w-[5px] h-full ml-auto rounded-l-full"></span>
-              </span>}
-              {item.value}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
+    <DemoCard color={DEMO_CARD_COLORS[index % DEMO_CARD_COLORS.length]} icon={icon} title={title}>
+      <DemoRows rows={items.map((item) => [item.label, item.value] as [React.ReactNode, React.ReactNode])} />
+    </DemoCard>
   );
 }
 

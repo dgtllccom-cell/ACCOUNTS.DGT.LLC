@@ -1,4 +1,5 @@
 "use client";
+import { DemoTopBar, demoTabClass } from "@/components/design/demo-kit";
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -222,37 +223,26 @@ export function UaeTaxSettingsView({ lang: langProp }: { lang?: SupportedLanguag
 
   return (
     <section dir={s.dir} className="min-h-screen bg-slate-50/50 dark:bg-slate-950/50 p-4 sm:p-6 lg:p-8">
-      <div className="mx-auto max-w-screen-2xl space-y-6">
-        <header className="flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-600/10 text-blue-600 dark:text-blue-400">
-            <Calculator className="h-5 w-5" />
-          </span>
-          <div className={s.textStart}>
-            <h1 className="text-lg font-black tracking-tight text-slate-900 dark:text-slate-50">{s.t("set_title", "UAE Tax Settings")}</h1>
-            <p className="mt-0.5 max-w-2xl text-xs leading-5 text-slate-500">{s.t("set_subtitle", "")}</p>
-          </div>
-        </header>
-
-        <div className="flex gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
-          {tabs.map((t) => {
-            const Icon = t.icon;
-            return (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => setTab(t.key)}
-                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition ${
-                  tab === t.key
-                    ? "bg-blue-600 text-white"
-                    : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
+      <div className="mx-auto max-w-screen-2xl space-y-4">
+        <DemoTopBar
+          testId="uae-tax-settings-top"
+          icon={<Calculator />}
+          title={s.t("set_title", "UAE Tax Settings")}
+          below={
+            <>
+              {tabs.map((t) => {
+                const Icon = t.icon;
+                return (
+                  <button key={t.key} type="button" onClick={() => setTab(t.key)} className={demoTabClass(tab === t.key)}>
+                    <Icon className="h-3.5 w-3.5" />
+                    {t.label}
+                  </button>
+                );
+              })}
+              {s.t("set_subtitle", "") ? <p className="m-0 w-full text-xs font-medium text-indigo-100">{s.t("set_subtitle", "")}</p> : null}
+            </>
+          }
+        />
 
         {error ? (
           <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p>

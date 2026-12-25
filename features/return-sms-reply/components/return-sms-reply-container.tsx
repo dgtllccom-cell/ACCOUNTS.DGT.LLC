@@ -10,6 +10,7 @@ import { ReminderSettingsView } from "./reminder-settings-view";
 import { TemplateManagerView } from "./template-manager-view";
 import { CommunicationReportsView } from "./communication-reports-view";
 
+import { DemoTopBar, demoTabClass } from "@/components/design/demo-kit";
 type Props = {
   lang: SupportedLanguage;
   scopeLevel: "global" | "country" | "branch";
@@ -24,82 +25,53 @@ export function ReturnSmsReplyContainer({ lang, scopeLevel }: Props) {
   return (
     <div className="space-y-6" dir={isRTL ? "rtl" : "ltr"}>
 
-      {/* Module Title Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 rounded-3xl bg-white p-6 border border-slate-200 dark:bg-slate-900 dark:border-slate-800 shadow-sm">
-        <div className="flex items-center gap-3.5">
-          <div className="rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 p-3 text-white shadow-md">
-            <Bot className="h-7 w-7" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-              {_("sms_reply.title", "Return SMS Reply — AI Communication Centre")}
-            </h1>
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-              {_("sms_reply.subtitle", "Centralized WhatsApp & Email AI communication center for multi-country, automated business replies and payment reminders")}
-            </p>
-          </div>
-        </div>
+      <DemoTopBar
+        icon={<Bot />}
+        title={_("sms_reply.title", "Return SMS Reply — AI Communication Centre")}
+        chips={[
+          <><Globe className="h-3 w-3" />{scopeLevel === "country"
+            ? _("sms_reply.scope_country", "Country Scope")
+            : scopeLevel === "branch"
+              ? _("sms_reply.scope_branch", "Branch Scope")
+              : _("sms_reply.scope_global", "Global Scope")}</>,
+        ]}
+        below={
+          <>
+            <p className="m-0 w-full text-xs font-medium text-indigo-100">{_("sms_reply.subtitle", "Centralized WhatsApp & Email AI communication center for multi-country, automated business replies and payment reminders")}</p>
+          <button
+            onClick={() => setActiveTab("inbox")}
+            className={demoTabClass(activeTab === "inbox")}
+          >
+            <MessageSquare className="h-3.5 w-3.5" />
+            {_("sms_reply.inbox", "Unified Inbox")}
+          </button>
 
-        {/* Scope Badge & Sub-Tab Navigation */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
-            <Globe className="h-3.5 w-3.5 text-emerald-500" />
-            <span className="uppercase text-[11px] tracking-wider">
-              {scopeLevel === "country"
-                ? _("sms_reply.scope_country", "Country Scope")
-                : scopeLevel === "branch"
-                  ? _("sms_reply.scope_branch", "Branch Scope")
-                  : _("sms_reply.scope_global", "Global Scope")}
-            </span>
-          </div>
+          <button
+            onClick={() => setActiveTab("reminders")}
+            className={demoTabClass(activeTab === "reminders")}
+          >
+            <Bell className="h-3.5 w-3.5" />
+            {_("sms_reply.reminders", "Payment Reminders")}
+          </button>
 
-          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl">
-            <button
-              onClick={() => setActiveTab("inbox")}
-              className={cn(
-                "flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all",
-                activeTab === "inbox" ? "bg-emerald-600 text-white shadow-sm" : "text-slate-700 dark:text-slate-300 hover:bg-white/70 hover:text-slate-900 dark:hover:bg-slate-700"
-              )}
-            >
-              <MessageSquare className="h-3.5 w-3.5" />
-              {_("sms_reply.inbox", "Unified Inbox")}
-            </button>
+          <button
+            onClick={() => setActiveTab("templates")}
+            className={demoTabClass(activeTab === "templates")}
+          >
+            <FileText className="h-3.5 w-3.5" />
+            {_("sms_reply.templates", "Reply Templates")}
+          </button>
 
-            <button
-              onClick={() => setActiveTab("reminders")}
-              className={cn(
-                "flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all",
-                activeTab === "reminders" ? "bg-emerald-600 text-white shadow-sm" : "text-slate-700 dark:text-slate-300 hover:bg-white/70 hover:text-slate-900 dark:hover:bg-slate-700"
-              )}
-            >
-              <Bell className="h-3.5 w-3.5" />
-              {_("sms_reply.reminders", "Payment Reminders")}
-            </button>
-
-            <button
-              onClick={() => setActiveTab("templates")}
-              className={cn(
-                "flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all",
-                activeTab === "templates" ? "bg-emerald-600 text-white shadow-sm" : "text-slate-700 dark:text-slate-300 hover:bg-white/70 hover:text-slate-900 dark:hover:bg-slate-700"
-              )}
-            >
-              <FileText className="h-3.5 w-3.5" />
-              {_("sms_reply.templates", "Reply Templates")}
-            </button>
-
-            <button
-              onClick={() => setActiveTab("reports")}
-              className={cn(
-                "flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all",
-                activeTab === "reports" ? "bg-emerald-600 text-white shadow-sm" : "text-slate-700 dark:text-slate-300 hover:bg-white/70 hover:text-slate-900 dark:hover:bg-slate-700"
-              )}
-            >
-              <BarChart3 className="h-3.5 w-3.5" />
-              {_("sms_reply.reports", "Audit Reports")}
-            </button>
-          </div>
-        </div>
-      </div>
+          <button
+            onClick={() => setActiveTab("reports")}
+            className={demoTabClass(activeTab === "reports")}
+          >
+            <BarChart3 className="h-3.5 w-3.5" />
+            {_("sms_reply.reports", "Audit Reports")}
+          </button>
+          </>
+        }
+      />
 
       {/* Render Active View */}
       {activeTab === "inbox" && <UnifiedInboxView lang={lang} />}

@@ -8,7 +8,8 @@
  */
 
 import { useState, type ReactNode } from "react";
-import { ShoppingCart, SlidersHorizontal, RotateCcw, RefreshCw, Search, ChevronDown, Crown, BarChart3 } from "lucide-react";
+import { ShoppingCart, SlidersHorizontal, RotateCcw, RefreshCw, ChevronDown, Crown, BarChart3, Globe2, ListChecks } from "lucide-react";
+import { DEMO_CARD_COLORS, DemoCard, DemoCards, DemoRows, DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 import type { LucideIcon } from "lucide-react";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { fmtInt, fmtMoney, fmtPct } from "@/lib/purchase-ui/money-unit";
@@ -74,106 +75,88 @@ export function PurchasePageTop({
 
   return (
     <div className="space-y-3">
-      {/* Title row */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Icon className="h-6 w-6 text-blue-700" aria-hidden="true" />
-          <h1 className="text-xl font-black text-blue-800 dark:text-blue-300">{title}</h1>
-          {superAdmin && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-300 bg-blue-50 px-3 py-1 text-xs font-bold text-blue-800">
-              <Crown className="h-3.5 w-3.5" aria-hidden="true" />
-              {t("Super Admin View")}
-            </span>
-          )}
-        </div>
-        <nav aria-label="breadcrumb" className="text-xs font-semibold text-slate-500">
-          {breadcrumb.join(" / ")}
-        </nav>
-      </div>
-
-      {/* One toolbar: Reports, Filter, Search, Reset, Refresh, Apply, menu */}
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm dark:border-slate-800 dark:bg-slate-950">
-        <button type="button" onClick={() => setReportsOpen((v) => !v)} aria-expanded={reportsOpen}
-          className="h-9 px-3 inline-flex items-center gap-2 rounded-lg bg-blue-600 text-white text-xs font-bold shadow-[0_2px_0_0_#1e40af] cursor-pointer">
+      {/* Thin demo top bar: title · Super Admin chip · breadcrumb, then one toolbar (Reports, Filter, Search, Reset, Refresh, Apply, menu) */}
+      <DemoTopBar
+        title={title}
+        icon={<Icon aria-hidden="true" />}
+        chips={[
+          ...(superAdmin ? [<span key="sa" className="inline-flex items-center gap-1"><Crown aria-hidden="true" />{t("Super Admin View")}</span>] : []),
+          <nav key="bc" aria-label="breadcrumb">{breadcrumb.join(" / ")}</nav>,
+        ]}
+        search={advancedOnly ? undefined : search}
+        onSearch={advancedOnly ? undefined : onSearch}
+        searchPlaceholder={searchPlaceholder ?? t("Search")}
+        below={reportsOpen ? (
+          <div className="grid w-full grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-4">
+            {reports.map((r) => (
+              <a key={r.href} href={r.href} className="rounded-lg px-3 py-1.5 text-xs font-bold text-white hover:bg-white/15">
+                {r.label}
+              </a>
+            ))}
+          </div>
+        ) : undefined}
+      >
+        <button type="button" onClick={() => setReportsOpen((v) => !v)} aria-expanded={reportsOpen} className={demoGhostBtn}>
           <BarChart3 className="h-4 w-4" aria-hidden="true" />
           {t("Reports")}
           <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
-        <button type="button" onClick={onOpenFilters}
-          className="h-9 px-3 inline-flex items-center gap-2 rounded-lg bg-blue-600 text-white text-xs font-bold shadow-[0_2px_0_0_#1e40af] cursor-pointer">
+        <button type="button" onClick={onOpenFilters} className={demoGhostBtn}>
           <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
           {t(advancedOnly ? "Advanced Search & Filter" : "Filter")}{filterCount ? ` (${filterCount})` : ""}
         </button>
-        {!advancedOnly && <div className="relative flex-1 min-w-[180px] max-w-md">
-          <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-          <input type="text" value={search} onChange={(e) => onSearch(e.target.value)} placeholder={searchPlaceholder ?? t("Search")}
-            className="h-9 w-full ps-8 pe-3 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-800" />
-        </div>}
-        <div className="ms-auto flex items-center gap-2">
-          {!advancedOnly && <button type="button" onClick={onReset} className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-700 cursor-pointer">
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />{t("Reset")}
-          </button>}
-          <button type="button" onClick={onRefresh} className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 cursor-pointer" aria-label={t("Refresh")}>
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
-          </button>
-          {!advancedOnly && <button type="button" onClick={onApply} className="h-9 px-4 inline-flex items-center rounded-lg bg-[#2563eb] text-white text-xs font-bold shadow-[0_3px_0_0_#1e40af] cursor-pointer">
-            {t("Apply")}
-          </button>}
-          {menu}
-        </div>
-      </div>
-
-      {reportsOpen && (
-        <div className="grid grid-cols-1 gap-1 rounded-xl border border-slate-200 bg-white p-2 shadow-sm sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-800 dark:bg-slate-950">
-          {reports.map((r) => (
-            <a key={r.href} href={r.href} className="rounded-lg px-3 py-2 text-xs font-bold text-slate-700 hover:bg-blue-50 dark:text-slate-200">
-              {r.label}
-            </a>
-          ))}
-        </div>
-      )}
+        {!advancedOnly && <button type="button" onClick={onReset} className={demoGhostBtn}>
+          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />{t("Reset")}
+        </button>}
+        <button type="button" onClick={onRefresh} className={demoGhostBtn} aria-label={t("Refresh")}>
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
+        </button>
+        {!advancedOnly && <button type="button" onClick={onApply} className={demoWhiteBtn}>
+          {t("Apply")}
+        </button>}
+        {menu}
+      </DemoTopBar>
 
       {/* Three cards */}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-        <section className="rounded-xl border border-amber-200 bg-gradient-to-b from-amber-50 to-white p-3 shadow-sm">
-          <h2 className="mb-2 text-xs font-black uppercase tracking-wide text-amber-900">{labels?.summary ?? t("Purchase Booking Summary")}</h2>
-          <dl className="space-y-1.5 text-xs">
-            <Row k={labels?.totalBills ?? t("Total Bills")} v={fmtInt(totalBills)} />
-            <Row k={labels?.totalAmount ?? t("Total Purchase")} v={fmtMoney(m.unit, m.total)} />
-            <Row k={labels?.totalPaid ?? t("Total Paid")} v={fmtMoney(m.unit, m.paid)} />
-            <Row k={t("Finalized")} v={fmtInt(completed)} />
-            <Row k={t("Pending")} v={fmtInt(pending)} />
-            <Row k={labels?.balance ?? t("Balance (To Be Paid)")} v={fmtMoney(m.unit, m.due)} strong />
-          </dl>
-        </section>
+      <DemoCards>
+        <DemoCard title={labels?.summary ?? t("Purchase Booking Summary")} icon={<ShoppingCart />} color={DEMO_CARD_COLORS[0]}>
+          <DemoRows rows={[
+            [labels?.totalBills ?? t("Total Bills"), fmtInt(totalBills)],
+            [labels?.totalAmount ?? t("Total Purchase"), <span key="a" className="font-mono">{fmtMoney(m.unit, m.total)}</span>],
+            [labels?.totalPaid ?? t("Total Paid"), <span key="p" className="font-mono">{fmtMoney(m.unit, m.paid)}</span>],
+            [t("Finalized"), fmtInt(completed)],
+            [t("Pending"), fmtInt(pending)],
+            [labels?.balance ?? t("Balance (To Be Paid)"), <span key="b" className="font-mono font-black text-red-700">{fmtMoney(m.unit, m.due)}</span>],
+          ]} />
+        </DemoCard>
 
-        <section className="rounded-xl border border-blue-200 bg-gradient-to-b from-blue-50 to-white p-3 shadow-sm">
-          <h2 className="mb-2 text-xs font-black uppercase tracking-wide text-blue-900">{t("Booking Status")}</h2>
+        <DemoCard title={t("Booking Status")} icon={<ListChecks />} color={DEMO_CARD_COLORS[1]}>
           <table className="w-full text-xs">
             <thead className="text-[10px] font-bold uppercase text-slate-500">
               <tr><th className="text-start py-1">{t("Status")}</th><th className="text-end py-1">{t("Bills")}</th><th className="text-end py-1">{t("% of Bills")}</th></tr>
             </thead>
-            <tbody className="font-semibold text-slate-800">
+            <tbody className="font-semibold text-slate-800 dark:text-slate-100">
               <StatusRow label={t("Completed")} n={completed} p={pct(completed)} dot="bg-emerald-500" />
               <StatusRow label={t("Partially Completed")} n={partial} p={pct(partial)} dot="bg-blue-500" />
               <StatusRow label={t("Pending")} n={pending} p={pct(pending)} dot="bg-amber-500" />
             </tbody>
           </table>
-        </section>
+        </DemoCard>
 
-        <section className="rounded-xl border border-emerald-200 bg-gradient-to-b from-emerald-50 to-white p-3 shadow-sm">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <h2 className="text-xs font-black uppercase tracking-wide text-emerald-900">{labels?.countryTitle ?? t("Country Wise Purchase Booking")}</h2>
-            {onSelectCountry && selectedCountry ? (
+        <DemoCard
+          title={labels?.countryTitle ?? t("Country Wise Purchase Booking")}
+          icon={<Globe2 />}
+          color={DEMO_CARD_COLORS[2]}
+          right={onSelectCountry && selectedCountry ? (
               <button
                 type="button"
                 onClick={() => onSelectCountry(null)}
-                className="rounded-full border border-emerald-300 bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900 hover:bg-emerald-200 cursor-pointer"
+                className="rounded-full border border-cyan-300 bg-cyan-50 px-2 py-0.5 text-[10px] font-bold text-cyan-900 hover:bg-cyan-100 cursor-pointer"
               >
                 {t("All Countries")} ×
               </button>
-            ) : null}
-          </div>
+            ) : undefined}
+        >
           {countriesList.length === 0 ? (
             <p className="py-6 text-center text-xs text-slate-400">{t("No records found.")}</p>
           ) : (
@@ -181,7 +164,7 @@ export function PurchasePageTop({
               <thead className="text-[10px] font-bold uppercase text-slate-500">
                 <tr><th className="text-start py-1">#</th><th className="text-start py-1">{t("Country")}</th><th className="text-end py-1">{t("Bills")}</th><th className="text-end py-1">{labels?.countryAmount ?? t("Purchase Amount")}</th></tr>
               </thead>
-              <tbody className="font-semibold text-slate-800">
+              <tbody className="font-semibold text-slate-800 dark:text-slate-100">
                 {countriesList.map((c, i) => {
                   const clickable = Boolean(onSelectCountry && c.name !== "—");
                   const isActive = Boolean(selectedCountry && selectedCountry === c.name);
@@ -189,7 +172,7 @@ export function PurchasePageTop({
                     <tr
                       key={c.name}
                       onClick={clickable ? () => onSelectCountry?.(isActive ? null : c.name) : undefined}
-                      className={`border-t border-emerald-100 ${clickable ? "cursor-pointer transition-colors hover:bg-emerald-100/70" : ""} ${isActive ? "bg-emerald-100/90 font-black text-emerald-950" : ""}`}
+                      className={`border-t border-slate-100 ${clickable ? "cursor-pointer transition-colors hover:bg-cyan-50" : ""} ${isActive ? "bg-cyan-50 font-black text-cyan-950" : ""}`}
                     >
                       <td className="py-1 ps-1">{i + 1}</td>
                       <td className="py-1">{t(c.name)}</td>
@@ -201,24 +184,15 @@ export function PurchasePageTop({
               </tbody>
             </table>
           )}
-        </section>
-      </div>
-    </div>
-  );
-}
-
-function Row({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
-  return (
-    <div className={`flex items-center justify-between gap-2 ${strong ? "rounded-md bg-amber-100/60 px-2 py-1 font-black text-red-700" : ""}`}>
-      <dt className="text-slate-600">{k}</dt>
-      <dd className="font-mono">{v}</dd>
+        </DemoCard>
+      </DemoCards>
     </div>
   );
 }
 
 function StatusRow({ label, n, p, dot }: { label: string; n: number; p: string; dot: string }) {
   return (
-    <tr className="border-t border-blue-100">
+    <tr className="border-t border-slate-100">
       <td className="py-1"><span className="inline-flex items-center gap-2"><span className={`h-2.5 w-2.5 rounded-full ${dot}`} aria-hidden="true" />{label}</span></td>
       <td className="py-1 text-end font-mono">{fmtInt(n)}</td>
       <td className="py-1 text-end font-mono">{p}</td>

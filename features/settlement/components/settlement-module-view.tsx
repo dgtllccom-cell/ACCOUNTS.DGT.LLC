@@ -4,10 +4,7 @@ import { useGmailPage } from "@/components/ui/use-gmail-page";
 import { ListBar } from "@/components/ui/list-bar";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useMemo, useState, useEffect } from "react";
-import {
-  Search, Filter, Link2, Unlink, RefreshCw, AlertCircle,
-  CheckCircle2, ArrowRight, ShieldCheck, DollarSign, Printer
-} from "lucide-react";
+import { Search, Filter, Link2, Unlink, RefreshCw, AlertCircle, CheckCircle2, ArrowRight, ShieldCheck, DollarSign, Printer, Scale } from "lucide-react";
 import type { SettlementTransaction, SettlementLink } from "../types/settlement";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
@@ -17,6 +14,8 @@ import { openScopedGenericReport, type GenericReportColumn } from "@/lib/reports
 import { DataEmptyState } from "@/components/ui/data-empty-state";
 import { Th } from "@/components/ui/translated-th";
 
+import { DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
+import { demoInput, demoSelect } from "@/features/reports/components/demo-page-parts";
 interface SettlementModuleViewProps {
   /** Raw English fallback (translated via translateHeader if the string is in HEADER_TRANSLATIONS). */
   title: string;
@@ -205,61 +204,48 @@ export function SettlementModuleView({
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white">{title}</h1>
-          <p className="text-xs text-slate-500">{subtitle}</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder={th("Search ref, party, account...")}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && loadData()}
-              className="pl-9 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 w-56 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className={`text-xs rounded-xl border px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-              statusFilter !== "all"
-                ? "border-blue-400 bg-blue-50 text-blue-700 font-semibold dark:border-blue-700 dark:bg-blue-950/40 dark:text-blue-300"
-                : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
-            }`}
-          >
-            <option value="all">{th("All Statuses")}</option>
-            <option value="unsettled">{th("Unsettled Only")}</option>
-            <option value="partially_settled">{th("Partially Settled")}</option>
-            <option value="settled">{th("Settled")}</option>
-            <option value="needs_review">{th("Needs Review")}</option>
-          </select>
-          {(statusFilter !== "all" || searchTerm) && (
-            <button
-              onClick={() => { setStatusFilter("all"); setSearchTerm(""); setTimeout(loadData, 0); }}
-              className="inline-flex items-center gap-1.5 p-2 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 text-xs font-semibold text-slate-600 dark:text-slate-300"
-            >
-              <Unlink className="h-3.5 w-3.5" /> {t(lang, "common.clear_selection", "Clear Filters")}
-            </button>
-          )}
+      <DemoTopBar
+        icon={<Scale />}
+        title={title}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{subtitle}</p>}
+      >
+        <label className="relative block">
+          <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+          <input
+            type="text"
+            placeholder={th("Search ref, party, account...")}
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && loadData()}
+            className={`w-56 ps-8 ${demoInput}`}
+          />
+        </label>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className={`${demoSelect} ${statusFilter !== "all" ? "ring-2 ring-amber-300" : ""}`}
+        >
+          <option value="all">{th("All Statuses")}</option>
+          <option value="unsettled">{th("Unsettled Only")}</option>
+          <option value="partially_settled">{th("Partially Settled")}</option>
+          <option value="settled">{th("Settled")}</option>
+          <option value="needs_review">{th("Needs Review")}</option>
+        </select>
+        {(statusFilter !== "all" || searchTerm) && (
           <button
-            onClick={printReport}
-            className="inline-flex items-center gap-1.5 p-2 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 text-xs font-semibold text-blue-600 disabled:opacity-40"
+            onClick={() => { setStatusFilter("all"); setSearchTerm(""); setTimeout(loadData, 0); }}
+            className={demoGhostBtn}
           >
-            <Printer className="h-4 w-4" /> {th("Print Report")}
+            <Unlink className="h-3.5 w-3.5" /> {t(lang, "common.clear_selection", "Clear Filters")}
           </button>
-          <button
-            onClick={loadData}
-            className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 text-slate-600 dark:text-slate-300"
-          >
-            <RefreshCw className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
+        )}
+        <button onClick={printReport} className={demoWhiteBtn}>
+          <Printer className="h-3.5 w-3.5" /> {th("Print Report")}
+        </button>
+        <button onClick={loadData} className={demoGhostBtn}>
+          <RefreshCw className="h-3.5 w-3.5" />
+        </button>
+      </DemoTopBar>
 
       {/* Main Content Layout: Left Table + Right Matching/Details Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

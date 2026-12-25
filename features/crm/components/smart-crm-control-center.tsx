@@ -1,5 +1,6 @@
 "use client";
 
+import { DEMO_CARD_COLORS, DemoCard, DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -331,74 +332,43 @@ export function SmartCrmControlCenter() {
       <div className="mx-auto max-w-[1700px] p-4 sm:p-6 lg:p-7 space-y-6">
 
         {/* 1. TOP BREADCRUMBS & TOP RIGHT BUTTON */}
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
-          <div className="flex items-center gap-2">
-            <Link
-              href="/dashboard"
-              className="inline-flex items-center gap-1 font-medium text-slate-500 hover:text-purple-600 transition"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
+        <DemoTopBar
+          title={t(lang, "crm.title", "Smart CRM & Due")}
+          icon={<CalendarCheck />}
+          chips={[t(lang, "crm.due_register", "Due & Follow-Up Register"), <span key="bc">{t(lang, "common.dashboard", "Dashboard")} &gt; {t(lang, "crm.title", "Smart CRM & Due")}</span>]}
+        >
+            <Link href="/dashboard" className={demoGhostBtn}>
+              <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" />
               {t(lang, "common.back", "Back")}
             </Link>
-            <span className="text-slate-300 dark:text-slate-700">/</span>
-            <span className="text-slate-400">{t(lang, "common.dashboard", "Dashboard")}</span>
-            <span className="text-slate-300 dark:text-slate-700">&gt;</span>
-            <span className="font-semibold text-purple-600 dark:text-purple-400">{t(lang, "crm.title", "Smart CRM & Due")}</span>
-          </div>
 
-          <div className="flex items-center gap-2">
             <Button
               type="button"
-              variant="outline"
               size="sm"
               onClick={fetchDashboardData}
-              className="h-8 text-xs font-semibold gap-1.5 rounded-lg border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900"
+              className={demoGhostBtn}
             >
-              <RefreshCw className={cn("h-3.5 w-3.5", loading ? "animate-spin text-purple-600" : "")} />
+              <RefreshCw className={cn("h-3.5 w-3.5", loading ? "animate-spin" : "")} />
               {t(lang, "crm.refresh", "Refresh")}
             </Button>
             <Button
               type="button"
               size="sm"
               onClick={() => { setSelectedItemForNote(null); setNoteModalOpen(true); }}
-              className="h-8 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs gap-1.5 rounded-xl shadow-sm px-3.5"
+              className={demoNewBtn}
             >
               <Plus className="h-4 w-4" />
               {t(lang, "crm.add_new_due", "Add New Due")}
             </Button>
-          </div>
-        </div>
+                  </DemoTopBar>
 
-        {/* 2. TITLE HEADER */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-purple-100 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400 shadow-inner">
-              <CalendarCheck className="h-6 w-6" />
-            </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50">
-                {t(lang, "crm.title", "Smart CRM & Due")}
-              </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {t(lang, "crm.due_register", "Due & Follow-Up Register")}
-              </p>
-            </div>
-          </div>
-        </div>
+
 
         {/* 3. FOUR KPI CARDS (Screenshot 4 layout) */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3.5 rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-800 dark:bg-slate-900">
           {/* Card 1: Branch & User Details (Purple) */}
-          <div className="rounded-2xl border border-purple-100 bg-gradient-to-br from-purple-50/70 via-white to-purple-50/20 p-4 shadow-sm dark:border-purple-950/60 dark:from-purple-950/30 dark:via-slate-900 dark:to-slate-900">
-            <div className="flex items-center justify-between pb-3 border-b border-purple-100/70 dark:border-purple-900/40">
-              <div className="flex items-center gap-2">
-                <div className="rounded-lg bg-purple-100 p-1.5 text-purple-600 dark:bg-purple-900/60 dark:text-purple-300">
-                  <Building2 className="h-4 w-4" />
-                </div>
-                <span className="text-xs font-bold text-purple-950 dark:text-purple-200">{t(lang, "crm.branch_user_details", "Branch & User Details")}</span>
-              </div>
-            </div>
-            <div className="mt-3 space-y-2 text-xs">
+          <DemoCard title={<>{t(lang, "crm.branch_user_details", "Branch & User Details")}</>} icon={<Building2 />} color={DEMO_CARD_COLORS[0]}>
+            <div className="space-y-2 text-xs">
               <div className="flex items-center justify-between">
                 <span className="text-slate-500 dark:text-slate-400">{t(lang, "crm.lbl_branch", "Branch:")}</span>
                 <span className="font-bold text-slate-800 dark:text-slate-200">{userContext?.branchName || "—"}</span>
@@ -418,19 +388,11 @@ export function SmartCrmControlCenter() {
                 <span className="font-medium text-slate-600 dark:text-slate-300">{userContext?.scopeLabel || userContext?.country || "—"}</span>
               </div>
             </div>
-          </div>
+          </DemoCard>
 
           {/* Card 2: Today's Due Summary (Emerald) */}
-          <div className="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50/70 via-white to-emerald-50/20 p-4 shadow-sm dark:border-emerald-950/60 dark:from-emerald-950/30 dark:via-slate-900 dark:to-slate-900">
-            <div className="flex items-center justify-between pb-3 border-b border-emerald-100/70 dark:border-emerald-900/40">
-              <div className="flex items-center gap-2">
-                <div className="rounded-lg bg-emerald-100 p-1.5 text-emerald-600 dark:bg-emerald-900/60 dark:text-emerald-300">
-                  <CalendarCheck className="h-4 w-4" />
-                </div>
-                <span className="text-xs font-bold text-emerald-950 dark:text-emerald-200">{t(lang, "crm.due_summary", "Due Summary")}</span>
-              </div>
-            </div>
-            <div className="mt-3 space-y-2 text-xs">
+          <DemoCard title={<>{t(lang, "crm.due_summary", "Due Summary")}</>} icon={<CalendarCheck />} color={DEMO_CARD_COLORS[1]}>
+            <div className="space-y-2 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-slate-500 dark:text-slate-400 shrink-0">{t(lang, "crm.receivable_due", "Receivable Due:")}</span>
                 <span className="font-bold text-emerald-600 dark:text-emerald-400 text-right">
@@ -456,18 +418,10 @@ export function SmartCrmControlCenter() {
                 </span>
               </div>
             </div>
-          </div>
+          </DemoCard>
 
           {/* Card 3: Follow-Up Status Summary (Amber) */}
-          <div className="rounded-2xl border border-amber-100 bg-gradient-to-br from-amber-50/70 via-white to-amber-50/20 p-4 shadow-sm dark:border-amber-950/60 dark:from-amber-950/30 dark:via-slate-900 dark:to-slate-900">
-            <div className="flex items-center justify-between pb-3 border-b border-amber-100/70 dark:border-amber-900/40">
-              <div className="flex items-center gap-2">
-                <div className="rounded-lg bg-amber-100 p-1.5 text-amber-600 dark:bg-amber-900/60 dark:text-amber-300">
-                  <Clock className="h-4 w-4" />
-                </div>
-                <span className="text-xs font-bold text-amber-950 dark:text-amber-200">{t(lang, "crm.followup_status_summary", "Follow-Up Status Summary")}</span>
-              </div>
-            </div>
+          <DemoCard title={<>{t(lang, "crm.followup_status_summary", "Follow-Up Status Summary")}</>} icon={<Clock />} color={DEMO_CARD_COLORS[2]}>
             <div className="mt-3 space-y-1.5 text-xs">
               <div className="flex items-center justify-between">
                 <span className="text-slate-500 dark:text-slate-400">{t(lang, "crm.tab_overdue", "Overdue")}:</span>
@@ -490,22 +444,13 @@ export function SmartCrmControlCenter() {
                 <span className="font-bold text-emerald-600 dark:text-emerald-400">{tabCounts.completed ?? "—"}</span>
               </div>
             </div>
-          </div>
+          </DemoCard>
 
           {/* Card 4: Country / Branch Due Report — Super Admin only, since it aggregates
               across every country/branch the way only a super admin is scoped to see. */}
-          <div className="rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50/70 via-white to-blue-50/20 p-4 shadow-sm dark:border-blue-950/60 dark:from-blue-950/30 dark:via-slate-900 dark:to-slate-900">
-            <div className="flex items-center justify-between pb-3 border-b border-blue-100/70 dark:border-blue-900/40">
-              <div className="flex items-center gap-2">
-                <div className="rounded-lg bg-blue-100 p-1.5 text-blue-600 dark:bg-blue-900/60 dark:text-blue-300">
-                  <Globe className="h-4 w-4" />
-                </div>
-                <span className="text-xs font-bold text-blue-950 dark:text-blue-200">{t(lang, "crm.country_branch_due_report", "Country / Branch Due Report")}</span>
-              </div>
-              <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-black text-blue-700 dark:bg-blue-900/60 dark:text-blue-300 uppercase tracking-wider whitespace-nowrap">
+          <DemoCard title={<>{t(lang, "crm.country_branch_due_report", "Country / Branch Due Report")}</>} icon={<Globe />} color={DEMO_CARD_COLORS[3]} right={<span className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-black text-blue-700 dark:bg-blue-900/60 dark:text-blue-300 uppercase tracking-wider whitespace-nowrap">
                 {t(lang, "crm.super_admin_only", "Super Admin Only")}
-              </span>
-            </div>
+              </span>}>
             {!userContext?.isSuperAdmin ? (
               <p className="mt-3 text-[11px] text-slate-500 dark:text-slate-400">{t(lang, "crm.super_admin_only", "Super Admin Only")}</p>
             ) : (
@@ -528,7 +473,7 @@ export function SmartCrmControlCenter() {
               </div>
             </div>
             )}
-          </div>
+          </DemoCard>
         </div>
 
         {/* 4. FILTER TABS (Screenshot 4 layout) */}

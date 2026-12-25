@@ -1,4 +1,6 @@
 "use client";
+import { DemoTopBar } from "@/components/design/demo-kit";
+import { SlidersHorizontal } from "lucide-react";
 
 import { useCallback, useEffect, useState } from "react";
 import { Plus, Trash2, Loader2 } from "lucide-react";
@@ -90,15 +92,20 @@ export function OptionMastersManagementView({ lang }: { lang: SupportedLanguage 
 
   return (
     <div dir={dir} className="space-y-4" data-testid="option-masters">
-      <div>
-        <h1 className="text-xl font-black text-slate-900 dark:text-white">{t(lang, "om.title", "Option Masters")}</h1>
-        <p className="mt-1 text-xs text-slate-500">{t(lang, "om.hint", "Write a name once here, or on any booking form. It is saved for the whole ERP and offered on every screen.")}</p>
-        {TRANSFER_TABS.includes(kind) && (
-          <p className="mt-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300" data-testid="om-transfer-hint">
-            {t(lang, "om.transfer_hint", "Used in the P/S Journal transfer form (and Expenses). The form's own choices stay; the names added here are listed under them.")}
-          </p>
-        )}
-      </div>
+      <DemoTopBar
+        icon={<SlidersHorizontal />}
+        title={t(lang, "om.title", "Option Masters")}
+        below={
+          <>
+            <p className="m-0 w-full text-xs font-medium text-indigo-100">{t(lang, "om.hint", "Write a name once here, or on any booking form. It is saved for the whole ERP and offered on every screen.")}</p>
+            {TRANSFER_TABS.includes(kind) && (
+              <p className="m-0 w-full text-xs font-semibold text-amber-200" data-testid="om-transfer-hint">
+                {t(lang, "om.transfer_hint", "Used in the P/S Journal transfer form (and Expenses). The form's own choices stay; the names added here are listed under them.")}
+              </p>
+            )}
+          </>
+        }
+      />
       <div className="flex flex-wrap gap-1.5">
         {TABS.map((tab) => (
           <button key={tab.kind} type="button" onClick={() => setKind(tab.kind)} data-testid={`om-tab-${tab.kind}`}

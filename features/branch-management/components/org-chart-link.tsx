@@ -5,6 +5,7 @@ import { Workflow } from "lucide-react";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 
+import { demoWhiteBtn } from "@/components/design/demo-kit";
 /**
  * Small translated entry-point button linking the (legacy, static-English)
  * Branch Management landing page to the new live Organization Chart.
@@ -16,9 +17,9 @@ export function OrgChartLink() {
   return (
     <Link
       href="/dashboard/branch-management/org-chart"
-      className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
+      className={demoWhiteBtn}
     >
-      <Workflow className="h-4 w-4" aria-hidden />
+      <Workflow className="h-3.5 w-3.5" aria-hidden />
       {t(lang, "nav.branch_org_chart", "Organization Chart")}
     </Link>
   );

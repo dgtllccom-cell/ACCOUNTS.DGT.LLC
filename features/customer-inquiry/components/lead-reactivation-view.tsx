@@ -7,6 +7,7 @@
  * AI Calls history). Reactivating writes back to the existing inquiry, a CRM action item + note and
  * a User Task. Outbound AI calling needs the telephony provider, which is not configured.
  */
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, PhoneCall, RefreshCw, RotateCcw, X } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -61,22 +62,17 @@ export function LeadReactivationView({ lang }: { lang?: string }) {
   const shown = (rows ?? []).filter((r) => (!stFilter || String(r.status ?? "") === stFilter) && (!q.trim() || `${r.inquiry_no ?? ""} ${r.customer_name ?? ""} ${r.company_name ?? ""}`.toLowerCase().includes(q.trim().toLowerCase())));
   return (
     <section dir={s.dir} className="space-y-4" data-testid="react-view">
-      <header className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-600/10 text-emerald-700 dark:text-emerald-300"><RotateCcw className="h-5 w-5" /></span>
-          <div>
-            <h1 className="text-lg font-black text-slate-900 dark:text-slate-50">{s.t("title", "Old Lead Reactivation")}</h1>
-            <p className="text-xs text-slate-500">{s.t("subtitle", "Stalled and lost inquiries, ranked from real activity. Reactivating puts the inquiry back into follow-up, adds a CRM action item and creates a task — nothing is sent to the customer automatically.")}</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <label className="inline-flex items-center gap-1">{s.t("idle_for", "No activity for")}
-            <select data-testid="react-days" className={`${INP} w-24`} value={days} onChange={(e) => setDays(Number(e.target.value))}>{[30, 60, 90, 180, 365].map((d) => <option key={d} value={d}>{d}</option>)}</select>{s.t("days", "days")}
-          </label>
-          <label className="inline-flex items-center gap-1"><input type="checkbox" checked={includeLost} onChange={(e) => setIncludeLost(e.target.checked)} />{s.t("include_lost", "Include lost / closed")}</label>
-          <button type="button" onClick={() => void load()} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 font-semibold dark:border-slate-700"><RefreshCw className="h-3.5 w-3.5" />{s.t("refresh", "Refresh")}</button>
-        </div>
-      </header>
+      <DemoTopBar
+        icon={<RotateCcw />}
+        title={s.t("title", "Old Lead Reactivation")}
+        below={<span className="text-[11px] font-semibold text-indigo-100">{s.t("subtitle", "Stalled and lost inquiries, ranked from real activity. Reactivating puts the inquiry back into follow-up, adds a CRM action item and creates a task — nothing is sent to the customer automatically.")}</span>}
+      >
+        <label className="inline-flex items-center gap-1 text-xs font-bold text-white">{s.t("idle_for", "No activity for")}
+          <select data-testid="react-days" className={`${INP} w-24 text-slate-900`} value={days} onChange={(e) => setDays(Number(e.target.value))}>{[30, 60, 90, 180, 365].map((d) => <option key={d} value={d}>{d}</option>)}</select>{s.t("days", "days")}
+        </label>
+        <label className="inline-flex items-center gap-1 text-xs font-bold text-white"><input type="checkbox" checked={includeLost} onChange={(e) => setIncludeLost(e.target.checked)} />{s.t("include_lost", "Include lost / closed")}</label>
+        <button type="button" onClick={() => void load()} className={demoGhostBtn}><RefreshCw className="h-3.5 w-3.5" />{s.t("refresh", "Refresh")}</button>
+      </DemoTopBar>
       <p className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200"><PhoneCall className="me-1 inline h-3.5 w-3.5" />{s.t("calls_note", "AI outbound calling needs the telephony provider to be connected (not configured). Call history and call intelligence from AI Calls are shown where they exist.")}</p>
       {error && <p data-testid="react-error" className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p>}
       {notice && <p data-testid="react-notice" className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{notice}</p>}

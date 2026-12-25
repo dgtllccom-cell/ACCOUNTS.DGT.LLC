@@ -1,4 +1,6 @@
 "use client";
+import { DemoListBar, DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
+import { DemoKpiCards } from "@/features/settings/components/demo-list-helpers";
 import { translateHeader } from "@/lib/i18n/table-headers";
 
 import React, { useState, useEffect, useMemo } from "react";
@@ -218,165 +220,38 @@ export function AllDeletedRecordsView() {
   const totalPages = Math.ceil(totalCount / pageSize) || 1;
 
   return (
-    <div className="mx-auto w-full max-w-[1720px] p-4 lg:p-6 space-y-6 font-sans antialiased text-slate-900 dark:text-slate-100" dir={isRtl ? "rtl" : "ltr"}>
+    <div className="mx-auto w-full max-w-[1720px] p-4 lg:p-6 space-y-4 font-sans antialiased text-slate-900 dark:text-slate-100" dir={isRtl ? "rtl" : "ltr"}>
       
-      {/* ── HEADER STRIP ── */}
-      <header className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl lg:text-2xl font-black text-slate-950 dark:text-white tracking-tight flex items-center gap-2.5">
-            <Trash2 className="h-6 w-6 text-rose-600" />
-            <span>{t(lang, "audit.deleted_records_title", "Deleted Records Control — All Countries & Branches")}</span>
-          </h1>
-          <p className="text-xs text-slate-500 font-medium mt-1">
-            {t(lang, "audit.deleted_records_subtitle", "Complete deletion monitoring, approval evidence and recoverable record history")}
-          </p>
-        </div>
+      {/* ── Thin demo top bar (owner-approved design) ── */}
+      <DemoTopBar
+        testId="deleted-records-top"
+        icon={<Trash2 />}
+        title={t(lang, "audit.deleted_records_title", "Deleted Records Control — All Countries & Branches")}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{t(lang, "audit.deleted_records_subtitle", "Complete deletion monitoring, approval evidence and recoverable record history")}</p>}
+      >
+        <button type="button" onClick={handleExportCsv} className={demoGhostBtn}>
+          <Download className="h-3.5 w-3.5" />
+          <span>{t(lang, "audit.export_csv", "Export CSV")}</span>
+        </button>
+        <button type="button" onClick={handlePrint} className={demoGhostBtn}>
+          <FileText className="h-3.5 w-3.5" />
+          <span>{t(lang, "audit.audit_pdf", "Audit PDF")}</span>
+        </button>
+        <button type="button" onClick={fetchRecords} className={demoWhiteBtn} title={t(lang, "audit.refresh", "Refresh")}>
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+          <span className="hidden sm:inline">{t(lang, "audit.refresh", "Refresh")}</span>
+        </button>
+      </DemoTopBar>
 
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleExportCsv}
-            className="flex items-center gap-1.5 h-9 px-3.5 border-slate-200 dark:border-slate-700 font-bold text-xs hover:bg-slate-50"
-          >
-            <Download className="h-4 w-4 text-slate-600" />
-            <span>{t(lang, "audit.export_csv", "Export CSV")}</span>
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handlePrint}
-            className="flex items-center gap-1.5 h-9 px-3.5 border-slate-200 dark:border-slate-700 font-bold text-xs hover:bg-slate-50"
-          >
-            <FileText className="h-4 w-4 text-blue-600" />
-            <span>{t(lang, "audit.audit_pdf", "Audit PDF")}</span>
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={fetchRecords}
-            className="flex items-center gap-1.5 h-9 px-3 border-slate-200 dark:border-slate-700 font-bold text-xs"
-            title={t(lang, "audit.refresh", "Refresh")}
-          >
-            <RefreshCw className={`h-4 w-4 text-slate-600 ${loading ? "animate-spin" : ""}`} />
-            <span className="hidden sm:inline">{t(lang, "audit.refresh", "Refresh")}</span>
-          </Button>
-        </div>
-      </header>
-
-      {/* ── 6 KPI SUMMARY CARDS ── */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5">
-        
-        {/* KPI 1: Deleted Today */}
-        <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs hover:shadow-md transition">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                {t(lang, "audit.kpi_deleted_today", "Deleted Today")}
-              </div>
-              <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
-                {kpis.deletedToday.toLocaleString()}
-              </div>
-            </div>
-            <div className="h-11 w-11 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 flex items-center justify-center shadow-xs">
-              <Trash2 className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* KPI 2: Pending Review */}
-        <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs hover:shadow-md transition">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                {t(lang, "audit.kpi_pending_review", "Pending Review")}
-              </div>
-              <div className="text-2xl font-black text-amber-600 mt-1">
-                {kpis.pendingReview.toLocaleString()}
-              </div>
-            </div>
-            <div className="h-11 w-11 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 flex items-center justify-center shadow-xs">
-              <Clock className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* KPI 3: High-Risk Deletions */}
-        <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs hover:shadow-md transition">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                {t(lang, "audit.kpi_high_risk_deletions", "High-Risk Deletions")}
-              </div>
-              <div className="text-2xl font-black text-rose-700 mt-1">
-                {kpis.highRiskDeletions.toLocaleString()}
-              </div>
-            </div>
-            <div className="h-11 w-11 rounded-2xl bg-rose-100 dark:bg-rose-950/60 text-rose-700 flex items-center justify-center shadow-xs">
-              <ShieldAlert className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* KPI 4: Restored Records */}
-        <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs hover:shadow-md transition">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                {t(lang, "audit.kpi_restored_records", "Restored Records")}
-              </div>
-              <div className="text-2xl font-black text-emerald-600 mt-1">
-                {kpis.restoredRecords.toLocaleString()}
-              </div>
-            </div>
-            <div className="h-11 w-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 flex items-center justify-center shadow-xs">
-              <RotateCcw className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* KPI 5: Countries */}
-        <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs hover:shadow-md transition">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                {t(lang, "audit.kpi_countries", "Countries")}
-              </div>
-              <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
-                {kpis.totalCountries}
-              </div>
-              <div className="text-[11px] font-medium text-slate-400 mt-1">
-                {t(lang, "audit.all_operating_countries", "All operating countries")}
-              </div>
-            </div>
-            <div className="h-11 w-11 rounded-2xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center shadow-xs">
-              <Globe className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* KPI 6: Branches */}
-        <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs hover:shadow-md transition">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                {t(lang, "audit.kpi_branches", "Branches")}
-              </div>
-              <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
-                {kpis.totalBranches}
-              </div>
-              <div className="text-[11px] font-medium text-slate-400 mt-1">
-                {t(lang, "audit.all_offices_branches", "All offices / branches")}
-              </div>
-            </div>
-            <div className="h-11 w-11 rounded-2xl bg-teal-50 dark:bg-teal-950/40 text-teal-600 flex items-center justify-center shadow-xs">
-              <Building2 className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-      </section>
+      {/* ── KPI SUMMARY CARDS (demo design) ── */}
+      <DemoKpiCards items={[
+        { label: t(lang, "audit.kpi_deleted_today", "Deleted Today"), value: kpis.deletedToday.toLocaleString(), icon: <Trash2 /> },
+        { label: t(lang, "audit.kpi_pending_review", "Pending Review"), value: <span className="text-amber-600">{kpis.pendingReview.toLocaleString()}</span>, icon: <Clock /> },
+        { label: t(lang, "audit.kpi_high_risk_deletions", "High-Risk Deletions"), value: <span className="text-rose-700">{kpis.highRiskDeletions.toLocaleString()}</span>, icon: <ShieldAlert /> },
+        { label: t(lang, "audit.kpi_restored_records", "Restored Records"), value: <span className="text-emerald-600">{kpis.restoredRecords.toLocaleString()}</span>, icon: <RotateCcw /> },
+        { label: t(lang, "audit.kpi_countries", "Countries"), value: kpis.totalCountries, sub: t(lang, "audit.all_operating_countries", "All operating countries"), icon: <Globe /> },
+        { label: t(lang, "audit.kpi_branches", "Branches"), value: kpis.totalBranches, sub: t(lang, "audit.all_offices_branches", "All offices / branches"), icon: <Building2 /> },
+      ]} />
 
       {/* ── COMPREHENSIVE FILTER BAR ── */}
       <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs space-y-3">
@@ -569,7 +444,8 @@ export function AllDeletedRecordsView() {
       </section>
 
       {/* ── MAIN DELETED RECORDS TABLE ── */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
+      <section className="overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
+        <DemoListBar title={t(lang, "audit.deleted_records_title", "Deleted Records Control — All Countries & Branches")} count={totalCount} />
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse whitespace-nowrap">
             <thead>

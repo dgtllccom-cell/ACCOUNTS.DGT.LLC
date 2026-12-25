@@ -7,6 +7,7 @@
  * the central dictionary (sbr.*) so the whole screen follows EN / UR / AR / FA / PS with RTL; the numbers never change with the language.
  */
 
+import { DEMO_THEME, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 import { CurrencyName, CurrencyText } from "@/components/i18n/currency-name";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -214,7 +215,7 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
 
   const Total = ({ id, tone, label, big, lines, hint, onClick }: { id: string; tone: string; label: string; big: React.ReactNode; lines: React.ReactNode[]; hint?: string; onClick: () => void }) => (
     <button type="button" id={id} title={hint || undefined} onClick={onClick} className="flex min-w-0 flex-col !items-stretch !justify-start !rounded-none bg-white px-3.5 py-2 text-start transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 dark:bg-slate-900 dark:hover:bg-slate-800">
-      <span className={`block truncate text-[12px] font-bold lowercase first-letter:uppercase ${tone}`}>{label}</span>
+      <span className={`block break-words text-[12px] font-bold lowercase first-letter:uppercase ${tone}`}>{label}</span>
       <span className="block text-[17px] font-extrabold leading-6 tabular-nums text-slate-900 dark:text-slate-50">{big}</span>
       {lines.map((l, i) => <span key={i} className="block text-[12px] leading-[18px] tabular-nums text-slate-600 dark:text-slate-300">{l}</span>)}
     </button>
@@ -473,7 +474,7 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
   const current = tabs.find((t) => t.key === tab)!;
   const goBack = () => { if (billRef) closeBill(); else nav.back(); };
   const runMenu = (fn: () => void) => { setMenuOpen(false); fn(); };
-  const iconBtn = "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800";
+  const iconBtn = "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border border-white/30 bg-white/10 text-white hover:bg-white/20";
   const menuItem = (testId: string, icon: React.ReactNode, label: string, onSelect: () => void, opt: { disabled?: boolean; checked?: boolean } = {}) => (
     <button type="button" role={opt.checked === undefined ? "menuitem" : "menuitemradio"} aria-checked={opt.checked} data-testid={testId} disabled={opt.disabled} onClick={() => runMenu(onSelect)} className={`flex min-h-[42px] w-full items-center gap-2.5 px-3.5 text-start text-[13px] font-bold hover:bg-slate-50 disabled:opacity-50 dark:hover:bg-slate-800 ${opt.checked ? "text-blue-700 dark:text-blue-300" : ""}`}>{icon}<span className="flex-1">{label}</span>{opt.checked && <CheckCircle2 className="h-4 w-4" aria-hidden />}</button>
   );
@@ -482,22 +483,22 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
     <div dir={s.dir} data-testid="stock-balance-report" className="mx-auto max-w-[1920px] space-y-3 p-3 sm:p-5">
       {/* ONE top line. data-page-chrome: this page draws its own Back / ⋮ / Close, so the global page bar steps aside.
           data-view-toggle-in-menu: list / card view lives in the ⋮ menu, so no second toggle is drawn. */}
-      <header data-page-chrome data-view-toggle-in-menu className="no-print flex flex-wrap items-center gap-2 rounded-xl border bg-white p-2 shadow-xs dark:border-slate-700 dark:bg-slate-900 lg:flex-nowrap lg:px-3">
-        <button type="button" data-testid="sbr-back" onClick={goBack} title={billRef ? s.t("back_to_list", "Back to all bills") : undefined} className="order-1 inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-bold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"><ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden /><span className="max-sm:sr-only">{tr("pa.back", "Back")}</span></button>
+      <header data-page-chrome data-view-toggle-in-menu className="no-print relative z-30 flex flex-wrap items-center gap-2 rounded-[14px] px-3.5 py-2 text-white shadow-[0_10px_24px_-14px_rgba(37,99,235,0.55),inset_0_1px_0_rgba(255,255,255,0.15)] lg:flex-nowrap" style={{ backgroundImage: `linear-gradient(120deg, ${DEMO_THEME.super.from} 0%, ${DEMO_THEME.super.mid} 45%, ${DEMO_THEME.super.to} 100%)` }}>
+        <button type="button" data-testid="sbr-back" onClick={goBack} title={billRef ? s.t("back_to_list", "Back to all bills") : undefined} className={`order-1 ${demoGhostBtn}`}><ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden /><span className="max-sm:sr-only">{tr("pa.back", "Back")}</span></button>
         <div className="order-2 flex min-w-0 flex-1 items-center gap-2.5 lg:flex-none">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-700 text-[13px] font-black text-white max-sm:hidden" dir="ltr" aria-hidden>DGT</span>
-          <div className="min-w-0 leading-tight"><div className="text-[12px] font-bold text-blue-800 dark:text-blue-300"><bdi>DGT LLC</bdi></div><h1 className="line-clamp-2 text-[13px] font-extrabold sm:text-[15px]">{s.t("title_short", "Goods movement and stock")}</h1></div>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-white/15 text-[11px] font-black text-white max-sm:hidden" dir="ltr" aria-hidden>DGT</span>
+          <div className="min-w-0 leading-tight"><div className="text-[11px] font-bold text-indigo-100"><bdi>DGT LLC</bdi></div><h1 className="m-0 text-base font-extrabold text-white">{s.t("title_short", "Goods movement and stock")}</h1></div>
         </div>
         <form role="search" onSubmit={(e) => { e.preventDefault(); apply(); }} className="relative order-5 w-full min-w-0 lg:order-3 lg:w-auto lg:flex-1">
           <button type="button" onClick={apply} aria-label={s.t("search", "Search")} className="absolute start-0 top-0 inline-flex h-10 w-10 items-center justify-center text-slate-500"><Search className="h-4 w-4" aria-hidden /></button>
           <input data-testid="sbr-search" value={f.search} onChange={(e) => setF({ ...f, search: e.target.value })} aria-label={s.t("search_ph", "Search purchase bill, goods, lot, brand, origin…")} placeholder={s.t("search_ph", "Search purchase bill, goods, lot, brand, origin…")} className={`${input} !ps-10 ${f.search || applied.search ? "!pe-10" : ""}`} />
           {(f.search || applied.search) && <button type="button" data-testid="sbr-search-clear" aria-label={s.t("clear", "Clear")} onClick={() => { setF({ ...f, search: "" }); if (applied.search) { setLoading(true); setApplied({ ...applied, search: "" }); setPage(1); } }} className="absolute end-0 top-0 inline-flex h-10 w-10 items-center justify-center text-slate-500"><X className="h-4 w-4" aria-hidden /></button>}
         </form>
-        <button type="button" data-testid="sbr-curtain-toggle" aria-expanded={curtainOpen} aria-controls="sbr-curtain" onClick={() => setCurtainOpen((v) => !v)} className="order-6 inline-flex h-10 w-full shrink-0 items-center justify-center gap-2 rounded-lg border border-blue-700 px-3.5 text-[13px] font-bold text-blue-800 hover:bg-blue-50 dark:text-blue-200 dark:hover:bg-slate-800 lg:order-4 lg:w-auto">{current.label}{activeFilterCount > 0 && <span className="rounded-full bg-blue-700 px-1.5 text-[11px] text-white" title={s.t("filters", "Filters")}>{activeFilterCount}</span>}<ChevronDown className={`h-4 w-4 transition-transform ${curtainOpen ? "rotate-180" : ""}`} aria-hidden /></button>
+        <button type="button" data-testid="sbr-curtain-toggle" aria-expanded={curtainOpen} aria-controls="sbr-curtain" onClick={() => setCurtainOpen((v) => !v)} className={`order-6 w-full justify-center lg:order-4 lg:w-auto ${demoWhiteBtn}`}>{current.label}{activeFilterCount > 0 && <span className="rounded-full bg-blue-700 px-1.5 text-[11px] text-white" title={s.t("filters", "Filters")}>{activeFilterCount}</span>}<ChevronDown className={`h-4 w-4 transition-transform ${curtainOpen ? "rotate-180" : ""}`} aria-hidden /></button>
         <div ref={menuRef} className="relative order-3 lg:order-5">
           <button type="button" data-testid="sbr-menu" aria-haspopup="menu" aria-expanded={menuOpen} aria-label={tr("pa.open_actions_menu", "Open page actions menu")} onClick={() => setMenuOpen((v) => !v)} className={iconBtn}>{busyPrint || loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <MoreVertical className="h-5 w-5" aria-hidden />}</button>
           {menuOpen && (
-            <div role="menu" className="absolute end-0 top-full z-40 mt-1.5 w-64 overflow-hidden rounded-xl border bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900">
+            <div role="menu" className="absolute end-0 top-full z-40 mt-1.5 w-64 overflow-hidden rounded-xl border bg-white text-slate-900 shadow-xl dark:border-slate-700 dark:bg-slate-900">
               <div className="border-b px-3.5 py-2.5 text-[12px] leading-5 text-slate-600 dark:border-slate-700 dark:text-slate-300"><div>{s.t("report_date", "Report Date")}: <b dir="ltr">{reportDate}</b></div><div>{s.t("generated_by", "Generated By")}: <b dir="auto">{session?.fullName || "ERP System"}</b></div></div>
               {perms.print && menuItem("sbr-print", <Printer className="h-4 w-4" aria-hidden />, s.t("print", "Print"), () => void printCurrent(), { disabled: busyPrint })}
               {perms.print && menuItem("sbr-pdf", <FileText className="h-4 w-4" aria-hidden />, s.t("save_pdf", "Save as PDF"), () => void printCurrent(), { disabled: busyPrint })}
@@ -507,7 +508,7 @@ export function StockBalanceReport({ session, initialTab = "bills" }: { session?
             </div>
           )}
         </div>
-        <button type="button" data-testid="sbr-close" aria-label={tr("pa.close_current_page", "Close current page")} title={tr("pa.close", "Close")} onClick={nav.close} className={`${iconBtn} order-4 text-red-700 lg:order-6 dark:text-red-400`}><X className="h-5 w-5" aria-hidden /></button>
+        <button type="button" data-testid="sbr-close" aria-label={tr("pa.close_current_page", "Close current page")} title={tr("pa.close", "Close")} onClick={nav.close} className={`${iconBtn} order-4 lg:order-6`}><X className="h-5 w-5" aria-hidden /></button>
       </header>
 
       {/* the curtain: the five reports and every filter, drawn down only when asked for */}

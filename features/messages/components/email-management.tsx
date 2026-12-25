@@ -42,7 +42,7 @@ import { Label } from "@/components/ui/label";
 import { SearchSelect, type SearchSelectOption } from "@/components/ui/search-select";
 import { ReportActionsMenu } from "@/components/reports/report-actions-menu";
 import { ReportFilterMenu } from "@/components/reports/report-filter-menu";
-import { ReportPageHeader } from "@/components/reports/report-page-header";
+
 import { MailNavTabs } from "@/components/mail-management/mail-nav-tabs";
 import { SimpleModal } from "@/components/ui/simple-modal";
 import { cn } from "@/lib/utils";
@@ -51,6 +51,7 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 
+import { DemoTopBar, demoNewBtn } from "@/components/design/demo-kit";
 type EmailFolder = "inbox" | "sent" | "draft" | "trash" | "spam" | "attachments" | "notifications" | "dashboard";
 type EmailChannel = "email" | "whatsapp" | "internal" | "notifications";
 
@@ -667,14 +668,13 @@ export function EmailManagementWorkspace({ channel }: { channel: EmailChannel })
 
   return (
     <div id="email-workspace-print" className="space-y-4" dir={isRtl ? "rtl" : "ltr"}>
-      <MailNavTabs className="mb-2" />
       <ReportPageHeader
         title={channelLabels[channel].title}
         subtitle={channelLabels[channel].subtitle}
         actions={
           <>
-            <Button type="button" className="h-9 rounded-lg bg-blue-600 px-3 text-white shadow-sm hover:bg-blue-700" onClick={openCompose}>
-              <Plus className="mr-2 h-4 w-4" aria-hidden />
+            <Button type="button" className={demoNewBtn} onClick={openCompose}>
+              <Plus className="h-3.5 w-3.5" aria-hidden />
               {tt("email_mgmt.compose", "Compose")}
             </Button>
             <ReportActionsMenu disabled={loading} onPrint={printWorkspace} onPdf={exportPdf} onExcel={exportCsv} ariaLabel="Email workspace actions" />
@@ -1681,5 +1681,23 @@ function ActionRow({ icon: Icon, label, onClick }: { icon: React.ComponentType<{
       <Icon className="h-4 w-4" aria-hidden />
       {label}
     </button>
+  );
+}
+
+/** The page's title bar on the demo kit (thin top bar; the mail tabs sit on its second line). */
+function ReportPageHeader({ title, subtitle, actions }: { title: string; subtitle?: string | null; actions?: React.ReactNode }) {
+  return (
+    <DemoTopBar
+      icon={<Mail />}
+      title={title}
+      below={
+        <>
+          {subtitle ? <p className="m-0 w-full text-xs font-medium text-indigo-100">{subtitle}</p> : null}
+          <MailNavTabs onBar className="py-0" />
+        </>
+      }
+    >
+      {actions}
+    </DemoTopBar>
   );
 }

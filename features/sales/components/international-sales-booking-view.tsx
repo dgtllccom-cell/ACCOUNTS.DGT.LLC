@@ -31,6 +31,8 @@
  * the existing sales-order endpoints; the Dr/Cr block is a PREVIEW until transfer.
  */
 
+import { Globe2 } from "lucide-react";
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -415,24 +417,22 @@ export function InternationalSalesBookingView({ lang: langProp }: { lang?: strin
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className="min-h-screen bg-slate-50 dark:bg-slate-950">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900 sm:px-4">
-        <div className="flex items-center gap-2 min-w-0 sm:gap-3">
-          <Button variant="outline" size="sm" className="h-8 gap-1.5"><ArrowLeft className="h-3.5 w-3.5" />{tt("ls.register", "Register")}</Button>
-          <div className="min-w-0">
-            <h1 className="truncate text-sm font-black text-slate-900 dark:text-white sm:text-base">{tt("isb.title", "International Sales · Sales Booking Order")}</h1>
-            <p className="text-[11px] font-medium text-slate-400">{AUTO} · {branchName}</p>
-          </div>
-          {posted
-            ? <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-black uppercase text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">{tt("isb.transferred", "Transferred")}</span>
-            : <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-black uppercase text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">{tt("ls.draft", "Draft")}</span>}
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-700/10 dark:bg-emerald-950/50 dark:text-emerald-300">{roleLabel}</span>
-          <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={saveDraft} disabled={savingDraft || posting || Boolean(posted)}>
+      <div className="px-3 pt-3 sm:px-4">
+      <DemoTopBar
+        title={tt("isb.title", "International Sales · Sales Booking Order")}
+        icon={<Globe2 />}
+        chips={[
+          posted ? <span key="st">{tt("isb.transferred", "Transferred")}</span> : <span key="st">{tt("ls.draft", "Draft")}</span>,
+          <span key="role">{roleLabel}</span>,
+          <span key="br">{AUTO} · {branchName}</span>,
+        ]}
+      >
+          <Button size="sm" className={demoGhostBtn}><ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />{tt("ls.register", "Register")}</Button>
+          <Button size="sm" className={demoGhostBtn} onClick={saveDraft} disabled={savingDraft || posting || Boolean(posted)}>
             {savingDraft ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}{tt("ls.save_draft", "Save draft")}
           </Button>
-          <Button variant="outline" size="sm" className="h-8 gap-1.5"><Printer className="h-3.5 w-3.5" />{tt("ls.print", "Print")}</Button>
-        </div>
+          <Button size="sm" className={demoGhostBtn}><Printer className="h-3.5 w-3.5" />{tt("ls.print", "Print")}</Button>
+      </DemoTopBar>
       </div>
 
       {/* Stepper */}

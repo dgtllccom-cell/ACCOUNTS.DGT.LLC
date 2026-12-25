@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoTopBar, demoNewBtn } from "@/components/design/demo-kit";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Pencil, Trash2, Search, Loader2, X, Ship, Truck, FileText, CheckCircle, RefreshCcw, Save, ShieldCheck, DollarSign } from "lucide-react";
 import { t } from "@/lib/i18n/ui";
@@ -266,18 +267,11 @@ export function TruckLoadingManagementView({ lang: langProp }: { lang: Supported
   return (
     <div dir={dir} className="space-y-4">
       {/* Header Strip */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
-            <Truck className="h-6 w-6 text-blue-600" />
-            {t(lang, "tl.page_title")}
-          </h1>
-          <p className="text-xs font-medium text-slate-500">
-            {t(lang, "tl.subtitle")}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+      <DemoTopBar
+        icon={<Truck />}
+        title={t(lang, "tl.page_title")}
+        below={<span className="text-[11px] font-semibold text-indigo-100">{t(lang, "tl.subtitle")}</span>}
+      >
           <ReportActions
             title={t(lang, "tl.report_title", "Truck Loading & Clearing Booking Register")}
             rows={filtered}
@@ -296,12 +290,10 @@ export function TruckLoadingManagementView({ lang: langProp }: { lang: Supported
             ]}
             lang={lang}
           />
-          <button onClick={startAdd} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white hover:bg-blue-800 shadow-md transition">
-            <Plus className="h-4 w-4" /> {t(lang, "tl.new_entry")}
+          <button onClick={startAdd} className={demoNewBtn}>
+            <Plus className="h-3.5 w-3.5" /> {t(lang, "tl.new_entry")}
           </button>
-        </div>
-
-      </div>
+      </DemoTopBar>
 
       {/* Workflow Selection: Transport Mode & Movement Type */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 shadow-sm space-y-3">

@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
-import { ArrowLeft, Loader2, PencilLine } from "lucide-react";
+import { ArrowLeft, Loader2, PencilLine, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiGet } from "@/lib/api/client";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
@@ -49,22 +50,15 @@ export default function ViewLocationPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.push("/dashboard/settings/location")}
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </Button>
-          <h1 className="text-2xl font-bold">{th("Location Details")}</h1>
-        </div>
-        <Button onClick={() => router.push(`/dashboard/settings/location/${id}/edit`)}>
-          <PencilLine className="w-4 h-4 mr-2" />
-          {th("Edit")}
-        </Button>
-      </div>
+      <DemoTopBar icon={<MapPin />} title={th("Location Details")}>
+          <button type="button" onClick={() => router.push("/dashboard/settings/location")} className={demoGhostBtn}>
+            <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
+          </button>
+          <button type="button" onClick={() => router.push(`/dashboard/settings/location/${id}/edit`)} className={demoWhiteBtn}>
+            <PencilLine className="h-3.5 w-3.5" />
+            {th("Edit")}
+          </button>
+      </DemoTopBar>
 
       <Card>
         <CardHeader>

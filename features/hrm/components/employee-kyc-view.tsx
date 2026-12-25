@@ -2,15 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  Loader2, ShieldCheck, ShieldAlert, X, Check, Ban, RefreshCw, Search, Eye, Download,
-  ChevronLeft, ChevronRight
-} from "lucide-react";
+import { Loader2, ShieldCheck, ShieldAlert, X, Check, Ban, RefreshCw, Search, Eye, Download, ChevronLeft, ChevronRight, Users, FileWarning, BadgeCheck } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { apiGet, apiPost, apiPatch } from "@/lib/api/client";
 import { UniversalPrintActionButton } from "@/components/reports/universal-print-action-button";
 import { Th } from "@/components/ui/translated-th";
 
+import { DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
+import { DemoKpiCards } from "@/features/reports/components/demo-page-parts";
 type Row = Record<string, any>;
 type SessionInfo = {
   user?: { fullName?: string | null; email?: string | null };
@@ -220,76 +219,64 @@ export function EmployeeKycView({ lang }: { lang?: string }) {
       <div className="mx-auto max-w-[1700px] p-4 sm:p-6 lg:p-7 space-y-6">
 
         {/* 1. COMPACT HEADER: title, scope line, actions */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <Link
-              href="/dashboard/general-office"
-              className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:text-purple-600 dark:border-slate-700 dark:bg-slate-900"
-              aria-label={s.tGlobal("common.back", "Back")}
-            >
-              {s.isRtl ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-            </Link>
-            <div className="min-w-0">
-              <h1 className="truncate text-lg font-black tracking-tight text-slate-900 dark:text-slate-50">
-                {s.t("kyc_title", "Employee KYC / QVC Register")}
-              </h1>
-              <p data-testid="kyc-scope-line" className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+        <DemoTopBar
+          icon={<ShieldCheck />}
+          title={s.t("kyc_title", "Employee KYC / QVC Register")}
+          below={<p data-testid="kyc-scope-line" className="m-0 break-words text-xs font-medium text-indigo-100">
                 {[
                   session?.scopes?.summary?.branchDisplayName || session?.scopes?.summary?.countryName || null,
                   session?.user?.fullName || null,
                   isSuperAdmin ? s.t("kyc_super_admin", "Super Admin") : (session?.scopes?.summary?.scopeLabel || null),
                   !capsLoaded ? null : caps.ownOnly ? s.t("kyc_own_only", "You can view your own employee profile only.") : (!caps.upload && !caps.verify ? s.t("kyc_view_only", "View only") : null),
                 ].filter(Boolean).join("  ·  ")}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <UniversalPrintActionButton reportConfig={printConfig} />
+              </p>}
+        >
+          <Link href="/dashboard/general-office" className={demoGhostBtn} aria-label={s.tGlobal("common.back", "Back")}>
+            {s.isRtl ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}{s.tGlobal("common.back", "Back")}
+          </Link>
+          <UniversalPrintActionButton reportConfig={printConfig} />
+          <button
+            type="button"
+            onClick={() => void load()}
+            className={demoGhostBtn}
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            {s.t("refresh", "Refresh")}
+          </button>
+          {caps.upload ? (
             <button
               type="button"
-              onClick={() => void load()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              onClick={async () => {
+                try {
+                  const r = await apiPost<{ hr: number }>("/api/erp/hr/reminders/sync", { daysAhead: 30 });
+                  window.alert(s.t("hr_reminders_done", "{n} HR reminders sent to Smart CRM").replace("{n}", String(r.hr ?? 0)));
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : String(e));
+                }
+              }}
+              className={demoWhiteBtn}
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin text-purple-600" : ""}`} />
-              {s.t("refresh", "Refresh")}
+              <ShieldAlert className="h-3.5 w-3.5" />
+              {s.t("hr_reminders_sync", "Generate CRM Reminders")}
             </button>
-            {caps.upload ? (
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    const r = await apiPost<{ hr: number }>("/api/erp/hr/reminders/sync", { daysAhead: 30 });
-                    window.alert(s.t("hr_reminders_done", "{n} HR reminders sent to Smart CRM").replace("{n}", String(r.hr ?? 0)));
-                  } catch (e) {
-                    setError(e instanceof Error ? e.message : String(e));
-                  }
-                }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-blue-700 transition"
-              >
-                <ShieldAlert className="h-3.5 w-3.5" />
-                {s.t("hr_reminders_sync", "Generate CRM Reminders")}
-              </button>
-            ) : null}
-          </div>
-        </div>
+          ) : null}
+        </DemoTopBar>
 
         {/* 2. COMPACT KPI STRIP - real counts from hr_employee_kyc_status_v */}
-        <div data-testid="kyc-kpis" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7">
-          {[
-            { k: "total", label: s.t("kyc_total_employees", "Total Employees"), v: kpis.total ?? 0, tone: "text-slate-900 dark:text-slate-100" },
-            { k: "verified", label: s.t("kyc_k_verified", "Verified"), v: kpis.verified ?? 0, tone: "text-emerald-600 dark:text-emerald-400" },
-            { k: "pending", label: s.t("kyc_k_pending", "Pending Verification"), v: kpis.pending ?? 0, tone: "text-amber-600 dark:text-amber-400" },
-            { k: "incomplete", label: s.t("kyc_k_incomplete", "Incomplete"), v: kpis.incomplete ?? 0, tone: "text-rose-600 dark:text-rose-400" },
-            { k: "expired", label: s.t("kyc_k_expired", "Expired"), v: kpis.expired ?? 0, tone: "text-rose-600 dark:text-rose-400" },
-            { k: "expiring", label: s.t("kyc_k_expiring", "Expiring ≤ 30 Days"), v: kpis.docs_expiring_30d ?? 0, tone: "text-amber-600 dark:text-amber-400" },
-            { k: "rate", label: s.t("kyc_compliance_rate", "Compliance Rate"), v: `${docStats.complianceRate}%`, tone: "text-blue-600 dark:text-blue-400" },
-          ].map((c) => (
-            <div key={c.k} data-testid={`kyc-kpi-${c.k}`} className="rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <div className="truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400">{c.label}</div>
-              <div className={`mt-0.5 text-lg font-black tabular-nums ${c.tone}`}>{c.v}</div>
-            </div>
-          ))}
+        <div data-testid="kyc-kpis">
+          <DemoKpiCards groups={[
+            [
+              { testId: "kyc-kpi-total", label: s.t("kyc_total_employees", "Total Employees"), value: kpis.total ?? 0, icon: <Users /> },
+              { testId: "kyc-kpi-verified", label: s.t("kyc_k_verified", "Verified"), value: kpis.verified ?? 0 },
+              { testId: "kyc-kpi-pending", label: s.t("kyc_k_pending", "Pending Verification"), value: kpis.pending ?? 0 },
+            ],
+            [
+              { testId: "kyc-kpi-incomplete", label: s.t("kyc_k_incomplete", "Incomplete"), value: kpis.incomplete ?? 0, icon: <FileWarning /> },
+              { testId: "kyc-kpi-expired", label: s.t("kyc_k_expired", "Expired"), value: kpis.expired ?? 0 },
+              { testId: "kyc-kpi-expiring", label: s.t("kyc_k_expiring", "Expiring ≤ 30 Days"), value: kpis.docs_expiring_30d ?? 0 },
+            ],
+            [{ testId: "kyc-kpi-rate", label: s.t("kyc_compliance_rate", "Compliance Rate"), value: `${docStats.complianceRate}%`, icon: <BadgeCheck /> }],
+          ]} />
         </div>
 
         {/* 4. FILTER TOOLBAR */}

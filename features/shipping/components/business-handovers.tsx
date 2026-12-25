@@ -1,5 +1,7 @@
 "use client";
 
+import { DemoListBar, DemoTablePanel, DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
+import { Handshake } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Loader2, Send, RefreshCw, Ban, Plus, X } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -61,12 +63,12 @@ export function BusinessHandovers({ lang }: { lang?: string }) {
   return (
     <section dir={s.dir} className="min-h-screen bg-slate-50/50 dark:bg-slate-950/50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-screen-xl space-y-4">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div className={s.textStart}>
-            <h1 className="text-lg font-black text-slate-900 dark:text-slate-50">{s.t("bh_title", "Business → Shipping Handovers")}</h1>
-            <p className="mt-0.5 max-w-2xl text-xs text-slate-500">{s.t("bh_blurb", "Authorise a Purchase / Sales record into the Shipping / Clearing workflow. Only operational information is shared — never price, profit or ledgers.")}</p>
-          </div>
-          <div className="flex items-center gap-2">
+        <DemoTopBar
+          title={s.t("bh_title", "Business → Shipping Handovers")}
+          icon={<Handshake />}
+          below={<p className="m-0 max-w-2xl text-xs font-medium text-indigo-100">{s.t("bh_blurb", "Authorise a Purchase / Sales record into the Shipping / Clearing workflow. Only operational information is shared — never price, profit or ledgers.")}</p>}
+        >
+
             <JournalPrintButton
               title={s.t("bh_title", "Business → Shipping Handovers")}
               columns={[
@@ -79,14 +81,15 @@ export function BusinessHandovers({ lang }: { lang?: string }) {
               rows={rows}
               orientation="landscape"
             />
-            <button type="button" onClick={() => void load()} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"><RefreshCw className="h-3.5 w-3.5" />{s.t("refresh", "Refresh")}</button>
-            <button type="button" onClick={() => setShowNew(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500"><Plus className="h-3.5 w-3.5" />{s.t("bh_new", "New Handover")}</button>
-          </div>
-        </header>
+            <button type="button" onClick={() => void load()} className={demoGhostBtn}><RefreshCw className="h-3.5 w-3.5" />{s.t("refresh", "Refresh")}</button>
+            <button type="button" onClick={() => setShowNew(true)} className={demoNewBtn}><Plus className="h-3.5 w-3.5" />{s.t("bh_new", "New Handover")}</button>
+                  </DemoTopBar>
 
         {error ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p> : null}
 
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <DemoTablePanel>
+          <DemoListBar title={s.t("bh_title", "Business → Shipping Handovers")} count={rows.length} />
+          <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60">
               <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:text-start [&>th]:font-bold [&>th]:text-slate-500">
@@ -120,6 +123,7 @@ export function BusinessHandovers({ lang }: { lang?: string }) {
             </tbody>
           </table>
         </div>
+        </DemoTablePanel>
       </div>
 
       {showNew ? (

@@ -13,6 +13,7 @@ import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { apiGet, apiPatch, apiPost } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
 
+import { DemoTopBar, demoTabClass } from "@/components/design/demo-kit";
 type Row = Record<string, any>;
 type Tab = "generate" | "register" | "setup";
 const INP = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600 dark:border-slate-700 dark:bg-slate-800";
@@ -51,25 +52,22 @@ export function WpsSifView({ lang }: { lang?: string }) {
 
   return (
     <div dir={s.dir} className="space-y-4" data-testid="wps-view">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-700 text-white"><Landmark className="h-5 w-5" /></div>
-          <div>
-            <h1 className="text-lg font-bold text-slate-900 dark:text-white">{s.t("title", "UAE WPS & SIF")}</h1>
-            <p className="text-xs text-slate-500">{s.t("subtitle", "Final payroll stage: validate an approved UAE payroll run against the Wage Protection System rules and produce the Salary Information File for your WPS agent.")}</p>
-          </div>
-        </div>
-      </div>
+      <DemoTopBar
+        icon={<Landmark />}
+        title={s.t("title", "UAE WPS & SIF")}
+        below={
+          <>
+            <p className="m-0 w-full max-w-3xl text-xs font-medium text-indigo-100">{s.t("subtitle", "Final payroll stage: validate an approved UAE payroll run against the Wage Protection System rules and produce the Salary Information File for your WPS agent.")}</p>
+            {tabs.map((t) => (
+              <button key={t.id} type="button" data-testid={`wps-tab-${t.id}`} onClick={() => { setTab(t.id); setError(null); setNotice(null); }} className={demoTabClass(tab === t.id)}>
+                {t.label}
+              </button>
+            ))}
+          </>
+        }
+      />
       <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200" data-testid="wps-external-note">
         <b>{s.t("external_title", "Transmission is external.")}</b> {s.t("external_body", "The ERP generates and records the SIF; you upload it to your bank or exchange house WPS portal. No file is sent automatically and no payment or accounting entry is made here.")}
-      </div>
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2 dark:border-slate-800">
-        {tabs.map((t) => (
-          <button key={t.id} type="button" data-testid={`wps-tab-${t.id}`} onClick={() => { setTab(t.id); setError(null); setNotice(null); }}
-            className={`rounded-xl px-4 py-2 text-xs font-bold ${tab === t.id ? "bg-teal-700 text-white" : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"}`}>
-            {t.label}
-          </button>
-        ))}
       </div>
       {error && <p data-testid="wps-error" className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p>}
       {notice && <p data-testid="wps-notice" className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{notice}</p>}

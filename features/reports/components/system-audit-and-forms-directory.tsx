@@ -3,30 +3,7 @@ import { translateHeader } from "@/lib/i18n/table-headers";
 
 import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
-import {
-  FileText,
-  Printer,
-  Download,
-  Search,
-  CheckCircle2,
-  Calendar,
-  Layers,
-  Building2,
-  Users,
-  CreditCard,
-  Truck,
-  BookOpen,
-  Settings,
-  ShieldCheck,
-  Globe,
-  ExternalLink,
-  Clock,
-  Database,
-  ArrowRight,
-  Sparkles,
-  BarChart3,
-  Filter
-} from "lucide-react";
+import { FileText, Printer, Download, Search, CheckCircle2, Calendar, Layers, Building2, Users, CreditCard, Truck, BookOpen, Settings, ShieldCheck, Globe, ExternalLink, Clock, Database, ArrowRight, Sparkles, BarChart3, Filter, ListChecks } from "lucide-react";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { getLanguageDirection } from "@/lib/i18n/languages";
 import { t } from "@/lib/i18n/ui";
@@ -38,6 +15,7 @@ import { formatErpDate } from "@/lib/datetime/erp-date";
 import { Button } from "@/components/ui/button";
 import { Th } from "@/components/ui/translated-th";
 
+import { DemoTopBar, demoWhiteBtn } from "@/components/design/demo-kit";
 export interface ErpFormItem {
   id: string;
   name: string;
@@ -600,35 +578,21 @@ export function SystemAuditAndFormsDirectoryView({ lang: langProp = "en" }: { la
         }
       `}</style>
 
-      {/* Top Header Card */}
-      <div className="no-print rounded-3xl bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 p-6 sm:p-8 text-white shadow-xl border border-border/40 flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <span className="rounded-full bg-emerald-500/20 px-3 py-0.5 text-xs font-black text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5 whitespace-nowrap">
-              <Sparkles className="h-3 w-3" />
-              {t(lang, "safd.safd_official_system_audit_directory", "OFFICIAL SYSTEM AUDIT & DIRECTORY")}
-            </span>
-            <span className="rounded-full bg-blue-500/20 px-3 py-0.5 text-xs font-bold text-blue-300 border border-blue-500/30 whitespace-nowrap">
-              {t(lang, "safd.generated_on", "Generated")}: {formatErpDate(new Date().toISOString().slice(0, 10), lang)}
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-            {t(lang, "safd.safd_erp_master_forms_directory", "ERP Master Forms Directory & Project Progress Report")}
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
-            {brandLine} — {t(lang, "safd.portfolio_desc", "Complete ERP system portfolio. Comprehensive inventory of all active modules, forms, routes, and development milestones from inception to date.")}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3 shrink-0">
-          <Button
-            onClick={handlePrint}
-            className="h-11 px-5 rounded-2xl bg-blue-600 font-bold text-white hover:bg-blue-700 shadow-lg shadow-blue-600/30 cursor-pointer flex items-center gap-2"
-          >
-            <Printer className="h-4 w-4" />
+      <div className="no-print">
+        <DemoTopBar
+          icon={<ListChecks />}
+          title={t(lang, "safd.safd_erp_master_forms_directory", "ERP Master Forms Directory & Project Progress Report")}
+          chips={[
+            <><Sparkles className="h-3 w-3" />{t(lang, "safd.safd_official_system_audit_directory", "OFFICIAL SYSTEM AUDIT & DIRECTORY")}</>,
+            <>{t(lang, "safd.generated_on", "Generated")}: {formatErpDate(new Date().toISOString().slice(0, 10), lang)}</>,
+          ]}
+          below={<p className="m-0 max-w-3xl text-xs font-medium text-indigo-100">{brandLine} — {t(lang, "safd.portfolio_desc", "Complete ERP system portfolio. Comprehensive inventory of all active modules, forms, routes, and development milestones from inception to date.")}</p>}
+        >
+          <button type="button" onClick={handlePrint} className={demoWhiteBtn}>
+            <Printer className="h-3.5 w-3.5" />
             <span>{t(lang, "safd.safd_download_pdf_print", "Download PDF / Print")}</span>
-          </Button>
-        </div>
+          </button>
+        </DemoTopBar>
       </div>
 
       {/* Audit & Report Printable Body */}

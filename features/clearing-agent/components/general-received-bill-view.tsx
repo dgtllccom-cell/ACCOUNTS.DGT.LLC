@@ -5,10 +5,11 @@
  * bills (Customs / Truck / Customer / Other): the bills already made (Open bill) or none yet (Create bill → the bill page opens on
  * the order). Opened from Order Transfer with ?orderId=… it shows that order first. Read-only: nothing is posted from here.
  */
+import { DemoTopBar, demoGhostBtn, demoTabClass } from "@/components/design/demo-kit";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowRightLeft, Inbox, Loader2, RefreshCw, Search } from "lucide-react";
+import { ArrowRightLeft, Inbox, Loader2, RefreshCw } from "lucide-react";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
@@ -81,57 +82,49 @@ export function GeneralReceivedBillView() {
 
   return (
     <div className="space-y-4" dir={isRtl ? "rtl" : "ltr"} data-testid="general-received-bills">
-      <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-        <div>
-          <h1 className="flex items-center gap-2 text-sm font-black text-slate-900 dark:text-white">
-            <Inbox className="h-5 w-5 text-cyan-600" />{tt("grb.title", "General Received Bills — Clearing Agent")}
-          </h1>
-          <p className="mt-0.5 text-[11px] text-slate-500">{tt("grb.subtitle", "Customer orders received at the Clearing Agent desk and the expense bills made for each. Create or open a bill — nothing is posted from here.")}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
-          <span className="rounded-lg bg-slate-100 px-2 py-1 text-slate-700 dark:bg-slate-800 dark:text-slate-200">{tt("grb.orders", "Orders")}: {orders.length}</span>
-          <span className="rounded-lg bg-cyan-50 px-2 py-1 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300">{tt("grb.tab_received", "Received at the desk")}: {receivedCount}</span>
-          <span className="rounded-lg bg-emerald-50 px-2 py-1 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{tt("grb.with_bills", "With bills")}: {billedOrders}</span>
-          <Link href={"/dashboard/clearing-agent/order-transfer" as never} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200">
-            <ArrowRightLeft className="h-3.5 w-3.5" />{tt("obill.back_to_transfer", "Order Transfer")}
-          </Link>
-          <button type="button" onClick={() => { void load(); void status.refresh(); }} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200">
-            <RefreshCw className={cn("h-3.5 w-3.5", (loading || status.loading) && "animate-spin")} />{tt("grb.refresh", "Refresh")}
-          </button>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-1.5" role="tablist">
-        {(["received", "all"] as const).map((k) => (
-          <button
-            key={k}
-            type="button"
-            role="tab"
-            aria-selected={tab === k}
-            data-testid={`grb-tab-${k}`}
-            onClick={() => setDeskTab(k)}
-            className={cn("h-7 rounded-lg border px-2.5 text-[11px] font-black", tab === k ? "border-cyan-400 bg-cyan-50 text-cyan-800 dark:bg-cyan-950/40 dark:text-cyan-200" : "border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300")}
-          >
-            {k === "received" ? tt("grb.tab_received", "Received at the desk") : tt("grb.tab_all", "All orders")}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[220px] flex-1">
-          <Search className="absolute start-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={tt("grb.search_ph", "Search order no., customer, truck, goods…")}
-            className="h-9 w-full rounded-xl border border-slate-200 bg-white ps-8 pe-3 text-xs dark:border-slate-700 dark:bg-slate-900"
-          />
-        </div>
-        <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300">
-          <input type="checkbox" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} />
-          {tt("grb.only_missing", "Only orders with a bill still to make")}
-        </label>
-      </div>
+      <DemoTopBar
+        icon={<Inbox />}
+        title={tt("grb.title", "General Received Bills — Clearing Agent")}
+        chips={[
+          <>{tt("grb.orders", "Orders")}: {orders.length}</>,
+          <>{tt("grb.tab_received", "Received at the desk")}: {receivedCount}</>,
+          <>{tt("grb.with_bills", "With bills")}: {billedOrders}</>,
+        ]}
+        search={query}
+        onSearch={setQuery}
+        searchPlaceholder={tt("grb.search_ph", "Search order no., customer, truck, goods…")}
+        below={
+          <>
+            <span className="w-full text-[11px] font-semibold text-indigo-100">{tt("grb.subtitle", "Customer orders received at the Clearing Agent desk and the expense bills made for each. Create or open a bill — nothing is posted from here.")}</span>
+            <div className="flex flex-wrap gap-1.5" role="tablist">
+              {(["received", "all"] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === k}
+                  data-testid={`grb-tab-${k}`}
+                  onClick={() => setDeskTab(k)}
+                  className={demoTabClass(tab === k)}
+                >
+                  {k === "received" ? tt("grb.tab_received", "Received at the desk") : tt("grb.tab_all", "All orders")}
+                </button>
+              ))}
+            </div>
+            <label className="ms-auto inline-flex items-center gap-1.5 text-[11px] font-bold text-white">
+              <input type="checkbox" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} />
+              {tt("grb.only_missing", "Only orders with a bill still to make")}
+            </label>
+          </>
+        }
+      >
+        <Link href={"/dashboard/clearing-agent/order-transfer" as never} className={demoGhostBtn}>
+          <ArrowRightLeft className="h-3.5 w-3.5" />{tt("obill.back_to_transfer", "Order Transfer")}
+        </Link>
+        <button type="button" onClick={() => { void load(); void status.refresh(); }} className={demoGhostBtn}>
+          <RefreshCw className={cn("h-3.5 w-3.5", (loading || status.loading) && "animate-spin")} />{tt("grb.refresh", "Refresh")}
+        </button>
+      </DemoTopBar>
 
       {loading ? (
         <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white py-10 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900"><Loader2 className="h-4 w-4 animate-spin" />{tt("grb.loading", "Loading customer orders…")}</div>

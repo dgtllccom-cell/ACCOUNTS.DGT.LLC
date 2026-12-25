@@ -36,6 +36,7 @@ import { Th } from "@/components/ui/translated-th";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { translateHeader } from "@/lib/i18n/table-headers";
 
+import { DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 type CustomerResult = {
   id: string;
   customer_name: string;
@@ -250,29 +251,21 @@ export default function SearchPage() {
 
   return (
     <div className="space-y-6 max-w-[1400px] mx-auto p-4 md:p-6 bg-slate-50/50 dark:bg-slate-950/20 min-h-screen">
-      {/* Top Banner */}
-      <section className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between border-b pb-5 border-slate-200 dark:border-slate-800">
-        <div>
-          <span className="text-xs font-bold text-teal-600 uppercase tracking-widest block mb-1">{th("Unified Search Center")}</span>
-          <h1 className="text-3xl font-black tracking-tight text-slate-900 dark:text-slate-50 flex items-center gap-2">
-            <Search className="h-7 w-7 text-teal-600" />
-            {th("Global ERP Search Engine")}
-          </h1>
-          <p className="text-sm text-slate-500 mt-1 dark:text-slate-400">
-            {th("Instantly search and filter customers, payments, vouchers, and transactions across countries and branches")}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" className="text-xs font-semibold gap-1.5 h-9" onClick={() => setShowFilters(!showFilters)}>
-            <SlidersHorizontal className="h-4 w-4" />
-            {showFilters ? th("Hide Filters") : th("Advanced Filters")}
-          </Button>
-          <Button variant="ghost" className="text-xs font-semibold gap-1 h-9 text-slate-500 hover:text-slate-900" onClick={resetFilters}>
-            <RefreshCw className="h-3.5 w-3.5" />
-            {th("Reset")}
-          </Button>
-        </div>
-      </section>
+      <DemoTopBar
+        icon={<Search />}
+        title={th("Global ERP Search Engine")}
+        chips={[th("Unified Search Center")]}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{th("Instantly search and filter customers, payments, vouchers, and transactions across countries and branches")}</p>}
+      >
+        <button type="button" className={demoWhiteBtn} onClick={() => setShowFilters(!showFilters)}>
+          <SlidersHorizontal className="h-3.5 w-3.5" />
+          {showFilters ? th("Hide Filters") : th("Advanced Filters")}
+        </button>
+        <button type="button" className={demoGhostBtn} onClick={resetFilters}>
+          <RefreshCw className="h-3.5 w-3.5" />
+          {th("Reset")}
+        </button>
+      </DemoTopBar>
 
       {/* Main Search Bar & Quick Stats */}
       <div className="grid gap-6 md:grid-cols-3">

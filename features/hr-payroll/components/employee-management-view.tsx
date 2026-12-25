@@ -1,4 +1,6 @@
 "use client";
+import { DemoTopBar, demoGhostBtn, demoNewBtn, demoTabClass } from "@/components/design/demo-kit";
+import { Users } from "lucide-react";
 
 import { useEffect, useState } from "react";
 import {
@@ -158,19 +160,29 @@ export function EmployeeManagementView() {
   }
 
   return (
-    <div className="w-full max-w-full p-2 sm:p-4 md:p-6 space-y-6 min-h-screen pb-16 font-sans">
+    <div className="w-full max-w-full p-2 sm:p-4 md:p-6 space-y-4 min-h-screen pb-16 font-sans">
       
-      {/* Header Banner */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-slate-900 via-slate-850 to-slate-900 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 text-white rounded-3xl border border-slate-800 p-5 sm:p-7 shadow-lg">
-        <div className="relative z-10 flex justify-between items-center flex-wrap gap-4">
-          <div>
-            <h2 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-white mb-1.5">{t(lang, "hr.title_master", "Master Setup — Employee Management")}</h2>
-            <p className="text-slate-300 text-xs sm:text-sm font-medium max-w-2xl">
+      {/* Thin demo top bar (owner-approved design): title · journal print · register; mode tabs on the second line */}
+      <DemoTopBar
+        testId="employees-top"
+        icon={<Users />}
+        title={t(lang, "hr.title_master", "Master Setup — Employee Management")}
+        below={
+          <>
+            <button type="button" onClick={() => setActiveTab("master")} className={demoTabClass(activeTab === "master")}>
+              {t(lang, "hr.tab_master", "Employees Master Setup")}
+            </button>
+            <button type="button" onClick={() => setActiveTab("payroll")} className={demoTabClass(activeTab === "payroll")}>
+              {t(lang, "hr.tab_payroll", "Payroll Register & Reports")}
+            </button>
+            <p className="m-0 w-full text-xs font-medium text-indigo-100">
               {t(lang, "hr.subtitle_master", "Register employees, structure categories (Manager, Staff, Employee, Other), define currency allowances, and map accounts with General Ledger (GL) integrations.")}
             </p>
-          </div>
-          {activeTab === "master" && (
-            <div className="flex items-center gap-3">
+          </>
+        }
+      >
+        {activeTab === "master" && (
+          <>
               <JournalPrintButton
                 title={t(lang, "hr.journal_title", "Employee Master Setup Journal")}
                 subtitle={t(lang, "hr.journal_subtitle", "Complete Employee Directory & Payroll Master Listing")}
@@ -194,46 +206,20 @@ export function EmployeeManagementView() {
                     salary_formatted: `${emp.net_salary?.toLocaleString() ?? 0} ${emp.salary_currency || ""}`,
                   }));
                 }}
-                className="h-11 px-5 rounded-2xl font-extrabold text-xs sm:text-sm shadow-md bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-slate-700"
+                className={demoGhostBtn}
               />
-              <Button
+              <button type="button"
                 onClick={() => {
                   setSelectedEmployeeId(null);
                   setShowFormModal(true);
                 }}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm px-6 py-3 rounded-2xl shadow-md transition-all flex items-center gap-2 h-11"
+                className={demoNewBtn}
               >
-                <span className="text-lg font-black">+</span> {t(lang, "hr.register_new_employee", "Register New Employee")}
-              </Button>
-            </div>
-          )}
-        </div>
-        <div className="absolute top-0 right-0 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-      </div>
-
-      {/* Main Mode Tabs Switcher */}
-      <div className="flex border border-slate-200 dark:border-slate-800 gap-1 p-1 bg-slate-100 dark:bg-slate-900 max-w-md rounded-2xl shadow-xs">
-        <button
-          onClick={() => setActiveTab("master")}
-          className={`flex-1 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all ${
-            activeTab === "master"
-              ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-sm border border-slate-200 dark:border-slate-700"
-              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-          }`}
-        >
-          {t(lang, "hr.tab_master", "Employees Master Setup")}
-        </button>
-        <button
-          onClick={() => setActiveTab("payroll")}
-          className={`flex-1 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all ${
-            activeTab === "payroll"
-              ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-sm border border-slate-200 dark:border-slate-700"
-              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-          }`}
-        >
-          {t(lang, "hr.tab_payroll", "Payroll Register & Reports")}
-        </button>
-      </div>
+                <span className="text-sm font-black">+</span> {t(lang, "hr.register_new_employee", "Register New Employee")}
+              </button>
+          </>
+        )}
+      </DemoTopBar>
 
       {activeTab === "master" ? (
         <div className="space-y-6">

@@ -8,10 +8,12 @@
  * confirmation by an accountant -> review -> recorded filing and payment.
  * The ERP does not file with FBR/IRIS and posts no accounting entry.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, CalendarClock, CheckCircle2, Landmark, Loader2, Plus, ShieldCheck, X } from "lucide-react";
+import { AlertTriangle, CalendarClock, CheckCircle2, FileText, Landmark, Loader2, Plus, ShieldCheck, X } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import { DemoTopBar, demoNewBtn } from "@/components/design/demo-kit";
+import { DemoKpiCards, DemoListPanel } from "@/features/settings/components/demo-list-helpers";
 import { apiGet, apiPatch, apiPost } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
 
@@ -49,16 +51,14 @@ export function PkIncomeTaxView({ lang }: { lang?: string }) {
   const dash = data?.dashboard;
   return (
     <section dir={s.dir} className="space-y-4" data-testid="pkit-view">
-      <header className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-green-600/10 text-green-600 dark:text-green-400"><Landmark className="h-5 w-5" /></span>
-          <div>
-            <h1 className="text-lg font-black text-slate-900 dark:text-slate-50">{s.t("title", "Pakistan Income / Corporate Tax")}</h1>
-            <p className="text-xs text-slate-500">{s.t("subtitle", "Annual taxable-income working, accountant rate confirmation, review and filing record per company and tax year.")}</p>
-          </div>
-        </div>
-        <button type="button" data-testid="pkit-new" onClick={() => setShowNew(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-green-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-green-700"><Plus className="h-4 w-4" />{s.t("new", "New Income Tax return")}</button>
-      </header>
+      <DemoTopBar
+        testId="pkit-top"
+        icon={<Landmark />}
+        title={s.t("title", "Pakistan Income / Corporate Tax")}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{s.t("subtitle", "Annual taxable-income working, accountant rate confirmation, review and filing record per company and tax year.")}</p>}
+      >
+        <button type="button" data-testid="pkit-new" onClick={() => setShowNew(true)} className={demoNewBtn}><Plus className="h-4 w-4" />{s.t("new", "New Income Tax return")}</button>
+      </DemoTopBar>
       <p className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200" data-testid="pkit-fbr-note">
         <b>{s.t("fbr_title", "No automatic FBR filing.")}</b> {s.t("fbr_body", "Every seed rate here is sourced from the Income Tax Ordinance 2001 but MUST be confirmed by a Pakistani tax accountant before a return can move to review. File and pay on IRIS, then record the reference here. Tax payments are posted through the existing Roznamcha / Journal, not from this screen.")}
       </p>
@@ -69,22 +69,22 @@ export function PkIncomeTaxView({ lang }: { lang?: string }) {
         <ReturnDetail s={s} id={openId} statusLabel={statusLabel} onClose={() => { setOpenId(null); void load(); }} setError={setError} setNotice={setNotice} />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-6" data-testid="pkit-kpis">
-            {[
+          <div data-testid="pkit-kpis">
+            <DemoKpiCards items={([
               ["open", s.t("k_open", "Open returns"), dash?.open],
               ["due60", s.t("k_due60", "Due within 60 days"), dash?.dueIn60],
               ["overdue", s.t("k_overdue", "Overdue"), dash?.overdue],
               ["unconfirmed", s.t("k_unconfirmed", "Rate not yet confirmed"), dash?.unconfirmedRates],
               ["payable", s.t("k_payable", "Tax payable (open, PKR)"), PKR(dash?.taxPayableOpen)],
               ["next", s.t("k_next", "Next deadline"), dash?.nextDeadline ?? "—"],
-            ].map(([k, l, v]) => (
-              <div key={k as string} data-testid={`pkit-kpi-${k}`} className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-                <p className="text-[11px] font-semibold text-slate-500">{l}</p>
-                <p className="mt-1 text-lg font-bold tabular-nums" dir="ltr">{v ?? "—"}</p>
-              </div>
-            ))}
+            ] as Array<[string, React.ReactNode, React.ReactNode]>).map(([k, l, v], i) => ({
+              label: l,
+              value: <span dir="ltr">{v ?? "—"}</span>,
+              testId: `pkit-kpi-${k}`,
+              icon: [<FileText key="o" />, null, <AlertTriangle key="v" />, null, <CalendarClock key="p" />, null][i] ?? undefined,
+            }))} />
           </div>
-          <section className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <DemoListPanel title={s.t("title", "Pakistan Income / Corporate Tax")} count={(data?.returns ?? []).length}>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[900px] text-xs" data-testid="pkit-list">
                 <thead className="bg-slate-50 dark:bg-slate-800/60">
@@ -117,7 +117,7 @@ export function PkIncomeTaxView({ lang }: { lang?: string }) {
                 </tbody>
               </table>
             </div>
-          </section>
+          </DemoListPanel>
         </>
       )}
       {showNew && <NewReturnModal s={s} onClose={() => setShowNew(false)} onCreated={(id, msg) => { setShowNew(false); setNotice(msg); setOpenId(id); void load(); }} />}

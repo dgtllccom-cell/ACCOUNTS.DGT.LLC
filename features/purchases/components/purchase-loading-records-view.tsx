@@ -14,6 +14,7 @@ import { createPortal } from "react-dom";
 import { PapFilters, PapMenu, PapRefresh, PapSearch } from "@/components/purchase-ui/purchase-approved-header";
 import "@/components/purchase-ui/purchase-table-skin.css";
 import { LoadingApprovedHeader } from "./purchase-loading-approved-header";
+import { DEMO_CARD_COLORS, DemoCard, DemoRows } from "@/components/design/demo-kit";
 import { ScopeFilter, useScopeFilter } from "@/components/layout/top-bar-tools";
 import { PurchaseLoadingPaymentStatement } from "./purchase-loading-payment-statement";
 import { useSearchParams } from "next/navigation";
@@ -3367,30 +3368,31 @@ export function PurchaseLoadingRecordsView({ openRecordId }: { openRecordId?: st
         const localCur = form.branchCurrency || poRow?.countries?.currency || (countryName.includes("emirate") || countryName.includes("uae") ? "AED" : "PKR");
 
         return (
-          <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-4 mb-4 dark:border-blue-900/40 dark:bg-blue-950/20 shadow-sm animate-in fade-in">
-            <div className="flex items-center justify-between mb-3 border-b border-blue-100 pb-2 dark:border-blue-900/40">
-              <div className="flex items-center gap-2">
-                <span className="rounded font-mono font-black text-xs bg-blue-600 text-white px-2.5 py-0.5 whitespace-nowrap">{tt("plr.sel_po", "SELECTED PO:")} {activeInvoiceRecord.purchase_order_no}</span>
-                <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">{tt("plr.approved_invoice", "Approved Invoice & Contract Details (Read-Only Source of Truth)")}</span>
-              </div>
-              <Button size="sm" variant="ghost" onClick={() => setSelectedInvoicePoNo("")} className="h-6 text-[11px] font-bold text-blue-600 hover:text-blue-800">{tt("plr.clear_selection", "Clear Selection")}</Button>
+          <DemoCard
+            className="mb-4"
+            color={DEMO_CARD_COLORS[0]}
+            icon={<FileText />}
+            title={<span className="flex flex-wrap items-center gap-2"><span className="rounded font-mono font-black text-xs bg-blue-600 text-white px-2.5 py-0.5 whitespace-nowrap">{tt("plr.sel_po", "SELECTED PO:")} {activeInvoiceRecord.purchase_order_no}</span><span className="text-xs font-black uppercase tracking-wider">{tt("plr.approved_invoice", "Approved Invoice & Contract Details (Read-Only Source of Truth)")}</span></span>}
+            right={<Button size="sm" variant="ghost" onClick={() => setSelectedInvoicePoNo("")} className="h-6 text-[11px] font-bold text-blue-600 hover:text-blue-800">{tt("plr.clear_selection", "Clear Selection")}</Button>}
+          >
+            <div className="grid gap-x-6 md:grid-cols-2">
+              <DemoRows rows={[
+                [tt("plr.purchase_code", "Purchase Code"), <span key="pc" className="font-mono">{form.purchaseAccountNumber || form.purchaseAccountNo || "-"}</span>],
+                [tt("plr.sales_code", "Sales Code"), <span key="sc" className="font-mono">{form.salesAccountNumber || form.salesAccountNo || "-"}</span>],
+                [tt("common.supplier", "Supplier"), form.supplierName || form.purchaseAccountName || "Purchase Account"],
+                [tt("plr.company_branch", "Company & Branch"), form.branchName || "-"],
+                [tt("plr.goods_brand", "Goods & Brand"), `${form.goodsName || form.itemName || "-"} (${form.brand || "-"})`],
+                [tt("plr.contract_qty", "Contract Qty (Bags)"), <span key="cq" className="font-mono font-black">{totalPOQty.toLocaleString()}</span>],
+              ]} />
+              <DemoRows rows={[
+                [tt("plr.col_purchase_rate", "Purchase Rate"), <span key="pr" className="font-mono text-blue-600">{finance.priceRate > 0 ? `${finance.priceRate.toLocaleString()} ${finance.currency}` : "-"}</span>],
+                [tt("plr.col_exchange_rate", "Exchange Rate"), <span key="er" className="font-mono text-blue-600">{finance.exRate}</span>],
+                [tt("plr.total_purchase", "Total Purchase Amount"), <span key="tp" className="font-mono font-black">{poOrderTotalFC.toLocaleString(undefined, {minimumFractionDigits: 2})} {finance.currency}</span>],
+                [tt("plr.total_advance", "Total Advance Paid"), <span key="ta" className="font-mono font-black text-emerald-600">{poAdvancePaidLC.toLocaleString(undefined, {minimumFractionDigits: 2})} {localCur}</span>],
+                [tt("plr.total_remaining", "Total Remaining Balance"), <span key="tr" className="font-mono font-black text-rose-600">{poRemainingDueLC.toLocaleString(undefined, {minimumFractionDigits: 2})} {localCur}</span>],
+              ]} />
             </div>
-
-            <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-3 text-[11px] font-semibold">
-              <div className="bg-white p-2.5 rounded-lg border border-slate-100 shadow-sm dark:bg-slate-900 dark:border-slate-800"><span className="text-slate-400 block text-[11px] uppercase">{tt("plr.purchase_code", "Purchase Code")}</span><span className="font-mono font-bold text-slate-800 dark:text-slate-100">{form.purchaseAccountNumber || form.purchaseAccountNo || "-"}</span></div>
-              <div className="bg-white p-2.5 rounded-lg border border-slate-100 shadow-sm dark:bg-slate-900 dark:border-slate-800"><span className="text-slate-400 block text-[11px] uppercase">{tt("plr.sales_code", "Sales Code")}</span><span className="font-mono font-bold text-slate-800 dark:text-slate-100">{form.salesAccountNumber || form.salesAccountNo || "-"}</span></div>
-              <div className="bg-white p-2.5 rounded-lg border border-slate-100 shadow-sm dark:bg-slate-900 dark:border-slate-800"><span className="text-slate-400 block text-[11px] uppercase">{tt("common.supplier", "Supplier")}</span><span className="font-bold text-slate-800 dark:text-slate-100 truncate block">{form.supplierName || form.purchaseAccountName || "Purchase Account"}</span></div>
-              <div className="bg-white p-2.5 rounded-lg border border-slate-100 shadow-sm dark:bg-slate-900 dark:border-slate-800"><span className="text-slate-400 block text-[11px] uppercase">{tt("plr.company_branch", "Company & Branch")}</span><span className="font-bold text-slate-800 dark:text-slate-200 truncate block">{form.branchName || "-"}</span></div>
-              <div className="bg-white p-2.5 rounded-lg border border-slate-100 shadow-sm dark:bg-slate-900 dark:border-slate-800"><span className="text-slate-400 block text-[11px] uppercase">{tt("plr.goods_brand", "Goods & Brand")}</span><span className="font-bold text-slate-800 dark:text-slate-200 truncate block">{form.goodsName || form.itemName || "-"} ({form.brand || "-"})</span></div>
-              <div className="bg-white p-2.5 rounded-lg border border-slate-100 shadow-sm dark:bg-slate-900 dark:border-slate-800"><span className="text-slate-400 block text-[11px] uppercase">{tt("plr.contract_qty", "Contract Qty (Bags)")}</span><span className="font-mono font-black text-slate-800 dark:text-slate-100">{totalPOQty.toLocaleString()}</span></div>
-              
-              <div className="bg-white p-2.5 rounded-lg border border-slate-100 shadow-sm dark:bg-slate-900 dark:border-slate-800"><span className="text-slate-400 block text-[11px] uppercase">{tt("plr.col_purchase_rate", "Purchase Rate")}</span><span className="font-mono font-bold text-blue-600">{finance.priceRate > 0 ? `${finance.priceRate.toLocaleString()} ${finance.currency}` : "-"}</span></div>
-              <div className="bg-white p-2.5 rounded-lg border border-slate-100 shadow-sm dark:bg-slate-900 dark:border-slate-800"><span className="text-slate-400 block text-[11px] uppercase">{tt("plr.col_exchange_rate", "Exchange Rate")}</span><span className="font-mono font-bold text-blue-600">{finance.exRate}</span></div>
-              <div className="bg-white p-2.5 rounded-lg border border-slate-100 shadow-sm dark:bg-slate-900 dark:border-slate-800"><span className="text-slate-400 block text-[11px] uppercase">{tt("plr.total_purchase", "Total Purchase Amount")}</span><span className="font-mono font-black text-slate-800 dark:text-slate-100">{poOrderTotalFC.toLocaleString(undefined, {minimumFractionDigits: 2})} {finance.currency}</span></div>
-              <div className="bg-white p-2.5 rounded-lg border border-slate-100 shadow-sm dark:bg-slate-900 dark:border-slate-800"><span className="text-slate-400 block text-[11px] uppercase">{tt("plr.total_advance", "Total Advance Paid")}</span><span className="font-mono font-black text-emerald-600">{poAdvancePaidLC.toLocaleString(undefined, {minimumFractionDigits: 2})} {localCur}</span></div>
-              <div className="bg-white p-2.5 rounded-lg border border-slate-100 shadow-sm dark:bg-slate-900 dark:border-slate-800 col-span-2"><span className="text-slate-400 block text-[11px] uppercase">{tt("plr.total_remaining", "Total Remaining Balance")}</span><span className="font-mono font-black text-rose-600">{poRemainingDueLC.toLocaleString(undefined, {minimumFractionDigits: 2})} {localCur}</span></div>
-            </div>
-          </div>
+          </DemoCard>
         );
       })()}
 

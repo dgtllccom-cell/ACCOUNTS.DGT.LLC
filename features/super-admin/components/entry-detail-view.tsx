@@ -1,4 +1,5 @@
 "use client";
+import { DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -156,29 +157,27 @@ export function EntryDetailView({ id, module = "Roznamcha", src = "Roznamcha", l
   const d = data;
   return (
     <div className="space-y-4 text-slate-900 dark:text-slate-100" dir={isRtl ? "rtl" : "ltr"}>
-      {/* Header */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <button onClick={() => router.push("/dashboard/all-release-entries")} className="mt-1 rounded-lg bg-slate-100 px-2 py-1 text-sm dark:bg-slate-800">←</button>
-            <div>
-              <div className="text-[11px] font-semibold text-slate-400">{tt("sae.title", "All Release Entries")} / {tt("sed.entry_details", "Entry Details")}</div>
-              <h1 className="mt-0.5 text-xl font-black">{tt("sed.entry_details", "Entry Details")} — #{d.header.entryNo}</h1>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                {d.header.status && <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${statusClass(d.header.status)}`}>{d.header.status}</span>}
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300 whitespace-nowrap">{d.moduleLabel}</span>
-                {d.origin.country && <span>📍 {d.origin.country}{d.origin.branch ? " · " + d.origin.branch : ""}</span>}
-                <span className="text-slate-400">{tt("sed.source_module", "Source Module")}: {d.origin.sourceModule}</span>
-              </div>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button onClick={printEntry} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700">🖨 {tt("common.print", "Print")}</button>
-            <button onClick={printEntry} className="rounded-lg border border-rose-400 px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/30">PDF</button>
-            <button onClick={exportExcel} className="rounded-lg border border-emerald-500 px-3 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/30">⬇ {tt("sed.excel", "Excel")}</button>
-          </div>
-        </div>
-      </div>
+      {/* Thin demo top bar (owner-approved design) */}
+      <DemoTopBar
+        testId="sed-top"
+        title={<>{tt("sed.entry_details", "Entry Details")} — #{d.header.entryNo}</>}
+        chips={[
+          ...(d.header.status ? [d.header.status] : []),
+          d.moduleLabel,
+          ...(d.origin.country ? [<>📍 {d.origin.country}{d.origin.branch ? " · " + d.origin.branch : ""}</>] : []),
+        ]}
+        below={
+          <>
+            <span className="text-[11px] font-semibold text-indigo-100">{tt("sae.title", "All Release Entries")} / {tt("sed.entry_details", "Entry Details")}</span>
+            <span className="ms-auto text-[11px] font-semibold text-indigo-100">{tt("sed.source_module", "Source Module")}: {d.origin.sourceModule}</span>
+          </>
+        }
+      >
+        <button type="button" onClick={() => router.push("/dashboard/all-release-entries")} className={demoGhostBtn}><span className="rtl:rotate-180">←</span></button>
+        <button type="button" onClick={printEntry} className={demoWhiteBtn}>🖨 {tt("common.print", "Print")}</button>
+        <button type="button" onClick={printEntry} className={demoGhostBtn}>PDF</button>
+        <button type="button" onClick={exportExcel} className={demoGhostBtn}>⬇ {tt("sed.excel", "Excel")}</button>
+      </DemoTopBar>
 
       {/* General Information */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">

@@ -9,7 +9,8 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Printer, Boxes, Loader2, AlertTriangle } from "lucide-react";
+import { Printer, Boxes, Loader2, AlertTriangle, History } from "lucide-react";
+import { DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { printDomFragmentViaModal } from "@/lib/reports/print-dom-fragment";
 
@@ -58,21 +59,20 @@ export function LocalPurchaseLifecycleView({ purchaseId, lang }: { purchaseId: s
 
   return (
     <div dir={s.dir} className="mx-auto max-w-6xl space-y-4 p-3 pb-28 sm:p-4 sm:pb-28">
-      <div className="flex flex-wrap items-center justify-between gap-2 no-print" data-print-exclude>
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={() => router.push("/dashboard/purchase/local-purchase")} aria-label={s.t("back", "Back")} className="rounded-lg border border-slate-200 p-2 hover:bg-slate-100 dark:border-slate-700">
-            <ArrowLeft className={`h-4 w-4 ${s.isRtl ? "rotate-180" : ""}`} />
-          </button>
-          <h1 className="text-base font-black">{s.t("lc_title", "Local Purchase — Lifecycle Report")}</h1>
-        </div>
-        <div className="flex gap-2">
-          <button type="button" onClick={() => router.push(`/dashboard/purchase/local-purchase/${purchaseId}/goods-transfer`)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
+      <div className="no-print" data-print-exclude>
+        <DemoTopBar
+          title={s.t("lc_title", "Local Purchase — Lifecycle Report")}
+          icon={<History />}
+          onBack={() => router.push("/dashboard/purchase/local-purchase")}
+          backLabel={s.t("back", "Back")}
+        >
+          <button type="button" onClick={() => router.push(`/dashboard/purchase/local-purchase/${purchaseId}/goods-transfer`)} className={demoGhostBtn}>
             <Boxes className="h-4 w-4" /> {s.t("title", "Goods Transfer Journal")}
           </button>
-          <button type="button" onClick={() => printDomFragmentViaModal("printable-lp-lifecycle", s.t("lc_title", "Local Purchase — Lifecycle Report"), { lang: s.lang })} className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700">
+          <button type="button" onClick={() => printDomFragmentViaModal("printable-lp-lifecycle", s.t("lc_title", "Local Purchase — Lifecycle Report"), { lang: s.lang })} className={demoWhiteBtn}>
             <Printer className="h-4 w-4" /> {s.t("lc_print", "Print / PDF (A4)")}
           </button>
-        </div>
+        </DemoTopBar>
       </div>
 
       <div id="printable-lp-lifecycle" className="space-y-4">

@@ -1,5 +1,7 @@
 "use client";
 
+import { DemoBar, DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
+import { DemoCardsGrid, DemoStatCard } from "@/components/design/sl-demo-extras";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
@@ -321,41 +323,32 @@ export function Customer360View() {
       className={`w-full min-h-screen space-y-5 font-sans pb-12 ${isFullScreen ? "p-6 bg-slate-50 dark:bg-slate-950 overflow-y-auto" : ""} ${isRtl ? "rtl" : "ltr"}`}
     >
       {/* 1. Breadcrumb & Top Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          {/* Breadcrumb */}
-          <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium mb-1">
-            <Link href="/dashboard/crm" className="hover:text-blue-600 font-semibold">CRM</Link>
-            <span>&gt;</span>
-            <span className="font-bold text-slate-800 dark:text-slate-200">{ct("customer360", "Customer 360")}</span>
-          </div>
-
-          {/* Heading */}
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-purple-50 dark:bg-purple-950/40 text-purple-600 rounded-xl">
-              <Users className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
-                  {ct("customer360Title", "CRM Reports — Customer 360")}
-                </h1>
-                <button
-                  type="button"
-                  onClick={toggleFullScreen}
-                  title={isFullScreen ? ct("exitFullScreen", "Exit Full Screen") : ct("fullScreen", "Full Screen")}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                >
-                  {isFullScreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-                </button>
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {ct("customer360Subtitle", "A complete 360° view of your customers, relationships, activities, deals, and financials.")}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
+      <DemoTopBar
+        icon={<Users />}
+        title={ct("customer360Title", "CRM Reports — Customer 360")}
+        below={
+          <>
+            {/* Breadcrumb */}
+            <span className="flex items-center gap-1.5 text-[11px] font-semibold text-indigo-100">
+              <Link href="/dashboard/crm" className="hover:text-white hover:underline">CRM</Link>
+              <span>&gt;</span>
+              <span className="font-bold text-white">{ct("customer360", "Customer 360")}</span>
+            </span>
+            <span className="text-[11px] font-semibold text-indigo-100">
+              {ct("customer360Subtitle", "A complete 360° view of your customers, relationships, activities, deals, and financials.")}
+            </span>
+          </>
+        }
+      >
+        <button
+          type="button"
+          onClick={toggleFullScreen}
+          title={isFullScreen ? ct("exitFullScreen", "Exit Full Screen") : ct("fullScreen", "Full Screen")}
+          className={demoGhostBtn}
+        >
+          {isFullScreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+        </button>
+      </DemoTopBar>
 
       {/* 2. Top Action Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs">
@@ -565,120 +558,20 @@ export function Customer360View() {
       </div>
 
       {/* 3. 5 KPI Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-        {/* Card 1: Total Customers */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-bold mb-1.5">
-            <span>{ct("totalCustomers", "Total Customers")}</span>
-            <div className="p-1.5 bg-blue-50 text-blue-600 rounded-lg">
-              <Users className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-black text-slate-900 dark:text-slate-100">
-              {Number(kpis.totalCustomers).toLocaleString()}
-            </span>
-            <span className="text-[11px] font-bold text-emerald-600">
-              {kpis.totalCustomersTrend}
-            </span>
-          </div>
-          {/* Mini aesthetic bar lines */}
-          <div className="flex items-end gap-1 h-3.5 mt-2">
-            <div className="h-1.5 w-1 bg-blue-200 rounded-full" />
-            <div className="h-2 w-1 bg-blue-300 rounded-full" />
-            <div className="h-2.5 w-1 bg-blue-400 rounded-full" />
-            <div className="h-3 w-1 bg-blue-500 rounded-full" />
-            <div className="h-3.5 w-1 bg-blue-600 rounded-full" />
-          </div>
-        </div>
-
-        {/* Card 2: Active Customers */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-bold mb-1.5">
-            <span>{ct("activeCustomers", "Active Customers")}</span>
-            <div className="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg">
-              <CheckCircle2 className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-black text-slate-900 dark:text-slate-100">
-              {Number(kpis.activeCustomers).toLocaleString()}
-            </span>
-            <span className="text-[11px] font-bold text-emerald-600">
-              {kpis.activeCustomersTrend}
-            </span>
-          </div>
-          {/* Mini bar lines */}
-          <div className="flex items-end gap-1 h-3.5 mt-2">
-            <div className="h-2 w-1 bg-emerald-200 rounded-full" />
-            <div className="h-2.5 w-1 bg-emerald-300 rounded-full" />
-            <div className="h-2 w-1 bg-emerald-400 rounded-full" />
-            <div className="h-3 w-1 bg-emerald-500 rounded-full" />
-            <div className="h-3.5 w-1 bg-emerald-600 rounded-full" />
-          </div>
-        </div>
-
-        {/* Card 3: Follow-Ups Today */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-bold mb-1.5">
-            <span>{ct("followUpsToday", "Follow-Ups Today")}</span>
-            <div className="p-1.5 bg-purple-50 text-purple-600 rounded-lg">
-              <Calendar className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-black text-slate-900 dark:text-slate-100">
-              {kpis.followUpsToday}
-            </span>
-          </div>
-          <p className="text-[11px] text-slate-500 font-semibold mt-1.5 truncate">
-            {kpis.followUpsCalls} {ct("calls", "calls")} • {kpis.followUpsMeetings} {ct("meetings", "meetings")} • {kpis.followUpsOthers} {ct("others", "others")}
-          </p>
-        </div>
-
-        {/* Card 4: Receivable Due */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-bold mb-1.5">
-            <span>{ct("receivableDue", "Receivable Due")}</span>
-            <div className="p-1.5 bg-amber-50 text-amber-600 rounded-lg">
-              <DollarSign className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-lg font-black text-slate-900 dark:text-slate-100 truncate">
-              {kpis.receivableDueCurrency} {Number(kpis.receivableDue).toLocaleString()}
-            </span>
-          </div>
-          <span className="text-[11px] font-bold text-rose-600 mt-1 block">
-            {kpis.receivableDueTrend}
-          </span>
-        </div>
-
-        {/* Card 5: Customer Health */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-bold mb-1.5">
-            <span>{ct("customerHealth", "Customer Health")}</span>
-            <div className="p-1.5 bg-teal-50 text-teal-600 rounded-lg">
-              <Heart className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-black text-slate-900 dark:text-slate-100">
-              {kpis.customerHealth}%
-            </span>
-            <span className="text-[11px] font-bold text-teal-600">
-              {kpis.customerHealthTrend}
-            </span>
-          </div>
-          {/* Mini progress line */}
-          <div className="w-full bg-slate-100 h-1.5 rounded-full mt-2 overflow-hidden">
-            <div
-              className="bg-teal-500 h-full rounded-full transition-all"
-              style={{ width: `${kpis.customerHealth}%` }}
-            />
-          </div>
-        </div>
-      </div>
+      <DemoCardsGrid cols={5}>
+        <DemoStatCard index={0} icon={<Users />} label={ct("totalCustomers", "Total Customers")} value={Number(kpis.totalCustomers).toLocaleString()}
+          badge={kpis.totalCustomersTrend ? <span className="text-emerald-600">{kpis.totalCustomersTrend}</span> : undefined} />
+        <DemoStatCard index={1} icon={<CheckCircle2 />} label={ct("activeCustomers", "Active Customers")} value={Number(kpis.activeCustomers).toLocaleString()}
+          badge={kpis.activeCustomersTrend ? <span className="text-emerald-600">{kpis.activeCustomersTrend}</span> : undefined} />
+        <DemoStatCard index={2} icon={<Calendar />} label={ct("followUpsToday", "Follow-Ups Today")} value={kpis.followUpsToday}
+          sub={<>{kpis.followUpsCalls} {ct("calls", "calls")} • {kpis.followUpsMeetings} {ct("meetings", "meetings")} • {kpis.followUpsOthers} {ct("others", "others")}</>} />
+        <DemoStatCard index={3} icon={<DollarSign />} label={ct("receivableDue", "Receivable Due")} currency={kpis.receivableDueCurrency} value={Number(kpis.receivableDue).toLocaleString()}
+          sub={kpis.receivableDueTrend ? <span className="font-bold text-rose-600">{kpis.receivableDueTrend}</span> : undefined} />
+        <DemoStatCard index={4} icon={<Heart />} label={ct("customerHealth", "Customer Health")} value={<>{kpis.customerHealth}%</>}
+          badge={kpis.customerHealthTrend ? <span className="text-teal-600">{kpis.customerHealthTrend}</span> : undefined}>
+          <DemoBar pct={Number(kpis.customerHealth)} a="#14b8a6" b="#f1f5f9" />
+        </DemoStatCard>
+      </DemoCardsGrid>
 
       {/* Executive 5-Day Payables & Receivables Forecast Bar */}
       <div className="rounded-2xl border border-blue-200/90 dark:border-blue-900/60 bg-gradient-to-r from-blue-900 via-indigo-950 to-slate-900 p-4 text-white shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">

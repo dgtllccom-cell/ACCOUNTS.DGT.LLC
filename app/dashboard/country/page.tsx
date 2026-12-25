@@ -14,6 +14,7 @@ import { CountryProductsDashboard } from "@/features/dashboard/components/countr
 import { CountryDashboardOverview } from "@/features/dashboard/components/country-dashboard-overview";
 import { CountrySelectDropdown } from "@/components/dashboard/country-select-dropdown";
 import { CountryHeaderControls } from "@/components/dashboard/country-header-controls";
+import { DemoServerTopBar } from "@/features/settings/components/demo-list-helpers";
 
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { domainSuperAdminDomain } from "@/lib/permissions/enterprise-roles";
@@ -391,112 +392,54 @@ export default async function CountryDashboardPage(props: { searchParams?: Promi
 
   return (
     <div className="space-y-4" dir={lang !== "en" ? "rtl" : "ltr"}>
-      {/* ── TOP BREADCRUMB & CONTROLS TOOLBAR (Country Dropdown, Date Selector, Settings) ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white/70 dark:bg-slate-900/70 backdrop-blur-md p-2.5 px-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-        {/* Left: Breadcrumbs */}
-        <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-          <Link href="/dashboard" className="hover:text-blue-600 transition-colors">
-            {t(lang, "nav.dashboard", "Home")}
-          </Link>
-          <span className="text-slate-400">›</span>
-          <Link href="/dashboard" className="hover:text-blue-600 transition-colors">
-            {t(lang, "nav.dashboard", "Dashboard")}
-          </Link>
-          <span className="text-slate-400">›</span>
-          <span className="font-bold text-slate-800 dark:text-slate-200">
-            {t(lang, "cmd.country_admin_dashboard", "Country Dashboard")}
-          </span>
-        </div>
-
-        {/* Right: Country Dropdown, Date Selector, Settings (Cleanly Grouped) */}
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <CountrySelectDropdown
-            countries={countries}
-            currentCountryId={countryId}
-            currentTab={currentTab}
-          />
-          <CountryHeaderControls />
-        </div>
-      </div>
-
-      {/* ── MODERN HERO BANNER (Glassmorphic Design) ───────────────────────── */}
-      <div className="relative rounded-3xl overflow-hidden border border-blue-200/60 dark:border-slate-800 shadow-[0_8px_30px_rgb(0,0,0,0.04)] min-h-[155px] bg-gradient-to-r from-blue-50/90 via-sky-50/60 to-indigo-50/80 dark:from-slate-900 dark:via-blue-950/40 dark:to-slate-900">
-        {/* Soft Ambient Light Effects */}
-        <div className="absolute top-0 right-0 w-80 h-80 bg-gradient-to-br from-blue-400/15 to-indigo-400/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/4 w-72 h-72 bg-sky-400/10 rounded-full blur-2xl pointer-events-none" />
-
-        {/* Content */}
-        <div className="relative z-10 p-5 sm:p-6 flex flex-col justify-between min-h-[155px]">
-          <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-            <div className="space-y-1.5 max-w-xl">
-              {/* Role Badge */}
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-blue-50/80 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-900 text-[11px] font-bold text-blue-700 dark:text-blue-300 backdrop-blur-xs whitespace-nowrap">
-                {isSuperAdmin
-                  ? "Global Super Admin"
-                  : domainSuper
-                  ? "Business Super Admin"
-                  : "Country Admin"}
-              </div>
-
-              {/* Title with Country Flag */}
-              <div className="flex items-center gap-3 pt-0.5">
-                <div className="h-8 w-11 rounded-md overflow-hidden shadow-xs border border-slate-200 dark:border-slate-700 flex items-center justify-center bg-white text-lg">
-                  {countryFlag}
-                </div>
-                <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-                  {data.countryName} {t(lang, "common.dashboard", "Dashboard")}
-                </h1>
-              </div>
-
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium">
-                {t(lang, "cpage.subtitle", "Country-level reporting, city branches, local ledger stand, and product inventory details.")}
-              </p>
-            </div>
-
-            {/* Action Buttons: Shipping Line Dashboard & View Products / View Overview toggle */}
-            <div className="flex items-center gap-2.5 self-start md:self-center shrink-0 flex-wrap">
-              <Link
-                href={`/dashboard/country/shipping-line?countryId=${countryId}` as Route}
-                className="h-9 px-4 rounded-xl border border-blue-200 bg-white hover:bg-blue-50 text-blue-700 text-xs font-bold inline-flex items-center gap-2 shadow-xs transition-all cursor-pointer dark:border-blue-900/50 dark:bg-slate-900 dark:text-blue-300"
-              >
-                <Ship className="h-4 w-4 text-blue-600" />
-                <span>{translateHeader(lang, "Shipping Line Dashboard")}</span>
-              </Link>
-              <Link
-                href={`/dashboard/country?countryId=${countryId}&tab=${currentTab === "overview" ? "products" : "overview"}` as Route}
-                className="h-9 px-4 rounded-xl bg-[#6366f1] hover:bg-[#4f46e5] text-white text-xs font-bold inline-flex items-center gap-2 shadow-md shadow-indigo-500/25 transition-all cursor-pointer"
-              >
-                <Database className="h-4 w-4" />
-                <span>{currentTab === "overview" ? t(lang, "cpage.view_products", "View Products & Inventory") : t(lang, "cpage.view_overview", "View Overview")}</span>
-              </Link>
-            </div>
-          </div>
-
-          {/* Navigation Tabs (Overview | Products & Inventory) */}
-          <div className="flex items-center gap-6 pt-4 border-t border-slate-200/60 dark:border-slate-800/60 mt-3">
-            <Link
-              href={`/dashboard/country?countryId=${countryId}&tab=overview` as Route}
-              className={`text-xs font-bold pb-1 transition-all relative ${
-                currentTab === "overview"
-                  ? "text-blue-600 dark:text-blue-400 after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-blue-600 dark:after:bg-blue-400"
-                  : "text-slate-500 dark:text-slate-400 hover:text-slate-800"
-              }`}
-            >
-              {t(lang, "cpage.overview", "Overview")}
-            </Link>
-            <Link
-              href={`/dashboard/country?countryId=${countryId}&tab=products` as Route}
-              className={`text-xs font-bold pb-1 transition-all relative ${
-                currentTab === "products"
-                  ? "text-blue-600 dark:text-blue-400 after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-blue-600 dark:after:bg-blue-400"
-                  : "text-slate-500 dark:text-slate-400 hover:text-slate-800"
-              }`}
-            >
-              {t(lang, "cpage.products_inventory", "Products & Inventory")}
-            </Link>
-          </div>
-        </div>
-      </div>
+      {/* ── Thin demo top bar (owner-approved design): flag · title · role · country / date / settings · actions; breadcrumb, tabs and subtitle on the second line ── */}
+      <DemoServerTopBar
+        testId="country-top"
+        level="country"
+        icon={<span className="text-base leading-none">{countryFlag}</span>}
+        title={<>{data.countryName} {t(lang, "common.dashboard", "Dashboard")}</>}
+        chips={[
+          isSuperAdmin
+            ? "Global Super Admin"
+            : domainSuper
+            ? "Business Super Admin"
+            : "Country Admin",
+        ]}
+        links={[
+          { href: `/dashboard/country/shipping-line?countryId=${countryId}`, label: translateHeader(lang, "Shipping Line Dashboard"), icon: <Ship className="h-3.5 w-3.5" /> },
+          {
+            href: `/dashboard/country?countryId=${countryId}&tab=${currentTab === "overview" ? "products" : "overview"}`,
+            label: currentTab === "overview" ? t(lang, "cpage.view_products", "View Products & Inventory") : t(lang, "cpage.view_overview", "View Overview"),
+            icon: <Database className="h-3.5 w-3.5" />,
+            kind: "white",
+          },
+        ]}
+        tabs={[
+          { href: `/dashboard/country?countryId=${countryId}&tab=overview`, label: t(lang, "cpage.overview", "Overview"), on: currentTab === "overview" },
+          { href: `/dashboard/country?countryId=${countryId}&tab=products`, label: t(lang, "cpage.products_inventory", "Products & Inventory"), on: currentTab === "products" },
+        ]}
+        below={
+          <>
+            <span className="ms-auto flex flex-wrap items-center gap-2 text-[11px] font-semibold text-teal-100">
+              <Link href="/dashboard" className="hover:text-white">{t(lang, "nav.dashboard", "Home")}</Link>
+              <span className="text-white/50">›</span>
+              <Link href="/dashboard" className="hover:text-white">{t(lang, "nav.dashboard", "Dashboard")}</Link>
+              <span className="text-white/50">›</span>
+              <span className="font-bold text-white">{t(lang, "cmd.country_admin_dashboard", "Country Dashboard")}</span>
+            </span>
+            <p className="m-0 w-full text-xs font-medium text-teal-50">
+              {t(lang, "cpage.subtitle", "Country-level reporting, city branches, local ledger stand, and product inventory details.")}
+            </p>
+          </>
+        }
+      >
+        <CountrySelectDropdown
+          countries={countries}
+          currentCountryId={countryId}
+          currentTab={currentTab}
+        />
+        <CountryHeaderControls />
+      </DemoServerTopBar>
 
       {currentTab === "products" ? (
         <CountryProductsDashboard />

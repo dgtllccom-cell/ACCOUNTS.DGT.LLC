@@ -4,6 +4,8 @@
 // Read-only: it reuses the payables/receivables engine (GET /api/erp/crm/payables-receivables), which already applies
 // the login's country / branch scope and the agreed due dates (lib/services/payment-due-tracking.ts). Nothing is posted.
 
+import { DemoChip, DemoListBar, DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
+import { Scale } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowDownLeft, ArrowUpRight, Globe2, RefreshCw, Search, UserRound } from "lucide-react";
@@ -227,19 +229,18 @@ export function ReceivablePayableBoard({ scope, userName }: { scope: Scope; user
   return (
     <div dir={s.dir} className="space-y-4 p-4">
       <style>{`@keyframes rpbHot{0%,100%{background:#fee2e2}50%{background:#fecaca}}.rpb-hot>td{animation:rpbHot 1.6s ease-in-out infinite}`}</style>
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-gradient-to-r from-indigo-950 via-indigo-800 to-blue-600 px-5 py-4 text-white shadow-lg">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-extrabold tracking-tight">{s.t("title", "Receivable & Payable")}</h1>
-          <p className="text-xs text-indigo-200">{data?.forecastRange?.label ?? ""}</p>
-        </div>
-        <label className="flex h-9 min-w-[220px] items-center gap-2 rounded-xl bg-white px-3 text-slate-500">
-          <Search className="h-4 w-4" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={s.t("search", "Search bill, party, branch…")} className="w-full bg-transparent text-sm text-slate-900 outline-none" />
-        </label>
-        <button type="button" onClick={() => void load()} className="flex h-9 items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-3 text-sm font-bold hover:bg-white/20">
+      <DemoTopBar
+        title={s.t("title", "Receivable & Payable")}
+        icon={<Scale />}
+        chips={data?.forecastRange?.label ? [data.forecastRange.label] : undefined}
+        search={q}
+        onSearch={setQ}
+        searchPlaceholder={s.t("search", "Search bill, party, branch…")}
+      >
+        <button type="button" onClick={() => void load()} className={demoGhostBtn}>
           <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />{s.t("refresh", "Refresh")}
         </button>
-      </div>
+      </DemoTopBar>
 
       {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-semibold text-rose-700">{s.t("load_error", "Could not load the bills.")} ({error})</p>}
 
@@ -250,22 +251,18 @@ export function ReceivablePayableBoard({ scope, userName }: { scope: Scope; user
       </div>
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_14px_30px_-18px_rgba(15,23,42,.3)]">
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-3">
-          <b className="text-sm font-extrabold uppercase text-slate-900">{s.t("due_payments", "Due payments")}</b>
-          <span className="rounded-full bg-indigo-50 px-2 text-xs font-extrabold text-indigo-600">{list.length}</span>
-          <div className="ms-auto flex flex-wrap gap-1">
+        <DemoListBar title={s.t("due_payments", "Due payments")} count={list.length}>
             {(["all", "R", "P"] as const).map((k) => (
-              <button key={k} type="button" onClick={() => setKind(k)} className={cn("h-8 rounded-full border px-3 text-xs font-bold", kind === k ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-200 text-slate-600")}>
+              <DemoChip key={k} on={kind === k} onClick={() => setKind(k)}>
                 {k === "all" ? s.t("all", "All") : k === "R" ? s.t("receivable", "To receive") : s.t("payable", "To pay")}
-              </button>
+              </DemoChip>
             ))}
             {(["all", "od", "td", "h24", "h48", "later", "nodate"] as const).map((w) => (
-              <button key={w} type="button" onClick={() => setWin(w)} className={cn("h-8 rounded-full border px-3 text-xs font-bold", win === w ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 text-slate-600")}>
+              <DemoChip key={w} on={win === w} onClick={() => setWin(w)}>
                 {w === "all" ? s.t("any_time", "Any time") : winLabel(w)}
-              </button>
+              </DemoChip>
             ))}
-          </div>
-        </div>
+          </DemoListBar>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1100px] text-sm">
             <thead className="bg-slate-50 text-[10.5px] uppercase tracking-wide text-slate-500">

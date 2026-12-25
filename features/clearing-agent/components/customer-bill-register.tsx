@@ -1,5 +1,7 @@
 "use client";
 
+import { DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
+import { DemoCardsGrid, DemoStatCard } from "@/components/design/sl-demo-extras";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -178,34 +180,20 @@ export function CustomerBillRegister({ lang: langProp }: { lang?: SupportedLangu
   // Otherwise show the Smart Customer Bill & Order Register Table
   return (
     <div dir={dir} className="mx-auto max-w-[1720px] space-y-4 p-3 sm:p-5">
-      {/* Top Header & Overview */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
-        <div className="flex items-center gap-3">
-          <div className="p-3 rounded-2xl bg-[#0b5394] text-white shadow-md shadow-blue-900/15">
-            <Receipt className="h-6 w-6" />
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-              {_("cbill.register_title", "Customer Bill & Order Register")}
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {s.t("reg_subtitle", "Central clearing agent billing, orders, and multi-expense transfer desk")}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button
+      <DemoTopBar
+        icon={<Receipt />}
+        title={_("cbill.register_title", "Customer Bill & Order Register")}
+        below={<span className="text-[11px] font-semibold text-indigo-100">{s.t("reg_subtitle", "Central clearing agent billing, orders, and multi-expense transfer desk")}</span>}
+      >
+          <button
             type="button"
-            size="sm"
-            variant="outline"
-            className="h-9 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-bold"
+            className={demoGhostBtn}
             onClick={() => void loadRows()}
             disabled={loading}
           >
-            <RefreshCcw className={`me-1.5 h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            <RefreshCcw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             {_("common.refresh", "Refresh")}
-          </Button>
+          </button>
 
           <IntakeDraftPicker
             targetModule="clearing_customer_bills"
@@ -216,74 +204,24 @@ export function CustomerBillRegister({ lang: langProp }: { lang?: SupportedLangu
             }}
           />
 
-          <Button
+          <button
             type="button"
-            size="sm"
-            className="h-9 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-600/20"
+            className={demoNewBtn}
             onClick={() => {
               router.push("/dashboard/clearing-agent/customer-order");
             }}
           >
-            <Plus className="me-1.5 h-4 w-4" />
+            <Plus className="h-3.5 w-3.5" />
             {s.t("reg_new_order", "New Customer Order")}
-          </Button>
-        </div>
-      </div>
+          </button>
+      </DemoTopBar>
 
-      {/* Smart KPI Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 shadow-xs">
-          <div className="flex items-center justify-between text-slate-400 text-xs font-bold uppercase tracking-wider">
-            <span>{s.t("reg_kpi_total", "Total Orders & Bills")}</span>
-            <FileText className="h-4 w-4 text-blue-500" />
-          </div>
-          <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white">
-            {stats.total}
-          </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">
-            {s.t("reg_kpi_total_sub", "Active clearing & commercial records")}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-emerald-200/90 bg-white p-4 dark:border-emerald-900/50 dark:bg-slate-900 shadow-xs">
-          <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider">
-            <span>{s.t("reg_kpi_completed", "Completed / Settled")}</span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-          </div>
-          <div className="mt-2 text-2xl font-black text-emerald-600 dark:text-emerald-400">
-            {stats.completed}
-          </div>
-          <div className="text-[11px] text-emerald-600/70 dark:text-emerald-400/70 mt-0.5">
-            {s.t("reg_kpi_completed_sub", "Transferred and fully processed")}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-blue-200/90 bg-white p-4 dark:border-blue-900/50 dark:bg-slate-900 shadow-xs">
-          <div className="flex items-center justify-between text-blue-600 dark:text-blue-400 text-xs font-bold uppercase tracking-wider">
-            <span>{s.t("reg_kpi_active", "In Process / Active")}</span>
-            <Clock className="h-4 w-4 text-blue-500" />
-          </div>
-          <div className="mt-2 text-2xl font-black text-blue-600 dark:text-blue-400">
-            {stats.submitted}
-          </div>
-          <div className="text-[11px] text-blue-600/70 dark:text-blue-400/70 mt-0.5">
-            {s.t("reg_kpi_active_sub", "Under customs or inland transit")}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-amber-200/90 bg-white p-4 dark:border-amber-900/50 dark:bg-slate-900 shadow-xs">
-          <div className="flex items-center justify-between text-amber-600 dark:text-amber-400 text-xs font-bold uppercase tracking-wider">
-            <span>{s.t("reg_kpi_draft", "Draft / Pending")}</span>
-            <SlidersHorizontal className="h-4 w-4 text-amber-500" />
-          </div>
-          <div className="mt-2 text-2xl font-black text-amber-600 dark:text-amber-400">
-            {stats.draft}
-          </div>
-          <div className="text-[11px] text-amber-600/70 dark:text-amber-400/70 mt-0.5">
-            {s.t("reg_kpi_draft_sub", "Awaiting final documentation")}
-          </div>
-        </div>
-      </div>
+      <DemoCardsGrid cols={4}>
+        <DemoStatCard index={0} icon={<FileText />} label={s.t("reg_kpi_total", "Total Orders & Bills")} sub={s.t("reg_kpi_total_sub", "Active clearing & commercial records")} value={stats.total} />
+        <DemoStatCard index={1} icon={<CheckCircle2 />} label={s.t("reg_kpi_completed", "Completed / Settled")} sub={s.t("reg_kpi_completed_sub", "Transferred and fully processed")} value={stats.completed} />
+        <DemoStatCard index={2} icon={<Clock />} label={s.t("reg_kpi_active", "In Process / Active")} sub={s.t("reg_kpi_active_sub", "Under customs or inland transit")} value={stats.submitted} />
+        <DemoStatCard index={3} icon={<SlidersHorizontal />} label={s.t("reg_kpi_draft", "Draft / Pending")} sub={s.t("reg_kpi_draft_sub", "Awaiting final documentation")} value={stats.draft} />
+      </DemoCardsGrid>
 
       {/* Main Table Card */}
       <Card className="rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden">

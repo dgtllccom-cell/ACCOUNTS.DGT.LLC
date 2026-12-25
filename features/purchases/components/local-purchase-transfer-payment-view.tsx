@@ -1,5 +1,6 @@
 "use client";
 
+import { DEMO_CARD_COLORS, DemoCard, DemoListBar, DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { A4DocumentViewer } from "@/components/ui/a4-document-viewer";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1126,41 +1127,18 @@ export function LocalPurchaseTransferPaymentView({
       )}
 
       {/* ── Top Page Header Bar ── */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 px-4 py-3 shadow-2xs flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <button
-            type="button"
-            onClick={() => router.back()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-200 transition cursor-pointer shrink-0"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>{tr("Back")}</span>
-          </button>
-          <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center text-white shadow-sm shrink-0">
-            <FileText className="h-4.5 w-4.5" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight truncate">
-              {tr("Local Purchase Payment Transfer")}
-            </h1>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-              {tr("Transferred purchase bills and payment tracking")}
-            </p>
-          </div>
-        </div>
+      <DemoTopBar
+        title={tr("Local Purchase Payment Transfer")}
+        icon={<FileText />}
+        onBack={() => router.back()}
+        backLabel={tr("Back")}
+        search={searchQuery}
+        onSearch={setSearchQuery}
+        searchPlaceholder={tr("Search bill no., supplier, goods...")}
+        below={<p className="m-0 text-[11px] font-medium text-indigo-100">{tr("Transferred purchase bills and payment tracking")}</p>}
+      >
 
-        {/* Search, Filter & Actions Toolbar */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={tr("Search bill no., supplier, goods...")}
-              className="h-9 w-56 sm:w-64 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 pl-8 pr-3 text-xs font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:bg-white focus:border-blue-500 outline-none transition"
-            />
-          </div>
+
 
           {/* Filter Popover */}
           <div className="relative" ref={filterRef}>
@@ -1170,15 +1148,15 @@ export function LocalPurchaseTransferPaymentView({
                 setFilterOpen((v) => !v);
                 setActionsOpen(false);
               }}
-              className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
+              className={demoGhostBtn}
             >
-              <Filter className="h-3.5 w-3.5 text-slate-500" />
+              <Filter className="h-3.5 w-3.5" />
               <span>{tr("Filter")}</span>
-              <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+              <ChevronDown className="h-3.5 w-3.5" />
             </button>
 
             {filterOpen && (
-              <div className="absolute right-0 mt-2 w-80 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-4 z-50 space-y-3">
+              <div className="absolute end-0 mt-2 w-80 rounded-2xl text-slate-900 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-4 z-50 space-y-3">
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
                   <span className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
                     {tr("Filter")}
@@ -1294,14 +1272,14 @@ export function LocalPurchaseTransferPaymentView({
                 setActionsOpen((v) => !v);
                 setFilterOpen(false);
               }}
-              className="h-9 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+              className={demoWhiteBtn}
             >
               <span>{tr("Actions")}</span>
               <ChevronDown className="h-3.5 w-3.5" />
             </button>
 
             {actionsOpen && (
-              <div className="absolute right-0 mt-2 w-48 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1.5 z-50 text-xs">
+              <div className="absolute end-0 mt-2 w-48 rounded-xl text-slate-900 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1.5 z-50 text-xs">
                 <button
                   type="button"
                   onClick={() => {
@@ -1341,31 +1319,13 @@ export function LocalPurchaseTransferPaymentView({
               </div>
             )}
           </div>
-        </div>
-      </div>
+              </DemoTopBar>
 
       {/* ── Three Approved Dashboard Cards (Role-Scoped: only the signed-in role's card set is shown) ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 print:hidden">
+      <div className="grid grid-cols-1 gap-3.5 rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] lg:grid-cols-12 print:hidden dark:border-slate-800 dark:bg-slate-900">
         {/* CARD 1: Total Local Purchase Bills (Gold / Amber) */}
-        <section className="lg:col-span-5 rounded-2xl border border-amber-200/90 dark:border-amber-900/50 bg-gradient-to-br from-[#fffdf7] via-[#fffaf0] to-[#fef6e4] dark:from-slate-900 dark:to-slate-900 p-4 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-start justify-between gap-2 mb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-xs shrink-0">
-                <FileText className="h-4.5 w-4.5" />
-              </div>
-              <div>
-                <h2 className="text-sm font-black text-slate-900 dark:text-white leading-tight">
-                  {tr("Total Local Purchase Bills")}
-                </h2>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">{scopeSubtitle}</p>
-              </div>
-            </div>
-            <div className="flex items-end gap-0.5 h-5 px-1">
-              <span className="w-1 h-2 bg-amber-300 rounded-full" />
-              <span className="w-1 h-3 bg-amber-400 rounded-full" />
-              <span className="w-1 h-4 bg-amber-500 rounded-full" />
-            </div>
-          </div>
+        <DemoCard className="lg:col-span-5" title={<>{tr("Total Local Purchase Bills")}</>} sub={scopeSubtitle} icon={<FileText />} color={DEMO_CARD_COLORS[0]}><div className="flex h-full flex-col justify-between">
+          
 
           <div className="grid grid-cols-12 gap-2.5 items-stretch flex-1">
             {/* Total Bills Count */}
@@ -1459,28 +1419,11 @@ export function LocalPurchaseTransferPaymentView({
               </button>
             </div>
           </div>
-        </section>
+        </div></DemoCard>
 
         {/* CARD 2: Payment Type (Sky / Blue) */}
-        <section className="lg:col-span-4 rounded-2xl border border-blue-200/90 dark:border-blue-900/50 bg-gradient-to-br from-[#f7fbff] via-[#f2f8ff] to-[#eaf3ff] dark:from-slate-900 dark:to-slate-900 p-4 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-start justify-between gap-2 mb-2.5">
-            <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs shrink-0">
-                <Layers className="h-4.5 w-4.5" />
-              </div>
-              <div>
-                <h2 className="text-sm font-black text-slate-900 dark:text-white leading-tight">
-                  {tr("Payment Type")}
-                </h2>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">{scopeSubtitle}</p>
-              </div>
-            </div>
-            <div className="flex items-end gap-0.5 h-5 px-1">
-              <span className="w-1 h-2 bg-blue-300 rounded-full" />
-              <span className="w-1 h-3 bg-blue-400 rounded-full" />
-              <span className="w-1 h-4 bg-blue-600 rounded-full" />
-            </div>
-          </div>
+        <DemoCard className="lg:col-span-4" title={<>{tr("Payment Type")}</>} sub={scopeSubtitle} icon={<Layers />} color={DEMO_CARD_COLORS[1]}><div className="flex h-full flex-col justify-between">
+          
 
           <div className="space-y-1.5 bg-white/85 dark:bg-slate-800/80 rounded-xl border border-blue-100 dark:border-slate-700 p-2.5">
             <button
@@ -1591,49 +1534,17 @@ export function LocalPurchaseTransferPaymentView({
               </strong>
             </span>
           </div>
-        </section>
+        </div></DemoCard>
 
         {/* CARD 3: Role-Specific Summary Card (Mint / Emerald) */}
-        <section className="lg:col-span-3 rounded-2xl border border-emerald-200/90 dark:border-emerald-900/50 bg-gradient-to-br from-[#f6fef9] via-[#f0fdf6] to-[#e6faee] dark:from-slate-900 dark:to-slate-900 p-4 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-start justify-between gap-2 mb-2.5">
-            <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-xs shrink-0">
-                <Globe2 className="h-4.5 w-4.5" />
-              </div>
-              <div>
-                <h2 className="text-sm font-black text-slate-900 dark:text-white leading-tight">
-                  {roleTier === "super_admin"
+        <DemoCard className="lg:col-span-3" title={<>{roleTier === "super_admin"
                     ? drilledCountryId
                       ? tr("Branches Summary")
                       : tr("Countries Summary")
                     : roleTier === "country_admin"
                     ? tr("Branches Summary")
-                    : tr("Branch Summary")}
-                </h2>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">{scopeSubtitle}</p>
-              </div>
-            </div>
-            {roleTier === "super_admin" && drilledCountryId ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setDrilledCountryId(null);
-                  setSelectedCountryId("all");
-                  setSelectedBranchId("all");
-                }}
-                className="text-[11px] font-bold text-emerald-700 hover:underline inline-flex items-center gap-1 cursor-pointer"
-              >
-                <ArrowLeft className="h-3 w-3" />
-                <span>{tr("Countries")}</span>
-              </button>
-            ) : (
-              <div className="flex items-end gap-0.5 h-5 px-1">
-                <span className="w-1 h-2 bg-emerald-300 rounded-full" />
-                <span className="w-1 h-3 bg-emerald-400 rounded-full" />
-                <span className="w-1 h-4 bg-emerald-600 rounded-full" />
-              </div>
-            )}
-          </div>
+                    : tr("Branch Summary")}</>} sub={scopeSubtitle} icon={<Globe2 />} color={DEMO_CARD_COLORS[2]}><div className="flex h-full flex-col justify-between">
+          
 
           <div className="bg-white/85 dark:bg-slate-800/80 rounded-xl border border-emerald-100 dark:border-slate-700 p-2.5 space-y-1.5 flex-1 flex flex-col justify-center">
             {roleTier === "super_admin" && !drilledCountryId ? (
@@ -1749,23 +1660,13 @@ export function LocalPurchaseTransferPaymentView({
               </div>
             )}
           </div>
-        </section>
+        </div></DemoCard>
       </div>
 
       {/* ── Local Purchase Transfer Payment Register Table Card ── */}
-      <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs overflow-hidden print:border-none print:shadow-none">
+      <section className="bg-white dark:bg-slate-900 rounded-[18px] border border-slate-200 dark:border-slate-800 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] overflow-hidden print:border-none print:shadow-none">
         {/* Table Heading Bar */}
-        <div className="px-4 py-3 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="h-7 w-7 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-2xs">
-              <CreditCard className="h-4 w-4" />
-            </div>
-            <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white tracking-tight">
-              {tr("Local Purchase Transfer Payment Register")}
-            </h2>
-          </div>
-
-          {/* Mandatory ⋮ menu: View / Print / PDF Portrait / PDF Landscape / Excel - shared Purchase Booking-style PDF Preview engine */}
+        <DemoListBar title={<span className="inline-flex items-center gap-2"><CreditCard className="h-4 w-4" />{tr("Local Purchase Transfer Payment Register")}</span>}>
           <JournalPrintButton
             variant="menu"
             title={tr("Local Purchase Transfer Payment Register")}
@@ -1804,7 +1705,7 @@ export function LocalPurchaseTransferPaymentView({
               status: String(r.posting_status ?? r.status ?? "-"),
             }))}
           />
-        </div>
+        </DemoListBar>
 
         {/* Loading Status Summary Strip */}
         {(dashboardMetrics.loadingTransferredCount > 0 || dashboardMetrics.loadingPartialCount > 0 || dashboardMetrics.loadingCompletedCount > 0) && (

@@ -13,9 +13,11 @@ import {
   Handshake,
   Plus,
   RefreshCcw,
-  Search
+  Search,
+  SlidersHorizontal
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -134,35 +136,26 @@ export default function ManagementSettingsPage() {
   );
 
   return (
-    <div className="mx-auto max-w-[1600px] space-y-6 text-foreground p-4 lg:p-6">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between border-b border-border/60 pb-5 gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-cyan-500 animate-pulse" />
-            <p className="text-[11px] font-bold uppercase tracking-widest text-cyan-600 dark:text-cyan-400">
-              {t(lang, "mgmt.eyebrow", "Settings & Master Data Management")}
-            </p>
-          </div>
-          <h1 className="text-2xl lg:text-3xl font-extrabold tracking-tight text-foreground mt-1">
-            {t(lang, "mgmt.title", "Management Parameters & Live Data Hub")}
-          </h1>
-          <p className="text-xs text-muted-foreground mt-1 max-w-3xl">
+    <div className="mx-auto max-w-[1600px] space-y-4 text-foreground p-4 lg:p-6">
+      <DemoTopBar
+        testId="mgmt-top"
+        icon={<SlidersHorizontal />}
+        title={t(lang, "mgmt.title", "Management Parameters & Live Data Hub")}
+        chips={[t(lang, "mgmt.eyebrow", "Settings & Master Data Management")]}
+        below={
+          <p className="m-0 text-xs font-medium text-indigo-100">
             {t(lang, "mgmt.subtitle", "Live database registry for nations and cities. Registration, contract and document types are managed in their own dedicated modules.")}
           </p>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <Button onClick={fetchCountries} disabled={loadingCountries} variant="outline" className="border-border/80 bg-card hover:bg-muted text-foreground h-9 px-3 rounded-xl shadow-sm">
-            <RefreshCcw className={cn("h-4 w-4 mr-2", loadingCountries ? "animate-spin text-cyan-600" : "")} />
-            {t(lang, "mgmt.refresh", "Refresh Data")}
-          </Button>
-          <Link href="/dashboard/settings/location">
-            <Button className="bg-cyan-600 hover:bg-cyan-700 text-white font-bold h-9 px-4 rounded-xl shadow-sm text-xs">
-              <Globe className="h-4 w-4 mr-1.5" /> {t(lang, "mgmt.location_topology", "Location Topology")}
-            </Button>
-          </Link>
-        </div>
-      </div>
+        }
+      >
+        <button type="button" onClick={fetchCountries} disabled={loadingCountries} className={demoGhostBtn}>
+          <RefreshCcw className={cn("h-3.5 w-3.5", loadingCountries ? "animate-spin" : "")} />
+          {t(lang, "mgmt.refresh", "Refresh Data")}
+        </button>
+        <Link href="/dashboard/settings/location" className={demoWhiteBtn}>
+          <Globe className="h-3.5 w-3.5" /> {t(lang, "mgmt.location_topology", "Location Topology")}
+        </Link>
+      </DemoTopBar>
 
       {message && (
         <div className={cn(
