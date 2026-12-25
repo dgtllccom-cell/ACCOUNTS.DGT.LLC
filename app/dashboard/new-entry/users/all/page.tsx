@@ -46,7 +46,7 @@ import { Button } from "@/components/ui/button";
 import { GmailPagination } from "@/components/ui/gmail-pagination";
 import { PrintHeader } from "@/components/ui/print-header";
 import { PageActionsMenu, PageSortMenu } from "@/components/ui/page-menus";
-import { PageStrip } from "@/components/ui/page-strip";
+import { DemoPageStrip as PageStrip } from "@/features/reports/components/demo-page-parts";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { getLanguageDirection } from "@/lib/i18n/languages";
 import { translateHeader } from "@/lib/i18n/table-headers";
@@ -1745,10 +1745,10 @@ export default function SuperAdminAllUsersDirectoryPage() {
       )}
 
       <PrintHeader title={th("S Admin / All Users Directory")} />
-      <PageStrip title={th("S Admin / All Users Directory")}>
+      <PageStrip icon={<Users />} title={th("S Admin / All Users Directory")}>
         <div className="relative w-36 sm:w-52">
-          <Search className="absolute start-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
-          <input type="text" placeholder={th("Search users by name, email, role, country, branch...")} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="h-8 w-full rounded-lg border border-border bg-muted/40 ps-8 pe-2 text-[11px] font-medium text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+          <Search className="absolute start-2.5 top-2 h-3.5 w-3.5 text-slate-500" />
+          <input type="text" placeholder={th("Search users by name, email, role, country, branch...")} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="h-8 w-full rounded-[9px] border-0 bg-white ps-8 pe-2 text-[11px] font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-white/60" />
         </div>
         <div className="relative">
           <button type="button" onClick={() => setFiltersOpen((v) => !v)} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-700 shadow-2xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">

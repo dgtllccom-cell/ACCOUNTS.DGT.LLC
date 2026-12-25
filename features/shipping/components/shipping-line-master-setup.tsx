@@ -2,24 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Ship,
-  Plus,
-  Search,
-  Building2,
-  Globe2,
-  Phone,
-  Mail,
-  ExternalLink,
-  CheckCircle2,
-  Layers,
-  ArrowRight,
-  Printer,
-  FileSpreadsheet,
-  Edit2,
-  CheckSquare,
-  Square
-} from "lucide-react";
+import { Ship, Plus, Search, Building2, Globe2, Phone, Mail, ExternalLink, CheckCircle2, Layers, ArrowRight, Printer, FileSpreadsheet, Edit2, CheckSquare, Square, Route, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,6 +14,8 @@ import { listCountries, type LocationCountry } from "@/features/locations/locati
 import { localizeTerm, localizeName } from "@/lib/i18n/transliteration";
 import { Th } from "@/components/ui/translated-th";
 
+import { DemoTopBar, demoGhostBtn, demoNewBtn, DemoCard, DemoBigFigure, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
+import { DemoCardsBox } from "@/features/reports/components/demo-page-parts";
 export type ShippingLineItem = {
   id: string;
   shipping_line_code: string | null;
@@ -230,99 +215,35 @@ export function ShippingLineMasterSetup() {
 
   return (
     <div className="space-y-6">
-      {/* Top Header Card */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200/80 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <Ship className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-                {localizeTerm("Shipping Line Master & Accounts", lang)}
-              </h1>
-              <p className="text-xs text-muted-foreground">
-                {localizeTerm("Register maritime shipping lines, configure inter-country operational links, and create dedicated accounts.", lang)}
-              </p>
-            </div>
-          </div>
-        </div>
+      <DemoTopBar
+        icon={<Ship />}
+        title={localizeTerm("Shipping Line Master & Accounts", lang)}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{localizeTerm("Register maritime shipping lines, configure inter-country operational links, and create dedicated accounts.", lang)}</p>}
+      >
+        <button type="button" onClick={() => router.push("/dashboard/accounts/setup?operationalDomain=shipping")} className={demoGhostBtn}>
+          <Building2 className="h-3.5 w-3.5" />
+          {localizeTerm("New Account Setup", lang)}
+        </button>
+        <button type="button" onClick={handleOpenNew} className={demoNewBtn}>
+          <Plus className="h-3.5 w-3.5" />
+          {localizeTerm("Register Shipping Line", lang)}
+        </button>
+      </DemoTopBar>
 
-        <div className="flex items-center gap-2.5">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => router.push("/dashboard/accounts/setup?operationalDomain=shipping")}
-            className="h-9 gap-2 text-xs font-semibold"
-          >
-            <Building2 className="h-4 w-4 text-slate-500" />
-            {localizeTerm("New Account Setup", lang)}
-          </Button>
-          <Button onClick={handleOpenNew} size="sm" className="h-9 gap-2 text-xs font-semibold shadow-xs">
-            <Plus className="h-4 w-4" />
-            {localizeTerm("Register Shipping Line", lang)}
-          </Button>
-        </div>
-      </div>
-
-      {/* Overview Metric Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <CardHeader className="pb-2">
-            <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
-              Total Shipping Lines
-            </CardDescription>
-            <CardTitle className="text-2xl font-black text-slate-900 dark:text-white">
-              {lines.length}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-[11px] text-slate-500">Registered maritime carriers</p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <CardHeader className="pb-2">
-            <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
-              Operating Countries
-            </CardDescription>
-            <CardTitle className="text-2xl font-black text-primary">
-              {branchCountries.length}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-[11px] text-slate-500">Countries with active branch networks</p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <CardHeader className="pb-2">
-            <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
-              Active Inter-Country Routes
-            </CardDescription>
-            <CardTitle className="text-2xl font-black text-emerald-600">
-              {branchCountries.length > 1 ? `${branchCountries.length * (branchCountries.length - 1)} pairs` : "Single"}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-[11px] text-slate-500">Cross-border freight linkages</p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <CardHeader className="pb-2">
-            <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
-              Chart of Accounts Sync
-            </CardDescription>
-            <CardTitle className="text-2xl font-black text-blue-600">
-              Ready
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-[11px] text-slate-500">Auto-linked general ledgers</p>
-          </CardContent>
-        </Card>
-      </div>
+      <DemoCardsBox four>
+        <DemoCard title="Total Shipping Lines" sub="Registered maritime carriers" icon={<Ship />} color={DEMO_CARD_COLORS[0]}>
+          <DemoBigFigure value={lines.length} />
+        </DemoCard>
+        <DemoCard title="Operating Countries" sub="Countries with active branch networks" icon={<Globe2 />} color={DEMO_CARD_COLORS[1]}>
+          <DemoBigFigure value={branchCountries.length} />
+        </DemoCard>
+        <DemoCard title="Active Inter-Country Routes" sub="Cross-border freight linkages" icon={<Route />} color={DEMO_CARD_COLORS[2]}>
+          <DemoBigFigure value={branchCountries.length > 1 ? `${branchCountries.length * (branchCountries.length - 1)} pairs` : "Single"} />
+        </DemoCard>
+        <DemoCard title="Chart of Accounts Sync" sub="Auto-linked general ledgers" icon={<BookOpen />} color={DEMO_CARD_COLORS[3]}>
+          <DemoBigFigure value="Ready" />
+        </DemoCard>
+      </DemoCardsBox>
 
       {/* Search & List Table */}
       <div className="rounded-xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
