@@ -571,7 +571,10 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
       const creditAmountPur = Number(orderRow.credit_amount || 0);
 
       let remainingDuePur = 0;
-      if (orderRow.remaining_due != null) {
+      // A Purchase Booking's stored remaining_due is only in the purchase currency AFTER its first payment; before that it still holds the
+      // base-currency order_total (AED value). Read as purchase currency it overstated the balance (INR/AFN/PKR/CNY bills were rejected
+      // as "cannot exceed remaining payable", USD bills could be overpaid), so a booking's balance is always total less posted payments.
+      if (orderRow.remaining_due != null && orderRow.order_type !== "purchase_booking") {
         remainingDuePur = Number(orderRow.remaining_due);
       } else {
         remainingDuePur = Math.max(0, orderTotalPur - advancePaidPur - remainingPaidPur - creditAmountPur);
