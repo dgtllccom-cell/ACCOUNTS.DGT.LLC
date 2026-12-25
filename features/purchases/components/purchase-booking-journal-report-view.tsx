@@ -1,6 +1,9 @@
 "use client";
 
-import { DemoListBar, DemoTopBar, demoNewBtn } from "@/components/design/demo-kit";
+import { DemoListBar, DemoTopBar, demoNewBtn, demoListBtn, demoGhostBtn } from "@/components/design/demo-kit";
+import { SearchFilters, SearchFilterField, sfControl, optionsOf } from "@/components/filters/search-filters-modal";
+import { ColumnsButton, GoodsLine, useColumnPrefs, type ColumnDef } from "@/components/design/table-tools";
+import { roleLabel } from "@/components/layout/top-bar-tools";
 import { InvoiceDocumentView } from "@/components/invoices/invoice-document-view";
 import { registerPlace } from "@/lib/purchases/full-bill";
 import { placeSentence } from "@/lib/reports/purchase-bill/build-purchase-bill";
@@ -66,7 +69,7 @@ import { UnifiedActionMenu } from "@/components/ui/unified-action-menu";
 import { ReportPagination } from "@/features/reports/components/report-pagination";
 import { ReportStatusLegend } from "@/features/reports/components/report-status-legend";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
-import { PapFilters, PapMenu, PapRefresh, PapSearch } from "@/components/purchase-ui/purchase-approved-header";
+import { PapRefresh } from "@/components/purchase-ui/purchase-approved-header";
 import "@/components/purchase-ui/purchase-table-skin.css";
 import { useUsdRates } from "@/lib/purchase-ui/use-usd-rates";
 import { BookingApprovedHeader } from "./purchase-booking-approved-header";
@@ -1088,22 +1091,23 @@ function AccountsPopover({
   return (
     <div
       ref={popoverRef}
-      className="relative group inline-block max-w-[220px]"
+      className="relative group block w-full"
       onClick={(e) => {
         e.stopPropagation();
         setOpen((v) => !v);
       }}
     >
-      <div className="flex flex-col gap-0.5 cursor-pointer">
-        <div className="break-words text-slate-900 dark:text-slate-100 font-bold flex items-center">
-          <span className="text-[9px] uppercase font-bold text-blue-600 bg-blue-50 dark:bg-blue-950 px-1 py-0.2 rounded mr-1">DR</span>
-          <span className="font-mono text-[10px] text-slate-600 dark:text-slate-400 mr-1">{purchaseAccCode}</span>
-          <span className="break-words">{purchaseAccName}</span>
+      {/* DR / CR lines wrap inside the cell: badge + code on the first line, the full account name below (never drawn over GOODS) */}
+      <div className="flex flex-col gap-1.5 cursor-pointer whitespace-normal">
+        <div className="min-w-0 text-slate-900 dark:text-slate-100 font-bold leading-snug">
+          <span className="me-1 inline-block rounded bg-blue-50 px-1 text-[10.5px] font-bold uppercase text-blue-700 dark:bg-blue-950">DR</span>
+          <span className="me-1 font-mono text-[11.5px] text-slate-600 dark:text-slate-400" dir="ltr">{purchaseAccCode}</span>
+          <span className="block break-words text-[12px]">{purchaseAccName}</span>
         </div>
-        <div className="break-words text-slate-700 dark:text-slate-300 font-semibold flex items-center">
-          <span className="text-[9px] uppercase font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950 px-1 py-0.2 rounded mr-1">CR</span>
-          <span className="font-mono text-[10px] text-slate-600 dark:text-slate-400 mr-1">{salesAccCode}</span>
-          <span className="break-words">{salesAccName}</span>
+        <div className="min-w-0 text-slate-700 dark:text-slate-300 font-semibold leading-snug">
+          <span className="me-1 inline-block rounded bg-emerald-50 px-1 text-[10.5px] font-bold uppercase text-emerald-700 dark:bg-emerald-950">CR</span>
+          <span className="me-1 font-mono text-[11.5px] text-slate-600 dark:text-slate-400" dir="ltr">{salesAccCode}</span>
+          <span className="block break-words text-[12px]">{salesAccName}</span>
         </div>
       </div>
 
@@ -1178,16 +1182,40 @@ function ReportActions({ rows }: { rows: PurchaseReport[] }) {
   const lang = useActiveLanguage();
   const erpScope = useErpScope();
   const tt = (k: string, f: string) => t(lang, ("pbjr." + k) as never, f);
-  // Same three handlers as before (CSV, Excel, Print) — only the menu shell changed to the approved toolbar style.
+  // Same three handlers as before (CSV, Excel, Print). The menu is drawn here with its own dark-on-white text: the shared approved-toolbar
+  // menu reads its colours from a parent ".dgt-pa" block that this thin top bar does not have, so its items showed white-on-white (empty).
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", off);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", off); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const items = [
+    { key: "csv", label: tt("download_csv", "Download CSV"), icon: <Download className="h-4 w-4 text-blue-600" />, onClick: () => exportCsv(rows, "purchase-booking-register.csv") },
+    { key: "xls", label: tt("export_excel", "Export Excel"), icon: <FileSpreadsheet className="h-4 w-4 text-emerald-600" />, onClick: () => exportCsv(rows, "purchase-booking-register.csv") },
+    { key: "print", label: tt("print", "Print"), icon: <Printer className="h-4 w-4 text-slate-600" />, onClick: () => void printPurchaseBookingRegister(rows, lang, { countryId: erpScope.lockedCountryId, countryBranchId: erpScope.lockedCountryBranchId, cityBranchId: erpScope.lockedCityBranchId, countryName: erpScope.countryName, branchName: erpScope.branchDisplayName, userName: erpScope.userName }) },
+  ];
   return (
-    <PapMenu
-      label={tt("sec_actions", "Report actions")}
-      items={[
-        { key: "csv", label: tt("download_csv", "Download CSV"), icon: <Download className="text-blue-600" />, onClick: () => exportCsv(rows, "purchase-booking-register.csv") },
-        { key: "xls", label: tt("export_excel", "Export Excel"), icon: <FileSpreadsheet className="text-emerald-600" />, onClick: () => exportCsv(rows, "purchase-booking-register.csv") },
-        { key: "print", label: tt("print", "Print"), icon: <Printer />, onClick: () => void printPurchaseBookingRegister(rows, lang, { countryId: erpScope.lockedCountryId, countryBranchId: erpScope.lockedCountryBranchId, cityBranchId: erpScope.lockedCityBranchId, countryName: erpScope.countryName, branchName: erpScope.branchDisplayName, userName: erpScope.userName }) },
-      ]}
-    />
+    <div ref={ref} className="relative" data-testid="pbjr-menu">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} aria-label={tt("sec_actions", "Report actions")} title={tt("sec_actions", "Report actions")}
+        className={cn(demoGhostBtn, "px-2")}>
+        <MoreVertical className="h-4 w-4" aria-hidden />
+      </button>
+      {open ? (
+        <div role="menu" className="absolute end-0 top-full z-50 mt-1.5 w-56 rounded-xl border border-slate-200 bg-white p-1 text-slate-900 shadow-[0_18px_40px_-12px_rgba(15,23,42,0.35)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+          {items.map((it) => (
+            <button key={it.key} type="button" role="menuitem" data-testid={`pbjr-menu-${it.key}`} onClick={() => { setOpen(false); it.onClick(); }}
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-[13px] font-semibold text-slate-800 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-800">
+              {it.icon}<span>{it.label}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }
 function LegacyReportActions({ rows }: { rows: PurchaseReport[] }) {
@@ -1850,6 +1878,20 @@ export function PurchaseBookingJournalReportView({
 
   useEffect(() => { if (lockedCountryName) setFilters((f) => ({ ...f, country: lockedCountryName })); }, [lockedCountryName]);
   useEffect(() => { if (lockedBranchName) setFilters((f) => ({ ...f, branch: lockedBranchName })); }, [lockedBranchName]);
+
+  // Role-wise design: Super Admin (country-wise) · Country Admin (branch-wise) · Branch (own branch). Same role flags the page already uses.
+  const filterLevel: "super" | "country" | "branch" = isSuperAdmin ? "super" : isCountryAdmin ? "country" : "branch";
+
+  // ⚙ Columns chooser for both register views (default = all shown; remembered per browser). Display only.
+  const hdr = (label: string) => (activeLang === "en" ? label : translateHeader(activeLang, label));
+  const STD_COLS: Array<[string, string]> = [["sr", "Sr.#"], ["bill", "System Bill No."], ["contract", "Purchase Contract No."], ["country", "Country"], ["branch", "Branch"], ["supplier", "Supplier / Party"], ["dr", "Purchase Account (DR)"], ["cr", "Sales Account (CR)"], ["date", "Booking Date"], ["amount", "Total Amount"], ["status", "Status"], ["user", "User"], ["actions", "Actions"]];
+  const DET_COLS: Array<[string, string]> = [["sr", "SR."], ["entry", "ENTRY / SERIAL NO."], ["date", "DATE"], ["place", "COUNTRY / BRANCH"], ["accounts", "ACCOUNTS (DR / CR)"], ["goods", "GOODS (BRAND / SIZE)"], ["origin", "ORIGIN"], ["qty", "QTY (UNIT)"], ["weight", "WEIGHT (KG)"], ["rate", "RATE / PRICE"], ["total", "TOTAL / FINAL AMOUNT"], ["pay", "PAYMENT & STATUS"], ["loading", t(activeLang, "pbjr.h_loading", "Loading")], ["receiving", t(activeLang, "pbjr.h_receiving", "Receiving")], ["where", t(activeLang, "pbjr.h_where", "Bill is now at")], ["actions", "ACTIONS"]];
+  const stdColDefs: ColumnDef[] = useMemo(() => STD_COLS.map(([key, label]) => ({ key, label: hdr(label), locked: key === "actions" })), [activeLang]); // eslint-disable-line react-hooks/exhaustive-deps
+  const detColDefs: ColumnDef[] = useMemo(() => DET_COLS.map(([key, label]) => ({ key, label: hdr(label), locked: key === "actions" })), [activeLang]); // eslint-disable-line react-hooks/exhaustive-deps
+  const stdCols = useColumnPrefs("purchase-booking-register-standard", stdColDefs);
+  const detCols = useColumnPrefs("purchase-booking-register-detailed", detColDefs);
+  const sOn = stdCols.isOn;
+  const dOn = detCols.isOn;
 
   const lastReportFetchKeyRef = useRef("");
 
@@ -2526,9 +2568,11 @@ export function PurchaseBookingJournalReportView({
       <>
       {/* ══ CONSOLIDATED TOP WHITE TOOLBAR ("WHITE PATTI") ══ */}
       <DemoTopBar
+        level={filterLevel}
+        testId="pbjr-top"
         title={t(activeLang, "pb_register.title", "Purchase Booking Details")}
         icon={<FileText />}
-        chips={[t(activeLang, "pb_register.subtitle", "Wholesaler / Import Export / Container Trading")]}
+        chips={[<span key="role" data-testid="pbjr-role">{roleLabel(activeLang, erpScope)}{filterLevel === "super" ? "" : ` · ${filterLevel === "country" ? (erpScope.countryName || lockedCountryName || "") : (erpScope.branchDisplayName || lockedBranchName || "")}`}</span>, t(activeLang, "pb_register.subtitle", "Wholesaler / Import Export / Container Trading")]}
         search={searchText}
         onSearch={setSearchText}
         searchPlaceholder={t(activeLang, "pb_register.search_placeholder", "Search booking, supplier, branch...")}
@@ -2542,49 +2586,48 @@ export function PurchaseBookingJournalReportView({
             }}
       >
 
-          {/* Filters */}
-          <PapFilters label={t(activeLang, "pap.filters", "Filters")} badge={[filters.country, filters.branch, filters.status].filter(Boolean).length || undefined}>
-            <select
-              disabled={!!lockedCountryName}
-              value={filters.country}
-              onChange={(e) => setFilters((prev) => ({ ...prev, country: e.target.value }))}
-              aria-label={t(activeLang, "pb_register.select_country_all", "Select Country (All)")}
-            >
-              <option value="">{t(activeLang, "pb_register.select_country_all", "Select Country (All)")}</option>
-              {countries.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-            <select
-              disabled={!!lockedBranchName}
-              value={filters.branch}
-              onChange={(e) => setFilters((prev) => ({ ...prev, branch: e.target.value }))}
-              aria-label={t(activeLang, "pb_register.select_branch_all", "Select Branch (All)")}
-            >
-              <option value="">{t(activeLang, "pb_register.select_branch_all", "Select Branch (All)")}</option>
-              {branches.map((b) => <option key={b} value={b}>{b}</option>)}
-            </select>
-            <select
-              value={filters.status}
-              onChange={(e) => setFilters((prev) => ({ ...prev, status: e.target.value }))}
-              aria-label={t(activeLang, "pb_register.select_status_all", "Select Status (All)")}
-            >
-              <option value="">{t(activeLang, "pb_register.select_status_all", "Select Status (All)")}</option>
-              <option value="Draft">{t(activeLang, "pb_register.status_draft", "Draft")}</option>
-              <option value="Accepted">{t(activeLang, "pb_register.status_accepted", "Accepted")}</option>
-              <option value="Transferred">{t(activeLang, "pb_register.status_transferred", "Transferred")}</option>
-              <option value="Completed">{t(activeLang, "pb_register.status_completed", "Completed")}</option>
-            </select>
-          </PapFilters>
-
-          {/* Date Picker */}
-          <div className="dgt-pa-date">
-            <ErpDatePicker
-              mode="range"
-              lang={activeLang}
-              size="sm"
-              value={{ from: filters.fromDate || null, to: filters.toDate || null }}
-              onApply={(v) => setFilters((previous: any) => ({ ...previous, fromDate: v.from ?? "", toDate: v.to ?? "" }))}
-            />
-          </div>
+          {/* Search & Filters (shared modal, role-wise fields + date range) — same filter state as before */}
+          <SearchFilters
+            testId="pbjr-filters"
+            level={filterLevel}
+            buttonClassName={demoGhostBtn}
+            activeCount={[filters.country && !lockedCountryName, filters.branch && !lockedBranchName, filters.status, filters.supplier, filters.fromDate || filters.toDate, searchText].filter(Boolean).length}
+            country={filters.country}
+            onCountryChange={lockedCountryName ? undefined : (v) => setFilters((prev) => ({ ...prev, country: v, branch: lockedBranchName ? prev.branch : "" }))}
+            countryOptions={countries.map((c) => ({ label: c, value: c }))}
+            branch={filters.branch}
+            onBranchChange={lockedBranchName ? undefined : (v) => setFilters((prev) => ({ ...prev, branch: v }))}
+            branchOptions={optionsOf(sourceReports.filter((r) => !filters.country || r.countryName === filters.country), (r) => r.branchName)}
+            status={filters.status}
+            onStatusChange={(v) => setFilters((prev) => ({ ...prev, status: v }))}
+            statuses={[
+              { value: "", label: t(activeLang, "pb_register.select_status_all", "Select Status (All)"), tone: "slate" },
+              { value: "Draft", label: t(activeLang, "pb_register.status_draft", "Draft"), tone: "slate" },
+              { value: "Accepted", label: t(activeLang, "pb_register.status_accepted", "Accepted"), tone: "rose" },
+              { value: "Transferred", label: t(activeLang, "pb_register.status_transferred", "Transferred"), tone: "blue" },
+              { value: "Completed", label: t(activeLang, "pb_register.status_completed", "Completed"), tone: "emerald" },
+            ]}
+            dateRange={{ from: filters.fromDate || null, to: filters.toDate || null }}
+            onDateRangeChange={(from, to) => setFilters((previous) => ({ ...previous, fromDate: from, toDate: to }))}
+            searchQuery={searchText}
+            onSearchQueryChange={setSearchText}
+            searchPlaceholder={t(activeLang, "pb_register.search_placeholder", "Search booking, supplier, branch...")}
+            onReset={() => {
+              setSearchText("");
+              setFilters((previous) => ({ ...previous, supplier: "", status: "", fromDate: "", toDate: "", country: lockedCountryName || "", branch: lockedBranchName || "" }));
+            }}
+            saveKey="erp_filter_preset:purchase-booking-register"
+            preset={{ country: filters.country, branch: filters.branch, status: filters.status, supplier: filters.supplier, fromDate: filters.fromDate, toDate: filters.toDate }}
+          >
+            {suppliers.length ? (
+              <SearchFilterField label={t(activeLang, "pbjr.supplier", "Supplier")}>
+                <select value={filters.supplier} onChange={(e) => setFilters((prev) => ({ ...prev, supplier: e.target.value }))} className={sfControl} data-testid="pbjr-sf-supplier">
+                  <option value="">{t(activeLang, "pbjr.all_suppliers", "All Suppliers")}</option>
+                  {suppliers.map((v) => <option key={v} value={v}>{v}</option>)}
+                </select>
+              </SearchFilterField>
+            ) : null}
+          </SearchFilters>
 
           {/* Reset & Refresh */}
           <PapRefresh
@@ -2848,9 +2891,13 @@ export function PurchaseBookingJournalReportView({
       )}
 
       {/* ── Main Register Section ────────────────────────────────── */}
-      <section className={cn(layout === "approved" && "dgt-purchase-table-skin", "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950")}>
+      <section className={cn(layout === "approved" && "dgt-purchase-table-skin", layout === "approved" ? "overflow-visible" : "overflow-hidden", "rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950")}>
         {layout === "approved" && (
-          <DemoListBar title={t(activeLang, "pb_register.title", "Purchase Booking Register")} suffix={t(activeLang, "pb_register.section_subtitle", "View, manage and track all purchase booking bills across branches")} count={registerRows.length} />
+          <DemoListBar level={filterLevel} className="rounded-t-2xl" title={t(activeLang, "pb_register.title", "Purchase Booking Register")} suffix={t(activeLang, "pb_register.section_subtitle", "View, manage and track all purchase booking bills across branches")} count={registerRows.length}>
+            {tableViewMode === "standard"
+              ? <ColumnsButton key="std" prefs={stdCols} testId="pbjr-columns-std" buttonClassName={demoListBtn} />
+              : <ColumnsButton key="det" prefs={detCols} testId="pbjr-columns-det" buttonClassName={demoListBtn} />}
+          </DemoListBar>
         )}
         {/* Table Header with View Switcher (shown only when PurchaseApprovedHeader is not already rendering it) */}
         {layout !== "approved" && (
@@ -2909,6 +2956,7 @@ export function PurchaseBookingJournalReportView({
           <div className="p-0 overflow-x-auto">
             <DarkTable
               lang={activeLang}
+              show={STD_COLS.map(([k]) => sOn(k))}
               tableGroups={[
                 { label: "PURCHASE BOOKING REGISTER", span: 13, cls: "bg-[#0f2942] text-white border-b border-slate-800" }
               ]}
@@ -2985,25 +3033,25 @@ export function PurchaseBookingJournalReportView({
                         rowBgClass
                       )}
                     >
-                      <Td center className={cn("font-bold text-[11px]", rowTextColor)}>{srNo}</Td>
-                      <Td center className={cn("font-mono font-bold text-[11px]", !isPosted ? "text-red-600 font-black" : "text-slate-900 dark:text-slate-100")}>{sysBillNo}</Td>
-                      <Td center className={cn("font-mono text-[11px]", rowTextColor)}>{manualBillNo}</Td>
-                      <Td className={cn("text-[11px] whitespace-nowrap", rowTextColor)}>
-                        <span className="mr-1.5">{countryFlag}</span>
+                      {sOn("sr") && <Td center className={cn("font-bold text-[12px]", rowTextColor)}>{srNo}</Td>}
+                      {sOn("bill") && <Td center className={cn("font-mono font-bold text-[12px]", !isPosted ? "text-red-600 font-black" : "text-slate-900 dark:text-slate-100")}>{sysBillNo}</Td>}
+                      {sOn("contract") && <Td center className={cn("font-mono text-[12px]", rowTextColor)}>{manualBillNo}</Td>}
+                      {sOn("country") && <Td className={cn("text-[12px] whitespace-nowrap", rowTextColor)}>
+                        <span className="me-1.5">{countryFlag}</span>
                         <span className="font-semibold">{trField(report, "countryName", countryName)}</span>
-                      </Td>
-                      <Td className={cn("font-semibold text-[11px] whitespace-nowrap", rowTextColor)}>{trField(report, "branchName", branchName)}</Td>
-                      <Td className={cn("font-bold text-[11px] whitespace-nowrap", rowTextColor)}>{supplierName}</Td>
-                      <Td className={cn("font-mono text-[11px] whitespace-nowrap", rowTextColor)}>{purchaseAcc}</Td>
-                      <Td className={cn("font-mono text-[11px] whitespace-nowrap", rowTextColor)}>{salesAcc}</Td>
-                      <Td center className={cn("font-semibold whitespace-nowrap text-[11px]", rowTextColor)}>{bookingDateStr}</Td>
-                      <Td right className={cn("font-mono font-bold text-[11px]", !isPosted ? "text-red-600 font-black" : "text-slate-900 dark:text-slate-100")}>{totalAmountCur ? `${totalAmountCur} ` : ""}{formatMoney(totalAmountNum)}</Td>
-                      <Td center>
+                      </Td>}
+                      {sOn("branch") && <Td className={cn("font-semibold text-[12px] whitespace-nowrap", rowTextColor)}>{trField(report, "branchName", branchName)}</Td>}
+                      {sOn("supplier") && <Td className={cn("font-bold text-[12px] !whitespace-normal min-w-[200px] break-words", rowTextColor)}>{supplierName}</Td>}
+                      {sOn("dr") && <Td className={cn("font-mono text-[12px] whitespace-nowrap", rowTextColor)}>{purchaseAcc}</Td>}
+                      {sOn("cr") && <Td className={cn("font-mono text-[12px] whitespace-nowrap", rowTextColor)}>{salesAcc}</Td>}
+                      {sOn("date") && <Td center className={cn("font-semibold whitespace-nowrap text-[12px]", rowTextColor)}>{bookingDateStr}</Td>}
+                      {sOn("amount") && <Td right className={cn("font-mono font-bold text-[12px]", !isPosted ? "text-red-600 font-black" : "text-slate-900 dark:text-slate-100")}>{totalAmountCur ? `${totalAmountCur} ` : ""}{formatMoney(totalAmountNum)}</Td>}
+                      {sOn("status") && <Td center>
                         <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] uppercase tracking-wider ${statusBadgeClass}`}>
                           {statusLabel}
                         </span>
-                      </Td>
-                      <Td center className={cn("font-bold text-[11px] uppercase", !isPosted ? "text-red-600 font-black" : "text-slate-700 dark:text-slate-300")}>{userName}</Td>
+                      </Td>}
+                      {sOn("user") && <Td center className={cn("font-bold text-[12px] uppercase", !isPosted ? "text-red-600 font-black" : "text-slate-700 dark:text-slate-300")}>{userName}</Td>}
                       <Td center onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-center">
                           {/* Three Dots (: Actions) Menu with all print & inspection options */}
@@ -3045,6 +3093,7 @@ export function PurchaseBookingJournalReportView({
           <div className="p-0 overflow-x-auto [&_td]:!px-1.5 [&_th]:!px-1.5">
             <DarkTable
               lang={activeLang}
+              show={DET_COLS.map(([k]) => dOn(k))}
               tableGroups={[
                 { label: t(activeLang, "pbjr.sec_general", "General Information"), span: 5, cls: "bg-[#0f2942] text-white border-b border-slate-800 border-r border-slate-700" },
                 { label: t(activeLang, "pbjr.sec_product", "Product Information"), span: 4, cls: "bg-[#143657] text-white border-b border-slate-800 border-r border-slate-700" },
@@ -3115,10 +3164,10 @@ export function PurchaseBookingJournalReportView({
                 return (
                   <tr key={report.id} onClick={() => { setSelectedId(report.id); setIsDrawerOpen(true); }} className={cn("cursor-pointer border-b border-slate-200 transition-colors", rowBgClass)}>
                     {/* 1. SR */}
-                    <Td center className={cn("font-bold text-[11px]", rowTextColor)}>{srNo}</Td>
+                    {dOn("sr") && <Td center className={cn("font-bold text-[12px]", rowTextColor)}>{srNo}</Td>}
 
                     {/* 2. ENTRY NO. with popup on hover */}
-                    <Td center className={cn("text-[11px]", rowTextColor)}>
+                    {dOn("entry") && <Td center className={cn("text-[12px]", rowTextColor)}>
                       <div className="relative group inline-block">
                         <span className="font-mono font-bold text-blue-600 dark:text-blue-400 underline decoration-dotted cursor-pointer">
                           {entrySerialNo}
@@ -3133,26 +3182,27 @@ export function PurchaseBookingJournalReportView({
                           </div>
                         </div>
                       </div>
-                    </Td>
+                    </Td>}
 
                     {/* 3. DATE */}
-                    <Td center className={cn("text-[11px] whitespace-nowrap", rowTextColor)}>{dateStr}</Td>
+                    {dOn("date") && <Td center className={cn("text-[12px] whitespace-nowrap", rowTextColor)}>{dateStr}</Td>}
 
                     {/* 4. COUNTRY / BRANCH */}
-                    <Td className={cn("text-[11px] whitespace-nowrap", rowTextColor)}>
+                    {dOn("place") && <Td className={cn("text-[12px] whitespace-nowrap", rowTextColor)}>
                       <div className="flex flex-col gap-0.5">
                         <div className="font-bold flex items-center gap-1">
                           <span>{getCountryFlag(ctyName)}</span>
                           <span>{trField(report, "countryName", ctyName)}</span>
                         </div>
-                        <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                        <div className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">
                           🏛️ {trField(report, "branchName", brName)}
                         </div>
                       </div>
-                    </Td>
+                    </Td>}
 
                     {/* 5. ACCOUNTS (DR / CR) */}
-                    <Td className={cn("text-[11px]", rowTextColor)}>
+                    {/* every line wraps inside its own cell (before: nowrap + flex let the names run over into GOODS) */}
+                    {dOn("accounts") && <Td className={cn("text-[12px] !whitespace-normal min-w-[260px] max-w-[320px] align-top", rowTextColor)}>
                       <AccountsPopover
                         report={report}
                         purchaseAccCode={purchaseAccCode}
@@ -3166,93 +3216,87 @@ export function PurchaseBookingJournalReportView({
                         rowTextColor={rowTextColor}
                         lang={activeLang}
                       />
-                    </Td>
+                    </Td>}
 
                     {/* 6. GOODS (BRAND / SIZE) */}
-                    <Td className={cn("text-[11px]", rowTextColor)}>
-                      <div className="flex flex-col gap-0.5 max-w-[200px]">
-                        <span className="font-bold break-words text-slate-900 dark:text-slate-100" title={goodsName}>{goodsName}</span>
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400 break-words">
+                    {dOn("goods") && <Td className={cn("text-[12px] !whitespace-normal min-w-[200px] max-w-[280px] align-top", rowTextColor)}>
+                      <div className="flex flex-col gap-0.5">
+                        <span className="font-bold break-words text-[12.5px] text-slate-900 dark:text-slate-100">{goodsName}</span>
+                        <span className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400 break-words">
                           {brand ? `Brand: ${brand}` : ""}{brand && size ? " · " : ""}{size ? `Size: ${size}` : ""}
                         </span>
                       </div>
-                    </Td>
+                    </Td>}
 
                     {/* 7. ORIGIN */}
-                    <Td center className={cn("text-[11px]", rowTextColor)}>{trField(report, "items.0.origin", g0?.origin || ctyName)}</Td>
+                    {dOn("origin") && <Td center className={cn("text-[12px]", rowTextColor)}>{trField(report, "items.0.origin", g0?.origin || ctyName)}</Td>}
 
-                    {/* 8. QTY (UNIT) */}
-                    <Td center className={cn("font-mono text-[11px]", rowTextColor)}>
-                      <div className="flex flex-col items-center">
-                        <span className="font-bold text-slate-900 dark:text-slate-100">{formatNumber(report.quantity || 0)}</span>
-                        <span className="text-[10px] font-medium text-slate-500">{translateValue(activeLang, report.unit || g0?.qtyName || "KG")}</span>
-                      </div>
-                    </Td>
+                    {/* 8. QTY (UNIT) — quantity and unit on one line */}
+                    {dOn("qty") && <Td center className={cn("text-[12px]", rowTextColor)}>
+                      <GoodsLine qty={Number(report.quantity || 0)} unit={translateValue(activeLang, report.unit || g0?.qtyName || "KG")} />
+                    </Td>}
 
-                    {/* 9. WEIGHT (KG) */}
-                    <Td right className={cn("font-mono text-[11px]", rowTextColor)}>
-                      <div className="flex flex-col items-end leading-tight">
-                        <span className="font-bold text-slate-900 dark:text-slate-100">{formatNumber(report.totalGrossWeight || 0)} KG</span>
-                        <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">{formatNumber(report.totalNetWeight || 0)} KG</span>
-                      </div>
-                    </Td>
+                    {/* 9. WEIGHT (KG) — gross · net on one line */}
+                    {dOn("weight") && <Td right className={cn("text-[12px]", rowTextColor)}>
+                      <GoodsLine gross={Number(report.totalGrossWeight || 0)} net={Number(report.totalNetWeight || 0)} weightUnit="KG" />
+                    </Td>}
 
                     {/* 10. RATE / PRICE */}
-                    <Td right className={cn("font-mono text-[11px]", rowTextColor)}>
+                    {dOn("rate") && <Td right className={cn("font-mono text-[12px]", rowTextColor)}>
                       <span className="block font-bold"><CurrencyName code={report.currency || "USD"} /> {formatMoney(report.purchaseRate || 0)}</span>
                       {exRate > 0 && exRate !== 1 && <bdi dir="ltr" className="block text-[11px] font-semibold text-blue-700 dark:text-blue-300" title={t(activeLang, "btr.exchange_rate", "Exchange rate")}>{billFxOperator(report.form_data) === "/" ? "÷" : "×"} {exRate} {finalCur}</bdi>}
-                    </Td>
+                    </Td>}
 
                     {/* 11. TOTAL / FINAL AMOUNT */}
-                    <Td right className={cn("font-mono text-[11px]", rowTextColor)}>
+                    {dOn("total") && <Td right className={cn("font-mono text-[12px]", rowTextColor)}>
                       <div className="flex flex-col items-end">
                         <span className="font-semibold text-slate-600 dark:text-slate-400"><CurrencyName code={report.currency || "USD"} /> {formatMoney(totalAmtFc)}</span>
                         <span className="font-black text-emerald-600 dark:text-emerald-400">{finalCur} {formatMoney(totalAmtLc)}</span>
                       </div>
-                    </Td>
+                    </Td>}
 
                     {/* 12. PAYMENT & STATUS */}
-                    <Td center className={cn("text-[11px]", rowTextColor)}>
+                    {dOn("pay") && <Td center className={cn("text-[12px]", rowTextColor)}>
                       <div className="flex flex-col items-center gap-1">
                         <span className="font-semibold text-slate-800 dark:text-slate-200">
                           {translateValue(activeLang, payCondition)}
                         </span>
                         <span className={cn(
-                          "rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wider",
+                          "rounded-full px-2 py-0.5 text-[10.5px] font-black uppercase tracking-wider",
                           !isPosted ? "bg-red-100 text-red-700 border border-red-300 dark:bg-red-950 dark:text-red-300 dark:border-red-800" : "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
                         )}>
                           {!isPosted ? t(activeLang, "pb_register.status_no_pending", "PENDING") : t(activeLang, "pb_register.status_yes_transferred", "TRANSFERRED")}
                         </span>
                       </div>
-                    </Td>
+                    </Td>}
 
                     {/* 13. LOADING (CTY / PORT) */}
-                    <Td className={cn("text-[11px]", rowTextColor)}>
+                    {dOn("loading") && <Td className={cn("text-[12px] !whitespace-normal min-w-[150px] max-w-[220px]", rowTextColor)}>
                       <div className="flex flex-col">
                         <span className="font-bold">{trField(report, "loadingCountry", loadCountry)}</span>
                         <span className="text-[11px] text-slate-600">{loadPort}</span>
                         <bdi dir="ltr" className="text-[11px] font-semibold">{f.loadingDate ? loadDate : "—"}</bdi>
                       </div>
-                    </Td>
+                    </Td>}
 
                     {/* 14. RECEIVING (CTY / PORT) */}
-                    <Td className={cn("text-[11px]", rowTextColor)}>
+                    {dOn("receiving") && <Td className={cn("text-[12px] !whitespace-normal min-w-[150px] max-w-[220px]", rowTextColor)}>
                       <div className="flex flex-col">
                         <span className="font-bold">{trField(report, "receivedCountry", rcvCountry)}</span>
                         <span className="text-[11px] text-slate-600">{rcvPort}</span>
                         <bdi dir="ltr" className="text-[11px] font-semibold">{f.receivedDate ? rcvDate : "—"}</bdi>
                       </div>
-                    </Td>
+                    </Td>}
 
                     {/* 15. WHERE THE BILL IS NOW */}
-                    <Td className="text-[11px]">
+                    {dOn("where") && <Td className="text-[12px]">
                       {(() => {
                         const at = registerPlace(report);
                         const ok = isPosted && (at?.place === "final" || at?.place === "received");
                         const text = !isPosted ? t(activeLang, "btr.ev_waiting", "Waiting for transfer") : at ? placeSentence(activeLang as never, at.place, { loadings: 0, loaded: 0, ordered: 0, unit: "" }) : "—";
                         return <span data-testid="bill-place" className={cn("inline-block max-w-[140px] whitespace-normal rounded px-2 py-1 font-bold leading-4", ok ? "bg-emerald-100 text-emerald-900" : "bg-red-100 text-red-800")}>{text}{isPosted && at && at.loaded > 0 && at.place !== "final" && <bdi dir="ltr" className="block font-semibold">{formatNumber(at.loaded)} / {formatNumber(at.ordered)}</bdi>}</span>;
                       })()}
-                    </Td>
+                    </Td>}
 
                     {/* 16. ACTIONS */}
                     <Td center onClick={(e) => e.stopPropagation()}>
@@ -4129,7 +4173,11 @@ function SummaryCard({ icon, label, value, accent }: { icon: React.ReactNode; la
   );
 }
 
-function DarkTable({ lang, headers, tableGroups, children }: { lang: Parameters<typeof translationPendingLabel>[0]; headers: string[]; tableGroups: {label: string, span: number, cls: string}[]; children: React.ReactNode }) {
+function DarkTable({ lang, headers, tableGroups, children, show }: { lang: Parameters<typeof translationPendingLabel>[0]; headers: string[]; tableGroups: {label: string, span: number, cls: string}[]; children: React.ReactNode; /** per-header visibility from the ⚙ Columns chooser (default: all shown) */ show?: boolean[] }) {
+  const vis = (i: number) => !show || show[i] !== false;
+  // group banners shrink to the columns still shown under them; a group with no shown column is dropped
+  let at = 0;
+  const groups = tableGroups.map((g) => { const from = at; at += g.span; let n = 0; for (let i = from; i < from + g.span; i++) if (vis(i)) n++; return { ...g, span: n }; }).filter((g) => g.span > 0);
   const strictLabel = (label: string) => {
     if (lang === "en") return label;
     // translateHeader() already returns the original label unchanged when untranslated —
@@ -4142,7 +4190,7 @@ function DarkTable({ lang, headers, tableGroups, children }: { lang: Parameters<
         <thead className="sticky top-0 z-10 border-b border-slate-200">
           {/* Group header row */}
           <tr>
-            {tableGroups.map((group) => (
+            {groups.map((group) => (
               <Th
                 key={group.label}
                 colSpan={group.span}
@@ -4154,7 +4202,7 @@ function DarkTable({ lang, headers, tableGroups, children }: { lang: Parameters<
           </tr>
           {/* Column header row */}
           <tr className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-600">
-            {headers.map((header, idx) => (
+            {headers.map((header, idx) => vis(idx) && (
               <Th key={`${header}-${idx}`} className="whitespace-nowrap border-r border-slate-200 px-3 py-2.5 text-left font-black last:border-r-0">{strictLabel(header)}</Th>
             ))}
           </tr>
