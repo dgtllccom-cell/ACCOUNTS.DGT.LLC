@@ -1,5 +1,4 @@
 import { bookingCurrencies } from "@/lib/purchases/booking-currency";
-import { loadingRouteOf, type LoadingRoute } from "@/lib/purchases/loading-route";
 
 type Rec = Record<string, any>;
 
@@ -43,9 +42,6 @@ export type LoadingDashboardRow = {
   loadedQty: number;
   gross: number;
   net: number;
-  /** Gross / net weight of the whole booking (goods entries), whatever has been loaded. */
-  totalGross: number;
-  totalNet: number;
   purchaseCurrency: string;
   finalCurrency: string;
   rate: number;
@@ -57,12 +53,6 @@ export type LoadingDashboardRow = {
   inTransit: boolean;
   containers: LoadingDashboardContainer[];
   amounts: LoadingAmounts;
-  /** Loading / received country, port and date, each on its own (display only). */
-  route: LoadingRoute;
-  /** Booking's country, main branch name and branch code (role-wise Branch column). */
-  countryName: string;
-  branchName: string;
-  branchCode: string;
 };
 
 const num = (v: unknown) => {
@@ -180,8 +170,6 @@ export function buildLoadingDashboardRow(order: Rec, allRecords: Rec[], serial: 
     loadedQty,
     gross: containers.length ? containers.reduce((s, c) => s + c.gross, 0) : grossTotal,
     net: containers.length ? containers.reduce((s, c) => s + c.net, 0) : netTotal,
-    totalGross: grossTotal,
-    totalNet: netTotal,
     purchaseCurrency: cur.purchase || String(order.currency_code || "USD").toUpperCase(),
     finalCurrency: cur.final || "AED",
     rate,
@@ -193,9 +181,5 @@ export function buildLoadingDashboardRow(order: Rec, allRecords: Rec[], serial: 
     inTransit: containers.some((c) => c.inTransit),
     containers,
     amounts,
-    route: loadingRouteOf(form, records),
-    countryName: text(order.countryName, order.countries?.name, form.branchCountry),
-    branchName: text(order.branchName, order.country_branches?.name, form.cityBranchName, form.branchName),
-    branchCode: text(order.country_branches?.code),
   };
 }

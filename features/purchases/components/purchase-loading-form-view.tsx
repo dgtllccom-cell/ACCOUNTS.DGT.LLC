@@ -1,6 +1,6 @@
 "use client";
 
-import { DemoTopBar } from "@/components/design/demo-kit";
+import { DemoListBar, DemoTablePanel, DemoTopBar, demoGhostBtn, demoTabClass } from "@/components/design/demo-kit";
 import { LoadingPartiesFields } from "@/components/erp/loading-parties";
 import type { LoadingParties } from "@/lib/sales/loading-workflow";
 
@@ -17,11 +17,7 @@ import { derivePurchaseStockLifecycle, normalizePurchaseStockDestination, purcha
 import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { LoadingBatchPanel } from "./loading-batch-panel";
-import { LoadingDispatchList, loadingDashboardColumns } from "./loading-dashboard-table";
-import { useColumnPrefs } from "@/components/design/table-tools";
-import { ScopeFilter, useScopeFilter } from "@/components/layout/top-bar-tools";
-import { useErpPageNav } from "@/components/layout/erp-page-actions";
-import type { LsLevel } from "./loading-statement-chrome";
+import { LoadingDashboardTable } from "./loading-dashboard-table";
 import { buildLoadingDashboardRow } from "@/lib/purchases/loading-dashboard-model";
 import { VoiceFormFill } from "@/components/voice-form-fill";
 import { useIntakeDraft } from "@/lib/document-intelligence/use-intake-draft";
@@ -201,13 +197,6 @@ export function PurchaseLoadingFormView() {
     [dashboardOrders, loadingRecords],
   );
 
-  // Owner-approved demo (26 Dec): one top bar with the role chip, 3 cards, role-wise Branch column, ⚙ Columns.
-  const pageNav = useErpPageNav();
-  const ldScope = useScopeFilter(dashboardRows, (r) => r.countryName, (r) => r.branchName);
-  const ldLevel: LsLevel = ldScope.level === "super_admin" ? "super" : ldScope.level === "country" ? "country" : "branch";
-  const ldCols = useColumnPrefs("loading-dispatch-table-v1", loadingDashboardColumns(tt, ldLevel));
-  const ldRows = ldScope.filtered;
-
   async function handleSaveLoading() {
     if (!selectedPO) return;
     if (!loadForm.containerNumber || !loadForm.loadingQuantity) {
@@ -316,25 +305,42 @@ export function PurchaseLoadingFormView() {
 
   if (!selectedPO) {
     return (
-      <div className="w-full max-w-none space-y-3 px-2 py-3 sm:px-4" dir={isRtl ? "rtl" : "ltr"}>
-        <LoadingDispatchList
-          lang={lang}
-          tt={tt}
-          rows={ldRows}
-          allCount={orders.length}
-          loading={loading}
-          level={ldLevel}
-          cols={ldCols}
-          scopeSlot={<ScopeFilter scope={ldScope.scope} choices={ldScope.choices} value={ldScope.value} onChange={ldScope.setValue} />}
-          query={query}
-          onQuery={setQuery}
-          filterTab={filterTab}
-          onFilterTab={setFilterTab}
-          onRefresh={() => void loadData()}
-          onBack={pageNav.back}
-          onClose={pageNav.close}
-          onOpen={(order) => setSelectedPO(order)}
-          onTransfer={(r) => {
+      <div className="mx-auto w-full max-w-[1600px] px-4 py-5 space-y-5" dir={isRtl ? "rtl" : "ltr"}>
+        <DemoTopBar
+          title={tt("plrf.dashboard_title", "Loading & Dispatch Dashboard")}
+          icon={<Ship />}
+          search={query}
+          onSearch={setQuery}
+          searchPlaceholder={tt("plrf.search_ph", "Search PO / BL / Container...")}
+          below={
+            <>
+              <button onClick={() => setFilterTab("all")} className={demoTabClass(filterTab === "all")}>
+                {tt("plrf.tab_all_bills", "All Bills")} ({orders.length})
+              </button>
+              <button onClick={() => setFilterTab("loaded")} className={demoTabClass(filterTab === "loaded")}>
+                {tt("plrf.tab_loaded", "Loaded / Multi-Entry")}
+              </button>
+              <button onClick={() => setFilterTab("pending")} className={demoTabClass(filterTab === "pending")}>
+                {tt("plrf.tab_pending", "Pending Loading")}
+              </button>
+              <p className="m-0 ms-2 text-xs font-medium text-indigo-100">{tt("plrf.dashboard_subtitle", "View loaded container bills, multi-entry shipments, and remaining payment transfers.")}</p>
+            </>
+          }
+        >
+            <button type="button" onClick={() => void loadData()} className={demoGhostBtn}>
+              <RefreshCcw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+              {tt("common.refresh", "Refresh")}
+            </button>
+        </DemoTopBar>
+
+        <DemoTablePanel>
+          <DemoListBar title={tt("plrf.dashboard_title", "Loading & Dispatch Dashboard")} count={dashboardOrders.length} />
+          <LoadingDashboardTable
+            rows={dashboardRows}
+            loading={loading}
+            tt={tt}
+            onOpen={(order) => setSelectedPO(order)}
+            onTransfer={(r) => {
               const a = r.amounts;
               const queryParams = new URLSearchParams({
                 purchaseOrderNo: r.bookingNo,
@@ -356,8 +362,9 @@ export function PurchaseLoadingFormView() {
                 amountPKR: String(a.remainingFinal)
               }).toString();
               window.open(`/dashboard/journal/purchase-order-payment/remaining?${queryParams}`, "_self");
-          }}
-        />
+            }}
+          />
+        </DemoTablePanel>
       </div>
     );
   }
