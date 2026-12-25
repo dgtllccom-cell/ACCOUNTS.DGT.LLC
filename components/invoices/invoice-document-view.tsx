@@ -10,6 +10,7 @@
  * normal invoice pipeline (openInvoiceDocument), exactly as the Document Center does.
  */
 
+import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, Loader2, Printer, SlidersHorizontal, X } from "lucide-react";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
@@ -103,6 +104,10 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
   const panel = side.open;
   const [edits, setEdits] = useState<DocumentEdits>({});
   const [copy, setCopy] = useState<TradeDocumentInput | null>(null);
+  // owner 25-Dec-2026: the DGT invoice layout (goods · brand · size, HS code, origin; bill details + bank | totals) for
+  // Purchase and Sales Booking alike, with the Damaan Business Group seal in the centre
+  const [layout, setLayout] = useState<"office" | "dgt">("office");
+  const templateId = layout === "dgt" ? "tax_invoice" : OFFICE_TEMPLATE_ID;
   const recordId = record?.id;
   useEffect(() => { setNameId(opened); setEdits({}); setCopy(null); }, [opened, recordId, isOpen]);
   const type: TradeDocType = documentName(nameId)?.docType ?? docType ?? defaultDocTypeFor(source);
@@ -190,15 +195,15 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
     if (!built || !shown) return;
     if (form.isChanged) form.keep(); // the design on screen is the one that prints
     const { copyName: _copy, ...doc } = shown;
-    void openInvoiceDocument({ ...doc, lang }, OFFICE_TEMPLATE_ID, built.flags);
+    void openInvoiceDocument({ ...doc, lang }, templateId, built.flags);
   };
 
   const html = useMemo(() => {
     if (!built || !shown) return "";
     // phones must not enlarge the invoice's text inside the frame (text autosizing breaks the A4 table layout)
     const noAutosize = "<style>html,body{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}</style>";
-    return renderInvoiceHtml({ ...shown, lang }, OFFICE_TEMPLATE_ID, { ...built.flags, design, finalColumns: true }).replace("</head>", () => `${noAutosize}</head>`);
-  }, [built, shown, design, lang]);
+    return renderInvoiceHtml({ ...shown, lang }, templateId, { ...built.flags, design, finalColumns: true }).replace("</head>", () => `${noAutosize}</head>`);
+  }, [built, shown, design, lang, templateId]);
 
   // the headings of every column, the hidden ones included, so that a hidden one can be brought back
   const headings = useMemo(() => {
@@ -278,6 +283,14 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
           <FormDesignPanel form={form} formKey={invoiceFormKey(type, nameId)} canDesign hasOriginal={false} panel={side} parts={parts} headings={headings} orientation={orientation} onOrientation={(o) => form.change({ orientation: o })} onClose={() => side.setOpen(false)}
             extra={built && shown ? <ExtraLines lines={shown.extraLines ?? []} lang={lang} onLines={(extraLines) => { if (copy) setCopy(applyDocumentEdits(copy, { extraLines })); else setEdits((e) => ({ ...e, extraLines })); }} /> : undefined}
             before={<>
+              <PanelSection id="layout" title={t(lang, "idv.layout")} testId="invoice-layout">
+                {(["office", "dgt"] as const).map((l) => (
+                  <button key={l} type="button" data-testid={`layout-${l}`} aria-pressed={layout === l} onClick={() => setLayout(l)}
+                    className="min-h-9 rounded px-3 text-start text-sm font-semibold text-slate-100 hover:bg-slate-700 aria-pressed:bg-blue-600 aria-pressed:text-white">
+                    {t(lang, l === "dgt" ? "idv.layout_dgt" : "idv.layout_office")}
+                  </button>
+                ))}
+              </PanelSection>
               <PanelSection id="names" title={t(lang, "dname.names")} note={nameNow} testId="document-names">
                 {groupedNames(names, built?.input.transport?.mode).map((g) => (
                   <div key={g.group} role="group" aria-label={t(lang, `dname.g_${g.group}` as never)} data-testid={`names-${g.group}`} className="flex flex-col gap-1">
@@ -329,7 +342,7 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
                 <iframe
                   ref={frameRef}
                   title={typeof title === "string" ? title : "invoice"}
-                  srcDoc={html}
+                  srcDoc={withGroupSeal(html)}
                   sandbox="allow-same-origin"
                   onLoad={fitHeight}
                   className="block border-0 bg-white"

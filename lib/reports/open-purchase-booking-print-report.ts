@@ -1,3 +1,4 @@
+import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { generateReportHtml, escapeHtml, formatMoney, formatNumber, formatDate, type ERPCompanyInfo } from "./erp-report-template-builder";
 import { autoTranslate5Languages } from "@/lib/i18n/multilingual-translator";
 import { printStore } from "@/lib/store/print-store";
@@ -274,7 +275,7 @@ export function openPurchaseBookingOrderPrintReport(input: {
   const printWindow = window.open("", "_blank");
   if (printWindow) {
     printWindow.document.open();
-    printWindow.document.write(html);
+    printWindow.document.write(withGroupSeal(html));
     printWindow.document.close();
   }
 }

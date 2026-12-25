@@ -1,5 +1,6 @@
 "use client";
 
+import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { printStore } from "@/lib/store/print-store";
 import { escapeHtml } from "@/lib/reports/erp-report-template-builder";
 import { t } from "@/lib/i18n/ui";
@@ -182,6 +183,6 @@ export function openSystemDocumentationReport(payload: SystemReportPayload, lang
     });
   } catch {
     const w = window.open("", "_blank", "noopener,noreferrer");
-    if (w) { w.document.open(); w.document.write(html); w.document.close(); }
+    if (w) { w.document.open(); w.document.write(withGroupSeal(html)); w.document.close(); }
   }
 }

@@ -1,3 +1,4 @@
+import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { printStore } from "@/lib/store/print-store";
 import type { PrintTemplateStyle } from "@/lib/reports/print-template-style";
@@ -253,7 +254,7 @@ export function openGenericErpReport(input: Parameters<typeof buildGenericErpRep
   const preview = window.open("", "_blank", "noopener,noreferrer");
   if (preview) {
     preview.document.open();
-    preview.document.write(html);
+    preview.document.write(withGroupSeal(html));
     preview.document.close();
   }
 }

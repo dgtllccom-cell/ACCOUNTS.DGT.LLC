@@ -8,6 +8,7 @@
  * once, through the same API as before, when the user presses it: RED while it can be posted, GREEN when it is already posted.
  * It is a separate step from Booking Save and from Loading Transfer.
  */
+import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowLeftRight, Check, Clock, FileText, Loader2, Pencil, Printer, X } from "lucide-react";
 import { CurrencyName } from "@/components/i18n/currency-name";
@@ -184,7 +185,7 @@ export function BookingLedgerTransferDialog(props: {
       <div className="mx-auto flex w-full max-w-[1170px] flex-col gap-3 px-2 pb-6 sm:px-4 lg:flex-row lg:items-start lg:justify-center">
         {/* the bill: the same document Print sends, in the template chosen for it */}
         <article data-testid="transfer-sheet" aria-label={s.t("bill", "Bill")} className="order-2 w-full min-w-0 max-w-[794px] overflow-hidden bg-white lg:order-1 lg:flex-1">
-          <div ref={holder}><iframe ref={frame} title={`${s.t("doc_title", "Purchase bill")} ${billNo}`} srcDoc={html} sandbox="allow-same-origin" onLoad={fit} data-testid="transfer-frame" className="block border-0 bg-white" style={{ width: A4_PAGE_WIDTH_PX, height, zoom }} /></div>
+          <div ref={holder}><iframe ref={frame} title={`${s.t("doc_title", "Purchase bill")} ${billNo}`} srcDoc={withGroupSeal(html)} sandbox="allow-same-origin" onLoad={fit} data-testid="transfer-frame" className="block border-0 bg-white" style={{ width: A4_PAGE_WIDTH_PX, height, zoom }} /></div>
         </article>
 
         {/* beside it: the button and three small boxes */}
