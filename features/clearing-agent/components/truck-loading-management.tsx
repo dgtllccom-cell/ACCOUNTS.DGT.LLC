@@ -952,7 +952,7 @@ export function TruckLoadingManagementView({ lang: langProp }: { lang: Supported
 
                     <div className="col-span-full flex justify-between border-b border-dotted pb-1">
                       <span className="text-slate-400 font-bold uppercase text-[11px]">{th("Full Route")}:</span>
-                      <span className="font-bold text-slate-900 dark:text-slate-100 text-right truncate">
+                      <span className="font-bold text-slate-900 dark:text-slate-100 text-right whitespace-normal break-words">
                         {form.shippingType} | {form.routeCountry} | L: {form.loadCountry} / {form.loadPlace} → R: {form.receiveCountry} / {form.receivePlace}
                       </span>
                     </div>

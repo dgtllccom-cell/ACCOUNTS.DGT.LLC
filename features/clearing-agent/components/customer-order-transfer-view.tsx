@@ -847,7 +847,7 @@ export function CustomerOrderTransferView() {
                         <td className="py-3 px-4 space-y-1">
                           <div>{getStatusBadge(order.status, order.current_stage, order.id)}</div>
                           {transferRec && (
-                            <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1 truncate max-w-[180px]">
+                            <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1 whitespace-normal break-words max-w-[180px]">
                               <span>✓ {transferDestLabel(transferRec)}</span>
                             </div>
                           )}
@@ -1013,10 +1013,10 @@ export function CustomerOrderTransferView() {
                       <User className="h-3 w-3 text-blue-400" />
                       <span>{tt("cotr.customer_and_ledger", "Customer & Ledger")}</span>
                     </span>
-                    <div className="font-bold text-sm text-white truncate">
+                    <div className="font-bold text-sm text-white whitespace-normal break-words">
                       {selectedOrder.customer_name || tt("cotr.customer_unspecified_short", "Unspecified")}
                     </div>
-                    <div className="font-mono text-[11px] text-blue-300 truncate">
+                    <div className="font-mono text-[11px] text-blue-300 whitespace-normal break-words">
                       {linkedAccount
                         ? `${linkedAccount.code ? `#${linkedAccount.code} ` : ""}${linkedAccount.name}`
                         : tt("cotr.linked_customer_account", "Account: Linked Customer Ledger")}
@@ -1029,12 +1029,12 @@ export function CustomerOrderTransferView() {
                       <MapPin className="h-3 w-3 text-emerald-400" />
                       <span>{tt("cotr.route_corridor", "Transit Corridor")}</span>
                     </span>
-                    <div className="font-bold text-sm text-white flex items-center gap-1.5 truncate">
+                    <div className="font-bold text-sm text-white flex items-center gap-1.5 whitespace-normal break-words">
                       <span>{selectedOrder.loading_country_name || "-"}</span>
                       <ArrowRight className="h-3 w-3 text-slate-400 rtl:rotate-180" />
                       <span>{selectedOrder.receiving_country_name || "-"}</span>
                     </div>
-                    <div className="text-[11px] text-slate-300 truncate">
+                    <div className="text-[11px] text-slate-300 whitespace-normal break-words">
                       {selectedOrder.route_name || coModeLabel(lang, selectedOrder.transport_mode) || tt("cotr.fallback_road_corridor", "Road Transport Corridor")}
                     </div>
                   </div>
@@ -1045,10 +1045,10 @@ export function CustomerOrderTransferView() {
                       <Boxes className="h-3 w-3 text-amber-400" />
                       <span>{tt("cotr.cargo_and_weight", "Cargo & Weight")}</span>
                     </span>
-                    <div className="font-bold text-sm text-white truncate">
+                    <div className="font-bold text-sm text-white whitespace-normal break-words">
                       {selectedOrder.goods_name || tt("cotr.general_cargo", "General Cargo")}
                     </div>
-                    <div className="text-[11px] text-amber-300 font-mono font-bold truncate">
+                    <div className="text-[11px] text-amber-300 font-mono font-bold whitespace-normal break-words">
                       {selectedOrder.goods_gross_weight
                         ? `${Number(selectedOrder.goods_gross_weight).toLocaleString()} ${kg}`
                         : `${selectedOrder.goods_quantity || "1"} ${selectedOrder.goods_unit || tt("cotr.unit_pkgs", "pkgs")}`}
@@ -1062,11 +1062,11 @@ export function CustomerOrderTransferView() {
                       <ShieldCheck className="h-3 w-3 text-emerald-400" />
                       <span>{tt("cotr.assigned_handler_title", "Assigned Handler & Branch")}</span>
                     </span>
-                    <div className="font-bold text-sm text-emerald-200 flex items-center gap-1.5 truncate">
+                    <div className="font-bold text-sm text-emerald-200 flex items-center gap-1.5 whitespace-normal break-words">
                       <span className="h-2 w-2 rounded-full bg-emerald-400 shrink-0" />
-                      <span className="truncate">{assignedOfficerName}</span>
+                      <span className="whitespace-normal break-words">{assignedOfficerName}</span>
                     </div>
-                    <div className="text-[11px] text-emerald-300/80 truncate">
+                    <div className="text-[11px] text-emerald-300/80 whitespace-normal break-words">
                       <span>{assignedBranchName}</span> • <span>{activeDate}</span>
                     </div>
                   </div>
@@ -1162,10 +1162,10 @@ export function CustomerOrderTransferView() {
                           <Inbox className="h-4 w-4" />
                         </span>
                         <div className="min-w-0">
-                          <h4 className="font-bold text-xs text-slate-900 dark:text-white leading-tight truncate">
+                          <h4 className="font-bold text-xs text-slate-900 dark:text-white leading-tight whitespace-normal break-words">
                             {tt("cotr.clearing_agent_general_bill", "Clearing Agent (General Received Bill)")}
                           </h4>
-                          <p className="text-[11px] text-slate-400 truncate">
+                          <p className="text-[11px] text-slate-400 whitespace-normal break-words">
                             {tt("cotr.clearing_general_desc", "Route into General Received Bills desk")}
                           </p>
                         </div>
@@ -1217,10 +1217,10 @@ export function CustomerOrderTransferView() {
                     <Landmark className="h-3.5 w-3.5" />
                   </span>
                   <div className="min-w-0">
-                    <h4 className="font-bold text-xs text-slate-900 dark:text-white leading-tight truncate">
+                    <h4 className="font-bold text-xs text-slate-900 dark:text-white leading-tight whitespace-normal break-words">
                       {tt("obill.type_customs", "Customs Bills")}
                     </h4>
-                    <p className="text-[11px] text-slate-400 truncate">
+                    <p className="text-[11px] text-slate-400 whitespace-normal break-words">
                       {tt("cotr.customs_bill_desc", "Tariff clearance & border duty")}
                     </p>
                     {billStatusFor("customs")}
@@ -1246,10 +1246,10 @@ export function CustomerOrderTransferView() {
                     <Truck className="h-3.5 w-3.5" />
                   </span>
                   <div className="min-w-0">
-                    <h4 className="font-bold text-xs text-slate-900 dark:text-white leading-tight truncate">
+                    <h4 className="font-bold text-xs text-slate-900 dark:text-white leading-tight whitespace-normal break-words">
                       {tt("obill.type_truck", "Truck Expenses Bills")}
                     </h4>
-                    <p className="text-[11px] text-slate-400 truncate">
+                    <p className="text-[11px] text-slate-400 whitespace-normal break-words">
                       {tt("cotr.truck_bill_desc", "Freight, tolls & driver advance")}
                     </p>
                     {billStatusFor("truck")}
@@ -1275,10 +1275,10 @@ export function CustomerOrderTransferView() {
                     <Receipt className="h-3.5 w-3.5" />
                   </span>
                   <div className="min-w-0">
-                    <h4 className="font-bold text-xs text-slate-900 dark:text-white leading-tight truncate">
+                    <h4 className="font-bold text-xs text-slate-900 dark:text-white leading-tight whitespace-normal break-words">
                       {tt("obill.type_customer", "Customer Expenses Bills")}
                     </h4>
-                    <p className="text-[11px] text-slate-400 truncate">
+                    <p className="text-[11px] text-slate-400 whitespace-normal break-words">
                       {tt("cotr.customer_bill_desc", "Direct client disbursements")}
                     </p>
                     {billStatusFor("customer")}
@@ -1304,10 +1304,10 @@ export function CustomerOrderTransferView() {
                     <FileText className="h-3.5 w-3.5" />
                   </span>
                   <div className="min-w-0">
-                    <h4 className="font-bold text-xs text-slate-900 dark:text-white leading-tight truncate">
+                    <h4 className="font-bold text-xs text-slate-900 dark:text-white leading-tight whitespace-normal break-words">
                       {tt("obill.type_other", "Other Expenses Bills")}
                     </h4>
-                    <p className="text-[11px] text-slate-400 truncate">
+                    <p className="text-[11px] text-slate-400 whitespace-normal break-words">
                       {tt("cotr.other_bill_desc", "Inspection, lab, seals & fees")}
                     </p>
                     {billStatusFor("other")}
@@ -1394,7 +1394,7 @@ export function CustomerOrderTransferView() {
                         <span className="text-[11px] text-slate-400 uppercase font-bold block">
                           {tt("cotr.customer_name", "Customer / Booking Party")}
                         </span>
-                        <span className="font-bold text-slate-900 dark:text-white mt-0.5 block truncate">
+                        <span className="font-bold text-slate-900 dark:text-white mt-0.5 block whitespace-normal break-words">
                           {selectedOrder.customer_name || custInfo?.name || "-"}
                         </span>
                       </div>
@@ -1403,7 +1403,7 @@ export function CustomerOrderTransferView() {
                         <span className="text-[11px] text-slate-400 uppercase font-bold block">
                           {tt("cotr.account_ledger", "Accounting Ledger")}
                         </span>
-                        <span className="font-mono font-bold text-blue-600 dark:text-blue-400 mt-0.5 block truncate">
+                        <span className="font-mono font-bold text-blue-600 dark:text-blue-400 mt-0.5 block whitespace-normal break-words">
                           {linkedAccount
                             ? `${linkedAccount.code ? `#${linkedAccount.code} ` : ""}${linkedAccount.name}`
                             : tt("cotr.pending_ledger_assignment", "Pending Ledger Link")}
@@ -1414,7 +1414,7 @@ export function CustomerOrderTransferView() {
                         <span className="text-[11px] text-slate-400 uppercase font-bold block">
                           {tt("cotr.contact_and_phone", "Contact & Mobile")}
                         </span>
-                        <span className="text-slate-700 dark:text-slate-300 mt-0.5 block truncate">
+                        <span className="text-slate-700 dark:text-slate-300 mt-0.5 block whitespace-normal break-words">
                           {custInfo?.phone || custInfo?.mobile || custInfo?.email || "—"}
                         </span>
                       </div>
@@ -1496,7 +1496,7 @@ export function CustomerOrderTransferView() {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
                   <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-850/50">
                     <span className="text-[11px] text-slate-400 uppercase font-bold block">{tt("cotr.item_name", "Item Name")}</span>
-                    <span className="font-bold text-slate-900 dark:text-white mt-0.5 block truncate">
+                    <span className="font-bold text-slate-900 dark:text-white mt-0.5 block whitespace-normal break-words">
                       {selectedOrder.goods_name || "-"}
                     </span>
                   </div>
@@ -1555,7 +1555,7 @@ export function CustomerOrderTransferView() {
 
                   <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-850/50">
                     <span className="text-[11px] text-slate-400 uppercase font-bold block">{tt("cotr.driver_name", "Driver Name")}</span>
-                    <span className="font-bold text-slate-900 dark:text-white mt-0.5 block truncate">
+                    <span className="font-bold text-slate-900 dark:text-white mt-0.5 block whitespace-normal break-words">
                       {selectedOrder.truck_driver_name || "-"}
                     </span>
                   </div>
@@ -1569,7 +1569,7 @@ export function CustomerOrderTransferView() {
 
                   <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-850/50">
                     <span className="text-[11px] text-slate-400 uppercase font-bold block">{tt("cotr.transport_co", "Transporter")}</span>
-                    <span className="font-bold text-slate-900 dark:text-white mt-0.5 block truncate">
+                    <span className="font-bold text-slate-900 dark:text-white mt-0.5 block whitespace-normal break-words">
                       {selectedOrder.truck_transport_company || "-"}
                     </span>
                   </div>
@@ -1651,8 +1651,8 @@ export function CustomerOrderTransferView() {
 
       {/* ================= SCOPED HIERARCHICAL USER ASSIGNMENT & TRANSFER MODAL ================= */}
       {transferModalOpen && selectedOrder && transferTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in">
-          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in">
+          <div className="max-h-[90vh] w-full overflow-y-auto max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4">
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2">
@@ -1805,10 +1805,10 @@ export function CustomerOrderTransferView() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                      <span className="truncate">{selectedUserObj.name}</span>
+                      <span className="whitespace-normal break-words">{selectedUserObj.name}</span>
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                     </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate flex items-center gap-1">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-normal break-words flex items-center gap-1">
                       <span>{selectedUserObj.role || tt("cotr.fallback_officer", "Officer")}</span>
                       <span>•</span>
                       <span>

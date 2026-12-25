@@ -2062,7 +2062,7 @@ export function LedgerReportView({
               </HoverCellsArea>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl border dark:bg-slate-900/30 dark:border-slate-800">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl border dark:bg-slate-900/30 dark:border-slate-800">
               <div>
                 <span className="text-[11px] font-bold text-muted-foreground uppercase">{t(lang, "ledger.lgrv_debit_total", "Debit Total")}</span>
                 <div className="text-sm font-extrabold text-rose-600 mt-0.5"><CurrencyName code={selectedLedger?.ledgerCurrency} /> {fmtNumber(displayedLines.reduce((sum, r) => sum + r.debit, 0))}</div>

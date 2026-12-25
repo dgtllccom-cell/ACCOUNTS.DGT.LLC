@@ -1990,15 +1990,15 @@ export function NewAccountSetup({
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3 print:hidden">
         <div className="rounded-xl border border-slate-200 border-t-2 border-t-blue-500 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
           <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-blue-700 dark:text-blue-400">{t(lang, "ds.acct_info", "Account Information")}</div>
-          <div className="space-y-1 text-xs"><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.global_acct_no", "Global Account No.")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{t(lang, "ds.auto_on_save", "Auto on save")}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.country_acct_no", "Country Account No.")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{t(lang, "ds.auto_on_save", "Auto on save")}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.branch_acct_no", "Branch Account No.")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{t(lang, "ds.auto_on_save", "Auto on save")}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{getLabel("accountName", lang)}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{accountName || "-"}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{getLabel("category", lang)}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{category || "-"}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "lgr.country", "Country")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{selectedCountry?.name || "-"}</span></div></div>
+          <div className="space-y-1 text-xs"><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.global_acct_no", "Global Account No.")}</span><span className="whitespace-normal break-words text-end font-bold text-slate-900 dark:text-slate-100">{t(lang, "ds.auto_on_save", "Auto on save")}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.country_acct_no", "Country Account No.")}</span><span className="whitespace-normal break-words text-end font-bold text-slate-900 dark:text-slate-100">{t(lang, "ds.auto_on_save", "Auto on save")}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.branch_acct_no", "Branch Account No.")}</span><span className="whitespace-normal break-words text-end font-bold text-slate-900 dark:text-slate-100">{t(lang, "ds.auto_on_save", "Auto on save")}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{getLabel("accountName", lang)}</span><span className="whitespace-normal break-words text-end font-bold text-slate-900 dark:text-slate-100">{accountName || "-"}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{getLabel("category", lang)}</span><span className="whitespace-normal break-words text-end font-bold text-slate-900 dark:text-slate-100">{category || "-"}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "lgr.country", "Country")}</span><span className="whitespace-normal break-words text-end font-bold text-slate-900 dark:text-slate-100">{selectedCountry?.name || "-"}</span></div></div>
         </div>
         <div className="rounded-xl border border-slate-200 border-t-2 border-t-amber-500 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
           <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">{t(lang, "ds.audit_info", "Audit Information")}</div>
-          <div className="space-y-1 text-xs"><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.created_on", "Created On")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{new Date().toLocaleDateString(lang, { day: "2-digit", month: "short", year: "numeric" })}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.progress", "Progress")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{t(lang, "ds.step_of", "Step {a} of {b}").replace("{a}", String(Math.max(1, activeSteps.indexOf(currentStep) + 1))).replace("{b}", String(activeSteps.length))}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "god.active", "Status")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{saved ? t(lang, "god.active", "Active") : t(lang, "ds.in_progress", "In Progress")}</span></div></div>
+          <div className="space-y-1 text-xs"><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.created_on", "Created On")}</span><span className="whitespace-normal break-words text-end font-bold text-slate-900 dark:text-slate-100">{new Date().toLocaleDateString(lang, { day: "2-digit", month: "short", year: "numeric" })}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.progress", "Progress")}</span><span className="whitespace-normal break-words text-end font-bold text-slate-900 dark:text-slate-100">{t(lang, "ds.step_of", "Step {a} of {b}").replace("{a}", String(Math.max(1, activeSteps.indexOf(currentStep) + 1))).replace("{b}", String(activeSteps.length))}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "god.active", "Status")}</span><span className="whitespace-normal break-words text-end font-bold text-slate-900 dark:text-slate-100">{saved ? t(lang, "god.active", "Active") : t(lang, "ds.in_progress", "In Progress")}</span></div></div>
         </div>
         <div className="rounded-xl border border-slate-200 border-t-2 border-t-emerald-500 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
           <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400">{t(lang, "ds.record_language", "Record & language")}</div>
-          <div className="space-y-1 text-xs"><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.language", "Language")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{String(lang).toUpperCase()}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.progress", "Progress")}</span><span className="truncate text-end font-bold text-slate-900 dark:text-slate-100">{`${Math.round(((Math.max(1, activeSteps.indexOf(currentStep) + 1)) / Math.max(1, activeSteps.length)) * 100)}%`}</span></div></div>
+          <div className="space-y-1 text-xs"><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.language", "Language")}</span><span className="whitespace-normal break-words text-end font-bold text-slate-900 dark:text-slate-100">{String(lang).toUpperCase()}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.progress", "Progress")}</span><span className="whitespace-normal break-words text-end font-bold text-slate-900 dark:text-slate-100">{`${Math.round(((Math.max(1, activeSteps.indexOf(currentStep) + 1)) / Math.max(1, activeSteps.length)) * 100)}%`}</span></div></div>
         </div>
       </div>
 
@@ -2046,10 +2046,10 @@ export function NewAccountSetup({
                 {completed ? "✓" : displayStepNumber}
               </span>
               <div className="flex flex-col min-w-0">
-                <span className={cn("text-xs font-bold truncate", active ? "text-blue-600 dark:text-blue-400" : "text-slate-900 dark:text-white")}>
+                <span className={cn("text-xs font-bold whitespace-normal break-words", active ? "text-blue-600 dark:text-blue-400" : "text-slate-900 dark:text-white")}>
                   {s.title}
                 </span>
-                <span className="text-[11px] text-slate-400 dark:text-slate-500 truncate">
+                <span className="text-[11px] text-slate-400 dark:text-slate-500 whitespace-normal break-words">
                   {s.subtitle}
                 </span>
               </div>
@@ -2677,7 +2677,7 @@ export function NewAccountSetup({
                           </p>
                         )}
                         {(shippingLineDetail.phone || shippingLineDetail.email) && (
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-normal break-words">
                             {shippingLineDetail.phone} {shippingLineDetail.email ? `• ${shippingLineDetail.email}` : ""}
                           </p>
                         )}
@@ -2723,9 +2723,9 @@ export function NewAccountSetup({
                     onClick={() => setIsLinkedCountriesOpen((prev) => !prev)}
                     className="w-full flex items-center justify-between gap-2 px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all shadow-xs"
                   >
-                    <div className="flex items-center gap-2 truncate">
+                    <div className="flex items-center gap-2 whitespace-normal break-words">
                       <Globe2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                      <span className="truncate">
+                      <span className="whitespace-normal break-words">
                         {linkedCountries.length === 0
                           ? "-- Select Operating Countries (لین دین) --"
                           : `${linkedCountries.length} ${getLabel("countriesLinked", lang)}: ${countries
@@ -2793,8 +2793,8 @@ export function NewAccountSetup({
                                 ) : (
                                   <Square className="h-4 w-4 text-slate-300 dark:text-slate-600 shrink-0" />
                                 )}
-                                <div className="truncate">
-                                  <span className="block text-xs font-bold truncate">
+                                <div className="whitespace-normal break-words">
+                                  <span className="block text-xs font-bold whitespace-normal break-words">
                                     {localizeTerm(c.name, lang)}
                                   </span>
                                   <span className="text-[11px] text-slate-500 font-mono">
@@ -3956,7 +3956,7 @@ export function NewAccountSetup({
                                 <Warehouse className="h-4 w-4 text-purple-600 shrink-0" />
                                 <div>
                                   <span>{wh.name}</span>
-                                  {wh.address && <p className="text-[11px] text-slate-400 font-normal truncate max-w-xs">{wh.address}</p>}
+                                  {wh.address && <p className="text-[11px] text-slate-400 font-normal whitespace-normal break-words max-w-xs">{wh.address}</p>}
                                 </div>
                               </div>
                             </td>
@@ -4337,8 +4337,8 @@ export function NewAccountSetup({
 
       {/* ── Persistent Category Modal (Add / Edit with 5-language translation sync) ── */}
       {showCategoryModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4" dir={isRtl ? "rtl" : "ltr"}>
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden p-6 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4" dir={isRtl ? "rtl" : "ltr"}>
+          <div className="max-h-[90vh] w-full overflow-y-auto max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
                 {categoryModalMode === "add" ? getLabel("addCategory", lang) : getLabel("editCategory", lang)}

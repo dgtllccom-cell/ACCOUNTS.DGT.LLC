@@ -499,7 +499,7 @@ export function CustomerProfile({
                 </div>
                 <div className="flex justify-between pb-0.5">
                   <span className="text-slate-500 font-medium">{t(lang, "purchase.f_address", "Full Address")}</span>
-                  <span className="font-bold text-slate-900 dark:text-slate-100 text-right truncate max-w-[200px]" title={customer.address || ""}>{customer.address || "-"}</span>
+                  <span className="font-bold text-slate-900 dark:text-slate-100 text-right whitespace-normal break-words max-w-[200px]" title={customer.address || ""}>{customer.address || "-"}</span>
                 </div>
               </div>
             </div>
@@ -842,7 +842,7 @@ export function CustomerProfile({
                   </div>
                   <div className="flex justify-between pb-0.5">
                     <span className="text-slate-500">{t(lang, "purchase.f_address", "Address")}</span>
-                    <span className="font-bold text-slate-900 text-right max-w-[150px] truncate" title={customer.address || ""}>{customer.address || "-"}</span>
+                    <span className="font-bold text-slate-900 text-right max-w-[150px] whitespace-normal break-words" title={customer.address || ""}>{customer.address || "-"}</span>
                   </div>
                 </div>
               </div>

@@ -829,7 +829,7 @@ export function AccountSetupReport({
                 title={tr("Date Range")}
               >
                 <Calendar className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                <span className="max-w-[130px] truncate">{dateLabel}</span>
+                <span className="max-w-[130px] whitespace-normal break-words">{dateLabel}</span>
                 <ChevronDown className={cn("h-3 w-3 text-slate-400 transition-transform duration-200", dateDropdownOpen && "rotate-180")} />
               </button>
 

@@ -554,10 +554,10 @@ export function CustomerOrderTransferHubView({
                         <IconComponent className="h-5 w-5" />
                       </div>
                       <div className="min-w-0">
-                        <div className="font-bold text-xs text-slate-900 dark:text-white truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition">
+                        <div className="font-bold text-xs text-slate-900 dark:text-white whitespace-normal break-words group-hover:text-blue-600 dark:group-hover:text-blue-400 transition">
                           {cardTitle(card)}
                         </div>
-                        <div className="text-[11px] text-slate-400 dark:text-slate-400 truncate mt-0.5">
+                        <div className="text-[11px] text-slate-400 dark:text-slate-400 whitespace-normal break-words mt-0.5">
                           {cardSub(card)}
                         </div>
                       </div>
@@ -665,7 +665,7 @@ export function CustomerOrderTransferHubView({
                   </div>
                   <div className="py-1.5 flex justify-between gap-2">
                     <span className="text-slate-400 font-semibold">{tg("common.branch", "Branch")}</span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">{data.branch}</span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words">{data.branch}</span>
                   </div>
                 </div>
               </div>
@@ -681,7 +681,7 @@ export function CustomerOrderTransferHubView({
                 <div className="p-3 text-[11.5px] divide-y divide-slate-100 dark:divide-slate-800">
                   <div className="py-1.5 flex justify-between gap-2">
                     <span className="text-slate-400 font-semibold">{tg("cod.customer_name", "Customer Name")}</span>
-                    <span className="font-bold text-slate-900 dark:text-white truncate">{data.customerName}</span>
+                    <span className="font-bold text-slate-900 dark:text-white whitespace-normal break-words">{data.customerName}</span>
                   </div>
                   <div className="py-1.5 flex justify-between gap-2">
                     <span className="text-slate-400 font-semibold">{tg("cod.account_code", "Account Code")}</span>
@@ -689,7 +689,7 @@ export function CustomerOrderTransferHubView({
                   </div>
                   <div className="py-1.5 flex justify-between gap-2">
                     <span className="text-slate-400 font-semibold">{tg("cod.contact_person", "Contact Person")}</span>
-                    <span className="font-medium text-slate-800 dark:text-slate-200 truncate">{data.contactPerson}</span>
+                    <span className="font-medium text-slate-800 dark:text-slate-200 whitespace-normal break-words">{data.contactPerson}</span>
                   </div>
                   <div className="py-1.5 flex justify-between gap-2">
                     <span className="text-slate-400 font-semibold">{tg("common.phone", "Phone")}</span>
@@ -697,15 +697,15 @@ export function CustomerOrderTransferHubView({
                   </div>
                   <div className="py-1.5 flex justify-between gap-2">
                     <span className="text-slate-400 font-semibold">{tg("common.email", "Email")}</span>
-                    <span className="text-blue-600 dark:text-blue-400 truncate">{data.email}</span>
+                    <span className="text-blue-600 dark:text-blue-400 whitespace-normal break-words">{data.email}</span>
                   </div>
                   <div className="py-1.5 flex justify-between gap-2">
                     <span className="text-slate-400 font-semibold">{tg("common.address", "Address")}</span>
-                    <span className="font-medium text-slate-800 dark:text-slate-200 truncate">{data.address}</span>
+                    <span className="font-medium text-slate-800 dark:text-slate-200 whitespace-normal break-words">{data.address}</span>
                   </div>
                   <div className="py-1.5 flex justify-between gap-2">
                     <span className="text-slate-400 font-semibold">{tg("common.country", "Country")}</span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">{data.country}</span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words">{data.country}</span>
                   </div>
                   <div className="py-1.5 flex justify-between gap-2">
                     <span className="text-slate-400 font-semibold">{tg("cod.customer_type", "Customer Type")}</span>
@@ -725,27 +725,27 @@ export function CustomerOrderTransferHubView({
                 <div className="p-3 text-[11.5px] divide-y divide-slate-100 dark:divide-slate-800">
                   <div className="py-1.5 flex justify-between gap-2">
                     <span className="text-slate-400 font-semibold">{s.t("loading_country", "Loading Country")}</span>
-                    <span className="font-bold text-slate-900 dark:text-white truncate">{data.loadingCountry}</span>
+                    <span className="font-bold text-slate-900 dark:text-white whitespace-normal break-words">{data.loadingCountry}</span>
                   </div>
                   <div className="py-1.5 flex justify-between gap-2">
                     <span className="text-slate-400 font-semibold">{s.t("loading_location", "Loading Location")}</span>
-                    <span className="font-medium text-slate-800 dark:text-slate-200 truncate">{data.loadingLocation}</span>
+                    <span className="font-medium text-slate-800 dark:text-slate-200 whitespace-normal break-words">{data.loadingLocation}</span>
                   </div>
                   <div className="py-1.5 flex justify-between gap-2">
                     <span className="text-slate-400 font-semibold">{tg("cod.exit_border", "Exit Border")}</span>
-                    <span className="font-medium text-blue-600 dark:text-blue-400 truncate">{data.exitBorder}</span>
+                    <span className="font-medium text-blue-600 dark:text-blue-400 whitespace-normal break-words">{data.exitBorder}</span>
                   </div>
                   <div className="py-1.5 flex justify-between gap-2">
                     <span className="text-slate-400 font-semibold">{s.t("transit_country", "Transit Country")}</span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">{data.transitCountry}</span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words">{data.transitCountry}</span>
                   </div>
                   <div className="py-1.5 flex justify-between gap-2">
                     <span className="text-slate-400 font-semibold">{s.t("receiving_location", "Receiving Location")}</span>
-                    <span className="font-medium text-slate-800 dark:text-slate-200 truncate">{data.receivingLocation}</span>
+                    <span className="font-medium text-slate-800 dark:text-slate-200 whitespace-normal break-words">{data.receivingLocation}</span>
                   </div>
                   <div className="py-1.5 flex justify-between gap-2">
                     <span className="text-slate-400 font-semibold">{s.t("final_destination", "Final Destination")}</span>
-                    <span className="font-bold text-slate-900 dark:text-white truncate">{data.finalDestination}</span>
+                    <span className="font-bold text-slate-900 dark:text-white whitespace-normal break-words">{data.finalDestination}</span>
                   </div>
                   <div className="py-1.5 flex justify-between gap-2">
                     <span className="text-slate-400 font-semibold">{tg("cbill.transport_mode", "Transport Mode")}</span>
@@ -753,11 +753,11 @@ export function CustomerOrderTransferHubView({
                   </div>
                   <div className="py-1.5 flex justify-between gap-2">
                     <span className="text-slate-400 font-semibold">{tg("cod.carrier_truck", "Carrier / Truck No.")}</span>
-                    <span className="font-mono font-bold text-slate-900 dark:text-white truncate">{data.carrierTruckNo}</span>
+                    <span className="font-mono font-bold text-slate-900 dark:text-white whitespace-normal break-words">{data.carrierTruckNo}</span>
                   </div>
                   <div className="py-1.5 flex justify-between gap-2">
                     <span className="text-slate-400 font-semibold">{tg("cod.driver_name", "Driver Name")}</span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">{data.driverName}</span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words">{data.driverName}</span>
                   </div>
                 </div>
               </div>
@@ -1015,8 +1015,8 @@ export function CustomerOrderTransferHubView({
       {/* TRANSFER MODAL DIALOG                                          */}
       {/* ============================================================== */}
       {modalOpen && selectedTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in">
-          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden p-6 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in">
+          <div className="max-h-[90vh] w-full overflow-y-auto max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2.5">
                 <div className={`p-2 rounded-xl border ${selectedTarget.colorClass}`}>

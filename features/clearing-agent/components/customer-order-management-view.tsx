@@ -1227,9 +1227,9 @@ function PartyRolePanel({
             </div>
           ) : null}
           {effectiveAddress ? (
-            <div className="flex justify-between text-slate-600 dark:text-slate-400 truncate">
+            <div className="flex justify-between text-slate-600 dark:text-slate-400 whitespace-normal break-words">
               <span className="text-slate-500 font-semibold">{t(lang, "comv.address_colon", "Address:")}</span>
-              <span className="truncate max-w-[240px]">{effectiveAddress}</span>
+              <span className="whitespace-normal break-words max-w-[240px]">{effectiveAddress}</span>
             </div>
           ) : null}
         </div>
@@ -4578,8 +4578,8 @@ export function CustomerOrderManagementView() {
 
           {/* 4 Canonical Order Serials Modal requested by User */}
           {selectedOrderForSerials ? (
-            <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs animate-in fade-in duration-150">
-              <div className="relative w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-3 sm:p-4 backdrop-blur-xs animate-in fade-in duration-150">
+              <div className="relative max-h-[90vh] w-full overflow-y-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
                 {/* Header */}
                 <div className="flex items-start justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
                   <div className="flex items-center gap-2.5">
@@ -4687,7 +4687,7 @@ export function CustomerOrderManagementView() {
                               </div>
 
                               <div className="flex items-center justify-between gap-2 bg-white dark:bg-slate-900 px-2.5 py-1.5 rounded-lg border border-slate-200/80 dark:border-slate-800 font-mono text-xs font-black text-slate-900 dark:text-slate-100">
-                                <span className="truncate">{sc.val}</span>
+                                <span className="whitespace-normal break-words">{sc.val}</span>
                                 <button
                                   type="button"
                                   onClick={() => handleCopy(sc.val, sc.key)}
@@ -4698,7 +4698,7 @@ export function CustomerOrderManagementView() {
                                 </button>
                               </div>
 
-                              <p className="text-[11px] text-slate-400 truncate">{sc.subtitle}</p>
+                              <p className="text-[11px] text-slate-400 whitespace-normal break-words">{sc.subtitle}</p>
                             </div>
                           );
                         })}
@@ -4712,37 +4712,37 @@ export function CustomerOrderManagementView() {
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
                           <div>
                             <span className="text-[11px] text-slate-400 block">{tt("label_customer", "Customer")}</span>
-                            <span className="font-bold text-slate-900 dark:text-white truncate block">
+                            <span className="font-bold text-slate-900 dark:text-white whitespace-normal break-words block">
                               {order.customer_name || linkedCust?.name || "-"}
                             </span>
                           </div>
                           <div>
                             <span className="text-[11px] text-slate-400 block">{tt("label_account", "Linked Account")}</span>
-                            <span className="font-bold text-emerald-600 dark:text-emerald-400 truncate block">
+                            <span className="font-bold text-emerald-600 dark:text-emerald-400 whitespace-normal break-words block">
                               {linkedAcc ? `#${linkedAcc.account_number || (linkedAcc as any).code} - ${linkedAcc.name}` : "—"}
                             </span>
                           </div>
                           <div>
                             <span className="text-[11px] text-slate-400 block">{tt("label_stage", "Current Stage")}</span>
-                            <span className="font-semibold text-slate-800 dark:text-slate-200 truncate block">
+                            <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words block">
                               {order.current_stage || order.status || "Pending"}
                             </span>
                           </div>
                           <div>
                             <span className="text-[11px] text-slate-400 block">{tt("label_weight", "Cargo & Weight")}</span>
-                            <span className="font-semibold text-slate-800 dark:text-slate-200 truncate block">
+                            <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words block">
                               {order.goods_name || "Goods"} • {order.goods_gross_weight ? `${order.goods_gross_weight} kg` : "—"}
                             </span>
                           </div>
                           <div>
                             <span className="text-[11px] text-slate-400 block">{tt("label_corridor", "Route / Corridor")}</span>
-                            <span className="font-semibold text-slate-800 dark:text-slate-200 truncate block">
+                            <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words block">
                               {order.loading_country_name || "Origin"} &rarr; {order.receiving_country_name || "Destination"}
                             </span>
                           </div>
                           <div>
                             <span className="text-[11px] text-slate-400 block">{tt("label_created_at", "Booking Date")}</span>
-                            <span className="font-semibold text-slate-800 dark:text-slate-200 truncate block">
+                            <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words block">
                               {order.created_at ? new Date(order.created_at).toLocaleDateString() : "—"}
                             </span>
                           </div>
@@ -4830,12 +4830,12 @@ export function CustomerOrderManagementView() {
                       {tt("breadcrumb_orders", "Customer Order")}
                     </button>
                     <span>&gt;</span>
-                    <span className="text-slate-700 dark:text-slate-300 font-bold truncate">
+                    <span className="text-slate-700 dark:text-slate-300 font-bold whitespace-normal break-words">
                       {editingOrderId ? tt("edit_customer_order", "Edit Customer Order") : tt("new_customer_order", "New Customer Order")}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <h1 className="text-sm sm:text-base font-black tracking-tight text-slate-900 dark:text-white truncate">
+                    <h1 className="text-sm sm:text-base font-black tracking-tight text-slate-900 dark:text-white whitespace-normal break-words">
                       {editingOrderId ? `${tt("edit_order_heading", "Edit Customer Order")} • ${formData.order_no || formData.customer_name}` : tt("new_order_heading", "New Customer Order")}
                     </h1>
                     <span className="px-2 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800 shrink-0 whitespace-nowrap">
@@ -5208,7 +5208,7 @@ export function CustomerOrderManagementView() {
                         <p className="text-[11px] font-medium text-slate-500">
                           {tt("entry_number", "Entry Number")}
                         </p>
-                        <p className="font-mono font-black text-blue-600 dark:text-blue-400 text-lg sm:text-xl tracking-wider truncate">
+                        <p className="font-mono font-black text-blue-600 dark:text-blue-400 text-lg sm:text-xl tracking-wider whitespace-normal break-words">
                           {formData.order_no || formData.entry_serial || "CL-ORD-0001"}
                         </p>
                       </div>
@@ -5256,7 +5256,7 @@ export function CustomerOrderManagementView() {
                       <div className="space-y-1.5 text-[11.5px]">
                         <div className="flex items-center justify-between">
                           <span className="text-slate-500">{tt("customer", "Customer")}</span>
-                          <span className="font-bold text-slate-900 dark:text-white truncate max-w-[220px]">
+                          <span className="font-bold text-slate-900 dark:text-white whitespace-normal break-words max-w-[220px]">
                             {selectedCustomerInfo?.customer_name || formData.customer_name || "—"}
                           </span>
                         </div>
@@ -5274,7 +5274,7 @@ export function CustomerOrderManagementView() {
                         </div>
                         <div className="flex items-center justify-between">
                           <span className="text-slate-500">{tt("receiving_customer", "Receiving Customer")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[220px]">
+                          <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words max-w-[220px]">
                             {(formData as any).receiving_customer_name || "XYZ Imports LLC"}
                           </span>
                         </div>
@@ -5375,7 +5375,7 @@ export function CustomerOrderManagementView() {
                       <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                         <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 text-xs">
                           <Flag className="h-4 w-4 text-emerald-600 shrink-0" />
-                          <span className="truncate">{tt("final_destination_title", "Final Destination")}</span>
+                          <span className="whitespace-normal break-words">{tt("final_destination_title", "Final Destination")}</span>
                         </div>
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800 whitespace-nowrap">
                           {tt("delivery_location", "Delivery Spot")}
@@ -5386,19 +5386,19 @@ export function CustomerOrderManagementView() {
                       <div className="space-y-1.5 text-[11px]">
                         <div className="flex items-center justify-between">
                           <span className="text-slate-500">{tt("country", "Country")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[170px]">
+                          <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words max-w-[170px]">
                             {formData.final_destination_country_name || formData.receiving_country_name || "—"}
                           </span>
                         </div>
                         <div className="flex items-center justify-between">
                           <span className="text-slate-500">{tt("state_province", "State / Province")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[170px]">
+                          <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words max-w-[170px]">
                             {formData.final_destination_state || "—"}
                           </span>
                         </div>
                         <div className="flex items-center justify-between">
                           <span className="text-slate-500">{tt("city_star", "City")}</span>
-                          <span className="font-bold text-slate-900 dark:text-white truncate max-w-[170px]">
+                          <span className="font-bold text-slate-900 dark:text-white whitespace-normal break-words max-w-[170px]">
                             {formData.final_destination_city || formData.destination_city || "—"}
                           </span>
                         </div>
@@ -5446,7 +5446,7 @@ export function CustomerOrderManagementView() {
                         </div>
                         <div className="flex items-center justify-between">
                           <span className="text-slate-500">{tt("place_port", "Place / Port")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[180px]">
+                          <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words max-w-[180px]">
                             {formData.loading_place || formData.loading_source_name || "Kandahar Warehouse"}
                           </span>
                         </div>
@@ -5524,7 +5524,7 @@ export function CustomerOrderManagementView() {
                         </div>
                         <div className="flex items-center justify-between">
                           <span className="text-slate-500">{tt("receiving_location", "Receiving Location")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[180px]">
+                          <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words max-w-[180px]">
                             {formData.receiving_place || "Chaman Warehouse"}
                           </span>
                         </div>
@@ -5553,7 +5553,7 @@ export function CustomerOrderManagementView() {
                       <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                         <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 text-xs">
                           <Building2 className="h-4 w-4 text-blue-600 shrink-0" />
-                          <span className="truncate">{tt("loading_customs_origin", "Loading Customs (Origin)")}</span>
+                          <span className="whitespace-normal break-words">{tt("loading_customs_origin", "Loading Customs (Origin)")}</span>
                         </div>
                         <div className="flex items-center gap-1.5">
                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider ${
@@ -5570,13 +5570,13 @@ export function CustomerOrderManagementView() {
                       <div className="space-y-1.5 text-[11px]">
                         <div className="flex items-center justify-between">
                           <span className="text-slate-500">{tt("customs_name", "Customs Name")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[170px]">
+                          <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words max-w-[170px]">
                             {formData.loading_customs_name || "Spin Boldak Customs"}
                           </span>
                         </div>
                         <div className="flex items-center justify-between">
                           <span className="text-slate-500">{tt("customs_port_border", "Port / Border")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[170px]">
+                          <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words max-w-[170px]">
                             {formData.loading_customs_port_border || "Spin Boldak"}
                           </span>
                         </div>
@@ -5594,13 +5594,13 @@ export function CustomerOrderManagementView() {
                           <>
                             <div className="flex items-center justify-between">
                               <span className="text-slate-500">{tt("branch", "Branch")}</span>
-                              <span className="font-semibold text-blue-600 dark:text-blue-400 truncate max-w-[170px]">
+                              <span className="font-semibold text-blue-600 dark:text-blue-400 whitespace-normal break-words max-w-[170px]">
                                 {formData.loading_customs_branch_name || "Pending Branch"}
                               </span>
                             </div>
                             <div className="flex items-center justify-between">
                               <span className="text-slate-500">{tt("assigned_officer", "Assigned Officer")}</span>
-                              <span className="font-bold text-slate-900 dark:text-white truncate max-w-[170px]">
+                              <span className="font-bold text-slate-900 dark:text-white whitespace-normal break-words max-w-[170px]">
                                 {formData.loading_customs_user_name || "Pending Assignment"}
                               </span>
                             </div>
@@ -5608,13 +5608,13 @@ export function CustomerOrderManagementView() {
                         ) : (
                           <div className="flex items-center justify-between">
                             <span className="text-slate-500">{tt("agent_account", "Agent Account")}</span>
-                            <span className="font-semibold text-purple-600 dark:text-purple-400 truncate max-w-[170px]">
+                            <span className="font-semibold text-purple-600 dark:text-purple-400 whitespace-normal break-words max-w-[170px]">
                               {formData.loading_customs_agent_account_name || "Pending Account"}
                             </span>
                           </div>
                         )}
                         {formData.loading_customs_instructions && (
-                          <div className="pt-1 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 truncate" title={formData.loading_customs_instructions}>
+                          <div className="pt-1 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 whitespace-normal break-words" title={formData.loading_customs_instructions}>
                             <span className="font-bold text-slate-600 dark:text-slate-400">{tt("notes", "Notes:")} </span>
                             {formData.loading_customs_instructions}
                           </div>
@@ -5629,7 +5629,7 @@ export function CustomerOrderManagementView() {
                       <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                         <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 text-xs">
                           <Building2 className="h-4 w-4 text-purple-600 shrink-0" />
-                          <span className="truncate">{tt("receiving_customs_dest", "Receiving Customs (Dest)")}</span>
+                          <span className="whitespace-normal break-words">{tt("receiving_customs_dest", "Receiving Customs (Dest)")}</span>
                         </div>
                         <div className="flex items-center gap-1.5">
                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider ${
@@ -5646,13 +5646,13 @@ export function CustomerOrderManagementView() {
                       <div className="space-y-1.5 text-[11px]">
                         <div className="flex items-center justify-between">
                           <span className="text-slate-500">{tt("customs_name", "Customs Name")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[170px]">
+                          <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words max-w-[170px]">
                             {formData.receiving_customs_name || "Chaman Customs"}
                           </span>
                         </div>
                         <div className="flex items-center justify-between">
                           <span className="text-slate-500">{tt("customs_port_border", "Port / Border")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[170px]">
+                          <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words max-w-[170px]">
                             {formData.receiving_customs_port_border || "Chaman"}
                           </span>
                         </div>
@@ -5670,13 +5670,13 @@ export function CustomerOrderManagementView() {
                           <>
                             <div className="flex items-center justify-between">
                               <span className="text-slate-500">{tt("branch", "Branch")}</span>
-                              <span className="font-semibold text-blue-600 dark:text-blue-400 truncate max-w-[170px]">
+                              <span className="font-semibold text-blue-600 dark:text-blue-400 whitespace-normal break-words max-w-[170px]">
                                 {formData.receiving_customs_branch_name || "Pending Branch"}
                               </span>
                             </div>
                             <div className="flex items-center justify-between">
                               <span className="text-slate-500">{tt("assigned_officer", "Assigned Officer")}</span>
-                              <span className="font-bold text-slate-900 dark:text-white truncate max-w-[170px]">
+                              <span className="font-bold text-slate-900 dark:text-white whitespace-normal break-words max-w-[170px]">
                                 {formData.receiving_customs_user_name || "Pending Assignment"}
                               </span>
                             </div>
@@ -5684,13 +5684,13 @@ export function CustomerOrderManagementView() {
                         ) : (
                           <div className="flex items-center justify-between">
                             <span className="text-slate-500">{tt("agent_account", "Agent Account")}</span>
-                            <span className="font-semibold text-purple-600 dark:text-purple-400 truncate max-w-[170px]">
+                            <span className="font-semibold text-purple-600 dark:text-purple-400 whitespace-normal break-words max-w-[170px]">
                               {formData.receiving_customs_agent_account_name || "Pending Account"}
                             </span>
                           </div>
                         )}
                         {formData.receiving_customs_instructions && (
-                          <div className="pt-1 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 truncate" title={formData.receiving_customs_instructions}>
+                          <div className="pt-1 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 whitespace-normal break-words" title={formData.receiving_customs_instructions}>
                             <span className="font-bold text-slate-600 dark:text-slate-400">{tt("notes", "Notes:")} </span>
                             {formData.receiving_customs_instructions}
                           </div>
@@ -5769,7 +5769,7 @@ export function CustomerOrderManagementView() {
                       <div className="space-y-1.5 text-[11px]">
                         <div className="flex items-center justify-between">
                           <span className="text-slate-500">{tt("transport_company", "Transport Company")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[140px]">
+                          <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words max-w-[140px]">
                             {formData.truck_transport_company || "Pak Trans Logistics"}
                           </span>
                         </div>
@@ -8086,11 +8086,11 @@ function Step1BookingCustomer({
                         </div>
                         <div className="col-span-2">
                           <span className="text-slate-500 block text-[11px]">{tt("email", "Email")}</span>
-                          <span className="font-medium text-slate-800 dark:text-slate-200 truncate block">{linkedCust?.email || "—"}</span>
+                          <span className="font-medium text-slate-800 dark:text-slate-200 whitespace-normal break-words block">{linkedCust?.email || "—"}</span>
                         </div>
                         <div className="col-span-2">
                           <span className="text-slate-500 block text-[11px]">{tt("address", "Address")}</span>
-                          <span className="font-medium text-slate-800 dark:text-slate-200 truncate block">{linkedCust?.address || "—"}</span>
+                          <span className="font-medium text-slate-800 dark:text-slate-200 whitespace-normal break-words block">{linkedCust?.address || "—"}</span>
                         </div>
                       </div>
                     </div>
@@ -8322,11 +8322,11 @@ function Step1BookingCustomer({
                         </div>
                         <div className="col-span-2">
                           <span className="text-slate-500 block text-[11px]">{tt("email", "Email")}</span>
-                          <span className="font-medium text-slate-800 dark:text-slate-200 truncate block">{linkedCust?.email || "—"}</span>
+                          <span className="font-medium text-slate-800 dark:text-slate-200 whitespace-normal break-words block">{linkedCust?.email || "—"}</span>
                         </div>
                         <div className="col-span-2">
                           <span className="text-slate-500 block text-[11px]">{tt("address", "Address")}</span>
-                          <span className="font-medium text-slate-800 dark:text-slate-200 truncate block">{linkedCust?.address || "—"}</span>
+                          <span className="font-medium text-slate-800 dark:text-slate-200 whitespace-normal break-words block">{linkedCust?.address || "—"}</span>
                         </div>
                       </div>
                     </div>
@@ -9066,7 +9066,7 @@ function Step1BookingCustomer({
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 text-xs">
               <div>
                 <span className="text-[11px] uppercase font-bold text-slate-400 block">{tt("customer_account_label", "Customer")}</span>
-                <span className="font-bold text-slate-900 dark:text-white truncate block">{formData.customer_name || "—"}</span>
+                <span className="font-bold text-slate-900 dark:text-white whitespace-normal break-words block">{formData.customer_name || "—"}</span>
               </div>
               <div>
                 <span className="text-[11px] uppercase font-bold text-slate-400 block">{tt("movement_type_route", "Movement Type")}</span>
@@ -9082,25 +9082,25 @@ function Step1BookingCustomer({
               </div>
               <div>
                 <span className="text-[11px] uppercase font-bold text-slate-400 block">{tt("loading_location", "Loading Location")}</span>
-                <span className="font-medium text-slate-700 dark:text-slate-300 truncate block">
+                <span className="font-medium text-slate-700 dark:text-slate-300 whitespace-normal break-words block">
                   {formData.loading_source_name || formData.loading_city_name || countries.find(c => c.id === formData.loading_country_id)?.name || "—"}
                 </span>
               </div>
               <div>
                 <span className="text-[11px] uppercase font-bold text-slate-400 block">{tt("final_destination", "Final Destination")}</span>
-                <span className="font-medium text-slate-700 dark:text-slate-300 truncate block">
+                <span className="font-medium text-slate-700 dark:text-slate-300 whitespace-normal break-words block">
                   {formData.destination_city || countries.find(c => c.id === formData.receiving_country_id)?.name || "—"}
                 </span>
               </div>
               <div>
                 <span className="text-[11px] uppercase font-bold text-slate-400 block">{tt("assigned_by", "Assigned By")}</span>
-                <span className="font-medium text-slate-700 dark:text-slate-300 truncate block">
+                <span className="font-medium text-slate-700 dark:text-slate-300 whitespace-normal break-words block">
                   {activeOrder?.latest_handover?.sender_name || (formData.step1b_assignee_name ? "Assigned by User" : (ctx?.userName || "Self (Current User)"))}
                 </span>
               </div>
               <div>
                 <span className="text-[11px] uppercase font-bold text-slate-400 block">{tt("assigning_branch", "Assigning Branch")}</span>
-                <span className="font-medium text-slate-700 dark:text-slate-300 truncate block">
+                <span className="font-medium text-slate-700 dark:text-slate-300 whitespace-normal break-words block">
                   {activeOrder?.latest_handover?.source_branch_name || ctx?.branchName || tt("main_branch", "Main Branch")}
                 </span>
               </div>
@@ -9114,7 +9114,7 @@ function Step1BookingCustomer({
                 <span className="text-[11px] uppercase font-bold text-slate-400 block">{tt("route_via_corridor", "Complete Route Via")}</span>
                 <span className="font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
                   <Route className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                  <span className="truncate">{formData.route_name || tt("direct_route_short", "Direct Route")}</span>
+                  <span className="whitespace-normal break-words">{formData.route_name || tt("direct_route_short", "Direct Route")}</span>
                 </span>
               </div>
             </div>
@@ -9262,7 +9262,7 @@ function Step1BookingCustomer({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                   <div>
                     <span className="text-[11px] uppercase font-bold text-slate-400 block">{tt("driver_label", "Driver Name")}</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200 truncate block">
+                    <span className="font-bold text-slate-800 dark:text-slate-200 whitespace-normal break-words block">
                       {formData.truck_driver_name || "—"}
                     </span>
                   </div>
@@ -9274,7 +9274,7 @@ function Step1BookingCustomer({
                   </div>
                   <div>
                     <span className="text-[11px] uppercase font-bold text-slate-400 block">{tt("transport_company_label", "Transport Company")}</span>
-                    <span className="font-medium text-slate-700 dark:text-slate-300 truncate block">
+                    <span className="font-medium text-slate-700 dark:text-slate-300 whitespace-normal break-words block">
                       {formData.truck_transport_company || "—"}
                     </span>
                   </div>
@@ -9453,11 +9453,11 @@ function Step1BookingCustomer({
               <div className="space-y-1 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] uppercase font-bold text-slate-400">{tt("label_customer", "Customer")}</span>
-                  <span className="font-bold text-slate-900 dark:text-white truncate max-w-[170px]">{formData.customer_name || "—"}</span>
+                  <span className="font-bold text-slate-900 dark:text-white whitespace-normal break-words max-w-[170px]">{formData.customer_name || "—"}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] uppercase font-bold text-slate-400">{tt("label_account", "Account")}</span>
-                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 truncate max-w-[170px]">
+                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 whitespace-normal break-words max-w-[170px]">
                     {selectedAccount ? `#${selectedAccount.account_number || (selectedAccount as any).code} - ${selectedAccount.name || (selectedAccount as any).account_name}` : "—"}
                   </span>
                 </div>
@@ -9487,13 +9487,13 @@ function Step1BookingCustomer({
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] uppercase font-bold text-slate-400">{tt("label_driver", "Driver")}</span>
-                  <span className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-[170px]">
+                  <span className="font-medium text-slate-800 dark:text-slate-200 whitespace-normal break-words max-w-[170px]">
                     {formData.truck_driver_name || "—"} {formData.truck_driver_mobile ? `(${formData.truck_driver_mobile})` : ""}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] uppercase font-bold text-slate-400">{tt("label_loading_point", "Loading Place")}</span>
-                  <span className="font-medium text-slate-700 dark:text-slate-300 truncate max-w-[170px]">
+                  <span className="font-medium text-slate-700 dark:text-slate-300 whitespace-normal break-words max-w-[170px]">
                     {formData.truck_loading_location || formData.loading_source_name || tt("terminal_yard", "Terminal Yard")}
                   </span>
                 </div>
@@ -9518,11 +9518,11 @@ function Step1BookingCustomer({
               <div className="space-y-1 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] uppercase font-bold text-slate-400">{tt("label_route", "Route")}</span>
-                  <span className="font-bold text-emerald-700 dark:text-emerald-300 truncate max-w-[170px]">{formData.route_name || tt("direct_route_short", "Direct Route")}</span>
+                  <span className="font-bold text-emerald-700 dark:text-emerald-300 whitespace-normal break-words max-w-[170px]">{formData.route_name || tt("direct_route_short", "Direct Route")}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] uppercase font-bold text-slate-400">{tt("label_customs_point", "Clearance Gate")}</span>
-                  <span className="font-medium text-slate-700 dark:text-slate-300 truncate max-w-[170px]">
+                  <span className="font-medium text-slate-700 dark:text-slate-300 whitespace-normal break-words max-w-[170px]">
                     {formData.customs_clearance_office || formData.entry_border_port_name || formData.exit_border_port_name || tt("customs_gate", "Customs Gate")}
                   </span>
                 </div>
@@ -9637,15 +9637,15 @@ function Step1BookingCustomer({
                             ? tt("customer_warehouse_label", "Customer Warehouse")
                             : tt("other_warehouse_label", "Other / 3rd-Party")}
                         </span>
-                        <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                        <span className="text-xs font-bold text-slate-900 dark:text-white whitespace-normal break-words">
                           {draftGoodsItem.warehouseName || tt("select_warehouse_location", "Select Warehouse Location")}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-normal break-words mt-0.5">
                         {draftGoodsItem.warehouseAddressText || tt("click_to_configure_warehouse", "Click to configure or search warehouse facility...")}
                       </p>
                       {(draftGoodsItem.contactPerson || draftGoodsItem.contactPhone) && (
-                        <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate mt-0.5">
+                        <p className="text-[11px] text-slate-400 dark:text-slate-500 whitespace-normal break-words mt-0.5">
                           {[draftGoodsItem.contactPerson, draftGoodsItem.contactPhone].filter(Boolean).join(" • ")}
                         </p>
                       )}
@@ -9800,7 +9800,7 @@ function Step1BookingCustomer({
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold uppercase text-emerald-700 dark:text-emerald-400 mb-0.5">{tt("net_wt_auto", "Net Wt (Auto)")}</label>
-                  <div className="flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50/90 px-2.5 py-2 text-xs font-mono font-black text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 truncate" title={tt("gross_minus_empty", "Gross - Empty Weight")}>
+                  <div className="flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50/90 px-2.5 py-2 text-xs font-mono font-black text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 whitespace-normal break-words" title={tt("gross_minus_empty", "Gross - Empty Weight")}>
                     <Scale className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                     <span>{goodsWeights(draftGoodsItem).net.toLocaleString()} kg</span>
                   </div>
@@ -10159,7 +10159,7 @@ function Step2PickupGoodsTruck({
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
-              <span className="truncate">{label}</span>
+              <span className="whitespace-normal break-words">{label}</span>
             </button>
           ))}
         </div>
@@ -10316,13 +10316,13 @@ function Step2PickupGoodsTruck({
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs">
           <div className="rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-700 dark:bg-slate-800">
             <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{tt("selected_goods", "Selected Goods")}</div>
-            <div className="mt-0.5 font-bold text-slate-800 dark:text-slate-200 truncate">
+            <div className="mt-0.5 font-bold text-slate-800 dark:text-slate-200 whitespace-normal break-words">
               {formData.goods_name ? `${formData.goods_name}${formData.goods_chs_code ? ` • ${formData.goods_chs_code}` : ""}` : "-"}
             </div>
           </div>
           <div className="rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-700 dark:bg-slate-800">
             <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{tt("origin_variation", "Origin / Variation")}</div>
-            <div className="mt-0.5 font-bold text-slate-800 dark:text-slate-200 truncate">
+            <div className="mt-0.5 font-bold text-slate-800 dark:text-slate-200 whitespace-normal break-words">
               {formData.goods_origin_country_name || "-"}
               {formData.goods_variation_label ? ` • ${formData.goods_variation_label}` : ""}
             </div>
@@ -11656,7 +11656,7 @@ function Step4ReviewConfirm({
                 </div>
                 <div>
                   <span className="text-[11px] text-slate-400 block">{tt("field_email", "Email")}</span>
-                  <span className="font-medium text-slate-700 dark:text-slate-300 truncate block">{custEmail}</span>
+                  <span className="font-medium text-slate-700 dark:text-slate-300 whitespace-normal break-words block">{custEmail}</span>
                 </div>
                 <div className="col-span-2">
                   <span className="text-[11px] text-slate-400 block">{tt("registered_address", "Registered Address")}</span>

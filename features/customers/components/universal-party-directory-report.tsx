@@ -348,7 +348,7 @@ export function UniversalPartyDirectoryReport({
                         {[party.cityName, party.stateName, party.countryName].filter(Boolean).join(", ") || "-"}
                       </td>
 
-                      <td className="p-3.5 text-slate-500 max-w-xs truncate">
+                      <td className="p-3.5 text-slate-500 max-w-xs whitespace-normal break-words">
                         <SavedText value={party.address} lang={lang} fallback="-" />
                       </td>
 
