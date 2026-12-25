@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoTopBar, demoTabClass } from "@/components/design/demo-kit";
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, XCircle, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -94,18 +95,19 @@ export function ShippingAccountApprovalsView({ lang: langProp }: { lang?: Suppor
 
   return (
     <section dir={s.dir} className="space-y-4 p-4">
-      <header className="space-y-1">
-        <h1 className="text-lg font-black text-slate-800 dark:text-slate-100">{s.t("title", "Shipping Account Approvals")}</h1>
-        <p className="text-xs text-slate-500">
-          {s.t("subtitle", "Two-stage approval: Country Admin first, then Operations Country Admin. An account stays Pending until both have approved it.")}
-        </p>
-      </header>
-
-      <div className="flex flex-wrap gap-2">
-        {tabs.map(([key, label]) => (
-          <Button key={key} size="sm" variant={tab === key ? "default" : "outline"} onClick={() => setTab(key)}>{label}</Button>
-        ))}
-      </div>
+      <DemoTopBar
+        title={s.t("title", "Shipping Account Approvals")}
+        below={
+          <>
+            <span className="w-full text-[11px] font-semibold text-indigo-100">
+              {s.t("subtitle", "Two-stage approval: Country Admin first, then Operations Country Admin. An account stays Pending until both have approved it.")}
+            </span>
+            {tabs.map(([key, label]) => (
+              <button key={key} type="button" className={demoTabClass(tab === key)} onClick={() => setTab(key)}>{label}</button>
+            ))}
+          </>
+        }
+      />
 
       {message && (
         <div role="status" className={`rounded border px-3 py-2 text-xs ${message.kind === "ok" ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-red-300 bg-red-50 text-red-800"}`}>
