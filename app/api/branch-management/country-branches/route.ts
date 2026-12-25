@@ -311,15 +311,15 @@ export async function POST(request: Request) {
     }).catch(() => {});
 
     // Link/Upsert central email account
-    if (parsed.data.email) {
-      await linkEmailAccount({
+    const mailboxLink = parsed.data.email
+      ? await linkEmailAccount({
         countryId: parsed.data.countryId,
         countryBranchId: insertedId,
         scope: "country_branch",
         displayName: parsed.data.name.trim(),
         emailAddress: parsed.data.email
-      });
-    }
+      })
+      : { status: "not_requested" as const };
 
     await auditApiAction(request as any, {
       action: "country_branches.create.api",
@@ -347,7 +347,7 @@ export async function POST(request: Request) {
           actorId: payload.created_by
         }).catch((err) => ({ created: false as const, reason: err instanceof Error ? err.message : "" }));
 
-    return NextResponse.json({ id: insertedId, warehouse: branchWarehouse }, { status: 201 });
+    return NextResponse.json({ id: insertedId, warehouse: branchWarehouse, mailboxLink }, { status: 201 });
   } catch (error) {
     rethrowIfNextControlFlow(error);
     if (error instanceof ErpAuthError) {
@@ -528,15 +528,15 @@ export async function PUT(request: Request) {
     }
 
     // Link/Upsert central email account
-    if (parsed.data.email) {
-      await linkEmailAccount({
+    const mailboxLink = parsed.data.email
+      ? await linkEmailAccount({
         countryId: parsed.data.countryId,
         countryBranchId: id,
         scope: "country_branch",
         displayName: parsed.data.name.trim(),
         emailAddress: parsed.data.email
-      });
-    }
+      })
+      : { status: "not_requested" as const };
 
     await auditApiAction(request as any, {
       action: "country_branches.update.api",
@@ -545,7 +545,7 @@ export async function PUT(request: Request) {
       after: payload
     });
 
-    return NextResponse.json({ id }, { status: 200 });
+    return NextResponse.json({ id, mailboxLink }, { status: 200 });
   } catch (error) {
     rethrowIfNextControlFlow(error);
     if (error instanceof ErpAuthError) {

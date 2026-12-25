@@ -5,7 +5,9 @@ const client = (reads: any[], write?: any) => {
   const maybeSingle = vi.fn();
   reads.forEach(r => maybeSingle.mockResolvedValueOnce(r));
   const limit = vi.fn(() => ({ maybeSingle }));
-  const ilike = vi.fn(() => ({ limit }));
+  const eq = vi.fn(() => ({ limit }));
+  const is = vi.fn(() => ({ eq }));
+  const ilike = vi.fn(() => ({ is }));
   const select = vi.fn(() => ({ ilike }));
   const single = vi.fn().mockResolvedValue(write);
   const insert = vi.fn(() => ({ select: vi.fn(() => ({ single })) }));
