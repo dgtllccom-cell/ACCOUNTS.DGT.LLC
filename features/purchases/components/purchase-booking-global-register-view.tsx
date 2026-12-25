@@ -33,7 +33,6 @@ import {
   Sparkles,
   ArrowRight,
   BookOpen,
-  Scale,
   CreditCard,
   Grid,
   Send
@@ -772,13 +771,6 @@ export function PurchaseBookingGlobalRegisterView({
                 >
                   <BookOpen className="h-4 w-4 text-slate-400" />
                   <span>{tr("Purchase Booking Journal")}</span>
-                </a>
-                <a
-                  href="/dashboard/purchase/stock/report"
-                  className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/60"
-                >
-                  <Scale className="h-4 w-4 text-slate-400" />
-                  <span>{tr("Weight Report")}</span>
                 </a>
                 <a
                   href="/dashboard/purchase/purchase-payments"
