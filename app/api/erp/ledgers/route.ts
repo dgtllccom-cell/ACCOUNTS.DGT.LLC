@@ -48,6 +48,7 @@ export async function GET(request: NextRequest) {
             and ${sqlHierarchyScopeCondition(sql, session, "")}
             and ${domainCond}
             and ${sqlInvestmentAccountVisible(sql, session, "ledgers.enterprise_account_id")}
+            and not exists (select 1 from public.enterprise_accounts ra where ra.id = ledgers.enterprise_account_id and ra.investment_level in ('global', 'country'))
             and (${scope.countryId ? sql`country_id = ${scope.countryId}` : sql`true`})
             and (${scope.countryBranchId ? sql`country_branch_id = ${scope.countryBranchId}` : sql`true`})
             and (${scope.cityBranchId ? sql`city_branch_id = ${scope.cityBranchId}` : sql`true`})

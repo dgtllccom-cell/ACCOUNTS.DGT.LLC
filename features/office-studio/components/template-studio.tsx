@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Printer, Save, Trash2 } from "lucide-react";
+import { Maximize2, Minimize2, Minus, Plus, Printer, Save, Trash2, ZoomIn } from "lucide-react";
 import { PRINT_CATEGORIES, PRINT_DOCUMENTS, columnsFor, documentTitle, findDocumentKind } from "@/lib/print-templates/documents";
 import { PRINT_DESIGNS } from "@/lib/print-templates/designs";
 import { CUSTOM_PAPER, PAPERS, sheetSize } from "@/lib/print-templates/paper";
@@ -18,6 +18,8 @@ import { useCompany, useStudioWords } from "../use-studio";
 import { CompanyForm } from "./company-form";
 import { DesignSketch } from "./design-sketch";
 import { PrintPreview, type PrintPreviewHandle } from "./print-preview";
+import { RealBillPrint } from "./real-bill-print";
+import { InvoiceDesignsGallery } from "./invoice-designs-gallery";
 import s from "../office-studio.module.css";
 
 const LANG_NAMES: Record<PrintLang, string> = { en: "English", ur: "اردو", ar: "العربية", fa: "فارسی", ps: "پښتو" };
@@ -52,6 +54,14 @@ export function TemplateStudio({ useBranch = true, document: record, canPrint = 
   const [report, setReport] = useState<PaginateReport>({ pages: 1, overflow: false });
   const [message, setMessage] = useState("");
   const preview = useRef<PrintPreviewHandle>(null);
+  const [zoom, setZoom] = useState(1);
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    if (!full) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setFull(false); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [full]);
   const set = useCallback((patch: Partial<PrintOptions>) => setOptions((o) => ({ ...o, ...patch })), []);
 
   const screenLang = useRef(lang);
@@ -91,6 +101,7 @@ export function TemplateStudio({ useBranch = true, document: record, canPrint = 
         </div>
       </div>
       <p className={s.quiet} role="status" aria-live="polite" hidden={!message}>{message}</p>
+      {!record && <RealBillPrint />}
       <div className={s.work}>
         <div className={s.panel}>
           <label className={s.f}>{w("document")}
@@ -186,12 +197,22 @@ export function TemplateStudio({ useBranch = true, document: record, canPrint = 
             </>
           )}
         </div>
-        <section className={s.stage} aria-label={w("preview")}>
-          <div className={s.bar}><h2>{w("preview")}</h2><span dir="ltr">{Math.round(size.w * 10) / 10} × {size.roll ? "∞" : Math.round(size.h * 10) / 10} mm</span><span>{w("pages")}: {report.pages}</span></div>
+        <section className={s.stage} aria-label={w("preview")} data-testid="studio-preview"
+          style={full ? { position: "fixed", inset: 0, zIndex: 80, overflow: "auto", background: "#cbd5e1", padding: 16 } : undefined}>
+          <div className={s.bar}><h2>{w("preview")}</h2><span dir="ltr">{Math.round(size.w * 10) / 10} × {size.roll ? "∞" : Math.round(size.h * 10) / 10} mm</span><span>{w("pages")}: {report.pages}</span>
+            <span className={s.seg} style={{ marginInlineStart: "auto" }}>
+              <button type="button" className={s.b} onClick={() => setZoom(1)} aria-pressed={zoom === 1}>{w("zoom_fit")}</button>
+              <button type="button" className={s.b} aria-label={w("zoom_out")} disabled={zoom <= 0.5} onClick={() => setZoom((z) => Math.max(0.5, Math.round((z - 0.25) * 100) / 100))}><Minus aria-hidden="true" /></button>
+              <span dir="ltr" style={{ alignSelf: "center", minWidth: 44, textAlign: "center" }}>{Math.round(zoom * 100)}%</span>
+              <button type="button" className={s.b} aria-label={w("zoom_in")} disabled={zoom >= 2} onClick={() => setZoom((z) => Math.min(2, Math.round((z + 0.25) * 100) / 100))}><ZoomIn aria-hidden="true" /></button>
+              <button type="button" className={s.b} onClick={() => setFull((v) => !v)}>{full ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}{full ? w("exit_full") : w("full_screen")}</button>
+            </span>
+          </div>
           {report.overflow && <p className={s.warn}>{w("overflow")}</p>}
-          <PrintPreview ref={preview} html={html} sheetWidthMm={size.w} label={w("preview")} onReport={setReport} />
+          <PrintPreview ref={preview} html={html} sheetWidthMm={size.w} sheetHeightMm={size.roll ? 297 : size.h} zoom={zoom} label={w("preview")} onReport={setReport} />
         </section>
       </div>
+      {!record && <InvoiceDesignsGallery company={company} />}
     </div>
   );
 }
