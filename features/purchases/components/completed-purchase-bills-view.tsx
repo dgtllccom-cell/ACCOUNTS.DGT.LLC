@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoListBar, DemoTablePanel } from "@/components/design/demo-kit";
 import { completedBillShareMessage } from "@/lib/whatsapp/share-messages";
 import React, { useState, useEffect, useMemo } from "react";
 import {
@@ -314,7 +315,8 @@ export function CompletedPurchaseBillsView({ sessionInfo }: { sessionInfo?: { us
       />
 
       {/* COMPLETED BILLS TABLE */}
-      <div className="dgt-purchase-table-skin rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden dark:border-slate-800 dark:bg-slate-900">
+      <DemoTablePanel className="dgt-purchase-table-skin">
+        <DemoListBar title={tt("cpb.print_title", "COMPLETED PURCHASE BILLS REGISTER")} count={completedBills.length} />
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs whitespace-nowrap">
             <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:bg-slate-900/60 dark:border-slate-800">
@@ -430,7 +432,7 @@ export function CompletedPurchaseBillsView({ sessionInfo }: { sessionInfo?: { us
             </tbody>
           </table>
         </div>
-      </div>
+      </DemoTablePanel>
 
       {/* DETAIL MODAL */}
       {selectedBill && (

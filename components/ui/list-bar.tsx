@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import { Search } from "lucide-react";
 import { GmailPagination } from "@/components/ui/gmail-pagination";
 import { cn } from "@/lib/utils";
+import { DemoChip, DemoListBar } from "@/components/design/demo-kit";
 
 export type ListBarChip = { key: string; label: ReactNode; count?: number; on: boolean; onClick: () => void; dot?: string };
 
@@ -25,32 +26,27 @@ export function ListBar({ title, count, countLabel, chips, search, onSearch, sea
   pager?: { page: number; pageSize: number; onPageChange: (p: number) => void; onPageSizeChange: (n: number) => void };
   className?: string;
 }) {
+  // Demo kit list bar (owner-approved 25 Dec 2026): gradient bar · title · count · chips · search · pager.
   return (
-    <div className={cn("flex flex-wrap items-center gap-2 border-b border-slate-100 px-3 py-2.5 dark:border-slate-800", className)}>
-      <h2 className="text-sm font-black uppercase tracking-wide text-slate-900 dark:text-slate-100">{title}</h2>
-      <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-300">{count}{countLabel ? ` ${countLabel}` : ""}</span>
-      {chips && chips.length > 0 && (
-        <div className="flex flex-wrap gap-1 rounded-full bg-slate-100 p-0.5 dark:bg-slate-800">
-          {chips.map((c) => (
-            <button key={c.key} type="button" onClick={c.onClick} aria-pressed={c.on}
-              className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-bold transition",
-                c.on ? "bg-white text-blue-700 shadow-xs dark:bg-slate-900 dark:text-blue-300" : "text-slate-600 hover:text-slate-900 dark:text-slate-300")}>
-              {c.dot ? <i className={cn("h-1.5 w-1.5 rounded-full", c.dot)} /> : null}
-              {c.label}{c.count !== undefined ? <span className="text-slate-400">{c.count}</span> : null}
-            </button>
-          ))}
+    <DemoListBar title={title} count={count} countLabel={countLabel} className={className}>
+      {chips && chips.length > 0 && chips.map((c) => (
+        <DemoChip key={c.key} on={c.on} onClick={c.onClick}>
+          {c.dot ? <i className={cn("h-1.5 w-1.5 rounded-full", c.dot)} /> : null}
+          {c.label}{c.count !== undefined ? <span className={c.on ? "text-slate-500" : "text-white/70"}>{c.count}</span> : null}
+        </DemoChip>
+      ))}
+      {onSearch && (
+        <label className="relative">
+          <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+          <input value={search ?? ""} onChange={(e) => onSearch(e.target.value)} placeholder={searchPlaceholder}
+            className="h-[30px] w-44 rounded-full border-0 bg-white ps-8 pe-3 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-white/60 sm:w-56" />
+        </label>
+      )}
+      {pager && (
+        <div className="rounded-full bg-white px-2 text-slate-700">
+          <GmailPagination total={count} page={pager.page} pageSize={pager.pageSize} onPageChange={pager.onPageChange} onPageSizeChange={pager.onPageSizeChange} />
         </div>
       )}
-      <div className="ms-auto flex flex-wrap items-center gap-2">
-        {onSearch && (
-          <label className="relative">
-            <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-            <input value={search ?? ""} onChange={(e) => onSearch(e.target.value)} placeholder={searchPlaceholder}
-              className="h-8 w-44 rounded-full border border-slate-200 bg-white ps-8 pe-3 text-xs outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-900 sm:w-56" />
-          </label>
-        )}
-        {pager && <GmailPagination total={count} page={pager.page} pageSize={pager.pageSize} onPageChange={pager.onPageChange} onPageSizeChange={pager.onPageSizeChange} />}
-      </div>
-    </div>
+    </DemoListBar>
   );
 }

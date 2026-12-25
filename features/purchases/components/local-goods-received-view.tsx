@@ -6,7 +6,7 @@ import { fetchWarehouses } from "@/features/warehouses/warehouse-api";
 import {
   Package, Search, Coins, Loader2, Truck, Globe, Pencil, CheckCircle2, X, ChevronDown, Building2, FileText, Send, Eye, MoreVertical, Edit3, ArrowRight, ArrowLeft, Calendar, RefreshCw, Printer
 } from "lucide-react";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { DemoChip, DemoListBar, DemoTablePanel } from "@/components/design/demo-kit";
 import { Button } from "@/components/ui/button";
 import { Th } from "@/components/ui/translated-th";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
@@ -375,41 +375,24 @@ export function LocalGoodsReceivedView({
       )}
 
       {/* Main Receiving Module Dashboard Card */}
-      <Card className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-2xl overflow-hidden">
-        <CardHeader className="bg-slate-50 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 py-3.5 px-4 flex flex-row items-center justify-between">
-          <div>
-            <CardTitle className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
-              <Package className="h-4 w-4 text-emerald-600" />
-              {t(lang, "purchase.lgr_title", "LOCAL GOODS RECEIVED")}
-            </CardTitle>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-              {t(lang, "purchase.lgr_subtitle", "Accepted / transferred local purchase bills are routed by shipment type into one receiving process only.")}
-            </p>
-          </div>
-
-          {/* 3 Receiving Sub-Tabs */}
-          <div className="flex items-center gap-1.5 bg-slate-200/70 dark:bg-slate-800 p-1 rounded-xl">
+      <DemoTablePanel>
+        <DemoListBar
+          title={<span className="inline-flex items-center gap-2"><Package className="h-4 w-4" />{t(lang, "purchase.lgr_title", "LOCAL GOODS RECEIVED")}</span>}
+          count={activeGoodsReceivedRows.length}
+        >
             {(["warehouse", "export", "loading"] as LocalGoodsReceiptType[]).map(tab => {
               const count = localGoodsReceivedDashboard[tab]?.length || 0;
-              const isActive = goodsReceivedTab === tab;
               return (
-                <button
-                  key={tab}
-                  onClick={() => setGoodsReceivedTab(tab)}
-                  className={`px-3 py-1 text-[11px] font-black uppercase rounded-lg transition-all ${
-                    isActive
-                      ? "bg-slate-900 text-white dark:bg-emerald-600 shadow-xs"
-                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                  }`}
-                >
-                  {localGoodsReceiptLabel(tab, lang)} ({count})
-                </button>
+                <DemoChip key={tab} on={goodsReceivedTab === tab} onClick={() => setGoodsReceivedTab(tab)}>
+                  <span className="uppercase">{localGoodsReceiptLabel(tab, lang)} ({count})</span>
+                </DemoChip>
               );
             })}
-          </div>
-        </CardHeader>
-
-        <CardContent className="p-0">
+        </DemoListBar>
+        <p className="m-0 border-b border-slate-100 px-4 py-1.5 text-[11px] font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400">
+          {t(lang, "purchase.lgr_subtitle", "Accepted / transferred local purchase bills are routed by shipment type into one receiving process only.")}
+        </p>
+        <div>
           {loadingHistory ? (
             <div className="flex flex-col items-center justify-center py-16 gap-3 text-slate-400">
               <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
@@ -532,8 +515,8 @@ export function LocalGoodsReceivedView({
               </table>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </DemoTablePanel>
 
       {/* Process Goods Receipt Modal */}
       {activeGoodsReceipt && (

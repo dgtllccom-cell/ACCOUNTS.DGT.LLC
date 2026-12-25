@@ -1,4 +1,5 @@
 "use client";
+import { DEMO_CARD_COLORS, DemoBigFigure, DemoCard, DemoCards, DemoTopBar } from "@/components/design/demo-kit";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import { translateHeader } from "@/lib/i18n/table-headers";
 
@@ -259,20 +260,21 @@ export function UnifiedErpRegisterBar({
       {mounted && actionsSlot ? createPortal(headerControlsNode, actionsSlot) : null}
 
       {!titleSlot && (
-        <div className="flex flex-col gap-3 rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
-          {headerTitleNode}
+        <DemoTopBar
+          title={title}
+          icon={<ClipboardList />}
+          below={subtitle ? <p className="m-0 break-words text-[11px] font-medium text-indigo-100">{subtitle}</p> : undefined}
+        >
           {headerControlsNode}
-        </div>
+        </DemoTopBar>
       )}
 
       {/* ── 3 flat summary cards (same figures as before; one level, thin dividers, no inner boxes) ── */}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+      <DemoCards>
         {/* Card 1: Bill summary + amounts by status */}
-        <FlatCard tone="border-t-blue-600" icon={<ClipboardList className="h-4 w-4 text-blue-600" />} title={t(activeLang, "pb_register.card_bill_summary", "BILL SUMMARY")}>
-          <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2">
-            <span className="text-xs font-semibold text-slate-500">{recordTypeName ? translateHeader(activeLang, recordTypeName) : t(activeLang, "pb_register.total_bills", "Total Bills")}: <b className="text-slate-900 dark:text-slate-100">{kpiSummary.totalRecords}</b></span>
-            <span className="font-mono text-lg font-black text-slate-900 dark:text-slate-100" dir="ltr"><CurrencyName code={kpiSummary.currency || "AED"} /> {formatMoney(kpiSummary.totalAmount)}</span>
-          </div>
+        <FlatCard color={DEMO_CARD_COLORS[0]} icon={<ClipboardList />} title={t(activeLang, "pb_register.card_bill_summary", "BILL SUMMARY")}
+          sub={<>{recordTypeName ? translateHeader(activeLang, recordTypeName) : t(activeLang, "pb_register.total_bills", "Total Bills")}: <b className="text-slate-900 dark:text-slate-100">{kpiSummary.totalRecords}</b></>}>
+          <div dir="ltr"><DemoBigFigure currency={<CurrencyName code={kpiSummary.currency || "AED"} />} value={formatMoney(kpiSummary.totalAmount)} /></div>
           <FlatRow dot="bg-slate-400" label={t(activeLang, "pb_register.status_draft", "Draft")} count={kpiSummary.draftCount} />
           <FlatRow dot="bg-orange-500" label={t(activeLang, "pb_register.accepted_not_transferred", "Accepted (Not Transferred)")} count={kpiSummary.acceptedCount} amount={formatMoney(kpiSummary.acceptedAmount ?? 0)} amountCls="text-red-600" />
           <FlatRow dot="bg-blue-600" label={t(activeLang, "pb_register.status_transferred", "Transferred")} count={kpiSummary.transferredCount} amount={formatMoney(kpiSummary.transferredAmount ?? 0)} />
@@ -281,7 +283,7 @@ export function UnifiedErpRegisterBar({
         </FlatCard>
 
         {/* Card 2: This month */}
-        <FlatCard tone="border-t-orange-500" icon={<Calendar className="h-4 w-4 text-orange-600" />} title={t(activeLang, "pb_register.card_this_month", "THIS MONTH")}>
+        <FlatCard color={DEMO_CARD_COLORS[1]} icon={<Calendar />} title={t(activeLang, "pb_register.card_this_month", "THIS MONTH")}>
           <FlatRow label={t(activeLang, "pb_register.bills_created", "Bills Created")} count={kpiSummary.thisMonthCreated} />
           <FlatRow label={<>{t(activeLang, "pb_register.amount_label", "Amount")} (<CurrencyName code={kpiSummary.currency || "AED"} />)</>} amount={formatMoney(kpiSummary.thisMonthAmount)} amountCls="text-blue-600" />
           <FlatRow label={t(activeLang, "pb_register.status_transferred", "Transferred")} count={kpiSummary.thisMonthTransferred ?? 0} />
@@ -290,7 +292,7 @@ export function UnifiedErpRegisterBar({
         </FlatCard>
 
         {/* Card 3: Branches + register info */}
-        <FlatCard tone="border-t-violet-600" icon={<Building2 className="h-4 w-4 text-violet-600" />} title={t(activeLang, "pb_register.card_branches", "BRANCHES")}>
+        <FlatCard color={DEMO_CARD_COLORS[2]} icon={<Building2 />} title={t(activeLang, "pb_register.card_branches", "BRANCHES")}>
           <FlatRow label={t(activeLang, "pb_register.total_branches", "Total Branches")} count={kpiSummary.totalBranches} />
           <FlatRow label={t(activeLang, "pb_register.active_branches", "Active Branches")} count={kpiSummary.activeBranches} />
           <FlatRow label={t(activeLang, "pb_register.inactive_branches", "Inactive Branches")} count={kpiSummary.inactiveBranches} />
@@ -299,20 +301,16 @@ export function UnifiedErpRegisterBar({
           <FlatRow label={t(activeLang, "pb_register.financial_year", "Financial Year")} text={kpiSummary.quickInfo?.financialYear || "2026"} />
           {(extraCardRows?.branches ?? []).map(([l, v], i) => <FlatRow key={`xr${i}`} label={l} text={v} />)}
         </FlatCard>
-      </div>
+      </DemoCards>
     </div>
   );
 }
 
-function FlatCard({ tone, icon, title, children }: { tone: string; icon: React.ReactNode; title: React.ReactNode; children: React.ReactNode }) {
+function FlatCard({ color, icon, title, sub, children }: { color: string; icon: React.ReactNode; title: React.ReactNode; sub?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className={`rounded-2xl border border-t-[3px] border-slate-200 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 ${tone}`}>
-      <div className="mb-1.5 flex items-center gap-2">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 dark:bg-slate-800">{icon}</span>
-        <span className="break-words text-sm font-black text-slate-900 dark:text-slate-100">{title}</span>
-      </div>
+    <DemoCard color={color} icon={icon} title={title} sub={sub}>
       <div className="divide-y divide-slate-100 text-xs dark:divide-slate-800">{children}</div>
-    </div>
+    </DemoCard>
   );
 }
 

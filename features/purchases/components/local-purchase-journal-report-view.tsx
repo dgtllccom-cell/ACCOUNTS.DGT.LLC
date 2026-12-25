@@ -1,5 +1,6 @@
 "use client";
 
+import { DEMO_CARD_COLORS, DemoCard, DemoCards, DemoListBar, DemoRows, DemoTablePanel } from "@/components/design/demo-kit";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import { A4DocumentViewer } from "@/components/ui/a4-document-viewer";
 import React, { useMemo, useState, useEffect, Fragment } from "react";
@@ -448,68 +449,58 @@ export function LocalPurchaseJournalReportView({ session }: { session: any }) {
       />
 
       {/* Country Specific Cards Grid (Matching Purchase Transfer Payment) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {countryGroups.map(cg => (
-          <Card key={cg.countryName} className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm rounded-2xl overflow-hidden">
-            <CardHeader className="p-3.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Globe className="h-4 w-4 text-blue-600" />
-                <span className="font-black text-xs uppercase text-slate-800 dark:text-slate-100">{cg.countryName}</span>
-              </div>
-              <span className="text-[11px] font-mono font-bold bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-800 whitespace-nowrap">
-                {cg.branches.length} {th("BRANCHES")}
-              </span>
-            </CardHeader>
-            <CardContent className="p-4 space-y-3 text-xs">
-              <div className="space-y-1.5 font-semibold">
-                <div className="flex justify-between"><span className="text-slate-400">CURRENCY:</span> <span className="font-mono font-black text-slate-800 dark:text-slate-200"><CurrencyName code={cg.currency} /></span></div>
-                <div className="flex justify-between"><span className="text-slate-400">{th("TOTAL PURCHASE")}:</span> <span className="font-mono font-black text-slate-900 dark:text-slate-100">{cg.totalPurchase.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-                <div className="flex justify-between"><span className="text-slate-400">{th("TOTAL TRANSFERRED")}:</span> <span className="font-mono font-black text-emerald-600">{cg.totalPosted.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-                <div className="flex justify-between border-t border-slate-100 dark:border-slate-800 pt-1.5"><span className="text-slate-400">{th("REMAINING BALANCE")}:</span> <span className="font-mono font-bold text-slate-800 dark:text-slate-200">0.00</span></div>
-              </div>
-
-              {/* Branch Breakdown Section inside Country Card */}
-              <div className="border-t border-slate-100 dark:border-slate-800 pt-3 space-y-2">
-                <div className="flex items-center justify-between text-[11px] font-extrabold uppercase text-slate-500">
-                  <span>{th("BRANCH BREAKDOWN")}</span>
-                  <span className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-1.5 py-0.5 rounded text-[11px]">ALL</span>
-                </div>
-                {cg.branches.map(br => (
-                  <div key={br.branchName} className="p-2.5 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-100 dark:border-slate-800/60 space-y-1 text-[11px]">
-                    <div className="font-black text-slate-800 dark:text-slate-200 uppercase">{br.branchName}</div>
-                    <div className="flex justify-between items-center text-[11px]">
-                      <span className="text-slate-400">{th("TOTAL PURCH")}:</span>
-                      <span className="font-mono font-bold text-red-500">{br.totalPurchase.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                      <span className="text-slate-400 ml-2">{th("PAID ADV")}:</span>
-                      <span className="font-mono font-bold text-emerald-600">{br.postedAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                    </div>
-                    <div className="flex justify-between items-center text-[11px] border-t border-slate-200/40 dark:border-slate-700/40 pt-1">
-                      <span className="text-slate-400">{th("REM. BAL")}:</span>
-                      <span className="font-mono font-bold text-slate-700 dark:text-slate-300">0.00</span>
-                    </div>
+      <DemoCards>
+        {countryGroups.map((cg, ci) => (
+          <DemoCard
+            key={cg.countryName}
+            title={<span className="uppercase">{cg.countryName}</span>}
+            icon={<Globe />}
+            color={DEMO_CARD_COLORS[ci % DEMO_CARD_COLORS.length]}
+            right={<span className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-[3px] font-mono text-[10.5px] font-extrabold text-slate-600">{cg.branches.length} {th("BRANCHES")}</span>}
+          >
+            <DemoRows rows={[
+              ["CURRENCY:", <span key="c" className="font-mono"><CurrencyName code={cg.currency} /></span>],
+              [`${th("TOTAL PURCHASE")}:`, <span key="p" className="font-mono">{cg.totalPurchase.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>],
+              [`${th("TOTAL TRANSFERRED")}:`, <span key="t" className="font-mono text-emerald-600">{cg.totalPosted.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>],
+              [`${th("REMAINING BALANCE")}:`, <span key="r" className="font-mono">0.00</span>],
+            ]} />
+            <div className="mt-2 flex items-center justify-between text-[11px] font-extrabold uppercase text-slate-500">
+              <span>{th("BRANCH BREAKDOWN")}</span>
+              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-400">ALL</span>
+            </div>
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {cg.branches.map(br => (
+                <div key={br.branchName} className="space-y-0.5 py-1.5 text-[11px]">
+                  <div className="font-black uppercase text-slate-800 dark:text-slate-200">{br.branchName}</div>
+                  <div className="flex flex-wrap items-center justify-between gap-x-2">
+                    <span className="text-slate-400">{th("TOTAL PURCH")}:</span>
+                    <span className="font-mono font-bold text-red-500">{br.totalPurchase.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    <span className="text-slate-400">{th("PAID ADV")}:</span>
+                    <span className="font-mono font-bold text-emerald-600">{br.postedAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-400">{th("REM. BAL")}:</span>
+                    <span className="font-mono font-bold text-slate-700 dark:text-slate-300">0.00</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </DemoCard>
         ))}
-      </div>
+      </DemoCards>
 
       {/* Master Transaction Log Table Grouped by Country */}
-      <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm rounded-2xl overflow-hidden">
-        <CardHeader className="bg-slate-50 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 p-4 flex flex-row items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Coins className="h-4 w-4 text-blue-600" />
-            <CardTitle className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
-              {th("TRANSACTION LOG & SEARCH REPORT (LOCAL PURCHASES)")}
-            </CardTitle>
-          </div>
-          <span className="text-[11px] font-mono font-bold text-slate-500">
+      <DemoTablePanel>
+        <DemoListBar
+          title={<span className="inline-flex items-center gap-2"><Coins className="h-4 w-4" />{th("TRANSACTION LOG & SEARCH REPORT (LOCAL PURCHASES)")}</span>}
+          count={filteredPurchases.length}
+        >
+          <span className="text-[11px] font-mono font-bold text-indigo-100">
             Total Scoped Entries: {filteredPurchases.length}
           </span>
-        </CardHeader>
+        </DemoListBar>
 
-        <CardContent className="p-0">
+        <div>
           <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-320px)]">
             <table className="w-full text-left text-xs whitespace-nowrap border-collapse">
               <thead className="sticky top-0 z-10 bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200 text-[11px] font-extrabold uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
@@ -831,8 +822,8 @@ export function LocalPurchaseJournalReportView({ session }: { session: any }) {
               </tbody>
             </table>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </DemoTablePanel>
 
       {/* Redundant Transfer Payment section removed. Now resides in its own menu page. */}
 
