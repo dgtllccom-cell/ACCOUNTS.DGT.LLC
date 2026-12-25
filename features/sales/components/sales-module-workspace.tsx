@@ -438,16 +438,16 @@ export function SalesModuleWorkspace({
           title={`${displayTitle || title} ${t(lang, "sales.smw_journal_suffix", "Journal")}`}
           fetchFullData={async () => shown as Record<string, unknown>[]}
           columns={[
-            { key: "sales_order_no", label: "SO Number" },
-            { key: "sales_contract_no", label: "Contract No" },
-            { key: "created_at", label: "Date" },
-            { key: "countryName", label: "Country" },
-            { key: "branchName", label: "Branch" },
-            { key: "customerName", label: "Customer" },
-            { key: "productName", label: "Goods" },
-            { key: "quantity", label: "Qty", align: "right" },
-            { key: "order_total", label: "Total Amount", align: "right" },
-            { key: "payment_status", label: "Status" },
+            { key: "sales_order_no", label: translateHeader(lang, "SO Number") },
+            { key: "sales_contract_no", label: translateHeader(lang, "Contract No") },
+            { key: "created_at", label: translateHeader(lang, "Date") },
+            { key: "countryName", label: translateHeader(lang, "Country") },
+            { key: "branchName", label: translateHeader(lang, "Branch") },
+            { key: "customerName", label: translateHeader(lang, "Customer") },
+            { key: "productName", label: translateHeader(lang, "Goods") },
+            { key: "quantity", label: translateHeader(lang, "Qty"), align: "right" },
+            { key: "order_total", label: translateHeader(lang, "Total Amount"), align: "right" },
+            { key: "payment_status", label: translateHeader(lang, "Status") },
           ]}
           className={demoWhiteBtn}
         />
