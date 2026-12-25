@@ -31,7 +31,7 @@ async function postingBranches(sql: any, session: ErpSession, accountId: string)
 }
 
 const accountColumns = (sql: any) => sql`
-  ea.id, ea.code, ea.account_number, ea.name, ea.currency, ea.status::text as status, ea.operational_domain, ea.country_id, ea.city_branch_id,
+  ea.id, ea.code, ea.account_number, ea.name, ea.currency, ea.status::text as status, ea.operational_domain, ea.country_id, ea.city_branch_id, ea.investment_level,
   co.name as country_name, coalesce(cb.name, mb.name) as branch_name, coalesce(cb.code, mb.code) as branch_code, ea.full_address`;
 
 export async function listInvestmentAccounts(session: ErpSession) {
@@ -48,10 +48,19 @@ export async function listInvestmentAccounts(session: ErpSession) {
       order by ea.code`;
     const out: any[] = [];
     for (const row of rows as any[]) {
-      const branches = row.status === "active" ? await postingBranches(sql, session, row.id) : [];
+      const rollup = row.investment_level === "country" || row.investment_level === "global";
+      // Country / Global accounts take no direct entries: nobody posts to them and their balance is the sum of the branches below.
+      const branches = row.status === "active" && !rollup ? await postingBranches(sql, session, row.id) : [];
       if (!row.can_read && !branches.length) continue;
+      let balance = Number(row.current_balance ?? 0);
+      if (rollup && row.can_read) {
+        const [sum] = row.investment_level === "global"
+          ? await sql`select coalesce(sum(usd_credit - usd_debit), 0) as net from public.investment_rollup_entries`
+          : await sql`select coalesce(sum(credit - debit), 0) as net from public.investment_rollup_entries where country_account_id = ${row.id}::uuid`;
+        balance = Number(sum?.net ?? 0);
+      }
       // a posting right never discloses the balance
-      out.push({ ...row, current_balance: row.can_read ? Number(row.current_balance ?? 0) : null, posting_branches: branches });
+      out.push({ ...row, current_balance: row.can_read ? balance : null, posting_branches: branches });
     }
     return out;
   });
@@ -126,6 +135,18 @@ export async function getInvestmentJournal(session: ErpSession, id: string, from
     const access = await requireAccess(sql, session, id);
     // Without read access the list holds only what this user posted today; nobody without history access gets past dates.
     const history = access.canViewHistory;
+    const [acct] = await sql`select investment_level from public.enterprise_accounts where id = ${id}::uuid`;
+    if (access.canRead && (acct?.investment_level === "country" || acct?.investment_level === "global")) {
+      // Roll-up account: every branch entry below it, with the day's dollar rate and the dollar amount.
+      const rolled = await sql`
+        select e.line_id::text as id, e.entry_date::text as entry_date, e.voucher_no, e.narration as description, e.debit, e.credit, e.currency,
+               'business' as domain, e.country_name, e.branch_name, e.branch_code, null::text as user_name, e.usd_rate, e.usd_debit, e.usd_credit
+        from public.investment_rollup_entries e
+        where ${acct.investment_level === "global" ? sql`true` : sql`e.country_account_id = ${id}::uuid`}
+          and (${from ? sql`e.entry_date >= ${from}::date` : sql`true`}) and (${to ? sql`e.entry_date <= ${to}::date` : sql`true`})
+        order by e.entry_date desc, e.line_id limit 1000`;
+      return { mode: "history" as const, entries: (rolled as any[]).map((r) => ({ ...r, debit: Number(r.debit ?? 0), credit: Number(r.credit ?? 0), usd_rate: r.usd_rate == null ? null : Number(r.usd_rate), usd_debit: Number(r.usd_debit ?? 0), usd_credit: Number(r.usd_credit ?? 0) })) };
+    }
     const rows = await sql`
       select re.id::text as id, re.entry_date::text as entry_date, re.created_at, re.voucher_no, coalesce(nullif(rl.description, ''), re.narration) as description,
              rl.debit, rl.credit, rl.currency, coalesce(re.operational_domain, 'business') as domain, co.name as country_name,

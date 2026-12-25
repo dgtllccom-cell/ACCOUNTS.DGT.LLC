@@ -678,9 +678,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
     icon: FileText,
     children: [
       { label: nt("Office Studio Home"), href: "/dashboard/office-studio", icon: FileText },
-      { label: nt("Print Design Templates"), href: "/dashboard/office-studio/templates", icon: FileText },
-      { label: nt("PDF Tools"), href: "/dashboard/office-studio/pdf", icon: FileText },
-      { label: nt("Barcode & QR Labels"), href: "/dashboard/office-studio/labels", icon: FileText },
+      // Print templates, PDF tools and labels moved to Invoice & Templates (owner 25-Dec-2026); the home page still links them
     ],
   },
   {
@@ -689,7 +687,10 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
     icon: FileText,
     children: [
       { label: nt("Invoices"), href: "/dashboard/roznamcha/reports/invoice", icon: FileSpreadsheet },
-      { label: nt("Print Templates"), href: "/dashboard/print-reports", icon: FileText },
+      // owner 25-Dec-2026: the Office Studio template system replaces the old report list here
+      { label: nt("Print Templates"), href: "/dashboard/office-studio/templates", icon: FileText },
+      { label: nt("PDF Tools"), href: "/dashboard/office-studio/pdf", icon: FileText },
+      { label: nt("Barcode & QR Labels"), href: "/dashboard/office-studio/labels", icon: FileText },
     ],
   },
   {
