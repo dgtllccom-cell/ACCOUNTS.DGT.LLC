@@ -118,7 +118,7 @@ export default async function UserProfileSettingsPage() {
           <CardDescription>{t(lang, "prof.info_desc", "Complete identity, role and branch assignment for the signed-in user. These details are managed by administrators and cannot be edited here.")}</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <Field label={t(lang, "prof.f_full_name", "Employee / Full Name")} value={session.fullName} />
             <Field label={t(lang, "roz.user_id", "User ID")} value={session.userId} technical />
             <Field label={t(lang, "prof.f_user_role", "User Role")} value={roleLabel} />

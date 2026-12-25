@@ -58,7 +58,7 @@ export function MetaCenter() {
     <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2">
       <div className="min-w-0">
         <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="truncate text-sm font-medium" dir="ltr">{value}</p>
+        <p className="break-words text-sm font-medium" dir="ltr">{value}</p>
       </div>
       <button type="button" onClick={() => navigator.clipboard.writeText(value)} className="shrink-0 rounded-md p-2 hover:bg-accent" title={tt("meta.copy", "Copy")}>
         <Copy className="h-4 w-4" />

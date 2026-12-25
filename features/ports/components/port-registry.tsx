@@ -211,7 +211,7 @@ export function PortRegistry() {
             </button>
           </div>
           <form onSubmit={handleSave} className="p-6 space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">{tt("port.code_label", "Port Code")} *</label>
                 <Input

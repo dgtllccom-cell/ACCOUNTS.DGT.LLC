@@ -5,6 +5,8 @@ import { GoodsEntryCard, type GoodsEntryValue } from "@/features/inventory/compo
 import { listCountries } from "@/features/locations/location-api";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
+import { Coins, Globe2, Package, UserRound } from "lucide-react";
+import { DemoBigFigure, DemoCard, DemoCards, DemoTopBar, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
 
 const DEFAULT: GoodsEntryValue = {
   countryId: "",
@@ -50,35 +52,31 @@ export default function GoodsEntryTestClient({ session }: { session: any }) {
   const country = useMemo(() => countries.find((c) => c.id === value.countryId) ?? null, [countries, value.countryId]);
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-xl border bg-card p-4">
-        <div className="text-sm font-semibold">{tt("title", "Goods Entry Test")}</div>
-        <div className="mt-2 grid gap-2 md:grid-cols-3">
-          <label className="grid gap-1">
-            <span className="text-xs text-muted-foreground">{tt("country", "Country")}</span>
-            <select
-              value={value.countryId}
-              onChange={(e) => setValue((v) => ({ ...v, countryId: e.target.value, goodsId: "" }))}
-              className="h-10 rounded-lg border border-input bg-background px-3 text-sm outline-none"
-            >
-              <option value="">{tt("select_country", "Select country")}</option>
-              {countries.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="rounded-lg border border-border bg-background px-3 py-2 text-sm">
-            <div className="text-[11px] text-muted-foreground">{tt("local_currency", "Local Currency")}</div>
-            <div className="font-semibold">{country?.currency_code ?? "—"}</div>
-          </div>
-          <div className="rounded-lg border border-border bg-background px-3 py-2 text-sm">
-            <div className="text-[11px] text-muted-foreground">{tt("session", "Session")}</div>
-            <div className="font-semibold">{session?.email ?? "-"}</div>
-          </div>
-        </div>
-      </div>
+    <div className="space-y-3">
+      <DemoTopBar icon={<Package />} title={tt("title", "Goods Entry Test")} />
+      <DemoCards>
+        <DemoCard color={DEMO_CARD_COLORS[0]} icon={<Globe2 />} title={tt("country", "Country")}>
+          <select
+            value={value.countryId}
+            onChange={(e) => setValue((v) => ({ ...v, countryId: e.target.value, goodsId: "" }))}
+            aria-label={tt("country", "Country")}
+            className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none"
+          >
+            <option value="">{tt("select_country", "Select country")}</option>
+            {countries.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </DemoCard>
+        <DemoCard color={DEMO_CARD_COLORS[1]} icon={<Coins />} title={tt("local_currency", "Local Currency")}>
+          <DemoBigFigure value={country?.currency_code ?? "—"} />
+        </DemoCard>
+        <DemoCard color={DEMO_CARD_COLORS[2]} icon={<UserRound />} title={tt("session", "Session")}>
+          <b className="block break-all text-sm font-bold text-slate-900 dark:text-slate-100">{session?.email ?? "-"}</b>
+        </DemoCard>
+      </DemoCards>
 
       <GoodsEntryCard value={value} onChange={setValue} />
     </div>
