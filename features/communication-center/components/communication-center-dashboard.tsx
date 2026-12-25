@@ -23,6 +23,7 @@ import {
   Users
 } from "lucide-react";
 
+import { DemoTopBar, DemoCards, DemoCard, DemoBigFigure, DemoRows, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
 type DashboardData = {
   sender?: {
     officeName?: string;
@@ -191,49 +192,31 @@ export function CommunicationCenterDashboard({ session }: Props) {
           </div>
         ) : (
           <>
-            <header className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <div className="inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 ring-1 ring-blue-100">
-                    <MessageCircle className="h-3.5 w-3.5" />
-                    {tt("cc.new_module", "Multi-Channel Hub")}
-                  </div>
-                  <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-950">{tt("cc.title", "Communication Center")}</h1>
-                  <p className="mt-1 max-w-3xl text-sm text-slate-500">
-                    {tt("cc.description", "Central email, WhatsApp, CRM, follow-ups, campaigns and communication reports for multi-country ERP operations.")}
-                  </p>
-                </div>
-                <div className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm sm:min-w-[420px]">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-slate-500">{tt("cc.active_sender", "Active sender")}</span>
-                    <span className="font-semibold text-slate-950">{sender.fromName ?? "Not configured"}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-slate-500">{tt("cc.opt_email", "Email")}</span>
-                    <span className="font-medium text-blue-700">{sender.fromEmail ?? "Not configured"}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-slate-500">{tt("cc.opt_whatsapp", "WhatsApp")}</span>
-                    <span className="font-medium text-emerald-700">{sender.whatsappNumber ?? "Not configured"}</span>
-                  </div>
-                </div>
-              </div>
-            </header>
+            <DemoTopBar
+              icon={<MessageCircle />}
+              title={tt("cc.title", "Communication Center")}
+              chips={[tt("cc.new_module", "Multi-Channel Hub")]}
+              below={<p className="m-0 max-w-3xl text-xs font-medium text-indigo-100">{tt("cc.description", "Central email, WhatsApp, CRM, follow-ups, campaigns and communication reports for multi-country ERP operations.")}</p>}
+            />
 
-            <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
-              {cards.map((card) => {
-                const Icon = card.icon;
+            <DemoCards>
+              <DemoCard title={tt("cc.active_sender", "Active sender")} icon={<MessageCircle />} color={DEMO_CARD_COLORS[0]}>
+                <DemoRows rows={[
+                  [tt("cc.active_sender", "Active sender"), sender.fromName ?? "Not configured"],
+                  [tt("cc.opt_email", "Email"), <span key="e" className="break-all text-blue-700">{sender.fromEmail ?? "Not configured"}</span>],
+                  [tt("cc.opt_whatsapp", "WhatsApp"), <span key="w" className="text-emerald-700">{sender.whatsappNumber ?? "Not configured"}</span>],
+                ]} />
+              </DemoCard>
+              {[cards.slice(0, 3), cards.slice(3)].filter((g) => g.length > 0).map((g, gi) => {
+                const Icon = g[0].icon;
                 return (
-                  <div key={card.label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className={`mb-4 inline-flex h-10 w-10 items-center justify-center rounded-xl ring-1 ${toneClass(card.tone)}`}>
-                      <Icon className="h-5 w-5" />
-                    </div>
-                    <div className="text-2xl font-bold text-slate-950">{loading ? "-" : card.value.toLocaleString()}</div>
-                    <div className="mt-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{card.label}</div>
-                  </div>
+                  <DemoCard key={gi} title={g[0].label} icon={<Icon />} color={DEMO_CARD_COLORS[gi + 1]}>
+                    <DemoBigFigure value={loading ? "-" : g[0].value.toLocaleString()} />
+                    {g.length > 1 ? <DemoRows rows={g.slice(1).map((card) => [card.label, loading ? "-" : card.value.toLocaleString()] as [React.ReactNode, React.ReactNode])} /> : null}
+                  </DemoCard>
                 );
               })}
-            </section>
+            </DemoCards>
 
             <section className="grid gap-5 xl:grid-cols-[1.2fr_0.8fr]">
               <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
