@@ -54,7 +54,7 @@ export async function resolveMailboxAccount(accountId: string): Promise<Resolved
     account = data;
   }
 
-  if (!account) {
+  if (!account || account.is_active === false || account.suspended_at) {
     return null;
   }
 
@@ -161,11 +161,11 @@ export async function mailboxUnavailableReason(
 ): Promise<"no_mailbox" | "no_password"> {
   const admin = createSupabaseAdminClient() as any;
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(accountId);
-  const q = admin.from("erp_email_accounts").select("id, country_id, country_branch_id, city_branch_id, scope").is("deleted_at", null);
+  const q = admin.from("erp_email_accounts").select("id, country_id, country_branch_id, city_branch_id, scope, is_active, suspended_at").is("deleted_at", null);
   const { data } = isUuid
     ? await q.eq("id", accountId).maybeSingle()
     : await q.ilike("email_address", accountId.includes("@") ? accountId : `${accountId}@dgt.llc`).maybeSingle();
-  return data && canAccessScopedMailbox(session, mailboxOrganization(data)) ? "no_password" : "no_mailbox";
+  return data && data.is_active !== false && !data.suspended_at && canAccessScopedMailbox(session, mailboxOrganization(data)) ? "no_password" : "no_mailbox";
 }
 
 export const MAILBOX_NO_PASSWORD_MESSAGE =

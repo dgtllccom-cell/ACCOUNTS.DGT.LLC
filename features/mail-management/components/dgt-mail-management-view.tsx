@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import {
   Plus,
@@ -64,6 +64,15 @@ interface Mailbox {
   city_branch_name?: string | null;
 }
 
+type MailboxBackupStatus = {
+  status: 'pending' | 'complete' | 'failed' | 'error';
+  id?: string;
+  messages?: number;
+  expected?: number;
+  completedAt?: string;
+  error?: string;
+};
+
 interface ScopeOptions {
   countries: { id: string; name: string }[];
   countryBranches: { id: string; name: string; country_id: string | null }[];
@@ -80,6 +89,9 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
   const [showPassword, setShowPassword] = useState<{ [key: string]: boolean }>({});
   const [search, setSearch] = useState('');
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [backupStatus, setBackupStatus] = useState<Record<string, MailboxBackupStatus>>({});
+  const [backupBusy, setBackupBusy] = useState<string | null>(null);
+  const backupAbort = useRef<AbortController | null>(null);
   const [scopeOptions, setScopeOptions] = useState<ScopeOptions>({ countries: [], countryBranches: [], cityBranches: [] });
 
   const [formData, setFormData] = useState({
@@ -109,6 +121,51 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
   useEffect(() => {
     fetchMailboxes();
   }, []);
+
+  useEffect(() => () => backupAbort.current?.abort(), []);
+
+  async function refreshMailboxBackup(mailbox: Mailbox) {
+    if (!canManage || !/@dgt\.llc$/i.test(mailbox.email_address) || backupAbort.current) return;
+    try {
+      const res = await fetch(`/api/erp/mail-management/mailboxes/${encodeURIComponent(mailbox.id)}/backup`, { credentials: 'include', cache: 'no-store' });
+      const json = await res.json();
+      if (backupAbort.current) return;
+      if (res.ok && json.data) setBackupStatus(old => ({ ...old, [mailbox.id]: json.data }));
+      else if (!res.ok) setBackupStatus(old => ({ ...old, [mailbox.id]: { status: 'error', error: json.error } }));
+    } catch {}
+  }
+
+  async function handleMailboxBackup(mailbox: Mailbox) {
+    if (!canManage || backupAbort.current) return;
+    const controller = new AbortController();
+    backupAbort.current = controller;
+    setBackupBusy(mailbox.id);
+    setOpenMenuId(null);
+    setBackupStatus(old => ({ ...old, [mailbox.id]: { status: 'pending' } }));
+    try {
+      let action: 'start' | 'step' = 'start';
+      while (!controller.signal.aborted) {
+        const res = await fetch(`/api/erp/mail-management/mailboxes/${encodeURIComponent(mailbox.id)}/backup`, {
+          method: 'POST', credentials: 'include', cache: 'no-store', signal: controller.signal,
+          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }),
+        });
+        const json = await res.json();
+        if (!res.ok || !json.data) {
+          setBackupStatus(old => ({ ...old, [mailbox.id]: { status: 'error', error: json.error } }));
+          return;
+        }
+        setBackupStatus(old => ({ ...old, [mailbox.id]: json.data }));
+        if (json.data.status !== 'pending') return;
+        action = 'step';
+        await new Promise(resolve => setTimeout(resolve, 200));
+      }
+    } catch {
+      if (!controller.signal.aborted) setBackupStatus(old => ({ ...old, [mailbox.id]: { status: 'error' } }));
+    } finally {
+      backupAbort.current = null;
+      setBackupBusy(null);
+    }
+  }
 
   async function fetchMailboxes() {
     setLoading(true);
@@ -721,6 +778,7 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
                   const usedMB = mb.storage_used_mb || 0;
                   const storagePct = Math.min(Math.round((usedMB / quotaMB) * 100), 100);
                   const isMenuOpen = openMenuId === mb.id;
+                  const archive = backupStatus[mb.id];
 
                   return (
                     <tr key={mb.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
@@ -732,6 +790,13 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
                         <div className="text-[11px] text-slate-400">
                           Plan: {mb.plan_type?.toUpperCase() || 'FREE'}
                         </div>
+                        {canManage && archive && (
+                          <div role="status" className={`mt-1.5 flex flex-wrap items-center gap-1 text-[11px] ${archive.status === 'complete' ? 'text-emerald-600' : archive.status === 'pending' ? 'text-amber-600' : 'text-rose-600'}`}>
+                            {archive.status === 'complete' ? <CheckCircle2 className="h-3.5 w-3.5" /> : archive.status === 'pending' ? <RefreshCw className={`h-3.5 w-3.5 ${backupBusy === mb.id ? 'animate-spin' : ''}`} /> : <AlertCircle className="h-3.5 w-3.5" />}
+                            <span>{s.tGlobal('common.export', 'Export')}: {archive.status === 'error' || archive.status === 'failed' ? archive.error === 'not_configured' ? s.tGlobal('email_mgmt.status_not_configured', 'Not configured') : s.tGlobal('common.error', 'Error') : archive.expected !== undefined ? `${archive.messages ?? 0}/${archive.expected}` : s.tGlobal('common.pending', 'Pending')}</span>
+                            {archive.status === 'complete' && archive.completedAt && <span dir="ltr">· {new Date(archive.completedAt).toLocaleString()}</span>}
+                          </div>
+                        )}
                       </td>
 
                       {/* Display Name */}
@@ -829,7 +894,7 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
                         <div className="inline-block text-left">
                           <button
                             hidden={!canManage}
-                            onClick={() => setOpenMenuId(isMenuOpen ? null : mb.id)}
+                            onClick={() => { setOpenMenuId(isMenuOpen ? null : mb.id); if (!isMenuOpen) void refreshMailboxBackup(mb); }}
                             className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors cursor-pointer"
                             title="Actions"
                           >
@@ -846,6 +911,18 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
                                   <KeyRound className="h-3.5 w-3.5 text-amber-600" />
                                   <span>Edit Credentials</span>
                                 </button>
+
+                                {mb.is_active && mb.has_password && /@dgt\.llc$/i.test(mb.email_address) && (
+                                  <button
+                                    type="button"
+                                    disabled={backupBusy !== null}
+                                    onClick={() => void handleMailboxBackup(mb)}
+                                    className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-center gap-2 cursor-pointer font-medium disabled:opacity-50"
+                                  >
+                                    <HardDrive className="h-3.5 w-3.5 text-blue-600" />
+                                    <span>{s.tGlobal('common.export', 'Export')}</span>
+                                  </button>
+                                )}
 
                                 <button
                                   onClick={() => handleEditMailbox(mb)}

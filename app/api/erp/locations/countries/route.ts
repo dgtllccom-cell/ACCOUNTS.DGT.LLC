@@ -113,7 +113,7 @@ export async function POST(request: NextRequest) {
       originalLanguage: session.preferredLanguage ?? "en"
     });
 
-    await linkEmailAccount({
+    const mailboxLink = await linkEmailAccount({
       countryId: country.id,
       scope: "country",
       displayName: `${country.name} Official`,
@@ -121,7 +121,7 @@ export async function POST(request: NextRequest) {
       adminEmail: country.admin_email
     });
 
-    return apiCreated({ country });
+    return apiCreated({ country, mailboxLink });
   } catch (error) {
     return handleApiError(error);
   }

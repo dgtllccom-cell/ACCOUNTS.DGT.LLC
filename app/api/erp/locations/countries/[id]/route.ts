@@ -39,7 +39,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     });
 
     // Link/Upsert central email accounts
-    await linkEmailAccount({
+    const mailboxLink = await linkEmailAccount({
       countryId: country.id,
       scope: "country",
       displayName: `${country.name} Official`,
@@ -48,7 +48,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       isActive: country.is_active
     });
 
-    return apiOk({ country });
+    return apiOk({ country, mailboxLink });
   } catch (error) {
     return handleApiError(error);
   }

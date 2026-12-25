@@ -68,7 +68,7 @@ export async function POST(request: Request) {
   }
 
   // Link/Upsert central email accounts
-  await linkEmailAccount({
+  const mailboxLink = await linkEmailAccount({
     countryId: data.id,
     scope: "country",
     displayName: `${data.name} Official`,
@@ -133,5 +133,5 @@ export async function POST(request: Request) {
     after: payload
   });
 
-  return NextResponse.json({ id: data?.id }, { status: 201 });
+  return NextResponse.json({ id: data?.id, mailboxLink }, { status: 201 });
 }
