@@ -17,6 +17,8 @@ it("the side panel names the document, leaves out a column or a part and brings 
   const view = open();
   await screen.findByTestId("invoice-document-frame");
   await act(async () => { fireEvent.click(screen.getByTestId("name-proforma_invoice")); });
+  // invoices open in the DGT layout (owner 25-Dec-2026); this test checks the Office layout's own column / part choices
+  await act(async () => { fireEvent.click(screen.getByTestId("bar-layout-office")); });
   await waitFor(() => expect(frame()).toContain('<h1 class="ti">Proforma Invoice</h1>'));
   expect(frame()).toContain("Declaration"); expect(frame()).toContain("0802");
   const brand = Array.from(screen.getByTestId("sec-columns").querySelectorAll("label")).find((l) => /brand/i.test(l.textContent!))!.querySelector("input")!;
