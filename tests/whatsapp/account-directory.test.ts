@@ -61,7 +61,9 @@ describe("ERP WhatsApp role selection", () => {
     ]);
     const recipients = roleRecipientRows(groups, "Example (ACC-000044)");
     expect(recipients).toHaveLength(5);
-    expect(recipients[0]).toMatchObject({numbers:["+971501112222"],names:["Example (ACC-000044) · E1 / C1"]});
+    expect(recipients[0]).toMatchObject({numbers:["+971501112222"],names:["Example (ACC-000044) · E1 / C1"],primaryAccount:true});
+    expect(recipients.filter(r => r.primaryAccount).map(r => r.numbers[0])).toEqual(["+971501112222"]);
+    expect(roleRecipientRows([{role:"O",numbers:["+923001112222"]},{role:"C",numbers:["+971501112224"]}], "Owner only").some(r => r.primaryAccount)).toBe(false);
     expect(roleRecipientRows([{role:"E",numbers:["+971501112222"]},{role:"O",numbers:["+92501112222"]}], "Example")).toHaveLength(2);
     expect(canonicalWhatsAppPhone("00971 50 111 2222")).toBe("+971501112222");
     expect(canonicalWhatsAppPhone("0501112222")).toBeNull();

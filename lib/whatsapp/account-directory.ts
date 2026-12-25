@@ -96,6 +96,7 @@ export function roleRecipientRows(groups: RoleWhatsAppGroup[], name: string): im
   });
   return [...byNumber].map(([digits, labels]) => ({
     numbers: [`+${digits}`], names: [`${name} · ${labels.join(" / ")}`], countries: [], branches: [],
+    ...(labels.includes("E1") ? { primaryAccount: true } : {}),
   }));
 }
 

@@ -45,7 +45,11 @@ export function BroadcastDialog({ open, onClose, onSent, recipientRows }: { open
   // Scoped account recipients are one row per distinct phone; general broadcast retains its existing rows.
   const key = (r: DirectoryRow) => r.numbers[0];
   const toggle = (k: string) => setPicked((prev) => { const next = new Set(prev); if (!next.delete(k)) next.add(k); return next; });
-  const allShown = shown.length > 0 && shown.every((r) => picked.has(key(r)));
+  // Only an account-scoped send includes the primary saved ERP account number by default.
+  // Owner/company choices remain optional; direct individual chats are unaffected.
+  const required = new Set((recipientRows ?? []).filter((r) => r.primaryAccount).map(key));
+  const selected = new Set([...required, ...picked]);
+  const allShown = shown.length > 0 && shown.every((r) => selected.has(key(r)));
 
   function choose(f: File | undefined) {
     if (!f) return;
@@ -59,7 +63,7 @@ export function BroadcastDialog({ open, onClose, onSent, recipientRows }: { open
   }
 
   async function send() {
-    const numbers = [...picked];
+    const numbers = [...selected];
     setSending(true);
     setProblem(null);
     setDone(0);
@@ -127,8 +131,8 @@ export function BroadcastDialog({ open, onClose, onSent, recipientRows }: { open
                 placeholder={tt("wa.dir_search", "Search name or number")}
               />
               <label className="flex items-center gap-2 text-xs">
-                <input type="checkbox" checked={allShown} disabled={sending} onChange={() => setPicked((prev) => { const next = new Set(prev); shown.forEach((r) => (allShown ? next.delete(key(r)) : next.add(key(r)))); return next; })} />
-                {tt("wa.bc_all", "Select all")} <span className="text-muted-foreground" dir="ltr">({picked.size})</span>
+                <input type="checkbox" checked={allShown} disabled={sending} onChange={() => setPicked((prev) => { const next = new Set(prev); shown.forEach((r) => { if (!required.has(key(r))) { if (allShown) next.delete(key(r)); else next.add(key(r)); } }); return next; })} />
+                {tt("wa.bc_all", "Select all")} <span className="text-muted-foreground" dir="ltr">({selected.size})</span>
               </label>
             </div>
             <div className="min-h-[140px] flex-1 overflow-y-auto p-2">
@@ -136,8 +140,8 @@ export function BroadcastDialog({ open, onClose, onSent, recipientRows }: { open
               {!allRows && !failedToLoad && <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>}
               {shown.map((r) => (
                 <label key={key(r)} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-accent">
-                  <input type="checkbox" checked={picked.has(key(r))} disabled={sending} onChange={() => toggle(key(r))} />
-                  <span className="min-w-0 flex-1 truncate">{r.names.join(", ")}</span>
+                  <input type="checkbox" checked={selected.has(key(r))} disabled={sending || required.has(key(r))} onChange={() => toggle(key(r))} />
+                  <span className="min-w-0 flex-1 truncate">{r.names.join(", ")}{required.has(key(r)) && <span className="ms-1 text-xs font-medium text-emerald-600" aria-label={tt("wa.dir_account", "Account")}> · {tt("wa.dir_account", "Account")}</span>}</span>
                   <span className="text-xs text-muted-foreground" dir="ltr">{key(r)}</span>
                 </label>
               ))}
@@ -169,11 +173,11 @@ export function BroadcastDialog({ open, onClose, onSent, recipientRows }: { open
                 <button
                   type="button"
                   onClick={send}
-                  disabled={sending || picked.size === 0 || (!text.trim() && !file)}
+                  disabled={sending || selected.size === 0 || (!text.trim() && !file)}
                   className="ms-auto inline-flex items-center gap-2 rounded-lg bg-[#25D366] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
                 >
                   {sending && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {sending ? `${done} / ${picked.size}` : `${tt("wa.bc_send", "Send")} (${picked.size})`}
+                  {sending ? `${done} / ${selected.size}` : `${tt("wa.bc_send", "Send")} (${selected.size})`}
                 </button>
               </div>
             </div>

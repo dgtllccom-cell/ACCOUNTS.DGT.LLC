@@ -3,7 +3,7 @@
  * entries that share a number, or carry the same name in the same country, become one row.
  */
 export type DirectoryEntry = { name: string; numbers: string[]; countryId: string | null; country: string; branch: string };
-export type DirectoryRow = { numbers: string[]; names: string[]; countries: string[]; branches: string[] };
+export type DirectoryRow = { numbers: string[]; names: string[]; countries: string[]; branches: string[]; primaryAccount?: boolean };
 
 const digits = (value: string) => value.replace(/\D/g, "");
 /** The same phone written as +971 54…, 054… or with spaces gives the same key. */
