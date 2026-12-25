@@ -49,6 +49,7 @@ import { AdvancedRegisterSearch } from "@/components/purchase-ui/advanced-regist
 import { bookingSearchFields, bookingSearchRow } from "@/lib/sales/booking-register-search";
 import { loadScopedRegister, registerPageParams, type RegisterCursor } from "@/lib/sales/register-pagination";
 import { matchesRegisterSearch } from "@/lib/sales/register-search";
+import { SalesColumnsButton, useSalesColumns } from "@/features/sales/components/sales-page-chrome";
 import { ViewportActionMenu } from "@/components/ui/viewport-action-menu";
 import { openUniversalPrintReport } from "@/lib/reports/universal-print-engine";
 import { downloadBlob, registerCsv, registerExportColumns, registerExportRows, registerXlsx, totalsByCurrency } from "@/lib/sales/sales-register-export";
@@ -346,6 +347,10 @@ export function SalesBookingGlobalRegisterView({
     const start = (currentPage - 1) * pageSize;
     return sortedRows.slice(start, start + pageSize);
   }, [sortedRows, currentPage, pageSize]);
+  // ⚙ Columns (Sales Booking list): which register columns are shown; default all, remembered per browser.
+  const salesColDefs = useMemo(() => SALES_GLOBAL_COLUMNS.map((c) => ({ key: c, label: translateHeader(lang, c) })), [lang]);
+  const salesCols = useSalesColumns("sales-booking-register", salesColDefs);
+  const colOn = (index: number) => salesCols.show(SALES_GLOBAL_COLUMNS[index]);
 
   // Summary metrics (per-currency — never sum different currencies together)
   const summary = useMemo(() => {
@@ -958,6 +963,7 @@ export function SalesBookingGlobalRegisterView({
                 {[20, 25, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
               </select>
             </label>
+            {!isLocalSalesPage && <SalesColumnsButton cols={salesCols} />}
         </RegisterListBar>
 
         {error && (
@@ -992,7 +998,7 @@ export function SalesBookingGlobalRegisterView({
               </tr>
               ) : (
                 <tr>
-                  {SALES_GLOBAL_COLUMNS.map((label, index) => (
+                  {SALES_GLOBAL_COLUMNS.map((label, index) => colOn(index) && (
                     <th key={label} scope="col" className={cn("min-w-14 px-2 py-2 text-start leading-tight", index === 13 && "bg-sky-100 text-sky-950", index === 14 && "bg-emerald-100 text-emerald-950", index === 15 && "bg-violet-100 text-violet-950")}>{tr(label)}</th>
                   ))}
                 </tr>
@@ -1002,13 +1008,13 @@ export function SalesBookingGlobalRegisterView({
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
-                  <td colSpan={isLocalSalesPage ? 10 : 17} className="px-4 py-12 text-center text-slate-400 font-semibold">
+                  <td colSpan={isLocalSalesPage ? 10 : salesCols.visibleCount} className="px-4 py-12 text-center text-slate-400 font-semibold">
                     {tr("Loading sales register...")}
                   </td>
                 </tr>
               ) : paginatedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={isLocalSalesPage ? 10 : 17} className="px-4 py-12 text-center">
+                  <td colSpan={isLocalSalesPage ? 10 : salesCols.visibleCount} className="px-4 py-12 text-center">
                     <p className="text-sm font-bold text-slate-600 dark:text-slate-300">
                       {isLocalSalesPage ? tr("No local sales bills found yet.") : tr("No sales booking bills found yet.")}
                     </p>
@@ -1055,29 +1061,29 @@ export function SalesBookingGlobalRegisterView({
                       ? `${tr("Advance")} (${Number(form.advancePercent)}%)` : tr(advance ? "Advance" : payment || "—");
                     const cell = "border-e border-slate-100 px-2 py-1.5 align-middle dark:border-slate-800";
                     const stacked = (top: React.ReactNode, bottom: React.ReactNode) => <>
-                      <div className="font-bold">{top || "—"}</div><div className="text-[10px] text-slate-600 dark:text-slate-300">{bottom || "—"}</div>
+                      <div className="font-bold">{top || "—"}</div><div className="text-[11px] text-slate-600 dark:text-slate-300">{bottom || "—"}</div>
                     </>;
                     return (
-                      <tr key={rowKey} className={cn("text-[11px] leading-tight hover:bg-blue-50/50 dark:hover:bg-slate-800/50", rowColorCls)}>
-                        <td className={cn(cell, "text-center")} data-label={tr(SALES_GLOBAL_COLUMNS[0])}>{rowNum}</td>
-                        <td className={cn(cell, "whitespace-nowrap font-mono")} data-label={tr(SALES_GLOBAL_COLUMNS[1])}>
+                      <tr key={rowKey} className={cn("text-[12px] leading-snug hover:bg-blue-50/50 dark:hover:bg-slate-800/50", rowColorCls)}>
+                        {colOn(0) && <td className={cn(cell, "text-center")} data-label={tr(SALES_GLOBAL_COLUMNS[0])}>{rowNum}</td>}
+                        {colOn(1) && <td className={cn(cell, "whitespace-nowrap font-mono")} data-label={tr(SALES_GLOBAL_COLUMNS[1])}>
                           {stacked(<span className="inline-flex items-center gap-1"><button type="button" className="text-blue-700 hover:underline dark:text-blue-400" onClick={() => openEditOrder(r.id)}>{billNo}</button>{Number(r.editCount) > 0 && <span data-testid="sbr-edit-count" title={t(lang, "sbr.edited_times", "Edited (times)")} className="rounded bg-violet-100 px-1 text-[9px] font-black text-violet-800 dark:bg-violet-950 dark:text-violet-200">✎ +{r.editCount}</span>}</span>, formatDashDate(r.salesDate || r.bookingDate || r.createdAt))}
-                        </td>
-                        <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[2])}>{stacked(form.mainBranchName || r.countryName, r.branchName || form.branchName)}</td>
-                        <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[3])}>{form.transferAudit?.userName || r.postedByName || r.createdByName || form.createdByName || "—"}</td>
-                        <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[4])}>{stacked(form.customerAccountNo, r.customerName || form.customerAccountName)}</td>
-                        <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[5])}>{stacked(form.salesAccountNo || r.salesAccountNumber, r.salesAccountName || form.salesAccountName)}</td>
-                        <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[6])}>{stacked(r.productName || goods0.goodsName, [brand, size, goods0.hsCode].filter(Boolean).join(" · "))}</td>
-                        <td className={cn(cell, "font-mono")} data-label={tr(SALES_GLOBAL_COLUMNS[7])}>{lots.join(", ") || goods0.stockLotNo || goods0.lotNo || "—"}</td>
-                        <td className={cn(cell, "whitespace-nowrap text-end tabular-nums")} data-label={tr(SALES_GLOBAL_COLUMNS[8])}>{stacked(Number(r.quantity || 0).toLocaleString(lang), r.unit)}</td>
-                        <td className={cn(cell, "whitespace-nowrap text-end tabular-nums")} data-label={tr(SALES_GLOBAL_COLUMNS[9])}>{stacked(`G ${fmt(Number(r.totalGrossWeight ?? r.totalWeight ?? 0))}`, `N ${fmt(Number(r.totalNetWeight ?? r.totalWeight ?? 0))}`)}</td>
-                        <td className={cn(cell, "whitespace-nowrap font-mono")} data-label={tr(SALES_GLOBAL_COLUMNS[10])}><bdi>{form.exchangeRate || r.exchange_rate ? `${form.operator === "/" ? "÷ " : ""}${form.exchangeRate || r.exchange_rate}` : "—"}</bdi></td>
-                        <td className={cn(cell, "whitespace-nowrap text-end tabular-nums")} data-label={tr(SALES_GLOBAL_COLUMNS[11])}>{stacked(`${r.currency || form.salesCurrency || "—"} ${fmt(salesAmt)}`, `${r.finalCurrency || form.secondaryCurrency || r.currency || "—"} ${fmt(r.finalAmount == null ? finalAmt : Number(r.finalAmount))}`)}</td>
-                        <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[12])}><span className={cn("inline-block rounded-md px-1.5 py-1 text-center font-bold", advance ? "bg-blue-100 text-blue-800" : "bg-amber-100 text-amber-900")}>{paymentLabel}</span></td>
-                        <td className={cn(cell, "bg-sky-50 dark:bg-sky-950/40")} data-label={tr(SALES_GLOBAL_COLUMNS[13])}>{stacked(form.loadingCountry, form.loadingPort)}</td>
-                        <td className={cn(cell, "bg-emerald-50 dark:bg-emerald-950/40")} data-label={tr(SALES_GLOBAL_COLUMNS[14])}>{stacked(form.receivedCountry || form.receivingCountry, form.receivedPort || form.receivingPort)}</td>
-                        <td className={cn(cell, "whitespace-nowrap bg-violet-50 dark:bg-violet-950/40")} data-label={tr(SALES_GLOBAL_COLUMNS[15])}>{stacked(formatDashDate(form.loadingDate), formatDashDate(form.receivedDate || form.receivingDate))}</td>
-                        <td className={cn(cell, "text-center")} data-label={tr(SALES_GLOBAL_COLUMNS[16])}>
+                        </td>}
+                        {colOn(2) && <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[2])}>{stacked(form.mainBranchName || r.countryName, r.branchName || form.branchName)}</td>}
+                        {colOn(3) && <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[3])}>{form.transferAudit?.userName || r.postedByName || r.createdByName || form.createdByName || "—"}</td>}
+                        {colOn(4) && <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[4])}>{stacked(form.customerAccountNo, r.customerName || form.customerAccountName)}</td>}
+                        {colOn(5) && <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[5])}>{stacked(form.salesAccountNo || r.salesAccountNumber, r.salesAccountName || form.salesAccountName)}</td>}
+                        {colOn(6) && <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[6])}>{stacked(r.productName || goods0.goodsName, [brand, size, goods0.hsCode].filter(Boolean).join(" · "))}</td>}
+                        {colOn(7) && <td className={cn(cell, "font-mono")} data-label={tr(SALES_GLOBAL_COLUMNS[7])}>{lots.join(", ") || goods0.stockLotNo || goods0.lotNo || "—"}</td>}
+                        {colOn(8) && <td className={cn(cell, "whitespace-nowrap text-end tabular-nums")} data-label={tr(SALES_GLOBAL_COLUMNS[8])}><b>{Number(r.quantity || 0).toLocaleString(lang)}</b> {r.unit}</td>}
+                        {colOn(9) && <td className={cn(cell, "whitespace-nowrap text-end tabular-nums")} data-label={tr(SALES_GLOBAL_COLUMNS[9])}>G {fmt(Number(r.totalGrossWeight ?? r.totalWeight ?? 0))} <span className="text-slate-300">·</span> N {fmt(Number(r.totalNetWeight ?? r.totalWeight ?? 0))}</td>}
+                        {colOn(10) && <td className={cn(cell, "whitespace-nowrap font-mono")} data-label={tr(SALES_GLOBAL_COLUMNS[10])}><bdi>{form.exchangeRate || r.exchange_rate ? `${form.operator === "/" ? "÷ " : ""}${form.exchangeRate || r.exchange_rate}` : "—"}</bdi></td>}
+                        {colOn(11) && <td className={cn(cell, "whitespace-nowrap text-end tabular-nums")} data-label={tr(SALES_GLOBAL_COLUMNS[11])}>{stacked(`${r.currency || form.salesCurrency || "—"} ${fmt(salesAmt)}`, `${r.finalCurrency || form.secondaryCurrency || r.currency || "—"} ${fmt(r.finalAmount == null ? finalAmt : Number(r.finalAmount))}`)}</td>}
+                        {colOn(12) && <td className={cell} data-label={tr(SALES_GLOBAL_COLUMNS[12])}><span className={cn("inline-block rounded-md px-1.5 py-1 text-center font-bold", advance ? "bg-blue-100 text-blue-800" : "bg-amber-100 text-amber-900")}>{paymentLabel}</span></td>}
+                        {colOn(13) && <td className={cn(cell, "bg-sky-50 dark:bg-sky-950/40")} data-label={tr(SALES_GLOBAL_COLUMNS[13])}>{stacked(form.loadingCountry, form.loadingPort)}</td>}
+                        {colOn(14) && <td className={cn(cell, "bg-emerald-50 dark:bg-emerald-950/40")} data-label={tr(SALES_GLOBAL_COLUMNS[14])}>{stacked(form.receivedCountry || form.receivingCountry, form.receivedPort || form.receivingPort)}</td>}
+                        {colOn(15) && <td className={cn(cell, "whitespace-nowrap bg-violet-50 dark:bg-violet-950/40")} data-label={tr(SALES_GLOBAL_COLUMNS[15])}>{stacked(formatDashDate(form.loadingDate), formatDashDate(form.receivedDate || form.receivingDate))}</td>}
+                        {colOn(16) && <td className={cn(cell, "text-center")} data-label={tr(SALES_GLOBAL_COLUMNS[16])}>
                           <ViewportActionMenu
                             ariaLabel={`${tr("Actions")} ${billNo}`}
                             align={isRtl ? "left" : "right"}
@@ -1117,7 +1123,7 @@ export function SalesBookingGlobalRegisterView({
                               </>
                             )}
                           </ViewportActionMenu>
-                        </td>
+                        </td>}
                       </tr>
                     );
                   }
