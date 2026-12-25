@@ -264,6 +264,8 @@ export function PurchaseLoadingFormView() {
   const poTotalQty = selectedPOGoods.reduce((sum: number, g: any) => sum + Number(g.qtyNo || 0), 0) || Number(selectedPOForm.qtyNo || 0);
   const poTotalNetWeight = selectedPOGoods.reduce((sum: number, g: any) => sum + Number(g.netWeight || 0), 0) || Number(selectedPOForm.netWeight || 0);
   const poTotalAmount = selectedPOGoods.reduce((sum: number, g: any) => sum + Number(g.finalAmount || 0), 0) || Number(selectedPOForm.grandFinal || 0);
+  const wfRow = selectedPO ? buildLoadingDashboardRow(selectedPO, loadingRecords, 0) : null;
+  const money = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   
   const poRecords = selectedPO ? loadingRecords.filter(r => r.purchase_order_no === selectedPO.purchase_order_no) : [];
   const poAlreadyLoadedQty = poRecords.reduce((sum: number, r: any) => sum + Number(r.report_payload?.loadingQuantity || r.report_payload?.loadedQuantity || r.loadedQuantity || 0), 0);
@@ -695,17 +697,21 @@ export function PurchaseLoadingFormView() {
                     <Th className="px-4 py-2 font-bold uppercase tracking-wider text-slate-500 text-[11px]">{tt("common.date", "Date")}</Th>
                     <Th className="px-4 py-2 font-bold uppercase tracking-wider text-slate-500 text-[11px]">{tt("plrf.col_container", "Container")}</Th>
                     <Th className="px-4 py-2 font-bold uppercase tracking-wider text-slate-500 text-[11px] text-right">{tt("cpb.loaded_qty", "Loaded Qty")}</Th>
+                    <Th className="px-4 py-2 font-bold uppercase tracking-wider text-slate-500 text-[11px] text-right">{tt("cpb.purchase_amount", "Purchase Amount")}</Th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {poRecords.length === 0 && (
-                    <tr><td colSpan={3} className="px-4 py-4 text-center text-slate-400 font-mono">{tt("plrf.no_loading_yet", "No Loading Records Yet")}</td></tr>
+                    <tr><td colSpan={4} className="px-4 py-4 text-center text-slate-400 font-mono">{tt("plrf.no_loading_yet", "No Loading Records Yet")}</td></tr>
                   )}
                   {poRecords.map((r, i) => (
                     <tr key={i} className="hover:bg-slate-50">
                       <td className="px-4 py-2 font-mono text-[11px]">{new Date(r.report_payload?.loadingDate || r.loaded_at).toLocaleDateString("en-GB")}</td>
                       <td className="px-4 py-2 font-mono font-bold text-blue-600 text-[11px]">{r.container_number}</td>
                       <td className="px-4 py-2 font-mono font-black text-right text-emerald-600">{Number(r.report_payload?.loadingQuantity || 0).toLocaleString()}</td>
+                      <td className="px-4 py-2 font-mono text-right text-[11px] text-slate-700">
+                        {(() => { const c = wfRow?.containers.find((x) => x.id === String(r.id)); return c && wfRow ? `${money(c.amounts.purchase)} ${wfRow.purchaseCurrency}` : "-"; })()}
+                      </td>
                     </tr>
                   ))}
                   {/* Current Active Form Live Preview */}
@@ -739,10 +745,30 @@ export function PurchaseLoadingFormView() {
                 <div className="col-span-2 pt-2 border-t border-slate-200 flex justify-between items-center">
                   <span className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">{tt("plrf.grand_amount", "Grand Final Amount:")}</span>
                   <span className="text-base font-mono font-black text-emerald-600">
-                    <span className="text-[11px] mr-1 text-emerald-500">{selectedPO.currency_code || selectedPOForm.currencyType || "USD"}</span>
+                    <span className="text-[11px] mr-1 text-emerald-500">{wfRow?.finalCurrency || "AED"}</span>
                     {poTotalAmount.toLocaleString()}
                   </span>
                 </div>
+                {wfRow && wfRow.containers.length > 0 && (
+                  <div className="col-span-2 pt-2 border-t border-slate-200 grid grid-cols-1 gap-1.5" data-testid="wf-loaded-payment">
+                    <div className="text-[11px] font-black uppercase tracking-wider text-slate-600">
+                      {tt("plrf.loaded_part_title", "Payment for the loaded part")} ({wfRow.amounts.qty.toLocaleString()} / {wfRow.totalQty.toLocaleString()} {wfRow.unit})
+                    </div>
+                    {[
+                      { label: tt("cpb.purchase_amount", "Purchase Amount"), p: wfRow.amounts.purchase, f: wfRow.amounts.final, tone: "text-slate-800" },
+                      { label: tt("plrf.col_advance_paid", "Advance Paid"), p: wfRow.amounts.advance, f: wfRow.amounts.advanceFinal, tone: "text-emerald-600" },
+                      { label: tt("cpb.remaining_balance", "Remaining Balance"), p: wfRow.amounts.remaining, f: wfRow.amounts.remainingFinal, tone: "text-rose-600" },
+                    ].map((x) => (
+                      <div key={x.label} className="flex justify-between items-center">
+                        <span className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">{x.label}</span>
+                        <span className={`font-mono font-black ${x.tone}`}>
+                          {money(x.p)} {wfRow.purchaseCurrency}
+                          {wfRow.purchaseCurrency !== wfRow.finalCurrency && <span className="ms-2 text-[11px] font-semibold text-slate-500">{money(x.f)} {wfRow.finalCurrency}</span>}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>

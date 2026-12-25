@@ -1,8 +1,12 @@
 "use client";
 
-import { PageStripActions } from "@/components/layout/page-strip-actions";
-import { DemoListBar, DemoTablePanel, demoListBtn } from "@/components/design/demo-kit";
-import { ColumnsButton, GoodsLine, useColumnPrefs, type ColumnDef } from "@/components/design/table-tools";
+import { ColumnsButton, useColumnPrefs, type ColumnDef } from "@/components/design/table-tools";
+import { ViewModeToggle } from "@/components/layout/view-mode-toggle";
+import { loadingRouteOf, dmy } from "@/lib/purchases/loading-route";
+import {
+  LsAccounts, LsBranch, LsCard, LsCards, LsChip, LsHead, LsKpis, LsPanel, LsPlace, LsQty, LsRows, LsStatus, LsSub, LsTableTitle, LsTopBar, LsWeight,
+  fmtN, lsBtn, lsG1, lsGroupTh, lsIconBtn, lsTable, lsTd, pctOf, type LsLevel,
+} from "./loading-statement-chrome";
 import { SearchFiltersButton, SearchFiltersModal, SearchFilterField, sfControl } from "@/components/filters/search-filters-modal";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { CurrencyName } from "@/components/i18n/currency-name";
@@ -59,6 +63,12 @@ export interface PurchaseLoadingPaymentStatementProps {
   onEditRecord?: (record: any) => void;
   onReceiveRecord?: (record: any) => void;
   onRefresh?: () => void;
+  /** The page's role + country/branch dropdown, shown as the role chip in the top bar. */
+  scopeSlot?: React.ReactNode;
+  /** Messages / selected-booking card shown between the cards and the table. */
+  notices?: React.ReactNode;
+  onBack?: () => void;
+  onClose?: () => void;
 }
 
 const fmt = (v: unknown, digits = 2) => {
@@ -79,36 +89,6 @@ const notRecorded = (v: unknown) => {
   return s === "" || s === "-" || s === "—" ? "Not Recorded" : s;
 };
 
-/** 🖨 Print ⋮ — the statement's print / PDF / Excel / download in one small menu. */
-function PrintMenuButton({ label, items }: { label: string; items: Array<{ key: string; label: string; icon?: React.ReactNode; onClick: () => void }> }) {
-  const [open, setOpen] = React.useState(false);
-  const ref = React.useRef<HTMLDivElement | null>(null);
-  React.useEffect(() => {
-    if (!open) return;
-    const off = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener("mousedown", off);
-    return () => document.removeEventListener("mousedown", off);
-  }, [open]);
-  return (
-    <div ref={ref} className="relative">
-      <button type="button" onClick={() => setOpen((o) => !o)} data-testid="plb-print-menu" aria-haspopup="menu" aria-expanded={open}
-        className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-        <Printer className="h-3.5 w-3.5" />{label}<MoreVertical className="h-3.5 w-3.5 text-slate-400" />
-      </button>
-      {open ? (
-        <div role="menu" className="absolute end-0 top-full z-50 mt-1 w-48 rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-800 dark:bg-slate-900">
-          {items.map((it) => (
-            <button key={it.key} type="button" role="menuitem" onClick={() => { setOpen(false); it.onClick(); }}
-              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800">
-              {it.icon}{it.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 export function PurchaseLoadingPaymentStatement({
   records,
   poGroups,
@@ -122,7 +102,11 @@ export function PurchaseLoadingPaymentStatement({
   loading,
   onEditRecord,
   onReceiveRecord,
-  onRefresh
+  onRefresh,
+  scopeSlot,
+  notices,
+  onBack,
+  onClose
 }: PurchaseLoadingPaymentStatementProps) {
   const tt = (key: string, fb: string) => t((activeLang || "en") as any, key as any, fb);
   const label = (head: string) => translateHeader(activeLang, head);
@@ -526,56 +510,115 @@ export function PurchaseLoadingPaymentStatement({
     printScreen();
   };
 
+  // ── Owner-approved demo (26 Dec): role-wise columns, grouped TOTAL / ROUTE / LOADED / BALANCE ──
+  const level: LsLevel = isSuperAdmin ? "super" : isCountryAdmin ? "country" : "branch";
+  const showBranch = level !== "branch";
   const colDefs: ColumnDef[] = [
-    { key: "sr", label: label("SR#") },
-    { key: "ref", label: label("LOADING REF") },
-    { key: "bill", label: label("BILL NO. / DATE") },
-    { key: "branch", label: label("BRANCH (MAIN / CITY)") },
-    { key: "accounts", label: label("ACCOUNTS (PURCHASE / SALES)") },
-    { key: "goods", label: label("GOODS (BRAND / SIZE)") },
-    { key: "progress", label: label("GOODS PROGRESS") },
-    { key: "status", label: label("STATUS") },
-    { key: "actions", label: label("ACTIONS"), locked: true },
+    { key: "sr", label: tt("lsx.col_sr", "SR#") },
+    { key: "booking", label: tt("lsx.col_booking_no", "Booking no.") },
+    ...(showBranch ? [{ key: "branch", label: tt("lsx.col_branch", "Branch") }] : []),
+    { key: "accounts", label: tt("lsx.col_accounts", "Accounts") },
+    { key: "goods", label: tt("lsx.col_goods", "Goods") },
+    { key: "total", label: tt("lsx.g_total", "Total") },
+    { key: "loadingRoute", label: tt("lsx.col_loading_country", "Loading country") },
+    { key: "receivedRoute", label: tt("lsx.col_received_country", "Received country") },
+    { key: "loaded", label: tt("lsx.g_loaded", "Loaded") },
+    { key: "balance", label: tt("lsx.g_balance", "Balance") },
+    { key: "status", label: tt("common.status", "Status") },
+    { key: "actions", label: tt("common.actions", "Actions"), locked: true },
   ];
-  const cols = useColumnPrefs("purchase-loading-statement", colDefs);
+  const cols = useColumnPrefs("purchase-loading-statement-v2", colDefs);
+  const on = (k: string) => cols.isOn(k) && (k !== "branch" || showBranch);
+  const leadCount = ["sr", "booking", "branch", "accounts", "goods"].filter(on).length;
+  const routeCount = ["loadingRoute", "receivedRoute"].filter(on).length;
+  const tailCount = ["status", "actions"].filter(on).length;
+  const colCount = leadCount + (on("total") ? 2 : 0) + routeCount + (on("loaded") ? 2 : 0) + (on("balance") ? 2 : 0) + tailCount;
+
+  const realStatusTone = (s: string) => (s === "Fully Loaded" ? "full" : s === "Partially Loaded" ? "partial" : "pending") as "full" | "partial" | "pending";
+  const statusText = (s: string) =>
+    s === "Fully Loaded" ? tt("plrf.st_loaded", "Fully loaded") : s === "Partially Loaded" ? tt("plrf.st_partial", "Partly loaded") : tt("lsx.st_pending_loading", "Pending loading");
+  const loadingDateOf = (rec: any) => String(rec?.report_payload?.loadingDate || rec?.loaded_at || "").slice(0, 10);
+
+  /** Display parts of a statement row that the table needs beyond the computed figures (all read from the row's own data). */
+  const view = (r: (typeof statementRows)[number]) => {
+    const pr = r.primaryRecord || {};
+    const f = r.form || {};
+    const country = String(pr.countries?.name || f.branchCountry || "").trim();
+    const main = String(pr.country_branches?.name || f.branchName || "").trim();
+    const city = String(pr.city_branches?.name || pr.city_branches?.city_name || f.cityBranchName || "").trim();
+    const code = String(pr.city_branches?.code || pr.country_branches?.code || "").trim();
+    const dates = (r.realRecords || []).map(loadingDateOf).filter(Boolean).sort();
+    const route = loadingRouteOf(f, r.realRecords || []);
+    const sizeParts = [r.brand, r.size].filter((x: string) => x && x !== "Not Recorded");
+    return {
+      branch: { code, name: city || main, path: [country, main, city].filter(Boolean).join(" › ") },
+      p: { no: String(f.purchaseAccountNumber || f.purchaseAccountNo || ""), name: String(f.purchaseAccountName || "") },
+      s: { no: String(f.salesAccountNumber || f.salesAccountNo || ""), name: String(f.salesAccountName || "") },
+      goods: r.goodsName !== "Not Recorded" ? r.goodsName : "—",
+      goodsSub: sizeParts.join(" · "),
+      route,
+      loadings: (r.realRecords || []).length,
+      last: dates.length ? dmy(dates[dates.length - 1]) : "",
+      country,
+      cityOrMain: city || main,
+    };
+  };
+
+  // ── 3 cards (owner demo): loading summary · loading status · role card — figures from the statement rows in scope ──
+  const cards = useMemo(() => {
+    const booked = statementRows.reduce((a, r) => a + r.contractQty, 0);
+    const loadedQ = statementRows.reduce((a, r) => a + Math.min(r.loadedQty, r.contractQty || r.loadedQty), 0);
+    const left = statementRows.reduce((a, r) => a + r.remainingQty, 0);
+    const units = Array.from(new Set(statementRows.map((r) => String(r.unit || "").trim()).filter(Boolean)));
+    const count = (s: string) => statementRows.filter((r) => r.loadingStatus === s).length;
+    const group = (pick: (r: (typeof statementRows)[number]) => string) => {
+      const m = new Map<string, { qty: number; bills: number }>();
+      statementRows.forEach((r) => { const k = pick(r) || "—"; const g = m.get(k) || { qty: 0, bills: 0 }; g.qty += r.contractQty; g.bills += 1; m.set(k, g); });
+      return Array.from(m.entries()).sort((a, b) => b[1].qty - a[1].qty);
+    };
+    const now = new Date();
+    const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const loadingsThisMonth = statementRows.reduce((a, r) => a + (r.realRecords || []).filter((rec: any) => loadingDateOf(rec).startsWith(ym)).length, 0);
+    return { booked, loaded: loadedQ, left, units, count, group, loadingsThisMonth };
+  }, [statementRows]);
+  const unitText = cards.units.length === 1 ? cards.units[0] : "";
+  const countryRows = cards.group((r) => view(r).country);
+  const branchRows = cards.group((r) => view(r).cityOrMain);
+  const bills = tt("lsx.bills", "bills");
 
   return (
-    <div className="space-y-6 pt-2">
-      {/* ── Toolbar in the ONE top bar: search · Filters · Refresh · 🖨 Print ⋮ (Print Report / Save as PDF / Export to Excel / Download) ── */}
-      <section data-testid="plb-toolbar" className="flex flex-wrap items-center gap-2 rounded-[18px] border border-slate-200 bg-white px-3.5 py-2.5 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] print:hidden dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="m-0 min-w-[200px] flex-1 text-sm font-extrabold text-slate-900 dark:text-slate-100">{tt("plr.statement_title", "Loading & Payment Statement")}</h2>
-        <div className="relative w-full sm:w-56">
-          <Search className="pointer-events-none absolute start-2 top-2 h-3 w-3 text-slate-400" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder={tt("pb_register.search_placeholder", "Search Bill, Loading, Container, Goods...")}
-            data-testid="plb-search"
-            className="h-7 w-full rounded-lg border border-slate-200 bg-slate-50 pe-2 ps-7 text-[11.5px] font-semibold text-slate-800 outline-none focus:border-blue-500 focus:bg-white dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
-          />
-        </div>
-        <SearchFiltersButton testId="plb-filters" onOpen={() => setShowFilters(true)}
-          className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+    <div className="space-y-3">
+      <LsTopBar
+        lang={activeLang}
+        testId="plb-top"
+        title={tt("plr.title", "Purchase Loading Booking")}
+        icon={<Truck />}
+        role={scopeSlot}
+        search={searchTerm}
+        onSearch={setSearchTerm}
+        searchPlaceholder={tt("pb_register.search_placeholder", "Search Bill, Loading, Container, Goods...")}
+        onBack={onBack}
+        onClose={onClose}
+        actions={[
+          { key: "print", label: tt("plr.print_report", "Print Report"), icon: <Printer className="h-3.5 w-3.5" />, onClick: handlePrint },
+          { key: "pdf", label: tt("plr.save_pdf", "Save as PDF"), icon: <Download className="h-3.5 w-3.5" />, onClick: handlePrint },
+          { key: "xls", label: tt("plr.export_excel", "Export to Excel"), icon: <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />, onClick: handleExportCsv },
+          { key: "dl", label: tt("common.download", "Download"), icon: <Download className="h-3.5 w-3.5" />, onClick: handleExportCsv },
+        ]}
+      >
+        <SearchFiltersButton testId="plb-filters" onOpen={() => setShowFilters(true)} className={lsBtn}
           activeCount={Object.entries(appliedFilters).filter(([k, v]) => k !== "dateTo" && v !== "all" && v !== "").length} />
-        <PageStripActions testId="plb-strip-actions">
+        <ColumnsButton prefs={cols} testId="plb-columns" buttonClassName={lsBtn} />
         {onRefresh && (
-          <Button type="button" size="sm" variant="outline" onClick={onRefresh} className="h-8 gap-1.5 rounded-full px-3 text-xs font-bold" title={tt("common.refresh", "Refresh")}>
-            <RotateCcw className="h-3.5 w-3.5" />
-            {tt("common.refresh", "Refresh")}
-          </Button>
+          <button type="button" onClick={onRefresh} className={lsBtn} title={tt("common.refresh", "Refresh")}>
+            <RotateCcw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />{tt("common.refresh", "Refresh")}
+          </button>
         )}
-        <PrintMenuButton
-          label={tt("common.print", "Print")}
-          items={[
-            { key: "print", label: tt("plr.print_report", "Print Report"), icon: <Printer className="h-3.5 w-3.5" />, onClick: handlePrint },
-            { key: "pdf", label: tt("plr.save_pdf", "Save as PDF"), icon: <Download className="h-3.5 w-3.5" />, onClick: handlePrint },
-            { key: "xls", label: tt("plr.export_excel", "Export to Excel"), icon: <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />, onClick: handleExportCsv },
-            { key: "dl", label: tt("common.download", "Download"), icon: <Download className="h-3.5 w-3.5" />, onClick: handleExportCsv }
-          ]}
-        />
-        </PageStripActions>
-      </section>
+        <button type="button" onClick={handlePrint} className={lsBtn} data-testid="plb-print">
+          <Printer className="h-3.5 w-3.5" />{tt("common.print", "Print")}
+        </button>
+        <ViewModeToggle className="border-white/30" />
+      </LsTopBar>
 
       {/* ── Shared "Search & Filters" modal (role-wise: Super → Country + Branch · Country → Branch · Branch → none) ── */}
       <SearchFiltersModal
@@ -614,172 +657,107 @@ export function PurchaseLoadingPaymentStatement({
         </SearchFilterField>
       </SearchFiltersModal>
 
-      {/* The five small cards are folded into the three header cards above (owner-approved demo: one row of 3 cards);
-          the purchase balance per currency now sits in the statement's list bar. */}
-      {/* ── Main Statement Table ── */}
-      <DemoTablePanel>
-        <DemoListBar title={tt("plr.statement_title", "Loading & Payment Statement")} count={filteredRows.length} testId="plb-list-bar">
-          <ColumnsButton prefs={cols} testId="plb-columns" buttonClassName={demoListBtn} />
-          <span className="flex flex-wrap items-center gap-3 text-[11px] font-bold text-indigo-100">
-            {Object.entries(summaryFigures.currencyTotals).map(([ccy, val]) => (
-              <span key={ccy}><CurrencyName code={ccy} /> {tt("plr.balance_short", "Bal")}: <b className="font-mono text-white" dir="ltr">{fmt(val.remaining, 0)}</b></span>
-            ))}
-          </span>
-        </DemoListBar>
+      {/* ── 3 cards ── */}
+      <LsCards>
+        <LsCard color="#2563eb" testId="plr-card-summary" title={tt("pap.loadingSummary", "Loading Summary")}
+          sub={`${fmtN(statementRows.length)} ${tt("lsx.bookings", "bookings")}${cards.units.length ? ` · ${cards.units.join(" · ")}` : ""}`}>
+          <LsKpis items={[
+            { label: tt("lsx.booked", "Booked"), value: fmtN(cards.booked), note: `${fmtN(statementRows.length)} ${bills}`, color: "#0f172a" },
+            { label: tt("pap.loaded", "Loaded"), value: fmtN(cards.loaded), note: `${pctOf(cards.loaded, cards.booked)}% ${tt("lsx.pct_loaded", "loaded")}`, color: "#1d4ed8" },
+            { label: tt("pap.leftToLoad", "Left to Load"), value: fmtN(cards.left), note: `${pctOf(cards.left, cards.booked)}% ${tt("lsx.pct_pending", "pending")}`, color: "#b91c1c" },
+          ]} />
+        </LsCard>
+        <LsCard color="#7c3aed" testId="plr-card-status" title={tt("pap.loadingStatus", "Loading Status")} sub={tt("pap.currentPeriod", "Current period")}>
+          <LsRows rows={[
+            { key: "p", dot: "#dc2626", label: statusText("Pending Loading"), value: `${cards.count("Pending Loading")} ${bills}` },
+            { key: "h", dot: "#d97706", label: statusText("Partially Loaded"), value: `${cards.count("Partially Loaded")} ${bills}` },
+            { key: "f", dot: "#059669", label: statusText("Fully Loaded"), value: `${cards.count("Fully Loaded")} ${bills}` },
+          ]} />
+        </LsCard>
+        {level === "super" ? (
+          <LsCard color="#0d9488" testId="plr-card-role" title={`${tt("pap.countries", "Countries")} (${countryRows.length})`} sub={tt("tb.country_wise", "Country-wise")}>
+            <LsRows rows={(countryRows.length ? countryRows : [["—", { qty: 0, bills: 0 }] as const]).map(([k, g]) => ({ key: k, label: k, value: <>{fmtN(g.qty)}{unitText ? ` ${unitText}` : ""} <small className="font-extrabold text-emerald-600">· {g.bills}</small></> }))} />
+          </LsCard>
+        ) : level === "country" ? (
+          <LsCard color="#0d9488" testId="plr-card-role" title={`${tt("lsx.branches", "Branches")} (${branchRows.length})`} sub={countryRows.map(([k]) => k).filter((k) => k !== "—").join(" · ") || tt("tb.branch_wise", "Branch-wise")}>
+            <LsRows rows={(branchRows.length ? branchRows : [["—", { qty: 0, bills: 0 }] as const]).map(([k, g]) => ({ key: k, label: k, value: <>{fmtN(g.qty)}{unitText ? ` ${unitText}` : ""} <small className="font-extrabold text-emerald-600">· {g.bills}</small></> }))} />
+          </LsCard>
+        ) : (
+          <LsCard color="#0d9488" testId="plr-card-role" title={branchRows[0]?.[0] || "—"} sub={tt("lsx.your_branch", "Your branch")}>
+            <LsRows rows={[
+              { key: "b", label: tt("lsx.bookings_cap", "Bookings"), value: <>{fmtN(cards.booked)}{unitText ? ` ${unitText}` : ""} <small className="font-extrabold text-emerald-600">· {statementRows.length}</small></> },
+              { key: "m", label: tt("lsx.loadings_month", "Loadings this month"), value: fmtN(cards.loadingsThisMonth) },
+            ]} />
+          </LsCard>
+        )}
+      </LsCards>
+
+      {notices}
+
+      {/* ── Main statement table (full grid lines, grouped headers) ── */}
+      <LsPanel>
+        <LsTableTitle testId="plb-list-bar" title={tt("plr.statement_title", "Loading & Payment Statement")} count={`${filteredRows.length} ${bills}`}
+          chips={Object.entries(summaryFigures.currencyTotals).map(([ccy, val]) => (
+            <LsChip key={ccy}><CurrencyName code={ccy} /> {tt("plr.balance_short", "Bal")}: <b className="font-mono" dir="ltr">{fmt(val.remaining, 0)}</b></LsChip>
+          ))} />
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1240px] border-collapse text-left text-[12.5px]">
-            {/* Sticky Compact Header */}
-            <thead className="sticky top-0 z-20 bg-[#ffd257] text-slate-900 font-black uppercase text-[11.5px] border-b border-amber-300 shadow-xs">
+          <table className={lsTable}>
+            <thead>
               <tr>
-                {cols.isOn("sr") && <th className="py-3 px-2.5 text-center border-r border-amber-300 sticky left-0 bg-[#ffd257] z-30 w-12 whitespace-nowrap">
-                  {label("SR#")}
-                </th>}
-                {cols.isOn("ref") && <th className="py-3 px-3 border-r border-amber-300 whitespace-nowrap">
-                  {label("LOADING REF")}
-                </th>}
-                {cols.isOn("bill") && <th className="py-3 px-3 border-r border-amber-300 whitespace-nowrap">
-                  {label("BILL NO. / DATE")}
-                </th>}
-                {cols.isOn("branch") && <th className="py-3 px-3 border-r border-amber-300 whitespace-nowrap">
-                  {label("BRANCH (MAIN / CITY)")}
-                </th>}
-                {cols.isOn("accounts") && <th className="py-3 px-3 border-r border-amber-300 whitespace-nowrap">
-                  {label("ACCOUNTS (PURCHASE / SALES)")}
-                </th>}
-                {cols.isOn("goods") && <th className="py-3 px-3 border-r border-amber-300 whitespace-nowrap">
-                  {label("GOODS (BRAND / SIZE)")}
-                </th>}
-                {cols.isOn("progress") && <th className="py-3 px-3 border-r border-amber-300 whitespace-nowrap">
-                  {label("GOODS PROGRESS")}
-                  <span className="block text-[11px] font-bold normal-case text-slate-700">{label("TOTAL GOODS")} · {label("LOADED GOODS")} · {label("BALANCE GOODS")}</span>
-                </th>}
-                {cols.isOn("status") && <th className="py-3 px-2.5 text-center border-r border-amber-300 whitespace-nowrap">
-                  {label("STATUS")}
-                </th>}
-                {cols.isOn("actions") && <th className="py-3 px-2.5 text-center whitespace-nowrap">
-                  {label("ACTIONS")}
-                </th>}
+                {leadCount > 0 && <th colSpan={leadCount} className={cn(lsGroupTh, "bg-[#e0e7ff] dark:bg-slate-800")} />}
+                {on("total") && <th colSpan={2} className={cn(lsGroupTh, lsG1, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")}>{tt("lsx.g_total", "Total")}</th>}
+                {routeCount > 0 && <th colSpan={routeCount} className={cn(lsGroupTh, lsG1, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")}>{tt("lsx.g_route", "Route")}</th>}
+                {on("loaded") && <th colSpan={2} className={cn(lsGroupTh, lsG1, "bg-[#dbeafe] text-[#1d4ed8]")}>{tt("lsx.g_loaded", "Loaded")}</th>}
+                {on("balance") && <th colSpan={2} className={cn(lsGroupTh, lsG1, "bg-[#fee2e2] text-[#b91c1c]")}>{tt("lsx.g_balance", "Balance")}</th>}
+                {tailCount > 0 && <th colSpan={tailCount} className={cn(lsGroupTh, lsG1, "bg-[#e0e7ff] dark:bg-slate-800")} />}
+              </tr>
+              <tr>
+                {on("sr") && <LsHead label={tt("lsx.col_sr", "SR#")} />}
+                {on("booking") && <LsHead label={tt("lsx.col_booking_no", "Booking no.")} sub={tt("lsx.col_date", "Date")} />}
+                {on("branch") && <LsHead label={tt("lsx.col_branch", "Branch")} />}
+                {on("accounts") && <LsHead label={tt("lsx.col_accounts", "Accounts")} sub={tt("lsx.col_accounts_sub", "P: Purchase · S: Sales")} />}
+                {on("goods") && <LsHead label={tt("lsx.col_goods", "Goods")} sub={tt("lsx.col_goods_sub", "Brand · Size")} />}
+                {on("total") && <><LsHead numeric className={lsG1} label={tt("lsx.col_quantity", "Quantity")} sub={tt("lsx.col_packing", "Packing")} /><LsHead numeric label={tt("lsx.col_gross", "Gross weight")} sub={tt("lsx.col_net_kg", "Net weight (kg)")} /></>}
+                {on("loadingRoute") && <LsHead className={lsG1} label={tt("lsx.col_loading_country", "Loading country")} sub={tt("lsx.col_loading_port_date", "Loading port · Loading date")} />}
+                {on("receivedRoute") && <LsHead className={on("loadingRoute") ? undefined : lsG1} label={tt("lsx.col_received_country", "Received country")} sub={tt("lsx.col_received_port_date", "Received port · Received date")} />}
+                {on("loaded") && <><LsHead numeric className={lsG1} label={tt("lsx.col_quantity", "Quantity")} sub={tt("lsx.col_packing", "Packing")} /><LsHead numeric label={tt("lsx.col_gross", "Gross weight")} sub={tt("lsx.col_net_kg", "Net weight (kg)")} /></>}
+                {on("balance") && <><LsHead numeric className={lsG1} label={tt("lsx.col_quantity", "Quantity")} sub={tt("lsx.col_packing", "Packing")} /><LsHead numeric label={tt("lsx.col_gross", "Gross weight")} sub={tt("lsx.col_net_kg", "Net weight (kg)")} /></>}
+                {on("status") && <LsHead className={lsG1} label={tt("common.status", "Status")} sub={tt("lsx.col_status_sub", "Progress · loadings")} />}
+                {on("actions") && <LsHead className={on("status") ? undefined : lsG1} label={tt("common.actions", "Actions")} />}
               </tr>
             </thead>
-
-            {/* Table Body */}
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
+            <tbody className="font-medium">
               {filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={cols.shownCount} className="py-12 text-center text-slate-400">
-                    {tt("plb.no_rows", "No matching purchase loading and statement records found.")}
+                  <td colSpan={colCount} className="py-12 text-center text-slate-400">
+                    {loading ? tt("common.loading", "Loading...") : tt("plb.no_rows", "No matching purchase loading and statement records found.")}
                   </td>
                 </tr>
               ) : (
                 filteredRows.map((r) => {
+                  const v = view(r);
+                  const pct = pctOf(r.loadedQty, r.contractQty);
+                  const done = r.contractQty > 0 && r.remainingQty <= 0;
                   return (
-                    <tr
-                      key={r.poNo}
-                      className="transition-colors hover:bg-amber-50/30 dark:hover:bg-slate-800/40"
-                    >
-                      {/* 1. SR# (Sticky left) */}
-                      {cols.isOn("sr") && <td className="py-3 px-2.5 text-center border-r border-slate-200 dark:border-slate-800 sticky left-0 bg-white dark:bg-slate-900 z-10 font-bold text-slate-400">
-                        {String(r.sr).padStart(2, "0")}
-                      </td>}
-
-                      {/* 2. Loading Ref */}
-                      {cols.isOn("ref") && <td className="py-3 px-3 border-r border-slate-200 dark:border-slate-800 font-mono font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                        {r.loadingRef}
-                      </td>}
-
-                      {/* 3. Purchase Bill No & Date (Stacked in one compact column) */}
-                      {cols.isOn("bill") && <td className="py-3 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
-                        <div className="flex flex-col">
-                          <span className="font-mono font-black text-blue-700 dark:text-blue-400">
-                            {r.poNo}
-                          </span>
-                          <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                            {r.billDate}
-                          </span>
-                        </div>
-                      </td>}
-
-                      {/* 4. Branch (Main & City stacked, Country & Gate removed) */}
-                      {cols.isOn("branch") && <td className="py-3 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
-                        <div className="flex flex-col">
-                          <span className="font-bold text-slate-900 dark:text-white" title={r.mainBranch}>
-                            {notRecorded(r.mainBranch)}
-                          </span>
-                          <span className="text-xs text-slate-500 dark:text-slate-400" title={r.cityBranch}>
-                            {notRecorded(r.cityBranch)}
-                          </span>
-                        </div>
-                      </td>}
-
-                      {/* 5. Accounts (Purchase & Sales combined in one packet) */}
-                      {cols.isOn("accounts") && <td className="py-3 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
-                        <div className="flex flex-col gap-0.5">
-                          <div className="flex items-baseline gap-1" title={r.purchaseAccount}>
-                            <span className="text-[11px] font-black text-blue-600 dark:text-blue-400 shrink-0">P:</span>
-                            <span className="font-semibold text-slate-900 dark:text-white">{notRecorded(r.purchaseAccount)}</span>
-                          </div>
-                          <div className="flex items-baseline gap-1" title={r.salesAccount}>
-                            <span className="text-[11px] font-black text-emerald-600 dark:text-emerald-400 shrink-0">S:</span>
-                            <span className="text-xs text-slate-600 dark:text-slate-300">{notRecorded(r.salesAccount)}</span>
-                          </div>
-                        </div>
-                      </td>}
-
-                      {/* 6. Goods (Name, Brand & Size combined in one packet) */}
-                      {cols.isOn("goods") && <td className="py-3 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
-                        <div className="flex flex-col">
-                          <span className="font-bold text-slate-900 dark:text-white" title={r.goodsName}>
-                            {notRecorded(r.goodsName)}
-                          </span>
-                          <span className="text-xs text-slate-500 dark:text-slate-400">
-                            {r.brand !== "Not Recorded" ? r.brand : ""}{r.brand !== "Not Recorded" && r.size !== "Not Recorded" ? " | " : ""}{r.size !== "Not Recorded" ? r.size : (r.brand === "Not Recorded" ? "—" : "")}
-                          </span>
-                        </div>
-                      </td>}
-
-                      {/* 7–9. Goods progress: total · loaded · balance in one cell (same figures as before) */}
-                      {cols.isOn("progress") && <td className="py-3 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
-                        {(() => {
-                          const pct = r.contractQty > 0 ? Math.min(100, Math.round((r.loadedQty / r.contractQty) * 100)) : 0;
-                          return (
-                            <div className="min-w-[380px] space-y-1">
-                              <div className="flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-1.5 rounded-full bg-emerald-500" style={{ width: `${pct}%` }} /></div><small className="text-[11px] font-bold text-slate-500">{pct}% {label("LOADED")}</small></div>
-                              {([
-                                [label("TOTAL GOODS"), r.contractQty, r.grossWeight, r.netWeight, "slate"],
-                                [label("LOADED GOODS"), r.loadedQty, r.loadedGrossWeight, r.loadedNetWeight, "emerald"],
-                                [label("BALANCE GOODS"), r.remainingQty, r.remainingGrossWeight, r.remainingNetWeight, "rose"],
-                              ] as const).map(([lbl, q, g, n, tone]) => (
-                                <div key={lbl} className="grid grid-cols-[minmax(92px,auto)_1fr] items-baseline gap-2">
-                                  <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{lbl}</span>
-                                  <GoodsLine qty={q} unit={r.unit} gross={g} net={n} tone={tone} className="whitespace-nowrap" />
-                                </div>
-                              ))}
-                            </div>
-                          );
-                        })()}
-                      </td>}
-
-                      {/* 10. Status */}
-                      {cols.isOn("status") && <td className="py-3 px-2.5 text-center border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
-                        <span className={cn(
-                          "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-black uppercase shadow-xs",
-                          r.loadingStatus === "Fully Loaded"
-                            ? "bg-slate-900 text-white dark:bg-black"
-                            : r.loadingStatus === "Partially Loaded"
-                              ? "bg-amber-400 text-amber-950"
-                              : "bg-rose-600 text-white"
-                        )}>
-                          {r.loadingStatus}
-                        </span>
-                      </td>}
-
-                      {/* 11. Actions (Three-Dot Menu — Portaled to Viewport to Prevent Clipping) */}
-                      {cols.isOn("actions") && <td className="py-3 px-2.5 text-center whitespace-nowrap">
-                        <div className="flex items-center justify-center gap-1">
+                    <tr key={r.poNo} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                      {on("sr") && <td className={lsTd}><b>{String(r.sr).padStart(2, "0")}</b></td>}
+                      {on("booking") && <td className={cn(lsTd, "whitespace-nowrap")}><b className="font-mono text-[#1d4ed8] dark:text-blue-400">{r.poNo}</b><LsSub>{r.billDate && r.billDate !== "—" ? dmy(r.billDate) : "—"}</LsSub></td>}
+                      {on("branch") && <LsBranch level={level} code={v.branch.code} name={v.branch.name} path={v.branch.path} />}
+                      {on("accounts") && <LsAccounts p={v.p} s={v.s} />}
+                      {on("goods") && <td className={cn(lsTd, "min-w-[110px]")}><b>{v.goods}</b>{v.goodsSub ? <LsSub>{v.goodsSub}</LsSub> : null}</td>}
+                      {on("total") && <><LsQty className={lsG1} qty={r.contractQty} unit={r.unit} /><LsWeight gross={r.grossWeight} net={r.netWeight} /></>}
+                      {on("loadingRoute") && <LsPlace className={lsG1} country={v.route.loadingCountry} port={v.route.loadingPort} date={dmy(v.route.loadingDate)} />}
+                      {on("receivedRoute") && <LsPlace className={on("loadingRoute") ? undefined : lsG1} country={v.route.receivedCountry} port={v.route.receivedPort} date={dmy(v.route.receivedDate)} />}
+                      {on("loaded") && <><LsQty className={lsG1} tone="blue" qty={r.loadedQty} unit={r.unit} /><LsWeight tone="blue" gross={r.loadedGrossWeight} net={r.loadedNetWeight} /></>}
+                      {on("balance") && <><LsQty className={lsG1} tone={done ? "green" : "red"} qty={r.remainingQty} unit={r.unit} /><LsWeight tone={done ? "green" : "red"} gross={r.remainingGrossWeight} net={r.remainingNetWeight} /></>}
+                      {on("status") && <LsStatus className={lsG1} tone={realStatusTone(r.loadingStatus)} label={statusText(r.loadingStatus)} pct={pct}
+                        lines={[`${pct}% · ${v.loadings} ${tt("lsx.loadings", "loadings")}`, ...(v.last ? [`${tt("lsx.last", "Last")} ${v.last}`] : [])]} />}
+                      {on("actions") && <td className={cn(lsTd, "whitespace-nowrap", on("status") ? undefined : lsG1)}>
+                        <div className="flex items-center gap-1">
                           <button
                             type="button"
                             onClick={() => setViewModalRecord(r)}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 cursor-pointer"
+                            className={lsIconBtn}
                             title={label("VIEW FULL DETAILS")}
                           >
                             <Eye className="h-4 w-4" />
@@ -788,7 +766,7 @@ export function PurchaseLoadingPaymentStatement({
                             ariaLabel={label("MORE ACTIONS")}
                             buttonTitle={label("MORE ACTIONS")}
                             align={isRtl ? "left" : "right"}
-                            buttonClassName="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                            buttonClassName={lsIconBtn}
                             menuClassName="w-56 rounded-xl border border-slate-200 bg-white p-1.5 text-left shadow-2xl dark:border-slate-800 dark:bg-slate-900"
                             trigger={<MoreVertical className="h-4 w-4" />}
                           >
@@ -870,7 +848,7 @@ export function PurchaseLoadingPaymentStatement({
             </tbody>
           </table>
         </div>
-      </DemoTablePanel>
+      </LsPanel>
 
       {/* ── Separate Full-Detail Modal (Requirement 9) ── */}
       {viewModalRecord && (
