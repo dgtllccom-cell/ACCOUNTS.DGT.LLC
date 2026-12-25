@@ -114,7 +114,7 @@ export function AccountTypeRegistry() {
         </div>
       }
     >
-          <Button onClick={() => setShowReport(true)} size="sm" variant="outline">
+          <Button onClick={() => setShowReport(true)} size="sm" variant="outline" className="text-slate-900">
             <Printer className="w-4 h-4 mr-1" /> {tt("acct.print_preview", "Print Preview")}
           </Button>
           <Button onClick={() => setIsModalOpen(true)} size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white">

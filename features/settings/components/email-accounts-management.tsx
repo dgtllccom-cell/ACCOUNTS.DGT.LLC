@@ -282,7 +282,7 @@ export function EmailAccountsManagement() {
         chips={[tt("nav.settings", "Settings")]}
         below={<p className="m-0 text-xs font-medium text-indigo-100">{tt("email_acct.security_notice", "Manage official branch email accounts, SMTP settings, passwords, and connection status.")}</p>}
       >
-          <Button variant="outline" size="sm" onClick={refresh} disabled={loading}>
+          <Button variant="outline" className="text-slate-900" size="sm" onClick={refresh} disabled={loading}>
             <RefreshCw className={cn("mr-2 h-3.5 w-3.5", loading && "animate-spin")} />
             {tt("common.refresh", "Refresh")}
           </Button>

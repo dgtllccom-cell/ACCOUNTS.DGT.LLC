@@ -348,7 +348,7 @@ export function SuperAdminV20DashboardView({ data }: { data: DashboardV20Data })
                         type="button"
                         variant="outline"
                         onClick={handleReset}
-                        className="h-9 flex-1 text-xs font-bold"
+                        className="text-slate-900 h-9 flex-1 text-xs font-bold"
                       >
                         {tt("common.reset", "Reset")}
                       </Button>

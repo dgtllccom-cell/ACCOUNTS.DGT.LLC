@@ -755,7 +755,7 @@ export default function KycReportsPage() {
           <Button
             onClick={handleKycPrint}
             variant="outline"
-            className="h-8.5 px-3 rounded-xl border-border/80 bg-card hover:bg-muted text-foreground text-xs font-bold gap-1.5 shadow-xs"
+            className="text-slate-900 h-8.5 px-3 rounded-xl border-border/80 bg-card hover:bg-muted text-foreground text-xs font-bold gap-1.5 shadow-xs"
           >
             <FileText className="h-3.5 w-3.5 text-muted-foreground" />
             <span>{tUI("printPdf")}</span>
@@ -765,7 +765,7 @@ export default function KycReportsPage() {
             onClick={fetchKycData}
             disabled={loading}
             variant="outline"
-            className="h-8.5 px-3 rounded-xl border-border/80 bg-card hover:bg-muted text-foreground text-xs font-bold gap-1.5 shadow-xs"
+            className="text-slate-900 h-8.5 px-3 rounded-xl border-border/80 bg-card hover:bg-muted text-foreground text-xs font-bold gap-1.5 shadow-xs"
           >
             <RefreshCw className={cn("h-3.5 w-3.5", loading ? "animate-spin text-rose-600" : "")} />
             <span>{tUI("refreshMatrix")}</span>

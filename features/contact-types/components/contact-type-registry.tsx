@@ -109,7 +109,7 @@ export function ContactTypeRegistry() {
         </div>
       }
     >
-          <Button variant="outline" onClick={() => setShowReport(true)}>
+          <Button variant="outline" className="text-slate-900" onClick={() => setShowReport(true)}>
             <Printer className="w-4 h-4 mr-1" /> {tt("common.print", "Print")}
           </Button>
           <Button onClick={() => router.push("/dashboard/settings/contact-type/new")} className="bg-blue-600 text-white shadow-sm hover:bg-blue-700">

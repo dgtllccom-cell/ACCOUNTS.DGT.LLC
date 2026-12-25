@@ -144,7 +144,7 @@ export function AccountRegistry() {
         </div>
       }
     >
-          <Button onClick={() => setShowReport(true)} variant="outline" size="sm" className="flex items-center gap-1.5">
+          <Button onClick={() => setShowReport(true)} variant="outline" size="sm" className="text-slate-900 flex items-center gap-1.5">
             <Printer className="w-4 h-4" /> {t(lang, "wh.print_report", "Print / Report")}
           </Button>
           <Button onClick={() => setIsModalOpen(true)} size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white">
