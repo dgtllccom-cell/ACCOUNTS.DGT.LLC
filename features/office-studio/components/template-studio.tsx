@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Printer, Save, Trash2 } from "lucide-react";
+import { Plus, Printer, Save, Trash2, LayoutTemplate } from "lucide-react";
 import { PRINT_CATEGORIES, PRINT_DOCUMENTS, columnsFor, documentTitle, findDocumentKind } from "@/lib/print-templates/documents";
 import { PRINT_DESIGNS } from "@/lib/print-templates/designs";
 import { CUSTOM_PAPER, PAPERS, sheetSize } from "@/lib/print-templates/paper";
@@ -20,6 +20,7 @@ import { DesignSketch } from "./design-sketch";
 import { PrintPreview, type PrintPreviewHandle } from "./print-preview";
 import s from "../office-studio.module.css";
 
+import { DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 const LANG_NAMES: Record<PrintLang, string> = { en: "English", ur: "اردو", ar: "العربية", fa: "فارسی", ps: "پښتو" };
 const SHOW: ReadonlyArray<[keyof PrintOptions, StudioWordKey]> = [["showHeader", "s_header"], ["showLogo", "s_logo"], ["showStamp", "s_stamp"], ["showQr", "s_qr"], ["showSignatures", "s_sign"], ["showPageNumbers", "s_pages"], ["showCutMarks", "s_cut"]];
 const storeKey = (kind: string) => `erp-print-template:${kind}`;
@@ -83,13 +84,10 @@ export function TemplateStudio({ useBranch = true, document: record, canPrint = 
 
   return (
     <div className={s.root} dir={dir}>
-      <div className={s.bar}>
-        <h1>{w("templates")}</h1>
-        <div className={s.seg}>
-          <button type="button" className={s.b} onClick={save}><Save aria-hidden="true" />{w("save_default")}</button>
-          {canPrint && <button type="button" className={`${s.b} ${s.main}`} onClick={() => preview.current?.print()}><Printer aria-hidden="true" />{w("print")}</button>}
-        </div>
-      </div>
+      <DemoTopBar icon={<LayoutTemplate />} title={w("templates")}>
+        <button type="button" className={demoGhostBtn} onClick={save}><Save aria-hidden="true" />{w("save_default")}</button>
+        {canPrint && <button type="button" className={demoWhiteBtn} onClick={() => preview.current?.print()}><Printer aria-hidden="true" />{w("print")}</button>}
+      </DemoTopBar>
       <p className={s.quiet} role="status" aria-live="polite" hidden={!message}>{message}</p>
       <div className={s.work}>
         <div className={s.panel}>

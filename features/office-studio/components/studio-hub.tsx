@@ -5,6 +5,7 @@ import { Barcode, FileStack, FolderOpen, LayoutTemplate, ScanText } from "lucide
 import { useStudioWords } from "../use-studio";
 import s from "../office-studio.module.css";
 
+import { DemoTopBar } from "@/components/design/demo-kit";
 const TOOLS = [
   { href: "/dashboard/office-studio/templates", name: "templates", text: "templates_d", icon: LayoutTemplate },
   { href: "/dashboard/office-studio/pdf", name: "pdf", text: "pdf_d", icon: FileStack },
@@ -17,7 +18,7 @@ export function StudioHub() {
   const { dir, w } = useStudioWords();
   return (
     <div className={s.root} dir={dir}>
-      <div><h1>{w("hub_title")}</h1><p className={s.quiet}>{w("hub_intro")}</p></div>
+      <DemoTopBar icon={<LayoutTemplate />} title={w("hub_title")} below={<p className="m-0 text-xs font-medium text-indigo-100">{w("hub_intro")}</p>} />
       <div className={s.hub}>
         {TOOLS.map(({ href, name, text, icon: Icon }) => <Link key={href} href={href} className={s.tool}><Icon aria-hidden="true" /><strong>{w(name)}</strong><span className={s.quiet}>{w(text)}</span><span className={s.go}>{w("open")}</span></Link>)}
       </div>
