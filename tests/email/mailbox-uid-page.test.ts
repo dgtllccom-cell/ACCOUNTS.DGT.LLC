@@ -17,6 +17,7 @@ describe("mailbox UID pagination", () => {
   });
   it("handles empty results and sparse UID sequences after deletions", () => {
     expect(selectMailboxUidPage(false, null)).toEqual({ uids: [], nextBeforeUid: null });
+    expect(selectMailboxUidPage(undefined, null)).toEqual({ uids: [], nextBeforeUid: null });
     expect(selectMailboxUidPage([1, 4, 9, 9, 12], 12)).toEqual({ uids: [9, 4, 1], nextBeforeUid: null });
   });
   it("rejects malformed, zero, negative and out-of-range cursors", () => {
