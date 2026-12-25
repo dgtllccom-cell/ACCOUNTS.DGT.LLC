@@ -143,10 +143,16 @@ export async function GET(request: NextRequest) {
           from public.daily_usd_rates r
           where ${showUsd} and r.country_id=b.country_id and upper(r.currency_code)=upper(c.currency_code)
             and (r.country_branch_id is null or r.country_branch_id=b.country_branch_id)
-            and r.rate_date=e.entry_date::date and r.effective_from<=e.posted_at and r.created_at<=e.posted_at
+            and r.rate_date<=e.entry_date::date
             and (r.deleted_at is null or r.deleted_at>e.posted_at)
-            -- Superseded versions remain valid as-of: a later backdated correction cannot erase the rate that existed at posting.
-          order by (r.country_branch_id is not null) desc,r.effective_from desc,r.id desc limit 1
+            -- The rate typed in Daily Exchange for the posting day wins, even when it was entered after the posting.
+            -- If that day has no rate, the latest earlier day's rate carries forward.
+            -- On the chosen day the version that existed at posting stays authoritative (a later backdated correction cannot erase it);
+            -- only when nothing existed yet is the first version entered afterwards used.
+          order by r.rate_date desc,(r.country_branch_id is not null) desc,
+            (r.effective_from<=e.posted_at and r.created_at<=e.posted_at) desc,
+            case when r.effective_from<=e.posted_at and r.created_at<=e.posted_at then r.effective_from end desc nulls last,
+            r.created_at asc,r.id desc limit 1
         ) dr on true
         where b.is_posted or x.candidate_id is not null
         order by b.source,b.id,x.candidate_id
