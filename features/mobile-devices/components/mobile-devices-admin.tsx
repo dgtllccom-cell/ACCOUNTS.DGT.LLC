@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoListPanel } from "@/features/settings/components/demo-list-helpers";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Smartphone, RefreshCw, Check, X, Ban, KeyRound, Copy, History } from "lucide-react";
@@ -9,7 +10,6 @@ import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { ReviewPassesPanel } from "./review-passes-panel";
 import { TopBarTools, TopBarSelect } from "@/components/layout/top-bar-tools";
 import { KpiCards3 } from "@/components/ui/kpi-cards3";
-import { ListBar } from "@/components/ui/list-bar";
 import { GmailPagination } from "@/components/ui/gmail-pagination";
 import { useGmailPage } from "@/components/ui/use-gmail-page";
 
@@ -115,8 +115,7 @@ export function MobileDevicesAdmin() {
 
       {error && <p role="alert" className="text-xs font-semibold text-destructive">{error}</p>}
 
-      <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-        <ListBar title={s.t("devices", "Devices")} count={shown.length} />
+      <DemoListPanel title={s.t("devices", "Devices")} count={shown.length}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[960px] text-xs">
             <thead className="bg-muted/60 text-[10.5px] font-black uppercase tracking-wide text-muted-foreground">
@@ -178,7 +177,7 @@ export function MobileDevicesAdmin() {
           </table>
         </div>
         {shown.length > 0 ? <div className="flex justify-end border-t px-3 py-2"><GmailPagination total={shown.length} {...gp.pager} /></div> : null}
-      </div>
+      </DemoListPanel>
 
       <ReviewPassesPanel />
 

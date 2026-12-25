@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import { Activity, AlertTriangle, XCircle } from "lucide-react";
+import { DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
+import { DemoKpiCards } from "@/features/settings/components/demo-list-helpers";
 import { apiGet } from "@/lib/api/client";
 import { DetailDrawer } from "@/components/ui/detail-drawer";
 import { runPrintPdfCheck } from "@/lib/health/print-check";
@@ -118,30 +121,19 @@ export function HealthCenterView({ lang: langProp }: { lang?: string }) {
 
   return (
     <section dir={dir} className="mx-auto max-w-7xl px-4 py-4 space-y-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-black text-foreground">{st("title", "ERP Health & Integrity Center")}</h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">{st("subtitle", "Pages • APIs • Permissions • Languages • Print/PDF • Production")}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => run(false)}
-            disabled={loading}
-            className="rounded-lg border border-border px-3 py-2 text-sm font-semibold disabled:opacity-50"
-          >
-            {st("rescan_static", "Re-scan (static)")}
-          </button>
-          <button
-            type="button"
-            onClick={() => run(true)}
-            disabled={loading}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground hover:opacity-90 disabled:opacity-60"
-          >
-            {loading && live ? st("scanning", "Scanning…") : st("run_full_scan", "Run full live scan")}
-          </button>
-        </div>
-      </header>
+      <DemoTopBar
+        testId="health-top"
+        icon={<Activity />}
+        title={st("title", "ERP Health & Integrity Center")}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{st("subtitle", "Pages • APIs • Permissions • Languages • Print/PDF • Production")}</p>}
+      >
+        <button type="button" onClick={() => run(false)} disabled={loading} className={demoGhostBtn}>
+          {st("rescan_static", "Re-scan (static)")}
+        </button>
+        <button type="button" onClick={() => run(true)} disabled={loading} className={demoNewBtn}>
+          {loading && live ? st("scanning", "Scanning…") : st("run_full_scan", "Run full live scan")}
+        </button>
+      </DemoTopBar>
 
       <div className="rounded-lg border border-sky-300/50 bg-sky-50 px-3 py-2 text-[11px] leading-snug text-sky-800 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300">
         {st("readonly_note", "All scans are read-only. They probe routes and read APIs with your own session — they never create or alter Ledger, Journal, Roznamcha, Purchase, Sales, Payment, Stock or any business record.")}
@@ -156,16 +148,16 @@ export function HealthCenterView({ lang: langProp }: { lang?: string }) {
       {report && (
         <>
           {/* overall band */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
-            <Big label={st("overall_health", "Overall Health")} value={`${report.overall.score}%`} tone={report.overall.label === "healthy" ? "good" : report.overall.label === "attention" ? "warn" : "bad"} />
-            <Big label={st("healthy_pages", "Healthy Pages")} value={String(report.overall.healthyPages)} tone="good" />
-            <Big label={st("warnings", "Warnings")} value={String(report.overall.warnings)} tone="warn" />
-            <Big label={st("broken_pages", "Broken Pages")} value={String(report.overall.brokenPages)} tone="bad" />
-            <Big label={st("failed_apis", "Failed APIs")} value={String(report.overall.failedApis)} tone="bad" />
-            <Big label={st("permission_issues", "Permission Issues")} value={String(report.overall.permissionIssues)} tone="warn" />
-            <Big label={st("translation_issues", "Translation Issues")} value={String(report.overall.languageIssues)} tone="warn" />
-            <Big label={st("print_issues", "Print/PDF Issues")} value={String(report.overall.printPdfIssues)} tone="warn" />
-          </div>
+          <DemoKpiCards items={[
+            { label: st("overall_health", "Overall Health"), value: <span className={(() => { const tn = report.overall.label === "healthy" ? "good" : report.overall.label === "attention" ? "warn" : "bad"; return tn === "good" ? "text-emerald-600" : tn === "warn" ? "text-amber-600" : "text-rose-600"; })()}>{`${report.overall.score}%`}</span>, icon: <Activity /> },
+            { label: st("healthy_pages", "Healthy Pages"), value: <span className="text-emerald-600">{String(report.overall.healthyPages)}</span> },
+            { label: st("warnings", "Warnings"), value: <span className="text-amber-600">{String(report.overall.warnings)}</span>, icon: <AlertTriangle /> },
+            { label: st("broken_pages", "Broken Pages"), value: <span className="text-rose-600">{String(report.overall.brokenPages)}</span> },
+            { label: st("failed_apis", "Failed APIs"), value: <span className="text-rose-600">{String(report.overall.failedApis)}</span>, icon: <XCircle /> },
+            { label: st("permission_issues", "Permission Issues"), value: <span className="text-amber-600">{String(report.overall.permissionIssues)}</span> },
+            { label: st("translation_issues", "Translation Issues"), value: <span className="text-amber-600">{String(report.overall.languageIssues)}</span> },
+            { label: st("print_issues", "Print/PDF Issues"), value: <span className="text-amber-600">{String(report.overall.printPdfIssues)}</span> },
+          ]} />
 
           {/* tabs */}
           <div className="flex flex-wrap gap-1 border-b border-border">
@@ -342,16 +334,6 @@ export function HealthCenterView({ lang: langProp }: { lang?: string }) {
         )}
       </DetailDrawer>
     </section>
-  );
-}
-
-function Big({ label, value, tone }: { label: string; value: string; tone: "good" | "warn" | "bad" }) {
-  const c = tone === "good" ? "border-s-emerald-500" : tone === "warn" ? "border-s-amber-500" : "border-s-rose-500";
-  return (
-    <div className={`rounded-lg border border-border bg-card px-3 py-2 border-s-4 ${c}`}>
-      <div className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{label}</div>
-      <div className="text-lg font-black text-foreground">{value}</div>
-    </div>
   );
 }
 

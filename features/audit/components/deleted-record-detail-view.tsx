@@ -1,4 +1,5 @@
 "use client";
+import { DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -177,51 +178,24 @@ export function DeletedRecordDetailView({ recordId }: { recordId: string }) {
   return (
     <div className="mx-auto w-full max-w-[1720px] p-4 lg:p-6 space-y-6 font-sans antialiased text-slate-900 dark:text-slate-100" dir={isRtl ? "rtl" : "ltr"}>
       
-      {/* ── TOP HEADER WITH ACTIONS ── */}
-      <header className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <button
-            type="button"
-            onClick={() => router.push("/dashboard/super-admin/deleted-records")}
-            className="flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-blue-600 mb-2 transition"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>{t(lang, "audit.back_to_deleted", "Back to Deleted Records")}</span>
-          </button>
-          <h1 className="text-xl lg:text-2xl font-black text-slate-950 dark:text-white tracking-tight flex items-center gap-2.5">
-            <span>{t(lang, "audit.deleted_details_title", "Deleted Record Details")}</span>
-            <span className="text-slate-400">—</span>
-            <span className="font-mono text-rose-600">{billNo}</span>
-          </h1>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handlePrint}
-            className="flex items-center gap-1.5 h-9.5 px-4 font-bold text-xs border-slate-200 dark:border-slate-700 hover:bg-slate-50"
-          >
-            <Download className="h-4 w-4 text-slate-600" />
-            <span>{t(lang, "audit.download_audit_pdf", "Download Audit PDF")}</span>
-          </Button>
-
-          <Button
-            type="button"
-            onClick={handleRestore}
-            disabled={restoring || rec.is_restored}
-            className="flex items-center gap-1.5 h-9.5 px-4 font-black text-xs bg-blue-600 hover:bg-blue-700 text-white shadow-xs"
-          >
-            <RotateCcw className={`h-4 w-4 ${restoring ? "animate-spin" : ""}`} />
-            <span>{rec.is_restored ? t(lang, "audit.status_restored", "Restored") : t(lang, "audit.restore_record", "Restore Record")}</span>
-          </Button>
-
-          <div className="flex items-center gap-1.5 h-9.5 px-3.5 rounded-lg font-black text-xs bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-900">
-            <Lock className="h-3.5 w-3.5" />
-            <span>{t(lang, "audit.permanently_locked", "Permanently Locked")}</span>
-          </div>
-        </div>
-      </header>
+      {/* ── Thin demo top bar (owner-approved design) ── */}
+      <DemoTopBar
+        testId="deleted-detail-top"
+        icon={<Trash2 />}
+        title={<>{t(lang, "audit.deleted_details_title", "Deleted Record Details")} <span className="text-white/60">—</span> <span className="font-mono text-rose-200">{billNo}</span></>}
+        onBack={() => router.push("/dashboard/super-admin/deleted-records")}
+        backLabel={t(lang, "audit.back_to_deleted", "Back to Deleted Records")}
+        chips={[<><Lock />{t(lang, "audit.permanently_locked", "Permanently Locked")}</>]}
+      >
+        <button type="button" onClick={handlePrint} className={demoGhostBtn}>
+          <Download className="h-3.5 w-3.5" />
+          <span>{t(lang, "audit.download_audit_pdf", "Download Audit PDF")}</span>
+        </button>
+        <button type="button" onClick={handleRestore} disabled={restoring || rec.is_restored} className={demoWhiteBtn}>
+          <RotateCcw className={`h-3.5 w-3.5 ${restoring ? "animate-spin" : ""}`} />
+          <span>{rec.is_restored ? t(lang, "audit.status_restored", "Restored") : t(lang, "audit.restore_record", "Restore Record")}</span>
+        </button>
+      </DemoTopBar>
 
       {restoreMessage && (
         <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-bold flex items-center gap-2">

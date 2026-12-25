@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { FileText, RefreshCw, Database, Languages, ShieldCheck, Layers } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import { DEMO_CARD_COLORS, DemoListBar, DemoTablePanel, DemoTile, DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
+import { DemoKpiCards } from "@/features/settings/components/demo-list-helpers";
 import { openSystemDocumentationReport, type SystemReportPayload } from "@/lib/reports/open-system-documentation-report";
 
 export const dynamic = "force-dynamic";
@@ -61,74 +63,47 @@ export default function SystemReportPage() {
   const tr = d?.translation;
 
   return (
-    <section dir={s.dir} className="mx-auto max-w-5xl p-4 sm:p-6 space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className={s.textStart}>
-          <h1 className="text-lg font-black tracking-tight text-slate-900 dark:text-slate-50">
-            {s.t("title", "ERP System Documentation & Final Verification Report")}
-          </h1>
-          <p className="mt-0.5 text-xs text-slate-500 max-w-2xl">
-            {s.t("blurb", "Live database inventory, migration status, Local Translator coverage, module list and deployment verification. Generate the full report as a printable / downloadable PDF.")}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => data && openSystemDocumentationReport(data, s.lang)}
-            disabled={!data}
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50"
-          >
-            <FileText className="h-4 w-4" />
-            {s.t("generate", "Generate PDF Report")}
-          </button>
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            {s.t("refresh", "Refresh")}
-          </button>
-        </div>
-      </header>
+    <section dir={s.dir} className="mx-auto max-w-5xl p-4 sm:p-6 space-y-4">
+      <DemoTopBar
+        testId="system-report-top"
+        icon={<FileText />}
+        title={s.t("title", "ERP System Documentation & Final Verification Report")}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{s.t("blurb", "Live database inventory, migration status, Local Translator coverage, module list and deployment verification. Generate the full report as a printable / downloadable PDF.")}</p>}
+      >
+        <button type="button" onClick={() => void load()} className={demoGhostBtn}>
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+          {s.t("refresh", "Refresh")}
+        </button>
+        <button type="button" onClick={() => data && openSystemDocumentationReport(data, s.lang)} disabled={!data} className={demoNewBtn}>
+          <FileText className="h-3.5 w-3.5" />
+          {s.t("generate", "Generate PDF Report")}
+        </button>
+      </DemoTopBar>
 
       {error && <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">{error}</div>}
       {loading && !data && <div className="text-xs text-slate-500">{s.t("loading", "Loading live inventory…")}</div>}
 
       {d && tr && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Card icon={<Database className="h-4 w-4" />} label={s.t("c_tables", "Database tables")} value={d.tables} sub={`${d.views} ${s.t("c_views", "views")} · ${d.functions} ${s.t("c_functions", "functions")}`} />
-          <Card icon={<Layers className="h-4 w-4" />} label={s.t("c_migrations", "Migrations applied")} value={d.migrations.filter((m) => m.status === "applied").length} sub={`${d.migrations.length} ${s.t("c_total", "total")}`} />
-          <Card icon={<FileText className="h-4 w-4" />} label={s.t("c_modules", "Modules / pages")} value={`${data?.moduleCount ?? 0} / ${data?.totalRoutes ?? 0}`} sub={s.t("c_from_nav", "from live navigation")} />
-          <Card icon={<Languages className="h-4 w-4" />} label={s.t("c_rt", "record_translations rows")} value={tr.record_translations_rows} sub={`${tr.registered_translatable_tables} ${s.t("c_reg_tables", "registered tables")}`} />
-          <Card icon={<Languages className="h-4 w-4" />} label={s.t("c_junk", "Recursive / junk lang tables")} value={tr.recursive_or_per_module_junk_tables} sub={tr.recursive_or_per_module_junk_tables === 0 ? s.t("c_clean", "clean") : s.t("c_pending_mig", "migration 20261022 pending")} />
-          <Card icon={<ShieldCheck className="h-4 w-4" />} label={s.t("c_scope", "Countries / branches / roles")} value={`${d.org.countries} / ${d.org.city_branches} / ${d.org.roles}`} sub={`${d.org.profiles} ${s.t("c_profiles", "user profiles")}`} />
-        </div>
+        <DemoKpiCards items={[
+          { icon: <Database />, label: s.t("c_tables", "Database tables"), value: d.tables, sub: `${d.views} ${s.t("c_views", "views")} · ${d.functions} ${s.t("c_functions", "functions")}` },
+          { label: s.t("c_migrations", "Migrations applied"), value: d.migrations.filter((m) => m.status === "applied").length, sub: `${d.migrations.length} ${s.t("c_total", "total")}` },
+          { icon: <Languages />, label: s.t("c_modules", "Modules / pages"), value: `${data?.moduleCount ?? 0} / ${data?.totalRoutes ?? 0}`, sub: s.t("c_from_nav", "from live navigation") },
+          { label: s.t("c_rt", "record_translations rows"), value: tr.record_translations_rows, sub: `${tr.registered_translatable_tables} ${s.t("c_reg_tables", "registered tables")}` },
+          { icon: <ShieldCheck />, label: s.t("c_junk", "Recursive / junk lang tables"), value: tr.recursive_or_per_module_junk_tables, sub: tr.recursive_or_per_module_junk_tables === 0 ? s.t("c_clean", "clean") : s.t("c_pending_mig", "migration 20261022 pending") },
+          { label: s.t("c_scope", "Countries / branches / roles"), value: `${d.org.countries} / ${d.org.city_branches} / ${d.org.roles}`, sub: `${d.org.profiles} ${s.t("c_profiles", "user profiles")}` },
+        ]} />
       )}
 
       {tr && (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 text-xs">
-          <h2 className="font-bold text-slate-800 dark:text-slate-100 mb-2">{s.t("lang_cov", "Language coverage — record_translations")}</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-            {(["en", "ur", "ar", "fa", "ps"] as const).map((l) => (
-              <div key={l} className="rounded-lg bg-slate-50 dark:bg-slate-900 p-2 text-center">
-                <div className="text-[11px] uppercase text-slate-400">{l}</div>
-                <div className="text-sm font-black text-slate-800 dark:text-slate-100">{(tr.by_language as Record<string, number>)[l] ?? 0}</div>
-              </div>
+        <DemoTablePanel>
+          <DemoListBar title={s.t("lang_cov", "Language coverage — record_translations")} />
+          <div className="grid grid-cols-2 gap-px bg-[#e9eef5] sm:grid-cols-5 dark:bg-slate-800">
+            {(["en", "ur", "ar", "fa", "ps"] as const).map((l, i) => (
+              <DemoTile key={l} color={DEMO_CARD_COLORS[i]} label={l} value={(tr.by_language as Record<string, number>)[l] ?? 0} />
             ))}
           </div>
-        </div>
+        </DemoTablePanel>
       )}
     </section>
-  );
-}
-
-function Card({ icon, label, value, sub }: { icon: React.ReactNode; label: string; value: string | number; sub?: string }) {
-  return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
-      <div className="flex items-center gap-2 text-slate-400">{icon}<span className="text-[11px] font-bold uppercase tracking-wider">{label}</span></div>
-      <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white">{value}</div>
-      {sub && <div className="mt-0.5 text-[11px] text-slate-500">{sub}</div>}
-    </div>
   );
 }

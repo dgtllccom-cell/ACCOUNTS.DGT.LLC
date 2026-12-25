@@ -1,4 +1,6 @@
 "use client";
+import { DemoTopBar, demoGhostBtn, demoTabClass, demoWhiteBtn } from "@/components/design/demo-kit";
+import { DemoKpiCards } from "@/features/settings/components/demo-list-helpers";
 
 import { translateHeader } from "@/lib/i18n/table-headers";
 import React, { useState, useEffect } from "react";
@@ -261,55 +263,43 @@ export function EnterpriseAuditMonitoringDashboard() {
 
   return (
     <div className="space-y-5 p-4 sm:p-6" dir={isRtl ? "rtl" : "ltr"}>
-      {/* ================= 1. TOP HERO BANNER ================= */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-50/90 via-sky-100/60 to-indigo-100/70 dark:from-slate-900 dark:via-blue-950/40 dark:to-slate-900 border border-blue-200/80 dark:border-blue-900/40 p-5 sm:p-7 shadow-xs">
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-6">
-          {/* Left Column: Title, Subtitle, Feature Pills */}
-          <div className="space-y-2.5 max-w-2xl">
-            <div className="text-[11px] font-black uppercase tracking-widest text-blue-700 dark:text-blue-400">
-              AUDIT, MONITORING & ACCOUNTABILITY
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
-              {translateHeader(lang, "Enterprise Audit, Monitoring & Accountability Center")}
-            </h1>
-            <p className="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-400">
-              Complete visibility. Stronger controls. A more accountable enterprise.
-            </p>
-
-            {/* Feature Pills */}
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3 pt-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
-              <span className="inline-flex items-center gap-1.5 bg-white/70 dark:bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-200/70 dark:border-slate-700 shadow-2xs">
-                <Globe className="h-3.5 w-3.5 text-blue-600" /> Multi-country audit trails
-              </span>
-              <span className="inline-flex items-center gap-1.5 bg-white/70 dark:bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-200/70 dark:border-slate-700 shadow-2xs">
-                <FileText className="h-3.5 w-3.5 text-indigo-600" /> Immutable version timelines
-              </span>
-              <span className="inline-flex items-center gap-1.5 bg-white/70 dark:bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-200/70 dark:border-slate-700 shadow-2xs">
-                <Trash2 className="h-3.5 w-3.5 text-rose-500" /> Soft delete archive
-              </span>
-              <span className="inline-flex items-center gap-1.5 bg-white/70 dark:bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-200/70 dark:border-slate-700 shadow-2xs">
-                <Users className="h-3.5 w-3.5 text-teal-600" /> Role-based accountability
-              </span>
-            </div>
-          </div>
-
-          {/* Right Column: Glowing Security Shield Graphic & Pillars */}
-          <div className="flex items-center gap-6 self-center xl:self-auto shrink-0 bg-white/50 dark:bg-slate-800/40 border border-blue-100 dark:border-blue-900/30 rounded-2xl p-4 sm:px-6 sm:py-4">
-            <div className="relative">
-              <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl bg-gradient-to-tr from-blue-600 to-sky-400 flex items-center justify-center text-white shadow-lg shadow-blue-500/20">
-                <ShieldCheck className="h-9 w-9 sm:h-11 sm:w-11 drop-shadow-md" />
-              </div>
-            </div>
-
-            <div className="text-xs font-bold text-slate-800 dark:text-slate-200 space-y-0.5">
-              <div className="text-slate-900 dark:text-white font-extrabold">{t(lang, "audm.integrity", "Integrity")}</div>
-              <div className="text-slate-700 dark:text-slate-300">{t(lang, "audm.transparency", "Transparency")}</div>
-              <div className="text-blue-600 dark:text-blue-400 font-black">{t(lang, "audm.accountability", "Accountability")}</div>
-              <div className="h-0.5 w-10 bg-blue-600 rounded-full mt-1"></div>
-            </div>
-          </div>
-        </div>
-      </div>
+      {/* ================= 1–2. Thin demo top bar (owner-approved design): title · chip · filters · export / print; pills on the second line ================= */}
+      <DemoTopBar
+        testId="audit-top"
+        icon={<ShieldCheck />}
+        title={translateHeader(lang, "Enterprise Audit, Monitoring & Accountability Center")}
+        chips={["AUDIT, MONITORING & ACCOUNTABILITY"]}
+        below={
+          <>
+            <span className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-white px-2.5 text-xs font-bold text-slate-700 cursor-pointer">
+              <Calendar className="h-3.5 w-3.5 text-slate-500" />
+              <span>All Dates (2024)</span>
+              <ChevronRight className="h-3.5 w-3.5 text-slate-400 rotate-90" />
+            </span>
+            <button type="button" className={demoTabClass(false)}>
+              <Filter className="h-3.5 w-3.5" />
+              <span>{t(lang, "audm.filters", "Filters")}</span>
+            </button>
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-100"><Globe className="h-3.5 w-3.5" /> Multi-country audit trails</span>
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-100"><FileText className="h-3.5 w-3.5" /> Immutable version timelines</span>
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-100"><Trash2 className="h-3.5 w-3.5" /> Soft delete archive</span>
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-100"><Users className="h-3.5 w-3.5" /> Role-based accountability</span>
+            <span className="ms-auto text-xs font-bold text-white">
+              {t(lang, "audm.integrity", "Integrity")} · {t(lang, "audm.transparency", "Transparency")} · {t(lang, "audm.accountability", "Accountability")}
+            </span>
+            <p className="m-0 w-full text-xs font-medium text-indigo-100">Complete visibility. Stronger controls. A more accountable enterprise.</p>
+          </>
+        }
+      >
+        <button type="button" onClick={handlePrintReport} className={demoGhostBtn}>
+          <Download className="h-3.5 w-3.5" />
+          <span>{t(lang, "audm.export_report", "Export Report")}</span>
+        </button>
+        <button type="button" onClick={handlePrintReport} className={demoWhiteBtn}>
+          <Printer className="h-3.5 w-3.5" />
+          <span>{translateHeader(lang, "Print Report")}</span>
+        </button>
+      </DemoTopBar>
 
       {actionMessage && (
         <div className="p-3 bg-emerald-50 text-emerald-800 border border-emerald-300 rounded-md text-sm flex items-center gap-2">
@@ -318,155 +308,17 @@ export function EnterpriseAuditMonitoringDashboard() {
         </div>
       )}
 
-      {/* ================= 2. TOOLBAR (DATE FILTER + ACTIONS) ================= */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3 sm:px-4 shadow-xs">
-        {/* Left: Date Selector + Filters Button */}
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer shadow-2xs">
-            <Calendar className="h-3.5 w-3.5 text-slate-500" />
-            <span>All Dates (2024)</span>
-            <ChevronRight className="h-3.5 w-3.5 text-slate-400 rotate-90" />
-          </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-9 px-3 gap-1.5 border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-2xs"
-          >
-            <Filter className="h-3.5 w-3.5 text-slate-500" />
-            <span>{t(lang, "audm.filters", "Filters")}</span>
-          </Button>
-        </div>
-
-        {/* Right: Export Report + Print Report */}
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handlePrintReport}
-            className="h-9 px-3.5 gap-1.5 border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-2xs"
-          >
-            <Download className="h-3.5 w-3.5 text-slate-500" />
-            <span>{t(lang, "audm.export_report", "Export Report")}</span>
-          </Button>
-
-          <Button
-            type="button"
-            size="sm"
-            onClick={handlePrintReport}
-            className="h-9 px-4 gap-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs shadow-xs"
-          >
-            <Printer className="h-3.5 w-3.5" />
-            <span>{translateHeader(lang, "Print Report")}</span>
-          </Button>
-        </div>
-      </div>
-
-      {/* ================= 3. 4 KPI SUMMARY CARDS =================
+      {/* ================= 3. KPI SUMMARY CARDS =================
           Real figures only: branches and edits/deletes of the selected day, users with activity, edits of this month. */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Card 1: Branch & User Details (Blue) */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-blue-200/80 dark:border-blue-900/40 p-4 shadow-xs">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
-                <Building2 className="h-4 w-4" />
-              </div>
-              <span className="text-xs font-bold text-blue-900 dark:text-blue-300">
-                {tt("audit.branch_user_details", "Branch & User Details")}
-              </span>
-            </div>
-            <div className="h-5 w-5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center">
-              <ChevronRight className="h-3 w-3" />
-            </div>
-          </div>
-          <div className="mt-3">
-            <div className="text-3xl font-black text-slate-900 dark:text-slate-100">
-              {dailyBranchData?.totals?.totalBranches ?? 0}
-            </div>
-            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-1">
-              {tt("pb_register.active_branches", "Active Branches")} | {auditedUsers} {tt("dash.active_users", "Active Users")}
-            </p>
-          </div>
-        </div>
-
-        {/* Card 2: Audit Activity Summary (Green) */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-emerald-200/80 dark:border-emerald-900/40 p-4 shadow-xs">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-xl bg-emerald-500 text-white flex items-center justify-center shadow-xs">
-                <Activity className="h-4 w-4" />
-              </div>
-              <span className="text-xs font-bold text-emerald-900 dark:text-emerald-300">
-                {tt("eaud.kpi_activity_summary", "Audit Activity Summary")}
-              </span>
-            </div>
-            <div className="h-5 w-5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center">
-              <ChevronRight className="h-3 w-3" />
-            </div>
-          </div>
-          <div className="mt-3">
-            <div className="text-3xl font-black text-slate-900 dark:text-slate-100">
-              {monthlyEditTotal.toLocaleString()}
-            </div>
-            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-1">
-              {tt("eaud.kpi_edits_this_month", "Edits this month")}
-            </p>
-          </div>
-        </div>
-
-        {/* Card 3: Deleted / Edited / Version Summary (Purple) */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-purple-200/80 dark:border-purple-900/40 p-4 shadow-xs">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-xl bg-purple-600 text-white flex items-center justify-center shadow-xs">
-                <FileText className="h-4 w-4" />
-              </div>
-              <span className="text-xs font-bold text-purple-900 dark:text-purple-300">
-                {tt("eaud.kpi_deleted_edited", "Deleted / Edited Summary")}
-              </span>
-            </div>
-            <div className="h-5 w-5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center">
-              <ChevronRight className="h-3 w-3" />
-            </div>
-          </div>
-          <div className="mt-3">
-            <div className="text-3xl font-black text-slate-900 dark:text-slate-100">
-              {(dayEdits + dayDeletes).toLocaleString()}
-            </div>
-            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-1">
-              {dayEdits} {tt("aud.action_edited", "Edited")} | {dayDeletes} {tt("eaud.deleted_label", "Deleted")}
-            </p>
-          </div>
-        </div>
-
-        {/* Card 4: Branch and User Audit Report (Orange) */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-amber-200/80 dark:border-amber-900/40 p-4 shadow-xs">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-xs">
-                <FileSpreadsheet className="h-4 w-4" />
-              </div>
-              <span className="text-xs font-bold text-amber-900 dark:text-amber-300">
-                {tt("eaud.kpi_branch_user_report", "Branch and User Audit Report")}
-              </span>
-            </div>
-            <div className="h-5 w-5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center">
-              <ChevronRight className="h-3 w-3" />
-            </div>
-          </div>
-          <div className="mt-3">
-            <div className="text-3xl font-black text-slate-900 dark:text-slate-100">
-              {dailyBranchData?.totals?.totalBranches ?? 0}
-            </div>
-            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-1">
-              {tt("eaud.kpi_branches_monitored", "Branches monitored")} | {auditedUsers} {tt("eaud.kpi_users_audited", "Users audited")}
-            </p>
-          </div>
-        </div>
-      </div>
+      <DemoKpiCards items={[
+        { icon: <Building2 />, label: tt("audit.branch_user_details", "Branch & User Details"), value: dailyBranchData?.totals?.totalBranches ?? 0,
+          sub: <>{tt("pb_register.active_branches", "Active Branches")} | {auditedUsers} {tt("dash.active_users", "Active Users")}</> },
+        { label: tt("eaud.kpi_activity_summary", "Audit Activity Summary"), value: monthlyEditTotal.toLocaleString(), sub: tt("eaud.kpi_edits_this_month", "Edits this month") },
+        { icon: <FileText />, label: tt("eaud.kpi_deleted_edited", "Deleted / Edited Summary"), value: (dayEdits + dayDeletes).toLocaleString(),
+          sub: <>{dayEdits} {tt("aud.action_edited", "Edited")} | {dayDeletes} {tt("eaud.deleted_label", "Deleted")}</> },
+        { icon: <FileSpreadsheet />, label: tt("eaud.kpi_branch_user_report", "Branch and User Audit Report"), value: dailyBranchData?.totals?.totalBranches ?? 0,
+          sub: <>{tt("eaud.kpi_branches_monitored", "Branches monitored")} | {auditedUsers} {tt("eaud.kpi_users_audited", "Users audited")}</> },
+      ]} />
 
       {/* Main Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
