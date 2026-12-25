@@ -2994,16 +2994,24 @@ export function CashEntryForm({
         : tableDateMode === "range"
           ? `${tableFromDate || "…"} → ${tableToDate || "…"}`
           : t(lang, "common.all", "All");
+    // The print speaks for the list on screen (owner 25-Dec-2026): the list's own country / branch filter, the same one the
+    // entries were loaded with — not the entry form's branch. "All countries" prints under the group, not one branch's company.
+    const listCountryId = isSuperAdmin ? (topCountryFilter !== "all" ? topCountryFilter : "") : countryId;
+    const listCityId = (isSuperAdmin || isCountryAdmin) ? (topBranchFilter !== "all" ? topBranchFilter : "") : cityBranchId;
+    const listCountry = countries.find((c) => c.id === listCountryId) || null;
+    const listCity = cityBranches.find((b) => b.id === listCityId) || null;
     void openScopedGenericReport({
       title: t(lang, "roz.cef_backdrop_title", "Cash / Roznamcha Entry"),
-      subtitle: `${selectedCountry?.name || ""} ${selectedMainBranch ? "· " + selectedMainBranch.name : ""} ${selectedCityBranch ? "· " + selectedCityBranch.name : ""}`.trim(),
+      subtitle: listCountry || listCity
+        ? [listCountry?.name, listCity?.name].filter(Boolean).join(" · ")
+        : t(lang, "roz.all_countries", "All Countries"),
       lang,
       orientation: "landscape",
-      countryId: countryId || null,
-      countryBranchId: countryBranchId || null,
-      cityBranchId: cityBranchId || null,
-      countryName: selectedCountry?.name,
-      branchName: selectedCityBranch?.name || selectedMainBranch?.name,
+      countryId: listCountryId || null,
+      countryBranchId: !isSuperAdmin && !isCountryAdmin ? countryBranchId || null : null,
+      cityBranchId: listCityId || null,
+      countryName: listCountry?.name,
+      branchName: listCity?.name,
       reportPeriod: period,
       filters: [
         { label: pl("Period"), value: period },
