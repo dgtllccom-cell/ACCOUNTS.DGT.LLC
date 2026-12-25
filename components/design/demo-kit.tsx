@@ -103,13 +103,13 @@ export function DemoTopBar({
 /* ------------------------------------------------------------------ cards */
 
 const DEMO_COLS: Record<number, string> = {
-  1: "md:grid-cols-1", 2: "md:grid-cols-2", 3: "md:grid-cols-3", 4: "md:grid-cols-2 xl:grid-cols-4",
+  1: "md:grid-cols-1", 2: "md:grid-cols-2", 3: "md:grid-cols-2 xl:grid-cols-3", 4: "md:grid-cols-2 xl:grid-cols-4",
   5: "md:grid-cols-3 xl:grid-cols-5", 6: "md:grid-cols-3", 8: "md:grid-cols-2 xl:grid-cols-4",
 };
 
 /** The page's cards in one white box. Default 3 in a row; `cols` for pages that really have 2, 4, 5, 6 or 8 cards. */
 export function DemoCards({ children, className, boxed = true, cols = 3 }: { children: React.ReactNode; className?: string; boxed?: boolean; cols?: number }) {
-  const grid = <div className={cn("grid grid-cols-1 gap-3.5", DEMO_COLS[cols] ?? "md:grid-cols-3", !boxed && className)}>{children}</div>;
+  const grid = <div className={cn("grid grid-cols-1 gap-3.5", DEMO_COLS[cols] ?? "md:grid-cols-2 xl:grid-cols-3", !boxed && className)}>{children}</div>;
   if (!boxed) return grid;
   return <div className={cn("rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900 print:hidden", className)}>{grid}</div>;
 }
@@ -171,7 +171,7 @@ export function DemoTile({ color = "#334155", label, value, note, testId, onClic
       className={cn("min-w-0 bg-white px-3 py-2.5 dark:bg-slate-900", onClick && "cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60")}
       style={on ? { background: `color-mix(in srgb, ${color} 8%, #fff)`, boxShadow: `inset 0 -3px 0 ${color}` } : undefined}>
       <span className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-[0.06em] text-slate-500"><i className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} />{label}</span>
-      <b className="mt-[3px] block whitespace-nowrap text-[clamp(15px,1.5vw,22px)] font-extrabold leading-tight tracking-[-0.02em] text-slate-900 tabular-nums dark:text-slate-100">{value}</b>
+      <b className="mt-[3px] block whitespace-normal break-words text-[clamp(15px,1.5vw,22px)] font-extrabold leading-tight tracking-[-0.02em] text-slate-900 tabular-nums dark:text-slate-100">{value}</b>
       {note != null && note !== "" ? <small className="mt-0.5 block break-words font-mono text-[10.5px] font-bold text-slate-400">{note}</small> : null}
     </div>
   );
