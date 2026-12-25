@@ -10,7 +10,7 @@
  *   - Supports partial sales and multiple sales against the same purchase without duplicate stock calculations
  */
 
-import { DemoTopBar, demoWhiteBtn } from "@/components/design/demo-kit";
+import { DemoListBar, DemoTopBar, demoWhiteBtn } from "@/components/design/demo-kit";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { Boxes, ChevronDown, ChevronRight, Loader2, Search, ShoppingCart, X } from "lucide-react";
 import { apiGet } from "@/lib/api/client";
@@ -318,18 +318,8 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
       />
 
       {/* Compact Side-by-Side Register Card */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-gradient-to-r from-slate-50 to-blue-50/40 px-4 py-2.5 dark:border-slate-800 dark:from-slate-900 dark:to-slate-900">
-          <div className="flex items-center gap-2">
-            <Boxes className="h-4 w-4 text-blue-700 dark:text-blue-400" aria-hidden />
-            <h2 className="text-sm font-black text-slate-900 dark:text-white">
-              {s.t("jbs_table_title", "Journal Booking Stock (Purchase, Sales & Remaining)")}
-            </h2>
-          </div>
-          <span className="text-xs font-bold text-slate-500">
-            {pagination?.totalRecords ?? 0} {s.t("lbl_records", "records")}
-          </span>
-        </div>
+      <section className="overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
+        <DemoListBar title={s.t("jbs_table_title", "Journal Booking Stock (Purchase, Sales & Remaining)")} count={pagination?.totalRecords ?? 0} countLabel={s.t("lbl_records", "records")} />
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1380px] border-collapse text-xs" data-testid="jbs-side-by-side-table">
@@ -589,18 +579,8 @@ export function PurchaseJournalBookingRegister({ lang: langProp }: { lang?: stri
       />
 
       {/* LP Side-by-Side Register Card */}
-      <section className="overflow-hidden rounded-2xl border border-indigo-200 bg-white shadow-xs dark:border-indigo-900/60 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-200 bg-gradient-to-r from-indigo-50/80 to-blue-50/40 px-4 py-2.5 dark:border-indigo-900 dark:from-indigo-950/30 dark:to-slate-900">
-          <div className="flex items-center gap-2">
-            <Boxes className="h-4 w-4 text-indigo-700 dark:text-indigo-400" aria-hidden />
-            <h2 className="text-sm font-black text-slate-900 dark:text-white">
-              {s.t("jlps_table_title", "Journal Local Purchase Stock (Purchase, Sales & Remaining)")}
-            </h2>
-          </div>
-          <span className="text-xs font-bold text-slate-500">
-            {lpPagination?.totalRecords ?? 0} {s.t("lbl_records", "records")}
-          </span>
-        </div>
+      <section className="overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
+        <DemoListBar title={s.t("jlps_table_title", "Journal Local Purchase Stock (Purchase, Sales & Remaining)")} count={lpPagination?.totalRecords ?? 0} countLabel={s.t("lbl_records", "records")} />
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1380px] border-collapse text-xs">

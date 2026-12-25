@@ -1,6 +1,6 @@
 "use client";
 
-import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
+import { DemoListBar, DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 import { localizeGoods } from "@/lib/i18n/transliteration";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -443,15 +443,12 @@ export default function WarehouseAccountRegisterPage() {
       )}
 
       {/* Main Table: Separate Warehouse Name & Goods Name columns + Charges + 3-dot menu */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-emerald-700 px-4 py-2.5 text-white">
-          <h2 className="text-xs font-black uppercase tracking-wider">
-            {s.t("table_title", "WAREHOUSE REGISTER")}
-          </h2>
-          <span className="text-[11px] font-bold opacity-95">
+      <section className="overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
+        <DemoListBar title={s.t("table_title", "WAREHOUSE REGISTER")}>
+          <span className="text-[11px] font-bold text-indigo-100">
             {s.t("click_wh_open", "click a warehouse name to open it")}
           </span>
-        </div>
+        </DemoListBar>
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1280px] border-collapse text-xs" data-testid="war-table">
