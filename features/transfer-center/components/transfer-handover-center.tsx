@@ -39,8 +39,7 @@ import { JournalPrintButton } from "@/components/reports/journal-print-button";
 import { apiGet, apiPatch, apiPost } from "@/lib/api/client";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { cn } from "@/lib/utils";
-import { TopBarTools, TopBarSelect } from "@/components/layout/top-bar-tools";
-import { KpiCards3 } from "@/components/ui/kpi-cards3";
+import { DEMO_CARD_COLORS, DemoBigFigure, DemoCard, DemoCards, DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
 
 type TransferTab = "incoming" | "sent" | "pending" | "returned" | "accepted" | "completed";
 type TransferType =
@@ -216,34 +215,15 @@ export function TransferHandoverCenter({ lang: langProp }: { lang?: string | nul
 
   return (
     <div dir={s.dir} className="space-y-4">
-      {/* ── ONE thin top bar (owner-approved demo): Back · title · search · domain · print · refresh · New Handover · ⋮ · ✕ ── */}
-      <TopBarTools title={s.t("heading", "Transfer & Handover Center")}>
-        <div className="relative">
-          <Search className="pointer-events-none absolute start-2 top-2 h-3 w-3 text-slate-400" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={s.t("search_ph", "Search transfers, orders, parties...")}
-            data-testid="thc-search"
-            className="h-7 w-60 rounded-lg border border-slate-200 bg-slate-50 pe-2 ps-7 text-[11.5px] font-medium outline-none focus:border-blue-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800"
-          />
-        </div>
-        <TopBarSelect
-          testId="thc-type"
-          label={s.t("filter_type", "Workflow Domain")}
-          value={typeFilter}
-          onChange={(v) => setTypeFilter(v as TransferType | "all")}
-          options={[
-            { value: "all", label: s.t("type_all", "All Types") },
-            { value: "shipping_handover", label: s.t("type_shipping_handover", "Shipping Handover") },
-            { value: "purchase_booking", label: s.t("type_purchase_booking", "Purchase Booking") },
-            { value: "truck_task", label: s.t("type_truck_task", "Truck Task") },
-            { value: "goods_verification", label: s.t("type_goods_verification", "Goods Verification") },
-            { value: "clearing_bill", label: s.t("type_clearing_bill", "Clearing Bill") },
-            { value: "other", label: s.t("type_other", "Other") }
-          ]}
-        />
+      {/* ── Demo kit: thin blue top bar · search · print · refresh · New Handover (owner-approved demo) ── */}
+      <DemoTopBar
+        testId="thc"
+        title={s.t("heading", "Transfer & Handover Center")}
+        icon={<Repeat2 />}
+        search={searchQuery}
+        onSearch={setSearchQuery}
+        searchPlaceholder={s.t("search_ph", "Search transfers, orders, parties...")}
+      >
             <JournalPrintButton
               title={s.t("heading", "Transfer & Handover Center")}
               subtitle={s.t(`tab_${tab}`, tab.charAt(0).toUpperCase() + tab.slice(1))}
@@ -276,39 +256,39 @@ export function TransferHandoverCenter({ lang: langProp }: { lang?: string | nul
                 ...(searchQuery.trim() ? [{ label: pl("Search"), value: searchQuery.trim() }] : []),
               ]}
               orientation="landscape"
+              variant="ghost"
+              className={demoGhostBtn}
             />
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void load()}
-              disabled={loading}
-              className="h-7 gap-1.5 rounded-lg px-2.5 text-[11px] font-bold"
-            >
+            <button type="button" onClick={() => void load()} disabled={loading} className={demoGhostBtn}>
               <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
               <span>{s.t("refresh", "Refresh")}</span>
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => setNewOpen(true)}
-              className="h-7 gap-1.5 rounded-lg bg-blue-600 px-2.5 text-[11px] font-bold text-white shadow-sm shadow-blue-600/25 hover:bg-blue-700"
-            >
+            </button>
+            <button type="button" onClick={() => setNewOpen(true)} className={demoNewBtn}>
               <Plus className="h-4 w-4" />
               <span>{s.t("new_handover", "New Handover")}</span>
-            </Button>
-      </TopBarTools>
+            </button>
+      </DemoTopBar>
 
-      {/* ── Three flat cards: incoming · sent · completed (counts per tab, unchanged) ── */}
-      <KpiCards3 cards={[
-        { title: s.t("kpi_incoming", "Incoming Tasks"), sub: s.t("kpi_action_required", "Action Required"), value: counts.incoming, rows: [[s.t("tab_pending", "Pending"), counts.pending]] },
-        { title: s.t("tab_sent", "Sent"), value: counts.sent, rows: [[s.t("tab_accepted", "Accepted"), counts.accepted], [s.t("tab_returned", "Returned"), counts.returned]] },
-        { title: s.t("tab_completed", "Completed"), value: counts.completed, rows: [[s.t("all_handovers", "All handovers"), TAB_ORDER.reduce((n, tb) => n + (counts[tb] || 0), 0)]] }
-      ]} />
+      {/* ── Page cards, as in the demo: incoming · sent · accepted · returned · completed (counts per tab, unchanged) ── */}
+      <DemoCards cols={5}>
+        {([
+          ["incoming", s.t("kpi_incoming", "Incoming Tasks"), s.t("kpi_action_required", "Action Required"), Inbox, DEMO_CARD_COLORS[0]],
+          ["sent", s.t("kpi_sent", "Sent Handovers"), s.t("kpi_delegated", "Delegated by you"), Send, DEMO_CARD_COLORS[1]],
+          ["accepted", s.t("kpi_accepted", "Accepted"), s.t("kpi_in_progress", "In Active Progress"), CheckCircle2, DEMO_CARD_COLORS[3]],
+          ["returned", s.t("kpi_returned", "Returned"), s.t("kpi_needs_review", "Needs Correction"), Undo2, DEMO_CARD_COLORS[4]],
+          ["completed", s.t("kpi_completed", "Completed"), s.t("kpi_closed", "Successfully Closed"), CheckCheck, DEMO_CARD_COLORS[2]],
+        ] as const).map(([key, title, sub, Icon, color]) => (
+          <DemoCard key={key} testId={`thc-card-${key}`} title={title} sub={sub} icon={<Icon />} color={color} onClick={() => setTab(key)}>
+            <DemoBigFigure value={counts[key]} badge={key === "incoming" ? `${s.t("tab_pending", "Pending")}: ${counts.pending}` : undefined} />
+          </DemoCard>
+        ))}
+      </DemoCards>
 
       {/* ── 3-Pane Unified Workspace ── */}
-      <div className="flex h-[calc(100vh-16rem)] min-h-[580px] w-full overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
+      <div className="flex w-full flex-col overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] lg:h-[calc(100vh-16rem)] lg:min-h-[580px] lg:flex-row dark:border-slate-800 dark:bg-slate-950">
         {/* ── Left Navigation Rail (Inbox Tabs & Filters) ── */}
-        <aside className="flex w-56 shrink-0 flex-col border-e border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-900/40">
-          <nav className="flex flex-col gap-1">
+        <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-slate-50/70 p-3 lg:w-56 lg:border-b-0 lg:border-e dark:border-slate-800 dark:bg-slate-900/40">
+          <nav className="flex flex-row flex-wrap gap-1 lg:flex-col">
             {TAB_ORDER.map((t) => {
               const Icon = TAB_ICON[t];
               const active = t === tab;
@@ -344,12 +324,31 @@ export function TransferHandoverCenter({ lang: langProp }: { lang?: string | nul
               );
             })}
           </nav>
-
+          <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-800">
+            <label className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.06em] text-slate-500">{s.t("filter_type", "Workflow Domain")}</label>
+            <select
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value as TransferType | "all")}
+              aria-label={s.t("filter_type", "Workflow Domain")}
+              data-testid="thc-type"
+              className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+              {([
+                ["all", s.t("type_all", "All Types")],
+                ["shipping_handover", s.t("type_shipping_handover", "Shipping Handover")],
+                ["purchase_booking", s.t("type_purchase_booking", "Purchase Booking")],
+                ["truck_task", s.t("type_truck_task", "Truck Task")],
+                ["goods_verification", s.t("type_goods_verification", "Goods Verification")],
+                ["clearing_bill", s.t("type_clearing_bill", "Clearing Bill")],
+                ["other", s.t("type_other", "Other")],
+              ] as const).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </div>
         </aside>
 
         {/* ── Middle List Pane ── */}
-        <section className="flex w-84 shrink-0 flex-col border-e border-slate-200 dark:border-slate-800">
-          <div className="flex-1 overflow-y-auto">
+        <section className="flex w-full shrink-0 flex-col border-b border-slate-200 lg:w-84 lg:border-b-0 lg:border-e dark:border-slate-800">
+          <div className="max-h-[50vh] flex-1 overflow-y-auto lg:max-h-none">
             {loading ? (
               <div className="flex items-center justify-center py-12">
                 <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
@@ -426,7 +425,7 @@ export function TransferHandoverCenter({ lang: langProp }: { lang?: string | nul
         </section>
 
         {/* ── Right Detail Pane ── */}
-        <section className="flex-1 overflow-y-auto p-5">
+        <section className="min-w-0 flex-1 overflow-y-auto p-3 sm:p-5">
           {actionError && (
             <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
               <XCircle className="h-4 w-4 shrink-0" /> {actionError}
