@@ -16546,6 +16546,13 @@ export type UiKey =
   | "bexp.tx_click_number"
   | "sbr.edited_times"
   | "sbr.title_short"
+  | "sbr.card_purchase_stock"
+  | "sbr.card_lots_treatment"
+  | "sbr.flt_title"
+  | "sbr.flt_sub"
+  | "sbr.flt_quick"
+  | "sbr.flt_save"
+  | "sbr.flt_saved"
   | "sbr.search"
   | "sbr.clear"
   | "sbr.apply_close"
@@ -47039,6 +47046,13 @@ const en: Dict = {
   "btr.transferred": "Transferred",
   "btr.where": "Where is this bill now?",
   "sbr.title_short": "Goods movement and stock",
+  "sbr.card_purchase_stock": "Purchase & Stock",
+  "sbr.card_lots_treatment": "Lots & treatment",
+  "sbr.flt_title": "Search & Filters",
+  "sbr.flt_sub": "Set filters to view specific records",
+  "sbr.flt_quick": "Quick Status",
+  "sbr.flt_save": "Save Filter",
+  "sbr.flt_saved": "Saved!",
   "sbr.search": "Search",
   "sbr.clear": "Clear",
   "sbr.apply_close": "Apply and close",
@@ -79099,6 +79113,13 @@ const ur: Dict = {
   "btr.transferred": "ٹرانسفر ہو گیا",
   "btr.where": "بل اس وقت کہاں ہے؟",
   "sbr.title_short": "مال کی نقل و حرکت اور اسٹاک",
+  "sbr.card_purchase_stock": "خریداری اور اسٹاک",
+  "sbr.card_lots_treatment": "لاٹس اور ٹریٹمنٹ",
+  "sbr.flt_title": "تلاش اور فلٹرز",
+  "sbr.flt_sub": "مخصوص ریکارڈ دیکھنے کے لیے فلٹر لگائیں",
+  "sbr.flt_quick": "فوری حیثیت",
+  "sbr.flt_save": "فلٹر محفوظ کریں",
+  "sbr.flt_saved": "محفوظ ہو گیا!",
   "sbr.search": "تلاش",
   "sbr.clear": "صاف کریں",
   "sbr.apply_close": "لگائیں اور بند کریں",
@@ -111393,6 +111414,13 @@ const ar: Dict = {
   "btr.transferred": "تم الترحيل",
   "btr.where": "أين هذه الفاتورة الآن؟",
   "sbr.title_short": "حركة البضائع والمخزون",
+  "sbr.card_purchase_stock": "المشتريات والمخزون",
+  "sbr.card_lots_treatment": "الدفعات والمعالجة",
+  "sbr.flt_title": "البحث والتصفية",
+  "sbr.flt_sub": "اضبط عوامل التصفية لعرض سجلات محددة",
+  "sbr.flt_quick": "الحالة السريعة",
+  "sbr.flt_save": "حفظ التصفية",
+  "sbr.flt_saved": "تم الحفظ!",
   "sbr.search": "بحث",
   "sbr.clear": "مسح",
   "sbr.apply_close": "تطبيق وإغلاق",
@@ -143686,6 +143714,13 @@ const fa: Dict = {
   "btr.transferred": "منتقل شد",
   "btr.where": "این بل اکنون کجاست؟",
   "sbr.title_short": "گردش کالا و موجودی",
+  "sbr.card_purchase_stock": "خرید و موجودی",
+  "sbr.card_lots_treatment": "لات‌ها و عملیات",
+  "sbr.flt_title": "جستجو و فیلترها",
+  "sbr.flt_sub": "برای دیدن رکوردهای مشخص فیلتر تنظیم کنید",
+  "sbr.flt_quick": "وضعیت سریع",
+  "sbr.flt_save": "ذخیره فیلتر",
+  "sbr.flt_saved": "ذخیره شد!",
   "sbr.search": "جستجو",
   "sbr.clear": "پاک کردن",
   "sbr.apply_close": "اعمال و بستن",
@@ -175984,6 +176019,13 @@ const ps: Dict = {
   "btr.transferred": "ولېږدول شو",
   "btr.where": "دا بل اوس چېرته دی؟",
   "sbr.title_short": "د توکو حرکت او سټاک",
+  "sbr.card_purchase_stock": "پیرود او سټاک",
+  "sbr.card_lots_treatment": "لاټونه او درملنه",
+  "sbr.flt_title": "لټون او فلټرونه",
+  "sbr.flt_sub": "د ځانګړو ریکارډونو لیدو لپاره فلټر وټاکئ",
+  "sbr.flt_quick": "چټک حالت",
+  "sbr.flt_save": "فلټر خوندي کړئ",
+  "sbr.flt_saved": "خوندي شو!",
   "sbr.search": "لټون",
   "sbr.clear": "پاکول",
   "sbr.apply_close": "پلي او بند کړئ",
