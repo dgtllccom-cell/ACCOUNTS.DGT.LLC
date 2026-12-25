@@ -459,11 +459,11 @@ export function TransportPaymentBookingWorkspace() {
 
       {/* KPI Cards */}
       <DemoStatCards items={[
-        { label: "Total Transport Bookings", value: stats.totalCount, icon: <Truck />, note: `${stats.fullyPaidCount} settled / ${stats.outstandingCount} due` },
-        { label: "Total Transport Payable", value: stats.totalPayable.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }), icon: <DollarSign /> },
-        { label: "Total Transport Paid", value: stats.totalPaid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }), icon: <CheckCircle2 /> },
+        { label: translateHeader(activeLang, "Total Transport Bookings"), value: stats.totalCount, icon: <Truck />, note: `${stats.fullyPaidCount} settled / ${stats.outstandingCount} due` },
+        { label: translateHeader(activeLang, "Total Transport Payable"), value: stats.totalPayable.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }), icon: <DollarSign /> },
+        { label: translateHeader(activeLang, "Total Transport Paid"), value: stats.totalPaid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }), icon: <CheckCircle2 /> },
         {
-          label: "Transport Balance Due",
+          label: translateHeader(activeLang, "Transport Balance Due"),
           value: actionError ? "—" : stats.totalRemaining.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
           icon: <AlertCircle />,
           badge: actionError ? "Error" : stats.totalRemaining <= 0.005 ? "Fully Settled" : "Outstanding",
