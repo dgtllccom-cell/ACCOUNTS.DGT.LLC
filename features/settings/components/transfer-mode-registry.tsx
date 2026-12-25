@@ -1,4 +1,5 @@
 "use client";
+import { DemoListBar, DemoTablePanel, DemoTopBar } from "@/components/design/demo-kit";
 
 import React, { useState, useEffect, useMemo } from "react";
 import { Plus, Search, Loader2, PencilLine, Trash2, ArrowLeftRight, Check, X } from "lucide-react";
@@ -139,17 +140,11 @@ export function TransferModeRegistry() {
 
   return (
     <div className="space-y-4">
-      <Card className="border-slate-200 dark:border-slate-800 shadow-sm">
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-3">
-          <div className="min-w-0">
-            <CardTitle className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white">
-              <ArrowLeftRight className="h-5 w-5 text-blue-600" />
-              <span>{t(lang, "setmenu.t_transfer_modes", "Transfer Mode Master")}</span>
-            </CardTitle>
-            <p className="text-xs text-slate-500 mt-1">
-              {t(lang, "setmenu.d_transfer_modes", "Central master for payment and transfer modes, transaction reference labels, and placeholders.")}
-            </p>
-          </div>
+      <DemoTopBar
+        icon={<ArrowLeftRight />}
+        title={t(lang, "setmenu.t_transfer_modes", "Transfer Mode Master")}
+        below={<p className="m-0 text-xs font-medium text-indigo-100">{t(lang, "setmenu.d_transfer_modes", "Central master for payment and transfer modes, transaction reference labels, and placeholders.")}</p>}
+      >
           <Button
             onClick={openCreateModal}
             className="w-full shrink-0 justify-center bg-blue-600 text-white shadow-sm hover:bg-blue-700 sm:w-auto font-bold text-xs gap-1.5 h-8.5 rounded-xl"
@@ -157,9 +152,11 @@ export function TransferModeRegistry() {
             <Plus className="w-4 h-4" />
             <span>{t(lang, "td.add_transfer_mode", "Add Transfer Mode")}</span>
           </Button>
-        </CardHeader>
+      </DemoTopBar>
+      <DemoTablePanel>
+        <DemoListBar title={t(lang, "setmenu.t_transfer_modes", "Transfer Mode Master")} />
 
-        <CardContent className="space-y-3.5">
+        <div className="space-y-3.5 p-4">
           {/* Controls Bar */}
           <div className="flex gap-2.5 flex-wrap items-center">
             <div className="flex-1 min-w-[240px] relative">
@@ -280,8 +277,8 @@ export function TransferModeRegistry() {
               </table>
             )}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </DemoTablePanel>
 
       {/* Modal: Add or Edit Transfer Mode */}
       {modalOpen && (
