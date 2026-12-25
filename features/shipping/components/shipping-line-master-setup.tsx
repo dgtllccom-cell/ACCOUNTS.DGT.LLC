@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { SimpleModal } from "@/components/ui/simple-modal";
 import { apiGet, apiPost, apiPatch } from "@/lib/api/client";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
+import { t } from "@/lib/i18n/ui";
 import { listCountries, type LocationCountry } from "@/features/locations/location-api";
 import { localizeTerm, localizeName } from "@/lib/i18n/transliteration";
 import { Th } from "@/components/ui/translated-th";
@@ -231,16 +232,16 @@ export function ShippingLineMasterSetup() {
       </DemoTopBar>
 
       <DemoCardsBox four>
-        <DemoCard title="Total Shipping Lines" sub="Registered maritime carriers" icon={<Ship />} color={DEMO_CARD_COLORS[0]}>
+        <DemoCard title={t(lang, "slm.kpi_total_lines", "Total Shipping Lines")} sub="Registered maritime carriers" icon={<Ship />} color={DEMO_CARD_COLORS[0]}>
           <DemoBigFigure value={lines.length} />
         </DemoCard>
-        <DemoCard title="Operating Countries" sub="Countries with active branch networks" icon={<Globe2 />} color={DEMO_CARD_COLORS[1]}>
+        <DemoCard title={t(lang, "slm.kpi_operating_countries", "Operating Countries")} sub="Countries with active branch networks" icon={<Globe2 />} color={DEMO_CARD_COLORS[1]}>
           <DemoBigFigure value={branchCountries.length} />
         </DemoCard>
-        <DemoCard title="Active Inter-Country Routes" sub="Cross-border freight linkages" icon={<Route />} color={DEMO_CARD_COLORS[2]}>
+        <DemoCard title={t(lang, "slm.kpi_routes", "Active Inter-Country Routes")} sub="Cross-border freight linkages" icon={<Route />} color={DEMO_CARD_COLORS[2]}>
           <DemoBigFigure value={branchCountries.length > 1 ? `${branchCountries.length * (branchCountries.length - 1)} pairs` : "Single"} />
         </DemoCard>
-        <DemoCard title="Chart of Accounts Sync" sub="Auto-linked general ledgers" icon={<BookOpen />} color={DEMO_CARD_COLORS[3]}>
+        <DemoCard title={t(lang, "slm.kpi_coa_sync", "Chart of Accounts Sync")} sub="Auto-linked general ledgers" icon={<BookOpen />} color={DEMO_CARD_COLORS[3]}>
           <DemoBigFigure value="Ready" />
         </DemoCard>
       </DemoCardsBox>

@@ -18,6 +18,8 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { MailPageHeader } from "@/components/mail-management/mail-page-header";
+import { useActiveLanguage } from "@/lib/i18n/use-active-language";
+import { t, type UiKey } from "@/lib/i18n/ui";
 import { MailStatusBadge } from "@/components/mail-management/mail-status-badge";
 
 import { demoGhostBtn, demoNewBtn, DemoCard, DemoBigFigure, DemoBar, DemoRows, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
@@ -52,6 +54,8 @@ interface MailStats {
 }
 
 export default function DgtMailManagementOverviewPage() {
+  const mailLang = useActiveLanguage();
+  const tm = (key: UiKey, fallback: string) => t(mailLang, key, fallback);
   const [stats, setStats] = useState<MailStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [lastUpdated, setLastUpdated] = useState<string>("Just now");
@@ -112,7 +116,7 @@ export default function DgtMailManagementOverviewPage() {
       />
 
       <DemoCardsBox four>
-        <DemoCard title="Mailbox Accounts" icon={<Users />} color={DEMO_CARD_COLORS[0]}>
+        <DemoCard title={tm("mailm.kpi_mailbox_accounts", "Mailbox Accounts")} icon={<Users />} color={DEMO_CARD_COLORS[0]}>
           <DemoBigFigure
             value={<>{stats?.overview?.activeUsers ?? 0}<small className="ms-1 font-sans text-xs font-normal text-slate-400">/ {stats?.overview?.totalUsers ?? 0} active</small></>}
           />
@@ -125,18 +129,18 @@ export default function DgtMailManagementOverviewPage() {
             <span className="text-[11px] text-slate-400">@dgt.llc</span>
           </div>
         </DemoCard>
-        <DemoCard title="Storage Used" icon={<HardDrive />} color={DEMO_CARD_COLORS[1]}>
+        <DemoCard title={tm("mailm.kpi_storage_used", "Storage Used")} icon={<HardDrive />} color={DEMO_CARD_COLORS[1]}>
           <DemoBigFigure value={<>{usedGB} <small className="font-sans text-xs font-normal text-slate-400">/ {quotaGB} GB</small></>} />
           <DemoBar pct={Math.max(storagePercent, 3)} a="#2563eb" b="#e2e8f0" />
         </DemoCard>
-        <DemoCard title="Server Health" icon={<Server />} color={DEMO_CARD_COLORS[2]}>
-          <MailStatusBadge status="healthy" label="Online & Healthy" size="sm" />
+        <DemoCard title={tm("mailm.kpi_server_health", "Server Health")} icon={<Server />} color={DEMO_CARD_COLORS[2]}>
+          <MailStatusBadge status="healthy" label={tm("mailm.online_healthy", "Online & Healthy")} size="sm" />
           <DemoRows rows={[
             ["Stalwart v0.8.0", "4/4 Ports"],
             ["Hostinger VPS", <span key="ip" className="font-mono">72.60.209.121</span>],
           ]} />
         </DemoCard>
-        <DemoCard title="Deliverability" icon={<ShieldCheck />} color={DEMO_CARD_COLORS[3]}>
+        <DemoCard title={tm("mailm.kpi_deliverability", "Deliverability")} icon={<ShieldCheck />} color={DEMO_CARD_COLORS[3]}>
           <DemoRows rows={[
             ["SPF", <span key="spf" className="text-emerald-700">PASS</span>],
             ["DKIM", <span key="dkim" className="text-blue-700">READY</span>],

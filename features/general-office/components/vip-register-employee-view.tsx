@@ -340,7 +340,7 @@ export function VipRegisterEmployeeView() {
       {/* ── 2. Top Title Header ── */}
       <DemoTopBar
         icon={<Users />}
-        title="Employee Directory & Registration"
+        title={T("empdir.page_title", "Employee Directory & Registration")}
         below={<p className="m-0 text-xs font-medium text-indigo-100">Manage all company employees across branches and departments</p>}
       />
 
