@@ -1,4 +1,5 @@
 import { smtpRelayFor } from "@/lib/email/smtp-relay";
+import { ensureDgtMailProvider } from "@/lib/email/ensure-dgt-mail-provider";
 import { canAccessScopedMailbox, canViewMailboxDirectory, mailboxOrganization } from "@/lib/email/mailbox-scope";
 import { NextRequest, NextResponse } from "next/server";
 import { getErpSessionForApi } from "@/lib/auth/session";
@@ -223,11 +224,11 @@ export async function POST(request: NextRequest) {
       if (existingEarly) {
         return NextResponse.json({ error: "This mailbox already exists" }, { status: 409 });
       }
-      const { data: regProvider } = await admin.from("erp_email_providers").select("id").eq("domain", "dgt.llc").limit(1).maybeSingle();
+      const providerId = await ensureDgtMailProvider(admin);
       const { data: registered, error: regError } = await admin
         .from("erp_email_accounts")
         .insert({
-          provider_id: regProvider?.id ?? null,
+          provider_id: providerId,
           email_address: String(emailAddress).toLowerCase(),
           display_name: displayName || emailAddress,
           is_active: true,
@@ -302,17 +303,8 @@ export async function POST(request: NextRequest) {
           last_connection_error: testResult.smtp === false ? testResult.error ?? null : null
         };
 
-    // Get or create provider
-    const { data: provider } = await admin
-      .from("erp_email_providers")
-      .select("id")
-      .eq("domain", "dgt.llc")
-      .limit(1)
-      .single();
-
-    if (!provider) {
-      return NextResponse.json({ error: "Email provider not found" }, { status: 404 });
-    }
+    // Explicit Super Admin save: recover a missing provider without modifying an existing one.
+    const providerId = await ensureDgtMailProvider(admin);
 
     // Try to find existing mailbox, then update or insert
     const normalizedEmail = emailAddress.toLowerCase();
@@ -331,7 +323,7 @@ export async function POST(request: NextRequest) {
       const { data: updated, error: updateError } = await admin
         .from("erp_email_accounts")
         .update({
-          provider_id: provider.id,
+          provider_id: providerId,
           display_name: displayName || emailAddress,
           is_active: true,
           ...passwordColumns,
@@ -353,7 +345,7 @@ export async function POST(request: NextRequest) {
       const { data: inserted, error: insertError } = await admin
         .from("erp_email_accounts")
         .insert({
-          provider_id: provider.id,
+          provider_id: providerId,
           email_address: normalizedEmail,
           display_name: displayName || emailAddress,
           is_active: true,
