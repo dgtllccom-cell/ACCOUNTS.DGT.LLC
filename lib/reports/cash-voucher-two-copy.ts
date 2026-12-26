@@ -123,12 +123,12 @@ export function buildCashVoucherHtml(d: CashVoucherData, co: CashVoucherCompany)
     <div class="foot"><span>Roznamcha ${dash(d.voucherNo)} · ${dash(d.branchName)}${real(d.printedAt) ? ` · printed ${esc(d.printedAt)}` : ""}</span><span>${esc(label)}</span></div>
   </section>`;
 
-  const html = `<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8"/><title>${esc(d.paid ? "Payment Voucher" : "Receipt Voucher")} — ${esc(d.voucherNo)}</title>
+  const html = `<!doctype html><html lang="en" dir="ltr" data-voucher-portrait="true"><head><meta charset="utf-8"/><title>${esc(d.paid ? "Payment Voucher" : "Receipt Voucher")} — ${esc(d.voucherNo)}</title>
 <style>
 @page{size:A4 portrait;margin:0}
 *{box-sizing:border-box}html,body{margin:0;background:#fff;font-family:Arial,Helvetica,sans-serif}
-.sheet{width:210mm;height:297mm;margin:0 auto;display:flex;flex-direction:column;background:#fff}
-.v{height:148.5mm;padding:6mm 10mm 5mm;position:relative;color:#1e3a8a;overflow:hidden;display:flex;flex-direction:column}
+.sheet{width:210mm;height:296mm;margin:0 auto;display:flex;flex-direction:column;background:#fff}
+.v{height:148mm;padding:6mm 10mm 5mm;position:relative;color:#1e3a8a;overflow:hidden;display:flex;flex-direction:column}
 .v+.v{border-top:1.5px dashed #64748b}
 .grp-watermark-copy{position:absolute;left:50%;top:56%;width:70mm;transform:translate(-50%,-50%);opacity:.09;pointer-events:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .v>*:not(.grp-watermark-copy){position:relative}
@@ -167,25 +167,36 @@ export function readEntryDetails(narration: string | null | undefined): Partial<
   const text = String(narration || "");
   const out: Partial<CashVoucherData> & { kind?: CashVoucherKind; rest?: string } = {};
   const m = text.match(/(Bank Details|Cash Details|Invoice\/Business Details|Transfer Details):\s*([^\n]*)/i);
-  if (!m) return { rest: text.trim() };
-  const head = m[1].toLowerCase();
-  out.kind = head.startsWith("bank") ? "bank" : head.startsWith("invoice") ? "invoice" : "cash";
-  for (const part of m[2].split(" | ")) {
+  if (m) {
+    const head = m[1].toLowerCase();
+    out.kind = head.startsWith("bank") ? "bank" : head.startsWith("invoice") ? "invoice" : "cash";
+  }
+  // Fields come either after a "… Details:" heading or inline as "Key: value | Key: value" (payment-option postings).
+  const parts = (m ? m[2] : text).split(/\s*\|\s*/);
+  const used = new Set<string>();
+  for (const part of parts) {
     const i = part.indexOf(":");
     if (i < 0) continue;
     const k = part.slice(0, i).trim().toLowerCase();
     const v = part.slice(i + 1).trim();
     if (!v || v === "-") continue;
+    let hit = true;
     if (k === "bank") { const a = v.match(/^(.*?)\s*\(A\/C:\s*(.*?)\)$/); out.bankName = a ? a[1].trim() : v; if (a) out.bankAccount = a[2].trim(); }
-    else if (k === "transfer" || k === "transfer type" || k === "method") { out.transferType = v; if (/cheque|check/i.test(v)) out.kind = "cheque"; }
-    else if (k === "receipt #" || k === "transfer number" || k === "ref" || k === "reference") out.referenceNo = v;
+    else if (k === "transfer" || k === "transfer type" || k === "method") { out.transferType = v; if (/cheque|check/i.test(v)) out.kind = "cheque"; else if (/bank|transfer|tt/i.test(v)) out.kind = out.kind ?? "bank"; }
+    else if (k === "receipt #" || k === "transfer number" || k === "transfer no" || k === "no" || k === "ref" || k === "reference") out.referenceNo = v;
     else if (k === "mobile") { out.partyMobile = v; out.receiverMobile = v; }
-    else if (k === "party" || k === "receiver" || k === "receiver/sender") out.receiverName = v;
+    else if (k === "receiver" || k === "receiver/sender" || (m && k === "party")) out.receiverName = v;
+    else if (k === "id" || k === "id card" || k === "id no") out.receiverIdNo = v;
     else if (k === "cheque #" || k === "cheque no" || k === "cheque number") { out.chequeNo = v; out.kind = "cheque"; }
     else if (k === "date") out.paymentDate = v.includes("/") ? v.split("/").reverse().join("-") : v;
     else if (k === "invoice #" || k === "invoice number") out.invoiceNo = v;
     else if (k === "invoice") out.invoiceInfo = v;
+    // repeated bookkeeping detail that the voucher already shows (amount, currency, branch) is left out of "Being"
+    else if (["country", "branch", "payment currency", "exchange rate", "paid amount", "system bill", "manual bill", "party", "gross wt", "net wt"].includes(k)) hit = true;
+    else hit = false;
+    if (hit) used.add(part);
   }
-  out.rest = text.replace(m[0], "").replace(/\s*\|\s*$/, "").trim();
+  if (out.bankName && !out.kind) out.kind = "bank";
+  out.rest = (m ? text.replace(m[0], "") : parts.filter((p) => !used.has(p)).join(" | ")).replace(/\s*\|\s*$/, "").trim();
   return out;
 }
