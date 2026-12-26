@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Palette } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import { PageStripActions } from "@/components/layout/page-strip-actions";
 
 /**
  * Cash Entry visual style — appearance ONLY. It sets one attribute (`data-cash-style`) on the page wrapper; the matching CSS in
@@ -44,27 +45,17 @@ export function CashEntryStyleScope({
   return (
     <div className="space-y-2" data-cash-style={style} dir={s.dir}>
       {!hideBar && (
-        <div className="no-print flex flex-wrap items-center justify-end gap-2 px-2 pt-2 sm:px-4" data-cash-style-bar>
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+        // Owner 26-Dec-2026: the style choice moves up into the white strip next to Back, as one small dropdown
+        <PageStripActions testId="cash-style-strip">
+          <label className="no-print inline-flex items-center gap-1.5 rounded-lg border bg-card px-2 py-1 text-[11px] font-semibold text-muted-foreground" data-cash-style-bar title={s.t("hint", "Appearance only — your entries and data are not affected.")}>
             <Palette className="h-3.5 w-3.5" aria-hidden />
-            {s.t("label", "Visual style")}
-          </span>
-          <div role="radiogroup" aria-label={s.t("label", "Visual style")} className="inline-flex flex-wrap items-center gap-1 rounded-xl border bg-card p-1 shadow-sm">
-            {STYLES.map((id) => (
-              <button
-                key={id}
-                type="button"
-                role="radio"
-                aria-checked={style === id}
-                onClick={() => choose(id)}
-                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${style === id ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
-              >
-                {labels[id]}
-              </button>
-            ))}
-          </div>
-          <span className="text-[11px] text-muted-foreground">{s.t("hint", "Appearance only — your entries and data are not affected.")}</span>
-        </div>
+            <span className="sr-only">{s.t("label", "Visual style")}</span>
+            <select aria-label={s.t("label", "Visual style")} value={style} onChange={(e) => choose(e.target.value as CashEntryStyle)}
+              className="bg-transparent text-[11px] font-bold text-foreground outline-none">
+              {STYLES.map((id) => <option key={id} value={id}>{labels[id]}</option>)}
+            </select>
+          </label>
+        </PageStripActions>
       )}
       {children}
     </div>

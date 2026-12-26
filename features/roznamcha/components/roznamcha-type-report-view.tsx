@@ -973,7 +973,7 @@ export function RoznamchaTypeReportView({
       {/* Data Table */}
       <DemoTablePanel>
         <DemoListBar
-          title={tt("rozrep.total_entries", "Total Entries")}
+          title={`${localizedPageTitle} · ${tt("rozrep.total_entries", "Total Entries")}`}
           count={data?.totalCount ?? 0}
           suffix={displayRows.length > (rows.length || 0) ? `${displayRows.length} lines` : undefined}
         >
@@ -981,18 +981,17 @@ export function RoznamchaTypeReportView({
         </DemoListBar>
         <div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1400px] border-collapse text-xs">
+            <table data-no-cards className="w-full min-w-[1400px] border-collapse text-xs [&_td]:border [&_td]:border-slate-300 [&_th]:border [&_th]:border-slate-300 dark:[&_td]:border-slate-700 dark:[&_th]:border-slate-700">
               <thead className="bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700">
                 <tr>
-                  <ReportTh className="text-center">{tt("rozrep.sno", "S.No")}</ReportTh>
                   <Th
-                    className="p-2.5 text-center font-bold cursor-pointer select-none hover:bg-slate-200 dark:hover:bg-slate-700 whitespace-nowrap"
+                    className="p-2.5 text-start font-bold cursor-pointer select-none hover:bg-slate-200 dark:hover:bg-slate-700 whitespace-nowrap"
                     onClick={() => toggleSort("entry_date")}
                   >
-                    {tt("rozrep.date", "Date")}{sortBy === "entry_date" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
+                    {tt("rozrep.sno", "S.No")}{sortBy === "entry_date" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
+                    <small className="block text-[10.5px] font-semibold text-slate-500">{tt("rozrep.date", "Date")}</small>
                   </Th>
-                  <ReportTh className="text-center">{tt("rozrep.account_no", "Account No")}</ReportTh>
-                  <ReportTh className="text-start">{tt("rozrep.account_name", "Account Name")}</ReportTh>
+                  <ReportTh className="text-start">{tt("rozrep.account_name", "Account Name")}<small className="block text-[10.5px] font-semibold text-slate-500">{tt("rozrep.account_no", "Account No")}</small></ReportTh>
                   <ReportTh className="text-center">{tt("rozrep.entry_serial", "Entry Serial")}</ReportTh>
                   {showBranch && <ReportTh className="text-center">{tt("rozrep.branch", "Branch")}</ReportTh>}
                   <ReportTh className="text-center">{tt("rozrep.user", "User")}</ReportTh>
@@ -1015,7 +1014,7 @@ export function RoznamchaTypeReportView({
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={(data?.canViewUsd ? 17 : 14) + (showBranch ? 1 : 0)} className="p-8 text-center text-sm text-muted-foreground">{tt("rozrep.loading_entries", "Loading Entries...")}</td></tr>
+                  <tr><td colSpan={(data?.canViewUsd ? 15 : 12) + (showBranch ? 1 : 0)} className="p-8 text-center text-sm text-muted-foreground">{tt("rozrep.loading_entries", "Loading Entries...")}</td></tr>
                 ) : displayRows.length ? (
                   displayRows.map(({ row, line, lineIndex, totalLines }, idx) => {
                     const debit = Number(line?.debit || 0);
@@ -1025,15 +1024,13 @@ export function RoznamchaTypeReportView({
 
                     return (
                       <tr key={`${row.id}-${line?.id || lineIndex}`} className={cn("border-t hover:bg-muted/40 transition-colors", isEven ? "bg-background" : "bg-muted/10")}>
-                        <ReportTd className="text-center font-mono text-[11px] text-slate-500">{idx + 1 + (page - 1) * pageSize}</ReportTd>
-                        <ReportTd className="text-center font-mono whitespace-nowrap font-medium text-[11px]">
-                          {cleanDate(row.entry_date || row.created_at)}
+                        <ReportTd className="text-start whitespace-nowrap">
+                          <b className="font-mono text-[12px] text-slate-900 dark:text-slate-100">{idx + 1 + (page - 1) * pageSize}</b>
+                          <small className="block font-mono text-[10.5px] text-slate-500"><bdi dir="ltr">{cleanDate(row.entry_date || row.created_at)}</bdi></small>
                         </ReportTd>
-                        <ReportTd className="text-center font-mono font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap text-[11px]">
-                          {line?.account_number || line?.ledgers?.code || "-"}
-                        </ReportTd>
-                        <ReportTd className="text-start font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap text-[11px]">
-                          {line?.ledgers?.name ?? "-"}
+                        <ReportTd className="text-start min-w-[180px]">
+                          <b className="block text-[11.5px] font-semibold text-slate-900 dark:text-slate-100">{line?.ledgers?.name ?? "-"}</b>
+                          <small className="block font-mono text-[10px] text-slate-500"><bdi dir="ltr">{line?.account_number || line?.ledgers?.code || "-"}</bdi></small>
                         </ReportTd>
                         <ReportTd className="text-center font-mono font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap text-[11px]">
                           {entrySerial(row)}
@@ -1062,19 +1059,17 @@ export function RoznamchaTypeReportView({
                         <ReportTd className="text-center whitespace-nowrap font-mono text-[11px] text-slate-600 dark:text-slate-300">
                           <bdi dir="ltr" title={row.profiles?.full_name ?? ""}>{userCode(row)}</bdi>
                         </ReportTd>
-                        <ReportTd className="text-center whitespace-nowrap font-medium text-[11px]">
+                        <ReportTd className="text-center max-w-[110px] whitespace-normal break-words font-medium text-[10.5px] leading-tight">
                           {purchaseBillType(row) ? <BillTypeChip row={row} lang={currentLang} /> : formatEntryType(row.source_transaction_type || row.type, currentLang)}
                         </ReportTd>
-                        <ReportTd className="text-center whitespace-nowrap">
-                          <span className={cn("inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-bold border", rType.badgeClass)}>
-                            <span className="font-mono font-black">{rType.code}</span>
-                            <span className="hidden sm:inline font-medium">· {rType.label}</span>
-                          </span>
+                        <ReportTd className="text-center max-w-[110px] whitespace-normal">
+                          <span className={cn("inline-block rounded px-1.5 py-0.5 font-mono text-[10.5px] font-black border", rType.badgeClass)}>{rType.code}</span>
+                          <small className="block text-[10px] font-medium leading-tight text-slate-600 dark:text-slate-400">{rType.label}</small>
                         </ReportTd>
-                        <ReportTd className="text-start max-w-[320px] whitespace-normal break-words text-slate-600 dark:text-slate-300 text-[11px]">
+                        <ReportTd className="text-start min-w-[380px] max-w-[480px] whitespace-normal break-words text-slate-600 dark:text-slate-300 text-[11px] leading-snug">
                           <span title={line?.description || row.narration || ""}>{line?.description || row.narration || "-"}</span>
                         </ReportTd>
-                        <ReportTd className="text-center font-mono font-bold text-slate-700 dark:text-slate-300 text-[11px]">
+                        <ReportTd className="text-center font-mono font-bold text-slate-700 dark:text-slate-300 text-[10px]">
                           <CurrencyName code={line?.currency ?? row.countries?.currency_code ?? "-"} />
                         </ReportTd>
                         <ReportTd className="text-end font-mono font-bold text-emerald-600 text-[11px]">{credit ? fmtNumber(credit) : "-"}</ReportTd>
@@ -1101,7 +1096,7 @@ export function RoznamchaTypeReportView({
                     );
                   })
                 ) : (
-                  <tr><td colSpan={(data?.canViewUsd ? 17 : 14) + (showBranch ? 1 : 0)} className="p-8 text-center text-sm text-muted-foreground">{tt("rozrep.no_entries_found", "No entries found for the selected filters.")}</td></tr>
+                  <tr><td colSpan={(data?.canViewUsd ? 15 : 12) + (showBranch ? 1 : 0)} className="p-8 text-center text-sm text-muted-foreground">{tt("rozrep.no_entries_found", "No entries found for the selected filters.")}</td></tr>
                 )}
               </tbody>
             </table>
