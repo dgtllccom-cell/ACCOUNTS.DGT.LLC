@@ -23,6 +23,7 @@ import { formatCurrencyTotals, type CurrencyTotal } from "@/lib/finance/currency
 import { calculateExpenseLine, type TaxMode } from "@/lib/finance/expense-line-calculator";
 import { BillDrilldownView } from "@/features/expenses/components/bill-drilldown-view";
 import { LinkedExpensePeek } from "@/features/expenses/components/linked-expense-peek";
+import { BillCostTable, type CostRow } from "./bill-cost-table";
 import { ExpenseTxNumbers, timesLabel, type TxLinkedBill } from "@/features/expenses/components/expense-tx-numbers";
 import { DocumentAttachmentIcon } from "@/components/documents/document-attachment-icon";
 import { ExpensesBillEntryForm } from "@/features/roznamcha/components/expenses-bill-entry-form";
@@ -175,7 +176,8 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
         const res = await fetch(`/api/erp/bill-expenses?${qs.toString()}`);
         const j = await res.json();
         if (j.ok) {
-          setRows(j.data.rows || []);
+          // a bill is listed here only once it was sent from the P/S General Transfer Journal (it has expense bills, saved or waiting for an amount)
+          setRows(((j.data.rows || []) as BillRow[]).filter((r) => (r.linkedBills?.length ?? 0) + (r.pendingBills?.length ?? 0) + Number(r.expenseCount || 0) > 0));
           setSummary(j.data.summary || null);
           setCanChooseSection(Boolean(j.data.canChooseSection));
         }
@@ -759,6 +761,24 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
         ) : (
           /* Register table */
           <Card className="overflow-hidden shadow-sm">
+            {costProfit ? (
+              <div className="overflow-x-auto">
+                <BillCostTable
+                  rows={rows as unknown as CostRow[]}
+                  s={s}
+                  moduleLabel={moduleLabel}
+                  loading={loading}
+                  emptyText={filtersActive ? s.t("empty_filtered", "No bills match the selected filters.") : s.t("empty", "No submitted bills yet.")}
+                  onOpenBill={(r) => { setOpenLinkedId(null); setOpenId(r.id); setOpenFocusForm(false); }}
+                  menu={(r) => (
+                    <button type="button" onClick={() => { setReportExpenseId(null); setReportBillId(r.id); }}
+                      className="whitespace-nowrap rounded-md border border-blue-200 px-2 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-300">
+                      {s.t("view_report", "View Report")}
+                    </button>
+                  )}
+                />
+              </div>
+            ) : (
             <div className="overflow-x-auto">
               {/* owner 26-Dec-2026: each expense bill of a bill on its own line, full grid lines; no original / final bill amounts here */}
               <table data-no-cards className="w-full text-left text-sm [&_td]:border [&_td]:border-slate-200 [&_th]:border [&_th]:border-slate-200 dark:[&_td]:border-slate-700 dark:[&_th]:border-slate-700">
@@ -823,6 +843,7 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
                 </tfoot>
               </table>
             </div>
+            )}
           </Card>
         )}
       </div>
@@ -914,7 +935,7 @@ function BillExpenseRow({
   const linked = r.linkedBills ?? [];
   const pending = r.pendingBills ?? [];
   const lines = linked.length + pending.length;
-  const span = Math.max(1, lines);
+  const span = 1;
   const lineCells = (i: number) => {
     if (lines === 0) return (<>
       <td className="px-2 py-2 text-center text-slate-400">—</td>
@@ -972,7 +993,27 @@ function BillExpenseRow({
         <div className="font-medium text-slate-800 dark:text-white">{r.goodsName || "—"}</div>
         {r.goodsQty != null && <div className="text-[11px] text-slate-400"><span dir="ltr">{Number(r.goodsQty).toLocaleString("en-US")}</span> {r.goodsUnit || ""}</div>}
       </td>
-      {lineCells(0)}
+      <td className="px-2 py-2 text-center"><b className="font-mono text-violet-700 dark:text-violet-300" dir="ltr">{lines || "—"}</b></td>
+      <td className="px-3 py-2" data-testid="row-linked-bills">
+        {lines === 0 ? <ExpenseTxNumbers s={s} billNo={r.billNo} bills={[]} onOpenBill={onOpenLinked} /> : (
+          <div className="flex flex-wrap items-center gap-1">
+            {linked.map((b, i) => (
+              <button key={b.id} type="button" onClick={() => onOpenLinked(b.id)} title={`${kindLabel(b.kind)} ${s.t("tx_bill_word", "Expenses Bill")} · ${b.serialNo || ""} · ${b.posted ? s.t("tx_posted", "Posted ✓") : s.t("tx_saved", "Saved")}`}
+                className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-violet-800 hover:bg-violet-100 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-200">
+                <b className="font-mono" dir="ltr">{i + 1}</b>{kindLabel(b.kind)}
+                <span className="font-mono text-rose-600" dir="ltr">{b.total == null ? "" : money(Number(b.total))}</span>
+              </button>
+            ))}
+            {pending.map((p, j) => (
+              <button key={p.id} type="button" onClick={() => onOpenLinked(`pending:${p.id}`)} data-testid="row-pending-bill" title={s.t("tx_open_amount", "Open to enter amount")}
+                className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                <b className="font-mono" dir="ltr">{linked.length + j + 1}</b>{p.typeLabel}
+              </button>
+            ))}
+          </div>
+        )}
+      </td>
+      <td className="px-3 py-2 text-right font-mono font-bold text-rose-600" dir="ltr">{linked.length ? money(linked.reduce((a, b) => a + (Number(b.total) || 0), 0)) : "—"}</td>
       <td rowSpan={span} className="bg-slate-50/50 px-4 py-3 text-right font-mono font-bold text-rose-600 dark:bg-slate-800/40">
         {money(r.expenseTotal)}
         {r.expenseCount > 0 && <LinkedExpensePeek billId={r.id} count={r.expenseCount} s={s} onOpen={onViewReport} />}
@@ -1004,7 +1045,7 @@ function BillExpenseRow({
             variant="ghost"
             size="sm"
             className="h-7 px-2 text-slate-600 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800"
-            onClick={onView}
+            onClick={() => (pending.length && !linked.length ? onOpenLinked(`pending:${pending[0].id}`) : onView())}
             title={s.t("open_detail", "Open")}
           >
             {s.t("open", "Open")}
