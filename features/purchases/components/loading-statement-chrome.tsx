@@ -63,7 +63,8 @@ export function LsMenu({ label, icon, items, testId, children, active }: {
  */
 export function LsTopBar({ lang, title, icon, role, search, onSearch, searchPlaceholder, children, actions, onBack, onClose, testId = "ls-top" }: {
   lang: string; title: ReactNode; icon?: ReactNode; role?: ReactNode;
-  search: string; onSearch: (v: string) => void; searchPlaceholder: string;
+  /** optional: a page without a search (e.g. the one-bill detail) leaves these out */
+  search?: string; onSearch?: (v: string) => void; searchPlaceholder?: string;
   children?: ReactNode; actions?: LsMenuItem[]; onBack?: () => void; onClose?: () => void; testId?: string;
 }) {
   return (
@@ -75,12 +76,12 @@ export function LsTopBar({ lang, title, icon, role, search, onSearch, searchPlac
       <h1 className="m-0 flex items-center gap-2 text-base font-extrabold leading-tight text-white [&_svg]:h-[18px] [&_svg]:w-[18px]">{icon}{title}</h1>
       {role ? <div className="flex items-center [&_[data-testid=tb-scope]>button]:h-[30px] [&_[data-testid=tb-scope]>button]:rounded-full [&_[data-testid=tb-scope]>button]:border-white [&_[data-testid=tb-scope]>button]:px-3 [&_[data-testid=tb-scope]>button]:text-xs [&_[data-testid=tb-scope]>button]:text-slate-800">{role}</div> : null}
       <span className="hidden flex-1 lg:block" />
-      <label className="relative block w-full sm:w-60">
+      {onSearch ? <label className="relative block w-full sm:w-60">
         <span className="sr-only">{searchPlaceholder}</span>
         <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden />
-        <input type="search" value={search} onChange={(e) => onSearch(e.target.value)} placeholder={searchPlaceholder} data-testid={`${testId}-search`}
+        <input type="search" value={search ?? ""} onChange={(e) => onSearch(e.target.value)} placeholder={searchPlaceholder} data-testid={`${testId}-search`}
           className="h-[34px] w-full rounded-lg border-0 bg-white pe-3 ps-8 text-[12.5px] font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-white/60" />
-      </label>
+      </label> : null}
       <div className="flex flex-wrap items-center gap-1.5 [&_[data-testid=view-mode-toggle]]:border-white/30">
         {children}
         {actions && actions.length ? <LsMenu testId={`${testId}-actions`} icon={<MoreVertical className="h-3.5 w-3.5" aria-hidden />} label={t(lang, "pa.actions", "Actions")} items={actions} /> : null}
