@@ -1496,7 +1496,7 @@ export function SourceFilteredTable({
           /* Owner demo 26-Dec-2026: one line per loading — loading serial · booking no. with "Entry n / N" (hover = four serials) ·
              role-wise branch / user · goods (size · brand · HS · origin) · B/L (vessel · containers) · loaded qty / weight ·
              this loading's purchase / advance / remaining · route · remaining date · status. Importer / exporter / notify stay in View. */
-          <table className="w-max min-w-full border-collapse text-xs" data-testid="remaining-register">
+          <table data-no-cards className="w-max min-w-full border-collapse text-xs" data-testid="remaining-register">
             <thead>
               <tr>
                 <th colSpan={3} className={cn(rgGroupTh, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")} />
@@ -1570,7 +1570,7 @@ export function SourceFilteredTable({
                         <RgSub>{vessel || "—"}</RgSub>
                         <RgSub>{containers ? `${containers} ${rl("rp.containers", "containers")}` : (r.truckNo !== "—" ? r.truckNo : "—")}</RgSub>
                       </td>
-                      <td className={cn(rgTd, rgNum)}><b className="text-[13px]" dir="ltr">{fmtQty(r.loadedQty)}</b><RgSub>{localizeUom(r.unit, lang)}</RgSub></td>
+                      <td className={cn(rgTd, rgNum)}><b className="text-[13px]" dir="ltr">{fmtQty(r.loadedQty)}</b><RgSub>{localizeUom(lang, r.unit)}</RgSub></td>
                       <td className={cn(rgTd, rgNum)}><span dir="ltr">{fmt(r.grossWeight, 0)}</span><RgSub><span dir="ltr">{fmt(r.netWeight, 0)}</span></RgSub></td>
                       <td className={cn(rgTd, rgNum)}><RgMoney value={fmt(r.loadedInvoicePC)} cur={r.purchCurr} sub={`${fmt(r.loadedInvoiceFC)} ${r.finalCurr}`} /></td>
                       <td className={cn(rgTd, rgNum)}><RgMoney tone="green" value={fmt(r.advancePaidPC)} cur={r.purchCurr} sub={`${fmt(r.advancePaidFC)} ${r.finalCurr}`} /></td>

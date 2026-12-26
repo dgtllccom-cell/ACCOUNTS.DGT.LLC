@@ -5626,7 +5626,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
               const rows: BillPaymentRow[] = withBalances(history.map(toRow), total, due?.advanceAllocated ?? 0);
               // Remaining (owner design 26-Dec-2026): the advance entries really posted on the bill, and what this loading is.
               const advanceRows: BillPaymentRow[] | undefined = due
-                ? withBalances((historyWithBalance as any[]).filter((p) => p.kind !== "remaining" && p.kind !== "final").map(toRow), statementPurchaseForeign, 0)
+                ? withBalances((historyWithBalance as any[]).filter((p) => p.kind !== "remaining" && p.kind !== "final").map(toRow), goodsSumFC || formFC || statementPurchaseForeign, 0)
                 : undefined;
               const dueRecord: any = due ? (registryLoadingRecords.find((record: any) => String(record.id) === String(due.id)) || selectedLoadingRecord || {}) : null;
               const duePayload = (dueRecord?.report_payload || {}) as Record<string, any>;
