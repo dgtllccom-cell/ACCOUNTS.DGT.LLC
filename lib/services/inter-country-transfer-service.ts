@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { parseJsonObject } from "@/lib/services/clearing-customer-order-workflow-rules";
 import { sessionSqlScope, sqlScopeCondition, recordInSessionScope, sqlOwnAssignmentLevelCondition, recordAtOwnAssignmentLevel } from "@/lib/api/scope-middleware";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { postRoznamchaWithErpSession } from "@/app/api/erp/roznamcha/posting";
@@ -1118,7 +1119,8 @@ export async function listTransferCenterItems(filters: {
     }
 
     return {
-      transfers: rows || [],
+      // details written as JSON text come back as text: read them, so a task opens the record it is about
+      transfers: ((rows || []) as any[]).map((r) => (typeof r.metadata === "string" ? { ...r, metadata: parseJsonObject(r.metadata) } : r)),
       total: countRows?.[0]?.total || 0,
       counts: counts as Record<TransferCenterTab, number>,
     };

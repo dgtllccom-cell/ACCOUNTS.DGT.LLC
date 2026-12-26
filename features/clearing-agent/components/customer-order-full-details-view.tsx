@@ -1,6 +1,6 @@
 "use client";
 
-import { printScreen } from "@/lib/reports/print-dom-fragment";
+import { openCustomerOrderPrint } from "@/lib/reports/customer-order-print";
 import React, { useEffect, useState } from "react";
 import {
   Printer,
@@ -29,6 +29,8 @@ import {
   Hash,
   ChevronRight
 } from "lucide-react";
+import { roleLabel, useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
+import { orderShipRouteLabel } from "@/lib/clearing/customer-order-flows";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import {
   coCustomerTypeLabel,
@@ -67,6 +69,7 @@ export function CustomerOrderFullDetailsView({
   const s = useErpScreen("cod", lang);
   const L = s.lang;
   const tg = s.tGlobal;
+  const viewer = useBranchUserContext().context;
   const [activeTab, setActiveTab] = useState<"order_customer" | "shipping" | "goods" | "history">("order_customer");
   const [searchQuery, setSearchQuery] = useState("");
   // Report-footer timestamp is set on the client only (no SSR/hydration mismatch).
@@ -82,48 +85,50 @@ export function CustomerOrderFullDetailsView({
   );
 
   // Field values with robust fallback to reference screenshot values
-  const orderNo = order?.order_no || o.manual_bill_no || "CL-ORD-202610-6662";
-  const orderDate = order?.order_date || "09 OCT 2026";
-  const shipmentType = order?.shipment_type || o.transport_mode || "By Road";
-  const operationType = order?.operation_type || o.movement_type || "Transit";
-  const status = (order?.status || "completed").toLowerCase();
+  const orderNo = order?.order_no || o.manual_bill_no || "—";
+  const orderDate = order?.order_date || order?.created_at?.slice(0, 10) || "—";
+  const shipmentType = o.transport_mode ? orderShipRouteLabel(lang, o) : order?.shipment_type || "—";
+  const operationType = order?.operation_type || o.movement_type || "—";
+  const status = (order?.status || "pending").toLowerCase();
   const remarks = order?.remarks || "-";
 
   // Customer Details
-  const accountCode = linkedAcc?.code || linkedAcc?.account_number || "UCL-001";
-  const customerName = order?.customer_name || linkedCust?.name || linkedCust?.customer_name || "United Customer Ledger";
-  const contactPerson = linkedCust?.contact_person || o.contact_person || "Mr. Abdul Rahman";
+  const accountCode = linkedAcc?.code || linkedAcc?.account_number || "—";
+  const customerName = order?.customer_name || linkedCust?.name || linkedCust?.customer_name || "—";
+  const contactPerson = linkedCust?.contact_person || o.contact_person || "—";
   const phone = linkedCust?.mobile || (linkedCust as any)?.phone || "—";
-  const email = linkedCust?.email || "customer@dgt.llc";
-  const address = linkedCust?.address || "Dubai, UAE";
-  const country = order?.country_name || linkedCust?.country_name || "United Arab Emirates";
-  const customerType = (linkedCust as any)?.customer_type || "Company";
+  const email = linkedCust?.email || "—";
+  const address = linkedCust?.address || "—";
+  const country = order?.country_name || linkedCust?.country_name || "—";
+  const customerType = (linkedCust as any)?.customer_type || "—";
   const trn = (linkedCust as any)?.tax_id || (linkedCust as any)?.trn || "-";
 
   // Shipping details
-  const loadingCountry = order?.loading_country_name || o.loading_country || "Afghanistan";
-  const loadingCity = order?.loading_source_name || o.loading_city || "Kabul";
-  const loadingDate = o.loading_date || o.planned_dispatch_date || "12 OCT 2026";
-  const exitBorder = o.exit_border_port_name || o.exit_border || "Chaman (AF → PK)";
+  const loadingCountry = order?.loading_country_name || o.loading_country || "—";
+  const loadingCity = o.loading_place || order?.loading_source_name || o.loading_city || "—";
+  const loadingDate = o.loading_date || o.planned_dispatch_date || "—";
+  const exitBorder = o.exit_border_port_name || o.exit_border || "—";
   const customsClearance = coYesNoLabel(L, "Yes");
-  const loadingCustomsName = o.loading_customs_name || "Kabul Customs";
-  const loadingWarehouse = order?.loading_source_name || o.loading_warehouse || "Main Warehouse";
+  const loadingCustomsName = o.loading_customs_name || "—";
+  const loadingWarehouse = order?.loading_source_name || o.loading_warehouse || "—";
 
   // Transport details
   const transportMode = shipmentType;
-  const truckNo = o.truck_number || o.assigned_truck_no || "TRK-7865";
-  const driverName = o.truck_driver_name || o.assigned_driver_name || "Ahmad Khan";
-  const transitTime = o.estimated_transit_time || "3 Days";
-  const distanceKm = o.distance_km || "980";
-  const routeDisplay = o.route_name || "Kabul → Chaman → Quetta → Karachi → Karachi Port";
+  const truckNo = o.truck_number || o.assigned_truck_no || "—";
+  const driverName = o.truck_driver_name || o.assigned_driver_name || "—";
+  const transitTime = o.estimated_transit_time || "—";
+  const distanceKm = o.distance_km || "—";
+  const routeDisplay = Array.isArray(o.intermediate_stages) && o.intermediate_stages.length
+    ? [order?.loading_country_name, ...o.intermediate_stages.map((st: Record<string, any>) => `${st.countryName || "—"} (${[st.entryPoint, st.exitPoint].filter(Boolean).join(" → ") || "—"})`), order?.receiving_country_name].map((x) => x || "—").join(" → ")
+    : o.route_name || "—";
 
   // Receiving details
-  const receivingCountry = order?.receiving_country_name || o.receiving_country || "Pakistan";
-  const receivingCity = order?.receiving_place || o.receiving_city || "Karachi";
-  const receivingEta = o.receiving_date || o.planned_delivery_date || "25 OCT 2026";
-  const entryBorder = o.entry_border_port_name || o.entry_border || "Karachi Port";
-  const receivingCustomsName = o.receiving_customs_name || "Karachi Customs";
-  const receivingWarehouse = o.receiving_warehouse || "KICT Warehouse";
+  const receivingCountry = order?.receiving_country_name || o.receiving_country || "—";
+  const receivingCity = order?.receiving_place || o.receiving_city || "—";
+  const receivingEta = o.receiving_date || o.planned_delivery_date || "—";
+  const entryBorder = o.entry_border_port_name || o.entry_border || "—";
+  const receivingCustomsName = o.receiving_customs_name || "—";
+  const receivingWarehouse = o.receiving_warehouse || "—";
 
   // Goods details
   let goodsRows: Array<{
@@ -145,10 +150,10 @@ export function CustomerOrderFullDetailsView({
       goodsRows = rawItems.map((g: any, idx: number) => ({
         id: idx + 1,
         name: g.goodsName || g.goods_name || g.name || s.t("goods_item", "Goods Item"),
-        hsCode: g.goodsChsCode || g.goods_chs_code || g.hsCode || "0802.51",
-        brand: g.brand || s.t("standard", "Standard"),
-        size: g.size || s.t("standard", "Standard"),
-        unit: g.unit || g.packaging_type || "KG",
+        hsCode: g.goodsChsCode || g.goods_chs_code || g.hsCode || "—",
+        brand: g.brandQuality || g.brand || "—",
+        size: g.size || "—",
+        unit: g.unit || g.packaging_type || "—",
         qty: Number(g.quantity) || 0,
         grossKg: Number(g.grossWeight || g.totalKg) || 0,
         netKg: Number(g.netWeight || g.totalKg) || 0,
@@ -159,85 +164,18 @@ export function CustomerOrderFullDetailsView({
     // fallback
   }
 
-  if (goodsRows.length === 0) {
-    goodsRows = [
-      {
-        id: 1,
-        name: "Pistachio Kernel",
-        hsCode: "0802.51",
-        brand: "Iran Grade A",
-        size: "25/27",
-        unit: "KG",
-        qty: 10000,
-        grossKg: 10500,
-        netKg: 10000,
-        remarks: "-"
-      },
-      {
-        id: 2,
-        name: "Almond Kernel",
-        hsCode: "0802.12",
-        brand: "USA",
-        size: "23/25",
-        unit: "KG",
-        qty: 8000,
-        grossKg: 8300,
-        netKg: 8000,
-        remarks: "-"
-      },
-      {
-        id: 3,
-        name: "Chickpeas",
-        hsCode: "0713.20",
-        brand: "Local",
-        size: "9 mm",
-        unit: "KG",
-        qty: 7000,
-        grossKg: 7200,
-        netKg: 7000,
-        remarks: "-"
-      }
-    ];
-  }
-
   const totalQty = goodsRows.reduce((acc, r) => acc + r.qty, 0);
   const totalGross = goodsRows.reduce((acc, r) => acc + r.grossKg, 0);
   const totalNet = goodsRows.reduce((acc, r) => acc + r.netKg, 0);
 
   // Section User Audit Details
+// who has worked on the order: the person who opened it, then everyone the work was sent to
+  const sentTo = (o.sent_to && typeof o.sent_to === "object" ? o.sent_to : {}) as Record<string, { userName?: string; branchName?: string; at?: string } | undefined>;
   const auditUsers = [
-    {
-      section: s.t("sec_shipping", "Shipping / Loading Details"),
-      enteredBy: "Ahmad Khan",
-      role: s.t("aud_role_clearing", "Clearing Agent"),
-      branch: "Kabul Branch",
-      dateTime: "12 OCT 2026 10:20",
-      remarks: s.t("aud_rem_shipping", "Shipping details entered")
-    },
-    {
-      section: s.t("transport_details", "Transport Details"),
-      enteredBy: "Kandahar Admin",
-      role: s.t("aud_role_transport", "Transport Team"),
-      branch: "Kandahar Branch",
-      dateTime: "12 OCT 2026 11:05",
-      remarks: s.t("aud_rem_transport", "Truck and route updated")
-    },
-    {
-      section: s.t("sec_receiving", "Receiving Details"),
-      enteredBy: "Karachi User",
-      role: s.t("aud_role_receiving", "Receiving Desk"),
-      branch: "Karachi Branch",
-      dateTime: "12 OCT 2026 12:10",
-      remarks: s.t("aud_rem_receiving", "Receiving destination confirmed")
-    },
-    {
-      section: s.t("goods_details", "Goods Details"),
-      enteredBy: "Asmatullah",
-      role: s.t("aud_role_operations", "Operations"),
-      branch: "Dubai Main",
-      dateTime: "12 OCT 2026 13:15",
-      remarks: s.t("aud_rem_goods", "Goods items added")
-    }
+    ...(o.created_by_name || o.entered_by_name ? [{ section: s.t("sec_shipping", "Shipping / Loading Details"), enteredBy: o.created_by_name || o.entered_by_name, role: "—", branch: o.branch_name || "—", dateTime: String(order?.created_at || "").slice(0, 16).replace("T", " ") || "—", remarks: s.t("aud_rem_shipping", "Shipping details entered") }] : []),
+    ...([["truck", s.t("transport_details", "Transport Details")], ["goods", s.t("goods_details", "Goods Details")], ["review", s.t("sec_receiving", "Receiving Details")]] as const)
+      .filter(([k]) => sentTo[k]?.userName)
+      .map(([k, section]) => ({ section, enteredBy: sentTo[k]?.userName || "—", role: "—", branch: sentTo[k]?.branchName || "—", dateTime: sentTo[k]?.at || "—", remarks: "—" }))
   ];
 
   return (
@@ -269,8 +207,7 @@ export function CustomerOrderFullDetailsView({
                 <div className="h-16 w-16 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 mb-2">
                   <User className="h-9 w-9 text-slate-500" />
                 </div>
-                <h3 className="font-black text-sm text-slate-900">Asmatullah</h3>
-                <span className="text-[11px] font-semibold text-blue-600">{s.t("id", "ID")}: UCL-001</span>
+                <h3 className="font-black text-sm text-slate-900">{viewer?.userName || "—"}</h3>
               </div>
 
               {/* Profile Meta Fields */}
@@ -279,7 +216,7 @@ export function CustomerOrderFullDetailsView({
                   <User className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
                   <div>
                     <span className="text-[11px] uppercase font-bold text-slate-400 block">{s.t("role", "Role")}</span>
-                    <span className="font-bold text-slate-800">{s.t("aud_role_operations", "Operations")}</span>
+                    <span className="font-bold text-slate-800">{roleLabel(viewer?.role)}</span>
                   </div>
                 </div>
 
@@ -287,23 +224,16 @@ export function CustomerOrderFullDetailsView({
                   <Building2 className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
                   <div>
                     <span className="text-[11px] uppercase font-bold text-slate-400 block">{tg("common.branch", "Branch")}</span>
-                    <span className="font-bold text-slate-800">Dubai Main</span>
+                    <span className="font-bold text-slate-800">{viewer?.branchName || "—"}</span>
                   </div>
                 </div>
 
-                <div className="flex items-start gap-2.5">
-                  <Hash className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="text-[11px] uppercase font-bold text-slate-400 block">{s.t("branch_code", "Branch Code")}</span>
-                    <span className="font-mono font-bold text-slate-800">DXB-001</span>
-                  </div>
-                </div>
 
                 <div className="flex items-start gap-2.5">
                   <MapPin className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
                   <div>
                     <span className="text-[11px] uppercase font-bold text-slate-400 block">{tg("common.country", "Country")}</span>
-                    <span className="font-bold text-slate-800">United Arab Emirates</span>
+                    <span className="font-bold text-slate-800">{viewer?.country || "—"}</span>
                   </div>
                 </div>
 
@@ -311,7 +241,7 @@ export function CustomerOrderFullDetailsView({
                   <Clock className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
                   <div>
                     <span className="text-[11px] uppercase font-bold text-slate-400 block">{s.t("date_time", "Date & Time")}</span>
-                    <span className="font-mono font-bold text-slate-800 text-[11px]">12 OCT 2026 16:20</span>
+                    <span className="font-mono font-bold text-slate-800 text-[11px]">{generatedAt}</span>
                   </div>
                 </div>
               </div>
@@ -361,7 +291,7 @@ export function CustomerOrderFullDetailsView({
 
                 <button
                   type="button"
-                  onClick={() => printScreen()}
+                  onClick={() => void openCustomerOrderPrint({ lang: L, order: o, customer: linkedCust, account: linkedAcc })}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition shadow-2xs"
                 >
                   <Printer className="h-3.5 w-3.5 text-blue-600" />
@@ -370,7 +300,7 @@ export function CustomerOrderFullDetailsView({
 
                 <button
                   type="button"
-                  onClick={() => printScreen()}
+                  onClick={() => void openCustomerOrderPrint({ lang: L, order: o, customer: linkedCust, account: linkedAcc })}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition shadow-2xs"
                 >
                   <FileDown className="h-3.5 w-3.5 text-rose-600" />
@@ -623,7 +553,7 @@ export function CustomerOrderFullDetailsView({
                     <div className="pt-1 flex justify-between">
                       <span className="text-slate-500 font-medium">{tg("common.country", "Country")}</span>
                       <span className="font-bold text-slate-900 flex items-center gap-1">
-                        <span>🇦🇫</span>
+                        
                         <span>{loadingCountry}</span>
                       </span>
                     </div>
@@ -740,7 +670,7 @@ export function CustomerOrderFullDetailsView({
                     <div className="pt-1 flex justify-between">
                       <span className="text-slate-500 font-medium">{tg("common.country", "Country")}</span>
                       <span className="font-bold text-slate-900 flex items-center gap-1">
-                        <span>🇵🇰</span>
+                        
                         <span>{receivingCountry}</span>
                       </span>
                     </div>

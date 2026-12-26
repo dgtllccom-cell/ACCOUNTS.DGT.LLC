@@ -1345,3 +1345,7 @@ button, a {
   [data-testid="coa-register-table"] td:last-child { display: none !important; }
   select, input, [role="menu"] { box-shadow: none !important; }
 }
+
+/* Customer order: the live report and the submit panel stay in view while the long form scrolls. `overflow-x: hidden` on body
+   makes it a scroll box of its own, which switches sticky off; `clip` cuts the same way without that. */
+body:has([data-stay-in-view]) { overflow-x: clip !important; overflow-y: visible !important; }

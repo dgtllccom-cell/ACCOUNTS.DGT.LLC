@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireErpSession } from "@/lib/auth/session";
+import { flowFromBody } from "@/lib/clearing/order-flow";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { hasRolePermission, isGlobalSession } from "@/lib/permissions/middleware";
 import { isCountryLevelRole } from "@/lib/permissions/enterprise-roles";
@@ -229,7 +230,9 @@ export async function POST(req: NextRequest) {
       goodsBagsCartons: body.goods_bags_cartons ?? body.goodsBagsCartons ?? null,
       goodsGrossWeight: body.goods_gross_weight ?? body.goodsGrossWeight ?? null,
       goodsEmptyWeight: body.goods_empty_weight ?? body.goodsEmptyWeight ?? null,
-      goodsNetWeight: body.goods_net_weight ?? body.goodsNetWeight ?? null
+      goodsNetWeight: body.goods_net_weight ?? body.goodsNetWeight ?? null,
+      flow: flowFromBody(body),
+      flowOrder: body
     });
 
 

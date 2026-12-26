@@ -274,6 +274,8 @@ export type GatePickerProps = {
   addNewLabel?: string;
   enableQuickCreate?: boolean;
   refreshKey?: number | string;
+  /** A place with one gate only: choose it without asking. */
+  autoPickOnly?: boolean;
 };
 
 export function GatePicker({
@@ -286,10 +288,11 @@ export function GatePicker({
   onAddNew,
   addNewLabel,
   enableQuickCreate = true,
-  refreshKey
+  refreshKey,
+  autoPickOnly = false
 }: GatePickerProps) {
   const lang = useActiveLanguage();
-  const [gates, setGates] = useState<Array<{ id: string; name: string; code: string | null; terminal_type: string }>>([]);
+  const [gates, setGates] = useState<Array<{ id: string; name: string; code: string | null; terminal_type: string; location_id?: string }>>([]);
   const [loading, setLoading] = useState(false);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [localRefresh, setLocalRefresh] = useState(0);
@@ -317,6 +320,15 @@ export function GatePicker({
       cancelled = true;
     };
   }, [locationId, refreshKey, localRefresh]);
+
+  const latestGateChange = useRef(onChange);
+  latestGateChange.current = onChange;
+  const pickedFor = useRef("");
+  useEffect(() => {
+    if (!autoPickOnly || value || disabled || gates.length !== 1 || !locationId || gates[0].location_id !== locationId || pickedFor.current === locationId) return;
+    pickedFor.current = locationId;
+    latestGateChange.current(gates[0].id, gates[0].name);
+  }, [autoPickOnly, value, disabled, gates, locationId]);
 
   const searchOptions = gates.map((g) => ({
     value: g.id,

@@ -82,9 +82,14 @@ type CustomsOfficeRow = {
 
 /** Opened from a booking form: which list, which country and kind, and what to do with the place that is added. */
 export type LocationMasterStart = {
-  tab: "countries" | "locations";
+  tab: "countries" | "locations" | "terminals";
+  /** Open the whole list to manage it, without the "new place" box on top. */
+  browse?: boolean;
   countryId?: string;
   locationType?: LocationType;
+  /** The port or border whose gate is being added. */
+  locationId?: string;
+  onTerminal?: (gate: { id: string; name: string }) => void;
   onCountry?: (country: { id: string; name: string }) => void;
   onLocation?: (location: { id: string; name: string; countryId: string }) => void;
 };
@@ -107,7 +112,7 @@ export function LocationMasterView({ lang: langProp, start }: { lang?: string; s
   const [searchFilter, setSearchFilter] = useState<string>("");
 
   // Modal: New Location
-  const [creatingLoc, setCreatingLoc] = useState(start?.tab === "locations");
+  const [creatingLoc, setCreatingLoc] = useState(start?.tab === "locations" && !start.browse);
   const [savingLoc, setSavingLoc] = useState(false);
   const [newLocType, setNewLocType] = useState<LocationType>(start?.locationType ?? "land_border");
   const [newLocName, setNewLocName] = useState("");
@@ -120,10 +125,10 @@ export function LocationMasterView({ lang: langProp, start }: { lang?: string; s
 
   // Tab 2: Terminals
   const [terminalRows, setTerminalRows] = useState<TerminalRow[]>([]);
-  const [terminalLocFilter, setTerminalLocFilter] = useState<string>("");
-  const [creatingTerminal, setCreatingTerminal] = useState(false);
+  const [terminalLocFilter, setTerminalLocFilter] = useState<string>(start?.tab === "terminals" ? start.locationId ?? "" : "");
+  const [creatingTerminal, setCreatingTerminal] = useState(start?.tab === "terminals" && !start.browse);
   const [savingTerminal, setSavingTerminal] = useState(false);
-  const [newTermLocId, setNewTermLocId] = useState("");
+  const [newTermLocId, setNewTermLocId] = useState(start?.locationId ?? "");
   const [newTermName, setNewTermName] = useState("");
   const [newTermCode, setNewTermCode] = useState("");
   const [newTermType, setNewTermType] = useState("gate");
@@ -207,6 +212,9 @@ export function LocationMasterView({ lang: langProp, start }: { lang?: string; s
 
   useEffect(() => {
     void loadCountries();
+    // the gate form lists the ports and borders, also when it is the first thing opened
+    if (start?.tab === "terminals") void loadLocations();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -366,6 +374,8 @@ export function LocationMasterView({ lang: langProp, start }: { lang?: string; s
       setCreatingTerminal(false);
       setNewTermName("");
       setNewTermCode("");
+      const created = json?.data?.terminal;
+      if (start?.onTerminal && created?.id && newTermLocId === start.locationId) { start.onTerminal({ id: created.id, name: created.name }); return; }
       await loadTerminals();
     } catch (e: any) {
       setError(e.message || "Unable to save gate/terminal");
