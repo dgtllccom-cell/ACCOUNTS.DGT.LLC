@@ -581,6 +581,27 @@ export function LoadDetailsModal({
     }
   };
 
+  /** Delete a whole loading entry: every container saved with it, after one confirmation. */
+  async function handleDeleteEntry(list: LoadingRecord[]) {
+    const nos = Array.from(new Set(list.map((x) => String(x.loading_record_no || "—")))).join(", ");
+    if (!confirm(tt("pd.confirm_delete_entry", "Delete loading {serial} with all {n} containers? This cannot be undone.").replace("{serial}", nos).replace("{n}", String(list.length)))) return;
+    try {
+      setSavingNewLoading(true);
+      for (const h of list) {
+        const res = await fetch(`/api/erp/purchases/loading-records/${h.id}`, { method: "DELETE" });
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok || !payload.ok) throw new Error(payload.error?.message || payload.error || "Failed to delete.");
+      }
+      setLoadingMessage(tt("plr.record_deleted", "Record deleted."));
+      window.dispatchEvent(new CustomEvent("erp:purchase-loading-saved"));
+    } catch (e: any) {
+      alert(e.message || "Failed to delete record.");
+      window.dispatchEvent(new CustomEvent("erp:purchase-loading-saved"));
+    } finally {
+      setSavingNewLoading(false);
+    }
+  }
+
   async function handleDeleteHistory(h: LoadingRecord) {
     const named = tt("pd.confirm_delete_named", "Delete loading {serial} · container {container}? This cannot be undone.")
       .replace("{serial}", String(h.loading_record_no || "—")).replace("{container}", String(h.container_number || h.report_payload?.containerNumber || "—"));
@@ -2372,13 +2393,28 @@ export function LoadDetailsModal({
                   await onRowLaneAction(pending.h, pending.act.kind);
                 }
               };
+              const entryItem = "flex w-full items-center gap-2 px-4 py-2 text-start text-[13px] font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800";
               const containerGoods = infos.map((r) => goodsOfRow(r.h));
+              // importer / exporter / notify party: the companies chosen on the loading, else the bill's own purchase (importer) and sales (exporter) companies
+              const importerName = String(parties?.importer?.name || form.purchaseCompanyName || form.companyName || form.purchaseAccountName || "");
+              const exporterName = String(parties?.exporter?.name || form.salesCompanyName || form.salesAccountName || form.supplierName || "");
+              const notifyName = String(parties?.notifyParty?.name || p.parties?.notifyParty || form.notifyPartyName || form.notifyParty || "");
+              // received date: the loading's own, else the expected arrival it was saved with, else the bill's
+              const recDateOf = String(p.receivingDate || first.expected_arrival_date || form.receivedDate || form.arrivalDate || "").slice(0, 10);
+              // when the Remaining payment is due: the bill's Remaining Payment Date, else the received date; days counted from today
+              const dueText = String(form.paymentDate || recDateOf || "").slice(0, 10);
+              const dueMs = /^\d{4}-\d{2}-\d{2}$/.test(dueText) ? Date.parse(`${dueText}T00:00:00Z`) : NaN;
+              const todayMs = Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
               return {
                 key,
                 testId: `history-entry-${first.loading_record_no || first.id}`,
                 serial: String(first.loading_record_no || ""),
                 date: String(p.loadingDate || first.loaded_at?.slice(0, 10) || ""),
-                shipper: String(parties?.exporter?.name || p.parties?.shipper || form.supplierName || form.purchaseAccountName || ""),
+                importer: importerName,
+                exporter: exporterName,
+                notify: notifyName,
+                remainingDate: dueText,
+                remainingDays: Number.isFinite(dueMs) ? Math.round((dueMs - todayMs) / 86400000) : null,
                 goods: distinctGoods(containerGoods.flat()),
                 bl: String(first.bl_number || p.blNumber || ""),
                 blDate: String(p.blDate || ""),
@@ -2392,7 +2428,7 @@ export function LoadDetailsModal({
                 loadDate: String(p.loadingDate || first.loaded_at?.slice(0, 10) || ""),
                 recCountry: String(p.receivingCountry || (receivingCountry !== "-" ? receivingCountry : "")),
                 recPort: String(p.receivingPort || first.receiving_location || ""),
-                recDate: String(p.receivingDate || ""),
+                recDate: recDateOf,
                 containers: infos.map((r, k) => ({
                   id: r.h.id,
                   no: String(r.h.container_number || r.h.report_payload?.containerNumber || ""),
@@ -2445,7 +2481,19 @@ export function LoadDetailsModal({
                           </button>
                           <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
                           {infos.length === 1 ? menuItems(infos[0], close) : (
-                            <p className="m-0 px-4 py-2 text-[12px] font-semibold text-slate-500">{tt("pd.container_menu_hint", "Edit, delete and documents of each container: ⋮ on its row (press +).")}</p>
+                            <>
+                              {(canEditPosted || !infos.some((r) => r.ls)) ? (
+                                <button type="button" data-testid="entry-edit" onClick={() => { close(); handleEditHistory(infos[0].h); }} className={entryItem}>
+                                  <Pencil className="h-4 w-4 text-blue-600" /> {tt("plr.a_edit_entry", "Edit Entry")}
+                                </button>
+                              ) : null}
+                              {(canEditPosted || !infos.some((r) => r.ls)) ? (
+                                <button type="button" data-testid="entry-delete" disabled={savingNewLoading} onClick={() => { close(); void handleDeleteEntry(infos.map((r) => r.h)); }} className={cn(entryItem, "text-rose-600 disabled:opacity-50")}>
+                                  <Trash2 className="h-4 w-4" /> {tt("plr.a_delete_entry", "Delete Entry")}
+                                </button>
+                              ) : <p className="m-0 px-4 py-2 text-[12px] font-semibold text-slate-400">{tt("pd.posted_locked", "Posted — only Super Admin / Country Admin can edit")}</p>}
+                              <p className="m-0 border-t border-slate-100 px-4 py-2 text-[12px] font-semibold text-slate-500 dark:border-slate-800">{tt("pd.container_menu_hint", "Edit, delete and documents of each container: ⋮ on its row (press +).")}</p>
+                            </>
                           )}
                         </div>
                       )}
