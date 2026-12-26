@@ -19,7 +19,7 @@ vi.mock("@/lib/db/local-postgres", () => {
   const sql = (parts: TemplateStringsArray, ...args: unknown[]) => {
     const values = args.flatMap(a => fragment(a) ? a.values : [a]);
     const text = parts.reduce((s, part, i) => !i ? part : s + (fragment(args[i - 1]) ? (args[i - 1] as Fragment).text : "?") + part, "");
-    return /^\s*(select id, entry_no|select o.id|select loc\.\*|select l\.loading_date|select goods|select container_number|insert|update)/i.test(text)
+    return /^\s*(select id, entry_no|select l\.id, l\.entry_no|select o.id|select loc\.\*|select l\.loading_date|select goods|select container_number|insert|update)/i.test(text)
       ? mocks.query(text, values) : { text, values };
   };
   sql.begin = (fn: (conn: typeof sql) => unknown) => fn(sql);

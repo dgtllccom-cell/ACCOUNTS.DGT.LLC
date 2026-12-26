@@ -120,10 +120,16 @@ export async function GET(req: NextRequest) {
       }));
       const orderIds = orders.map(o => o.id);
       const records = orderIds.length ? await sql<LoadingRecord[]>`
-        select id, entry_no, sales_order_id, sales_booking_no, container_number, container_type,
-          loading_date::text as loading_date, received_date::text as received_date, details, goods, created_by_name
-        from public.sales_loading_records where sales_order_id = any(${orderIds}::uuid[])
-        order by loading_date desc, entry_no desc limit ${SALES_LOADING_MAX_RECORDS + 1}` : [];
+        select l.id, l.entry_no, l.sales_order_id, l.sales_booking_no, l.container_number, l.container_type,
+          l.loading_date::text as loading_date, l.received_date::text as received_date, l.details, l.goods, l.created_by_name,
+          -- Display serials (read only, owner 26-Dec): entry_no is the global serial; country and branch positions are counted here.
+          (select count(*) from public.sales_loading_records g join public.sales_orders go on go.id = g.sales_order_id
+             where go.country_id is not distinct from so.country_id and g.entry_no <= l.entry_no)::int as country_seq,
+          (select count(*) from public.sales_loading_records g join public.sales_orders go on go.id = g.sales_order_id
+             where go.city_branch_id is not distinct from so.city_branch_id and go.country_branch_id is not distinct from so.country_branch_id and g.entry_no <= l.entry_no)::int as branch_seq
+        from public.sales_loading_records l join public.sales_orders so on so.id = l.sales_order_id
+        where l.sales_order_id = any(${orderIds}::uuid[])
+        order by l.loading_date desc, l.entry_no desc limit ${SALES_LOADING_MAX_RECORDS + 1}` : [];
       // Where each Booking loading was transferred (P/S Transit Lane), shown in Load Details → Loading History.
       if (documentSource === "booking" && records.length && records.length <= SALES_LOADING_MAX_RECORDS) {
         const lanes = await laneStatesForSalesLoadingRecords(sql as never, records.map(r => r.id)).catch(() => null);

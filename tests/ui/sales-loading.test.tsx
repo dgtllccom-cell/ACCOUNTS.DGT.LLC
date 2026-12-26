@@ -31,7 +31,11 @@ it("renders the register and shows a read-only View for users without loading wr
   // Owner-approved demo (26 Dec): the 3 cards and the grouped TOTAL / ROUTE / LOADED / BALANCE table of Purchase Loading Booking.
   for (const title of ["Sales Loading Summary", "Loading Status", "Countries (1)"]) expect(screen.getByRole("heading", { name: title })).toBeTruthy();
   expect(screen.getByRole("columnheader", { name: /Purchase DR/ })).toBeTruthy();
-  for (const group of ["Total", "Route", "Loaded", "Balance"]) expect(screen.getByRole("columnheader", { name: group })).toBeTruthy();
+  for (const group of ["Total (whole bill)", "Route", "Loaded", "Balance (still to load)"]) expect(screen.getByRole("columnheader", { name: group })).toBeTruthy();
+  // Owner 26-Dec: Loading no. column (frozen with SR# and Booking no.) and money in three steps in each group.
+  expect(screen.getByRole("columnheader", { name: /^Loading no\./ })).toBeTruthy();
+  expect(screen.getAllByRole("columnheader", { name: /Full amount/ })).toHaveLength(3);
+  expect(screen.getByText("No loading yet")).toBeTruthy();
   expect(screen.getAllByRole("columnheader", { name: /^Quantity/ })).toHaveLength(3);
   expect(screen.getByText("Pending")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /New Loading/ })).toBeNull();
