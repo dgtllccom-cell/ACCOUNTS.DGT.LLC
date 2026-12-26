@@ -3,8 +3,9 @@
 import { ColumnsButton, useColumnPrefs, type ColumnDef } from "@/components/design/table-tools";
 import { ViewModeToggle } from "@/components/layout/view-mode-toggle";
 import { loadingRouteOf, dmy } from "@/lib/purchases/loading-route";
+import { buildLoadingDashboardRow } from "@/lib/purchases/loading-dashboard-model";
 import {
-  LsAccounts, LsBranch, LsCard, LsCards, LsChip, LsHead, LsKpis, LsPanel, LsPlace, LsQty, LsRows, LsStatus, LsSub, LsTableTitle, LsTopBar, LsWeight,
+  LsAccounts, LsBranch, LsCard, LsCards, LsChip, LsHead, LsKpis, LsMoney, LsPanel, LsPlace, LsQty, LsRows, LsStatus, LsSub, LsTableTitle, LsTopBar, LsWeight,
   fmtN, lsBtn, lsG1, lsGroupTh, lsIconBtn, lsTable, lsTd, pctOf, type LsLevel,
 } from "./loading-statement-chrome";
 import { SearchFiltersButton, SearchFiltersModal, SearchFilterField, sfControl } from "@/components/filters/search-filters-modal";
@@ -532,7 +533,7 @@ export function PurchaseLoadingPaymentStatement({
   const leadCount = ["sr", "booking", "branch", "accounts", "goods"].filter(on).length;
   const routeCount = ["loadingRoute", "receivedRoute"].filter(on).length;
   const tailCount = ["status", "actions"].filter(on).length;
-  const colCount = leadCount + (on("total") ? 2 : 0) + routeCount + (on("loaded") ? 2 : 0) + (on("balance") ? 2 : 0) + tailCount;
+  const colCount = leadCount + (on("total") ? 2 : 0) + routeCount + (on("loaded") ? 3 : 0) + (on("balance") ? 3 : 0) + tailCount;
 
   const realStatusTone = (s: string) => (s === "Fully Loaded" ? "full" : s === "Partially Loaded" ? "partial" : "pending") as "full" | "partial" | "pending";
   const statusText = (s: string) =>
@@ -549,6 +550,15 @@ export function PurchaseLoadingPaymentStatement({
     const code = String(pr.city_branches?.code || pr.country_branches?.code || "").trim();
     const dates = (r.realRecords || []).map(loadingDateOf).filter(Boolean).sort();
     const route = loadingRouteOf(f, r.realRecords || []);
+    const dash = buildLoadingDashboardRow(r.poRow || {}, (r.realRecords || []).map((x: any) => ({ ...x, purchase_order_no: x.purchase_order_no || r.poNo })), 0);
+    const totalPurchase = Number(r.poRow?.total_goods_original || 0) || dash.amounts.purchase;
+    const totalFinal = Number(r.poRow?.order_total || 0) || dash.amounts.final;
+    const money = {
+      purchaseCurrency: dash.purchaseCurrency,
+      finalCurrency: dash.finalCurrency,
+      loaded: dash.amounts,
+      balance: { purchase: Math.max(0, totalPurchase - dash.amounts.purchase), final: Math.max(0, totalFinal - dash.amounts.final) },
+    };
     const sizeParts = [r.brand, r.size].filter((x: string) => x && x !== "Not Recorded");
     return {
       branch: { code, name: city || main, path: [country, main, city].filter(Boolean).join(" › ") },
@@ -557,6 +567,7 @@ export function PurchaseLoadingPaymentStatement({
       goods: r.goodsName !== "Not Recorded" ? r.goodsName : "—",
       goodsSub: sizeParts.join(" · "),
       route,
+      money,
       loadings: (r.realRecords || []).length,
       last: dates.length ? dmy(dates[dates.length - 1]) : "",
       country,
@@ -707,8 +718,8 @@ export function PurchaseLoadingPaymentStatement({
                 {leadCount > 0 && <th colSpan={leadCount} className={cn(lsGroupTh, "bg-[#e0e7ff] dark:bg-slate-800")} />}
                 {on("total") && <th colSpan={2} className={cn(lsGroupTh, lsG1, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")}>{tt("lsx.g_total", "Total")}</th>}
                 {routeCount > 0 && <th colSpan={routeCount} className={cn(lsGroupTh, lsG1, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")}>{tt("lsx.g_route", "Route")}</th>}
-                {on("loaded") && <th colSpan={2} className={cn(lsGroupTh, lsG1, "bg-[#dbeafe] text-[#1d4ed8]")}>{tt("lsx.g_loaded", "Loaded")}</th>}
-                {on("balance") && <th colSpan={2} className={cn(lsGroupTh, lsG1, "bg-[#fee2e2] text-[#b91c1c]")}>{tt("lsx.g_balance", "Balance")}</th>}
+                {on("loaded") && <th colSpan={3} className={cn(lsGroupTh, lsG1, "bg-[#dbeafe] text-[#1d4ed8]")}>{tt("lsx.g_loaded", "Loaded")}</th>}
+                {on("balance") && <th colSpan={3} className={cn(lsGroupTh, lsG1, "bg-[#fee2e2] text-[#b91c1c]")}>{tt("lsx.g_balance", "Balance")}</th>}
                 {tailCount > 0 && <th colSpan={tailCount} className={cn(lsGroupTh, lsG1, "bg-[#e0e7ff] dark:bg-slate-800")} />}
               </tr>
               <tr>
@@ -720,8 +731,8 @@ export function PurchaseLoadingPaymentStatement({
                 {on("total") && <><LsHead numeric className={lsG1} label={tt("lsx.col_quantity", "Quantity")} sub={tt("lsx.col_packing", "Packing")} /><LsHead numeric label={tt("lsx.col_gross", "Gross weight")} sub={tt("lsx.col_net_kg", "Net weight (kg)")} /></>}
                 {on("loadingRoute") && <LsHead className={lsG1} label={tt("lsx.col_loading_country", "Loading country")} sub={tt("lsx.col_loading_port_date", "Loading port · Loading date")} />}
                 {on("receivedRoute") && <LsHead className={on("loadingRoute") ? undefined : lsG1} label={tt("lsx.col_received_country", "Received country")} sub={tt("lsx.col_received_port_date", "Received port · Received date")} />}
-                {on("loaded") && <><LsHead numeric className={lsG1} label={tt("lsx.col_quantity", "Quantity")} sub={tt("lsx.col_packing", "Packing")} /><LsHead numeric label={tt("lsx.col_gross", "Gross weight")} sub={tt("lsx.col_net_kg", "Net weight (kg)")} /></>}
-                {on("balance") && <><LsHead numeric className={lsG1} label={tt("lsx.col_quantity", "Quantity")} sub={tt("lsx.col_packing", "Packing")} /><LsHead numeric label={tt("lsx.col_gross", "Gross weight")} sub={tt("lsx.col_net_kg", "Net weight (kg)")} /></>}
+                {on("loaded") && <><LsHead numeric className={lsG1} label={tt("lsx.col_quantity", "Quantity")} sub={tt("lsx.col_packing", "Packing")} /><LsHead numeric label={tt("lsx.col_gross", "Gross weight")} sub={tt("lsx.col_net_kg", "Net weight (kg)")} <LsHead numeric label={tt("lsx.col_amounts", "Amounts")} sub={tt("lsx.col_amounts_sub", "Purchase · Final")} /></>}
+                {on("balance") && <><LsHead numeric className={lsG1} label={tt("lsx.col_quantity", "Quantity")} sub={tt("lsx.col_packing", "Packing")} /><LsHead numeric label={tt("lsx.col_gross", "Gross weight")} sub={tt("lsx.col_net_kg", "Net weight (kg)")} <LsHead numeric label={tt("lsx.col_amounts", "Amounts")} sub={tt("lsx.col_amounts_sub", "Purchase · Final")} /></>}
                 {on("status") && <LsHead className={lsG1} label={tt("common.status", "Status")} sub={tt("lsx.col_status_sub", "Progress · loadings")} />}
                 {on("actions") && <LsHead className={on("status") ? undefined : lsG1} label={tt("common.actions", "Actions")} />}
               </tr>
@@ -748,8 +759,8 @@ export function PurchaseLoadingPaymentStatement({
                       {on("total") && <><LsQty className={lsG1} qty={r.contractQty} unit={r.unit} /><LsWeight gross={r.grossWeight} net={r.netWeight} /></>}
                       {on("loadingRoute") && <LsPlace className={lsG1} country={v.route.loadingCountry} port={v.route.loadingPort} date={dmy(v.route.loadingDate)} />}
                       {on("receivedRoute") && <LsPlace className={on("loadingRoute") ? undefined : lsG1} country={v.route.receivedCountry} port={v.route.receivedPort} date={dmy(v.route.receivedDate)} />}
-                      {on("loaded") && <><LsQty className={lsG1} tone="blue" qty={r.loadedQty} unit={r.unit} /><LsWeight tone="blue" gross={r.loadedGrossWeight} net={r.loadedNetWeight} /></>}
-                      {on("balance") && <><LsQty className={lsG1} tone={done ? "green" : "red"} qty={r.remainingQty} unit={r.unit} /><LsWeight tone={done ? "green" : "red"} gross={r.remainingGrossWeight} net={r.remainingNetWeight} /></>}
+                      {on("loaded") && <><LsQty className={lsG1} tone="blue" qty={r.loadedQty} unit={r.unit} /><LsWeight tone="blue" gross={r.loadedGrossWeight} net={r.loadedNetWeight} /><LsMoney purchaseCur={v.money.purchaseCurrency} finalCur={v.money.finalCurrency} lines={[{ label: tt("lsx.amt_purchase", "Purchase amount"), p: v.money.loaded.purchase, f: v.money.loaded.final, tone: "blue", bold: true }, { label: tt("lsx.amt_advance", "Advance paid"), p: v.money.loaded.advance, f: v.money.loaded.advanceFinal, tone: "green" }, { label: tt("lsx.amt_remaining", "Remaining"), p: v.money.loaded.remaining, f: v.money.loaded.remainingFinal, tone: "red" }]} /></>}
+                      {on("balance") && <><LsQty className={lsG1} tone={done ? "green" : "red"} qty={r.remainingQty} unit={r.unit} /><LsWeight tone={done ? "green" : "red"} gross={r.remainingGrossWeight} net={r.remainingNetWeight} /><LsMoney purchaseCur={v.money.purchaseCurrency} finalCur={v.money.finalCurrency} lines={[{ label: tt("lsx.amt_balance", "Balance amount"), p: v.money.balance.purchase, f: v.money.balance.final, tone: done ? "green" : "red", bold: true }]} /></>}
                       {on("status") && <LsStatus className={lsG1} tone={realStatusTone(r.loadingStatus)} label={statusText(r.loadingStatus)} pct={pct}
                         lines={[`${pct}% · ${v.loadings} ${tt("lsx.loadings", "loadings")}`, ...(v.last ? [`${tt("lsx.last", "Last")} ${v.last}`] : [])]} />}
                       {on("actions") && <td className={cn(lsTd, "whitespace-nowrap", on("status") ? undefined : lsG1)}>
