@@ -17,11 +17,17 @@ import { useErpPageNav } from "@/components/layout/erp-page-actions";
 import { DEMO_CARD_COLORS, DemoCard, DemoRows } from "@/components/design/demo-kit";
 import { ScopeFilter, useScopeFilter } from "@/components/layout/top-bar-tools";
 import { PurchaseLoadingPaymentStatement } from "./purchase-loading-payment-statement";
+import { LsTopBar, lsBtn } from "./loading-statement-chrome";
+import { PdAccountsCard, PdBillReport, PdBranchCard, PdCards, PdHistory, PdRoleChip, PdSummaryCard, type PdEntry, type PdGoods } from "./purchase-loading-bill-detail";
+import { billDetailMoney, groupLoadingEntries, loadingShareAmounts } from "@/lib/purchases/loading-bill-detail";
+import { LoadingAdvicePrintViewer, type LoadingPrintRequest } from "./loading-advice-print-viewer";
+import { useErpScope } from "@/lib/hooks/use-erp-scope";
+import { scopeLevel } from "@/components/layout/top-bar-tools";
 import { useSearchParams } from "next/navigation";
 import { openLoadingRecordsPrintReport } from "@/lib/reports/open-loading-records-print-report";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { LoadingDocumentsDialog, LoadingDocumentsMenuItems, type LoadingDocRequest } from "@/components/invoices/loading-documents";
-import { Download, FileText, Link2, MoreVertical, Plus, Printer, RefreshCcw, Search, Ship, Building2, ArrowDownLeft, ArrowUpRight, Pencil, Trash2, ChevronDown, ChevronRight, ArrowRightLeft, Route } from "lucide-react";
+import { Download, FileText, Link2, MoreVertical, Plus, Printer, RefreshCcw, Search, Ship, Building2, ArrowDownLeft, ArrowUpRight, Pencil, Trash2, ChevronDown, ChevronRight, ArrowRightLeft, Route, Truck, CreditCard, Users, Package } from "lucide-react";
 import { UnifiedActionMenu } from "@/components/ui/unified-action-menu";
 import { ViewportActionMenu } from "@/components/ui/viewport-action-menu";
 import { Button } from "@/components/ui/button";
@@ -241,6 +247,10 @@ export function LoadDetailsModal({
   useSharedPanel?: boolean;
 }) {
   const [docReq, setDocReq] = useState<LoadingDocRequest | null>(null);
+  const [pdPrint, setPdPrint] = useState<LoadingPrintRequest | null>(null);
+  const erpScope = useErpScope();
+  /** Edit / Delete on the ⋮ menus: Super Admin and Country Admin always; a Branch user only while the loading is not yet in the lane. Showing/hiding only — the API stays the authority. */
+  const canEditPosted = !erpScope.loading && scopeLevel(erpScope) !== "branch";
   const activeLang = useActiveLanguage();
   const tt = buildTt(activeLang);
   const th = (key: string) => translateHeader(activeLang, key);
@@ -572,7 +582,9 @@ export function LoadDetailsModal({
   };
 
   async function handleDeleteHistory(h: LoadingRecord) {
-    if (!confirm(tt("plr.confirm_delete", "Are you sure you want to delete this loading record?"))) return;
+    const named = tt("pd.confirm_delete_named", "Delete loading {serial} · container {container}? This cannot be undone.")
+      .replace("{serial}", String(h.loading_record_no || "—")).replace("{container}", String(h.container_number || h.report_payload?.containerNumber || "—"));
+    if (!confirm(named)) return;
     try {
       setSavingNewLoading(true);
       const res = await fetch(`/api/erp/purchases/loading-records/${h.id}`, { method: "DELETE" });
@@ -825,6 +837,10 @@ export function LoadDetailsModal({
 
   const remainingGrossWeight = Math.max(0, contractGrossWeight - loadedGrossWeight);
   const remainingNetWeight = Math.max(0, contractNetWeight - loadedNetWeight);
+  /** Bill money for the AMOUNT (WHOLE BILL) columns and each loading's share (payment model: resolvePurchaseAmounts). Display only. */
+  const billMoney = useMemo(() => billDetailMoney(poRow, { finalCurrencyFallback: localCurrency, purchaseCurrencyFallback: contractPurchaseCurrency, totalQty: totalQuantity }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [poRow, localCurrency, contractPurchaseCurrency, totalQuantity]);
 
   const selectedWeightProfile = loadingWeightProfile(goods, form, goodsName);
   const automaticWeights = goodsLines.length ? linesWeights(allGoodsLines, goods, form) : loadingWeights(quantityNo, selectedWeightProfile, oneQtyKgs, oneEmptyKgs);
@@ -1227,17 +1243,8 @@ export function LoadDetailsModal({
     return { ok: true };
   }
 
-  return (
-    <div className="fixed inset-0 z-[100] flex flex-col bg-slate-50 dark:bg-slate-950 animate-in fade-in duration-200">
-      <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-6 py-4 shadow-sm">
-        <div>
-          <h2 className="text-lg font-black tracking-tight text-slate-800 dark:text-slate-100">{tt("plr.title", "Purchase Loading Booking")}</h2>
-          <p className="mt-0.5 text-xs font-semibold text-slate-500">{tt("plr.subtitle", "Manage loading quantity, checking, brand note, PDF and download actions.")}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button type="button" size="sm" disabled={!showNewLoading && !newLoadingAllowed} data-testid="new-loading-btn"
-            title={!showNewLoading && !newLoadingAllowed ? tt("plr.new_loading_disabled", "Everything is already loaded. Edit an existing entry to correct it.") : undefined}
-            onClick={() => {
+  /** New Loading (top bar): opens the entry form with the bill's defaults, or closes it. Same behaviour as before the restyle. */
+  const toggleNewLoading = () => {
             if (!showNewLoading) {
                setEditingLoadingId(null);
                setFormStep(1);
@@ -1293,43 +1300,41 @@ export function LoadDetailsModal({
                setTransitStops(bookingTransitStops(form));
             }
             setShowNewLoading((value) => !value);
-          }} className="h-8 rounded-lg bg-emerald-600 px-3 text-xs font-black text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">
-            <Plus className="mr-1.5 h-3.5 w-3.5" /> {tt("plr.new_loading", "New Loading")}
-          </Button>
-          <ViewportActionMenu
-            ariaLabel={tt("plr.title", "Load detail actions")}
-            buttonClassName="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-            trigger={<MoreVertical className="h-4 w-4" />}
-          >
-            {(close) => (
-              <div className="py-1">
-                <button className="flex w-full items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" onClick={() => { close(); setLoadingMessage("Brand view selected for this loading report."); }}>
-                  <Ship className="h-3.5 w-3.5 text-emerald-600" /> {tt("plr.brand", "Brand")}
-                </button>
-                <button className="flex w-full items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" onClick={() => { close(); setLoadingMessage("Checking view selected. Review quantity, dates and loading balance before saving."); }}>
-                  <FileText className="h-3.5 w-3.5 text-blue-600" /> {tt("plr.checking", "Checking")}
-                </button>
-                <button className="flex w-full items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" onClick={() => { close(); downloadLoadDetails("json"); }}>
-                  <Download className="h-3.5 w-3.5 text-indigo-600" /> {tt("common.download", "Download")}
-                </button>
-                <button className="flex w-full items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" onClick={() => { close(); downloadLoadDetails("pdf"); }}>
-                  <Printer className="h-3.5 w-3.5 text-rose-600" /> {tt("plr.pdf_download", "PDF Download")}
-                </button>
-              </div>
-            )}
-          </ViewportActionMenu>
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200 transition"
-            aria-label={tt("plr.a_close", "Close")}
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
-              <path d="M18 6 6 18" />
-              <path d="m6 6 12 12" />
-            </svg>
+  };
+
+  return (
+    <div className="fixed inset-0 z-[100] flex flex-col bg-slate-50 dark:bg-slate-950 animate-in fade-in duration-200">
+      <div className="border-b border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-950 md:px-6">
+        <LsTopBar
+          lang={activeLang}
+          testId="pd-top"
+          icon={<Truck />}
+          title={<span className="break-words">{tt("plr.title", "Purchase Loading Booking")}{(poRow.purchase_order_no || record.purchase_order_no) ? <> · <span dir="ltr">{poRow.purchase_order_no || record.purchase_order_no}</span></> : null}</span>}
+          role={<PdRoleChip lang={activeLang} scope={erpScope} />}
+          onBack={onClose}
+          onClose={onClose}
+          actions={[
+            { key: "brand", label: tt("plr.brand", "Brand"), icon: <Ship className="h-3.5 w-3.5 text-emerald-600" />, onClick: () => setLoadingMessage("Brand view selected for this loading report.") },
+            { key: "checking", label: tt("plr.checking", "Checking"), icon: <FileText className="h-3.5 w-3.5 text-blue-600" />, onClick: () => setLoadingMessage("Checking view selected. Review quantity, dates and loading balance before saving.") },
+            { key: "download", label: tt("common.download", "Download"), icon: <Download className="h-3.5 w-3.5 text-indigo-600" />, onClick: () => { void downloadLoadDetails("json"); } },
+            { key: "pdf", label: tt("plr.pdf_download", "PDF Download"), icon: <Printer className="h-3.5 w-3.5 text-rose-600" />, onClick: () => { void downloadLoadDetails("pdf"); } },
+          ]}
+        >
+          <button type="button" disabled={!showNewLoading && !newLoadingAllowed} data-testid="new-loading-btn"
+            title={!showNewLoading && !newLoadingAllowed ? tt("plr.new_loading_disabled", "Everything is already loaded. Edit an existing entry to correct it.") : undefined}
+            onClick={toggleNewLoading} className={cn(lsBtn, "disabled:cursor-not-allowed")}>
+            <Plus className="h-3.5 w-3.5" /> {tt("plr.new_loading", "New Loading")}
           </button>
-        </div>
+          {payableRemaining > 0.005 && (
+            <a href={`/dashboard/journal/purchase-order-payment/remaining?purchaseOrderNo=${encodeURIComponent(record.purchase_order_no || poRow.purchase_order_no || "")}`}
+              className={lsBtn} data-testid="open-payment-journal">
+              <CreditCard className="h-3.5 w-3.5" /> {tt("plr.open_payment_journal", "Open Payment Journal")}
+            </a>
+          )}
+          <button type="button" className={lsBtn} data-testid="pd-print" onClick={() => { void downloadLoadDetails("pdf"); }}>
+            <Printer className="h-3.5 w-3.5" /> {tt("common.print", "Print")}
+          </button>
+        </LsTopBar>
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 md:p-6 w-full">
@@ -2122,452 +2127,352 @@ export function LoadDetailsModal({
               </div>
             )}
             
-            <div data-testid="plr-details-view" className="flex flex-col gap-6 min-w-0 [&_.text-\[9px\]]:text-[11px] [&_.text-\[10px\]]:text-[12px] [&_.text-\[11px\]]:text-[13px] [&_.text-xs]:text-[13.5px] [&_td]:py-3.5">
-              <div className={cn("grid gap-4", showNewLoading ? "grid-cols-1 lg:grid-cols-2 2xl:grid-cols-4" : "grid-cols-1 lg:grid-cols-4")}>
-            {/* BRANCH & BILL DETAILS (Matching Picture 1 Design) */}
-            <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/50">
-              <div className="flex items-center gap-3">
-                <div className="rounded-md bg-indigo-50 p-2 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400">
-                  <Building2 className="h-4 w-4" />
-                </div>
-                <h3 className="font-bold uppercase tracking-widest text-slate-700 dark:text-slate-300 text-[11px]">{tt("plr.branch_bill_details", "Branch & Bill Details")}</h3>
-              </div>
-              <div className="space-y-3">
-                <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">{tt("plr.branch_bill_no", "Branch / Bill No.")}</div>
-                  <div className="text-sm font-bold text-blue-600 dark:text-blue-400">{branchLabel}</div>
-                </div>
-                <div className="space-y-2 pt-2">
-                  <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-slate-500">{tt("plr.user_admin", "User Admin")}:</span>
-                    <span className="font-bold text-emerald-600 uppercase bg-emerald-50 px-2 py-0.5 rounded text-[11px] dark:bg-emerald-950/50 whitespace-nowrap">{adminLabel}</span>
-                  </div>
-                  <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-slate-500">{tt("common.user", "User")} ID:</span>
-                    <span className="font-mono font-bold text-slate-700 dark:text-slate-300">{form.userId || form.userCode || "ADM-001"}</span>
-                  </div>
-                  <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-slate-500">{tt("plr.session_timestamp", "Session Timestamp")}:</span>
-                    <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">{new Date().toLocaleString()}</span>
-                  </div>
-                  <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-slate-500">{tt("common.location", "Location")}:</span>
-                    <span className="font-semibold text-slate-700 dark:text-slate-300 text-right break-words pl-2" title={countryLabel}>{countryLabel}</span>
-                  </div>
-                  <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-slate-500">{tt("plr.booking_date", "Booking Date")}:</span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">{new Date(record.created_at || Date.now()).toLocaleDateString()}</span>
-                  </div>
-                  <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-slate-500">{tt("common.status", "Status")}:</span>
-                    <span className="font-bold text-amber-600 uppercase text-[11px]">{record.loading_status === "loaded" ? tt("plr.status_loaded", "Loaded") : (record.loading_status || "PENDING")}</span>
-                  </div>
-                  <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-slate-500">{tt("plr.system_serial", "System Serial")}:</span>
-                    <span className="font-bold text-slate-700 dark:text-slate-300">{record.purchase_order_no || "-"}</span>
-                  </div>
-                  <div className="flex justify-between items-center text-[11px]">
-                    <span className="font-bold text-blue-600 dark:text-blue-400">{tt("plr.branch_serial", "Branch Serial")}:</span>
-                    <span className="font-bold text-blue-600 dark:text-blue-400">{record.loading_record_no}</span>
-                  </div>
-                  <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-slate-500">{tt("plr.branch_mobile", "Branch Mobile")}:</span>
-                    <span className="font-mono font-bold text-blue-600">{form.branchMobile || "-"}</span>
-                  </div>
-                  <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-slate-500">{tt("plr.loading_mode", "Loading Mode")}:</span>
-                    <span className="font-semibold text-slate-700 dark:text-slate-300">{translateOptionLabel(activeLang, record.transportMode || record.transport_mode || record.shippingMode || "")}</span>
-                  </div>
-                  <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-slate-500">{tt("plr.origin_country", "Origin Country")}:</span>
-                    <span className="font-semibold text-slate-700 dark:text-slate-300">{loadingCountry}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <div data-testid="plr-details-view" className="flex min-w-0 flex-col gap-3">
+              <PdCards>
+                <PdBranchCard testId="pd-card-branch" icon={<Building2 />} title={tt("plr.branch_bill_details", "Branch & Bill Details")}
+                  left={[
+                    { label: tt("pd.bill_no", "Bill no."), value: <span dir="ltr">{record.purchase_order_no || "-"}</span>, tone: "b" },
+                    { label: tt("common.branch", "Branch"), value: branchLabel },
+                    { label: tt("common.location", "Location"), value: countryLabel },
+                    { label: tt("plr.origin_country", "Origin Country"), value: loadingCountry },
+                    { label: tt("plr.loading_mode", "Loading Mode"), value: translateOptionLabel(activeLang, record.transportMode || record.transport_mode || record.shippingMode || "") || "-" },
+                    { label: tt("plr.branch_mobile", "Branch Mobile"), value: <span dir="ltr">{form.branchMobile || "-"}</span> },
+                  ]}
+                  right={[
+                    { label: tt("plr.booking_date", "Booking Date"), value: <span dir="ltr">{new Date(record.created_at || Date.now()).toLocaleDateString()}</span> },
+                    { label: tt("common.user", "User"), value: <><span dir="ltr">{form.userId || form.userCode || "ADM-001"}</span> · {adminLabel}</> },
+                    { label: tt("plr.branch_serial", "Branch Serial"), value: <span dir="ltr">{record.loading_record_no}</span>, tone: "b" },
+                    { label: tt("plr.session_timestamp", "Session Timestamp"), value: <span dir="ltr">{new Date().toLocaleString()}</span> },
+                    { label: tt("common.status", "Status"), value: <span className="inline-block whitespace-nowrap rounded-full bg-[#fee2e2] px-2.5 py-0.5 text-[11px] font-extrabold text-[#b91c1c]">{record.loading_status === "loaded" ? tt("plr.status_loaded", "Loaded") : (record.loading_status || "PENDING")}</span> },
+                  ]} />
+                <PdAccountsCard testId="pd-card-accounts" icon={<Users />} title={tt("pd.accounts", "Accounts")} accounts={[
+                  { tag: "DR", title: tt("pd.purchase_account", "Purchase account"), code: String(form.purchaseAccountNumber || form.purchaseAccountNo || ""), name: String(form.purchaseAccountName || ""),
+                    line: [form.branchName || form.branchCode, form.currency].filter(Boolean).join(" · "),
+                    extra: showNewLoading ? (
+                      <div className="mt-1.5"><BookingCompanySelect lang={activeLang} side={bookingSides.dr} testId="plr-dr-company" value={partyLinks.purchaseCompanyId || ""}
+                        onChange={(id, name) => setPartyLinks((prev) => ({ ...prev, purchaseCompanyId: id || null, purchaseCompanyName: name || null }))} /></div>
+                    ) : null },
+                  { tag: "CR", title: tt("pd.sales_account", "Sales account"), code: String(form.salesAccountNumber || form.salesAccountNo || ""), name: String(form.salesAccountName || ""),
+                    line: [form.branchName || form.branchCode, form.currency].filter(Boolean).join(" · "),
+                    extra: showNewLoading ? (
+                      <div className="mt-1.5"><BookingCompanySelect lang={activeLang} side={bookingSides.cr} testId="plr-cr-company" value={partyLinks.salesCompanyId || ""}
+                        onChange={(id, name) => setPartyLinks((prev) => ({ ...prev, salesCompanyId: id || null, salesCompanyName: name || null }))} /></div>
+                    ) : null },
+                ]} />
+                <PdSummaryCard testId="pd-card-summary" icon={<Package />} title={tt("plr.loading_summary_report", "Loading Summary Report")} pct={loadingProgress}
+                  badge={<span className="whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-black text-emerald-700" dir="ltr">{loadingProgress.toFixed(1)}% {tt("plr.status_loaded", "Loaded")}</span>}
+                  figures={[
+                    { label: tt("pd.contract", "Contract"), value: totalQuantity.toLocaleString(), color: "#0f172a", note: <>{unitLabel} · <span dir="ltr">{contractGrossWeight.toLocaleString()} / {contractNetWeight.toLocaleString()} kg</span></> },
+                    { label: tt("lsx.g_loaded", "Loaded"), value: totalLoadedQuantity.toLocaleString(), color: "#1d4ed8", note: <>{tt("pd.prev", "prev")} <span dir="ltr">{previousLoadedQuantity.toLocaleString()}</span> · {tt("pd.now", "now")} <span dir="ltr">{currentLoadingQuantity.toLocaleString()}</span></> },
+                    { label: tt("lsx.col_remaining", "Remaining"), value: remainingToLoadQuantity.toLocaleString(), color: "#b91c1c", note: <><span dir="ltr">{totalQuantity > 0 ? Math.round((remainingToLoadQuantity / totalQuantity) * 100) : 0}%</span> {tt("pd.to_load", "to load")}</> },
+                  ]}>
+                  <p className="m-0 flex flex-wrap justify-between gap-2 text-[12px] text-slate-600"><span>{tt("plr.contract_purchase_amount", "Contract Purchase Amt")}</span><b dir="ltr">{contractPurchaseAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {contractPurchaseCurrency}</b></p>
+                  <p className="m-0 text-[11.5px] text-slate-500" data-testid="loading-payment-note">{tt("plr.payment_note", "Payment is separate from loading. An outstanding Credit or Final Payment balance stays in Accounts Payable; it never blocks loading and is not part of Remaining to Load.")}</p>
+                </PdSummaryCard>
+              </PdCards>
 
-            {/* PURCHASE ACCOUNT DETAILS */}
-            <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/50">
-              <div className="flex items-center gap-3">
-                <div className="rounded-md bg-purple-50 p-2 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400">
-                  <ArrowDownLeft className="h-4 w-4" />
-                </div>
-                <h3 className="font-bold uppercase tracking-widest text-slate-700 dark:text-slate-300 text-[11px]">{tt("plr.purchase_account_details", "Purchase Account Details")}</h3>
-              </div>
-              <div className="space-y-2 pt-1">
-                  <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-slate-500">{tt("plr.account_code", "Account Code")}:</span>
-                    <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{form.purchaseAccountNumber || form.purchaseAccountNo || "-"}</span>
-                  </div>
-                  <div className="pt-2 pb-1">
-                    <div className="text-[11px] text-slate-400 mb-0.5">{tt("plr.account_name", "Account Name")}:</div>
-                    <div className="text-sm font-bold text-blue-600 dark:text-blue-400 leading-snug">{form.purchaseAccountName || "-"}</div>
-                  </div>
-                  <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-slate-500">{tt("common.branch", "Branch")}:</span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">{form.branchName || form.branchCode || "-"}</span>
-                  </div>
-                  <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-slate-500">{tt("common.currency", "Currency")}:</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{form.currency || "-"}</span>
-                  </div>
-                  {showNewLoading ? (
-                    <BookingCompanySelect lang={activeLang} side={bookingSides.dr} testId="plr-dr-company" value={partyLinks.purchaseCompanyId || ""}
-                      onChange={(id, name) => setPartyLinks((prev) => ({ ...prev, purchaseCompanyId: id || null, purchaseCompanyName: name || null }))} />
-                  ) : null}
-              </div>
-            </div>
+              <PdBillReport
+                lang={activeLang}
+                title={tt("plr.title_current_bill_loading", "Current Bill Loading Report")}
+                note={tt("plr.bill_loading_note", "Physical quantity and weight: contract, loaded and still to load.")}
+                goodsCount={Math.max(1, goods.length)}
+                goodsName={goods?.[0]?.goodsName || goods?.[0]?.item || form.goodsName || form.itemName || ""}
+                size={String(goods?.[0]?.size || goods?.[0]?.sizeSpec || form.size || "")}
+                brand={String(goods?.[0]?.brand || goods?.[0]?.brandName || form.brand || "")}
+                hsCode={String(goods?.[0]?.hsCode || form.hsCode || "")}
+                origin={String(goods?.[0]?.origin || goods?.[0]?.originCountry || form.originCountry || form.origin || "")}
+                unit={unitLabel}
+                total={{ qty: totalQuantity, gross: contractGrossWeight, net: contractNetWeight }}
+                loaded={{ qty: totalLoadedQuantity, gross: loadedGrossWeight, net: loadedNetWeight }}
+                balance={{ qty: remainingToLoadQuantity, gross: remainingGrossWeight, net: remainingNetWeight }}
+                money={billMoney}
+              />
 
-            {/* SALES ACCOUNT (CR) */}
-            <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/50">
-              <div className="flex items-center gap-3">
-                <div className="rounded-md bg-blue-50 p-2 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400">
-                  <ArrowUpRight className="h-4 w-4" />
-                </div>
-                <h3 className="font-bold uppercase tracking-widest text-slate-700 dark:text-slate-300 text-[11px]">{tt("plr.sales_account_cr", "Sales Account (CR)")}</h3>
-              </div>
-              <div className="space-y-2 pt-1">
-                  <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-slate-500">{tt("plr.account_code", "Account Code")}:</span>
-                    <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{form.salesAccountNumber || form.salesAccountNo || "-"}</span>
-                  </div>
-                  <div className="pt-2 pb-1">
-                    <div className="text-[11px] text-slate-400 mb-0.5">{tt("plr.account_name", "Account Name")}:</div>
-                    <div className="text-sm font-bold text-blue-600 dark:text-blue-400 leading-snug">{form.salesAccountName || "-"}</div>
-                  </div>
-                  <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-slate-500">{tt("common.branch", "Branch")}:</span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">{form.branchName || form.branchCode || "-"}</span>
-                  </div>
-                  <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-slate-500">{tt("common.currency", "Currency")}:</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{form.currency || "-"}</span>
-                  </div>
-                  {showNewLoading ? (
-                    <BookingCompanySelect lang={activeLang} side={bookingSides.cr} testId="plr-cr-company" value={partyLinks.salesCompanyId || ""}
-                      onChange={(id, name) => setPartyLinks((prev) => ({ ...prev, salesCompanyId: id || null, salesCompanyName: name || null }))} />
-                  ) : null}
-              </div>
-            </div>
+          {/* LOADING HISTORY — one row per loading entry (its container rows grouped), + opens the containers */}
+          {(() => {
+            const untransferred = history.filter((h) => {
+              const k = loadingRowAction({ laneStatus: laneStates[h.id]?.lane_status, hasLaneRow: !!laneStates[h.id], legNo: laneStates[h.id]?.leg_no, ownerChanged: laneStates[h.id]?.ownerChanged }).kind;
+              return k === "send_to_lane" || k === "transfer";
+            });
+            const selectedCount = untransferred.filter((h) => laneSel.has(h.id)).length;
+            const bulk = bulkTransferActions({ untransferredLoads: untransferred.length, selectedLoads: selectedCount });
+            const pdBtn = "inline-flex min-h-[30px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#2563eb] bg-[#eff6ff] px-2.5 text-[11.5px] font-extrabold text-[#1d4ed8] hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-900";
+            const headerButtons = history.length > 0 ? (
+              <span className="flex flex-wrap items-center gap-2" data-testid="loading-lane-bulk">
+                {bulk.map((b) => (
+                  <button key={b.id} type="button" disabled={!b.enabled || laneBusy} onClick={() => void onBulkTransfer(b.id)} data-testid={`bulk-${b.id}`} className={pdBtn}>
+                    <ArrowRightLeft className="h-3.5 w-3.5" />
+                    {tt(`plane.${b.labelKey}`, b.label)} ({b.id === "transfer_selected" ? selectedCount : untransferred.length})
+                  </button>
+                ))}
+                <a href={laneHref({})} data-testid="open-lane-report" className={pdBtn}>
+                  <Route className="h-3.5 w-3.5" /> {tt("plr.open_lane_report", "Open Purchase Transit & Lane")}
+                </a>
+              </span>
+            ) : null;
 
-            {/* LOADING REPORT SUMMARY (Requirement 7) */}
-            <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/50">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
-                <div className="flex items-center gap-2">
-                  <div className="rounded-md bg-emerald-50 p-2 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400">
-                    <Ship className="h-4 w-4" />
-                  </div>
-                  <h3 className="font-bold uppercase tracking-widest text-slate-700 dark:text-slate-300 text-[11px]">{tt("plr.loading_summary_report", "Loading Summary Report")}</h3>
-                </div>
-                <span className="text-[11px] font-mono font-black text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 whitespace-nowrap">
-                  {loadingProgress.toFixed(1)}% {tt("plr.status_loaded", "Loaded")}
-                </span>
-              </div>
-              <div className="space-y-2 text-xs font-semibold">
-                <div className="bg-slate-50 dark:bg-slate-900/50 p-3 rounded-lg border border-slate-100 dark:border-slate-800 flex justify-between items-center">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{tt("plr.total_contract_qty", "Total Contract Qty")}</span>
-                  <span className="font-mono font-black text-slate-800 dark:text-slate-100">{totalQuantity.toLocaleString()} {unitLabel}</span>
-                </div>
-                <div className="bg-slate-50 dark:bg-slate-900/50 p-3 rounded-lg border border-slate-100 dark:border-slate-800 flex justify-between items-center">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{tt("plr.contract_gross_weight", "Contract Gross Weight")}</span>
-                  <span className="font-mono font-black text-slate-800 dark:text-slate-100">{contractGrossWeight.toLocaleString()} kg</span>
-                </div>
-                <div className="bg-slate-50 dark:bg-slate-900/50 p-3 rounded-lg border border-slate-100 dark:border-slate-800 flex justify-between items-center">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{tt("plr.contract_net_weight", "Contract Net Weight")}</span>
-                  <span className="font-mono font-black text-slate-800 dark:text-slate-100">{contractNetWeight.toLocaleString()} kg</span>
-                </div>
-                <div className="bg-slate-50 dark:bg-slate-900/50 p-3 rounded-lg border border-slate-100 dark:border-slate-800 flex justify-between items-center">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{tt("plr.contract_purchase_amount", "Contract Purchase Amt")}</span>
-                  <span className="font-mono font-black text-slate-800 dark:text-slate-100">{contractPurchaseAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {contractPurchaseCurrency}</span>
-                </div>
-                <div className="bg-emerald-50/50 dark:bg-emerald-900/10 p-3 rounded-lg border border-emerald-100 dark:border-emerald-900/30 flex justify-between items-center">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">{tt("plr.previously_loaded", "Previously Loaded")}</span>
-                  <span className="font-mono font-black text-emerald-700 dark:text-emerald-400">{previousLoadedQuantity.toLocaleString()} {unitLabel}</span>
-                </div>
-                <div className="bg-blue-50/60 dark:bg-blue-900/10 p-3 rounded-lg border border-blue-100 dark:border-blue-900/30 flex justify-between items-center">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">{tt("plr.current_loading_qty", "Current Loading")}</span>
-                  <span className="font-mono font-black text-blue-700 dark:text-blue-400">{currentLoadingQuantity.toLocaleString()} {unitLabel}</span>
-                </div>
-                <div className="bg-teal-50/60 dark:bg-teal-900/10 p-3 rounded-lg border border-teal-100 dark:border-teal-900/30 flex justify-between items-center">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-400">{tt("plr.total_loaded", "Total Loaded")}</span>
-                  <span className="font-mono font-black text-teal-700 dark:text-teal-400">{totalLoadedQuantity.toLocaleString()} {unitLabel}</span>
-                </div>
-                <div className="bg-rose-50/50 dark:bg-rose-900/10 p-3 rounded-lg border border-rose-100 dark:border-rose-900/30 flex justify-between items-center">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-rose-600">{tt("plr.remaining_to_load", "Remaining to Load")}</span>
-                  <span className="font-mono font-black text-rose-600">{remainingToLoadQuantity.toLocaleString()} {unitLabel}</span>
-                </div>
+            const rowInfo = (h: LoadingRecord) => {
+              const finance = calcLoadingFinance(h, poRow, form);
+              const loadedQty = Number(h.report_payload?.loadedQuantity || h.loadedQuantity || h.loaded_quantity || 0);
+              const gross = Number(h.gross_weight ?? h.report_payload?.grossWeight ?? finance.grossWeight ?? 0);
+              const net = Number(h.net_weight ?? h.report_payload?.netWeight ?? finance.netWeight ?? 0);
+              const ls = laneStates[h.id];
+              const act = loadingRowAction({ laneStatus: ls?.lane_status, hasLaneRow: !!ls, legNo: ls?.leg_no, ownerChanged: ls?.ownerChanged });
+              const stKey = ls ? (LANE_STATUS_LABEL[ls.lane_status as LaneStatus]?.key ?? ls.lane_status) : "";
+              const stEn = ls ? (LANE_STATUS_LABEL[ls.lane_status as LaneStatus]?.en ?? ls.lane_status) : "";
+              const nx = ls ? allowedNextStatuses(ls.lane_status as LaneStatus)[0] : null;
+              const nextText = !ls
+                ? tt("plane.act_send_to_lane", "Send to Purchase Lane")
+                : ls.lane_status === "transfer_pending" ? tt("plane.act_accept", "Accept transfer")
+                : ls.lane_status === "final_disposition_pending" ? tt("plane.act_dispose", "Choose final disposition")
+                : nx ? `${tt("plane.act_mark", "Mark")} ${tt(`plane.${LANE_STATUS_LABEL[nx].key}`, LANE_STATUS_LABEL[nx].en)}`
+                : "-";
+              const selectable = act.kind === "send_to_lane" || act.kind === "transfer";
+              return { h, loadedQty, gross, net, ls, act, stKey, stEn, nextText, selectable };
+            };
+            type RowInfo = ReturnType<typeof rowInfo>;
 
-                <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px] font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-300" data-testid="loading-payment-note">
-                  <p>{tt("plr.payment_note", "Payment is separate from loading. An outstanding Credit or Final Payment balance stays in Accounts Payable; it never blocks loading and is not part of Remaining to Load.")}</p>
-                  {payableRemaining > 0.005 && (
-                    <a
-                      href={`/dashboard/journal/purchase-order-payment/remaining?purchaseOrderNo=${encodeURIComponent(record.purchase_order_no || poRow.purchase_order_no || "")}`}
-                      className="mt-2 inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-black uppercase text-blue-700 hover:bg-blue-100 dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-blue-300"
-                      data-testid="open-payment-journal"
-                    >
-                      <Link2 className="h-3 w-3" /> {tt("plr.open_payment_journal", "Open Payment Journal")}
+            /** The per-loading menu (unchanged items): lane, Edit Entry, Print, documents, Delete Entry. */
+            const menuItems = (r: RowInfo, close: () => void) => {
+              const { h, loadedQty, gross, net, ls } = r;
+              const openLoadingDocument = (docType: LoadingDocRequest["docType"]) => setDocReq({
+                source: "purchase_order", docType, billId: record.purchase_order_id || null, billNo: h.purchase_order_no || record.purchase_order_no || null,
+                loading: {
+                  loadingNo: h.report_payload?.loadingNo || h.loading_no || null,
+                  loadingDate: h.report_payload?.loadingDate || h.loaded_at?.slice(0, 10) || null,
+                  quantity: loadedQty || null, netWeight: net || null, grossWeight: gross || null,
+                  blNumber: h.bl_number || h.report_payload?.blNumber || null,
+                  vessel: h.vessel_name || h.report_payload?.vesselName || null,
+                  vehicleNo: h.vehicle_no || null,
+                  containers: [h.container_number || h.report_payload?.containerNumber].filter(Boolean),
+                  containerSize: h.container_type || null,
+                  portOfLoading: h.report_payload?.loadingPort || h.loading_location || null,
+                  portOfDischarge: h.report_payload?.receivingPort || h.receiving_location || null,
+                  goods: loadingGoodsOf(h.report_payload), parties: loadingPartiesOf(h.report_payload),
+                },
+              });
+              const item = "flex w-full items-center gap-2 px-4 py-2 text-start text-[13px] font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800";
+              // a Branch user cannot edit / delete a loading that is already in the Purchase Lane (sent / transferred)
+              const locked = !canEditPosted && !!ls;
+              const lockedLine = <p className="m-0 px-4 py-2 text-[12px] font-semibold text-slate-400" data-testid="row-edit-locked">{tt("pd.posted_locked", "Posted — only Super Admin / Country Admin can edit")}</p>;
+              return (
+                <>
+                  {ls && (
+                    <a href={laneHref({ focus: ls.id })} data-testid="row-open-lane" onClick={() => close()} className={cn(item, "text-blue-700")} title={tt("plane.act_open_lane", "Open in Purchase Lane")}>
+                      <Route className="h-4 w-4" /> {tt("plane.act_open_lane", "Open in Purchase Lane")}
                     </a>
                   )}
-                </div>
-              </div>
-            </div>
-
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900" data-testid="bill-loading-report">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900">
-                  <div>
-                    <h3 className="text-xs font-black uppercase tracking-widest text-slate-800 dark:text-slate-100">{tt("plr.title_current_bill_loading", "Current Bill Loading Report")}</h3>
-                    <p className="mt-1 text-[11px] font-semibold text-slate-500">{tt("plr.bill_loading_note", "Physical quantity and weight: contract, loaded and still to load.")}</p>
-                  </div>
-                  <span className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
-                    {tt("plr.bill_summary", "Bill Summary")}
-                  </span>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[980px] text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-900/60">
-                        <Th className="px-4 py-3">{tt("common.sr_no", "SR#")}</Th>
-                        <Th className="px-4 py-3">{tt("plr.col_goods", "Goods")}</Th>
-                        <Th className="px-4 py-3 text-end">{tt("plr.col_contract_qty", "Contract Qty")}</Th>
-                        <Th className="px-4 py-3 text-end">{tt("plr.loaded_qty", "Loaded Qty")}</Th>
-                        <Th className="px-4 py-3 text-end">{tt("plr.remaining_to_load", "Remaining to Load")}</Th>
-                        <Th className="px-4 py-3 text-end">{tt("plr.col_net_weight", "Net Weight")}</Th>
-                        <Th className="px-4 py-3 text-end">{tt("plr.col_gross_weight", "Gross Weight")}</Th>
-                        <Th className="px-4 py-3 text-end">{tt("plr.col_booking_amount", "Booking Amount")}</Th>
-                        <Th className="px-4 py-3">{tt("plr.col_route_dates", "Route / Dates")}</Th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {(() => {
-                        const gName = goods?.[0]?.goodsName || goods?.[0]?.item || form.goodsName || form.itemName || "-";
-                        const brandName = goods?.[0]?.brand || form.brand || "";
-                        const sizeName = goods?.[0]?.size || form.size || "";
-                        const route = routeText(loadingPort !== "-" ? loadingPort : form.loadingPort, bookingTransitStops(form), receivingPort !== "-" ? receivingPort : form.receivedPort) || "-";
-                        const displayLoadDate = form.loadingDate || loadingDate || "-";
-                        const displayRecDate = form.receivedDate || form.arrivalDate || receivingDate || tt("plr.pending", "Pending");
-                        return (
-                          <tr className="bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800/60 font-semibold">
-                            <td className="px-4 py-3 font-mono font-bold text-slate-500">01</td>
-                            <td className="px-4 py-3">
-                              <div className="font-black text-slate-800 dark:text-slate-100">{gName}</div>
-                              <div className="mt-1 text-[11px] font-semibold text-slate-500">{[brandName, sizeName].filter(Boolean).join(" / ") || "-"}</div>
-                            </td>
-                            <td className="px-4 py-3 text-end font-mono font-black text-slate-700 dark:text-slate-200">{totalQuantity.toLocaleString()} {unitLabel}</td>
-                            <td className="px-4 py-3 text-end font-mono font-black text-emerald-600" data-testid="bill-loaded-qty">{totalLoadedQuantity.toLocaleString()} {unitLabel}</td>
-                            <td className="px-4 py-3 text-end font-mono font-black text-rose-600" data-testid="bill-remaining-qty">{remainingToLoadQuantity.toLocaleString()} {unitLabel}</td>
-                            <td className="px-4 py-3 text-end font-mono text-slate-600 dark:text-slate-300">{contractNetWeight.toLocaleString()} kg</td>
-                            <td className="px-4 py-3 text-end font-mono text-slate-600 dark:text-slate-300">{contractGrossWeight.toLocaleString()} kg</td>
-                            <td className="px-4 py-3 text-end font-mono text-slate-700 dark:text-slate-200">{contractPurchaseAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {contractPurchaseCurrency}</td>
-                            <td className="px-4 py-3">
-                              <div className="font-semibold text-slate-700 dark:text-slate-200">{route}</div>
-                              <div className="mt-1 text-[11px] font-semibold text-slate-500">{displayLoadDate} &rarr; {displayRecDate}</div>
-                            </td>
-                          </tr>
-                        );
-                      })()}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-          {/* LOADING HISTORY — one row per container / load, each with its lane action */}
-          <div className="mt-6 rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900" data-testid="loading-history">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900">
-              <div>
-                <h3 className="text-xs font-black uppercase tracking-widest text-slate-800 dark:text-slate-100">{tt("plr.history_title", "Loading History")}</h3>
-                <p className="mt-1 text-[11px] font-semibold text-slate-500">{tt("plr.history_desc", "All BL/container loading records for this purchase bill.")}</p>
-              </div>
-              <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300" data-testid="history-count">
-                {history.length} {tt("plr.saved_loading", "Saved Loading")}
-              </span>
-            </div>
-            {(() => {
-              const untransferred = history.filter((h) => {
-                const k = loadingRowAction({ laneStatus: laneStates[h.id]?.lane_status, hasLaneRow: !!laneStates[h.id], legNo: laneStates[h.id]?.leg_no, ownerChanged: laneStates[h.id]?.ownerChanged }).kind;
-                return k === "send_to_lane" || k === "transfer";
-              });
-              const selectedCount = untransferred.filter((h) => laneSel.has(h.id)).length;
-              const bulk = bulkTransferActions({ untransferredLoads: untransferred.length, selectedLoads: selectedCount });
-              return history.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/60 px-5 py-3 dark:border-slate-800 dark:bg-slate-900/40" data-testid="loading-lane-bulk">
-                  {bulk.map((b) => (
-                    <button
-                      key={b.id}
-                      type="button"
-                      disabled={!b.enabled || laneBusy}
-                      onClick={() => void onBulkTransfer(b.id)}
-                      data-testid={`bulk-${b.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-white px-3 py-1.5 text-[11px] font-bold text-indigo-700 shadow-sm transition hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-900"
-                    >
-                      <ArrowRightLeft className="h-3.5 w-3.5" />
-                      {tt(`plane.${b.labelKey}`, b.label)} ({b.id === "transfer_selected" ? selectedCount : untransferred.length})
+                  {locked ? lockedLine : (
+                    <button type="button" data-testid="row-edit" onClick={() => { close(); handleEditHistory(h); }} className={item} title={tt("plr.a_edit_entry", "Edit Entry")}>
+                      <Pencil className="h-4 w-4 text-blue-600" /> {tt("plr.a_edit_entry", "Edit Entry")}
                     </button>
-                  ))}
-                  <a href={laneHref({})} data-testid="open-lane-report" className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold text-blue-700 hover:underline dark:text-blue-300">
-                    <Route className="h-3.5 w-3.5" /> {tt("plr.open_lane_report", "Open Purchase Transit & Lane")}
-                  </a>
-                  {laneError && <span role="alert" className="text-[11px] font-semibold text-rose-600" data-testid="lane-action-error">{laneError}</span>}
-                </div>
-              ) : null;
-            })()}
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[1500px] text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-900/60">
-                    <Th className="px-3 py-3 w-8" />
-                    <Th className="px-3 py-3">{tt("common.sr_no", "SR#")}</Th>
-                    <Th className="px-3 py-3">{tt("plr.col_booking_no", "Purchase Booking No.")}</Th>
-                    <Th className="px-3 py-3">{tt("plr.col_supplier", "Supplier")}</Th>
-                    <Th className="px-3 py-3">{tt("plr.col_goods", "Goods")}</Th>
-                    <Th className="px-3 py-3">{tt("plr.col_bl", "BL Number")}</Th>
-                    <Th className="px-3 py-3">{tt("plr.col_container", "Container")}</Th>
-                    <Th className="px-3 py-3 text-end">{tt("plr.col_load_qty", "Load Qty")}</Th>
-                    <Th className="px-3 py-3 text-end">{tt("plr.col_gross_weight", "Gross Weight")}</Th>
-                    <Th className="px-3 py-3 text-end">{tt("plr.col_net_weight", "Net Weight")}</Th>
-                    <Th className="px-3 py-3">{tt("plr.col_vessel", "Vessel / Vehicle")}</Th>
-                    <Th className="px-3 py-3">{tt("plr.col_ports_dates", "Ports / Dates")}</Th>
-                    <Th className="px-3 py-3">{tt("plr.col_lane_status", "Lane Status")}</Th>
-                    <Th className="px-3 py-3">{tt("plr.col_location", "Current Location")}</Th>
-                    <Th className="px-3 py-3">{tt("plr.col_assigned", "Assigned To")}</Th>
-                    <Th className="px-3 py-3">{tt("plr.col_next_action", "Next Action")}</Th>
-                    <Th className="px-3 py-3 text-center max-sm:sticky max-sm:end-0 max-sm:z-10 max-sm:bg-slate-50 dark:max-sm:bg-slate-900">{tt("common.actions", "Actions")}</Th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {history.length ? history.map((h, i) => {
-                    const finance = calcLoadingFinance(h, poRow, form);
-                    const loadedQty = Number(h.report_payload?.loadedQuantity || h.loadedQuantity || h.loaded_quantity || 0);
-                    const gross = Number(h.gross_weight ?? h.report_payload?.grossWeight ?? finance.grossWeight ?? 0);
-                    const net = Number(h.net_weight ?? h.report_payload?.netWeight ?? finance.netWeight ?? 0);
-                    const ls = laneStates[h.id];
-                    const act = loadingRowAction({ laneStatus: ls?.lane_status, hasLaneRow: !!ls, legNo: ls?.leg_no, ownerChanged: ls?.ownerChanged });
-                    const stKey = ls ? (LANE_STATUS_LABEL[ls.lane_status as LaneStatus]?.key ?? ls.lane_status) : "";
-                    const stEn = ls ? (LANE_STATUS_LABEL[ls.lane_status as LaneStatus]?.en ?? ls.lane_status) : "";
-                    const nx = ls ? allowedNextStatuses(ls.lane_status as LaneStatus)[0] : null;
-                    const nextText = !ls
-                      ? tt("plane.act_send_to_lane", "Send to Purchase Lane")
-                      : ls.lane_status === "transfer_pending" ? tt("plane.act_accept", "Accept transfer")
-                      : ls.lane_status === "final_disposition_pending" ? tt("plane.act_dispose", "Choose final disposition")
-                      : nx ? `${tt("plane.act_mark", "Mark")} ${tt(`plane.${LANE_STATUS_LABEL[nx].key}`, LANE_STATUS_LABEL[nx].en)}`
-                      : "-";
-                    const selectable = act.kind === "send_to_lane" || act.kind === "transfer";
-                    return (
-                      <tr key={h.id} className="bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800/60" data-testid={`history-row-${h.container_number || h.id}`} data-lane-kind={act.kind}>
-                        <td className="px-3 py-3">
-                          {selectable && (
-                            <input
-                              type="checkbox"
-                              checked={laneSel.has(h.id)}
-                              onChange={() => setLaneSel((prev) => { const n = new Set(prev); if (n.has(h.id)) n.delete(h.id); else n.add(h.id); return n; })}
-                              className="h-4 w-4 rounded border-slate-300 accent-indigo-600"
-                              aria-label={tt("plr.select_row", "Select")}
-                              data-testid="row-select"
-                            />
-                          )}
-                        </td>
-                        <td className="px-3 py-3 font-mono font-bold text-slate-500">{String(i + 1).padStart(2, "0")}</td>
-                        <td className="px-3 py-3 font-mono font-semibold text-slate-700 dark:text-slate-200">{h.purchase_order_no || record.purchase_order_no || "-"}</td>
-                        <td className="px-3 py-3 font-semibold text-slate-700 dark:text-slate-200">{form.supplierName || form.purchaseAccountName || "-"}</td>
-                        <td className="px-3 py-3 font-semibold text-slate-700 dark:text-slate-200">{h.report_payload?.goodsName || goods?.[0]?.goodsName || "-"}</td>
-                        <td className="px-3 py-3 font-mono font-black text-blue-700 dark:text-blue-300" data-testid="row-bl">{h.bl_number || h.report_payload?.blNumber || "-"}</td>
-                        <td className="px-3 py-3 font-mono font-semibold text-slate-700 dark:text-slate-200">
-                          <div data-testid="row-container">{h.container_number || h.report_payload?.containerNumber || "-"}</div>
-                          <div className="mt-0.5 text-[11px] font-medium text-slate-400">{[h.container_type, h.seal_number || h.report_payload?.sealNumber].filter(Boolean).join(" · ")}</div>
-                        </td>
-                        <td className="px-3 py-3 text-end font-mono font-black text-slate-800 dark:text-slate-100">{loadedQty.toLocaleString()} {unitLabel}</td>
-                        <td className="px-3 py-3 text-end font-mono text-slate-600 dark:text-slate-300">{gross > 0 ? gross.toLocaleString() : "-"}</td>
-                        <td className="px-3 py-3 text-end font-mono text-slate-600 dark:text-slate-300">{net > 0 ? net.toLocaleString() : "-"}</td>
-                        <td className="px-3 py-3 font-semibold text-slate-700 dark:text-slate-200">{h.vessel_name || h.report_payload?.vesselName || h.carrier_name || h.vehicle_no || "-"}</td>
-                        <td className="px-3 py-3">
-                          <div className="font-semibold text-slate-700 dark:text-slate-200" data-testid="row-route">{routeText(h.report_payload?.loadingPort || h.loading_location || "-", readTransitStops(h.report_payload), h.report_payload?.receivingPort || h.receiving_location || "-")}</div>
-                          <div className="mt-1 text-[11px] font-semibold text-slate-500">{h.report_payload?.loadingDate || h.loaded_at?.slice(0, 10) || "-"} &rarr; {h.report_payload?.receivingDate || tt("plr.pending", "Pending")}</div>
-                        </td>
-                        <td className="px-3 py-3" data-testid="row-lane-status">
-                          {ls
-                            ? <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-black uppercase text-sky-700">{tt(`plane.${stKey}`, stEn)}</span>
-                            : <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-black uppercase text-slate-500">{tt("plr.not_in_lane", "Not in lane")}</span>}
-                        </td>
-                        <td className="px-3 py-3 font-semibold text-slate-700 dark:text-slate-200" data-testid="row-location">{ls?.current_location || h.report_payload?.loadingPort || h.loading_location || "-"}</td>
-                        <td className="px-3 py-3 font-semibold text-slate-700 dark:text-slate-200" data-testid="row-assigned">{ls?.assigned_to || "-"}</td>
-                        <td className="px-3 py-3 text-[11px] font-semibold text-slate-600 dark:text-slate-300" data-testid="row-next">{nextText}</td>
-                        <td className="px-3 py-3 text-center max-sm:sticky max-sm:end-0 max-sm:z-10 max-sm:bg-white max-sm:shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.25)] dark:max-sm:bg-slate-900">
-                          <div className="inline-flex items-center gap-1.5 max-sm:max-w-[10.5rem] max-sm:flex-wrap max-sm:justify-end">
-                            <button
-                              type="button"
-                              disabled={laneBusy}
-                              onClick={() => void onRowLaneAction(h, act.kind)}
-                              data-testid="row-lane-action"
-                              data-kind={act.kind}
-                              className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-indigo-300 bg-indigo-50 px-2.5 py-1 text-[11px] font-black uppercase text-indigo-700 shadow-sm transition hover:bg-indigo-100 disabled:opacity-50 dark:border-indigo-900/50 dark:bg-indigo-950/40 dark:text-indigo-300"
-                            >
-                              <ArrowRightLeft className="h-3 w-3" />
-                              {tt(`plane.${act.labelKey}`, act.label)}
-                            </button>
-                            {/* Owner design 08-Dec-2026: one 3-dot menu per loading instead of a row of small buttons */}
-                            <ViewportActionMenu
-                              ariaLabel={tt("plr.row_actions", "Loading actions")}
-                              buttonClassName="grid h-9 w-9 place-items-center rounded-lg border border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100"
-                              trigger={<MoreVertical className="h-4 w-4" />}
-                            >
-                              {(close) => {
-                                const openLoadingDocument = (docType: LoadingDocRequest["docType"]) => setDocReq({
-                              source: "purchase_order", docType, billId: record.purchase_order_id || null, billNo: h.purchase_order_no || record.purchase_order_no || null,
-                              loading: {
-                                loadingNo: h.report_payload?.loadingNo || h.loading_no || null,
-                                loadingDate: h.report_payload?.loadingDate || h.loaded_at?.slice(0, 10) || null,
-                                quantity: loadedQty || null, netWeight: net || null, grossWeight: gross || null,
-                                blNumber: h.bl_number || h.report_payload?.blNumber || null,
-                                vessel: h.vessel_name || h.report_payload?.vesselName || null,
-                                vehicleNo: h.vehicle_no || null,
-                                containers: [h.container_number || h.report_payload?.containerNumber].filter(Boolean),
-                                containerSize: h.container_type || null,
-                                portOfLoading: h.report_payload?.loadingPort || h.loading_location || null,
-                                portOfDischarge: h.report_payload?.receivingPort || h.receiving_location || null,
-                                goods: loadingGoodsOf(h.report_payload), parties: loadingPartiesOf(h.report_payload),
-                              },
-                                });
-                                return (
-                                <div className="w-64 py-1" data-testid="row-actions-menu">
-                                  {ls && (
-                                    <a href={laneHref({ focus: ls.id })} data-testid="row-open-lane" onClick={() => close()} className="flex w-full items-center gap-2 px-4 py-2 text-start text-[13px] font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 text-blue-700" title={tt("plane.act_open_lane", "Open in Purchase Lane")}>
-                                      <Route className="h-4 w-4" /> {tt("plane.act_open_lane", "Open in Purchase Lane")}
-                                    </a>
-                                  )}
-                                  <button type="button" onClick={() => { close(); handleEditHistory(h); }} className="flex w-full items-center gap-2 px-4 py-2 text-start text-[13px] font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800" title={tt("plr.a_edit_entry", "Edit Entry")}>
-                                    <Pencil className="h-4 w-4 text-blue-600" /> {tt("plr.a_edit_entry", "Edit Entry")}
-                                  </button>
-                                  <button type="button" data-testid="row-print" onClick={() => { close(); openLoadingDocument("loading_slip"); }} className="flex w-full items-center gap-2 px-4 py-2 text-start text-[13px] font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800" title={tt("plr.a_print", "Print")}>
-                                    <Printer className="h-4 w-4 text-slate-600" /> {tt("plr.a_print", "Print")}
-                                  </button>
-                                  <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
-                                  <LoadingDocumentsMenuItems itemClassName="flex w-full items-center gap-2 px-4 py-2 text-start text-[13px] font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800" onPick={(docType) => { close(); openLoadingDocument(docType); }} />
-                                  <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
-                                  <button type="button" disabled={savingNewLoading} onClick={() => { close(); handleDeleteHistory(h); }} className="flex w-full items-center gap-2 px-4 py-2 text-start text-[13px] font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 text-rose-600 disabled:opacity-50" title={tt("plr.a_delete_entry", "Delete Entry")}>
-                                    <Trash2 className="h-4 w-4" /> {tt("plr.a_delete_entry", "Delete Entry")}
-                                  </button>
-                                </div>
-                                );
-                              }}
-                            </ViewportActionMenu>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  }) : (
-                    <tr>
-                      <td colSpan={17} className="px-4 py-8 text-center text-xs font-semibold text-slate-500">{tt("plr.no_records", "No saved loading records yet. Click New Loading to create the first BL/container entry.")}</td>
-                    </tr>
                   )}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                  <button type="button" data-testid="row-print" onClick={() => { close(); openLoadingDocument("loading_slip"); }} className={item} title={tt("plr.a_print", "Print")}>
+                    <Printer className="h-4 w-4 text-slate-600" /> {tt("plr.a_print", "Print")}
+                  </button>
+                  <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                  <LoadingDocumentsMenuItems itemClassName={item} onPick={(docType) => { close(); openLoadingDocument(docType); }} />
+                  <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                  {locked ? null : (
+                    <button type="button" data-testid="row-delete" disabled={savingNewLoading} onClick={() => { close(); handleDeleteHistory(h); }} className={cn(item, "text-rose-600 disabled:opacity-50")} title={tt("plr.a_delete_entry", "Delete Entry")}>
+                      <Trash2 className="h-4 w-4" /> {tt("plr.a_delete_entry", "Delete Entry")}
+                    </button>
+                  )}
+                </>
+              );
+            };
+
+            /** Goods of one container row: its own goods lines (several = mixed), else its flat goods keys, else the bill's goods. */
+            const billLineOf = (name: string) => goods.find((g: any) => String(g.goodsName || g.itemName || g.item || "").trim().toLowerCase() === name.trim().toLowerCase()) || goods[0] || {};
+            const realHs = (v: unknown) => { const x = String(v ?? "").trim(); return x && x !== "0000" ? x : ""; };
+            const goodsOfRow = (h: LoadingRecord): PdGoods[] => {
+              const p = h.report_payload || {};
+              const lines = asRecordArray<any>(p.goodsEntries);
+              const src = lines.length ? lines : [p];
+              return src.map((l: any) => {
+                const name = String(l.goodsName || l.itemName || l.item || "").trim();
+                const bl: any = billLineOf(name);
+                return {
+                  name: name || String(bl.goodsName || bl.itemName || bl.item || form.goodsName || ""),
+                  sizeBrand: [l.sizeSpec || l.size || bl.size || bl.sizeSpec || "", l.brand || l.brandName || bl.brand || bl.brandName || ""].filter(Boolean).join(" · "),
+                  hs: realHs(l.hsCode) || realHs(bl.hsCode) || realHs(form.hsCode),
+                  origin: String(l.originCountry || l.origin || bl.origin || bl.originCountry || form.originCountry || ""),
+                };
+              });
+            };
+            const distinctGoods = (list: PdGoods[]) => { const m = new Map<string, PdGoods>(); list.forEach((g) => { const k = `${g.name}|${g.sizeBrand}|${g.hs}|${g.origin}`; if (!m.has(k)) m.set(k, g); }); return Array.from(m.values()); };
+            const place = (...parts: unknown[]) => parts.map((x) => String(x ?? "").trim()).filter(Boolean).join(" · ");
+            /** The Loading advice (whole entry) / Container loading slip (one container) — values from this screen only. */
+            const printRequest = (kind: "loading" | "container", list: RowInfo[]): LoadingPrintRequest => {
+              const h0 = list[0].h;
+              const p = h0.report_payload || {};
+              const links = loadingPartiesOf(p);
+              const qty = list.reduce((s, r) => s + r.loadedQty, 0);
+              const a = loadingShareAmounts(billMoney, qty);
+              return {
+                kind,
+                countryId: record.country_id || null,
+                branchLine: branchLabel,
+                serial: String(h0.loading_record_no || ""),
+                billNo: String(poRow.purchase_order_no || record.purchase_order_no || ""),
+                bl: String(h0.bl_number || p.blNumber || ""),
+                parties: {
+                  shipper: { name: String(links?.exporter?.name || p.parties?.shipper || form.exporterName || form.exporter || ""), address: "" },
+                  consignee: { name: String(links?.importer?.name || p.parties?.consignee || form.importer || form.consigneeName || ""), address: "" },
+                  notify: { name: String(links?.notifyParty?.name || p.parties?.notifyParty || form.notifyPartyName || form.notifyParty || ""), address: String(form.notifyPartyAddress || "") },
+                  deliveryAgent: "",
+                },
+                places: {
+                  receipt: String(p.placeOfReceipt || ""),
+                  loadingPort: String(p.loadingPort || h0.loading_location || ""),
+                  loadingCountry: String(p.loadingCountry || (loadingCountry !== "-" ? loadingCountry : "")),
+                  dischargePort: String(p.receivingPort || h0.receiving_location || ""),
+                  dischargeCountry: String(p.receivingCountry || (receivingCountry !== "-" ? receivingCountry : "")),
+                  delivery: String(p.placeOfDelivery || ""),
+                },
+                vessel: String(h0.vessel_name || p.vesselName || h0.carrier_name || h0.vehicle_no || ""),
+                voyage: String(h0.voyage_no || p.voyageNo || ""),
+                loadingDate: String(p.loadingDate || h0.loaded_at?.slice(0, 10) || ""),
+                expectedArrival: String(h0.expected_arrival_date?.slice?.(0, 10) || p.expectedArrivalDate || p.receivingDate || ""),
+                unit: unitLabel,
+                containers: list.map((r) => ({
+                  no: String(r.h.container_number || r.h.report_payload?.containerNumber || ""), size: String(r.h.container_type || ""), seal: String(r.h.seal_number || r.h.report_payload?.sealNumber || ""),
+                  lines: goodsOfRow(r.h).map((x) => ({ goods: place(x.name, x.sizeBrand), hs: x.hs, origin: x.origin })),
+                  qty: r.loadedQty, gross: r.gross, net: r.net,
+                })),
+                amounts: { purchase: a.purchase, final: a.final, paid: a.paid, remaining: a.remaining },
+                currency: billMoney.purchaseCurrency,
+                finalCurrency: billMoney.finalCurrency,
+                rateLabel: billMoney.rateLabel,
+                remarks: String(h0.remarks || p.remarks || ""),
+                issue: place(record.city_branches?.city_name || record.countries?.name || "", new Date().toLocaleDateString("en-GB")),
+              };
+            };
+            const menuBtn = "grid h-8 w-8 place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200";
+            const printItem = "flex w-full items-center gap-2 px-4 py-2 text-start text-[13px] font-bold text-slate-800 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-800";
+
+            const entries: PdEntry[] = groupLoadingEntries(history).map(({ key, rows }) => {
+              const infos = rows.map(rowInfo);
+              const first = rows[0];
+              const p = first.report_payload || {};
+              const qty = infos.reduce((s, r) => s + r.loadedQty, 0);
+              const parties = loadingPartiesOf(p);
+              const pending = infos.find((r) => r.selectable) || infos[0];
+              const selectableIds = infos.filter((r) => r.selectable).map((r) => r.h.id);
+              const allSel = selectableIds.length > 0 && selectableIds.every((id) => laneSel.has(id));
+              const laneTexts = Array.from(new Set(infos.map((r) => (r.ls ? `${r.stKey}|${r.stEn}` : ""))));
+              const locations = Array.from(new Set(infos.map((r) => r.ls?.current_location || r.h.report_payload?.loadingPort || r.h.loading_location || "-")));
+              const nexts = Array.from(new Set(infos.map((r) => r.nextText)));
+              const onLane = async () => {
+                // same handler per loading row: "Send to lane" for every row of this entry that still needs it, otherwise the first row's action
+                if (pending.act.kind === "send_to_lane") {
+                  for (const r of infos.filter((x) => x.act.kind === "send_to_lane")) await onRowLaneAction(r.h, r.act.kind);
+                } else {
+                  await onRowLaneAction(pending.h, pending.act.kind);
+                }
+              };
+              const containerGoods = infos.map((r) => goodsOfRow(r.h));
+              return {
+                key,
+                testId: `history-entry-${first.loading_record_no || first.id}`,
+                serial: String(first.loading_record_no || ""),
+                date: String(p.loadingDate || first.loaded_at?.slice(0, 10) || ""),
+                shipper: String(parties?.exporter?.name || p.parties?.shipper || form.supplierName || form.purchaseAccountName || ""),
+                goods: distinctGoods(containerGoods.flat()),
+                bl: String(first.bl_number || p.blNumber || ""),
+                blDate: String(p.blDate || ""),
+                vessel: String(first.vessel_name || p.vesselName || first.carrier_name || first.vehicle_no || ""),
+                qty,
+                gross: infos.reduce((s, r) => s + r.gross, 0),
+                net: infos.reduce((s, r) => s + r.net, 0),
+                amounts: loadingShareAmounts(billMoney, qty),
+                loadCountry: String(p.loadingCountry || (loadingCountry !== "-" ? loadingCountry : "")),
+                loadPort: String(p.loadingPort || first.loading_location || ""),
+                loadDate: String(p.loadingDate || first.loaded_at?.slice(0, 10) || ""),
+                recCountry: String(p.receivingCountry || (receivingCountry !== "-" ? receivingCountry : "")),
+                recPort: String(p.receivingPort || first.receiving_location || ""),
+                recDate: String(p.receivingDate || ""),
+                containers: infos.map((r, k) => ({
+                  id: r.h.id,
+                  no: String(r.h.container_number || r.h.report_payload?.containerNumber || ""),
+                  size: String(r.h.container_type || ""),
+                  seal: String(r.h.seal_number || r.h.report_payload?.sealNumber || ""),
+                  goods: containerGoods[k],
+                  qty: r.loadedQty, gross: r.gross, net: r.net,
+                  amounts: loadingShareAmounts(billMoney, r.loadedQty),
+                  menu: (
+                    <ViewportActionMenu ariaLabel={tt("plr.row_actions", "Loading actions")} buttonClassName={menuBtn} trigger={<MoreVertical className="h-4 w-4" />}>
+                      {(close) => (
+                        <div className="w-64 py-1" data-testid="container-actions-menu">
+                          <button type="button" data-testid="print-container" onClick={() => { close(); setPdPrint(printRequest("container", [r])); }} className={printItem}>
+                            <Printer className="h-4 w-4 text-blue-700" /> {tt("pd.print_container", "Print this container")}
+                          </button>
+                          <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                          {menuItems(r, close)}
+                        </div>
+                      )}
+                    </ViewportActionMenu>
+                  ),
+                })),
+                select: selectableIds.length ? (
+                  <input type="checkbox" checked={allSel}
+                    onChange={() => setLaneSel((prev) => { const n = new Set(prev); if (allSel) selectableIds.forEach((id) => n.delete(id)); else selectableIds.forEach((id) => n.add(id)); return n; })}
+                    className="h-4 w-4 rounded border-slate-300 accent-indigo-600" aria-label={tt("plr.select_row", "Select")} data-testid="row-select" />
+                ) : null,
+                lane: (
+                  <div className="flex flex-col items-start gap-1">
+                    {laneTexts.map((x) => x
+                      ? <span key={x} className="whitespace-nowrap rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-extrabold text-sky-700">{tt(`plane.${x.split("|")[0]}`, x.split("|")[1])}</span>
+                      : <span key="none" className="whitespace-nowrap rounded-full border border-slate-300 px-2 py-0.5 text-[11px] font-extrabold text-slate-600">{tt("plr.not_in_lane", "Not in lane")}</span>)}
+                  </div>
+                ),
+                location: <span className="break-words">{locations.join(", ")}</span>,
+                next: <span className="break-words">{nexts.join(" · ")}</span>,
+                actions: (
+                  <div className="inline-flex items-center gap-1.5">
+                    <button type="button" disabled={laneBusy} onClick={() => void onLane()} data-testid="row-lane-action" data-kind={pending.act.kind}
+                      className="inline-flex min-h-[30px] items-center gap-1 whitespace-nowrap rounded-lg border border-[#2563eb] bg-[#eff6ff] px-2 text-[11.5px] font-extrabold text-[#1d4ed8] hover:bg-blue-100 disabled:opacity-50 dark:bg-slate-900">
+                      <ArrowRightLeft className="h-3 w-3" />
+                      {tt(`plane.${pending.act.labelKey}`, pending.act.label)}
+                    </button>
+                    {/* one 3-dot menu per loading entry: print the whole loading; a one-container entry also has that container's items (several containers: each container's ⋮ below) */}
+                    <ViewportActionMenu ariaLabel={tt("plr.row_actions", "Loading actions")} buttonClassName={menuBtn} trigger={<MoreVertical className="h-4 w-4" />}>
+                      {(close) => (
+                        <div className="w-64 py-1" data-testid="row-actions-menu">
+                          <button type="button" data-testid="print-loading" onClick={() => { close(); setPdPrint(printRequest("loading", infos)); }} className={printItem}>
+                            <Printer className="h-4 w-4 text-blue-700" /> {tt("pd.print_loading", "Print this loading")} ({infos.length} {tt("lsx.containers", "containers")})
+                          </button>
+                          <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                          {infos.length === 1 ? menuItems(infos[0], close) : (
+                            <p className="m-0 px-4 py-2 text-[12px] font-semibold text-slate-500">{tt("pd.container_menu_hint", "Edit, delete and documents of each container: ⋮ on its row (press +).")}</p>
+                          )}
+                        </div>
+                      )}
+                    </ViewportActionMenu>
+                  </div>
+                ),
+              };
+            });
+
+            return (
+              <PdHistory
+                lang={activeLang}
+                title={tt("plr.history_title", "Loading History")}
+                unit={unitLabel}
+                money={billMoney}
+                entries={entries}
+                headerButtons={headerButtons}
+                footer={laneError ? <p role="alert" className="m-0 px-3.5 py-1.5 text-[12px] font-semibold text-rose-600" data-testid="lane-action-error">{laneError}</p> : null}
+                empty={tt("plr.no_records", "No saved loading records yet. Click New Loading to create the first BL/container entry.")}
+              />
+            );
+          })()}
           </div>
           </div>
         </div>
       </div>
       <LoadingDocumentsDialog request={docReq} onClose={() => setDocReq(null)} />
+      {pdPrint ? <LoadingAdvicePrintViewer lang={activeLang} dir={["ur", "ar", "fa", "ps"].includes(activeLang) ? "rtl" : "ltr"} say={(k, fb) => tt(`pdp.${k}`, fb)} request={pdPrint} onClose={() => setPdPrint(null)} /> : null}
     </div>
   );
 }
