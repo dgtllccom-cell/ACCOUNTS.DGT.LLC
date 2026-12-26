@@ -22,6 +22,7 @@ import { isActualInvoicePayment } from "@/lib/journal/purchase-invoice-summary";
 import { usePostedPaymentRegister } from "@/lib/journal/use-posted-payment-register";
 import { postedBillIndex, postedBillKey, verifiedBillStatus } from "@/lib/journal/posted-payment-summary";
 import { purchasePaymentRegisterUrl } from "@/lib/journal/after-purchase-payment";
+import { groupLoadingEntries } from "@/lib/purchases/loading-bill-detail";
 import { payableRemainingLoadings, remainingLoadingEntry, splitAcrossMembers, splitLoadingIds, type RemainingDueBill } from "@/lib/journal/remaining-loading-entry";
  
 import { pl } from "@/lib/reports/print-label";
@@ -5682,21 +5683,35 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                     <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">Loading saved remaining-payment records…</p>
                   ) : payableLoadingChoices.length > 0 ? (
                     <div className="grid gap-3 md:grid-cols-2">
-                      {payableLoadingChoices.map((entry) => {
+                      {groupLoadingEntries(payableLoadingChoices.map((entry) => ({ ...(registryLoadingRecords.find((record) => String(record.id) === String(entry.id)) || {}), id: entry.id, __entry: entry }))).map(({ key, rows }) => {
+                        // one card per loading ENTRY: the containers saved together (same loading no. / B-L and date) are paid as one entry
+                        const members = rows.map((row: any) => row.__entry as (typeof payableLoadingChoices)[number]);
+                        const entry = members[0];
+                        const sum = (pick: (m: (typeof members)[number]) => unknown) => members.reduce((t, m) => t + Number(pick(m) || 0), 0);
+                        const netKg = members.every((m) => m.netWeightKg == null) ? null : sum((m) => m.netWeightKg);
                         const savedRecord = registryLoadingRecords.find((record) => String(record.id) === String(entry.id));
                         const displayCcy = selectedDueBill?.currency || poCurrencyHeader;
+                        const label = Array.from(new Set(members.map((m) => m.loadingNo || m.container || m.id))).join(" + ");
                         return (
-                          <button key={entry.id} type="button"
-                            onClick={() => handleSelectLoadingRecord(savedRecord || { id: entry.id, loading_record_no: entry.loadingNo, loaded_quantity: entry.quantity })}
+                          <button key={key} type="button"
+                            onClick={() => {
+                              handleSelectLoadingRecord(savedRecord || { id: entry.id, loading_record_no: entry.loadingNo, loaded_quantity: entry.quantity });
+                              if (members.length > 1) {
+                                setLoadingGroupIds(members.map((m) => String(m.id)));
+                                const owed = sum((m) => m.outstanding);
+                                setCalcAmount(owed.toFixed(4));
+                                setFinalPayment((owed * Number(selectedDueBill?.exchangeRate || selected.exchange_rate || 1)).toFixed(2));
+                              }
+                            }}
                             className="rounded-xl border border-blue-200 bg-white p-4 text-start shadow-xs transition hover:border-blue-500 hover:bg-blue-50"
                             data-testid="remaining-payable-loading">
-                            <div className="font-bold text-blue-800">{entry.loadingNo || entry.container || entry.id}</div>
+                            <div className="font-bold text-blue-800">{label}{members.length > 1 ? ` · ${members.length} ${tGlobal(currentLanguage, "lsx.containers", "containers")}` : ""}</div>
                             <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-slate-700">
-                              <span>Loaded Quantity: <b>{Number(entry.quantity || 0).toLocaleString()}</b></span>
-                              <span>Net KG: <b>{entry.netWeightKg == null ? "—" : Number(entry.netWeightKg).toLocaleString()}</b></span>
-                              <span>Loaded Value: <b>{Number(entry.value || 0).toLocaleString()} <CurrencyName code={displayCcy} /></b></span>
-                              <span>Allocated Advance: <b>{Number(entry.advanceAllocated || 0).toLocaleString()} <CurrencyName code={displayCcy} /></b></span>
-                              <span className="col-span-2 text-rose-700">Remaining Payable: <b>{Number(entry.outstanding || 0).toLocaleString()} <CurrencyName code={displayCcy} /></b></span>
+                              <span>Loaded Quantity: <b>{sum((m) => m.quantity).toLocaleString()}</b></span>
+                              <span>Net KG: <b>{netKg == null ? "—" : netKg.toLocaleString()}</b></span>
+                              <span>Loaded Value: <b>{sum((m) => m.value).toLocaleString()} <CurrencyName code={displayCcy} /></b></span>
+                              <span>Allocated Advance: <b>{sum((m) => m.advanceAllocated).toLocaleString()} <CurrencyName code={displayCcy} /></b></span>
+                              <span className="col-span-2 text-rose-700">Remaining Payable: <b>{sum((m) => m.outstanding).toLocaleString()} <CurrencyName code={displayCcy} /></b></span>
                             </div>
                           </button>
                         );
