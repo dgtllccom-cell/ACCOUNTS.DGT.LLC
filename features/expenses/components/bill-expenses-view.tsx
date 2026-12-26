@@ -418,11 +418,12 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
     return { totalBills, completed, remaining, countryRows, typeRows: Array.from(typeMap.values()) };
   }, [rows, expensesBills, s]);
 
+  const laneCount = Math.max(1, ...rows.map((x) => (x.linkedBills?.length ?? 0) + (x.pendingBills?.length ?? 0)));
+
   const summaryCards: CardItem[] = summary
     ? [
         { label: s.t("summary_bills", "Bills"), value: String(rows.length), accent: "border-t-indigo-500", icon: FileText },
         // Money is never added across currencies: one currency => one figure, several => one line per currency
-        { label: s.t("summary_original", "Original Total"), value: summary.mixedCurrency || summary.originalTotal === null ? formatCurrencyTotals(summary.originalByCurrency) : `${summary.currency ? summary.currency + " " : ""}${money(summary.originalTotal)}`, accent: "border-t-blue-500", icon: Receipt },
         { label: s.t("summary_expenses", "Expenses Total"), value: summary.mixedCurrency || summary.expenseTotal === null ? formatCurrencyTotals(summary.expenseByCurrency) : `${summary.currency ? summary.currency + " " : ""}${money(summary.expenseTotal)}`, accent: "border-t-rose-500", icon: Calculator },
         { label: s.t("summary_with_expenses", "Bills with Expenses"), value: String(summary.withExpenses), accent: "border-t-emerald-500", icon: BadgePercent },
         {
@@ -494,7 +495,6 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
                   <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("summary_with_expenses", "Bills with Expenses")}</span><span className="font-black text-slate-800 dark:text-white">{summary?.withExpenses ?? 0}</span></div>
                 </div>
                 <div className="mt-2 border-t border-slate-100 pt-2 dark:border-slate-800 space-y-1 text-xs">
-                  <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("summary_original", "Original Total")}</span><span className="font-mono font-bold text-slate-700 dark:text-slate-200">{summary?.mixedCurrency || summary?.originalTotal === null ? formatCurrencyTotals(summary?.originalByCurrency) : `${summary?.currency ? summary.currency + " " : ""}${money(summary?.originalTotal)}`}</span></div>
                   <div className="flex justify-between gap-2"><span className="text-slate-400">{s.t("summary_expenses", "Expenses Total")}</span><span className="font-mono font-black text-rose-600 dark:text-rose-400">{summary?.mixedCurrency || summary?.expenseTotal === null ? formatCurrencyTotals(summary?.expenseByCurrency) : `${summary?.currency ? summary.currency + " " : ""}${money(summary?.expenseTotal)}`}</span></div>
                 </div>
               </div>
@@ -787,12 +787,11 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
                     <Th className={`px-4 py-3 font-semibold ${s.textStart}`}>{s.t("col_source", "Source Module")}</Th>
                     <Th className={`px-4 py-3 font-semibold ${s.textStart}`}>{s.t("col_bill_no", "Bill No.")}</Th>
                     <Th className={`px-4 py-3 font-semibold ${s.textStart}`}>{s.t("col_date", "Date")}</Th>
-                    <Th className={`px-4 py-3 font-semibold ${s.textStart}`}>{section === "sales" ? s.t("col_customer", "Customer") : s.t("col_supplier", "Supplier")}</Th>
                     <Th className={`px-4 py-3 font-semibold ${s.textStart}`}>{section === "sales" ? s.t("col_sales_account", "Sales Account") : s.t("col_purchase_account", "Purchase Account")}</Th>
                     <Th className={`px-4 py-3 font-semibold ${s.textStart}`}>{s.t("col_goods_qty", "Goods · Qty")}</Th>
-                    <Th className="px-2 py-3 text-center font-semibold">#</Th>
-                    <Th className={`px-3 py-3 font-semibold ${s.textStart}`}>{s.t("col_tx_bills", "Expense Bills (TX)")}</Th>
-                    <Th className="px-3 py-3 text-right font-semibold">{s.t("col_amount", "Amount")}</Th>
+                    {Array.from({ length: laneCount }, (_, i) => (
+                      <Th key={i} className="px-3 py-3 text-center font-semibold">{s.t("col_tx_bill_n", "Expense Bill")} {i + 1}</Th>
+                    ))}
                     <Th className="px-4 py-3 text-right font-black bg-slate-100 text-slate-800 dark:bg-slate-800">{s.t("col_expenses", "Expenses")}</Th>
                     <Th className="px-4 py-3 text-center font-semibold">{s.t("col_status", "Status")}</Th>
                     <Th className="px-4 py-3 text-center font-semibold w-24">{s.t("col_actions", "Actions")}</Th>
@@ -821,6 +820,7 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
                         key={r.id}
                         r={r}
                         s={s}
+                        laneCount={laneCount}
                         moduleLabel={moduleLabel}
                         statusLabel={statusLabel}
                         onViewReport={(expenseBillId) => { setReportExpenseId(typeof expenseBillId === "string" ? expenseBillId : null); setReportBillId(r.id); }}
@@ -833,10 +833,10 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
                 </tbody>
                 <tfoot className="border-t-2 border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800/60">
                   <tr>
-                    <td colSpan={6} className="px-4 py-3 text-end font-black text-slate-600 dark:text-slate-300">
+                    <td colSpan={5} className="px-4 py-3 text-end font-black text-slate-600 dark:text-slate-300">
                       {s.t("summary_expenses", "Expenses Total")}
                     </td>
-                    <td colSpan={3} className="px-4 py-3 text-[11px] font-extrabold text-violet-700 dark:text-violet-300">{timesLabel(s, rows.reduce((a, x) => a + (x.linkedBills?.length ?? 0), 0))}</td>
+                    <td colSpan={laneCount} className="px-4 py-3 text-[11px] font-extrabold text-violet-700 dark:text-violet-300">{timesLabel(s, rows.reduce((a, x) => a + (x.linkedBills?.length ?? 0), 0))}</td>
                     <td className="px-4 py-3 text-right font-mono text-lg font-black text-primary">{money(summary?.expenseTotal)}</td>
                     <td colSpan={2} />
                   </tr>
@@ -912,9 +912,10 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
 
 /* ── Register row: matches the ExpensesBillRow pattern (Eye + MoreHorizontal menu) ── */
 function BillExpenseRow({
-  r, s, moduleLabel, statusLabel, onViewReport, onView, onAdd, onOpenLinked
+  r, s, laneCount, moduleLabel, statusLabel, onViewReport, onView, onAdd, onOpenLinked
 }: {
   r: BillRow;
+  laneCount: number;
   s: ReturnType<typeof useErpScreen>;
   moduleLabel: (m: SourceModule) => string;
   statusLabel: (st: BillRow["status"] | "all") => string;
@@ -981,10 +982,6 @@ function BillExpenseRow({
         {r.transactionDate ? new Date(r.transactionDate).toLocaleDateString("en-GB") : "—"}
         <div className="text-[11px] text-slate-400">{r.branchLabel}</div>
       </td>
-      <td rowSpan={span} className="px-4 py-3">
-        <div className="font-medium text-slate-800 dark:text-white">{r.partyName || "—"}</div>
-        {r.partyAccountNo && <div className="whitespace-nowrap font-mono text-[11px] text-slate-400" dir="ltr">{r.partyAccountNo}</div>}
-      </td>
       <td rowSpan={span} className="min-w-[150px] px-4 py-3">
         <div className="font-medium text-slate-800 dark:text-white">{r.ownAccountName || "—"}</div>
         {r.ownAccountNo && <div className="font-mono text-[11px] text-slate-400" dir="ltr">{r.ownAccountNo}</div>}
@@ -993,27 +990,25 @@ function BillExpenseRow({
         <div className="font-medium text-slate-800 dark:text-white">{r.goodsName || "—"}</div>
         {r.goodsQty != null && <div className="text-[11px] text-slate-400"><span dir="ltr">{Number(r.goodsQty).toLocaleString("en-US")}</span> {r.goodsUnit || ""}</div>}
       </td>
-      <td className="px-2 py-2 text-center"><b className="font-mono text-violet-700 dark:text-violet-300" dir="ltr">{lines || "—"}</b></td>
-      <td className="px-3 py-2" data-testid="row-linked-bills">
-        {lines === 0 ? <ExpenseTxNumbers s={s} billNo={r.billNo} bills={[]} onOpenBill={onOpenLinked} /> : (
-          <div className="flex flex-wrap items-center gap-1">
-            {linked.map((b, i) => (
-              <button key={b.id} type="button" onClick={() => onOpenLinked(b.id)} title={`${kindLabel(b.kind)} ${s.t("tx_bill_word", "Expenses Bill")} · ${b.serialNo || ""} · ${b.posted ? s.t("tx_posted", "Posted ✓") : s.t("tx_saved", "Saved")}`}
-                className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-violet-800 hover:bg-violet-100 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-200">
-                <b className="font-mono" dir="ltr">{i + 1}</b>{kindLabel(b.kind)}
-                <span className="font-mono text-rose-600" dir="ltr">{b.total == null ? "" : money(Number(b.total))}</span>
+      {Array.from({ length: laneCount }, (_, i) => {
+        const b = linked[i];
+        const p = i >= linked.length ? pending[i - linked.length] : null;
+        return (
+          <td key={i} className="px-3 py-2 text-center align-middle" data-testid="row-linked-bills">
+            {b ? (
+              <button type="button" onClick={() => onOpenLinked(b.id)} title={`${b.serialNo || ""} · ${b.posted ? s.t("tx_posted", "Posted ✓") : s.t("tx_saved", "Saved")}`} className="text-[11px] font-semibold text-slate-800 hover:text-violet-700 dark:text-slate-200">
+                <div className="whitespace-nowrap">{kindLabel(b.kind)}</div>
+                <div className="font-mono font-bold text-rose-600" dir="ltr">{b.total == null ? "—" : money(Number(b.total))}</div>
               </button>
-            ))}
-            {pending.map((p, j) => (
-              <button key={p.id} type="button" onClick={() => onOpenLinked(`pending:${p.id}`)} data-testid="row-pending-bill" title={s.t("tx_open_amount", "Open to enter amount")}
-                className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                <b className="font-mono" dir="ltr">{linked.length + j + 1}</b>{p.typeLabel}
+            ) : p ? (
+              <button type="button" onClick={() => onOpenLinked(`pending:${p.id}`)} data-testid="row-pending-bill" className="text-[11px] font-semibold text-slate-800 hover:text-violet-700 dark:text-slate-200">
+                <div className="whitespace-nowrap">{p.typeLabel}</div>
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">{s.t("tx_open_amount", "Open to enter amount")}</span>
               </button>
-            ))}
-          </div>
-        )}
-      </td>
-      <td className="px-3 py-2 text-right font-mono font-bold text-rose-600" dir="ltr">{linked.length ? money(linked.reduce((a, b) => a + (Number(b.total) || 0), 0)) : "—"}</td>
+            ) : <span className="text-slate-300">—</span>}
+          </td>
+        );
+      })}
       <td rowSpan={span} className="bg-slate-50/50 px-4 py-3 text-right font-mono font-bold text-rose-600 dark:bg-slate-800/40">
         {money(r.expenseTotal)}
         {r.expenseCount > 0 && <LinkedExpensePeek billId={r.id} count={r.expenseCount} s={s} onOpen={onViewReport} />}

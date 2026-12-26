@@ -17093,6 +17093,7 @@ export type UiKey =
   | "bexp.col_purchase_account"
   | "bexp.col_goods_qty"
   | "bexp.col_tx_bills"
+  | "bexp.col_tx_bill_n"
   | "bexp.card_tx_title"
   | "bexp.tx_total"
   | "bexp.tx_time_1"
@@ -47505,6 +47506,7 @@ const en: Dict = {
   "bexp.col_purchase_account": "Purchase Account",
   "bexp.col_goods_qty": "Goods · Qty",
   "bexp.col_tx_bills": "Expense Bills (TX)",
+  "bexp.col_tx_bill_n": "Expense Bill",
   "bexp.card_tx_title": "Expense bills (TX)",
   "bexp.tx_total": "Total",
   "bexp.tx_time_1": "1 time",
@@ -80816,6 +80818,7 @@ const ur: Dict = {
   "bexp.col_purchase_account": "خریداری کھاتہ",
   "bexp.col_goods_qty": "سامان · مقدار",
   "bexp.col_tx_bills": "اخراجات بل (TX)",
+  "bexp.col_tx_bill_n": "اخراجات بل",
   "bexp.card_tx_title": "اخراجات بل (TX)",
   "bexp.tx_total": "کُل",
   "bexp.tx_time_1": "1 بار",
@@ -114285,6 +114288,7 @@ const ar: Dict = {
   "bexp.col_purchase_account": "حساب المشتريات",
   "bexp.col_goods_qty": "البضاعة · الكمية",
   "bexp.col_tx_bills": "فواتير المصاريف (TX)",
+  "bexp.col_tx_bill_n": "فاتورة مصاريف",
   "bexp.card_tx_title": "فواتير المصاريف (TX)",
   "bexp.tx_total": "الإجمالي",
   "bexp.tx_time_1": "مرة واحدة",
@@ -147753,6 +147757,7 @@ const fa: Dict = {
   "bexp.col_purchase_account": "حساب خرید",
   "bexp.col_goods_qty": "کالا · مقدار",
   "bexp.col_tx_bills": "صورت‌حساب‌های هزینه (TX)",
+  "bexp.col_tx_bill_n": "صورت‌حساب هزینه",
   "bexp.card_tx_title": "صورت‌حساب‌های هزینه (TX)",
   "bexp.tx_total": "مجموع",
   "bexp.tx_time_1": "1 بار",
@@ -181226,6 +181231,7 @@ const ps: Dict = {
   "bexp.col_purchase_account": "د پیرود حساب",
   "bexp.col_goods_qty": "توکي · مقدار",
   "bexp.col_tx_bills": "د لګښت بلونه (TX)",
+  "bexp.col_tx_bill_n": "د لګښت بل",
   "bexp.card_tx_title": "د لګښت بلونه (TX)",
   "bexp.tx_total": "ټول",
   "bexp.tx_time_1": "1 ځل",
