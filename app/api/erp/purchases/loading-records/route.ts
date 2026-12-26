@@ -306,6 +306,10 @@ export async function GET(request: NextRequest) {
           plr.received_by, plr.receiving_warehouse_id, plr.receiving_goods_id, plr.receiving_remarks,
           plr.bl_number, plr.gross_weight, plr.tare_weight, plr.net_weight, plr.seal_number, plr.vessel_name, plr.voyage_no,
           plr.awb_number, plr.flight_details, plr.rail_reference, plr.origin_text, plr.destination_text, plr.lot_name,
+          -- Display serials (read only, owner 26-Dec): position of this loading among all loadings (global) and in its country.
+          -- The branch serial is loading_record_no itself; nothing is stored or renumbered here.
+          (select count(*) from purchase_loading_records g where g.deleted_at is null and (g.created_at, g.id) <= (plr.created_at, plr.id))::int as global_seq,
+          (select count(*) from purchase_loading_records g where g.deleted_at is null and g.country_id is not distinct from plr.country_id and (g.created_at, g.id) <= (plr.created_at, plr.id))::int as country_seq,
           case when c.id is not null then jsonb_build_object('name', c.name, 'iso2', c.iso2) else null end as countries,
           case when cb.id is not null then jsonb_build_object(
             'name', cb.name, 'code', cb.code,
