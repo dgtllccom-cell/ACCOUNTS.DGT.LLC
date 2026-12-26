@@ -12,6 +12,7 @@ import {
   CheckCheck,
   Plus,
   Loader2,
+  MoreVertical,
   RefreshCw,
   XCircle,
   ArrowRight,
@@ -55,6 +56,8 @@ type TransferRow = {
   transfer_no: string;
   transfer_type: TransferType;
   status: string;
+  source_table?: string | null;
+  source_id?: string | null;
   source_country_name?: string | null;
   dest_country_name?: string | null;
   source_branch_name?: string | null;
@@ -112,6 +115,11 @@ const TYPE_ICON: Record<TransferType, any> = {
   other: Package,
 };
 
+const STATUS_TONE: Record<string, string> = {
+  pending: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200", accepted: "bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200", completed: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
+  returned: "bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-200", rejected: "bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200", cancelled: "bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+};
+
 function statusBadgeVariant(status: string): "default" | "secondary" | "destructive" | "outline" {
   if (status === "accepted" || status === "completed") return "default";
   if (status === "rejected") return "destructive";
@@ -161,6 +169,11 @@ export function TransferHandoverCenter({ lang: langProp }: { lang?: string | nul
 
   const selected = useMemo(() => items.find((it) => it.id === selectedId) ?? null, [items, selectedId]);
 
+  const typeLabel = (v: string) => (v === "all" ? s.t("type_all", "All Types") : s.t(`type_${v}`, v.replace(/_/g, " ")));
+  /** The record the work is about: the link kept with the task, else its customer order. */
+  const linkOf = (it: TransferRow): string | null => it.metadata?.targetUrl || (it.source_table === "clearing_customer_orders" && it.source_id ? `/dashboard/clearing-agent/customer-order?id=${it.source_id}` : it.order_reference && !it.source_table ? "/dashboard/clearing-agent/customer-order" : null);
+  const openWork = (it: TransferRow) => { const to = linkOf(it); if (to) router.push(to as any); else setSelectedId(it.id); };
+
   async function load() {
     setLoading(true);
     setActionError(null);
@@ -183,7 +196,7 @@ export function TransferHandoverCenter({ lang: langProp }: { lang?: string | nul
           completed: 0,
         }
       );
-      setSelectedId((cur) => (data.transfers?.some((r) => r.id === cur) ? cur : data.transfers?.[0]?.id ?? null));
+      setSelectedId((cur) => (data.transfers?.some((r) => r.id === cur) ? cur : null));
     } catch (err: any) {
       setActionError(err?.message || "Failed to load the Transfer & Handover Center.");
       setItems([]);
@@ -284,148 +297,59 @@ export function TransferHandoverCenter({ lang: langProp }: { lang?: string | nul
         ))}
       </DemoCards>
 
-      {/* ── 3-Pane Unified Workspace ── */}
-      <div className="flex w-full flex-col overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] lg:h-[calc(100vh-16rem)] lg:min-h-[580px] lg:flex-row dark:border-slate-800 dark:bg-slate-950">
-        {/* ── Left Navigation Rail (Inbox Tabs & Filters) ── */}
-        <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-slate-50/70 p-3 lg:w-56 lg:border-b-0 lg:border-e dark:border-slate-800 dark:bg-slate-900/40">
-          <nav className="flex flex-row flex-wrap gap-1 lg:flex-col">
+      {/* ── The list: one line per hand-over; pressing a line opens exactly the work that was sent ── */}
+      {actionError && !selected && <p role="alert" className="m-0 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">{actionError}</p>}
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-3 dark:border-slate-800">
+          <nav className="flex flex-1 flex-wrap gap-1">
             {TAB_ORDER.map((t) => {
-              const Icon = TAB_ICON[t];
-              const active = t === tab;
+              const Icon = TAB_ICON[t], active = t === tab;
               return (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setTab(t)}
-                  className={cn(
-                    "flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-bold transition",
-                    active
-                      ? "bg-blue-600 text-white shadow-sm shadow-blue-600/25"
-                      : "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-                  )}
-                >
-                  <span className="flex items-center gap-2">
-                    <Icon className="h-4 w-4" />
-                    {s.t(`tab_${t}`, t.charAt(0).toUpperCase() + t.slice(1))}
-                  </span>
-                  {counts[t] > 0 && (
-                    <span
-                      className={cn(
-                        "min-w-[1.4rem] rounded-full px-1.5 py-0.5 text-center text-[11px] font-black",
-                        active
-                          ? "bg-white/20 text-white"
-                          : "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                      )}
-                    >
-                      {counts[t]}
-                    </span>
-                  )}
+                <button key={t} type="button" aria-pressed={active} onClick={() => setTab(t)} className={cn("inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold", active ? "bg-blue-700 text-white" : "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800")}>
+                  <Icon className="h-4 w-4" />{s.t(`tab_${t}`, t.charAt(0).toUpperCase() + t.slice(1))}
+                  {counts[t] > 0 && <span className={cn("rounded-full px-1.5 text-[11px] font-bold tabular-nums", active ? "bg-white/20" : "bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-100")}>{counts[t]}</span>}
                 </button>
               );
             })}
           </nav>
-          <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-800">
-            <label className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.06em] text-slate-500">{s.t("filter_type", "Workflow Domain")}</label>
-            <select
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value as TransferType | "all")}
-              aria-label={s.t("filter_type", "Workflow Domain")}
-              data-testid="thc-type"
-              className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            >
-              {([
-                ["all", s.t("type_all", "All Types")],
-                ["shipping_handover", s.t("type_shipping_handover", "Shipping Handover")],
-                ["purchase_booking", s.t("type_purchase_booking", "Purchase Booking")],
-                ["truck_task", s.t("type_truck_task", "Truck Task")],
-                ["goods_verification", s.t("type_goods_verification", "Goods Verification")],
-                ["clearing_bill", s.t("type_clearing_bill", "Clearing Bill")],
-                ["other", s.t("type_other", "Other")],
-              ] as const).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-          </div>
-        </aside>
+          <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value as TransferType | "all")} aria-label={s.t("filter_type", "Workflow Domain")} data-testid="thc-type" className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+            {(["all", "shipping_handover", "purchase_booking", "truck_task", "goods_verification", "clearing_bill", "other"] as const).map((v) => <option key={v} value={v}>{typeLabel(v)}</option>)}
+          </select>
+        </div>
+        {loading ? <div className="flex justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-slate-400" /></div>
+          : !filteredItems.length ? <p className="m-0 p-10 text-center text-xs text-slate-500">{searchQuery ? s.t("no_matches", "No matching handovers.") : s.t("empty", "Nothing here.")}</p>
+          : (
+            <div className="overflow-x-auto">
+              <table data-testid="thc-table" className="w-full border-collapse text-xs text-slate-900 dark:text-white">
+                <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300"><tr>
+                  {[s.t("col_no", "Transfer No."), s.t("col_date", "Date"), s.t("order_ref", "Order"), s.t("party", "Party"), s.t("col_work", "Work"), s.t("sender", "Sender"), s.t("receiver", "Receiver"), s.t("col_status", "Status")].map((h) => <th key={h} className="whitespace-nowrap px-3 py-2.5 text-start font-semibold">{h}</th>)}
+                  <th className="px-3 py-2.5"><span className="sr-only">{s.t("details", "Details")}</span></th>
+                </tr></thead>
+                <tbody>{filteredItems.map((it) => {
+                  const Icon = TYPE_ICON[it.transfer_type] || Package, to = linkOf(it);
+                  return (
+                    <tr key={it.id} data-testid="thc-row" onClick={() => openWork(it)} className="cursor-pointer border-b border-slate-100 last:border-0 hover:bg-blue-50 dark:border-slate-800 dark:hover:bg-slate-800">
+                      <td className="whitespace-nowrap px-3 py-3"><button type="button" onClick={(e) => { e.stopPropagation(); openWork(it); }} title={to ? s.t("open_work", "Open this work") : s.t("details", "Details")} className="inline-flex items-center gap-1.5 font-mono font-bold text-blue-800 hover:underline dark:text-blue-300"><Icon className="h-3.5 w-3.5" />{it.transfer_no}</button></td>
+                      <td className="whitespace-nowrap px-3 py-3 text-slate-600 dark:text-slate-300">{new Date(it.created_at).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</td>
+                      <td className="whitespace-nowrap px-3 py-3 font-mono font-semibold" dir="ltr">{it.order_reference || "—"}</td>
+                      <td className="px-3 py-3 font-semibold">{it.customer_party_name || "—"}</td>
+                      <td className="min-w-[200px] px-3 py-3"><b className="font-semibold">{it.metadata?.requestedTask || typeLabel(it.transfer_type)}</b>{it.metadata?.requestedTask && <span className="block text-slate-500 dark:text-slate-400">{typeLabel(it.transfer_type)}</span>}{!it.metadata?.requestedTask && it.narration && <span className="block text-slate-500 dark:text-slate-400">{it.narration}</span>}</td>
+                      <td className="px-3 py-3">{it.sender_name || "—"}</td>
+                      <td className="px-3 py-3">{it.receiver_name || it.dest_city_branch_name || it.dest_country_name || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-3"><span className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold", STATUS_TONE[it.status] ?? STATUS_TONE.cancelled)}>{s.t(`status_${it.status}`, it.status)}</span></td>
+                      <td className="px-2 py-2 text-end"><button type="button" aria-label={`${s.t("details", "Details")} ${it.transfer_no}`} title={s.t("details", "Details")} onClick={(e) => { e.stopPropagation(); setActionError(null); setSelectedId(it.id); }} className="grid h-8 w-8 place-items-center rounded-lg text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-700"><MoreVertical className="h-4 w-4" /></button></td>
+                    </tr>
+                  );
+                })}</tbody>
+              </table>
+            </div>
+          )}
+      </section>
 
-        {/* ── Middle List Pane ── */}
-        <section className="flex w-full shrink-0 flex-col border-b border-slate-200 lg:w-84 lg:border-b-0 lg:border-e dark:border-slate-800">
-          <div className="max-h-[50vh] flex-1 overflow-y-auto lg:max-h-none">
-            {loading ? (
-              <div className="flex items-center justify-center py-12">
-                <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
-              </div>
-            ) : filteredItems.length === 0 ? (
-              <div className="p-8 text-center text-xs text-slate-400">
-                {searchQuery ? s.t("no_matches", "No matching handovers.") : s.t("empty", "Nothing here.")}
-              </div>
-            ) : (
-              filteredItems.map((it) => {
-                const Icon = TYPE_ICON[it.transfer_type] || Package;
-                const isSelected = it.id === selectedId;
-                return (
-                  <button
-                    key={it.id}
-                    type="button"
-                    onClick={() => setSelectedId(it.id)}
-                    className={cn(
-                      "flex w-full flex-col gap-1 border-b border-slate-100 p-3 text-start transition dark:border-slate-900",
-                      isSelected
-                        ? "border-s-4 border-s-blue-600 bg-blue-50/50 dark:bg-blue-950/20"
-                        : "hover:bg-slate-50 dark:hover:bg-slate-900"
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-black text-slate-900 dark:text-slate-100">
-                        <Icon className="h-3.5 w-3.5 text-blue-600" /> {it.transfer_no}
-                      </span>
-                      <Badge variant={statusBadgeVariant(it.status)} className="text-[11px] capitalize">
-                        {s.t(`status_${it.status}`, it.status)}
-                      </Badge>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      {it.order_reference && <span className="font-mono text-blue-600">{it.order_reference}</span>}
-                      {it.customer_party_name && (
-                        <span className="break-words text-slate-500">• {it.customer_party_name}</span>
-                      )}
-                    </div>
-
-                    <span className="break-words text-[11px] text-slate-500">
-                      {it.sender_name || "System"} <ArrowRight className="inline h-2.5 w-2.5 text-slate-400" />{" "}
-                      {it.receiver_name || it.dest_city_branch_name || it.dest_country_name || "Any Branch Staff"}
-                    </span>
-
-                    {it.narration && (
-                      <span className="break-words text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                        {it.narration}
-                      </span>
-                    )}
-
-                    <div className="flex items-center justify-between pt-1 text-[11px] text-slate-400">
-                      <span>{new Date(it.created_at).toLocaleString()}</span>
-                      {it.metadata?.priority && (
-                        <span
-                          className={cn(
-                            "font-bold uppercase",
-                            it.metadata.priority === "urgent"
-                              ? "text-red-500"
-                              : it.metadata.priority === "high"
-                              ? "text-amber-500"
-                              : "text-slate-400"
-                          )}
-                        >
-                          {it.metadata.priority}
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </section>
-
-        {/* ── Right Detail Pane ── */}
-        <section className="min-w-0 flex-1 overflow-y-auto p-3 sm:p-5">
+      {/* ── Details of one hand-over: accept, return, reject, complete ── */}
+      <Dialog open={Boolean(selected)} onOpenChange={(open) => { if (!open) { setSelectedId(null); setActionError(null); } }}>
+        <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto" data-testid="thc-details">
+          <DialogHeader><DialogTitle>{s.t("details", "Details")}</DialogTitle></DialogHeader>
           {actionError && (
             <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
               <XCircle className="h-4 w-4 shrink-0" /> {actionError}
@@ -605,11 +529,7 @@ export function TransferHandoverCenter({ lang: langProp }: { lang?: string | nul
 
                 {/* Prominent OPEN LINKED FORM Button */}
                 {(() => {
-                  const targetUrl =
-                    selected.metadata?.targetUrl ||
-                    (selected.order_reference
-                      ? `/dashboard/clearing-agent/customer-order`
-                      : null);
+                  const targetUrl = linkOf(selected);
 
                   return targetUrl ? (
                     <div className="pt-1">
@@ -705,8 +625,8 @@ export function TransferHandoverCenter({ lang: langProp }: { lang?: string | nul
               )}
             </div>
           )}
-        </section>
-      </div>
+        </DialogContent>
+      </Dialog>
 
       {/* ── Reason Modal (Return / Reject) ── */}
       <Dialog open={!!reasonModal} onOpenChange={(open) => !open && setReasonModal(null)}>

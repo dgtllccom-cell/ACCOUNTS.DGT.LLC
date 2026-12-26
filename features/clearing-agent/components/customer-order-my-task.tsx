@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, ClipboardList } from "lucide-react";
 import { OrderBillForm } from "@/features/clearing-agent/components/order-bill-form";
 import { billMoney, billWork } from "@/features/clearing-agent/components/customer-order-expense-bills";
@@ -12,7 +12,7 @@ import { t } from "@/lib/i18n/ui";
 type Row = { id: string; status: string; sender_name?: string | null };
 
 /** The customs work this order gave the person who has it open: write its bill, then complete it. Completing closes the task in the Transfer & Handover Center too. */
-export function CustomerOrderMyTask({ lang, form, orderId, userId, onBills, onCompleted }: { lang: string; form: Record<string, any>; orderId?: string | null; userId?: string; onBills: (bills: OrderExpenseBill[]) => Promise<void> | void; onCompleted: (key: string) => Promise<void> | void }) {
+export function CustomerOrderMyTask({ lang, form, orderId, userId, openKey, onBills, onCompleted }: { lang: string; form: Record<string, any>; orderId?: string | null; userId?: string; /** the work a task link asks for: its bill opens by itself */ openKey?: string | null; onBills: (bills: OrderExpenseBill[]) => Promise<void> | void; onCompleted: (key: string) => Promise<void> | void }) {
   const tt = (key: string, fallback: string) => t(lang as never, `com.${key}`, fallback);
   const tasks = (form.office_tasks || {}) as Record<string, OfficeTask>;
   const mine = ownOfficeWork(form).filter((w) => w.userId === userId && tasks[w.key]?.id && tasks[w.key].userId === userId);
@@ -28,6 +28,14 @@ export function CustomerOrderMyTask({ lang, form, orderId, userId, onBills, onCo
     apiGet<{ transfers: Row[] }>("/api/erp/transfer-center?tab=all&limit=500").then((d) => { if (live) setRows(d.transfers || []); }).catch(() => { /* the task can still be completed */ });
     return () => { live = false; };
   }, [ids]);
+  const asked = useRef("");
+  useEffect(() => {
+    if (!openKey || !orderId || asked.current === `${orderId}:${openKey}` || !mine.some((w) => w.key === openKey)) return;
+    asked.current = `${orderId}:${openKey}`;
+    const bill = orderBills(form).find((b) => b.key.startsWith(`${openKey}:branch:`));
+    if (bill?.serials && tasks[openKey]?.status !== "completed") setOpen(bill);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openKey, orderId, mine.length]);
   if (!mine.length) return null;
 
   const bills = orderBills(form);

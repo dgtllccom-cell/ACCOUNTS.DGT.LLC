@@ -5069,7 +5069,7 @@ export function CustomerOrderManagementView() {
           </div>
 
           {/* Main Content Area: If Step 4, render CustomerOrderReviewSubmitView matching Reference 02 */}
-          <CustomerOrderMyTask lang={lang} form={formData} orderId={editingOrderId} userId={userContext.context?.userId ?? undefined} onBills={keepBills}
+          <CustomerOrderMyTask lang={lang} form={formData} orderId={editingOrderId} userId={userContext.context?.userId ?? undefined} openKey={searchParams?.get("work")} onBills={keepBills}
             onCompleted={async (key) => {
               const office_tasks = { ...formData.office_tasks, [key]: { ...formData.office_tasks[key], status: "completed" as const } };
               setFormData((c) => ({ ...c, office_tasks }));

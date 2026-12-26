@@ -272,7 +272,7 @@ export async function sendOfficeWork(session: ErpSession, orderId: string, only?
           session, transferType: "clearing_bill", sourceCountryId: from.countryId, sourceCountryBranchId: from.countryBranchId, sourceCityBranchId: from.cityBranchId,
           destCountryId: to.countryId, destCountryBranchId: to.countryBranchId, destCityBranchId: to.cityBranchId, receiverUserId: w.userId, sourceTable: "clearing_customer_orders", sourceId: orderId,
           orderReference: order.order_no, customerPartyName: order.customer_name ?? null, narration: `Customer order ${order.order_no}: ${task}. Write the expense bill and complete the work.`,
-          metadata: { requestedTask: task, currentStage: w.branchName, workKey: w.key, targetUrl: `/dashboard/clearing-agent/customer-order?id=${orderId}` }
+          metadata: { requestedTask: task, currentStage: w.branchName, workKey: w.key, targetUrl: `/dashboard/clearing-agent/customer-order?id=${orderId}&work=${encodeURIComponent(w.key)}` }
         });
         tasks[w.key] = { id: sent.id, userId: w.userId, userName: w.userName, branchName: w.branchName, status: "sent" };
         names.push(w.userName);

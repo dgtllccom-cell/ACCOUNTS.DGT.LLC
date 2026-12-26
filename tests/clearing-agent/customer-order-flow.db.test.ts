@@ -96,7 +96,7 @@ describe.skipIf(!local)("customer order flow (local database)", () => {
     // the user's task opens this order
     const { listTransferCenterItems } = await import("@/lib/services/inter-country-transfer-service");
     const inbox = await listTransferCenterItems({ session: quetta() as any, tab: "incoming", transferType: "all", limit: 50, offset: 0 });
-    expect(inbox.transfers.find((x: any) => x.source_id === order.id)?.metadata.targetUrl).toBe(`/dashboard/clearing-agent/customer-order?id=${order.id}`);
+    expect(inbox.transfers.find((x: any) => x.source_id === order.id)?.metadata.targetUrl).toBe(`/dashboard/clearing-agent/customer-order?id=${order.id}&work=loading`);
 
     // the DR account of Pakistan, by the admin
     const { NextRequest } = await import("next/server");
