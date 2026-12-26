@@ -346,7 +346,7 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
   };
   const entryTable = (list: BillPaymentRow[], testId: string, editable: boolean) => (
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse [&_td]:px-2 [&_th]:px-2" data-testid={testId}>
+          <table className="w-full border-collapse [&_td]:px-2 [&_th]:px-2" data-testid={testId} data-no-cards={remainingView || undefined}>
             <thead className="bg-blue-100/60 dark:bg-slate-800"><tr className="align-bottom">
               <th className={cn(TH, "text-start")}>#</th>
               {cols.map((key) => { const h = entryColumnLabel(s.t, bill, key); return <th key={key} className={cn(TH, h.num ? "text-end" : "text-start")}>{h.label}{h.sub && headSub(h.sub)}</th>; })}
@@ -455,7 +455,7 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
       <section className="overflow-hidden rounded-xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900">
         <h2 className="px-4 py-3 text-[17px] font-extrabold text-blue-900 dark:text-blue-200">{remainingView ? `① ${loadingInfo?.loadingNo ? s.t("rem_goods_loading", "Goods of this loading") : s.t("rem_goods_bill", "Goods of this bill")}` : s.t("goods", "Goods")}</h2>
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse" data-testid="bpe-goods">
+          <table className="w-full border-collapse" data-testid="bpe-goods" data-no-cards={remainingView || undefined}>
             <thead className="bg-blue-100/60 dark:bg-slate-800"><tr className="align-bottom">
               {["#", s.t("goods_name", "Goods name"), s.t("size", "Size"), s.t("brand", "Brand"), s.t("hs_code", "HS code"), s.t("origin", "Origin")].map((h) => <th key={h} className={cn(TH, "text-start")}>{h}</th>)}
               <th className={cn(TH, "text-end")}>{s.t("quantity", "Quantity")}{headSub(s.t("qty_sub", "No. · Packing"))}</th>
