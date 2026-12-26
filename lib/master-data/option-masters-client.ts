@@ -8,7 +8,9 @@ export type OptionKind = "quantity_name" | "divide_type" | "price_type" | "quali
   // P/S Journal → Transfer form lists: the form keeps its built-in choices, the master holds the names users add
   | "transfer_destination" | "expense_bill_type" | "next_action"
   // Booking forms (Purchase + Sales): one shared list each, "+ New" in the dropdown saves here
-  | "payment_condition" | "payment_method" | "send_receive_term" | "container_name";
+  | "payment_condition" | "payment_method" | "send_receive_term" | "container_name"
+  // Customer Order: the movement scenarios offered under each Operation Type
+  | "order_type_import" | "order_type_export" | "order_type_transit" | "order_type_in_transit" | "order_type_re_export" | "order_type_domestic";
 export type OptionMaster = { id?: string; kind: OptionKind; code: string; name: string; kgPerUnit: number | null; isSystem?: boolean; isActive?: boolean };
 
 /** Used only while the master is loading or unreachable, so a form is never left without choices. */
@@ -26,6 +28,7 @@ export const FALLBACK_OPTIONS: Record<OptionKind, OptionMaster[]> = {
   sales_payment_type: [], sales_payment_method: [], sales_payment_condition: [], container_type: [], container_size: [], sales_unit: [],
   transfer_destination: [], expense_bill_type: [], next_action: [],
   payment_condition: [], payment_method: [], send_receive_term: [], container_name: [],
+  order_type_import: [], order_type_export: [], order_type_transit: [], order_type_in_transit: [], order_type_re_export: [], order_type_domestic: [],
 };
 
 const cache = new Map<OptionKind, Promise<OptionMaster[]>>();

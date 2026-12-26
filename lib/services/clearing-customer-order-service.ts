@@ -8,6 +8,9 @@ import {
   stripTruckFromNonRoadLeg,
   temporaryTruckProblems
 } from "@/lib/services/clearing-customer-order-workflow-rules";
+import { ApiClientError } from "@/lib/api/response";
+import { billsAfterSave, flowOf, withFlow } from "@/lib/clearing/order-flow";
+import { numberNewBills } from "@/lib/services/clearing-order-flow-service";
 import { syncRecordTranslations } from "@/lib/i18n/record-translation-sync";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 
@@ -142,6 +145,9 @@ export type ClearingCustomerOrderInput = {
   finalDestinationDistrictId?: string | null;
   finalDestinationCityId?: string | null;
   finalDestinationAddress?: string | null;
+  /** order_flow fields of the form (see lib/clearing/order-flow), and the whole request the order's bills are worked out from */
+  flow?: Record<string, any> | null;
+  flowOrder?: Record<string, any> | null;
 };
 
 export type LoadingAllocationInput = {
@@ -615,6 +621,7 @@ export async function listCustomerOrders(status?: string | null, scope?: Custome
             where t.deleted_at is null
               and t.source_table = 'clearing_customer_orders'
               and t.source_id = ANY(${orderIds}::uuid[])
+              and coalesce(t.metadata::text, '') not like '%workKey%' and coalesce(t.metadata::text, '') not like '%billKey%'
             order by t.source_id, t.created_at desc
           `
         ])
@@ -631,7 +638,7 @@ export async function listCustomerOrders(status?: string | null, scope?: Custome
     }
 
     return (orders ?? []).map((row: any) => ({
-      ...row,
+      ...withFlow(row),
       party_links: linksByOrder.get(row.id) ?? [],
       legs: legsByOrder.get(row.id) ?? [],
       loading_allocations: allocationsByOrder.get(row.id) ?? [],
@@ -684,12 +691,13 @@ async function fetchCustomerOrderById(sql: any, id: string): Promise<ClearingCus
         where t.deleted_at is null
           and t.source_table = 'clearing_customer_orders'
           and t.source_id = ${id}::uuid
+          and coalesce(t.metadata::text, '') not like '%workKey%' and coalesce(t.metadata::text, '') not like '%billKey%'
         order by t.source_id, t.created_at desc
         limit 1
       `
     ]);
     return {
-      ...(order as Record<string, any>),
+      ...withFlow(order as Record<string, any>),
       party_links: links as ClearingCustomerOrderPartyRow[],
       legs: legs as ClearingCustomerOrderLegRow[],
       loading_allocations: allocations as ClearingCustomerOrderLoadingAllocationRow[],
@@ -1102,6 +1110,22 @@ export async function saveCustomerOrder(input: ClearingCustomerOrderInput) {
         orderRow = inserted as Record<string, any>;
       }
 
+      // The customs office of the loading and receiving side was read from the request but never written to its columns.
+      if (input.flow) {
+        const customs = Object.fromEntries(Object.entries(orderPayload).filter(([k]) => /^(loading|receiving)_customs_/.test(k)));
+        const [withCustoms] = await tx`update public.clearing_customer_orders set ${tx(customs)} where id = ${orderRow.id}::uuid returning *`;
+        orderRow = withCustoms as Record<string, any>;
+      }
+      // the form's own fields and the order's expense bills; a save from another screen leaves them as they are
+      if (input.flow) {
+        const stored = flowOf(orderRow);
+        const bills = await numberNewBills(tx, orderRow, billsAfterSave({ ...(input.flowOrder ?? {}), ...input.flow, order_no: orderRow.order_no }, stored.expense_bills));
+        const [withBills] = await tx`
+          update public.clearing_customer_orders set order_flow = ${tx.json({ ...stored, ...input.flow, expense_bills: bills } as any)}::jsonb
+          where id = ${orderRow.id}::uuid returning *`;
+        orderRow = withBills as Record<string, any>;
+      }
+
       let partyRows: ClearingCustomerOrderPartyRow[] = [];
       if (hasPartyLinksPayload) {
         const rawLinks = normalizeLinks(input.partyLinks, orderPayload.customer_name);
@@ -1365,7 +1389,7 @@ export async function saveCustomerOrder(input: ClearingCustomerOrderInput) {
         `;
       }
 
-      return { order: orderRow, partyLinks: partyRows as ClearingCustomerOrderPartyRow[], legs: legRows, loadingAllocations: allocationRows };
+      return { order: withFlow(orderRow), partyLinks: partyRows as ClearingCustomerOrderPartyRow[], legs: legRows, loadingAllocations: allocationRows };
     });
   }).then(async (result) => {
     // Both follow-ups are independent and non-fatal (the order is already committed), so run
@@ -1395,6 +1419,10 @@ export async function deleteCustomerOrder(id: string) {
   return await withOrderDb(async (sql) => {
     return await sql.begin(async (tx: any) => {
       const now = new Date().toISOString();
+      const [held] = await tx`select order_flow from public.clearing_customer_orders where id = ${id}::uuid and deleted_at is null for update`;
+      if (((flowOf(held).expense_bills ?? []) as Array<{ status?: string }>).some((b) => b.status === "posted" || b.status === "with_admin")) {
+        throw new ApiClientError("This order has an expense bill that is posted or with the admin, so it cannot be deleted.", { status: 409, code: "ORDER_HAS_BILLS" });
+      }
       const [updated] = await tx`
         update public.clearing_customer_orders
         set deleted_at = ${now},

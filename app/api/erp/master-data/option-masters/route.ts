@@ -10,9 +10,13 @@ const KINDS = ["quantity_name", "divide_type", "price_type", "quality_detail",
   // P/S Journal → Transfer form lists (owner 23-Dec-2026, migration 20261290)
   "transfer_destination", "expense_bill_type", "next_action",
   // Booking forms: Purchase + Sales share these lists
-  "payment_condition", "payment_method", "send_receive_term", "container_name"] as const;
+  "payment_condition", "payment_method", "send_receive_term", "container_name",
+  // Customer Order: movement scenarios under each Operation Type
+  "order_type_import", "order_type_export", "order_type_transit", "order_type_in_transit", "order_type_re_export", "order_type_domestic"] as const;
 const BOOKING_OPTION_KINDS: readonly string[] = ["payment_condition", "payment_method", "send_receive_term", "container_name", "container_size", "price_type", "quality_detail", "quantity_name", "divide_type"];
 const TRANSFER_OPTION_KINDS: readonly string[] = ["transfer_destination", "expense_bill_type", "next_action"];
+/** Read and added to from the customer order form by the users who write customer orders. */
+const ORDER_OPTION_KINDS: readonly string[] = [...KINDS.filter((k) => k.startsWith("order_type_")), "quantity_name", "quality_detail"];
 type Kind = (typeof KINDS)[number];
 const isKind = (v: unknown): v is Kind => KINDS.includes(v as Kind);
 
@@ -24,6 +28,9 @@ function authorizeOptions(session: Awaited<ReturnType<typeof requireErpSession>>
   // Purchase Booking users read and add to the booking pick-lists from the form itself.
   if (kind && BOOKING_OPTION_KINDS.includes(kind)) {
     try { authorizeApiScope(session, { resource: "purchases", action: action === "read" ? "read" : "update" }); return; } catch { /* settings permission below */ }
+  }
+  if (kind && ORDER_OPTION_KINDS.includes(kind)) {
+    try { authorizeApiScope(session, { resource: "shipping_records", action: action === "read" ? "read" : "update" }); return; } catch { /* settings permission below */ }
   }
   // The transfer form's lists may be read and added to by the users who transfer loads in the P/S Journal.
   if (kind && TRANSFER_OPTION_KINDS.includes(kind)) {

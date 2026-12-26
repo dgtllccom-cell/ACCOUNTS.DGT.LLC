@@ -118,6 +118,7 @@ const BASE_ROUTE_PERMISSION_MAP: Record<string, string[]> = {
   "/dashboard/shipping-line/account-access": ["accounts:read", "route:/dashboard/shipping-line/account-access"],
   // approval queue of Shipping Line accounts (Country Admin -> Operations Country Admin); the API decides who may act on each stage
   "/dashboard/shipping-line/account-approvals": ["accounts:read", "accounts:create", "approvals:read", "country_admin", "country_operations_admin", "global_operations_admin", "route:/dashboard/shipping-line/account-approvals"],
+  "/dashboard/clearing-agent/general-expenses": ["shipping_records:read", "expenses:read", "route:/dashboard/clearing-agent/general-expenses"],
   "/dashboard/clearing-agent/truck-expenses": ["expenses_truck:read", "expenses:read", "route:/dashboard/clearing-agent/truck-expenses"],
   "/dashboard/clearing-agent/customer-expenses": ["expenses_customer:read", "expenses:read", "route:/dashboard/clearing-agent/customer-expenses"],
   "/dashboard/clearing-agent/customs-expenses": ["expenses_customs:read", "expenses:read", "route:/dashboard/clearing-agent/customs-expenses"],
