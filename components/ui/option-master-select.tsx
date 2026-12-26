@@ -58,7 +58,8 @@ export function OptionMasterSelect({ kind, value, onChange, label, lang, extra =
     <div data-testid={testId} className="min-w-0">
       <SearchSelect
         label={label}
-        value={value}
+        // "Bags" on the form and "BAGS" in the master are the same choice
+        value={list.find((o) => o.value === value)?.value ?? list.find((o) => o.value.trim().toLowerCase() === (value || "").trim().toLowerCase())?.value ?? value}
         options={list}
         placeholder={placeholder ?? t(lang as never, "om.pick", "Select…")}
         createButtonPlacement="inside"

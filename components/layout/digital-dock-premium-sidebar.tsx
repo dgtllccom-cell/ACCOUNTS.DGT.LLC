@@ -438,6 +438,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
         label: nt("Expenses Bill"),
         icon: Receipt,
         children: [
+          { label: nt("General Expenses"), href: "/dashboard/clearing-agent/general-expenses", icon: Receipt },
           { label: nt("Custom Bills"), href: "/dashboard/clearing-agent/customs-expenses", icon: Landmark },
           { label: nt("Truck Expenses Bills"), href: "/dashboard/clearing-agent/truck-expenses", icon: Truck },
           { label: nt("Truck Freight / Rent Bills"), href: "/dashboard/clearing-agent/truck-freight-bill", icon: Truck },

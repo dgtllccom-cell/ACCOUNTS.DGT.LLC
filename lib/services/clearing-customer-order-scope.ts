@@ -33,6 +33,8 @@ export function canAccessOrder(session: any, order: Record<string, any>) {
   if (session.isSuperAdmin) return true;
   if (order.created_by && order.created_by === session.userId) return true;
   if (order.latest_handover?.receiver_user_id && order.latest_handover.receiver_user_id === session.userId) return true;
+  // one of our office users who was given customs work of this order
+  if (Object.values((order.office_tasks ?? {}) as Record<string, { userId?: string }>).some((t) => t?.userId && t.userId === session.userId)) return true;
   if (order.clearing_agent_id && (session.clearingAgentIds ?? []).includes(order.clearing_agent_id)) return true;
 
   const roles: string[] = session.roles ?? [];

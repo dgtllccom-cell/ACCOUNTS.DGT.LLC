@@ -14,8 +14,12 @@ import { useShipTypes } from "./use-ship-types";
  * Ship Type of a purchase or sales booking: one drop-down with a tick on the chosen type and "New ship type" as its last row. A new type is
  * kept in Settings → Loading Types, so it is written once and offered everywhere.
  */
-export function ShipTypeField({ form, saved = [], onPick, lang, className, id, testId, disabled }: {
+export function ShipTypeField({ form, saved = [], onPick, lang, className, id, testId, disabled, allow, labelOf }: {
   form: Record<string, unknown>; saved?: ShipRoute[]; onPick: (route: ShipRoute) => void; lang?: string | null; className: string; id?: string; testId?: string; disabled?: boolean;
+  /** Offer only the types that fit the form. */
+  allow?: (route: ShipRoute) => boolean;
+  /** The form's own wording of a type. */
+  labelOf?: (route: ShipRoute) => string;
 }) {
   const s = useErpScreen("pbk", lang);
   const library = useShipTypes();
@@ -24,8 +28,8 @@ export function ShipTypeField({ form, saved = [], onPick, lang, className, id, t
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const now = routeOf(form);
-  const options = allShipTypes(library.entries, saved, now.name ? [now] : []);
-  const label = (r: ShipRoute) => { const built = SHIP_ROUTES.find((x) => sameRoute(x.name, r.name)); return built?.key ? s.t(built.key, built.name) : r.name; };
+  const options = allShipTypes(library.entries, saved, now.name ? [now] : []).filter((r) => !allow || allow(r) || sameRoute(r.name, now.name));
+  const label = (r: ShipRoute) => { if (labelOf) return labelOf(r); const built = SHIP_ROUTES.find((x) => sameRoute(x.name, r.name)); return built?.key ? s.t(built.key, built.name) : r.name; };
   const show = (next: boolean) => { setOpen(next); setAdding(false); setError(""); };
   const save = async (type: ShipRoute) => {
     const known = options.find((r) => sameRoute(r.name, type.name));

@@ -55,6 +55,10 @@ export const BILL_PAYMENT_VOUCHER_KIND = "bill-payment-entry-voucher";
 export const LOADING_ADVICE_KIND = "purchase-loading-advice";
 export const CONTAINER_LOADING_SLIP_KIND = "purchase-container-loading-slip";
 
+/** The customer order of the clearing agent, printed from its live report, review and details screens. */
+export const CUSTOMER_ORDER_KIND = "customer-order";
+export const CUSTOMER_ORDER_FORM_KEY = "shipping|customer-order";
+
 type Extra = Partial<Pick<PrintDocumentKind, "paper" | "orientation" | "parties" | "fields" | "signatures" | "design" | "formKey">>;
 const kind = (category: PrintCategory, family: PrintFamily, id: string, columns: keyof typeof C = "none", extra: Extra = {}): PrintDocumentKind => ({
   id, category, family, columns: C[columns], paper: "a4", orientation: "portrait", parties: [], fields: [], signatures: ["authorised"], ...extra,
@@ -82,6 +86,7 @@ export const PRINT_DOCUMENTS: readonly PrintDocumentKind[] = [
   kind("purchase", "trade", "debit-note", "goods", { parties: ["supplier"], fields: ["reference"] }),
   kind("purchase", "trade", PURCHASE_TRANSFER_BILL_KIND, "none", { formKey: PURCHASE_BILL_FORM_KEY, signatures: ["prepared_by", "approved_by"] }),
   kind("purchase", "report", BILL_PAYMENT_STATEMENT_KIND, "ledger", { orientation: "landscape", signatures: THREE }),
+  kind("shipping", "trade", CUSTOMER_ORDER_KIND, "cargo", { formKey: CUSTOMER_ORDER_FORM_KEY, parties: ["customer"], fields: ["reference", "destination"], signatures: THREE }),
   kind("shipping", "trade", LOADING_ADVICE_KIND, "cargo", { parties: ["shipper", "consignee", "notify"], fields: [...SHIP], signatures: THREE }),
   kind("shipping", "trade", CONTAINER_LOADING_SLIP_KIND, "cargo", { parties: ["shipper", "consignee", "notify"], fields: [...SHIP], signatures: THREE }),
   kind("accounts", "voucher", BILL_PAYMENT_VOUCHER_KIND, "none", { parties: ["paid_to"], fields: ["payment_method", "purpose"], signatures: ["prepared_by", "received_by", "approved_by"] }),

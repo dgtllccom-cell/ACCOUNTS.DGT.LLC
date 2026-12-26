@@ -100,6 +100,7 @@ export function LocationHierarchySelect({
   showCity = true,
   allowManageLink = true,
   refreshFromMaster = false,
+  besideCity,
   disabled = false
 }: {
   value: LocationHierarchyValue;
@@ -113,6 +114,8 @@ export function LocationHierarchySelect({
   allowManageLink?: boolean;
   /** Bypass cached geography and let a form reload changes made in Location Management. */
   refreshFromMaster?: boolean;
+  /** Shown next to the city, in the same row (for example the city's code). */
+  besideCity?: React.ReactNode;
   disabled?: boolean;
 }) {
   // useActiveLanguage() is "en" during SSR and on the first client render, then switches — reading document.documentElement.lang here
@@ -346,7 +349,7 @@ export function LocationHierarchySelect({
       : "grid gap-3 grid-cols-1 md:grid-cols-3";
 
   const secondRowGridClass =
-    secondRowItems.length === 1
+    secondRowItems.length === 1 && !besideCity
       ? "grid gap-3 grid-cols-1"
       : "grid gap-3 grid-cols-1 md:grid-cols-2";
 
@@ -499,6 +502,7 @@ export function LocationHierarchySelect({
               onCreateNew={async () => setOpenCreateType("city")}
             />
           )}
+          {besideCity}
 
           {showArea && (
             <div className="space-y-1.5">

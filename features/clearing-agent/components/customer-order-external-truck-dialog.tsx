@@ -30,61 +30,13 @@ interface Props {
   onClose: () => void;
   lang: SupportedLanguage;
   initialValues?: Partial<ExternalTruckFormData>;
-  onApply: (data: ExternalTruckFormData) => void;
+  knownTrucks?: KnownTruck[];
+  /** Keeps the truck; the window stays open with the message when it could not be kept. */
+  onApply: (data: ExternalTruckFormData, knownTruckId: string) => Promise<void> | void;
 }
 
-const RECENT_EXTERNAL_TRUCKS = [
-  {
-    id: "TK-EXT-001",
-    plateNo: "KHI-5567",
-    transporter: "Al-Falah Goods Transport",
-    driver: "Ali Raza",
-    mobile: "+92 300 1234567",
-    vehicleType: "Container Trailer",
-    containerSize: "40ft",
-    usedAgo: "Used 5 days ago"
-  },
-  {
-    id: "TK-EXT-002",
-    plateNo: "KHI-9021",
-    transporter: "Dawaan Transport",
-    driver: "Muhammad Imran",
-    mobile: "+92 321 9876543",
-    vehicleType: "Container Trailer",
-    containerSize: "20ft",
-    usedAgo: "Used 12 days ago"
-  },
-  {
-    id: "TK-EXT-003",
-    plateNo: "KHI-3345",
-    transporter: "National Logistics",
-    driver: "Shakeel Ahmad",
-    mobile: "+92 333 4567890",
-    vehicleType: "Flatbed Trailer",
-    containerSize: "40ft",
-    usedAgo: "Used 18 days ago"
-  },
-  {
-    id: "TK-EXT-004",
-    plateNo: "KHI-7781",
-    transporter: "Karachi Freight Services",
-    driver: "Asif Ali",
-    mobile: "+92 345 6789012",
-    vehicleType: "Box Truck",
-    containerSize: "20ft",
-    usedAgo: "Used 24 days ago"
-  },
-  {
-    id: "TK-EXT-005",
-    plateNo: "KHI-1209",
-    transporter: "Universal Transport Co.",
-    driver: "Bilal Ahmed",
-    mobile: "+92 301 2345678",
-    vehicleType: "Container Trailer",
-    containerSize: "40ft",
-    usedAgo: "Used 1 month ago"
-  }
-];
+/** Trucks already registered in Truck Master, offered so a truck is written only once. */
+export type KnownTruck = { id: string; truck_number: string; registration_number?: string | null; plate_number?: string | null; transport_company?: string | null; owner_name?: string | null; driver_name?: string | null; driver_mobile?: string | null; truck_type?: string | null };
 
 export function CustomerOrderExternalTruckDialog(props: Parameters<typeof CustomerOrderExternalTruckDialogBody>[0]) {
   // Guard before any hook: the body below may only mount when there is something to show.
@@ -97,14 +49,18 @@ function CustomerOrderExternalTruckDialogBody({
   onClose,
   lang,
   initialValues,
+  knownTrucks = [],
   onApply
 }: Props) {
 
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
   const tt = (key: string, fb: string) => t(lang, ("com." + key) as never, fb);
 
-  const [activeTab, setActiveTab] = useState<"existing" | "new">("new");
   const [selectedRecentId, setSelectedRecentId] = useState<string>("");
+  const [find, setFind] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const shownTrucks = knownTrucks.filter((k) => [k.truck_number, k.registration_number, k.plate_number, k.driver_name, k.transport_company].filter(Boolean).join(" ").toLowerCase().includes(find.trim().toLowerCase()));
 
   const [form, setForm] = useState<ExternalTruckFormData>({
     transporterName: initialValues?.transporterName || "",
@@ -128,23 +84,24 @@ function CustomerOrderExternalTruckDialogBody({
       setForm((prev) => ({ ...prev, ...initialValues }));
       setErrors([]);
     }
-  }, [open, initialValues]);
+    // only when the window opens: the page behind it redraws while the user is typing, and that must not empty the form
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
-  const handleSelectRecent = (trk: typeof RECENT_EXTERNAL_TRUCKS[0]) => {
+  const handleSelectRecent = (trk: KnownTruck) => {
     setSelectedRecentId(trk.id);
     setForm((prev) => ({
       ...prev,
-      transporterName: trk.transporter,
-      truckNumber: trk.id,
-      plateNumber: trk.plateNo,
-      driverName: trk.driver,
-      driverMobile: trk.mobile,
-      vehicleType: trk.vehicleType,
-      containerSize: trk.containerSize
+      transporterName: trk.transport_company || trk.owner_name || "",
+      truckNumber: trk.truck_number,
+      plateNumber: trk.registration_number || trk.plate_number || "",
+      driverName: trk.driver_name || "",
+      driverMobile: trk.driver_mobile || "",
+      vehicleType: trk.truck_type || prev.vehicleType
     }));
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const problems = temporaryTruckProblems({
       truckNumber: form.truckNumber || form.plateNumber,
       driverName: form.driverName,
@@ -153,14 +110,21 @@ function CustomerOrderExternalTruckDialogBody({
     setErrors(problems);
     if (problems.length > 0) return;
 
-    onApply({
+    setBusy(true); setSaveError("");
+    try {
+    await onApply({
       ...form,
       truckNumber: (form.truckNumber || form.plateNumber).trim(),
       plateNumber: (form.plateNumber || form.truckNumber).trim(),
       driverName: form.driverName.trim(),
       driverMobile: form.driverMobile.trim()
-    });
-    onClose();
+    }, knownTrucks.find((k) => k.id === selectedRecentId)?.truck_number === (form.truckNumber || form.plateNumber).trim() ? selectedRecentId : "");
+      onClose();
+    } catch (problem) {
+      setSaveError((problem instanceof Error && problem.message) || tt("truck_not_saved", "The truck was not saved. Try again."));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const hasErr = (field: TemporaryTruckField) => errors.includes(field);
@@ -211,33 +175,6 @@ function CustomerOrderExternalTruckDialogBody({
           </button>
         </div>
 
-        {/* Top Mode Tabs */}
-        <div className="mb-4 flex items-center gap-2 border-b border-slate-100 pb-2 dark:border-slate-800 text-xs font-bold">
-          <button
-            type="button"
-            onClick={() => setActiveTab("existing")}
-            className={`px-3.5 py-1.5 rounded-xl transition ${
-              activeTab === "existing"
-                ? "bg-blue-600 text-white shadow-xs"
-                : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-            }`}
-          >
-            {tt("existing_contractor_trucks", "Existing Contractor Trucks")}
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("new")}
-            className={`px-3.5 py-1.5 rounded-xl transition flex items-center gap-1.5 ${
-              activeTab === "new"
-                ? "bg-blue-600 text-white shadow-xs"
-                : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-            }`}
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>{tt("add_new_external_truck", "Add New External Truck")}</span>
-          </button>
-        </div>
-
         {/* 2-Column Content Area matching reference-05.jpeg */}
         <div className="grid grid-cols-1 lg:grid-cols-[1.25fr_1fr] gap-5 mb-5">
           {/* LEFT: Add New External Truck Form */}
@@ -251,7 +188,7 @@ function CustomerOrderExternalTruckDialogBody({
                   {tt("add_new_external_truck", "Add New External Truck")}
                 </h4>
                 <p className="text-[11px] text-slate-500">
-                  {tt("external_truck_note", "Details stored for this order only. Does not write to Fleet Master.")}
+                  {tt("external_truck_kept", "Saved once in Truck Master, then it can be chosen for the next order.")}
                 </p>
               </div>
             </div>
@@ -443,16 +380,18 @@ function CustomerOrderExternalTruckDialogBody({
               </span>
               <div>
                 <h4 className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider">
-                  {tt("recently_used_external_trucks", "Recently Used External Trucks")}
+                  {tt("registered_trucks", "Trucks Already Saved")}
                 </h4>
                 <p className="text-[11px] text-slate-500">
-                  {tt("quick_select_contractor_trucks", "Quickly select from previously used contractor trucks.")}
+                  {tt("registered_trucks_sub", "From Truck Master. Choose one to fill the form.")}
                 </p>
               </div>
             </div>
 
             <div className="space-y-2 overflow-y-auto max-h-[380px] pr-1">
-              {RECENT_EXTERNAL_TRUCKS.map((trk) => {
+              <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder={tt("find_truck", "Find truck, driver or company")} className={inputClass()} />
+              {shownTrucks.length === 0 && <p className="py-6 text-center text-xs text-slate-500">{tt("no_saved_trucks", "No saved truck found")}</p>}
+              {shownTrucks.map((trk) => {
                 const isSelected = selectedRecentId === trk.id;
                 return (
                   <div
@@ -477,22 +416,17 @@ function CustomerOrderExternalTruckDialogBody({
                         <div className="flex items-center gap-1.5">
                           <Truck className="h-3.5 w-3.5 text-blue-600 shrink-0" />
                           <span className="font-mono font-black text-xs text-blue-700 dark:text-blue-400">
-                            {trk.id}
+                            {trk.truck_number}
                           </span>
-                          <span className="font-mono text-xs text-slate-600 dark:text-slate-300">
-                            ({trk.plateNo})
-                          </span>
+                          {(trk.registration_number || trk.plate_number) && <span className="font-mono text-xs text-slate-600 dark:text-slate-300">({trk.registration_number || trk.plate_number})</span>}
                         </div>
-                        <span className="rounded-full bg-emerald-100 dark:bg-emerald-950 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 shrink-0 whitespace-nowrap">
-                          {trk.usedAgo}
-                        </span>
                       </div>
 
                       <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
-                        {trk.transporter}
+                        {trk.transport_company || trk.owner_name || "—"}
                       </p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {tt("driver_label", "Driver")}: {trk.driver} • <span dir="ltr">{trk.mobile}</span>
+                        {tt("driver_label", "Driver")}: {trk.driver_name || "—"} • <span dir="ltr">{trk.driver_mobile || "—"}</span>
                       </p>
                     </div>
                   </div>
@@ -504,6 +438,7 @@ function CustomerOrderExternalTruckDialogBody({
 
         {/* Footer Actions */}
         <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+          {saveError && <p role="alert" className="me-auto text-xs font-semibold text-rose-700 dark:text-rose-300">{saveError}</p>}
           <button
             type="button"
             onClick={onClose}
@@ -513,8 +448,9 @@ function CustomerOrderExternalTruckDialogBody({
           </button>
           <button
             type="button"
-            onClick={handleSave}
-            className="rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white shadow-md shadow-blue-600/30 hover:bg-blue-700 transition"
+            onClick={() => void handleSave()}
+            disabled={busy}
+            className="disabled:opacity-50 rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white shadow-md shadow-blue-600/30 hover:bg-blue-700 transition"
           >
             {tt("save_apply_truck", "Save & Apply Truck")}
           </button>

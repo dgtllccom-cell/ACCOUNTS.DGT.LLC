@@ -12,7 +12,7 @@ import type { OptionKind, OptionMaster } from "@/lib/master-data/option-masters-
 const TABS: { kind: OptionKind; key: "om.tab_quantity" | "om.tab_divide" | "om.tab_price" | "om.tab_quality"
   | "om.tab_pay_type" | "om.tab_pay_method" | "om.tab_pay_condition" | "om.tab_container_type" | "om.tab_container_size" | "om.tab_sales_unit"
   | "om.tab_transfer_destination" | "om.tab_expense_bill_type" | "om.tab_next_action"
-  | "om.tab_booking_pay_condition" | "om.tab_booking_pay_method" | "om.tab_send_receive_term" | "om.tab_container_name"; fallback: string }[] = [
+  | "om.tab_booking_pay_condition" | "om.tab_booking_pay_method" | "om.tab_send_receive_term" | "om.tab_container_name" | `om.tab_order_type_${string}`; fallback: string }[] = [
   { kind: "quantity_name", key: "om.tab_quantity", fallback: "Quantity Names" },
   { kind: "divide_type", key: "om.tab_divide", fallback: "Divide Types" },
   { kind: "price_type", key: "om.tab_price", fallback: "Price Types" },
@@ -27,6 +27,12 @@ const TABS: { kind: OptionKind; key: "om.tab_quantity" | "om.tab_divide" | "om.t
   { kind: "container_size", key: "om.tab_container_size", fallback: "Container Sizes" },
   { kind: "sales_unit", key: "om.tab_sales_unit", fallback: "Units with Weight" },
   // P/S Journal → Transfer form (owner 23-Dec-2026): "+ New" in each dropdown saves here
+  { kind: "order_type_import", key: "om.tab_order_type_import", fallback: "Import Types" },
+  { kind: "order_type_export", key: "om.tab_order_type_export", fallback: "Export Types" },
+  { kind: "order_type_transit", key: "om.tab_order_type_transit", fallback: "Transit Types" },
+  { kind: "order_type_in_transit", key: "om.tab_order_type_in_transit", fallback: "In-Transit Types" },
+  { kind: "order_type_re_export", key: "om.tab_order_type_re_export", fallback: "Re-Export Types" },
+  { kind: "order_type_domestic", key: "om.tab_order_type_domestic", fallback: "Domestic Types" },
   { kind: "transfer_destination", key: "om.tab_transfer_destination", fallback: "Transfer Destinations" },
   { kind: "expense_bill_type", key: "om.tab_expense_bill_type", fallback: "Expense Bill Types" },
   { kind: "next_action", key: "om.tab_next_action", fallback: "Next Actions" },

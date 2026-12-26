@@ -5,7 +5,7 @@ import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { LocationHierarchySelect } from "@/features/locations/components/location-hierarchy-select";
 import { LiveReportCardMenu } from "@/features/clearing-agent/components/live-report-card-menu";
 import { pl } from "@/lib/reports/print-label";
-import React, { Fragment, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import React, { Fragment, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -93,7 +93,7 @@ import { LocationPicker, GatePicker, CustomsOfficePicker } from "@/features/loca
 import { useBranchUserContext, type BranchUserContext } from "@/lib/hooks/use-branch-user-context";
 import { DocumentAttachmentIcon } from "@/components/documents/document-attachment-icon";
 import { VoiceDictateButton } from "@/components/voice-dictate-button";
-import { listCities } from "@/features/locations/location-api";
+import { invalidateLocationCache, listCities } from "@/features/locations/location-api";
 import { useSetActiveRecord } from "@/lib/support/active-record-context";
 import { TaskHandoverModal } from "@/features/transfer-center/components/task-handover-modal";
 import {
@@ -105,12 +105,30 @@ import {
 } from "@/features/purchases/components/branch-scope-dropdown";
 import { CustomerOrderActivityTimelineModal } from "@/features/clearing-agent/components/customer-order-activity-timeline-modal";
 import { CustomerOrderReturnCorrectionModal } from "@/features/clearing-agent/components/customer-order-return-correction-modal";
-import { CustomerOrderStageAssignmentModal } from "@/features/clearing-agent/components/customer-order-stage-assignment-modal";
 import {
   CustomerOrderBranchAssignmentModal,
   type BranchAssignmentUser
 } from "./customer-order-branch-assignment-modal";
-import { CustomerOrderRouteBuilder } from "@/features/clearing-agent/components/customer-order-route-builder";
+import type { LocationMasterStart } from "@/features/location-master/components/location-master-view";
+import { CustomerOrderTransitCard, type TransitStage } from "@/features/clearing-agent/components/customer-order-transit-card";
+import { CustomerOrderBillChoice } from "@/features/clearing-agent/components/customer-order-bill-choice";
+import { CustomerOrderMyTask } from "@/features/clearing-agent/components/customer-order-my-task";
+import type { Office, OfficeChoice, OfficeLists } from "@/features/clearing-agent/components/customer-order-office-fields";
+import { CustomerOrderOfficeMessages, type OfficeNote } from "@/features/clearing-agent/components/customer-order-office-messages";
+import { CustomerOrderTransportPlan, partName } from "@/features/clearing-agent/components/customer-order-transport-plan";
+import { mainPartKey, partsWithoutTruck, transportPlan, type Carrier } from "@/lib/clearing/transport-plan";
+import { missingOffices, officeChoiceMark, officeChosen, officePlaces, ownOfficeWork, type OfficeTask } from "@/lib/clearing/office-work";
+import { CustomerOrderGoodsMaster } from "@/features/clearing-agent/components/customer-order-goods-master";
+import { apiPost } from "@/lib/api/client";
+import { CustomerOrderCustomsRow } from "@/features/clearing-agent/components/customer-order-customs-row";
+import { CustomerOrderSendPanel, type SendStage, type SendTarget, type SentRecord } from "@/features/clearing-agent/components/customer-order-send-panel";
+import { openCustomerOrderPrint } from "@/lib/reports/customer-order-print";
+import { CustomerOrderReportTop } from "@/features/clearing-agent/components/customer-order-report-top";
+import { CustomerOrderTypeSelect } from "@/features/clearing-agent/components/customer-order-type-select";
+import { CustomerOrderStepStrip, type OrderStep } from "@/features/clearing-agent/components/customer-order-step-strip";
+import { ShipTypeField } from "@/components/forms/ship-type-field";
+import { SHIP_ROUTES, mainMode, routeOf, type ShipRoute, type ShipType } from "@/lib/purchases/booking-steps";
+import { ORDER_MODE, missingRoutePoints, operationFlow, withLegOffices, orderShipForm, orderShipRouteLabel, orderShipTypeLabel, scenarioRule, shipTypeFits } from "@/lib/clearing/customer-order-flows";
 import { CustomerOrderTempTruckModal } from "@/features/clearing-agent/components/customer-order-temp-truck-modal";
 import { CustomerOrderAssignmentCard } from "@/features/clearing-agent/components/customer-order-assignment-card";
 import { CustomerOrderPartnerBillsPanel } from "@/features/clearing-agent/components/customer-order-partner-bills-panel";
@@ -124,6 +142,11 @@ import { CustomerOrderCorridorModal } from "@/features/clearing-agent/components
 import { CustomerOrderFleetPickerModal } from "@/features/clearing-agent/components/customer-order-fleet-picker-modal";
 import { CustomerOrderExternalTruckDialog, type ExternalTruckFormData } from "@/features/clearing-agent/components/customer-order-external-truck-dialog";
 import { CustomerOrderReviewSubmitView } from "@/features/clearing-agent/components/customer-order-review-submit-view";
+import { CustomerOrderCrossStuffingDialog } from "@/features/clearing-agent/components/customer-order-cross-stuffing-dialog";
+import { billWork } from "@/features/clearing-agent/components/customer-order-expense-bills";
+import { CustomerOrderOtherDetails } from "@/features/clearing-agent/components/customer-order-other-details";
+import { blankVehicle, stuffingLabel, stuffingMissing, type CrossStuffing } from "@/lib/clearing/cross-stuffing";
+import { orderBills, warehouseSlot, type OrderExpenseBill } from "@/lib/clearing/order-expense-bills";
 import { CustomerOrderWarehouseModal } from "@/features/clearing-agent/components/customer-order-warehouse-modal";
 import { CustomerOrderFullDetailsView } from "@/features/clearing-agent/components/customer-order-full-details-view";
 import {
@@ -139,6 +162,7 @@ import {
 
 type TransportMode = "by_sea" | "by_road" | "by_air" | "by_rail";
 type MovementType = "import" | "export" | "re_export" | "transit" | "up_transit" | "down_transit" | "domestic";
+type GoodsPlaceKind = "company_warehouse" | "customer_warehouse" | "other" | "cross_stuffing";
 type LoadingSource = "shipping_warehouse" | "customer_warehouse" | "container" | "port_terminal" | "border_yard" | "other";
 type LoadType = "full_truck" | "partial_load" | "container_haulage";
 type LegTransportMode = "by_sea" | "by_road" | "by_air" | "by_rail";
@@ -396,7 +420,8 @@ export type CustomerOrderGoodsItem = {
   lotName?: string;
   qualityRef?: string;
   emptyKgPerUnit?: string;
-  warehouseSourceType: "same" | "company_warehouse" | "customer_warehouse" | "other";
+  warehouseSourceType: "same" | "company_warehouse" | "customer_warehouse" | "other" | "cross_stuffing";
+  crossStuffing?: CrossStuffing | null;
   warehouseType?: "company" | "customer" | "other" | string;
   warehouseId: string;
   warehouseAccountId?: string;
@@ -704,7 +729,11 @@ const EMPTY_FORM = {
   movement_type: "import" as MovementType,
   import_scenario: "collect_from_origin" as "collect_from_origin" | "arrived_at_entry",
   operation_type: "import",
-  movement_scenario: "import_re_export",
+  // way of travel chosen from Settings → Loading Types; transport_mode keeps the way the goods start with
+  ship_route: "",
+  ship_modes: [] as string[],
+  // empty until the order type is chosen: the rest of the first step opens then
+  movement_scenario: "",
   service_type: "standard",
   cargo_type: "general_cargo",
   incoterms: "CIF",
@@ -717,10 +746,10 @@ const EMPTY_FORM = {
 
   // 1A Loading & Exit (Origin)
   loading_date: new Date().toISOString().split("T")[0],
-  loading_place: "Kandahar Warehouse",
+  loading_place: "",
   loading_customs_required: true,
-  loading_customs_name: "Spin Boldak Customs",
-  loading_customs_port_border: "Spin Boldak",
+  loading_customs_name: "",
+  loading_customs_port_border: "",
   loading_customs_handled_by: "our_branch" as "our_branch" | "external_agent",
   loading_customs_branch_id: "",
   loading_customs_branch_name: "",
@@ -728,18 +757,20 @@ const EMPTY_FORM = {
   loading_customs_user_name: "",
   loading_customs_agent_account_id: "",
   loading_customs_agent_account_name: "",
+  loading_customs_agent_account_code: "",
   loading_customs_instructions: "",
   loading_customs_assigned_at: "",
 
   // 1A Receiving & Entry (Destination)
   receiving_date: new Date(Date.now() + 86400000).toISOString().split("T")[0],
-  receiving_place: "Chaman Warehouse",
+  receiving_place: "",
   receiving_customs_required: true,
-  receiving_customs_name: "Chaman Customs",
-  receiving_customs_port_border: "Chaman",
+  receiving_customs_name: "",
+  receiving_customs_port_border: "",
   receiving_customs_handled_by: "our_branch" as "our_branch" | "external_agent",
   receiving_customs_agent_account_id: "",
   receiving_customs_agent_account_name: "",
+  receiving_customs_agent_account_code: "",
   receiving_customs_branch_id: "",
   receiving_customs_branch_name: "",
   receiving_customs_user_id: "",
@@ -756,6 +787,7 @@ const EMPTY_FORM = {
   final_destination_state_province_id: "",
   final_destination_district_id: "",
   final_destination_city_id: "",
+  final_destination_city_code: "",
 
   // 1B Truck & Pre-Carriage
   truck_assignment_mode: "permanent" as "permanent" | "hired" | "later",
@@ -895,6 +927,15 @@ const EMPTY_FORM = {
   buyer_name: "",
   consignee_name: "",
   remarks: "",
+  // who each next piece of work was sent to: truck, goods, review
+  sent_to: {} as Partial<Record<SendStage, SentRecord>>,
+  expense_bills: [] as OrderExpenseBill[],
+  bill_choices: {} as Record<string, boolean>,
+  office_notes: {} as Record<string, OfficeNote>,
+  carriers: {} as Record<string, Carrier>,
+  other_bills: [] as Array<{ id: string; title: string }>,
+  office_tasks: {} as Record<string, OfficeTask>,
+  cargo_insurance: false,
   step1b_assignee_id: "",
   step1b_assignee_name: "",
   step1b_handover_notes: "",
@@ -904,18 +945,7 @@ const EMPTY_FORM = {
   exit_point_type: "border" as "border" | "port",
   entry_point_type: "border" as "border" | "port",
   routing_mode: "direct" as "direct" | "transit",
-  intermediate_stages: [] as Array<{
-    id: string;
-    countryId: string;
-    countryName: string;
-    branchId: string;
-    branchName: string;
-    operation: "import" | "transit" | "re_export";
-    entryPoint: string;
-    exitPoint: string;
-    entryPointType?: "border" | "port";
-    exitPointType?: "border" | "port";
-  }>,
+  intermediate_stages: [] as TransitStage[],
   legs: [] as RouteLeg[],
   loadingAllocations: [] as LoadingAllocation[]
 };
@@ -1330,6 +1360,14 @@ export function checkStepAccess(
   return { canView, canEdit };
 }
 
+/** Settings → Loading & Receiving master, opened over the order. Loaded only when it is opened. */
+const RouteMasterWindow = React.lazy(() => import("@/features/location-master/components/route-master-window"));
+/** Settings → Loading Types: By Sea, By Road, with transit, and the types the users named themselves. */
+const LoadingTypesManager = React.lazy(() => import("@/features/settings/components/loading-types-manager").then((m) => ({ default: m.LoadingTypesManager })));
+/** Settings → Locations: countries, states, cities and their codes. */
+const LocationManagementWizard = React.lazy(() => import("@/features/locations/components/location-management-wizard").then((m) => ({ default: m.LocationManagementWizard })));
+const MASTER_PLACE = { by_sea: "seaport", by_road: "land_border", by_air: "airport", by_rail: "railway_terminal" } as const;
+
 export function CustomerOrderManagementView() {
   const lang = useActiveLanguage();
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
@@ -1338,6 +1376,7 @@ export function CustomerOrderManagementView() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
   const [step1SubStep, setStep1SubStep] = useState<"1A" | "1B" | "1C">("1A");
+  const [e1SubSection, setE1SubSection] = useState<1 | 2>(1);
   const [showLiveReport, setShowLiveReport] = useState<boolean>(true);
   const [orders, setOrders] = useState<ClearingCustomerOrderRow[]>([]);
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
@@ -1506,9 +1545,6 @@ export function CustomerOrderManagementView() {
   const [showVehicleMoreDetails, setShowVehicleMoreDetails] = useState(false);
 
   // Stage Assignment Modal State (1A -> 1B or 1B -> 1C)
-  const [assignmentModalOpen, setAssignmentModalOpen] = useState(false);
-  const [assignmentModalStage, setAssignmentModalStage] = useState<"1A_TO_1B" | "1B_TO_1C">("1A_TO_1B");
-  const [assignmentTruckData, setAssignmentTruckData] = useState<Record<string, any> | null>(null);
 
   // Table filters
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -1556,12 +1592,20 @@ export function CustomerOrderManagementView() {
     report: tt("card_menu_report_a4", "Report (A4)"),
     bill: tt("card_menu_bill", "Bill"),
   };
+  const goToOrderStep = (n: 1 | 2 | 3 | 4) => void orderSteps[n - 1]?.go();
+  /** Bills are saved by their own form; the open order only shows them again. */
+  const keepBills = (expense_bills: OrderExpenseBill[]) => setFormData((c) => ({ ...c, expense_bills }));
+  /** The open order in the ERP's print templates: print or PDF from the shared preview. */
+  const printOrder = () => void openCustomerOrderPrint({
+    lang, order: formData as Record<string, any>,
+    customer: customers.find((c) => c.id === formData.customer_id), account: accounts.find((a) => a.customer_id === formData.customer_id || a.id === formData.customer_id)
+  });
   const liveCardMenu = (onEdit: () => void, onView?: () => void) => (
     <LiveReportCardMenu
       labels={liveMenuLabels}
       onView={onView ?? (() => setCurrentStep(4))}
       onEdit={onEdit}
-      onReport={() => printScreen()}
+      onReport={printOrder}
       onBill={() => window.location.assign("/dashboard/clearing-agent/customer-bill")}
     />
   );
@@ -1599,7 +1643,7 @@ export function CustomerOrderManagementView() {
 
     const id = searchParams?.get("id") || searchParams?.get("orderId");
     const view = searchParams?.get("view");
-    if (id || view === "report" || view === "final" || view === "details") {
+    if (view === "report" || view === "final" || view === "details") {
       if (orders.length > 0) {
         const found = orders.find(
           (o) => o.id === id || o.order_no === id || (o as any).manual_bill_no === id
@@ -1608,23 +1652,6 @@ export function CustomerOrderManagementView() {
           setViewOrder(found);
           return;
         }
-      }
-      // If specific id or view was requested, fallback to realistic reference manifest matching screenshot
-      if (id || view) {
-        setViewOrder({
-          id: id || "5acbeb8a-66d6-4adc-9836-6e6972194bae",
-          order_no: "CL-ORD-202610-6662",
-          order_date: "2026-10-09",
-          customer_name: "United Customer Ledger",
-          shipment_type: "By Road",
-          operation_type: "Transit",
-          status: "completed",
-          loading_country_name: "Afghanistan",
-          loading_source_name: "Kabul",
-          receiving_country_name: "Pakistan",
-          receiving_place: "Karachi",
-          remarks: "-",
-        } as any);
       }
     }
   }, [searchParams, orders]);
@@ -1777,6 +1804,7 @@ export function CustomerOrderManagementView() {
         extractArray(assigneeJson, ["users", "data"]).map((u: any) => ({
           id: u.userId || u.id,
           name: u.fullName || u.full_name || u.name || u.email || u.id,
+          login: u.username || u.userCode || u.email || null,
           countryBranchId: u.countryBranchId || u.country_branch_id || null,
           cityBranchId: u.cityBranchId || u.city_branch_id || null,
           countryId: u.countryId || u.country_id || null,
@@ -2338,6 +2366,7 @@ export function CustomerOrderManagementView() {
 
   const handleStartNewOrder = () => {
     resetForm();
+    setE1SubSection(1);
     setIsFormOpen(true);
   };
 
@@ -2492,7 +2521,7 @@ export function CustomerOrderManagementView() {
       branch_serial: o.branch_serial || "",
       entry_serial: o.entry_serial || "",
       current_stage: currentStageVal,
-      truck_assignment_mode: (o.truck_id ? "permanent" : o.truck_number === "TO BE ASSIGNED" ? "later" : o.truck_number ? "hired" : "permanent") as any,
+      truck_assignment_mode: (o.truck_id ? (parseJsonObject(o.truck_details).assignmentMode === "hired" ? "hired" : "permanent") : o.truck_number === "TO BE ASSIGNED" ? "later" : o.truck_number ? "hired" : "permanent") as any,
       truck_registration_type: (o.truck_registration_type as "registered" | "temporary") || "registered",
       truck_id: o.truck_id || "",
       truck_number: o.truck_number || "",
@@ -2526,6 +2555,7 @@ export function CustomerOrderManagementView() {
       loading_customs_user_name: o.loading_customs_user_name || "",
       loading_customs_agent_account_id: o.loading_customs_agent_account_id || "",
       loading_customs_agent_account_name: o.loading_customs_agent_account_name || "",
+      loading_customs_agent_account_code: o.loading_customs_agent_account_code || "",
       loading_customs_instructions: o.loading_customs_instructions || "",
       loading_customs_assigned_at: o.loading_customs_assigned_at || "",
       receiving_customs_required: o.receiving_customs_required !== false,
@@ -2538,6 +2568,7 @@ export function CustomerOrderManagementView() {
       receiving_customs_user_name: o.receiving_customs_user_name || "",
       receiving_customs_agent_account_id: o.receiving_customs_agent_account_id || "",
       receiving_customs_agent_account_name: o.receiving_customs_agent_account_name || "",
+      receiving_customs_agent_account_code: o.receiving_customs_agent_account_code || "",
       receiving_customs_instructions: o.receiving_customs_instructions || "",
       receiving_customs_assigned_at: o.receiving_customs_assigned_at || "",
       final_destination_country_id: o.final_destination_country_id || "",
@@ -2569,6 +2600,30 @@ export function CustomerOrderManagementView() {
       actual_departure_date: o.actual_departure_date || "",
       planned_arrival_date: o.planned_arrival_date || "",
       actual_arrival_date: o.actual_arrival_date || "",
+      // first step as it was entered: order type, way of travel, countries in between, gates and who has the work
+      operation_type: o.operation_type || (/transit/.test(String(o.movement_type || "")) ? "transit" : o.movement_type) || "import",
+      movement_scenario: o.movement_scenario || "",
+      ship_route: o.ship_route || "",
+      ship_modes: Array.isArray(o.ship_modes) ? o.ship_modes : [],
+      routing_mode: Array.isArray(o.intermediate_stages) && o.intermediate_stages.length ? "transit" : "direct",
+      intermediate_stages: Array.isArray(o.intermediate_stages) ? o.intermediate_stages : [],
+      loading_date: o.loading_date ? String(o.loading_date).split("T")[0] : "",
+      receiving_date: o.receiving_date ? String(o.receiving_date).split("T")[0] : "",
+      loading_gate_id: o.loading_gate_id || "",
+      loading_gate_name: o.loading_gate_name || "",
+      receiving_gate_id: o.receiving_gate_id || "",
+      receiving_gate_name: o.receiving_gate_name || "",
+      loading_customs_office_id: o.loading_customs_office_id || "",
+      receiving_customs_office_id: o.receiving_customs_office_id || "",
+      final_destination_city_code: o.final_destination_city_code || "",
+      cargo_insurance: Boolean(o.cargo_insurance),
+      sent_to: o.sent_to && typeof o.sent_to === "object" ? o.sent_to : {},
+      expense_bills: parseJsonArray<OrderExpenseBill>(o.expense_bills),
+      bill_choices: o.bill_choices && typeof o.bill_choices === "object" ? o.bill_choices : {},
+      office_notes: o.office_notes && typeof o.office_notes === "object" ? o.office_notes : {},
+      carriers: o.carriers && typeof o.carriers === "object" ? o.carriers : {},
+      other_bills: parseJsonArray<{ id: string; title: string }>(o.other_bills),
+      office_tasks: o.office_tasks && typeof o.office_tasks === "object" ? o.office_tasks : {},
       legs: Array.isArray(o.legs)
         ? o.legs.map((leg: Record<string, any>, idx: number) => ({
             id: leg.id,
@@ -2683,15 +2738,15 @@ export function CustomerOrderManagementView() {
     // completeness guess must not override it.)
   };
 
+  const openedLink = useRef("");
   // Deep-link support: a Handover Inbox "Open Linked Form" click lands here with
   // ?id=<orderId> — auto-open the SAME order (never a fresh blank form) once the
   // orders list has loaded far enough to find it.
   useEffect(() => {
-    if (isFormOpen) return;
     const targetId = searchParams?.get("id");
-    if (!targetId || orders.length === 0) return;
+    if (isFormOpen || !targetId || orders.length === 0 || openedLink.current === searchParams?.toString()) return;
     const target = orders.find((o) => o.id === targetId);
-    if (target) loadEditOrder(target);
+    if (target) { openedLink.current = searchParams?.toString() ?? ""; loadEditOrder(target); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, orders, isFormOpen]);
 
@@ -2837,10 +2892,14 @@ export function CustomerOrderManagementView() {
     const effectiveLegRegType = (leg: any) =>
       legTruckRegistrationType({
         legValue: leg.truckRegistrationType,
-        assignmentMode: formData.truck_assignment_mode,
+        assignmentMode: formData.truck_id ? "permanent" : formData.truck_assignment_mode,
         orderRegistrationType: formData.truck_registration_type
       });
-    const truckLegIdx = resolveTruckLegIndex(formData.legs, formData.truck_leg_no);
+    // every way between two countries has its own truck or container; the order's first truck is in the truck_* fields
+    const plan = transportPlan(formData);
+    const mainKey = mainPartKey(formData);
+    const truckLegIdx = plan.find((p) => p.key === mainKey)?.leg ?? -1;
+    const carrierOf = (i: number): Carrier => plan.find((p) => p.leg === i)?.carrier ?? {};
     const invalidCrossBorderLeg = formData.legs.find((leg: any, i: number) =>
       i === truckLegIdx && violatesCrossBorderTruckRule({ ...leg, truckRegistrationType: effectiveLegRegType(leg) })
     );
@@ -2929,17 +2988,17 @@ export function CustomerOrderManagementView() {
               responsibleCityBranchId: leg.responsibleCityBranchId || null,
               responsibleClearingAgentId: leg.responsibleClearingAgentId || null,
               // The truck belongs to ONE road leg — never to the whole multi-modal journey.
-              truckId: legIdx === truckLegIdx ? effTruckId : null,
-              truckRegistrationType: legIdx === truckLegIdx ? effectiveLegRegType(leg) : null,
-              truckNumber: legIdx === truckLegIdx ? effTruckNumber : null,
-              truckDriverName: legIdx === truckLegIdx ? effDriverName : null,
-              truckDriverMobile: legIdx === truckLegIdx ? effDriverMobile : null,
+              truckId: legIdx === truckLegIdx ? effTruckId : carrierOf(legIdx).truckId || null,
+              truckRegistrationType: legIdx === truckLegIdx ? effectiveLegRegType(leg) : carrierOf(legIdx).truckId ? "registered" : null,
+              truckNumber: legIdx === truckLegIdx ? effTruckNumber : carrierOf(legIdx).truckNumber || null,
+              truckDriverName: legIdx === truckLegIdx ? effDriverName : carrierOf(legIdx).driverName || null,
+              truckDriverMobile: legIdx === truckLegIdx ? effDriverMobile : carrierOf(legIdx).driverMobile || null,
               shippingLineId: leg.shippingLineId || null,
-              vesselName: leg.vesselName || null,
+              vesselName: carrierOf(legIdx).vessel || leg.vesselName || null,
               voyageNumber: leg.voyageNumber || null,
-              containerNumber: leg.containerNumber || null,
-              sealNumber: leg.sealNumber || null,
-              blNumber: leg.blNumber || null,
+              containerNumber: carrierOf(legIdx).containerNo || leg.containerNumber || null,
+              sealNumber: carrierOf(legIdx).sealNo || leg.sealNumber || null,
+              blNumber: carrierOf(legIdx).blNo || leg.blNumber || null,
               portOfLoading: leg.portOfLoading || formData.loading_port_name || null,
               portOfDischarge: leg.portOfDischarge || formData.destination_port_name || null,
               etd: leg.etd || null,
@@ -2993,7 +3052,7 @@ export function CustomerOrderManagementView() {
                 portOfLoading: formData.exit_border_port_name || formData.loading_port_name || null,
                 portOfDischarge: formData.entry_border_port_name || formData.destination_port_name || null,
                 truckId: formData.transport_mode === "by_road" ? effTruckId : null,
-                truckRegistrationType: formData.transport_mode === "by_road" ? legTruckRegistrationType({ assignmentMode: formData.truck_assignment_mode, orderRegistrationType: formData.truck_registration_type }) : null,
+                truckRegistrationType: formData.transport_mode === "by_road" ? legTruckRegistrationType({ assignmentMode: formData.truck_id ? "permanent" : formData.truck_assignment_mode, orderRegistrationType: formData.truck_registration_type }) : null,
                 truckNumber: formData.transport_mode === "by_road" ? effTruckNumber : null,
                 truckDriverName: formData.transport_mode === "by_road" ? effDriverName : null,
                 truckDriverMobile: formData.transport_mode === "by_road" ? effDriverMobile : null,
@@ -3060,6 +3119,8 @@ export function CustomerOrderManagementView() {
           description: formData.truck_description || null,
           assignmentMode: formData.truck_assignment_mode || null
         },
+        // Every office that works on the route and the truck get their expense bill by themselves (the server numbers them).
+        expense_bills: orderBills({ ...formData, truck_number: effTruckNumber }),
         // The complete 1C manifest (every field the user entered), restored on reopen.
         goods_items: goodsItems.filter((g) => g.goodsName || g.goodsId),
         legs: legsToSave,
@@ -3094,14 +3155,15 @@ export function CustomerOrderManagementView() {
           branch_serial: savedOrder.branch_serial || c.branch_serial,
           entry_serial: savedOrder.entry_serial || c.entry_serial,
           status: savedOrder.status || c.status,
-          current_stage: savedOrder.current_stage || c.current_stage
+          current_stage: savedOrder.current_stage || c.current_stage,
+          expense_bills: Array.isArray(savedOrder.expense_bills) ? savedOrder.expense_bills : c.expense_bills
         }));
       }
 
       setSuccessMessage(
         advanceStep && currentStep === 4
           ? tt("order_completed_successfully", "Order {orderNo} completed successfully!").replace("{orderNo}", savedOrder?.order_no || "")
-          : tt("order_progress_saved", "Order {orderNo} progress saved (Step {step}/4).").replace("{orderNo}", savedOrder?.order_no || "").replace("{step}", String(currentStep))
+          : tt("order_saved_short", "Order {orderNo} saved.").replace("{orderNo}", savedOrder?.order_no || formData.order_no || "")
       );
 
       void refreshOrders();
@@ -3185,6 +3247,20 @@ export function CustomerOrderManagementView() {
     }
   };
 
+  const activeOrderStep = currentStep === 1 ? e1SubSection - 1 : currentStep;
+  // each step starts at its top, also when the button pressed was at the bottom of a long one
+  const orderTopRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (isFormOpen) orderTopRef.current?.scrollIntoView({ block: "start" }); }, [activeOrderStep, isFormOpen]);
+
+  useEffect(() => {
+    if (!successMessage) return;
+    const timer = setTimeout(() => setSuccessMessage(""), 6000);
+    return () => clearTimeout(timer);
+  }, [successMessage]);
+
+  // every order opens on its first section
+  useEffect(() => { if (isFormOpen) setE1SubSection(1); }, [isFormOpen]);
+
   const selectedCustomerInfo = useMemo(() => {
     return customers.find((c) => c.id === formData.customer_id);
   }, [customers, formData.customer_id]);
@@ -3242,6 +3318,10 @@ export function CustomerOrderManagementView() {
     if (!formData.legs?.length && !formData.loading_country_id && !formData.receiving_country_id) {
       return tt("err_1a_route_required", "Please set the route (origin and destination country) in Stage 1A before continuing.");
     }
+    const missing = missingRoutePoints(lang, formData);
+    if (missing.length) return `${tt("err_1a_points_required", "Please choose from the Loading & Receiving master")}:\n• ${missing.join("\n• ")}`;
+    const offices = missingOffices(lang, formData);
+    if (offices.length) return `${tt("err_offices_required", "Please choose who does the customs work")}:\n• ${offices.join("\n• ")}`;
     return null;
   };
 
@@ -3286,17 +3366,58 @@ export function CustomerOrderManagementView() {
     }
   };
 
-  const handleAssignStage1A = async () => {
-    const problem = validateStage1A();
-    if (problem) {
-      alert(problem);
-      return;
+  /** Our offices on the route get their customs work in the Transfer & Handover Center: one task per place, given again when the user changes. */
+  const sendOfficeWork = async (orderId: string, orderNo: string, only?: string): Promise<boolean> => {
+    try {
+      const sent = await apiPost<{ office_tasks: Record<string, OfficeTask>; office_notes: Record<string, OfficeNote>; names: string[]; failed: string }>(`/api/erp/clearing-agent/customer-order/${orderId}/office-work`, { action: "send", only: only ?? null });
+      setFormData((c) => ({ ...c, office_tasks: sent.office_tasks, office_notes: sent.office_notes }));
+      if (sent.failed) throw new Error(sent.failed);
+      if (sent.names.length) setSuccessMessage(tt("order_saved_sent", "Order {orderNo} saved. Customs work sent to {names}.").replace("{orderNo}", orderNo).replace("{names}", sent.names.join(", ")));
+      return true;
+    } catch (err: any) {
+      alert(`${tt("err_office_task", "The order is saved, but the work was not sent to the office user")}: ${err?.message || ""}`);
+      return false;
+    }
+  };
+
+  /** Save beside one office: keeps the order, makes that place's bill and gives our user the work at once. */
+  const saveOffice = async (key: string) => {
+    if (saving) return;
+    if (!formData.movement_scenario || !(formData.customer_id || formData.customer_name)) { alert(tt("office_needs_order", "Choose the order type and the customer first.")); return; }
+    const saved = await handleSaveProgress(false);
+    if (saved?.id) await sendOfficeWork(saved.id, saved.order_no || formData.order_no, key);
+  };
+
+  /** Send the next piece of work to a user: the server keeps the hand-over and puts it in that user's tasks. */
+  const handleSend = async (stage: SendStage, target: SendTarget) => {
+    if (saving) return;
+    const problem = stage === "truck" ? validateStage1A() : stage === "goods" ? truckProblem() : null;
+    if (problem) { alert(problem); return; }
+    const where = { instructions: target.note || undefined, dueDate: target.dueDate || null };
+    if (stage === "review") {
+      const done = await handleCompleteGoodsEntry(true);
+      if (!done) return;
     }
     const saved = await handleSaveProgress(false);
     if (!saved?.id) return;
-    setAssignmentModalStage("1A_TO_1B");
-    setAssignmentTruckData(null);
-    setAssignmentModalOpen(true);
+    setSaving(true);
+    try {
+      await postWorkflow(saved.id, stage === "truck"
+        ? { action: "handover_1a", toUserId: target.userId, toCountryId: target.countryId || null, toCountryBranchId: target.countryBranchId || null, toCityBranchId: target.cityBranchId || null, ...where }
+        : { action: stage === "goods" ? "confirm_truck" : "handover_review", continueMyself: false, goodsAssigneeId: target.userId, toUserId: target.userId,
+            destCountryId: target.countryId || null, destCountryBranchId: target.countryBranchId || null, destCityBranchId: target.cityBranchId || null, ...where, ...(stage === "goods" ? { truckData: truckPayloadForWorkflow() } : {}) },
+        tt("err_send", "The work was not sent. Try again."));
+      const record: SentRecord = { userName: target.userName, branchName: target.branchName, at: new Date().toISOString() };
+      const sentTo = { ...formData.sent_to, [stage]: record };
+      setFormData((c) => ({ ...c, sent_to: sentTo }));
+      await apiPost(`/api/erp/clearing-agent/customer-order/${saved.id}/office-work`, { action: "sent_to", stage, target: record }).catch(() => null);
+      setSuccessMessage(tt("order_assigned_to", "Order assigned to {user} successfully!").replace("{user}", target.userName));
+      void refreshOrders();
+    } catch (err: any) {
+      alert(err.message || tt("err_send", "The work was not sent. Try again."));
+    } finally {
+      setSaving(false);
+    }
   };
 
   /** 1A "Continue": save the booking first, then open 1B (previously this only flipped the tab and saved nothing). */
@@ -3313,6 +3434,10 @@ export function CustomerOrderManagementView() {
   };
 
   const truckProblem = (): string | null => {
+    const main = mainPartKey(formData);
+    const open = partsWithoutTruck(formData).filter((p) => p.key !== main);
+    if (open.length) return `${tt("err_part_truck", "Choose the truck, or Add later, for")}:\n• ${open.map((p) => `${partName(lang, p)}: ${p.from} → ${p.to}`).join("\n• ")}`;
+    if (!main) return null;
     if (formData.truck_assignment_mode === "later") return null;
     if (isTruckPlaceholder(formData.truck_number)) {
       return tt("err_truck_number_required", "Please enter or select a Truck Number before confirming.");
@@ -3371,34 +3496,6 @@ export function CustomerOrderManagementView() {
     }
   };
 
-  const handleConfirmTruckAssignGoods = async () => {
-    if (saving) return;
-    if (needsAcceptance("1B")) {
-      alert(tt("err_accept_first", "Please accept this assignment before confirming."));
-      return;
-    }
-    const problem = truckProblem();
-    if (problem) {
-      alert(problem);
-      return;
-    }
-    const saved = await handleSaveProgress(false);
-    if (!saved?.id) return;
-    setAssignmentModalStage("1B_TO_1C");
-    setAssignmentTruckData({
-      truckNumber: formData.truck_number || "TO BE ASSIGNED",
-      truckDriverName: formData.truck_driver_name,
-      truckDriverMobile: formData.truck_driver_mobile,
-      vehicleType: formData.truck_vehicle_type || "Container Trailer",
-      truckRegistrationType: formData.truck_registration_type || "temporary",
-      truckTransportCompany: formData.truck_transport_company,
-      arrivalTime: formData.truck_arrival_time,
-      loadingLocation: formData.truck_loading_location,
-      truckStatus: formData.truck_status || "Pending"
-    });
-    setAssignmentModalOpen(true);
-  };
-
   const handleTriggerReturnModal = (stage: "1B" | "1C") => {
     if (!editingOrderId) {
       alert(tt("err_save_before_return", "Please save the order before returning for correction."));
@@ -3420,30 +3517,32 @@ export function CustomerOrderManagementView() {
     for (const m of stage1bMissing({ truck_number: formData.truck_number, truck_details: { stage1bCompleted: formData.status === "truck_confirmed" || formData.status === "completed" }, status: formData.status })) {
       problems.push(`1B: ${m}`);
     }
+    for (const p of partsWithoutTruck(formData)) if (p.key !== mainPartKey(formData)) problems.push(`1B: ${tt("no_truck_for", "No truck for")} ${p.from} → ${p.to}`);
     const rows = (formData.goods_items || []).filter((g) => g.goodsName || g.goodsId || g.quantity);
     for (const m of validateGoodsItems(rows)) problems.push(`1C: ${m}`);
     return problems;
   };
 
-  const handleCompleteGoodsEntry = async () => {
-    if (saving) return;
+  /** `thenSend`: the goods are complete and the checking goes to another user, so stay on this step. */
+  const handleCompleteGoodsEntry = async (thenSend = false): Promise<boolean> => {
+    if (saving) return false;
     if (needsAcceptance("1C")) {
       alert(tt("err_accept_first", "Please accept this assignment before confirming."));
-      return;
+      return false;
     }
     // A row typed into the "Add goods" form but never added to the manifest would be silently lost.
     if (draftGoodsItem.goodsName && !draftGoodsItem.goodsId && editingGoodsIdx === null && !(formData.goods_items || []).some((g) => g.goodsName === draftGoodsItem.goodsName)) {
       alert(tt("err_unadded_goods_row", "You have a goods row that is not added to the manifest yet. Click \"Add to Manifest\" first."));
-      return;
+      return false;
     }
     const validItems = (formData.goods_items || []).filter((g) => g.goodsName || g.goodsId);
     const goodsProblems = validateGoodsItems(validItems);
     if (goodsProblems.length) {
       alert(`${tt("err_goods_incomplete", "Goods Entry is incomplete")}:\n• ${goodsProblems.join("\n• ")}`);
-      return;
+      return false;
     }
     const saved = await handleSaveProgress(false);
-    if (!saved?.id) return;
+    if (!saved?.id) return false;
     setSaving(true);
     try {
       const totalNet = validItems.reduce((acc, g) => acc + (Number(g.netWeight || g.totalKg) || 0), 0);
@@ -3456,14 +3555,40 @@ export function CustomerOrderManagementView() {
       setSuccessMessage(tt("goods_entry_completed", "Goods Entry completed successfully for Order {orderNo}!").replace("{orderNo}", saved.order_no || formData.order_no || ""));
       void refreshOrders();
       // Show the finished order on the Review sheet (it was saved and completed server-side).
-      setStep1SubStep("1C");
-      setCurrentStep(4);
+      if (!thenSend) {
+        setStep1SubStep("1C");
+        setCurrentStep(4);
+      }
+      return true;
     } catch (err: any) {
       alert(err.message || tt("err_complete_goods", "Failed to complete goods entry"));
+      return false;
     } finally {
       setSaving(false);
     }
   };
+
+  const stepLocked = (key: "1a" | "1b" | "1c") => !checkStepAccess(userContext, key).canView;
+  /** Going forward always saves the order first; going back only opens the step. */
+  const goStep = (step: 1 | 2 | 3 | 4, sub: "1A" | "1B" | "1C", section?: 1 | 2) => async () => {
+    const at = currentStep === 1 ? e1SubSection - 1 : currentStep;
+    const to = step === 1 ? (section ?? 1) - 1 : step;
+    if (to > at) {
+      const problem = !formData.movement_scenario && !editingOrderId ? tt("choose_order_type", "Choose order type") : validateStage1A();
+      if (problem) { alert(problem); return; }
+      const saved = await handleSaveProgress(false);
+      if (!saved?.id) return;
+      if (at === 0) await sendOfficeWork(saved.id, saved.order_no || formData.order_no);
+    }
+    setCurrentStep(step); setStep1SubStep(sub); if (section) setE1SubSection(section);
+  };
+  const orderSteps: OrderStep[] = [
+    { title: tt("strip_route", "Customer & Route"), locked: stepLocked("1a"), go: goStep(1, "1A", 1) },
+    { title: tt("strip_send", "Send Work"), locked: stepLocked("1a"), go: goStep(1, "1A", 2) },
+    { title: tt("strip_truck", "Truck & Loading"), locked: stepLocked("1b"), go: goStep(2, "1B") },
+    { title: tt("strip_goods", "Goods & Package"), locked: stepLocked("1c"), go: goStep(3, "1C") },
+    { title: tt("strip_review", "Review & Submit"), go: goStep(4, "1C") }
+  ];
 
   const stepsList = [
     {
@@ -3495,9 +3620,10 @@ export function CustomerOrderManagementView() {
   return (
     <div className="w-full space-y-4 pb-12" dir={isRtl ? "rtl" : "ltr"}>
       {successMessage ? (
-        <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300 animate-in fade-in">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+        <div role="status" data-testid="saved-message" className="fixed bottom-6 left-1/2 z-[60] flex w-max max-w-[92vw] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-bold text-white shadow-xl print:hidden">
+          <CheckCircle2 className="h-5 w-5 shrink-0" />
           <span>{successMessage}</span>
+          <button type="button" onClick={() => setSuccessMessage("")} aria-label={tt("close", "Close")} className="ms-2 grid h-7 w-7 place-items-center rounded-lg hover:bg-emerald-800"><X className="h-4 w-4" /></button>
         </div>
       ) : null}
 
@@ -3581,6 +3707,10 @@ export function CustomerOrderManagementView() {
             <p className="text-slate-600 dark:text-slate-300">
               {tt("handover_choice_desc", "Order")} <span className="font-bold text-slate-900 dark:text-white">{justCompletedOrder.orderNo}</span> {tt("handover_choice_desc2", "is saved. Continue working on it yourself, or hand it off to another user for the next step.")}
             </p>
+            <button type="button" onClick={printOrder} className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+              <Printer className="h-4 w-4" />
+              <span>{tt("print_or_pdf", "Print / PDF")}</span>
+            </button>
             <Link
               href="/dashboard/clearing-agent/order-transfer"
               onClick={() => { setJustCompletedOrder(null); resetForm(); }}
@@ -3653,27 +3783,6 @@ export function CustomerOrderManagementView() {
           lang={lang}
         />
       ) : null}
-
-      {/* Stage Assignment Modal (1A -> 1B or 1B -> 1C) */}
-      <CustomerOrderStageAssignmentModal
-        isOpen={assignmentModalOpen}
-        orderId={editingOrderId || ""}
-        orderNo={formData.order_no || "Draft"}
-        stage={assignmentModalStage}
-        truckData={assignmentTruckData}
-        countries={countries}
-        countryBranches={countryBranches}
-        cityBranches={cityBranches}
-        assignableUsers={assignableUsers}
-        onClose={() => setAssignmentModalOpen(false)}
-        onSuccess={async (userName) => {
-          setSuccessMessage(tt("order_assigned_to", "Order assigned to {user} successfully!").replace("{user}", userName));
-          setAssignmentModalOpen(false);
-          setIsFormOpen(false);
-          void fetchInitialData();
-        }}
-        lang={lang}
-      />
 
       {/* Dedicated Branch Assignment Popup for Loading / Receiving Customs */}
       <CustomerOrderBranchAssignmentModal
@@ -3796,7 +3905,7 @@ export function CustomerOrderManagementView() {
                   <span>
                     {registryFilters.fromDate && registryFilters.toDate
                       ? `${registryFilters.fromDate} - ${registryFilters.toDate}`
-                      : tt("default_date_range", "01 Oct 2026 - 31 Oct 2026")}
+                      : tt("all_dates", "All dates")}
                   </span>
                   <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
                 </button>
@@ -4222,10 +4331,10 @@ export function CustomerOrderManagementView() {
                           {/* 3: Customer / Account */}
                           <td className="px-4 py-3.5 whitespace-nowrap">
                             <div className="font-bold text-xs text-slate-900 dark:text-slate-100">
-                              {order.customer_name || linkedCust?.name || "Gulf Trade"}
+                              {order.customer_name || linkedCust?.name || "—"}
                             </div>
                             <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                              {linkedAcc?.account_number || (linkedAcc as any)?.code || (order as any).account_no || "GT-1001"}
+                              {linkedAcc?.account_number || (linkedAcc as any)?.code || (order as any).account_no || "—"}
                             </div>
                           </td>
 
@@ -4236,7 +4345,7 @@ export function CustomerOrderManagementView() {
                               <span>{cFlag.name}</span>
                             </div>
                             <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                              {order.branch_name || userContext.context?.branchName || "Quetta Business"}
+                              {order.branch_name || userContext.context?.branchName || "—"}
                             </div>
                           </td>
 
@@ -4254,7 +4363,7 @@ export function CustomerOrderManagementView() {
                           {/* 6: Goods */}
                           <td className="px-4 py-3.5 whitespace-nowrap">
                             <div className="font-bold text-xs text-slate-900 dark:text-slate-100">
-                              {order.goods_name || "Almonds"}
+                              {order.goods_name || "—"}
                             </div>
                             <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                               {goodsWeightDisplay}
@@ -4790,8 +4899,8 @@ export function CustomerOrderManagementView() {
         /* ========================================================================= */
         <div className="space-y-4 animate-in fade-in duration-200">
           {/* Unified Compact Top Header & Stepper Bar — Local Purchase Aesthetic */}
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-3 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
+          <div ref={orderTopRef} className="scroll-mt-4 rounded-2xl border border-slate-200/90 bg-white p-3 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex flex-col gap-2.5 xl:flex-row xl:flex-wrap xl:items-center xl:justify-between">
               {/* Left: Back + Breadcrumbs + Title */}
               <div className="flex items-center gap-2.5 shrink-0">
                 <button
@@ -4800,9 +4909,9 @@ export function CustomerOrderManagementView() {
                     setIsFormOpen(false);
                     setActiveActionMenuId(null);
                   }}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 transition shadow-2xs shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 transition"
                 >
-                  <ChevronLeft className="h-4 w-4" />
+                  <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
                   <span>{tt("back", "Back")}</span>
                 </button>
 
@@ -4845,59 +4954,9 @@ export function CustomerOrderManagementView() {
                 </div>
               </div>
 
-              {/* Center: Compact Stepper Pills (1, 2, 3, 4) with Granular Step Access Enforced */}
-              <div className="flex items-center justify-center gap-1 overflow-x-auto py-1 px-1.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200/70 dark:border-slate-800">
-                {stepsList.map((st, idx) => {
-                  const isActive = currentStep === st.num;
-                  const isPast = currentStep > st.num;
-                  const stepKey = st.num === 1 ? "1a" : st.num === 2 ? "1b" : st.num === 3 ? "1c" : null;
-                  const access = stepKey ? checkStepAccess(userContext, stepKey) : { canView: true, canEdit: true };
-                  const isLocked = !access.canView;
-
-                  return (
-                    <div key={st.num} className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        disabled={isLocked}
-                        onClick={() => {
-                          if (isLocked) return;
-                          setCurrentStep(st.num as any);
-                          if (st.num === 1) setStep1SubStep("1A");
-                          else if (st.num === 2) setStep1SubStep("1B");
-                          else if (st.num === 3) setStep1SubStep("1C");
-                        }}
-                        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
-                          isLocked
-                            ? "opacity-50 cursor-not-allowed text-slate-400 bg-slate-100 dark:bg-slate-800"
-                            : isActive
-                            ? "bg-blue-600 text-white shadow-xs"
-                            : isPast
-                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800"
-                            : "text-slate-500 hover:text-slate-800 hover:bg-slate-200/50 dark:text-slate-400 dark:hover:text-slate-200"
-                        }`}
-                        title={isLocked ? tt("step_access_restricted", "Section access restricted by permission policy") : st.desc}
-                      >
-                        <span
-                          className={`flex h-4 w-4 items-center justify-center rounded-full text-[11px] font-black ${
-                            isLocked
-                              ? "bg-slate-300 text-slate-600 dark:bg-slate-700"
-                              : isActive
-                              ? "bg-white text-blue-600"
-                              : isPast
-                              ? "bg-emerald-600 text-white"
-                              : "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
-                          }`}
-                        >
-                          {isLocked ? "🔒" : isPast ? "✓" : st.num}
-                        </span>
-                        <span className="whitespace-nowrap">{st.shortTitle || st.title}</span>
-                      </button>
-                      {idx < stepsList.length - 1 ? (
-                        <ChevronRight className="h-3 w-3 text-slate-300 dark:text-slate-600 shrink-0" />
-                      ) : null}
-                    </div>
-                  );
-                })}
+              {/* Center: the step being worked on, the others as small numbers */}
+              <div className="w-full xl:w-[400px]">
+                <CustomerOrderStepStrip steps={orderSteps} active={activeOrderStep} labels={{ previous: tt("strip_prev", "Previous step"), next: tt("strip_next", "Next step"), locked: tt("step_access_restricted", "Section access restricted by permission policy") }} />
               </div>
 
               {/* Right: Actions, Save Draft, + New Order */}
@@ -5010,40 +5069,30 @@ export function CustomerOrderManagementView() {
           </div>
 
           {/* Main Content Area: If Step 4, render CustomerOrderReviewSubmitView matching Reference 02 */}
+          <CustomerOrderMyTask lang={lang} form={formData} orderId={editingOrderId} userId={userContext.context?.userId ?? undefined} openKey={searchParams?.get("work")} onBills={keepBills}
+            onCompleted={async (key) => {
+              const office_tasks = { ...formData.office_tasks, [key]: { ...formData.office_tasks[key], status: "completed" as const } };
+              setFormData((c) => ({ ...c, office_tasks }));
+              setSuccessMessage(tt("task_completed_msg", "Your work is completed."));
+            }} />
           {currentStep === 4 ? (
             <div dir={isRtl ? "rtl" : "ltr"} className="w-full">
               <CustomerOrderReviewSubmitView
                 lang={lang}
-                formData={formData}
-                partySelections={partySelections}
-                selectedCustomerInfo={selectedCustomerInfo}
-                selectedAccountInfo={selectedAccountInfo}
-                clearingAgents={clearingAgents}
-                shippingLines={shippingLines}
-                userContext={userContext}
-                onBack={() => {
-                  setCurrentStep(3);
-                  setStep1SubStep("1C");
-                }}
-                onGoToSubStep={(sub) => {
-                  setStep1SubStep(sub);
-                  if (sub === "1A") setCurrentStep(1);
-                  else if (sub === "1B") setCurrentStep(2);
-                  else if (sub === "1C") setCurrentStep(3);
-                }}
-                onSaveDraft={() => void handleSaveProgress(false)}
-                onConfirmSave={() => {
-                  const problems = getCompletionProblems();
-                  if (problems.length) {
-                    alert(`${tt("err_final_incomplete", "This order cannot be submitted yet — complete the missing information first")}:\n• ${problems.join("\n• ")}`);
-                    return;
-                  }
-                  void handleSaveProgress(true);
-                }}
-                onStartNewOrder={handleStartNewOrder}
+                form={formData}
+                orderId={editingOrderId}
+                customer={selectedCustomerInfo}
+                account={selectedAccountInfo}
+                userName={userContext.context?.userName ?? undefined}
+                problems={getCompletionProblems()}
                 saving={saving}
-                onEditGoodsRow={handleEditGoodsRow}
-                onRemoveGoodsRow={(idx) => {
+                onGoTo={goToOrderStep}
+                onPrint={printOrder}
+                onBills={keepBills}
+                onEditGoods={handleEditGoodsRow}
+                onSaveDraft={() => void handleSaveProgress(false)}
+                onSubmit={() => { if (!getCompletionProblems().length) void handleSaveProgress(true); }}
+                onRemoveGoods={(idx) => {
                   setFormData((current) => {
                     const filtered = (current.goods_items || []).filter((_, i) => i !== idx);
                     const items = filtered.length > 0 ? filtered : [defaultGoodsItem()];
@@ -5082,6 +5131,9 @@ export function CustomerOrderManagementView() {
                       customers={customers}
                       customerOptions={customerOptions}
                       countries={countries}
+                      e1SubSection={e1SubSection}
+                      setE1SubSection={setE1SubSection}
+                      onCountryAdded={(c) => setCountries((list) => (list.some((x) => x.id === c.id) ? list : [...list, c as CountryRow].sort((a, b) => a.name.localeCompare(b.name))))}
                       ports={ports}
                       loadingCities={loadingCities}
                       receivingCities={receivingCities}
@@ -5096,8 +5148,10 @@ export function CustomerOrderManagementView() {
                       handleLoadingPortChange={handleLoadingPortChange}
                       handleDestinationPortChange={handleDestinationPortChange}
                       trucksList={trucksList}
+                      onTruckKept={(trk) => setTrucksList((list) => [trk, ...list.filter((x) => x.id !== trk.id)])}
                       warehousesList={warehousesList}
                       goodsMasterList={goodsMasterList}
+                      onGoodsMaster={setGoodsMasterList}
                       countryBranches={countryBranches}
                       cityBranches={cityBranches}
                       assignableUsers={assignableUsers}
@@ -5122,11 +5176,13 @@ export function CustomerOrderManagementView() {
                   void handleSaveProgress(true);
                 }}
                       onSaveDraft={() => void handleSaveProgress(false)}
-                      onAssignStage1A={handleAssignStage1A}
                       onConfirmTruckContinueMyself={handleConfirmTruckContinueMyself}
-                      onConfirmTruckAssignGoods={handleConfirmTruckAssignGoods}
                       onReturnForCorrection={handleTriggerReturnModal}
-                      onCompleteGoodsEntry={handleCompleteGoodsEntry}
+                      onCompleteGoodsEntry={() => void handleCompleteGoodsEntry()}
+                      onSend={handleSend}
+                      onSaveAndSend={() => void goStep(1, "1A", 2)()}
+                      onSaveOffice={(key) => void saveOffice(key)}
+                      currentUserName={userContext.context?.userName ?? null}
                       activeOrder={editingOrderId ? orders.find((o) => o.id === editingOrderId) || null : null}
                       currentUserId={userContext.context?.userId ?? null}
                       onAcceptStage={() => void handleAcceptStage()}
@@ -5158,812 +5214,16 @@ export function CustomerOrderManagementView() {
 
             {/* RIGHT COLUMN: The Live Customer Order Report Panel (Full Size & Prominent) */}
             {showLiveReport && (
-              <div dir={isRtl ? "rtl" : "ltr"} className="space-y-4 lg:col-span-7 xl:col-span-7 2xl:col-span-7 min-w-0 rounded-2xl bg-slate-50/70 p-2 pr-1 dark:bg-slate-950/30">
+              <div data-stay-in-view dir={isRtl ? "rtl" : "ltr"} className="space-y-4 lg:sticky lg:top-2 lg:max-h-[calc(100vh-1rem)] lg:self-start lg:overflow-y-auto lg:col-span-7 xl:col-span-7 2xl:col-span-7 min-w-0 rounded-2xl bg-slate-50/70 p-2 pr-1 dark:bg-slate-950/30">
               {/* Live Report Card Container */}
               <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900 space-y-4">
-                {/* Header with Title, Subtitle, and Action Buttons (Back, Print, PDF, Live) */}
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 bg-gradient-to-r from-blue-50/80 to-white p-3 dark:border-slate-800 dark:from-slate-800/80 dark:to-slate-900">
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-md shadow-blue-600/20">
-                      <FileText className="h-5 w-5" />
-                    </span>
-                    <div>
-                      <h2 className="text-base font-black text-slate-900 dark:text-white">
-                        {tt("live_customer_order_report", "Live Customer Order Report")}
-                      </h2>
-                      <p className="text-[11.5px] text-slate-500">
-                        {tt("live_report_header_subtitle", "Complete details of customer order, branch, route, vehicle, goods and documents")}
-                      </p>
-                    </div>
-                  </div>
+                <CustomerOrderReportTop lang={lang} form={formData} customer={selectedCustomerInfo} account={selectedAccountInfo}
+                  menu={() => liveCardMenu(goStep(1, "1A", 1))} routeMenu={() => liveCardMenu(goStep(1, "1A", 1), () => setShowRouteMapModal(true))} onPrint={printOrder} />
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-md shadow-blue-600/20 hover:bg-blue-700 transition"
-                    >
-                      <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                      <span>{tt("live", "Live")}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* TOP ROW: 3 Unified Summary Cards (Order Bill & Serials, Customer / Receiver Details, Ship Types Report) */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
-                  {/* CARD 1: ORDER BILL & SERIALS */}
-                  <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between space-y-3">
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between pb-2 border-b border-slate-200/60 dark:border-slate-800">
-                        <div className="flex items-center gap-2 font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 text-xs">
-                          <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-600 text-white shadow-xs">
-                            <Receipt className="h-3 w-3" />
-                          </span>
-                          <span>{tt("order_bill_serials_report", "ORDER BILL & SERIALS")}</span>
-                        </div>
-                        {liveCardMenu(() => { setStep1SubStep("1A"); setCurrentStep(1); })}
-                      </div>
-
-                      {/* Prominent Center Entry Number */}
-                      <div className="py-0.5">
-                        <p className="text-[11px] font-medium text-slate-500">
-                          {tt("entry_number", "Entry Number")}
-                        </p>
-                        <p className="font-mono font-black text-blue-600 dark:text-blue-400 text-lg sm:text-xl tracking-wider whitespace-normal break-words">
-                          {formData.order_no || formData.entry_serial || "CL-ORD-0001"}
-                        </p>
-                      </div>
-
-                      {/* Serials Breakdown */}
-                      <div className="space-y-1.5 pt-1 border-t border-slate-100 dark:border-slate-800 text-[11.5px]">
-                        <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                          {tt("more_details", "More Details")}
-                        </p>
-                        <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
-                          <span>{tt("country_serial", "Country Serial")}</span>
-                          <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                            {formData.country_serial || "1"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
-                          <span>{tt("branch_serial", "Branch Serial")}</span>
-                          <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                            {formData.branch_serial || "1"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
-                          <span>{tt("entry_serial", "Entry Serial")}</span>
-                          <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                            {formData.entry_serial || "1"}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* CARD 2: CUSTOMER / RECEIVER DETAILS */}
-                  <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between space-y-3">
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between pb-2 border-b border-slate-200/60 dark:border-slate-800">
-                        <div className="flex items-center gap-2 font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 text-xs">
-                          <span className="flex h-5 w-5 items-center justify-center rounded-md bg-emerald-600 text-white shadow-xs">
-                            <User className="h-3 w-3" />
-                          </span>
-                          <span>{tt("customer_receiver_details", "CUSTOMER / RECEIVER DETAILS")}</span>
-                        </div>
-                        {liveCardMenu(() => { setStep1SubStep("1A"); setCurrentStep(1); })}
-                      </div>
-
-                      <div className="space-y-1.5 text-[11.5px]">
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("customer", "Customer")}</span>
-                          <span className="font-bold text-slate-900 dark:text-white whitespace-normal break-words max-w-[220px]">
-                            {selectedCustomerInfo?.customer_name || formData.customer_name || "—"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("account_no", "Account No.")}</span>
-                          <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                            {selectedCustomerInfo?.person_code || selectedAccountInfo?.code || "CUS-001"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("movement_type_label", "Movement Type")}</span>
-                          <span className="font-bold text-blue-600 dark:text-blue-400 capitalize">
-                            {formData.movement_type || "Import"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("receiving_customer", "Receiving Customer")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words max-w-[220px]">
-                            {(formData as any).receiving_customer_name || "XYZ Imports LLC"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("receiving_country", "Receiving Country")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">
-                            {formData.receiving_country_name || "Pakistan"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("contact_person", "Contact Person")}</span>
-                          <span className="font-medium text-slate-700 dark:text-slate-300">
-                            {(formData as any).receiver_contact_person || "Ali Khan"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("phone_email", "Phone / Email")}</span>
-                          <span className="font-mono text-slate-700 dark:text-slate-300">
-                            {(formData as any).receiver_phone || "+92 300 1234567"}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* CARD 3: SHIP TYPES REPORT */}
-                  <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between space-y-3">
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between pb-2 border-b border-slate-200/60 dark:border-slate-800">
-                        <div className="flex items-center gap-2 font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 text-xs">
-                          <span className="flex h-5 w-5 items-center justify-center rounded-md bg-amber-500 text-white shadow-xs">
-                            <Ship className="h-3 w-3" />
-                          </span>
-                          <span>{tt("ship_types_report", "SHIP TYPES REPORT")}</span>
-                        </div>
-                        {liveCardMenu(() => { setStep1SubStep("1A"); setCurrentStep(1); })}
-                      </div>
-
-                      <div className="space-y-1.5 text-[11.5px]">
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("operation_type_col", "Operation Type")}</span>
-                          <span className="font-bold text-blue-600 dark:text-blue-400 capitalize">
-                            {(formData as any).operation_type || "Import"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("movement_scenario_col", "Movement Scenario")}</span>
-                          <span className="font-semibold text-amber-600 dark:text-amber-400">
-                            {(formData as any).movement_scenario || "Import → Re-export"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("transport_mode_col", "Transport Mode")}</span>
-                          <span className="font-bold text-blue-600 dark:text-blue-400">
-                            {formData.transport_mode === "by_road" ? "By Road" : formData.transport_mode === "by_sea" ? "By Sea" : formData.transport_mode === "by_air" ? "By Air" : "By Road"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("service_type_col", "Service Type")}</span>
-                          <span className="font-medium text-slate-800 dark:text-slate-200">
-                            {(formData as any).service_type || "Standard"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("cargo_type_col", "Cargo Type")}</span>
-                          <span className="font-medium text-amber-600 dark:text-amber-400">
-                            {(formData as any).cargo_type || "General Cargo"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("incoterms_col", "Incoterms")}</span>
-                          <span className="font-mono font-bold text-blue-700 dark:text-blue-300">
-                            {(formData as any).incoterms || "CIF"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800">
-                          <span className="text-slate-500">{tt("total_packages_col", "Total Packages")}</span>
-                          <span className="font-bold text-blue-600 dark:text-blue-400">
-                            {(formData.goods_items && formData.goods_items.length > 0 && formData.goods_items[0].goodsName)
-                              ? (formData.goods_items.reduce((s, g) => s + (Number(g.quantity) || 0), 0) || 100)
-                              : 100}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("total_gross_weight_col", "Total Gross Weight")}</span>
-                          <span className="font-bold text-slate-900 dark:text-white">
-                            {(formData.goods_items && formData.goods_items.length > 0 && formData.goods_items[0].goodsName)
-                              ? `${(formData.goods_items.reduce((s, g) => s + (Number(g.grossWeight || g.totalKg) || 0), 0) || 1000).toLocaleString()} kg`
-                              : "1,000 kg"}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  {/* CARD 3: FINAL DESTINATION & DELIVERY LOCATION */}
-                  <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between space-y-3">
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                        <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 text-xs">
-                          <Flag className="h-4 w-4 text-emerald-600 shrink-0" />
-                          <span className="whitespace-normal break-words">{tt("final_destination_title", "Final Destination")}</span>
-                        </div>
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800 whitespace-nowrap">
-                          {tt("delivery_location", "Delivery Spot")}
-                        </span>
-                        {liveCardMenu(() => { setStep1SubStep("1A"); setCurrentStep(1); })}
-                      </div>
-
-                      <div className="space-y-1.5 text-[11px]">
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("country", "Country")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words max-w-[170px]">
-                            {formData.final_destination_country_name || formData.receiving_country_name || "—"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("state_province", "State / Province")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words max-w-[170px]">
-                            {formData.final_destination_state || "—"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("city_star", "City")}</span>
-                          <span className="font-bold text-slate-900 dark:text-white whitespace-normal break-words max-w-[170px]">
-                            {formData.final_destination_city || formData.destination_city || "—"}
-                          </span>
-                        </div>
-                        <div className="pt-1 border-t border-slate-100 dark:border-slate-800 text-[11px]">
-                          <span className="text-slate-500 block text-[11px]">{tt("full_delivery_address", "Delivery Address")}</span>
-                          <p className="font-medium text-slate-800 dark:text-slate-200 line-clamp-2">
-                            {formData.final_destination_address || formData.final_delivery_location || "—"}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* ROW 2: MOVEMENT & ROUTE JOURNEY */}
-                <div className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/60 dark:border-slate-800">
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-blue-600 text-white shadow-xs">
-                        <Route className="h-3.5 w-3.5" />
-                      </span>
-                      <span className="font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 text-xs">
-                        {tt("movement_route_journey_report", "MOVEMENT & ROUTE JOURNEY")}
-                      </span>
-                    </div>
-                    {liveCardMenu(() => { setStep1SubStep("1A"); setCurrentStep(1); }, () => setShowRouteMapModal(true))}
-                  </div>
-
-                  {/* 3 Horizontal Columns */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                    {/* Stage 1: Origin & Loading */}
-                    <div className="rounded-xl border border-sky-100 bg-sky-50/30 p-3 dark:border-sky-950/60 dark:bg-slate-850/50 space-y-2">
-                      <div className="flex items-center gap-2 font-bold text-sky-800 dark:text-sky-300 text-xs">
-                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-white text-[11px] font-black">
-                          1
-                        </span>
-                        <span>{tt("origin_loading_stage", "Origin & Loading")}</span>
-                      </div>
-                      <div className="space-y-1.5 text-[11px] pt-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("country", "Country")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">
-                            {formData.loading_country_name || "Afghanistan"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("place_port", "Place / Port")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words max-w-[180px]">
-                            {formData.loading_place || formData.loading_source_name || "Kandahar Warehouse"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("loading_date", "Loading Date")}</span>
-                          <span className="font-mono text-slate-800 dark:text-slate-200">
-                            {formData.loading_date || formData.planned_dispatch_date || "14 Oct 2026"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("exit_border", "Exit Border")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">
-                            {formData.exit_border_port_name || "Spin Boldak"}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Stage 2: Border & Transport */}
-                    <div className="rounded-xl border border-purple-100 bg-purple-50/30 p-3 dark:border-purple-950/60 dark:bg-slate-850/50 space-y-2">
-                      <div className="flex items-center gap-2 font-bold text-purple-800 dark:text-purple-300 text-xs">
-                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-600 text-white text-[11px] font-black">
-                          2
-                        </span>
-                        <span>{tt("border_transport_stage", "Border & Transport")}</span>
-                      </div>
-                      <div className="space-y-1.5 text-[11px] pt-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("transport_mode", "Transport Mode")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">
-                            {formData.transport_mode === "by_road" ? "By Road" : "By Road"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("vehicle_type", "Vehicle Type")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">
-                            {(formData as any).truck_type || "Container Truck"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("route", "Route")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">
-                            {formData.exit_border_port_name || "Spin Boldak"} → {formData.entry_border_port_name || "Chaman"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("estimated_transit", "Estimated Transit")}</span>
-                          <span className="font-medium text-slate-800 dark:text-slate-200">
-                            1–2 Days
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Stage 3: Destination & Receiving */}
-                    <div className="rounded-xl border border-emerald-100 bg-emerald-50/30 p-3 dark:border-emerald-950/60 dark:bg-slate-850/50 space-y-2">
-                      <div className="flex items-center gap-2 font-bold text-emerald-800 dark:text-emerald-300 text-xs">
-                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-white text-[11px] font-black">
-                          3
-                        </span>
-                        <span>{tt("dest_receiving_stage", "Destination & Receiving")}</span>
-                      </div>
-                      <div className="space-y-1.5 text-[11px] pt-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("country", "Country")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">
-                            {formData.receiving_country_name || "Pakistan"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("entry_border", "Entry Border")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">
-                            {formData.entry_border_port_name || "Chaman"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("receiving_location", "Receiving Location")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words max-w-[180px]">
-                            {formData.receiving_place || "Chaman Warehouse"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("receiving_date", "Receiving Date")}</span>
-                          <span className="font-mono text-slate-800 dark:text-slate-200">
-                            {formData.receiving_date || "15 Oct 2026"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800">
-                          <span className="text-slate-500">{tt("final_destination", "Final Destination")}</span>
-                          <span className="font-bold text-slate-900 dark:text-white">
-                            {formData.final_destination_city || "—"}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* ROW 3: DEDICATED LIVE REPORT CARDS (Loading Customs, Receiving Customs, Final Destination) */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
-                  {/* CARD 1: LOADING CUSTOMS (ORIGIN) */}
-                  <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between space-y-3">
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                        <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 text-xs">
-                          <Building2 className="h-4 w-4 text-blue-600 shrink-0" />
-                          <span className="whitespace-normal break-words">{tt("loading_customs_origin", "Loading Customs (Origin)")}</span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider ${
-                          formData.loading_customs_required !== false
-                            ? "bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800"
-                            : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-                        }`}>
-                          {formData.loading_customs_required !== false ? tt("required_yes", "● Required") : tt("not_required", "○ Optional")}
-                        </span>
-                        {liveCardMenu(() => { setStep1SubStep("1A"); setCurrentStep(1); })}
-                        </div>
-                      </div>
-
-                      <div className="space-y-1.5 text-[11px]">
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("customs_name", "Customs Name")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words max-w-[170px]">
-                            {formData.loading_customs_name || "Spin Boldak Customs"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("customs_port_border", "Port / Border")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words max-w-[170px]">
-                            {formData.loading_customs_port_border || "Spin Boldak"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("handled_by", "Handled By")}</span>
-                          <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold ${
-                            formData.loading_customs_handled_by === "external_agent"
-                              ? "bg-purple-50 text-purple-700 dark:bg-purple-950 dark:text-purple-300"
-                              : "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
-                          }`}>
-                            {formData.loading_customs_handled_by === "external_agent" ? tt("external_agent", "External Agent") : tt("our_branch", "Our Branch")}
-                          </span>
-                        </div>
-                        {formData.loading_customs_handled_by !== "external_agent" ? (
-                          <>
-                            <div className="flex items-center justify-between">
-                              <span className="text-slate-500">{tt("branch", "Branch")}</span>
-                              <span className="font-semibold text-blue-600 dark:text-blue-400 whitespace-normal break-words max-w-[170px]">
-                                {formData.loading_customs_branch_name || "Pending Branch"}
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-slate-500">{tt("assigned_officer", "Assigned Officer")}</span>
-                              <span className="font-bold text-slate-900 dark:text-white whitespace-normal break-words max-w-[170px]">
-                                {formData.loading_customs_user_name || "Pending Assignment"}
-                              </span>
-                            </div>
-                          </>
-                        ) : (
-                          <div className="flex items-center justify-between">
-                            <span className="text-slate-500">{tt("agent_account", "Agent Account")}</span>
-                            <span className="font-semibold text-purple-600 dark:text-purple-400 whitespace-normal break-words max-w-[170px]">
-                              {formData.loading_customs_agent_account_name || "Pending Account"}
-                            </span>
-                          </div>
-                        )}
-                        {formData.loading_customs_instructions && (
-                          <div className="pt-1 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 whitespace-normal break-words" title={formData.loading_customs_instructions}>
-                            <span className="font-bold text-slate-600 dark:text-slate-400">{tt("notes", "Notes:")} </span>
-                            {formData.loading_customs_instructions}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* CARD 2: RECEIVING CUSTOMS (DESTINATION) */}
-                  <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between space-y-3">
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                        <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 text-xs">
-                          <Building2 className="h-4 w-4 text-purple-600 shrink-0" />
-                          <span className="whitespace-normal break-words">{tt("receiving_customs_dest", "Receiving Customs (Dest)")}</span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider ${
-                          formData.receiving_customs_required !== false
-                            ? "bg-purple-50 text-purple-700 border border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800"
-                            : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-                        }`}>
-                          {formData.receiving_customs_required !== false ? tt("required_yes", "● Required") : tt("not_required", "○ Optional")}
-                        </span>
-                        {liveCardMenu(() => { setStep1SubStep("1A"); setCurrentStep(1); })}
-                        </div>
-                      </div>
-
-                      <div className="space-y-1.5 text-[11px]">
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("customs_name", "Customs Name")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words max-w-[170px]">
-                            {formData.receiving_customs_name || "Chaman Customs"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("customs_port_border", "Port / Border")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words max-w-[170px]">
-                            {formData.receiving_customs_port_border || "Chaman"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("handled_by", "Handled By")}</span>
-                          <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold ${
-                            formData.receiving_customs_handled_by === "our_branch"
-                              ? "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
-                              : "bg-purple-50 text-purple-700 dark:bg-purple-950 dark:text-purple-300"
-                          }`}>
-                            {formData.receiving_customs_handled_by === "our_branch" ? tt("our_branch", "Our Branch") : tt("external_agent", "External Agent")}
-                          </span>
-                        </div>
-                        {formData.receiving_customs_handled_by === "our_branch" ? (
-                          <>
-                            <div className="flex items-center justify-between">
-                              <span className="text-slate-500">{tt("branch", "Branch")}</span>
-                              <span className="font-semibold text-blue-600 dark:text-blue-400 whitespace-normal break-words max-w-[170px]">
-                                {formData.receiving_customs_branch_name || "Pending Branch"}
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-slate-500">{tt("assigned_officer", "Assigned Officer")}</span>
-                              <span className="font-bold text-slate-900 dark:text-white whitespace-normal break-words max-w-[170px]">
-                                {formData.receiving_customs_user_name || "Pending Assignment"}
-                              </span>
-                            </div>
-                          </>
-                        ) : (
-                          <div className="flex items-center justify-between">
-                            <span className="text-slate-500">{tt("agent_account", "Agent Account")}</span>
-                            <span className="font-semibold text-purple-600 dark:text-purple-400 whitespace-normal break-words max-w-[170px]">
-                              {formData.receiving_customs_agent_account_name || "Pending Account"}
-                            </span>
-                          </div>
-                        )}
-                        {formData.receiving_customs_instructions && (
-                          <div className="pt-1 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 whitespace-normal break-words" title={formData.receiving_customs_instructions}>
-                            <span className="font-bold text-slate-600 dark:text-slate-400">{tt("notes", "Notes:")} </span>
-                            {formData.receiving_customs_instructions}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                </div>
-
-                {/* ROW 4: VEHICLE & FLEET REPORT */}
-                <div className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/60 dark:border-slate-800">
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-blue-600 text-white shadow-xs">
-                        <Truck className="h-3.5 w-3.5" />
-                      </span>
-                      <span className="font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 text-xs">
-                        {tt("vehicle_fleet_report", "VEHICLE & FLEET REPORT")}
-                      </span>
-                    </div>
-                    {liveCardMenu(() => { setStep1SubStep("1B"); setCurrentStep(2); }, () => setShowVehicleMoreDetails((prev) => !prev))}
-                  </div>
-
-                  <div className="flex flex-col lg:flex-row items-center gap-4">
-                    {/* Truck Image Thumbnail */}
-                    <div className="w-full lg:w-48 h-28 rounded-xl border border-slate-200/90 bg-white p-1 flex items-center justify-center shrink-0 dark:border-slate-800 dark:bg-slate-850 shadow-2xs overflow-hidden">
-                      <img
-                        src="/images/fleet-truck.jpg"
-                        alt={tt("trailer_truck", "Trailer Truck")}
-                        className="w-full h-full object-cover rounded-lg"
-                      />
-                    </div>
-
-                    {/* Columns */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1 text-xs w-full">
-                      {/* Left Column */}
-                      <div className="space-y-1.5 text-[11px]">
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("truck_vehicle_no", "Truck / Vehicle No.")}</span>
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-slate-900 dark:text-white">
-                              {formData.truck_number || "XYZ-786"}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => { setStep1SubStep("1B"); setCurrentStep(2); }}
-                              className="text-blue-600 hover:text-blue-800 font-bold inline-flex items-center gap-0.5"
-                            >
-                              <Pencil className="h-2.5 w-2.5" />
-                              <span>{tt("edit", "Edit")}</span>
-                            </button>
-                          </div>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("driver_name", "Driver Name")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">
-                            {formData.truck_driver_name || "Muhammad Farooq"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("cnic_id", "CNIC / ID")}</span>
-                          <span className="font-mono text-slate-700 dark:text-slate-300">
-                            {(formData as any).truck_driver_cnic || "42201-1234567-1"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("contact_no", "Contact No.")}</span>
-                          <span className="font-mono text-slate-800 dark:text-slate-200">
-                            {formData.truck_driver_mobile || "+92 345 6789012"}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Right Column */}
-                      <div className="space-y-1.5 text-[11px]">
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("transport_company", "Transport Company")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words max-w-[140px]">
-                            {formData.truck_transport_company || "Pak Trans Logistics"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("fleet_type", "Fleet Type")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">
-                            {(formData as any).fleet_type || "Container Truck"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("trailer_type", "Trailer Type")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">
-                            {(formData as any).trailer_type || "40 ft Container"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("driver_license", "Driver License")}</span>
-                          <span className="font-mono text-slate-800 dark:text-slate-200">
-                            {(formData as any).driver_license || "LTV-12345"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">{tt("gps_tracking", "GPS Tracking")}</span>
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 whitespace-nowrap">
-                            ● {tt("status_active", "Active")}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* ROW 5: GOODS & CARGO MANIFEST BREAKDOWN */}
-                <div className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900 space-y-3">
-                  {(() => {
-                    const namedItems = (formData.goods_items || []).filter((it) => String(it.goodsName || it.goods_name || "").trim());
-                    const hasCustomItems = namedItems.length > 0;
-
-                    const displayItems = hasCustomItems ? namedItems.map((it, idx) => {
-                      const w = goodsWeights(it);
-                      const q = w.qty || 1;
-                      const kg = w.gross;
-                      const tare = w.tare;
-                      const net = w.net;
-                      const kgPer = parseFloat(String(it.kgPerQty || 0)) || (q > 0 ? kg / q : 0);
-                      const unitPrice = parseFloat(String(it.rate || 0)) || 0;
-                      const lineTotal = parseFloat(String(it.finalAmount || 0)) || (q * unitPrice);
-                      return {
-                        id: it.id || String(idx),
-                        name: it.goodsName || it.goods_name || "",
-                        hsCode: it.goodsChsCode || "",
-                        packageType: it.unit || "",
-                        packages: q,
-                        gross: kg,
-                        net: net,
-                        volume: 0,
-                        remarks: it.qualityReport || "",
-                        rawIndex: idx
-                      };
-                    }) : [];
-
-                    const totalItemsCount = displayItems.length;
-                    const totalPackages = displayItems.reduce((acc, it) => acc + it.packages, 0);
-                    const totalGrossKg = displayItems.reduce((acc, it) => acc + it.gross, 0);
-                    const totalNetKg = displayItems.reduce((acc, it) => acc + it.net, 0);
-                    const totalVolume = displayItems.reduce((acc, it) => acc + it.volume, 0);
-                    const avgWtPerPkg = totalPackages > 0 ? (totalGrossKg / totalPackages).toFixed(1) : "10.0";
-
-                    return (
-                      <>
-                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/60 dark:border-slate-800">
-                          <div className="flex items-center gap-2">
-                            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-600 text-white shadow-xs">
-                              <Boxes className="h-3.5 w-3.5" />
-                            </span>
-                            <span className="font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 text-xs">
-                              {tt("goods_manifest_title", `GOODS & CARGO MANIFEST BREAKDOWN (${totalItemsCount} ITEMS)`)}
-                            </span>
-                          </div>
-
-                          {liveCardMenu(() => { setStep1SubStep("1C"); setCurrentStep(3); })}
-                        </div>
-
-                        {/* Manifest Table */}
-                        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-                          <table className="w-full text-left text-xs border-collapse">
-                            <thead className="border-b border-slate-200 bg-slate-50/90 font-bold uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-800/80 text-[11px]">
-                              <tr>
-                                <Th className="py-2.5 px-3">#</Th>
-                                <Th className="py-2.5 px-3">{tt("product_description", "Product Description")}</Th>
-                                <Th className="py-2.5 px-3">{tt("hs_code_col", "HS Code")}</Th>
-                                <Th className="py-2.5 px-3">{tt("package_type_col", "Package Type")}</Th>
-                                <Th className="py-2.5 px-3 text-right">{tt("packages_col", "Packages")}</Th>
-                                <Th className="py-2.5 px-3 text-right">{tt("gross_wt_kg_col", "Gross Weight (kg)")}</Th>
-                                <Th className="py-2.5 px-3 text-right">{tt("net_wt_kg_col", "Net Weight (kg)")}</Th>
-                                <Th className="py-2.5 px-3 text-right">{tt("volume_m3_col", "Volume (m³)")}</Th>
-                                <Th className="py-2.5 px-3">{tt("remarks_col", "Remarks")}</Th>
-                                <Th className="py-2.5 px-3 text-center">{tt("actions_col", "Actions")}</Th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-[11px]">
-                              {displayItems.map((item, idx) => (
-                                <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                                  <td className="py-2 px-3 font-medium text-slate-400">{idx + 1}</td>
-                                  <td className="py-2 px-3 font-semibold text-slate-800 dark:text-slate-200">{item.name}</td>
-                                  <td className="py-2 px-3 font-mono text-slate-600 dark:text-slate-400">{item.hsCode}</td>
-                                  <td className="py-2 px-3 text-slate-700 dark:text-slate-300">{item.packageType}</td>
-                                  <td className="py-2 px-3 text-right font-bold text-slate-900 dark:text-white">{item.packages}</td>
-                                  <td className="py-2 px-3 text-right font-mono text-slate-800 dark:text-slate-200">{item.gross}</td>
-                                  <td className="py-2 px-3 text-right font-mono text-slate-800 dark:text-slate-200">{item.net}</td>
-                                  <td className="py-2 px-3 text-right font-mono text-slate-800 dark:text-slate-200">{item.volume.toFixed(1)}</td>
-                                  <td className="py-2 px-3 text-slate-600 dark:text-slate-400">{item.remarks}</td>
-                                  <td className="py-2 px-3 text-center">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleEditGoodsRow(item.rawIndex)}
-                                      className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-800"
-                                    >
-                                      <Pencil className="h-3 w-3" />
-                                      <span>{tt("edit", "Edit")}</span>
-                                    </button>
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-
-                        {/* 6 Bottom Metric Stat Badges */}
-                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-2">
-                          {/* Badge 1: Total Packages */}
-                          <div className="rounded-xl border border-sky-200 bg-sky-50/50 p-2.5 dark:border-sky-900/60 dark:bg-slate-850/70 text-center">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300 block">
-                              {tt("total_packages_badge", "Total Packages")}
-                            </span>
-                            <span className="font-mono font-black text-blue-600 dark:text-blue-400 text-base">
-                              {totalPackages}
-                            </span>
-                          </div>
-
-                          {/* Badge 2: Gross Weight */}
-                          <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-2.5 dark:border-emerald-900/60 dark:bg-slate-850/70 text-center">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 block">
-                              {tt("gross_weight_badge", "Gross Weight")}
-                            </span>
-                            <span className="font-mono font-black text-emerald-700 dark:text-emerald-400 text-base">
-                              {totalGrossKg.toLocaleString()} kg
-                            </span>
-                          </div>
-
-                          {/* Badge 3: Net Weight */}
-                          <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-2.5 dark:border-amber-900/60 dark:bg-slate-850/70 text-center">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300 block">
-                              {tt("net_weight_badge", "Net Weight")}
-                            </span>
-                            <span className="font-mono font-black text-amber-700 dark:text-amber-400 text-base">
-                              {totalNetKg.toLocaleString()} kg
-                            </span>
-                          </div>
-
-                          {/* Badge 4: Total Volume */}
-                          <div className="rounded-xl border border-purple-200 bg-purple-50/50 p-2.5 dark:border-purple-900/60 dark:bg-slate-850/70 text-center">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300 block">
-                              {tt("total_volume_badge", "Total Volume")}
-                            </span>
-                            <span className="font-mono font-black text-purple-700 dark:text-purple-400 text-base">
-                              {totalVolume.toFixed(1)} m³
-                            </span>
-                          </div>
-
-                          {/* Badge 5: Total Items */}
-                          <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-2.5 dark:border-rose-900/60 dark:bg-slate-850/70 text-center">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300 block">
-                              {tt("total_items_badge", "Total Items")}
-                            </span>
-                            <span className="font-mono font-black text-rose-700 dark:text-rose-400 text-base">
-                              {totalItemsCount}
-                            </span>
-                          </div>
-
-                          {/* Badge 6: Average Wt / Pkg */}
-                          <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-2.5 dark:border-blue-900/60 dark:bg-slate-850/70 text-center">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300 block">
-                              {tt("avg_wt_pkg_badge", "Average Wt / Pkg")}
-                            </span>
-                            <span className="font-mono font-black text-blue-600 dark:text-blue-400 text-base">
-                              {avgWtPerPkg} kg
-                            </span>
-                          </div>
-                        </div>
-                      </>
-                    );
-                  })()}
-                </div>
+                <CustomerOrderOfficeMessages lang={lang} form={formData} accounts={accounts as any} />
+                <CustomerOrderOtherDetails lang={lang} form={formData} orderId={editingOrderId} step={activeOrderStep + 1} userName={userContext.context?.userName ?? undefined}
+                  onEdit={goToOrderStep} onEditGoods={handleEditGoodsRow} onBills={keepBills}
+                  onAddOther={(title) => setFormData((c) => ({ ...c, other_bills: [...(c.other_bills || []), { id: String(Date.now()), title }] }))} />
               </div>
             </div>
             )}
@@ -6263,6 +5523,9 @@ function Step1BookingCustomer({
   customers,
   customerOptions,
   countries,
+  onCountryAdded,
+  e1SubSection,
+  setE1SubSection,
   ports,
   loadingCities,
   receivingCities,
@@ -6272,8 +5535,10 @@ function Step1BookingCustomer({
   orders,
   loading,
   trucksList,
+  onTruckKept,
   warehousesList,
   goodsMasterList,
+  onGoodsMaster,
   countryBranches,
   cityBranches,
   assignableUsers,
@@ -6286,11 +5551,13 @@ function Step1BookingCustomer({
   onAdvanceToStep3,
   onConfirmSave,
   onSaveDraft,
-  onAssignStage1A,
   onConfirmTruckContinueMyself,
-  onConfirmTruckAssignGoods,
   onReturnForCorrection,
   onCompleteGoodsEntry,
+  onSend,
+  onSaveAndSend,
+  onSaveOffice,
+  currentUserName,
   draftGoodsItem: propsDraftGoodsItem,
   setDraftGoodsItem: propsSetDraftGoodsItem,
   editingGoodsIdx: propsEditingGoodsIdx,
@@ -6315,6 +5582,9 @@ function Step1BookingCustomer({
   customers: CustomerRow[];
   customerOptions: SearchSelectOption[];
   countries: CountryRow[];
+  e1SubSection: 1 | 2;
+  setE1SubSection: (section: 1 | 2) => void;
+  onCountryAdded?: (country: { id: string; name: string }) => void;
   ports: PortRow[];
   loadingCities: CityRow[];
   receivingCities: CityRow[];
@@ -6324,8 +5594,10 @@ function Step1BookingCustomer({
   orders: ClearingCustomerOrderRow[];
   loading: boolean;
   trucksList?: any[];
+  onTruckKept?: (truck: any) => void;
   warehousesList?: any[];
   goodsMasterList?: any[];
+  onGoodsMaster?: (change: (list: any[]) => any[]) => void;
   countryBranches?: { id: string; name: string; countryId: string; code?: string | null }[];
   cityBranches?: { id: string; name: string; countryBranchId: string; code?: string | null }[];
   assignableUsers?: { id: string; name: string }[];
@@ -6338,11 +5610,14 @@ function Step1BookingCustomer({
   onAdvanceToStep3?: () => void;
   onConfirmSave?: () => void;
   onSaveDraft?: () => void;
-  onAssignStage1A?: () => void;
   onConfirmTruckContinueMyself?: () => void;
-  onConfirmTruckAssignGoods?: () => void;
   onReturnForCorrection?: (stage: "1B" | "1C") => void;
   onCompleteGoodsEntry?: () => void;
+  onSend: (stage: SendStage, target: SendTarget) => Promise<void>;
+  /** Saves the order, then opens the Send step. */
+  onSaveAndSend: () => void;
+  onSaveOffice?: (key: string) => void;
+  currentUserName?: string | null;
   draftGoodsItem?: CustomerOrderGoodsItem;
   setDraftGoodsItem?: React.Dispatch<React.SetStateAction<CustomerOrderGoodsItem>>;
   editingGoodsIdx?: number | null;
@@ -6398,13 +5673,23 @@ function Step1BookingCustomer({
   const [corridorModalOpen, setCorridorModalOpen] = useState(false);
   const [fleetPickerOpen, setFleetPickerOpen] = useState(false);
   const [externalTruckOpen, setExternalTruckOpen] = useState(false);
-  const [warehouseModalOpen, setWarehouseModalOpen] = useState(false);
+  /** the part of the way whose truck is being chosen */
+  const [truckFor, setTruckFor] = useState("");
+  /** The first truck stays in the order's own truck fields; every other part keeps its carrier beside them. */
+  const putCarrier = (key: string, patch: Partial<Carrier>) => setFormData((c) => {
+    if (key !== mainPartKey(c)) return { ...c, carriers: { ...c.carriers, [key]: { ...c.carriers?.[key], ...patch } } };
+    const later = patch.mode === "later";
+    return { ...c,
+      ...(patch.mode ? { truck_assignment_mode: patch.mode, truck_registration_type: patch.mode === "hired" ? "temporary" : "registered" } : {}),
+      ...("truckId" in patch ? { truck_id: patch.truckId || "" } : {}), ...("truckNumber" in patch ? { truck_number: later ? "TO BE ASSIGNED" : patch.truckNumber || "", truck_description: "" } : {}),
+      ...("driverName" in patch ? { truck_driver_name: patch.driverName || "" } : {}), ...("driverMobile" in patch ? { truck_driver_mobile: patch.driverMobile || "" } : {}),
+      ...("company" in patch ? { truck_transport_company: patch.company || "" } : {}), ...("vehicleType" in patch ? { truck_vehicle_type: patch.vehicleType || "" } : {}) } as FormDataState;
+  });
+  const chosenCarrier = transportPlan(formData).find((p) => p.key === truckFor)?.carrier ?? {};
+  const [placeWindow, setPlaceWindow] = useState<GoodsPlaceKind | null>(null);
   const [viewCustomerModalOpen, setViewCustomerModalOpen] = useState(false);
-  const [showAdvancedCorridor, setShowAdvancedCorridor] = useState(false);
-  const [selectedAssigneeId, setSelectedAssigneeId] = useState("");
 
   // E1 Internal Sub-sections (Section 1: Basic info, Section 2: Route & Customer details)
-  const [e1SubSection, setE1SubSection] = useState<1 | 2>(1);
   const [quickCustomerModalOpen, setQuickCustomerModalOpen] = useState(false);
   const [extraCustomerOptions, setExtraCustomerOptions] = useState<SearchSelectOption[]>([]);
   const mergedCustomerOptions = useMemo(() => {
@@ -6424,18 +5709,7 @@ function Step1BookingCustomer({
   });
 
   // Intermediate Stages for Transit Corridors (no 5-country limit)
-  const [intermediateStages, setIntermediateStages] = useState<Array<{
-    id: string;
-    countryId: string;
-    countryName: string;
-    branchId: string;
-    branchName: string;
-    operation: "import" | "transit" | "re_export";
-    entryPoint: string;
-    exitPoint: string;
-    entryPointType?: "border" | "port";
-    exitPointType?: "border" | "port";
-  }>>(() => {
+  const [intermediateStages, setIntermediateStages] = useState<TransitStage[]>(() => {
     if (Array.isArray((formData as any).intermediate_stages) && (formData as any).intermediate_stages.length > 0) {
       return (formData as any).intermediate_stages;
     }
@@ -6450,7 +5724,11 @@ function Step1BookingCustomer({
         entryPoint: leg.customsPointText || leg.toLocationText || "",
         exitPoint: leg.exitBorderPortName || "",
         entryPointType: "border",
-        exitPointType: "border"
+        exitPointType: "border",
+        onwardMode: (formData.legs[idx + 1] as any)?.transportMode || (formData.legs[idx + 1] as any)?.transport_mode || "by_road",
+        handledBy: (leg.handlerType || leg.handler_type) === "external_partner" ? "external_agent" : "our_branch",
+        agentAccountId: leg.partnerAccountId || leg.partner_account_id || "",
+        agentAccountName: leg.partnerName || leg.partner_name || ""
       }));
     }
     return [];
@@ -6468,6 +5746,14 @@ function Step1BookingCustomer({
     if (matchingCityBranches.length > 0) return matchingCityBranches;
     if (matchingCountryBranches.length > 0) return matchingCountryBranches;
     return countryBranches || [];
+  };
+
+  /** Our own offices in a country. Empty when we have none there: that work goes to another office. */
+  const ownBranchesIn = (countryId: string) => {
+    if (!countryId) return [];
+    const main = (countryBranches || []).filter((b) => b.countryId === countryId);
+    const ids = new Set(main.map((b) => b.id));
+    return [...main, ...(cityBranches || []).filter((cb) => ids.has(cb.countryBranchId))];
   };
 
   const getPortsForCountry = (countryId: string) => {
@@ -6605,7 +5891,7 @@ function Step1BookingCustomer({
       setFormData((c) => ({
         ...c,
         route_name: directRouteName,
-        legs: [singleLeg],
+        legs: withLegOffices(c, [singleLeg]),
         intermediate_stages: stages,
         routing_mode: mode
       }));
@@ -6615,13 +5901,16 @@ function Step1BookingCustomer({
     // Transit Route with Intermediate Stages
     const stagePills = stages.map((s, idx) => {
       const stageCountry = s.countryName || `Stage ${idx + 1}`;
-      const details = [s.branchName, s.operation ? String(s.operation).toUpperCase() : ""].filter(Boolean).join(" • ");
+      const details = [s.handledBy === "external_agent" ? s.agentAccountName : s.branchName, s.operation ? String(s.operation).toUpperCase() : ""].filter(Boolean).join(" • ");
       return details ? `${stageCountry} [${details}]` : stageCountry;
     });
 
     const fullRouteName = `${originStr} ➔ ${stagePills.join(" ➔ ")} ➔ ${destStr}`;
 
-    // Construct sequential multi-legs
+    // Construct sequential multi-legs. The office named on a stage does the work of the leg that arrives there.
+    const stageHandler = (st: TransitStage) => st.handledBy === "external_agent"
+      ? { handlerType: "external_partner", partnerType: "clearing_agent", partnerAccountId: st.agentAccountId || "", partnerName: st.agentAccountName || "", partnerCountryName: st.countryName || "", branchId: "", branchName: "" }
+      : { handlerType: "our_branch", branchId: st.branchId || "", branchName: st.branchName || "" };
     const newLegs: RouteLeg[] = [];
     // Leg 1: Origin -> First Stage
     newLegs.push({
@@ -6633,9 +5922,7 @@ function Step1BookingCustomer({
       fromLocationText: originPlace || lCName,
       toLocationText: stages[0].entryPoint || stages[0].branchName || stages[0].countryName || "Entry Point",
       transportMode: tMode as any,
-      handlerType: "our_branch",
-      branchId: stages[0].branchId || "",
-      branchName: stages[0].branchName || "",
+      ...stageHandler(stages[0]),
       customsTreatment: stages[0].operation || "transit"
     } as any);
 
@@ -6651,10 +5938,8 @@ function Step1BookingCustomer({
         toCountryName: toS.countryName || "",
         fromLocationText: fromS.exitPoint || fromS.branchName || fromS.countryName || "Exit Point",
         toLocationText: toS.entryPoint || toS.branchName || toS.countryName || "Entry Point",
-        transportMode: tMode as any,
-        handlerType: "our_branch",
-        branchId: toS.branchId || "",
-        branchName: toS.branchName || "",
+        transportMode: (fromS.onwardMode || "by_road") as any,
+        ...stageHandler(toS),
         customsTreatment: toS.operation || "transit"
       } as any);
     }
@@ -6669,7 +5954,7 @@ function Step1BookingCustomer({
       toCountryName: rCName,
       fromLocationText: lastStage.exitPoint || lastStage.branchName || lastStage.countryName || "Exit Point",
       toLocationText: destPlace || rCName,
-      transportMode: tMode as any,
+      transportMode: (lastStage.onwardMode || "by_road") as any,
       handlerType: "our_branch",
       branchId: formData.receiving_customs_branch_id || "",
       branchName: formData.receiving_customs_branch_name || "",
@@ -6679,35 +5964,106 @@ function Step1BookingCustomer({
     setFormData((c) => ({
       ...c,
       route_name: fullRouteName,
-      legs: newLegs,
+      legs: withLegOffices(c, newLegs),
       intermediate_stages: stages,
       routing_mode: mode
     }));
   };
 
-  const handleAddIntermediateCountry = () => {
-    const newStage = {
-      id: `stage-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-      countryId: "",
-      countryName: "",
-      branchId: "",
-      branchName: "",
-      operation: "transit" as const,
-      entryPoint: "",
-      exitPoint: "",
-      entryPointType: "border" as const,
-      exitPointType: "border" as const
-    };
-    const updated = [...intermediateStages, newStage];
-    setIntermediateStages(updated);
-    setRoutingMode("transit");
-    rebuildRouteFromCurrentState("transit", updated);
+  /** Customs work at the loading or receiving end; the leg follows the same office. */
+  /** Yes / No beside a choice: does it have an expense bill? */
+  const billChoice = (slot: string, name?: string, className?: string) => (
+    <CustomerOrderBillChoice lang={lang} slot={slot} name={name} form={formData} className={className} onChange={(key, on) => setFormData((c) => ({ ...c, bill_choices: { ...c.bill_choices, [key]: on } }))} />
+  );
+  const officeSave = (key: string) => {
+    const place = officePlaces(formData).find((p) => p.key === key);
+    return { saved: Boolean(place && officeChosen(place) && formData.office_notes?.[key]?.mark === officeChoiceMark(place)), busy: Boolean(saving), onSave: () => onSaveOffice?.(key) };
+  };
+  const officeLists: OfficeLists = { countries, countryBranches: countryBranches || [], cityBranches: cityBranches || [], users: assignableUsers || [], accounts: accounts as OfficeLists["accounts"] };
+  const customsOffice = (side: "loading" | "receiving"): Office => ({
+    external: formData[`${side}_customs_handled_by`] === "external_agent", branchId: formData[`${side}_customs_branch_id`] || "", userId: formData[`${side}_customs_user_id`] || "", accountId: formData[`${side}_customs_agent_account_id`] || ""
+  });
+  const setCustomsOffice = (side: "loading" | "receiving", w: OfficeChoice) => setFormData((c) => {
+    const next = {
+      ...c,
+      [`${side}_customs_handled_by`]: w.external ? "external_agent" : "our_branch",
+      [`${side}_customs_branch_id`]: w.branchId, [`${side}_customs_branch_name`]: w.branchName,
+      [`${side}_customs_user_id`]: w.userId, [`${side}_customs_user_name`]: w.userName,
+      [`${side}_customs_agent_account_id`]: w.accountId, [`${side}_customs_agent_account_name`]: w.accountName, [`${side}_customs_agent_account_code`]: w.accountCode
+    } as FormDataState;
+    return { ...next, legs: withLegOffices(next, next.legs as any[]) as RouteLeg[] };
+  });
+
+  // an order saved before order types were kept opens with the usual type of its operation
+  const orderType: string = formData.movement_scenario || (activeOrder ? operationFlow(formData.operation_type).scenarios[0].value : "");
+  const flowRule = scenarioRule(formData.operation_type, orderType);
+  const modeWord = (m: string): ShipType => (Object.entries(ORDER_MODE).find(([, v]) => v === m)?.[0] ?? "By Road") as ShipType;
+  /** The other way of a type such as "By Road and By Sea"; one way only: the same. */
+  const onwardFrom = (first: string, modes: readonly string[]) => (ORDER_MODE[modes.find((m) => ORDER_MODE[m as ShipType] !== first) as ShipType] ?? first) as LegTransportMode;
+
+  const blankStage = (operation: TransitStage["operation"] = flowRule.stage): TransitStage => ({
+    id: `stage-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    countryId: "", countryName: "", branchId: "", branchName: "",
+    operation, entryPoint: "", exitPoint: "", entryPointType: "border", exitPointType: "border",
+    onwardMode: onwardFrom(formData.transport_mode || "by_road", formData.ship_modes || []), handledBy: "our_branch"
+  });
+
+  const applyStages = (stages: TransitStage[], override?: Parameters<typeof rebuildRouteFromCurrentState>[2]) => {
+    const mode = stages.length ? "transit" as const : "direct" as const;
+    setIntermediateStages(stages);
+    setRoutingMode(mode);
+    rebuildRouteFromCurrentState(mode, stages, override);
+  };
+
+  const handleAddIntermediateCountry = () => applyStages([...intermediateStages, blankStage()]);
+
+  /** Operation Type and the ticked scenario decide whether a country lies between loading and the final destination. */
+  const applyFlow = (operation: string, scenario: string) => {
+    const rule = scenarioRule(operation, scenario);
+    const stages = rule.transit === "never" ? [] : intermediateStages.length ? intermediateStages.map((st) => ({ ...st, operation: rule.stage })) : rule.transit === "always" ? [blankStage(rule.stage)] : [];
+    const twoWays = (formData.ship_modes || []).length > 1 && rule.transit === "never";
+    if ((stages.at(-1)?.onwardMode || formData.transport_mode || "by_road") !== arrivalMode) clearEntryPoint();
+    setFormData((c) => ({
+      ...c,
+      operation_type: operation,
+      movement_type: operation === "transit" ? "up_transit" : operation === "re_export" ? "re_export" : (operation as any),
+      movement_scenario: scenario,
+      ...(twoWays ? { ship_route: "", ship_modes: [] } : {})
+    }));
+    applyStages(stages);
+  };
+
+  /** A type from the Loading Types master; `startWith` is the first way when the type has two. */
+  const handleShipTypePick = (r: ShipRoute, startWith?: LegTransportMode) => {
+    const current = (formData.transport_mode || "by_road") as LegTransportMode;
+    const ways = r.modes.map((m) => ORDER_MODE[m]) as LegTransportMode[];
+    const mode = startWith ?? (ways.length > 1 && ways.includes(current) ? current : ORDER_MODE[mainMode(r.modes)]);
+    const onward = onwardFrom(mode, r.modes);
+    const between = flowRule.transit === "always" || (flowRule.transit === "ask" && (r.transit || (ways.length > 1 && intermediateStages.length > 0)));
+    const base = between ? (intermediateStages.length ? intermediateStages : [blankStage()]) : [];
+    const modeChanged = mode !== current;
+    const stages = base.map((st, i) => ({
+      ...st,
+      ...(modeChanged && i === 0 ? { entryPoint: "", entryPointId: "" } : {}),
+      ...(st.onwardMode !== onward ? { onwardMode: onward, exitPoint: "", exitPointId: "", ...(i > 0 ? { entryPoint: "", entryPointId: "" } : {}) } : {})
+    }));
+    const arrivalChanged = (stages.length ? onward : mode) !== arrivalMode;
+    if (modeChanged) handleTransportModeSelect(mode);
+    else if (arrivalChanged) clearEntryPoint();
+    setFormData((c) => ({ ...c, ship_route: r.name, ship_modes: [...r.modes] }));
+    applyStages(stages, { transportMode: mode, ...(modeChanged ? { exitBorder: "", entryBorder: "" } : arrivalChanged ? { entryBorder: "" } : {}) });
+  };
+
+  /** When a country's onward way is changed by hand, the type's name follows the ways really used. */
+  const namedByLegs = (stages: TransitStage[]) => {
+    const used = [...new Set([formData.transport_mode || "by_road", ...stages.map((st) => st.onwardMode || "by_road")])].map(modeWord);
+    if (used.length < 2) return { ship_route: "", ship_modes: [] as string[] };
+    const known = SHIP_ROUTES.find((r) => r.modes.length === used.length && r.modes.every((m) => used.includes(m)));
+    return { ship_route: known?.name ?? used.join(" + "), ship_modes: [...used] as string[] };
   };
 
   const handleRemoveIntermediateCountry = (idx: number) => {
-    const updated = intermediateStages.filter((_, i) => i !== idx);
-    setIntermediateStages(updated);
-    rebuildRouteFromCurrentState(routingMode, updated);
+    applyStages(intermediateStages.filter((_, i) => i !== idx));
   };
 
   const handleUpdateIntermediateStage = (idx: number, patch: Partial<(typeof intermediateStages)[0]>) => {
@@ -6715,27 +6071,37 @@ function Step1BookingCustomer({
     updated[idx] = { ...updated[idx], ...patch };
     if (patch.countryId && patch.countryId !== intermediateStages[idx].countryId) {
       const cObj = countries.find((c) => c.id === patch.countryId);
-      updated[idx].countryName = cObj?.name || "";
-      const availBranches = getBranchesForCountry(patch.countryId);
+      updated[idx].countryName = cObj?.name || patch.countryName || "";
+      const availBranches = ownBranchesIn(patch.countryId);
+      updated[idx].handledBy = availBranches.length ? "our_branch" : "external_agent";
       if (!availBranches.some((b) => b.id === updated[idx].branchId)) {
         updated[idx].branchId = availBranches[0]?.id || "";
         updated[idx].branchName = availBranches[0]?.name || "";
       }
     }
-    if (patch.branchId) {
+    if (patch.branchId && !patch.branchName) {
       const bObj = (countryBranches || []).find((b) => b.id === patch.branchId) || (cityBranches || []).find((b) => b.id === patch.branchId);
       updated[idx].branchName = bObj?.name || "";
     }
-    setIntermediateStages(updated);
-    rebuildRouteFromCurrentState(routingMode, updated);
+    applyStages(updated);
+    if (patch.onwardMode) setFormData((c) => ({ ...c, ...namedByLegs(updated) }));
+    if (patch.onwardMode && idx === updated.length - 1) clearEntryPoint();
   };
 
-  const handleLoadingCountrySelect = (cId: string) => {
-    const cName = countries.find((c) => c.id === cId)?.name || "";
+  /** Mode in which the goods reach the receiving country (after transit it is the last country's onward mode). */
+  const arrivalMode = (intermediateStages.length ? intermediateStages[intermediateStages.length - 1].onwardMode || "by_road" : formData.transport_mode || "by_road") as LegTransportMode;
+  const clearEntryPoint = () => setFormData((c) => ({
+    ...c, entry_border_port_id: "", entry_border_port_name: "", destination_port_id: "", destination_port_name: "",
+    receiving_gate_id: "", receiving_gate_name: "", receiving_customs_office_id: ""
+  }));
+
+  const handleLoadingCountrySelect = (cId: string, addedName?: string) => {
+    const cName = countries.find((c) => c.id === cId)?.name || addedName || "";
     setFormData((c) => ({
       ...c,
       loading_country_id: cId,
       loading_country_name: cName,
+      ...(cId === c.loading_country_id ? {} : { loading_place: "", loading_city_name: "" }),
       exit_border_port_id: "",
       exit_border_port_name: "",
       loading_port_id: "",
@@ -6745,15 +6111,20 @@ function Step1BookingCustomer({
       loading_customs_office_id: ""
     }));
     handleLoadingCountryChange(cId);
-    rebuildRouteFromCurrentState(routingMode, intermediateStages, { loadingCountryId: cId, loadingCountryName: cName, exitBorder: "" });
+    if (addedName) setFormData((c) => ({ ...c, loading_country_name: cName }));
+    rebuildRouteFromCurrentState(routingMode, intermediateStages, { loadingCountryId: cId, loadingCountryName: cName, ...(cId === formData.loading_country_id ? {} : { loadingLoc: "" }), exitBorder: "" });
   };
 
-  const handleReceivingCountrySelect = (cId: string) => {
-    const cName = countries.find((c) => c.id === cId)?.name || "";
+  const handleReceivingCountrySelect = (cId: string, addedName?: string) => {
+    const cName = countries.find((c) => c.id === cId)?.name || addedName || "";
     setFormData((c) => ({
       ...c,
       receiving_country_id: cId,
       receiving_country_name: cName,
+      // the final destination lies in the receiving country
+      final_destination_country_id: cId,
+      final_destination_country_name: cName,
+      ...(cId === c.receiving_country_id ? {} : { final_destination_state_province_id: "", final_destination_state: "", final_destination_district_id: "", final_destination_city_id: "", final_destination_city_code: "", final_destination_city: "", destination_city: "", final_destination_address: "", final_delivery_location: "", receiving_place: "", receiving_city_name: "" }),
       entry_border_port_id: "",
       entry_border_port_name: "",
       destination_port_id: "",
@@ -6763,7 +6134,114 @@ function Step1BookingCustomer({
       receiving_customs_office_id: ""
     }));
     handleReceivingCountryChange(cId);
-    rebuildRouteFromCurrentState(routingMode, intermediateStages, { receivingCountryId: cId, receivingCountryName: cName, entryBorder: "" });
+    if (addedName) setFormData((c) => ({ ...c, receiving_country_name: cName }));
+    rebuildRouteFromCurrentState(routingMode, intermediateStages, { receivingCountryId: cId, receivingCountryName: cName, ...(cId === formData.receiving_country_id ? {} : { receivingLoc: "" }), entryBorder: "" });
+  };
+
+  const choosePlace = (side: "loading" | "receiving", val: string) => {
+    setFormData((c) => side === "loading" ? { ...c, loading_place: val, loading_city_name: val } : { ...c, receiving_place: val, receiving_city_name: val });
+    rebuildRouteFromCurrentState(routingMode, intermediateStages, side === "loading" ? { loadingLoc: val } : { receivingLoc: val });
+  };
+  const pickExitPoint = (locId: string, locName: string) => {
+                        if (formData.transport_mode === "by_sea") {
+                          setFormData((c) => ({
+                            ...c,
+                            loading_port_id: locId,
+                            loading_port_name: locName,
+                            exit_border_port_id: locId,
+                            exit_border_port_name: locName,
+                            loading_gate_id: "",
+                            loading_gate_name: "",
+                            loading_customs_office_id: ""
+                          }));
+                        } else {
+                          setFormData((c) => ({
+                            ...c,
+                            exit_border_port_id: locId,
+                            exit_border_port_name: locName,
+                            loading_port_id: locId,
+                            loading_port_name: locName,
+                            loading_gate_id: "",
+                            loading_gate_name: "",
+                            loading_customs_office_id: ""
+                          }));
+                        }
+                        setFormData((c) => ({ ...c, loading_customs_port_border: locName }));
+                        rebuildRouteFromCurrentState(routingMode, intermediateStages, { exitBorder: locName });
+                      };
+  const pickEntryPoint = (locId: string, locName: string) => {
+                        if (arrivalMode === "by_sea") {
+                          setFormData((c) => ({
+                            ...c,
+                            destination_port_id: locId,
+                            destination_port_name: locName,
+                            entry_border_port_id: locId,
+                            entry_border_port_name: locName,
+                            receiving_gate_id: "",
+                            receiving_gate_name: "",
+                            receiving_customs_office_id: ""
+                          }));
+                        } else {
+                          setFormData((c) => ({
+                            ...c,
+                            entry_border_port_id: locId,
+                            entry_border_port_name: locName,
+                            destination_port_id: locId,
+                            destination_port_name: locName,
+                            receiving_gate_id: "",
+                            receiving_gate_name: "",
+                            receiving_customs_office_id: ""
+                          }));
+                        }
+                        setFormData((c) => ({ ...c, receiving_customs_port_border: locName }));
+                        rebuildRouteFromCurrentState(routingMode, intermediateStages, { entryBorder: locName });
+                      };
+
+  // Settings → Loading & Receiving master, opened over the order; what is added there is chosen here at once
+  const [masterFor, setMasterFor] = useState<{ side: "loading" | "receiving" | number; field?: "entry" | "exit"; start: LocationMasterStart } | null>(null);
+  const [masterVersion, setMasterVersion] = useState(0);
+  const [typesOpen, setTypesOpen] = useState(false);
+  const [locationsOpen, setLocationsOpen] = useState(false);
+  const closeLocations = () => { invalidateLocationCache(); setLocationsOpen(false); setMasterVersion((v) => v + 1); };
+  const [showMissing, setShowMissing] = useState(false);
+  const missingPoints = [
+    ...(orderType ? [] : [tt("order_type", "Order Type")]),
+    ...(formData.customer_id || formData.customer_name ? [] : [tt("customer", "Customer")]),
+    ...(orderType ? [...missingRoutePoints(lang, formData), ...missingOffices(lang, formData)] : [])
+  ];
+  const closeMaster = () => { setMasterFor(null); setMasterVersion((v) => v + 1); };
+  const openMaster = (side: "loading" | "receiving" | number, tab: LocationMasterStart["tab"], field?: "entry" | "exit", browse = false) => {
+    const stage = typeof side === "number" ? intermediateStages[side] : null;
+    const before = typeof side === "number" && side > 0 ? intermediateStages[side - 1].onwardMode : formData.transport_mode;
+    const mode = (side === "loading" ? formData.transport_mode : side === "receiving" ? arrivalMode : field === "exit" ? stage?.onwardMode : before) || "by_road";
+    const countryId = (side === "loading" ? formData.loading_country_id : side === "receiving" ? formData.receiving_country_id : stage?.countryId) || undefined;
+    setMasterFor({
+      side, field,
+      start: {
+        tab, browse, countryId,
+        locationId: (side === "loading" ? formData.exit_border_port_id || formData.loading_port_id : side === "receiving" ? formData.entry_border_port_id || formData.destination_port_id : "") || undefined,
+        onTerminal: browse ? undefined : (gate) => {
+          setFormData((c) => side === "loading" ? { ...c, loading_gate_id: gate.id, loading_gate_name: gate.name } : { ...c, receiving_gate_id: gate.id, receiving_gate_name: gate.name });
+          closeMaster();
+        },
+        locationType: MASTER_PLACE[mode as keyof typeof MASTER_PLACE] ?? "land_border",
+        onCountry: (country) => {
+          onCountryAdded?.(country);
+          if (browse) return;
+          if (side === "loading") handleLoadingCountrySelect(country.id, country.name);
+          else if (side === "receiving") handleReceivingCountrySelect(country.id, country.name);
+          else handleUpdateIntermediateStage(side, { countryId: country.id, countryName: country.name, entryPoint: "", entryPointId: "", exitPoint: "", exitPointId: "" });
+          closeMaster();
+        },
+        onLocation: browse ? undefined : (place) => {
+          const sameCountry = place.countryId === countryId;
+          if (sameCountry && side === "loading") pickExitPoint(place.id, place.name);
+          else if (sameCountry && side === "receiving") pickEntryPoint(place.id, place.name);
+          else if (sameCountry && typeof side === "number" && field) handleUpdateIntermediateStage(side, field === "entry" ? { entryPointId: place.id, entryPoint: place.name } : { exitPointId: place.id, exitPoint: place.name });
+          closeMaster();
+        }
+      }
+    });
   };
 
   const handleTransportModeSelect = (mId: LegTransportMode) => {
@@ -6847,6 +6325,10 @@ function Step1BookingCustomer({
   const handleSaveDraftGoods = () => {
     if (!draftGoodsItem.goodsName && !draftGoodsItem.goodsId) {
       alert(tt("enter_goods_name", "Please select or enter Goods Name"));
+      return;
+    }
+    if (!draftGoodsItem.warehouseName || (draftGoodsItem.warehouseSourceType === "cross_stuffing" && (!draftGoodsItem.crossStuffing || stuffingMissing(draftGoodsItem.crossStuffing).length > 0))) {
+      alert(tt("err_goods_place", "Choose the warehouse or complete the cross-stuffing first."));
       return;
     }
     const w = goodsWeights(draftGoodsItem);
@@ -7024,137 +6506,33 @@ function Step1BookingCustomer({
 
   return (
     <div className="space-y-4 animate-in fade-in duration-150">
-      {/* 3 Step Top Progress Navigator matching Mockup */}
-      <div className="flex items-center justify-between px-3 sm:px-6 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs">
-        {/* Step 1: Customer & Route */}
-        <button
-          type="button"
-          onClick={() => selectSub("1A")}
-          className="flex flex-col sm:flex-row items-center gap-1.5 sm:gap-2 group cursor-pointer text-left"
-        >
-          <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-black transition-all ${
-            step1SubStep === "1A"
-              ? "bg-emerald-600 text-white shadow-md shadow-emerald-500/30 ring-2 ring-emerald-500/20"
-              : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 group-hover:bg-slate-200"
-          }`}>
-            1
-          </span>
-          <span className={`text-[11px] sm:text-xs font-bold transition-colors ${
-            step1SubStep === "1A" ? "text-emerald-700 dark:text-emerald-400" : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-          }`}>
-            {tt("step_customer_route", "Customer & Route")}
-          </span>
-        </button>
-
-        <div className="h-0.5 flex-1 mx-2 sm:mx-4 bg-slate-200 dark:bg-slate-800" />
-
-        {/* Step 2: Truck & Loading */}
-        <button
-          type="button"
-          onClick={() => selectSub("1B")}
-          className="flex flex-col sm:flex-row items-center gap-1.5 sm:gap-2 group cursor-pointer text-left"
-        >
-          <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-black transition-all ${
-            step1SubStep === "1B"
-              ? "bg-blue-600 text-white shadow-md shadow-blue-500/30 ring-2 ring-blue-500/20"
-              : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 group-hover:bg-slate-200"
-          }`}>
-            2
-          </span>
-          <span className={`text-[11px] sm:text-xs font-bold transition-colors ${
-            step1SubStep === "1B" ? "text-blue-700 dark:text-blue-400" : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-          }`}>
-            {tt("step_truck_loading", "Truck & Loading")}
-          </span>
-        </button>
-
-        <div className="h-0.5 flex-1 mx-2 sm:mx-4 bg-slate-200 dark:bg-slate-800" />
-
-        {/* Step 3: Goods & Package */}
-        <button
-          type="button"
-          onClick={() => selectSub("1C")}
-          className="flex flex-col sm:flex-row items-center gap-1.5 sm:gap-2 group cursor-pointer text-left"
-        >
-          <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-black transition-all ${
-            step1SubStep === "1C"
-              ? "bg-blue-600 text-white shadow-md shadow-blue-500/30 ring-2 ring-blue-500/20"
-              : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 group-hover:bg-slate-200"
-          }`}>
-            3
-          </span>
-          <span className={`text-[11px] sm:text-xs font-bold transition-colors ${
-            step1SubStep === "1C" ? "text-blue-700 dark:text-blue-400" : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-          }`}>
-            {tt("step_goods_package", "Goods & Package")}
-          </span>
-        </button>
-      </div>
-
       {/* ========================================================================= */}
       {/* 1A — CUSTOMER ACCOUNT, MOVEMENT TYPE & SEQUENCED MULTI-LEG ROUTE          */}
       {/* ========================================================================= */}
       {step1SubStep === "1A" && (
         <div className="space-y-4 animate-in fade-in duration-150">
-          {/* Sub-section Navigation Bar inside E1 */}
-          <div className="flex items-center gap-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 shadow-2xs">
-            <button
-              type="button"
-              onClick={() => setE1SubSection(1)}
-              className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                e1SubSection === 1
-                  ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs border border-blue-100 dark:border-blue-900/50"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-              }`}
-            >
-              <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-black ${
-                e1SubSection === 1 ? "bg-blue-600 text-white" : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
-              }`}>
-                1
-              </span>
-              <span>{tt("e1_sec1_title", "Section 1: Basic Information")}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setE1SubSection(2)}
-              className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                e1SubSection === 2
-                  ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs border border-blue-100 dark:border-blue-900/50"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-              }`}
-            >
-              <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-black ${
-                e1SubSection === 2 ? "bg-blue-600 text-white" : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
-              }`}>
-                2
-              </span>
-              <span>{tt("e1_sec2_title", "Section 2: Route & Customer Details")}</span>
-            </button>
-          </div>
-
           {/* ========================================================================= */}
           {/* SUB-SECTION 1: BASIC INFORMATION                                         */}
           {/* ========================================================================= */}
           {e1SubSection === 1 && (
             <div className="space-y-4 animate-in fade-in duration-150">
-              {/* 1. CUSTOMER ID & ACCOUNT SELECTION */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 dark:border-slate-800 dark:bg-slate-900 shadow-2xs space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                    <Users className="h-4 w-4 text-blue-600" />
-                    <span>{tt("select_customer_label", "Customer ID / Account")} *</span>
-                  </label>
-                  {selectedAccount && (
-                    <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 font-bold whitespace-nowrap">
-                      {selectedAccount.code || "ACC"}
-                    </span>
-                  )}
+              {/* 1. ORDER TYPE AND CUSTOMER */}
+              <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs sm:grid-cols-2 dark:border-slate-800 dark:bg-slate-900">
+                <div className="min-w-0">
+                  <span className="mb-1.5 flex h-5 items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200"><span className="grid h-5 w-5 place-items-center rounded-full bg-blue-700 text-[11px] text-white">1</span>{tt("order_type", "Order Type")} *</span>
+                  <CustomerOrderTypeSelect
+                    lang={lang}
+                    operation={formData.operation_type || "import"}
+                    value={orderType}
+                    onChange={applyFlow}
+                    className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 shadow-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
+                  />
                 </div>
-
-                <div className="flex items-center gap-2">
-                  <div className="flex-1">
-                    <SearchSelect
+                <div className="min-w-0">
+                  <span className="mb-1.5 flex h-5 items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200"><span className="grid h-5 w-5 place-items-center rounded-full bg-blue-700 text-[11px] text-white">2</span>{tt("customer", "Customer")} *</span>
+                  <div className="flex items-center gap-1.5">
+                    <div className="min-w-0 flex-1" data-testid="order-customer">
+                      <SearchSelect
                       label=""
                       value={formData.customer_id}
                       options={mergedCustomerOptions}
@@ -7167,73 +6545,53 @@ function Step1BookingCustomer({
                       createLabel={t(lang, "customers.add_new_customer", "+ Add New Customer")}
                       onCreateNew={() => setQuickCustomerModalOpen(true)}
                     />
+                    </div>
+                    <button type="button" onClick={() => setViewCustomerModalOpen(true)} disabled={!formData.customer_id} aria-label={tt("view_customer_details", "View Customer Details")} title={tt("view_customer_details", "View Customer Details")}
+                      className="grid h-10 w-9 shrink-0 place-items-center rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 disabled:opacity-40 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-300">
+                      <Eye className="h-4 w-4" />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setViewCustomerModalOpen(true)}
-                    disabled={!formData.customer_id}
-                    className="inline-flex items-center gap-1 h-9 px-3 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 disabled:opacity-40 disabled:pointer-events-none dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-300 text-xs font-bold transition shadow-2xs shrink-0 cursor-pointer"
-                    title={tt("view_customer_details", "View Customer Details")}
-                  >
-                    <Eye className="h-3.5 w-3.5" />
-                    <span>{tt("view_btn", "View")}</span>
-                  </button>
                 </div>
-
-                {selectedCustomer || selectedAccount ? (
-                  <div className="mt-2.5">
-                    <CustomerAccountCard
-                      account={{
-                        id: selectedCustomer?.id || selectedAccount?.id,
-                        name: selectedCustomer?.customer_name || selectedAccount?.name || "",
-                        code: selectedAccount?.code || selectedCustomer?.person_code,
-                        companyName: selectedCustomer?.company_name,
-                        category: (selectedAccount as any)?.category || "Customer Account",
-                        phone: selectedCustomer?.mobile || selectedCustomer?.whatsapp,
-                        email: selectedCustomer?.email,
-                        address: selectedCustomer?.address,
-                        city: (selectedCustomer as any)?.city_name,
-                        country: (selectedCustomer as any)?.country_name,
-                        status: (selectedCustomer as any)?.is_active === false ? "Inactive" : "Active",
-                        balance: selectedAccount?.current_balance,
-                        currency: selectedAccount?.currency
-                      }}
-                      onEdit={() => setViewCustomerModalOpen(true)}
-                      selected
-                    />
+                {orderType && (
+                  <div className="min-w-0">
+                    <span className="mb-1.5 flex h-5 items-center justify-between gap-2"><span className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200"><span className="grid h-5 w-5 place-items-center rounded-full bg-blue-700 text-[11px] text-white">3</span>{tt("transport_mode_star", "Transport Mode")} *</span><button type="button" onClick={() => setTypesOpen(true)} data-testid="open-loading-types" className="text-[11px] font-bold text-blue-700 hover:underline dark:text-blue-300">{tt("open_loading_types", "Loading Types Master")}</button></span>
+                <ShipTypeField
+                  form={orderShipForm(formData)}
+                  allow={shipTypeFits(flowRule.transit)}
+                  labelOf={(r) => orderShipTypeLabel(lang, flowRule.transit === "always" ? { ...r, transit: true } : r)}
+                  onPick={(r) => handleShipTypePick(r)}
+                  lang={lang}
+                  testId="order-ship-type"
+                  className="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
+                />
                   </div>
-                ) : null}
+                )}
+                {orderType && formData.customer_id && (
+                  <div className="min-w-0"><span className="mb-1.5 flex h-5 items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200"><span className="grid h-5 w-5 place-items-center rounded-full bg-blue-700 text-[11px] text-white">4</span>{tt("customer_bill_q", "Customer Bill")}</span>{billChoice("customer", "", "h-10")}</div>
+                )}
+                {intermediateStages.length > 0 && (formData.ship_modes || []).length === 2 && (
+                  <div className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-2" data-testid="first-way">
+                    {(formData.ship_modes as ShipType[]).map((first, i, both) => {
+                      const on = ORDER_MODE[first] === formData.transport_mode;
+                      return (
+                        <button key={first} type="button" aria-pressed={on} onClick={() => { if (!on) handleShipTypePick(routeOf(orderShipForm(formData)), ORDER_MODE[first] as LegTransportMode); }}
+                          className={`flex h-9 items-center justify-center gap-1.5 rounded-xl border text-xs font-bold ${on ? "border-blue-600 bg-blue-50 text-blue-800 dark:bg-blue-950/50 dark:text-blue-200" : "border-slate-200 text-slate-600 hover:border-blue-300 dark:border-slate-700 dark:text-slate-300"}`}>
+                          {transportModeLabel(lang, ORDER_MODE[first])}<ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />{transportModeLabel(lang, ORDER_MODE[both[1 - i]])}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
-              {/* 2. TRANSPORT MODE: ROAD / SEA / AIR / TRAIN */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 dark:border-slate-800 dark:bg-slate-900 shadow-2xs space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                    {(() => {
-                      const m = formData.transport_mode || "by_road";
-                      if (m === "by_sea") return <Ship className="h-4 w-4 text-blue-600" />;
-                      if (m === "by_air") return <Plane className="h-4 w-4 text-blue-600" />;
-                      if (m === "by_rail") return <Train className="h-4 w-4 text-blue-600" />;
-                      return <Truck className="h-4 w-4 text-blue-600" />;
-                    })()}
-                    <span>{tt("transport_mode_star", "Transport Mode")} *</span>
-                  </label>
-                  <span className="text-[11px] text-slate-400">Road / Sea / Air / Train</span>
-                </div>
+              {!orderType && (
+                <p data-testid="choose-type-first" className="m-0 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-xs font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                  {tt("choose_type_first", "Choose the order type first. Its transport, loading and receiving fields open here.")}
+                </p>
+              )}
 
-                <select
-                  value={formData.transport_mode || "by_road"}
-                  onChange={(e) => handleTransportModeSelect(e.target.value as LegTransportMode)}
-                  className="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
-                >
-                  <option value="by_road">🚛 {tt("opt_road_full", "By Road")} — Overland trucking & border</option>
-                  <option value="by_sea">🚢 {tt("opt_sea_full", "By Sea")} — Ocean freight & container</option>
-                  <option value="by_air">✈️ {tt("opt_air_full", "By Air")} — Air cargo & express</option>
-                  <option value="by_rail">🚆 {tt("opt_rail_full", "By Rail")} — Rail freight & wagons</option>
-                </select>
-              </div>
-
-              {/* 3. LOADING COUNTRY & ORIGIN LOGISTICS CARD */}
+              {orderType && <>
+              {/* 4. LOADING COUNTRY & ORIGIN LOGISTICS CARD */}
               <div className="rounded-2xl border border-blue-200 dark:border-blue-900/60 bg-white dark:bg-slate-900 p-4 shadow-2xs space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-blue-100/80 dark:border-slate-800">
                   <div className="flex items-center gap-2.5">
@@ -7256,24 +6614,29 @@ function Step1BookingCustomer({
                       </p>
                     </div>
                   </div>
+                  <button type="button" onClick={() => openMaster("loading", "locations", undefined, true)} data-testid="open-master-loading"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    <Layers className="h-3.5 w-3.5 text-blue-600" />
+                    <span>{tt("open_route_master", "Loading & Receiving Master")}</span>
+                  </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {/* Loading Country */}
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                       {tt("loading_country_title", "Loading Country (Origin)")} *
                     </label>
-                    <select
+                    <SearchSelect
+                      label=""
                       value={formData.loading_country_id || ""}
-                      onChange={(e) => handleLoadingCountrySelect(e.target.value)}
-                      className="w-full h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
-                    >
-                      <option value="">{tt("select_loading_country", "Select Origin Country...")}</option>
-                      {countries.map((c) => (
-                        <option key={c.id} value={c.id}>{c.name}</option>
-                      ))}
-                    </select>
+                      options={countries.map((c) => ({ value: c.id, label: c.name }))}
+                      placeholder={tt("select_loading_country", "Select Origin Country...")}
+                      onValueChange={(id) => handleLoadingCountrySelect(id)}
+                      createButtonPlacement="inside"
+                      createLabel={tt("add_country_master", "+ New Country")}
+                      onCreateNew={() => openMaster("loading", "countries")}
+                    />
                   </div>
 
                   {/* Loading City / Location */}
@@ -7281,16 +6644,14 @@ function Step1BookingCustomer({
                     <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                       {tt("loading_city_branch", "Loading City / Location")} *
                     </label>
-                    <input
-                      type="text"
+                    <SearchSelect
+                      label=""
                       value={formData.loading_place || formData.loading_city_name || ""}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setFormData((c) => ({ ...c, loading_place: val, loading_city_name: val }));
-                        rebuildRouteFromCurrentState(routingMode, intermediateStages, { loadingLoc: val });
-                      }}
-                      placeholder={tt("loading_city_branch", "Loading City / Location")}
-                      className="w-full h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-blue-500/20"
+                      options={[...new Set([formData.loading_place || formData.loading_city_name || "", ...loadingCities.map((c) => c.name)].filter(Boolean))].map((n) => ({ value: n, label: n }))}
+                      disabled={!formData.loading_country_id}
+                      placeholder={formData.loading_country_id ? tt("loading_city_branch", "Loading City / Location") : tt("select_country_first", "Select a country first")}
+                      onValueChange={(val) => choosePlace("loading", val)}
+                      onCreateWithSearch={(val) => choosePlace("loading", val.trim())}
                     />
                   </div>
 
@@ -7306,42 +6667,17 @@ function Step1BookingCustomer({
                       className="w-full h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-blue-500/20"
                     />
                   </div>
-                </div>
 
-                {/* Loading Location Master Pickers (Border/Port, Gate, Customs Office) */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 border-t border-blue-50 dark:border-slate-800/60">
+                {/* Location Master pickers: border / port, gate, customs office */}
                   <div>
                     <LocationPicker
                       countryId={formData.loading_country_id}
                       transportMode={formData.transport_mode || "by_road"}
                       value={formData.transport_mode === "by_sea" ? formData.loading_port_id : formData.exit_border_port_id}
-                      label={formData.transport_mode === "by_sea" ? tt("loading_port_lbl", "Loading Port") : tt("exit_border_port_lbl", "Exit Border / Point")}
-                      onChange={(locId, locName) => {
-                        if (formData.transport_mode === "by_sea") {
-                          setFormData((c) => ({
-                            ...c,
-                            loading_port_id: locId,
-                            loading_port_name: locName,
-                            exit_border_port_id: locId,
-                            exit_border_port_name: locName,
-                            loading_gate_id: "",
-                            loading_gate_name: "",
-                            loading_customs_office_id: ""
-                          }));
-                        } else {
-                          setFormData((c) => ({
-                            ...c,
-                            exit_border_port_id: locId,
-                            exit_border_port_name: locName,
-                            loading_port_id: locId,
-                            loading_port_name: locName,
-                            loading_gate_id: "",
-                            loading_gate_name: "",
-                            loading_customs_office_id: ""
-                          }));
-                        }
-                        rebuildRouteFromCurrentState(routingMode, intermediateStages, { exitBorder: locName });
-                      }}
+                      label={`${formData.transport_mode === "by_sea" ? tt("loading_port_lbl", "Loading Port") : tt("exit_border_port_lbl", "Exit Border / Point")} *`}
+                      onChange={pickExitPoint}
+                      refreshKey={masterVersion}
+                      onAddNew={() => openMaster("loading", "locations")}
                     />
                   </div>
 
@@ -7350,7 +6686,10 @@ function Step1BookingCustomer({
                       locationId={formData.transport_mode === "by_sea" ? formData.loading_port_id : formData.exit_border_port_id}
                       locationName={formData.transport_mode === "by_sea" ? formData.loading_port_name : formData.exit_border_port_name}
                       value={formData.loading_gate_id}
-                      label={t(lang, "locmaster.loading_gate", "Loading Gate / Terminal")}
+                      label={tt("exit_gate_terminal", "Exit Gate / Terminal")}
+                      refreshKey={masterVersion}
+                      autoPickOnly
+                      onAddNew={() => openMaster("loading", "terminals")}
                       onChange={(gid, gnm) => {
                         setFormData((c) => ({ ...c, loading_gate_id: gid, loading_gate_name: gnm }));
                       }}
@@ -7375,9 +6714,41 @@ function Step1BookingCustomer({
                     />
                   </div>
                 </div>
+
+                <CustomerOrderCustomsRow
+                  lang={lang}
+                  title={tt("loading_customs_work", "Loading customs work")}
+                  required={formData.loading_customs_required !== false}
+                  office={customsOffice("loading")}
+                  routeCountryId={formData.loading_country_id}
+                  lists={officeLists}
+                  onRequired={(on) => setFormData((c) => ({ ...c, loading_customs_required: on }))}
+                  onOffice={(w) => setCustomsOffice("loading", w)}
+                  testId="customs-loading"
+                  save={officeSave("loading")}
+                >{billChoice("loading")}</CustomerOrderCustomsRow>
               </div>
 
-              {/* 4. RECEIVING COUNTRY & DESTINATION LOGISTICS CARD */}
+              {/* 5. TRANSIT COUNTRIES, IN TRAVEL ORDER */}
+              {flowRule.transit !== "never" && <CustomerOrderTransitCard
+                reExport={flowRule.stage === "re_export"}
+                lang={lang}
+                stages={intermediateStages}
+                firstMode={formData.transport_mode || "by_road"}
+                countries={countries}
+                lists={officeLists}
+                billChoice={(st) => billChoice(`stage-${st.id}`)}
+                saveOf={(st) => officeSave(`stage-${st.id}`)}
+                locked={flowRule.transit === "always"}
+                onToggle={(on) => { if (on !== intermediateStages.length > 0) { applyStages(on ? [blankStage()] : []); clearEntryPoint(); } }}
+                onAdd={() => { handleAddIntermediateCountry(); clearEntryPoint(); }}
+                onRemove={(i) => { handleRemoveIntermediateCountry(i); clearEntryPoint(); }}
+                onChange={handleUpdateIntermediateStage}
+                masterVersion={masterVersion}
+                onOpenMaster={(i, tab, field) => openMaster(i, tab, field)}
+              />}
+
+              {/* 6. RECEIVING COUNTRY & DESTINATION LOGISTICS CARD */}
               <div className="rounded-2xl border border-purple-200 dark:border-purple-900/60 bg-white dark:bg-slate-900 p-4 shadow-2xs space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-purple-100/80 dark:border-slate-800">
                   <div className="flex items-center gap-2.5">
@@ -7400,24 +6771,29 @@ function Step1BookingCustomer({
                       </p>
                     </div>
                   </div>
+                  <button type="button" onClick={() => openMaster("receiving", "locations", undefined, true)} data-testid="open-master-receiving"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    <Layers className="h-3.5 w-3.5 text-blue-600" />
+                    <span>{tt("open_route_master", "Loading & Receiving Master")}</span>
+                  </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {/* Receiving Country */}
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                       {tt("receiving_country_title", "Receiving Country (Destination)")} *
                     </label>
-                    <select
+                    <SearchSelect
+                      label=""
                       value={formData.receiving_country_id || ""}
-                      onChange={(e) => handleReceivingCountrySelect(e.target.value)}
-                      className="w-full h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
-                    >
-                      <option value="">{tt("select_dest_country", "Select Destination Country...")}</option>
-                      {countries.map((c) => (
-                        <option key={c.id} value={c.id}>{c.name}</option>
-                      ))}
-                    </select>
+                      options={countries.map((c) => ({ value: c.id, label: c.name }))}
+                      placeholder={tt("select_dest_country", "Select Destination Country...")}
+                      onValueChange={(id) => handleReceivingCountrySelect(id)}
+                      createButtonPlacement="inside"
+                      createLabel={tt("add_country_master", "+ New Country")}
+                      onCreateNew={() => openMaster("receiving", "countries")}
+                    />
                   </div>
 
                   {/* Receiving City / Location */}
@@ -7425,16 +6801,14 @@ function Step1BookingCustomer({
                     <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                       {tt("receiving_city_branch", "Receiving City / Location")} *
                     </label>
-                    <input
-                      type="text"
+                    <SearchSelect
+                      label=""
                       value={formData.receiving_place || formData.receiving_city_name || ""}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setFormData((c) => ({ ...c, receiving_place: val, receiving_city_name: val }));
-                        rebuildRouteFromCurrentState(routingMode, intermediateStages, { receivingLoc: val });
-                      }}
-                      placeholder={tt("receiving_city_branch", "Receiving City / Location")}
-                      className="w-full h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-blue-500/20"
+                      options={[...new Set([formData.receiving_place || formData.receiving_city_name || "", ...receivingCities.map((c) => c.name)].filter(Boolean))].map((n) => ({ value: n, label: n }))}
+                      disabled={!formData.receiving_country_id}
+                      placeholder={formData.receiving_country_id ? tt("receiving_city_branch", "Receiving City / Location") : tt("select_country_first", "Select a country first")}
+                      onValueChange={(val) => choosePlace("receiving", val)}
+                      onCreateWithSearch={(val) => choosePlace("receiving", val.trim())}
                     />
                   </div>
 
@@ -7450,51 +6824,29 @@ function Step1BookingCustomer({
                       className="w-full h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-blue-500/20"
                     />
                   </div>
-                </div>
 
-                {/* Receiving Location Master Pickers (Border/Port, Gate, Customs Office) */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 border-t border-purple-50 dark:border-slate-800/60">
+                {/* Location Master pickers: border / port, gate, customs office */}
                   <div>
                     <LocationPicker
                       countryId={formData.receiving_country_id}
-                      transportMode={formData.transport_mode || "by_road"}
-                      value={formData.transport_mode === "by_sea" ? formData.destination_port_id : formData.entry_border_port_id}
-                      label={formData.transport_mode === "by_sea" ? tt("dest_port_lbl", "Destination Port") : tt("entry_border_port_lbl", "Entry Border / Point")}
-                      onChange={(locId, locName) => {
-                        if (formData.transport_mode === "by_sea") {
-                          setFormData((c) => ({
-                            ...c,
-                            destination_port_id: locId,
-                            destination_port_name: locName,
-                            entry_border_port_id: locId,
-                            entry_border_port_name: locName,
-                            receiving_gate_id: "",
-                            receiving_gate_name: "",
-                            receiving_customs_office_id: ""
-                          }));
-                        } else {
-                          setFormData((c) => ({
-                            ...c,
-                            entry_border_port_id: locId,
-                            entry_border_port_name: locName,
-                            destination_port_id: locId,
-                            destination_port_name: locName,
-                            receiving_gate_id: "",
-                            receiving_gate_name: "",
-                            receiving_customs_office_id: ""
-                          }));
-                        }
-                        rebuildRouteFromCurrentState(routingMode, intermediateStages, { entryBorder: locName });
-                      }}
+                      transportMode={arrivalMode}
+                      value={arrivalMode === "by_sea" ? formData.destination_port_id : formData.entry_border_port_id}
+                      label={`${arrivalMode === "by_sea" ? tt("dest_port_lbl", "Destination Port") : tt("entry_border_port_lbl", "Entry Border / Point")} *`}
+                      onChange={pickEntryPoint}
+                      refreshKey={masterVersion}
+                      onAddNew={() => openMaster("receiving", "locations")}
                     />
                   </div>
 
                   <div>
                     <GatePicker
-                      locationId={formData.transport_mode === "by_sea" ? formData.destination_port_id : formData.entry_border_port_id}
-                      locationName={formData.transport_mode === "by_sea" ? formData.destination_port_name : formData.entry_border_port_name}
+                      locationId={arrivalMode === "by_sea" ? formData.destination_port_id : formData.entry_border_port_id}
+                      locationName={arrivalMode === "by_sea" ? formData.destination_port_name : formData.entry_border_port_name}
                       value={formData.receiving_gate_id}
                       label={t(lang, "com.entry_gate", "Entry Gate / Terminal")}
+                      refreshKey={masterVersion}
+                      autoPickOnly
+                      onAddNew={() => openMaster("receiving", "terminals")}
                       onChange={(gid, gnm) => {
                         setFormData((c) => ({ ...c, receiving_gate_id: gid, receiving_gate_name: gnm }));
                       }}
@@ -7504,8 +6856,8 @@ function Step1BookingCustomer({
                   <div>
                     <CustomsOfficePicker
                       countryId={formData.receiving_country_id}
-                      locationId={formData.transport_mode === "by_sea" ? formData.destination_port_id : formData.entry_border_port_id}
-                      locationName={formData.transport_mode === "by_sea" ? formData.destination_port_name : formData.entry_border_port_name}
+                      locationId={arrivalMode === "by_sea" ? formData.destination_port_id : formData.entry_border_port_id}
+                      locationName={arrivalMode === "by_sea" ? formData.destination_port_name : formData.entry_border_port_name}
                       value={formData.receiving_customs_office_id}
                       label={t(lang, "com.linked_customs_office", "Linked Customs Office")}
                       onChange={(cid, coffice) => {
@@ -7519,66 +6871,115 @@ function Step1BookingCustomer({
                     />
                   </div>
                 </div>
+
+                <CustomerOrderCustomsRow
+                  lang={lang}
+                  title={tt("receiving_customs_work", "Receiving customs work")}
+                  required={formData.receiving_customs_required !== false}
+                  office={customsOffice("receiving")}
+                  routeCountryId={formData.receiving_country_id}
+                  lists={officeLists}
+                  onRequired={(on) => setFormData((c) => ({ ...c, receiving_customs_required: on }))}
+                  onOffice={(w) => setCustomsOffice("receiving", w)}
+                  testId="customs-receiving"
+                  save={officeSave("receiving")}
+                >{billChoice("receiving")}</CustomerOrderCustomsRow>
               </div>
 
-              {/* 5. OPERATION TYPE AND MOVEMENT SCENARIO */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                {/* Operation Type */}
-                <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-1.5 dark:border-slate-800 dark:bg-slate-900 shadow-2xs">
-                  <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                    <Boxes className="h-3.5 w-3.5 text-blue-600" />
-                    <span>{tt("operation_type_star", "Operation Type")} *</span>
-                  </label>
-                  <select
-                    value={(formData as any).operation_type || (formData.movement_type === "transit" || formData.movement_type === "up_transit" ? "transit" : formData.movement_type === "re_export" ? "re_export" : "import")}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setFormData((c) => ({
-                        ...c,
-                        operation_type: val,
-                        movement_type: val === "transit" ? "up_transit" : val === "re_export" ? "re_export" : (val as any)
-                      }));
-                    }}
-                    className="w-full h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
-                  >
-                    <option value="import">{tt("opt_import", "Import")}</option>
-                    <option value="export">{tt("opt_export", "Export")}</option>
-                    <option value="transit">{tt("opt_transit", "Transit")}</option>
-                    <option value="in_transit">{tt("opt_in_transit", "In-Transit")}</option>
-                    <option value="re_export">{tt("opt_re_export", "Re-Export")}</option>
-                    <option value="domestic">{tt("opt_domestic", "Domestic")}</option>
-                  </select>
-                  <p className="text-[11px] text-slate-400">
-                    {tt("op_type_sub", "Primary customs regime and declaration flow")}
-                  </p>
-                </div>
+              {/* 7. FINAL DESTINATION inside the receiving country */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 dark:border-slate-800 dark:bg-slate-900 shadow-2xs space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2 dark:border-slate-800">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+              <Flag className="h-4 w-4 text-emerald-600" />
+              <span>{tt("final_destination_title", "Final Destination & Delivery Location")}</span>
+              {formData.receiving_country_name && <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">{formData.receiving_country_name}</span>}
+            </div>
+              <button type="button" onClick={() => setLocationsOpen(true)} data-testid="open-location-management"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <MapPin className="h-3.5 w-3.5 text-blue-600" />
+                <span>{tt("open_location_management", "Location Management")}</span>
+              </button>
+            </div>
 
-                {/* Movement Scenario */}
-                <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-1.5 dark:border-slate-800 dark:bg-slate-900 shadow-2xs">
-                  <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                    <ArrowRightLeft className="h-3.5 w-3.5 text-blue-600" />
-                    <span>{tt("movement_scenario_star", "Movement Scenario")} *</span>
-                  </label>
-                  <select
-                    value={(formData as any).movement_scenario || "Import → Re-export"}
-                    onChange={(e) => {
-                      const sc = e.target.value;
-                      setFormData((c) => ({ ...c, movement_scenario: sc }));
-                    }}
-                    className="w-full h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
-                  >
-                    <option value="Import → Re-export">{tt("scenario_import_reexport", "Import → Re-export")}</option>
-                    <option value="Direct Import">{tt("scenario_direct_import", "Direct Import")}</option>
-                    <option value="Transit Corridor">{tt("scenario_transit_corridor", "Transit Corridor")}</option>
-                    <option value="Cross Stuffing">{tt("scenario_cross_stuffing", "Cross Stuffing")}</option>
-                    <option value="Port to Warehouse">{tt("scenario_port_to_warehouse", "Port to Warehouse")}</option>
-                    <option value="Border Clearance">{tt("scenario_border_clearance", "Border Clearance")}</option>
-                  </select>
-                  <p className="text-[11px] text-slate-400">
-                    {tt("movement_scenario_sub", "Routing policy and intermediate handling points")}
-                  </p>
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {/* Country → State → District → City from the shared Location Management master (names kept for reports) */}
+              <div className="sm:col-span-2" data-testid="customer-order-final-destination">
+                <LocationHierarchySelect
+                  key={`final-destination-${masterVersion}`}
+                  lang={lang as never}
+                  showDistrict={false}
+                  allowManageLink={false}
+                  besideCity={(
+                    <label className="block space-y-1.5">
+                      <span className="block pt-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">{tt("city_code", "City Code")}</span>
+                      <input readOnly data-testid="final-city-code" value={formData.final_destination_city_code || ""} placeholder={tt("city_code_auto", "Comes with the city")}
+                        className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 font-mono text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200" />
+                    </label>
+                  )}
+                  value={{
+                    countryId: formData.receiving_country_id || "",
+                    stateProvinceId: formData.final_destination_state_province_id || "",
+                    districtId: "",
+                    cityId: formData.final_destination_city_id || ""
+                  }}
+                  onChange={(v, meta) => {
+                    // the final destination lies in the receiving country: one choice for both
+                    if (v.countryId !== formData.receiving_country_id) { handleReceivingCountrySelect(v.countryId, meta.country?.name); return; }
+                    const cityName = v.cityId ? meta.city?.name || "" : "";
+                    setFormData((c) => ({
+                      ...c,
+                      final_destination_country_id: v.countryId,
+                      final_destination_country_name: c.receiving_country_name,
+                      final_destination_state_province_id: v.stateProvinceId,
+                      final_destination_state: v.stateProvinceId ? meta.state?.name || "" : "",
+                      final_destination_district_id: "",
+                      final_destination_city_id: v.cityId,
+                      final_destination_city: cityName,
+                      final_destination_city_code: v.cityId ? meta.city?.code || "" : "",
+                      destination_city: cityName
+                    }));
+                  }}
+                />
               </div>
+
+              {/* Full Delivery Address */}
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  {tt("full_delivery_address", "Full Delivery Address")}
+                </label>
+                <input
+                  type="text"
+                  value={formData.final_destination_address || formData.final_delivery_location || ""}
+                  onChange={(e) => setFormData((c) => ({ ...c, final_destination_address: e.target.value, final_delivery_location: e.target.value }))}
+                  placeholder={tt("full_delivery_address", "Full Delivery Address")}
+                  className="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-blue-500/20"
+                />
+              </div>
+            </div>
+
+            <label className="flex w-fit cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+              <input type="checkbox" checked={formData.cargo_insurance} className="h-4 w-4 accent-blue-600"
+                onChange={(e) => { const on = e.target.checked; setFormData((c) => ({ ...c, cargo_insurance: on, legs: (c.legs || []).map((l: any) => ({ ...l, insuranceRequired: on })) as RouteLeg[] })); }} />
+              {tt("cargo_insurance_required", "Cargo insurance required")}
+            </label>
+            {formData.cargo_insurance && activeOrder?.id && (formData.legs || []).length > 0 && (
+              <CustomerOrderInsurancePanel
+                orderId={activeOrder.id}
+                legs={(formData.legs || []).map((l: any) => ({ legNo: l.legNo }))}
+                ledgers={accounts.map((a) => ({ id: a.id, name: a.name, code: a.code, currency: a.currency || undefined }))}
+                lang={lang}
+              />
+            )}
+          </div>
+
+              </>}
+
+              {showMissing && missingPoints.length > 0 && (
+                <div role="alert" data-testid="missing-points" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
+                  <p className="font-bold">{tt("err_still_missing", "Still missing before saving")}</p>
+                  <ul className="mt-1 list-disc ps-5 font-semibold">{missingPoints.map((m) => <li key={m}>{m}</li>)}</ul>
+                </div>
+              )}
 
               {/* Section 1 Navigation: Next to Section 2 */}
               <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-slate-800">
@@ -7594,10 +6995,11 @@ function Step1BookingCustomer({
 
                 <button
                   type="button"
-                  onClick={() => setE1SubSection(2)}
+                  disabled={saving} data-testid="save-next"
+                  onClick={() => { if (missingPoints.length) setShowMissing(true); else onSaveAndSend(); }}
                   className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-black text-white hover:bg-blue-700 shadow-md shadow-blue-600/25 transition cursor-pointer"
                 >
-                  <span>{tt("next_route_customer_details", "Next: Route & Customer Details ➔")}</span>
+                  <span>{tt("save_and_next", "Save & Next")}</span>
                   <ChevronRight className="h-4 w-4" />
                 </button>
               </div>
@@ -7608,867 +7010,48 @@ function Step1BookingCustomer({
           {/* SUB-SECTION 2: ROUTE AND CUSTOMER DETAILS                                 */}
           {/* ========================================================================= */}
           {e1SubSection === 2 && (
-            <div className="space-y-4 animate-in fade-in duration-150">
-          {/* 5. EXISTING ROUTE VIA CORRIDOR BUILDER & INTERMEDIATE COUNTRIES */}
-          <div className="rounded-2xl border border-blue-200 dark:border-blue-900/60 bg-white dark:bg-slate-900 p-4 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div className="space-y-4">
+              <CustomerOrderSendPanel
+                lang={lang}
+                stage="truck"
+                countries={countries}
+                countryBranches={countryBranches || []}
+                cityBranches={cityBranches || []}
+                users={assignableUsers || []}
+                currentUserName={currentUserName}
+                busy={saving}
+                sent={formData.sent_to?.truck}
+                onMyself={() => onAdvanceToStep2()}
+                onSend={(target) => onSend("truck", target)}
+              />
               <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-600 text-white shadow-xs">
-                  <Route className="h-4 w-4" />
-                </span>
-                <div>
-                  <h3 className="font-bold text-sm text-slate-900 dark:text-white">
-                    {tt("route_via_corridor_builder_title", "Route Via Corridor Builder")}
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    {routingMode === "direct"
-                      ? tt("direct_corridor_desc", "Direct Point-to-Point routing active. Switch to Transit mode to add intermediate countries.")
-                      : tt("multi_stage_transit_desc", "Multi-country transit corridor in travel order. Add intermediate countries without limit.")}
-                  </p>
-                </div>
-              </div>
-
-              {/* + Add Country button */}
-              <button
-                type="button"
-                onClick={handleAddIntermediateCountry}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer self-start sm:self-auto"
-              >
-                <Plus className="h-4 w-4" />
-                <span>{tt("add_country_btn", "+ Add Country")}</span>
-              </button>
-            </div>
-
-            {/* Real-time Visual Route Chain Preview */}
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-850 space-y-1.5">
-              <div className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
-                {tt("live_route_progression", "Complete Route Progression:")}
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 font-bold border border-sky-200 dark:border-sky-800">
-                  <MapPin className="h-3 w-3 text-sky-600" />
-                  <span>{formData.loading_country_name || countries.find((c) => c.id === formData.loading_country_id)?.name || "Origin"}</span>
-                  {formData.loading_place && <span className="font-normal text-[11px]">({formData.loading_place})</span>}
-                </span>
-
-                {intermediateStages.map((stg, i) => (
-                  <React.Fragment key={stg.id || i}>
-                    <span className="text-slate-400 font-bold">➔</span>
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-300 font-bold border border-amber-200 dark:border-amber-800">
-                      <span>{stg.countryName || `Stage ${i + 1}`}</span>
-                      {stg.branchName && (
-                        <span className="font-normal text-[11px] text-amber-700 dark:text-amber-400">
-                          • {stg.branchName}
-                        </span>
-                      )}
-                      <span className="px-1 py-0.2 rounded text-[11px] bg-amber-200/70 text-amber-800 dark:bg-amber-900 dark:text-amber-200 uppercase font-mono">
-                        {stg.operation || "transit"}
-                      </span>
-                    </span>
-                  </React.Fragment>
-                ))}
-
-                <span className="text-slate-400 font-bold">➔</span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-100 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 font-bold border border-purple-200 dark:border-purple-800">
-                  <MapPin className="h-3 w-3 text-purple-600" />
-                  <span>{formData.receiving_country_name || countries.find((c) => c.id === formData.receiving_country_id)?.name || "Destination"}</span>
-                  {formData.receiving_place && <span className="font-normal text-[11px]">({formData.receiving_place})</span>}
-                </span>
-              </div>
-            </div>
-
-            {/* Intermediate Stages List (No 5-country limit!) */}
-            {intermediateStages.length > 0 && (
-              <div className="space-y-3 pt-1">
-                <div className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center justify-between">
-                  <span>{tt("intermediate_countries_title", "Intermediate Countries (In Travel Order):")}</span>
-                  <span className="text-[11px] text-slate-400 font-normal">
-                    {intermediateStages.length} {intermediateStages.length === 1 ? "intermediate country" : "intermediate countries"} configured
-                  </span>
-                </div>
-
-                <div className="space-y-3">
-                  {intermediateStages.map((stage, sIdx) => {
-                    const stageBranches = getBranchesForCountry(stage.countryId);
-                    return (
-                      <div
-                        key={stage.id}
-                        className="rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/20 dark:bg-amber-950/10 p-3 sm:p-3.5 space-y-3 relative group"
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-amber-500 text-white font-black text-xs">
-                              {sIdx + 1}
-                            </span>
-                            <span className="font-bold text-xs text-slate-900 dark:text-slate-100">
-                              {tt("stage_lbl", "Stage")} {sIdx + 1}: {stage.countryName || tt("select_intermediate_country", "Select Country")}
-                            </span>
-                          </div>
-
-                          {/* − Remove button */}
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveIntermediateCountry(sIdx)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200 dark:border-rose-900 transition"
-                            title={tt("remove_stage", "Remove this intermediate country")}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            <span>{tt("remove_btn", "− Remove")}</span>
-                          </button>
-                        </div>
-
-                        {/* Grid of Fields for this Stage */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-                          {/* Country */}
-                          <div>
-                            <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                              {tt("country_lbl", "Country")} *
-                            </label>
-                            <select
-                              value={stage.countryId}
-                              onChange={(e) => handleUpdateIntermediateStage(sIdx, { countryId: e.target.value })}
-                              className="w-full h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-blue-500/20"
-                            >
-                              <option value="">{tt("select_country", "Select country...")}</option>
-                              {countries.map((c) => (
-                                <option key={c.id} value={c.id}>{c.name}</option>
-                              ))}
-                            </select>
-                          </div>
-
-                          {/* Handling Branch */}
-                          <div>
-                            <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                              {tt("handling_branch_lbl", "Handling Branch")} *
-                            </label>
-                            <select
-                              value={stage.branchId}
-                              onChange={(e) => handleUpdateIntermediateStage(sIdx, { branchId: e.target.value })}
-                              className="w-full h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-blue-500/20"
-                            >
-                              <option value="">{tt("choose_branch", "Choose branch...")}</option>
-                              {stageBranches.map((b) => (
-                                <option key={b.id} value={b.id}>{b.name}</option>
-                              ))}
-                            </select>
-                          </div>
-
-                          {/* Operation */}
-                          <div>
-                            <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                              {tt("operation_lbl", "Operation")} *
-                            </label>
-                            <select
-                              value={stage.operation}
-                              onChange={(e) => handleUpdateIntermediateStage(sIdx, { operation: e.target.value as any })}
-                              className="w-full h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-blue-500/20"
-                            >
-                              <option value="transit">{tt("opt_transit", "Transit")}</option>
-                              <option value="import">{tt("opt_import", "Import")}</option>
-                              <option value="re_export">{tt("opt_re_export", "Re-export")}</option>
-                            </select>
-                          </div>
-
-                          {/* Entry / Exit Details */}
-                          <div>
-                            <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                              {tt("entry_exit_details", "Entry / Exit Details")}
-                            </label>
-                            <input
-                              type="text"
-                              value={stage.entryPoint}
-                              onChange={(e) => handleUpdateIntermediateStage(sIdx, { entryPoint: e.target.value })}
-                              placeholder="e.g. Entry: Bandar Abbas / Exit: Taftan"
-                              className="w-full h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-blue-500/20"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Embed existing Route Via Corridor Builder for fine-grained stops, partner accounts & insurance */}
-            <div className="pt-2">
-              <button
-                type="button"
-                onClick={() => setShowAdvancedCorridor((prev) => !prev)}
-                className="w-full flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-850 dark:text-slate-300 transition"
-              >
-                <span className="flex items-center gap-2">
-                  <Route className="h-4 w-4 text-blue-600" />
-                  <span>{tt("detailed_leg_partner_config", "Advanced Route Corridor Builder (Leg Handlers, Partners & Insurance)")}</span>
-                </span>
-                <ChevronDown className={`h-4 w-4 transition-transform ${showAdvancedCorridor ? "rotate-180" : ""}`} />
-              </button>
-
-              {showAdvancedCorridor && (
-                <div className="mt-3 space-y-3.5 border-t border-slate-100 dark:border-slate-800 pt-3">
-                  <CustomerOrderRouteBuilder
-                    routeName={formData.route_name}
-                    transportMode={formData.transport_mode}
-                    loadingCountryId={formData.loading_country_id}
-                    loadingCountryName={
-                      countries.find((c) => c.id === formData.loading_country_id)?.name ||
-                      formData.loading_country_name ||
-                      ""
-                    }
-                    receivingCountryId={formData.receiving_country_id}
-                    receivingCountryName={
-                      countries.find((c) => c.id === formData.receiving_country_id)?.name ||
-                      formData.receiving_country_name ||
-                      ""
-                    }
-                    loadingCityName={
-                      loadingCities.find((c) => c.id === formData.loading_city_id)?.name ||
-                      formData.loading_city_name ||
-                      formData.loading_source_name ||
-                      ""
-                    }
-                    destinationCityName={
-                      receivingCities.find((c) => c.id === formData.receiving_city_id)?.name ||
-                      formData.destination_city ||
-                      ""
-                    }
-                    legs={formData.legs || []}
-                    onChange={(routeName, legs) => {
-                      setFormData((c) => ({ ...c, route_name: routeName, legs }));
-                    }}
-                    countries={countries.map((c) => ({ id: c.id, name: c.name }))}
-                    countryBranches={countryBranches}
-                    cityBranches={cityBranches}
-                    assignableUsers={assignableUsers}
-                    ports={ports.map((p) => ({ id: p.id, port_name: p.port_name, country_id: p.country_id || undefined }))}
-                    ledgers={accounts.map((a) => ({ id: a.id, name: a.name, code: a.code, currency: a.currency || undefined }))}
-                    lang={lang}
-                  />
-
-                  {activeOrder?.id && (formData.legs || []).length > 0 && (
-                    <CustomerOrderInsurancePanel
-                      orderId={activeOrder.id}
-                      legs={(formData.legs || []).map((l: any) => ({ legNo: l.legNo }))}
-                      ledgers={accounts.map((a) => ({ id: a.id, name: a.name, code: a.code, currency: a.currency || undefined }))}
-                      lang={lang}
-                    />
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* 3. LOADING CUSTOMS (ORIGIN) */}
-          <div className="rounded-2xl border border-sky-200 dark:border-sky-900/60 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
-            <div className="flex items-center justify-between gap-3 p-3.5 sm:p-4 bg-sky-50/70 dark:bg-sky-950/30 border-b border-sky-100 dark:border-sky-900/50">
-              <div className="flex items-center gap-3">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-600 text-white shadow-xs">
-                  <Building2 className="h-4 w-4" />
-                </span>
-                <div>
-                  <h3 className="font-bold text-slate-900 dark:text-white text-xs">
-                    {tt("loading_customs_required_q", "Loading Customs (Origin) — Export Clearance")}
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    {tt("loading_customs_sub", `For export clearance at origin (${formData.loading_country_name || "Origin"})`)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700">
-                <button
-                  type="button"
-                  onClick={() => setFormData((c) => ({ ...c, loading_customs_required: true }))}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                    formData.loading_customs_required !== false
-                      ? "bg-blue-600 text-white shadow-xs"
-                      : "text-slate-600 hover:text-slate-900 dark:text-slate-400"
-                  }`}
-                >
-                  ● {tt("yes", "Yes")}
+                <button type="button" onClick={() => setE1SubSection(1)} className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                  <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
+                  <span>{tt("prev_customer_route", "Previous: Customer & Route")}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setFormData((c) => ({ ...c, loading_customs_required: false }))}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                    formData.loading_customs_required === false
-                      ? "bg-slate-700 text-white shadow-xs"
-                      : "text-slate-600 hover:text-slate-900 dark:text-slate-400"
-                  }`}
-                >
-                  ○ {tt("no", "No")}
-                </button>
-              </div>
-            </div>
-
-            {formData.loading_customs_required !== false && (
-              <div className="p-3.5 sm:p-4 space-y-3.5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      {tt("customs_name", "Customs Name")} *
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.loading_customs_name || ""}
-                      onChange={(e) => setFormData((c) => ({ ...c, loading_customs_name: e.target.value }))}
-                      placeholder="e.g. Spin Boldak Customs"
-                      className="w-full h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      {tt("customs_port_border", "Customs Port / Border")} *
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.loading_customs_port_border || ""}
-                      onChange={(e) => setFormData((c) => ({ ...c, loading_customs_port_border: e.target.value }))}
-                      placeholder="e.g. Spin Boldak"
-                      className="w-full h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      {tt("handled_by", "Handled By")} *
-                    </label>
-                    <div className="inline-flex w-full rounded-xl bg-white dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700">
-                      <button
-                        type="button"
-                        onClick={() => setFormData((c) => ({ ...c, loading_customs_handled_by: "our_branch" }))}
-                        className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                          (formData.loading_customs_handled_by || "our_branch") === "our_branch"
-                            ? "bg-blue-600 text-white shadow-xs"
-                            : "text-slate-600 hover:text-slate-900 dark:text-slate-300"
-                        }`}
-                      >
-                        <Building2 className="h-3.5 w-3.5" />
-                        <span>{tt("our_branch", "Our Branch")}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setFormData((c) => ({ ...c, loading_customs_handled_by: "external_agent" }))}
-                        className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                          formData.loading_customs_handled_by === "external_agent"
-                            ? "bg-purple-600 text-white shadow-xs"
-                            : "text-slate-600 hover:text-slate-900 dark:text-slate-300"
-                        }`}
-                      >
-                        <Users className="h-3.5 w-3.5" />
-                        <span>{tt("external_agent", "External Agent")}</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {formData.loading_customs_handled_by !== "external_agent" ? (
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        {tt("select_our_branch", "Select Our Branch")} *
-                      </label>
-                      <select
-                        value={formData.loading_customs_branch_id || ""}
-                        onChange={(e) => {
-                          const bId = e.target.value;
-                          const bName = countryBranches?.find((b) => b.id === bId)?.name || cityBranches?.find((b) => b.id === bId)?.name || "";
-                          setFormData((c) => ({ ...c, loading_customs_branch_id: bId, loading_customs_branch_name: bName }));
-                          if (bId && onOpenBranchAssignment) {
-                            onOpenBranchAssignment("loading", bId, bName);
-                          }
-                        }}
-                        className="w-full h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                      >
-                        <option value="">{tt("choose_branch", "Choose branch...")}</option>
-                        {getBranchesForCountry(formData.loading_country_id).map((b) => (
-                          <option key={b.id} value={b.id}>{b.name}</option>
-                        ))}
-                      </select>
-                    </div>
-                  ) : (
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        {tt("external_agent_account", "External Agent Account")} *
-                      </label>
-                      <select
-                        value={formData.loading_customs_agent_account_id || formData.loading_customs_user_id || ""}
-                        onChange={(e) => {
-                          const aId = e.target.value;
-                          const aName = accounts.find((a) => a.id === aId)?.name || "";
-                          setFormData((c) => ({
-                            ...c,
-                            loading_customs_agent_account_id: aId,
-                            loading_customs_agent_account_name: aName,
-                            loading_customs_user_id: aId,
-                            loading_customs_user_name: aName
-                          }));
-                        }}
-                        className="w-full h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                      >
-                        <option value="">{tt("select_agent_account", "Select agent account...")}</option>
-                        {accounts.map((a) => (
-                          <option key={a.id} value={a.id}>{a.name} ({a.code || "ACC"})</option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-                </div>
-
-                {/* Branch Officer Assignment Card (When Our Branch is selected) */}
-                {formData.loading_customs_handled_by !== "external_agent" && formData.loading_customs_branch_id && (
-                  <div className="p-3 rounded-xl border border-blue-200/80 bg-blue-50/60 dark:border-blue-900/60 dark:bg-blue-950/30 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div className="flex items-center gap-2.5">
-                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 text-white font-bold shrink-0">
-                        <CheckCircle2 className="h-4 w-4" />
-                      </span>
-                      <div>
-                        <p className="font-bold text-slate-900 dark:text-white">
-                          {formData.loading_customs_user_name
-                            ? `${tt("assigned_officer", "Assigned Officer:")} ${formData.loading_customs_user_name}`
-                            : tt("officer_assignment_pending", "Branch selected — Officer assignment pending")}
-                        </p>
-                        <p className="text-[11px] text-slate-500">
-                          {formData.loading_customs_branch_name} {formData.loading_customs_instructions ? `• "${formData.loading_customs_instructions}"` : ""}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (onOpenBranchAssignment && formData.loading_customs_branch_id) {
-                          onOpenBranchAssignment("loading", formData.loading_customs_branch_id, formData.loading_customs_branch_name || "Our Branch");
-                        }
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-2xs transition"
-                    >
-                      {formData.loading_customs_user_name ? tt("reassign_officer", "Reassign / Edit Instructions") : tt("assign_officer_btn", "Assign Officer ➔")}
-                    </button>
-                  </div>
-                )}
-
-                {/* External Agent Profile Preview Card (When External Agent is selected) */}
-                {formData.loading_customs_handled_by === "external_agent" && (formData.loading_customs_agent_account_id || formData.loading_customs_user_id) && (() => {
-                  const agId = formData.loading_customs_agent_account_id || formData.loading_customs_user_id;
-                  const agentAcc = accounts.find((a) => a.id === agId);
-                  const linkedCust = agentAcc?.customer_id ? customers.find((c) => c.id === agentAcc.customer_id) : null;
-                  if (!agentAcc) return null;
-                  return (
-                    <div className="rounded-xl border border-purple-200/90 bg-purple-50/40 p-3.5 dark:border-purple-900/60 dark:bg-purple-950/20 space-y-2">
-                      <div className="flex items-center justify-between pb-1.5 border-b border-purple-200/50 dark:border-purple-900/40">
-                        <div className="flex items-center gap-2">
-                          <User className="h-4 w-4 text-purple-600" />
-                          <span className="text-xs font-bold text-purple-950 dark:text-purple-200">{agentAcc.name}</span>
-                        </div>
-                        <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-white dark:bg-slate-900 border border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300 whitespace-nowrap">
-                          {agentAcc.code || "ACC"}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-                        <div>
-                          <span className="text-slate-500 block text-[11px]">{tt("account_type_label", "Account Type")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">{agentAcc.kind || "Clearing Agent / External Vendor"}</span>
-                        </div>
-                        <div>
-                          <span className="text-slate-500 block text-[11px]">{tt("current_balance_label", "Currency & Balance")}</span>
-                          <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
-                            {agentAcc.currency || "USD"} {Number(agentAcc.current_balance || 0).toLocaleString()}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-slate-500 block text-[11px]">{tt("phone", "Phone")}</span>
-                          <span className="font-mono text-slate-800 dark:text-slate-200">{linkedCust?.mobile || linkedCust?.phone || "—"}</span>
-                        </div>
-                        <div>
-                          <span className="text-slate-500 block text-[11px]">{tt("trn_tax_no", "TRN / Tax")}</span>
-                          <span className="font-mono text-slate-800 dark:text-slate-200">{(linkedCust as any)?.tax_number || (linkedCust as any)?.trn || "—"}</span>
-                        </div>
-                        <div className="col-span-2">
-                          <span className="text-slate-500 block text-[11px]">{tt("email", "Email")}</span>
-                          <span className="font-medium text-slate-800 dark:text-slate-200 whitespace-normal break-words block">{linkedCust?.email || "—"}</span>
-                        </div>
-                        <div className="col-span-2">
-                          <span className="text-slate-500 block text-[11px]">{tt("address", "Address")}</span>
-                          <span className="font-medium text-slate-800 dark:text-slate-200 whitespace-normal break-words block">{linkedCust?.address || "—"}</span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })()}
-              </div>
-            )}
-          </div>
-
-          {/* 4. RECEIVING CUSTOMS (DESTINATION) */}
-          <div className="rounded-2xl border border-purple-200 dark:border-purple-900/60 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
-            <div className="flex items-center justify-between gap-3 p-3.5 sm:p-4 bg-purple-50/70 dark:bg-purple-950/30 border-b border-purple-100 dark:border-purple-900/50">
-              <div className="flex items-center gap-3">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-600 text-white shadow-xs">
-                  <Building2 className="h-4 w-4" />
-                </span>
-                <div>
-                  <h3 className="font-bold text-slate-900 dark:text-white text-xs">
-                    {tt("receiving_customs_required_q", "Receiving Customs (Destination) — Import Clearance")}
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    {tt("receiving_customs_sub", `For import clearance at destination (${formData.receiving_country_name || "Destination"})`)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700">
-                <button
-                  type="button"
-                  onClick={() => setFormData((c) => ({ ...c, receiving_customs_required: true }))}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                    formData.receiving_customs_required !== false
-                      ? "bg-purple-600 text-white shadow-xs"
-                      : "text-slate-600 hover:text-slate-900 dark:text-slate-400"
-                  }`}
-                >
-                  ● {tt("yes", "Yes")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFormData((c) => ({ ...c, receiving_customs_required: false }))}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                    formData.receiving_customs_required === false
-                      ? "bg-slate-700 text-white shadow-xs"
-                      : "text-slate-600 hover:text-slate-900 dark:text-slate-400"
-                  }`}
-                >
-                  ○ {tt("no", "No")}
-                </button>
-              </div>
-            </div>
-
-            {formData.receiving_customs_required !== false && (
-              <div className="p-3.5 sm:p-4 space-y-3.5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      {tt("customs_name", "Customs Name")} *
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.receiving_customs_name || ""}
-                      onChange={(e) => setFormData((c) => ({ ...c, receiving_customs_name: e.target.value }))}
-                      placeholder="e.g. Chaman Customs"
-                      className="w-full h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      {tt("customs_port_border", "Customs Port / Border")} *
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.receiving_customs_port_border || ""}
-                      onChange={(e) => setFormData((c) => ({ ...c, receiving_customs_port_border: e.target.value }))}
-                      placeholder="e.g. Chaman"
-                      className="w-full h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      {tt("handled_by", "Handled By")} *
-                    </label>
-                    <div className="inline-flex w-full rounded-xl bg-white dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700">
-                      <button
-                        type="button"
-                        onClick={() => setFormData((c) => ({ ...c, receiving_customs_handled_by: "our_branch" }))}
-                        className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                          formData.receiving_customs_handled_by === "our_branch"
-                            ? "bg-purple-600 text-white shadow-xs"
-                            : "text-slate-600 hover:text-slate-900 dark:text-slate-300"
-                        }`}
-                      >
-                        <Building2 className="h-3.5 w-3.5" />
-                        <span>{tt("our_branch", "Our Branch")}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setFormData((c) => ({ ...c, receiving_customs_handled_by: "external_agent" }))}
-                        className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                          (formData.receiving_customs_handled_by || "external_agent") === "external_agent"
-                            ? "bg-purple-600 text-white shadow-xs"
-                            : "text-slate-600 hover:text-slate-900 dark:text-slate-300"
-                        }`}
-                      >
-                        <Users className="h-3.5 w-3.5" />
-                        <span>{tt("external_agent", "External Agent")}</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {formData.receiving_customs_handled_by === "our_branch" ? (
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        {tt("select_our_branch", "Select Our Branch")} *
-                      </label>
-                      <select
-                        value={formData.receiving_customs_branch_id || ""}
-                        onChange={(e) => {
-                          const bId = e.target.value;
-                          const bName = countryBranches?.find((b) => b.id === bId)?.name || cityBranches?.find((b) => b.id === bId)?.name || "";
-                          setFormData((c) => ({ ...c, receiving_customs_branch_id: bId, receiving_customs_branch_name: bName }));
-                          if (bId && onOpenBranchAssignment) {
-                            onOpenBranchAssignment("receiving", bId, bName);
-                          }
-                        }}
-                        className="w-full h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                      >
-                        <option value="">{tt("choose_branch", "Choose branch...")}</option>
-                        {getBranchesForCountry(formData.receiving_country_id).map((b) => (
-                          <option key={b.id} value={b.id}>{b.name}</option>
-                        ))}
-                      </select>
-                    </div>
-                  ) : (
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        {tt("existing_agent_account", "Existing Agent Account")} *
-                      </label>
-                      <select
-                        value={formData.receiving_customs_agent_account_id || ""}
-                        onChange={(e) => {
-                          const aId = e.target.value;
-                          const aName = accounts.find((a) => a.id === aId)?.name || "";
-                          setFormData((c) => ({ ...c, receiving_customs_agent_account_id: aId, receiving_customs_agent_account_name: aName }));
-                        }}
-                        className="w-full h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                      >
-                        <option value="">{tt("select_existing_account", "Select existing account...")}</option>
-                        {accounts.map((a) => (
-                          <option key={a.id} value={a.id}>{a.name} ({a.code || "ACC"})</option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-                </div>
-
-                {/* Branch Officer Assignment Card (When Our Branch is selected) */}
-                {formData.receiving_customs_handled_by === "our_branch" && formData.receiving_customs_branch_id && (
-                  <div className="p-3 rounded-xl border border-purple-200/80 bg-purple-50/60 dark:border-purple-900/60 dark:bg-purple-950/30 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div className="flex items-center gap-2.5">
-                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-600 text-white font-bold shrink-0">
-                        <CheckCircle2 className="h-4 w-4" />
-                      </span>
-                      <div>
-                        <p className="font-bold text-slate-900 dark:text-white">
-                          {formData.receiving_customs_user_name
-                            ? `${tt("assigned_officer", "Assigned Officer:")} ${formData.receiving_customs_user_name}`
-                            : tt("officer_assignment_pending", "Branch selected — Officer assignment pending")}
-                        </p>
-                        <p className="text-[11px] text-slate-500">
-                          {formData.receiving_customs_branch_name} {formData.receiving_customs_instructions ? `• "${formData.receiving_customs_instructions}"` : ""}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (onOpenBranchAssignment && formData.receiving_customs_branch_id) {
-                          onOpenBranchAssignment("receiving", formData.receiving_customs_branch_id, formData.receiving_customs_branch_name || "Our Branch");
-                        }
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs shadow-2xs transition"
-                    >
-                      {formData.receiving_customs_user_name ? tt("reassign_officer", "Reassign / Edit Instructions") : tt("assign_officer_btn", "Assign Officer ➔")}
-                    </button>
-                  </div>
-                )}
-
-                {/* External Agent Profile Preview Card (When External Agent is selected) */}
-                {formData.receiving_customs_handled_by !== "our_branch" && formData.receiving_customs_agent_account_id && (() => {
-                  const agId = formData.receiving_customs_agent_account_id;
-                  const agentAcc = accounts.find((a) => a.id === agId);
-                  const linkedCust = agentAcc?.customer_id ? customers.find((c) => c.id === agentAcc.customer_id) : null;
-                  if (!agentAcc) return null;
-                  return (
-                    <div className="rounded-xl border border-purple-200/90 bg-purple-50/40 p-3.5 dark:border-purple-900/60 dark:bg-purple-950/20 space-y-2">
-                      <div className="flex items-center justify-between pb-1.5 border-b border-purple-200/50 dark:border-purple-900/40">
-                        <div className="flex items-center gap-2">
-                          <User className="h-4 w-4 text-purple-600" />
-                          <span className="text-xs font-bold text-purple-950 dark:text-purple-200">{agentAcc.name}</span>
-                        </div>
-                        <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-white dark:bg-slate-900 border border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300 whitespace-nowrap">
-                          {agentAcc.code || "ACC"}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-                        <div>
-                          <span className="text-slate-500 block text-[11px]">{tt("account_type_label", "Account Type")}</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">{agentAcc.kind || "Clearing Agent / External Vendor"}</span>
-                        </div>
-                        <div>
-                          <span className="text-slate-500 block text-[11px]">{tt("current_balance_label", "Currency & Balance")}</span>
-                          <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
-                            {agentAcc.currency || "USD"} {Number(agentAcc.current_balance || 0).toLocaleString()}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-slate-500 block text-[11px]">{tt("phone", "Phone")}</span>
-                          <span className="font-mono text-slate-800 dark:text-slate-200">{linkedCust?.mobile || linkedCust?.phone || "—"}</span>
-                        </div>
-                        <div>
-                          <span className="text-slate-500 block text-[11px]">{tt("trn_tax_no", "TRN / Tax")}</span>
-                          <span className="font-mono text-slate-800 dark:text-slate-200">{(linkedCust as any)?.tax_number || (linkedCust as any)?.trn || "—"}</span>
-                        </div>
-                        <div className="col-span-2">
-                          <span className="text-slate-500 block text-[11px]">{tt("email", "Email")}</span>
-                          <span className="font-medium text-slate-800 dark:text-slate-200 whitespace-normal break-words block">{linkedCust?.email || "—"}</span>
-                        </div>
-                        <div className="col-span-2">
-                          <span className="text-slate-500 block text-[11px]">{tt("address", "Address")}</span>
-                          <span className="font-medium text-slate-800 dark:text-slate-200 whitespace-normal break-words block">{linkedCust?.address || "—"}</span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })()}
-              </div>
-            )}
-          </div>
-
-          {/* 5. FINAL DESTINATION (4 Fields: Country, State/Province, City, Full Address) */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 dark:border-slate-800 dark:bg-slate-900 shadow-2xs space-y-3.5">
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider pb-2 border-b border-slate-100 dark:border-slate-800">
-              <Flag className="h-4 w-4 text-emerald-600" />
-              <span>{tt("final_destination_title", "Final Destination & Delivery Location")}</span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {/* Country → State → District → City from the shared Location Management master (names kept for reports) */}
-              <div className="sm:col-span-2" data-testid="customer-order-final-destination">
-                <LocationHierarchySelect
-                  lang={lang as never}
-                  value={{
-                    countryId: formData.final_destination_country_id || "",
-                    stateProvinceId: formData.final_destination_state_province_id || "",
-                    districtId: formData.final_destination_district_id || "",
-                    cityId: formData.final_destination_city_id || ""
-                  }}
-                  onChange={(v, meta) => setFormData((c) => {
-                    const cityName = meta.city?.name ?? (v.cityId ? c.final_destination_city : "");
-                    return {
-                      ...c,
-                      final_destination_country_id: v.countryId,
-                      final_destination_country_name: meta.country?.name ?? (v.countryId ? c.final_destination_country_name : ""),
-                      final_destination_state_province_id: v.stateProvinceId,
-                      final_destination_state: meta.state?.name ?? (v.stateProvinceId ? c.final_destination_state : ""),
-                      final_destination_district_id: v.districtId,
-                      final_destination_city_id: v.cityId,
-                      final_destination_city: cityName,
-                      destination_city: cityName
-                    };
-                  })}
-                />
-              </div>
-
-              {/* Field 4: Full Delivery Address */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  {tt("full_delivery_address", "Full Delivery Address")}
-                </label>
-                <input
-                  type="text"
-                  value={formData.final_destination_address || formData.final_delivery_location || ""}
-                  onChange={(e) => setFormData((c) => ({ ...c, final_destination_address: e.target.value, final_delivery_location: e.target.value }))}
-                  placeholder={tt("full_delivery_address", "Full Delivery Address")}
-                  className="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-blue-500/20"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* 7. ACTION BUTTONS & ASSIGNMENT PANEL */}
-          <div className="space-y-3 pt-2">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setE1SubSection(1)}
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 shadow-2xs transition cursor-pointer"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                  <span>{tt("prev_basic_info", "⬅ Previous: Basic Information")}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onSaveDraft}
-                  disabled={saving}
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 shadow-2xs transition cursor-pointer"
-                >
+                <button type="button" onClick={onSaveDraft} disabled={saving} className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                   <Save className="h-4 w-4 text-emerald-600" />
                   <span>{tt("save_draft_btn", "Save Draft")}</span>
                 </button>
               </div>
-
-              <button
-                type="button"
-                onClick={onAdvanceToStep2}
-                disabled={saving}
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-black text-white hover:bg-emerald-700 shadow-md shadow-emerald-600/25 transition cursor-pointer"
-              >
-                <span>{tt("save_continue_step1b", "Save & Continue Myself ➔ Step 1B")}</span>
-                <ChevronRight className="h-4 w-4" />
-              </button>
             </div>
+          )}
 
-            {/* Save & Assign to User Bar */}
-            <div className="rounded-xl border border-blue-200/80 bg-blue-50/50 p-3 dark:border-blue-900/60 dark:bg-blue-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white shadow-xs shrink-0">
-                  <Users className="h-4 w-4" />
-                </span>
-                <div>
-                  <h4 className="text-xs font-bold text-slate-900 dark:text-white">
-                    {tt("save_assign_user_title", "Save & Assign to User")}
-                  </h4>
-                  <p className="text-[11px] text-slate-500">
-                    {tt("save_assign_user_desc", "Save this order and create a task to assign to Step 1B: Truck & Loading")}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <select
-                  value={selectedAssigneeId}
-                  onChange={(e) => setSelectedAssigneeId(e.target.value)}
-                  className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                >
-                  <option value="">{tt("choose_authorized_user", "Choose authorized user")}</option>
-                  {(assignableUsers || []).map((u) => (
-                    <option key={u.id} value={u.id}>{u.name}</option>
-                  ))}
-                </select>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (onAssignStage1A) {
-                      onAssignStage1A();
-                    } else {
-                      onAdvanceToStep2();
-                    }
-                  }}
-                  disabled={saving || !selectedAssigneeId}
-                  className="h-9 px-4 rounded-xl bg-blue-600 text-white font-bold text-xs hover:bg-blue-700 disabled:opacity-40 transition shadow-xs"
-                >
-                  {tt("assign_btn", "Assign")}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+          {locationsOpen && (
+            <SimpleModal title={tt("open_location_management", "Location Management")} onClose={closeLocations} className="max-w-7xl">
+              <React.Suspense fallback={null}><LocationManagementWizard activeTab="country" /></React.Suspense>
+            </SimpleModal>
+          )}
+          {typesOpen && (
+            <SimpleModal title={tt("open_loading_types", "Loading Types Master")} onClose={() => setTypesOpen(false)} className="max-w-5xl">
+              <React.Suspense fallback={null}><LoadingTypesManager /></React.Suspense>
+            </SimpleModal>
+          )}
+          {masterFor && (
+            <React.Suspense fallback={null}>
+              <RouteMasterWindow lang={lang} start={masterFor.start} onClose={closeMaster} />
+            </React.Suspense>
+          )}
 
           {/* OVERLAY PANEL 1: LOADING COUNTRY & ORIGIN LOGISTICS */}
           <SimpleModal
@@ -8962,7 +7545,7 @@ function Step1BookingCustomer({
                     {formData.customer_name || selectedCustomer?.customer_name || selectedAccount?.name || "—"}
                   </h3>
                   <p className="font-mono text-slate-500">
-                    {selectedAccount?.code || selectedCustomer?.person_code || "CUS-001"}
+                    {selectedAccount?.code || selectedCustomer?.person_code || "—"}
                   </p>
                 </div>
               </div>
@@ -8971,7 +7554,7 @@ function Step1BookingCustomer({
                 <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
                   <span className="text-slate-400 block text-[11px] uppercase font-bold">{tt("mobile_phone", "Mobile / Phone")}</span>
                   <span className="font-semibold text-slate-800 dark:text-slate-200">
-                    {selectedCustomer?.mobile || selectedCustomer?.phone || "+92 300 1234567"}
+                    {selectedCustomer?.mobile || selectedCustomer?.phone || "—"}
                   </span>
                 </div>
                 <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
@@ -8983,7 +7566,7 @@ function Step1BookingCustomer({
                 <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
                   <span className="text-slate-400 block text-[11px] uppercase font-bold">{tt("country", "Country")}</span>
                   <span className="font-semibold text-slate-800 dark:text-slate-200">
-                    {selectedCustomer?.country_name || "Pakistan"}
+                    {selectedCustomer?.country_name || "—"}
                   </span>
                 </div>
                 <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
@@ -8995,7 +7578,7 @@ function Step1BookingCustomer({
                 <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 col-span-2">
                   <span className="text-slate-400 block text-[11px] uppercase font-bold">{tt("address", "Address")}</span>
                   <span className="font-semibold text-slate-800 dark:text-slate-200">
-                    {selectedCustomer?.address || "Commercial Plaza, M.A. Jinnah Road, Quetta"}
+                    {selectedCustomer?.address || "—"}
                   </span>
                 </div>
                 <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 col-span-2">
@@ -9036,274 +7619,20 @@ function Step1BookingCustomer({
             busy={Boolean(acceptBusy)}
             onAccept={() => onAcceptStage?.()}
           />
-          {/* Read-Only Stage 1A Summary Card */}
-          <div className="rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50/70 via-white to-blue-50/40 p-4 space-y-3 dark:border-blue-900/70 dark:bg-slate-900/90 shadow-2xs">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-blue-200/70 pb-2 dark:border-blue-900/60">
-              <div className="flex items-center gap-2">
-                <span className="rounded-md bg-blue-600 px-2.5 py-0.5 text-xs font-black uppercase tracking-wider text-white shadow-xs whitespace-nowrap">
-                  {tt("stage_1a_summary", "Stage 1A Summary (Read-Only)")}
-                </span>
-                <span className="text-xs font-bold text-slate-500">
-                  {tt("order_label", "Order:")} <span className="font-mono font-black text-blue-700 dark:text-blue-300">{formData.order_no || activeOrder?.order_no || tt("status_draft", "Draft")}</span>
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap">
-                  <Clock className="h-3 w-3" />
-                  <span>{tt("truck_confirmation_required", "Truck Confirmation Required")}</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => selectSub("1A")}
-                  className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 underline"
-                >
-                  <Pencil className="h-3 w-3" />
-                  <span>[{tt("edit_1a", "Edit (1A)")}]</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 text-xs">
-              <div>
-                <span className="text-[11px] uppercase font-bold text-slate-400 block">{tt("customer_account_label", "Customer")}</span>
-                <span className="font-bold text-slate-900 dark:text-white whitespace-normal break-words block">{formData.customer_name || "—"}</span>
-              </div>
-              <div>
-                <span className="text-[11px] uppercase font-bold text-slate-400 block">{tt("movement_type_route", "Movement Type")}</span>
-                <span className="font-bold text-purple-700 dark:text-purple-300 capitalize block">{movementTypeLabel(lang, formData.movement_type)}</span>
-              </div>
-              <div>
-                <span className="text-[11px] uppercase font-bold text-slate-400 block">{tt("shipment_package_type", "Shipment Type")}</span>
-                <span className="font-bold text-slate-800 dark:text-slate-200 block">{formData.shipment_type || "FCL"}</span>
-              </div>
-              <div>
-                <span className="text-[11px] uppercase font-bold text-slate-400 block">{tt("shipping_transport_mode", "Transport Mode")}</span>
-                <span className="font-bold text-blue-700 dark:text-blue-300 capitalize block">{transportModeLabel(lang, formData.transport_mode)}</span>
-              </div>
-              <div>
-                <span className="text-[11px] uppercase font-bold text-slate-400 block">{tt("loading_location", "Loading Location")}</span>
-                <span className="font-medium text-slate-700 dark:text-slate-300 whitespace-normal break-words block">
-                  {formData.loading_source_name || formData.loading_city_name || countries.find(c => c.id === formData.loading_country_id)?.name || "—"}
-                </span>
-              </div>
-              <div>
-                <span className="text-[11px] uppercase font-bold text-slate-400 block">{tt("final_destination", "Final Destination")}</span>
-                <span className="font-medium text-slate-700 dark:text-slate-300 whitespace-normal break-words block">
-                  {formData.destination_city || countries.find(c => c.id === formData.receiving_country_id)?.name || "—"}
-                </span>
-              </div>
-              <div>
-                <span className="text-[11px] uppercase font-bold text-slate-400 block">{tt("assigned_by", "Assigned By")}</span>
-                <span className="font-medium text-slate-700 dark:text-slate-300 whitespace-normal break-words block">
-                  {activeOrder?.latest_handover?.sender_name || (formData.step1b_assignee_name ? "Assigned by User" : (ctx?.userName || "Self (Current User)"))}
-                </span>
-              </div>
-              <div>
-                <span className="text-[11px] uppercase font-bold text-slate-400 block">{tt("assigning_branch", "Assigning Branch")}</span>
-                <span className="font-medium text-slate-700 dark:text-slate-300 whitespace-normal break-words block">
-                  {activeOrder?.latest_handover?.source_branch_name || ctx?.branchName || tt("main_branch", "Main Branch")}
-                </span>
-              </div>
-              <div>
-                <span className="text-[11px] uppercase font-bold text-slate-400 block">{tt("assignment_date_time", "Assignment Date/Time")}</span>
-                <span className="font-medium text-slate-700 dark:text-slate-300 block">
-                  {activeOrder?.latest_handover?.created_at ? new Date(activeOrder.latest_handover.created_at).toLocaleString() : (formData.order_date ? `${formData.order_date} ${formData.order_time}` : new Date().toLocaleString())}
-                </span>
-              </div>
-              <div className="col-span-2 sm:col-span-3">
-                <span className="text-[11px] uppercase font-bold text-slate-400 block">{tt("route_via_corridor", "Complete Route Via")}</span>
-                <span className="font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
-                  <Route className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                  <span className="whitespace-normal break-words">{formData.route_name || tt("direct_route_short", "Direct Route")}</span>
-                </span>
-              </div>
-            </div>
-          </div>
-
           {/* Truck / Fleet Section — Single Vehicle per Order */}
           <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-3 dark:border-slate-800 dark:bg-slate-900 shadow-2xs">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <Truck className="h-4 w-4 text-blue-600" />
                 <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                  {tt("truck_fleet_assignment_single", "Truck & Transport Confirmation")}
+                  {tt("transport_parts", "Trucks and Containers")}
                 </span>
-              </div>
-              <span className="text-[11px] font-bold text-slate-400">{tt("road_transport", "Road / Fleet Dispatch")}</span>
-            </div>
-
-            {/* Road leg this truck is assigned to — a truck belongs to a ROAD leg only */}
-            {(() => {
-              const roadLegs = (formData.legs || []).filter((l: any) => l.transportMode === "by_road");
-              if (roadLegs.length === 0) {
-                return (
-                  <div className="rounded-lg border border-sky-200 bg-sky-50/70 p-2.5 text-[11px] text-sky-800 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-300">
-                    {tt("no_road_leg_note", "This route has no Road leg yet. A truck applies to Road legs only — Sea, Air and Train legs use their own shipping fields.")}
-                  </div>
-                );
-              }
-              if (roadLegs.length === 1) return null;
-              const selIdx = resolveTruckLegIndex(formData.legs, formData.truck_leg_no);
-              return (
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">{tt("truck_leg_label", "Truck assigned to Road leg")} *</label>
-                  <select
-                    value={String(formData.legs[selIdx]?.legNo ?? "")}
-                    onChange={(e) => setFormData((c) => ({ ...c, truck_leg_no: e.target.value }))}
-                    className={selectClass}
-                  >
-                    {roadLegs.map((l: any) => (
-                      <option key={l.legNo} value={String(l.legNo)}>
-                        {tt("leg_word", "Leg")} {l.legNo}: {l.fromLocationText || l.fromCountryName || "—"} → {l.toLocationText || l.toCountryName || "—"}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              );
-            })()}
-
-            {/* Truck Assignment Mode Dropdown & Modal Triggers */}
-            <div className="space-y-2">
-              <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400">
-                {tt("truck_assignment_mode_label", "Truck Assignment Mode")} *
-              </label>
-              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                <select
-                  value={formData.truck_assignment_mode || "permanent"}
-                  onChange={(e) => {
-                    const modeVal = e.target.value;
-                    if (modeVal === "permanent") {
-                      setFormData((c) => ({
-                        ...c,
-                        truck_assignment_mode: "permanent",
-                        truck_registration_type: "registered"
-                      }));
-                      setFleetPickerOpen(true);
-                    } else if (modeVal === "hired") {
-                      setFormData((c) => ({
-                        ...c,
-                        truck_assignment_mode: "hired",
-                        truck_registration_type: "temporary",
-                        truck_id: ""
-                      }));
-                      setExternalTruckOpen(true);
-                    } else if (modeVal === "later") {
-                      setFormData((c) => ({
-                        ...c,
-                        truck_assignment_mode: "later",
-                        truck_id: "",
-                        truck_number: "TO BE ASSIGNED",
-                        truck_driver_name: "",
-                        truck_driver_mobile: "",
-                        truck_transport_company: ""
-                      }));
-                    }
-                  }}
-                  className={selectClass}
-                >
-                  <option value="permanent">{tt("permanent_truck_opt", "Permanent Truck (Fleet Master)")}</option>
-                  <option value="hired">{tt("external_truck_opt", "Other / External Truck (Contractor)")}</option>
-                  <option value="later">{tt("assign_later_opt", "Assign Later (Unblock Booking)")}</option>
-                </select>
-
-                {formData.truck_assignment_mode === "permanent" && (
-                  <button
-                    type="button"
-                    onClick={() => setFleetPickerOpen(true)}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs shadow-blue-600/20 hover:bg-blue-700 transition shrink-0"
-                  >
-                    <Truck className="h-3.5 w-3.5" />
-                    <span>{tt("browse_fleet_master", "Browse Fleet Master")}</span>
-                  </button>
-                )}
-
-                {formData.truck_assignment_mode === "hired" && (
-                  <button
-                    type="button"
-                    onClick={() => setExternalTruckOpen(true)}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs shadow-amber-600/20 hover:bg-amber-700 transition shrink-0"
-                  >
-                    <Truck className="h-3.5 w-3.5" />
-                    <span>{tt("select_add_truck", "Select / Add External Truck")}</span>
-                  </button>
-                )}
               </div>
             </div>
 
-            {/* Active Selected Vehicle Summary Card */}
-            {formData.truck_number && formData.truck_number !== "TO BE ASSIGNED" ? (
-              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 space-y-2 dark:border-slate-800 dark:bg-slate-800/60 shadow-2xs">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 pb-2 dark:border-slate-700">
-                  <div className="flex items-center gap-2">
-                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider ${
-                      formData.truck_assignment_mode === "permanent"
-                        ? "bg-blue-100 text-blue-700 border border-blue-200 dark:bg-blue-950 dark:text-blue-300"
-                        : "bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-950 dark:text-amber-300"
-                    }`}>
-                      {formData.truck_assignment_mode === "permanent" ? tt("fleet_master_vehicle", "Fleet Master Vehicle") : tt("contractor_truck", "Contractor / External Truck")}
-                    </span>
-                    <span className="font-mono text-sm font-black text-slate-900 dark:text-white" dir="ltr">
-                      {formData.truck_number}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (formData.truck_assignment_mode === "permanent") setFleetPickerOpen(true);
-                      else setExternalTruckOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400"
-                  >
-                    <Pencil className="h-3 w-3" />
-                    <span>{tt("change_truck", "Change Truck")}</span>
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                  <div>
-                    <span className="text-[11px] uppercase font-bold text-slate-400 block">{tt("driver_label", "Driver Name")}</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200 whitespace-normal break-words block">
-                      {formData.truck_driver_name || "—"}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[11px] uppercase font-bold text-slate-400 block">{tt("driver_mobile_label", "Driver Mobile")}</span>
-                    <span className="font-mono text-slate-700 dark:text-slate-300 block" dir="ltr">
-                      {formData.truck_driver_mobile || "—"}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[11px] uppercase font-bold text-slate-400 block">{tt("transport_company_label", "Transport Company")}</span>
-                    <span className="font-medium text-slate-700 dark:text-slate-300 whitespace-normal break-words block">
-                      {formData.truck_transport_company || "—"}
-                    </span>
-                  </div>
-                </div>
-
-                {formData.truck_assignment_mode === "hired" && (
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">{tt("po_hire_reference", "PO / Hire Reference")}</label>
-                    <input
-                      type="text"
-                      value={formData.truck_po_ref || ""}
-                      onChange={(e) => setFormData((c) => ({ ...c, truck_po_ref: e.target.value }))}
-                      placeholder={tt("ph_po_ref", "e.g. PO-8874 / Hire Agmt")}
-                      className={inputClass}
-                    />
-                  </div>
-                )}
-              </div>
-            ) : formData.truck_assignment_mode === "later" ? (
-              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-800/50 flex items-center justify-between text-xs shadow-2xs">
-                <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300 font-semibold">
-                  <Clock className="h-4 w-4 text-slate-500" />
-                  <span>{tt("assign_later_active_msg", "Dispatch vehicle assignment deferred. Booking is unblocked to proceed.")}</span>
-                </div>
-                <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-[11px] font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-200 whitespace-nowrap">
-                  {tt("status_pending", "Pending Assignment")}
-                </span>
-              </div>
-            ) : null}
+            <CustomerOrderTransportPlan lang={lang} form={formData} onChange={putCarrier}
+              onChooseTruck={(key, mode) => { setTruckFor(key); if (mode === "hired") setExternalTruckOpen(true); else setFleetPickerOpen(true); }}
+              billChoice={(p) => billChoice(p.key === mainPartKey(formData) ? "truck" : `truck:${p.key}`, p.carrier.truckNumber)} />
           </div>
 
           <CustomerOrderTempTruckModal
@@ -9317,6 +7646,20 @@ function Step1BookingCustomer({
             }}
           />
 
+          <CustomerOrderSendPanel
+            lang={lang}
+            stage="goods"
+            countries={countries}
+            countryBranches={countryBranches || []}
+            cityBranches={cityBranches || []}
+            users={assignableUsers || []}
+            currentUserName={currentUserName}
+            busy={saving}
+            sent={formData.sent_to?.goods}
+            onMyself={() => onConfirmTruckContinueMyself?.()}
+            onSend={(target) => onSend("goods", target)}
+          />
+
           {/* 1B Action Footer */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
             <div className="flex items-center gap-2">
@@ -9326,7 +7669,7 @@ function Step1BookingCustomer({
                 className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 shadow-2xs"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
-                <span>{tt("back_to_1a", "Back to 1A")}</span>
+                <span>{tt("prev_send", "Previous")}</span>
               </button>
 
               {onReturnForCorrection && (
@@ -9352,30 +7695,6 @@ function Step1BookingCustomer({
                 <Save className="h-3.5 w-3.5 text-slate-500" />
                 <span>{tt("save_draft", "Save Draft")}</span>
               </button>
-
-              {onConfirmTruckAssignGoods && (
-                <button
-                  type="button"
-                  onClick={onConfirmTruckAssignGoods}
-                  disabled={saving}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-blue-300 bg-blue-50 px-3.5 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300 shadow-2xs transition"
-                >
-                  <Users className="h-3.5 w-3.5 text-blue-600" />
-                  <span>{tt("confirm_truck_assign_goods", "Confirm Truck & Assign Goods Entry")}</span>
-                </button>
-              )}
-
-              {onConfirmTruckContinueMyself && (
-                <button
-                  type="button"
-                  onClick={onConfirmTruckContinueMyself}
-                  disabled={saving}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 shadow-xs shadow-blue-600/25 transition"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>{tt("confirm_truck_continue_myself", "Confirm Truck & Continue Myself")}</span>
-                </button>
-              )}
             </div>
           </div>
         </div>
@@ -9396,144 +7715,6 @@ function Step1BookingCustomer({
             busy={Boolean(acceptBusy)}
             onAccept={() => onAcceptStage?.()}
           />
-          {/* Prominent Stage 1C Notification Banner */}
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-300 bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 p-3.5 shadow-xs dark:border-emerald-800/80 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-emerald-950/40">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-md shadow-emerald-600/30">
-                <Truck className="h-5 w-5" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
-                    🚚 {tt("stage_1c_banner_title", "Truck Confirmed — Goods Entry Assigned to You")}
-                  </span>
-                  <span className="rounded-full bg-emerald-200/80 px-2 py-0.5 text-[11px] font-black text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200 whitespace-nowrap">
-                    {tt("stage_1c_active", "Stage 1C Active")}
-                  </span>
-                </div>
-                <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
-                  {tt("stage_1c_notification_desc_updated", "Truck logistics verified. Record cargo manifest, size, brand/quality, gross/tare weights, and rate/amounts.")}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              {onReturnForCorrection && (
-                <button
-                  type="button"
-                  onClick={() => onReturnForCorrection("1C")}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300 transition shadow-2xs"
-                  title={tt("return_to_truck_user_title", "Return to Truck User for correction")}
-                >
-                  <RotateCcw className="h-3.5 w-3.5 text-amber-600" />
-                  <span>{tt("return_to_truck_user", "Return to Truck User")}</span>
-                </button>
-              )}
-              {formData.truck_number ? (
-                <div className="hidden sm:flex flex-col items-end text-xs font-bold text-slate-700 dark:text-slate-300">
-                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{tt("assigned_truck", "Assigned Truck")}</span>
-                  <span className="font-mono text-emerald-700 dark:text-emerald-400 font-black">{formData.truck_number}</span>
-                </div>
-              ) : null}
-            </div>
-          </div>
-
-          {/* 3 Compact Distinct Status Boxes for Verified Order & Fleet */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {/* Box 1: Order & Account Ref */}
-            <div className="rounded-xl border border-slate-200/90 bg-white p-3 space-y-2 dark:border-slate-800 dark:bg-slate-900 shadow-2xs">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-1.5 dark:border-slate-800">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
-                  <FileText className="h-3.5 w-3.5 text-blue-600" />
-                  <span>{tt("box_order_account", "1. Order & Customer Account")}</span>
-                </div>
-                <span className="font-mono text-[11px] font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.2 rounded border border-blue-200 dark:border-blue-800">
-                  {formData.order_no || "Draft"}
-                </span>
-              </div>
-              <div className="space-y-1 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] uppercase font-bold text-slate-400">{tt("label_customer", "Customer")}</span>
-                  <span className="font-bold text-slate-900 dark:text-white whitespace-normal break-words max-w-[170px]">{formData.customer_name || "—"}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] uppercase font-bold text-slate-400">{tt("label_account", "Account")}</span>
-                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 whitespace-normal break-words max-w-[170px]">
-                    {selectedAccount ? `#${selectedAccount.account_number || (selectedAccount as any).code} - ${selectedAccount.name || (selectedAccount as any).account_name}` : "—"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] uppercase font-bold text-slate-400">{tt("label_movement", "Movement")}</span>
-                  <span className="font-bold text-purple-700 dark:text-purple-300 capitalize">{movementTypeLabel(lang, formData.movement_type)}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Box 2: Verified Fleet & Driver */}
-            <div className="rounded-xl border border-slate-200/90 bg-white p-3 space-y-2 dark:border-slate-800 dark:bg-slate-900 shadow-2xs">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-1.5 dark:border-slate-800">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
-                  <Truck className="h-3.5 w-3.5 text-indigo-600" />
-                  <span>{tt("box_fleet_driver", "2. Verified Fleet & Driver")}</span>
-                </div>
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.2 rounded border border-emerald-200 dark:border-emerald-800">
-                  <CheckCircle2 className="h-2.5 w-2.5" />
-                  <span>{tt("truck_confirmed", "Confirmed")}</span>
-                </span>
-              </div>
-              <div className="space-y-1 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] uppercase font-bold text-slate-400">{tt("label_truck", "Truck No")}</span>
-                  <span className="font-mono font-black text-blue-700 dark:text-blue-300">{formData.truck_number && formData.truck_number !== "TO BE ASSIGNED" ? formData.truck_number : tt("to_be_assigned", "To be assigned")}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] uppercase font-bold text-slate-400">{tt("label_driver", "Driver")}</span>
-                  <span className="font-medium text-slate-800 dark:text-slate-200 whitespace-normal break-words max-w-[170px]">
-                    {formData.truck_driver_name || "—"} {formData.truck_driver_mobile ? `(${formData.truck_driver_mobile})` : ""}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] uppercase font-bold text-slate-400">{tt("label_loading_point", "Loading Place")}</span>
-                  <span className="font-medium text-slate-700 dark:text-slate-300 whitespace-normal break-words max-w-[170px]">
-                    {formData.truck_loading_location || formData.loading_source_name || tt("terminal_yard", "Terminal Yard")}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Box 3: Transit Route & Customs Gate */}
-            <div className="rounded-xl border border-slate-200/90 bg-white p-3 space-y-2 dark:border-slate-800 dark:bg-slate-900 shadow-2xs">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-1.5 dark:border-slate-800">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
-                  <Route className="h-3.5 w-3.5 text-emerald-600" />
-                  <span>{tt("box_corridor_customs", "3. Route & Customs Gate")}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => selectSub("1B")}
-                  className="text-[11px] font-bold text-blue-600 hover:underline"
-                >
-                  [{tt("edit_fleet", "Edit Fleet")}]
-                </button>
-              </div>
-              <div className="space-y-1 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] uppercase font-bold text-slate-400">{tt("label_route", "Route")}</span>
-                  <span className="font-bold text-emerald-700 dark:text-emerald-300 whitespace-normal break-words max-w-[170px]">{formData.route_name || tt("direct_route_short", "Direct Route")}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] uppercase font-bold text-slate-400">{tt("label_customs_point", "Clearance Gate")}</span>
-                  <span className="font-medium text-slate-700 dark:text-slate-300 whitespace-normal break-words max-w-[170px]">
-                    {formData.customs_clearance_office || formData.entry_border_port_name || formData.exit_border_port_name || tt("customs_gate", "Customs Gate")}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] uppercase font-bold text-slate-400">{tt("label_stage_status", "Stage")}</span>
-                  <span className="font-semibold text-slate-600 dark:text-slate-400">{tt("ready_for_goods_entry", "Ready for Goods Manifest")}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
           {/* Multiple Goods Section with Save-to-Table & Live Compact Manifest */}
           <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-3.5 dark:border-slate-800 dark:bg-slate-900 shadow-2xs">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800">
@@ -9579,200 +7760,37 @@ function Step1BookingCustomer({
                 ) : null}
               </div>
 
-              {/* Warehouse Location Selection — Modal Trigger & Summary Card */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                    <Warehouse className="h-3.5 w-3.5 text-blue-600" />
-                    <span>{tt("warehouse_location_toggle_label", "Warehouse Location")} *</span>
-                  </label>
-                  <span className="text-[11px] font-bold text-slate-400">{tt("step3_specification", "Step 3 Specification")}</span>
-                </div>
-
-                {/* Warehouse Summary Card / Modal Trigger */}
-                <div
-                  onClick={() => setWarehouseModalOpen(true)}
-                  className={`p-3 rounded-xl border cursor-pointer transition shadow-2xs flex items-center justify-between gap-3 ${
-                    draftGoodsItem.warehouseName
-                      ? draftGoodsItem.warehouseSourceType === "company_warehouse"
-                        ? "border-blue-200 bg-blue-50/60 hover:bg-blue-100/60 dark:border-blue-900/60 dark:bg-blue-950/30"
-                        : draftGoodsItem.warehouseSourceType === "customer_warehouse"
-                        ? "border-emerald-200 bg-emerald-50/60 hover:bg-emerald-100/60 dark:border-emerald-900/60 dark:bg-emerald-950/30"
-                        : "border-amber-200 bg-amber-50/60 hover:bg-amber-100/60 dark:border-amber-900/60 dark:bg-amber-950/30"
-                      : "border-dashed border-slate-300 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900"
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div
-                      className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
-                        draftGoodsItem.warehouseSourceType === "company_warehouse"
-                          ? "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300"
-                          : draftGoodsItem.warehouseSourceType === "customer_warehouse"
-                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300"
-                          : "bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300"
-                      }`}
-                    >
-                      {draftGoodsItem.warehouseSourceType === "company_warehouse" ? (
-                        <Building2 className="h-4 w-4" />
-                      ) : draftGoodsItem.warehouseSourceType === "customer_warehouse" ? (
-                        <User className="h-4 w-4" />
-                      ) : (
-                        <MapPin className="h-4 w-4" />
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className={`text-[11px] font-black uppercase px-1.5 py-0.5 rounded ${
-                            draftGoodsItem.warehouseSourceType === "company_warehouse"
-                              ? "bg-blue-200/80 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
-                              : draftGoodsItem.warehouseSourceType === "customer_warehouse"
-                              ? "bg-emerald-200/80 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200"
-                              : "bg-amber-200/80 text-amber-800 dark:bg-amber-900 dark:text-amber-200"
-                          }`}
-                        >
-                          {draftGoodsItem.warehouseSourceType === "company_warehouse"
-                            ? tt("own_company_warehouse", "Company Warehouse")
-                            : draftGoodsItem.warehouseSourceType === "customer_warehouse"
-                            ? tt("customer_warehouse_label", "Customer Warehouse")
-                            : tt("other_warehouse_label", "Other / 3rd-Party")}
-                        </span>
-                        <span className="text-xs font-bold text-slate-900 dark:text-white whitespace-normal break-words">
-                          {draftGoodsItem.warehouseName || tt("select_warehouse_location", "Select Warehouse Location")}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-normal break-words mt-0.5">
-                        {draftGoodsItem.warehouseAddressText || tt("click_to_configure_warehouse", "Click to configure or search warehouse facility...")}
-                      </p>
-                      {(draftGoodsItem.contactPerson || draftGoodsItem.contactPhone) && (
-                        <p className="text-[11px] text-slate-400 dark:text-slate-500 whitespace-normal break-words mt-0.5">
-                          {[draftGoodsItem.contactPerson, draftGoodsItem.contactPhone].filter(Boolean).join(" • ")}
-                        </p>
-                      )}
-                    </div>
+              {/* Where the goods are taken from: each choice opens only its own window */}
+              <div className="space-y-1.5" data-testid="goods-place">
+                <label className="block">
+                  <span className="mb-1 flex items-center gap-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300"><Warehouse className="h-3.5 w-3.5 text-blue-600" />{tt("goods_from", "Warehouse / Cross-Stuffing")} *</span>
+                  <select value={draftGoodsItem.warehouseName ? draftGoodsItem.warehouseSourceType : ""} onChange={(e) => e.target.value && setPlaceWindow(e.target.value as GoodsPlaceKind)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                    <option value="">{tt("goods_from_ph", "Select where the goods are")}</option>
+                    <option value="company_warehouse">{tt("own_company_warehouse", "Company Warehouse")}</option>
+                    <option value="customer_warehouse">{tt("customer_warehouse_label", "Customer Warehouse")}</option>
+                    <option value="other">{tt("other_warehouse_label", "Other / 3rd-Party")}</option>
+                    <option value="cross_stuffing">{tt("cross_stuffing_opt", "Cross-Stuffing (one vehicle to another)")}</option>
+                  </select>
+                </label>
+                {draftGoodsItem.warehouseName && (
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900">
+                    <div className="min-w-0 break-words"><p className="m-0 font-bold text-slate-900 dark:text-white">{draftGoodsItem.warehouseName}</p>{draftGoodsItem.warehouseAddressText && <p className="m-0 mt-0.5 text-slate-500 dark:text-slate-400">{draftGoodsItem.warehouseAddressText}</p>}</div>
+                    <button type="button" onClick={() => setPlaceWindow(draftGoodsItem.warehouseSourceType as GoodsPlaceKind)} className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1 font-bold text-blue-700 dark:border-slate-700 dark:text-blue-300">{tt("change", "Change")}</button>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setWarehouseModalOpen(true);
-                    }}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition shrink-0 ${
-                      draftGoodsItem.warehouseName
-                        ? "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700"
-                        : "bg-blue-600 text-white hover:bg-blue-700 shadow-xs"
-                    }`}
-                  >
-                    <span>{draftGoodsItem.warehouseName ? tt("change", "Change") : tt("choose_warehouse", "Choose Warehouse")}</span>
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
+                )}
+                {draftGoodsItem.warehouseName && billChoice(warehouseSlot(draftGoodsItem), draftGoodsItem.warehouseName)}
               </div>
 
-              {/* Row 1: Goods Master Selection, Goods Name, CHS Code */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div>
-                  <label className="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-0.5">
-                    {tt("select_goods_master", "Goods Master")}
-                  </label>
-                  <SearchSelect
-                    label=""
-                    value={draftGoodsItem.goodsId}
-                    placeholder={tt("select_search_goods_ph", "Select or search goods from master...")}
-                    options={(goodsMasterList || []).map((g: any) => ({
-                      value: g.id,
-                      label: `${g.goods_name || g.name} ${g.chs_code ? `[CHS: ${g.chs_code}]` : ""}`,
-                      keywords: [g.goods_name, g.chs_code, g.category, g.variety].filter(Boolean).join(" ")
-                    }))}
-                    onValueChange={(goodsId) => {
-                      const found = (goodsMasterList || []).find((g: any) => g.id === goodsId);
-                      handleDraftGoodsChange("goodsId", goodsId);
-                      handleDraftGoodsChange("goodsName", found?.goods_name || found?.name || draftGoodsItem.goodsName);
-                      handleDraftGoodsChange("goodsChsCode", found?.chs_code || "");
-                    }}
-                    searchPlaceholder={tt("search_goods_ph", "Search goods...")}
-                    emptyLabel={tt("no_goods_in_master", "No goods found in master")}
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-0.5">
-                    {tt("goods_name", "Goods Name")} *
-                  </label>
-                  <input
-                    type="text"
-                    placeholder={tt("ph_goods_name", "e.g. Basmati Rice / Steel Coils")}
-                    value={draftGoodsItem.goodsName || ""}
-                    onChange={(e) => handleDraftGoodsChange("goodsName", e.target.value)}
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-0.5">
-                    {tt("chs_code", "CHS / HS Code")}
-                  </label>
-                  <input
-                    type="text"
-                    placeholder={tt("ph_chs_code", "e.g. 1006.30 / 7208.51")}
-                    value={draftGoodsItem.goodsChsCode || ""}
-                    onChange={(e) => handleDraftGoodsChange("goodsChsCode", e.target.value)}
-                    className={inputClass}
-                  />
-                </div>
-              </div>
-
-              {/* Row 2: Size, Brand / Quality, Variety */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div>
-                  <label className="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-0.5">{tt("goods_size_dim", "Size / Dimension")}</label>
-                  <input type="text" placeholder={tt("ph_goods_size", "e.g. 40mm / 12x12 / Standard")} value={draftGoodsItem.size || ""} onChange={(e) => handleDraftGoodsChange("size", e.target.value)} className={inputClass} />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-0.5">{tt("goods_brand_quality", "Brand / Quality")}</label>
-                  <input type="text" placeholder={tt("ph_goods_brand", "e.g. Grade A / Premium / Export Quality")} value={draftGoodsItem.brandQuality || ""} onChange={(e) => handleDraftGoodsChange("brandQuality", e.target.value)} className={inputClass} />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-0.5">{tt("goods_variety", "Variety")}</label>
-                  <input type="text" placeholder={tt("ph_goods_variety", "e.g. Sella / Golden / Kabuli")} value={draftGoodsItem.goodsVariationLabel || ""} onChange={(e) => handleDraftGoodsChange("goodsVariationLabel", e.target.value)} className={inputClass} />
-                </div>
-              </div>
-
-              {/* Row 2b: Lot Name, Origin, Quality / Inspection reference */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {/* Goods, its variation and packing: every list comes from the ERP masters */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="contents">
+                <CustomerOrderGoodsMaster lang={lang} goods={goodsMasterList || []} countries={countries} item={draftGoodsItem} onField={handleDraftGoodsChange}
+                  onNewGoods={(row) => onGoodsMaster?.((list) => [...list, row])}
+                  onNewVariation={(goodsId, row) => onGoodsMaster?.((list) => list.map((g) => (g.id === goodsId ? { ...g, variations: [...(g.variations || []), row] } : g)))} />
                 <div>
                   <label className="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-0.5">{tt("goods_lot_name", "Lot Name")}</label>
                   <input type="text" placeholder={tt("ph_goods_lot", "e.g. LOT-2026-014")} value={draftGoodsItem.lotName || ""} onChange={(e) => handleDraftGoodsChange("lotName", e.target.value)} className={inputClass} />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-0.5">{tt("origin_country", "Origin Country")}</label>
-                  <select value={draftGoodsItem.originCountry || ""} onChange={(e) => handleDraftGoodsChange("originCountry", e.target.value)} className={selectClass}>
-                    <option value="">— {tt("select_origin_country", "Select Origin")} —</option>
-                    {countries.map((c) => (
-                      <option key={c.id} value={c.name}>{c.name}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-0.5">{tt("goods_quality_ref", "Quality / Inspection Ref.")}</label>
-                  <input type="text" placeholder={tt("ph_goods_quality_ref", "e.g. QC-2291 / Certificate no.")} value={draftGoodsItem.qualityRef || ""} onChange={(e) => handleDraftGoodsChange("qualityRef", e.target.value)} className={inputClass} />
-                </div>
-              </div>
-
-              {/* Row 3: Packaging & Unit Counts */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div>
-                  <label className="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-0.5">{tt("qty_unit", "Qty Unit")}</label>
-                  <select value={draftGoodsItem.unit} onChange={(e) => handleDraftGoodsChange("unit", e.target.value)} className={selectClass}>
-                    <option value="Bags">{tt("unit_bags", "Bags")}</option>
-                    <option value="Cartons">{tt("unit_cartons", "Cartons")}</option>
-                    <option value="Pallets">{tt("unit_pallets", "Pallets")}</option>
-                    <option value="Packages">{tt("unit_packages", "Packages")}</option>
-                    <option value="Boxes">{tt("unit_boxes", "Boxes")}</option>
-                    <option value="MT">MT</option>
-                    <option value="KG">KG</option>
-                    <option value="Loose">{tt("unit_loose", "Loose")}</option>
-                    <option value="Containers">{tt("unit_containers", "Containers")}</option>
-                  </select>
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-0.5">{tt("quantity", "Quantity")} *</label>
@@ -9783,9 +7801,10 @@ function Step1BookingCustomer({
                   <input type="number" min="0" value={draftGoodsItem.kgPerQty} onChange={(e) => handleDraftGoodsChange("kgPerQty", e.target.value)} className={inputClass} placeholder="0" />
                 </div>
               </div>
+              </div>
 
               {/* Row 4: Weights — Gross, Empty KG PER UNIT, TOTAL Empty KG, Net (auto = Gross − Total Empty) */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-0.5">{tt("gross_wt_kg", "Gross Wt (KG)")} *</label>
                   <input type="number" min="0" value={draftGoodsItem.grossWeight || draftGoodsItem.totalKg} onChange={(e) => handleDraftGoodsChange("grossWeight", e.target.value)} className={inputClass} placeholder="0" />
@@ -9877,6 +7896,20 @@ function Step1BookingCustomer({
             </div>
           </div>
 
+          <CustomerOrderSendPanel
+            lang={lang}
+            stage="review"
+            countries={countries}
+            countryBranches={countryBranches || []}
+            cityBranches={cityBranches || []}
+            users={assignableUsers || []}
+            currentUserName={currentUserName}
+            busy={saving}
+            sent={formData.sent_to?.review}
+            onMyself={() => onCompleteGoodsEntry?.()}
+            onSend={(target) => onSend("review", target)}
+          />
+
           {/* 1C Action Footer */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
             <div className="flex items-center gap-2">
@@ -9886,7 +7919,7 @@ function Step1BookingCustomer({
                 className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 shadow-2xs"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
-                <span>{tt("back_to_1b", "Back to 1B")}</span>
+                <span>{tt("prev_truck", "Previous")}</span>
               </button>
 
               {onReturnForCorrection && (
@@ -9921,18 +7954,6 @@ function Step1BookingCustomer({
                 <Plus className="h-3.5 w-3.5" />
                 <span>{tt("add_item", "+ Add Item")}</span>
               </button>
-
-              {onCompleteGoodsEntry && (
-                <button
-                  type="button"
-                  onClick={onCompleteGoodsEntry}
-                  disabled={saving}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 shadow-xs shadow-emerald-600/25 transition"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>{tt("complete_goods_entry", "Complete Goods Entry")}</span>
-                </button>
-              )}
             </div>
           </div>
         </div>
@@ -10021,8 +8042,13 @@ function Step1BookingCustomer({
         onClose={() => setFleetPickerOpen(false)}
         lang={lang}
         trucks={trucksList || []}
-        selectedTruckId={formData.truck_id}
+        selectedTruckId={chosenCarrier.truckId || formData.truck_id}
         onSelectTruck={(trk) => {
+          if (truckFor && truckFor !== mainPartKey(formData)) {
+            putCarrier(truckFor, { mode: "permanent", truckId: trk.id, truckNumber: trk.truck_number || trk.plate_number || trk.registration_number || "", driverName: trk.driver_name || "", driverMobile: trk.driver_mobile || trk.driver_phone || "", company: trk.transport_company || trk.owner_name || "", vehicleType: trk.vehicle_type || trk.truck_type || "" });
+            setFleetPickerOpen(false);
+            return;
+          }
           setFormData((c) => ({
             ...c,
             truck_assignment_mode: "permanent",
@@ -10032,6 +8058,7 @@ function Step1BookingCustomer({
             truck_driver_name: trk.driver_name || "",
             truck_driver_mobile: trk.driver_mobile || trk.driver_phone || "",
             truck_transport_company: trk.transport_company || trk.owner_name || "",
+            truck_vehicle_type: trk.vehicle_type || trk.truck_type || c.truck_vehicle_type,
             truck_description: [trk.truck_type, trk.make, trk.model, trk.color].filter(Boolean).join(" • ")
           }));
           setFleetPickerOpen(false);
@@ -10043,34 +8070,52 @@ function Step1BookingCustomer({
         onClose={() => setExternalTruckOpen(false)}
         lang={lang}
         initialValues={{
-          truckNumber: formData.truck_number && formData.truck_number !== "TO BE ASSIGNED" ? formData.truck_number : "",
-          driverName: formData.truck_driver_name || "",
-          driverMobile: formData.truck_driver_mobile || "",
-          transporterName: formData.truck_transport_company || "",
-          plateNumber: formData.truck_number || "",
-          remarks: formData.truck_description || ""
+          truckNumber: chosenCarrier.truckNumber || "", plateNumber: chosenCarrier.truckNumber || "", driverName: chosenCarrier.driverName || "",
+          driverMobile: chosenCarrier.driverMobile || "", transporterName: chosenCarrier.company || ""
         }}
-        onApply={(data) => {
+        knownTrucks={trucksList || []}
+        onApply={async (data, knownTruckId) => {
+          // kept once in Truck Master: a truck that crosses a border must be registered there, and next time it is in the list
+          let truckId = knownTruckId;
+          if (!truckId) {
+            const res = await fetch("/api/erp/master-data/trucks", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ truck_number: data.truckNumber, registration_number: data.plateNumber !== data.truckNumber ? data.plateNumber : null, truck_type: data.vehicleType, transport_company: data.transporterName, driver_name: data.driverName, driver_mobile: data.driverMobile, notes: data.remarks })
+            });
+            const json = await res.json().catch(() => null);
+            const kept = json?.truck ?? json?.data?.truck;
+            if (!kept?.id) throw new Error(typeof json?.error === "string" ? json.error : tt("truck_not_saved", "The truck was not saved. Try again."));
+            truckId = kept.id;
+            onTruckKept?.(kept);
+          }
+          if (truckFor && truckFor !== mainPartKey(formData)) {
+            putCarrier(truckFor, { mode: "hired", truckId, truckNumber: data.truckNumber || data.plateNumber, driverName: data.driverName, driverMobile: data.driverMobile, company: data.transporterName, vehicleType: [data.vehicleType, data.containerSize].filter(Boolean).join(" ") });
+            return;
+          }
           setFormData((c) => ({
             ...c,
             truck_assignment_mode: "hired",
-            truck_registration_type: "temporary",
-            truck_id: "",
+            truck_registration_type: "registered",
+            truck_id: truckId,
             truck_number: data.truckNumber || data.plateNumber,
             truck_driver_name: data.driverName,
             truck_driver_mobile: data.driverMobile,
             truck_transport_company: data.transporterName,
+            truck_vehicle_type: data.vehicleType,
+            truck_loading_location: data.loadingLocation,
             truck_description: [data.vehicleType, data.containerSize, data.remarks].filter(Boolean).join(" • ")
           }));
-          setExternalTruckOpen(false);
         }}
       />
 
+      {placeWindow && placeWindow !== "cross_stuffing" && (
       <CustomerOrderWarehouseModal
-        open={warehouseModalOpen}
-        onClose={() => setWarehouseModalOpen(false)}
+        open
+        only={placeWindow}
+        onClose={() => setPlaceWindow(null)}
         lang={lang}
-        initialValues={{
+        initialValues={placeWindow !== draftGoodsItem.warehouseSourceType ? { warehouseSourceType: placeWindow, remarks: draftGoodsItem.remarks } : {
           warehouseSourceType: draftGoodsItem.warehouseSourceType,
           warehouseId: draftGoodsItem.warehouseId,
           warehouseAccountId: draftGoodsItem.warehouseAccountId,
@@ -10099,7 +8144,8 @@ function Step1BookingCustomer({
           if (data.contactPerson) handleDraftGoodsChange("contactPerson", data.contactPerson);
           if (data.contactPhone) handleDraftGoodsChange("contactPhone", data.contactPhone);
           if (data.remarks) handleDraftGoodsChange("remarks", data.remarks);
-          setWarehouseModalOpen(false);
+          handleDraftGoodsChange("crossStuffing", null);
+          setPlaceWindow(null);
         }}
         warehousesList={warehousesList || []}
         accounts={accounts || []}
@@ -10107,6 +8153,24 @@ function Step1BookingCustomer({
         selectedCustomer={selectedCustomer}
         selectedAccount={selectedAccount}
       />
+      )}
+
+      {placeWindow === "cross_stuffing" && (
+        <CustomerOrderCrossStuffingDialog
+          lang={lang}
+          trucks={(trucksList || []) as any}
+          initial={draftGoodsItem.crossStuffing || {
+            place: "", date: String(formData.loading_date || ""),
+            from: blankVehicle({ truckNumber: formData.truck_number && formData.truck_number !== "TO BE ASSIGNED" ? formData.truck_number : "", driverName: formData.truck_driver_name || "", driverMobile: formData.truck_driver_mobile || "" }),
+            to: blankVehicle()
+          }}
+          onClose={() => setPlaceWindow(null)}
+          onApply={(c) => {
+            setDraftGoodsItem((g) => ({ ...g, warehouseSourceType: "cross_stuffing", crossStuffing: c, warehouseId: "", warehouseAccountId: "", warehouseName: stuffingLabel(c), warehouseAddressText: [c.place, c.date].filter(Boolean).join(", "), facilityCountryId: "", facilityStateProvinceId: "", facilityCityId: "", facilityPostalCode: "", facilityAddressDetail: undefined, contactPerson: "", contactPhone: "" }));
+            setPlaceWindow(null);
+          }}
+        />
+      )}
     </div>
   );
 }

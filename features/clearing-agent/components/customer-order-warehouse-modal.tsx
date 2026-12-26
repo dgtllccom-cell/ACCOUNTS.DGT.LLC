@@ -45,10 +45,12 @@ export type WarehouseSelectionData = {
 
 interface CustomerOrderWarehouseModalProps {
   open: boolean;
+  /** the kind already chosen in the form: only its own fields are shown */
+  only?: "company_warehouse" | "customer_warehouse" | "other";
   onClose: () => void;
   lang?: SupportedLanguage;
   initialValues: {
-    warehouseSourceType?: "same" | "company_warehouse" | "customer_warehouse" | "other";
+    warehouseSourceType?: "same" | "company_warehouse" | "customer_warehouse" | "other" | "cross_stuffing";
     warehouseId?: string;
     warehouseAccountId?: string;
     warehouseName?: string;
@@ -72,6 +74,7 @@ interface CustomerOrderWarehouseModalProps {
 
 export function CustomerOrderWarehouseModal({
   open,
+  only,
   onClose,
   lang: langProp,
   initialValues,
@@ -89,7 +92,7 @@ export function CustomerOrderWarehouseModal({
   const tt = (key: string, fallback: string) => t(lang as any, (key.includes(".") ? key : `cowm.${key}`) as any, fallback);
 
   const initialType =
-    initialValues.warehouseSourceType === "customer_warehouse"
+    only ? only : initialValues.warehouseSourceType === "customer_warehouse"
       ? "customer_warehouse"
       : initialValues.warehouseSourceType === "other"
       ? "other"
@@ -272,7 +275,7 @@ export function CustomerOrderWarehouseModal({
     if (relatedAccount?.id) setSelectedCustAccountId(relatedAccount.id);
     const resolvedName = c.customer_name || "Customer";
     setCustWhName(`${resolvedName} Warehouse / Facility`);
-    setCustWhAddress(c.address || (c.city_name ? `${c.city_name}, ${c.country_name || ""}` : "Client Yard / Premises"));
+    setCustWhAddress(c.address || (c.city_name ? `${c.city_name}, ${c.country_name || ""}` : ""));
     setCustContactPerson(c.contact_person || c.customer_name || "");
     setCustContactPhone(c.mobile || c.phone || c.whatsapp || "");
   };
@@ -285,7 +288,7 @@ export function CustomerOrderWarehouseModal({
         warehouseSourceType: "company_warehouse",
         warehouseId: wh?.id || "",
         warehouseName: wh?.warehouse_name || wh?.name || tt("own_warehouse_title", "Own Warehouse"),
-        warehouseAddressText: addr || "Central Warehouse",
+        warehouseAddressText: addr,
         contactPerson: wh?.owner_name || wh?.manager_name || "",
         contactPhone: wh?.contact_number || "",
       });
@@ -295,7 +298,7 @@ export function CustomerOrderWarehouseModal({
         warehouseId: "",
         warehouseAccountId: selectedCustAccountId,
         warehouseName: custWhName.trim() || tt("customer_warehouse_title", "Customer Warehouse"),
-        ...facilityFields(custWhAddress, "Customer Premises / Yard"),
+        ...facilityFields(custWhAddress, ""),
         contactPerson: custContactPerson.trim(),
         contactPhone: custContactPhone.trim(),
       });
@@ -304,7 +307,7 @@ export function CustomerOrderWarehouseModal({
         warehouseSourceType: "other",
         warehouseId: "",
         warehouseName: otherWhName.trim() || tt("other_warehouse_title", "Other Warehouse"),
-        ...facilityFields(otherWhAddress, "Third-Party Facility"),
+        ...facilityFields(otherWhAddress, ""),
         contactPerson: otherContactPerson.trim(),
         contactPhone: otherContactPhone.trim(),
         remarks: otherRemarks.trim(),
@@ -332,7 +335,7 @@ export function CustomerOrderWarehouseModal({
             </span>
             <div>
               <h3 className="text-base font-black text-slate-900 dark:text-white">
-                {tt("select_warehouse_location", "Select Warehouse Location")}
+                {only === "company_warehouse" ? tt("own_company_warehouse", "Company Warehouse") : only === "customer_warehouse" ? tt("customer_warehouse_label", "Customer Warehouse") : only === "other" ? tt("other_warehouse_label", "Other / 3rd-Party") : tt("select_warehouse_location", "Select Warehouse Location")}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {tt("warehouse_modal_desc", "Configure warehouse facility where cargo is stored or delivered.")}
@@ -350,7 +353,7 @@ export function CustomerOrderWarehouseModal({
         </div>
 
         {/* 3 Source Choice Tabs */}
-        <div className="grid grid-cols-3 gap-2 pt-3 pb-2 shrink-0">
+        {!only && <div className="grid grid-cols-3 gap-2 pt-3 pb-2 shrink-0">
           {/* Tab 1: Company Warehouse */}
           <button
             type="button"
@@ -428,7 +431,7 @@ export function CustomerOrderWarehouseModal({
               {tt("other_wh_desc", "Custom third-party yard, port terminal or depot")}
             </p>
           </button>
-        </div>
+        </div>}
 
         {/* Tab Content Body */}
         <div className="flex-1 overflow-y-auto pr-1 space-y-3 py-2">
