@@ -176,7 +176,8 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
         const res = await fetch(`/api/erp/bill-expenses?${qs.toString()}`);
         const j = await res.json();
         if (j.ok) {
-          setRows(j.data.rows || []);
+          // a bill is listed here only once it was sent from the P/S General Transfer Journal (it has expense bills, saved or waiting for an amount)
+          setRows(((j.data.rows || []) as BillRow[]).filter((r) => (r.linkedBills?.length ?? 0) + (r.pendingBills?.length ?? 0) + Number(r.expenseCount || 0) > 0));
           setSummary(j.data.summary || null);
           setCanChooseSection(Boolean(j.data.canChooseSection));
         }
@@ -934,7 +935,7 @@ function BillExpenseRow({
   const linked = r.linkedBills ?? [];
   const pending = r.pendingBills ?? [];
   const lines = linked.length + pending.length;
-  const span = Math.max(1, lines);
+  const span = 1;
   const lineCells = (i: number) => {
     if (lines === 0) return (<>
       <td className="px-2 py-2 text-center text-slate-400">—</td>
@@ -992,7 +993,27 @@ function BillExpenseRow({
         <div className="font-medium text-slate-800 dark:text-white">{r.goodsName || "—"}</div>
         {r.goodsQty != null && <div className="text-[11px] text-slate-400"><span dir="ltr">{Number(r.goodsQty).toLocaleString("en-US")}</span> {r.goodsUnit || ""}</div>}
       </td>
-      {lineCells(0)}
+      <td className="px-2 py-2 text-center"><b className="font-mono text-violet-700 dark:text-violet-300" dir="ltr">{lines || "—"}</b></td>
+      <td className="px-3 py-2" data-testid="row-linked-bills">
+        {lines === 0 ? <ExpenseTxNumbers s={s} billNo={r.billNo} bills={[]} onOpenBill={onOpenLinked} /> : (
+          <div className="flex flex-wrap items-center gap-1">
+            {linked.map((b, i) => (
+              <button key={b.id} type="button" onClick={() => onOpenLinked(b.id)} title={`${kindLabel(b.kind)} ${s.t("tx_bill_word", "Expenses Bill")} · ${b.serialNo || ""} · ${b.posted ? s.t("tx_posted", "Posted ✓") : s.t("tx_saved", "Saved")}`}
+                className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-violet-800 hover:bg-violet-100 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-200">
+                <b className="font-mono" dir="ltr">{i + 1}</b>{kindLabel(b.kind)}
+                <span className="font-mono text-rose-600" dir="ltr">{b.total == null ? "" : money(Number(b.total))}</span>
+              </button>
+            ))}
+            {pending.map((p, j) => (
+              <button key={p.id} type="button" onClick={() => onOpenLinked(`pending:${p.id}`)} data-testid="row-pending-bill" title={s.t("tx_open_amount", "Open to enter amount")}
+                className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                <b className="font-mono" dir="ltr">{linked.length + j + 1}</b>{p.typeLabel}
+              </button>
+            ))}
+          </div>
+        )}
+      </td>
+      <td className="px-3 py-2 text-right font-mono font-bold text-rose-600" dir="ltr">{linked.length ? money(linked.reduce((a, b) => a + (Number(b.total) || 0), 0)) : "—"}</td>
       <td rowSpan={span} className="bg-slate-50/50 px-4 py-3 text-right font-mono font-bold text-rose-600 dark:bg-slate-800/40">
         {money(r.expenseTotal)}
         {r.expenseCount > 0 && <LinkedExpensePeek billId={r.id} count={r.expenseCount} s={s} onOpen={onViewReport} />}
@@ -1024,7 +1045,7 @@ function BillExpenseRow({
             variant="ghost"
             size="sm"
             className="h-7 px-2 text-slate-600 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800"
-            onClick={onView}
+            onClick={() => (pending.length && !linked.length ? onOpenLinked(`pending:${pending[0].id}`) : onView())}
             title={s.t("open_detail", "Open")}
           >
             {s.t("open", "Open")}
