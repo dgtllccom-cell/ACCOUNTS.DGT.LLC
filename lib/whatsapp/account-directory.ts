@@ -1,4 +1,4 @@
-import { numberKey, splitNumbers } from "@/lib/whatsapp/directory";
+import { splitNumbers } from "@/lib/whatsapp/directory";
 import { toInternational } from "@/lib/whatsapp/phone";
 
 /**
@@ -11,6 +11,8 @@ export type AccountDirectoryRow = {
   accountNo: string;
   accountName: string;
   accountWhatsapp: string[];
+  companyName: string;
+  companyWhatsapp: string[];
   accountPhones: string[];
   accountEmails: string[];
   ownerName: string;
@@ -41,8 +43,9 @@ export type AccountDirectoryInput = {
   customerLabel: string;
 };
 
-const WHATSAPP_TYPES = new Set(["whatsapp", "mobile"]);
+const WHATSAPP_TYPES = new Set(["whatsapp", "mobile", "whatsapp number", "mobile number"]);
 const PHONE_TYPES = new Set(["office", "phone", "landline", "telephone", "tel"]);
+const numberKey = (value: string) => value.replace(/\D/g, ""); // inputs are already international; never collapse different country codes.
 const clean = (value: unknown) => String(value ?? "").trim();
 const list = (value: unknown): Row[] => (Array.isArray(value) ? value.filter((c) => c && typeof c === "object") : []);
 
@@ -66,6 +69,37 @@ const uniqueText = (values: string[]) => {
 const contactValues = (contacts: Row[], types: Set<string>) =>
   contacts.filter((c) => types.has(clean(c.type).toLowerCase())).map((c) => clean(c.value)).filter(Boolean);
 
+export type WhatsAppRole = "E" | "O" | "C";
+export type RoleWhatsAppGroup = { role: WhatsAppRole; numbers: string[] };
+
+export function roleWhatsAppGroups(input: {
+  accountContacts?: unknown; ownerNumbers?: unknown[]; companyContacts?: unknown;
+  accountCode: string; ownerCode?: string; companyCode?: string;
+}): RoleWhatsAppGroup[] {
+  const intl = (values: string[], code: string) =>
+    uniqueNumbers(values.flatMap(splitNumbers).map(v => toInternational(v, code)).filter((v): v is string => !!v));
+  return [
+    { role: "E", numbers: intl(contactValues(list(input.accountContacts), WHATSAPP_TYPES), input.accountCode) },
+    { role: "O", numbers: intl((input.ownerNumbers ?? []).map(clean), input.ownerCode ?? input.accountCode) },
+    { role: "C", numbers: intl(contactValues(list(input.companyContacts), WHATSAPP_TYPES), input.companyCode ?? input.accountCode) },
+  ];
+}
+
+/** Each distinct international number gets one delivery even if saved under several roles. */
+export function roleRecipientRows(groups: RoleWhatsAppGroup[], name: string): import("@/lib/whatsapp/directory").DirectoryRow[] {
+  const byNumber = new Map<string, string[]>();
+  for (const group of groups) group.numbers.forEach((phone, index) => {
+    const key = numberKey(phone);
+    const labels = byNumber.get(key) ?? [];
+    labels.push(`${group.role}${index + 1}`);
+    byNumber.set(key, labels);
+  });
+  return [...byNumber].map(([digits, labels]) => ({
+    numbers: [`+${digits}`], names: [`${name} · ${labels.join(" / ")}`], countries: [], branches: [],
+    ...(labels.includes("E1") ? { primaryAccount: true } : {}),
+  }));
+}
+
 export function buildAccountDirectory(input: AccountDirectoryInput): AccountDirectoryRow[] {
   const customerById = new Map(input.customers.map((c) => [String(c.id), c]));
   const companyById = new Map(input.companies.map((c) => [String(c.id), c]));
@@ -87,16 +121,20 @@ export function buildAccountDirectory(input: AccountDirectoryInput): AccountDire
   const rows: AccountDirectoryRow[] = input.accounts.map((a) => {
     const company = a.company_id ? companyById.get(String(a.company_id)) : undefined;
     const customer = a.customer_id ? customerById.get(String(a.customer_id)) : undefined;
-    if (customer) linkedCustomers.add(String(customer.id));
+    const owner = (company?.owner_person_id ? customerById.get(String(company.owner_person_id)) : undefined) ?? customer;
+    if (owner) linkedCustomers.add(String(owner.id));
     const contacts = [...list(a.contacts), ...list(company?.contacts)];
     // A number saved without a country code gets the code of the country the party is in.
     const partyCountryId = a.address_country_id ?? a.country_id;
 
-    const ownerFromCompany = !customer && clean(company?.owner_name);
-    const ownerWhatsapp = customer
-      ? intl([clean(customer.whatsapp), clean(customer.mobile)], customer.country_id ?? partyCountryId)
-      : ownerFromCompany ? intl(contactValues(list(company?.contacts), WHATSAPP_TYPES), partyCountryId) : [];
-    const accountWhatsapp = intl(contactValues(contacts, WHATSAPP_TYPES), partyCountryId);
+    const [accountGroup, ownerGroup, companyGroup] = roleWhatsAppGroups({
+      accountContacts: a.contacts, ownerNumbers: [owner?.whatsapp, owner?.mobile], companyContacts: company?.contacts,
+      accountCode: codeOf(partyCountryId), ownerCode: codeOf(owner?.country_id ?? partyCountryId),
+      companyCode: codeOf(company?.address_country_id ?? company?.country_id ?? partyCountryId),
+    });
+    const accountWhatsapp = accountGroup.numbers;
+    const ownerWhatsapp = ownerGroup.numbers;
+    const companyWhatsapp = companyGroup.numbers;
     const where = place(partyCountryId, a.address_state_id, a.address_city_id, clean(a.full_address) || clean(a.account_address?.fullAddress));
     const categoryName = (a.category_id && input.categoriesById.get(String(a.category_id))) || input.categoriesByCode.get(clean(a.category)) || clean(a.category);
     return {
@@ -104,11 +142,13 @@ export function buildAccountDirectory(input: AccountDirectoryInput): AccountDire
       accountNo: clean(a.account_number),
       accountName: clean(a.name),
       accountWhatsapp,
-      accountPhones: intl(contactValues(contacts, PHONE_TYPES), partyCountryId).filter((n) => !accountWhatsapp.some((w) => numberKey(w) === numberKey(n))),
+      companyName: clean(company?.name),
+      companyWhatsapp,
+      accountPhones: intl(contactValues(contacts, PHONE_TYPES), partyCountryId).filter((n) => ![...accountWhatsapp, ...companyWhatsapp].some((w) => numberKey(w) === numberKey(n))),
       accountEmails: uniqueText(contactValues(contacts, new Set(["email"]))),
-      ownerName: clean(customer?.customer_name) || clean(customer?.company_name) || clean(company?.owner_name),
+      ownerName: clean(owner?.customer_name) || clean(owner?.company_name) || clean(company?.owner_name),
       ownerWhatsapp,
-      ownerEmails: uniqueText([clean(customer?.email)]),
+      ownerEmails: uniqueText([clean(owner?.email)]),
       country: countryName(a.country_id),
       mainBranch: input.mainBranches.get(String(a.country_branch_id ?? "")) ?? "",
       cityBranch: input.cityBranches.get(String(a.city_branch_id ?? "")) ?? "",
@@ -125,7 +165,7 @@ export function buildAccountDirectory(input: AccountDirectoryInput): AccountDire
     if (!numbers.length) continue;
     const where = place(c.country_id, c.state_province_id, c.city_id, clean(c.address));
     rows.push({
-      id: `customer:${c.id}`, accountNo: "", accountName: "", accountWhatsapp: [], accountPhones: [], accountEmails: [],
+      id: `customer:${c.id}`, accountNo: "", accountName: "", accountWhatsapp: [], companyName: "", companyWhatsapp: [], accountPhones: [], accountEmails: [],
       ownerName: clean(c.customer_name) || clean(c.company_name), ownerWhatsapp: numbers, ownerEmails: uniqueText([clean(c.email)]),
       country: countryName(c.country_id), mainBranch: "", cityBranch: "", locationShort: where.short, locationFull: where.full,
       category: input.customerLabel, customerOnly: true,
@@ -134,11 +174,11 @@ export function buildAccountDirectory(input: AccountDirectoryInput): AccountDire
 
   // Accounts without any number, owner or e-mail have nothing to show in a contact list.
   return rows
-    .filter((r) => r.accountWhatsapp.length || r.accountPhones.length || r.accountEmails.length || r.ownerWhatsapp.length || r.ownerEmails.length)
+    .filter((r) => r.accountWhatsapp.length || r.companyWhatsapp.length || r.accountPhones.length || r.accountEmails.length || r.ownerWhatsapp.length || r.ownerEmails.length)
     .sort((a, b) => (a.accountName || a.ownerName).localeCompare(b.accountName || b.ownerName));
 }
 
 /** The text of a row for the search box. */
 export const accountRowText = (r: AccountDirectoryRow) =>
-  [r.accountNo, r.accountName, ...r.accountWhatsapp, ...r.accountPhones, ...r.accountEmails, r.ownerName, ...r.ownerWhatsapp, ...r.ownerEmails,
+  [r.accountNo, r.accountName, ...r.accountWhatsapp, r.companyName, ...r.companyWhatsapp, ...r.accountPhones, ...r.accountEmails, r.ownerName, ...r.ownerWhatsapp, ...r.ownerEmails,
     r.country, r.mainBranch, r.cityBranch, r.locationFull, r.category].join(" ").toLowerCase();

@@ -11,7 +11,7 @@ import { sendBroadcast, type BroadcastResult } from "../api";
 const BATCH = 10;
 
 /** Sends one message, and optionally one file, to many people at once. Each person gets it in their own chat. */
-export function BroadcastDialog({ open, onClose, onSent }: { open: boolean; onClose: () => void; onSent: () => void }) {
+export function BroadcastDialog({ open, onClose, onSent, recipientRows }: { open: boolean; onClose: () => void; onSent: () => void; recipientRows?: DirectoryRow[] }) {
   const lang = useActiveLanguage();
   const tt = (key: string, fallback: string) => t(lang, key as never, fallback);
   const [rows, setRows] = useState<DirectoryRow[] | null>(null);
@@ -27,23 +27,29 @@ export function BroadcastDialog({ open, onClose, onSent }: { open: boolean; onCl
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (!open || rows) return;
+    if (!open || rows || recipientRows) return;
     fetch(`/api/erp/whatsapp/directory?lang=${lang}`)
       .then((r) => r.json())
       .then((res) => (res?.ok ? setRows(res.data.rows) : setFailedToLoad(true)))
       .catch(() => setFailedToLoad(true));
-  }, [open, rows, lang]);
+  }, [open, rows, lang, recipientRows]);
+
+  const allRows = recipientRows ?? rows;
 
   const shown = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    return (rows ?? []).filter((r) => !needle || [...r.numbers, ...r.names].join(" ").toLowerCase().includes(needle));
-  }, [rows, search]);
+    return (allRows ?? []).filter((r) => !needle || [...r.numbers, ...r.names].join(" ").toLowerCase().includes(needle));
+  }, [allRows, search]);
 
   if (!open) return null;
-  // One number per person: the first is the WhatsApp one when the account lists it.
+  // Scoped account recipients are one row per distinct phone; general broadcast retains its existing rows.
   const key = (r: DirectoryRow) => r.numbers[0];
   const toggle = (k: string) => setPicked((prev) => { const next = new Set(prev); if (!next.delete(k)) next.add(k); return next; });
-  const allShown = shown.length > 0 && shown.every((r) => picked.has(key(r)));
+  // Only an account-scoped send includes the primary saved ERP account number by default.
+  // Owner/company choices remain optional; direct individual chats are unaffected.
+  const required = new Set((recipientRows ?? []).filter((r) => r.primaryAccount).map(key));
+  const selected = new Set([...required, ...picked]);
+  const allShown = shown.length > 0 && shown.every((r) => selected.has(key(r)));
 
   function choose(f: File | undefined) {
     if (!f) return;
@@ -57,7 +63,7 @@ export function BroadcastDialog({ open, onClose, onSent }: { open: boolean; onCl
   }
 
   async function send() {
-    const numbers = [...picked];
+    const numbers = [...selected];
     setSending(true);
     setProblem(null);
     setDone(0);
@@ -77,6 +83,7 @@ export function BroadcastDialog({ open, onClose, onSent }: { open: boolean; onCl
   }
 
   function close() {
+    if (sending) return;
     setPicked(new Set());
     setText("");
     setFile(null);
@@ -86,14 +93,14 @@ export function BroadcastDialog({ open, onClose, onSent }: { open: boolean; onCl
   }
 
   const okCount = results?.filter((r) => r.ok).length ?? 0;
-  const nameOf = (phone: string) => rows?.find((r) => r.numbers[0] === phone)?.names[0] ?? phone;
+  const nameOf = (phone: string) => allRows?.find((r) => r.numbers[0] === phone)?.names[0] ?? phone;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3" role="dialog" aria-modal="true">
       <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-card shadow-2xl">
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <h2 className="text-sm font-semibold">{tt("wa.bc_title", "Send to many")}</h2>
-          <button type="button" onClick={close} className="rounded-md p-1 hover:bg-accent" title={tt("common.close", "Close")}><X className="h-4 w-4" /></button>
+          <button type="button" onClick={close} disabled={sending} className="rounded-md p-1 hover:bg-accent" title={tt("common.close", "Close")}><X className="h-4 w-4" /></button>
         </div>
 
         {results ? (
@@ -124,18 +131,17 @@ export function BroadcastDialog({ open, onClose, onSent }: { open: boolean; onCl
                 placeholder={tt("wa.dir_search", "Search name or number")}
               />
               <label className="flex items-center gap-2 text-xs">
-                <input type="checkbox" checked={allShown} onChange={() => setPicked((prev) => { const next = new Set(prev); shown.forEach((r) => (allShown ? next.delete(key(r)) : next.add(key(r)))); return next; })} />
-                {tt("wa.bc_all", "Select all")} <span className="text-muted-foreground" dir="ltr">({picked.size})</span>
+                <input type="checkbox" checked={allShown} disabled={sending} onChange={() => setPicked((prev) => { const next = new Set(prev); shown.forEach((r) => { if (!required.has(key(r))) { if (allShown) next.delete(key(r)); else next.add(key(r)); } }); return next; })} />
+                {tt("wa.bc_all", "Select all")} <span className="text-muted-foreground" dir="ltr">({selected.size})</span>
               </label>
             </div>
-            <div className="min-h-[140px] flex-1 overflow-y-auto p-2">
+            <div className="min-h-[140px] flex-1 space-y-2 overflow-y-auto p-3">
               {failedToLoad && <p className="p-3 text-sm text-destructive">{tt("wa.dir_failed", "The list could not be loaded.")}</p>}
-              {!rows && !failedToLoad && <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>}
+              {!allRows && !failedToLoad && <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>}
               {shown.map((r) => (
-                <label key={key(r)} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-accent">
-                  <input type="checkbox" checked={picked.has(key(r))} onChange={() => toggle(key(r))} />
-                  <span className="min-w-0 flex-1 truncate">{r.names.join(", ")}</span>
-                  <span className="text-xs text-muted-foreground" dir="ltr">{key(r)}</span>
+                <label key={key(r)} className={`flex min-h-16 items-center gap-3 rounded-xl border px-3 py-2 text-sm ${required.has(key(r)) ? "border-emerald-500 bg-emerald-500/10" : selected.has(key(r)) ? "cursor-pointer border-emerald-500/60 bg-emerald-500/5" : "cursor-pointer border-border bg-card hover:bg-accent"}`}>
+                  <input type="checkbox" checked={selected.has(key(r))} disabled={sending || required.has(key(r))} onChange={() => toggle(key(r))} />
+                  <span className="min-w-0 flex-1 break-words">{r.names.join(", ")}{required.has(key(r)) && <span className="ms-1 text-xs font-medium text-emerald-600" aria-label={tt("wa.dir_account", "Account")}> · {tt("wa.dir_account", "Account")}</span>}<span className="mt-0.5 block break-all text-xs text-muted-foreground tabular-nums" dir="ltr">{key(r)}</span></span>
                 </label>
               ))}
             </div>
@@ -166,11 +172,11 @@ export function BroadcastDialog({ open, onClose, onSent }: { open: boolean; onCl
                 <button
                   type="button"
                   onClick={send}
-                  disabled={sending || picked.size === 0 || (!text.trim() && !file)}
+                  disabled={sending || selected.size === 0 || (!text.trim() && !file)}
                   className="ms-auto inline-flex items-center gap-2 rounded-lg bg-[#25D366] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
                 >
                   {sending && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {sending ? `${done} / ${picked.size}` : `${tt("wa.bc_send", "Send")} (${picked.size})`}
+                  {sending ? `${done} / ${selected.size}` : `${tt("wa.bc_send", "Send")} (${selected.size})`}
                 </button>
               </div>
             </div>
