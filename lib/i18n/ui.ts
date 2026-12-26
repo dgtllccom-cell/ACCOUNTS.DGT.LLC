@@ -18132,6 +18132,23 @@ export type UiKey =
   | "lsx.final_currency"
   | "lsx.g_amount"
   | "lsx.g_balance"
+  | "rp.g_shipping"
+  | "rp.g_amount_loading"
+  | "rp.g_route"
+  | "rp.g_pay_status"
+  | "rp.col_loading_serial"
+  | "rp.col_booking_no"
+  | "rp.sub_entry_date"
+  | "rp.sub_goods"
+  | "rp.col_bl"
+  | "rp.sub_bl"
+  | "rp.col_purchase"
+  | "rp.sub_final"
+  | "rp.col_advance_paid"
+  | "rp.col_remaining_date"
+  | "rp.sub_due_in"
+  | "rp.entry"
+  | "rp.containers"
   | "rg.col_accounts"
   | "rg.col_actions"
   | "rg.col_advance"
@@ -50939,6 +50956,23 @@ const en: Dict = {
   "lsx.final_currency": "Final currency",
   "lsx.g_amount": "Amount",
   "lsx.g_balance": "Balance",
+  "rp.g_shipping": "Shipping",
+  "rp.g_amount_loading": "Amount (this loading)",
+  "rp.g_route": "Route",
+  "rp.g_pay_status": "Payment status",
+  "rp.col_loading_serial": "Loading serial",
+  "rp.col_booking_no": "Purchase booking no.",
+  "rp.sub_entry_date": "Entry · booking date",
+  "rp.sub_goods": "Size · Brand · HS · Origin",
+  "rp.col_bl": "B/L no.",
+  "rp.sub_bl": "Vessel · containers",
+  "rp.col_purchase": "Purchase",
+  "rp.sub_final": "Final",
+  "rp.col_advance_paid": "Advance paid",
+  "rp.col_remaining_date": "Remaining date",
+  "rp.sub_due_in": "Due date",
+  "rp.entry": "Entry",
+  "rp.containers": "containers",
   "rg.col_accounts": "Accounts",
   "rg.col_actions": "Actions",
   "rg.col_advance": "Advance",
@@ -83794,6 +83828,23 @@ const ur: Dict = {
   "lsx.final_currency": "فائنل کرنسی",
   "lsx.g_amount": "رقم",
   "lsx.g_balance": "بیلنس",
+  "rp.g_shipping": "شپنگ",
+  "rp.g_amount_loading": "رقم (یہ لوڈنگ)",
+  "rp.g_route": "روٹ",
+  "rp.g_pay_status": "ادائیگی کی حالت",
+  "rp.col_loading_serial": "لوڈنگ سیریل",
+  "rp.col_booking_no": "پرچیز بکنگ نمبر",
+  "rp.sub_entry_date": "انٹری · بکنگ کی تاریخ",
+  "rp.sub_goods": "سائز · برانڈ · ایچ ایس · اصل",
+  "rp.col_bl": "بی/ایل نمبر",
+  "rp.sub_bl": "جہاز · کنٹینر",
+  "rp.col_purchase": "خریداری",
+  "rp.sub_final": "فائنل",
+  "rp.col_advance_paid": "ادا شدہ ایڈوانس",
+  "rp.col_remaining_date": "باقی کی تاریخ",
+  "rp.sub_due_in": "واجب الادا تاریخ",
+  "rp.entry": "انٹری",
+  "rp.containers": "کنٹینر",
   "rg.col_accounts": "اکاؤنٹس",
   "rg.col_actions": "ایکشن",
   "rg.col_advance": "ایڈوانس",
@@ -116574,6 +116625,23 @@ const ar: Dict = {
   "lsx.final_currency": "العملة النهائية",
   "lsx.g_amount": "المبلغ",
   "lsx.g_balance": "الرصيد",
+  "rp.g_shipping": "الشحن",
+  "rp.g_amount_loading": "المبلغ (هذا التحميل)",
+  "rp.g_route": "المسار",
+  "rp.g_pay_status": "حالة الدفع",
+  "rp.col_loading_serial": "رقم التحميل",
+  "rp.col_booking_no": "رقم حجز الشراء",
+  "rp.sub_entry_date": "القيد · تاريخ الحجز",
+  "rp.sub_goods": "الحجم · العلامة · HS · المنشأ",
+  "rp.col_bl": "رقم البوليصة",
+  "rp.sub_bl": "السفينة · الحاويات",
+  "rp.col_purchase": "الشراء",
+  "rp.sub_final": "النهائي",
+  "rp.col_advance_paid": "المقدم المدفوع",
+  "rp.col_remaining_date": "تاريخ المتبقي",
+  "rp.sub_due_in": "تاريخ الاستحقاق",
+  "rp.entry": "قيد",
+  "rp.containers": "حاويات",
   "rg.col_accounts": "الحسابات",
   "rg.col_actions": "الإجراءات",
   "rg.col_advance": "الدفعة المقدمة",
@@ -149353,6 +149421,23 @@ const fa: Dict = {
   "lsx.final_currency": "ارز نهایی",
   "lsx.g_amount": "مبلغ",
   "lsx.g_balance": "مانده",
+  "rp.g_shipping": "حمل",
+  "rp.g_amount_loading": "مبلغ (این بارگیری)",
+  "rp.g_route": "مسیر",
+  "rp.g_pay_status": "وضعیت پرداخت",
+  "rp.col_loading_serial": "سریال بارگیری",
+  "rp.col_booking_no": "شماره رزرو خرید",
+  "rp.sub_entry_date": "ورودی · تاریخ رزرو",
+  "rp.sub_goods": "اندازه · برند · HS · مبدأ",
+  "rp.col_bl": "شماره B/L",
+  "rp.sub_bl": "کشتی · کانتینرها",
+  "rp.col_purchase": "خرید",
+  "rp.sub_final": "نهایی",
+  "rp.col_advance_paid": "پیش‌پرداخت پرداخت‌شده",
+  "rp.col_remaining_date": "تاریخ باقی‌مانده",
+  "rp.sub_due_in": "سررسید",
+  "rp.entry": "ورودی",
+  "rp.containers": "کانتینر",
   "rg.col_accounts": "حساب‌ها",
   "rg.col_actions": "اقدامات",
   "rg.col_advance": "پیش‌پرداخت",
@@ -182139,6 +182224,23 @@ const ps: Dict = {
   "lsx.final_currency": "نهايي اسعار",
   "lsx.g_amount": "مبلغ",
   "lsx.g_balance": "بیلانس",
+  "rp.g_shipping": "بار وړل",
+  "rp.g_amount_loading": "مقدار (دا بار)",
+  "rp.g_route": "لاره",
+  "rp.g_pay_status": "د تادیې حالت",
+  "rp.col_loading_serial": "د بار سریال",
+  "rp.col_booking_no": "د پېرود بکنګ شمېره",
+  "rp.sub_entry_date": "ننوتنه · د بکنګ نېټه",
+  "rp.sub_goods": "اندازه · برانډ · HS · اصل",
+  "rp.col_bl": "د B/L شمېره",
+  "rp.sub_bl": "بېړۍ · کانټینرونه",
+  "rp.col_purchase": "پېرود",
+  "rp.sub_final": "وروستی",
+  "rp.col_advance_paid": "ورکړل شوی پیشکی",
+  "rp.col_remaining_date": "د پاتې نېټه",
+  "rp.sub_due_in": "د ورکړې نېټه",
+  "rp.entry": "ننوتنه",
+  "rp.containers": "کانټینرونه",
   "rg.col_accounts": "حسابونه",
   "rg.col_actions": "کړنې",
   "rg.col_advance": "پیشکی",
