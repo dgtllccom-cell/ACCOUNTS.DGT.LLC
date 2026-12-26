@@ -40,6 +40,14 @@ export async function resolveLedgerFromRef(tx: any, ref: SourceAccountRef, count
     const [l] = await tx`select id from public.ledgers where account_id = ${accountId}::uuid and deleted_at is null order by created_at asc limit 1`;
     if (l) return l.id as string;
   }
+  // The bill stores the ENTERPRISE account id (accounts master); its ledger points back through enterprise_account_id.
+  for (const eid of [accountId, ledgerId]) {
+    if (!isUuid(eid)) continue;
+    try {
+      const [l] = await tx`select id from public.ledgers where enterprise_account_id = ${eid}::uuid and deleted_at is null order by created_at asc limit 1`;
+      if (l) return l.id as string;
+    } catch { /* column missing on an old schema: fall through to the account number */ }
+  }
   const no = clean(ref.accountNo);
   if (no) {
     // an account number (e.g. UAE-AC-0001) is the ledger's own `code`
