@@ -551,13 +551,17 @@ export function PurchaseLoadingPaymentStatement({
     const dates = (r.realRecords || []).map(loadingDateOf).filter(Boolean).sort();
     const route = loadingRouteOf(f, r.realRecords || []);
     const dash = buildLoadingDashboardRow({ ...(r.poRow || {}), purchase_order_no: r.poNo }, (r.realRecords || []).map((x: any) => ({ ...x, purchase_order_no: x.purchase_order_no || r.poNo })), 0);
-    const totalPurchase = Number(r.poRow?.total_goods_original || 0) || dash.amounts.purchase;
-    const totalFinal = Number(r.poRow?.order_total || 0) || dash.amounts.final;
+    // nothing loaded yet: the row model then reports the whole bill, which is all "balance", and the loaded part is zero
+    const none = dash.loadedQty <= 0;
+    const zero = { qty: 0, purchase: 0, final: 0, advance: 0, advanceFinal: 0, remaining: 0, remainingFinal: 0 };
+    const k = !none && dash.loadedQty > 0 ? Math.max(0, dash.totalQty - dash.loadedQty) / dash.loadedQty : 0;
     const money = {
       purchaseCurrency: dash.purchaseCurrency,
       finalCurrency: dash.finalCurrency,
-      loaded: dash.amounts,
-      balance: { purchase: Math.max(0, totalPurchase - dash.amounts.purchase), final: Math.max(0, totalFinal - dash.amounts.final) },
+      loaded: none ? zero : dash.amounts,
+      balance: none
+        ? { purchase: dash.amounts.purchase, final: dash.amounts.final }
+        : { purchase: dash.amounts.purchase * k, final: dash.amounts.final * k },
     };
     const sizeParts = [r.brand, r.size].filter((x: string) => x && x !== "Not Recorded");
     return {
