@@ -37,22 +37,61 @@ export function payableRemainingLoadings(bill?: RemainingDueBill | null) {
   );
 }
 
-/** `includeSettled`: a loading that is already paid can be opened to see, print or correct its entries; nothing more can be paid on it. */
-export function remainingLoadingEntry(bill: RemainingDueBill | null | undefined, loadingId: string | null | undefined, includeSettled = false) {
+/** One link can carry several loading ids (a whole loading ENTRY = its containers): "id1,id2". */
+export function splitLoadingIds(raw: string | null | undefined): string[] {
+  return Array.from(new Set(String(raw || "").split(",").map((x) => x.trim()).filter(Boolean)));
+}
+
+export type RemainingEntryMember = { id: string; loadingNo: string; outstanding: number };
+
+/**
+ * `includeSettled`: a loading that is already paid can be opened to see, print or correct its entries; nothing more can be paid on it.
+ * `memberIds`: the containers of ONE loading entry. They are paid as one entry: the totals are summed here, and the payment is later
+ * split per container (`splitAcrossMembers`) because the server ties every Remaining payment to one saved loading.
+ */
+export function remainingLoadingEntry(bill: RemainingDueBill | null | undefined, loadingId: string | null | undefined, includeSettled = false, memberIds?: string[]) {
   if (!loadingId || !bill) return null;
-  const row = (includeSettled ? bill.loadings ?? [] : payableRemainingLoadings(bill)).find((item) => String(item.id) === String(loadingId));
+  const pool = includeSettled ? bill.loadings ?? [] : payableRemainingLoadings(bill);
+  const wanted = memberIds && memberIds.length > 1 && memberIds.includes(String(loadingId)) ? memberIds : [String(loadingId)];
+  const rows = wanted.map((id) => pool.find((item) => String(item.id) === String(id))).filter(Boolean) as RemainingDueLoading[];
+  const row = rows.find((r) => String(r.id) === String(loadingId)) || rows[0];
   if (!row) return null;
+  const sum = (pick: (r: RemainingDueLoading) => unknown) => rows.reduce((s, r) => s + Math.max(0, number(pick(r))), 0);
+  const weight = (pick: (r: RemainingDueLoading) => unknown) => (rows.some((r) => pick(r) != null) ? sum(pick) : null);
   return {
     id: String(row.id),
-    loadingNo: String(row.loadingNo || row.container || row.id),
-    quantity: Math.max(0, number(row.quantity)),
-    grossWeightKg: row.grossWeightKg == null ? null : Math.max(0, number(row.grossWeightKg)),
-    netWeightKg: row.netWeightKg == null ? null : Math.max(0, number(row.netWeightKg)),
-    value: Math.max(0, number(row.value)),
-    advanceAllocated: Math.max(0, number(row.advanceAllocated)),
-    remainingPaid: Math.max(0, number(row.paid)),
-    outstanding: Math.max(0, number(row.outstanding)),
+    loadingNo: rows.length > 1 ? Array.from(new Set(rows.map((r) => String(r.loadingNo || r.container || r.id)))).join(" + ") : String(row.loadingNo || row.container || row.id),
+    quantity: sum((r) => r.quantity),
+    grossWeightKg: weight((r) => r.grossWeightKg),
+    netWeightKg: weight((r) => r.netWeightKg),
+    value: sum((r) => r.value),
+    advanceAllocated: sum((r) => r.advanceAllocated),
+    remainingPaid: sum((r) => r.paid),
+    outstanding: sum((r) => r.outstanding),
     currency: String(bill.currency || "").toUpperCase(),
     exchangeRate: number(bill.exchangeRate) > 0 ? number(bill.exchangeRate) : null,
+    memberIds: rows.map((r) => String(r.id)),
+    members: rows.map((r): RemainingEntryMember => ({ id: String(r.id), loadingNo: String(r.loadingNo || r.container || r.id), outstanding: Math.max(0, number(r.outstanding)) })),
   };
+}
+
+/**
+ * Splits one payment (in the bill currency) over the containers of an entry, in order, each up to what it still owes, so paying the whole
+ * outstanding gives every container exactly its own share. Parts have 4 decimals; the rounding rest goes to the last container that is paid.
+ */
+export function splitAcrossMembers(members: RemainingEntryMember[], amount: number): Array<{ id: string; amount: number }> {
+  const round4 = (n: number) => Math.round(n * 10000) / 10000;
+  const open = members.filter((m) => m.outstanding > 0.00005);
+  if (open.length <= 1) return [{ id: (open[0] || members[0])?.id ?? "", amount: round4(amount) }];
+  const totalOwed = open.reduce((s, m) => s + m.outstanding, 0);
+  if (amount >= totalOwed - 0.00005) return open.map((m) => ({ id: m.id, amount: round4(m.outstanding) }));
+  const parts: Array<{ id: string; amount: number }> = [];
+  let left = round4(amount);
+  for (const m of open) {
+    if (left <= 0.00005) break;
+    const part = Math.min(left, round4(m.outstanding));
+    parts.push({ id: m.id, amount: round4(part) });
+    left = round4(left - part);
+  }
+  return parts;
 }

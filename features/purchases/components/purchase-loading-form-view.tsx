@@ -347,7 +347,7 @@ export function PurchaseLoadingFormView() {
               const queryParams = new URLSearchParams({
                 purchaseOrderNo: r.bookingNo,
                 fromLoading: "true",
-                loadingRecordId: r.containers[0]?.id || "",
+                loadingRecordId: r.containers.map((c) => c.id).filter(Boolean).join(","), // every container of the loading: they are paid together
                 blNumber: r.blNos,
                 loadedQty: String(r.loadedQty),
                 grossWeight: String(r.gross),
