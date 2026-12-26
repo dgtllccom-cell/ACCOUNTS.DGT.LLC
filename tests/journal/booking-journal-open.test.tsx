@@ -163,7 +163,7 @@ it("returns a settled loading to the Remaining register and clears stale entry U
   expect(await screen.findByText(/Loading History .{1,4}Paid in full/)).toBeTruthy();
   expect(screen.queryByText(/No verified loaded quantity/)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Back to Register" }));
-  expect(await screen.findByRole("columnheader", { name: "BILL NO., DATE" })).toBeTruthy();
+  expect(await screen.findByRole("columnheader", { name: /Purchase booking no./ })).toBeTruthy();
   expect(screen.queryByTestId("remaining-select-loading")).toBeNull();
   expect(screen.queryByTestId("payment-entry-shell")).toBeNull();
   expect(window.location.search).toBe("?lang=ur");

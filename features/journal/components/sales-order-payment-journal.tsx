@@ -74,6 +74,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { RgBranchOrUser, RgHead, RgMoney, RgPlace, RgSub, rgGroupTh, rgNum, rgTd } from "@/components/design/register-cells";
 import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
 import { usePostedPaymentRegister } from "@/lib/journal/use-posted-payment-register";
 import { postedBillIndex, postedBillKey, postedBillFigures, verifiedBillStatus } from "@/lib/journal/posted-payment-summary";
@@ -4399,6 +4400,101 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
     );
   };
 
+  /* Sales Remaining (owner demo 26-Dec-2026, same as Purchase Remaining): booking no. with 4-serial hover · role-wise branch / user ·
+     goods (size · brand · HS · origin) · B/L · quantity / weight · sales / advance received / remaining · route · remaining date · status. */
+  const remLevel: "super" | "country" | "branch" = isSuperAdmin ? "super" : erpScope.mode === "country" ? "country" : "branch";
+  const rs = (k: string, fb: string) => tGlobal(currentLanguage as never, k as never, fb);
+  const renderRemainingRow = (row: PurchaseOrderRow, index: number) => {
+    const calcs = resolvePurchaseCalculations(row);
+    const form = (row.form_data?.form || {}) as Record<string, any>;
+    const goods = (row.form_data?.goodsEntries || []) as Record<string, any>[];
+    const g0 = goods[0] || {};
+    const transport = (row.form_data?.transportDetails || row.form_data?.transport || {}) as any;
+    const no = String(row.sales_order_no || form.billNo || "—");
+    const r = row as any;
+    const serials = [
+      `${rs("rg.serial_super", "Super admin serial")}: ${r.super_admin_serial_number || form.superAdminSerialNo || "—"}`,
+      `${rs("rg.serial_city", "City serial")}: ${r.country_transaction_serial_number || form.countrySerialNo || "—"}`,
+      `${rs("rg.serial_branch", "Branch serial")}: ${r.branch_transaction_serial_number || form.branchSerialNo || "—"}`,
+      `${rs("rg.col_sales_code", "Sales code")}: ${no}`,
+    ];
+    const qty = goods.reduce((sum, g) => sum + Number(g.qtyNo || g.quantity || g.qty || 0), 0) || Number(form.quantity || 0);
+    const gross = goods.reduce((sum, g) => sum + Number(g.qtyKgs || g.grossWeight || g.grossWt || 0), 0) || Number(form.grossWeight || 0);
+    const net = goods.reduce((sum, g) => sum + Number(g.netKgs || g.netWeight || g.netWt || 0), 0) || Number(form.netWeight || 0);
+    const due = calculatePaymentDueTracking({ module: "sales", record: row, referenceDate: new Date(), preferredKind: "remaining" });
+    const m = (v: number) => Number(v || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const branchName = rowBranchName(row) || "—";
+    const st = due.paymentStatus === "Fully Paid" ? "y" : due.paymentStatus === "Partially Paid" ? "p" : "n";
+    const bl = String(transport.blNo || transport.blNumber || form.blNo || form.blNumber || "");
+    const vessel = String(transport.vesselName || transport.vessel || form.vesselName || "");
+    return (
+      <tr key={(row as any).__rowKey || row.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+        <td className={rgTd}><b>{String(pageIndex * pageSize + index + 1).padStart(2, "0")}</b></td>
+        <td className={cn(rgTd, "whitespace-nowrap")}>
+          <button type="button" title={serials.join("\n")} onClick={(e) => { e.stopPropagation(); setViewingRow(row); }}
+            className="cursor-help border-b border-dotted border-blue-400 font-mono font-extrabold text-[#1d4ed8] hover:underline dark:text-blue-300" dir="ltr">{row.sales_order_no ? `S#${row.sales_order_no}` : no}</button>
+          <RgSub><span dir="ltr">{String(form.saleDate || form.bookingDate || row.created_at || "").slice(0, 10) || "—"}</span></RgSub>
+        </td>
+        <td className={cn(rgTd, "whitespace-nowrap")}>
+          <RgBranchOrUser level={remLevel} code={String(row.audit?.branchCode || form.branchCode || branchName)} name={branchName}
+            path={[rowCountryName(row), branchName].filter((v) => v && v !== "—").join(" › ")} userCode={String((row.audit as any)?.userCode || "")} userName={String(row.audit?.userName || "")} />
+        </td>
+        <td className={cn(rgTd, "whitespace-nowrap")}>
+          <b>{goods.map((g) => g.goodsName || g.name).filter(Boolean).join(", ") || form.goodsName || "—"}</b>
+          <RgSub>{[g0.size, g0.brand].filter(Boolean).join(" · ") || "—"}</RgSub>
+          <RgSub>{[g0.hsCode ? `HS ${g0.hsCode}` : "", g0.origin || form.origin || ""].filter(Boolean).join(" · ") || "—"}</RgSub>
+        </td>
+        <td className={cn(rgTd, "whitespace-nowrap")}><b dir="ltr">{bl || "—"}</b><RgSub>{vessel || "—"}</RgSub></td>
+        <td className={cn(rgTd, rgNum)}><b className="text-[13px]" dir="ltr">{qty.toLocaleString("en-US")}</b><RgSub>{String(g0.qtyName || g0.unit || "")}</RgSub></td>
+        <td className={cn(rgTd, rgNum)}><span dir="ltr">{gross.toLocaleString("en-US")}</span><RgSub><span dir="ltr">{net.toLocaleString("en-US")}</span></RgSub></td>
+        <td className={cn(rgTd, rgNum)}><RgMoney value={m(calcs.totalPurchaseFC)} cur={calcs.purchCurr} sub={`${m(calcs.totalPurchaseFC * calcs.exRate)} ${calcs.finalCurr}`} /></td>
+        <td className={cn(rgTd, rgNum)}><RgMoney tone="green" value={m(calcs.advanceAmountFC)} cur={calcs.purchCurr} sub={`${m(calcs.advanceAmountFC * calcs.exRate)} ${calcs.finalCurr}`} /></td>
+        <td className={cn(rgTd, rgNum)}><RgMoney tone="red" value={m(calcs.remainingPurchaseFC)} cur={calcs.purchCurr} sub={`${m(calcs.remainingPurchaseFC * calcs.exRate)} ${calcs.finalCurr}`} /></td>
+        <td className={rgTd}><RgPlace country={transport.loadingCountry || form.loadingCountry || undefined} port={transport.loadingPort || form.loadingPort || undefined} date={transport.loadingDate || form.loadingDate || undefined} /></td>
+        <td className={rgTd}><RgPlace country={transport.receivingCountry || form.receivingCountry || rowCountryName(row) || undefined} port={transport.receivingPort || form.receivingPort || undefined} date={transport.receivedDate || form.receivedDate || undefined} /></td>
+        <td className={cn(rgTd, "whitespace-nowrap")}><b dir="ltr">{due.agreedDueDate || "—"}</b>
+          <RgSub>{due.isOverdue ? `${due.overdueDays}d ${tGlobal(currentLanguage, "paytrack.overdue", "Overdue")}` : due.isUpcoming ? `${due.daysRemaining}d ${tGlobal(currentLanguage, "paytrack.days_remaining", "Remaining")}` : ""}</RgSub></td>
+        <td className={cn(rgTd, "min-w-[120px]")}>
+          <span className={cn("inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[10.5px] font-black", st === "y" ? "bg-[#d1fae5] text-[#047857]" : st === "p" ? "bg-[#fef3c7] text-[#92400e]" : "bg-[#dbeafe] text-[#1d4ed8]")}>
+            {tGlobal(currentLanguage, due.paymentStatus === "Fully Paid" ? "paytrack.status_fully_paid" : due.paymentStatus === "Partially Paid" ? "paytrack.status_partially_paid" : due.paymentStatus === "Overdue" ? "paytrack.status_overdue" : "paytrack.status_upcoming", due.paymentStatus)}
+          </span>
+        </td>
+        <td className={cn(rgTd, "whitespace-nowrap text-center")} onClick={(e) => e.stopPropagation()}>
+          {mayOpenPayment(row) && useSharedReceiptFor(row) && (
+            <button type="button" onClick={() => selectOrder(row.id)}
+              className="me-1 inline-flex h-8 w-8 items-center justify-center rounded-md border border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950"
+              aria-label={`${translateHeader(currentLanguage, "Payment Entry")} ${row.sales_order_no}`}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+          <ViewportActionMenu
+            ariaLabel={translateHeader(currentLanguage, "Row actions")}
+            buttonClassName="inline-flex items-center justify-center h-8 w-8 rounded-md border border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
+            trigger={<MoreVertical className="h-4 w-4" />}
+            menuClassName="font-semibold p-1 w-48 shadow-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-lg"
+          >
+            {(close) => (
+              <div className="py-1 text-xs">
+                <button className="flex w-full items-center px-3 py-2 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded" onClick={() => { setViewingRow(row); close(); }}>
+                  <Eye className="me-2 h-4 w-4 text-blue-500" /><span>{translateHeader(currentLanguage, "View")}</span>
+                </button>
+                {mayOpenPayment(row) && (
+                  <button className="flex w-full items-center px-3 py-2 font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded" onClick={() => { selectOrder(row.id); close(); }}>
+                    <WalletCards className="me-2 h-4 w-4" /><span>{translateHeader(currentLanguage, "Payment Entry")}</span>
+                  </button>
+                )}
+                <button className="flex w-full items-center px-3 py-2 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded" onClick={() => { handleOpenA4PDF(row, true); close(); }}>
+                  <Printer className="me-2 h-4 w-4 text-slate-500" /><span>{translateHeader(currentLanguage, "Print Statement")}</span>
+                </button>
+              </div>
+            )}
+          </ViewportActionMenu>
+        </td>
+      </tr>
+    );
+  };
+
+
   const recordsTextMap: Record<LanguageCode, string> = {
     en: "records",
     ur: "Ø±ÛÚ©Ø§Ø±ÚØ²",
@@ -4582,6 +4678,44 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
 
         {/* Table */}
         <div className="overflow-x-auto">
+          {activeMode === "remaining" ? (
+          <table data-no-cards data-testid="sales-remaining-register" className="w-max min-w-full border-collapse text-xs">
+            <thead>
+              <tr>
+                <th colSpan={2} className={cn(rgGroupTh, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")} />
+                <th colSpan={2} className={cn(rgGroupTh, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")}>{rs("rg.g_general", "General")}</th>
+                <th colSpan={1} className={cn(rgGroupTh, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")}>{rs("rp.g_shipping", "Shipping")}</th>
+                <th colSpan={2} className={cn(rgGroupTh, "bg-[#dbeafe] text-[#1d4ed8]")}>{rs("rg.g_goods", "Goods")}</th>
+                <th colSpan={3} className={cn(rgGroupTh, "bg-[#fef3c7] text-[#92400e]")}>{rs("rg.g_money", "Amount")}</th>
+                <th colSpan={2} className={cn(rgGroupTh, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")}>{rs("rp.g_route", "Route")}</th>
+                <th colSpan={3} className={cn(rgGroupTh, "bg-[#fee2e2] text-[#b91c1c]")}>{rs("rp.g_pay_status", "Payment status")}</th>
+              </tr>
+              <tr>
+                <RgHead label={rs("rg.col_sr", "SR#")} />
+                <RgHead label={rs("rp.col_sales_booking_no", "Sales booking no.")} sub={rs("rg.sub_date", "Date")} />
+                {remLevel === "branch" ? <RgHead label={rs("rg.col_user", "User")} sub={rs("rg.sub_user", "Code · Name")} /> : <RgHead label={rs("rg.col_branch", "Branch")} />}
+                <RgHead label={rs("rg.col_goods", "Goods name")} sub={rs("rp.sub_goods", "Size · Brand · HS · Origin")} />
+                <RgHead label={rs("rp.col_bl", "B/L no.")} sub={rs("rp.sub_vessel", "Vessel")} />
+                <RgHead numeric label={rs("rg.col_qty", "Quantity")} sub={rs("lsx.col_packing", "Packing")} />
+                <RgHead numeric label={rs("rg.col_gross", "Gross weight")} sub={rs("rg.sub_net", "Net weight (kg)")} />
+                <RgHead numeric label={rs("rp.col_sales", "Sales")} sub={rs("rp.sub_final", "Final")} />
+                <RgHead numeric label={rs("rp.col_advance_received", "Advance received")} sub={rs("rp.sub_final", "Final")} />
+                <RgHead numeric label={rs("rg.col_remaining", "Remaining")} sub={rs("rp.sub_final", "Final")} />
+                <RgHead label={rs("rg.col_loading", "Loading country")} sub={rs("rg.sub_port_date", "Port · date")} />
+                <RgHead label={rs("rg.col_received", "Received country")} sub={rs("rg.sub_port_date", "Port · date")} />
+                <RgHead label={rs("rp.col_remaining_date", "Remaining date")} sub={rs("rp.sub_due_in", "Due date")} />
+                <RgHead label={rs("rg.col_status", "Status")} />
+                <RgHead label={rs("rg.col_actions", "Actions")} />
+              </tr>
+            </thead>
+            <tbody>
+              {pageRows.map((row, index) => renderRemainingRow(row, index))}
+              {!pageRows.length && (
+                <tr><td colSpan={15} className="py-16 text-center text-xs text-slate-400">{loading ? t("loading_records", currentLanguage) : t("no_payment_records_found", currentLanguage)}</td></tr>
+              )}
+            </tbody>
+          </table>
+          ) : (
           <table data-no-cards className={cn("w-full min-w-[1850px] border-collapse text-xs", isRtl ? "text-right" : "text-left")}>
             <thead>
               <tr className="border-b border-amber-300 bg-[#ffd257] dark:border-amber-800 dark:bg-amber-950/40 text-[11px] font-black text-slate-900 dark:text-slate-100">
@@ -4647,6 +4781,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
               )}
             </tbody>
           </table>
+          )}
         </div>
 
         {/* Footer / Pagination */}

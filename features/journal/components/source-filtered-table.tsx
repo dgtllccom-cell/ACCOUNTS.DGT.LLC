@@ -23,6 +23,7 @@ import { loadingOutstanding, loadingPaidTotal } from "@/lib/journal/loading-paid
 import { postedBillKey, postedBillFigures, type PostedBill } from "@/lib/journal/posted-payment-summary";
 import { BillPaymentTable } from "./bill-payment-table";
 import { JournalRowMenu } from "./journal-row-menu";
+import { RgBranchOrUser, RgHead, RgMoney, RgPlace, RgSerial, RgSub, rgGroupTh, rgNum, rgTd } from "@/components/design/register-cells";
 type LanguageCode = string;
 import { FileSpreadsheet, BookOpen, Globe, Download, ChevronDown, RotateCcw, Search, Shield, WalletCards, Calendar, SlidersHorizontal, X, MoreVertical, Plus, Eye, Clock, Truck, Printer, Maximize2, Pencil } from "lucide-react";
 
@@ -1072,6 +1073,20 @@ export function SourceFilteredTable({
     return markFirst(list, markedBill);
   }, [remainingRowsToRender, remainingBranchFilter, markedBill]);
 
+  // "Entry n / N": which loading of its bill each line is (oldest first), over every remaining line of that bill.
+  const entryOf = useMemo(() => {
+    const byBill = new Map<string, typeof allRemainingRows>();
+    for (const r of allRemainingRows) byBill.set(r.orderId, [...(byBill.get(r.orderId) || []), r]);
+    const out = new Map<string, [number, number]>();
+    for (const list of byBill.values()) {
+      const sorted = [...list].sort((a, b) => String(a.loadDate || "").localeCompare(String(b.loadDate || "")) || String(a.loadingNo).localeCompare(String(b.loadingNo)));
+      sorted.forEach((r, k) => out.set(r.id, [k + 1, sorted.length]));
+    }
+    return out;
+  }, [allRemainingRows]);
+  const rgLevel: "super" | "country" | "branch" = isSuperAdmin ? "super" : isCountryAdmin ? "country" : "branch";
+  const rl = (k: string, fb: string) => tGlobal(lang, k, fb);
+
   const availableRemainingBranches = useMemo(() => {
     const set = new Set<string>();
     allRemainingRows.forEach((r) => { if (r.branch && r.branch !== "—") set.add(r.branch); });
@@ -1478,221 +1493,108 @@ export function SourceFilteredTable({
           /* ========================================================================= */
           /* REMAINING PAYMENT JOURNAL — EXACT COMPACT 16-COLUMN STACKED FINANCIAL REPORT */
           /* ========================================================================= */
-          <table className="w-full min-w-[1900px] border-collapse text-left text-xs">
+          /* Owner demo 26-Dec-2026: one line per loading — loading serial · booking no. with "Entry n / N" (hover = four serials) ·
+             role-wise branch / user · goods (size · brand · HS · origin) · B/L (vessel · containers) · loaded qty / weight ·
+             this loading's purchase / advance / remaining · route · remaining date · status. Importer / exporter / notify stay in View. */
+          <table className="w-max min-w-full border-collapse text-xs" data-testid="remaining-register">
             <thead>
-              <tr className="bg-[#ffd257] text-slate-900 font-black uppercase text-[11px] border-b border-amber-300">
-                <th className="py-3 px-3 border-r border-amber-300 whitespace-nowrap">{label("BILL NO., DATE")}</th>
-                <th className="py-3 px-2 border-r border-amber-300 text-center whitespace-nowrap">{label("TYPE")}</th>
-                <th className="py-3 px-3 border-r border-amber-300 whitespace-nowrap">{label("ACCOUNTS (PURCHASE / SALES)")}</th>
-                <th className="py-3 px-2.5 border-r border-amber-300 whitespace-nowrap">{label("BRANCH (MAIN / CITY)")}</th>
-                <th className="py-3 px-3 border-r border-amber-300 whitespace-nowrap">{label("GOODS BRAND / SIZE")}</th>
-                <th className="py-3 px-2 text-right border-r border-amber-300 whitespace-nowrap">{label("QTY (UNIT)")}</th>
-                <th className="py-3 px-2.5 text-right border-r border-amber-300 whitespace-nowrap">{label("G.W. / N.W. (KG)")}</th>
-                <th className="py-3 px-2.5 border-r border-amber-300 whitespace-nowrap">{label("ORIGIN")}</th>
-                <th className="py-3 px-3 text-right border-r border-amber-300 whitespace-nowrap">{label("PURCHASE")}</th>
-                <th className="py-3 px-3 text-right border-r border-amber-300 whitespace-nowrap">{label("ADVANCE")}</th>
-                <th className="py-3 px-3 text-right border-r border-amber-300 whitespace-nowrap">{label("PAID")}</th>
-                <th className="py-3 px-3 text-right border-r border-amber-300 whitespace-nowrap">{label("BALANCE")}</th>
-                <th className="py-3 px-2 text-center border-r border-amber-300 whitespace-nowrap text-[10px]">{label("LOAD / SHIP DATE")}</th>
-                <th className="py-3 px-2.5 text-center border-r border-amber-300 whitespace-nowrap">{label("DUE DATE")}</th>
-                <th className="py-3 px-2.5 text-center border-r border-amber-300 whitespace-nowrap">{label("STATUS")}</th>
-                <th className="py-3 px-3 text-center whitespace-nowrap">{label("ACTIONS")}</th>
+              <tr>
+                <th colSpan={3} className={cn(rgGroupTh, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")} />
+                <th colSpan={2} className={cn(rgGroupTh, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")}>{rl("rg.g_general", "General")}</th>
+                <th colSpan={1} className={cn(rgGroupTh, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")}>{rl("rp.g_shipping", "Shipping")}</th>
+                <th colSpan={2} className={cn(rgGroupTh, "bg-[#dbeafe] text-[#1d4ed8]")}>{rl("lsx.g_loaded", "Loaded")}</th>
+                <th colSpan={3} className={cn(rgGroupTh, "bg-[#fef3c7] text-[#92400e]")}>{rl("rp.g_amount_loading", "Amount (this loading)")}</th>
+                <th colSpan={2} className={cn(rgGroupTh, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")}>{rl("rp.g_route", "Route")}</th>
+                <th colSpan={3} className={cn(rgGroupTh, "bg-[#fee2e2] text-[#b91c1c]")}>{rl("rp.g_pay_status", "Payment status")}</th>
+              </tr>
+              <tr>
+                <RgHead label={rl("rg.col_sr", "SR#")} />
+                <RgHead label={rl("rp.col_loading_serial", "Loading serial")} sub={rl("lsx.col_loading_date", "Loading date")} />
+                <RgHead label={rl("rp.col_booking_no", "Purchase booking no.")} sub={rl("rp.sub_entry_date", "Entry · booking date")} />
+                {rgLevel === "branch" ? <RgHead label={rl("rg.col_user", "User")} sub={rl("rg.sub_user", "Code · Name")} /> : <RgHead label={rl("rg.col_branch", "Branch")} />}
+                <RgHead label={rl("rg.col_goods", "Goods name")} sub={rl("rp.sub_goods", "Size · Brand · HS · Origin")} />
+                <RgHead label={rl("rp.col_bl", "B/L no.")} sub={rl("rp.sub_bl", "Vessel · containers")} />
+                <RgHead numeric label={rl("rg.col_qty", "Quantity")} sub={rl("lsx.col_packing", "Packing")} />
+                <RgHead numeric label={rl("rg.col_gross", "Gross weight")} sub={rl("rg.sub_net", "Net weight (kg)")} />
+                <RgHead numeric label={rl("rp.col_purchase", "Purchase")} sub={rl("rp.sub_final", "Final")} />
+                <RgHead numeric label={rl("rp.col_advance_paid", "Advance paid")} sub={rl("rp.sub_final", "Final")} />
+                <RgHead numeric label={rl("rg.col_remaining", "Remaining")} sub={rl("rp.sub_final", "Final")} />
+                <RgHead label={rl("rg.col_loading", "Loading country")} sub={rl("rg.sub_port_date", "Port · date")} />
+                <RgHead label={rl("rg.col_received", "Received country")} sub={rl("rg.sub_port_date", "Port · date")} />
+                <RgHead label={rl("rp.col_remaining_date", "Remaining date")} sub={rl("rp.sub_due_in", "Due date")} />
+                <RgHead label={rl("rg.col_status", "Status")} />
+                <RgHead label={rl("rg.col_actions", "Actions")} />
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
+            <tbody>
               {remainingFinalRows.length === 0 ? (
                 <tr>
-                  <td colSpan={16} className="py-8 text-center text-xs text-slate-400 font-medium">
-                    {label("NO CONFIRMED LOADINGS FOUND")}
-                  </td>
+                  <td colSpan={16} className="py-8 text-center text-xs font-medium text-slate-400">{label("NO CONFIRMED LOADINGS FOUND")}</td>
                 </tr>
               ) : (
-                remainingFinalRows.map((r) => (
-                  <tr key={r.id} data-marked-bill={isMarkedBill(r, markedBill) || undefined} className={isMarkedBill(r, markedBill) ? MARKED_ROW : "hover:bg-amber-50/40 dark:hover:bg-slate-800/40 transition-colors"}>
-                    {/* 1. Bill No., Date */}
-                    <td className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 font-mono whitespace-nowrap">
-                      <div className="font-bold text-blue-700 dark:text-blue-400">{r.billNo}</div>
-                      <div className="text-[10px] text-slate-500 mt-0.5 flex items-center gap-1">
-                        <span>📅</span>
-                        <span>{displayDate(r.billDate)}</span>
-                      </div>
-                    </td>
-
-                    {/* 2. Type */}
-                    <td className="py-2.5 px-2 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">
-                      <span className={cn(
-                        "px-2 py-0.5 rounded text-[10px] font-bold uppercase",
-                        r.orderType === "Local" || r.source === "local_purchase"
-                          ? "bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300"
-                          : r.orderType === "Purchase"
-                            ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
-                            : "bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300"
-                      )}>
-                        {r.orderType || (r.source === "local_purchase" ? "Local" : "Booking")}
-                      </span>
-                    </td>
-
-                    {/* 3. Accounts (Purchase / Sales) */}
-                    <td className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap max-w-[180px]">
-                      <div className="font-semibold text-slate-800 dark:text-slate-200 truncate flex items-center gap-1.5" title={r.purchaseAccount}>
-                        <span className="text-[9px] font-bold text-blue-700 dark:text-blue-300 bg-blue-100/90 dark:bg-blue-950/80 px-1 py-0.5 rounded leading-none shrink-0">P:</span>
-                        <span className="truncate">{r.purchaseAccount}</span>
-                      </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate flex items-center gap-1.5" title={r.salesAccount}>
-                        <span className="text-[9px] font-bold text-amber-700 dark:text-amber-300 bg-amber-100/90 dark:bg-amber-950/80 px-1 py-0.5 rounded leading-none shrink-0">S:</span>
-                        <span className="truncate">{r.salesAccount || "—"}</span>
-                      </div>
-                    </td>
-
-                    {/* 4. Branch (Main / City) */}
-                    <td className="py-2.5 px-2.5 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap max-w-[160px]">
-                      <div className="font-semibold text-slate-800 dark:text-slate-200 truncate" title={r.mainBranch || r.branch}>
-                        {r.mainBranch || r.branch}
-                      </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate" title={r.cityBranch || "—"}>
-                        {r.cityBranch || "—"}
-                      </div>
-                    </td>
-
-                    {/* 5. Goods Brand / Size */}
-                    <td className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap max-w-[200px]">
-                      <div className="font-bold text-slate-900 dark:text-slate-100 truncate flex items-center gap-1.5" title={r.goodsName}>
-                        <span>🥜</span>
-                        <span className="truncate">{r.goodsName}</span>
-                      </div>
-                      <div className="text-[10px] text-slate-500 truncate" title={[r.brand && `Brand: ${r.brand}`, r.size && `Size: ${r.size}`].filter(Boolean).join(" | ")}>
-                        {[r.brand && `Brand: ${r.brand}`, r.size && `Size: ${r.size}`].filter(Boolean).join(" | ") || "—"}
-                      </div>
-                    </td>
-
-                    {/* 6. Qty (Unit) - normal-sized format */}
-                    <td className="py-2.5 px-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono whitespace-nowrap">
-                      <span className="font-bold text-slate-900 dark:text-white text-xs">{fmtQty(r.loadedQty)}</span>
-                      <span className="text-[11px] text-slate-500 ml-1">{r.unit || "PCS"}</span>
-                    </td>
-
-                    {/* 7. G.W. / N.W. (KG) */}
-                    <td className="py-2.5 px-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono whitespace-nowrap">
-                      <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center justify-end gap-1">
-                        <span className="text-[10px] text-slate-400 font-semibold">G.W:</span>
-                        <span>{fmt(r.grossWeight, 0)}</span>
-                      </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-end gap-1">
-                        <span className="text-[10px] text-slate-400 font-semibold">N.W:</span>
-                        <span>{fmt(r.netWeight, 0)}</span>
-                      </div>
-                    </td>
-
-                    {/* 8. Origin */}
-                    <td className="py-2.5 px-2.5 border-r border-slate-200 dark:border-slate-800 font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                      {r.origin ? localizeCountryName(r.origin, lang) : r.origin}
-                    </td>
-
-                    {/* 9. Purchase Amount (USD) / Final Amount (AED) */}
-                    <td className="py-2.5 px-3 text-right border-r border-slate-200 dark:border-slate-800 font-mono whitespace-nowrap">
-                      <div className="font-bold text-blue-700 dark:text-blue-400">
-                        <span className="text-[10px] text-blue-500/70 font-semibold mr-1">{r.purchCurr}</span>
-                        {fmt(r.loadedInvoicePC)}
-                      </div>
-                      <div className="font-semibold text-slate-700 dark:text-slate-300 text-[11px]">
-                        <span className="text-[10px] text-slate-400 font-semibold mr-1">{r.finalCurr}</span>
-                        {fmt(r.loadedInvoiceFC)}
-                      </div>
-                    </td>
-
-                    {/* 10. Advance Paid (to) (AED) */}
-                    <td className="py-2.5 px-3 text-right border-r border-slate-200 dark:border-slate-800 font-mono whitespace-nowrap">
-                      <div className="font-bold text-emerald-600 dark:text-emerald-400">
-                        <span className="text-[10px] text-emerald-500/70 font-semibold mr-1">{r.purchCurr}</span>
-                        {fmt(r.advancePaidPC)}
-                      </div>
-                      <div className="font-semibold text-emerald-600/90 dark:text-emerald-400/90 text-[11px]">
-                        <span className="text-[10px] text-emerald-500/70 font-semibold mr-1">{r.finalCurr}</span>
-                        {fmt(r.advancePaidFC)}
-                      </div>
-                    </td>
-
-                    {/* 11. Remaining Paid (to) (AED) */}
-                    <td className="py-2.5 px-3 text-right border-r border-slate-200 dark:border-slate-800 font-mono whitespace-nowrap">
-                      <div className="font-bold text-emerald-600 dark:text-emerald-400">
-                        <span className="text-[10px] text-emerald-500/70 font-semibold mr-1">{r.purchCurr}</span>
-                        {fmt(r.remainingPaidPC)}
-                      </div>
-                      <div className="font-semibold text-emerald-600/90 dark:text-emerald-400/90 text-[11px]">
-                        <span className="text-[10px] text-emerald-500/70 font-semibold mr-1">{r.finalCurr}</span>
-                        {fmt(r.remainingPaidFC)}
-                      </div>
-                    </td>
-
-                    {/* 12. Balance (Remaining) (USD) / (AED) */}
-                    <td className="py-2.5 px-3 text-right border-r border-slate-200 dark:border-slate-800 font-mono whitespace-nowrap">
-                      <div className="font-bold text-rose-600 dark:text-rose-400">
-                        <span className="text-[10px] text-rose-500/70 font-semibold mr-1">{r.purchCurr}</span>
-                        {fmt(r.remainingPC)}
-                      </div>
-                      <div className="font-bold text-rose-600 dark:text-rose-400 text-[11px]">
-                        <span className="text-[10px] text-rose-500/70 font-semibold mr-1">{r.finalCurr}</span>
-                        {fmt(r.remainingFC)}
-                      </div>
-                    </td>
-
-                    {/* 13. Loading Date / Shipping (Receive) Date */}
-                    <td className="py-2 px-1.5 text-center border-r border-slate-200 dark:border-slate-800 font-mono text-[10px] whitespace-nowrap">
-                      <div className="flex items-center justify-center gap-1.5 text-slate-800 dark:text-slate-200 font-medium leading-tight">
-                        <span className="text-[9px] font-bold text-blue-700 dark:text-blue-300 bg-blue-100/90 dark:bg-blue-950/80 px-1 py-0.5 rounded leading-none">L:</span>
-                        <span>{r.loadDate ? displayDate(r.loadDate) : "—"}</span>
-                      </div>
-                      <div className="flex items-center justify-center gap-1.5 text-slate-600 dark:text-slate-400 font-medium mt-0.5 leading-tight">
-                        <span className="text-[9px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100/90 dark:bg-emerald-950/80 px-1 py-0.5 rounded leading-none">S:</span>
-                        <span>{r.receiveDate ? displayDate(r.receiveDate) : "—"}</span>
-                      </div>
-                    </td>
-
-                    {/* 14. Due Date */}
-                    <td className="py-2.5 px-2.5 text-center border-r border-slate-200 dark:border-slate-800 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
-                      {r.dueDate}
-                    </td>
-
-                    {/* 15. Status */}
-                    <td className="py-2.5 px-2.5 text-center border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
-                      <span className={cn(
-                        "px-2 py-0.5 rounded text-[10px] font-bold uppercase",
-                        r.paymentStatus === "Fully Paid"
-                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
-                          : r.paymentStatus === "Partially Paid"
-                            ? "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
-                            : "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300"
-                      )}>
-                        {label(r.paymentStatus.toUpperCase())}
-                      </span>
-                    </td>
-
-                    {/* 16. Actions (Three-Dot Menu) */}
-                    <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                      <RemainingRowMenu
-                        lang={lang}
-                        canTransfer={r.paymentStatus === "Fully Paid" || r.remainingPC <= 0.05}
-                        transferHref={transferHrefFor(r.rawRow, r.rawLoading)}
-                        onView={() => onOpenFullBill(r.rawRow || r)}
-                        onEditEntry={() => {
-                          if (r.source === "purchase_booking" && onSelectLoading) {
-                            onSelectLoading(r.orderId, r.loadingId);
-                          } else {
-                            onSelectOrder(r.orderId);
-                          }
-                        }}
-                        onJournal={() => {
-                          if (r.source === "purchase_booking" && onSelectLoading) {
-                            onSelectLoading(r.orderId, r.loadingId);
-                          } else {
-                            onSelectOrder(r.orderId);
-                          }
-                        }}
-                        onPrint={() => onPrintStatement(r.rawRow || r)}
-                      />
-                    </td>
-                  </tr>
-                ))
+                remainingFinalRows.map((r, i) => {
+                  const po = r.rawRow || {};
+                  const lr = r.rawLoading || {};
+                  const pl = (lr.report_payload || {}) as Record<string, any>;
+                  const pf = (po.form_data?.form || {}) as Record<string, any>;
+                  const g0 = (po.form_data?.goodsEntries || [])[0] || {};
+                  const ent = entryOf.get(r.id);
+                  const sup = String(po.super_admin_serial_number || pf.superAdminSerialNo || "—");
+                  const cty = String(po.country_transaction_serial_number || pf.countrySerialNo || "—");
+                  const brs = String(po.branch_transaction_serial_number || pf.branchSerialNo || "—");
+                  const hs = String(pl.hsCode || g0.hsCode || pf.hsCode || "").trim();
+                  const bl = String(lr.bl_number || pl.blNumber || pl.blNo || "").trim();
+                  const vessel = String(lr.vessel_name || pl.vesselName || "").trim();
+                  const containers = Number(pl.containerCount || 0) || (lr.container_number || r.truckNo !== "—" ? 1 : 0);
+                  const status = r.paymentStatus === "Fully Paid" ? "y" : r.paymentStatus === "Partially Paid" ? "p" : "n";
+                  return (
+                    <tr key={r.id} data-marked-bill={isMarkedBill(r, markedBill) || undefined} className={isMarkedBill(r, markedBill) ? MARKED_ROW : "hover:bg-slate-50/70 dark:hover:bg-slate-800/40"}>
+                      <td className={rgTd}><b>{String(i + 1).padStart(2, "0")}</b></td>
+                      <td className={cn(rgTd, "whitespace-nowrap")}><b className="font-mono text-[#7c3aed]" dir="ltr">{r.loadingNo}</b><RgSub><span dir="ltr">{r.loadDate ? displayDate(r.loadDate) : "—"}</span></RgSub></td>
+                      <td className={cn(rgTd, "whitespace-nowrap")}>
+                        <RgSerial no={r.billNo} serials={[`${rl("rg.serial_super", "Super admin serial")}: ${sup}`, `${rl("rg.serial_city", "City serial")}: ${cty}`, `${rl("rg.serial_branch", "Branch serial")}: ${brs}`, `${rl("rg.col_purchase_code", "Purchase code")}: ${r.billNo}`]}
+                          extra={ent ? <span className="ms-1 rounded-md bg-[#4f46e5] px-1.5 py-px text-[10.5px] font-black text-white" dir="ltr">{rl("rp.entry", "Entry")} {ent[0]} / {ent[1]}</span> : null}
+                          date={displayDate(r.billDate)} />
+                      </td>
+                      <td className={cn(rgTd, "whitespace-nowrap")}>
+                        <RgBranchOrUser level={rgLevel} code={String(po.city_branch_code || po.branch_code || r.cityBranch || r.branch || "")} name={r.cityBranch || r.mainBranch || r.branch}
+                          path={[r.mainBranch, r.cityBranch].filter((v) => v && v !== "—").join(" › ")} userCode={String(pf.userCode || "")} userName={String(pf.userName || po.created_by_name || "")} />
+                      </td>
+                      <td className={cn(rgTd, "whitespace-nowrap")}>
+                        <b>{r.goodsName}</b>
+                        <RgSub>{[r.size, r.brand].filter(Boolean).join(" · ") || "—"}</RgSub>
+                        <RgSub>{[hs ? `HS ${hs}` : "", r.origin ? localizeCountryName(r.origin, lang) : ""].filter(Boolean).join(" · ") || "—"}</RgSub>
+                      </td>
+                      <td className={cn(rgTd, "whitespace-nowrap")}>
+                        <b dir="ltr">{bl || "—"}</b>
+                        <RgSub>{vessel || "—"}</RgSub>
+                        <RgSub>{containers ? `${containers} ${rl("rp.containers", "containers")}` : (r.truckNo !== "—" ? r.truckNo : "—")}</RgSub>
+                      </td>
+                      <td className={cn(rgTd, rgNum)}><b className="text-[13px]" dir="ltr">{fmtQty(r.loadedQty)}</b><RgSub>{localizeUom(r.unit, lang)}</RgSub></td>
+                      <td className={cn(rgTd, rgNum)}><span dir="ltr">{fmt(r.grossWeight, 0)}</span><RgSub><span dir="ltr">{fmt(r.netWeight, 0)}</span></RgSub></td>
+                      <td className={cn(rgTd, rgNum)}><RgMoney value={fmt(r.loadedInvoicePC)} cur={r.purchCurr} sub={`${fmt(r.loadedInvoiceFC)} ${r.finalCurr}`} /></td>
+                      <td className={cn(rgTd, rgNum)}><RgMoney tone="green" value={fmt(r.advancePaidPC)} cur={r.purchCurr} sub={`${fmt(r.advancePaidFC)} ${r.finalCurr}`} /></td>
+                      <td className={cn(rgTd, rgNum)}><RgMoney tone="red" value={fmt(r.remainingPC)} cur={r.purchCurr} sub={`${fmt(r.remainingFC)} ${r.finalCurr}`} /></td>
+                      <td className={rgTd}><RgPlace country={r.loadCountry && r.loadCountry !== "—" ? localizeCountryName(r.loadCountry, lang) : undefined} port={r.loadPort} date={r.loadDate ? displayDate(r.loadDate) : undefined} /></td>
+                      <td className={rgTd}><RgPlace country={r.receiveCountry && r.receiveCountry !== "—" ? localizeCountryName(r.receiveCountry, lang) : undefined} port={r.receivePort} date={r.receiveDate ? displayDate(r.receiveDate) : undefined} /></td>
+                      <td className={cn(rgTd, "whitespace-nowrap")}><b dir="ltr">{r.dueDate || "—"}</b></td>
+                      <td className={cn(rgTd, "min-w-[120px]")}>
+                        <span className={cn("inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[10.5px] font-black", status === "y" ? "bg-[#d1fae5] text-[#047857]" : status === "p" ? "bg-[#fef3c7] text-[#92400e]" : "bg-[#dbeafe] text-[#1d4ed8]")}>{label(r.paymentStatus.toUpperCase())}</span>
+                      </td>
+                      <td className={cn(rgTd, "text-center")}>
+                        <RemainingRowMenu
+                          lang={lang}
+                          canTransfer={r.paymentStatus === "Fully Paid" || r.remainingPC <= 0.05}
+                          transferHref={transferHrefFor(r.rawRow, r.rawLoading)}
+                          onView={() => onOpenFullBill(r.rawRow || r)}
+                          onEditEntry={() => { if (r.source === "purchase_booking" && onSelectLoading) onSelectLoading(r.orderId, r.loadingId); else onSelectOrder(r.orderId); }}
+                          onJournal={() => { if (r.source === "purchase_booking" && onSelectLoading) onSelectLoading(r.orderId, r.loadingId); else onSelectOrder(r.orderId); }}
+                          onPrint={() => onPrintStatement(r.rawRow || r)}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>

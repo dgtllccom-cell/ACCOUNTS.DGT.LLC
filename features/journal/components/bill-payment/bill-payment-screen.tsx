@@ -72,6 +72,22 @@ function Card({ tone, icon, title, top, subtitle, chip, bottom }: { tone: "blue"
   );
 }
 
+type Ln = [string, string, ("g" | "r")?];
+/** One of the four Remaining cards: a coloured title and label / value lines. */
+function Box({ tone, title, lines }: { tone: string; title: string; lines: Ln[] }) {
+  return (
+    <div className="overflow-hidden rounded-xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900">
+      <h3 className={cn("px-3 py-2 text-[13px] font-extrabold text-white", tone)}>{title}</h3>
+      {lines.map(([label, value, tone2], i) => (
+        <div key={i} className="flex justify-between gap-3 border-b border-slate-100 px-3 py-1.5 text-[13px] last:border-0 dark:border-slate-800">
+          {label ? <span className="text-slate-600 dark:text-slate-400">{label}</span> : null}
+          <b className={cn(label ? "text-end" : "text-start text-[12px] font-semibold text-slate-600 dark:text-slate-400", tone2 === "g" && "text-emerald-700 dark:text-emerald-300", tone2 === "r" && "text-red-700 dark:text-red-300")}><bdi>{value || "—"}</bdi></b>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const TH = "whitespace-nowrap px-3 py-2.5 text-[12px] font-bold text-slate-800 dark:text-slate-200";
 const TD = "px-3 py-2.5 text-[13px] text-slate-900 dark:text-slate-100 align-top";
 const NUM = "whitespace-nowrap text-end tabular-nums";
@@ -217,7 +233,15 @@ function ColumnsChooser({ say, options, hidden, onChange }: { say: Say; options:
   );
 }
 
-export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, onBack, onPrintBill, onNew, onEdit, viewerRole }: {
+/** Remaining screen (owner design 26-Dec-2026): what the loading is and where it stands, shown in the four top cards. */
+export interface RemainingLoadingInfo {
+  loadingNo?: string; loadingDate?: string; entry?: [number, number]; bl?: string; vessel?: string;
+  loadPlace?: string; receivePlace?: string; receiveDate?: string; dueDate?: string; stage?: string; received?: string;
+  /** advance counted against this loading (bill currency) */
+  advanceCounted?: number; billQuantity?: number;
+}
+
+export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, onBack, onPrintBill, onNew, onEdit, viewerRole, loadingInfo, advanceRows }: {
   lang: string; bill: BillPaymentBill; rows: BillPaymentRow[]; loading?: boolean; notice?: React.ReactNode; canAdd: boolean;
   /** onPrintBill opens the bill's own order print (Purchase order / Sales order) */
   onBack: () => void; onPrintBill: () => void; onNew: () => void;
@@ -226,6 +250,10 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
   onPrintEntry?: (row: BillPaymentRow) => void;
   /** who is looking: decides the Branch column (Super Admin = short branch with hover, Country Admin = branch name, Branch = none) */
   viewerRole?: ViewerRole;
+  /** Remaining only: the loading this payment belongs to (four cards) */
+  loadingInfo?: RemainingLoadingInfo;
+  /** Remaining only: the advance entries already made on the bill (shown as they were posted, never split by share) */
+  advanceRows?: BillPaymentRow[];
 }) {
   const s = useErpScreen("bpe", lang);
   const scope = useErpScope();
@@ -260,7 +288,11 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
   const branchName = (row?: BillPaymentRow) => row?.branch || bill.branch;
   const branchTip = (row?: BillPaymentRow) => [bill.country, branchName(row)].filter((x) => x && x !== "—").join(" › ");
 
-  const views: EntryView[] = rows.map((row, index) => ({
+  const remainingView = bill.kind === "remaining";
+  const isAdvanceKind = (row: BillPaymentRow) => row.kind !== "remaining" && row.kind !== "final";
+  const advList = remainingView ? (advanceRows ?? rows.filter(isAdvanceKind)) : [];
+  const mainRows = remainingView && !advanceRows ? rows.filter((row) => !isAdvanceKind(row)) : rows;
+  const viewOf = (row: BillPaymentRow, index: number): EntryView => ({
     id: row.id, no: index + 1, date: day(row.date), serial: row.serial || "—", userCode: row.userCode || "—", userName: row.user || "—",
     branch: role === "super" ? (bill.branchCode && !row.branch ? bill.branchCode : branchName(row)) : branchName(row), branchTip: branchTip(row),
     drNo: row.dr.no || "—", drName: row.dr.name, crNo: row.cr.no || "—", crName: row.cr.name,
@@ -268,10 +300,11 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
     transferNo: transferNoOf(row), transferType: row.entry?.transferType ? transferText(s.t, row.entry.transferType) : "",
     rozNo: row.rozSerial || "—", details: detailsText(s.t, bill.billNo, row),
     amount: row.amount, rate: shownRate(row.factor, bill.operator), final: row.final, balance: row.balance,
-  }));
+  });
+  const views: EntryView[] = rows.map(viewOf);
   const cols = visibleEntryColumns(bill, showBranch, hidden);
   const firstNum = cols.findIndex((k) => k === "amount" || k === "rate" || k === "final" || k === "balance");
-  const total = rows.reduce((sum, row) => ({ amount: sum.amount + row.amount, final: sum.final + row.final }), { amount: 0, final: 0 });
+  const sumOf = (list: BillPaymentRow[]) => list.reduce((sum, row) => ({ amount: sum.amount + row.amount, final: sum.final + row.final }), { amount: 0, final: 0 });
 
   const cards: BillPrintInput["cards"] = {
     branchTitle: s.t("card_branch", "Branch and user"),
@@ -311,6 +344,42 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
       case "balance": return <td key={key} className={cn(TD, NUM, "font-extrabold text-red-700 dark:text-red-300")}>{money2(row.balance)}</td>;
     }
   };
+  const entryTable = (list: BillPaymentRow[], testId: string, editable: boolean) => (
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse [&_td]:px-2 [&_th]:px-2" data-testid={testId}>
+            <thead className="bg-blue-100/60 dark:bg-slate-800"><tr className="align-bottom">
+              <th className={cn(TH, "text-start")}>#</th>
+              {cols.map((key) => { const h = entryColumnLabel(s.t, bill, key); return <th key={key} className={cn(TH, h.num ? "text-end" : "text-start")}>{h.label}{h.sub && headSub(h.sub)}</th>; })}
+              <th className={cn(TH, "text-center")}>{s.t("action", "Action")}</th>
+            </tr></thead>
+            <tbody>
+              {list.map((row, index) => (
+                <tr key={row.id} className="border-t border-slate-200 align-top dark:border-slate-700" data-testid={editable ? "bpe-entry-row" : "bpe-advance-row"}>
+                  <td className={TD}>{index + 1}</td>
+                  {cols.map((key) => cell(row, views[rows.indexOf(row)] ?? viewOf(row, index), key))}
+                  <td className={cn(TD, "text-center")}>
+                    <RowMenu label={s.t("action", "Action")} items={!editable ? [
+                      { key: "view", label: s.t("view", "View"), icon: <Eye className="h-5 w-5" />, tone: "text-blue-700 dark:text-blue-300", run: () => setViewing(row) },
+                    ] : [
+                      { key: "view", label: s.t("view", "View"), icon: <Eye className="h-5 w-5" />, tone: "text-blue-700 dark:text-blue-300", run: () => setViewing(row) },
+                      { key: "edit", label: s.t("edit", "Edit"), icon: <Pencil className="h-5 w-5" />, tone: "text-orange-800 dark:text-orange-300", run: () => onEdit(row) },
+                      { key: "print", label: s.t("print_entry", "Print entry"), icon: <Printer className="h-5 w-5" />, run: () => setPrinting({ tab: "entry", index: Math.max(0, rows.indexOf(row)) }) },
+                    ]} />
+                  </td>
+                </tr>
+              ))}
+              {!list.length && <tr><td colSpan={cols.length + 2} className={cn(TD, "py-8 text-center text-slate-600 dark:text-slate-400")}>{loading ? s.t("loading", "Loading entries…") : remainingView && editable ? `${s.t("rem_empty", "No remaining payment entered yet. Due now")}: ${money2(bill.balance)} ${bill.billCurrency}${twoCurrencies ? ` (${money2(bill.balanceFinal)} ${bill.finalCurrency})` : ""}` : s.t("empty", "No payment has been entered for this bill yet.")}</td></tr>}
+            </tbody>
+            {list.length > 0 && <tfoot><tr className="border-t-2 border-slate-400 bg-slate-100 dark:bg-slate-800">
+              <td colSpan={(firstNum < 0 ? cols.length : firstNum) + 1} className={cn(TD, "font-bold")}>{editable ? s.t("total_paid", "Total paid") : sales ? s.t("total_adv_received", "Total advance received") : s.t("total_adv_paid", "Total advance paid")}</td>
+              {firstNum >= 0 && cols.slice(firstNum).map((key) => key === "amount" ? <td key={key} className={cn(TD, NUM, "font-bold")}>{money2(sumOf(list).amount)}</td>
+                : key === "final" ? <td key={key} className={cn(TD, NUM, "font-bold")}>{money2(sumOf(list).final)}</td>
+                  : key === "balance" ? <td key={key} className={cn(TD, NUM, "font-bold text-red-700 dark:text-red-300")}>{money2(editable ? bill.balance : list[list.length - 1]?.balance ?? 0)}</td> : <td key={key} />)}
+              <td />
+            </tr></tfoot>}
+          </table>
+        </div>
+  );
   return (
     <div dir={s.dir} data-testid="bill-payment-screen" className="w-full space-y-4 bg-slate-100 p-3 sm:p-5 dark:bg-slate-950">
       <header className="flex flex-wrap items-center gap-3">
@@ -320,6 +389,36 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
       </header>
       {notice}
 
+      {remainingView ? (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="bpe-remaining-cards">
+          <Box tone="bg-slate-700" title={loadingInfo?.loadingNo ? (sales ? s.t("rem_c1_s", "Sales booking & loading") : s.t("rem_c1", "Purchase booking & loading")) : (sales ? s.t("rem_c1b_s", "Sales booking") : s.t("rem_c1b", "Purchase booking"))} lines={[
+            [sales ? s.t("rem_sales_code", "Sales code") : s.t("rem_purchase_code", "Purchase code"), [bill.billNo.split(" · ")[0], day(bill.date)].filter(Boolean).join(" · ")],
+            ...(loadingInfo?.loadingNo ? [[s.t("rem_loading_serial", "Loading serial"), [loadingInfo.loadingNo, loadingInfo.loadingDate ? day(loadingInfo.loadingDate) : ""].filter(Boolean).join(" · ")] as Ln] : []),
+            ...(loadingInfo?.entry ? [[s.t("rem_entry_of", "Entry of the bill"), `${loadingInfo.entry[0]} / ${loadingInfo.entry[1]}`] as Ln] : []),
+            ...(loadingInfo?.bl || loadingInfo?.vessel ? [[s.t("rem_bl_vessel", "B/L · vessel"), [loadingInfo.bl, loadingInfo.vessel].filter(Boolean).join(" · ")] as Ln] : []),
+            [s.t("rem_branch_user", "Branch · user"), [bill.branch, bill.user].filter((x) => x && x !== "—").join(" · ")],
+            [s.t("payment_type", "Payment type"), bill.paymentType || "—"],
+          ]} />
+          <Box tone="bg-orange-700" title={s.t("rem_c2", "Accounts (DR / CR)")} lines={[
+            [s.t("rem_dr", "DR account"), bill.purchaseAccount.no || "—"], ["", bill.purchaseAccount.name || ""],
+            [s.t("rem_cr", "CR account"), bill.salesAccount.no || "—"], ["", bill.salesAccount.name || ""],
+            [s.t("currency", "Currency"), bill.finalCurrency], ...(twoCurrencies ? [[s.t("rate_short", "Rate"), rateText] as Ln] : []),
+          ]} />
+          <Box tone="bg-blue-700" title={loadingInfo?.loadingNo ? s.t("rem_c3", "This loading — amount") : s.t("rem_c3b", "This bill — amount")} lines={[
+            [s.t("quantity", "Quantity"), `${plain(bill.quantity)} ${bill.unit}${loadingInfo?.billQuantity ? ` / ${plain(loadingInfo.billQuantity)}` : ""}`.trim()],
+            [totalLabel, cur(bill.total, bill.billCurrency)], ...(twoCurrencies ? [[s.t("final_amount", "Final amount"), cur(bill.totalFinal, bill.finalCurrency)] as Ln] : []),
+            [paidLabel, cur(loadingInfo?.advanceCounted ?? bill.paid, bill.billCurrency), "g"],
+            [balanceLabel, cur(bill.balance, bill.billCurrency), "r"], ...(twoCurrencies ? [[s.t("final_balance", "Final balance"), cur(bill.balanceFinal, bill.finalCurrency), "r"] as Ln] : []),
+          ]} />
+          <Box tone="bg-red-700" title={loadingInfo?.loadingNo ? s.t("rem_c4", "Where is this loading now?") : s.t("rem_c4b", "Where is this bill now?")} lines={[
+            [s.t("rem_stage", "Stage"), loadingInfo?.stage || statusText],
+            ...(loadingInfo?.loadPlace ? [[s.t("rem_loading", "Loading"), loadingInfo.loadPlace] as Ln] : []),
+            ...(loadingInfo?.receivePlace ? [[s.t("rem_receiving", "Receiving"), [loadingInfo.receivePlace, loadingInfo.receiveDate ? day(loadingInfo.receiveDate) : ""].filter(Boolean).join(" · ")] as Ln] : []),
+            ...(loadingInfo?.dueDate ? [[s.t("rem_due", "Remaining date"), day(loadingInfo.dueDate)] as Ln] : []),
+            [s.t("status", "Status"), statusText],
+          ]} />
+        </div>
+      ) : (
       <div className="grid gap-4 lg:grid-cols-3">
         <Card tone="blue" icon={<UserRound className="h-5 w-5" />} title={s.t("card_branch", "Branch and user")}
           top={<>
@@ -351,9 +450,10 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
             {twoCurrencies && <Line label={s.t("final_balance", "Final balance")} className="text-red-700 dark:text-red-300">{cur(bill.balanceFinal, bill.finalCurrency)}</Line>}
           </>} />
       </div>
+      )}
 
       <section className="overflow-hidden rounded-xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900">
-        <h2 className="px-4 py-3 text-[17px] font-extrabold text-blue-900 dark:text-blue-200">{s.t("goods", "Goods")}</h2>
+        <h2 className="px-4 py-3 text-[17px] font-extrabold text-blue-900 dark:text-blue-200">{remainingView ? `① ${loadingInfo?.loadingNo ? s.t("rem_goods_loading", "Goods of this loading") : s.t("rem_goods_bill", "Goods of this bill")}` : s.t("goods", "Goods")}</h2>
         <div className="overflow-x-auto">
           <table className="w-full border-collapse" data-testid="bpe-goods">
             <thead className="bg-blue-100/60 dark:bg-slate-800"><tr className="align-bottom">
@@ -382,46 +482,25 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
         </div>
       </section>
 
-      <section className="overflow-hidden rounded-xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900">
+      {remainingView && (
+        <section className="overflow-hidden rounded-xl border border-slate-300 border-t-4 border-t-emerald-700 bg-white dark:border-slate-700 dark:bg-slate-900" data-testid="bpe-advance-section">
+          <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+            <h2 className="text-[17px] font-extrabold text-blue-900 dark:text-blue-200">② {sales ? s.t("rem_adv_title_s", "Advance receipt entries") : s.t("rem_adv_title", "Advance payment entries")}</h2>
+            <span className="rounded-full bg-indigo-600 px-2.5 py-0.5 text-[11.5px] font-bold text-white">{advList.length} {s.t("rem_adv_made", "entries already made on the bill")}</span>
+          </div>
+          {entryTable(advList, "bpe-advance-entries", false)}
+        </section>
+      )}
+
+      <section className={cn("overflow-hidden rounded-xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900", remainingView && "border-t-4 border-t-red-700")}>
         <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-          <h2 className="flex-1 text-[17px] font-extrabold text-blue-900 dark:text-blue-200">{s.t("entries", "Payment entries")}</h2>
+          <h2 className="flex-1 text-[17px] font-extrabold text-blue-900 dark:text-blue-200">{remainingView ? `③ ${sales ? s.t("rem_entries_s", "Remaining receipt entries") : s.t("rem_entries", "Remaining payment entries")}` : s.t("entries", "Payment entries")}</h2>
           <ColumnsChooser say={s.t} hidden={hidden} onChange={changeHidden}
             options={visibleEntryColumns(bill, showBranch, []).map((key) => ({ key, label: entryColumnLabel(s.t, bill, key).label }))} />
           <button type="button" data-testid="bpe-new" disabled={!canAdd} onClick={onNew}
             className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-blue-700 px-5 text-sm font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"><Plus className="h-5 w-5" />{s.t("new_entry", "New payment entry")}</button>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse [&_td]:px-2 [&_th]:px-2" data-testid="bpe-entries">
-            <thead className="bg-blue-100/60 dark:bg-slate-800"><tr className="align-bottom">
-              <th className={cn(TH, "text-start")}>#</th>
-              {cols.map((key) => { const h = entryColumnLabel(s.t, bill, key); return <th key={key} className={cn(TH, h.num ? "text-end" : "text-start")}>{h.label}{h.sub && headSub(h.sub)}</th>; })}
-              <th className={cn(TH, "text-center")}>{s.t("action", "Action")}</th>
-            </tr></thead>
-            <tbody>
-              {rows.map((row, index) => (
-                <tr key={row.id} className="border-t border-slate-200 align-top dark:border-slate-700" data-testid="bpe-entry-row">
-                  <td className={TD}>{index + 1}</td>
-                  {cols.map((key) => cell(row, views[index], key))}
-                  <td className={cn(TD, "text-center")}>
-                    <RowMenu label={s.t("action", "Action")} items={[
-                      { key: "view", label: s.t("view", "View"), icon: <Eye className="h-5 w-5" />, tone: "text-blue-700 dark:text-blue-300", run: () => setViewing(row) },
-                      { key: "edit", label: s.t("edit", "Edit"), icon: <Pencil className="h-5 w-5" />, tone: "text-orange-800 dark:text-orange-300", run: () => onEdit(row) },
-                      { key: "print", label: s.t("print_entry", "Print entry"), icon: <Printer className="h-5 w-5" />, run: () => setPrinting({ tab: "entry", index }) },
-                    ]} />
-                  </td>
-                </tr>
-              ))}
-              {!rows.length && <tr><td colSpan={cols.length + 2} className={cn(TD, "py-8 text-center text-slate-600 dark:text-slate-400")}>{loading ? s.t("loading", "Loading entries…") : s.t("empty", "No payment has been entered for this bill yet.")}</td></tr>}
-            </tbody>
-            {rows.length > 0 && <tfoot><tr className="border-t-2 border-slate-400 bg-slate-100 dark:bg-slate-800">
-              <td colSpan={(firstNum < 0 ? cols.length : firstNum) + 1} className={cn(TD, "font-bold")}>{s.t("total_paid", "Total paid")}</td>
-              {firstNum >= 0 && cols.slice(firstNum).map((key) => key === "amount" ? <td key={key} className={cn(TD, NUM, "font-bold")}>{money2(total.amount)}</td>
-                : key === "final" ? <td key={key} className={cn(TD, NUM, "font-bold")}>{money2(total.final)}</td>
-                  : key === "balance" ? <td key={key} className={cn(TD, NUM, "font-bold text-red-700 dark:text-red-300")}>{money2(bill.balance)}</td> : <td key={key} />)}
-              <td />
-            </tr></tfoot>}
-          </table>
-        </div>
+        {entryTable(mainRows, "bpe-entries", true)}
       </section>
       {viewing && <PaymentEntryView lang={lang} bill={bill} row={viewing} onClose={() => setViewing(null)}
         onEdit={() => { const row = viewing; setViewing(null); onEdit(row); }}
