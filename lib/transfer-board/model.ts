@@ -29,6 +29,13 @@ export type BoardRow = {
   purchaseAccount: { name: string; code: string };
   salesAccount: { name: string; code: string };
   goodsName: string;
+  /** Owner demo 26-Dec (display only): brand · size, short branch code, user code, the final-currency total and rate. */
+  brand?: string;
+  size?: string;
+  branchCode?: string;
+  mainBranchName?: string;
+  userCode?: string;
+  final?: { currency: string; total: number; rate: number } | null;
   unit: string;
   qty: number;
   grossKg: number;

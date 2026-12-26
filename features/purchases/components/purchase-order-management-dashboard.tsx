@@ -72,6 +72,7 @@ import {
 } from "@/lib/services/purchase-booking-transfer-routing";
 import { resolveLoadingEligibility } from "@/lib/services/purchase-calculation-service";
 import { Th } from "@/components/ui/translated-th";
+import { RgAccounts, RgBranchOrUser, RgHead, RgMoney, RgPlace, RgSerial, RgSub, rgGroupTh, rgNum, rgTd, rgTh } from "@/components/design/register-cells";
 
 type PurchaseReport = {
   [key: string]: any;
@@ -1685,6 +1686,9 @@ export function PurchaseOrderManagementDashboard() {
   const isSuperAdmin = useMemo(() => session ? (session.scopes?.isSuperAdmin || session.roles?.includes("super_admin")) : true, [session]);
   const isCountryAdmin = useMemo(() => session ? session.roles?.includes("country_admin") : false, [session]);
   const isBranchAdmin = useMemo(() => session ? session.roles?.some((r: string) => r === "main_branch_admin" || r === "city_branch_admin" || r === "branch_admin") : false, [session]);
+  // Register columns by role (owner 26-Dec): Super Admin = branch code, Country Admin = branch name, Branch = user.
+  const regLevel: "super" | "country" | "branch" = isSuperAdmin ? "super" : isCountryAdmin ? "country" : "branch";
+  const bt = (k: string, fb: string) => tUi(activeLang, k as never, fb);
   const allowedCountryId = session?.scopes?.countryIds?.[0] || null;
   const allowedBranchId = session?.scopes?.cityBranchIds?.[0] || session?.scopes?.countryBranchIds?.[0] || null;
 
@@ -2176,45 +2180,43 @@ export function PurchaseOrderManagementDashboard() {
         {/* 37-Column ERP Table */}
         <div className="dgt-purchase-table-skin overflow-hidden rounded border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
           <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-300px)] min-h-[420px]">
-            <table className="w-max min-w-full text-xs text-left border-collapse">
+            <table className="w-max min-w-full border-collapse text-xs">
               <thead className="sticky top-0 z-10 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
                 {/* Group header row */}
                 <tr>
-                  {[
-                    { label: "General Information", span: 12, cls: "bg-slate-50 dark:bg-slate-900/40 text-slate-700 dark:text-slate-300 border-t-2 border-t-slate-400" },
-                    { label: "Product Information", span: 7, cls: "bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-400 border-t-2 border-t-emerald-500" },
-                    { label: "Financial Information", span: 7, cls: "bg-blue-50/50 dark:bg-blue-950/20 text-blue-800 dark:text-blue-400 border-t-2 border-t-blue-500" },
-                    { label: "Route & Loading", span: 7, cls: "bg-indigo-50/50 dark:bg-indigo-950/20 text-indigo-800 dark:text-indigo-400 border-t-2 border-t-indigo-500" },
-                    { label: "Status", span: 1, cls: "bg-amber-50/50 dark:bg-amber-950/20 text-amber-800 dark:text-amber-400 border-t-2 border-t-amber-500" },
-                    { label: "Actions", span: 2, cls: "bg-slate-100 dark:bg-slate-800/40 text-slate-600 dark:text-slate-400 border-t-2 border-t-slate-300" },
-                  ].map((group) => (
-                    <Th
-                      key={group.label}
-                      colSpan={group.span}
-                      className={`${group.cls} px-3 py-2 text-[11px] font-extrabold uppercase tracking-widest text-center border-r border-slate-200 dark:border-slate-800 last:border-r-0`}
-                    >
-                      {translateHeader(activeLang, group.label)}
-                    </Th>
+                  {([
+                    { label: bt("rg.g_general", "General"), span: 6, cls: "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100" },
+                    { label: bt("rg.g_goods", "Goods"), span: 4, cls: "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100" },
+                    { label: bt("rg.g_money", "Money"), span: 5, cls: "bg-[#dbeafe] text-[#1d4ed8]" },
+                    { label: bt("rg.g_route", "Route & loading"), span: 2, cls: "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100" },
+                    { label: bt("rg.g_status", "Status"), span: 1, cls: "bg-[#fee2e2] text-[#b91c1c]" },
+                    { label: bt("rg.col_actions", "Actions"), span: 2, cls: "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100" },
+                  ]).map((group) => (
+                    <th key={group.label} colSpan={group.span} className={cn(rgGroupTh, group.cls)}>{group.label}</th>
                   ))}
                 </tr>
                 {/* Column headers */}
-                <tr className="bg-white dark:bg-slate-950 text-[11px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400 border-b-2 border-slate-200 dark:border-slate-800">
-                  {[
-                    "", "SR.", "SUPER S/N", "CTY S/N", "BR. S/N",
-                    "PURCHASE CODE", "SALES CODE", "INVOICE NO.", "DATE",
-                    "BRANCH NAME", "COUNTRY", "USER NAME",
-                    "GOODS NAME", "BRAND", "ORIGIN",
-                    "QTY", "UNIT", "GROSS WT (KG)", "NET WT (KG)",
-                    "PURCH. PRICE", "TOTAL AMT", "PURCH. AMT", "EX. RATE", "FINAL AMT", "INV. %", "PAY. CONDITION",
-                    "ROUTE", "LOAD. COUNTRY", "LOAD. PORT", "LOAD. DATE",
-                    "RCV. COUNTRY", "RCV. PORT", "RCV. DATE",
-                    "TRANSFER THE BILL",
-                    "DOCS", "ACTIONS"
-                  ].map((header, i) => (
-                    <Th key={i} className="px-3 py-3 border-r border-slate-100 dark:border-slate-800/50 last:border-r-0 whitespace-nowrap text-center align-middle">
-                      {translateHeader(activeLang, header)}
-                    </Th>
-                  ))}
+                <tr>
+                  <th className={rgTh} aria-label={bt("rg.col_sr", "SR#")} />
+                  <RgHead label={bt("rg.col_sr", "SR#")} />
+                  <RgHead label={bt("rg.col_purchase_code", "Purchase code")} sub={bt("rg.sub_serial_date", "Super serial · date")} />
+                  <RgHead label={bt("rg.col_invoice", "Invoice no.")} sub={bt("rg.sub_invoice_date", "Invoice date")} />
+                  {regLevel === "branch" ? <RgHead label={bt("rg.col_user", "User")} sub={bt("rg.sub_user", "Code · Name")} /> : <RgHead label={bt("rg.col_branch", "Branch")} />}
+                  <RgHead label={bt("rg.col_accounts", "Accounts")} sub={bt("rg.sub_acc_p", "P: Purchase · S: Sales")} />
+                  <RgHead label={bt("rg.col_goods", "Goods name")} sub={bt("rg.sub_brand_size", "Brand · Size")} />
+                  <RgHead label={bt("rg.col_hs", "HS code")} sub={bt("rg.sub_origin", "Origin")} />
+                  <RgHead numeric label={bt("rg.col_qty", "Quantity")} sub={bt("rg.sub_unit", "Unit")} />
+                  <RgHead numeric label={bt("rg.col_gross", "Gross weight")} sub={bt("rg.sub_net", "Net weight (kg)")} />
+                  <RgHead numeric label={bt("rg.col_price_p", "Purchase price")} sub={bt("rg.sub_cur_rate", "Currency · rate")} />
+                  <RgHead numeric label={bt("rg.col_amount_p", "Purchase amount")} sub={bt("rg.sub_final", "Final amount")} />
+                  <RgHead numeric label={bt("rg.col_advance", "Advance")} sub={bt("rg.sub_adv_p", "% · purchase · final")} />
+                  <RgHead numeric label={bt("rg.col_remaining", "Remaining")} sub={bt("rg.sub_rem_p", "Purchase · final")} />
+                  <RgHead label={bt("rg.col_paycond", "Pay condition")} />
+                  <RgHead label={bt("rg.col_loading", "Loading country")} sub={bt("rg.sub_port_date", "Port · date")} />
+                  <RgHead label={bt("rg.col_received", "Received country")} sub={bt("rg.sub_port_date", "Port · date")} />
+                  <RgHead label={bt("rg.col_status", "Status")} sub={bt("rg.sub_status", "Where the bill is now")} />
+                  <RgHead label={bt("rg.col_docs", "Docs")} />
+                  <RgHead label={bt("rg.col_actions", "Actions")} />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-850">
@@ -2243,19 +2245,16 @@ export function PurchaseOrderManagementDashboard() {
                         className="bg-slate-50 border-y border-slate-200 cursor-pointer hover:bg-blue-50 dark:bg-slate-900/40 dark:border-slate-800 dark:hover:bg-blue-900/20 transition-colors"
                         onClick={() => setExpandedTableCountries(prev => ({ ...prev, [countryName]: !isExpanded }))}
                       >
-                        <td colSpan={20} className="px-4 py-3 font-black text-[11px] uppercase tracking-wider text-slate-800 dark:text-slate-200 text-left">
+                        <td colSpan={11} className="px-4 py-3 font-black text-[11px] uppercase tracking-wider text-slate-800 dark:text-slate-200 text-start">
                           <div className="flex items-center gap-2">
                             <span>{displayCountryName} ({group.rows.length} {tr("Records")})</span>
                           </div>
                         </td>
-                        <td className="px-2 py-3 font-black font-mono text-[11px] text-right text-emerald-700 dark:text-emerald-400">
-                          {groupTotalPurch.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} {defaultCurrency}
+                        <td className="px-2 py-3 font-black font-mono text-[11px] text-end" dir="ltr">
+                          <span className="block text-emerald-700 dark:text-emerald-400">{groupTotalPurch.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} {defaultCurrency}</span>
+                          <span className="block text-blue-700 dark:text-blue-400">{groupFinalAmt.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} {localCurrencyLabel}</span>
                         </td>
-                        <td colSpan={2} className="px-2 py-3"></td>
-                        <td className="px-2 py-3 font-black font-mono text-[11px] text-right text-blue-700 dark:text-blue-400">
-                          {groupFinalAmt.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} {localCurrencyLabel}
-                        </td>
-                        <td colSpan={13} className="px-4 py-3 text-right">
+                        <td colSpan={8} className="px-4 py-3 text-end">
                            <div className="flex justify-end pr-4">
                             <div className="bg-slate-200 dark:bg-slate-800 p-1 rounded hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors">
                               {isExpanded ? (
@@ -2401,66 +2400,65 @@ export function PurchaseOrderManagementDashboard() {
                             )}
                           </button>
                         </td>
-                        {/* General */}
-                        <td className={`px-2 py-2 font-mono ${getRowColor()} border-r border-slate-100 dark:border-slate-850 text-center`}>{srNo}</td>
-                        <td className={`px-2 py-2 font-mono text-[11px] ${getRowColor()} border-r border-slate-100 dark:border-slate-850`}>{superSerialNo}</td>
-                        <td className={`px-2 py-2 font-mono text-[11px] ${getRowColor()} border-r border-slate-100 dark:border-slate-850`}>{countrySerialNo}</td>
-                        <td className={`px-2 py-2 font-mono text-[11px] ${getRowColor()} border-r border-slate-100 dark:border-slate-850`}>{branchSerialNo}</td>
-                        <td className={`px-2 py-2 font-mono font-bold ${getRowColor()} border-r border-slate-100 dark:border-slate-850 whitespace-nowrap`}>{purchaseCode}</td>
-                        <td className={`px-2 py-2 font-mono ${getRowColor()} border-r border-slate-100 dark:border-slate-850 whitespace-nowrap`}>{salesCode}</td>
-                        <td className={`px-2 py-2 font-mono font-bold ${getRowColor()} border-r border-slate-100 dark:border-slate-850 whitespace-nowrap`}>{invoiceNo}</td>
-                        <td className={`px-2 py-2 ${getRowColor()} border-r border-slate-100 dark:border-slate-850 whitespace-nowrap`}>{bookingDateVal}</td>
-                        <td className={`px-2 py-2 font-semibold ${getRowColor()} border-r border-slate-100 dark:border-slate-850 whitespace-nowrap text-left`}>{branchName}</td>
-                        <td className={`px-2 py-2 ${getRowColor()} border-r border-slate-100 dark:border-slate-850 text-left`}>{countryName}</td>
-                        <td className={`px-2 py-2 ${getRowColor()} border-r border-slate-100 dark:border-slate-850 text-left`}>{userName}</td>
-                        {/* Product */}
-                        <td className={`px-2 py-2 font-semibold ${getRowColor()} border-r border-slate-100 dark:border-slate-850 whitespace-nowrap text-left`}>{goodsName}</td>
-                        <td className={`px-2 py-2 ${getRowColor()} border-r border-slate-100 dark:border-slate-850 text-left`}>{brand}</td>
-                        <td className={`px-2 py-2 ${getRowColor()} border-r border-slate-100 dark:border-slate-850 text-left`}>{origin}</td>
-                        <td className={`px-2 py-2 font-mono font-semibold ${getRowColor()} border-r border-slate-100 dark:border-slate-850 text-right`}>{totalQty.toLocaleString()}</td>
-                        <td className={`px-2 py-2 ${getRowColor()} border-r border-slate-100 dark:border-slate-850`}>{qtyUnit}</td>
-                        <td className={`px-2 py-2 font-mono ${getRowColor()} border-r border-slate-100 dark:border-slate-850 text-right`}>{totalGross.toLocaleString()}</td>
-                        <td className={`px-2 py-2 font-mono ${getRowColor()} border-r border-slate-100 dark:border-slate-850 text-right`}>{totalNet.toLocaleString()}</td>
-                        {/* Financial */}
-                        <td className={`px-2 py-2 font-mono ${getRowColor()} border-r border-slate-100 dark:border-slate-850 text-right`}>
-                          {purchasePrice > 0 ? `${purchasePrice.toFixed(3)} ${purchaseCurrency}` : "-"}
+                        {/* Owner demo 26-Dec: one packet per idea, hover shows the four serials */}
+                        <td className={cn(rgTd, getRowColor())}><b>{String(srNo).padStart(2, "0")}</b></td>
+                        <td className={cn(rgTd, "whitespace-nowrap")}>
+                          <RgSerial no={purchaseCode} serials={[
+                            `${bt("rg.serial_super", "Super admin serial")}: ${superSerialNo}`, `${bt("rg.serial_city", "City serial")}: ${countrySerialNo}`,
+                            `${bt("rg.serial_branch", "Branch serial")}: ${branchSerialNo}`, `${bt("rg.col_purchase_code", "Purchase code")}: ${purchaseCode}`]}
+                            date={<><span className="font-mono">#{superSerialNo}</span> · {bookingDateVal}</>} />
                         </td>
-                        <td className={`px-2 py-2 font-mono font-bold ${getRowColor()} border-r border-slate-100 dark:border-slate-850 text-right`}>
-                          {totalAmt > 0 ? `${totalAmt.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} ${purchaseCurrency}` : "-"}
+                        <td className={cn(rgTd, "whitespace-nowrap")}><b className={cn("font-mono", getRowColor())} dir="ltr">{invoiceNo}</b><RgSub><span dir="ltr">{bookingDateVal}</span></RgSub></td>
+                        <td className={cn(rgTd, "whitespace-nowrap")}>
+                          <RgBranchOrUser level={regLevel} code={row.audit?.branchCode} name={branchName} path={[countryName, branchName].filter((v) => v && v !== "-").join(" › ")}
+                            userCode={String(row.form_data?.form?.userCode || row.audit?.userId?.slice(0, 8) || "")} userName={userName !== "-" ? userName : ""} />
                         </td>
-                        <td className={`px-2 py-2 font-mono font-bold ${getRowColor()} border-r border-slate-100 dark:border-slate-850 text-right`}>
-                          {purchaseAmt > 0 ? `${purchaseAmt.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} ${purchaseCurrency}` : "-"}
+                        <td className={rgTd}>
+                          <RgAccounts lines={[
+                            { tag: "P", tone: "amber", code: row.form_data?.form?.purchaseAccountNo || row.form_data?.form?.purchaseAccountNumber, name: row.form_data?.form?.purchaseAccountName },
+                            { tag: "S", tone: "green", code: row.form_data?.form?.salesAccountNo || row.form_data?.form?.salesAccountNumber, name: row.form_data?.form?.salesAccountName },
+                          ]} />
                         </td>
-                        <td className={`px-2 py-2 font-mono ${getRowColor()} border-r border-slate-100 dark:border-slate-850 text-right`}>
-                          {exchangeRate > 0 ? exchangeRate.toLocaleString() : "-"}
+                        <td className={cn(rgTd, "whitespace-nowrap")}><b className={getRowColor()}>{goodsName}</b><RgSub>{[g0?.brand, g0?.size || g0?.goodsSize].filter(Boolean).join(" · ") || (brand !== "-" ? brand : "—")}</RgSub></td>
+                        <td className={cn(rgTd, "whitespace-nowrap")}><b dir="ltr">{goods.map((g: any) => g.hsCode || g.hs_code).filter(Boolean).join(", ") || row.form_data?.form?.hsCode || "—"}</b><RgSub>{origin}</RgSub></td>
+                        <td className={cn(rgTd, rgNum)}><b className="text-[13px]">{totalQty.toLocaleString()}</b><RgSub>{qtyUnit}</RgSub></td>
+                        <td className={cn(rgTd, rgNum)}><span dir="ltr">{totalGross.toLocaleString()}</span><RgSub><span dir="ltr">{totalNet.toLocaleString()}</span></RgSub></td>
+                        <td className={cn(rgTd, rgNum)}>
+                          {purchasePrice > 0 ? <RgMoney value={purchasePrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} cur={purchaseCurrency} sub={exchangeRate > 0 ? `${bt("rg.rate", "Rate")} ${exchangeRate.toLocaleString()}` : undefined} /> : "—"}
                         </td>
-                        <td className={`px-2 py-2 font-mono font-bold ${getRowColor()} border-r border-slate-100 dark:border-slate-850 text-right`}>
-                          {finalAmt > 0 ? `${finalAmt.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} ${localCur}` : "-"}
+                        <td className={cn(rgTd, rgNum)}>
+                          {(purchaseAmt || totalAmt) > 0 ? <RgMoney value={(purchaseAmt || totalAmt).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} cur={purchaseCurrency}
+                            sub={finalAmt > 0 ? `${finalAmt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${localCur}` : undefined} /> : "—"}
                         </td>
-                        <td className="px-2 py-2 border-r border-slate-100 dark:border-slate-850">
-                          {invoicePercent ? (
-                            <span className="inline-flex items-center rounded bg-blue-50 border border-blue-200 text-blue-700 px-1.5 py-0.5 text-[11px] font-black whitespace-nowrap">{invoicePercent}%</span>
-                          ) : <span className={getRowColor()}>-</span>}
+                        <td className={cn(rgTd, rgNum, "whitespace-nowrap")}>
+                          {Number(invoicePercent) > 0 ? (() => {
+                            const base = purchaseAmt || totalAmt; const adv = base * Number(invoicePercent) / 100; const advF = finalAmt * Number(invoicePercent) / 100;
+                            return <><span className="me-1 rounded bg-[#dbeafe] px-1.5 text-[10.5px] font-black text-[#1d4ed8]">{invoicePercent}%</span>
+                              <RgMoney tone="green" value={adv.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} cur={purchaseCurrency}
+                                sub={advF > 0 ? `${advF.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${localCur}` : undefined} /></>;
+                          })() : <span className="text-slate-400">—</span>}
                         </td>
-                        <td className={`px-2 py-2 ${getRowColor()} border-r border-slate-100 dark:border-slate-850 text-left whitespace-nowrap`}>{payCondition}</td>
-                        {/* Route */}
-                        <td className={`px-2 py-2 ${getRowColor()} border-r border-slate-100 dark:border-slate-850`}>{routeName}</td>
-                        <td className={`px-2 py-2 ${getRowColor()} border-r border-slate-100 dark:border-slate-850 text-left`}>{loadingCountry}</td>
-                        <td className={`px-2 py-2 ${getRowColor()} border-r border-slate-100 dark:border-slate-850 text-left`}>{loadingPort}</td>
-                        <td className={`px-2 py-2 font-mono ${getRowColor()} border-r border-slate-100 dark:border-slate-850 whitespace-nowrap`}>{date(loadingDateVal)}</td>
-                        <td className={`px-2 py-2 ${getRowColor()} border-r border-slate-100 dark:border-slate-850 text-left`}>{receivingCountry}</td>
-                        <td className={`px-2 py-2 ${getRowColor()} border-r border-slate-100 dark:border-slate-850 text-left`}>{receivingPort}</td>
-                        <td className={`px-2 py-2 font-mono ${getRowColor()} border-r border-slate-100 dark:border-slate-850 whitespace-nowrap`}>{date(receivingDateVal)}</td>
-                        {/* Status */}
-                        <td className="px-2 py-2 border-r border-slate-100 dark:border-slate-850">
-                          {isPosted ? (
-                             <span className="inline-flex rounded border border-emerald-300 bg-emerald-50 text-emerald-700 px-2 py-0.5 text-[11px] font-bold uppercase whitespace-nowrap">{tr("Yes")}</span>
-                          ) : (
-                             <span className="inline-flex rounded border border-red-300 bg-red-50 text-red-600 px-2 py-0.5 text-[11px] font-bold uppercase whitespace-nowrap animate-pulse">{tr("No")}</span>
-                          )}
+                        <td className={cn(rgTd, rgNum)}>
+                          {(() => {
+                            const base = purchaseAmt || totalAmt; const pct = Number(invoicePercent) > 0 ? Number(invoicePercent) / 100 : 0;
+                            if (!(base > 0)) return "—";
+                            return <RgMoney tone="red" value={(base * (1 - pct)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} cur={purchaseCurrency}
+                              sub={finalAmt > 0 ? `${(finalAmt * (1 - pct)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${localCur}` : undefined} />;
+                          })()}
+                        </td>
+                        <td className={cn(rgTd, "whitespace-nowrap")}><b>{translateHeader(activeLang, payCondition)}</b></td>
+                        <td className={rgTd}><RgPlace tag={routeName !== "-" ? translateHeader(activeLang, routeName) : undefined} country={loadingCountry} port={loadingPort} date={loadingDateVal !== "-" ? date(loadingDateVal) : undefined} /></td>
+                        <td className={rgTd}><RgPlace country={receivingCountry} port={receivingPort} date={receivingDateVal !== "-" ? date(receivingDateVal) : undefined} /></td>
+                        <td className={cn(rgTd, "min-w-[130px]")}>
+                          <span className={cn("inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[10.5px] font-black", isPosted ? "bg-[#d1fae5] text-[#047857]" : "bg-[#fee2e2] text-[#b91c1c]")}>
+                            {isPosted ? bt("rg.transferred", "Transferred") : bt("rg.not_transferred", "Not transferred")}
+                          </span>
+                          <RgSub className="mt-0.5 max-w-[180px] whitespace-normal">
+                            {isPosted ? `${bt("rg.msg_payment", "Payment")}: ${translateHeader(activeLang, rawPayStatus ? rawPayStatus.charAt(0) + rawPayStatus.slice(1).toLowerCase() : String(rawInvStatus))} · ${bt("rg.msg_loading", "Loading")}: ${translateHeader(activeLang, String(rawLoadStatus))}` : bt("rg.msg_saved", "Saved — not transferred yet")}
+                          </RgSub>
                         </td>
                         {/* Actions */}
-                        <td className="px-2 py-2 border-r border-slate-100 dark:border-slate-850" onClick={(e) => e.stopPropagation()}>
+                        <td className={rgTd} onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center justify-center">
                             <DocumentAttachmentIcon entityId={row.id} entityType="purchase" />
                           </div>
@@ -2552,7 +2550,7 @@ export function PurchaseOrderManagementDashboard() {
                       {/* Nested Collapsible Sub-Table for Multiple Goods Entries */}
                       {expandedRows[row.id] && goods.length > 0 && (
                         <tr className="bg-slate-50/50 dark:bg-slate-900/10">
-                          <td colSpan={36} className="px-6 py-3 border-b border-slate-250">
+                          <td colSpan={20} className="px-6 py-3 border-b border-slate-250">
                             <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-850 rounded-xl p-3.5 shadow-sm space-y-2.5 max-w-4xl">
                               <div className="flex items-center gap-2 border-b border-slate-150 pb-2">
                                 <FileText className="h-4 w-4 text-blue-600" />

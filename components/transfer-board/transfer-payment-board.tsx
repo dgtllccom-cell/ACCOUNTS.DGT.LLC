@@ -13,6 +13,8 @@ import { GmailPagination } from "@/components/ui/gmail-pagination";
 import { useGmailPage } from "@/components/ui/use-gmail-page";
 import { useErpPageMenu } from "@/components/layout/erp-page-menu";
 import { printStore } from "@/lib/store/print-store";
+import { cn } from "@/lib/utils";
+import { RgAccounts, RgBranchOrUser, RgHead, RgMoney, RgSerial, RgSub, rgGroupTh, rgNum, rgTd } from "@/components/design/register-cells";
 import {
   boardTotals, filterRows, groupRows, isFullyPaid,
   type BoardFilter, type BoardKind, type BoardRow, type BoardViewer, type GoodsStage,
@@ -66,6 +68,23 @@ function MoneyLines({ list, lang, empty = "—", className = "" }: { list: Money
   );
 }
 
+/** Bill stage from the bill's own payment and goods figures (owner 26-Dec): advance → loading → transit → received → gone out. */
+type BillStage = "invoice" | "remaining" | "loading" | "transit" | "received" | "out";
+const STAGE_ORDER: BillStage[] = ["invoice", "loading", "transit", "received", "out"];
+const STAGE_LABEL: Record<BillStage, [string, string]> = {
+  invoice: ["rg_st_invoice", "Invoice (advance)"], remaining: ["rg_st_remaining", "Remaining payment"], loading: ["stage_loading", "At loading"],
+  transit: ["stage_in_transit", "In transit"], received: ["rg_st_received", "Received"], out: ["stage_out", "Gone out"],
+};
+function billStage(r: BoardRow): BillStage {
+  const g = r.goods.stage;
+  if (g === "out") return "out";
+  if (g === "in_store") return "received";
+  if (g === "at_sea" || g === "on_road" || g === "in_transit") return "transit";
+  if (r.bill.advance > 0 && r.bill.paid + 0.005 < r.bill.advance) return "invoice";
+  if (r.bill.total > 0 && r.bill.paid <= 0.005 && r.bill.advance <= 0) return "invoice";
+  return "loading";
+}
+
 function Bar({ parts }: { parts: { value: number; color: string }[] }) {
   const total = parts.reduce((s, p) => s + Math.max(0, p.value), 0);
   return (
@@ -79,6 +98,8 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
   const s = useErpScreen("tpb");
   const lang = s.lang;
   const isSales = kind === "sales_booking" || kind === "local_sales";
+  // Owner demo 26-Dec: the register design for Purchase Booking and Sales Booking transport payment (local boards keep theirs).
+  const regDesign = kind === "purchase_booking" || kind === "sales_booking";
   const [rows, setRows] = useState<BoardRow[]>([]);
   const [viewer, setViewer] = useState<BoardViewer>("branch");
   const [viewAs, setViewAs] = useState<BoardViewer | null>(null);
@@ -282,6 +303,115 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
           ))}
         </DemoListBar>
         <div className="overflow-x-auto">
+        {regDesign ? (
+        <table className="w-max min-w-full border-collapse text-xs" data-testid="tpb-register">
+          <thead>
+            <tr>
+              <th colSpan={4} className={cn(rgGroupTh, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")}>{s.t("rg_g_general", "General")}</th>
+              <th colSpan={3} className={cn(rgGroupTh, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")}>{s.t("rg_g_goods", "Goods")}</th>
+              <th colSpan={4} className={cn(rgGroupTh, "bg-[#dbeafe] text-[#1d4ed8]")}>{isSales ? s.t("h_sales_bill", "Sales bill position") : s.t("h_purchase_bill", "Purchase bill position")}</th>
+              <th colSpan={2} className={cn(rgGroupTh, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")}>{s.t("rg_g_transport", "Transport")}</th>
+              <th colSpan={2} className={cn(rgGroupTh, "bg-[#fee2e2] text-[#b91c1c]")}>{s.t("h_goods_pos", "Goods position — live")}</th>
+            </tr>
+            <tr>
+              <RgHead label={s.t("h_booking", "Booking no")} sub={s.t("h_date", "Date")} />
+              <RgHead label={s.t("rg_bill", "Bill / invoice no.")} sub={s.t("rg_invoice_date", "Invoice date")} />
+              {activeView === "branch" ? <RgHead label={s.t("col_user", "User")} sub={s.t("rg_code_name", "Code · Name")} /> : <RgHead label={s.t("col_branch", "Branch")} />}
+              <RgHead label={s.t("rg_accounts", "Relevant accounts")} sub={isSales ? s.t("rg_acc_cs", "C: Customer · S: Sales") : s.t("rg_acc_pv", "P: Purchase · V: Supplier")} />
+              <RgHead label={s.t("rg_goods", "Goods name")} sub={s.t("rg_brand_size", "Brand · Size")} />
+              <RgHead numeric label={s.t("qty", "Qty")} sub={s.t("rg_unit", "Unit")} />
+              <RgHead numeric label={s.t("gross", "Gross")} sub={s.t("rg_net_kg", "Net weight (kg)")} />
+              <RgHead numeric label={s.t("bill_total", "Bill total")} sub={s.t("rg_final_rate", "Final · exchange rate")} />
+              <RgHead numeric label={isSales ? s.t("advance_received", "Advance received") : s.t("advance_paid", "Advance paid")} sub={isSales ? s.t("total_received", "Total received") : s.t("total_paid", "Total paid")} />
+              <RgHead numeric label={s.t("remaining", "Remaining")} />
+              <RgHead label={s.t("rg_stage", "Bill stage")} sub={s.t("rg_stage_sub", "Where the bill is now")} />
+              <RgHead label={s.t("rg_transporter", "Transporter")} sub={s.t("rg_mode", "Mode")} />
+              <RgHead numeric label={s.t("h_transport_status", "Transport payment status")} sub={s.t("rg_tpay_sub", "Payable · paid · remaining")} />
+              <RgHead label={s.t("rg_goods_pos", "Goods position")} sub={s.t("rg_goods_pos_sub", "Bill · in · out · balance")} />
+              <RgHead label={s.t("h_actions", "Actions")} />
+            </tr>
+          </thead>
+          <tbody>
+            {loading && <tr><td colSpan={15} className="px-3 py-10 text-center text-slate-400">{s.t("loading", "Loading…")}</td></tr>}
+            {!loading && error && <tr><td colSpan={15} className="px-3 py-10 text-center text-rose-600" data-testid="tpb-error">{s.t("load_error", "Could not load the bills.")} {error}</td></tr>}
+            {!loading && !error && visible.length === 0 && <tr><td colSpan={15} className="px-3 py-10 text-center text-slate-400" data-testid="tpb-empty">{s.t("empty", "No transferred bills yet.")}</td></tr>}
+            {!loading && !error && gp.pageRows.map((r) => {
+              const t = r.transport;
+              const tState = !t || t.payable <= 0 ? "none" : t.remaining <= 0.005 ? "paid" : t.paid > 0 ? "partial" : "unpaid";
+              const serials = [`${s.t("rg_serial_super", "Super admin serial")}: ${r.superSerial || "—"}`, `${s.t("rg_serial_country", "Country serial")}: ${r.countrySerial || "—"}`,
+                `${s.t("rg_serial_branch", "Branch serial")}: ${r.branchSerial || "—"}`, `${s.t("h_booking", "Booking no")}: ${r.bookingNo || "—"}`];
+              const stage = billStage(r);
+              const stageTone = stage === "out" || stage === "received" ? "bg-[#d1fae5] text-[#047857] border-[#6ee7b7]" : stage === "transit" ? "bg-[#dbeafe] text-[#1d4ed8] border-[#93c5fd]" : stage === "invoice" ? "bg-[#fee2e2] text-[#b91c1c] border-[#fca5a5]" : "bg-[#fef3c7] text-[#92400e] border-[#fcd34d]";
+              const stepIdx = STAGE_ORDER.indexOf(stage);
+              return (
+                <tr key={r.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40" data-testid="tpb-row">
+                  <td className={cn(rgTd, "whitespace-nowrap")}><RgSerial no={r.bookingNo} serials={serials} date={r.date} /></td>
+                  <td className={cn(rgTd, "whitespace-nowrap")}><RgSerial tone="slate" no={r.billNo} serials={serials} date={r.date} /></td>
+                  <td className={cn(rgTd, "whitespace-nowrap")}>
+                    <RgBranchOrUser level={activeView} code={r.branchCode} name={r.branchName} path={[r.countryName, r.mainBranchName, r.branchName].filter(Boolean).join(" › ")} userCode={r.userCode} userName={r.userName} />
+                  </td>
+                  <td className={rgTd}>
+                    <RgAccounts lines={isSales
+                      ? [{ tag: "C", tone: "green", code: r.purchaseAccount.code, name: r.purchaseAccount.name }, { tag: "S", tone: "amber", code: r.salesAccount.code, name: r.salesAccount.name }]
+                      : [{ tag: "P", tone: "amber", code: r.purchaseAccount.code, name: r.purchaseAccount.name }, { tag: "V", tone: "green", code: r.salesAccount.code, name: r.salesAccount.name }]} />
+                  </td>
+                  <td className={cn(rgTd, "whitespace-nowrap")}><b>{r.goodsName || "—"}</b><RgSub>{[r.brand, r.size].filter(Boolean).join(" · ") || "—"}</RgSub></td>
+                  <td className={cn(rgTd, rgNum)}><b className="text-[13px]" dir="ltr">{fmt(r.qty, lang)}</b><RgSub>{r.unit || "—"}</RgSub></td>
+                  <td className={cn(rgTd, rgNum)}><span dir="ltr">{fmt(r.grossKg, lang)}</span><RgSub><span dir="ltr">{fmt(r.netKg, lang)}</span></RgSub></td>
+                  <td className={cn(rgTd, rgNum)}>
+                    <RgMoney value={fmt(r.bill.total, lang)} cur={r.bill.currency}
+                      sub={r.final ? `${fmt(r.final.total, lang)} ${r.final.currency}${r.final.rate ? ` · ${s.t("rg_rate", "rate")} ${r.final.rate}` : ""}` : undefined} />
+                  </td>
+                  <td className={cn(rgTd, rgNum)}>
+                    {r.bill.advance > 0 ? <RgMoney tone="green" value={fmt(r.bill.advance, lang)} cur={r.bill.currency} sub={`${fmt(r.bill.paid, lang)} ${r.bill.currency}`} /> : <><span className="text-slate-400">—</span>{r.bill.paid > 0 ? <RgSub><span dir="ltr">{fmt(r.bill.paid, lang)} {r.bill.currency}</span></RgSub> : null}</>}
+                  </td>
+                  <td className={cn(rgTd, rgNum)}><RgMoney tone="red" value={fmt(r.bill.remaining, lang)} cur={r.bill.currency} /></td>
+                  <td className={cn(rgTd, "min-w-[150px]")}>
+                    <span className={cn("inline-block whitespace-nowrap rounded-md border px-2 py-0.5 text-[10.5px] font-black", stageTone)} data-testid="tpb-stage">{s.t("now", "Now")}: {s.t(STAGE_LABEL[stage][0], STAGE_LABEL[stage][1])}</span>
+                    <div className="mt-1 flex gap-0.5">{STAGE_ORDER.map((k, i) => <i key={k} className={cn("block h-1.5 flex-1 rounded", i < stepIdx ? "bg-emerald-500" : i === stepIdx ? "bg-amber-500" : "bg-slate-200 dark:bg-slate-700")} />)}</div>
+                    {r.goods.eta ? <RgSub>{s.t("eta", "ETA")} <span dir="ltr">{r.goods.eta}</span></RgSub> : null}
+                  </td>
+                  <td className={cn(rgTd, "whitespace-nowrap")}>
+                    {t ? <>
+                      <span>{t.mode ? <span className="me-1 rounded bg-violet-50 px-1 text-[10px] font-black text-violet-700">{t.mode}</span> : null}<b>{t.company || "—"}</b></span>
+                      {(t.container || t.driver) ? <RgSub><span dir="ltr">{[t.container, t.driver, t.mobile].filter(Boolean).join(" · ")}</span></RgSub> : null}
+                    </> : <span className="text-slate-400">—</span>}
+                  </td>
+                  <td className={cn(rgTd, rgNum, "whitespace-nowrap")}>
+                    {t && t.payable > 0 ? <>
+                      <RgMoney value={fmt(t.payable, lang)} cur={t.currency} sub={`${s.t("paid", "Paid")} ${fmt(t.paid, lang)} · ${s.t("remaining", "Remaining")} ${fmt(t.remaining, lang)}`} />
+                      <span className={cn("mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10.5px] font-black", tState === "paid" ? "bg-emerald-100 text-emerald-700" : tState === "partial" ? "bg-amber-100 text-amber-700" : "bg-rose-100 text-rose-700")}>
+                        {tState === "paid" ? s.t("st_paid", "Paid") : tState === "partial" ? s.t("st_partial", "Partial") : s.t("st_unpaid", "Unpaid")}
+                      </span>
+                    </> : <span className="text-[11px] text-slate-400">{s.t("no_transport_charge", "No transport charge")}</span>}
+                  </td>
+                  <td className={cn(rgTd, "whitespace-nowrap")}>
+                    <div className="grid grid-cols-[auto_auto] gap-x-2.5 text-[11px]">
+                      <span className="text-slate-500">{s.t("bill_qty", "Bill quantity")}</span><b className="text-end font-mono" dir="ltr">{fmt(r.goods.billQty, lang)}</b>
+                      <span className="text-slate-500">{s.t("rg_in_out", "In · out")}</span><b className="text-end font-mono" dir="ltr">{fmt(r.goods.entered, lang)} · {fmt(r.goods.goneOut, lang)}</b>
+                      <span className="text-slate-500">{s.t("balance", "Balance")}</span><b className="text-end font-mono" dir="ltr">{fmt(r.goods.balance, lang)}</b>
+                    </div>
+                    <div className="mt-1"><Bar parts={[{ value: r.goods.goneOut, color: "bg-violet-500" }, { value: r.goods.balance, color: "bg-emerald-500" }, { value: r.goods.pending, color: "bg-amber-400" }]} /></div>
+                  </td>
+                  <td className={cn(rgTd, "relative text-center")}>
+                    <button type="button" aria-label={s.t("h_actions", "Actions")} onClick={() => setMenuId((m) => (m === r.id ? null : r.id))} data-testid="tpb-menu"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">
+                      <MoreVertical className="h-4 w-4" />
+                    </button>
+                    {menuId === r.id && (
+                      <div ref={menuRef} className="absolute end-3 top-12 z-30 w-44 rounded-xl border border-slate-200 bg-white p-1 text-start shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                        <Link href={r.editHref as any} className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800" data-testid="tpb-edit"><Pencil className="h-3.5 w-3.5" />{s.t("edit", "Edit")}</Link>
+                        <button type="button" onClick={() => { setHistoryRow(r); setMenuId(null); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800" data-testid="tpb-history"><History className="h-3.5 w-3.5" />{s.t("payment_history", "Payment history")}</button>
+                        <button type="button" onClick={() => { printRow(r); setMenuId(null); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800" data-testid="tpb-print"><Printer className="h-3.5 w-3.5" />{s.t("print", "Print")}</button>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        ) : (
         <table className="min-w-[1500px] w-full text-[12.5px]">
           <thead className="bg-slate-50 text-[11px] font-extrabold uppercase tracking-wide text-slate-500 dark:bg-slate-800">
             <tr>
@@ -379,6 +509,7 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
             })}
           </tbody>
         </table>
+        )}
         </div>
         {!loading && visible.length > 0 ? (
           <div className="flex justify-end border-t border-slate-100 px-3 py-2 dark:border-slate-800">
