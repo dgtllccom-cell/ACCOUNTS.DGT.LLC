@@ -17,6 +17,19 @@ import { LsHead, LsPanel, LsQty, LsSub, LsTableTitle, LsWeight, fmt2, fmtN, lsG1
 const DASH = "—";
 const money2 = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? DASH : fmt2(v));
 
+/**
+ * The same one-bill design serves the Purchase Loading Booking and the Sales Loading (owner 26 Dec 11:58).
+ * `side` only changes the money words (Purchase / Advance paid ↔ Sale amount / Advance received); the layout is the same.
+ */
+export type PdSide = "purchase" | "sale";
+/** The bill money the tables read. BillDetailMoney (purchase) fits as it is; `single` = one currency only (no Final line). */
+export type PdMoney = Pick<BillDetailMoney, "purchaseCurrency" | "finalCurrency" | "rateLabel" | "total" | "final" | "paid" | "paidFinal" | "billRemaining" | "billRemainingFinal"> & { single?: boolean };
+function moneyWords(lang: string, side: PdSide = "purchase") {
+  return side === "sale"
+    ? { amount: t(lang, "pd.sale_amount", "Sale amount"), paid: t(lang, "pd.advance_received", "Advance received") }
+    : { amount: t(lang, "lsx.col_purchase", "Purchase"), paid: t(lang, "pd.advance_paid", "Advance paid") };
+}
+
 /* ------------------------------------------------------------------ role chip */
 
 export function PdRoleChipView({ level, label }: { level: "super" | "country" | "branch"; label: ReactNode }) {
@@ -133,11 +146,11 @@ export function PdSummaryCard({ title, icon, badge, figures, pct, children, test
 
 /* ------------------------------------------------------------------ amounts */
 
-function AmountCell({ v, f, cur, fin, tone, className, testId }: { v: number | null; f: number | null; cur: string; fin: string; tone?: string; className?: string; testId?: string }) {
+function AmountCell({ v, f, cur, fin, tone, className, testId, single, rowSpan }: { v: number | null; f: number | null; cur: string; fin: string; tone?: string; className?: string; testId?: string; single?: boolean; rowSpan?: number }) {
   return (
-    <td className={cn(lsTdN, className)} data-testid={testId}>
+    <td className={cn(lsTdN, className)} data-testid={testId} rowSpan={rowSpan}>
       <div className={cn("font-extrabold", tone)} dir="ltr">{money2(v)} {v != null ? <span className="text-[10.5px] font-bold text-slate-500">{cur}</span> : null}</div>
-      <small className="block text-[11.5px] font-bold text-[#047857]" dir="ltr">{f == null ? DASH : `${fmt2(f)} ${fin}`}</small>
+      {single ? null : <small className="block text-[11.5px] font-bold text-[#047857]" dir="ltr">{f == null ? DASH : `${fmt2(f)} ${fin}`}</small>}
     </td>
   );
 }
@@ -145,22 +158,29 @@ function AmountCell({ v, f, cur, fin, tone, className, testId }: { v: number | n
 /* ------------------------------------------------------------------ current bill loading report */
 
 type QtyW = { qty: number; gross: number; net: number };
+/** One goods line of the bill report. Purchase passes one line through the single props; Sales passes every booking line. */
+export type PdBillLine = { goodsName: string; size: string; brand: string; hsCode: string; origin: string; unit: string; total: QtyW; loaded: QtyW; balance: QtyW };
 
 /**
  * The bill's TOTAL / LOADED / BALANCE row, plus AMOUNT (WHOLE BILL) — owner change 26 Dec 10:53: the bill money sits in this
  * table (not in a separate row of tiles): Purchase (final below), Advance paid, Remaining (= bill remaining). No "Advance (N%)"
  * column (owner 10:55): a bill reaches loading only after its advance is paid, so Advance + Advance paid would be double.
  */
-export function PdBillReport({ lang, title, note, goodsCount, goodsName, size, brand, hsCode, origin, unit, total, loaded, balance, money }: {
-  lang: string; title: ReactNode; note: ReactNode; goodsCount: number; goodsName: string; size: string; brand: string; hsCode: string; origin: string; unit: string;
-  total: QtyW; loaded: QtyW; balance: QtyW; money: BillDetailMoney;
+export function PdBillReport({ lang, title, note, goodsCount, goodsName = "", size = "", brand = "", hsCode = "", origin = "", unit = "", total, loaded, balance, money, side, lines, testId = "bill-loading-report" }: {
+  lang: string; title: ReactNode; note: ReactNode; goodsCount: number; goodsName?: string; size?: string; brand?: string; hsCode?: string; origin?: string; unit?: string;
+  total?: QtyW; loaded?: QtyW; balance?: QtyW; money: PdMoney; side?: PdSide; lines?: PdBillLine[]; testId?: string;
 }) {
   const g1Th = cn(lsGroupTh, lsG1);
   const cur = money.purchaseCurrency;
   const fin = money.finalCurrency;
   const final = t(lang, "lsx.col_final", "Final");
+  const words = moneyWords(lang, side);
+  const zero = { qty: 0, gross: 0, net: 0 };
+  const rows: PdBillLine[] = lines && lines.length ? lines : [{ goodsName, size, brand, hsCode, origin, unit, total: total || zero, loaded: loaded || zero, balance: balance || zero }];
+  const span = rows.length > 1 ? rows.length : undefined;
+  const sub = (s: ReactNode) => (money.single ? undefined : s);
   return (
-    <div data-testid="bill-loading-report">
+    <div data-testid={testId}>
       <LsPanel>
         <LsTableTitle title={title} count={`${goodsCount} ${t(lang, "pd.goods_count", "goods")}`}
           chips={<span className="rounded-full border border-indigo-200 bg-white px-2.5 py-0.5 text-xs text-slate-600">{note}</span>} />
@@ -186,28 +206,34 @@ export function PdBillReport({ lang, title, note, goodsCount, goodsName, size, b
                     <LsHead numeric label={t(lang, "lsx.col_gross", "Gross weight")} sub={t(lang, "lsx.col_net_kg", "Net weight (kg)")} />
                   </React.Fragment>
                 ))}
-                <LsHead numeric className={lsG1} label={t(lang, "lsx.col_purchase", "Purchase")} sub={money.final == null ? final : `${final} · ${t(lang, "pd.rate", "Rate")} ${money.rateLabel}`} />
-                <LsHead numeric label={t(lang, "pd.advance_paid", "Advance paid")} sub={final} />
-                <LsHead numeric label={t(lang, "lsx.col_remaining", "Remaining")} sub={final} />
+                <LsHead numeric className={lsG1} label={words.amount} sub={sub(money.final == null ? final : `${final} · ${t(lang, "pd.rate", "Rate")} ${money.rateLabel}`)} />
+                <LsHead numeric label={words.paid} sub={sub(final)} />
+                <LsHead numeric label={t(lang, "lsx.col_remaining", "Remaining")} sub={sub(final)} />
               </tr>
             </thead>
             <tbody>
-              <tr className="bg-white dark:bg-slate-900">
-                <td className={lsTd}><b>01</b></td>
-                <td className={cn(lsTd, "min-w-[130px]")}><b className="block">{goodsName || DASH}</b></td>
-                <td className={cn(lsTd, "min-w-[90px]")}>{size || DASH}</td>
-                <td className={cn(lsTd, "min-w-[90px]")}>{brand || DASH}</td>
-                <td className={cn(lsTd, "whitespace-nowrap")}><b className="block" dir="ltr">{hsCode || DASH}</b><LsSub>{origin || DASH}</LsSub></td>
-                <LsQty qty={total.qty} unit={unit} className={lsG1} />
-                <LsWeight gross={total.gross} net={total.net} />
-                <LsQty qty={loaded.qty} unit={unit} tone="blue" className={lsG1} extra={<span data-testid="bill-loaded-qty" hidden>{fmtN(loaded.qty)}</span>} />
-                <LsWeight gross={loaded.gross} net={loaded.net} tone="blue" />
-                <LsQty qty={balance.qty} unit={unit} tone={balance.qty > 0 ? "red" : "green"} className={lsG1} extra={<span data-testid="bill-remaining-qty" hidden>{fmtN(balance.qty)}</span>} />
-                <LsWeight gross={balance.gross} net={balance.net} tone={balance.qty > 0 ? "red" : "green"} />
-                <AmountCell v={money.total} f={money.final} cur={cur} fin={fin} className={lsG1} testId="pd-bill-purchase" />
-                <AmountCell v={money.paid} f={money.paidFinal} cur={cur} fin={fin} tone="text-[#047857]" testId="pd-bill-paid" />
-                <AmountCell v={money.billRemaining} f={money.billRemainingFinal} cur={cur} fin={fin} tone="text-[#b91c1c]" testId="pd-bill-remaining" />
-              </tr>
+              {rows.map((r, i) => (
+                <tr key={i} className="bg-white dark:bg-slate-900">
+                  <td className={lsTd}><b>{String(i + 1).padStart(2, "0")}</b></td>
+                  <td className={cn(lsTd, "min-w-[130px]")}><b className="block">{r.goodsName || DASH}</b></td>
+                  <td className={cn(lsTd, "min-w-[90px]")}>{r.size || DASH}</td>
+                  <td className={cn(lsTd, "min-w-[90px]")}>{r.brand || DASH}</td>
+                  <td className={cn(lsTd, "whitespace-nowrap")}><b className="block" dir="ltr">{r.hsCode || DASH}</b><LsSub>{r.origin || DASH}</LsSub></td>
+                  <LsQty qty={r.total.qty} unit={r.unit} className={lsG1} />
+                  <LsWeight gross={r.total.gross} net={r.total.net} />
+                  <LsQty qty={r.loaded.qty} unit={r.unit} tone="blue" className={lsG1} extra={i === 0 ? <span data-testid="bill-loaded-qty" hidden>{fmtN(r.loaded.qty)}</span> : undefined} />
+                  <LsWeight gross={r.loaded.gross} net={r.loaded.net} tone="blue" />
+                  <LsQty qty={r.balance.qty} unit={r.unit} tone={r.balance.qty > 0 ? "red" : "green"} className={lsG1} extra={i === 0 ? <span data-testid="bill-remaining-qty" hidden>{fmtN(r.balance.qty)}</span> : undefined} />
+                  <LsWeight gross={r.balance.gross} net={r.balance.net} tone={r.balance.qty > 0 ? "red" : "green"} />
+                  {i === 0 ? (
+                    <>
+                      <AmountCell v={money.total} f={money.final} cur={cur} fin={fin} className={lsG1} testId="pd-bill-purchase" single={money.single} rowSpan={span} />
+                      <AmountCell v={money.paid} f={money.paidFinal} cur={cur} fin={fin} tone="text-[#047857]" testId="pd-bill-paid" single={money.single} rowSpan={span} />
+                      <AmountCell v={money.billRemaining} f={money.billRemainingFinal} cur={cur} fin={fin} tone="text-[#b91c1c]" testId="pd-bill-remaining" single={money.single} rowSpan={span} />
+                    </>
+                  ) : null}
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
@@ -257,10 +283,12 @@ function PlaceCell({ country, port, date, className }: { country: string; port: 
   );
 }
 
-export function PdHistory({ lang, title, unit, money, entries, headerButtons, footer, empty, initialOpen }: {
-  lang: string; title: ReactNode; unit: string; money: BillDetailMoney; entries: PdEntry[];
-  headerButtons?: ReactNode; footer?: ReactNode; empty: ReactNode; initialOpen?: string[];
+export function PdHistory({ lang, title, unit, money, entries, headerButtons, footer, empty, initialOpen, side, testId = "loading-history" }: {
+  lang: string; title: ReactNode; unit: string; money: PdMoney; entries: PdEntry[];
+  headerButtons?: ReactNode; footer?: ReactNode; empty: ReactNode; initialOpen?: string[]; side?: PdSide; testId?: string;
 }) {
+  const words = moneyWords(lang, side);
+  const single = money.single;
   const [open, setOpen] = useState<Record<string, boolean>>(() => Object.fromEntries((initialOpen || []).map((k) => [k, true])));
   const cur = money.purchaseCurrency;
   const fin = money.finalCurrency;
@@ -272,13 +300,13 @@ export function PdHistory({ lang, title, unit, money, entries, headerButtons, fo
   const chip = "rounded-full border border-indigo-200 bg-white px-2.5 py-0.5 text-xs text-slate-600 [&_b]:text-slate-900";
   const g1Th = cn(lsGroupTh, lsG1);
   return (
-    <div data-testid="loading-history">
+    <div data-testid={testId}>
       <LsPanel>
         <LsTableTitle title={title} count={<span data-testid="history-count">{entries.length} {t(lang, "lsx.loadings", "loadings")}</span>}
           chips={<>
             <span className={chip}>{t(lang, "lsx.g_loaded", "Loaded")} <b dir="ltr">{fmtN(lq)} {unit}</b></span>
             <span className={chip}>{t(lang, "pd.gross_net", "Gross / Net")} <b dir="ltr">{fmtN(lg)} / {fmtN(ln)} kg</b></span>
-            <span className={chip}>{t(lang, "lsx.col_purchase", "Purchase")} <b dir="ltr">{money.total == null ? DASH : `${fmt2(lp)} ${cur}`}</b></span>
+            <span className={chip}>{words.amount} <b dir="ltr">{money.total == null ? DASH : `${fmt2(lp)} ${cur}`}</b></span>
             {headerButtons}
           </>} />
         {footer}
@@ -303,9 +331,9 @@ export function PdHistory({ lang, title, unit, money, entries, headerButtons, fo
                 <th className={lsThN}>{t(lang, "lsx.containers_cap", "Containers")}</th>
                 <LsHead numeric className={lsG1} label={t(lang, "lsx.col_quantity", "Quantity")} sub={t(lang, "lsx.col_packing", "Packing")} />
                 <LsHead numeric label={t(lang, "lsx.col_gross", "Gross weight")} sub={t(lang, "lsx.col_net_kg", "Net weight (kg)")} />
-                <LsHead numeric className={lsG1} label={t(lang, "lsx.col_purchase", "Purchase")} sub={final} />
-                <LsHead numeric label={t(lang, "pd.advance_paid", "Advance paid")} sub={final} />
-                <LsHead numeric label={t(lang, "lsx.col_remaining", "Remaining")} sub={final} />
+                <LsHead numeric className={lsG1} label={words.amount} sub={single ? undefined : final} />
+                <LsHead numeric label={words.paid} sub={single ? undefined : final} />
+                <LsHead numeric label={t(lang, "lsx.col_remaining", "Remaining")} sub={single ? undefined : final} />
                 <LsHead className={lsG1} label={t(lang, "lsx.col_loading_country", "Loading country")} sub={t(lang, "lsx.col_loading_port_date", "Loading port · Loading date")} />
                 <LsHead label={t(lang, "lsx.col_received_country", "Received country")} sub={t(lang, "lsx.col_received_port_date", "Received port · Received date")} />
                 <th className={cn(lsTh, lsG1)}>{t(lang, "plr.col_lane_status", "Lane Status")}</th>
@@ -348,9 +376,9 @@ export function PdHistory({ lang, title, unit, money, entries, headerButtons, fo
                       <td className={lsTdN}><div className="text-[13.5px] font-extrabold">{e.containers.length}</div><small className="block text-[11.5px] text-slate-500">{t(lang, "lsx.containers", "containers")}</small></td>
                       <LsQty qty={e.qty} unit={unit} className={lsG1} />
                       <LsWeight gross={e.gross} net={e.net} />
-                      <AmountCell v={e.amounts.purchase} f={e.amounts.final} cur={cur} fin={fin} className={lsG1} />
-                      <AmountCell v={e.amounts.paid} f={e.amounts.paidFinal} cur={cur} fin={fin} tone="text-[#047857]" />
-                      <AmountCell v={e.amounts.remaining} f={e.amounts.remainingFinal} cur={cur} fin={fin} tone="text-[#b91c1c]" />
+                      <AmountCell v={e.amounts.purchase} f={e.amounts.final} cur={cur} fin={fin} className={lsG1} single={single} />
+                      <AmountCell v={e.amounts.paid} f={e.amounts.paidFinal} cur={cur} fin={fin} tone="text-[#047857]" single={single} />
+                      <AmountCell v={e.amounts.remaining} f={e.amounts.remainingFinal} cur={cur} fin={fin} tone="text-[#b91c1c]" single={single} />
                       <PlaceCell country={e.loadCountry} port={e.loadPort} date={e.loadDate} className={lsG1} />
                       <PlaceCell country={e.recCountry} port={e.recPort} date={e.recDate} />
                       <td className={cn(lsTd, lsG1)} data-testid="row-lane-status">{e.lane}</td>
@@ -374,9 +402,9 @@ export function PdHistory({ lang, title, unit, money, entries, headerButtons, fo
                                 <th className="text-end">{t(lang, "lsx.col_quantity", "Quantity")}</th>
                                 <th className="text-end">{t(lang, "lsx.col_gross", "Gross weight")}</th>
                                 <th className="text-end">{t(lang, "pd.net_weight", "Net weight")}</th>
-                                <th className="text-end">{t(lang, "lsx.col_purchase", "Purchase")} ({cur})</th>
-                                <th className="text-end">{final} ({fin})</th>
-                                <th className="text-end">{t(lang, "pd.advance_paid", "Advance paid")}</th>
+                                <th className="text-end">{words.amount} ({cur})</th>
+                                {single ? null : <th className="text-end">{final} ({fin})</th>}
+                                <th className="text-end">{words.paid}</th>
                                 <th className="text-end">{t(lang, "lsx.col_remaining", "Remaining")}</th>
                                 <th aria-label={t(lang, "common.actions", "Actions")} />
                               </tr>
@@ -394,7 +422,7 @@ export function PdHistory({ lang, title, unit, money, entries, headerButtons, fo
                                   <td className="text-end tabular-nums" dir="ltr">{fmtN(c.gross)}</td>
                                   <td className="text-end tabular-nums" dir="ltr">{fmtN(c.net)}</td>
                                   <td className="text-end tabular-nums" dir="ltr"><b>{money2(c.amounts.purchase)}</b></td>
-                                  <td className="text-end tabular-nums text-[#047857]" dir="ltr">{money2(c.amounts.final)}</td>
+                                  {single ? null : <td className="text-end tabular-nums text-[#047857]" dir="ltr">{money2(c.amounts.final)}</td>}
                                   <td className="text-end tabular-nums text-[#047857]" dir="ltr">{money2(c.amounts.paid)}</td>
                                   <td className="text-end tabular-nums text-[#b91c1c]" dir="ltr"><b>{money2(c.amounts.remaining)}</b></td>
                                   <td className="text-center">{c.menu}</td>

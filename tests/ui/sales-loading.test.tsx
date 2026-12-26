@@ -53,7 +53,7 @@ it("opens the Load Details Form from New Loading Entry and saves a 2-step contai
   fireEvent.click(within((await screen.findByText("SB-QA-055")).closest("tr")!).getByRole("button", { name: "Actions" }));
   fireEvent.click(screen.getByTestId("sld-menu-new"));
   const page = within(await screen.findByTestId("sales-load-details"));
-  expect(page.getByRole("heading", { name: "Load Details Form" })).toBeTruthy();
+  expect(page.getByRole("heading", { name: /Sales Loading/ })).toBeTruthy();
   for (const id of ["sld-card-bill", "sld-card-dr", "sld-card-cr", "sld-card-summary", "sld-report", "sld-history"]) expect(page.getByTestId(id)).toBeTruthy();
   const panel = within(page.getByTestId("sld-panel"));
   expect(panel.getByText("New Loading (Step 1 of 2)")).toBeTruthy();

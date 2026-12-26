@@ -20606,5 +20606,197 @@
     "engine": "local-phrase",
     "confidence": 0.6,
     "at": "2026-12-26T06:56:21.487Z"
+  },
+  {
+    "key": "pd.sale_amount",
+    "lang": "ur",
+    "value": "فروخت رقم",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-26T08:05:35.852Z"
+  },
+  {
+    "key": "pd.sale_amount",
+    "lang": "ar",
+    "value": "مبيعات المبلغ",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-26T08:05:35.852Z"
+  },
+  {
+    "key": "pd.sale_amount",
+    "lang": "fa",
+    "value": "فروش مبلغ",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-26T08:05:35.852Z"
+  },
+  {
+    "key": "pd.sale_amount",
+    "lang": "ps",
+    "value": "پلور مقدار",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-26T08:05:35.852Z"
+  },
+  {
+    "key": "pd.advance_received",
+    "lang": "ur",
+    "value": "ایڈوانس موصول",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-26T08:05:35.852Z"
+  },
+  {
+    "key": "pd.advance_received",
+    "lang": "ar",
+    "value": "دفعة مقدمة مستلم",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-26T08:05:35.852Z"
+  },
+  {
+    "key": "pd.advance_received",
+    "lang": "fa",
+    "value": "پیش‌پرداخت دریافت شد",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-26T08:05:35.852Z"
+  },
+  {
+    "key": "pd.advance_received",
+    "lang": "ps",
+    "value": "وړاندې تادیه ترلاسه شو",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-26T08:05:35.852Z"
+  },
+  {
+    "key": "pdp.p_sale_amount",
+    "lang": "ur",
+    "value": "فروخت رقم",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-26T08:05:35.852Z"
+  },
+  {
+    "key": "pdp.p_sale_amount",
+    "lang": "ar",
+    "value": "مبيعات المبلغ",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-26T08:05:35.852Z"
+  },
+  {
+    "key": "pdp.p_sale_amount",
+    "lang": "fa",
+    "value": "فروش مبلغ",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-26T08:05:35.852Z"
+  },
+  {
+    "key": "pdp.p_sale_amount",
+    "lang": "ps",
+    "value": "پلور مقدار",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-26T08:05:35.852Z"
+  },
+  {
+    "key": "pdp.p_advance_received",
+    "lang": "ur",
+    "value": "ایڈوانس موصول",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-26T08:05:35.852Z"
+  },
+  {
+    "key": "pdp.p_advance_received",
+    "lang": "ar",
+    "value": "دفعة مقدمة مستلم",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-26T08:05:35.852Z"
+  },
+  {
+    "key": "pdp.p_advance_received",
+    "lang": "fa",
+    "value": "پیش‌پرداخت دریافت شد",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-26T08:05:35.852Z"
+  },
+  {
+    "key": "pdp.p_advance_received",
+    "lang": "ps",
+    "value": "وړاندې تادیه ترلاسه شو",
+    "engine": "local-phrase",
+    "confidence": 0.8,
+    "at": "2026-12-26T08:05:35.852Z"
+  },
+  {
+    "key": "pdp.p_sales_booking",
+    "lang": "ur",
+    "value": "سیلز بوکینگ",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-26T08:05:35.852Z"
+  },
+  {
+    "key": "pdp.p_sales_booking",
+    "lang": "ar",
+    "value": "مبيعات بوکینج",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-26T08:05:35.852Z"
+  },
+  {
+    "key": "pdp.p_sales_booking",
+    "lang": "fa",
+    "value": "فروش بوکینگ",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-26T08:05:35.852Z"
+  },
+  {
+    "key": "pdp.p_sales_booking",
+    "lang": "ps",
+    "value": "پلور بوکینگ",
+    "engine": "local-phrase",
+    "confidence": 0.6,
+    "at": "2026-12-26T08:05:35.852Z"
+  },
+  {
+    "key": "sld.customer",
+    "lang": "ur",
+    "value": "کسٹمر",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-26T08:05:35.852Z"
+  },
+  {
+    "key": "sld.customer",
+    "lang": "ar",
+    "value": "العميل",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-26T08:05:35.852Z"
+  },
+  {
+    "key": "sld.customer",
+    "lang": "fa",
+    "value": "مشتری",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-26T08:05:35.852Z"
+  },
+  {
+    "key": "sld.customer",
+    "lang": "ps",
+    "value": "پیرودونکی",
+    "engine": "glossary",
+    "confidence": 0.97,
+    "at": "2026-12-26T08:05:35.852Z"
   }
 ]

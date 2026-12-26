@@ -39,7 +39,7 @@ it("shows the cards, report and history; 500 of 1,300 loaded is Partial 38 % wit
   mount([record("a", 1, 500, "MSKU1234567")]);
   const summary = within(screen.getByTestId("sld-card-summary"));
   expect(summary.getByText("38% Loaded")).toBeTruthy();
-  expect(summary.getByText("800 CARTONS")).toBeTruthy();
+  expect(summary.getByTestId("sld-remaining").textContent).toBe("800");
   expect(within(screen.getByTestId("sld-card-bill")).getByText("Partial 38%")).toBeTruthy();
   fireEvent.click(summary.getByRole("button", { name: /500 CARTONS/ }));
   const entries = within(screen.getByTestId("sld-entries"));
@@ -50,7 +50,8 @@ it("shows the cards, report and history; 500 of 1,300 loaded is Partial 38 % wit
 it("Edit opens the left panel prefilled as EDIT LOADING LE-000002 and sends PATCH to that loading", async () => {
   const { fetchMock, onChanged } = mount([record("a", 1, 500, "MSKU1234567"), record("b", 2, 300, "CAAU8020851")]);
   const history = within(screen.getByTestId("sld-history"));
-  fireEvent.click(history.getAllByRole("button", { name: "Actions" })[1]);
+  // both containers share B/L + date + vessel → one loading entry: [0] = entry ⋮, [1] / [2] = each container's ⋮
+  fireEvent.click(history.getAllByRole("button", { name: "Actions" })[2]);
   fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
   const panel = within(await screen.findByTestId("sld-panel"));
   expect(panel.getByText("Edit Loading LE-000002")).toBeTruthy();
@@ -69,21 +70,21 @@ it("Edit opens the left panel prefilled as EDIT LOADING LE-000002 and sends PATC
 
 it("Delete asks for confirmation and calls DELETE; Edit / Delete are greyed without permission", async () => {
   const { fetchMock } = mount([record("a", 1, 500, "MSKU1234567")]);
-  fireEvent.click(within(screen.getByTestId("sld-history")).getByRole("button", { name: "Actions" }));
+  fireEvent.click(within(screen.getByTestId("sld-history")).getAllByRole("button", { name: "Actions" })[0]);
   fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
   expect(screen.getByRole("dialog", { name: "Delete loading LE-000001?" })).toBeTruthy();
   fireEvent.click(screen.getByTestId("sld-confirm-delete"));
   await waitFor(() => expect(fetchMock.mock.calls.some(([u, i]) => u === "/api/erp/sales/loading/a" && i?.method === "DELETE")).toBe(true));
   cleanup();
   mount([record("a", 1, 500, "MSKU1234567")], { canManage: false });
-  fireEvent.click(within(screen.getByTestId("sld-history")).getByRole("button", { name: "Actions" }));
+  fireEvent.click(within(screen.getByTestId("sld-history")).getAllByRole("button", { name: "Actions" })[0]);
   expect((screen.getByRole("menuitem", { name: "Edit" }) as HTMLButtonElement).disabled).toBe(true);
   expect((screen.getByRole("menuitem", { name: "Delete" }) as HTMLButtonElement).disabled).toBe(true);
 });
 
 it("New loading (copy shipping) copies B/L, vessel and ports but leaves container, seal and quantity empty; a full bill blocks New Loading", async () => {
   mount([record("a", 1, 500, "MSKU1234567")]);
-  fireEvent.click(within(screen.getByTestId("sld-history")).getByRole("button", { name: "Actions" }));
+  fireEvent.click(within(screen.getByTestId("sld-history")).getAllByRole("button", { name: "Actions" })[0]);
   fireEvent.click(screen.getByRole("menuitem", { name: "New loading (copy shipping)" }));
   const panel = within(await screen.findByTestId("sld-panel"));
   expect((panel.getByPlaceholderText("BL12345") as HTMLInputElement).value).toBe("BL-1");
@@ -100,7 +101,8 @@ it("View opens a one-page A4 Bill of Loading with shipper, container, seal, TOTA
   mount([record("a", 1, 500, "MSKU1234567")]);
   await waitFor(() => expect(screen.getByTestId("sld-card-bill")).toBeTruthy());
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-  fireEvent.click(within(screen.getByTestId("sld-history")).getByRole("button", { name: "LE-000001" }));
+  fireEvent.click(within(screen.getByTestId("sld-history")).getAllByRole("button", { name: "Actions" })[0]);
+  fireEvent.click(screen.getByRole("menuitem", { name: "View" }));
   expect(print.open).toHaveBeenCalledTimes(1);
   const [html, title] = print.open.mock.calls[0];
   expect(title).toContain("BILL OF LOADING");
@@ -114,13 +116,14 @@ it("renders right-to-left in Urdu with no English chrome", async () => {
   const root = screen.getByTestId("sales-load-details");
   expect(root.getAttribute("dir")).toBe("rtl");
   for (const en of ["Load Details Form", "Loading History", "Current Bill Loading Report", "Purchase Account (DR)", "Add notify party", "New Loading"]) expect(screen.queryByText(en)).toBeNull();
-  expect(screen.getByText("لوڈ تفصیلات فارم")).toBeTruthy();
+  expect(screen.getByTestId("sld-top").textContent).toContain("SO-00000004");
+  expect(screen.queryByText("Sale amount")).toBeNull();
 });
 
 it("opens the row 3-dot menu in a floating layer outside the scrolling table, so it is never clipped", async () => {
   mount([record("a", 1, 500, "MSKU1234567")]);
   const history = screen.getByTestId("sld-history");
-  fireEvent.click(within(history).getByRole("button", { name: "Actions" }));
+  fireEvent.click(within(history).getAllByRole("button", { name: "Actions" })[0]);
   const menu = screen.getByRole("menu");
   expect(history.contains(menu)).toBe(false);
   expect(menu.parentElement).toBe(document.body);
@@ -135,7 +138,7 @@ it("Transfer sends only this loading to Remaining Payment, shows the destination
   vi.stubGlobal("fetch", fetchMock);
   const onChanged = vi.fn();
   const { rerender } = render(<SalesLoadDetails order={order} records={[record("a", 1, 500, "MSKU1234567")]} canLoad canManage financials={false} onBack={() => {}} onChanged={onChanged} />);
-  fireEvent.click(within(screen.getByTestId("sld-history")).getByRole("button", { name: "Actions" }));
+  fireEvent.click(within(screen.getByTestId("sld-history")).getAllByRole("button", { name: "Actions" })[0]);
   fireEvent.click(screen.getByRole("menuitem", { name: "Transfer" }));
   const modal = within(screen.getByTestId("sld-transfer-modal"));
   // default: the P/S General Transfer Journal (owner 09-Dec-2026); Remaining Payment is still one choice away
@@ -155,13 +158,13 @@ it("Transfer sends only this loading to Remaining Payment, shows the destination
   const transferred = { ...record("a", 1, 500, "MSKU1234567"), lane: { laneId: "l", laneStatus: "assigned", transferDestination: "remaining_payment", assignedTo: null, rerouteLocked: false } };
   rerender(<SalesLoadDetails order={order} records={[transferred]} canLoad canManage financials={false} onBack={() => {}} onChanged={onChanged} />);
   expect(within(screen.getByTestId("sld-history")).getByTestId("sld-transferred").textContent).toContain("Remaining Payment");
-  fireEvent.click(within(screen.getByTestId("sld-history")).getByRole("button", { name: "Actions" }));
+  fireEvent.click(within(screen.getByTestId("sld-history")).getAllByRole("button", { name: "Actions" })[0]);
   for (const name of ["Edit", "Delete"]) expect((screen.getByRole("menuitem", { name }) as HTMLButtonElement).disabled).toBe(true);
   expect((screen.getByRole("menuitem", { name: "Change transfer" }) as HTMLButtonElement).disabled).toBe(false);
-  fireEvent.click(within(screen.getByTestId("sld-history")).getByRole("button", { name: "Actions" }));
+  fireEvent.click(within(screen.getByTestId("sld-history")).getAllByRole("button", { name: "Actions" })[0]);
   const locked = { ...transferred, lane: { ...transferred.lane, rerouteLocked: true } };
   rerender(<SalesLoadDetails order={order} records={[locked]} canLoad canManage financials={false} onBack={() => {}} onChanged={onChanged} />);
-  fireEvent.click(within(screen.getByTestId("sld-history")).getByRole("button", { name: "Actions" }));
+  fireEvent.click(within(screen.getByTestId("sld-history")).getAllByRole("button", { name: "Actions" })[0]);
   expect((screen.getByRole("menuitem", { name: "Change transfer" }) as HTMLButtonElement).disabled).toBe(true);
 });
 
@@ -171,9 +174,12 @@ it("sends a loading to the P/S General Transfer Journal by default and shows mon
   vi.stubGlobal("fetch", fetchMock);
   const finance = { finalCurrency: "AED", originalCurrency: "USD", rate: 3.6724, operator: "*" as const, billFinal: 1000, billOriginal: 272.3, received: 400, advance: 300, remaining: 600 };
   render(<SalesLoadDetails order={{ ...order, finance }} records={[record("a", 1, 500, "MSKU1234567")]} canLoad canManage financials onBack={() => {}} onChanged={vi.fn()} />);
-  expect(screen.getByTestId("sld-finance").textContent).toContain("Advance paid");
-  expect(within(screen.getByTestId("sld-history")).getByTestId("sld-loading-money").textContent).toContain("AED");
-  fireEvent.click(within(screen.getByTestId("sld-history")).getByRole("button", { name: "Actions" }));
+  expect(screen.getByTestId("sld-finance").textContent).toContain("Total received");
+  // whole bill: Sale amount (USD, final AED below), Advance received, Remaining; this loading = 500 / 1,300 of it
+  expect(screen.getByTestId("sld-report").textContent).toContain("Advance received");
+  expect(screen.getByTestId("pd-bill-purchase").textContent).toContain("1,000.00 AED");
+  expect(within(screen.getByTestId("sld-history")).getByTestId("sld-entry-LE-000001").textContent).toContain("384.62 AED");
+  fireEvent.click(within(screen.getByTestId("sld-history")).getAllByRole("button", { name: "Actions" })[0]);
   fireEvent.click(screen.getByRole("menuitem", { name: "Transfer" }));
   fireEvent.click(within(screen.getByTestId("sld-transfer-modal")).getByTestId("sld-transfer-confirm"));
   await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith("/transfer"))).toBe(true));
@@ -184,7 +190,7 @@ it("sends a loading to the P/S General Transfer Journal by default and shows mon
 
 it("a branch / agent transfer needs its fields before it is sent", async () => {
   const { fetchMock } = mount([record("a", 1, 500, "MSKU1234567")]);
-  fireEvent.click(within(screen.getByTestId("sld-history")).getByRole("button", { name: "Actions" }));
+  fireEvent.click(within(screen.getByTestId("sld-history")).getAllByRole("button", { name: "Actions" })[0]);
   fireEvent.click(screen.getByRole("menuitem", { name: "Transfer" }));
   const modal = within(screen.getByTestId("sld-transfer-modal"));
   fireEvent.change(modal.getByTestId("sld-transfer-type"), { target: { value: "other_branch" } });
