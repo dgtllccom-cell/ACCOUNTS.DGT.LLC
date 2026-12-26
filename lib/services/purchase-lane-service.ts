@@ -12,6 +12,7 @@ import {
 import { stockInToWarehouse } from "@/lib/services/purchase-warehouse-stock";
 import { resolvePurchaseAmounts } from "@/lib/services/purchase-calculation-service";
 import { verifiedPaid } from "@/lib/purchases/loaded-payable";
+import { loadingTransferPayment } from "@/lib/services/lane-loading-payment";
 import { listWarehouseTransferJournal } from "@/lib/services/warehouse-transfer-journal-read";
 import { sqlLocalSalesSource } from "@/lib/sales/local-sales-source";
 import { authorize as authorizeLaneBillRead } from "@/lib/permissions/middleware";
@@ -571,7 +572,7 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
     for (const r of financeRows) {
       if (r.source_type !== "purchase_booking" && r.source_type !== "local_purchase") continue;
       const key = r.source_type === "purchase_booking" ? `pb:${r.purchase_order_id}` : `lp:${r.local_purchase_id ?? r.source_id}`;
-      const p = payByBill.get(key);
+      const p = (r.source_type === "purchase_booking" ? payByBill.get(`pl:${r.source_id}`) : null) ?? payByBill.get(key);
       if (p && p.total > 0) {
         r.pay_currency = p.currency; r.pay_total = Math.round(p.total * 100) / 100;
         r.pay_paid = Math.round(Math.min(p.paid, p.total) * 100) / 100; r.pay_outstanding = transferOutstanding(p.total, p.paid);
@@ -758,11 +759,15 @@ export async function purchaseTransferPayment(tx: Sql, l: Record<string, any>): 
       poId = plr?.purchase_order_id ?? null;
     }
     const row = poId ? (await tx`
-      select po.id, po.purchase_order_no, po.currency_code, po.exchange_rate, po.order_total, po.total_goods_original, po.form_data, c.currency_code as country_currency
+      select po.id, po.purchase_order_no, po.currency_code, po.purchase_currency, po.exchange_rate, po.order_total, po.total_goods_original, po.form_data, c.currency_code as country_currency
       from public.purchase_orders po left join public.countries c on c.id = po.country_id
       where po.id = ${poId}::uuid and po.deleted_at is null`)[0] : null;
     if (!row) throw fail(`Bill ${fallbackNo}: its purchase order was not found (it may be deleted), so its payment cannot be verified. Transfer blocked.`, "PAYMENT_UNVERIFIED", 409);
-    const payments = await tx`select amount, exchange_rate, kind, status, currency_code, posted_to_journal, roznamcha_entry_id, debit_ledger_id, credit_ledger_id, to_jsonb(pop)->>'applied_purchase_amount' as applied_purchase_amount from public.purchase_order_payments pop where purchase_order_id = ${poId}::uuid and deleted_at is null`;
+    const payments = await tx`select amount, exchange_rate, kind, status, currency_code, posted_to_journal, roznamcha_entry_id, debit_ledger_id, credit_ledger_id, loading_record_id::text as loading_record_id, base_currency_amount, to_jsonb(pop)->>'applied_purchase_amount' as applied_purchase_amount from public.purchase_order_payments pop where purchase_order_id = ${poId}::uuid and deleted_at is null`;
+    // Advance / Endorsement bills: a loading goes on once its OWN share is paid and posted (not the whole bill)
+    const loadings = await tx`select id::text as id, loaded_quantity, net_weight, report_payload, created_at from public.purchase_loading_records where purchase_order_id = ${poId}::uuid and deleted_at is null order by created_at asc, id asc`;
+    const own = loadingTransferPayment({ po: row as never, payments: payments as never, loadings: loadings as never, loadingId: String(l.source_id), billNo: String(row.purchase_order_no || fallbackNo) });
+    if (own) return own;
     ({ billNo, currency, total, paid } = bookingPayment(row, payments, fallbackNo));
   } else {
     const lpId = l.local_purchase_id ?? l.source_id;
@@ -801,12 +806,23 @@ async function purchasePaymentsForRows(sql: Sql, rows: Record<string, any>[]) {
   const out = new Map<string, { currency: string; total: number; paid: number }>();
   if (poIds.length) {
     const pos = await sql`
-      select po.id, po.purchase_order_no, po.currency_code, po.exchange_rate, po.order_total, po.total_goods_original, po.form_data, c.currency_code as country_currency
+      select po.id, po.purchase_order_no, po.currency_code, po.purchase_currency, po.exchange_rate, po.order_total, po.total_goods_original, po.form_data, c.currency_code as country_currency
       from public.purchase_orders po left join public.countries c on c.id = po.country_id
       where po.id = any(${poIds}::uuid[]) and po.deleted_at is null`;
-    const pays = await sql`select purchase_order_id, amount, exchange_rate, kind, status, currency_code, posted_to_journal, roznamcha_entry_id, debit_ledger_id, credit_ledger_id, to_jsonb(pop)->>'applied_purchase_amount' as applied_purchase_amount from public.purchase_order_payments pop where purchase_order_id = any(${poIds}::uuid[]) and deleted_at is null`;
+    const pays = await sql`select purchase_order_id, amount, exchange_rate, kind, status, currency_code, posted_to_journal, roznamcha_entry_id, debit_ledger_id, credit_ledger_id, loading_record_id::text as loading_record_id, base_currency_amount, to_jsonb(pop)->>'applied_purchase_amount' as applied_purchase_amount from public.purchase_order_payments pop where purchase_order_id = any(${poIds}::uuid[]) and deleted_at is null`;
+    const plrs = await sql`select id::text as id, purchase_order_id::text as purchase_order_id, loaded_quantity, net_weight, report_payload, created_at from public.purchase_loading_records where purchase_order_id = any(${poIds}::uuid[]) and deleted_at is null order by created_at asc, id asc`;
     for (const po of pos) {
       try { const p = bookingPayment(po, pays.filter((x: any) => String(x.purchase_order_id) === String(po.id)), ""); out.set(`pb:${po.id}`, p); } catch { /* row keeps its status badge */ }
+      // per-loading figure of every load of this bill (Advance / Endorsement bills): a load is judged on its own share
+      const myPays = pays.filter((x: any) => String(x.purchase_order_id) === String(po.id));
+      const myLoads = plrs.filter((x: any) => String(x.purchase_order_id) === String(po.id));
+      for (const r of rows) {
+        if (r.source_type !== "purchase_booking" || String(r.purchase_order_id) !== String(po.id)) continue;
+        try {
+          const own = loadingTransferPayment({ po: po as never, payments: myPays as never, loadings: myLoads as never, loadingId: String(r.source_id), billNo: String(po.purchase_order_no || "") });
+          if (own) out.set(`pl:${r.source_id}`, own);
+        } catch { /* keeps the whole-bill figure */ }
+      }
     }
   }
   if (lpIds.length) {
