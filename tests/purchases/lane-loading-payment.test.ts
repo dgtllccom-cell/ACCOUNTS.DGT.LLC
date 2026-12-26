@@ -37,3 +37,13 @@ describe("lane transfer: a loading is judged on its own share", () => {
     expect(loadingTransferPayment({ po: po as never, payments: [advance] as never, loadings: [{ id: "z", loaded_quantity: 0 }] as never, loadingId: "z", billNo: "x" })).toBeNull();
   });
 });
+
+import { isLoadedStatus } from "@/lib/purchases/loading-dashboard-model";
+describe("loading dashboard keeps a partly loaded bill", () => {
+  it("counts loaded and received containers, not placeholders or cancelled", () => {
+    expect(isLoadedStatus("loaded")).toBe(true);
+    expect(isLoadedStatus("received")).toBe(true);
+    expect(isLoadedStatus("pending")).toBe(false);
+    expect(isLoadedStatus("cancelled")).toBe(false);
+  });
+});

@@ -18,7 +18,7 @@ import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { LoadingBatchPanel } from "./loading-batch-panel";
 import { LoadingDashboardTable } from "./loading-dashboard-table";
-import { buildLoadingDashboardRow } from "@/lib/purchases/loading-dashboard-model";
+import { buildLoadingDashboardRow, isLoadedStatus } from "@/lib/purchases/loading-dashboard-model";
 import { VoiceFormFill } from "@/components/voice-form-fill";
 import { useIntakeDraft } from "@/lib/document-intelligence/use-intake-draft";
 
@@ -168,7 +168,7 @@ export function PurchaseLoadingFormView() {
       const form = row.form_data?.form || {};
       const goods = row.form_data?.goodsEntries || [];
       const totalQty = goods.reduce((sum: number, g: any) => sum + Number(g.qtyNo || g.quantity || 0), 0) || Number(form.qtyNo || 0);
-      const poRecords = loadingRecords.filter(r => r.purchase_order_no === row.purchase_order_no && r.loading_status === "loaded");
+      const poRecords = loadingRecords.filter(r => r.purchase_order_no === row.purchase_order_no && isLoadedStatus(r.loading_status));
       const loadedQty = poRecords.reduce((sum, r) => sum + Number(r.report_payload?.loadedQuantity || r.report_payload?.loadingQuantity || r.loadedQuantity || 0), 0);
 
       if (filterTab === "pending" && loadedQty >= totalQty && totalQty > 0) return false;
