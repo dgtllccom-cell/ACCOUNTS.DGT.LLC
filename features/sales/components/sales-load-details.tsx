@@ -1,14 +1,17 @@
 "use client";
 
 /**
- * Sales Loading — Load Details Form (owner developer brief, Dec 2026). The same layout as Purchase Loading, for a Sales Booking:
- * four cards (Branch & Bill + notify party, Purchase DR, Sales CR, Loading Summary), the 2-step New / Edit Loading form in the
- * LEFT panel (no popup, tables stay visible), Current Bill Loading Report and Loading History (View = A4 Bill of Loading, Edit,
- * New loading copying the shipping, Delete). Every saved loading reduces Remaining to Load. Loading never posts to the ledger.
+ * Sales Loading — one bill (Load Details). Owner 26 Dec 11:58: the SAME one-bill design as Purchase Loading Booking ("PD",
+ * shared components in features/purchases/components/purchase-loading-bill-detail.tsx with side="sale"): one top bar, 3 cards
+ * (Branch & bill details + notify party · Accounts DR/CR with the bill companies · Loading summary), the Current Bill Loading
+ * Report with AMOUNT (WHOLE BILL), the Loading History one row per loading entry (+ container table, ⋮ per container / entry)
+ * and the Loading advice / Container loading slip prints. The 2-step New / Edit Loading form stays in the LEFT panel.
+ * Every handler, API call and formula is unchanged (View = A4 Bill of Loading, Edit, New loading copying the shipping, Transfer,
+ * Delete, loading documents). Every saved loading reduces Remaining to Load. Loading never posts to the ledger.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowRightLeft, Check, ChevronDown, Copy, Eye, FileText, MapPin, MoreVertical, Pencil, Plus, Ship, Trash2, X } from "lucide-react";
+import { ArrowRightLeft, Building2, Check, ChevronDown, Copy, Eye, FileText, MapPin, MoreVertical, Package, Pencil, Plus, Printer, Trash2, Truck, Users, X } from "lucide-react";
 import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { cn } from "@/lib/utils";
@@ -24,7 +27,14 @@ import { openBillOfLoading } from "@/lib/reports/open-bill-of-loading";
 import { LoadingDocumentsDialog, type LoadingDocRequest } from "@/components/invoices/loading-documents";
 import { LOADING_DOCUMENTS, salesLoadingOverride } from "@/lib/reports/trade-documents/loading-documents";
 import { PS_JOURNAL_HANDOFF, PS_TRANSFER_DESTINATIONS, RESPONSIBILITIES, isModuleDestination, transferProblems, type TransferRequest, type TransferType } from "@/lib/purchases/lane-rules";
-import { loadingShare, type LoadingFinance } from "@/lib/sales/loading-finance";
+import type { LoadingFinance } from "@/lib/sales/loading-finance";
+import { useErpScope } from "@/lib/hooks/use-erp-scope";
+import { scopeLevel } from "@/components/layout/top-bar-tools";
+import { LsTopBar, lsBtn } from "@/features/purchases/components/loading-statement-chrome";
+import { PdAccountsCard, PdBillReport, PdBranchCard, PdCards, PdHistory, PdRoleChip, PdSummaryCard, type PdBillLine, type PdEntry, type PdGoods } from "@/features/purchases/components/purchase-loading-bill-detail";
+import { LoadingAdvicePrintViewer, type LoadingPrintRequest } from "@/features/purchases/components/loading-advice-print-viewer";
+import { groupLoadingEntries } from "@/lib/purchases/loading-bill-detail";
+import { saleDetailMoney, saleEntryKey, saleShareAmounts } from "@/lib/sales/loading-bill-detail";
 
 type Order = LoadingOrder & { readiness?: string; canLoad?: boolean; finance?: LoadingFinance | null };
 const money = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? "–" : v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -35,7 +45,9 @@ type BillParties = { dr: Side | null; cr: Side | null; notify: NotifyParty[]; br
 type Panel = { mode: "new" | "edit"; recordId?: string; step: 1 | 2; step1: LoadStep1; containers: LoadContainerDraft[]; showErrors: boolean };
 
 const RTL = new Set(["ur", "ar", "fa", "ps"]);
-const card = "rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-700 dark:bg-slate-900";
+const DASH = "—";
+/** yyyy-mm-dd → dd/mm/yyyy (display only) */
+const dmy = (d?: string | null) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d ?? "")); return m ? `${m[3]}/${m[2]}/${m[1]}` : ""; };
 const input = "h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950";
 const label = "grid gap-1 text-[10px] font-extrabold uppercase tracking-wide text-slate-500";
 const btn = "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800";
@@ -69,7 +81,6 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
   const contractNet = order.goods.reduce((s, g) => s + g.net, 0);
   const contractAmount = order.goods.reduce((s, g) => s + g.amount, 0);
   const fin = financials ? order.finance ?? null : null;
-  const latest = [...records].sort((a, b) => (Number(b.entry_no) || 0) - (Number(a.entry_no) || 0))[0];
 
   const [panel, setPanel] = useState<Panel | null>(null);
   const [saving, setSaving] = useState(false);
@@ -218,22 +229,150 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
     });
   };
 
+  /* ---------- one-bill design (owner 26 Dec 11:58: same as Purchase Loading Booking "PD") — display only ---------- */
+  const erpScope = useErpScope();
+  // Branch user: Edit / Delete hidden once a loading is posted onward (transferred); Super / Country Admin keep the existing items.
+  const branchUser = !erpScope.loading && !erpScope.error && erpScope.mode !== "unknown" && scopeLevel(erpScope) === "branch";
+  const saleMoney = useMemo(() => saleDetailMoney(fin, contract), [fin, contract]);
+  const [pdPrint, setPdPrint] = useState<LoadingPrintRequest | null>(null);
+  const lineOf = (n: number) => order.goods.find((g) => g.line === n);
+  const billLines: PdBillLine[] = order.goods.map((g) => {
+    const got = records.flatMap((r) => r.goods.filter((x) => x.line === g.line));
+    const q = round(got.reduce((s, x) => s + (Number(x.quantity) || 0), 0));
+    const gr = round(got.reduce((s, x) => s + (Number(x.gross) || 0), 0));
+    const nt = round(got.reduce((s, x) => s + (Number(x.net) || 0), 0));
+    return {
+      goodsName: g.goods, size: g.size, brand: g.brand, hsCode: g.hs, origin: "", unit: g.unit || unit,
+      total: { qty: g.quantity, gross: g.gross, net: g.net },
+      loaded: { qty: q, gross: gr, net: nt },
+      balance: { qty: round(Math.max(0, g.quantity - q)), gross: round(Math.max(0, g.gross - gr)), net: round(Math.max(0, g.net - nt)) },
+    };
+  });
+  const goodsOf = (r: LoadingRecord): PdGoods[] => (r.goods.length ? r.goods : [{ line: -1, quantity: 0, gross: 0, net: 0 }]).map((x) => {
+    const l = lineOf(x.line);
+    return { name: x.goods || l?.goods || "", sizeBrand: [x.size || l?.size, x.brand || l?.brand].filter(Boolean).join(" · "), hs: x.hs || l?.hs || "", origin: "" };
+  });
+  const distinctGoods = (list: PdGoods[]) => { const m = new Map<string, PdGoods>(); list.forEach((g) => { const k = `${g.name}|${g.sizeBrand}|${g.hs}`; if (!m.has(k)) m.set(k, g); }); return Array.from(m.values()); };
+  const str = (v: unknown) => String(v ?? "").trim();
+  const shipperName = () => companyOf(bill?.dr)?.name || bill?.dr?.account.name || order.shipper || order.purchaseDR[1] || "";
+  const printRequest = (kind: "loading" | "container", list: LoadingRecord[]): LoadingPrintRequest => {
+    const r0 = list[0];
+    const d = r0.details || {};
+    const qty = list.reduce((s, r) => s + recQty(r), 0);
+    const a = saleShareAmounts(saleMoney, qty);
+    const dr = companyOf(bill?.dr), cr = companyOf(bill?.cr);
+    const loc = (c: CompanyLite | null) => (c ? [c.city, c.country].filter(Boolean).join(", ") : "");
+    const notify = bill?.notify ?? [];
+    return {
+      kind, side: "sale",
+      countryId: order.countryId || null,
+      branchLine: [order.cityBranch, order.mainBranch].filter(Boolean).join(" · "),
+      serial: list.map((r) => loadingNo(r.entry_no)).join(", "),
+      billNo: order.bookingNo,
+      bl: str(d.bl),
+      parties: {
+        shipper: { name: dr?.name || bill?.dr?.account.name || order.shipper || "", address: loc(dr) },
+        consignee: { name: cr?.name || bill?.cr?.account.name || order.customer || "", address: loc(cr) },
+        notify: { name: notify.map((n) => n.companyName).join(", ") || order.notify || "", address: notify.map((n) => n.location).filter(Boolean).join(", ") },
+        deliveryAgent: "",
+      },
+      places: { receipt: "", loadingPort: str(d.loadingPort), loadingCountry: str(d.loadingCountry), dischargePort: str(d.receivedPort), dischargeCountry: str(d.receivedCountry), delivery: "" },
+      vessel: str(d.vessel), voyage: str(d.voyage), loadingDate: day(r0.loading_date) === "–" ? "" : day(r0.loading_date), expectedArrival: str(d.expectedArrival),
+      unit,
+      containers: list.map((r) => ({
+        no: r.container_number, size: r.container_type, seal: str(r.details?.seal),
+        lines: goodsOf(r).map((g) => ({ goods: [g.name, g.sizeBrand].filter(Boolean).join(" · "), hs: g.hs, origin: g.origin })),
+        qty: recQty(r), gross: recW(r, "gross"), net: recW(r, "net"),
+      })),
+      amounts: { purchase: a.purchase, final: a.final, paid: a.paid, remaining: a.remaining },
+      currency: saleMoney.purchaseCurrency, finalCurrency: saleMoney.finalCurrency, rateLabel: saleMoney.rateLabel,
+      remarks: list.map((r) => str(r.details?.remarks) || str(r.details?.transportRemarks)).filter(Boolean).join(" · "),
+      issue: [order.cityBranch || order.country, new Date().toLocaleDateString("en-GB")].filter(Boolean).join(" · "),
+    };
+  };
+  /** The container's existing items (unchanged handlers), plus Print this container on top. */
+  const containerItems = (r: LoadingRecord) => {
+    const locked = branchUser && Boolean(r.lane);
+    return [
+      { label: t(lang, "pd.print_container", "Print this container"), icon: <Printer className="h-3.5 w-3.5 text-blue-700" />, onSelect: () => setPdPrint(printRequest("container", [r])) },
+      { label: tt("view", "View"), icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => viewBill(r) },
+      { label: r.lane?.transferDestination ? tt("change_transfer", "Change transfer") : tt("transfer", "Transfer"), icon: <ArrowRightLeft className="h-3.5 w-3.5 text-indigo-600" />,
+        // A module routing (Expenses / Remaining / JC / PC) can be changed while nothing is recorded there; a hand-over to a branch / agent / user is changed in the journal.
+        disabled: !canLoad || Boolean(r.lane?.rerouteLocked) || Boolean(r.lane?.transferDestination && !isModuleDestination(r.lane.transferDestination)),
+        title: r.lane?.rerouteLocked ? tt("reroute_locked", "Already recorded in its destination — the transfer can no longer change") : r.lane?.transferDestination && !isModuleDestination(r.lane.transferDestination) ? tt("change_in_journal", "Handed over — change it in the P/S General Transfer Journal") : undefined,
+        onSelect: () => { setServerError(""); setTransferFor(r); } },
+      ...(locked ? [{ label: t(lang, "pd.posted_locked", "Posted — only Super Admin / Country Admin can edit"), disabled: true, onSelect: () => {} }] : [
+        { label: tt("edit", "Edit"), icon: <Pencil className="h-3.5 w-3.5" />, disabled: !canManage || Boolean(r.lane), title: r.lane ? tt("transferred_lock", "Already transferred — edit and delete are closed") : !canManage ? tt("no_permission", "You do not have permission") : undefined, onSelect: () => startEdit(r) },
+      ]),
+      { label: tt("new_copy", "New loading (copy shipping)"), icon: <Copy className="h-3.5 w-3.5" />, disabled: !canLoad || totals.remaining <= 1e-8, onSelect: () => startNewLoading(r) },
+      ...(locked ? [] : [{ label: tt("delete", "Delete"), icon: <Trash2 className="h-3.5 w-3.5 text-rose-600" />, disabled: !canManage || Boolean(r.lane), danger: true, onSelect: () => setConfirmDelete(r) }]),
+      // Loading documents (owner 08-Dec-2026): this loading only, in the Invoice Templates layout
+      ...LOADING_DOCUMENTS.map((d) => ({ label: t(lang, d.labelKey as never), icon: <FileText className="h-3.5 w-3.5 text-indigo-600" />, title: t(lang, "ldoc.menu", "Loading Documents"),
+        onSelect: () => setDocReq({ source: "sales_order", docType: d.docType, billId: order.id, billNo: order.bookingNo, loading: salesLoadingOverride(r) }) })),
+    ];
+  };
+  const ordered = [...records].sort((a, b) => (a.loading_date < b.loading_date ? -1 : a.loading_date > b.loading_date ? 1 : (Number(a.entry_no) || 0) - (Number(b.entry_no) || 0)));
+  const entries: PdEntry[] = groupLoadingEntries(ordered as Array<LoadingRecord & Record<string, any>>, saleEntryKey).map(({ key, rows }) => {
+    const r0 = rows[0];
+    const d = r0.details || {};
+    const qty = rows.reduce((s, r) => s + recQty(r), 0);
+    const nos = rows.map((r) => loadingNo(r.entry_no));
+    const received = rows.map((r) => r.received_date).filter(Boolean).sort().at(-1);
+    const containerGoods = rows.map(goodsOf);
+    const lanes = rows.filter((r) => r.lane);
+    return {
+      key,
+      testId: `sld-entry-${nos[0]}`,
+      serial: nos.length > 1 ? `${nos[0]} – ${nos[nos.length - 1]}` : nos[0],
+      date: day(r0.loading_date) === "–" ? "" : day(r0.loading_date),
+      shipper: shipperName(),
+      goods: distinctGoods(containerGoods.flat()),
+      bl: str(d.bl), blDate: str(d.blDate), vessel: str(d.vessel),
+      qty, gross: rows.reduce((s, r) => s + recW(r, "gross"), 0), net: rows.reduce((s, r) => s + recW(r, "net"), 0),
+      amounts: saleShareAmounts(saleMoney, qty),
+      loadCountry: str(d.loadingCountry), loadPort: str(d.loadingPort), loadDate: day(r0.loading_date) === "–" ? "" : day(r0.loading_date),
+      recCountry: str(d.receivedCountry), recPort: str(d.receivedPort), recDate: received ? day(received) : "",
+      containers: rows.map((r, k) => ({
+        id: r.id, no: r.container_number, size: r.container_type, seal: str(r.details?.seal), goods: containerGoods[k],
+        qty: recQty(r), gross: recW(r, "gross"), net: recW(r, "net"), amounts: saleShareAmounts(saleMoney, recQty(r)),
+        menu: <RowMenu label={tt("actions", "Actions")} items={containerItems(r)} />,
+      })),
+      lane: (
+        <div className="flex flex-col items-start gap-1">
+          {lanes.length ? Array.from(new Set(lanes.map((r) => r.lane!.transferDestination || PS_JOURNAL_HANDOFF))).map((dest) => (
+            <span key={dest} data-testid="sld-transferred" className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-extrabold text-indigo-700"><ArrowRightLeft className="h-3 w-3" />{destinationLabel(dest, lang)}</span>
+          )) : <span className="whitespace-nowrap rounded-full border border-slate-300 px-2 py-0.5 text-[11px] font-extrabold text-slate-600">{t(lang, "plr.not_in_lane", "Not in lane")}</span>}
+        </div>
+      ),
+      location: <span className="break-words">{Array.from(new Set(rows.map((r) => str(r.details?.loadingPort)).filter(Boolean))).join(", ") || DASH}</span>,
+      next: <span className="break-words">{lanes.length === rows.length ? DASH : tt("transfer", "Transfer")}</span>,
+      actions: <RowMenu label={tt("actions", "Actions")} items={[
+        { label: `${t(lang, "pd.print_loading", "Print this loading")} (${rows.length} ${t(lang, "lsx.containers", "containers")})`, icon: <Printer className="h-3.5 w-3.5 text-blue-700" />, onSelect: () => setPdPrint(printRequest("loading", rows)) },
+        ...(rows.length === 1 ? containerItems(r0).slice(1) : [{ label: t(lang, "pd.container_menu_hint", "Edit, delete and documents of each container: ⋮ on its row (press +)."), disabled: true, onSelect: () => {} }]),
+      ]} />,
+    };
+  });
+
   const statusTone = totals.status === "loaded" ? "bg-emerald-100 text-emerald-800" : totals.status === "partial" ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700";
   const statusText = totals.status === "loaded" ? tt("st_loaded", "Loaded") : totals.status === "partial" ? `${tt("st_partial", "Partial")} ${totals.percent}%` : tt("st_pending", "Pending");
   const issues = panel?.showErrors ? (panel.step === 1 ? step1Issues : [...step1Issues, ...step2Issues]) : [];
 
   return (
     <div dir={dir} className="space-y-4" data-testid="sales-load-details">
-      <div className={cn(card, "flex flex-wrap items-center gap-2")}>
-        <button type="button" onClick={onBack} className={btn}><ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />{tt("back", "Back")}</button>
-        <div className="me-auto min-w-0">
-          <h1 className="text-base font-black text-slate-800 dark:text-slate-100">{tt("title", "Load Details Form")}</h1>
-          <p className="break-words text-[11px] font-semibold text-slate-500">{tt("subtitle", "Sales booking {no} — loading quantity, checking, B/L, container and weight details", { no: order.bookingNo })}</p>
-        </div>
-        <button type="button" data-testid="sld-new" className={green} disabled={!canLoad || totals.remaining <= 1e-8} title={totals.remaining <= 1e-8 ? tt("fully_loaded", "Bill is fully loaded") : undefined} onClick={() => startNewLoading()}>
+      <LsTopBar
+        lang={lang}
+        testId="sld-top"
+        icon={<Truck />}
+        title={<span className="break-words">{t(lang, "nav.sales_loading", "Sales Loading")}{order.bookingNo ? <> · <span dir="ltr">{order.bookingNo}</span></> : null}</span>}
+        role={<PdRoleChip lang={lang} scope={erpScope} />}
+        onBack={onBack}
+        onClose={onBack}
+        actions={[{ key: "entries", label: tt("view_entries", "View entries"), icon: <Eye className="h-3.5 w-3.5 text-blue-600" />, onClick: () => setEntriesOpen(true) }]}
+      >
+        <button type="button" data-testid="sld-new" className={cn(lsBtn, "disabled:cursor-not-allowed")} disabled={!canLoad || totals.remaining <= 1e-8} title={totals.remaining <= 1e-8 ? tt("fully_loaded", "Bill is fully loaded") : undefined} onClick={() => startNewLoading()}>
           <Plus className="h-3.5 w-3.5" />{tt("new_loading", "New Loading")}
         </button>
-      </div>
+      </LsTopBar>
       {notice && <p role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">{notice}
         {destinationLink && <a href={destinationLink} data-testid="sld-open-destination" className="rounded-md bg-emerald-600 px-2 py-1 text-white hover:bg-emerald-700">{t(lang, "plane.open_destination" as never, "Open in Destination Module")} ↗</a>}</p>}
       {serverError && !panel && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">{serverError}</p>}
@@ -364,133 +503,85 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
           </div>
         )}
 
-        <div className="min-w-0 space-y-4">
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <section className={card} data-testid="sld-card-bill">
-              <h3 className="mb-2 text-[11px] font-black uppercase text-slate-600">{tt("card_bill", "Branch & Bill Details")}</h3>
-              <p className="text-xs font-bold text-blue-700 dark:text-blue-300">{order.mainBranch || "–"}</p><p className="mb-2 text-[11px] font-semibold text-blue-700/80">{order.cityBranch}</p>
-              <Row k={tt("user_admin", "User admin")} v={order.byUser} /><Row k={tt("booking_date", "Booking date")} v={day(order.orderDate)} />
-              <Row k={tt("status", "Status")} v={<span className={cn("rounded px-1.5 py-0.5 text-[10px] font-black", statusTone)}>{statusText}</span>} />
-              <Row k={tt("contract_no", "Contract no.")} v={order.contractNo} /><Row k={tt("sales_booking_no", "Sales booking no.")} v={<span className="text-blue-700">{order.bookingNo}</span>} />
-              <div className="mt-2 border-t border-slate-100 pt-2 dark:border-slate-800" data-testid="sld-notify">
-                <div className="mb-1 text-[10px] font-black uppercase text-amber-700">▲ {tt("notify_party", "Notify party")}</div>
-                {(bill?.notify ?? []).length === 0 && <p className="text-[11px] text-slate-500">{tt("no_notify", "No notify party added.")}</p>}
-                {(bill?.notify ?? []).map((n) => (
-                  <div key={n.companyId} className="mb-1 flex items-start justify-between gap-1 rounded bg-amber-50 px-1.5 py-1 text-[11px] dark:bg-amber-950/30">
-                    <span><b>{n.companyName}</b><span className="block text-[10px] text-slate-500">{n.accountNo} · {n.accountName}{n.location ? ` · ${n.location}` : ""}</span></span>
-                    {canLoad && <button type="button" aria-label={tt("remove", "Remove")} className="text-slate-400 hover:text-rose-600" onClick={() => void saveParties({ notify: (bill?.notify ?? []).filter((x) => x.companyId !== n.companyId) })}><X className="h-3.5 w-3.5" /></button>}
+        <div className="flex min-w-0 flex-col gap-3" data-testid="sld-details-view">
+          <PdCards>
+            <PdBranchCard testId="sld-card-bill" icon={<Building2 />} title={tt("card_bill", "Branch & Bill Details")}
+              left={[
+                { label: tt("sales_booking_no", "Sales booking no."), value: <span dir="ltr">{order.bookingNo || DASH}</span>, tone: "b" },
+                { label: tt("branch", "Branch"), value: order.mainBranch || DASH },
+                { label: t(lang, "sales_loading.city_branch", "City Branch"), value: order.cityBranch || DASH },
+                { label: tt("contract_no", "Contract no."), value: <span dir="ltr">{order.contractNo || DASH}</span> },
+                { label: tt("notify_party", "Notify party"), key: "notify", value: (
+                  <div data-testid="sld-notify" className="flex flex-col items-end gap-1">
+                    {(bill?.notify ?? []).length === 0 && <span className="font-normal text-slate-500">{tt("no_notify", "No notify party added.")}</span>}
+                    {(bill?.notify ?? []).map((n) => (
+                      <span key={n.companyId} className="inline-flex items-start gap-1 text-end">
+                        <span><b className="block">{n.companyName}</b><small className="block text-[11px] font-normal text-slate-500">{n.accountNo} · {n.accountName}{n.location ? ` · ${n.location}` : ""}</small></span>
+                        {canLoad && <button type="button" aria-label={tt("remove", "Remove")} className="mt-0.5 text-slate-400 hover:text-rose-600" onClick={() => void saveParties({ notify: (bill?.notify ?? []).filter((x) => x.companyId !== n.companyId) })}><X className="h-3.5 w-3.5" /></button>}
+                      </span>
+                    ))}
+                    {canLoad && <button type="button" data-testid="sld-add-notify" className="rounded-md border border-blue-200 px-2 py-0.5 text-[11.5px] font-bold text-blue-700 hover:bg-blue-50" onClick={() => setNotifyOpen(true)}>+ {tt("add_notify", "Add notify party")}</button>}
                   </div>
-                ))}
-                {canLoad && <button type="button" data-testid="sld-add-notify" className="mt-1 rounded-md border border-blue-200 px-2 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-50" onClick={() => setNotifyOpen(true)}>+ {tt("add_notify", "Add notify party")}</button>}
-              </div>
-            </section>
-            <AccountCard title={tt("card_dr", "Purchase Account (DR)")} side={bill?.dr ?? null} fallback={order.purchaseDR} tt={tt} open={pin === "dr"} canEdit={canLoad}
-              onToggle={() => setPin(pin === "dr" ? null : "dr")} onPick={async (id) => { setPin(null); await saveParties({ drCompanyId: id }); }}
-              orderId={order.id} onCreated={async (c) => { setPin(null); await saveParties({ drCompanyId: c.id }); }} testId="sld-card-dr" />
-            <AccountCard title={tt("card_cr", "Sales Account (CR)")} side={bill?.cr ?? null} fallback={order.salesCR} tt={tt} open={pin === "cr"} canEdit={canLoad}
-              onToggle={() => setPin(pin === "cr" ? null : "cr")} onPick={async (id) => { setPin(null); await saveParties({ crCompanyId: id }); }}
-              orderId={order.id} onCreated={async (c) => { setPin(null); await saveParties({ crCompanyId: c.id }); }} testId="sld-card-cr" />
-            <section className={card} data-testid="sld-card-summary">
-              <div className="mb-2 flex items-center justify-between"><h3 className="text-[11px] font-black uppercase text-slate-600">{tt("card_summary", "Loading Summary Report")}</h3><span className={cn("rounded px-1.5 py-0.5 text-[10px] font-black", statusTone)}>{totals.percent}% {tt("loaded", "Loaded")}</span></div>
-              <SumRow k={tt("total_contract_qty", "Total contract qty")} v={`${fmt(totals.contract)} ${unit}`} />
-              <SumRow k={tt("contract_gross", "Contract gross weight")} v={`${fmt(contractGross)} KG`} />
-              <SumRow k={tt("contract_net", "Contract net weight")} v={`${fmt(contractNet)} KG`} />
-              {financials && order.finalCurrency && <SumRow k={tt("contract_amount", "Contract sales amt")} v={`${fmt(round(contractAmount, 2))} ${order.finalCurrency}`} />}
-              <SumRow k={tt("previously_loaded", "Previously loaded ({n} entries)", { n: records.length })} v={<button type="button" className="font-black text-emerald-700 underline-offset-2 hover:underline" onClick={() => setEntriesOpen(true)}>{fmt(totals.loaded)} {unit} ↗</button>} tone="green" />
-              <SumRow k={tt("current_loading", "Current loading")} v={`${fmt(draftQty)} ${unit}`} tone="green" />
-              <SumRow k={tt("total_loaded", "Total loaded")} v={`${fmt(round(totals.loaded + (panel?.mode === "new" ? draftQty : 0)))} ${unit}`} tone="green" />
-              <SumRow k={tt("remaining_to_load", "Remaining to load")} v={`${fmt(round(Math.max(0, totals.remaining - (panel?.mode === "new" ? draftQty : 0))))} ${unit}`} tone="red" />
-              {fin && <div className="mt-2 border-t border-slate-200 pt-2 dark:border-slate-700" data-testid="sld-finance">
-                <div className="mb-1 text-[10px] font-black uppercase text-slate-500">{tt("fin_title", "Bill payment position")}</div>
-                {fin.originalCurrency && <SumRow k={tt("fin_purchase_value", "Bill value (purchase currency)")} v={<span dir="ltr">{money(fin.billOriginal)} {fin.originalCurrency}</span>} />}
-                {fin.originalCurrency && fin.rate != null && <SumRow k={tt("fin_rate", "Exchange rate")} v={<span dir="ltr">{fin.operator} {fin.rate}</span>} />}
-                <SumRow k={tt("fin_final_value", "Final bill value")} v={<span dir="ltr">{money(fin.billFinal)} {fin.finalCurrency}</span>} />
-                <SumRow k={tt("fin_advance", "Advance paid")} v={<span dir="ltr">{money(fin.advance)} {fin.finalCurrency}</span>} tone="green" />
-                <SumRow k={tt("fin_received", "Total received")} v={<span dir="ltr">{money(fin.received)} {fin.finalCurrency}</span>} tone="green" />
-                <SumRow k={tt("fin_remaining", "Remaining to receive")} v={<span dir="ltr">{money(fin.remaining)} {fin.finalCurrency}</span>} tone="red" />
-                {fin.originalCurrency && <SumRow k={tt("fin_remaining_purchase", "Remaining (purchase currency)")} v={<span dir="ltr">{money(loadingShare(fin, 1, 1)?.remainingOriginal ?? null)} {fin.originalCurrency}</span>} tone="red" />}
-              </div>}
-              <p className="mt-2 rounded border border-slate-200 p-1.5 text-[10px] text-slate-500 dark:border-slate-700">{tt("payment_note", "Payment is separate from loading. An outstanding balance stays in Accounts Receivable; it never blocks loading and is not part of Remaining to Load.")}</p>
-            </section>
-          </div>
+                ) },
+              ]}
+              right={[
+                { label: tt("booking_date", "Booking date"), value: <span dir="ltr">{dmy(order.orderDate) || DASH}</span> },
+                { label: tt("user_admin", "User admin"), value: order.byUser || DASH },
+                { label: t(lang, "sales_loading.country", "Country"), value: order.country || DASH },
+                { label: tt("customer", "Customer"), value: order.customer || DASH },
+                { label: tt("status", "Status"), value: <span className={cn("inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-extrabold", statusTone)}>{statusText}</span> },
+              ]} />
+            <PdAccountsCard testId="sld-card-accounts" icon={<Users />} title={t(lang, "pd.accounts", "Accounts")} accounts={[
+              { tag: "DR", title: tt("card_dr", "Purchase Account (DR)"), code: bill?.dr?.account.no || order.purchaseDR[0] || "", name: bill?.dr?.account.name || order.purchaseDR[1] || "",
+                line: [bill?.dr?.account.branch, companyOf(bill?.dr)?.name].filter(Boolean).join(" · "),
+                extra: <CompanyPicker testId="sld-card-dr" side={bill?.dr ?? null} tt={tt} open={pin === "dr"} canEdit={canLoad} onToggle={() => setPin(pin === "dr" ? null : "dr")}
+                  onPick={async (id) => { setPin(null); await saveParties({ drCompanyId: id }); }} orderId={order.id} onCreated={async (c) => { setPin(null); await saveParties({ drCompanyId: c.id }); }} /> },
+              { tag: "CR", title: tt("card_cr", "Sales Account (CR)"), code: bill?.cr?.account.no || order.salesCR[0] || "", name: bill?.cr?.account.name || order.salesCR[1] || "",
+                line: [bill?.cr?.account.branch, companyOf(bill?.cr)?.name].filter(Boolean).join(" · "),
+                extra: <CompanyPicker testId="sld-card-cr" side={bill?.cr ?? null} tt={tt} open={pin === "cr"} canEdit={canLoad} onToggle={() => setPin(pin === "cr" ? null : "cr")}
+                  onPick={async (id) => { setPin(null); await saveParties({ crCompanyId: id }); }} orderId={order.id} onCreated={async (c) => { setPin(null); await saveParties({ crCompanyId: c.id }); }} /> },
+            ]} />
+            <PdSummaryCard testId="sld-card-summary" icon={<Package />} title={tt("card_summary", "Loading Summary Report")} pct={totals.percent}
+              badge={<span className="whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-black text-emerald-700">{totals.percent}% {tt("loaded", "Loaded")}</span>}
+              figures={[
+                { label: t(lang, "pd.contract", "Contract"), value: fmt(totals.contract), color: "#0f172a", note: <>{unit} · <span dir="ltr">{fmt(contractGross)} / {fmt(contractNet)} kg</span></> },
+                { label: tt("loaded", "Loaded"), value: fmt(round(totals.loaded + (panel?.mode === "new" ? draftQty : 0))), color: "#1d4ed8",
+                  note: <><button type="button" className="font-bold text-[#1d4ed8] underline-offset-2 hover:underline" onClick={() => setEntriesOpen(true)}>{t(lang, "pd.prev", "prev")} <span dir="ltr">{fmt(totals.loaded)} {unit}</span> ↗</button> · {t(lang, "pd.now", "now")} <span dir="ltr">{fmt(draftQty)}</span></> },
+                { label: tt("remaining", "Remaining"), value: <span data-testid="sld-remaining">{fmt(round(Math.max(0, totals.remaining - (panel?.mode === "new" ? draftQty : 0))))}</span>, color: "#b91c1c",
+                  note: <><span dir="ltr">{totals.contract > 0 ? Math.round((totals.remaining / totals.contract) * 100) : 0}%</span> {t(lang, "pd.to_load", "to load")}</> },
+              ]}>
+              {(financials && order.finalCurrency) || fin ? (
+                <div data-testid="sld-finance" className="space-y-1">
+                  {financials && order.finalCurrency && <p className="m-0 flex flex-wrap justify-between gap-2 text-[12px] text-slate-600"><span>{tt("contract_amount", "Contract sales amt")}</span><b dir="ltr">{fmt(round(contractAmount, 2))} {order.finalCurrency}</b></p>}
+                  {fin && <p className="m-0 flex flex-wrap justify-between gap-2 text-[12px] text-slate-600"><span>{tt("fin_received", "Total received")}</span><b dir="ltr" className="text-[#047857]">{money(fin.received)} {fin.finalCurrency}</b></p>}
+                </div>
+              ) : null}
+              <p className="m-0 text-[11.5px] text-slate-500">{tt("payment_note", "Payment is separate from loading. An outstanding balance stays in Accounts Receivable; it never blocks loading and is not part of Remaining to Load.")}</p>
+            </PdSummaryCard>
+          </PdCards>
 
-          <section className={card} data-testid="sld-report">
-            <h3 className="text-[11px] font-black uppercase text-slate-700">{tt("report_title", "Current Bill Loading Report")}</h3>
-            <p className="mb-2 text-[10px] text-slate-500">{tt("report_sub", "Total, loaded and balance of this sales bill, with the latest loading and receiving details. Click the loaded quantity to see every entry.")}</p>
-            <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-[11px]">
-              <thead className="bg-slate-50 text-[10px] uppercase text-slate-500 dark:bg-slate-800"><tr>{[tt("sr", "Sr#"), tt("goods", "Goods"), tt("total_contract", "Total (contract)"), tt("loaded", "Loaded"), tt("balance", "Balance"), tt("progress", "Progress"), tt("loading_cpd", "Loading country / port / date"), tt("received_cpd", "Received country / port / date"), tt("actions", "Actions")].map((h) => <th key={h} className="px-2 py-2 text-start font-black">{h}</th>)}</tr></thead>
-              <tbody>{order.goods.map((g, i) => {
-                const lineLoaded = round(records.reduce((s, r) => s + r.goods.filter((x) => x.line === g.line).reduce((a, x) => a + (Number(x.quantity) || 0), 0), 0));
-                const bal = round(Math.max(0, g.quantity - lineLoaded));
-                const pct = g.quantity > 0 ? Math.min(100, Math.round((lineLoaded / g.quantity) * 100)) : 0;
-                return <tr key={g.line} className="border-t border-slate-100 dark:border-slate-800">
-                  <td className="px-2 py-2">{String(i + 1).padStart(2, "0")}</td>
-                  <td className="px-2 py-2"><b>{g.goods}</b><div className="text-[10px] text-slate-500">{[g.brand, g.size].filter(Boolean).join(" / ")}</div></td>
-                  <td className="px-2 py-2"><span className="rounded-full bg-slate-100 px-2 py-0.5 font-black dark:bg-slate-800">{fmt(g.quantity)}</span> {g.unit}</td>
-                  <td className="px-2 py-2"><button type="button" className="rounded-full bg-emerald-100 px-2 py-0.5 font-black text-emerald-800" onClick={() => setEntriesOpen(true)}>{fmt(lineLoaded)} ↗</button> <span className="text-[10px] text-slate-500">{records.length} {tt("entries_l", "entries")}</span></td>
-                  <td className="px-2 py-2"><span className="rounded-full bg-rose-100 px-2 py-0.5 font-black text-rose-800">{fmt(bal)}</span> {g.unit}</td>
-                  <td className="px-2 py-2"><div className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-200"><div className="h-full bg-emerald-500" style={{ width: `${pct}%` }} /></div><span className="text-[10px] text-slate-500">{pct}% {tt("loaded_l", "loaded")}</span></td>
-                  <td className="px-2 py-2"><Place c={String(latest?.details.loadingCountry ?? order.loadingCountry)} p={String(latest?.details.loadingPort ?? order.loadingPort)} d={latest ? day(latest.loading_date) : ""} /></td>
-                  <td className="px-2 py-2"><Place c={String(latest?.details.receivedCountry ?? order.receivedCountry)} p={String(latest?.details.receivedPort ?? order.receivedPort)} d={latest?.received_date ? day(latest.received_date) : ""} received /></td>
-                  <td className="px-2 py-2"><RowMenu label={tt("actions", "Actions")} items={[
-                    { label: tt("new_entry", "New Loading Entry"), icon: <Plus className="h-3.5 w-3.5" />, disabled: !canLoad || bal <= 1e-8, title: bal <= 1e-8 ? tt("fully_loaded", "Bill is fully loaded") : undefined, onSelect: () => startNewLoading() },
-                    { label: tt("view_entries", "View entries"), icon: <Eye className="h-3.5 w-3.5" />, onSelect: () => setEntriesOpen(true) },
-                  ]} /></td>
-                </tr>;
-              })}</tbody>
-            </table></div>
-          </section>
+          <PdBillReport
+            lang={lang}
+            side="sale"
+            testId="sld-report"
+            title={tt("report_title", "Current Bill Loading Report")}
+            note={t(lang, "plr.bill_loading_note", "Physical quantity and weight: contract, loaded and still to load.")}
+            goodsCount={Math.max(1, order.goods.length)}
+            lines={billLines}
+            money={saleMoney}
+          />
 
-          <section className={card} data-testid="sld-history">
-            <div className="mb-2 flex items-center justify-between gap-2"><div><h3 className="text-[11px] font-black uppercase text-slate-700">{tt("history_title", "Loading History")}</h3><p className="text-[10px] text-slate-500">{tt("history_sub", "All B/L and container loading records of this sales bill, with the balance after each entry.")}</p></div>
-              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-black text-emerald-800">{records.length} {tt("saved_loading", "saved loading")}</span></div>
-            <div className="overflow-x-auto"><table className="w-full min-w-[980px] text-[11px]">
-              <thead className="bg-slate-50 text-[10px] uppercase text-slate-500 dark:bg-slate-800"><tr>{[tt("sr", "Sr#"), tt("loading_no", "Loading no."), tt("date", "Date"), tt("bl_number", "B/L number"), tt("container", "Container"), tt("load_qty", "Load qty"), tt("balance_after", "Balance after"), ...(fin ? [tt("fin_loading_money", "Value / Received / Remaining")] : []), tt("gross_net", "Gross / Net"), tt("vessel_l", "Vessel"), tt("ports_dates", "Ports / dates"), tt("done_by", "Done by"), tt("actions", "Actions")].map((h) => <th key={h} className="px-2 py-2 text-start font-black">{h}</th>)}</tr></thead>
-              <tbody>
-                {ledger.length === 0 && <tr><td colSpan={fin ? 13 : 12} className="p-6 text-center text-slate-500">{tt("no_history", "No loading saved yet.")}</td></tr>}
-                {ledger.map((row, i) => {
-                  const r = records.find((x) => x.id === row.id)!;
-                  return <tr key={row.id} className={cn("border-t border-slate-100 dark:border-slate-800", panel?.recordId === row.id && "bg-amber-50 dark:bg-amber-950/30")}>
-                    <td className="px-2 py-2">{String(i + 1).padStart(2, "0")}</td>
-                    <td className="px-2 py-2"><button type="button" className="font-black text-blue-700 hover:underline" onClick={() => viewBill(r)}>{row.entryNo}</button>
-                      {r.lane && <div data-testid="sld-transferred" className="mt-0.5 inline-flex items-center gap-1 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-black text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300"><ArrowRightLeft className="h-3 w-3" />{destinationLabel(r.lane.transferDestination || PS_JOURNAL_HANDOFF, lang)}</div>}</td>
-                    <td className="px-2 py-2">{row.date}</td>
-                    <td className="px-2 py-2 font-bold text-blue-700">{String(r.details.bl ?? "") || "–"}</td>
-                    <td className="px-2 py-2"><b>{r.container_number}</b><div className="text-[10px] text-slate-500">{r.container_type}{r.details.seal ? ` · ${r.details.seal}` : ""}</div></td>
-                    <td className="px-2 py-2 font-black text-emerald-700">{fmt(row.quantity)} {unit}</td>
-                    <td className="px-2 py-2 font-black text-rose-700">{fmt(row.balanceAfter)}</td>
-                    {fin && (() => {
-                      const share = loadingShare(fin, contract, row.quantity);
-                      return <td className="px-2 py-2" dir="ltr" data-testid="sld-loading-money">
-                        <div className="font-black">{money(share?.value ?? null)} {fin.finalCurrency} <span className="text-[10px] font-semibold text-slate-500">({share?.percent ?? 0}%)</span></div>
-                        <div className="text-[10px] text-emerald-700">{tt("fin_adv_short", "Adv.")} {money(share?.advance ?? null)} · {tt("fin_rec_short", "Rec.")} {money(share?.received ?? null)}</div>
-                        <div className="text-[10px] font-bold text-rose-700">{tt("fin_rem_short", "Rem.")} {money(share?.remaining ?? null)} {fin.finalCurrency}</div>
-                        {fin.originalCurrency && <div className="text-[10px] text-slate-500">{money(share?.valueOriginal ?? null)} / {tt("fin_rem_short", "Rem.")} {money(share?.remainingOriginal ?? null)} {fin.originalCurrency}</div>}
-                      </td>;
-                    })()}
-                    <td className="px-2 py-2" dir="ltr">{fmt(recW(r, "gross"))} / {fmt(recW(r, "net"))}</td>
-                    <td className="px-2 py-2">{String(r.details.vessel ?? "") || "–"}</td>
-                    <td className="px-2 py-2">{[r.details.loadingPort, r.details.receivedPort].filter(Boolean).join(" → ") || "–"}<div className="text-[10px] text-slate-500">{day(r.loading_date)}{r.received_date ? ` → ${day(r.received_date)}` : ""}</div></td>
-                    <td className="px-2 py-2">{r.created_by_name || "–"}{r.details.updatedByName ? <div className="text-[10px] text-slate-500">{tt("updated_by", "Updated by")} {String(r.details.updatedByName)}</div> : null}</td>
-                    <td className="px-2 py-2"><RowMenu label={tt("actions", "Actions")} items={[
-                      { label: tt("view", "View"), icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => viewBill(r) },
-                      { label: r.lane?.transferDestination ? tt("change_transfer", "Change transfer") : tt("transfer", "Transfer"), icon: <ArrowRightLeft className="h-3.5 w-3.5 text-indigo-600" />,
-                        // A module routing (Expenses / Remaining / JC / PC) can be changed while nothing is recorded there; a hand-over to a branch / agent / user is changed in the journal.
-                        disabled: !canLoad || Boolean(r.lane?.rerouteLocked) || Boolean(r.lane?.transferDestination && !isModuleDestination(r.lane.transferDestination)),
-                        title: r.lane?.rerouteLocked ? tt("reroute_locked", "Already recorded in its destination — the transfer can no longer change") : r.lane?.transferDestination && !isModuleDestination(r.lane.transferDestination) ? tt("change_in_journal", "Handed over — change it in the P/S General Transfer Journal") : undefined,
-                        onSelect: () => { setServerError(""); setTransferFor(r); } },
-                      { label: tt("edit", "Edit"), icon: <Pencil className="h-3.5 w-3.5" />, disabled: !canManage || Boolean(r.lane), title: r.lane ? tt("transferred_lock", "Already transferred — edit and delete are closed") : !canManage ? tt("no_permission", "You do not have permission") : undefined, onSelect: () => startEdit(r) },
-                      { label: tt("new_copy", "New loading (copy shipping)"), icon: <Copy className="h-3.5 w-3.5" />, disabled: !canLoad || totals.remaining <= 1e-8, onSelect: () => startNewLoading(r) },
-                      { label: tt("delete", "Delete"), icon: <Trash2 className="h-3.5 w-3.5 text-rose-600" />, disabled: !canManage || Boolean(r.lane), danger: true, onSelect: () => setConfirmDelete(r) },
-                      // Loading documents (owner 08-Dec-2026): this loading only, in the Invoice Templates layout
-                      ...LOADING_DOCUMENTS.map((d) => ({ label: t(lang, d.labelKey as never), icon: <FileText className="h-3.5 w-3.5 text-indigo-600" />, title: t(lang, "ldoc.menu", "Loading Documents"),
-                        onSelect: () => setDocReq({ source: "sales_order", docType: d.docType, billId: order.id, billNo: order.bookingNo, loading: salesLoadingOverride(r) }) })),
-                    ]} /></td>
-                  </tr>;
-                })}
-              </tbody>
-            </table></div>
-          </section>
+          <PdHistory
+            lang={lang}
+            side="sale"
+            testId="sld-history"
+            title={tt("history_title", "Loading History")}
+            unit={unit}
+            money={saleMoney}
+            entries={entries}
+            initialOpen={entries.map((e) => e.key)}
+            empty={tt("no_history", "No loading saved yet.")}
+          />
         </div>
       </div>
 
@@ -512,6 +603,7 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
         </Modal>
       )}
       <LoadingDocumentsDialog request={docReq} onClose={() => setDocReq(null)} />
+      {pdPrint ? <LoadingAdvicePrintViewer lang={lang} dir={dir} say={(k, fb) => t(lang, `pdp.${k}` as never, fb)} request={pdPrint} onClose={() => setPdPrint(null)} /> : null}
       {transferFor && <TransferDialog record={transferFor} order={order} unit={unit} tt={tt} lang={lang} dir={dir} onClose={() => setTransferFor(null)}
         onDone={async (dest, link) => { setTransferFor(null); setDestinationLink(link); setNotice(tt("transfer_done", "Loading {no} transferred to {dest}", { no: loadingNo(transferFor.entry_no), dest: destinationLabel(dest, lang) })); await onChanged(); }} />}
       {notifyOpen && <NotifyPartyModal orderId={order.id} tt={tt} dir={dir} existing={bill?.notify ?? []} onClose={() => setNotifyOpen(false)}
@@ -522,15 +614,6 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
 
 type Tt = (key: string, fallback: string, values?: Record<string, string | number>) => string;
 
-function Row({ k, v }: { k: string; v: React.ReactNode }) {
-  return <div className="flex justify-between gap-2 py-0.5 text-[11px]"><span className="text-slate-500">{k}</span><span className="text-end font-bold">{v || "–"}</span></div>;
-}
-function SumRow({ k, v, tone }: { k: string; v: React.ReactNode; tone?: "green" | "red" }) {
-  return <div className={cn("mb-1 flex justify-between gap-2 rounded px-2 py-1 text-[11px] font-bold", tone === "green" ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/30" : tone === "red" ? "bg-rose-50 text-rose-800 dark:bg-rose-950/30" : "bg-slate-50 dark:bg-slate-800")}><span className="uppercase">{k}</span><span className="text-end">{v}</span></div>;
-}
-function Place({ c, p, d, received }: { c: string; p: string; d: string; received?: boolean }) {
-  return <div className="flex gap-1"><MapPin className={cn("mt-0.5 h-3.5 w-3.5 shrink-0", received ? "text-emerald-700" : "text-blue-700")} /><div><b>{c || "–"}</b><div>{p || "–"}</div>{d && <div className="text-[10px] text-slate-500">{d}</div>}</div></div>;
-}
 
 type MenuItem = { label: string; icon?: React.ReactNode; disabled?: boolean; title?: string; danger?: boolean; onSelect: () => void };
 /**
@@ -583,23 +666,26 @@ function Modal({ title, children, onClose, closeLabel, dir }: { title: string; c
   </div>;
 }
 
-function AccountCard({ title, side, fallback, tt, open, canEdit, onToggle, onPick, orderId, onCreated, testId }: {
-  title: string; side: Side | null; fallback: string[]; tt: Tt; open: boolean; canEdit: boolean; onToggle: () => void;
+/**
+ * The company of a DR / CR account on this bill (Bill of Loading shipper / consignee) — the same pin + menu as before,
+ * now inside the Accounts card. The menu opens in the card (not floating), so the card never clips it.
+ */
+function CompanyPicker({ side, tt, open, canEdit, onToggle, onPick, orderId, onCreated, testId }: {
+  side: Side | null; tt: Tt; open: boolean; canEdit: boolean; onToggle: () => void;
   onPick: (companyId: string) => void | Promise<void>; orderId: string; onCreated: (c: CompanyLite) => void | Promise<void>; testId: string;
 }) {
   const current = side?.companies.find((c) => c.id === side.companyId) ?? null;
   const [creating, setCreating] = useState(false);
-  return <section className="relative rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-700 dark:bg-slate-900" data-testid={testId}>
-    <h3 className="mb-2 flex items-center gap-1.5 text-[11px] font-black uppercase text-slate-600"><Ship className="h-3.5 w-3.5 text-emerald-600" />{title}</h3>
-    <Row k={tt("account_code", "Account code")} v={side?.account.no || fallback[0]} />
-    <Row k={tt("account_name", "Account name")} v={side ? <a className="text-blue-700 hover:underline" href={`/dashboard/accounts/view?accountId=${side.account.id}`}>{side.account.name} ↗</a> : fallback[1]} />
-    <div className="flex items-center justify-between gap-2 py-0.5 text-[11px]"><span className="text-slate-500">{tt("company", "Company")}</span>
-      <button type="button" data-testid={`${testId}-pin`} disabled={!side || !canEdit} onClick={onToggle} className="inline-flex max-w-[65%] items-center gap-1 truncate rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 font-bold text-blue-700 disabled:opacity-60 dark:border-blue-900 dark:bg-blue-950/40">
-        <MapPin className="h-3 w-3 shrink-0" /><span className="truncate">{current?.name || tt("choose_company", "Choose company")}</span><ChevronDown className="h-3 w-3 shrink-0" /></button></div>
-    <Row k={tt("companies_in_account", "Companies in account")} v={String(side?.companies.length ?? 0)} />
-    <Row k={tt("branch", "Branch")} v={side?.account.branch} />
+  return <div className="mt-1.5" data-testid={testId}>
+    <div className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
+      <span className="text-slate-500">{tt("company", "Company")}</span>
+      <button type="button" data-testid={`${testId}-pin`} disabled={!side || !canEdit} onClick={onToggle} className="inline-flex items-center gap-1 break-words rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-start font-bold text-blue-700 disabled:opacity-60 dark:border-blue-900 dark:bg-blue-950/40">
+        <MapPin className="h-3 w-3 shrink-0" /><span>{current?.name || tt("choose_company", "Choose company")}</span><ChevronDown className="h-3 w-3 shrink-0" /></button>
+      <span className="text-slate-500">· {tt("companies_in_account", "Companies in account")} <b className="text-slate-700 dark:text-slate-200">{String(side?.companies.length ?? 0)}</b></span>
+      {side && <a className="font-bold text-blue-700 hover:underline" href={`/dashboard/accounts/view?accountId=${side.account.id}`}>↗ {tt("open_account", "Open account")}</a>}
+    </div>
     {open && side && (
-      <div role="menu" className="absolute end-2 top-24 z-30 w-72 rounded-lg border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-950">
+      <div role="menu" className="mt-1.5 rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-950">
         <div className="px-2 py-1 text-[10px] font-black uppercase text-slate-500">{tt("companies_of", "Companies of {name}", { name: side.account.name })}</div>
         {side.companies.map((c) => <button key={c.id} type="button" role="menuitemradio" aria-checked={c.id === side.companyId} onClick={() => void onPick(c.id)} className="flex w-full items-start gap-2 rounded px-2 py-1.5 text-start text-xs hover:bg-slate-50 dark:hover:bg-slate-800">
           <span className="mt-0.5 w-3.5">{c.id === side.companyId && <Check className="h-3.5 w-3.5 text-emerald-600" />}</span><span><b>{c.name}</b>{(c.city || c.country) && <span className="block text-[10px] text-slate-500">📍 {[c.city, c.country].filter(Boolean).join(", ")}</span>}</span></button>)}
@@ -607,10 +693,9 @@ function AccountCard({ title, side, fallback, tt, open, canEdit, onToggle, onPic
         <div className="my-1 border-t dark:border-slate-800" />
         {creating ? <NewCompanyForm orderId={orderId} accountId={side.account.id} tt={tt} onCancel={() => setCreating(false)} onCreated={async (c) => { setCreating(false); await onCreated(c); }} />
           : <button type="button" className="w-full rounded px-2 py-1.5 text-start text-xs font-bold text-emerald-700 hover:bg-emerald-50" onClick={() => setCreating(true)}>+ {tt("new_company", "New Company")}</button>}
-        <a href={`/dashboard/accounts/view?accountId=${side.account.id}`} className="block rounded px-2 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-50">↗ {tt("open_account", "Open account")}</a>
       </div>
     )}
-  </section>;
+  </div>;
 }
 
 function NewCompanyForm({ orderId, accountId, tt, onCancel, onCreated }: { orderId: string; accountId: string; tt: Tt; onCancel: () => void; onCreated: (c: CompanyLite) => void | Promise<void> }) {
