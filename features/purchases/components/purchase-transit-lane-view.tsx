@@ -89,6 +89,12 @@ import { loadingJournalLinks } from "@/lib/purchases/loading-journal";
 import { WarehouseHistoryDialog, WarehouseHistoryMenu, type WarehouseHistoryAction, type WarehouseWrite } from "./warehouse-transfer-workflow";
 
 type Row = Record<string, any>;
+
+/** One loading ENTRY = containers of one purchase bill loaded together (same B/L and loading date). Everything else is its own entry. */
+function entryKeyOf(r: Row): string {
+  if (r.source_type !== "purchase_booking" || !r.purchase_order_id) return `id:${r.id}`;
+  return `${r.purchase_order_id}|${String(r.bl_number || "")}|${String(r.loading_date || "").slice(0, 10)}`;
+}
 type Detail = { load: Row; events: Row[]; expenses: Row[]; canAct: boolean };
 type WarehouseTransferRow = {
   id: string; purchase_id: string | null; transfer_no: string; bill_no: string | null; lot_ref: string;
@@ -281,6 +287,18 @@ export function PurchaseTransitLaneView({
   const sideRows = useMemo(() => (side === "all" ? rows : rows.filter((r) => ((r.source_type === "sales_booking" || r.source_type === "local_sales") ? "sales" : "purchase") === side)), [rows, side]);
   const groupRows = useMemo(() => (countryPick ? sideRows.filter((r) => String(r.country_name || "—") === countryPick) : sideRows), [sideRows, countryPick]);
   const viewRows = useMemo(() => (branchPick ? groupRows.filter((r) => String(r.branch_name || r.owner_country_branch_name || "—") === branchPick) : groupRows), [groupRows, branchPick]);
+  /** The journal shows ONE row per loading entry: quantity / gross / net are the entry totals, the containers are listed inside. */
+  const entryRows = useMemo(() => {
+    const m = new Map<string, Row[]>();
+    for (const r of viewRows) { const k = entryKeyOf(r); m.set(k, [...(m.get(k) ?? []), r]); }
+    return Array.from(m.values()).map((list) => list.length === 1 ? list[0] : {
+      ...list[0],
+      mates: list,
+      loaded_quantity: list.reduce((a, x) => a + (Number(x.loaded_quantity) || 0), 0),
+      gross_weight: list.reduce((a, x) => a + (Number(x.gross_weight) || 0), 0),
+      net_weight: list.reduce((a, x) => a + (Number(x.net_weight) || 0), 0),
+    } as Row);
+  }, [viewRows]);
   const scopeLabel = useRegisterScope(s.lang, viewLevel, countryPick || soleOf(rows.map((r) => String(r.country_name || ""))), branchPick || soleOf(viewRows.map((r) => String(r.branch_name || ""))));
   const txEntries = useMemo(() => buildTxEntries(viewRows, {
     kind: (k) => s.tGlobal(`ebl.kind_${k}`, k.replace(/_/g, " ")),
@@ -302,7 +320,13 @@ export function PurchaseTransitLaneView({
     const out = new Map<string, number>();
     for (const list of m.values()) {
       list.sort((a, b) => String(a.loading_date || a.created_at || "").localeCompare(String(b.loading_date || b.created_at || "")) || String(a.loading_record_no || "").localeCompare(String(b.loading_record_no || "")));
-      list.forEach((r, i) => out.set(String(r.id), i + 1));
+      // containers of one loading entry share one entry number
+      const seen = new Map<string, number>();
+      for (const r of list) {
+        const k = entryKeyOf(r);
+        if (!seen.has(k)) seen.set(k, seen.size + 1);
+        out.set(String(r.id), seen.get(k)!);
+      }
     }
     return out;
   }, [rows]);
@@ -697,9 +721,9 @@ export function PurchaseTransitLaneView({
                         <td className="p-2.5" data-label={HL("select", "Select")}>
                           <input
                             type="checkbox"
-                            checked={selected.has(r.id)}
+                            checked={(r.mates ?? [r]).every((x: Row) => selected.has(x.id))}
                             disabled={r.lane_status === "completed"}
-                            onChange={() => toggle(r.id)}
+                            onChange={() => { const ids: string[] = (r.mates ?? [r]).filter((x: Row) => x.lane_status !== "completed").map((x: Row) => x.id); const all = ids.every((id) => selected.has(id)); setSelected((p) => { const nn = new Set(p); ids.forEach((id) => (all ? nn.delete(id) : nn.add(id))); return nn; }); }}
                             aria-label={T("select", "Select")}
                             className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                           />
@@ -721,7 +745,7 @@ export function PurchaseTransitLaneView({
                         </td>
                         <td data-label={HL("col_date", "Date")} className="p-2.5 text-xs">
                           <div className="font-mono" dir="ltr">{r.loading_date ? String(r.loading_date).slice(0, 10) : (r.created_at ? String(r.created_at).slice(0, 10) : "—")}</div>
-                          <div className="font-mono text-[10.5px] font-bold text-slate-600 dark:text-slate-300" dir="ltr">{r.loading_record_no || r.container_number || r.bl_number || "—"}</div>
+                          <div className="font-mono text-[10.5px] font-bold text-slate-600 dark:text-slate-300" dir="ltr">{r.mates ? `${r.mates.length} ${s.tGlobal("lsx.containers", "containers")}` : (r.loading_record_no || r.container_number || r.bl_number || "—")}</div>
                         </td>
                         <td data-label={HL("col_serials", "4 Serials")} className="p-2.5 text-[10.5px] leading-relaxed text-slate-500" dir="ltr">
                           <div className="flex flex-wrap gap-x-2">{serial("SA", r.sa_serial)}{serial("CTY", r.country_serial_no)}</div>
@@ -781,8 +805,9 @@ export function PurchaseTransitLaneView({
                           <td />
                           <td className="border-s-4 border-blue-300 p-2.5 text-center text-[11px] font-bold text-slate-500">1</td>
                           <td colSpan={4} className="p-2.5 text-xs">
-                            <span aria-hidden="true">🚛 </span>
-                            <b><bdi>{r.truck_number || r.container_number || r.vehicle_no || "—"}</bdi></b>
+                            {(r.mates ?? [r]).map((x: Row) => <div key={x.id}><span aria-hidden="true">🚛 </span><b><bdi>{x.truck_number || x.container_number || x.vehicle_no || "—"}</bdi></b> · <bdi dir="ltr">{Number(x.loaded_quantity || 0).toLocaleString()}</bdi></div>)}
+                            {!r.mates && <><span aria-hidden="true">🚛 </span>
+                            <b><bdi>{r.truck_number || r.container_number || r.vehicle_no || "—"}</bdi></b></>}
                             {r.driver_name && <> · <bdi>{r.driver_name}</bdi></>}{r.driver_phone && <> · <bdi dir="ltr">{r.driver_phone}</bdi></>}
                             {r.bl_number && <> · BL <bdi dir="ltr">{r.bl_number}</bdi></>}
                             <div className="text-[10.5px] text-slate-500"><bdi>{r.origin_text || "—"}</bdi> → <bdi>{r.destination_text || "—"}</bdi></div>
@@ -792,12 +817,12 @@ export function PurchaseTransitLaneView({
                       ] : []),
                       ];
                     };
-                    return viewRows.flatMap((r) => renderRow(r));
+                    return entryRows.flatMap((r) => renderRow(r));
                   })()}
                 </tbody>
                 <tfoot className="border-t-2 border-slate-200 bg-slate-50 text-xs font-black dark:border-slate-700 dark:bg-slate-800/60">
                   <tr>
-                    <td colSpan={7} className="p-2.5 text-end">{T("total_row", "Total")} ({T("entries", "{n} entries").replace("{n}", String(viewRows.length))})</td>
+                    <td colSpan={7} className="p-2.5 text-end">{T("total_row", "Total")} ({T("entries", "{n} entries").replace("{n}", String(entryRows.length))})</td>
                     <td className="p-2.5 text-end font-mono" dir="ltr">{viewRows.reduce((a, r) => a + (Number(r.loaded_quantity) || 0), 0).toLocaleString()}</td>
                     <td className="p-2.5 text-end font-mono" dir="ltr">
                       <div>{viewRows.reduce((a, r) => a + (Number(r.gross_weight) || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
