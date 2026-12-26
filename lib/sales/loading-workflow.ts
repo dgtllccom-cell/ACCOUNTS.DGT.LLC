@@ -100,6 +100,8 @@ export type LoadingRecord = {
   id: string; entry_no: string | number; sales_order_id: string; sales_booking_no: string; container_number: string;
   container_type: string; loading_date: string; received_date: string | null; details: Record<string, string>;
   goods: LoadedLine[]; created_by_name: string | null;
+  /** Display serials (read only): position in its country and in its branch (entry_no is the global serial). */
+  country_seq?: number; branch_seq?: number;
   /** Booking loadings: where the loading went in the P/S Transit Lane (absent = not transferred yet). */
   lane?: { laneId: string; laneStatus: string; transferDestination: string | null; assignedTo: string | null; rerouteLocked?: boolean };
 };

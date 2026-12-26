@@ -5,8 +5,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, type FormEven
 import { Eye, FileText, Filter, MoreVertical, Plus, Printer, RefreshCw, Truck } from "lucide-react";
 import { AdvancedRegisterSearch, type RegisterSearchField } from "@/components/purchase-ui/advanced-register-search";
 import {
-  LsAccounts, LsBranch, LsCard, LsCards, LsHead, LsKpis, LsPanel, LsPlace, LsQty, LsRows, LsStatus, LsSub, LsTableTitle, LsTopBar, LsWeight,
-  fmtN, lsBtn, lsG1, lsGroupTh, lsIconBtn, lsTable, lsTd, pctOf, type LsLevel,
+  LsAccounts, LsBranch, LsCard, LsCards, LsHead, LsKpis, LsLoadingNos, LsMoney3, LsMoney3Head, LsPanel, LsPlace, LsQty, LsRows, LsStatus, LsSub, LsTableTitle, LsTopBar, LsUser, LsWeight,
+  fmtN, lsBtn, lsG1, lsGroupTh, lsIconBtn, lsStickyEdge, lsStickyTd, lsStickyTh, lsTableSticky, lsTd, pctOf, useLsSticky, type LsLevel,
 } from "@/features/purchases/components/loading-statement-chrome";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n/ui";
@@ -18,6 +18,8 @@ import { SalesLoadingEntry, type LoadingText } from "./sales-loading-entry";
 import { LocalSalesLoadingQueueView } from "./local-sales-loading-queue-view";
 import { SalesLoadDetails } from "./sales-load-details";
 import { billLedger, billTotals } from "@/lib/sales/load-details-model";
+import { saleDetailMoney, saleEntryKey, saleShareAmounts } from "@/lib/sales/loading-bill-detail";
+import type { LoadingFinance } from "@/lib/sales/loading-finance";
 import { LoadingPartiesFields } from "@/components/erp/loading-parties";
 import { ScopeFilter, useScopeFilter } from "@/components/layout/top-bar-tools";
 import { ColumnsButton, useColumnPrefs } from "@/components/design/table-tools";
@@ -184,7 +186,8 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
   const colDefs = [
     { key: "sr", label: tt("lsx.col_sr", "SR#") },
     { key: "booking", label: tt("lsx.col_booking_no", "Booking no.") },
-    ...(showBranch ? [{ key: "branch", label: tt("lsx.col_branch", "Branch") }] : []),
+    { key: "loadingNo", label: tt("lsx.col_loading_no", "Loading no.") },
+    { key: "branch", label: showBranch ? tt("lsx.col_branch", "Branch") : tt("lsx.col_user", "User") },
     { key: "accounts", label: tt("lsx.col_accounts", "Accounts") },
     { key: "goods", label: tt("lsx.col_goods", "Goods") },
     { key: "total", label: tt("lsx.g_total", "Total") },
@@ -195,12 +198,16 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
     { key: "status", label: tt("common.status", "Status") },
     { key: "actions", label: tt("common.actions", "Actions"), locked: true },
   ];
-  const cols = useColumnPrefs(local ? "local-sales-loading" : "sales-loading-v2", colDefs);
-  const on = (k: string) => cols.isOn(k) && (k !== "branch" || showBranch);
-  const leadCount = ["sr", "booking", "branch", "accounts", "goods"].filter(on).length;
+  const cols = useColumnPrefs(local ? "local-sales-loading-v3" : "sales-loading-v3", colDefs);
+  const on = (k: string) => cols.isOn(k);
+  // SR# · Booking no. · Loading no. stay in place while the rest scrolls; money in three steps (owner 26-Dec).
+  const stickyKeys = ["sr", "booking", "loadingNo"].filter(on);
+  const lastSticky = stickyKeys[stickyKeys.length - 1];
+  const edge = (k: string) => (k === lastSticky ? lsStickyEdge : undefined);
+  const restLead = ["branch", "accounts", "goods"].filter(on).length;
   const routeCount = ["loadingRoute", "receivedRoute"].filter(on).length;
   const tailCount = ["status", "actions"].filter(on).length;
-  const colCount = leadCount + (on("total") ? 2 : 0) + routeCount + (on("loaded") ? 2 : 0) + (on("balance") ? 2 : 0) + tailCount;
+  const colCount = stickyKeys.length + restLead + (on("total") ? 5 : 0) + routeCount + (on("loaded") ? 5 : 0) + (on("balance") ? 5 : 0) + tailCount;
   const groupOf = (o: ViewOrder) => roleLevel === "super_admin" ? o.country : roleLevel === "country" ? o.mainBranch : (o.cityBranch || o.mainBranch);
   const totals = new Map<string, { loading: number; received: number; paid: number; due: number }>();
   const countries = new Map<string, { country: string; currency: string; bills: number; amount: number }>();
@@ -244,7 +251,36 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
     const routeRecord = [...(records.length ? records : all)].sort((a, b) => String(a.loading_date).localeCompare(String(b.loading_date))).at(-1);
     const d = routeRecord?.details ?? {};
     const last = latest(all, r => r.loading_date);
+    // Money (read only): the bill's sale money from the page's finance picture, the loaded part = loadingShare, balance = bill − loaded.
+    const fin = data.financials ? ((order as LoadingOrder & { finance?: LoadingFinance | null }).finance ?? null) : null;
+    const sm = saleDetailMoney(fin, contract);
+    const ld = saleShareAmounts(sm, bt.loaded);
+    const sub = (a: number | null, b: number | null) => (a == null ? null : Math.max(0, a - (b ?? 0)));
+    const money = {
+      cur: sm.purchaseCurrency, fcur: sm.finalCurrency, empty: !fin,
+      whole: { full: { p: sm.total, f: sm.final }, advance: { p: sm.paid, f: sm.paidFinal }, remaining: { p: sm.billRemaining, f: sm.billRemainingFinal } },
+      loaded: { full: { p: ld.purchase, f: ld.final }, advance: { p: ld.advance, f: ld.advanceFinal }, remaining: { p: ld.remaining, f: ld.remainingFinal } },
+      balance: {
+        full: { p: sub(sm.total, ld.purchase), f: sub(sm.final, ld.final) }, advance: { p: sub(sm.paid, ld.advance), f: sub(sm.paidFinal, ld.advanceFinal) },
+        remaining: { p: sub(sm.billRemaining, ld.remaining), f: sub(sm.billRemainingFinal, ld.remainingFinal) },
+      },
+    };
+    // One line per loading entry (containers of one New Loading), oldest first; LE number = global serial; hover = four serials.
+    const groups = new Map<string, LoadingRecord[]>();
+    for (const r of all) { const k = saleEntryKey(r); groups.set(k, [...(groups.get(k) ?? []), r]); }
+    const firsts = [...groups.entries()].map(([k, list]) => ({ k, r: [...list].sort((a, b) => Number(a.entry_no) - Number(b.entry_no))[0] }))
+      .sort((a, b) => Number(a.r.entry_no) - Number(b.r.entry_no));
+    const entries = firsts.map(({ k, r }, i) => ({
+      key: k, no: entryNo(r), date: dmy(r.loading_date),
+      serials: [
+        `${tt("lsx.serial_global", "Global serial")}: ${entryNo(r)}`,
+        `${tt("lsx.serial_country", "Country serial")}: ${r.country_seq ? String(r.country_seq).padStart(5, "0") : "—"}${order.country ? ` · ${order.country}` : ""}`,
+        `${tt("lsx.serial_branch", "Branch serial")}: ${r.branch_seq ? String(r.branch_seq).padStart(5, "0") : "—"}${order.cityBranch || order.mainBranch ? ` · ${order.cityBranch || order.mainBranch}` : ""}`,
+        `${tt("lsx.serial_loading", "Loading serial (this bill)")}: L${i + 1} / ${firsts.length}`,
+      ],
+    }));
     return {
+      money, entries, user: { code: "", name: order.byUser },
       order, records, status, all, bt, units: units.join(" · "),
       gross, net, loadedGross, loadedNet, balanceGross: Math.max(0, gross - loadedGross), balanceNet: Math.max(0, net - loadedNet),
       route: {
@@ -257,6 +293,7 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
       last: dmy(last),
     };
   });
+  const tableRef = useLsSticky([rowsView.length, stickyKeys.join(","), lang]);
   const ready = data.complete && !isLoading && !error;
   const kpi = rowsView.reduce((k, r) => ({ booked: k.booked + r.bt.contract, loaded: k.loaded + Math.min(r.bt.loaded, r.bt.contract || r.bt.loaded), left: k.left + r.bt.remaining }), { booked: 0, loaded: 0, left: 0 });
   const kpiUnits = [...new Set(rowsView.flatMap(r => r.order.goods.map(g => g.unit)).filter(Boolean))];
@@ -375,27 +412,29 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
       <LsTableTitle testId="sl-list-bar" title={<>{(local ? tt("", "Local Sales Loading List") : tt("sales_loading.list", "Sales Loading List"))}{filter.country ? ` (${countryChoices.find(option => option.value === filter.country)?.label ?? "—"})` : ""}</>}
         count={`${rowCount} ${bills}`} />
       <div className="overflow-x-auto">
-        <table className={lsTable}>
+        <table ref={tableRef} className={lsTableSticky}>
           <thead>
-            <tr>
-              {leadCount > 0 && <th colSpan={leadCount} className={cn(lsGroupTh, "bg-[#e0e7ff] dark:bg-slate-800")} />}
-              {on("total") && <th colSpan={2} className={cn(lsGroupTh, lsG1, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")}>{tt("lsx.g_total", "Total")}</th>}
+            <tr data-ls-group>
+              {stickyKeys.length > 0 && <th data-ls-sticky colSpan={stickyKeys.length} className={cn(lsGroupTh, lsStickyTh, lsStickyEdge, "bg-[#e0e7ff] dark:bg-slate-800")} />}
+              {restLead > 0 && <th colSpan={restLead} className={cn(lsGroupTh, "bg-[#e0e7ff] dark:bg-slate-800")} />}
+              {on("total") && <th colSpan={5} className={cn(lsGroupTh, lsG1, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")}>{tt("lsx.g_total_whole", "Total (whole bill)")}</th>}
               {routeCount > 0 && <th colSpan={routeCount} className={cn(lsGroupTh, lsG1, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")}>{tt("lsx.g_route", "Route")}</th>}
-              {on("loaded") && <th colSpan={2} className={cn(lsGroupTh, lsG1, "bg-[#dbeafe] text-[#1d4ed8]")}>{tt("lsx.g_loaded", "Loaded")}</th>}
-              {on("balance") && <th colSpan={2} className={cn(lsGroupTh, lsG1, "bg-[#fee2e2] text-[#b91c1c]")}>{tt("lsx.g_balance", "Balance")}</th>}
+              {on("loaded") && <th colSpan={5} className={cn(lsGroupTh, lsG1, "bg-[#dbeafe] text-[#1d4ed8]")}>{tt("lsx.g_loaded", "Loaded")}</th>}
+              {on("balance") && <th colSpan={5} className={cn(lsGroupTh, lsG1, "bg-[#fee2e2] text-[#b91c1c]")}>{tt("lsx.g_balance_left", "Balance (still to load)")}</th>}
               {tailCount > 0 && <th colSpan={tailCount} className={cn(lsGroupTh, lsG1, "bg-[#e0e7ff] dark:bg-slate-800")} />}
             </tr>
-            <tr>
-              {on("sr") && <LsHead label={tt("lsx.col_sr", "SR#")} />}
-              {on("booking") && <LsHead label={tt("lsx.col_booking_no", "Booking no.")} sub={tt("lsx.col_date", "Date")} />}
-              {on("branch") && <LsHead label={tt("lsx.col_branch", "Branch")} />}
+            <tr data-ls-head>
+              {on("sr") && <th data-ls-sticky className={cn(lsStickyTh, edge("sr"), "whitespace-nowrap px-[9px] py-2 text-start align-bottom text-[11.5px] font-extrabold text-slate-800 dark:text-slate-100")}>{tt("lsx.col_sr", "SR#")}</th>}
+              {on("booking") && <th data-ls-sticky className={cn(lsStickyTh, edge("booking"), "whitespace-nowrap px-[9px] py-2 text-start align-bottom text-[11.5px] font-extrabold text-slate-800 dark:text-slate-100")}>{tt("lsx.col_booking_no", "Booking no.")}<small className="block text-[10.5px] font-bold text-slate-500">{tt("lsx.col_date", "Date")}</small></th>}
+              {on("loadingNo") && <th data-ls-sticky className={cn(lsStickyTh, edge("loadingNo"), "whitespace-nowrap px-[9px] py-2 text-start align-bottom text-[11.5px] font-extrabold text-slate-800 dark:text-slate-100")}>{tt("lsx.col_loading_no", "Loading no.")}<small className="block text-[10.5px] font-bold text-slate-500">{tt("lsx.col_loading_date", "Loading date")}</small></th>}
+              {on("branch") && (showBranch ? <LsHead label={tt("lsx.col_branch", "Branch")} /> : <LsHead label={tt("lsx.col_user", "User")} sub={tt("lsx.col_user_sub", "Code · Name")} />)}
               {on("accounts") && <LsHead label={tt("lsx.col_accounts", "Accounts")} sub={tt("sales_loading.accounts_sub", "P: Purchase DR · S: Sales CR")} />}
               {on("goods") && <LsHead label={tt("lsx.col_goods", "Goods")} sub={tt("lsx.col_goods_sub", "Brand · Size")} />}
-              {on("total") && <><LsHead numeric className={lsG1} label={tt("lsx.col_quantity", "Quantity")} sub={tt("lsx.col_packing", "Packing")} /><LsHead numeric label={tt("lsx.col_gross", "Gross weight")} sub={tt("lsx.col_net_kg", "Net weight (kg)")} /></>}
+              {on("total") && <><LsHead numeric className={lsG1} label={tt("lsx.col_quantity", "Quantity")} sub={tt("lsx.col_packing", "Packing")} /><LsHead numeric label={tt("lsx.col_gross", "Gross weight")} sub={tt("lsx.col_net_kg", "Net weight (kg)")} /><LsMoney3Head lang={lang} sub={tt("lsx.col_amt3_sub_sale", "Sale · Final")} /></>}
               {on("loadingRoute") && <LsHead className={lsG1} label={tt("lsx.col_loading_country", "Loading country")} sub={tt("lsx.col_loading_port_date", "Loading port · Loading date")} />}
               {on("receivedRoute") && <LsHead className={on("loadingRoute") ? undefined : lsG1} label={tt("lsx.col_received_country", "Received country")} sub={tt("lsx.col_received_port_date", "Received port · Received date")} />}
-              {on("loaded") && <><LsHead numeric className={lsG1} label={tt("lsx.col_quantity", "Quantity")} sub={tt("lsx.col_packing", "Packing")} /><LsHead numeric label={tt("lsx.col_gross", "Gross weight")} sub={tt("lsx.col_net_kg", "Net weight (kg)")} /></>}
-              {on("balance") && <><LsHead numeric className={lsG1} label={tt("lsx.col_quantity", "Quantity")} sub={tt("lsx.col_packing", "Packing")} /><LsHead numeric label={tt("lsx.col_gross", "Gross weight")} sub={tt("lsx.col_net_kg", "Net weight (kg)")} /></>}
+              {on("loaded") && <><LsHead numeric className={lsG1} label={tt("lsx.col_quantity", "Quantity")} sub={tt("lsx.col_packing", "Packing")} /><LsHead numeric label={tt("lsx.col_gross", "Gross weight")} sub={tt("lsx.col_net_kg", "Net weight (kg)")} /><LsMoney3Head lang={lang} sub={tt("lsx.col_amt3_sub_sale", "Sale · Final")} /></>}
+              {on("balance") && <><LsHead numeric className={lsG1} label={tt("lsx.col_quantity", "Quantity")} sub={tt("lsx.col_packing", "Packing")} /><LsHead numeric label={tt("lsx.col_gross", "Gross weight")} sub={tt("lsx.col_net_kg", "Net weight (kg)")} /><LsMoney3Head lang={lang} sub={tt("lsx.col_amt3_sub_sale", "Sale · Final")} /></>}
               {on("status") && <LsHead className={lsG1} label={tt("common.status", "Status")} sub={tt("lsx.col_status_sub", "Progress · loadings")} />}
               {on("actions") && <LsHead className={on("status") ? undefined : lsG1} label={tt("common.actions", "Actions")} />}
             </tr>
@@ -410,19 +449,20 @@ export function SalesLoadingView({ source = "booking", initialOrderId = "", init
               const tone = bt.status === "loaded" ? "full" : bt.status === "partial" ? "partial" : "pending";
               const statusName = bt.status === "loaded" ? tt("sld.st_loaded", "Loaded") : bt.status === "partial" ? tt("sld.st_partial", "Partial") : tt("sld.st_pending", "Pending");
               return <tr key={rowId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                {on("sr") && <td className={lsTd}><b>{String(i + 1).padStart(2, "0")}</b></td>}
-                {on("booking") && <td className={cn(lsTd, "whitespace-nowrap")}><b className="font-mono text-[#1d4ed8] dark:text-blue-400">{order.bookingNo || "—"}</b><LsSub>{dmy(order.orderDate) || "—"}</LsSub></td>}
-                {on("branch") && <LsBranch level={level} code={v.branch.code} name={v.branch.name} path={v.branch.path} />}
+                {on("sr") && <td data-ls-sticky className={cn(lsTd, lsStickyTd, edge("sr"))}><b>{String(i + 1).padStart(2, "0")}</b></td>}
+                {on("booking") && <td data-ls-sticky className={cn(lsTd, lsStickyTd, edge("booking"), "whitespace-nowrap")}><b className="font-mono text-[#1d4ed8] dark:text-blue-400">{order.bookingNo || "—"}</b><LsSub>{dmy(order.orderDate) || "—"}</LsSub></td>}
+                {on("loadingNo") && <LsLoadingNos className={edge("loadingNo")} entries={v.entries} emptyText={tt("lsx.no_loading_yet", "No loading yet")} />}
+                {on("branch") && (showBranch ? <LsBranch level={level} code={v.branch.code} name={v.branch.name} path={v.branch.path} /> : <LsUser code={v.user.code} name={v.user.name} />)}
                 {on("accounts") && <LsAccounts p={v.p} s={v.s} />}
                 {on("goods") && <td className={cn(lsTd, "min-w-[130px]")}>{order.goods.length ? order.goods.map(g => {
                   const sub = [g.brand, g.size].filter(Boolean).join(" · ");
                   return <div key={g.line} className="mb-1 last:mb-0"><b>{g.goods || "—"}</b>{sub ? <LsSub>{sub}</LsSub> : null}</div>;
                 }) : "—"}</td>}
-                {on("total") && <><LsQty className={lsG1} qty={bt.contract} unit={v.units || "—"} /><LsWeight gross={v.gross} net={v.net} /></>}
+                {on("total") && <><LsQty className={lsG1} qty={bt.contract} unit={v.units || "—"} /><LsWeight gross={v.gross} net={v.net} /><LsMoney3 {...v.money.whole} empty={v.money.empty} purchaseCur={v.money.cur} finalCur={v.money.fcur} /></>}
                 {on("loadingRoute") && <LsPlace className={lsG1} country={v.route.loadingCountry} port={v.route.loadingPort} date={v.route.loadingDate} />}
                 {on("receivedRoute") && <LsPlace className={on("loadingRoute") ? undefined : lsG1} country={v.route.receivedCountry} port={v.route.receivedPort} date={v.route.receivedDate} />}
-                {on("loaded") && <><LsQty className={lsG1} tone="blue" qty={bt.loaded} unit={v.units || "—"} /><LsWeight tone="blue" gross={v.loadedGross} net={v.loadedNet} /></>}
-                {on("balance") && <><LsQty className={lsG1} tone={done ? "green" : "red"} qty={bt.remaining} unit={v.units || "—"} /><LsWeight tone={done ? "green" : "red"} gross={v.balanceGross} net={v.balanceNet} /></>}
+                {on("loaded") && <><LsQty className={lsG1} tone="blue" qty={bt.loaded} unit={v.units || "—"} /><LsWeight tone="blue" gross={v.loadedGross} net={v.loadedNet} /><LsMoney3 {...v.money.loaded} empty={v.money.empty} fullTone="blue" purchaseCur={v.money.cur} finalCur={v.money.fcur} /></>}
+                {on("balance") && <><LsQty className={lsG1} tone={done ? "green" : "red"} qty={bt.remaining} unit={v.units || "—"} /><LsWeight tone={done ? "green" : "red"} gross={v.balanceGross} net={v.balanceNet} /><LsMoney3 {...v.money.balance} empty={v.money.empty} fullTone={done ? "green" : "red"} purchaseCur={v.money.cur} finalCur={v.money.fcur} /></>}
                 {on("status") && <LsStatus className={lsG1} tone={tone} label={statusName} pct={bt.percent} lines={[
                   <button key="n" type="button" className="whitespace-nowrap text-start hover:underline" onClick={() => setEntriesFor(order.id)}>{bt.percent}% · {v.all.length} {tt("lsx.loadings", "loadings")} ↗</button>,
                   ...(v.last ? [`${tt("lsx.last", "Last")} ${v.last}`] : []),

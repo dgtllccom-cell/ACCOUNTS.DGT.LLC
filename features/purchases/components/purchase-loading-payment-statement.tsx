@@ -4,9 +4,11 @@ import { ColumnsButton, useColumnPrefs, type ColumnDef } from "@/components/desi
 import { ViewModeToggle } from "@/components/layout/view-mode-toggle";
 import { loadingRouteOf, dmy } from "@/lib/purchases/loading-route";
 import { buildLoadingDashboardRow } from "@/lib/purchases/loading-dashboard-model";
+import { groupLoadingEntries } from "@/lib/purchases/loading-bill-detail";
+import { LoadingRecordDetailsModal } from "./loading-record-details-modal";
 import {
-  LsAccounts, LsBranch, LsCard, LsCards, LsChip, LsHead, LsKpis, LsMoney, LsPanel, LsPlace, LsQty, LsRows, LsStatus, LsSub, LsTableTitle, LsTopBar, LsWeight,
-  fmtN, lsBtn, lsG1, lsGroupTh, lsIconBtn, lsTable, lsTd, pctOf, type LsLevel,
+  LsAccounts, LsBranch, LsCard, LsCards, LsChip, LsHead, LsKpis, LsLoadingNos, LsMoney3, LsMoney3Head, LsPanel, LsPlace, LsQty, LsRows, LsStatus, LsSub, LsTableTitle, LsTopBar, LsUser, LsWeight,
+  fmtN, lsBtn, lsG1, lsGroupTh, lsIconBtn, lsStickyEdge, lsStickyTd, lsStickyTh, lsTableSticky, lsTd, pctOf, useLsSticky, type LsLevel,
 } from "./loading-statement-chrome";
 import { SearchFiltersButton, SearchFiltersModal, SearchFilterField, sfControl } from "@/components/filters/search-filters-modal";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
@@ -517,7 +519,8 @@ export function PurchaseLoadingPaymentStatement({
   const colDefs: ColumnDef[] = [
     { key: "sr", label: tt("lsx.col_sr", "SR#") },
     { key: "booking", label: tt("lsx.col_booking_no", "Booking no.") },
-    ...(showBranch ? [{ key: "branch", label: tt("lsx.col_branch", "Branch") }] : []),
+    { key: "loadingNo", label: tt("lsx.col_loading_no", "Loading no.") },
+    { key: "branch", label: showBranch ? tt("lsx.col_branch", "Branch") : tt("lsx.col_user", "User") },
     { key: "accounts", label: tt("lsx.col_accounts", "Accounts") },
     { key: "goods", label: tt("lsx.col_goods", "Goods") },
     { key: "total", label: tt("lsx.g_total", "Total") },
@@ -528,12 +531,17 @@ export function PurchaseLoadingPaymentStatement({
     { key: "status", label: tt("common.status", "Status") },
     { key: "actions", label: tt("common.actions", "Actions"), locked: true },
   ];
-  const cols = useColumnPrefs("purchase-loading-statement-v2", colDefs);
-  const on = (k: string) => cols.isOn(k) && (k !== "branch" || showBranch);
-  const leadCount = ["sr", "booking", "branch", "accounts", "goods"].filter(on).length;
+  const cols = useColumnPrefs("purchase-loading-statement-v3", colDefs);
+  const on = (k: string) => cols.isOn(k);
+  // SR# · Booking no. · Loading no. stay in place while the rest of the table scrolls (owner 26-Dec).
+  const stickyKeys = ["sr", "booking", "loadingNo"].filter(on);
+  const lastSticky = stickyKeys[stickyKeys.length - 1];
+  const edge = (k: string) => (k === lastSticky ? lsStickyEdge : undefined);
+  const restLead = ["branch", "accounts", "goods"].filter(on).length;
   const routeCount = ["loadingRoute", "receivedRoute"].filter(on).length;
   const tailCount = ["status", "actions"].filter(on).length;
-  const colCount = leadCount + (on("total") ? 2 : 0) + routeCount + (on("loaded") ? 3 : 0) + (on("balance") ? 3 : 0) + tailCount;
+  const colCount = stickyKeys.length + restLead + (on("total") ? 5 : 0) + routeCount + (on("loaded") ? 5 : 0) + (on("balance") ? 5 : 0) + tailCount;
+  const tableRef = useLsSticky([filteredRows, stickyKeys.join(","), activeLang]);
 
   const realStatusTone = (s: string) => (s === "Fully Loaded" ? "full" : s === "Partially Loaded" ? "partial" : "pending") as "full" | "partial" | "pending";
   const statusText = (s: string) =>
@@ -554,18 +562,47 @@ export function PurchaseLoadingPaymentStatement({
     // nothing loaded yet: the row model then reports the whole bill, which is all "balance", and the loaded part is zero
     const none = dash.loadedQty <= 0;
     const zero = { qty: 0, purchase: 0, final: 0, advance: 0, advanceFinal: 0, remaining: 0, remainingFinal: 0 };
-    const k = !none && dash.loadedQty > 0 ? Math.max(0, dash.totalQty - dash.loadedQty) / dash.loadedQty : 0;
+    // Whole bill = the row model's quantity slice at 100 % (it is linear in quantity); Balance = whole − loaded, per figure.
+    const w = !none && dash.loadedQty > 0 ? dash.totalQty / dash.loadedQty : 1;
+    const whole = none ? dash.amounts : {
+      qty: dash.totalQty, purchase: dash.amounts.purchase * w, final: dash.amounts.final * w, advance: dash.amounts.advance * w,
+      advanceFinal: dash.amounts.advanceFinal * w, remaining: dash.amounts.remaining * w, remainingFinal: dash.amounts.remainingFinal * w,
+    };
+    const loadedAmt = none ? zero : dash.amounts;
+    const minus = (a: number, b: number) => Math.max(0, a - b);
+    const three = (x: typeof zero) => ({ full: { p: x.purchase, f: x.final }, advance: { p: x.advance, f: x.advanceFinal }, remaining: { p: x.remaining, f: x.remainingFinal } });
     const money = {
       purchaseCurrency: dash.purchaseCurrency,
       finalCurrency: dash.finalCurrency,
-      loaded: none ? zero : dash.amounts,
-      balance: none
-        ? { purchase: dash.amounts.purchase, final: dash.amounts.final }
-        : { purchase: dash.amounts.purchase * k, final: dash.amounts.final * k },
+      whole: three(whole),
+      loaded: three(loadedAmt),
+      balance: three({ qty: 0, purchase: minus(whole.purchase, loadedAmt.purchase), final: minus(whole.final, loadedAmt.final), advance: minus(whole.advance, loadedAmt.advance),
+        advanceFinal: minus(whole.advanceFinal, loadedAmt.advanceFinal), remaining: minus(whole.remaining, loadedAmt.remaining), remainingFinal: minus(whole.remainingFinal, loadedAmt.remainingFinal) }),
     };
+    // One line per loading entry (its containers share a B/L / loading no.), oldest first: number = branch serial, hover = four serials.
+    const iso = String(pr.countries?.iso2 || "").toUpperCase();
+    const groups = groupLoadingEntries(r.realRecords || []).map((g) => {
+      const first = [...g.rows].sort((a: any, b: any) => String(a.created_at || "").localeCompare(String(b.created_at || "")))[0] || {};
+      return { key: g.key, first, date: loadingDateOf(first) };
+    }).sort((a, b) => String(a.first.created_at || "").localeCompare(String(b.first.created_at || "")));
+    const entries = groups.map((g, i) => {
+      const rec: any = g.first;
+      const gs = Number(rec.global_seq || 0), cs = Number(rec.country_seq || 0);
+      return {
+        key: g.key, no: String(rec.loading_record_no || ""), date: g.date ? dmy(g.date) : "",
+        serials: [
+          `${tt("lsx.serial_global", "Global serial")}: ${gs ? `G-${String(gs).padStart(6, "0")}` : "—"}`,
+          `${tt("lsx.serial_country", "Country serial")}: ${cs ? `${iso || "C"}-${String(cs).padStart(5, "0")}` : "—"}`,
+          `${tt("lsx.serial_branch", "Branch serial")}: ${String(rec.loading_record_no || "—")}`,
+          `${tt("lsx.serial_loading", "Loading serial (this bill)")}: L${i + 1} / ${groups.length}`,
+        ],
+      };
+    });
     const sizeParts = [r.brand, r.size].filter((x: string) => x && x !== "Not Recorded");
     return {
       branch: { code, name: city || main, path: [country, main, city].filter(Boolean).join(" › ") },
+      user: { code: String(f.userCode || f.userId || ""), name: String(f.userName || "") },
+      entries,
       p: { no: String(f.purchaseAccountNumber || f.purchaseAccountNo || ""), name: String(f.purchaseAccountName || "") },
       s: { no: String(f.salesAccountNumber || f.salesAccountNo || ""), name: String(f.salesAccountName || "") },
       goods: r.goodsName !== "Not Recorded" ? r.goodsName : "—",
@@ -716,27 +753,29 @@ export function PurchaseLoadingPaymentStatement({
             <LsChip key={ccy}><CurrencyName code={ccy} /> {tt("plr.balance_short", "Bal")}: <b className="font-mono" dir="ltr">{fmt(val.remaining, 0)}</b></LsChip>
           ))} />
         <div className="overflow-x-auto">
-          <table className={lsTable}>
+          <table ref={tableRef} className={lsTableSticky}>
             <thead>
-              <tr>
-                {leadCount > 0 && <th colSpan={leadCount} className={cn(lsGroupTh, "bg-[#e0e7ff] dark:bg-slate-800")} />}
-                {on("total") && <th colSpan={2} className={cn(lsGroupTh, lsG1, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")}>{tt("lsx.g_total", "Total")}</th>}
+              <tr data-ls-group>
+                {stickyKeys.length > 0 && <th data-ls-sticky colSpan={stickyKeys.length} className={cn(lsGroupTh, lsStickyTh, lsStickyEdge, "bg-[#e0e7ff] dark:bg-slate-800")} />}
+                {restLead > 0 && <th colSpan={restLead} className={cn(lsGroupTh, "bg-[#e0e7ff] dark:bg-slate-800")} />}
+                {on("total") && <th colSpan={5} className={cn(lsGroupTh, lsG1, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")}>{tt("lsx.g_total_whole", "Total (whole bill)")}</th>}
                 {routeCount > 0 && <th colSpan={routeCount} className={cn(lsGroupTh, lsG1, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")}>{tt("lsx.g_route", "Route")}</th>}
-                {on("loaded") && <th colSpan={3} className={cn(lsGroupTh, lsG1, "bg-[#dbeafe] text-[#1d4ed8]")}>{tt("lsx.g_loaded", "Loaded")}</th>}
-                {on("balance") && <th colSpan={3} className={cn(lsGroupTh, lsG1, "bg-[#fee2e2] text-[#b91c1c]")}>{tt("lsx.g_balance", "Balance")}</th>}
+                {on("loaded") && <th colSpan={5} className={cn(lsGroupTh, lsG1, "bg-[#dbeafe] text-[#1d4ed8]")}>{tt("lsx.g_loaded", "Loaded")}</th>}
+                {on("balance") && <th colSpan={5} className={cn(lsGroupTh, lsG1, "bg-[#fee2e2] text-[#b91c1c]")}>{tt("lsx.g_balance_left", "Balance (still to load)")}</th>}
                 {tailCount > 0 && <th colSpan={tailCount} className={cn(lsGroupTh, lsG1, "bg-[#e0e7ff] dark:bg-slate-800")} />}
               </tr>
-              <tr>
-                {on("sr") && <LsHead label={tt("lsx.col_sr", "SR#")} />}
-                {on("booking") && <LsHead label={tt("lsx.col_booking_no", "Booking no.")} sub={tt("lsx.col_date", "Date")} />}
-                {on("branch") && <LsHead label={tt("lsx.col_branch", "Branch")} />}
+              <tr data-ls-head>
+                {on("sr") && <th data-ls-sticky className={cn(lsStickyTh, edge("sr"), "px-[9px] py-2 text-start align-bottom text-[11.5px] font-extrabold text-slate-800 dark:text-slate-100")}>{tt("lsx.col_sr", "SR#")}</th>}
+                {on("booking") && <th data-ls-sticky className={cn(lsStickyTh, edge("booking"), "whitespace-nowrap px-[9px] py-2 text-start align-bottom text-[11.5px] font-extrabold text-slate-800 dark:text-slate-100")}>{tt("lsx.col_booking_no", "Booking no.")}<small className="block text-[10.5px] font-bold text-slate-500">{tt("lsx.col_date", "Date")}</small></th>}
+                {on("loadingNo") && <th data-ls-sticky className={cn(lsStickyTh, edge("loadingNo"), "whitespace-nowrap px-[9px] py-2 text-start align-bottom text-[11.5px] font-extrabold text-slate-800 dark:text-slate-100")}>{tt("lsx.col_loading_no", "Loading no.")}<small className="block text-[10.5px] font-bold text-slate-500">{tt("lsx.col_loading_date", "Loading date")}</small></th>}
+                {on("branch") && (showBranch ? <LsHead label={tt("lsx.col_branch", "Branch")} /> : <LsHead label={tt("lsx.col_user", "User")} sub={tt("lsx.col_user_sub", "Code · Name")} />)}
                 {on("accounts") && <LsHead label={tt("lsx.col_accounts", "Accounts")} sub={tt("lsx.col_accounts_sub", "P: Purchase · S: Sales")} />}
                 {on("goods") && <LsHead label={tt("lsx.col_goods", "Goods")} sub={tt("lsx.col_goods_sub", "Brand · Size")} />}
-                {on("total") && <><LsHead numeric className={lsG1} label={tt("lsx.col_quantity", "Quantity")} sub={tt("lsx.col_packing", "Packing")} /><LsHead numeric label={tt("lsx.col_gross", "Gross weight")} sub={tt("lsx.col_net_kg", "Net weight (kg)")} /></>}
+                {on("total") && <><LsHead numeric className={lsG1} label={tt("lsx.col_quantity", "Quantity")} sub={tt("lsx.col_packing", "Packing")} /><LsHead numeric label={tt("lsx.col_gross", "Gross weight")} sub={tt("lsx.col_net_kg", "Net weight (kg)")} /><LsMoney3Head lang={activeLang} sub={tt("lsx.col_amt3_sub", "Purchase · Final")} /></>}
                 {on("loadingRoute") && <LsHead className={lsG1} label={tt("lsx.col_loading_country", "Loading country")} sub={tt("lsx.col_loading_port_date", "Loading port · Loading date")} />}
                 {on("receivedRoute") && <LsHead className={on("loadingRoute") ? undefined : lsG1} label={tt("lsx.col_received_country", "Received country")} sub={tt("lsx.col_received_port_date", "Received port · Received date")} />}
-                {on("loaded") && <><LsHead numeric className={lsG1} label={tt("lsx.col_quantity", "Quantity")} sub={tt("lsx.col_packing", "Packing")} /><LsHead numeric label={tt("lsx.col_gross", "Gross weight")} sub={tt("lsx.col_net_kg", "Net weight (kg)")} /><LsHead numeric label={tt("lsx.col_amounts", "Amounts")} sub={tt("lsx.col_amounts_sub", "Purchase · Final")} /></>}
-                {on("balance") && <><LsHead numeric className={lsG1} label={tt("lsx.col_quantity", "Quantity")} sub={tt("lsx.col_packing", "Packing")} /><LsHead numeric label={tt("lsx.col_gross", "Gross weight")} sub={tt("lsx.col_net_kg", "Net weight (kg)")} /><LsHead numeric label={tt("lsx.col_amounts", "Amounts")} sub={tt("lsx.col_amounts_sub", "Purchase · Final")} /></>}
+                {on("loaded") && <><LsHead numeric className={lsG1} label={tt("lsx.col_quantity", "Quantity")} sub={tt("lsx.col_packing", "Packing")} /><LsHead numeric label={tt("lsx.col_gross", "Gross weight")} sub={tt("lsx.col_net_kg", "Net weight (kg)")} /><LsMoney3Head lang={activeLang} sub={tt("lsx.col_amt3_sub", "Purchase · Final")} /></>}
+                {on("balance") && <><LsHead numeric className={lsG1} label={tt("lsx.col_quantity", "Quantity")} sub={tt("lsx.col_packing", "Packing")} /><LsHead numeric label={tt("lsx.col_gross", "Gross weight")} sub={tt("lsx.col_net_kg", "Net weight (kg)")} /><LsMoney3Head lang={activeLang} sub={tt("lsx.col_amt3_sub", "Purchase · Final")} /></>}
                 {on("status") && <LsHead className={lsG1} label={tt("common.status", "Status")} sub={tt("lsx.col_status_sub", "Progress · loadings")} />}
                 {on("actions") && <LsHead className={on("status") ? undefined : lsG1} label={tt("common.actions", "Actions")} />}
               </tr>
@@ -755,16 +794,17 @@ export function PurchaseLoadingPaymentStatement({
                   const done = r.contractQty > 0 && r.remainingQty <= 0;
                   return (
                     <tr key={r.poNo} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                      {on("sr") && <td className={lsTd}><b>{String(r.sr).padStart(2, "0")}</b></td>}
-                      {on("booking") && <td className={cn(lsTd, "whitespace-nowrap")}><b className="font-mono text-[#1d4ed8] dark:text-blue-400">{r.poNo}</b><LsSub>{r.billDate && r.billDate !== "—" ? dmy(r.billDate) : "—"}</LsSub></td>}
-                      {on("branch") && <LsBranch level={level} code={v.branch.code} name={v.branch.name} path={v.branch.path} />}
+                      {on("sr") && <td data-ls-sticky className={cn(lsTd, lsStickyTd, edge("sr"))}><b>{String(r.sr).padStart(2, "0")}</b></td>}
+                      {on("booking") && <td data-ls-sticky className={cn(lsTd, lsStickyTd, edge("booking"), "whitespace-nowrap")}><b className="font-mono text-[#1d4ed8] dark:text-blue-400">{r.poNo}</b><LsSub>{r.billDate && r.billDate !== "—" ? dmy(r.billDate) : "—"}</LsSub></td>}
+                      {on("loadingNo") && <LsLoadingNos className={edge("loadingNo")} entries={v.entries} emptyText={tt("lsx.no_loading_yet", "No loading yet")} />}
+                      {on("branch") && (showBranch ? <LsBranch level={level} code={v.branch.code} name={v.branch.name} path={v.branch.path} /> : <LsUser code={v.user.code} name={v.user.name} />)}
                       {on("accounts") && <LsAccounts p={v.p} s={v.s} />}
                       {on("goods") && <td className={cn(lsTd, "min-w-[110px]")}><b>{v.goods}</b>{v.goodsSub ? <LsSub>{v.goodsSub}</LsSub> : null}</td>}
-                      {on("total") && <><LsQty className={lsG1} qty={r.contractQty} unit={r.unit} /><LsWeight gross={r.grossWeight} net={r.netWeight} /></>}
+                      {on("total") && <><LsQty className={lsG1} qty={r.contractQty} unit={r.unit} /><LsWeight gross={r.grossWeight} net={r.netWeight} /><LsMoney3 {...v.money.whole} purchaseCur={v.money.purchaseCurrency} finalCur={v.money.finalCurrency} /></>}
                       {on("loadingRoute") && <LsPlace className={lsG1} country={v.route.loadingCountry} port={v.route.loadingPort} date={dmy(v.route.loadingDate)} />}
                       {on("receivedRoute") && <LsPlace className={on("loadingRoute") ? undefined : lsG1} country={v.route.receivedCountry} port={v.route.receivedPort} date={dmy(v.route.receivedDate)} />}
-                      {on("loaded") && <><LsQty className={lsG1} tone="blue" qty={r.loadedQty} unit={r.unit} /><LsWeight tone="blue" gross={r.loadedGrossWeight} net={r.loadedNetWeight} /><LsMoney purchaseCur={v.money.purchaseCurrency} finalCur={v.money.finalCurrency} lines={[{ label: tt("lsx.amt_purchase", "Purchase amount"), p: v.money.loaded.purchase, f: v.money.loaded.final, tone: "blue", bold: true }, { label: tt("lsx.amt_advance", "Advance paid"), p: v.money.loaded.advance, f: v.money.loaded.advanceFinal, tone: "green" }, { label: tt("lsx.amt_remaining", "Remaining"), p: v.money.loaded.remaining, f: v.money.loaded.remainingFinal, tone: "red" }]} /></>}
-                      {on("balance") && <><LsQty className={lsG1} tone={done ? "green" : "red"} qty={r.remainingQty} unit={r.unit} /><LsWeight tone={done ? "green" : "red"} gross={r.remainingGrossWeight} net={r.remainingNetWeight} /><LsMoney purchaseCur={v.money.purchaseCurrency} finalCur={v.money.finalCurrency} lines={[{ label: tt("lsx.amt_balance", "Balance amount"), p: v.money.balance.purchase, f: v.money.balance.final, tone: done ? "green" : "red", bold: true }]} /></>}
+                      {on("loaded") && <><LsQty className={lsG1} tone="blue" qty={r.loadedQty} unit={r.unit} /><LsWeight tone="blue" gross={r.loadedGrossWeight} net={r.loadedNetWeight} /><LsMoney3 {...v.money.loaded} fullTone="blue" purchaseCur={v.money.purchaseCurrency} finalCur={v.money.finalCurrency} /></>}
+                      {on("balance") && <><LsQty className={lsG1} tone={done ? "green" : "red"} qty={r.remainingQty} unit={r.unit} /><LsWeight tone={done ? "green" : "red"} gross={r.remainingGrossWeight} net={r.remainingNetWeight} /><LsMoney3 {...v.money.balance} fullTone={done ? "green" : "red"} purchaseCur={v.money.purchaseCurrency} finalCur={v.money.finalCurrency} /></>}
                       {on("status") && <LsStatus className={lsG1} tone={realStatusTone(r.loadingStatus)} label={statusText(r.loadingStatus)} pct={pct}
                         lines={[`${pct}% · ${v.loadings} ${tt("lsx.loadings", "loadings")}`, ...(v.last ? [`${tt("lsx.last", "Last")} ${v.last}`] : [])]} />}
                       {on("actions") && <td className={cn(lsTd, "whitespace-nowrap", on("status") ? undefined : lsG1)}>
@@ -865,328 +905,15 @@ export function PurchaseLoadingPaymentStatement({
         </div>
       </LsPanel>
 
-      {/* ── Separate Full-Detail Modal (Requirement 9) ── */}
+      {/* ── Loading Record Details (owner demo 26-Dec): 5 cards · bill goods total/loaded/balance · container statement · ⚙ columns · print ── */}
       {viewModalRecord && (
-        // Owner 09-Dec-2026: the details open on the full screen, not in a small box
-        <div className="fixed inset-0 z-50 flex bg-black/60 animate-in fade-in" data-testid="loading-record-details-full">
-          <div className="flex h-full w-full flex-col overflow-hidden bg-white dark:bg-slate-900">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-xs">
-                  <Ship className="h-5 w-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-base font-black text-slate-900 dark:text-white">
-                      Loading Record Details — {viewModalRecord.poNo}
-                    </h3>
-                    <span className={cn(
-                      "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-black uppercase shadow-xs",
-                      viewModalRecord.loadingStatus === "Fully Loaded"
-                        ? "bg-slate-900 text-white dark:bg-black"
-                        : viewModalRecord.loadingStatus === "Partially Loaded"
-                          ? "bg-amber-400 text-amber-950"
-                          : "bg-rose-600 text-white"
-                    )}>
-                      {viewModalRecord.loadingStatus}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500 font-medium">
-                    Loading Ref: <b className="font-mono text-slate-800 dark:text-slate-200">{viewModalRecord.loadingRef}</b> | Date: <b className="font-mono">{viewModalRecord.billDate}</b> | Branch: {viewModalRecord.mainBranch} ({viewModalRecord.cityBranch})
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    // A4 print of exactly this record (owner design: 3 + 2 cards, statement, summary, signatures)
-                    const body = detailsBodyRef.current;
-                    if (!body || !printLoadingRecord({
-                      body,
-                      title: `Loading Record Details — ${viewModalRecord.poNo}`,
-                      subtitle: `Loading Ref: ${viewModalRecord.loadingRef} | Date: ${viewModalRecord.billDate} | Branch: ${viewModalRecord.mainBranch} (${viewModalRecord.cityBranch})`,
-                      status: String(viewModalRecord.loadingStatus || ""),
-                      brand: String(viewModalRecord.mainBranch || ""),
-                      lang: activeLang,
-                      dir: isRtl ? "rtl" : "ltr",
-                      labels: {
-                        preparedBy: tt("acct.apv_prepared_by", "Prepared By"),
-                        checkedBy: tt("lp.checked_by", "Checked By"),
-                        approvedBy: tt("acctprof.approved", "Approved By"),
-                        printedOn: tt("common.printed", "Printed"),
-                        page: tt("acct.page", "Page"),
-                      },
-                    })) printScreen();
-                  }}
-                  data-testid="loading-record-print"
-                  className="h-8 gap-1.5 text-xs font-bold"
-                >
-                  <Printer className="h-3.5 w-3.5" />
-                  {label("PRINT")}
-                </Button>
-                {onEditRecord && viewModalRecord.primaryRecord && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      onEditRecord(viewModalRecord.primaryRecord);
-                      setViewModalRecord(null);
-                    }}
-                    className="h-8 gap-1.5 text-xs font-bold text-amber-600 border-amber-200 hover:bg-amber-50"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                    {label("EDIT")}
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setViewModalRecord(null)}
-                  className="h-8 w-8 p-0 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800"
-                >
-                  <X className="h-5 w-5" />
-                </Button>
-              </div>
-            </div>
-
-            {/* Modal Scrollable Body */}
-            <div ref={detailsBodyRef} className="flex-1 p-6 space-y-6 overflow-y-auto text-[13px] [&_.text-\[10px\]]:text-[12px] [&_.text-\[11px\]]:text-[13px] [&_.text-xs]:text-[13.5px]">
-              {/* 5 Detail Sections */}
-              <div data-loading-record-cards className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-5">
-                {/* 01 — Purchase Booking / Contract */}
-                <div className="rounded-xl border border-blue-200 bg-white p-3.5 shadow-xs dark:border-blue-900 dark:bg-slate-900">
-                  <div className="mb-2.5 flex items-center justify-between border-b border-blue-100 pb-1.5 dark:border-blue-900">
-                    <span className="font-mono font-black text-blue-600">01</span>
-                    <span className="text-[11px] font-black uppercase text-slate-800 dark:text-slate-200">
-                      Contract Details
-                    </span>
-                  </div>
-                  <div className="space-y-1 text-[11px]">
-                    <div className="flex justify-between"><span className="text-slate-400">Bill No:</span><span className="font-bold text-blue-700">{viewModalRecord.poNo}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Contract No:</span><span className="font-mono">{viewModalRecord.form.contractNo || viewModalRecord.poNo}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Loading Ref:</span><span className="font-mono">{viewModalRecord.loadingRef}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">BL No:</span><span className="font-mono">{notRecorded(viewModalRecord.primaryRecord?.bl_number || viewModalRecord.form.blNo)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Bill Date:</span><span>{viewModalRecord.billDate}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Location:</span><span>{viewModalRecord.countryDisplay}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Contract Qty:</span><span className="font-bold">{fmtQty(viewModalRecord.contractQty)} {viewModalRecord.unit}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Loaded Qty:</span><span className="font-bold text-emerald-600">{fmtQty(viewModalRecord.loadedQty)} {viewModalRecord.unit}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Remaining:</span><span className="font-bold text-rose-600">{fmtQty(viewModalRecord.remainingQty)} {viewModalRecord.unit}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Gross / Net:</span><span>{fmt(viewModalRecord.grossWeight, 0)} / {fmt(viewModalRecord.netWeight, 0)} kg</span></div>
-                  </div>
-                </div>
-
-                {/* 02 — Purchase and Payment Summary */}
-                <div className="rounded-xl border border-emerald-200 bg-white p-3.5 shadow-xs dark:border-emerald-900 dark:bg-slate-900">
-                  <div className="mb-2.5 flex items-center justify-between border-b border-emerald-100 pb-1.5 dark:border-emerald-900">
-                    <span className="font-mono font-black text-emerald-600">02</span>
-                    <span className="text-[11px] font-black uppercase text-slate-800 dark:text-slate-200">
-                      Payment Summary
-                    </span>
-                  </div>
-                  <div className="space-y-1 text-[11px]">
-                    <div className="flex justify-between"><span className="text-slate-400">Purchase Total:</span><span className="font-bold">{fmt(viewModalRecord.purchaseTotal)} <CurrencyName code={viewModalRecord.purchaseCurrency} /></span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Purchase Paid:</span><span className="font-bold text-emerald-600">{fmt(viewModalRecord.purchasePaid)} <CurrencyName code={viewModalRecord.purchaseCurrency} /></span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Purchase Rem.:</span><span className="font-bold text-rose-600">{fmt(viewModalRecord.purchaseRemaining)} <CurrencyName code={viewModalRecord.purchaseCurrency} /></span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Ex. Rate:</span><span className="font-mono">{viewModalRecord.exRate}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Finance Total:</span><span className="font-semibold">{fmt(viewModalRecord.financeTotal)} <CurrencyName code={viewModalRecord.financeCurrency} /></span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Finance Paid:</span><span className="font-semibold text-emerald-600">{fmt(viewModalRecord.financePaid)} <CurrencyName code={viewModalRecord.financeCurrency} /></span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Finance Rem.:</span><span className="font-bold text-rose-600">{fmt(viewModalRecord.financeRemaining)} <CurrencyName code={viewModalRecord.financeCurrency} /></span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Pay Status:</span><span className="font-bold uppercase text-blue-600">{viewModalRecord.purchaseRemaining <= 0.05 ? "Fully Paid" : viewModalRecord.purchasePaid > 0 ? "Partially Paid" : "Unpaid"}</span></div>
-                  </div>
-                </div>
-
-                {/* 03 — Goods Details */}
-                <div className="rounded-xl border border-indigo-200 bg-white p-3.5 shadow-xs dark:border-indigo-900 dark:bg-slate-900">
-                  <div className="mb-2.5 flex items-center justify-between border-b border-indigo-100 pb-1.5 dark:border-indigo-900">
-                    <span className="font-mono font-black text-indigo-600">03</span>
-                    <span className="text-[11px] font-black uppercase text-slate-800 dark:text-slate-200">
-                      Goods Details
-                    </span>
-                  </div>
-                  <div className="space-y-1 text-[11px]">
-                    <div className="flex justify-between"><span className="text-slate-400">Goods:</span><span className="font-bold">{notRecorded(viewModalRecord.goodsName)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Category:</span><span>{notRecorded(viewModalRecord.form.category || viewModalRecord.goods[0]?.category)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Brand:</span><span>{notRecorded(viewModalRecord.brand)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Size:</span><span>{notRecorded(viewModalRecord.size)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Pack Unit:</span><span>{viewModalRecord.unit}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Contract Qty:</span><span>{fmtQty(viewModalRecord.contractQty)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Loaded Qty:</span><span>{fmtQty(viewModalRecord.loadedQty)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Tare Weight:</span><span>{fmt(viewModalRecord.tareWeight, 0)} kg</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Quality / Lab:</span><span className="text-emerald-600 font-semibold">{notRecorded(viewModalRecord.primaryRecord?.report_payload?.qualityReportRef || viewModalRecord.form.qualityReportRef)}</span></div>
-                  </div>
-                </div>
-
-                {/* 04 — Purchase Account / Exporter */}
-                <div className="rounded-xl border border-amber-200 bg-white p-3.5 shadow-xs dark:border-amber-900 dark:bg-slate-900">
-                  <div className="mb-2.5 flex items-center justify-between border-b border-amber-100 pb-1.5 dark:border-amber-900">
-                    <span className="font-mono font-black text-amber-600">04</span>
-                    <span className="text-[11px] font-black uppercase text-slate-800 dark:text-slate-200">
-                      Purchase Account / Exporter
-                    </span>
-                  </div>
-                  <div className="space-y-1 text-[11px]">
-                    <div className="flex justify-between"><span className="text-slate-400">Account ID:</span><span className="font-mono">{notRecorded(viewModalRecord.form.purchaseAccountNumber || viewModalRecord.form.purchaseAccountId)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Supplier:</span><span className="font-bold">{notRecorded(viewModalRecord.supplierName)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Country:</span><span>{viewModalRecord.countryName}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Branch:</span><span>{viewModalRecord.mainBranch}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Address:</span><span className="truncate max-w-[140px]">{notRecorded(viewModalRecord.form.supplierAddress || viewModalRecord.form.companyAddress)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Contact:</span><span>{notRecorded(viewModalRecord.form.supplierPhone || viewModalRecord.form.contactPhone)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Currency:</span><span className="font-bold"><CurrencyName code={viewModalRecord.purchaseCurrency} /></span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Bill Total:</span><span>{fmt(viewModalRecord.purchaseTotal)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Outstanding:</span><span className="font-bold text-rose-600">{fmt(viewModalRecord.purchaseRemaining)}</span></div>
-                  </div>
-                </div>
-
-                {/* 05 — Sales Account / Importer */}
-                <div className="rounded-xl border border-purple-200 bg-white p-3.5 shadow-xs dark:border-purple-900 dark:bg-slate-900">
-                  <div className="mb-2.5 flex items-center justify-between border-b border-purple-100 pb-1.5 dark:border-purple-900">
-                    <span className="font-mono font-black text-purple-600">05</span>
-                    <span className="text-[11px] font-black uppercase text-slate-800 dark:text-slate-200">
-                      Sales Account / Importer
-                    </span>
-                  </div>
-                  <div className="space-y-1 text-[11px]">
-                    <div className="flex justify-between"><span className="text-slate-400">Account ID:</span><span className="font-mono">{notRecorded(viewModalRecord.form.salesAccountNumber || viewModalRecord.form.salesAccountId)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Buyer Name:</span><span className="font-bold">{notRecorded(viewModalRecord.buyerName)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Country:</span><span>{viewModalRecord.countryName}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Branch:</span><span>{viewModalRecord.cityBranch}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Address:</span><span className="truncate max-w-[140px]">{notRecorded(viewModalRecord.form.buyerAddress)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Contact:</span><span>{notRecorded(viewModalRecord.form.buyerPhone)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Currency:</span><span className="font-bold"><CurrencyName code={viewModalRecord.financeCurrency} /></span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Finance Total:</span><span>{fmt(viewModalRecord.financeTotal)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Outstanding:</span><span className="font-bold text-rose-600">{fmt(viewModalRecord.financeRemaining)}</span></div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Goods and Container Statement Table */}
-              <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                <div className="bg-slate-100/80 px-4 py-2.5 font-black uppercase tracking-wider text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200 flex items-center justify-between">
-                  <span className="flex items-center gap-2">
-                    <Ship className="h-4 w-4 text-blue-600" />
-                    Goods & Container Statement ({viewModalRecord.realRecords.length} Saved Entries)
-                  </span>
-                  <span className="text-[11px] font-bold text-slate-500">
-                    Bill: {viewModalRecord.poNo}
-                  </span>
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[1100px] border-collapse text-left text-xs">
-                    <thead className="bg-slate-50 text-[10px] font-black uppercase tracking-wider text-slate-600 dark:bg-slate-800/60 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
-                      <tr>
-                        <th className="py-2.5 px-3">SR#</th>
-                        <th className="py-2.5 px-3">Container No</th>
-                        <th className="py-2.5 px-3">Seal No</th>
-                        <th className="py-2.5 px-3">Goods Name</th>
-                        <th className="py-2.5 px-3">Brand</th>
-                        <th className="py-2.5 px-3">Size</th>
-                        <th className="py-2.5 px-2 text-center">Unit</th>
-                        <th className="py-2.5 px-3 text-right">Loaded Qty</th>
-                        <th className="py-2.5 px-3 text-right">Gross Wt (KG)</th>
-                        <th className="py-2.5 px-3 text-right">Tare Wt (KG)</th>
-                        <th className="py-2.5 px-3 text-right">Net Wt (KG)</th>
-                        <th className="py-2.5 px-2 text-center">Purch Curr</th>
-                        <th className="py-2.5 px-2 text-center">Fin Curr</th>
-                        <th className="py-2.5 px-3">Loading Date</th>
-                        <th className="py-2.5 px-3">Warehouse</th>
-                        <th className="py-2.5 px-3 text-center">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
-                      {viewModalRecord.realRecords.length === 0 ? (
-                        <tr>
-                          <td colSpan={16} className="py-6 text-center text-slate-400">
-                            No container loading entries recorded yet. Pending initial dispatch.
-                          </td>
-                        </tr>
-                      ) : (
-                        viewModalRecord.realRecords.map((rec: any, recIdx: number) => {
-                          const recPayload = rec.report_payload || {};
-                          const recLoadedQty = Number(recPayload.loadedQuantity || rec.loaded_quantity || 0);
-                          const recGross = Number(rec.gross_weight || recPayload.grossWeight || 0);
-                          const recTare = Number(rec.tare_weight || recPayload.tareWeight || 0);
-                          const recNet = Number(rec.net_weight || recPayload.netWeight || (recGross - recTare));
-                          const recLoadDate = String(rec.loaded_at ? String(rec.loaded_at).slice(0, 10) : rec.created_at ? String(rec.created_at).slice(0, 10) : "—");
-
-                          return (
-                            <tr key={rec.id || recIdx} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                              <td className="py-2.5 px-3 font-bold text-slate-400">{recIdx + 1}</td>
-                              <td className="py-2.5 px-3 font-mono font-bold text-blue-700 dark:text-blue-400">{notRecorded(rec.container_number || recPayload.containerNumber)}</td>
-                              <td className="py-2.5 px-3 font-mono">{notRecorded(rec.seal_number || recPayload.sealNumber)}</td>
-                              <td className="py-2.5 px-3 font-semibold text-slate-800 dark:text-slate-100">{notRecorded(recPayload.goodsName || rec.goods_name || viewModalRecord.goodsName)}</td>
-                              <td className="py-2.5 px-3 text-slate-600">{notRecorded(recPayload.brand || viewModalRecord.brand)}</td>
-                              <td className="py-2.5 px-3 text-slate-600">{notRecorded(recPayload.size || viewModalRecord.size)}</td>
-                              <td className="py-2.5 px-2 text-center text-slate-500">{viewModalRecord.unit}</td>
-                              <td className="py-2.5 px-3 text-right font-mono font-bold text-emerald-600">{fmtQty(recLoadedQty)}</td>
-                              <td className="py-2.5 px-3 text-right font-mono">{fmt(recGross, 0)}</td>
-                              <td className="py-2.5 px-3 text-right font-mono">{fmt(recTare, 0)}</td>
-                              <td className="py-2.5 px-3 text-right font-mono font-bold">{fmt(recNet, 0)}</td>
-                              <td className="py-2.5 px-2 text-center font-mono font-bold text-indigo-600"><CurrencyName code={viewModalRecord.purchaseCurrency} /></td>
-                              <td className="py-2.5 px-2 text-center font-mono font-bold text-indigo-600"><CurrencyName code={viewModalRecord.financeCurrency} /></td>
-                              <td className="py-2.5 px-3 font-mono">{recLoadDate}</td>
-                              <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300">{notRecorded(rec.receiving_location || recPayload.warehouse || "Transit Yard")}</td>
-                              <td className="py-2.5 px-3 text-center">
-                                <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                                  {rec.loading_status ? String(rec.loading_status).toUpperCase() : "CONFIRMED"}
-                                </span>
-                              </td>
-                            </tr>
-                          );
-                        })
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* Record Summary Strip */}
-              <div className="rounded-xl border border-blue-300 bg-gradient-to-r from-blue-50 to-indigo-50 p-4 shadow-xs dark:border-blue-900 dark:from-blue-950/40 dark:to-indigo-950/40">
-                <div className="flex flex-wrap items-center justify-between gap-4 text-xs font-semibold text-slate-800 dark:text-slate-200">
-                  <div className="flex items-center gap-4">
-                    <span className="font-black text-blue-900 dark:text-blue-100">SUMMARY:</span>
-                    <span>Contract: <b className="font-mono">{fmtQty(viewModalRecord.contractQty)}</b> {viewModalRecord.unit}</span>
-                    <span>Loaded: <b className="font-mono text-emerald-600">{fmtQty(viewModalRecord.loadedQty)}</b> {viewModalRecord.unit}</span>
-                    <span>Remaining: <b className="font-mono text-rose-600">{fmtQty(viewModalRecord.remainingQty)}</b> {viewModalRecord.unit}</span>
-                  </div>
-
-                  <div className="flex items-center gap-4">
-                    <span>Purchase: <b className="font-mono">{fmt(viewModalRecord.purchaseTotal)}</b> | Paid: <b className="font-mono text-emerald-600">{fmt(viewModalRecord.purchasePaid)}</b> | Bal: <b className="font-mono text-rose-600">{fmt(viewModalRecord.purchaseRemaining)} <CurrencyName code={viewModalRecord.purchaseCurrency} /></b></span>
-                  </div>
-
-                  <div className="flex items-center gap-4">
-                    <span className="rounded bg-white px-2.5 py-1 text-xs font-black shadow-xs dark:bg-slate-900">
-                      Status: <span className="text-blue-600">{viewModalRecord.loadingStatus}</span>
-                    </span>
-                    <span className="rounded bg-white px-2.5 py-1 text-xs font-bold text-slate-700 shadow-xs dark:bg-slate-900 dark:text-slate-300">
-                      Next: {viewModalRecord.nextStep}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Modal Footer */}
-            <div className="border-t border-slate-200 px-6 py-3 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/60 flex justify-end shrink-0">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setViewModalRecord(null)}
-                className="font-bold"
-              >
-                {label("CLOSE")}
-              </Button>
-            </div>
-          </div>
-        </div>
+        <LoadingRecordDetailsModal
+          lang={activeLang}
+          row={viewModalRecord}
+          money={view(viewModalRecord).money}
+          onClose={() => setViewModalRecord(null)}
+          onEdit={onEditRecord && viewModalRecord.primaryRecord ? () => { const rec = viewModalRecord.primaryRecord; setViewModalRecord(null); onEditRecord(rec); } : undefined}
+        />
       )}
     </div>
   );

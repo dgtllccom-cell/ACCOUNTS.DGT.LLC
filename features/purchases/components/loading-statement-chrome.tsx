@@ -291,3 +291,92 @@ export const fmt2 = (n: unknown) => {
   return (Number.isFinite(v) ? v : 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 export const pctOf = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
+
+/* ── Owner demo 26-Dec 14:19: 3-step amounts, loading numbers, user column, columns kept in place while scrolling ── */
+
+/** Grid table whose first columns stay in place while the rest scrolls (separate borders so the frozen cells keep their lines). */
+export const lsTableSticky =
+  "w-full border-separate border-spacing-0 text-[13px] border-s border-t border-slate-300 dark:border-slate-700 [&_td]:border-e [&_td]:border-b [&_th]:border-e [&_th]:border-b [&_td]:border-slate-300 [&_th]:border-slate-300 dark:[&_td]:border-slate-700 dark:[&_th]:border-slate-700";
+/** A frozen cell (mark it with data-ls-sticky so useLsSticky can place it). */
+export const lsStickyTd = "sticky z-[2] bg-white dark:bg-slate-900";
+export const lsStickyTh = "sticky z-[4] bg-[#eff6ff] dark:bg-slate-800";
+/** Last frozen column: a thick line shows where scrolling starts. */
+export const lsStickyEdge = "shadow-[inset_-3px_0_0_#6366f1] rtl:shadow-[inset_3px_0_0_#6366f1]";
+
+/** Places the frozen cells: each row's cells marked data-ls-sticky get an inline start offset = widths of the frozen cells before them. */
+export function useLsSticky(deps: unknown[]) {
+  // a callback ref, so the offsets are set again whenever the table is mounted anew (e.g. back from a detail screen)
+  const [table, setTable] = useState<HTMLTableElement | null>(null);
+  useEffect(() => {
+    if (!table) return;
+    const place = () => {
+      const head = table.querySelector<HTMLTableRowElement>("thead tr[data-ls-head]");
+      if (!head) return;
+      const widths = Array.from(head.querySelectorAll<HTMLElement>("[data-ls-sticky]")).map((c) => c.getBoundingClientRect().width);
+      const starts = widths.map((_, i) => widths.slice(0, i).reduce((a, b) => a + b, 0));
+      const rtl = getComputedStyle(table).direction === "rtl";
+      table.querySelectorAll<HTMLTableRowElement>("tr").forEach((tr) => {
+        tr.querySelectorAll<HTMLElement>("[data-ls-sticky]").forEach((cell, i) => {
+          const v = `${tr.hasAttribute("data-ls-group") ? 0 : starts[i] ?? 0}px`;
+          cell.style.left = rtl ? "" : v;
+          cell.style.right = rtl ? v : "";
+        });
+      });
+    };
+    place();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(place) : null;
+    ro?.observe(table);
+    return () => ro?.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [table, ...deps]);
+  return setTable;
+}
+
+/** Three money cells — ① full amount · ② advance paid · ③ remaining — each in the bill currency with the final currency below. */
+export function LsMoney3({ full, advance, remaining, purchaseCur, finalCur, fullTone = "slate", className, empty }: {
+  full: { p: number | null; f: number | null }; advance: { p: number | null; f: number | null }; remaining: { p: number | null; f: number | null };
+  purchaseCur: string; finalCur: string; fullTone?: "slate" | "blue" | "red" | "green"; className?: string; empty?: boolean;
+}) {
+  const c = { slate: "text-slate-900 dark:text-slate-100", green: "text-[#047857]", red: "text-[#b91c1c]", blue: "text-[#1d4ed8]" };
+  const cell = (v: { p: number | null; f: number | null }, tone: keyof typeof c, extra?: string) => (
+    <td className={cn(lsTdN, extra)}>
+      {empty || v.p == null ? <span className="text-slate-400">—</span> : <>
+        <div className={cn("text-[12.5px] font-extrabold", c[tone])} dir="ltr">{fmt2(v.p)} <span className="text-[10.5px] font-bold text-slate-500">{purchaseCur}</span></div>
+        {finalCur && finalCur !== purchaseCur && v.f != null ? <small className="block text-[11px] text-slate-500" dir="ltr">{fmt2(v.f)} {finalCur}</small> : null}
+      </>}
+    </td>
+  );
+  return <>{cell(full, fullTone, className)}{cell(advance, "green")}{cell(remaining, "red")}</>;
+}
+
+/** Header cells for LsMoney3. */
+export function LsMoney3Head({ lang, sub, className }: { lang: string; sub: ReactNode; className?: string }) {
+  const tt = (k: string, fb: string) => t(lang as never, k as never, fb);
+  return <>
+    <LsHead numeric className={className} label={<>① {tt("lsx.col_full_amount", "Full amount")}</>} sub={sub} />
+    <LsHead numeric label={<>② {tt("lsx.col_advance_paid", "Advance paid")}</>} sub={sub} />
+    <LsHead numeric label={<>③ {tt("lsx.col_remaining", "Remaining")}</>} sub={sub} />
+  </>;
+}
+
+/** Loading numbers of one bill: each loading's number (its branch serial) with the date below; hover shows its four serials. */
+export function LsLoadingNos({ entries, emptyText, className }: { entries: Array<{ key: string; no: string; date: string; serials: string[] }>; emptyText: ReactNode; className?: string }) {
+  return (
+    <td data-ls-sticky className={cn(lsTd, lsStickyTd, "whitespace-nowrap", className)}>
+      {entries.length === 0 ? <span className="font-bold text-slate-400">{emptyText}</span> : entries.map((e) => (
+        <div key={e.key} className="mb-1 last:mb-0">
+          <b tabIndex={0} title={e.serials.join("\n")} className="group relative cursor-help border-b border-dotted border-[#7c3aed] font-mono text-[#7c3aed]" dir="ltr">
+            {e.no || "—"}
+            <span role="tooltip" className="pointer-events-none absolute start-0 top-[calc(100%+6px)] z-30 hidden whitespace-pre rounded-md bg-slate-900 px-2.5 py-1.5 font-sans text-xs font-semibold leading-relaxed text-white group-hover:block group-focus:block">{e.serials.join("\n")}</span>
+          </b>
+          <LsSub><span dir="ltr">{e.date || "—"}</span></LsSub>
+        </div>
+      ))}
+    </td>
+  );
+}
+
+/** User cell (Branch users see who made the booking instead of the branch): code, name below. */
+export function LsUser({ code, name }: { code: string; name: string }) {
+  return <td className={cn(lsTd, "whitespace-nowrap")}><b dir="ltr">{code || name || "—"}</b>{code && name ? <LsSub>{name}</LsSub> : null}</td>;
+}
