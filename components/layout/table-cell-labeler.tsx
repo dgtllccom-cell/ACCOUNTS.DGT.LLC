@@ -9,12 +9,15 @@ import { useEffect, useRef } from "react";
  * tables data-fit-table. The CSS block "Responsive tables inside [data-responsive-tables]" in app/globals.css shows
  * registers as label/value cards when the root is narrower than a wide desktop, shrinks summary tables to the
  * screen, and lets wide registers fit a desktop without sideways scrolling.
+ * A table with data-no-cards (or inside one) is left alone and stays a scrolling table.
  * Pure presentation: rows, totals, actions, sorting and data are untouched; print keeps the real table.
  */
 const CARD_MIN_COLUMNS = 7;
 const SORT_GLYPHS = /[↕↑↓▲▼⇅]/g;
 
 function labelTable(table: HTMLTableElement) {
+  // a table that opts out of cards (data-no-cards, e.g. the grouped register designs) always stays a table
+  if (table.closest("[data-no-cards]")) return;
   const head = table.tHead?.rows[table.tHead.rows.length - 1] ?? null;
   if (!head || head.cells.length < 2) return;
   const labels: string[] = [];
