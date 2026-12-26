@@ -3540,6 +3540,9 @@ export const HEADER_TRANSLATIONS: Record<string, Row> = {
   "DOCUMENT OFFICER": { ur: "دستاویزات آفیسر", ar: "مسؤول المستندات", fa: "مسئول اسناد", ps: "د اسنادو افسر" },
   "AGENT BASIC": { ur: "بنیادی ایجنٹ", ar: "وكيل أساسي", fa: "نماینده پایه", ps: "بنسټیز اجنټ" },
   "PORT STOCK (BOOKING & IMPORT)": { ur: "پورٹ اسٹاک (بکنگ اور درآمد)", ar: "مخزون الميناء (الحجز والاستيراد)", fa: "موجودی بندر (رزرو و واردات)", ps: "د بندر زېرمه (بکنګ او وارد)" },
+  "STOCK LOT LEDGER": { ur: "اسٹاک لاٹ کھاتہ", ar: "دفتر دفعات المخزون", fa: "دفتر لات موجودی", ps: "د زېرمې لاټ کتاب" },
+  "BOOKED · ON THE WAY · RECEIVED": { ur: "بک شدہ · راستے میں · وصول شدہ", ar: "محجوز · في الطريق · مستلم", fa: "رزرو شده · در راه · دریافت شده", ps: "بک شوی · په لاره کې · ترلاسه شوی" },
+  "LOT × WAREHOUSE BALANCE": { ur: "لاٹ × گودام بیلنس", ar: "رصيد الدفعة × المستودع", fa: "مانده لات × انبار", ps: "د لاټ × ګودام بیلانس" },
 };
 
 // Concise 5-language headings (new entries + shorter replacements) — see table-headers-extra.ts
