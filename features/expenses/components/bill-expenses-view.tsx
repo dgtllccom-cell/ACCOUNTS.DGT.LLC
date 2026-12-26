@@ -23,6 +23,7 @@ import { formatCurrencyTotals, type CurrencyTotal } from "@/lib/finance/currency
 import { calculateExpenseLine, type TaxMode } from "@/lib/finance/expense-line-calculator";
 import { BillDrilldownView } from "@/features/expenses/components/bill-drilldown-view";
 import { LinkedExpensePeek } from "@/features/expenses/components/linked-expense-peek";
+import { BillCostTable, type CostRow } from "./bill-cost-table";
 import { ExpenseTxNumbers, timesLabel, type TxLinkedBill } from "@/features/expenses/components/expense-tx-numbers";
 import { DocumentAttachmentIcon } from "@/components/documents/document-attachment-icon";
 import { ExpensesBillEntryForm } from "@/features/roznamcha/components/expenses-bill-entry-form";
@@ -759,6 +760,24 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
         ) : (
           /* Register table */
           <Card className="overflow-hidden shadow-sm">
+            {costProfit ? (
+              <div className="overflow-x-auto">
+                <BillCostTable
+                  rows={rows as unknown as CostRow[]}
+                  s={s}
+                  moduleLabel={moduleLabel}
+                  loading={loading}
+                  emptyText={filtersActive ? s.t("empty_filtered", "No bills match the selected filters.") : s.t("empty", "No submitted bills yet.")}
+                  onOpenBill={(r) => { setOpenLinkedId(null); setOpenId(r.id); setOpenFocusForm(false); }}
+                  menu={(r) => (
+                    <button type="button" onClick={() => { setReportExpenseId(null); setReportBillId(r.id); }}
+                      className="whitespace-nowrap rounded-md border border-blue-200 px-2 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-300">
+                      {s.t("view_report", "View Report")}
+                    </button>
+                  )}
+                />
+              </div>
+            ) : (
             <div className="overflow-x-auto">
               {/* owner 26-Dec-2026: each expense bill of a bill on its own line, full grid lines; no original / final bill amounts here */}
               <table data-no-cards className="w-full text-left text-sm [&_td]:border [&_td]:border-slate-200 [&_th]:border [&_th]:border-slate-200 dark:[&_td]:border-slate-700 dark:[&_th]:border-slate-700">
@@ -823,6 +842,7 @@ export function BillExpensesView({ lang: langProp, section = "all", costProfit =
                 </tfoot>
               </table>
             </div>
+            )}
           </Card>
         )}
       </div>
