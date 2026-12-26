@@ -674,7 +674,8 @@ export function LoadDetailsModal({
     async function fetchHistory() {
       if (!record.purchase_order_id && !record.purchase_order_no && !record.id) return;
       try {
-        const res = await fetch(`/api/erp/purchases/loading-records?limit=150`);
+        // Only this bill's loadings (a company-wide page of 150 missed older bills).
+        const res = await fetch(`/api/erp/purchases/loading-records?limit=1000${record.purchase_order_no ? `&q=${encodeURIComponent(record.purchase_order_no)}` : ""}`);
         const data = await res.json();
         if (data.ok && data.data?.records) {
            const matches = data.data.records.filter((r: LoadingRecord) => 
@@ -2166,7 +2167,7 @@ export function LoadDetailsModal({
                     { label: tt("lsx.g_loaded", "Loaded"), value: totalLoadedQuantity.toLocaleString(), color: "#1d4ed8", note: <>{tt("pd.prev", "prev")} <span dir="ltr">{previousLoadedQuantity.toLocaleString()}</span> · {tt("pd.now", "now")} <span dir="ltr">{currentLoadingQuantity.toLocaleString()}</span></> },
                     { label: tt("lsx.col_remaining", "Remaining"), value: remainingToLoadQuantity.toLocaleString(), color: "#b91c1c", note: <><span dir="ltr">{totalQuantity > 0 ? Math.round((remainingToLoadQuantity / totalQuantity) * 100) : 0}%</span> {tt("pd.to_load", "to load")}</> },
                   ]}>
-                  <p className="m-0 flex flex-wrap justify-between gap-2 text-[12px] text-slate-600"><span>{tt("plr.contract_purchase_amount", "Contract Purchase Amt")}</span><b dir="ltr">{contractPurchaseAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {contractPurchaseCurrency}</b></p>
+                  <p className="m-0 flex flex-wrap justify-between gap-2 text-[12px] text-slate-600"><span>{tt("plr.contract_purchase_amount", "Contract Purchase Amt")}</span><b dir="ltr">{billMoney.total != null ? `${billMoney.total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${billMoney.purchaseCurrency}` : `${contractPurchaseAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${contractPurchaseCurrency}`}{billMoney.final != null && billMoney.finalCurrency && billMoney.finalCurrency !== billMoney.purchaseCurrency ? ` · ${billMoney.final.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${billMoney.finalCurrency}` : ""}</b></p>
                   <p className="m-0 text-[11.5px] text-slate-500" data-testid="loading-payment-note">{tt("plr.payment_note", "Payment is separate from loading. An outstanding Credit or Final Payment balance stays in Accounts Payable; it never blocks loading and is not part of Remaining to Load.")}</p>
                 </PdSummaryCard>
               </PdCards>
@@ -2351,7 +2352,7 @@ export function LoadDetailsModal({
             const menuBtn = "grid h-8 w-8 place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200";
             const printItem = "flex w-full items-center gap-2 px-4 py-2 text-start text-[13px] font-bold text-slate-800 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-800";
 
-            const entries: PdEntry[] = groupLoadingEntries(history).map(({ key, rows }) => {
+            const entries: PdEntry[] = groupLoadingEntries(visibleLoadingRows).map(({ key, rows }) => {
               const infos = rows.map(rowInfo);
               const first = rows[0];
               const p = first.report_payload || {};

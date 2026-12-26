@@ -33,6 +33,7 @@ beforeEach(() => {
     }
     if (url.includes("/master-data/warehouses")) return reply(200, { warehouses });
     if (url.includes("/master-data/trucks")) return reply(200, { trucks: [] });
+    if (url.includes("loading-records?limit=1000&q=")) return reply(200, { ok: true, data: { records: historyRecords, ports: [], countries: [] } });
     if (url.includes("loading-records?q=")) return reply(200, { ok: true, data: { records: billRows } });
     return reply(200, { ok: true, data: { records: historyRecords, ports: [], countries: [] } });
   }));
