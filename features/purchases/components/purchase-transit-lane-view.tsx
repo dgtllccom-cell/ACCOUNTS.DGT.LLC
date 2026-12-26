@@ -430,10 +430,19 @@ export function PurchaseTransitLaneView({
     return null;
   };
 
+  /** One loading ENTRY = the containers loaded together (same bill, B/L and loading date). Transferring one of them transfers them all, as one entry. */
+  const entryMates = (r: Row): Row[] => {
+    if (r.source_type !== "purchase_booking" || !r.purchase_order_id) return [r];
+    const day = String(r.loading_date || "").slice(0, 10);
+    const mates = rows.filter((x) => x.source_type === r.source_type && x.purchase_order_id === r.purchase_order_id
+      && String(x.bl_number || "") === String(r.bl_number || "") && String(x.loading_date || "").slice(0, 10) === day
+      && (x.id === r.id || (x.lane_status === r.lane_status && x.lane_status !== "completed" && !x.transfer_destination)));
+    return mates.length ? mates : [r];
+  };
   const actionMenu = (r: Row, na: ReturnType<typeof nextAction>) => <select
     value="" disabled={busy} aria-label={s.tGlobal("common.actions", "Actions")} data-testid="lane-actions"
     className={`${inputCls} min-h-11 min-w-[170px] !w-auto`}
-    onChange={(e) => { const action = e.target.value; if (action === "transfer") setTransferTargetLoads([r]); else if (action === "history") void openHistory(r); else if (action === "details") void openDetail(r.id); else if (action === "next" && na) void na.run(); }}>
+    onChange={(e) => { const action = e.target.value; if (action === "transfer") setTransferTargetLoads(entryMates(r)); else if (action === "history") void openHistory(r); else if (action === "details") void openDetail(r.id); else if (action === "next" && na) void na.run(); }}>
       <option value="" disabled>{s.tGlobal("common.actions", "Actions")}</option>
       {r.lane_status !== "completed" && <option value="transfer">{T("act_transfer_load", "Transfer Load")}</option>}
       <option value="history">{T("col_transfer_history", "Transfer History")} ({r.history_count || 0})</option>
@@ -952,7 +961,7 @@ export function PurchaseTransitLaneView({
           busy={busy}
           onClose={() => setDetail(null)}
           onAct={act}
-          onTransfer={() => setTransferTargetLoads([detail.load])}
+          onTransfer={() => setTransferTargetLoads(entryMates(detail.load))}
           onChanged={() => refreshAll(detail.load.id)}
           setError={setError}
           setNotice={setNotice}
