@@ -135,14 +135,13 @@ export function BroadcastDialog({ open, onClose, onSent, recipientRows }: { open
                 {tt("wa.bc_all", "Select all")} <span className="text-muted-foreground" dir="ltr">({selected.size})</span>
               </label>
             </div>
-            <div className="min-h-[140px] flex-1 overflow-y-auto p-2">
+            <div className="min-h-[140px] flex-1 space-y-2 overflow-y-auto p-3">
               {failedToLoad && <p className="p-3 text-sm text-destructive">{tt("wa.dir_failed", "The list could not be loaded.")}</p>}
               {!allRows && !failedToLoad && <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>}
               {shown.map((r) => (
-                <label key={key(r)} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-accent">
+                <label key={key(r)} className={`flex min-h-16 items-center gap-3 rounded-xl border px-3 py-2 text-sm ${required.has(key(r)) ? "border-emerald-500 bg-emerald-500/10" : selected.has(key(r)) ? "cursor-pointer border-emerald-500/60 bg-emerald-500/5" : "cursor-pointer border-border bg-card hover:bg-accent"}`}>
                   <input type="checkbox" checked={selected.has(key(r))} disabled={sending || required.has(key(r))} onChange={() => toggle(key(r))} />
-                  <span className="min-w-0 flex-1 truncate">{r.names.join(", ")}{required.has(key(r)) && <span className="ms-1 text-xs font-medium text-emerald-600" aria-label={tt("wa.dir_account", "Account")}> · {tt("wa.dir_account", "Account")}</span>}</span>
-                  <span className="text-xs text-muted-foreground" dir="ltr">{key(r)}</span>
+                  <span className="min-w-0 flex-1 break-words">{r.names.join(", ")}{required.has(key(r)) && <span className="ms-1 text-xs font-medium text-emerald-600" aria-label={tt("wa.dir_account", "Account")}> · {tt("wa.dir_account", "Account")}</span>}<span className="mt-0.5 block break-all text-xs text-muted-foreground tabular-nums" dir="ltr">{key(r)}</span></span>
                 </label>
               ))}
             </div>

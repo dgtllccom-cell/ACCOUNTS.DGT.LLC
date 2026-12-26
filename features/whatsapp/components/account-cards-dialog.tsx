@@ -7,6 +7,7 @@ import { t } from "@/lib/i18n/ui";
 import { roleRecipientRows, type RoleWhatsAppGroup } from "@/lib/whatsapp/account-directory";
 import type { DirectoryRow } from "@/lib/whatsapp/directory";
 import { CONTACT_TYPES, type AccountContact } from "@/lib/whatsapp/account-contacts";
+import { WhatsAppRoleCards } from "./whatsapp-role-cards";
 
 type Owner = { name: string; person: string; company: string; whatsapp: string; mobile: string; email: string; companyContacts: { type: string; value: string }[] };
 type Contract = { no: string; type: string; role: string; date: string | null; expiry: string | null; status: string; goods: string };
@@ -78,23 +79,12 @@ export function AccountCardsDialog({ open, onClose, onChat, onBulk }: { open: bo
     }
   }
 
-  const chatButton = (phone: string) => (
-    <button type="button" onClick={() => { onChat(phone, selected ? (selected.accountNumber ? `${selected.name} (${selected.accountNumber})` : selected.name) : undefined); onClose(); }} title={tt("wa.acc_chat", "Message")} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#25D366]/10 text-[#25D366]">
-      <MessageSquare className="h-4 w-4" />
-    </button>
-  );
-
   const selectedName = selected ? (selected.accountNumber ? `${selected.name} (${selected.accountNumber})` : selected.name) : "";
   const recipientRows = selected ? roleRecipientRows(selected.whatsappGroups ?? [], selectedName) : [];
   const groupTitle = (role: string) => role === "E" ? tt("wa.dir_account", "Account") : role === "O" ? tt("wa.acc_owner", "Owner") : tt("c360.pr_sec_company", "Company");
   const renderRecipients = () => (
     <div className="space-y-2">
-      {(selected?.whatsappGroups ?? []).filter(g => g.numbers.length).map(g => (
-        <div key={g.role} className="rounded-lg border border-border p-2">
-          <p className="mb-1 text-xs font-semibold">{g.role} · {groupTitle(g.role)} · {tt("wa.ct_whatsapp", "WhatsApp")} ({g.numbers.length})</p>
-          {g.numbers.map((phone, i) => <div key={phone} className="flex items-center gap-2 py-1 text-sm"><span className="w-8 text-xs font-semibold text-muted-foreground" dir="ltr">{g.role}{i + 1}</span><span dir="ltr" className="min-w-0 flex-1">{phone}</span>{chatButton(phone)}</div>)}
-        </div>
-      ))}
+      <WhatsAppRoleCards groups={selected?.whatsappGroups ?? []} groupTitle={groupTitle} chatLabel={tt("wa.acc_chat", "Message")} onChat={phone => { onChat(phone, selectedName || undefined); onClose(); }} />
       {recipientRows.length ? <button type="button" onClick={() => { onBulk(recipientRows); onClose(); }} className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white">{tt("wa.bc_title", "Send to many")} ({recipientRows.length})</button> : <p className="text-xs text-muted-foreground">{tt("wa.acc_none", "Nothing saved yet")}</p>}
     </div>
   );
