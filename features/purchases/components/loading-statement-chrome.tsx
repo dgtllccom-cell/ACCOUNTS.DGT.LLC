@@ -209,6 +209,22 @@ export function LsWeight({ gross, net, tone = "slate", className }: { gross: num
   );
 }
 
+/** Money cell: one line per figure — label, then the amount in the bill currency and in the final currency. */
+export function LsMoney({ lines, purchaseCur, finalCur, className }: { lines: Array<{ label: ReactNode; p: number; f: number; tone?: "slate" | "green" | "red" | "blue"; bold?: boolean }>; purchaseCur: string; finalCur: string; className?: string }) {
+  const c = { slate: "text-slate-900 dark:text-slate-100", green: "text-[#047857]", red: "text-[#b91c1c]", blue: "text-[#1d4ed8]" };
+  return (
+    <td className={cn(lsTdN, "min-w-[150px]", className)}>
+      {lines.map((l, i) => (
+        <div key={i} className={i > 0 ? "mt-1" : undefined}>
+          <small className="block text-[10.5px] font-extrabold uppercase tracking-[0.3px] text-slate-500">{l.label}</small>
+          <div className={cn("text-[13px]", l.bold ? "font-extrabold" : "font-bold", c[l.tone || "slate"])} dir="ltr">{fmtN(l.p)} <span className="text-[10.5px] font-bold text-slate-500">{purchaseCur}</span></div>
+          {finalCur && finalCur !== purchaseCur ? <small className="block text-[11.5px] text-slate-500" dir="ltr">{fmtN(l.f)} {finalCur}</small> : null}
+        </div>
+      ))}
+    </td>
+  );
+}
+
 /** Country (bold) · port · 📅 date — "—" for anything not stored. */
 export function LsPlace({ country, port, date, className }: { country: string; port: string; date: string; className?: string }) {
   return (
