@@ -18167,6 +18167,12 @@ export type UiKey =
   | "pdp.p_booking"
   | "pdp.p_issue"
   | "pd.accounts"
+  | "pd.sale_amount"
+  | "pd.advance_received"
+  | "pdp.p_sale_amount"
+  | "pdp.p_advance_received"
+  | "pdp.p_sales_booking"
+  | "sld.customer"
   | "pd.bill_no"
   | "pd.brand"
   | "pd.confirm_delete_named"
@@ -50799,6 +50805,12 @@ const en: Dict = {
   "pdp.p_booking": "Purchase booking",
   "pdp.p_issue": "Place and date of issue",
   "pd.accounts": "Accounts",
+  "pd.sale_amount": "Sale amount",
+  "pd.advance_received": "Advance received",
+  "pdp.p_sale_amount": "Sale amount",
+  "pdp.p_advance_received": "Advance received",
+  "pdp.p_sales_booking": "Sales booking",
+  "sld.customer": "Customer",
   "pd.bill_no": "Bill no.",
   "pd.brand": "Brand",
   "pd.confirm_delete_named": "Delete loading {serial} · container {container}? This cannot be undone.",
@@ -83446,6 +83458,12 @@ const ur: Dict = {
   "lsx.st_part": "جزوی",
   "lsx.your_branch": "آپ کی برانچ",
   "lsx.st_pending_loading": "لوڈنگ زیر التوا",
+  "pd.sale_amount": "فروخت کی رقم",
+  "pd.advance_received": "وصول شدہ ایڈوانس",
+  "pdp.p_sale_amount": "فروخت کی رقم",
+  "pdp.p_advance_received": "وصول شدہ ایڈوانس",
+  "pdp.p_sales_booking": "سیلز بکنگ",
+  "sld.customer": "کسٹمر",
 };
 
 const ar: Dict = {
@@ -116045,6 +116063,12 @@ const ar: Dict = {
   "lsx.st_part": "جزئي",
   "lsx.your_branch": "فرعك",
   "lsx.st_pending_loading": "بانتظار التحميل",
+  "pd.sale_amount": "مبلغ البيع",
+  "pd.advance_received": "الدفعة المقدمة المستلمة",
+  "pdp.p_sale_amount": "مبلغ البيع",
+  "pdp.p_advance_received": "الدفعة المقدمة المستلمة",
+  "pdp.p_sales_booking": "حجز المبيعات",
+  "sld.customer": "العميل",
 };
 
 const fa: Dict = {
@@ -148643,6 +148667,12 @@ const fa: Dict = {
   "lsx.st_part": "جزئی",
   "lsx.your_branch": "شعبه شما",
   "lsx.st_pending_loading": "در انتظار بارگیری",
+  "pd.sale_amount": "مبلغ فروش",
+  "pd.advance_received": "پیش‌پرداخت دریافتی",
+  "pdp.p_sale_amount": "مبلغ فروش",
+  "pdp.p_advance_received": "پیش‌پرداخت دریافتی",
+  "pdp.p_sales_booking": "رزرو فروش",
+  "sld.customer": "مشتری",
 };
 
 const ps: Dict = {
@@ -181248,6 +181278,12 @@ const ps: Dict = {
   "lsx.st_part": "برخه",
   "lsx.your_branch": "ستاسو څانګه",
   "lsx.st_pending_loading": "د بار وړلو په تمه",
+  "pd.sale_amount": "د پلور مبلغ",
+  "pd.advance_received": "ترلاسه شوې مخکینۍ تادیه",
+  "pdp.p_sale_amount": "د پلور مبلغ",
+  "pdp.p_advance_received": "ترلاسه شوې مخکینۍ تادیه",
+  "pdp.p_sales_booking": "د پلور بکینګ",
+  "sld.customer": "پیرودونکی",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {

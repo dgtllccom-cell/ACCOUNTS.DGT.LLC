@@ -123,16 +123,16 @@ export function loadingShareAmounts(money: BillDetailMoney, qty: number): Loadin
 /**
  * One loading ENTRY = the container rows saved together (one New Loading save writes one row per container).
  * Rows are grouped by a stored loading no. when there is one, else by B/L no. + loading date; a row without either stays alone.
- * Order = first appearance.
+ * Order = first appearance. `keyOf` lets another screen (Sales Loading) give its own entry key with the same grouping.
  */
-export function groupLoadingEntries<T extends Rec>(rows: T[]): Array<{ key: string; rows: T[] }> {
+export function groupLoadingEntries<T extends Rec>(rows: T[], keyOf?: (row: T) => string): Array<{ key: string; rows: T[] }> {
   const map = new Map<string, T[]>();
   for (const r of rows || []) {
     const p: Rec = r?.report_payload || {};
     const no = text(p.loadingNo, r.loading_no);
     const bl = text(r.bl_number, p.blNumber);
     const date = text(p.loadingDate, String(r.loaded_at || "").slice(0, 10));
-    const key = no ? `no:${no}` : bl ? `bl:${bl}|${date}` : `id:${String(r.id)}`;
+    const key = keyOf ? keyOf(r) : no ? `no:${no}` : bl ? `bl:${bl}|${date}` : `id:${String(r.id)}`;
     const list = map.get(key);
     if (list) list.push(r);
     else map.set(key, [r]);

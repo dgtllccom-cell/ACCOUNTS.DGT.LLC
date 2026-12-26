@@ -1,5 +1,5 @@
 /**
- * Purchase Loading Booking prints (owner demo "PD", 26 Dec 2026 11:08), A4 portrait, Bill-of-Lading style layout — our own internal
+ * Purchase Loading Booking and Sales Loading prints (owner demo "PD", 26 Dec 2026 11:08), A4 portrait, Bill-of-Lading style layout — our own internal
  * document, titled LOADING ADVICE (whole loading entry) or CONTAINER LOADING SLIP (one container), never "Bill of Lading":
  * one bordered grid (Shipper / Consignee / Notify party | B/L no., our company box, Delivery agent), the places row, the vessel row,
  * goods per container with a total row, this loading's amount, remarks / place and date of issue, signatures.
@@ -19,6 +19,8 @@ export type LoadingPrintInput = {
   dir: "rtl" | "ltr";
   say: Say;
   kind: "loading" | "container";
+  /** Sales Loading uses the same sheet with sales money words (Sale amount / Advance received / Sales booking). Default purchase. */
+  side?: "purchase" | "sale";
   company: PrintCompany;
   serial: string;
   billNo: string;
@@ -89,6 +91,12 @@ table.t{width:100%;border-collapse:collapse;border:1.3px solid #0f172a}
 
 export function buildLoadingPrint(i: LoadingPrintInput): string {
   const s = i.say;
+  const sale = i.side === "sale";
+  const words = sale
+    ? { booking: s("p_sales_booking", "Sales booking"), amount: s("p_sale_amount", "Sale amount"), paid: s("p_advance_received", "Advance received") }
+    : { booking: s("p_booking", "Purchase booking"), amount: s("p_purchase", "Purchase"), paid: s("p_advance_paid", "Advance paid") };
+  /** a sale bill in one currency has no Final column (purchase is unchanged) */
+  const finalCol = !(sale && !i.finalCurrency);
   const title = i.kind === "container" ? s("p_container_slip", "Container loading slip") : s("p_loading_advice", "Loading advice");
   const cell = (head: string, inner: string, cls = "") => `<div class="c ${cls}"><h4>${e(head)}</h4>${inner}</div>`;
   const party = (p: LoadingPrintParty) => `<p>${b(p.name)}</p>${p.address ? `<p>${b(p.address)}</p>` : ""}`;
@@ -109,7 +117,7 @@ export function buildLoadingPrint(i: LoadingPrintInput): string {
     + cell(s("p_shipper", "Shipper / Exporter"), party(i.parties.shipper), "l")
     + cell(s("p_bl_no", "B/L No."), `<p class="bl">${b(i.bl)}</p><small>${e(s("p_vessel", "Vessel"))} ${b(i.vessel)} · ${i.containers.length} ${e(s("p_containers_word", "containers"))}</small>`)
     + cell(s("p_consignee", "Consignee / Importer"), party(i.parties.consignee), "l")
-    + cell(s("p_loading_bill", "Loading / Bill"), `<p>${e(s("p_loading_serial", "Loading serial"))} <b>${b(i.serial)}</b></p><p>${e(s("p_booking", "Purchase booking"))} <b>${b(i.billNo)}</b> · ${e(s("p_loading_date", "Loading date"))} <b>${b(i.loadingDate)}</b></p>`)
+    + cell(s("p_loading_bill", "Loading / Bill"), `<p>${e(s("p_loading_serial", "Loading serial"))} <b>${b(i.serial)}</b></p><p>${e(words.booking)} <b>${b(i.billNo)}</b> · ${e(s("p_loading_date", "Loading date"))} <b>${b(i.loadingDate)}</b></p>`)
     + cell(s("p_notify", "Notify party"), party(i.parties.notify), "l")
     + cell(s("p_delivery_agent", "Delivery agent"), `<p>${b(i.parties.deliveryAgent)}</p>`)
     + `<div class="row4">`
@@ -126,9 +134,9 @@ export function buildLoadingPrint(i: LoadingPrintInput): string {
     + `<table class="t"><thead><tr><th style="width:27%">${e(s("p_marks", "Marks & Nos / Container no. / Seal no."))}</th><th>${e(s("p_packages", "Number and kind of packages · Description of goods"))}</th>`
     + `<th class="n" style="width:14%">${e(s("p_gr_weight", "Gr. weight (kgs)"))}</th><th class="n" style="width:14%">${e(s("p_nt_weight", "Nt. weight (kgs)"))}</th></tr></thead>`
     + `<tbody>${rows || `<tr><td colspan="4">—</td></tr>`}<tr class="tot"><td>${i.containers.length} ${e(s("p_containers_word", "containers"))}</td><td><bdi>${plain(totals.q)} ${e(i.unit)}</bdi> — ${e(s("p_total_packages", "total packages"))}</td><td class="n">${plain(totals.g)}</td><td class="n">${plain(totals.n)}</td></tr></tbody></table>`
-    + `<table class="t"><thead><tr><th class="n">${e(s("p_purchase", "Purchase"))} (${e(i.currency)})</th><th class="n">${e(s("p_final", "Final"))} (${e(i.finalCurrency)}) · ${e(s("p_rate", "Rate"))} ${e(i.rateLabel)}</th>`
-    + `<th class="n">${e(s("p_advance_paid", "Advance paid"))} (${e(i.currency)})</th><th class="n">${e(s("p_remaining", "Remaining"))} (${e(i.currency)})</th></tr></thead>`
-    + `<tbody><tr><td class="n"><b>${money(i.amounts.purchase)}</b></td><td class="n">${money(i.amounts.final)}</td><td class="n gr">${money(i.amounts.paid)}</td><td class="n rd"><b>${money(i.amounts.remaining)}</b></td></tr></tbody></table>`
+    + `<table class="t"><thead><tr><th class="n">${e(words.amount)} (${e(i.currency)})</th>${finalCol ? `<th class="n">${e(s("p_final", "Final"))} (${e(i.finalCurrency)}) · ${e(s("p_rate", "Rate"))} ${e(i.rateLabel)}</th>` : ""}`
+    + `<th class="n">${e(words.paid)} (${e(i.currency)})</th><th class="n">${e(s("p_remaining", "Remaining"))} (${e(i.currency)})</th></tr></thead>`
+    + `<tbody><tr><td class="n"><b>${money(i.amounts.purchase)}</b></td>${finalCol ? `<td class="n">${money(i.amounts.final)}</td>` : ""}<td class="n gr">${money(i.amounts.paid)}</td><td class="n rd"><b>${money(i.amounts.remaining)}</b></td></tr></tbody></table>`
     + `<div class="rem">${cell(s("p_remarks", "Remarks"), `<p>${b(i.remarks)}</p>`, "l")}${cell(s("p_issue", "Place and date of issue"), `<p>${b(i.issue)}</p>`)}</div>`
     + `</div>`
     + `<div class="sig"><div>${e(s("p_prepared_by", "Prepared by"))}</div><div>${e(s("p_checked_by", "Checked by"))}</div><div>${e(s("p_approved_by", "Approved by"))}</div></div>`
