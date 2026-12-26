@@ -741,6 +741,8 @@ export function LoadDetailsModal({
 
   // Lane state of every saved row: drives the Action column (Send to / Transfer / Track).
   const [laneStates, setLaneStates] = useState<Record<string, LaneState>>({});
+  /** What each loading really owes: value, advance allocated, Remaining paid, outstanding (same figures as the Remaining Payment screen). */
+  const [loadingPay, setLoadingPay] = useState<Record<string, { value: number; advance: number; paid: number; outstanding: number }>>({});
   const [laneBusy, setLaneBusy] = useState(false);
   const [laneError, setLaneError] = useState("");
   const [laneSel, setLaneSel] = useState<Set<string>>(new Set());
@@ -752,6 +754,24 @@ export function LoadDetailsModal({
   const historyIdsKey = history.map((h) => h.id).join(",");
   useEffect(() => { void refreshLane(historyIdsKey ? historyIdsKey.split(",") : []); }, [historyIdsKey, refreshLane]);
 
+  const payBillNo = String(record.purchase_order_no || "");
+  useEffect(() => {
+    if (!payBillNo) return;
+    let off = false;
+    void (async () => {
+      try {
+        const res = await fetch(`/api/erp/purchases/remaining-due?orderNo=${encodeURIComponent(payBillNo)}&includeSettled=1`, { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json();
+        const bill = (json?.data?.bills ?? json?.bills ?? []).find((b: any) => b.billNo === payBillNo);
+        if (!bill || off) return;
+        const next: Record<string, { value: number; advance: number; paid: number; outstanding: number }> = {};
+        for (const l of bill.loadings ?? []) next[String(l.id)] = { value: Number(l.value || 0), advance: Number(l.advanceAllocated || 0), paid: Number(l.paid || 0), outstanding: Number(l.outstanding || 0) };
+        setLoadingPay(next);
+      } catch { /* the quantity-share figures stay */ }
+    })();
+    return () => { off = true; };
+  }, [payBillNo, history.length]);
   const laneHref = (p: { laneIds?: string[]; action?: "transfer"; focus?: string }) => laneReportHref({ purchaseOrderId: record.purchase_order_id, ...p });
   /** Make sure every given loading row has its lane row (older loads join on first look) and return the lane ids. */
   async function resolveLaneIds(loadingIds: string[]): Promise<string[]> {
@@ -863,6 +883,18 @@ export function LoadDetailsModal({
   const billMoney = useMemo(() => billDetailMoney(poRow, { finalCurrencyFallback: localCurrency, purchaseCurrencyFallback: contractPurchaseCurrency, totalQty: totalQuantity }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [poRow, localCurrency, contractPurchaseCurrency, totalQuantity]);
+
+  /** Amounts of a set of containers: the quantity share, with Paid / Remaining taken from what was really paid against those loadings. */
+  const shareAmounts = (ids: string[], qty: number) => {
+    const base = loadingShareAmounts(billMoney, qty);
+    const parts = ids.map((id) => loadingPay[id]);
+    if (!parts.length || parts.some((x) => !x)) return base;
+    const sum = (f: (x: { value: number; advance: number; paid: number; outstanding: number }) => number) => parts.reduce((t, x) => t + f(x), 0);
+    const rate = billMoney.rate || 1;
+    const paid = sum((x) => x.advance + x.paid);
+    const remaining = sum((x) => x.outstanding);
+    return { ...base, paid, paidFinal: paid * rate, remaining, remainingFinal: remaining * rate };
+  };
 
   const selectedWeightProfile = loadingWeightProfile(goods, form, goodsName);
   const automaticWeights = goodsLines.length ? linesWeights(allGoodsLines, goods, form) : loadingWeights(quantityNo, selectedWeightProfile, oneQtyKgs, oneEmptyKgs);
@@ -2389,6 +2421,14 @@ export function LoadDetailsModal({
                 // same handler per loading row: "Send to lane" for every row of this entry that still needs it, otherwise the first row's action
                 if (pending.act.kind === "send_to_lane") {
                   for (const r of infos.filter((x) => x.act.kind === "send_to_lane")) await onRowLaneAction(r.h, r.act.kind);
+                } else if (pending.act.kind === "transfer") {
+                  // one entry = one transfer: every container of this entry goes together (Remaining, P/S journal, shipping lane), never just the first
+                  const ids = infos.filter((x) => x.act.kind === "transfer" && laneStates[x.h.id]).map((x) => laneStates[x.h.id].id);
+                  if (ids.length > 1) {
+                    try { setLaneError(""); window.open(laneHref({ laneIds: ids, action: "transfer" }), "_self"); } catch (e: any) { setLaneError(e?.message || "Lane action failed."); }
+                  } else {
+                    await onRowLaneAction(pending.h, pending.act.kind);
+                  }
                 } else {
                   await onRowLaneAction(pending.h, pending.act.kind);
                 }
@@ -2422,7 +2462,7 @@ export function LoadDetailsModal({
                 qty,
                 gross: infos.reduce((s, r) => s + r.gross, 0),
                 net: infos.reduce((s, r) => s + r.net, 0),
-                amounts: loadingShareAmounts(billMoney, qty),
+                amounts: shareAmounts(infos.map((r) => r.h.id), qty),
                 loadCountry: String(p.loadingCountry || (loadingCountry !== "-" ? loadingCountry : "")),
                 loadPort: String(p.loadingPort || first.loading_location || ""),
                 loadDate: String(p.loadingDate || first.loaded_at?.slice(0, 10) || ""),
@@ -2436,7 +2476,7 @@ export function LoadDetailsModal({
                   seal: String(r.h.seal_number || r.h.report_payload?.sealNumber || ""),
                   goods: containerGoods[k],
                   qty: r.loadedQty, gross: r.gross, net: r.net,
-                  amounts: loadingShareAmounts(billMoney, r.loadedQty),
+                  amounts: shareAmounts([r.h.id], r.loadedQty),
                   menu: (
                     <ViewportActionMenu ariaLabel={tt("plr.row_actions", "Loading actions")} buttonClassName={menuBtn} trigger={<MoreVertical className="h-4 w-4" />}>
                       {(close) => (
