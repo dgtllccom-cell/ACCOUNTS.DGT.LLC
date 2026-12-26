@@ -248,6 +248,7 @@ export function LoadDetailsModal({
 }) {
   const [docReq, setDocReq] = useState<LoadingDocRequest | null>(null);
   const [pdPrint, setPdPrint] = useState<LoadingPrintRequest | null>(null);
+  const [pdDocs, setPdDocs] = useState<((docType: LoadingDocRequest["docType"]) => void) | null>(null);
   const erpScope = useErpScope();
   /** Edit / Delete on the ⋮ menus: Super Admin and Country Admin always; a Branch user only while the loading is not yet in the lane. Showing/hiding only — the API stays the authority. */
   const canEditPosted = !erpScope.loading && scopeLevel(erpScope) !== "branch";
@@ -2286,47 +2287,45 @@ export function LoadDetailsModal({
             };
             type RowInfo = ReturnType<typeof rowInfo>;
 
-            /** The per-loading menu (unchanged items): lane, Edit Entry, Print, documents, Delete Entry. */
-            const menuItems = (r: RowInfo, close: () => void) => {
-              const { h, loadedQty, gross, net, ls } = r;
-              const openLoadingDocument = (docType: LoadingDocRequest["docType"]) => setDocReq({
+            /** A loading document (invoice, packing list, B/L, truck receipt, bilty, slip…) for one container or a whole loading entry. */
+            const openDocsFor = (list: RowInfo[], docType: LoadingDocRequest["docType"]) => {
+              const h = list[0].h;
+              setDocReq({
                 source: "purchase_order", docType, billId: record.purchase_order_id || null, billNo: h.purchase_order_no || record.purchase_order_no || null,
                 loading: {
                   loadingNo: h.report_payload?.loadingNo || h.loading_no || null,
                   loadingDate: h.report_payload?.loadingDate || h.loaded_at?.slice(0, 10) || null,
-                  quantity: loadedQty || null, netWeight: net || null, grossWeight: gross || null,
+                  quantity: list.reduce((sum, r) => sum + r.loadedQty, 0) || null, netWeight: list.reduce((sum, r) => sum + r.net, 0) || null, grossWeight: list.reduce((sum, r) => sum + r.gross, 0) || null,
                   blNumber: h.bl_number || h.report_payload?.blNumber || null,
                   vessel: h.vessel_name || h.report_payload?.vesselName || null,
                   vehicleNo: h.vehicle_no || null,
-                  containers: [h.container_number || h.report_payload?.containerNumber].filter(Boolean),
+                  containers: list.map((r) => r.h.container_number || r.h.report_payload?.containerNumber).filter(Boolean),
                   containerSize: h.container_type || null,
                   portOfLoading: h.report_payload?.loadingPort || h.loading_location || null,
                   portOfDischarge: h.report_payload?.receivingPort || h.receiving_location || null,
                   goods: loadingGoodsOf(h.report_payload), parties: loadingPartiesOf(h.report_payload),
                 },
               });
+            };
+            /** Owner 26-Dec-2026: one Print opens the print template; every loading document is chosen inside it. */
+            const openPrint = (kind: "loading" | "container", list: RowInfo[]) => { setPdDocs(() => (docType: LoadingDocRequest["docType"]) => openDocsFor(list, docType)); setPdPrint(printRequest(kind, list)); };
+            /** The per-container menu (owner 26-Dec-2026): Edit, Print (template with all documents), Delete. */
+            const menuItems = (r: RowInfo, close: () => void, kind: "loading" | "container" = "container") => {
+              const { h, ls } = r;
               const item = "flex w-full items-center gap-2 px-4 py-2 text-start text-[13px] font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800";
               // a Branch user cannot edit / delete a loading that is already in the Purchase Lane (sent / transferred)
               const locked = !canEditPosted && !!ls;
               const lockedLine = <p className="m-0 px-4 py-2 text-[12px] font-semibold text-slate-400" data-testid="row-edit-locked">{tt("pd.posted_locked", "Posted — only Super Admin / Country Admin can edit")}</p>;
               return (
                 <>
-                  {ls && (
-                    <a href={laneHref({ focus: ls.id })} data-testid="row-open-lane" onClick={() => close()} className={cn(item, "text-blue-700")} title={tt("plane.act_open_lane", "Open in Purchase Lane")}>
-                      <Route className="h-4 w-4" /> {tt("plane.act_open_lane", "Open in Purchase Lane")}
-                    </a>
-                  )}
                   {locked ? lockedLine : (
                     <button type="button" data-testid="row-edit" onClick={() => { close(); handleEditHistory(h); }} className={item} title={tt("plr.a_edit_entry", "Edit Entry")}>
                       <Pencil className="h-4 w-4 text-blue-600" /> {tt("plr.a_edit_entry", "Edit Entry")}
                     </button>
                   )}
-                  <button type="button" data-testid="row-print" onClick={() => { close(); openLoadingDocument("loading_slip"); }} className={item} title={tt("plr.a_print", "Print")}>
+                  <button type="button" data-testid="row-print" onClick={() => { close(); openPrint(kind, [r]); }} className={item} title={tt("plr.a_print", "Print")}>
                     <Printer className="h-4 w-4 text-slate-600" /> {tt("plr.a_print", "Print")}
                   </button>
-                  <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
-                  <LoadingDocumentsMenuItems itemClassName={item} onPick={(docType) => { close(); openLoadingDocument(docType); }} />
-                  <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
                   {locked ? null : (
                     <button type="button" data-testid="row-delete" disabled={savingNewLoading} onClick={() => { close(); handleDeleteHistory(h); }} className={cn(item, "text-rose-600 disabled:opacity-50")} title={tt("plr.a_delete_entry", "Delete Entry")}>
                       <Trash2 className="h-4 w-4" /> {tt("plr.a_delete_entry", "Delete Entry")}
@@ -2403,7 +2402,6 @@ export function LoadDetailsModal({
               };
             };
             const menuBtn = "grid h-8 w-8 place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200";
-            const printItem = "flex w-full items-center gap-2 px-4 py-2 text-start text-[13px] font-bold text-slate-800 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-800";
 
             const entries: PdEntry[] = groupLoadingEntries(visibleLoadingRows).map(({ key, rows }) => {
               const infos = rows.map(rowInfo);
@@ -2481,11 +2479,7 @@ export function LoadDetailsModal({
                     <ViewportActionMenu ariaLabel={tt("plr.row_actions", "Loading actions")} buttonClassName={menuBtn} trigger={<MoreVertical className="h-4 w-4" />}>
                       {(close) => (
                         <div className="w-64 py-1" data-testid="container-actions-menu">
-                          <button type="button" data-testid="print-container" onClick={() => { close(); setPdPrint(printRequest("container", [r])); }} className={printItem}>
-                            <Printer className="h-4 w-4 text-blue-700" /> {tt("pd.print_container", "Print this container")}
-                          </button>
-                          <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
-                          {menuItems(r, close)}
+                          {menuItems(r, close, "container")}
                         </div>
                       )}
                     </ViewportActionMenu>
@@ -2516,17 +2510,16 @@ export function LoadDetailsModal({
                     <ViewportActionMenu ariaLabel={tt("plr.row_actions", "Loading actions")} buttonClassName={menuBtn} trigger={<MoreVertical className="h-4 w-4" />}>
                       {(close) => (
                         <div className="w-64 py-1" data-testid="row-actions-menu">
-                          <button type="button" data-testid="print-loading" onClick={() => { close(); setPdPrint(printRequest("loading", infos)); }} className={printItem}>
-                            <Printer className="h-4 w-4 text-blue-700" /> {tt("pd.print_loading", "Print this loading")} ({infos.length} {tt("lsx.containers", "containers")})
-                          </button>
-                          <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
-                          {infos.length === 1 ? menuItems(infos[0], close) : (
+                          {infos.length === 1 ? menuItems(infos[0], close, "loading") : (
                             <>
                               {(canEditPosted || !infos.some((r) => r.ls)) ? (
                                 <button type="button" data-testid="entry-edit" onClick={() => { close(); handleEditHistory(infos[0].h); }} className={entryItem}>
                                   <Pencil className="h-4 w-4 text-blue-600" /> {tt("plr.a_edit_entry", "Edit Entry")}
                                 </button>
                               ) : null}
+                              <button type="button" data-testid="row-print" onClick={() => { close(); openPrint("loading", infos); }} className={entryItem}>
+                                <Printer className="h-4 w-4 text-slate-600" /> {tt("plr.a_print", "Print")}
+                              </button>
                               {(canEditPosted || !infos.some((r) => r.ls)) ? (
                                 <button type="button" data-testid="entry-delete" disabled={savingNewLoading} onClick={() => { close(); void handleDeleteEntry(infos.map((r) => r.h)); }} className={cn(entryItem, "text-rose-600 disabled:opacity-50")}>
                                   <Trash2 className="h-4 w-4" /> {tt("plr.a_delete_entry", "Delete Entry")}
@@ -2535,6 +2528,11 @@ export function LoadDetailsModal({
                               <p className="m-0 border-t border-slate-100 px-4 py-2 text-[12px] font-semibold text-slate-500 dark:border-slate-800">{tt("pd.container_menu_hint", "Edit, delete and documents of each container: ⋮ on its row (press +).")}</p>
                             </>
                           )}
+                          {/* the same lane action as the button beside the menu (Send to lane / Transfer / Track) */}
+                          <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                          <button type="button" data-testid="menu-lane-action" disabled={laneBusy} onClick={() => { close(); void onLane(); }} className={cn(entryItem, "text-blue-700 disabled:opacity-50")}>
+                            <ArrowRightLeft className="h-4 w-4" /> {tt(`plane.${pending.act.labelKey}`, pending.act.label)}
+                          </button>
                         </div>
                       )}
                     </ViewportActionMenu>
@@ -2561,7 +2559,9 @@ export function LoadDetailsModal({
         </div>
       </div>
       <LoadingDocumentsDialog request={docReq} onClose={() => setDocReq(null)} />
-      {pdPrint ? <LoadingAdvicePrintViewer lang={activeLang} dir={["ur", "ar", "fa", "ps"].includes(activeLang) ? "rtl" : "ltr"} say={(k, fb) => tt(`pdp.${k}`, fb)} request={pdPrint} onClose={() => setPdPrint(null)} /> : null}
+      {pdPrint ? <LoadingAdvicePrintViewer lang={activeLang} dir={["ur", "ar", "fa", "ps"].includes(activeLang) ? "rtl" : "ltr"} say={(k, fb) => tt(`pdp.${k}`, fb)} request={pdPrint}
+        documents={pdDocs ? <LoadingDocumentsMenuItems onPick={(docType) => { const pick = pdDocs; setPdPrint(null); pick(docType); }} /> : null}
+        onClose={() => setPdPrint(null)} /> : null}
     </div>
   );
 }
