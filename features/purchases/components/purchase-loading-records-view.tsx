@@ -2389,6 +2389,14 @@ export function LoadDetailsModal({
                 // same handler per loading row: "Send to lane" for every row of this entry that still needs it, otherwise the first row's action
                 if (pending.act.kind === "send_to_lane") {
                   for (const r of infos.filter((x) => x.act.kind === "send_to_lane")) await onRowLaneAction(r.h, r.act.kind);
+                } else if (pending.act.kind === "transfer") {
+                  // one entry = one transfer: every container of this entry goes together (Remaining, P/S journal, shipping lane), never just the first
+                  const ids = infos.filter((x) => x.act.kind === "transfer" && laneStates[x.h.id]).map((x) => laneStates[x.h.id].id);
+                  if (ids.length > 1) {
+                    try { setLaneError(""); window.open(laneHref({ laneIds: ids, action: "transfer" }), "_self"); } catch (e: any) { setLaneError(e?.message || "Lane action failed."); }
+                  } else {
+                    await onRowLaneAction(pending.h, pending.act.kind);
+                  }
                 } else {
                   await onRowLaneAction(pending.h, pending.act.kind);
                 }
