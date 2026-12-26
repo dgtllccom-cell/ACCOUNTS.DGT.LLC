@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useEffect } from "react";
 import { MessageSquare, RefreshCw, Settings, Plus, Users, BookUser } from "lucide-react";
+import type { DirectoryRow } from "@/lib/whatsapp/directory";
 import { BroadcastDialog } from "./broadcast-dialog";
 import { AccountCardsDialog } from "./account-cards-dialog";
 import Link from "next/link";
@@ -31,6 +32,7 @@ export function WhatsAppInbox({ session, fill }: Props) {
   const [showContact, setShowContact] = useState(true);
   const [accounts, setAccounts] = useState<WhatsAppAccount[]>([]);
   const [broadcastOpen, setBroadcastOpen] = useState(false);
+  const [broadcastRecipients, setBroadcastRecipients] = useState<DirectoryRow[] | undefined>();
   const [accountsOpen, setAccountsOpen] = useState(false);
 
   useEffect(() => {
@@ -71,8 +73,10 @@ export function WhatsAppInbox({ session, fill }: Props) {
   useEffect(() => {
     if (phoneParamHandled || typeof window === "undefined") return;
     setPhoneParamHandled(true);
-    const phone = new URLSearchParams(window.location.search).get("phone")?.trim();
-    if (phone) void handleNewChat(phone);
+    const params = new URLSearchParams(window.location.search);
+    const phone = params.get("phone")?.trim();
+    const name = params.get("name")?.trim().slice(0, 200) || undefined;
+    if (phone) void handleNewChat(phone, name);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phoneParamHandled]);
 
@@ -129,7 +133,7 @@ export function WhatsAppInbox({ session, fill }: Props) {
       <button onClick={() => setAccountsOpen(true)} title={tt("wa.acc_title", "Accounts")} aria-label={tt("wa.acc_title", "Accounts")} className={onBar ? barBtn : iconBtn}>
         <BookUser className="h-3.5 w-3.5" />
       </button>
-      <button onClick={() => setBroadcastOpen(true)} title={tt("wa.bc_title", "Send to many")} aria-label={tt("wa.bc_title", "Send to many")} className={onBar ? barBtn : iconBtn}>
+      <button onClick={() => { setBroadcastRecipients(undefined); setBroadcastOpen(true); }} title={tt("wa.bc_title", "Send to many")} aria-label={tt("wa.bc_title", "Send to many")} className={onBar ? barBtn : iconBtn}>
         <Users className="h-3.5 w-3.5" />
       </button>
       <button onClick={() => refreshConversations()} title={tt("common.refresh", "Refresh")} aria-label={tt("common.refresh", "Refresh")} className={onBar ? barBtn : plainBtn}>
@@ -230,8 +234,8 @@ export function WhatsAppInbox({ session, fill }: Props) {
         </div>
       )}
 
-      <AccountCardsDialog open={accountsOpen} onClose={() => setAccountsOpen(false)} onChat={(phone, name) => handleNewChat(phone, name)} />
-      <BroadcastDialog open={broadcastOpen} onClose={() => setBroadcastOpen(false)} onSent={() => refreshConversations()} />
+      <AccountCardsDialog open={accountsOpen} onClose={() => setAccountsOpen(false)} onChat={(phone, name) => handleNewChat(phone, name)} onBulk={(recipients) => { setBroadcastRecipients(recipients); setBroadcastOpen(true); }} />
+      <BroadcastDialog open={broadcastOpen} recipientRows={broadcastRecipients} onClose={() => { setBroadcastOpen(false); setBroadcastRecipients(undefined); }} onSent={() => refreshConversations()} />
     </div>
     </div>
   );

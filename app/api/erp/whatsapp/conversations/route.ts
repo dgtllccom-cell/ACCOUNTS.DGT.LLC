@@ -3,6 +3,7 @@ import { z } from "zod";
 import { apiError, apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
+import { canonicalWhatsAppPhone } from "@/lib/whatsapp/phone";
 import { matchCustomerByPhone } from "@/lib/whatsapp/customer-match";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -133,16 +134,17 @@ export async function POST(request: NextRequest) {
     }
 
     // 2. Normalize and check if contact exists
-    const normalizedPhone = phone.startsWith("+") ? phone : `+${phone.replace(/\D/g, "")}`;
-    const digits = normalizedPhone.replace(/\D/g, "").slice(-10);
+    const normalizedPhone = canonicalWhatsAppPhone(phone);
+    if (!normalizedPhone) return apiError("BAD_NUMBER", "Choose a valid international WhatsApp number", 422);
 
-    let { data: contact } = await (supabase as any)
+    let { data: contact, error: contactError } = await (supabase as any)
       .from("whatsapp_contacts")
       .select("id, customer_id, display_name")
       .eq("whatsapp_account_id", account.id)
-      .ilike("phone_number", `%${digits}`)
+      .in("phone_number", [normalizedPhone, normalizedPhone.slice(1)])
       .is("deleted_at", null)
       .maybeSingle();
+    if (contactError) throw new Error(contactError.message);
 
     if (!contact) {
       // Look up ERP customer by phone/whatsapp (ERP sessions are not database sessions)
