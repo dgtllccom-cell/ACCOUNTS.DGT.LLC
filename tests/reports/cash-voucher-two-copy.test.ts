@@ -29,4 +29,13 @@ describe("cash entry two-copy voucher", () => {
     expect(d.kind).toBe("bank");
     expect(d.bankName).toBe("DIB");
   });
+  it("reads the inline payment-option format and keeps one sheet", () => {
+    const d = readEntryDetails("Purchase Bill: AE-001-0012 | Goods: Raisins | Bank: Islamic Bank | Transfer Type: Bank | No: TT-0012-A2 | Date: 2026-12-25 | Country: UAE | Paid Amount: 5");
+    expect(d.kind).toBe("bank");
+    expect(d.bankName).toBe("Islamic Bank");
+    expect(d.referenceNo).toBe("TT-0012-A2");
+    expect(d.rest).toBe("Purchase Bill: AE-001-0012 | Goods: Raisins");
+    const html = buildCashVoucherHtml({ ...base, paid: true, kind: "bank", ...d }, co);
+    expect(html).toContain('data-voucher-portrait="true"');
+  });
 });
