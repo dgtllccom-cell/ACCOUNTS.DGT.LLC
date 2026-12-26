@@ -7,22 +7,29 @@ type Props = {
   groups: RoleWhatsAppGroup[];
   groupTitle: (role: WhatsAppRole) => string;
   chatLabel: string;
+  emptyLabel: string;
+  groupNames?: Partial<Record<WhatsAppRole, string>>;
   hrefFor?: (phone: string) => string | null;
   onChat?: (phone: string) => void;
 };
 
 /** Shared contact layout for directory, account details and contract details. */
-export function WhatsAppRoleCards({ groups, groupTitle, chatLabel, hrefFor, onChat }: Props) {
+export function WhatsAppRoleCards({ groups, groupTitle, chatLabel, emptyLabel, groupNames, hrefFor, onChat }: Props) {
+  const ordered: RoleWhatsAppGroup[] = (["E", "O", "C"] as const).map(role => ({ role, numbers: groups.find(g => g.role === role)?.numbers ?? [] }));
   return (
     <div data-testid="wa-role-cards" className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {groups.filter(g => g.numbers.length).map(g => (
-        <section key={g.role} className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card">
+      {ordered.map(g => (
+        <section key={g.role} data-testid={`wa-role-${g.role}`} className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card">
           <div className="flex min-h-12 items-center gap-2 border-b border-border bg-muted/30 px-3 py-2">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-600/10 text-xs font-bold text-emerald-700 dark:text-emerald-300" dir="ltr">{g.role}</span>
-            <h3 className="min-w-0 flex-1 break-words text-sm font-semibold">{groupTitle(g.role)}</h3>
+            <div className="min-w-0 flex-1">
+              <h3 className="break-words text-sm font-semibold">{groupTitle(g.role)}</h3>
+              {groupNames?.[g.role] && <p className="mt-0.5 break-words text-xs text-muted-foreground" dir="auto">{groupNames[g.role]}</p>}
+            </div>
             <span className="shrink-0 rounded-md bg-background px-2 py-1 text-xs font-medium tabular-nums" dir="ltr">{g.numbers.length}</span>
           </div>
-          <div className="flex flex-1 flex-col gap-2 p-2">
+          <div className="flex min-h-20 flex-1 flex-col gap-2 p-2">
+            {!g.numbers.length && <p className="rounded-lg border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">{emptyLabel}</p>}
             {g.numbers.map((phone, index) => {
               const code = `${g.role}${index + 1}`;
               const primary = g.role === "E" && index === 0;
