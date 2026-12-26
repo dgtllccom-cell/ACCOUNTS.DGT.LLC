@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { openSalesA4ReportWindow } from "@/lib/reports/open-sales-a4-report-window";
 import { apiGet, apiPatch } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
+import { RgAccounts, RgBranchOrUser, RgHead, RgMoney, RgSerial, RgSub, rgGroupTh, rgNum, rgTd } from "@/components/design/register-cells";
+import { cn } from "@/lib/utils";
 import { deriveSalesBookingPostingState } from "@/lib/services/sales-booking-posting-state";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
@@ -125,8 +127,11 @@ function salesOrdersToPayRows(list: SalesOrder[]): PayRow[] {
 
 export function SalesOrderManagementDashboard({ initialStage, transferOnly = false, localTransfer = false, templateSource }: { initialStage?: string; transferOnly?: boolean; localTransfer?: boolean; templateSource?: "local" | "booking" }) {
   const activeLang = useActiveLanguage();
+  const bt = (k: string, fb: string) => t(activeLang, k as never, fb);
   const router = useRouter();
   const scope = useErpScope();
+  // Register columns by role (owner 26-Dec): Super Admin = branch code, Country Admin = branch name, Branch = user.
+  const regLevel: "super" | "country" | "branch" = scope.isSuperAdmin ? "super" : scope.mode === "country" ? "country" : "branch";
   const usdRates = useUsdRates();
   const [activeTab, setActiveTab] = useState<LifecycleTab>("Dashboard Overview");
   const [orders, setOrders] = useState<SalesOrder[]>([]);
@@ -551,63 +556,39 @@ export function SalesOrderManagementDashboard({ initialStage, transferOnly = fal
         <div className={ERP_TABLE_STYLES.scrollWrapper}>
           <table className={ERP_TABLE_STYLES.table}>
             <thead className={ERP_TABLE_STYLES.thead}>
-              {/* Group Header Row */}
-              <tr className="border-b border-slate-200 dark:border-slate-800 text-center">
-                <Th colSpan={9} className="px-3 py-2 bg-blue-50/70 text-blue-900 dark:bg-blue-950/40 dark:text-blue-300 font-extrabold border-r border-slate-200 dark:border-slate-800">General Information</Th>
-                <Th colSpan={2} className="px-3 py-2 bg-purple-50/70 text-purple-900 dark:bg-purple-950/40 dark:text-purple-300 font-extrabold border-r border-slate-200 dark:border-slate-800">Account Mappings</Th>
-                <Th colSpan={7} className="px-3 py-2 bg-emerald-50/70 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300 font-extrabold border-r border-slate-200 dark:border-slate-800">Product Details</Th>
-                <Th colSpan={9} className="px-3 py-2 bg-indigo-50/70 text-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-300 font-extrabold border-r border-slate-200 dark:border-slate-800">Financial Metrics</Th>
-                <Th colSpan={1} className="px-3 py-2 bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200 font-extrabold">Actions</Th>
+              {/* Owner demo 26-Dec: same register design as Purchase Booking, sales labels */}
+              <tr>
+                <th colSpan={4} className={cn(rgGroupTh, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")}>{bt("rg.g_general", "General")}</th>
+                <th colSpan={3} className={cn(rgGroupTh, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")}>{bt("rg.g_goods", "Goods")}</th>
+                <th colSpan={5} className={cn(rgGroupTh, "bg-[#dbeafe] text-[#1d4ed8]")}>{bt("rg.g_money", "Money")}</th>
+                <th colSpan={1} className={cn(rgGroupTh, "bg-[#fee2e2] text-[#b91c1c]")}>{bt("rg.g_status", "Status")}</th>
+                <th colSpan={1} className={cn(rgGroupTh, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")}>{bt("rg.col_actions", "Actions")}</th>
               </tr>
-              {/* Column Headers Row */}
-              <tr className="bg-slate-50/80 dark:bg-slate-950/80 border-b border-slate-200 dark:border-slate-800 text-[11px]">
-                {/* General */}
-                <Th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800">Journal Serial</Th>
-                <Th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800">Country Serial</Th>
-                <Th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800">Branch Serial</Th>
-                <Th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800">Sales Order No</Th>
-                <Th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800">Date</Th>
-                <Th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800">Customer</Th>
-                <Th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800">User</Th>
-                <Th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800">Branch</Th>
-                <Th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800">Country</Th>
-                
-                {/* Accounts */}
-                <Th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800">Sales Account</Th>
-                <Th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800">Purchase Account</Th>
-                
-                {/* Product */}
-                <Th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800">Goods Name</Th>
-                <Th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800">Brand</Th>
-                <Th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800">Goods Size</Th>
-                <Th className="px-3 py-2 text-right border-r border-slate-200 dark:border-slate-800">Quantity</Th>
-                <Th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800">Unit</Th>
-                <Th className="px-3 py-2 text-right border-r border-slate-200 dark:border-slate-800">Gross Wt (KG)</Th>
-                <Th className="px-3 py-2 text-right border-r border-slate-200 dark:border-slate-800">Net Wt (KG)</Th>
-
-                {/* Financials */}
-                <Th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800">Pur Currency</Th>
-                <Th className="px-3 py-2 text-right border-r border-slate-200 dark:border-slate-800">Ex. Rate</Th>
-                <Th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800">Final Currency</Th>
-                <Th className="px-3 py-2 text-right border-r border-slate-200 dark:border-slate-800">Pur Amount</Th>
-                <Th className="px-3 py-2 text-right border-r border-slate-200 dark:border-slate-800">Invoice %</Th>
-                <Th className="px-3 py-2 text-right border-r border-slate-200 dark:border-slate-800">Invoice Amount</Th>
-                <Th className="px-3 py-2 text-right border-r border-slate-200 dark:border-slate-800">Final Invoice Amount</Th>
-                <Th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800">Payment Status</Th>
-                <Th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800">Transfer Status</Th>
-
-                {/* Actions */}
-                <Th className="px-3 py-2 text-center">Actions</Th>
+              <tr>
+                <RgHead label={bt("rg.col_sales_code", "Sales code")} sub={bt("rg.sub_serial_date", "Super serial · date")} />
+                <RgHead label={bt("rg.col_invoice", "Invoice no.")} sub={bt("rg.sub_invoice_date", "Invoice date")} />
+                {regLevel === "branch" ? <RgHead label={bt("rg.col_user", "User")} sub={bt("rg.sub_user", "Code · Name")} /> : <RgHead label={bt("rg.col_branch", "Branch")} />}
+                <RgHead label={bt("rg.col_accounts", "Accounts")} sub={bt("rg.sub_acc_csp", "C: Customer · S: Sales · P: Purchase")} />
+                <RgHead label={bt("rg.col_goods", "Goods name")} sub={bt("rg.sub_brand_size", "Brand · Size")} />
+                <RgHead numeric label={bt("rg.col_qty", "Quantity")} sub={bt("rg.sub_unit", "Unit")} />
+                <RgHead numeric label={bt("rg.col_gross", "Gross weight")} sub={bt("rg.sub_net", "Net weight (kg)")} />
+                <RgHead numeric label={bt("rg.col_amount_s", "Sales amount")} sub={bt("rg.sub_cur_rate", "Currency · rate")} />
+                <RgHead numeric label={bt("rg.col_final", "Final amount")} sub={bt("rg.sub_final_cur", "Final currency")} />
+                <RgHead numeric label={bt("rg.col_advance", "Advance")} sub={bt("rg.sub_adv_s", "% · sales · final")} />
+                <RgHead numeric label={bt("rg.col_remaining", "Remaining")} sub={bt("rg.sub_rem_s", "Sales · final")} />
+                <RgHead label={bt("rg.col_paystatus", "Payment status")} />
+                <RgHead label={bt("rg.col_status", "Status")} sub={bt("rg.sub_status", "Where the bill is now")} />
+                <RgHead label={bt("rg.col_actions", "Actions")} />
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
               {loading ? (
                 <tr>
-                  <td colSpan={28} className="px-6 py-12 text-center text-slate-400 font-medium">{t(activeLang, "sales.sodash_loading_bookings", "Loading sales bookings...")}</td>
+                  <td colSpan={14} className="px-6 py-12 text-center text-slate-400 font-medium">{t(activeLang, "sales.sodash_loading_bookings", "Loading sales bookings...")}</td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={28} className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">{transferError ? tr("Failed to load") : t(activeLang, "sales.sodash_no_bookings_stage", "No sales bookings in this stage.")}</td>
+                  <td colSpan={14} className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">{transferError ? tr("Failed to load") : t(activeLang, "sales.sodash_no_bookings_stage", "No sales bookings in this stage.")}</td>
                 </tr>
               ) : (
                 filtered.map((order) => {
@@ -634,63 +615,58 @@ export function SalesOrderManagementDashboard({ initialStage, transferOnly = fal
 
                   return (
                     <tr key={order.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors border-b border-slate-100 dark:border-slate-800/80">
-                      {/* General Information */}
-                      <td className="px-3 py-2.5 font-mono text-[11px] text-slate-500 dark:text-slate-400 border-r border-slate-100 dark:border-slate-800">{order.super_admin_serial_number || raw.traceability?.superAdminSerialNumber || "—"}</td>
-                      <td className="px-3 py-2.5 font-mono text-[11px] text-slate-500 dark:text-slate-400 border-r border-slate-100 dark:border-slate-800">{order.country_transaction_serial_number || raw.traceability?.countryTransactionSerialNumber || "—"}</td>
-                      <td className="px-3 py-2.5 font-mono text-[11px] text-slate-500 dark:text-slate-400 border-r border-slate-100 dark:border-slate-800">{order.branch_transaction_serial_number || raw.traceability?.branchTransactionSerialNumber || "—"}</td>
-                      <td className="px-3 py-2.5 font-mono font-bold text-blue-600 dark:text-blue-400 border-r border-slate-100 dark:border-slate-800">{order.sales_order_no}</td>
-                      <td className="px-3 py-2.5 text-slate-600 dark:text-slate-300 border-r border-slate-100 dark:border-slate-800 font-mono">{order.order_date}</td>
-                      <td className="px-3 py-2.5 font-bold text-slate-900 dark:text-slate-100 border-r border-slate-100 dark:border-slate-800 break-words max-w-[120px]" title={order.customer_name || "-"}>{localized(order, "customer_name", order.customer_name || "—")}</td>
-                      <td className="px-3 py-2.5 text-slate-600 dark:text-slate-300 border-r border-slate-100 dark:border-slate-800 break-words max-w-[80px]" title={userDisplayName}>{userDisplayName}</td>
-                      <td className="px-3 py-2.5 text-slate-600 dark:text-slate-300 border-r border-slate-100 dark:border-slate-800 break-words max-w-[80px]" title={branchName}>{localized(order, "branch_name", branchName)}</td>
-                      <td className="px-3 py-2.5 text-slate-600 dark:text-slate-300 border-r border-slate-100 dark:border-slate-800 break-words max-w-[80px]" title={branchCountry}>{localized(order, "country_name", branchCountry)}</td>
-                      
-                      {/* Accounts */}
-                      <td className="px-3 py-2.5 text-slate-700 dark:text-slate-300 font-medium border-r border-slate-100 dark:border-slate-800 break-words max-w-[100px]" title={f.salesAccountName || "-"}>{localized(order, "sales_account_name", f.salesAccountName || "—")}</td>
-                      <td className="px-3 py-2.5 text-slate-700 dark:text-slate-300 font-medium border-r border-slate-100 dark:border-slate-800 break-words max-w-[100px]" title={f.purchaseAccountName || "-"}>{localized(order, "purchase_account_name", f.purchaseAccountName || "—")}</td>
-
-                      {/* Product */}
-                      <td className="px-3 py-2.5 font-bold text-slate-900 dark:text-slate-100 border-r border-slate-100 dark:border-slate-800 break-words max-w-[120px]" title={order.product_summary || "-"}>{localized(order, "product_name", order.product_summary || "—")}</td>
-                      <td className="px-3 py-2.5 text-slate-600 dark:text-slate-300 border-r border-slate-100 dark:border-slate-800">{f.brand || "—"}</td>
-                      <td className="px-3 py-2.5 text-slate-600 dark:text-slate-300 border-r border-slate-100 dark:border-slate-800">{f.size || "—"}</td>
-                      <td className="px-3 py-2.5 text-right font-mono text-slate-800 dark:text-slate-200 border-r border-slate-100 dark:border-slate-800">{order.quantity?.toLocaleString()}</td>
-                      <td className="px-3 py-2.5 text-slate-600 dark:text-slate-300 border-r border-slate-100 dark:border-slate-800">{f.qtyName || "Bags"}</td>
-                      <td className="px-3 py-2.5 text-right font-mono text-slate-600 dark:text-slate-300 border-r border-slate-100 dark:border-slate-800">{Number(f.grossWeight || 0).toLocaleString()}</td>
-                      <td className="px-3 py-2.5 text-right font-mono text-blue-600 dark:text-blue-400 font-bold border-r border-slate-100 dark:border-slate-800">{order.total_weight?.toLocaleString()}</td>
-
-                      {/* Financials */}
-                      <td className="px-3 py-2.5 font-black text-slate-800 dark:text-slate-200 border-r border-slate-100 dark:border-slate-800">{settlement?.originalCurrency || order.original_currency_code || "USD"}</td>
-                      <td className="px-3 py-2.5 text-right font-mono text-slate-600 dark:text-slate-300 border-r border-slate-100 dark:border-slate-800">{settlement?.rate != null ? `${settlement.operator === "/" ? "÷" : "×"} ${settlement.rate}` : exRate.toFixed(4)}</td>
-                      <td className="px-3 py-2.5 font-black text-slate-800 dark:text-slate-200 border-r border-slate-100 dark:border-slate-800">{settlement?.finalCurrency || order.currency_code || "AED"}</td>
-                      <td className="px-3 py-2.5 text-right font-mono font-bold text-slate-800 dark:text-slate-200 border-r border-slate-100 dark:border-slate-800">{transferOnly ? `${settlement?.originalCurrency || ""} ` : "$"}{purchaseAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                      <td className="px-3 py-2.5 text-right font-mono text-slate-600 dark:text-slate-300 border-r border-slate-100 dark:border-slate-800">{invPct}%</td>
-                      <td className="px-3 py-2.5 text-right font-mono font-bold text-slate-800 dark:text-slate-200 border-r border-slate-100 dark:border-slate-800">{transferOnly ? `${settlement?.originalCurrency || ""} ` : "$"}{invoiceAmt.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                      <td className="px-3 py-2.5 text-right font-mono font-black text-emerald-600 dark:text-emerald-400 border-r border-slate-100 dark:border-slate-800">{settlement?.finalCurrency || order.currency_code} {finalInvoiceAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                      <td className="px-3 py-2.5 border-r border-slate-100 dark:border-slate-800 text-center">
-                        <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider ${
-                          postingState.visualStatus === "red"
-                            ? "bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/40"
-                            : "bg-[#0F172A] text-white border border-slate-900 dark:bg-slate-800 dark:text-slate-100"
-                        }`}>
-                          {postingState.label}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2.5 border-r border-slate-100 dark:border-slate-800 text-center">
-                        <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider ${
-                          postingState.visualStatus === "red"
-                            ? "bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/40"
-                            : order.sales_status === "draft"
-                            ? "bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
-                            : order.sales_status === "Confirmed" || order.sales_status === "confirmed"
-                              ? "bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/40"
-                              : "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/40"
-                        }`}>
-                          {transferOnly ? tr("Transferred") : postingState.visualStatus === "red" ? "Pending" : order.sales_status}
-                        </span>
-                      </td>
+                      {(() => {
+                        const sup = String(order.super_admin_serial_number || raw.traceability?.superAdminSerialNumber || "—");
+                        const cty = String(order.country_transaction_serial_number || raw.traceability?.countryTransactionSerialNumber || "—");
+                        const brs = String(order.branch_transaction_serial_number || raw.traceability?.branchTransactionSerialNumber || "—");
+                        const pCur = settlement?.originalCurrency || order.original_currency_code || "USD";
+                        const fCur = settlement?.finalCurrency || order.currency_code || "AED";
+                        const money = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                        const advPct = invPct < 100 ? invPct : 0;
+                        const advP = advPct ? invoiceAmt : 0, advF = advPct ? finalInvoiceAmount : 0;
+                        const transferred = transferOnly || ["posted", "transferred"].includes(String(order.ledger_posting_status || "").toLowerCase());
+                        return <>
+                          <td className={cn(rgTd, "whitespace-nowrap")}>
+                            <RgSerial no={order.sales_order_no} serials={[`${bt("rg.serial_super", "Super admin serial")}: ${sup}`, `${bt("rg.serial_city", "City serial")}: ${cty}`,
+                              `${bt("rg.serial_branch", "Branch serial")}: ${brs}`, `${bt("rg.col_sales_code", "Sales code")}: ${order.sales_order_no}`]}
+                              date={<><span className="font-mono">#{sup}</span> · {order.order_date}</>} />
+                          </td>
+                          <td className={cn(rgTd, "whitespace-nowrap")}><b className="font-mono" dir="ltr">{f.billNo || f.invoiceNo || order.manual_reference_number || "—"}</b><RgSub><span dir="ltr">{order.order_date}</span></RgSub></td>
+                          <td className={cn(rgTd, "whitespace-nowrap")}>
+                            <RgBranchOrUser level={regLevel} code={f.branchCode || localized(order, "branch_name", branchName)} name={localized(order, "branch_name", branchName)}
+                              path={[localized(order, "country_name", branchCountry), localized(order, "branch_name", branchName)].filter((v) => v && v !== "—").join(" › ")}
+                              userCode={f.userCode || ""} userName={userDisplayName !== "—" ? userDisplayName : ""} />
+                          </td>
+                          <td className={rgTd}>
+                            <RgAccounts lines={[
+                              { tag: "C", tone: "green", code: f.customerAccountNo || order.account_number || "", name: localized(order, "customer_name", order.customer_name || "") },
+                              { tag: "S", tone: "amber", code: f.salesAccountNo || "", name: localized(order, "sales_account_name", f.salesAccountName || "") },
+                              { tag: "P", tone: "green", code: f.purchaseAccountNo || "", name: localized(order, "purchase_account_name", f.purchaseAccountName || "") },
+                            ]} />
+                          </td>
+                          <td className={cn(rgTd, "whitespace-nowrap")}><b>{localized(order, "product_name", order.product_summary || "—")}</b><RgSub>{[f.brand, f.size].filter(Boolean).join(" · ") || "—"}</RgSub></td>
+                          <td className={cn(rgTd, rgNum)}><b className="text-[13px]">{Number(order.quantity || 0).toLocaleString()}</b><RgSub>{f.qtyName || "—"}</RgSub></td>
+                          <td className={cn(rgTd, rgNum)}><span dir="ltr">{Number(f.grossWeight || 0).toLocaleString()}</span><RgSub><span dir="ltr">{Number(order.total_weight || 0).toLocaleString()}</span></RgSub></td>
+                          <td className={cn(rgTd, rgNum)}><RgMoney value={money(purchaseAmount)} cur={pCur} sub={`${bt("rg.rate", "Rate")} ${settlement?.rate != null ? `${settlement.operator === "/" ? "÷" : "×"} ${settlement.rate}` : exRate.toFixed(4)}`} /></td>
+                          <td className={cn(rgTd, rgNum)}><RgMoney tone="blue" value={money(settlement?.finalAmount ?? finalAmount)} cur={fCur} /></td>
+                          <td className={cn(rgTd, rgNum, "whitespace-nowrap")}>
+                            {advPct ? <><span className="me-1 rounded bg-[#dbeafe] px-1.5 text-[10.5px] font-black text-[#1d4ed8]">{advPct}%</span><RgMoney tone="green" value={money(advP)} cur={pCur} sub={`${money(advF)} ${fCur}`} /></> : <span className="text-slate-400">—</span>}
+                          </td>
+                          <td className={cn(rgTd, rgNum)}><RgMoney tone="red" value={money(purchaseAmount - advP)} cur={pCur} sub={`${money((settlement?.finalAmount ?? finalAmount) - advF)} ${fCur}`} /></td>
+                          <td className={cn(rgTd, "whitespace-nowrap")}>
+                            <span className={cn("inline-block rounded-full px-2 py-0.5 text-[10.5px] font-black", postingState.visualStatus === "red" ? "bg-[#fee2e2] text-[#b91c1c]" : "bg-slate-900 text-white dark:bg-slate-700")}>{postingState.label}</span>
+                          </td>
+                          <td className={cn(rgTd, "min-w-[130px]")}>
+                            <span className={cn("inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[10.5px] font-black", transferred ? "bg-[#d1fae5] text-[#047857]" : "bg-[#fee2e2] text-[#b91c1c]")}>
+                              {transferred ? bt("rg.transferred", "Transferred") : bt("rg.not_transferred", "Not transferred")}
+                            </span>
+                            <RgSub className="mt-0.5 max-w-[180px] whitespace-normal">{transferred ? `${bt("rg.msg_booking", "Booking")}: ${tr(String(order.sales_status || ""))}` : bt("rg.msg_saved", "Saved — not transferred yet")}</RgSub>
+                          </td>
+                        </>;
+                      })()}
 
                       {/* Actions */}
-                      <td className="px-3 py-2.5 text-center">
+                      <td className={cn(rgTd, "text-center")}>
                         <div className="inline-flex items-center justify-center gap-2">
                           {transferOnly ? <Button onClick={() => router.push(`/dashboard/sales/sales-order/view?id=${encodeURIComponent(order.id)}&transfer=1${localTransfer ? "&source=local" : ""}`)}
                             type="button" variant="outline" size="sm" aria-label={tr("View")} title={tr("View")}>
