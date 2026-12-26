@@ -14,8 +14,10 @@ export type LoadingPrintRequest = Omit<LoadingPrintInput, "company" | "lang" | "
  * The Loading advice / Container loading slip viewer: the A4 sheet drawn at its real size and scaled to the window, Print and Close —
  * the same approach as the bill payment print viewer (company header from /api/erp/branding, printStore for the printer).
  */
-export function LoadingAdvicePrintViewer({ lang, dir, say, request, onClose }: {
+export function LoadingAdvicePrintViewer({ lang, dir, say, request, onClose, documents }: {
   lang: string; dir: "rtl" | "ltr"; say: LoadingPrintInput["say"]; request: LoadingPrintRequest; onClose: () => void;
+  /** Owner 26-Dec-2026: the other loading documents (invoice, packing list, B/L, truck receipt, bilty…) are chosen here, inside the print template */
+  documents?: React.ReactNode;
 }) {
   const [brand, setBrand] = useState<Branding | null>(null);
   useEffect(() => { let live = true; fetchBranding(request.countryId ?? null).then((b) => { if (live) setBrand(b); }).catch(() => {}); return () => { live = false; }; }, [request.countryId]);
@@ -54,6 +56,11 @@ export function LoadingAdvicePrintViewer({ lang, dir, say, request, onClose }: {
         <button type="button" data-testid="pd-print-go" onClick={() => printStore.openPrint(html, title, { lang })}
           className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-blue-700 px-4 text-sm font-extrabold text-white hover:bg-blue-800"><Printer className="h-4 w-4" />{say("p_print", "Print")}</button>
       </div>
+      {documents ? (
+        <div className="mx-auto mb-3 max-w-[210mm] rounded-xl bg-white p-2 [&_[data-testid=loading-documents-menu]]:flex [&_[data-testid=loading-documents-menu]]:flex-wrap [&_[data-testid=loading-documents-menu]]:items-center [&_[data-testid=loading-documents-menu]]:gap-1 [&_button]:w-auto [&_button]:rounded-lg [&_button]:border [&_button]:border-slate-300" data-testid="pd-print-documents">
+          {documents}
+        </div>
+      ) : null}
       <div ref={box} className="mx-auto w-full" style={{ maxWidth: natural }}>
         <div style={{ height: height * scale, overflow: "hidden" }}>
           <iframe title={title} srcDoc={html} style={{ width: natural, height, border: 0, background: "#fff", transform: `scale(${scale})`, transformOrigin: dir === "rtl" ? "top right" : "top left" }}
