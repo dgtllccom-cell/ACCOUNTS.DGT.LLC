@@ -8,6 +8,7 @@ import { toCsv, type DirectoryRow } from "@/lib/whatsapp/directory";
 import { accountRowText, roleRecipientRows, type AccountDirectoryRow, type RoleWhatsAppGroup, type WhatsAppRole } from "@/lib/whatsapp/account-directory";
 
 import { BroadcastDialog } from "./broadcast-dialog";
+import { WhatsAppRoleCards } from "./whatsapp-role-cards";
 import { DemoTopBar, demoWhiteBtn } from "@/components/design/demo-kit";
 type LinkKind = "whatsapp" | "call" | "email" | "text";
 
@@ -195,7 +196,7 @@ export function WhatsAppDirectory() {
                       <tr data-testid="wa-directory-detail" className="bg-muted/20">
                         <td />
                         <td colSpan={header.length} className="px-3 py-3">
-                          <div data-testid="wa-directory-role-choices" className="mb-4 max-w-4xl space-y-3 rounded-xl border border-border bg-card p-3">
+                          <div data-testid="wa-directory-role-choices" className="mb-4 w-full max-w-5xl space-y-3 rounded-2xl border border-border bg-card p-4">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div>
                                 <div className="font-semibold">{r.accountName || r.ownerName || r.companyName}</div>
@@ -203,17 +204,7 @@ export function WhatsAppDirectory() {
                               </div>
                               {recipients.length > 0 && <button type="button" onClick={() => setBulkRows(recipients)} className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white">{tt("wa.bc_title", "Send to many")} ({recipients.length})</button>}
                             </div>
-                            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                              {roleGroups.map((g) => (
-                                <section key={g.role} className="rounded-lg border border-border p-3">
-                                  <div className="mb-2 flex items-center justify-between gap-2">
-                                    <h3 className="text-sm font-semibold">{g.role} · {roleTitle(g.role)}</h3>
-                                    <span className="text-xs text-muted-foreground" dir="ltr">{g.numbers.length}</span>
-                                  </div>
-                                  <Lines kind="whatsapp" values={g.numbers} chatName={chatName} role={g.role} />
-                                </section>
-                              ))}
-                            </div>
+                            <WhatsAppRoleCards groups={roleGroups} groupTitle={roleTitle} chatLabel={tt("wa.acc_chat", "Message")} hrefFor={phone => contactHref("whatsapp", phone, chatName)} />
                             {!recipients.length && <p className="text-xs text-muted-foreground">{tt("wa.acc_none", "Nothing saved yet")}</p>}
                           </div>
                           <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
