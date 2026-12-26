@@ -550,7 +550,7 @@ export function PurchaseLoadingPaymentStatement({
     const code = String(pr.city_branches?.code || pr.country_branches?.code || "").trim();
     const dates = (r.realRecords || []).map(loadingDateOf).filter(Boolean).sort();
     const route = loadingRouteOf(f, r.realRecords || []);
-    const dash = buildLoadingDashboardRow(r.poRow || {}, (r.realRecords || []).map((x: any) => ({ ...x, purchase_order_no: x.purchase_order_no || r.poNo })), 0);
+    const dash = buildLoadingDashboardRow({ ...(r.poRow || {}), purchase_order_no: r.poNo }, (r.realRecords || []).map((x: any) => ({ ...x, purchase_order_no: x.purchase_order_no || r.poNo })), 0);
     const totalPurchase = Number(r.poRow?.total_goods_original || 0) || dash.amounts.purchase;
     const totalFinal = Number(r.poRow?.order_total || 0) || dash.amounts.final;
     const money = {
