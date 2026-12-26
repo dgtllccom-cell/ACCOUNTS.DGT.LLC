@@ -84,7 +84,7 @@ export function AccountCardsDialog({ open, onClose, onChat, onBulk }: { open: bo
   const groupTitle = (role: string) => role === "E" ? tt("wa.dir_account", "Account") : role === "O" ? tt("wa.acc_owner", "Owner") : tt("c360.pr_sec_company", "Company");
   const renderRecipients = () => (
     <div className="space-y-2">
-      <WhatsAppRoleCards groups={selected?.whatsappGroups ?? []} groupTitle={groupTitle} chatLabel={tt("wa.acc_chat", "Message")} onChat={phone => { onChat(phone, selectedName || undefined); onClose(); }} />
+      <WhatsAppRoleCards groups={selected?.whatsappGroups ?? []} groupTitle={groupTitle} chatLabel={tt("wa.acc_chat", "Message")} emptyLabel={tt("wa.acc_none", "Nothing saved yet")} groupNames={{ E: selected?.name, O: selected?.owner?.name, C: selected?.owner?.company }} onChat={phone => { onChat(phone, selectedName || undefined); onClose(); }} />
       {recipientRows.length ? <button type="button" onClick={() => { onBulk(recipientRows); onClose(); }} className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white">{tt("wa.bc_title", "Send to many")} ({recipientRows.length})</button> : <p className="text-xs text-muted-foreground">{tt("wa.acc_none", "Nothing saved yet")}</p>}
     </div>
   );

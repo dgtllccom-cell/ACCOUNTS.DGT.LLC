@@ -163,7 +163,7 @@ export function WhatsAppDirectory() {
                 const chatName = directoryChatName(r);
                 const recipients = roleRecipientRows(groupsOf(r), chatName);
                 const toggleRow = () => setOpen(isOpen ? null : r.id);
-                const roleGroups = groupsOf(r).filter((g) => g.numbers.length);
+                const roleGroups = groupsOf(r);
                 const roleTitle = (role: WhatsAppRole) => role === "E" ? tt("wa.dir_account", "Account") : role === "O" ? tt("wa.dir_owner", "Owner") : tt("c360.pr_sec_company", "Company");
                 return (
                   <Fragment key={r.id}>
@@ -204,7 +204,7 @@ export function WhatsAppDirectory() {
                               </div>
                               {recipients.length > 0 && <button type="button" onClick={() => setBulkRows(recipients)} className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white">{tt("wa.bc_title", "Send to many")} ({recipients.length})</button>}
                             </div>
-                            <WhatsAppRoleCards groups={roleGroups} groupTitle={roleTitle} chatLabel={tt("wa.acc_chat", "Message")} hrefFor={phone => contactHref("whatsapp", phone, chatName)} />
+                            <WhatsAppRoleCards groups={roleGroups} groupTitle={roleTitle} chatLabel={tt("wa.acc_chat", "Message")} emptyLabel={tt("wa.acc_none", "Nothing saved yet")} groupNames={{ E: r.accountName, O: r.ownerName, C: r.companyName }} hrefFor={phone => contactHref("whatsapp", phone, chatName)} />
                             {!recipients.length && <p className="text-xs text-muted-foreground">{tt("wa.acc_none", "Nothing saved yet")}</p>}
                           </div>
                           <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
