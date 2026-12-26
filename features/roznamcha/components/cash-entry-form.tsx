@@ -3956,7 +3956,8 @@ export function CashEntryForm({
     <div className="dgt-cj mx-auto w-full bg-[#f8fbff] dark:bg-slate-950/40 text-slate-950 dark:text-slate-50 min-h-screen">
       {/* Page header — the demo kit's thin blue top bar carrying the same toolbar (reports, date, serial info, filters, search, new entry) */}
       <DemoTopBar className="mx-2 mt-2.5 mb-2.5 sm:mx-4" icon={<Table2 />} title={pageTitle}>
-        <div className="text-slate-900">{actionButtons}</div>
+        {/* Owner 26-Dec-2026: the toolbar sits in the white strip next to Back (stays here when the strip is not on screen) */}
+        <PageStripActions testId="cj-strip-toolbar"><div className="text-slate-900">{actionButtons}</div></PageStripActions>
       </DemoTopBar>
       <CjFiltersDialog
         lang={lang}
@@ -6908,7 +6909,7 @@ export function CashEntryForm({
 
       <CardContent className="p-0">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1240px] border-collapse text-xs">
+          <table data-no-cards className="w-full min-w-[1240px] border-collapse text-xs [&_td]:border [&_td]:border-slate-300 [&_th]:border [&_th]:border-slate-300 dark:[&_td]:border-slate-700 dark:[&_th]:border-slate-700">
             <thead>
               <tr className="border-b border-slate-200/80 bg-slate-50/90 text-left text-[11px] font-bold text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
                 <Th className="py-2.5 px-3 font-bold whitespace-nowrap min-w-[70px]">Serial No.</Th>
@@ -6917,7 +6918,7 @@ export function CashEntryForm({
                 <Th className="py-2.5 px-3 font-bold whitespace-nowrap min-w-[160px]">Account</Th>
                 <Th className="py-2.5 px-3 font-bold whitespace-nowrap min-w-[130px]">Roznamcha</Th>
                 <Th className="py-2.5 px-3 font-bold min-w-[300px]">Details</Th>
-                <Th className="py-2.5 px-2.5 font-bold text-center whitespace-nowrap">Currency</Th>
+                <Th className="py-2.5 px-1.5 font-bold text-center whitespace-nowrap text-[10.5px]">Currency</Th>
                 <Th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">Credit (Local)</Th>
                 <Th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">Debit (Local)</Th>
                 {canViewUsd && (
@@ -7089,12 +7090,12 @@ export function CashEntryForm({
                           </td>
 
                           {/* Remaining: Details */}
-                          <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300 font-medium min-w-[300px] max-w-[420px]" title={cleanNarration}>
-                            <span className="line-clamp-3">{cleanNarration}</span>
+                          <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300 font-medium min-w-[340px] max-w-[460px] whitespace-normal break-words leading-snug" title={cleanNarration}>
+                            <span>{cleanNarration}</span>
                           </td>
 
                           {/* Remaining: Currency */}
-                          <td className="py-2.5 px-2.5 text-center font-mono font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                          <td className="py-2.5 px-1.5 text-center font-mono text-[10px] font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
                             {lineCurr}
                           </td>
 
