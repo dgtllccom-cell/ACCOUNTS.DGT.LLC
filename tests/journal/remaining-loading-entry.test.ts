@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { payableRemainingLoadings, remainingLoadingEntry } from "@/lib/journal/remaining-loading-entry";
+import { payableRemainingLoadings, remainingLoadingEntry, splitAcrossMembers, splitLoadingIds } from "@/lib/journal/remaining-loading-entry";
 import { buildPaymentEntryModel } from "@/lib/journal/purchase-payment-entry-model";
 
 const due = {
@@ -43,5 +43,42 @@ describe("Journal Remaining Payment must open saved loading share", () => {
   it("does not create payable amounts when API data is absent", () => {
     expect(payableRemainingLoadings({ id: "bill-empty", loadings: [] })).toHaveLength(0);
     expect(payableRemainingLoadings({ id: "bill-empty", loadings: [{ id: "L3", value: 1000, outstanding: 0, complete: true }] })).toHaveLength(0);
+  });
+});
+
+describe("one loading entry = several containers", () => {
+  const bill = {
+    id: "b", currency: "USD", exchangeRate: 3.67,
+    loadings: [
+      { id: "c1", loadingNo: "PLR-00000025", quantity: 440, value: 195800, advanceAllocated: 58740, paid: 0, outstanding: 137060 },
+      { id: "c2", loadingNo: "PLR-00000029", quantity: 440, value: 195800, advanceAllocated: 58740, paid: 0, outstanding: 137060 },
+      { id: "c3", loadingNo: "PLR-00000030", quantity: 440, value: 195800, advanceAllocated: 58740, paid: 0, outstanding: 137060 },
+    ],
+  };
+  it("sums the containers of the entry", () => {
+    const e = remainingLoadingEntry(bill, "c1", true, ["c1", "c2"])!;
+    expect(e.quantity).toBe(880);
+    expect(e.value).toBe(391600);
+    expect(e.advanceAllocated).toBe(117480);
+    expect(e.outstanding).toBe(274120);
+    expect(e.memberIds).toEqual(["c1", "c2"]);
+  });
+  it("stays single without a group", () => {
+    const e = remainingLoadingEntry(bill, "c1", true)!;
+    expect(e.quantity).toBe(440);
+    expect(e.memberIds).toEqual(["c1"]);
+  });
+  it("splits a full payment into each container's own share", () => {
+    const e = remainingLoadingEntry(bill, "c1", true, ["c1", "c2"])!;
+    expect(splitAcrossMembers(e.members, 274120)).toEqual([{ id: "c1", amount: 137060 }, { id: "c2", amount: 137060 }]);
+  });
+  it("fills containers in order for a partial payment and never overpays one", () => {
+    const e = remainingLoadingEntry(bill, "c1", true, ["c1", "c2"])!;
+    const parts = splitAcrossMembers(e.members, 150000);
+    expect(parts).toEqual([{ id: "c1", amount: 137060 }, { id: "c2", amount: 12940 }]);
+    expect(parts.reduce((s, p) => s + p.amount, 0)).toBe(150000);
+  });
+  it("splitLoadingIds reads a comma list", () => {
+    expect(splitLoadingIds("a, b,a,")).toEqual(["a", "b"]);
   });
 });

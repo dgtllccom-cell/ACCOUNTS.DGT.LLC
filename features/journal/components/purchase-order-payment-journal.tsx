@@ -22,7 +22,7 @@ import { isActualInvoicePayment } from "@/lib/journal/purchase-invoice-summary";
 import { usePostedPaymentRegister } from "@/lib/journal/use-posted-payment-register";
 import { postedBillIndex, postedBillKey, verifiedBillStatus } from "@/lib/journal/posted-payment-summary";
 import { purchasePaymentRegisterUrl } from "@/lib/journal/after-purchase-payment";
-import { payableRemainingLoadings, remainingLoadingEntry, type RemainingDueBill } from "@/lib/journal/remaining-loading-entry";
+import { payableRemainingLoadings, remainingLoadingEntry, splitAcrossMembers, splitLoadingIds, type RemainingDueBill } from "@/lib/journal/remaining-loading-entry";
  
 import { pl } from "@/lib/reports/print-label";
 import { DownloadActionIcon, PdfActionIcon } from "@/components/ui/download-action-icon";
@@ -3095,11 +3095,13 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   // replays against the same server-side idempotency lock instead of posting twice. Regenerated
   // whenever a different order is opened for payment or after a successful post.
   const paymentIdempotencyKeyRef = React.useRef<string>("");
+  const paymentPartKeysRef = React.useRef<string[]>([]);
 
   useEffect(() => {
     // A new order was opened for payment (or the modal was closed) — the next submission is a
     // genuinely new attempt, not a retry of whatever was being entered before.
     paymentIdempotencyKeyRef.current = "";
+    paymentPartKeysRef.current = [];
     if (!selectedId) {
       setSelectedOrderPayments([]);
       setShowModalHistory(false);
@@ -3892,6 +3894,8 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
 
   // Container Selection local state (moved here to allow access to 'selected' initialization)
   const [selectedLoadingRecord, setSelectedLoadingRecord] = useState<any>(null);
+  // the containers of ONE loading entry opened together (link: loadingRecordId=id1,id2): paid as one entry, posted per container
+  const [loadingGroupIds, setLoadingGroupIds] = useState<string[]>([]);
   const [loadingRecords, setLoadingRecords] = useState<any[]>([]);
   const [, setLoadingLoadingRecords] = useState(false);
   const isLocalSelected = Boolean(selected && (selected as any).order_type === "local_purchase");
@@ -3901,7 +3905,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     ? selectedDueDetail
     : undefined;
   const payableLoadingChoices = payableRemainingLoadings(selectedDueBill);
-  const selectedLoadingDue = remainingLoadingEntry(selectedDueBill, selectedLoadingRecord?.id, true);
+  const selectedLoadingDue = remainingLoadingEntry(selectedDueBill, selectedLoadingRecord?.id, true, loadingGroupIds);
 
   // Compute PO metrics at the component level to avoid ReferenceErrors in summary sidebar
   const orderDetails = useMemo(() => {
@@ -4150,17 +4154,25 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     if (activeMode !== "remaining" || !selected || isLocalSelected || !dueReady) return;
     if (selectedLoadingDue) return;
     const params = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
-    const urlLoadingId = params.get("fromLoading") === "true" ? params.get("loadingRecordId") : null;
+    const urlLoadingIds = params.get("fromLoading") === "true" ? splitLoadingIds(params.get("loadingRecordId")) : [];
+    const urlLoadingId = urlLoadingIds.find((id) => payableLoadingChoices.some((loading) => String(loading.id) === id)) || urlLoadingIds[0] || null;
     const requestedId = pendingLoadingPick.current || urlLoadingId;
     const choice = payableLoadingChoices.find((loading) => String(loading.id) === String(requestedId));
     const chosen = choice || (!requestedId && payableLoadingChoices.length === 1 ? payableLoadingChoices[0] : null);
     if (!chosen) return;
     pendingLoadingPick.current = null;
     const saved = registryLoadingRecords.find((item) => String(item.id) === String(chosen.id));
+    // several containers of one entry: open them together (only those that belong to this bill)
+    const group = !pendingLoadingPick.current && urlLoadingIds.length > 1 && urlLoadingIds.includes(String(chosen.id))
+      ? urlLoadingIds.filter((id) => (selectedDueBill?.loadings ?? []).some((loading) => String(loading.id) === id))
+      : [];
+    setLoadingGroupIds(group);
     setSelectedLoadingRecord(saved || { id: chosen.id, loading_record_no: chosen.loadingNo, loaded_quantity: chosen.quantity });
-    // Default to precisely what this saved loading still owes, not the full
+    // Default to precisely what this saved loading (entry) still owes, not the full
     // booking balance. User can type a smaller partial payment if needed.
-    const payable = Math.max(0, Number(chosen.outstanding || 0));
+    const payable = group.length > 1
+      ? payableLoadingChoices.filter((loading) => group.includes(String(loading.id))).reduce((sum, loading) => sum + Math.max(0, Number(loading.outstanding || 0)), 0)
+      : Math.max(0, Number(chosen.outstanding || 0));
     const rate = Number(selectedDueBill?.exchangeRate || selected.exchange_rate || 1);
     setCalcAmount(payable.toFixed(4));
     setFinalPayment((payable * rate).toFixed(2));
@@ -4171,6 +4183,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     if (activeMode === "remaining" && !isLocalSelected) {
       const saved = payableLoadingChoices.find((loading) => String(loading.id) === String(lr?.id));
       if (!saved) return; // no payable quantity or settled batch: never open a full bill fallback
+      setLoadingGroupIds([]);
       setSelectedLoadingRecord(lr);
       setCalcAmount(Number(saved.outstanding || 0).toFixed(4));
       setFinalPayment((Number(saved.outstanding || 0) * (Number(selectedDueBill?.exchangeRate || selected.exchange_rate || 1))).toFixed(2));
@@ -4712,40 +4725,53 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   }
 
   /** Save from the New / Edit window. The amount is always in the bill's own currency; the ledger is posted in the branch currency. */
-  async function postBillEntry(values: PaymentEntryValues, context: { another: boolean; bill: BillPaymentBill; party: any; loadingId: string; replaces: { id: string; date: string } | null }) {
+  async function postBillEntry(values: PaymentEntryValues, context: { another: boolean; bill: BillPaymentBill; party: any; loadingId: string; members?: Array<{ id: string; loadingNo: string; outstanding: number }>; replaces: { id: string; date: string } | null }) {
     if (!selected || processingPayment) return false;
     const { bill } = context;
     setProcessingPayment(true);
     setPaymentError("");
     setPaymentSuccess("");
     if (!paymentIdempotencyKeyRef.current) paymentIdempotencyKeyRef.current = newUuid();
+    let postedParts = 0;
     try {
       const sameCurrency = bill.billCurrency === bill.finalCurrency;
-      const exact = !sameCurrency && !isLocalSelected ? exactPurchaseAllocation({
-        amount: String(values.amount), manualRate: String(values.rate), operator: bill.operator, billCurrency: bill.billCurrency, tenderCurrency: bill.finalCurrency,
-      }) : null;
-      if (!sameCurrency && !isLocalSelected && !exact) throw new Error(tGlobal(currentLanguage, "bpe.bad_amount", "Write the amount with up to four decimals and a correct rate."));
-      const local = Math.round(values.amount * (sameCurrency ? 1 : bill.factor) * 10000) / 10000;
-      const payload = {
-        purchaseOrderId: selected.id, purchaseOrderNo: selected.purchase_order_no, kind: bill.kind,
-        debitLedgerId: ledgerId(context.party), creditLedgerId: values.accountId,
-        currencyCode: bill.finalCurrency, exchangeRate: sameCurrency ? 1 : bill.factor, amount: local, amountLocal: local, ...(exact ?? {}),
-        narration: values.entry.remarks || undefined,
-        entryDate: context.replaces?.date || localToday(),
-        referenceNo: values.entry.reference || values.entry.number || undefined,
-        entry: values.entry,
-        ...(context.replaces ? { replacePaymentId: context.replaces.id } : {}),
-        typeDetails: { ...(values.entry.bankId ? { bankId: values.entry.bankId } : {}), ...(context.loadingId ? { loadingRecordId: context.loadingId } : {}) },
-        countryId: selected.country_id || null, countryBranchId: selected.country_branch_id || null, cityBranchId: selected.city_branch_id || selected.country_branch_id || null,
-      };
-      const formData = new FormData();
-      formData.append("payload", JSON.stringify(payload));
-      const res = await fetch(`/api/erp/purchases/orders/${selected.id}/payments${context.loadingId ? "?fromLoading=true" : ""}`, {
-        method: "POST", body: formData, credentials: "include", headers: { "X-Idempotency-Key": paymentIdempotencyKeyRef.current },
-      });
-      const body = await res.json();
-      if (!res.ok || body?.ok === false) throw new Error(body?.error?.message ?? body?.message ?? "");
+      // One entry = all containers of the loading. The server ties each Remaining payment to ONE saved loading, so the entry's payment is
+      // posted per container, each for exactly its own share (paying the whole outstanding pays every container's own outstanding).
+      const parts = context.members && context.members.length > 1 && !context.replaces
+        ? splitAcrossMembers(context.members, values.amount)
+        : [{ id: context.loadingId, amount: values.amount }];
+      if (parts.length === 0 || parts.some((part) => !(part.amount > 0))) throw new Error(tGlobal(currentLanguage, "bpe.bad_amount", "Write the amount with up to four decimals and a correct rate."));
+      for (let i = 0; i < parts.length; i++) {
+        const part = parts[i];
+        const exact = !sameCurrency && !isLocalSelected ? exactPurchaseAllocation({
+          amount: String(part.amount), manualRate: String(values.rate), operator: bill.operator, billCurrency: bill.billCurrency, tenderCurrency: bill.finalCurrency,
+        }) : null;
+        if (!sameCurrency && !isLocalSelected && !exact) throw new Error(tGlobal(currentLanguage, "bpe.bad_amount", "Write the amount with up to four decimals and a correct rate."));
+        const local = Math.round(part.amount * (sameCurrency ? 1 : bill.factor) * 10000) / 10000;
+        const payload = {
+          purchaseOrderId: selected.id, purchaseOrderNo: selected.purchase_order_no, kind: bill.kind,
+          debitLedgerId: ledgerId(context.party), creditLedgerId: values.accountId,
+          currencyCode: bill.finalCurrency, exchangeRate: sameCurrency ? 1 : bill.factor, amount: local, amountLocal: local, ...(exact ?? {}),
+          narration: values.entry.remarks || undefined,
+          entryDate: context.replaces?.date || localToday(),
+          referenceNo: values.entry.reference || values.entry.number || undefined,
+          entry: values.entry,
+          ...(context.replaces ? { replacePaymentId: context.replaces.id } : {}),
+          typeDetails: { ...(values.entry.bankId ? { bankId: values.entry.bankId } : {}), ...(part.id ? { loadingRecordId: part.id } : {}) },
+          countryId: selected.country_id || null, countryBranchId: selected.country_branch_id || null, cityBranchId: selected.city_branch_id || selected.country_branch_id || null,
+        };
+        const formData = new FormData();
+        formData.append("payload", JSON.stringify(payload));
+        if (!paymentPartKeysRef.current[i]) paymentPartKeysRef.current[i] = i === 0 ? paymentIdempotencyKeyRef.current : newUuid();
+        const res = await fetch(`/api/erp/purchases/orders/${selected.id}/payments${part.id ? "?fromLoading=true" : ""}`, {
+          method: "POST", body: formData, credentials: "include", headers: { "X-Idempotency-Key": paymentPartKeysRef.current[i] },
+        });
+        const body = await res.json();
+        if (!res.ok || body?.ok === false) throw new Error(body?.error?.message ?? body?.message ?? "");
+        postedParts += 1;
+      }
       paymentIdempotencyKeyRef.current = "";
+      paymentPartKeysRef.current = [];
       setPaymentSuccess(context.replaces ? tGlobal(currentLanguage, "bpe.saved_edit", "The payment entry was corrected.") : tGlobal(currentLanguage, "bpe.saved", "The payment entry was saved."));
       if (!context.another) setEntryWindow(null);
       if (context.loadingId) { setDueReady(false); setSelectedDueDetail(null); setDueLoadings({}); setRegistryDueReady(false); setRegistryDueBills([]); }
@@ -4754,6 +4780,13 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
       return true;
     } catch (err: any) {
       setPaymentError(err?.message || tGlobal(currentLanguage, "bpe.not_saved", "The payment was not saved. Please try again."));
+      if (postedParts > 0) {
+        // some containers were already paid: show the new balances so a retry pays only what is still owed
+        paymentIdempotencyKeyRef.current = "";
+        paymentPartKeysRef.current = [];
+        setDueReady(false); setSelectedDueDetail(null); setDueLoadings({}); setRegistryDueReady(false); setRegistryDueBills([]);
+        setPaymentsTick((n) => n + 1);
+      }
       return false;
     } finally {
       setProcessingPayment(false);
@@ -5554,7 +5587,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
               const paid = due ? due.advanceAllocated + due.remainingPaid : statTotalPaidFC;
               const balance = due ? due.outstanding : statRemainingFC;
               const history = (due
-                ? historyWithBalance.filter((p: any) => p.kind === "remaining" && String(p.loading_record_id || "") === due.id)
+                ? historyWithBalance.filter((p: any) => p.kind === "remaining" && due.memberIds.includes(String(p.loading_record_id || "")))
                 : historyWithBalance) as any[];
               const paidFinal = due ? paid * factor : history.reduce((sum, p) => sum + p.amtAED, 0) || paid * factor;
               const totalFinal = due ? due.value * factor : statementPurchaseLocal;
@@ -5607,7 +5640,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                         <span className="flex flex-wrap gap-2">
                           {isPurchaseBalanceCleared(due.outstanding) && <a className="inline-flex min-h-10 items-center rounded-lg bg-emerald-700 px-4 font-bold text-white"
                             href={`/dashboard/purchase/purchase-transit-lane?source=purchase_booking&sourceId=${encodeURIComponent(due.id)}&focus=${encodeURIComponent(String(selected.purchase_order_no || ""))}`}>{translateHeader(currentLanguage, "Transfer to Lane")}</a>}
-                          {(selectedDueBill?.loadings?.length ?? 0) > 1 && <button type="button" data-testid="ppe-change-loading" onClick={() => setSelectedLoadingRecord(null)} className="min-h-10 rounded-lg border border-blue-400 bg-white px-4 font-bold text-blue-900">{tGlobal(currentLanguage, "bpe.other_loading", "Choose another loading")}</button>}
+                          {(selectedDueBill?.loadings?.length ?? 0) > 1 && <button type="button" data-testid="ppe-change-loading" onClick={() => { setLoadingGroupIds([]); setSelectedLoadingRecord(null); }} className="min-h-10 rounded-lg border border-blue-400 bg-white px-4 font-bold text-blue-900">{tGlobal(currentLanguage, "bpe.other_loading", "Choose another loading")}</button>}
                         </span>
                       </div>}
                     </>}
@@ -5621,7 +5654,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                         entry: edited.entry ?? { category: edited.category ?? "bank", files: [] } } : null}
                       busy={processingPayment} error={paymentError} saved={paymentSuccess}
                       onClose={() => setEntryWindow(null)}
-                      onSave={(values, another) => postBillEntry(values, { another, bill, party, loadingId: due?.id ?? "", replaces: edited ? { id: edited.id, date: edited.date.slice(0, 10) } : null })}
+                      onSave={(values, another) => postBillEntry(values, { another, bill, party, loadingId: edited ? String(history.find((p) => String(p.id) === edited.id)?.loading_record_id || due?.id || "") : due?.id ?? "", members: edited ? [] : due?.members ?? [], replaces: edited ? { id: edited.id, date: edited.date.slice(0, 10) } : null })}
                     />
                   )}
                 </>
