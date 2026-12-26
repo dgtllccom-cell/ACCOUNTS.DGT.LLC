@@ -261,9 +261,9 @@ export type LoadingRowAction = { kind: "send_to_lane" | "open_lane" | "transfer"
  *  - already moving / assigned / completed    -> Track Load
  */
 export function loadingRowAction(row: { laneStatus?: string | null; hasLaneRow: boolean; legNo?: number | null; ownerChanged?: boolean }): LoadingRowAction {
-  if (!row.hasLaneRow) return { kind: "send_to_lane", labelKey: "act_send_to_lane", label: "Send to Purchase Lane" };
+  if (!row.hasLaneRow) return { kind: "send_to_lane", labelKey: "act_send_to_lane", label: "Transfer" };
   const st = row.laneStatus as LaneStatus | undefined;
-  if (st === "loaded" && !row.ownerChanged && (row.legNo ?? 1) <= 1) return { kind: "transfer", labelKey: "act_transfer_load", label: "Transfer Load" };
+  if (st === "loaded" && !row.ownerChanged && (row.legNo ?? 1) <= 1) return { kind: "transfer", labelKey: "act_transfer_load", label: "Transfer" };
   return { kind: "track", labelKey: "act_track_load", label: "Track Load" };
 }
 

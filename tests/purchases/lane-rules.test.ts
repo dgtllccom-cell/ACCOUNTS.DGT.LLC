@@ -20,7 +20,7 @@ describe("Remaining to Load is physical quantity only", () => {
 
 describe("the action shown on every saved loading row", () => {
   it("older loads with no lane row get 'Send to Purchase Lane'", () => {
-    expect(loadingRowAction({ hasLaneRow: false }).label).toBe("Send to Purchase Lane");
+    expect(loadingRowAction({ hasLaneRow: false }).label).toBe("Transfer");
   });
   it("a fresh load in the lane gets 'Transfer Load'", () => {
     expect(loadingRowAction({ hasLaneRow: true, laneStatus: "loaded", legNo: 1 }).kind).toBe("transfer");

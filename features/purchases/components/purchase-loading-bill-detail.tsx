@@ -252,7 +252,11 @@ export type PdEntry = {
   key: string;
   serial: string;
   date: string;
-  shipper: string;
+  /** shown in the entry's own columns; the shipper is in the goods table already */
+  shipper?: string;
+  importer?: string; exporter?: string; notify?: string;
+  /** when the Remaining payment is due: date and days from today (negative = overdue) */
+  remainingDate?: string; remainingDays?: number | null;
   /** distinct goods of the entry's containers (several = mixed loading) */
   goods: PdGoods[];
   bl: string;
@@ -314,17 +318,19 @@ export function PdHistory({ lang, title, unit, money, entries, headerButtons, fo
           <table className={cn(lsTable, "min-w-[1700px]")}>
             <thead>
               <tr>
-                <th colSpan={5} className={cn(lsGroupTh, "bg-[#e0e7ff]")} />
+                <th colSpan={7} className={cn(lsGroupTh, "bg-[#e0e7ff]")} />
                 <th colSpan={2} className={cn(g1Th, "bg-[#ecfeff] text-[#0e7490]")}>{t(lang, "lsx.g_shipping", "Shipping")}</th>
                 <th colSpan={2} className={cn(g1Th, "bg-[#e0e7ff] text-slate-800")}>{t(lang, "lsx.g_loaded", "Loaded")}</th>
-                <th colSpan={3} className={cn(g1Th, "bg-[#fef3c7] text-[#b45309]")}>{t(lang, "pd.g_amount_this", "Amount (this loading)")}</th>
+                <th colSpan={4} className={cn(g1Th, "bg-[#fef3c7] text-[#b45309]")}>{t(lang, "pd.g_amount_this", "Amount (this loading)")}</th>
                 <th colSpan={2} className={cn(g1Th, "bg-[#e0e7ff] text-slate-800")}>{t(lang, "lsx.g_route", "Route")}</th>
                 <th colSpan={4} className={cn(g1Th, "bg-[#e0e7ff]")} />
               </tr>
               <tr>
                 <th className={cn(lsTh, "w-[64px]")} />
                 <LsHead label={t(lang, "pd.loading_serial", "Loading serial")} sub={t(lang, "lsx.col_loading_date", "Loading date")} />
-                <th className={lsTh}>{t(lang, "pd.shipper", "Shipper")}</th>
+                <th className={lsTh}>{t(lang, "pd.importer", "Importer")}</th>
+                <th className={lsTh}>{t(lang, "pd.exporter", "Exporter")}</th>
+                <th className={lsTh}>{t(lang, "pd.notify_party", "Notify party")}</th>
                 <LsHead label={t(lang, "pd.goods_name", "Goods name")} sub={t(lang, "pd.size_brand", "Size · Brand")} />
                 <LsHead label={t(lang, "pd.hs_code", "HS code")} sub={t(lang, "pd.origin", "Origin")} />
                 <LsHead className={lsG1} label={t(lang, "lsx.col_bl_no", "B/L no.")} sub={t(lang, "pd.bl_date_vessel", "B/L date · Vessel")} />
@@ -334,6 +340,7 @@ export function PdHistory({ lang, title, unit, money, entries, headerButtons, fo
                 <LsHead numeric className={lsG1} label={words.amount} sub={single ? undefined : final} />
                 <LsHead numeric label={words.paid} sub={single ? undefined : final} />
                 <LsHead numeric label={t(lang, "lsx.col_remaining", "Remaining")} sub={single ? undefined : final} />
+                <LsHead label={t(lang, "pd.remaining_date", "Remaining date")} />
                 <LsHead className={lsG1} label={t(lang, "lsx.col_loading_country", "Loading country")} sub={t(lang, "lsx.col_loading_port_date", "Loading port · Loading date")} />
                 <LsHead label={t(lang, "lsx.col_received_country", "Received country")} sub={t(lang, "lsx.col_received_port_date", "Received port · Received date")} />
                 <th className={cn(lsTh, lsG1)}>{t(lang, "plr.col_lane_status", "Lane Status")}</th>
@@ -361,7 +368,9 @@ export function PdHistory({ lang, title, unit, money, entries, headerButtons, fo
                         </div>
                       </td>
                       <td className={cn(lsTd, "whitespace-nowrap")}><b className="block text-[#1d4ed8]" dir="ltr">{e.serial || DASH}</b><LsSub><span dir="ltr">{e.date || DASH}</span></LsSub></td>
-                      <td className={cn(lsTd, "min-w-[150px]")}><b className="break-words">{e.shipper || DASH}</b></td>
+                      <td className={cn(lsTd, "min-w-[120px]")} title={e.importer || ""} data-testid="row-importer"><b className="break-words">{e.importer || DASH}</b></td>
+                      <td className={cn(lsTd, "min-w-[120px]")} title={e.exporter || ""} data-testid="row-exporter"><b className="break-words">{e.exporter || DASH}</b></td>
+                      <td className={cn(lsTd, "min-w-[100px]")} title={e.notify || ""} data-testid="row-notify"><b className="break-words">{e.notify || t(lang, "pd.no_notify", "No")}</b></td>
                       <td className={cn(lsTd, "min-w-[130px] whitespace-nowrap")}>
                         {e.goods.length > 1 ? (
                           <><b className="block text-[#b45309]">{t(lang, "pd.mixed", "Mixed")} · {e.goods.length} {t(lang, "pd.goods_count", "goods")}</b>{e.goods.map((g, k) => <LsSub key={k}>{g.name || DASH}</LsSub>)}</>
@@ -379,6 +388,14 @@ export function PdHistory({ lang, title, unit, money, entries, headerButtons, fo
                       <AmountCell v={e.amounts.purchase} f={e.amounts.final} cur={cur} fin={fin} className={lsG1} single={single} />
                       <AmountCell v={e.amounts.paid} f={e.amounts.paidFinal} cur={cur} fin={fin} tone="text-[#047857]" single={single} />
                       <AmountCell v={e.amounts.remaining} f={e.amounts.remainingFinal} cur={cur} fin={fin} tone="text-[#b91c1c]" single={single} />
+                      <td className={cn(lsTd, "whitespace-nowrap")} data-testid="row-remaining-date">
+                        <b className="block" dir="ltr"><span aria-hidden>📅 </span>{e.remainingDate || DASH}</b>
+                        {e.remainingDays == null ? null : (
+                          <LsSub>{e.remainingDays === 0 ? t(lang, "pd.due_today", "due today") : e.remainingDays > 0
+                            ? t(lang, "pd.days_left", "in {n} days").replace("{n}", String(e.remainingDays))
+                            : t(lang, "pd.days_overdue", "{n} days overdue").replace("{n}", String(-e.remainingDays))}</LsSub>
+                        )}
+                      </td>
                       <PlaceCell country={e.loadCountry} port={e.loadPort} date={e.loadDate} className={lsG1} />
                       <PlaceCell country={e.recCountry} port={e.recPort} date={e.recDate} />
                       <td className={cn(lsTd, lsG1)} data-testid="row-lane-status">{e.lane}</td>
@@ -389,7 +406,7 @@ export function PdHistory({ lang, title, unit, money, entries, headerButtons, fo
                     {isOpen ? (
                       <tr className="bg-slate-50 dark:bg-slate-900/60" data-testid="pd-containers">
                         <td className="bg-slate-50 dark:bg-slate-900/60" />
-                        <td colSpan={17} className="bg-slate-50 px-2.5 py-2 dark:bg-slate-900/60">
+                        <td colSpan={20} className="bg-slate-50 px-2.5 py-2 dark:bg-slate-900/60">
                           <table className="sticky start-2.5 w-auto border-collapse text-[12px] [&_td]:whitespace-nowrap [&_td]:border [&_td]:border-slate-300 [&_td]:px-2 [&_td]:py-1.5 [&_th]:whitespace-nowrap [&_th]:border [&_th]:border-slate-300 [&_th]:bg-[#e0e7ff] [&_th]:px-2 [&_th]:py-1.5 [&_th]:text-[11px] [&_th]:font-extrabold dark:[&_td]:border-slate-700 dark:[&_th]:border-slate-700 dark:[&_th]:bg-slate-800">
                             <thead>
                               <tr>
@@ -436,7 +453,7 @@ export function PdHistory({ lang, title, unit, money, entries, headerButtons, fo
                   </React.Fragment>
                 );
               }) : (
-                <tr><td colSpan={18} className="px-4 py-8 text-center text-xs font-semibold text-slate-500">{empty}</td></tr>
+                <tr><td colSpan={21} className="px-4 py-8 text-center text-xs font-semibold text-slate-500">{empty}</td></tr>
               )}
             </tbody>
           </table>
