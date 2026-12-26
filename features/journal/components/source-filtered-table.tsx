@@ -1545,7 +1545,7 @@ export function SourceFilteredTable({
                   const hs = String(pl.hsCode || g0.hsCode || pf.hsCode || "").trim();
                   const bl = String(lr.bl_number || pl.blNumber || pl.blNo || "").trim();
                   const vessel = String(lr.vessel_name || pl.vesselName || "").trim();
-                  const containers = r.mates ? r.mates.length : (Number(pl.containerCount || 0) || (lr.container_number || r.truckNo !== "—" ? 1 : 0));
+                  const containers = (r as any).mates ? (r as any).mates.length : (Number(pl.containerCount || 0) || (lr.container_number || r.truckNo !== "—" ? 1 : 0));
                   const status = r.paymentStatus === "Fully Paid" ? "y" : r.paymentStatus === "Partially Paid" ? "p" : "n";
                   return (
                     <tr key={r.id} data-marked-bill={isMarkedBill(r, markedBill) || undefined} className={isMarkedBill(r, markedBill) ? MARKED_ROW : "hover:bg-slate-50/70 dark:hover:bg-slate-800/40"}>
