@@ -25,7 +25,8 @@ export async function openCashVoucher(entryId: string): Promise<boolean> {
   const pm = String(h.payment_method_id || h.source_transaction_type || "").toLowerCase();
   const kind = details.kind ?? (entryType === "bank_cheque" || /cheque|check/.test(pm) ? "cheque"
     : entryType === "bank_deposit" || /bank|transfer/.test(pm) ? "bank" : "cash");
-  const paid = entryType ? /payment|cheque/.test(entryType) : debit > 0 || (debit === 0 && credit === 0);
+  // The party's own line decides: debited = we paid them, credited = we received from them.
+  const paid = debit > 0 || credit > 0 ? debit >= credit : /payment|cheque/.test(entryType);
 
   let company: CashVoucherCompany = { name: h.city_branches?.name || h.country_branches?.name || h.countries?.name || "" };
   try {
@@ -55,7 +56,7 @@ export async function openCashVoucher(entryId: string): Promise<boolean> {
     currency,
     partyName: party.ledgers?.name || party.accounts?.name || party.description || "",
     partyAccount: party.account_number || party.ledgers?.code || null,
-    narration: details.rest || h.narration || null,
+    narration: details.rest || null,
     referenceNo: details.referenceNo || h.reference_no || null,
     branchName: h.city_branches?.name || h.country_branches?.name || null,
     countryIso2: ISO_BY_CURRENCY[String(h.countries?.currency_code || currency).toUpperCase()] || null,
