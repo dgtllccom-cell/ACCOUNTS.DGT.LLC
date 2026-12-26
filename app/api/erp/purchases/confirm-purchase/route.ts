@@ -54,6 +54,42 @@ export type ConfirmPurchaseBillItem = {
   createdAt: string;
 };
 
+/**
+ * One loading ENTRY = the containers of one purchase bill loaded together (same B/L and loading date).
+ * Confirm Purchase shows it as ONE bill line with the entry totals — like Loading History — never one line per container.
+ */
+function mergeBookingEntries(items: ConfirmPurchaseBillItem[]): ConfirmPurchaseBillItem[] {
+  const groups = new Map<string, ConfirmPurchaseBillItem[]>();
+  const order: string[] = [];
+  for (const b of items) {
+    const key = b.blNo ? `${b.originalBillId}|${b.blNo}|${b.loadingDate}` : `row:${b.id}`;
+    if (!groups.has(key)) { groups.set(key, []); order.push(key); }
+    groups.get(key)!.push(b);
+  }
+  const seqByBill = new Map<string, number>();
+  return order.map((k) => {
+    const rows = groups.get(k)!;
+    const first = rows[0];
+    const seq = (seqByBill.get(first.originalBillId) ?? 0) + 1;
+    seqByBill.set(first.originalBillId, seq);
+    const confirmBillNo = `CP-${first.originalBillNo}-${String(seq).padStart(2, "0")}`;
+    if (rows.length === 1) return { ...first, confirmBillNo };
+    const sum = (f: (r: ConfirmPurchaseBillItem) => number) => Math.round(rows.reduce((a, r) => a + f(r), 0) * 100) / 100;
+    const containers = rows.map((r) => r.containerNo).filter(Boolean) as string[];
+    return {
+      ...first,
+      confirmBillNo,
+      loadedQuantity: sum((r) => r.loadedQuantity),
+      grossWeightKg: sum((r) => r.grossWeightKg),
+      netWeightKg: sum((r) => r.netWeightKg),
+      containerNo: containers.join(", ") || first.containerNo,
+      truckNo: containers.length === rows.length && rows.every((r) => r.truckNo === r.containerNo) ? containers.join(", ") : first.truckNo,
+      loadingEntryNo: rows.map((r) => r.loadingEntryNo).join(" + "),
+      transferHistory: first.transferHistory.map((h) => (h.stage === "Loading Sealed" ? { ...h, details: `${sum((r) => r.loadedQuantity)} ${first.quantityUnit} | ${rows.length} containers` } : h.stage === "Confirmed Stock Available" ? { ...h, reference: confirmBillNo } : h)),
+    };
+  });
+}
+
 export async function GET(request: NextRequest) {
   try {
     const session = await requireErpSession();
@@ -398,7 +434,7 @@ export async function GET(request: NextRequest) {
         }
       }
 
-      return [...bookingBills, ...localBills];
+      return [...mergeBookingEntries(bookingBills), ...localBills];
     });
 
     let bills: ConfirmPurchaseBillItem[] = data || [];
