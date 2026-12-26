@@ -1070,13 +1070,13 @@ export function SourceFilteredTable({
     if (remainingBranchFilter !== "all") {
       list = list.filter((r) => String(r.branch || "").toLowerCase().includes(remainingBranchFilter.toLowerCase()));
     }
-    return markFirst(list, markedBill);
+    return markFirst(mergeLoadingEntries(list), markedBill);
   }, [remainingRowsToRender, remainingBranchFilter, markedBill]);
 
   // "Entry n / N": which loading of its bill each line is (oldest first), over every remaining line of that bill.
   const entryOf = useMemo(() => {
     const byBill = new Map<string, typeof allRemainingRows>();
-    for (const r of allRemainingRows) byBill.set(r.orderId, [...(byBill.get(r.orderId) || []), r]);
+    for (const r of mergeLoadingEntries(allRemainingRows)) byBill.set(r.orderId, [...(byBill.get(r.orderId) || []), r]);
     const out = new Map<string, [number, number]>();
     for (const list of byBill.values()) {
       const sorted = [...list].sort((a, b) => String(a.loadDate || "").localeCompare(String(b.loadDate || "")) || String(a.loadingNo).localeCompare(String(b.loadingNo)));
@@ -1545,7 +1545,7 @@ export function SourceFilteredTable({
                   const hs = String(pl.hsCode || g0.hsCode || pf.hsCode || "").trim();
                   const bl = String(lr.bl_number || pl.blNumber || pl.blNo || "").trim();
                   const vessel = String(lr.vessel_name || pl.vesselName || "").trim();
-                  const containers = Number(pl.containerCount || 0) || (lr.container_number || r.truckNo !== "—" ? 1 : 0);
+                  const containers = r.mates ? r.mates.length : (Number(pl.containerCount || 0) || (lr.container_number || r.truckNo !== "—" ? 1 : 0));
                   const status = r.paymentStatus === "Fully Paid" ? "y" : r.paymentStatus === "Partially Paid" ? "p" : "n";
                   return (
                     <tr key={r.id} data-marked-bill={isMarkedBill(r, markedBill) || undefined} className={isMarkedBill(r, markedBill) ? MARKED_ROW : "hover:bg-slate-50/70 dark:hover:bg-slate-800/40"}>
@@ -1701,6 +1701,39 @@ export function SourceFilteredTable({
   );
 }
 
+
+/**
+ * One loading ENTRY = the containers of one purchase bill loaded together (same B/L and loading date). The Remaining Payment list shows it as ONE
+ * line with the entry totals (quantity, weights, value, advance, remaining) — the same as Loading History — never one line per container.
+ */
+function mergeLoadingEntries<T extends Record<string, any>>(list: T[]): T[] {
+  const groups = new Map<string, T[]>();
+  const order: string[] = [];
+  for (const r of list) {
+    const bl = String(r.rawLoading?.bl_number || "").trim();
+    const key = r.source === "purchase_booking" && r.orderId && bl ? `${r.orderId}|${bl}|${String(r.loadDate || "").slice(0, 10)}` : `row:${r.id}`;
+    if (!groups.has(key)) { groups.set(key, []); order.push(key); }
+    groups.get(key)!.push(r);
+  }
+  const sum = (rows: T[], f: string) => rows.reduce((a, x) => a + (Number(x[f]) || 0), 0);
+  return order.map((k) => {
+    const rows = groups.get(k)!;
+    if (rows.length === 1) return rows[0];
+    const remainingPC = sum(rows, "remainingPC");
+    const remainingFC = sum(rows, "remainingFC");
+    const paid = rows.some((x) => x.paymentStatus === "Partially Paid") || rows.some((x) => x.paymentStatus === "Fully Paid");
+    return {
+      ...rows[0],
+      mates: rows,
+      loadedQty: sum(rows, "loadedQty"), grossWeight: sum(rows, "grossWeight"), netWeight: sum(rows, "netWeight"),
+      loadedInvoicePC: sum(rows, "loadedInvoicePC"), loadedInvoiceFC: sum(rows, "loadedInvoiceFC"),
+      advancePaidPC: sum(rows, "advancePaidPC"), advancePaidFC: sum(rows, "advancePaidFC"),
+      paidPC: sum(rows, "paidPC"), paidFC: sum(rows, "paidFC"),
+      remainingPC, remainingFC,
+      paymentStatus: remainingPC <= 0.05 && remainingFC <= 0.05 ? "Fully Paid" : paid ? "Partially Paid" : "Open",
+    } as T;
+  });
+}
 
 function transferHrefFor(row: any, loading: any): string {
   if (row?.order_type === "local_purchase") {
