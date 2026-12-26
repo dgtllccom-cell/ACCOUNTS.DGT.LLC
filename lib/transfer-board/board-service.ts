@@ -29,7 +29,7 @@ function payment(p: Any, kindKey = "kind", dateKey = "entry_date"): BoardPayment
 async function purchaseBookings(sql: Sql, session: ErpSession): Promise<BoardRow[]> {
   const scope = sessionSqlScope(session);
   const rows = await sql`
-    select po.*, c.name as country_name, cb.name as country_branch_name, ci.name as city_branch_name, pr.full_name as user_name,
+    select po.*, c.name as country_name, cb.name as country_branch_name, ci.name as city_branch_name, ci.code as city_branch_code, cb.code as country_branch_code, pr.full_name as user_name,
       coalesce((select jsonb_agg(jsonb_build_object('loaded', plr.loaded_quantity, 'received', plr.received_quantity, 'mode', plr.transport_mode,
           'company', coalesce(plr.transport_company, plr.carrier_name), 'vehicle', plr.vehicle_no, 'container', plr.container_number,
           'driver', plr.driver_name, 'mobile', plr.driver_mobile, 'eta', plr.expected_arrival_date, 'expense', plr.transport_expense_amount,
@@ -86,6 +86,9 @@ async function purchaseBookings(sql: Sql, session: ErpSession): Promise<BoardRow
       purchaseAccount: { name: first(form.purchaseAccountName), code: first(form.purchaseAccountNo) },
       salesAccount: { name: first(form.salesAccountName), code: first(form.salesAccountNo) },
       goodsName: first(g0.goodsName, form.goodsName), unit: first(g0.qtyName, form.qtyName), qty: round2(billQty),
+      brand: first(g0.brand), size: first(g0.size, g0.goodsSize), branchCode: first(po.city_branch_code, po.country_branch_code), mainBranchName: first(po.country_branch_name),
+      userCode: first(form.userCode),
+      final: num(totals.grandFinal) > 0 ? { currency: first(String(form.secondaryCurrency || "").split(/[\s-]/)[0], form.finalCurrency).toUpperCase(), total: round2(num(totals.grandFinal)), rate: num(form.exchangeRate) } : null,
       grossKg: round2(num(totals.totalGross)), netKg: round2(num(totals.totalNet)),
       transport: loadings.length || mode ? {
         mode, company: first(last.company, lp.transportCompany, form.transportAgent), container: first(last.container, last.vehicle, lp.vehicleNo, form.containerNumbers),
@@ -159,7 +162,7 @@ async function localPurchases(sql: Sql, session: ErpSession): Promise<BoardRow[]
 async function salesOrders(sql: Sql, session: ErpSession, local: boolean): Promise<BoardRow[]> {
   const scope = sessionSqlScope(session);
   const rows = await sql`
-    select so.*, c.name as country_name, cb.name as country_branch_name, ci.name as city_branch_name, pr.full_name as user_name,
+    select so.*, c.name as country_name, cb.name as country_branch_name, ci.name as city_branch_name, ci.code as city_branch_code, cb.code as country_branch_code, pr.full_name as user_name,
       coalesce((select jsonb_agg(jsonb_build_object('goods', r.goods, 'details', r.details, 'container', r.container_number, 'loading', r.loading_date, 'received', r.received_date) order by r.created_at)
         from public.sales_loading_records r where r.sales_order_id = so.id), '[]'::jsonb) as loadings,
       coalesce((select sum(j.quantity) filter (where j.issued_at is not null and j.reversed_at is null) from public.journal_stock_transfers j where j.sales_order_id = so.id and j.deleted_at is null), 0) as jst_out,
@@ -208,6 +211,8 @@ async function salesOrders(sql: Sql, session: ErpSession, local: boolean): Promi
       purchaseAccount: { name: first(form.customerAccountName, so.customer_name), code: first(form.customerAccountNo, so.account_number, so.customer_number) },
       salesAccount: { name: first(form.salesAccountName), code: first(form.salesAccountNo) },
       goodsName: first(g0.goodsName, g0.productName, form.goodsName, so.product_summary), unit: first(g0.qtyName, g0.unit, form.qtyName, form.unit),
+      brand: first(g0.brand, form.brand), size: first(g0.size, g0.goodsSize, form.size), branchCode: first(so.city_branch_code, so.country_branch_code), mainBranchName: first(so.country_branch_name),
+      userCode: first(form.userCode), final: null,
       qty: round2(billQty), grossKg: round2(goods.reduce((s, g) => s + num(g.grossWeight ?? g.totalGross), 0)), netKg: round2(num(so.total_weight) || goods.reduce((s, g) => s + num(g.netWeight ?? g.totalNet), 0)),
       transport: loadings.length || freight || form.transportMode || form.shippingMode ? {
         mode: first(d.transportMode, form.transportMode, form.shippingMode), company: first(d.shippingLine, d.transportCompany, form.transportCompany),
