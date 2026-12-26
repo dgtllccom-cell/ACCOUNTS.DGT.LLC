@@ -5614,7 +5614,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                   : goods.map((g: any) => billGoodsLine(g, factor)),
                 advancePercent, countryId: selected.country_id ?? null,
               };
-              const rows: BillPaymentRow[] = withBalances(history.map((p) => ({
+              const toRow = (p: any): Omit<BillPaymentRow, "balance"> => ({
                 id: String(p.id), kind: String(p.kind || ""), date: String(p.entry_date || p.created_at || ""),
                 serial: String(p.entry_serial || p.reference_no || ""), user: String(p.roznamcha_entries?.profiles?.full_name || ""), userCode: String(p.roznamcha_entries?.profiles?.user_code || ""),
                 rozSerial: String(p.roznamcha_entries?.branch_transaction_serial_number || p.roznamcha_entries?.super_admin_serial_number || ""),
@@ -5622,13 +5622,32 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                 category: categoryOfSaved(p.entry, p.credit_ledger_name), amount: p.amtUSD, final: p.amtAED,
                 factor: factor === 1 ? 1 : String(p.currency_code || "").toUpperCase() === baseCurrency && Math.abs(Number(p.exchange_rate) * p.amtUSD / (p.amtAED || 1) - 1) < 0.01 ? Number(p.exchange_rate) : p.amtAED / (p.amtUSD || 1),
                 narration: String(p.narration || ""), entry: p.entry ?? null,
-              })), total, due?.advanceAllocated ?? 0);
+              });
+              const rows: BillPaymentRow[] = withBalances(history.map(toRow), total, due?.advanceAllocated ?? 0);
+              // Remaining (owner design 26-Dec-2026): the advance entries really posted on the bill, and what this loading is.
+              const advanceRows: BillPaymentRow[] | undefined = due
+                ? withBalances((historyWithBalance as any[]).filter((p) => p.kind !== "remaining" && p.kind !== "final").map(toRow), statementPurchaseForeign, 0)
+                : undefined;
+              const dueRecord: any = due ? (registryLoadingRecords.find((record: any) => String(record.id) === String(due.id)) || selectedLoadingRecord || {}) : null;
+              const duePayload = (dueRecord?.report_payload || {}) as Record<string, any>;
+              const dueIndex = due ? (selectedDueBill?.loadings ?? []).findIndex((entry: any) => String(entry.id) === String(due.id)) : -1;
+              const loadingInfo = due ? {
+                loadingNo: due.loadingNo, loadingDate: String(dueRecord?.loaded_at || duePayload.loadingDate || "").slice(0, 10),
+                entry: dueIndex >= 0 ? [dueIndex + 1, selectedDueBill?.loadings?.length ?? 1] as [number, number] : undefined,
+                bl: String(dueRecord?.bl_number || duePayload.blNumber || duePayload.blNo || ""), vessel: String(dueRecord?.vessel_name || duePayload.vesselName || ""),
+                loadPlace: [duePayload.loadingCountry || form.originCountry, duePayload.loadingPort || dueRecord?.loading_location || form.loadingPort].filter(Boolean).join(" · "),
+                receivePlace: [duePayload.receivingCountry || form.destCountry, duePayload.receivingPort || form.destinationPort].filter(Boolean).join(" · "),
+                receiveDate: String(duePayload.receivingDate || duePayload.expectedArrivalDate || "").slice(0, 10),
+                dueDate: String((selectedDueBill as any)?.dueDate || "").slice(0, 10),
+                advanceCounted: due.advanceAllocated, billQuantity: Number(totalQtyDisplay || 0),
+              } : undefined;
               const party = billPartyLedger();
               const edited = entryWindow && entryWindow !== "new" ? rows.find((row) => row.id === entryWindow) : null;
               docNode = (
                 <>
                   <BillPaymentScreen
                     lang={currentLanguage} bill={bill} rows={rows} loading={loadingPayments} canAdd={Boolean(party) && balance > 0.005}
+                    loadingInfo={loadingInfo} advanceRows={advanceRows}
                     onBack={returnToPaymentRegister} onPrintBill={() => handleOpenA4PDF(selected, true)} onPrintEntry={(row) => void openPostedPurchaseVoucher(selected.id, row.id)}
                     onNew={() => { setPaymentError(""); setPaymentSuccess(""); setEntryWindow("new"); }}
                     onEdit={(row) => { setPaymentError(""); setPaymentSuccess(""); setEntryWindow(row.id); }}
