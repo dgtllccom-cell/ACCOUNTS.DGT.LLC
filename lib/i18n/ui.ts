@@ -1286,6 +1286,12 @@ export type UiKey =
   | "owf.result_returned"
   | "tc.title"
   | "tc.new_handover"
+  | "tc.col_no"
+  | "tc.col_date"
+  | "tc.col_work"
+  | "tc.col_status"
+  | "tc.details"
+  | "tc.open_work"
   | "tc.tab_incoming"
   | "tc.tab_sent"
   | "tc.tab_pending"
@@ -41713,6 +41719,12 @@ const en: Dict = {
   "comv.expense_currency": "Expense Currency",
   "tc.title": "Transfer & Handover Center",
   "tc.new_handover": "New Handover",
+  "tc.col_no": "Transfer No.",
+  "tc.col_date": "Date",
+  "tc.col_work": "Work",
+  "tc.col_status": "Status",
+  "tc.details": "Details",
+  "tc.open_work": "Open this work",
   "tc.tab_incoming": "Incoming",
   "tc.tab_sent": "Sent",
   "tc.tab_pending": "Pending",
@@ -75009,6 +75021,12 @@ const ur: Dict = {
   "comv.expense_currency": "اخراجات کی کرنسی",
   "tc.title": "ٹرانسفر و ہینڈ اوور سینٹر",
   "tc.new_handover": "نیا ہینڈ اوور",
+  "tc.col_no": "ٹرانسفر نمبر",
+  "tc.col_date": "تاریخ",
+  "tc.col_work": "کام",
+  "tc.col_status": "حیثیت",
+  "tc.details": "تفصیلات",
+  "tc.open_work": "یہ کام کھولیں",
   "tc.tab_incoming": "موصولہ",
   "tc.tab_sent": "بھیجی گئی",
   "tc.tab_pending": "زیر التوا",
@@ -108479,6 +108497,12 @@ const ar: Dict = {
   "com.csv_created_date": "تاريخ الإنشاء",
   "tc.title": "مركز النقل والتسليم",
   "tc.new_handover": "تسليم جديد",
+  "tc.col_no": "رقم التحويل",
+  "tc.col_date": "التاريخ",
+  "tc.col_work": "العمل",
+  "tc.col_status": "الحالة",
+  "tc.details": "التفاصيل",
+  "tc.open_work": "فتح هذا العمل",
   "tc.tab_incoming": "الوارد",
   "tc.tab_sent": "المرسل",
   "tc.tab_pending": "قيد الانتظار",
@@ -141948,6 +141972,12 @@ const fa: Dict = {
   "com.csv_created_date": "تاریخ ایجاد",
   "tc.title": "مرکز انتقال و تحویل",
   "tc.new_handover": "تحویل جدید",
+  "tc.col_no": "شماره انتقال",
+  "tc.col_date": "تاریخ",
+  "tc.col_work": "کار",
+  "tc.col_status": "وضعیت",
+  "tc.details": "جزئیات",
+  "tc.open_work": "باز کردن این کار",
   "tc.tab_incoming": "دریافتی",
   "tc.tab_sent": "ارسال‌شده",
   "tc.tab_pending": "در انتظار",
@@ -175413,6 +175443,12 @@ const ps: Dict = {
   "com.csv_created_date": "د جوړولو نېټه",
   "tc.title": "د لېږد او سپارنې مرکز",
   "tc.new_handover": "نوی سپارنه",
+  "tc.col_no": "د لېږد شمېره",
+  "tc.col_date": "نېټه",
+  "tc.col_work": "کار",
+  "tc.col_status": "حالت",
+  "tc.details": "تفصیلات",
+  "tc.open_work": "دا کار پرانیزئ",
   "tc.tab_incoming": "راتلونکي",
   "tc.tab_sent": "لېږل شوي",
   "tc.tab_pending": "په تمه",
