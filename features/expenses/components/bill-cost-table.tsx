@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable @typescript-eslint/no-explicit-any -- loading records come from a loose JSON API */
 
 /**
  * Bill Cost, Expenses & Profit — owner demo 26-Dec-2026.
