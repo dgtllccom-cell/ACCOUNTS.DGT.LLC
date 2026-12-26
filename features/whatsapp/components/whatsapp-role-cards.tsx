@@ -1,5 +1,6 @@
 "use client";
 
+import React from "react";
 import { MessageSquare } from "lucide-react";
 import type { RoleWhatsAppGroup, WhatsAppRole } from "@/lib/whatsapp/account-directory";
 

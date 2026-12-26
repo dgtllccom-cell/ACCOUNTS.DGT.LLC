@@ -405,9 +405,10 @@ export function PdHistory({ lang, title, unit, money, entries, headerButtons, fo
                     </tr>
                     {isOpen ? (
                       <tr className="bg-slate-50 dark:bg-slate-900/60" data-testid="pd-containers">
-                        <td className="bg-slate-50 dark:bg-slate-900/60" />
-                        <td colSpan={20} className="bg-slate-50 px-2.5 py-2 dark:bg-slate-900/60">
-                          <table className="sticky start-2.5 w-auto border-collapse text-[12px] [&_td]:whitespace-nowrap [&_td]:border [&_td]:border-slate-300 [&_td]:px-2 [&_td]:py-1.5 [&_th]:whitespace-nowrap [&_th]:border [&_th]:border-slate-300 [&_th]:bg-[#e0e7ff] [&_th]:px-2 [&_th]:py-1.5 [&_th]:text-[11px] [&_th]:font-extrabold dark:[&_td]:border-slate-700 dark:[&_th]:border-slate-700 dark:[&_th]:bg-slate-800">
+                        {/* owner 26-Dec-2026: the container entries start under the B/L column, next to it */}
+                        <td colSpan={7} className="bg-slate-50 dark:bg-slate-900/60" />
+                        <td colSpan={14} className="bg-slate-50 px-2.5 py-2 dark:bg-slate-900/60">
+                          <table className="w-auto border-collapse text-[12px] [&_td]:whitespace-nowrap [&_td]:border [&_td]:border-slate-300 [&_td]:px-2 [&_td]:py-1.5 [&_th]:whitespace-nowrap [&_th]:border [&_th]:border-slate-300 [&_th]:bg-[#e0e7ff] [&_th]:px-2 [&_th]:py-1.5 [&_th]:text-[11px] [&_th]:font-extrabold dark:[&_td]:border-slate-700 dark:[&_th]:border-slate-700 dark:[&_th]:bg-slate-800">
                             <thead>
                               <tr>
                                 <th className="text-start">#</th>
