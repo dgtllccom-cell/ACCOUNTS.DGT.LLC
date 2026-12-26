@@ -101,6 +101,12 @@ const sumAmounts = (items: LoadingAmounts[]): LoadingAmounts =>
     { qty: 0, purchase: 0, final: 0, advance: 0, advanceFinal: 0, remaining: 0, remainingFinal: 0 },
   );
 
+/** A record that really carries loaded goods: "loaded", and every later step (received, in transit ...). Placeholders ("pending") and cancelled ones do not. */
+export const isLoadedStatus = (status: unknown): boolean => {
+  const s = String(status ?? "").toLowerCase();
+  return s !== "" && s !== "pending" && s !== "cancelled" && s !== "canceled" && s !== "draft";
+};
+
 /**
  * One row of the Loading & Dispatch dashboard: a Purchase Booking with its loaded containers.
  * The currency comes from the booking form first (bookingCurrencies), never from a column that may hold the base currency.
@@ -120,7 +126,7 @@ export function buildLoadingDashboardRow(order: Rec, allRecords: Rec[], serial: 
   const netTotal = goods.reduce((s, g) => s + num(g.netWeight), 0) || num(form.netWeight);
 
   const records = allRecords
-    .filter((r) => r.purchase_order_no === order.purchase_order_no && r.loading_status === "loaded")
+    .filter((r) => r.purchase_order_no === order.purchase_order_no && isLoadedStatus(r.loading_status))
     .filter((r) => num(r.report_payload?.loadedQuantity ?? r.report_payload?.loadingQuantity ?? r.loadedQuantity) > 0)
     .sort((a, b) => String(a.loaded_at || "").localeCompare(String(b.loaded_at || "")));
 
