@@ -8,6 +8,7 @@ import { clock, holderFacts, orderRow, placeOfOrder, statusCell, type Order } fr
 import { EventText, stageWords } from "@/features/clearing-agent/components/order-stage-words";
 import { Facts, PaperView, SideCard, StepList, type PaperAction, type PaperStep } from "@/features/clearing-agent/components/paper-view";
 import { apiPost } from "@/lib/api/client";
+import { useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
 import { orderBills } from "@/lib/clearing/order-expense-bills";
 import { orderEvents } from "@/lib/clearing/order-stages";
 import { t } from "@/lib/i18n/ui";
@@ -16,13 +17,14 @@ import { customerOrderHtml, openCustomerOrderPrint } from "@/lib/reports/custome
 /** The customer order in the middle as it prints; at the side who entered it, every step with its person and time, and every bill it made. */
 export function OrderPaper({ lang, order: o, customer, account, onClose, onSaved, onEdit, onCustoms, onTransfer }: { lang: string; order: Order; customer?: Record<string, any> | null; account?: Record<string, any> | null; onClose: () => void; onSaved?: () => Promise<void> | void; onEdit?: () => void; onCustoms?: () => void; onTransfer?: () => void }) {
   const tt = (k: string, f: string) => t(lang as never, `com.${k}` as never, f), r = useMemo(() => orderRow(o), [o]), place = placeOfOrder(lang, o);
-  const [note, setNote] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const me = useBranchUserContext().context, [note, setNote] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const who = customer ?? { customer_name: o.customer_name, mobile: o.customer_phone, email: o.customer_email, address: o.customer_address, company_name: o.customer_company }, print = { lang: lang as never, order: o, customer: who, account: account ?? (o.customer_account_no ? { code: o.customer_account_no } : null) };
   const steps: PaperStep[] = r.stages.map((s) => { const w = stageWords(lang, s), h = s.kind === "customs" ? holderFacts(lang, o, s.key.slice(8)) : null; return { key: s.key, title: s.done ? w.done : w.title, state: s.done ? "done" : s === r.now ? "now" : "later", at: s.done ? clock(s.at) : undefined, who: h ? [h.name, h.under, h.code].filter(Boolean).join(", ") : [s.done && s.by ? s.by : s.who, s.where].filter(Boolean).join(", "), note: s.note }; });
   const events = useMemo(() => orderEvents(o).sort((a, b) => b.at.localeCompare(a.at)), [o]), bills = orderBills(o).filter((b) => b.serials);
   const mark = async (key: string, done: boolean) => { setBusy(true); setError(""); try { await apiPost(`/api/erp/clearing-agent/customer-order/${o.id}/office-work`, { action: "progress", key, done, note: note.trim() || undefined }); setNote(""); await onSaved?.(); } catch (e: any) { setError(e?.message || tt("jr_not_saved", "This was not saved. Try again.")); } finally { setBusy(false); } };
+  // customs work sent to a user is closed by that user or the Super Admin; the server refuses everyone else
   // a step can be taken back until its own office closed the work
-  const last = r.stages.filter((s) => s.done && (s.kind === "move" || s.kind === "customs") && o.progress?.[s.key] && !(s.key.startsWith("customs-") && o.office_tasks?.[s.key.slice(8)])).at(-1), can = onSaved && r.now && (r.now.kind === "move" || r.now.kind === "customs") ? r.now : null;
+  const last = r.stages.filter((s) => s.done && (s.kind === "move" || s.kind === "customs") && o.progress?.[s.key] && !(s.key.startsWith("customs-") && o.office_tasks?.[s.key.slice(8)])).at(-1), task = r.now?.kind === "customs" ? o.office_tasks?.[r.now.key.slice(8)] : null, mine = !task || task.status === "completed" || Boolean(me && (me.isSuperAdmin || me.userId === task.userId)), can = onSaved && mine && r.now && (r.now.kind === "move" || r.now.kind === "customs") ? r.now : null;
   const actions: PaperAction[] = [
     ...(onEdit ? [{ key: "edit", label: tt("edit_order", "Edit order"), icon: <Pencil />, onSelect: onEdit }] : []),
     { key: "print", label: tt("print_word", "Print"), icon: <Printer />, onSelect: () => void openCustomerOrderPrint(print) }, { key: "pdf", label: tt("pdf_word", "PDF"), icon: <FileDown />, onSelect: () => void openCustomerOrderPrint(print) },
