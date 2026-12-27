@@ -15,11 +15,15 @@ import { calculateBlGoodsItem } from "@/lib/shipping/entry-goods";
 import { ENTRY_MODES, MODES, isBusinessLinked, modeFilter, modeOf, totalsOf } from "@/lib/shipping/transport-entries";
 import { requireSupabaseData, writeAuditLog } from "@/lib/api/supabase";
 import { requireErpSession } from "@/lib/auth/session";
+import { sessionRecordSides } from "@/lib/api/tracking-access";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { saveVerifiedEnterpriseRecordTranslations } from "@/lib/services/enterprise-multilingual-service";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { t } from "@/lib/i18n/ui";
 import { localizeRecordFields, localizeJoinedNames } from "@/lib/i18n/localize-records";
+
+/** A BL that carries one of these belongs to a purchase, sale or loading of the Business side. */
+const BUSINESS_LINKS = ["purchase_order_id", "sales_order_id", "loading_record_id"];
 
 const querySchema = z.object({
   countryId: uuidSchema.optional(),
@@ -305,7 +309,14 @@ export async function GET(request: NextRequest) {
     if (query.mode) {
       recordsQuery = (recordsQuery as any).or(modeFilter(query.mode));
       // a purchase, sale or loading of the Business side never stands in a Shipping register
-      for (const link of ["purchase_order_id", "sales_order_id", "loading_record_id"]) recordsQuery = recordsQuery.is(link, null);
+      for (const link of BUSINESS_LINKS) recordsQuery = recordsQuery.is(link, null);
+    }
+    else {
+      // the shared read: a Business-only login gets the BLs of its purchases, sales and loadings; a Shipping-only login gets the rest
+      // (and a business BL only when it was given to a clearing agent)
+      const sides = sessionRecordSides(session);
+      if (!sides.shipping) recordsQuery = (recordsQuery as any).or(BUSINESS_LINKS.map((c) => `${c}.not.is.null`).join(","));
+      else if (!sides.business) recordsQuery = (recordsQuery as any).or(`and(${BUSINESS_LINKS.map((c) => `${c}.is.null`).join(",")}),clearing_agent_id.not.is.null`);
     }
     // , ( ) " \ and the wildcards are part of the filter language: a search text must not change the filter
     const words = (query.q ?? "").replace(/[,()"\\%*]/g, " ").trim();

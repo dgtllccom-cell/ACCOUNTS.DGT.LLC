@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { requireErpSession } from "@/lib/auth/session";
+import { shippingRecordsDenied } from "@/lib/api/tracking-access";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { rethrowIfNextControlFlow } from "@/lib/api/response";
 
@@ -13,6 +14,8 @@ function parseNumeric(val: any): number {
 export async function GET(req: NextRequest) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     authorizeApiScope(session, { resource: "shipping_records", action: "read" });
     const supabase = createSupabaseAdminClient() as any;
     const { searchParams } = new URL(req.url);
@@ -51,6 +54,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     authorizeApiScope(session, { resource: "shipping_records", action: "create" });
     const supabase = createSupabaseAdminClient() as any;
     const body = await req.json();
@@ -133,6 +138,8 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     authorizeApiScope(session, { resource: "shipping_records", action: "update" });
     const supabase = createSupabaseAdminClient() as any;
     const body = await req.json();
@@ -183,6 +190,8 @@ export async function PATCH(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     authorizeApiScope(session, { resource: "shipping_records", action: "delete" });
     const supabase = createSupabaseAdminClient() as any;
     const { searchParams } = new URL(req.url);

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireErpSession } from "@/lib/auth/session";
+import { shippingRecordsDenied } from "@/lib/api/tracking-access";
 import { flowFromBody } from "@/lib/clearing/order-flow";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { hasRolePermission, isGlobalSession } from "@/lib/permissions/middleware";
@@ -52,6 +53,8 @@ function scopeOf(session: any): CustomerOrderScopeFilter {
 export async function GET(req: NextRequest) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     if (
       !hasRolePermission(session, "shipping_records", "read") &&
       !hasRolePermission(session, "clearing_orders", "read") &&
@@ -97,6 +100,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     if (
       !hasRolePermission(session, "shipping_records", "create") &&
       !hasRolePermission(session, "clearing_orders", "create") &&

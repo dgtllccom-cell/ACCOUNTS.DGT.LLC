@@ -3,6 +3,7 @@ import { z } from "zod";
 import { apiOk, handleApiError } from "@/lib/api/response";
 import { uuidSchema } from "@/lib/api/erp-validation";
 import { requireErpSession } from "@/lib/auth/session";
+import { assertNotShippingOnly } from "@/lib/permissions/shipping-explicit-gate";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import {
   loadLotEntryDocumentPayload,
@@ -23,6 +24,7 @@ const statementQuerySchema = z.object({
 export async function GET(request: NextRequest) {
   try {
     const session = await requireErpSession();
+    assertNotShippingOnly(session, "The purchase & sales stock report");
     const sp = request.nextUrl.searchParams;
     const lang = await getRequestLanguage(sp.get("lang"));
 

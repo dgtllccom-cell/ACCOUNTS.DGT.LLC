@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
+import { sessionRecordSides } from "@/lib/api/tracking-access";
 import { authorize, resolveReportScope, enforceScopeFilters } from "@/lib/permissions/middleware";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getRequestLanguage } from "@/lib/i18n/server";
@@ -155,13 +156,15 @@ export async function GET(request: NextRequest) {
       ),
     ]);
 
-    const purchases = purchaseRows.data ?? [];
-    const sales = salesRows.data ?? [];
+    // one-side logins count only their own side's records
+    const sides = sessionRecordSides(session);
+    const purchases = sides.business ? purchaseRows.data ?? [] : [];
+    const sales = sides.business ? salesRows.data ?? [] : [];
     const roznamcha = roznamchaRows.data ?? [];
     const ledgers = ledgerRows.data ?? [];
-    const loading = (loadingRows as any)?.data ?? [];
+    const loading = sides.business ? (loadingRows as any)?.data ?? [] : [];
     const accounts = accountRows.data ?? [];
-    const shipping = (shippingRows as any)?.data ?? [];
+    const shipping = sides.shipping ? (shippingRows as any)?.data ?? [] : [];
 
     // Helper: match row to branch
     function branchIdOf(row: any): string | null {
