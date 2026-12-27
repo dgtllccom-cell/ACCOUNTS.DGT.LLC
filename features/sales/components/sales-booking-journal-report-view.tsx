@@ -249,8 +249,8 @@ export function SalesBookingJournalReportView({ view = "journal" }: { view?: "jo
     showSignatures: true,
     signatureBlocks: [
       { title: translateHeader(activeLang, "Prepared By"), subtitle: r.audit?.userName || "" },
-      { title: translateHeader(activeLang, "Verified & Audited"), subtitle: "Accounts Department" },
-      { title: translateHeader(activeLang, "Authorized Signature"), subtitle: "Managing Director" },
+      { title: translateHeader(activeLang, "Verified & Audited"), subtitle: translateHeader(activeLang, "Accounts Department") },
+      { title: translateHeader(activeLang, "Authorized Signature"), subtitle: translateHeader(activeLang, "Managing Director") },
     ],
     autoPrint: false,
   });
