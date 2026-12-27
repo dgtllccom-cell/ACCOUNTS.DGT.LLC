@@ -36,6 +36,8 @@ export interface WarehousePaymentInput {
   reference: string;
   billingMonth?: string; // YYYY-MM (optional; falls back to payment date's YYYY-MM)
   amount: number;
+  /** line currency of the payment (the warehouse bill screen never mixes currencies) */
+  currency?: string;
 }
 
 export interface MonthlyChargeBreakdown {

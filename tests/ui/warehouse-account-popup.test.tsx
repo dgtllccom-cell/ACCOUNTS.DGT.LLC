@@ -6,6 +6,7 @@ import { WarehouseDetailWindowModal } from "@/features/stock/components/warehous
 const { apiGet, apiFetch, print } = vi.hoisted(() => ({ apiGet: vi.fn(), apiFetch: vi.fn(), print: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiGet, apiFetch }));
 vi.mock("@/lib/reports/universal-print-engine", () => ({ openUniversalPrintReport: print }));
+vi.mock("@/features/stock/components/warehouse-bills-strip", () => ({ WarehouseBillsStrip: () => null })); // read-only strip has its own data call
 vi.mock("@/lib/i18n/use-erp-screen", () => ({
   useErpScreen: () => ({ t: (_key: string, fallback: string) => fallback, tGlobal: (_key: string, fallback: string) => fallback }),
 }));
