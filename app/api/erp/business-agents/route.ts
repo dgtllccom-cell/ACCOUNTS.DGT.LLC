@@ -4,6 +4,8 @@ import { requireErpSession } from "@/lib/auth/session";
 import { authorize } from "@/lib/permissions/middleware";
 import { sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
 import { withLocalPg } from "@/lib/db/local-postgres";
+import { getRequestLanguage } from "@/lib/i18n/server";
+import { localizeRecordFields } from "@/lib/i18n/localize-records";
 import { isExpenseKind } from "@/lib/expenses/linked-expense-kinds";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +30,7 @@ export async function GET(request: NextRequest) {
     authorize(session, { resource: "reports", action: "read" });
     const scope = sessionSqlScope(session);
     const sp = request.nextUrl.searchParams;
+    const lang = await getRequestLanguage(sp.get("lang"));
 
     const kindParam = (sp.get("kind") || "clearing_agent").trim();
     const kind = kindParam === "all" ? null : isExpenseKind(kindParam) ? kindParam : "clearing_agent";
@@ -44,7 +47,7 @@ export async function GET(request: NextRequest) {
         select
           pb.id, pb.bill_expense_id, pb.lane_id, pb.seq, pb.expense_kind, pb.type_label, pb.party_mode, pb.party_label,
           pb.agent_user_id, pb.account_id, pb.status, pb.expenses_bill_id, pb.created_at, pb.completed_at,
-          be.bill_no, be.manual_bill_no, be.source_module, be.party_name as bill_party_name, be.currency as bill_currency,
+          be.bill_no, be.manual_bill_no, be.source_module, be.party_name, be.currency as bill_currency,
           cb.name as country_branch_name, cib.city_name as city_branch_name, c.name as country_name,
           pr.full_name as agent_user_name,
           ac.name as account_name, ac.code as account_code,
@@ -74,7 +77,9 @@ export async function GET(request: NextRequest) {
     });
     if (!out) return apiOk({ ready: false, hideAmounts, rows: [] });
 
-    const rows = out.rows.map((r) => {
+    let localized: any[] = out.rows;
+    try { localized = await localizeRecordFields<any>(localized, "bill_expenses", ["party_name"], lang); } catch { /* keep original names */ }
+    const rows = localized.map((r) => {
       const agentName =
         r.party_mode === "own_office" ? (r.agent_user_name || r.party_label || r.city_branch_name || r.country_branch_name || "")
         : r.party_mode === "others" ? (r.account_name || r.party_label || "")
@@ -85,7 +90,7 @@ export async function GET(request: NextRequest) {
         agentKey: r.party_mode === "own_office" ? `u:${r.agent_user_id ?? r.party_label ?? ""}` : r.party_mode === "others" ? `a:${r.account_id ?? r.party_label ?? ""}` : `d:${r.party_label ?? ""}`,
         agentName, accountNo: r.account_code ?? null,
         officeLabel: [r.country_name, r.country_branch_name, r.city_branch_name].filter(Boolean).join(" / ") || null,
-        billNo: r.bill_no ?? null, manualBillNo: r.manual_bill_no ?? null, sourceModule: r.source_module, billParty: r.bill_party_name ?? null,
+        billNo: r.bill_no ?? null, manualBillNo: r.manual_bill_no ?? null, sourceModule: r.source_module, billParty: r.party_name ?? null,
         containerNo: r.container_number ?? null, truckNo: r.truck_number ?? null, blNo: r.bl_number ?? null, goodsName: r.goods_name ?? null,
         status: r.status, expenseSerialNo: r.expense_serial_no ?? null, posted: Boolean(r.posted),
         amount: hideAmounts || r.expenses_bill_id == null ? null : Number(r.expense_total ?? 0),
