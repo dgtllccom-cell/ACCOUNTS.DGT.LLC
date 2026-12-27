@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireErpSession } from "@/lib/auth/session";
+import { shippingRecordsDenied } from "@/lib/api/tracking-access";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { allocateFormSerials } from "@/lib/services/form-serials";
@@ -25,6 +26,8 @@ const NUM = ["quantity"];
 export async function GET(req: Request) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     authorizeApiScope(session, { resource: "shipping_records", action: "read" });
     const { searchParams } = new URL(req.url);
     const search = (searchParams.get("search") || "").trim();
@@ -57,6 +60,8 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     authorizeApiScope(session, { resource: "shipping_records", action: "create" });
     const body = await req.json();
     if (!body.truck_number && !body.importer_name && !body.goods_name) {

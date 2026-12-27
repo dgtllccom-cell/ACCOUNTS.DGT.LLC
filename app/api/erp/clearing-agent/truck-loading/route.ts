@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireErpSession } from "@/lib/auth/session";
+import { shippingRecordsDenied } from "@/lib/api/tracking-access";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { allocateFormSerials } from "@/lib/services/form-serials";
@@ -14,9 +15,14 @@ import { saveVerifiedEnterpriseRecordTranslations } from "@/lib/services/enterpr
 const COLS =
   "id, country_id, country_branch_id, city_branch_id, loading_date, loading_serial, super_admin_serial, country_serial, branch_serial, entry_serial, truck_id, truck_name, truck_number, driver_name, driver_mobile_1, driver_mobile_2, cnic_passport, truck_owner_name, truck_owner_mobile, vehicle_type, goods_name, quantity, unit, net_weight, gross_weight, destination, dest_country_id, dest_state_province_id, dest_district_id, dest_city_id, booking_company_id, remarks, status, is_active, report_payload, created_at, updated_at";
 
+/** The mobile Field User (loading / vehicle check) works on this form whatever the domain of the login; the profile caps everything else. */
+const isFieldUser = (session: { mobileProfile?: string }) => session.mobileProfile === "mobile_field";
+
 export async function GET(req: Request) {
   try {
     const session = await requireErpSession();
+    const denied = isFieldUser(session) ? null : shippingRecordsDenied(session);
+    if (denied) return denied;
     authorizeApiScope(session, { resource: "shipping_records", action: "read" });
     const { searchParams } = new URL(req.url);
     const search = (searchParams.get("search") || "").trim();
@@ -60,6 +66,8 @@ function extractReportPayload(body: Record<string, unknown>): Record<string, unk
 export async function POST(req: Request) {
   try {
     const session = await requireErpSession();
+    const denied = isFieldUser(session) ? null : shippingRecordsDenied(session);
+    if (denied) return denied;
     authorizeApiScope(session, { resource: "shipping_records", action: "create" });
     const body = await req.json();
 
