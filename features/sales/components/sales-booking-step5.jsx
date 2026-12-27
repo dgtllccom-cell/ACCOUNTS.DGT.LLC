@@ -125,7 +125,13 @@ export function SalesBookingStep5({
             <li key={key}>
               <label className="flex min-h-9 items-center gap-2 py-1 text-xs">
                 <input type="checkbox" data-testid={`sbk-check-${key}`} checked={on} disabled={!ok || isTransferred}
-                  onChange={(e) => setChecked((p) => ({ ...p, [key]: e.target.checked }))} className="h-4 w-4 rounded border-slate-300" />
+                  onChange={(e) => setChecked((p) => ({ ...p, [key]: e.target.checked }))} className="peer sr-only" />
+                {/* small raised (3D) check box; the native input stays for keyboard / tests */}
+                <span aria-hidden="true" style={{ width: 18, height: 18, minWidth: 18 }}
+                  className={cn("inline-flex shrink-0 items-center justify-center rounded-[5px] border text-[11px] font-black leading-none transition peer-focus-visible:ring-2 peer-focus-visible:ring-blue-500",
+                    on ? "border-emerald-700 bg-gradient-to-b from-emerald-400 to-emerald-600 text-white shadow-[0_2px_0_0_#047857,0_3px_5px_rgba(4,120,87,0.35)]"
+                      : ok ? "border-slate-400 bg-gradient-to-b from-white to-slate-200 shadow-[0_2px_0_0_#94a3b8,0_3px_5px_rgba(15,23,42,0.18)]"
+                        : "border-slate-300 bg-slate-100 opacity-60")}>{on ? "✓" : ""}</span>
                 <span className="min-w-0 flex-1 font-semibold">{s(labelKey)}</span>
                 <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold",
                   on ? "bg-emerald-50 text-emerald-700" : ok ? "bg-slate-100 text-slate-600" : "bg-amber-100 text-amber-800")}>
