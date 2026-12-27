@@ -154,6 +154,7 @@ export function InternationalSalesBookingView({ lang: langProp }: { lang?: strin
   const [containerType, setContainerType] = useState("dry");
   const [containerSize, setContainerSize] = useState("40ft");
   // Masters (Settings → Option Masters / Locations / Ports), the same lists Purchase Booking uses
+  const qtyNameMasters = useOptionMasters("quantity_name");
   const containerTypeMasters = useOptionMasters("container_type");
   const containerSizeMasters = useOptionMasters("container_size");
   const [masterCountries, setMasterCountries] = useState<string[]>([]);
@@ -585,7 +586,7 @@ export function InternationalSalesBookingView({ lang: langProp }: { lang?: strin
                 </div>
               )}
               <div className="grid grid-cols-2 gap-2">
-                <Field label={tt("isb.qty_unit", "Quantity unit")}><Input value={draft.unit ?? "kg"} onChange={(e) => setDraft((d) => ({ ...d, unit: e.target.value }))} className="h-9" /></Field>
+                <Field label={tt("isb.qty_unit", "Quantity unit")}><Select value={draft.unit ?? "kg"} onChange={(v) => setDraft((d) => ({ ...d, unit: v }))} options={mergeChoices([["kg", "kg"]], qtyNameMasters.options, draft.unit ?? "kg")} /></Field>
                 <Field label={tt("isb.qty_no", "Quantity (no.)") + " *"}><Input type="number" value={draft.qty ?? 0} onChange={(e) => setDraft((d) => ({ ...d, qty: Number(e.target.value) }))} className="h-9" /></Field>
                 <Field label={tt("isb.net_kg", "Net weight (auto, kg)")}><Input type="number" value={draft.netKg ?? 0} onChange={(e) => setDraft((d) => ({ ...d, netKg: Number(e.target.value) }))} className="h-9" /></Field>
                 <Field label={tt("isb.gross_kg", "Gross weight (auto, kg)")}><Input type="number" value={draft.grossKg ?? 0} onChange={(e) => setDraft((d) => ({ ...d, grossKg: Number(e.target.value) }))} className="h-9" /></Field>
