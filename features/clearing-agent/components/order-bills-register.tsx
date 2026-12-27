@@ -3,16 +3,18 @@
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ClipboardList, Coins, FolderOpen, Landmark, MoreVertical, Pencil, Phone, Printer, Receipt, Settings2, Truck, User, Warehouse, X } from "lucide-react";
+import { Check, ClipboardList, Coins, Eye, FolderOpen, Landmark, MoreVertical, Pencil, Phone, Printer, Receipt, Settings2, Truck, User, Warehouse, X } from "lucide-react";
 import { demoTabClass } from "@/components/design/demo-kit";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SearchSelect } from "@/components/ui/search-select";
 import { BillLevelCards } from "@/features/clearing-agent/components/bill-level-cards";
+import { BillLevelReport, type ReportNeed } from "@/features/clearing-agent/components/bill-level-report";
 import { ClearingBand } from "@/features/clearing-agent/components/clearing-band";
 import { BillSerials, billMoney, billWork } from "@/features/clearing-agent/components/customer-order-expense-bills";
 import { OrderBillForm, accountsOfBranch, billKindName, canPostBills, readBranches, when, type ExpenseAccounts, type ExpenseBranch } from "@/features/clearing-agent/components/order-bill-form";
 import { apiGet, apiPut } from "@/lib/api/client";
 import { billEditable, billSteps, billTotals, bookOf, invoiceOf, orderBills, type BillAccount, type BillBook, type BillStep, type OrderBillKind, type OrderExpenseBill } from "@/lib/clearing/order-expense-bills";
+import { billLevelOf, type BillLevel } from "@/lib/clearing/bill-roles";
 import { partsWithTruck } from "@/lib/clearing/transport-plan";
 import { useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
 import { openGeneralBillPrint, openOrderBillPrint } from "@/lib/reports/order-bill-print";
@@ -63,11 +65,14 @@ const btn = "inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-b
 /** The bill pages of Shipping & Clearing in one design. "general" has one line per order with all its bills; every other book has one line per bill. What is still open is red, what is finished is green. */
 export function OrderBillsRegister({ lang, book = "general", openBill, entriesHref }: { lang: string; book?: BillBook; /** the page of the same kind of bill entered without an order */ entriesHref?: string; /** "orderId|billKey" of a task's link */ openBill?: string | null }) {
   const tt = (key: string, fallback: string) => t(lang as never, `com.${key}`, fallback);
-  const admin = canPostBills(useBranchUserContext().context), router = useRouter();
+  const me = useBranchUserContext().context, admin = canPostBills(me), router = useRouter();
+  /** each login starts with its own report and may go down, never up */
+  const mine = billLevelOf(me), levels: BillLevel[] = mine === "super" ? ["super", "country", "branch"] : mine === "country" ? ["country", "branch"] : ["branch"];
+  const [chosen, setLevel] = useState<BillLevel | null>(null), level = chosen && levels.includes(chosen) ? chosen : mine;
   const [orders, setOrders] = useState<Order[]>([]);
   const [find, setFind] = useState("");
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
-  const [open, setOpen] = useState<{ order: string; key: string } | null>(null);
+  const [open, setOpen] = useState<{ order: string; key: string; view?: boolean } | null>(null);
   const [more, setMore] = useState("");
   const [setup, setSetup] = useState(false);
   const [only, setOnly] = useState<{ need: Need; country: string; branch: string }>({ need: "", country: "", branch: "" });
@@ -93,7 +98,7 @@ export function OrderBillsRegister({ lang, book = "general", openBill, entriesHr
   const count = (n: number) => `${n} ${n === 1 ? tt("bill_one", "bill") : tt("bill_many", "bills")}`;
   const ofM = (n: number, m: number) => tt("n_of_m", "{n} of {m}").replace("{n}", String(n)).replace("{m}", String(m));
   const posted = (l: Item[]) => l.filter((x) => x.bill.status === "posted").length;
-  const needs: Array<[Exclude<Need, "">, string, string]> = [["amount", tt("amount_not_written", "Amount not written"), RED], ["accounts", tt("accounts_open", "DR / CR not chosen"), RED], ["sent", tt("not_sent", "Not sent to admin"), RED], ["with_admin", tt("tab_admin", "Waiting to Post"), AMBER], ["done", tt("st_posted", "Posted"), GREEN]];
+  const needs: Array<[Exclude<Need, "">, string, string]> = [["amount", tt("amount_not_written", "Amount not written"), RED], ["accounts", tt("accounts_open", "DR / CR not chosen"), RED], ["sent", tt("not_sent", "Not transferred"), RED], ["with_admin", tt("tab_admin", "In Roznamcha, not posted"), AMBER], ["done", tt("st_posted", "Posted"), GREEN]];
   const groups = (of: (x: Item) => string, from: Item[]) => [...from.reduce((m, x) => m.set(of(x) || none, [...(m.get(of(x) || none) ?? []), x]), new Map<string, Item[]>())].sort((a, b) => b[1].length - a[1].length);
   const inCountry = all.filter((x) => !only.country || (countryOf(x) || none) === only.country);
   const shareOf = (l: Item[]) => ({ posted: posted(l), waiting: l.filter((x) => x.bill.status === "with_admin").length, open: l.filter((x) => x.bill.status !== "posted" && x.bill.status !== "with_admin").length });
@@ -119,6 +124,7 @@ export function OrderBillsRegister({ lang, book = "general", openBill, entriesHr
   const menu = (o: Order, b?: OrderExpenseBill) => { const id = o.id + (b?.key ?? ""); return (
     <Drop label={`${tt("more", "More")}, ${b?.serials?.entry ?? o.order_no}`} className={dots} trigger={<MoreVertical className="h-4 w-4" />}>{(close) => <>
       {b && <button type="button" data-testid="open-bill" className={item} onClick={() => { close(); openForm(o, b); }}>{billEditable(b) ? <><Pencil className="h-4 w-4 text-slate-500" />{written(b) ? tt("edit_bill", "Edit bill") : tt("enter_bill", "Enter the bill")}</> : <><FolderOpen className="h-4 w-4 text-slate-500" />{tt("open_bill", "Open bill")}</>}</button>}
+      {b && !b.billId && billEditable(b) && written(b) && <button type="button" data-testid="menu-view" className={item} onClick={() => { close(); setOpen({ order: o.id, key: b.key, view: true }); }}><Eye className="h-4 w-4 text-slate-500" />{tt("view_transfer", "View and transfer")}</button>}
       {(!b || !general) && <button type="button" className={item} onClick={() => { close(); setMore(more === id ? "" : id); }}><ClipboardList className="h-4 w-4 text-slate-500" />{b ? tt("full_details", "Full details") : tt("show_bills_of", "Bills of this order")}</button>}
       <button type="button" className={item} onClick={() => { close(); void (b ? openOrderBillPrint({ lang: lang as never, order: o, bill: b }) : openGeneralBillPrint({ lang: lang as never, order: o })); }}><Printer className="h-4 w-4 text-slate-500" />{tt("print_or_pdf", "Print / PDF")}</button>
     </>}</Drop>); };
@@ -143,7 +149,10 @@ export function OrderBillsRegister({ lang, book = "general", openBill, entriesHr
       {(only.need || only.country || only.branch) && <button type="button" onClick={() => setOnly({ need: "", country: "", branch: "" })} className="flex items-center gap-1 text-xs font-bold text-blue-700 hover:underline dark:text-blue-300"><X className="h-3.5 w-3.5" />{tt("show_all", "Show all")}</button>}
 
       {state !== "ready" || !shown ? <p className={`${card} m-0 p-8 text-center text-xs text-slate-500`}>{state === "failed" ? tt("bills_failed", "The bills could not be read. Press Refresh.") : state === "loading" ? tt("reading", "Reading...") : all.length ? tt("bills_no_match", "No bill matches this search.") : tt("bills_empty", "No bill yet. Save a customer order and its bills come here.")}</p> : (
-        <section id="clearing-bills-table" className={card}><div className="overflow-x-auto"><table className="w-full border-collapse text-xs" data-testid={general ? "general-table" : "bill-table"}>
+        <section id="clearing-bills-table" className={card}>
+          {levels.length > 1 && <div data-print-exclude role="tablist" aria-label={tt("lv_view", "Report")} className="flex flex-wrap items-center gap-1 border-b border-slate-200 p-2 dark:border-slate-800">{levels.map((l) => <button key={l} type="button" role="tab" data-testid={`level-${l}`} aria-selected={level === l} onClick={() => setLevel(l)} className={`h-9 rounded-lg px-3.5 text-xs font-bold ${level === l ? "bg-blue-700 text-white" : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"}`}>{{ super: tt("lv_super", "All countries"), country: tt("lv_country", "Branches of a country"), branch: tt("lv_branch", "Every bill") }[l]}</button>)}</div>}
+          {level !== "branch" ? <BillLevelReport lang={lang} level={level} items={(general ? lines.flatMap((x) => x.bills.map((bill) => ({ order: x.order, bill }))).filter(fits) : rows).map((x) => ({ country: countryOf(x) || none, branch: branchOf(x) || none, kind: billKindName(lang, x.bill.type, x.bill.hired), need: needOf(x.bill) as ReportNeed, bill: x.bill }))}
+            onPick={(p) => { setOnly({ need: p.need ?? "", country: p.country, branch: p.branch ?? "" }); setLevel(p.branch || p.need ? "branch" : "country"); }} /> : <div className="overflow-x-auto"><table className="w-full border-collapse text-xs" data-testid={general ? "general-table" : "bill-table"}>
           <thead className="border-b border-blue-100 bg-blue-50 text-indigo-950 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-200"><tr>{heads.map((h) => <th key={h} className={th}>{h}</th>)}<th data-print-exclude className={th}><span className="sr-only">{tt("more", "More")}</span></th></tr></thead>
           <tbody>{general ? lines.map(({ order: o, bills }) => { const on = more === o.id, n = bills.filter((b) => b.status === "posted").length; return (
             <Fragment key={o.id}>
@@ -179,9 +188,9 @@ export function OrderBillsRegister({ lang, book = "general", openBill, entriesHr
               {on && <tr data-print-exclude className="border-b border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/40"><td colSpan={heads.length + 1} className="p-0"><BillDetails lang={lang} order={o} bill={b} onOpen={() => openForm(o, b)} /></td></tr>}
             </Fragment>); })}</tbody>
           {!general && <tfoot><tr className="bg-blue-50 font-bold text-indigo-950 dark:bg-slate-800 dark:text-slate-200"><td colSpan={heads.length + 1} className="px-3 py-2.5"><span className="flex flex-wrap justify-between gap-3"><span>{count(rows.length)}</span><span>{tt("total", "Total")}: {totals(rows.map((r) => r.bill)) || "—"}</span></span></td></tr></tfoot>}
-        </table></div></section>
+        </table></div>}</section>
       )}
-      {current && open && <OrderBillForm key={open.order + open.key} lang={lang} order={current} billKey={open.key} onClose={() => setOpen(null)} onBills={(expense_bills, customer_bill) => setOrders((list) => list.map((o) => (o.id === current.id ? { ...o, expense_bills, ...(customer_bill ? { customer_bill } : {}) } : o)))} />}
+      {current && open && <OrderBillForm key={open.order + open.key} lang={lang} order={current} billKey={open.key} startView={open.view} onClose={() => setOpen(null)} onBills={(expense_bills, customer_bill) => setOrders((list) => list.map((o) => (o.id === current.id ? { ...o, expense_bills, ...(customer_bill ? { customer_bill } : {}) } : o)))} />}
     </div>
   );
 }
@@ -190,7 +199,7 @@ export function OrderBillsRegister({ lang, book = "general", openBill, entriesHr
 function BillDetails({ lang, order: o, bill: b, onOpen }: { lang: string; order: Order; bill: OrderExpenseBill; onOpen: () => void }) {
   const tt = (key: string, fallback: string) => t(lang as never, `com.${key}`, fallback);
   const facts = (rows: Array<[string, ReactNode]>) => <dl className="m-0 space-y-1.5">{rows.filter(([, v]) => v).map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="shrink-0 text-slate-600 dark:text-slate-400">{k}</dt><dd className="m-0 min-w-0 break-words text-end font-semibold">{v}</dd></div>)}</dl>;
-  const names: Record<BillStep["key"], [string, string]> = { amount: [tt("amount_written", "Amount written"), tt("write_amount", "Write the amount")], accounts: [tt("accounts_chosen", "DR and CR accounts chosen"), tt("choose_accounts", "Choose the DR and CR accounts")], sent: [tt("sent_admin", "Sent to the admin"), tt("send_admin", "Send to the admin")], posted: [tt("in_ledger", "Posted in the ledger"), tt("post_ledger", "Admin posts it in the ledger")] };
+  const names: Record<BillStep["key"], [string, string]> = { amount: [tt("amount_written", "Amount written"), tt("write_amount", "Write the amount")], accounts: [tt("accounts_chosen", "DR and CR accounts chosen"), tt("choose_accounts", "Choose the DR and CR accounts")], sent: [tt("sent_admin", "Transferred to the Roznamcha"), tt("send_admin", "Transfer it to the Roznamcha")], posted: [tt("in_ledger", "Posted in the ledger"), tt("post_ledger", "Admin posts it in the ledger")] };
   const goods = ((o.goods_items || []) as any[]).filter((g) => String(g.goodsName || "").trim()), h = "m-0 mb-2.5 text-[13px] font-bold", box = "rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900";
   return (
     <div className="space-y-3 p-4 text-start text-xs" data-testid="bill-details">

@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitingBills } from "@/features/clearing-agent/components/waiting-bills";
 import { DemoCard, DEMO_CARD_COLORS, DemoTile, DemoTileRow, DemoListBar, DemoTablePanel } from "@/components/design/demo-kit";
 import { DemoCardsGrid, DemoStatCard, demoListBtn } from "@/components/design/sl-demo-extras";
 import { CurrencyName, CurrencyText } from "@/components/i18n/currency-name";
@@ -2157,6 +2158,7 @@ function SuperAdminRoznamchaReportViewContent({
         </div>
       , portalNode) : null}
       {titlePortalNode ? createPortal(titleContent, titlePortalNode) : null}
+      <WaitingBills lang={lang} onPosted={() => void loadReport()} />
 
       <style>{`
         .erp-page-actions-container > button,
