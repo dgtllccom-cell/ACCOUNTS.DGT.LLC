@@ -1137,7 +1137,7 @@ export function LocationManagementWizard({ activeTab: initialTab }: LocationMana
 
   async function handlePrintTree() {
     const { printDomFragmentViaModal } = await import("@/lib/reports/print-dom-fragment");
-    if (!printDomFragmentViaModal("location-hierarchy-print", "Location Hierarchy")) printScreen();
+    if (!printDomFragmentViaModal("location-hierarchy-print", t(lang, "prt.location_hierarchy", "Location Hierarchy"), { lang })) printScreen();
   }
 
   return (

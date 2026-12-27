@@ -1,6 +1,7 @@
 import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { generateReportHtml, escapeHtml, formatMoney, formatNumber, formatDate, type ERPCompanyInfo, type ERPFilterPill, type ERPKpiCard } from "./erp-report-template-builder";
 import { printStore } from "@/lib/store/print-store";
+import { t as tUi } from "@/lib/i18n/ui";
 
 export type PurchaseLoadingReportRow = {
   id: string;
@@ -179,7 +180,7 @@ export function openLoadingRecordsPrintReport(input: {
 
   const html = generateReportHtml({
     reportKind: "accounting",
-    title: "PURCHASE LOADING RECORDS REPORT",
+    title: tUi(lang, "prep.loading_records_title", "Purchase Loading Records Report").toUpperCase(),
     orientation: "landscape",
     companyInfo,
     filters: [
@@ -198,7 +199,7 @@ export function openLoadingRecordsPrintReport(input: {
   });
 
   try {
-    printStore.openPrint(html, "Purchase Loading Records Report");
+    printStore.openPrint(html, tUi(lang, "prep.loading_records_title", "Purchase Loading Records Report"), { lang });
     return;
   } catch (e) {
     console.warn("Could not open in printStore, falling back to window.open", e);

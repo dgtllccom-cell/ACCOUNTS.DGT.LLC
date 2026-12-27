@@ -79,7 +79,7 @@ ${cells(data)} { border: 0.5pt solid #7c8a9c !important; }
 ${cells("table:has(> thead > tr > th:nth-child(11))")} { font-size: 7.5pt !important; padding: 1.5pt 2.5pt !important; line-height: 1.2 !important; }
 ${cells("table:has(> thead > tr > th:nth-child(15))")} { font-size: 7pt !important; padding: 1.2pt 2pt !important; }
 @media print {
-  .no-print, .no-print-toolbar, .screen-only, [data-no-print], [role="toolbar"], button:not(td *):not(th *) { display: none !important; }
+  .no-print, .no-print-toolbar, .screen-only, [data-no-print], [data-print-hide], [role="toolbar"], button:not(td *):not(th *) { display: none !important; }
   html, body { min-height: 0 !important; height: auto !important; }
 }
 `;

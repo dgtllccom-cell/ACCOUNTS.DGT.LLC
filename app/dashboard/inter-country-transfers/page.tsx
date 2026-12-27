@@ -33,6 +33,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { Th } from "@/components/ui/translated-th";
+import { t as tUi } from "@/lib/i18n/ui";
 
 type TransferRecord = {
   id: string;
@@ -416,7 +417,8 @@ export default function InterCountryTransfersPage() {
   // Print Register
   const handlePrintRegister = () => {
     openUniversalPrintReport({
-      title: `Inter-Country Transfers & Claims (${activeTab.toUpperCase()})`,
+      title: `${tUi(language, "prt.inter_country_transfers", "Inter-Country Transfers & Claims")} (${activeTab.toUpperCase()})`,
+      lang: language,
       reportType: "register",
       scope: {
         company: "Daman Business Group",

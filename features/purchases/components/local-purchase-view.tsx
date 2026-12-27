@@ -4465,7 +4465,7 @@ export function LocalPurchaseView({
                   </Button>
                 )}
                 <Button
-                  onClick={() => printDomFragmentViaModal("printable-modal-voucher", "Voucher")}
+                  onClick={() => printDomFragmentViaModal("printable-modal-voucher", t(lang, "prt.voucher", "Voucher"), { lang })}
                   className="h-8 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1"
                 >
                   <Printer className="h-3.5 w-3.5" /> {th("Print")}

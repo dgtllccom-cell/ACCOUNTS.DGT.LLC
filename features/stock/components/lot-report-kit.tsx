@@ -4,6 +4,7 @@
  * Shared pieces of the three READ-ONLY stock lot reports (owner demo 26-Dec-2026: Stock Lot Ledger, Booked · On the way · Received,
  * Lot × Warehouse): one thin top bar (Back → title → role chip → search / dropdowns → Print → ⋮ → ✕), the 3 page cards, the table
  * panel title strip, and the role-wise branch / user cell. Display only — no writes.
+ * Print goes through the shared preview (printScreen → slim A4, full grid lines, selected language / RTL), never window.print().
  */
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
@@ -14,6 +15,7 @@ import { rgTd, RgBranchOrUser, RgSub } from "@/components/design/register-cells"
 import type { ErpScreen } from "@/lib/i18n/use-erp-screen";
 import type { StockJournalRow } from "@/lib/services/stock-journal-service";
 import { fetchAllJournalRows, type Place } from "@/lib/stock-journal/lot-reports";
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 
 export type RoleLevel = "super" | "country" | "branch";
 
@@ -42,7 +44,7 @@ export function LotTopBar({ s, title, icon, roleChip, children, onRefresh }: {
       <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-slate-800">● {roleChip}</span>
       <span className="flex-1" />
       {children}
-      <button type="button" onClick={() => window.print()} className={barBtn}><Printer className="h-3.5 w-3.5" aria-hidden="true" />{s.t("print", "Print")}</button>
+      <button type="button" data-testid="lot-print" onClick={() => printScreen(title)} className={barBtn}><Printer className="h-3.5 w-3.5" aria-hidden="true" />{s.t("print", "Print")}</button>
       <div className="relative">
         <button type="button" aria-haspopup="menu" aria-expanded={menu} aria-label={s.t("more", "More")} onClick={() => setMenu((v) => !v)} className={cn(barBtn, "w-[34px] justify-center px-0")}>
           <MoreVertical className="h-4 w-4" aria-hidden="true" />

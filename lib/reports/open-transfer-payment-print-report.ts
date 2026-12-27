@@ -1,5 +1,6 @@
 import { generateReportHtml, escapeHtml, formatMoney, formatDate, type ERPCompanyInfo } from "./erp-report-template-builder";
 import { printStore } from "@/lib/store/print-store";
+import { t as tUi } from "@/lib/i18n/ui";
 
 export type TransferPaymentRecord = {
   id: string;
@@ -136,7 +137,7 @@ export function openTransferPaymentPrintReport(input: {
 
   const html = generateReportHtml({
     reportKind: "accounting",
-    title: "PURCHASE TRANSFER PAYMENT VOUCHER",
+    title: tUi(lang, "prep.transfer_payment_title", "Purchase Transfer Payment Voucher").toUpperCase(),
     orientation: "portrait",
     companyInfo,
     kpis,
@@ -150,5 +151,5 @@ export function openTransferPaymentPrintReport(input: {
     lang
   });
 
-  printStore.openPrint(html, "Purchase Transfer Payment Voucher", { lang, templateKey: "purchase-transfer-payment" });
+  printStore.openPrint(html, tUi(lang, "prep.transfer_payment_title", "Purchase Transfer Payment Voucher"), { lang, templateKey: "purchase-transfer-payment" });
 }

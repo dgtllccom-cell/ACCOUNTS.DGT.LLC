@@ -19429,6 +19429,17 @@ export type UiKey =
   | "wsrl.close"
   | "wsrl.back"
   | "wsrl.title"
+  | "prt.pb_confirm_register"
+  | "prt.no_records_filters"
+  | "prt.customer_ledger"
+  | "prt.country_investment_ledger"
+  | "prt.inter_country_transfers"
+  | "prt.payment_statement"
+  | "prt.voucher"
+  | "prt.city_branch_registration"
+  | "prt.location_hierarchy"
+  | "prt.employee_certificate"
+  | "prt.transport_receipt"
   | "btr.back"
   | "btr.pending"
   | "btr.more"
@@ -54469,6 +54480,17 @@ const en: Dict = {
   "wsrl.close": "Close",
   "wsrl.back": "Back",
   "wsrl.title": "Warehouse Stock Register",
+  "prt.pb_confirm_register": "Purchase Booking Confirmation Register",
+  "prt.no_records_filters": "No records matched the current filters",
+  "prt.customer_ledger": "Customer Account Ledger Statement",
+  "prt.country_investment_ledger": "Country Investment Ledger Report",
+  "prt.inter_country_transfers": "Inter-Country Transfers & Claims",
+  "prt.payment_statement": "Payment Statement",
+  "prt.voucher": "Voucher",
+  "prt.city_branch_registration": "City Branch Registration",
+  "prt.location_hierarchy": "Location Hierarchy",
+  "prt.employee_certificate": "Employee Certificate",
+  "prt.transport_receipt": "Transport Receipt",
   "btr.back": "Back",
   "btr.pending": "Pending",
   "btr.more": "More actions",
@@ -89557,6 +89579,17 @@ const ur: Dict = {
   "wsrl.close": "بند کریں",
   "wsrl.back": "واپس",
   "wsrl.title": "گودام اسٹاک رجسٹر",
+  "prt.pb_confirm_register": "پرچیز بکنگ کنفرمیشن رجسٹر",
+  "prt.no_records_filters": "موجودہ فلٹرز کے مطابق کوئی ریکارڈ نہیں ملا",
+  "prt.customer_ledger": "کسٹمر اکاؤنٹ لیجر اسٹیٹمنٹ",
+  "prt.country_investment_ledger": "ملکی سرمایہ کاری لیجر رپورٹ",
+  "prt.inter_country_transfers": "بین الملکی ٹرانسفرز اور کلیمز",
+  "prt.payment_statement": "ادائیگی اسٹیٹمنٹ",
+  "prt.voucher": "واؤچر",
+  "prt.city_branch_registration": "سٹی برانچ رجسٹریشن",
+  "prt.location_hierarchy": "مقامات کی درجہ بندی",
+  "prt.employee_certificate": "ملازم سرٹیفکیٹ",
+  "prt.transport_receipt": "ٹرانسپورٹ رسید",
   "btr.back": "واپس",
   "btr.pending": "زیرِ التوا",
   "btr.more": "مزید اختیارات",
@@ -124570,6 +124603,17 @@ const ar: Dict = {
   "wsrl.close": "إغلاق",
   "wsrl.back": "رجوع",
   "wsrl.title": "سجل مخزون المستودع",
+  "prt.pb_confirm_register": "سجل تأكيد حجز المشتريات",
+  "prt.no_records_filters": "لا توجد سجلات تطابق عوامل التصفية الحالية",
+  "prt.customer_ledger": "كشف حساب دفتر العميل",
+  "prt.country_investment_ledger": "تقرير دفتر استثمار الدولة",
+  "prt.inter_country_transfers": "التحويلات والمطالبات بين الدول",
+  "prt.payment_statement": "كشف الدفعات",
+  "prt.voucher": "قسيمة",
+  "prt.city_branch_registration": "تسجيل فرع المدينة",
+  "prt.location_hierarchy": "التسلسل الهرمي للمواقع",
+  "prt.employee_certificate": "شهادة الموظف",
+  "prt.transport_receipt": "إيصال النقل",
   "btr.back": "رجوع",
   "btr.pending": "قيد الانتظار",
   "btr.more": "إجراءات أخرى",
@@ -159582,6 +159626,17 @@ const fa: Dict = {
   "wsrl.close": "بستن",
   "wsrl.back": "بازگشت",
   "wsrl.title": "دفتر موجودی انبار",
+  "prt.pb_confirm_register": "دفتر تأیید رزرو خرید",
+  "prt.no_records_filters": "هیچ رکوردی با فیلترهای فعلی مطابقت ندارد",
+  "prt.customer_ledger": "صورت‌حساب دفتر کل حساب مشتری",
+  "prt.country_investment_ledger": "گزارش دفتر سرمایه‌گذاری کشور",
+  "prt.inter_country_transfers": "انتقالات و مطالبات بین کشوری",
+  "prt.payment_statement": "صورت‌حساب پرداخت",
+  "prt.voucher": "سند",
+  "prt.city_branch_registration": "ثبت شعبه شهر",
+  "prt.location_hierarchy": "سلسله‌مراتب مکان‌ها",
+  "prt.employee_certificate": "گواهی کارمند",
+  "prt.transport_receipt": "رسید حمل و نقل",
   "btr.back": "بازگشت",
   "btr.pending": "در انتظار",
   "btr.more": "اقدامات بیشتر",
@@ -194601,6 +194656,17 @@ const ps: Dict = {
   "wsrl.close": "بندول",
   "wsrl.back": "شاته",
   "wsrl.title": "د ګودام د سټاک راجستر",
+  "prt.pb_confirm_register": "د پیرود بکنګ تایید راجستر",
+  "prt.no_records_filters": "د اوسنیو فلټرونو سره هیڅ ریکارډ سمون نه لري",
+  "prt.customer_ledger": "د پیرودونکي حساب لیجر بیان",
+  "prt.country_investment_ledger": "د هېواد پانګونې لیجر راپور",
+  "prt.inter_country_transfers": "د هېوادونو ترمنځ لېږدونه او ادعاوې",
+  "prt.payment_statement": "د تادیې بیان",
+  "prt.voucher": "واوچر",
+  "prt.city_branch_registration": "د ښار څانګې ثبت",
+  "prt.location_hierarchy": "د ځایونو درجه بندي",
+  "prt.employee_certificate": "د کارمند سند",
+  "prt.transport_receipt": "د ټرانسپورټ رسید",
   "btr.back": "شاته",
   "btr.pending": "پاتې",
   "btr.more": "نور کارونه",

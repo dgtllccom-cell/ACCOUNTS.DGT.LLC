@@ -23,6 +23,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { Th } from "@/components/ui/translated-th";
+import { t as tUi } from "@/lib/i18n/ui";
 
 type CapitalSummary = {
   total_opening_capital?: number;
@@ -167,7 +168,8 @@ export default function SuperAdminInvestmentsPage() {
 
   const handlePrintInvestmentLedger = () => {
     openUniversalPrintReport({
-      title: "Country Investment Ledger Report",
+      title: tUi(language, "prt.country_investment_ledger", "Country Investment Ledger Report"),
+      lang: language,
       reportType: "register",
       scope: { company: "General Brand", scopeLevel: "Super Admin Protected" },
       columns: [
