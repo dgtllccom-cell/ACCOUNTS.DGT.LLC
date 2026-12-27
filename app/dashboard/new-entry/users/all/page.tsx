@@ -142,6 +142,9 @@ const ALL_SYSTEM_FORMS = [
   { id: "form-clearing-bill", name: "Clearing Agent Service Bill", category: "Shipping & Clearing", route: "/dashboard/clearing-agent/bill-entry" },
   { id: "form-shipping-line", name: "Ocean & Border Shipping Line", category: "Shipping & Clearing", route: "/dashboard/shipping-line" },
   { id: "form-bl-entry", name: "Bill of Lading (B/L Entry)", category: "Shipping & Clearing", route: "/dashboard/shipping-line/bl-entry" },
+  { id: "form-truck-entry", name: "Truck Entry (Road)", category: "Shipping & Clearing", route: "/dashboard/shipping-line/truck-entry" },
+  { id: "form-air-entry", name: "Air Entry", category: "Shipping & Clearing", route: "/dashboard/shipping-line/air-entry" },
+  { id: "form-train-entry", name: "Train Entry (Rail)", category: "Shipping & Clearing", route: "/dashboard/shipping-line/train-entry" },
   
   // 7. Communication & AI
   { id: "form-whatsapp", name: "WhatsApp Multi-Branch Team Inbox", category: "Communication & AI", route: "/dashboard/messages/whatsapp" },
@@ -1480,6 +1483,9 @@ export default function SuperAdminAllUsersDirectoryPage() {
     "form-clearing-bill": "clearing_agents",
     "form-shipping-line": "shipping_records",
     "form-bl-entry": "shipping_records",
+    "form-truck-entry": "shipping_records",
+    "form-air-entry": "shipping_records",
+    "form-train-entry": "shipping_records",
     "form-whatsapp": "communication",
     "form-email": "communication",
     "form-sms": "communication",
