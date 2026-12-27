@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitingBills } from "@/features/clearing-agent/components/waiting-bills";
 import { DemoCard, DemoCards, DEMO_CARD_COLORS, DemoListBar, DemoTablePanel } from "@/components/design/demo-kit";
 import { GmailPagination } from "@/components/ui/gmail-pagination";
 import { CurrencyName } from "@/components/i18n/currency-name";
@@ -774,6 +775,8 @@ export function RoznamchaTypeReportView({
           )}
         </div>
       </div>
+
+      {(entryCategory === "business" || entryCategory === "all") && <WaitingBills lang={currentLang} onPosted={() => void loadData()} />}
 
       {/* Owner design (release 1): three cards on one level — report summary, entry status + report type, and the role card. */}
       {(() => {
