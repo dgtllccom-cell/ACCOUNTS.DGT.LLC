@@ -57,6 +57,7 @@ export async function GET(req: Request) {
                t.driver_person_id, t.registration_expiry_date, t.insurance_expiry_date, t.driver_docs_expiry_date,
                t.base_state_province_id, t.base_district_id, t.base_city_id, t.driver_country_id, t.driver_state_province_id, t.driver_district_id, t.driver_city_id, t.driver_address, t.status, t.notes, t.is_active,
                t.created_at, t.updated_at,
+               coalesce(to_jsonb(t)->>'registration_kind', 'permanent') as registration_kind,
                owner.customer_name as owner_display_name,
                driver.customer_name as driver_display_name,
                coalesce(nullif(driver.mobile, ''), driver.whatsapp) as driver_display_mobile,
@@ -152,6 +153,8 @@ export async function POST(req: Request) {
       is_active: true,
       created_by: session.userId,
     };
+    // Permanent is the column default, so only a Temporary truck writes the column (safe while the migration is not applied yet).
+    if (body.registration_kind === "temporary") row.registration_kind = "temporary";
     for (const f of TEXT) if (body[f] !== undefined) row[f] = body[f] === "" || body[f] === null ? null : String(body[f]).trim();
     for (const d of DATES) if (body[d] !== undefined) row[d] = body[d] || null;
     row.truck_number = truckNumber;
@@ -171,9 +174,9 @@ export async function POST(req: Request) {
     row.entry_serial = serials.entrySerial;
     if (!row.truck_serial) row.truck_serial = serials.entrySerial;
 
-    const data = await withLocalPg(async (sql) => {
+    const insertTruck = (r: Record<string, unknown>) => withLocalPg(async (sql) => {
       const rows = await sql`
-        insert into public.trucks ${sql(row as any)}
+        insert into public.trucks ${sql(r as any)}
         returning id, country_id, country_branch_id, city_branch_id, super_admin_serial, country_serial,
                   branch_serial, entry_serial, truck_serial, truck_number, truck_name, registration_number,
                   registration_country_id, truck_type, make, model, manufacturing_year, color, fuel_type,
@@ -185,6 +188,11 @@ export async function POST(req: Request) {
       `;
       return rows[0];
     });
+    let data: any;
+    try { data = await insertTruck(row); } catch (e: any) {
+      // registration_kind column not migrated yet: save the truck without it
+      if (row.registration_kind && (e?.code === "42703" || /registration_kind/.test(String(e?.message)))) { const { registration_kind: _k, ...rest } = row; data = await insertTruck(rest); } else throw e;
+    }
 
     if (!data) return NextResponse.json({ error: "Insert failed." }, { status: 500 });
 

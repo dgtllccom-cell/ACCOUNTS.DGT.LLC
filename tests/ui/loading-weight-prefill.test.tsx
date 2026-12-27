@@ -9,7 +9,7 @@ vi.mock("@/lib/purchases/lane-client", () => ({ fetchLaneStates: async () => ({}
 import { LoadDetailsModal } from "@/features/purchases/components/purchase-loading-records-view";
 
 /** Purchase loading asks first: no truck / temporary / permanent (Truck Registration). */
-const pickTruckMode = (m: "temporary" | "permanent") => { const b = screen.queryByTestId(`lent-truck-mode-${m}`); if (b && b.getAttribute("aria-checked") !== "true") fireEvent.click(b); };
+const pickTruckMode = (m: "temporary" | "permanent") => { if (m === "temporary") { const b = screen.queryByTestId("lent-truck-temp-entry"); if (b) fireEvent.click(b); } };
 
 const record: any = { id: "saved-pending", loading_record_no: "L1", purchase_order_no: "P1", purchase_order_id: "p1", loading_status: "pending", container_number: "", created_at: "2026-11-01", report_payload: {}, purchase_orders: { id: "p1", order_total: 1000, advance_paid: 100, form_data: { form: { paymentType: "Advance", advancePercent: 10 }, goodsEntries: [
   { goodsName: "Walnuts", qtyNo: 1000, qtyName: "CARTON", grossWeight: 10100, netWeight: 10000 },

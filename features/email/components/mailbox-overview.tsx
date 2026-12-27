@@ -1,22 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, RotateCw } from 'lucide-react';
-import type { ErpScreen } from '@/lib/i18n/use-erp-screen';
-import { DemoListBar, DemoTablePanel, demoListBtn } from '@/components/design/demo-kit';
 
 export type MailboxCount = { id: string; state: 'ok' | 'no_password' | 'error'; received: number; unread: number; sent: number };
 
-type Box = { id: string; emailAddress: string; displayName: string };
-
-/** One card per mailbox with its live received / sent counts; clicking a card opens that mailbox. */
-export function MailboxOverview({ mailboxes, selectedId, onSelect, screen: s, refreshKey }: {
-  mailboxes: Box[];
-  selectedId: string;
-  onSelect: (id: string) => void;
-  screen: ErpScreen;
-  refreshKey: number;
-}) {
+/**
+ * Live received / unread / sent counts per mailbox (/api/erp/email/stats), used by the
+ * folder pane for each mailbox's unread number and its "password not saved" warning.
+ */
+export function useMailboxCounts(refreshKey: number) {
   const [counts, setCounts] = useState<Record<string, MailboxCount>>({});
   const [loading, setLoading] = useState(true);
 
@@ -30,7 +22,7 @@ export function MailboxOverview({ mailboxes, selectedId, onSelect, screen: s, re
         setCounts(Object.fromEntries(list.map((c) => [c.id, c])));
       }
     } catch {
-      // the cards show a dash; mail itself still works
+      // counts stay hidden; mail itself still works
     } finally {
       setLoading(false);
     }
@@ -38,56 +30,5 @@ export function MailboxOverview({ mailboxes, selectedId, onSelect, screen: s, re
 
   useEffect(() => { void load(); }, [load, refreshKey]);
 
-  const known = Object.values(counts).filter((c) => c.state === 'ok');
-  const total = (key: 'received' | 'sent') => (known.length ? known.reduce((sum, c) => sum + c[key], 0) : '—');
-
-  return (
-    <section data-testid="mailbox-overview">
-    <DemoTablePanel>
-      <DemoListBar title={s.t('mailboxes', 'Mailboxes')} count={mailboxes.length}>
-        <span className={demoListBtn}>
-          <ArrowDownLeft className="w-3.5 h-3.5" />{s.t('total_received', 'Total received')}: {total('received')}
-        </span>
-        <span className={demoListBtn}>
-          <ArrowUpRight className="w-3.5 h-3.5" />{s.t('total_sent', 'Total sent')}: {total('sent')}
-        </span>
-        <button type="button" onClick={() => void load()} title={s.t('refresh', 'Refresh')} aria-label={s.t('refresh', 'Refresh')} className={demoListBtn}>
-          <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-        </button>
-      </DemoListBar>
-
-      <div className="grid gap-2 p-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-        {mailboxes.map((mb) => {
-          const c = counts[mb.id];
-          const on = mb.id === selectedId;
-          const show = (n: number | undefined) => (c?.state === 'ok' ? n : loading ? '…' : '—');
-          return (
-            <button key={mb.id} type="button" onClick={() => onSelect(mb.id)} aria-pressed={on}
-              className={`text-start rounded-xl border p-3 transition ${on ? 'border-red-500 ring-2 ring-red-500/20 bg-red-50/50 dark:bg-red-950/20' : 'border-slate-200 dark:border-slate-700 hover:border-slate-400'}`}>
-              <div className="flex items-start gap-2">
-                <div className="min-w-0 me-auto">
-                  <div className="text-xs font-bold break-words">{mb.displayName}</div>
-                  <div className="text-[11px] text-slate-500 break-all" dir="ltr">{mb.emailAddress}</div>
-                </div>
-                {c?.state === 'ok' && c.unread > 0 && (
-                  <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-600 text-white">{s.t('unread', 'Unread')}: {c.unread}</span>
-                )}
-              </div>
-              {c && c.state !== 'ok' ? (
-                <div className="mt-2 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                  {c.state === 'no_password' ? s.t('box_no_password', 'Password not saved yet') : s.t('box_no_connect', 'Could not connect')}
-                </div>
-              ) : (
-                <div className="mt-2 flex gap-4 text-[11px] text-slate-500">
-                  <span className="flex items-center gap-1"><ArrowDownLeft className="w-3.5 h-3.5 text-emerald-600" />{s.t('received', 'Received')} <b className="text-sm text-slate-900 dark:text-white">{show(c?.received)}</b></span>
-                  <span className="flex items-center gap-1"><ArrowUpRight className="w-3.5 h-3.5 text-blue-600" />{s.t('sent', 'Sent')} <b className="text-sm text-slate-900 dark:text-white">{show(c?.sent)}</b></span>
-                </div>
-              )}
-            </button>
-          );
-        })}
-      </div>
-    </DemoTablePanel>
-    </section>
-  );
+  return { counts, loading, reload: load };
 }

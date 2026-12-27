@@ -1,18 +1,59 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, HardDrive, RefreshCw } from "lucide-react";
-import { MailNavbar } from "./mail-navbar";
-import { MailSidebar } from "./mail-sidebar";
-import { MailList } from "./mail-list";
+import {
+  AlertTriangle,
+  Database,
+  FileText,
+  Flag,
+  Forward,
+  HardDrive,
+  Inbox,
+  KeyRound,
+  LogOut,
+  MailCheck,
+  MailOpen,
+  RefreshCw,
+  Reply,
+  ReplyAll,
+  Send,
+  Settings,
+  Shield,
+  ShieldAlert,
+  SquarePen,
+  Star,
+  Trash2,
+  Undo2,
+} from "lucide-react";
 import { MailView } from "./mail-view";
 import { ComposeModal, type ComposeInitialData } from "./compose-modal";
 import { StorageUpgradeModal } from "./storage-upgrade-modal";
+import { MailLanguageSwitcher } from "./mail-language-switcher";
 import type { PublicMailUser, MailMessage } from "@/lib/public-mail/webmail-service";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { rtlLanguages } from "@/lib/i18n/languages";
 import { t } from "@/lib/i18n/ui";
+import {
+  FolderGroup,
+  FolderItem,
+  ListState,
+  ListTabs,
+  MailboxNode,
+  menuItemClass,
+  OutlookFrame,
+  OutlookMessageList,
+  OutlookPanes,
+  OutlookRibbon,
+  OutlookTopBar,
+  ReadingEmpty,
+  RibbonButton,
+  RibbonDivider,
+  TopBarMenu,
+  useOutlookMenu,
+  type OutlookListItem,
+} from "@/features/email/components/outlook/outlook-ui";
 
 interface ExtendedUser extends PublicMailUser {
   usage_percent: number;
@@ -33,7 +74,9 @@ export function MailClient({ initialUser }: { initialUser: ExtendedUser }) {
   const [composeOpen, setComposeOpen] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [prefilledData, setPrefilledData] = useState<ComposeInitialData | null>(null);
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [readingOpen, setReadingOpen] = useState(false);
+  const [accountCollapsed, setAccountCollapsed] = useState(false);
+  const menu = useOutlookMenu();
 
   // Fetch messages
   const loadMessages = useCallback(async () => {
@@ -223,17 +266,92 @@ export function MailClient({ initialUser }: { initialUser: ExtendedUser }) {
   const selectedMessage = messages.find((m) => m.id === selectedMessageId) || null;
   const unreadCount = messages.filter((m) => !m.is_read).length;
   const availableBytes = Math.max(0, user.quota_bytes - user.used_bytes);
+  const isTrash = folder === "trash";
+  const hasMail = !!selectedMessage;
+
+  const usedMB = (user.used_bytes / (1024 * 1024)).toFixed(1);
+  const quotaGB = (user.quota_bytes / (1024 * 1024 * 1024)).toFixed(1);
+  const percentUsed = Math.min(100, Math.round((user.used_bytes / (user.quota_bytes || 1)) * 100));
+  const storageWarning = percentUsed >= 80 || user.storage_warning_level >= 1;
+  const storageCritical = percentUsed >= 95 || user.storage_warning_level >= 3;
+
+  const folders: Array<{ id: string; label: string; icon: React.ReactNode }> = [
+    { id: "inbox", label: tt("mail.inbox", "Inbox"), icon: <Inbox /> },
+    { id: "starred", label: tt("mailx.favourites", "Favourites"), icon: <Star /> },
+    { id: "drafts", label: tt("mail.drafts", "Drafts"), icon: <FileText /> },
+    { id: "sent", label: tt("mailx.sent_items", "Sent items"), icon: <Send /> },
+    { id: "spam", label: tt("mailx.junk", "Junk email"), icon: <ShieldAlert /> },
+    { id: "trash", label: tt("mailx.deleted_items", "Deleted items"), icon: <Trash2 /> },
+  ];
+
+  const openNewMail = () => {
+    setPrefilledData(null);
+    setComposeOpen(true);
+  };
+
+  const listItems: OutlookListItem[] = messages.map((msg) => {
+    const outgoing = msg.folder === "sent" || msg.folder === "drafts";
+    const created = new Date(msg.created_at);
+    const timestamp = Number.isFinite(created.getTime()) ? created.getTime() : 0;
+    const today = timestamp && new Date().toDateString() === created.toDateString();
+    return {
+      id: msg.id,
+      name: outgoing ? msg.recipient_email : msg.sender_name || msg.sender_email,
+      avatarSeed: outgoing ? msg.recipient_email : msg.sender_email,
+      subject: msg.subject || tt("mail.no_subject", "(No Subject)"),
+      preview: msg.snippet || msg.body_text?.slice(0, 160) || tt("mail.no_preview", "No preview"),
+      time: timestamp
+        ? today
+          ? created.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          : created.toLocaleDateString([], { month: "short", day: "numeric" })
+        : "—",
+      timeTitle: timestamp ? created.toLocaleString() : undefined,
+      timestamp,
+      unread: !msg.is_read,
+      starred: msg.is_starred,
+      hasAttachment: msg.has_attachments,
+      badge: msg.is_verification_code && msg.extracted_code ? (
+        <span className="me-1.5 inline-flex items-center gap-1 rounded bg-[#dbeafe] px-1.5 py-0.5 align-middle text-[11px] font-semibold text-[#0f6cbd]">
+          <KeyRound className="h-3 w-3" />
+          {tt("mail.code_label", "Code")}: <span dir="ltr">{msg.extracted_code}</span>
+        </span>
+      ) : undefined,
+    };
+  });
 
   return (
-    <div dir={isRtl ? "rtl" : "ltr"} className="flex flex-col h-screen w-screen overflow-hidden bg-slate-100 dark:bg-slate-950 font-sans">
-      {/* Top Navbar */}
-      <MailNavbar
-        user={user}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        onLogout={handleLogout}
-        onOpenUpgrade={() => setUpgradeOpen(true)}
-        onToggleSidebar={() => setMobileSidebarOpen(true)}
+    <OutlookFrame dir={isRtl ? "rtl" : "ltr"} fullScreen testId="public-dgt-mail">
+      <OutlookTopBar
+        title={tt("mailx.public_title", "Public DGT Mail")}
+        onMenu={menu.toggle}
+        search={searchQuery}
+        onSearch={setSearchQuery}
+        searchPlaceholder={tt("mail.search_placeholder", "Search mail, senders, subjects, or verification codes...")}
+        address={user.email_address}
+        avatarName={user.display_name || user.username}
+        actions={(
+          <>
+            <MailLanguageSwitcher language={lang} onDark />
+            <TopBarMenu icon={<Settings />} label={tt("mailx.settings", "Settings")}>
+              <div className="border-b border-[#e5e7eb] px-3 py-2 dark:border-slate-800">
+                <div className="break-words text-sm font-semibold">{user.display_name}</div>
+                <div dir="ltr" className="break-all text-xs text-[#6b7280]">{user.email_address}</div>
+              </div>
+              <Link href="/dashboard" role="menuitem" className={menuItemClass}>
+                <Shield />
+                <span>{tt("mail.erp_control_hub", "DGT ERP Control Hub")}</span>
+              </Link>
+              <button type="button" role="menuitem" onClick={() => setUpgradeOpen(true)} className={menuItemClass}>
+                <Database />
+                <span>{tt("mail.storage_plans", "Storage & Plans")}</span>
+              </button>
+              <button type="button" role="menuitem" onClick={handleLogout} className={`${menuItemClass} text-[#b91c1c]`}>
+                <LogOut />
+                <span>{tt("mail.sign_out", "Sign Out")}</span>
+              </button>
+            </TopBarMenu>
+          </>
+        )}
       />
 
       {/* Warning Banner if quota is high */}
@@ -262,97 +380,106 @@ export function MailClient({ initialUser }: { initialUser: ExtendedUser }) {
         </div>
       )}
 
-      {/* Main Mail Viewport */}
-      <div className="flex flex-1 overflow-hidden">
-        {/* Sidebar (desktop static + mobile overlay) */}
-        <MailSidebar
-          activeFolder={folder}
-          onSelectFolder={(f) => {
-            setFolder(f);
-            setSelectedMessageId(null);
-          }}
-          onOpenCompose={() => {
-            setPrefilledData(null);
-            setComposeOpen(true);
-          }}
-          onOpenUpgrade={() => setUpgradeOpen(true)}
-          storageUsedBytes={user.used_bytes}
-          storageQuotaBytes={user.quota_bytes}
-          storageWarningLevel={user.storage_warning_level}
-          unreadCount={unreadCount}
-          mobileOpen={mobileSidebarOpen}
-          onCloseMobile={() => setMobileSidebarOpen(false)}
-        />
+      <OutlookRibbon>
+        <RibbonButton primary icon={<SquarePen />} label={tt("mailx.new_mail", "New mail")} onClick={openNewMail} testId="public-mail-new" />
+        {isTrash ? (
+          <>
+            <RibbonButton icon={<Undo2 />} label={tt("mail.restore_to_inbox", "Restore to Inbox")} disabled={!hasMail}
+              onClick={() => selectedMessage && void handleRestore(selectedMessage.id)} hideLabelOnMobile />
+            <RibbonButton icon={<Trash2 />} danger label={tt("mail.delete_forever", "Delete Forever")} disabled={!hasMail}
+              onClick={() => selectedMessage && void handlePermanentDelete(selectedMessage.id)} hideLabelOnMobile />
+          </>
+        ) : (
+          <RibbonButton icon={<Trash2 />} label={tt("mailx.delete", "Delete")} disabled={!hasMail}
+            onClick={() => selectedMessage && void handleDeleteMessage(selectedMessage.id)} hideLabelOnMobile />
+        )}
+        <RibbonDivider />
+        <RibbonButton icon={<Reply className="rtl:-scale-x-100" />} label={tt("mail.reply", "Reply")} disabled={!hasMail}
+          onClick={() => selectedMessage && handleReply(selectedMessage)} hideLabelOnMobile />
+        <RibbonButton icon={<ReplyAll className="rtl:-scale-x-100" />} label={tt("mailx.reply_all", "Reply all")} disabled={!hasMail}
+          onClick={() => selectedMessage && handleReplyAll(selectedMessage)} hideLabelOnMobile />
+        <RibbonButton icon={<Forward className="rtl:-scale-x-100" />} label={tt("mail.forward", "Forward")} disabled={!hasMail}
+          onClick={() => selectedMessage && handleForward(selectedMessage)} hideLabelOnMobile />
+        <RibbonDivider />
+        <RibbonButton icon={<Flag />} label={selectedMessage?.is_starred ? tt("mailx.unflag", "Unflag") : tt("mailx.flag", "Flag")}
+          active={selectedMessage?.is_starred} disabled={!hasMail}
+          onClick={() => selectedMessage && void handleToggleStar(selectedMessage.id, !selectedMessage.is_starred)} hideLabelOnMobile />
+        <RibbonButton icon={selectedMessage && !selectedMessage.is_read ? <MailOpen /> : <MailCheck />}
+          label={selectedMessage && !selectedMessage.is_read ? tt("mail.mark_read", "Mark as read") : tt("mail.mark_unread", "Mark as unread")}
+          disabled={!hasMail} onClick={() => selectedMessage && void handleToggleRead(selectedMessage.id, !selectedMessage.is_read)} hideLabelOnMobile />
+        <RibbonDivider />
+        <RibbonButton icon={<RefreshCw className={loading ? "animate-spin" : ""} />} label={tt("mail.refresh_messages", "Refresh messages")}
+          onClick={() => { void loadMessages(); void refreshUser(); }} hideLabelOnMobile />
+      </OutlookRibbon>
 
-        {/* Message List Column — hidden on mobile once a message is open */}
-        <div
-          className={`w-full lg:w-80 xl:w-96 border-e border-slate-200 dark:border-slate-800 flex-col h-full bg-white dark:bg-slate-900 shrink-0 ${
-            selectedMessage ? "hidden lg:flex" : "flex"
-          }`}
-        >
-          <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              {tt(
-                { inbox: "mail.inbox", starred: "mail.starred", sent: "mail.sent", drafts: "mail.drafts", spam: "mail.spam", trash: "mail.trash" }[folder] as Parameters<typeof t>[1] ?? "mail.inbox",
-                folder
-              )} &bull; {messages.length}
-            </span>
-            <button
-              onClick={() => loadMessages()}
-              className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-white transition-colors"
-              title={tt("mail.refresh_messages", "Refresh messages")}
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            </button>
-          </div>
+      <OutlookPanes
+        foldersOpen={menu.foldersOpen}
+        foldersHidden={menu.foldersHidden}
+        onCloseFolders={menu.close}
+        readingOpen={readingOpen && !!selectedMessage}
+        folders={(
+          <div className="flex min-h-full flex-col">
+            <FolderGroup label={tt("mailx.public_accounts", "Public accounts")}>
+              <MailboxNode address={user.email_address} unread={unreadCount} expanded={!accountCollapsed} onToggle={() => setAccountCollapsed((v) => !v)}>
+                {folders.map((f) => (
+                  <FolderItem key={f.id} icon={f.icon} label={f.label} active={folder === f.id}
+                    count={f.id === "inbox" ? unreadCount : undefined}
+                    onClick={() => { setFolder(f.id); setSelectedMessageId(null); setReadingOpen(false); menu.close(); }} />
+                ))}
+              </MailboxNode>
+            </FolderGroup>
 
-          <div className="flex-1 overflow-hidden">
-            <MailList
-              messages={messages}
-              selectedMessageId={selectedMessageId}
-              onSelectMessage={handleSelectMessage}
-              onToggleStar={handleToggleStar}
-              folderName={folder}
-            />
-          </div>
-        </div>
-
-        {/* Message Reading Pane — full width overlay on mobile when a message is open */}
-        <div
-          className={`flex-1 flex-col h-full overflow-hidden bg-white dark:bg-slate-900 ${
-            selectedMessage ? "flex" : "hidden lg:flex"
-          }`}
-        >
-          {selectedMessage ? (
-            <MailView
-              message={selectedMessage}
-              onBack={() => setSelectedMessageId(null)}
-              onDelete={handleDeleteMessage}
-              onToggleStar={handleToggleStar}
-              onToggleRead={handleToggleRead}
-              onReply={handleReply}
-              onReplyAll={handleReplyAll}
-              onForward={handleForward}
-              onRestore={handleRestore}
-              onPermanentDelete={handlePermanentDelete}
-            />
-          ) : (
-            <div className="flex flex-col items-center justify-center h-full text-slate-400 p-8 text-center">
-              <div className="h-16 w-16 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-3">
-                <HardDrive className="h-8 w-8 text-slate-300 dark:text-slate-600" />
+            {/* Storage quota */}
+            <div className="mx-3 mb-3 mt-auto space-y-2 rounded-lg border border-[#e5e7eb] bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center justify-between text-xs font-semibold">
+                <span className="flex items-center gap-1.5"><HardDrive className="h-4 w-4 text-[#0f6cbd]" />{tt("mail.storage", "Storage")}</span>
+                <span className={storageCritical ? "text-rose-600" : storageWarning ? "text-amber-600" : "text-[#6b7280]"}>{percentUsed}%</span>
               </div>
-              <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                {tt("mail.select_email_to_view", "Select an email to view")}
-              </h3>
-              <p className="text-xs text-slate-400 max-w-xs mt-1">
-                {tt("mail.select_email_hint", "Choose an email from the list on the left to read its contents or copy verification codes.")}
-              </p>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
+                <div className={`h-full rounded-full ${storageCritical ? "bg-rose-500" : storageWarning ? "bg-amber-500" : "bg-[#0f6cbd]"}`} style={{ width: `${percentUsed}%` }} />
+              </div>
+              <div className="flex items-center justify-between text-[11px] tabular-nums text-[#6b7280]">
+                <span>{usedMB} MB {tt("mail.used_of_plan", "used")}</span>
+                <span>{quotaGB} GB {tt("mail.plan_suffix", "plan")}</span>
+              </div>
+              <button type="button" onClick={() => setUpgradeOpen(true)}
+                className="flex w-full items-center justify-center gap-1.5 rounded-md bg-[#f0f9ff] px-3 py-1.5 text-xs font-semibold text-[#0f6cbd] hover:bg-[#dbeafe]">
+                <Database className="h-3 w-3" />{tt("mail.get_more_storage", "Get More Storage")}
+              </button>
             </div>
-          )}
-        </div>
-      </div>
+          </div>
+        )}
+        list={(
+          <OutlookMessageList
+            items={listItems}
+            selectedId={selectedMessageId}
+            onOpen={(id) => { handleSelectMessage(id); if (folder !== "drafts") setReadingOpen(true); }}
+            onToggleStar={(id) => { const m = messages.find((x) => x.id === id); if (m) void handleToggleStar(id, !m.is_starred); }}
+            starLabel={tt("mail.star_message", "Star message")}
+            header={<ListTabs count={messages.length} />}
+            empty={loading ? (
+              <ListState icon={<RefreshCw className="animate-spin text-[#0f6cbd]" />} title={tt("mail.refresh_messages", "Refresh messages")} />
+            ) : (
+              <ListState icon={<Inbox />} title={`${tt("mail.no_emails_in", "No emails in")} ${folders.find((f) => f.id === folder)?.label ?? ""}`}
+                detail={tt("mail.no_emails_hint", "When external senders, social platforms, or services send you emails, they will appear right here.")} />
+            )}
+          />
+        )}
+        reading={selectedMessage ? (
+          <MailView
+            message={selectedMessage}
+            onBack={() => setReadingOpen(false)}
+            onReply={handleReply}
+            onReplyAll={handleReplyAll}
+            onForward={handleForward}
+          />
+        ) : (
+          <ReadingEmpty icon={<HardDrive />} title={tt("mail.select_email_to_view", "Select an email to view")}
+            detail={tt("mail.select_email_hint", "Choose an email from the list on the left to read its contents or copy verification codes.")} />
+        )}
+      />
 
-      {/* Compose Dialog */}
+      {/* Compose panel */}
       <ComposeModal
         isOpen={composeOpen}
         onClose={() => {
@@ -383,6 +510,6 @@ export function MailClient({ initialUser }: { initialUser: ExtendedUser }) {
           }));
         }}
       />
-    </div>
+    </OutlookFrame>
   );
 }

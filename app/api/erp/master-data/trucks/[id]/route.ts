@@ -96,15 +96,16 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     // temporary driver's physical address: Location Management ids only — never the truck's country/branch scope
     for (const k of DRIVER_GEO) if (body[k] !== undefined) patch[k] = geoId(body[k]);
     if (body.status !== undefined && ["active", "inactive", "suspended", "expired"].includes(body.status)) patch.status = body.status;
+    if (body.registration_kind !== undefined && ["permanent", "temporary"].includes(body.registration_kind)) patch.registration_kind = body.registration_kind;
     if (body.is_active !== undefined) patch.is_active = Boolean(body.is_active);
     if (body.owner_person_id !== undefined) patch.owner_person_id = body.owner_person_id || null;
     if (body.driver_person_id !== undefined) patch.driver_person_id = body.driver_person_id || null;
     if (body.transport_company_id !== undefined) patch.transport_company_id = body.transport_company_id || null;
     if (body.transporter_person_id !== undefined) patch.transporter_person_id = body.transporter_person_id || null;
 
-    const data = await withLocalPg(async (sql) => {
+    const updateTruck = (pt: Record<string, unknown>) => withLocalPg(async (sql) => {
       const rows = await sql`
-        update public.trucks set ${sql(patch as any)}
+        update public.trucks set ${sql(pt as any)}
         where id = ${id}::uuid and deleted_at is null
         returning id, country_id, country_branch_id, city_branch_id, super_admin_serial, country_serial,
                   branch_serial, entry_serial, truck_serial, truck_number, truck_name, registration_number,
@@ -117,6 +118,11 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       `;
       return rows[0];
     });
+    let data: any;
+    try { data = await updateTruck(patch); } catch (e: any) {
+      // registration_kind column not migrated yet: save the rest of the edit
+      if ("registration_kind" in patch && (e?.code === "42703" || /registration_kind/.test(String(e?.message)))) { const { registration_kind: _k, ...rest } = patch; data = await updateTruck(rest); } else throw e;
+    }
 
     if (!data) return NextResponse.json({ error: "Truck not found." }, { status: 404 });
 
