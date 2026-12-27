@@ -179,6 +179,17 @@ export function InternationalSalesBookingView({ lang: langProp }: { lang?: strin
     const byCountry = rows.filter((p) => [p?.country?.name, p?.country_name, p?.countryName].some((n) => String(n ?? "").trim().toLowerCase() === c));
     return Array.from(new Set((c && byCountry.length ? byCountry : rows).map((p) => String(p?.name ?? p?.port_name ?? "").trim()).filter(Boolean))).sort();
   };
+  // Payment condition: the SAME master Purchase Booking uses; each master entry opens the fields of its behaviour
+  // (cash / credit / advance / invoice). Entries with no sales behaviour yet (Final Payment, Endorsement) are not offered.
+  const payConditionMasters = useOptionMasters("payment_condition");
+  const payConditionChoices: Array<[string, string]> = (() => {
+    const label: Record<string, string> = { cash: tt("ls.pc_cash", "Cash pay"), credit: tt("ls.pc_credit", "Credit pay"), advance: tt("ls.pc_advance", "Advance pay"), invoice: tt("ls.pc_invoice", "Invoice pay") };
+    const behaviour = (code: string) => { const c = code.toLowerCase(); return c.startsWith("adv") ? "advance" : c.startsWith("cred") ? "credit" : c.startsWith("cash") ? "cash" : c.startsWith("inv") ? "invoice" : ""; };
+    const fromMaster = Array.from(new Set(payConditionMasters.options.map((o) => behaviour(o.code)).filter(Boolean)));
+    const keys = fromMaster.length ? fromMaster : ["cash", "credit", "advance", "invoice"];
+    if (paymentCondition && !keys.includes(paymentCondition)) keys.push(paymentCondition);
+    return keys.map((k) => [k, label[k] ?? k] as [string, string]);
+  })();
   const withCurrent = (names: string[], cur: string) => Array.from(new Set([...names, cur].filter(Boolean))).map((n) => ({ label: n, value: n }));
   const [containerNo, setContainerNo] = useState("");
   const [destinationBranch, setDestinationBranch] = useState("");
@@ -530,10 +541,7 @@ export function InternationalSalesBookingView({ lang: langProp }: { lang?: strin
 
               <div className="flex items-center gap-2 pt-1 text-xs font-black text-slate-700 dark:text-slate-300"><Wallet className="h-4 w-4 text-emerald-500" />{tt("ls.payment", "Payment")}</div>
               <Field label={tt("ls.payment_condition", "Payment condition") + " *"}>
-                <Select value={paymentCondition} onChange={setPaymentCondition} options={[
-                  ["cash", tt("ls.pc_cash", "Cash pay")], ["credit", tt("ls.pc_credit", "Credit pay")],
-                  ["advance", tt("ls.pc_advance", "Advance pay")], ["invoice", tt("ls.pc_invoice", "Invoice pay")],
-                ]} />
+                <Select value={paymentCondition} onChange={setPaymentCondition} options={payConditionChoices} />
               </Field>
               <p className="text-[10px] text-slate-400">{tt("isb.no_bank_note", "No bank or cash account is selected here — only the date for Cash; Advance without bank.")}</p>
               {paymentCondition === "cash" && (
