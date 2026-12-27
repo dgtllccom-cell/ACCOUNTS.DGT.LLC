@@ -5,7 +5,7 @@ import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { requireErpSession } from "@/lib/auth/session";
 import { canAccessOrder } from "@/lib/services/clearing-customer-order-scope";
 import { getCustomerOrderById } from "@/lib/services/clearing-customer-order-service";
-import { completeOfficeWork, sendOfficeWork, setSentTo } from "@/lib/services/clearing-order-flow-service";
+import { completeOfficeWork, sendOfficeWork, setProgress, setSentTo } from "@/lib/services/clearing-order-flow-service";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -13,6 +13,7 @@ export const runtime = "nodejs";
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("send"), only: z.string().max(100).nullish() }),
   z.object({ action: z.literal("complete"), key: z.string().min(1).max(100) }),
+  z.object({ action: z.literal("progress"), key: z.string().min(1).max(100), done: z.boolean(), note: z.string().trim().max(200).optional() }),
   z.object({ action: z.literal("sent_to"), stage: z.enum(["truck", "goods", "review"]), target: z.record(z.string(), z.unknown()) })
 ]);
 
@@ -28,6 +29,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
     const body = schema.parse(await req.json());
     return apiOk(body.action === "send" ? await sendOfficeWork(session, id, body.only)
       : body.action === "complete" ? await completeOfficeWork(session, id, body.key)
+      : body.action === "progress" ? await setProgress(session, id, body.key, body.done, body.note)
       : await setSentTo(id, body.stage, body.target));
   } catch (error) {
     return handleApiError(error);

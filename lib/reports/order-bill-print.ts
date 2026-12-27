@@ -22,10 +22,11 @@ const goodsSection = (lang: string, o: Rec) => { const w = words(lang); const go
 
 function billDocument(lang: SupportedLanguage, o: Rec, b: OrderExpenseBill, br: DocumentBranding | null): PrintDocument {
   const w = words(lang), base = billCurrency(b), lines = b.lines ?? [];
-  const title = { customer: w("kind_customer_bill", "Customer Expenses Bill"), customs: w("kind_custom_bill", "Custom Bill"), truck: w("kind_truck_bill", "Truck Expenses Bill"), warehouse: w("kind_warehouse_bill", "Warehouse Expenses Bill"), other: w("kind_other_bill", "Other Expenses Bill") }[b.type];
+  const title = { invoice: w("kind_invoice", "Customer Bill"), customer: w("kind_customer_bill", "Customer Expenses Bill"), customs: w("kind_custom_bill", "Custom Bill"), truck: w("kind_truck_bill", "Truck Expenses Bill"), warehouse: w("kind_warehouse_bill", "Warehouse Expenses Bill"), other: w("kind_other_bill", "Other Expenses Bill") }[b.type];
+  const heading = b.type === "truck" && b.hired ? w("kind_freight_bill", "Truck Freight / Rent Bill") : title;
   const account = (role: string, a: OrderExpenseBill["debit"]) => ({ role, lines: a ? [a.name, `${w("account_no", "Account No.")}: ${a.code}`] : ["—"] });
   return {
-    kind: CUSTOMER_ORDER_KIND, title, number: b.serials?.entry ?? null, date: b.date ?? "", company: company(br),
+    kind: CUSTOMER_ORDER_KIND, title: heading, number: b.serials?.entry ?? null, date: b.date ?? "", company: company(br),
     parties: [{ role: w("customer", "Customer"), lines: [o.customer_name || "—", routeOf(o)].filter(Boolean) }, account(w("card_debit", "Debit Account (DR)"), b.debit), account(w("card_credit", "Credit Account (CR)"), b.credit)],
     fields: ([[w("serial_super", "Super Admin Serial"), b.serials?.superAdmin], [w("country_serial", "Country Serial"), b.serials?.country], [w("branch_serial", "Branch Serial"), b.serials?.branch], [w("order_no", "Order No."), o.order_no], [w("work", "Work"), workOf(lang, b)], [w("bill_for", "Bill For"), [b.partyName, b.userName || b.accountNo].filter(Boolean).join(", ")], [w("status", "Status"), statusOf(lang, b)], [w("voucher_no", "Voucher No."), b.voucherNo]] as Array<[string, string | undefined]>).filter(([, v]) => v).map(([label, value]) => ({ label, value: value! })),
     columns: [col("n", "#", 5, "center"), col("d", w("details", "Details"), 35), col("q", w("qty", "Qty"), 10, "end"), col("p", w("unit_price", "Unit Price"), 13, "end"), col("a", w("amount", "Amount"), 16, "end"), col("x", w("tax_amount", "Tax Amount"), 9, "end"), col("t", `${w("total", "Total")} (${base})`, 12, "end")],

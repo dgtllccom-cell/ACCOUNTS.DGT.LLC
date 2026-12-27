@@ -20,10 +20,13 @@
  * Display only.
  */
 
-import React from "react";
+import React, { useEffect, useLayoutEffect, useRef } from "react";
+import { registerPageBand } from "@/components/layout/page-band";
 import { ArrowLeft, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { demoGhostBtn } from "./demo-kit-classes";
+import { demoWhiteBtn } from "./demo-kit-classes";
+
+const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 export type DemoLevel = "super" | "country" | "branch";
 
@@ -61,13 +64,21 @@ export function DemoTopBar({
   testId?: string;
 }) {
   const th = DEMO_THEME[level];
+  const bar = useRef<HTMLElement | null>(null);
+  // the ERP's Back and Actions come into this bar (see page-band.ts), so the page has one bar only
+  useBeforePaint(() => (bar.current ? registerPageBand(bar.current) : undefined), []);
   return (
     <section
+      ref={bar}
       data-testid={testId}
       className={cn("relative z-30 rounded-[14px] px-3.5 py-2 text-white [&_[role=menu]]:text-slate-900 [&_[role=listbox]]:text-slate-900 [&_[role=dialog]]:text-slate-900 shadow-[0_10px_24px_-14px_rgba(37,99,235,0.55),inset_0_1px_0_rgba(255,255,255,0.15)] print:hidden", className)}
       style={{ backgroundImage: `linear-gradient(120deg, ${th.from} 0%, ${th.mid} 45%, ${th.to} 100%)` }}
     >
       <div className="flex flex-wrap items-center gap-2">
+        {onBack ? (
+          <button type="button" onClick={onBack} className={cn(demoWhiteBtn, "shrink-0")}><ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />{backLabel}</button>
+        ) : null}
+        <div data-band-start={onBack ? "own" : ""} className="contents" />
         {icon ? <div className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-white/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] [&_svg]:h-4 [&_svg]:w-4">{icon}</div> : null}
         <div className="flex min-w-[200px] flex-1 flex-wrap items-center gap-2">
           <h1 className="m-0 text-base font-extrabold leading-tight tracking-[-0.01em] text-white">{title}</h1>
@@ -89,10 +100,8 @@ export function DemoTopBar({
                 className="h-8 w-52 rounded-[9px] border-0 bg-white ps-8 pe-3 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-white/60" />
             </label>
           ) : null}
-          {onBack ? (
-            <button type="button" onClick={onBack} className={demoGhostBtn}><ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />{backLabel}</button>
-          ) : null}
           {children}
+          <div data-band-end className="contents" />
         </div>
       </div>
       {below ? <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-white/15 pt-2">{below}</div> : null}
