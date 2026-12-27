@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildQualityLots, type LotRow } from "@/lib/stock-journal/lot-reports";
-import { cellDetail, cellValue, filterRowsByStatus, lotBills, lotRefs, rowStatus, summarizeLots, type CellColumn } from "@/lib/stock-journal/lot-cell-detail";
+import { cellDetail, cellValue, filterRowsByStatus, lotBills, lotRefs, rowStatus, saleEntries, summarizeLots, type CellColumn } from "@/lib/stock-journal/lot-cell-detail";
 
 /** Lot × Warehouse: the lines behind a clicked number always add up to it (READ-ONLY). */
 const ld = (over: Record<string, unknown> = {}) => ({ loadingPlace: "Mundra", receivingPlace: "Jebel Ali", loadedAt: "2026-12-14", arrivalDate: "2027-01-05", receivedAt: "2026-12-19", ...over }) as LotRow["loadingDetail"];
@@ -109,8 +109,8 @@ describe("status filter", () => {
 
   it("purchase cell: bills of both kinds, oldest first; the lot ref is the local purchase lot when there is one", () => {
     const l = buildQualityLots(extra)[0];
-    expect(lotBills(l)).toEqual([
-      { billNumber: "AE-001-0015", date: "2026-12-10", sourceType: "purchase_booking" },
+    expect(lotBills(l)).toMatchObject([
+      { billNumber: "AE-001-0015", date: "2026-12-10", sourceType: "purchase_booking", serials: { code: "AE-001-0015" } },
       { billNumber: "LP-21", date: "2026-12-24", sourceType: "local_purchase" },
     ]);
     expect(lotRefs(l)).toEqual(["LOT-AE-0013"]);
@@ -121,5 +121,13 @@ describe("status filter", () => {
     const d = cellDetail(lot, { kind: "in" });
     expect(d.lines.find((x) => x.entryNo === "PLR-29")!.receivedDate).toBe("2026-12-19");
     expect(d.lines.find((x) => x.entryNo === "PLR-30")!.receivedDate).toBeNull();
+  });
+});
+
+describe("sale entries + serials", () => {
+  it("lists the sale entries behind Sold, and the bill's four serials", () => {
+    expect(saleEntries(lot)).toEqual([{ entryNo: "AE-S01-0021", date: "2026-12-23", qty: 1200, party: "Al Baraka" }]);
+    const withSerials = buildQualityLots(rows.map((r) => ({ ...r, serials: { superAdmin: "G-77", country: "AE-12", branch: "DXB-5", entry: "PB-0015" } })))[0];
+    expect(lotBills(withSerials)[0].serials).toEqual({ global: "G-77", country: "AE-12", branch: "DXB-5", code: "PB-0015" });
   });
 });
