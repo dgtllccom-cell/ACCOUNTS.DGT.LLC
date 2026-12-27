@@ -57,6 +57,24 @@ export interface PsContainerItem {
   unit: string;
   grossKg: number;
   netKg: number;
+  /** sales loading record behind this container (display only) */
+  loadingNo?: string;
+  loadingDate?: string | null;
+  receivedDate?: string | null;
+  blNo?: string;
+}
+
+/** Bill header facts of one purchase bill (display only; amounts only for users allowed to see financials). */
+export interface PsBillInfo {
+  billNo: string;
+  manualBillNo: string;
+  date: string | null;
+  /** global (super admin), country, branch and the bill's own serial — null when not assigned */
+  serials: { global: string | null; country: string | null; branch: string | null; bill: string | null };
+  currency: string;
+  amount: number | null;
+  finalCurrency: string;
+  finalAmount: number | null;
 }
 
 /** Which stock a sale was taken from (display only — never changes a quantity). */
@@ -79,6 +97,14 @@ export interface PsLoadingDetail {
   blNo: string;
   vesselName: string;
   containerNo: string;
+  truckNo?: string;
+  sealNo?: string;
+  /** e.g. 40 FT */
+  containerSize?: string;
+  /** planned number of containers (booking form) */
+  containerCount?: number;
+  /** container / carrier name typed on the booking form */
+  containerName?: string;
 }
 
 /** A Local Purchase bill as the lot report shows it (no loading / B/L — goods bought in-country into a warehouse). DISPLAY ONLY. */
@@ -246,6 +272,8 @@ export interface PsStockChunk {
   plannedLoadings?: PsLoadingDetail[];
   /** Local Purchase bill facts (display only). */
   localPurchase?: PsLocalPurchaseDetail;
+  /** bill header (serials, currency, amount) — display only */
+  bill?: PsBillInfo;
 }
 
 export interface PsCardSummary {
@@ -381,6 +409,7 @@ export interface PsPurchasedDetailItem {
   remainingQty: number;
   plannedLoadings?: PsLoadingDetail[];
   localPurchase?: PsLocalPurchaseDetail;
+  bill?: PsBillInfo;
 }
 
 export interface PsLotDetailView {
@@ -1374,6 +1403,7 @@ export function buildPsLotDetailView(
         remainingQty: chRem,
         plannedLoadings: ch.plannedLoadings ? [...ch.plannedLoadings] : undefined,
         localPurchase: ch.localPurchase,
+        bill: ch.bill,
       });
     } else {
       existing.qty = q4(existing.qty + ch.purchasedQty);
@@ -1694,6 +1724,13 @@ export interface PsArrivalLine {
   expectedArrivalDate: string | null;
   warehouseId: string | null;
   warehouseName: string;
+  loadingId?: string;
+  truckNo?: string;
+  vesselName?: string;
+  containerSize?: string;
+  containerCount?: number;
+  containerName?: string;
+  sealNo?: string;
 }
 
 const dashless = (v: string | null | undefined) => {
@@ -1756,6 +1793,12 @@ export function collectPurchaseArrivalLines(
         expectedArrivalDate: ld?.expectedArrivalDate ?? null,
         warehouseId: a.warehouseId ?? null,
         warehouseName: dashless(a.warehouseName),
+        loadingId: ld?.loadingId,
+        truckNo: dashless(ld?.truckNo),
+        vesselName: dashless(ld?.vesselName),
+        containerSize: dashless(ld?.containerSize),
+        containerName: dashless(ld?.containerName),
+        sealNo: dashless(ld?.sealNo),
       });
     }
     for (const pl of p.plannedLoadings ?? []) {
@@ -1768,7 +1811,7 @@ export function collectPurchaseArrivalLines(
         loadingDate: pl.loadingDate,
         blNo: dashless(pl.blNo),
         containers: dashless(pl.containerNo)
-          ? [{ no: 1, containerNo: pl.containerNo, seal: "—", size: "—", qty: 0, unit, grossKg: 0, netKg: 0 }]
+          ? [{ no: 1, containerNo: pl.containerNo, seal: dashless(pl.sealNo) || "—", size: dashless(pl.containerSize) || "—", qty: 0, unit, grossKg: 0, netKg: 0 }]
           : [],
         unit,
         qty: 0,
@@ -1782,6 +1825,13 @@ export function collectPurchaseArrivalLines(
         expectedArrivalDate: pl.expectedArrivalDate,
         warehouseId: null,
         warehouseName: "",
+        loadingId: pl.loadingId,
+        truckNo: dashless(pl.truckNo),
+        vesselName: dashless(pl.vesselName),
+        containerSize: dashless(pl.containerSize),
+        containerCount: pl.containerCount,
+        containerName: dashless(pl.containerName),
+        sealNo: dashless(pl.sealNo),
       });
     }
   }

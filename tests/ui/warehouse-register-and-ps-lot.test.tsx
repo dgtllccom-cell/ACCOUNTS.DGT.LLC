@@ -503,7 +503,13 @@ describe("Part A-D: P/S Lot Stock Report & Warehouse Register + Charges + Invoic
     expect(within(lotDetail).getByTestId("date-range-trigger")).toBeTruthy();
     expect(within(lotDetail).getByTestId("psj-compare-strip")).toBeTruthy();
     expect(within(lotDetail).getByTestId("psj-where-is-goods")).toBeTruthy();
-    expect(within(lotDetail).getByTestId("psj-balance-by-entry")).toBeTruthy();
+    // owner 27-Dec: left column removed — lot summary is a compact card on the top row, with the 4 quantity cards
+    expect(within(lotDetail).getByTestId("psj-lot-summary")).toBeTruthy();
+    expect(within(lotDetail).getByTestId("psj-flow-total")).toBeTruthy();
+    expect(within(lotDetail).queryByTestId("psj-balance-by-entry")).toBeNull();
+    expect(within(lotDetail).getByTestId("psj-bill-strip")).toBeTruthy();
+    // sold rows carry their booked (red) / loaded (green) state
+    expect(within(lotDetail).getAllByTestId("psj-sold-row")[0].getAttribute("data-load-state")).toBe("loaded");
     expect(within(lotDetail).getByTestId("psj-lot-purchased-table")).toBeTruthy();
     expect(within(lotDetail).getByTestId("psj-lot-sold-table")).toBeTruthy();
     expect(within(lotDetail).getByTestId("psj-lot-3dot")).toBeTruthy();
@@ -511,7 +517,9 @@ describe("Part A-D: P/S Lot Stock Report & Warehouse Register + Charges + Invoic
     // Expand Level 2 Arrivals via chevron button, then open WarehouseDetailWindowModal
     const toggleBtn = within(lotDetail).getAllByRole("button", { name: /Toggle containers/i })[0];
     fireEvent.click(toggleBtn);
-    expect(await within(lotDetail).findByText(/LD-IN-01/)).toBeTruthy();
+    const entries = await within(lotDetail).findByTestId("psj-loading-entries");
+    expect(within(entries).getByText(/LD-IN-01/)).toBeTruthy();
+    expect(within(entries).getAllByTestId("psj-loading-entry-row").length).toBeGreaterThan(0);
 
     // Purchase entry opens the wide "How did this come to me" panel with one line per loading / container
     fireEvent.click(within(lotDetail).getByTestId("psj-open-purchase-PE-01"));
