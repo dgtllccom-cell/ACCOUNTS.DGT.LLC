@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { apiError, apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
+import { mayChangeAgent, mayDeleteAgent } from "@/lib/clearing/agent-rights";
 import { uuidSchema } from "@/lib/api/erp-validation";
 import { clearingAgentsRepository } from "@/lib/repositories/clearing-agents-repository";
 import { normalizeLanguage } from "@/lib/services/enterprise-multilingual-service";
@@ -31,9 +32,10 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
 
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
-    await requireErpSession();
+    const session = await requireErpSession();
     const params = await context.params;
     const id = uuidSchema.parse(params.id);
+    if (!mayChangeAgent(session, id)) return apiError("FORBIDDEN", "Your login may not change this agent.", 403);
     const body = await request.json();
     const lang = await getRequestLanguage(request.nextUrl.searchParams.get("lang"));
 
@@ -56,7 +58,8 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
 
 export async function DELETE(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
-    await requireErpSession();
+    const session = await requireErpSession();
+    if (!mayDeleteAgent(session)) return apiError("FORBIDDEN", "Only the Super Admin deletes an agent.", 403);
     const params = await context.params;
     const id = uuidSchema.parse(params.id);
 

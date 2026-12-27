@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * Shipment & Container Tracking — the ONE tracking workspace behind every tracking menu
- * (Shipping Line → Container & Vessel Tracking, Business cargo tracking, the portal).
+ * Shipment & Container Tracking of the Business side (Purchase → Shipment Tracking). The Shipping side has its own page,
+ * shipping-tracking-view.tsx.
  *
  *  - searches Shipment No, BL No, Container No, Vessel, Voyage, Customer and Shipping Line (plus truck / flight / AWB / wagon),
  *    on any one field or on all, ignoring case, spaces and hyphens
@@ -130,12 +130,6 @@ function statusBadgeClass(stage: string) {
     case "delayed": return "bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/30";
     default: return "bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-500/30";
   }
-}
-
-/** Shipping list traffic light: not started red, running amber, finished green. */
-function shippingStateClass(stage: string) {
-  if (stage === "completed") return statusBadgeClass("completed");
-  return statusBadgeClass(stage === "booking" ? "delayed" : "loading");
 }
 
 // Dates are business data: always the same numerals/format, whatever the UI language.
@@ -508,7 +502,7 @@ export function CanonicalShipmentTrackingView({
   );
 
   const statusPill = (stage: string, size: "sm" | "md" = "sm") => (
-    <span className={cn("inline-flex items-center whitespace-nowrap rounded-full border font-bold", size === "sm" ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs", domain === "shipping" ? shippingStateClass(stage) : statusBadgeClass(stage))}>{statusLabel(stage)}</span>
+    <span className={cn("inline-flex items-center whitespace-nowrap rounded-full border font-bold", size === "sm" ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs", statusBadgeClass(stage))}>{statusLabel(stage)}</span>
   );
 
   const etaCell = (row: TrackingListRow) => (

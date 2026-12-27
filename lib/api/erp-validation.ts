@@ -670,10 +670,14 @@ export const shippingBlRecordCreateSchema = scopeSchema.extend({
   importer: z.string().trim().min(1).max(200),
   exporter: z.string().trim().min(1).max(200),
   notifyParty: z.string().trim().max(200).nullable().optional(),
+  remarks: z.string().trim().max(2000).nullable().optional(),
   // Everything the multi-step wizard collects that has no dedicated column yet (goods,
   // booking/route, container-loading details) — stored as-is in report_payload rather
   // than adding new columns for a still-evolving form shape.
   reportPayload: z.record(z.any()).optional(),
+  // way of the entry (BL / Truck / Air / Train Entry) and the customer order it was filled from
+  transportMode: z.enum(["sea", "road", "air", "rail"]).optional(),
+  orderId: optionalUuidSchema,
 }).refine(
   (data) => {
     if (data.eta && data.etd) {
@@ -717,6 +721,9 @@ export const shippingBlRecordUpdateSchema = scopeSchema.extend({
   notifyParty: z.string().trim().max(200).nullable().optional(),
   remarks: z.string().trim().nullable().optional(),
   reportPayload: z.record(z.any()).optional(),
+  // way of the entry (BL / Truck / Air / Train Entry) and the customer order it was filled from
+  transportMode: z.enum(["sea", "road", "air", "rail"]).optional(),
+  orderId: optionalUuidSchema,
 }).partial().refine(
   (data) => {
     if (data.eta && data.etd) {

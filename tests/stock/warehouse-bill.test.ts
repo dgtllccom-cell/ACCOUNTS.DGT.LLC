@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { roznamchaPostingSchema } from "@/lib/api/erp-validation";
+import { chargeLinesToPrintLines, computeWarehouseBillChargeLine, totalWarehouseBillChargeLines, warehouseBillLinesBlocker, warehouseBillLinesFromCalc } from "@/lib/stock/warehouse-bill";
+import { slimWarehouseRegisterHtml } from "@/lib/reports/warehouse-print-style";
 import { warehouseBillLotAmounts, warehouseBillMakeBlocker } from "@/lib/stock/warehouse-bill";
 import { applyWarehouseBillTemplate, DEFAULT_WAREHOUSE_BILL_TEMPLATE, renderWarehouseBillHtml, WAREHOUSE_BILL_TEMPLATE_KEYS } from "@/lib/reports/warehouse-bill-print";
 import {
@@ -270,8 +272,10 @@ describe("Warehouse bill document templates (cold / dry) — full A4", () => {
   it("keys live in the document template system and the default fills a full A4 page", () => {
     expect(WAREHOUSE_BILL_TEMPLATE_KEYS).toEqual({ cold: "warehouse_expenses_bill_cold", dry: "warehouse_expenses_bill_dry" });
     const html = renderWarehouseBillHtml(d, tr, "en", "ltr");
-    expect(html).toContain("@page{size:A4 portrait;margin:10mm}");
-    expect(html).toContain("font-size:13px");
+    expect(html).toContain("@page{size:A4 portrait;margin:8mm}");
+    expect(html).toContain("Arial Narrow");
+    expect(html).toContain("border:0.5pt solid");
+    expect(html).toContain("thead{display:table-header-group}");
     expect(html).toContain("COLD STORAGE BILL");
     expect(html).not.toContain("{{");
   });
@@ -282,5 +286,53 @@ describe("Warehouse bill document templates (cold / dry) — full A4", () => {
     expect(html).toContain("WHB-AE-0001");
     expect(html).not.toMatch(/script|onload|\{\{/);
     expect(applyWarehouseBillTemplate(DEFAULT_WAREHOUSE_BILL_TEMPLATE, {})).not.toContain("{{");
+  });
+});
+
+
+describe("line-by-line bill (entry screen): amounts are recomputed, total = sum of lines", () => {
+  const base = { goodsName: "Walnut Kernel", unit: "UNIT", basis: "piece" as const };
+  it("rent = qty × rate × days ÷ period days; handling = qty × rate; client amounts are ignored", () => {
+    const rent = computeWarehouseBillChargeLine({ ...base, id: "1", kind: "rent", lotRef: "LOT-1", dateFrom: "2026-12-22", dateTo: "2026-12-23", qty: 2100, rate: 1, amount: 999999 }, "monthly");
+    expect(rent).toMatchObject({ days: 2, periodDays: 31, amount: 135.48 });
+    const ten = computeWarehouseBillChargeLine({ ...base, id: "2", kind: "rent", lotRef: "*", dateFrom: "2026-12-01", dateTo: "2026-12-10", qty: 100, rate: 5 }, "ten_days");
+    expect(ten).toMatchObject({ days: 10, periodDays: 10, amount: 500 });
+    const out = computeWarehouseBillChargeLine({ ...base, id: "3", kind: "handling_out", lotRef: "LOT-1", dateFrom: "2026-12-24", dateTo: "2026-12-24", qty: 2100, rate: 0.1 }, "monthly");
+    expect(out.amount).toBe(210);
+    const t = totalWarehouseBillChargeLines([rent, ten, out], "monthly");
+    expect(t).toMatchObject({ rentAmount: 135.48 + 161.29, handlingAmount: 210 });
+    expect(t.totalAmount).toBe(Math.round((135.48 + 161.29 + 210) * 100) / 100);
+  });
+  it("lines print in the A4 bill's rent / handling tables and count per lot", () => {
+    const t = totalWarehouseBillChargeLines([
+      { ...base, id: "1", kind: "rent", lotRef: "LOT-1", dateFrom: "2026-12-01", dateTo: "2026-12-31", qty: 10, rate: 3 },
+      { ...base, id: "2", kind: "handling_in", lotRef: "LOT-1", dateFrom: "2026-12-02", dateTo: "2026-12-02", qty: 10, rate: 1 },
+    ], "monthly");
+    const p = chargeLinesToPrintLines(t.lines);
+    expect(p.rentLines).toHaveLength(1);
+    expect(p.handlingLines[0]).toMatchObject({ direction: "in", amount: 10 });
+    expect(warehouseBillLotAmounts({ chargeLines: t.lines })).toEqual({ "LOT-1": 40 });
+  });
+  it("Fill lines from stock = one rent line per lot stretch (with the rate typed) + handling lines", () => {
+    const calc = calculateWarehouseBill(lots, mv, { periodType: "monthly", dateFrom: "2026-12-01", dateTo: "2026-12-31", basis: "piece", rate: 2, includeHandling: true, handlingInRate: 0.5, handlingOutRate: 0.5 });
+    let n = 0;
+    const filled = warehouseBillLinesFromCalc(calc, "piece", () => `id${++n}`);
+    const t = totalWarehouseBillChargeLines(filled, "monthly");
+    expect(filled.filter((l) => l.kind === "rent")).toHaveLength(calc.rentLines.length);
+    expect(t.rentAmount).toBeCloseTo(calc.rentAmount, 1);
+    expect(t.handlingAmount).toBeCloseTo(calc.handlingAmount, 2);
+  });
+  it("Save bill says why it cannot post yet", () => {
+    const ok = { hasData: true, currency: "AED", ownLedgerId: "own", lineCount: 2, totalAmount: 10, debitLedgerId: "dr" };
+    expect(warehouseBillLinesBlocker(ok)).toBeNull();
+    expect(warehouseBillLinesBlocker({ ...ok, lineCount: 0 })).toBe("NO_LINES");
+    expect(warehouseBillLinesBlocker({ ...ok, totalAmount: 0 })).toBe("ZERO_AMOUNT");
+    expect(warehouseBillLinesBlocker({ ...ok, debitLedgerId: "" })).toBe("NO_DEBIT_ACCOUNT");
+  });
+  it("warehouse registers print slim: narrow font, 0.5pt grid, repeated headers", () => {
+    const html = slimWarehouseRegisterHtml("<html><head><title>x</title></head><body></body></html>");
+    expect(html).toMatch(/Arial Narrow[\s\S]*<\/head>/);
+    expect(html).toContain("border:0.5pt solid");
+    expect(html).toContain("thead{display:table-header-group}");
   });
 });

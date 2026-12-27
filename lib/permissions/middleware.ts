@@ -52,7 +52,7 @@ export function isGlobalSession(session: ErpSession): boolean {
 export function financialModuleDenied(session: ErpSession, resources: readonly string[], action: string): boolean {
   if (session.isSuperAdmin) return false;
   if (!session.canViewFinancials) return true;
-  return !resources.some((r) => hasRolePermission(session, r, action));
+  return !resources.some((r) => resourceDomainAllowed(session, r) && hasRolePermission(session, r, action));
 }
 
 /**
@@ -157,6 +157,15 @@ export function assertResourceDomain(session: ErpSession, resource: string) {
     throw new ErpPermissionError(
       "This is Business data and your login is a Clearing Agent / Shipping Line account."
     );
+  }
+}
+
+function resourceDomainAllowed(session: ErpSession, resource: string): boolean {
+  try {
+    assertResourceDomain(session, resource);
+    return true;
+  } catch {
+    return false;
   }
 }
 

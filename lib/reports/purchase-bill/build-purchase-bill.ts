@@ -125,13 +125,29 @@ export function purchaseBillDocument(i: PurchaseBillInput): PrintDocument {
   };
 }
 
+/**
+ * Slim A4 for the formal bill (owner, 27-Dec): a narrow font, 9.5pt body and 8pt table cells, 0.5pt grid lines on every cell, so the
+ * whole bill fits the paper without changing scale or margins in the print dialog. Scaled by the design's own text size; Arabic-script
+ * languages keep their own fonts. Placed before the design's frame so a chosen template still wins.
+ */
+export function slimBillCss(textSize = 100): string {
+  const k = Math.min(140, Math.max(70, textSize || 100)) / 100;
+  return `
+body{font-family:"Arial Narrow","Roboto Condensed","Liberation Sans Narrow",Arial,sans-serif;font-size:${(9.5 * k).toFixed(2)}pt;line-height:1.3}
+html[lang=ar] body,html[lang=fa] body,html[lang=ps] body{font-size:${(9.5 * k).toFixed(2)}pt}
+html[lang=ur] body{font-size:${(9 * k).toFixed(2)}pt}
+.tb{table-layout:auto}.tb th,.tb td{font-size:${(8 * k).toFixed(2)}pt;padding:.3em .45em;border:.5pt solid #6b7280}
+.tb thead{display:table-header-group}.tb tfoot{display:table-footer-group}.tb tr{break-inside:avoid}
+.pty{border:.5pt solid #6b7280;padding:.45em .6em}.ti{font-size:1.5em}.bl{margin-bottom:.7em}.sg{padding-top:3.4em}`;
+}
+
 export function renderPurchaseBill(i: PurchaseBillInput): string {
   const chosen = cleanFormDesign(i.design) ?? DEFAULT_FORM_DESIGN;
   const design = { ...chosen, design: chosen.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : chosen.design };
   return renderFlowDocument(leaveOutParts(purchaseBillDocument(i), chosen), {
     ...defaultOptions(PURCHASE_TRANSFER_BILL_KIND, i.lang), textSize: Math.round((86 * chosen.textSize) / 100), design: design.design, accent: design.accent ?? "", pageColour: design.pageColour, paper: design.paper, orientation: i.orientation ?? design.orientation ?? "portrait",
     customWidthMm: design.customWidthMm, customHeightMm: design.customHeightMm, marginMm: designMargin(design), showQr: false,
-  }, frameCss(design));
+  }, slimBillCss(chosen.textSize) + frameCss(design));
 }
 
 /**

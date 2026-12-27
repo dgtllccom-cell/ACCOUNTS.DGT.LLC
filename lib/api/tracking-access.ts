@@ -14,6 +14,27 @@ export function isBusinessTrackingLogin(session: ErpSession): boolean {
   return !session.isShippingScoped && !isClearingMenu(session) && !session.roles?.includes("agent_user");
 }
 
+/**
+ * Which side's records a login may see. A clearing agent saved without a domain is a shipping login (see above); Super Admin and
+ * the read-only network auditor (super_admin_reports) see both. Permissions and country / branch scope are checked separately.
+ */
+export function sessionRecordSides(session: ErpSession): { business: boolean; shipping: boolean } {
+  if (session.isSuperAdmin || session.roles?.includes("super_admin_reports")) return { business: true, shipping: true };
+  if (isShippingDomainOnly(session)) return { business: false, shipping: true };
+  if (isBusinessDomainOnly(session)) return isBusinessTrackingLogin(session) ? { business: true, shipping: false } : { business: false, shipping: true };
+  return { business: true, shipping: true };
+}
+
+/**
+ * Shipping & Clearing records (customer orders, loadings, transit, customs) are refused to a Business-only login, exactly as the
+ * route policy already refuses it their pages. Returns null when allowed: `const denied = shippingRecordsDenied(session); if (denied) return denied;`
+ */
+export function shippingRecordsDenied(session: ErpSession): Response | null {
+  if (sessionRecordSides(session).shipping) return null;
+  const message = "This is Shipping & Clearing data and your login belongs to the Business domain.";
+  return Response.json({ ok: false, success: false, error: { code: "DOMAIN_FORBIDDEN", message } }, { status: 403 });
+}
+
 /** The requested domain, capped to the login's own: a one-domain login cannot ask for the other side's records. */
 export function effectiveTrackingDomain(session: ErpSession, requested: string | null | undefined): TrackingDomain {
   if (isBusinessTrackingLogin(session)) return "business";

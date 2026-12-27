@@ -2,6 +2,7 @@ import { isClearingMenu } from "@/lib/permissions/clearing-menu";
 import { Metadata } from "next";
 import { requireErpSession } from "@/lib/auth/session";
 import { clearingAgentsRepository } from "@/lib/repositories/clearing-agents-repository";
+import { agentPlaces } from "@/lib/services/clearing-agent-list-service";
 import { ClearingAgentListView } from "@/features/clearing-agent/components/clearing-agent-list-view";
 
 export const dynamic = "force-dynamic";
@@ -18,11 +19,6 @@ export default async function ClearingAgentListPage() {
     : await clearingAgentsRepository.search({ limit: 100 }).catch(() => ({ clearingAgents: [] }));
   const agents = isClearingMenu(session) ? (res.clearingAgents ?? []).filter((agent) => session.clearingAgentIds.includes(agent.id)) : res.clearingAgents ?? [];
 
-  return (
-    <div className="min-h-screen bg-slate-50/50 p-4 dark:bg-slate-950/50 sm:p-6 lg:p-8">
-      <div className="mx-auto max-w-screen-2xl">
-        <ClearingAgentListView initialAgents={agents} />
-      </div>
-    </div>
-  );
+  const places = await agentPlaces(agents.map((a) => a.id));
+  return <div className="p-3 sm:p-5"><ClearingAgentListView initialAgents={agents.map((a) => ({ ...a, ...places.get(a.id) }))} /></div>;
 }

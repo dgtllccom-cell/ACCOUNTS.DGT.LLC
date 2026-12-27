@@ -32,6 +32,8 @@ export type OrderExpenseBill = {
   userName?: string;
   /** the four ERP serials, given by the server when the order is saved */
   serials?: { superAdmin: string; country: string; branch: string; entry: string };
+  /** its place in the order, given once: the 2 of 0008(2) */
+  no?: number;
   date?: string;
   amount?: string;
   baseCurrency?: string;
@@ -123,7 +125,7 @@ export function orderBills(o: Rec): OrderExpenseBill[] {
   ];
 }
 
-const LEDGER_FIELDS = ["serials", "date", "amount", "currency", "baseCurrency", "lines", "debit", "credit", "status", "sentBy", "sentAt", "returnReason", "postedBy", "postedAt", "voucherNo", "remarks", "branchId", "branchName", "countryId", "countryName", "adminTaskId", "expensesBillId"] as const;
+const LEDGER_FIELDS = ["serials", "no", "date", "amount", "currency", "baseCurrency", "lines", "debit", "credit", "status", "sentBy", "sentAt", "returnReason", "postedBy", "postedAt", "voucherNo", "remarks", "branchId", "branchName", "countryId", "countryName", "adminTaskId", "expensesBillId"] as const;
 /** Saving the order never changes what is written on a bill: rows, accounts and status come from the saved bill, and a written bill is never dropped. */
 export function keepWrittenBills(saved: OrderExpenseBill[] | undefined, incoming: OrderExpenseBill[]): OrderExpenseBill[] {
   const before = saved ?? [];
@@ -163,3 +165,18 @@ export function billSteps(b: OrderExpenseBill): BillStep[] {
     { key: "posted", done: b.status === "posted", at: b.postedAt, by: b.postedBy }
   ];
 }
+
+const serialOf = (b: OrderExpenseBill) => String(b.serials?.superAdmin || b.serials?.entry || "");
+/**
+ * Gives every bill its place in the order, once: a bill that has one keeps it, although it gets new serials when its branch is chosen or
+ * another bill is dropped. Bills of before this place was kept follow by their Super Admin serial.
+ */
+export function withPlaces(bills: OrderExpenseBill[]): OrderExpenseBill[] {
+  let last = Math.max(0, ...bills.map((b) => b.no ?? 0));
+  const open = bills.filter((b) => !b.no && b.serials).sort((a, b) => serialOf(a).localeCompare(serialOf(b), "en", { numeric: true })), place = new Map(open.map((b) => [b, ++last]));
+  return bills.map((b) => (place.has(b) ? { ...b, no: place.get(b) } : b));
+}
+/** The bills of an order by their place in it. */
+export const billsInOrder = (o: Rec): OrderExpenseBill[] => withPlaces(orderBills(o).filter((b) => b.serials)).sort((a, b) => a.no! - b.no!);
+/** The order's own last number with the place of the bill: 0008(1), 0008(2) ... */
+export const billNumber = (o: Rec, b: OrderExpenseBill): string => { const n = b.no ?? billsInOrder(o).find((x) => x.key === b.key)?.no, last = String(o.order_no || "").split(/[-/]/).filter(Boolean).at(-1) || ""; return n ? `${last}(${n})` : b.serials?.entry ?? ""; };
