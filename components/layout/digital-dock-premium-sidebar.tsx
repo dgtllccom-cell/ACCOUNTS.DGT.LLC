@@ -423,6 +423,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
       { label: nt("Booked · On the way · Received"), href: "/dashboard/stock/pipeline", icon: Ship },
       { label: nt("Lot × Warehouse balance"), href: "/dashboard/stock/lot-warehouse", icon: Warehouse },
       { label: nt("Warehouse Account Register"), href: "/dashboard/stock/warehouse-account-register", icon: Warehouse },
+      { label: nt("Warehouse Bill"), href: "/dashboard/stock/warehouse-bill", icon: Receipt },
     ],
   },
   {
@@ -1233,7 +1234,8 @@ function DigitalDockPremiumSidebarContent({
     : s === "Loading Types" ? tUi(lang, "pbk.ltypes_title", "Loading Types")
     : s === "Bill Report Details" ? tUi(lang, "brl.title", "Bill Report Details")
     : s === "Sales Loading" ? tUi(lang, "nav.sales_loading")
-    : s === "Purchase Status Journal" ? tUi(lang, "pstj.title", "Purchase Status Journal") : translateHeader(lang, s);
+    : s === "Purchase Status Journal" ? tUi(lang, "pstj.title", "Purchase Status Journal")
+    : s === "Warehouse Bill" ? tUi(lang, "whb.title", "Warehouse Bill") : translateHeader(lang, s);
 
   const userRolesSet = useMemo(() => new Set((roles ?? []).map(String)), [roles]);
   const userPermsSet = useMemo(() => new Set((permissions ?? []).map(String)), [permissions]);

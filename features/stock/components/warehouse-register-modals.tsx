@@ -1193,6 +1193,13 @@ export function WarehouseDetailWindowModal({
                 className="inline-flex min-h-[44px] items-center rounded-xl border px-3 text-xs font-bold"
               >{s.tGlobal("gtj.lc_lots", "Goods, lots and quantities")}</Link>
             ) : null}
+            {w ? (
+              <Link
+                href={`/dashboard/stock/warehouse-bill?warehouseId=${encodeURIComponent(w.warehouse_id)}`}
+                data-testid="wh-make-bill"
+                className="inline-flex min-h-[44px] items-center rounded-xl border border-emerald-600 bg-emerald-700 px-3 text-xs font-bold text-white"
+              >{s.tGlobal("whb.btn_make_short", "Make bill")}</Link>
+            ) : null}
             {w?.linked_ledger_id ? (
               <Link
                 href={`/dashboard/ledger/general-report?ledgerId=${encodeURIComponent(w.linked_ledger_id)}`}

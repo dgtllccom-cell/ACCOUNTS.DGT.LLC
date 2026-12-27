@@ -11,8 +11,8 @@ import {
   computeWarehouseSummaryBundle,
   createOrReuseMonthlyInvoice,
   ensureWarehouseChargeTables,
+  loadScopedWarehouseHeader,
 } from "@/lib/services/warehouse-charges-server";
-import { warehouseAccountNumber, warehouseRegisterScope, warehouseRegisterSource } from "@/lib/stock/warehouse-register-scope";
 
 const getSchema = z.object({
   warehouseId: z.string().uuid(),
@@ -43,56 +43,6 @@ const postSchema = z.discriminatedUnion("action", [
     billToAccount: z.string().trim().max(120).optional().default(""),
   }),
 ]);
-
-async function loadScopedWarehouseHeader(sql: any, session: any, warehouseId: string) {
-  const source = warehouseRegisterSource(sql);
-  const scopeCondition = warehouseRegisterScope(sql, session);
-  const accountNumber = warehouseAccountNumber(sql);
-  const [warehouse] = await sql`
-    SELECT
-      w.id::text AS warehouse_id,
-      w.warehouse_name,
-      coalesce(w.full_address, '') AS full_address,
-      coalesce(w.owner_name, '') AS owner_name,
-      coalesce(w.contact_number, '') AS contact_number,
-      coalesce(w.warehouse_type, 'Warehouse') AS warehouse_type,
-      coalesce(w.status, 'Active') AS status,
-      coalesce(${accountNumber}, '') AS account_no,
-      account.id::text AS account_id,
-      coalesce(account.name, w.warehouse_name) AS account_name,
-      account.country_id::text AS country_id,
-      account.country_branch_id::text AS country_branch_id,
-      account.city_branch_id::text AS city_branch_id,
-      coalesce(c.name, '') AS country_name,
-      coalesce(cb.name, '') AS main_branch_name,
-      coalesce(cib.name, cib.city_name, '') AS city_branch_name,
-      coalesce(c.currency_code, 'AED') AS country_currency,
-      coalesce(comp.company_name, 'DAMAAN GENERAL TRADING L.L.C') AS company_name,
-      coalesce(comp.logo_url, '') AS company_logo
-    FROM (SELECT w2.* FROM public.warehouses w2 WHERE w2.id = ${warehouseId}::uuid AND w2.deleted_at IS NULL) w
-    LEFT JOIN LATERAL (
-      SELECT ea.id, ea.name, ea.account_number, ea.code, ea.country_id, ea.country_branch_id, ea.city_branch_id
-      FROM (
-        SELECT (to_jsonb(w)->>'account_id')::uuid AS account_id, 0 AS priority
-        UNION ALL
-        SELECT link.account_id, CASE WHEN link.is_primary THEN 1 ELSE 2 END
-        FROM public.enterprise_account_warehouses link
-        WHERE link.warehouse_id = w.id
-      ) candidate
-      JOIN public.enterprise_accounts ea ON ea.id = candidate.account_id AND ea.deleted_at IS NULL
-      ORDER BY candidate.priority, ea.id
-      LIMIT 1
-    ) account ON true
-    LEFT JOIN public.countries c ON c.id = coalesce(account.country_id, w.country_id)
-    LEFT JOIN public.country_branches cb ON cb.id = account.country_branch_id
-    LEFT JOIN public.city_branches cib ON cib.id = account.city_branch_id
-    LEFT JOIN public.country_company_profiles comp ON comp.country_id = c.id
-    WHERE true ${scopeCondition}
-    LIMIT 1
-  `;
-  void source;
-  return warehouse ?? null;
-}
 
 export async function GET(request: NextRequest) {
   try {
