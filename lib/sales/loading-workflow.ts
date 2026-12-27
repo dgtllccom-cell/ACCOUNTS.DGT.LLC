@@ -282,7 +282,8 @@ export function loadingValues(order: LoadingOrder, records: LoadingRecord[]) {
 }
 
 export const ACCOUNT_TRANSFER_LOADING_LABELS = ["account transfer", "account_transfer", "transfer account"] as const;
-export const IMMEDIATE_LOADING_LABELS = ["credit", "credit payment", "cash", "cash payment", ...ACCOUNT_TRANSFER_LOADING_LABELS] as const;
+// "Final" posts the DR/CR directly with no separate payment, so the goods go straight to loading (its recorded kind is "remaining").
+export const IMMEDIATE_LOADING_LABELS = ["credit", "credit payment", "cash", "cash payment", "final", "final payment", "remaining", ...ACCOUNT_TRANSFER_LOADING_LABELS] as const;
 export const INVOICE_LOADING_LABELS = ["invoice", "invoice payment"] as const;
 
 const normalizePayment = (v: unknown) => text(v).toLowerCase();

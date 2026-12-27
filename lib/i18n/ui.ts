@@ -17315,6 +17315,7 @@ export type UiKey =
   | "sbk.opt_pay_invoice"
   | "sbk.opt_pay_advance"
   | "sbk.opt_pay_cash"
+  | "sbk.opt_pay_final"
   | "sbk.opt_pay_credit"
   | "sbk.opt_pay_account_transfer"
   | "sbk.opt_pay_bank_transfer"
@@ -20187,6 +20188,7 @@ const en: Dict = {
   "sbk.opt_pay_invoice": "Invoice",
   "sbk.opt_pay_advance": "Advance Payment",
   "sbk.opt_pay_cash": "Cash",
+  "sbk.opt_pay_final": "Final",
   "sbk.opt_pay_credit": "Credit",
   "sbk.opt_pay_account_transfer": "Account Transfer",
   "sbk.opt_pay_bank_transfer": "Bank Transfer",
@@ -53773,6 +53775,7 @@ const ur: Dict = {
   "sbk.opt_pay_invoice": "انوائس",
   "sbk.opt_pay_advance": "ایڈوانس ادائیگی",
   "sbk.opt_pay_cash": "نقد",
+  "sbk.opt_pay_final": "فائنل",
   "sbk.opt_pay_credit": "ادھار",
   "sbk.opt_pay_account_transfer": "اکاؤنٹ ٹرانسفر",
   "sbk.opt_pay_bank_transfer": "بینک ٹرانسفر",
@@ -87250,6 +87253,7 @@ const ar: Dict = {
   "sbk.opt_pay_invoice": "فاتورة",
   "sbk.opt_pay_advance": "دفعة مقدمة",
   "sbk.opt_pay_cash": "نقداً",
+  "sbk.opt_pay_final": "نهائي",
   "sbk.opt_pay_credit": "آجل",
   "sbk.opt_pay_account_transfer": "تحويل حساب",
   "sbk.opt_pay_bank_transfer": "تحويل بنكي",
@@ -120728,6 +120732,7 @@ const fa: Dict = {
   "sbk.opt_pay_invoice": "فاکتور",
   "sbk.opt_pay_advance": "پیش‌پرداخت",
   "sbk.opt_pay_cash": "نقدی",
+  "sbk.opt_pay_final": "نهایی",
   "sbk.opt_pay_credit": "نسیه",
   "sbk.opt_pay_account_transfer": "انتقال حساب",
   "sbk.opt_pay_bank_transfer": "حواله بانکی",
@@ -154205,6 +154210,7 @@ const ps: Dict = {
   "sbk.opt_pay_invoice": "انوایس",
   "sbk.opt_pay_advance": "مخکې تادیه",
   "sbk.opt_pay_cash": "نغدې",
+  "sbk.opt_pay_final": "وروستی",
   "sbk.opt_pay_credit": "پور",
   "sbk.opt_pay_account_transfer": "د حساب لېږد",
   "sbk.opt_pay_bank_transfer": "بانکي لېږد",

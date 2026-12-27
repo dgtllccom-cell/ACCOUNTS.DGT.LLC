@@ -62,6 +62,8 @@ export interface AvailableLot {
   totalQty?: number;
   totalWeight?: number;
   soldQty?: number;
+  /** open sales bookings that took quantity from this lot, e.g. "SO-00000007 (440)" */
+  soldOn?: string;
   remainingQty?: number;
   /** KG of ONE unit (carton / bag …) of this stock, when the stock record knows it — the Local Sales form fills weights from it. */
   grossPerUnit?: number;
@@ -653,12 +655,34 @@ export function lotRowQuantities(lot: Pick<AvailableLot, "source" | "availableQt
   };
 }
 
+/** Which sales bookings took each lot (any status except cancelled/rejected), for display next to the stock row. */
+export async function getBookingRefs(lotNos: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const refs = [...new Set(lotNos.filter(Boolean))];
+  if (!refs.length) return out;
+  const rows = await withLocalPg(async (sql) => (await sql`
+    WITH so AS (
+      SELECT sales_order_no, CASE jsonb_typeof(form_data) WHEN 'string' THEN (form_data #>> '{}')::jsonb ELSE form_data END AS fd
+      FROM public.sales_orders
+      WHERE deleted_at IS NULL AND coalesce(sales_status::text, '') NOT IN ('cancelled', 'rejected')
+    )
+    SELECT coalesce(ge->>'stockLotNo', ge->>'lotNo', '') AS lot_no,
+           string_agg(so.sales_order_no || ' (' || coalesce(ge->>'qtyNo', '0') || ')', ', ' ORDER BY so.sales_order_no) AS refs
+    FROM so, jsonb_array_elements(CASE WHEN jsonb_typeof(so.fd->'goodsEntries') = 'array' THEN so.fd->'goodsEntries' ELSE '[]'::jsonb END) ge
+    WHERE coalesce(ge->>'stockLotNo', ge->>'lotNo', '') = ANY(${refs}::text[])
+    GROUP BY 1
+  `) as unknown as Array<{ lot_no: string; refs: string }>);
+  for (const r of rows ?? []) out.set(r.lot_no, r.refs);
+  return out;
+}
+
 async function attachSoldQuantities(lots: AvailableLot[], excludeOrderId: string | null): Promise<AvailableLot[]> {
   const booked = await getBookedQuantities(lots.map((l) => l.lotNo), excludeOrderId).catch(() => new Map<string, number>());
+  const refs = await getBookingRefs(lots.map((l) => l.lotNo)).catch(() => new Map<string, string>());
   return lots.map((lot) => {
     const { total, sold, remaining } = lotRowQuantities(lot, booked.get(lot.lotNo) ?? 0);
     const weight = (lot.netPerUnit ?? 0) > 0 ? (lot.netPerUnit as number) * total : totalWeightOf(lot, total);
-    return { ...lot, totalQty: total, totalWeight: weight, soldQty: sold, remainingQty: remaining, availableQty: remaining };
+    return { ...lot, totalQty: total, totalWeight: weight, soldQty: sold, soldOn: refs.get(lot.lotNo) || "", remainingQty: remaining, availableQty: remaining };
   });
 }
 
