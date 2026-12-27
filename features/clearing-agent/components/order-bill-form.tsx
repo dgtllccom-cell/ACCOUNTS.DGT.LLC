@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowRight, Boxes, Building2, CheckCircle2, FileText, Landmark, Pencil, Plus, Printer, Save, Send, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Boxes, Building2, CheckCircle2, Eye, FileText, Landmark, Pencil, Plus, Printer, Save, Send, Trash2, Undo2 } from "lucide-react";
 import { SearchSelect } from "@/components/ui/search-select";
 import { BillSerials, billWork } from "@/features/clearing-agent/components/customer-order-expense-bills";
 import { apiGet, apiPost } from "@/lib/api/client";
@@ -11,7 +11,7 @@ import { billByKey, billCurrency, billEditable, type BillAccount, type BillLine,
 import { partsWithTruck } from "@/lib/clearing/transport-plan";
 import { calculateExpenseLine } from "@/lib/finance/expense-line-calculator";
 import { useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
-import { openOrderBillPrint } from "@/lib/reports/order-bill-print";
+import { openOrderBillPrint, orderBillHtml } from "@/lib/reports/order-bill-print";
 import { printStore } from "@/lib/store/print-store";
 import { t } from "@/lib/i18n/ui";
 
@@ -40,12 +40,24 @@ export function BillStatusChip({ lang, bill }: { lang: string; bill: OrderExpens
   const tt = (key: string, fallback: string) => t(lang as never, `com.${key}`, fallback);
   const at = bill.status ?? "draft";
   if (at === "draft") return null;
-  const look = { with_admin: ["bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200", tt("st_with_admin", "With admin")], returned: ["bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200", tt("st_returned", "Returned")], posted: ["bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200", tt("st_posted", "Posted")] }[at];
+  const look = { with_admin: ["bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200", tt("st_with_admin", "In Roznamcha, not posted")], returned: ["bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200", tt("st_returned", "Returned")], posted: ["bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200", tt("st_posted", "Posted")] }[at];
   return <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${look[0]}`}>{look[1]}</span>;
 }
 
-/** One expense bill of a customer order in the ERP's bill layout: five cards on top, its rows below. The branch writes and transfers it; the admin posts it. */
-export function OrderBillForm({ lang, order, billKey, onClose, onBills }: { lang: string; order: Record<string, any> & { id: string }; billKey: string; onClose: () => void; onBills: (bills: OrderExpenseBill[], invoice?: OrderExpenseBill) => Promise<void> | void }) {
+/** The bill exactly as it prints, on its own sheet; on a small screen the sheet is made smaller. */
+function BillPaper({ lang, order, bill }: { lang: string; order: Record<string, any>; bill: OrderExpenseBill }) {
+  const [html, setHtml] = useState(""), [size, setSize] = useState({ scale: 1, height: 1123 }), box = useRef<HTMLDivElement>(null), frame = useRef<HTMLIFrameElement>(null), mark = JSON.stringify(bill);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { let live = true; void orderBillHtml(lang as never, order, bill).then((h) => { if (live) setHtml(h); }); return () => { live = false; }; }, [lang, mark]);
+  const fit = () => { const doc = frame.current?.contentDocument; setSize({ scale: Math.min(1, (box.current?.clientWidth ?? 820) / 820), height: Math.max(600, doc?.body?.scrollHeight ?? 1123) }); };
+  useEffect(() => { fit(); window.addEventListener("resize", fit); return () => window.removeEventListener("resize", fit); }, []);
+  return <div ref={box} dir="ltr" data-testid="bill-view" className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 py-4 dark:border-slate-800 dark:bg-slate-900" style={{ height: size.height * size.scale + 34 }}>
+    {html ? <iframe ref={frame} title={t(lang as never, "com.view_bill", "View bill")} srcDoc={html} sandbox="allow-same-origin" onLoad={fit} className="mx-auto block border-0 bg-white" style={{ width: 820, height: size.height, transform: `scale(${size.scale})`, transformOrigin: "top left", ...(size.scale < 1 ? { marginInline: 0 } : {}) }} /> : <p className="m-0 p-8 text-center text-xs">{t(lang as never, "com.reading", "Reading...")}</p>}
+  </div>;
+}
+
+/** One expense bill of a customer order in the ERP's bill layout: five cards on top, its rows below. It is written, looked at as it prints, and transferred to the Roznamcha; there the branch, country or Super Admin posts it. */
+export function OrderBillForm({ lang, order, billKey, startView, onClose, onBills }: { lang: string; order: Record<string, any> & { id: string }; billKey: string; /** opens the bill as it prints, not its entry */ startView?: boolean; onClose: () => void; onBills: (bills: OrderExpenseBill[], invoice?: OrderExpenseBill) => Promise<void> | void }) {
   const tt = (key: string, fallback: string) => t(lang as never, `com.${key}`, fallback);
   const session = useBranchUserContext().context;
   const saved = useMemo(() => billByKey(order, billKey), [order, billKey]);
@@ -63,6 +75,7 @@ export function OrderBillForm({ lang, order, billKey, onClose, onBills }: { lang
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [ask, setAsk] = useState<"" | "post" | "return">("");
+  const [view, setView] = useState(Boolean(startView) || Boolean(saved && !billEditable(saved)));
   const [reason, setReason] = useState("");
 
   useEffect(() => {
@@ -128,17 +141,19 @@ export function OrderBillForm({ lang, order, billKey, onClose, onBills }: { lang
     return !missing.length;
   };
 
-  const act = async (action: "save" | "transfer" | "post" | "return" | "save_post") => {
+  const act = async (action: "save" | "transfer" | "post" | "return", then?: () => void) => {
     if (action !== "post" && action !== "return" && !ready(action !== "save")) return;
     if (action === "return" && !reason.trim()) { setProblems([tt("need_reason", "Write why the bill is returned.")]); return; }
     setBusy(true); setProblems([]); setMessage("");
     try {
       const next = await apiPost<{ expense_bills: OrderExpenseBill[]; customer_bill?: OrderExpenseBill }>(`/api/erp/clearing-agent/customer-order/${order.id}/bills`, {
-        action, key: bill.key, reason: reason.trim() || undefined, ...(action === "save" || action === "transfer" || action === "save_post" ? { bill: { date: bill.date, remarks: bill.remarks, lines, branchId, debit, credit: bill.credit ?? null } } : {})
+        action, key: bill.key, reason: reason.trim() || undefined, ...(action === "save" || action === "transfer" ? { bill: { date: bill.date, remarks: bill.remarks, lines, branchId, debit, credit: bill.credit ?? null } } : {})
       });
       await onBills(next.expense_bills, next.customer_bill);
       setBill(billByKey({ ...order, expense_bills: next.expense_bills, customer_bill: next.customer_bill ?? order.customer_bill }, bill.key)); setAsk(""); setReason("");
-      setMessage({ save: tt("bill_saved", "Bill saved."), transfer: tt("bill_transferred", "Bill transferred to the admin. It is in the ledger only after the admin posts it."), save_post: tt("bill_posted_direct", "Bill posted. DR and CR are in the Roznamcha and the ledger."), post: tt("bill_posted", "Bill posted. DR and CR are in the ledger."), return: tt("bill_returned", "Bill returned to the branch.") }[action]);
+      setMessage({ save: tt("bill_saved", "Bill saved."), transfer: tt("bill_transferred", "Bill transferred. It is in the Roznamcha in red until an admin posts it."), post: tt("bill_posted", "Bill posted. DR and CR are in the ledger."), return: tt("bill_returned", "Bill returned to the branch.") }[action]);
+      if (action === "return") setView(false);
+      then?.();
     } catch (e: any) { setProblems([e?.message || tt("err_bill", "The bill was not saved. Try again.")]); } finally { setBusy(false); }
   };
 
@@ -164,11 +179,12 @@ export function OrderBillForm({ lang, order, billKey, onClose, onBills }: { lang
         </header>
 
         {bill.status === "returned" && <p className="m-0 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-900 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200">{tt("returned_why", "Returned by the admin")}: {bill.returnReason}</p>}
-        {bill.status === "with_admin" && <p className="m-0 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">{tt("sent_by_at", "Transferred by {name}, {at}").replace("{name}", bill.sentBy || "—").replace("{at}", when(bill.sentAt))}. {admin ? tt("admin_check", "Check the bill, then post it or return it.") : tt("wait_admin", "Waiting for the admin. It is not in the ledger yet.")}</p>}
+        {bill.status === "with_admin" && <p className="m-0 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-900 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200">{tt("sent_by_at", "Transferred by {name}, {at}").replace("{name}", bill.sentBy || "—").replace("{at}", when(bill.sentAt))}. {admin ? tt("admin_check", "Check the bill, then post it or return it.") : tt("wait_admin", "Waiting for the branch, country or Super Admin. DR and CR are not in the ledger yet.")}</p>}
         {message && <p role="status" className="m-0 flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"><CheckCircle2 className="h-4 w-4" />{message}</p>}
         {problems.length > 0 && <ul role="alert" className="m-0 list-none space-y-1 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-900 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        {view && <BillPaper lang={lang} order={order} bill={{ ...bill, debit, amount: String(total) }} />}
+        {!view && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
           <section className={`${card} border-t-indigo-500`}>{head(1, tt("card_branch", "Branch & Bill For"), <Building2 className="h-3.5 w-3.5" />)}
             {facts([[tt("user", "User"), session?.userName || "—"], [tt("date", "Date"), edit ? <input key="d" type="date" aria-label={tt("date", "Date")} value={bill.date || ""} onChange={(e) => setBill({ ...bill, date: e.target.value })} className="rounded-md border border-slate-300 bg-white px-1.5 py-0.5 text-xs dark:border-slate-700 dark:bg-slate-800" /> : bill.date], party, [tt("booked_in", "Booked in Branch"), edit && !lines.length ? "" : bill.branchName ?? ""], [tt("branch_user_label", "Branch User"), bill.userName], [tt("work", "Work"), billWork(lang, bill)], [tt("base_currency", "Base Currency"), base]])}
             {edit && !lines.length && <div className="mt-2" data-testid="bill-branch"><SearchSelect label={`${tt("booked_in", "Booked in Branch")} *`} value={branchId} placeholder={tt("select_branch", "Select branch...")} options={branches.map((b) => ({ value: b.id, label: b.name }))} onValueChange={(id) => setBill({ ...bill, branchId: id, branchName: branches.find((b) => b.id === id)?.name ?? "", baseCurrency: "", debit: null, credit: null })} /></div>}
@@ -191,10 +207,10 @@ export function OrderBillForm({ lang, order, billKey, onClose, onBills }: { lang
             <ul className="m-0 mb-2 list-none space-y-1 p-0 text-xs">{goods.length ? goods.map((g, i) => <li key={i} className="flex justify-between gap-3"><span className="min-w-0 break-words font-semibold">{g.goodsName}</span><span className="shrink-0 text-slate-600 dark:text-slate-300">{Number(g.quantity).toLocaleString("en-US")} {g.unit}</span></li>) : <li className="text-slate-500">{tt("no_goods_yet", "No goods added yet")}</li>}</ul>
             <div className="border-t border-slate-100 pt-2 dark:border-slate-800">{facts([[tt("total_gross_weight_col", "Total Gross Weight"), gross ? `${gross.toLocaleString("en-US")} kg` : ""], [tt("truck", "Truck"), partsWithTruck(order).map((p) => p.carrier.truckNumber).join(", ")], [tt("rows", "Rows"), String(lines.length)], [tt("bill_total", "Bill Total"), `${amount(total)} ${base}`]])}</div>
           </section>
-        </div>
+        </div>}
 
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          {edit && (
+          {edit && !view && (
             <form onSubmit={(e) => { e.preventDefault(); putLine(); }} data-testid="bill-entry" className="grid grid-cols-2 items-end gap-2.5 border-b border-slate-200 p-3.5 sm:grid-cols-4 xl:grid-cols-[minmax(200px,3fr)_repeat(3,minmax(80px,1fr))_90px_175px_120px_minmax(100px,1fr)_auto] dark:border-slate-800">
               <label className="col-span-2 xl:col-span-1"><span className={cap}>{tt("details", "Details")} *</span><input data-testid="line-details" value={line.details} onChange={(e) => setLine({ ...line, details: e.target.value })} className={box} /></label>
               <label><span className={cap}>{tt("qty", "Qty")}</span><input data-testid="line-qty" type="number" min="0" step="any" dir="ltr" value={line.qty} onChange={(e) => setLine({ ...line, qty: e.target.value })} className={box} /></label>
@@ -207,7 +223,7 @@ export function OrderBillForm({ lang, order, billKey, onClose, onBills }: { lang
               <div className="flex gap-1.5"><button type="submit" className={`${topButton} bg-blue-700 text-white hover:bg-blue-800`}><Plus className="h-4 w-4" />{line.id ? tt("update_row", "Update Row") : tt("add_row", "Add Row")}</button>{line.id && <button type="button" onClick={() => setLine(blankLine(base))} className={`${topButton} border border-slate-300 dark:border-slate-700`}>{tt("cancel", "Cancel")}</button>}</div>
             </form>
           )}
-          <div className="overflow-x-auto">
+          {!view && <div className="overflow-x-auto">
             <table className="w-full border-collapse text-xs" data-testid="bill-lines">
               <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300"><tr>
                 <th className={`${th} text-start`}>{tt("no", "No.")}</th><th className={`${th} text-start`}>{tt("details", "Details")}</th>{[tt("qty", "Qty"), tt("unit_price", "Unit Price"), tt("amount", "Amount"), tt("rate", "Rate"), tt("converted", "Converted"), tt("tax_pct", "Tax %"), tt("tax_amount", "Tax Amount"), `${tt("total", "Total")}${base ? ` (${base})` : ""}`].map((h) => <th key={h} className={`${th} text-end`}>{h}</th>)}{edit && <th className={th}><span className="sr-only">{tt("actions_col", "Actions")}</span></th>}
@@ -224,23 +240,24 @@ export function OrderBillForm({ lang, order, billKey, onClose, onBills }: { lang
               </tbody>
               <tfoot><tr className="bg-slate-50 text-sm font-bold dark:bg-slate-800"><td colSpan={9} className="px-2.5 py-2.5 text-end">{tt("grand_total", "Grand Total")}</td><td className={`${num} py-2.5`} data-testid="bill-total">{amount(total)} {base}</td>{edit && <td />}</tr></tfoot>
             </table>
-          </div>
+          </div>}
 
-          {(ask === "post" || bill.status === "posted") && debit && bill.credit && (
-            <table data-testid="bill-voucher" className="w-full border-collapse border-t border-slate-200 text-xs dark:border-slate-800">
-              <thead className="text-slate-500"><tr><th className={`${th} text-start`}>{bill.status === "posted" ? tt("posted_by_at", "Posted by {name}, {at}").replace("{name}", bill.postedBy || "—").replace("{at}", when(bill.postedAt)) : tt("will_post", "This goes to the ledger")}</th><th className={`${th} text-end`}>DR ({base})</th><th className={`${th} text-end`}>CR ({base})</th></tr></thead>
+          {(ask === "post" || bill.status === "with_admin" || bill.status === "posted") && debit && bill.credit && (
+            <table data-testid="bill-voucher" className={`w-full border-collapse border-t border-slate-200 text-xs dark:border-slate-800 ${bill.status === "posted" ? "" : "text-rose-700 dark:text-rose-300"}`}>
+              <thead className={bill.status === "posted" ? "text-slate-500" : ""}><tr><th className={`${th} !whitespace-normal text-start`}>{bill.status === "posted" ? tt("posted_by_at", "Posted by {name}, {at}").replace("{name}", bill.postedBy || "—").replace("{at}", when(bill.postedAt)) : tt("not_posted_yet", "Not posted yet: this DR and CR go to the ledger when an admin posts the bill")}</th><th className={`${th} text-end`}>DR ({base})</th><th className={`${th} text-end`}>CR ({base})</th></tr></thead>
               <tbody><tr><td className="px-2.5 py-2 font-semibold">{debit.code} {debit.name}</td><td className={`${num} font-bold`}>{amount(total)}</td><td /></tr><tr><td className="px-2.5 py-2 font-semibold">{bill.credit.code} {bill.credit.name}</td><td /><td className={`${num} font-bold`}>{amount(total)}</td></tr></tbody>
             </table>
           )}
           {ask === "return" && <label className="block border-t border-slate-200 p-3.5 dark:border-slate-800"><span className={cap}>{tt("return_reason_label", "Why is it returned?")} *</span><input data-testid="return-reason" autoFocus value={reason} onChange={(e) => setReason(e.target.value)} className={box} /></label>}
 
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 p-3.5 dark:border-slate-800">
-            {edit && <label className="me-auto flex min-w-[240px] flex-1 items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">{tt("remarks", "Remarks")}<input value={bill.remarks || ""} onChange={(e) => setBill({ ...bill, remarks: e.target.value })} className={`${box} max-w-md`} /></label>}
+            {edit && !view && <label className="me-auto flex min-w-[240px] flex-1 items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">{tt("remarks", "Remarks")}<input value={bill.remarks || ""} onChange={(e) => setBill({ ...bill, remarks: e.target.value })} className={`${box} max-w-md`} /></label>}
             {!edit && bill.remarks && <p className="m-0 me-auto text-xs"><b>{tt("remarks", "Remarks")}: </b>{bill.remarks}</p>}
-            {edit && !(ask === "post" && admin) && <><button type="button" disabled={busy} onClick={() => void act("save")} className={`${topButton} border border-slate-300 dark:border-slate-700`}><Save className="h-4 w-4" />{tt("save", "Save")}</button>{admin && bill.type !== "invoice" ? <button type="button" data-testid="post-direct" disabled={busy} onClick={() => { if (ready(true)) setAsk("post"); }} className={`${topButton} bg-emerald-700 text-white hover:bg-emerald-800`}><CheckCircle2 className="h-4 w-4" />{tt("post_roznamcha", "Post to Roznamcha")}</button> : <button type="button" disabled={busy} onClick={() => void act("transfer")} className={`${topButton} bg-blue-700 text-white hover:bg-blue-800`}><Send className="h-4 w-4" />{tt("transfer_to_admin", "Transfer to Admin")}</button>}</>}
-            {(bill.status === "with_admin" || (edit && ask === "post")) && admin && (ask ? <>
+            {edit && !view && <><button type="button" disabled={busy} onClick={() => void act("save")} className={`${topButton} border border-slate-300 dark:border-slate-700`}><Save className="h-4 w-4" />{tt("save", "Save")}</button><button type="button" data-testid="view-bill" disabled={busy} onClick={() => { if (ready(true)) void act("save", () => { setMessage(""); setView(true); }); }} className={`${topButton} bg-blue-700 text-white hover:bg-blue-800`}><Eye className="h-4 w-4" />{tt("save_view", "Save and view the bill")}</button></>}
+            {edit && view && <><p className="m-0 me-auto text-xs font-semibold text-slate-600 dark:text-slate-300">{tt("view_check", "Check the bill. If it is right, transfer it to the Roznamcha.")}</p><button type="button" data-testid="back-to-entry" onClick={() => { setView(false); setProblems([]); }} className={`${topButton} border border-slate-300 dark:border-slate-700`}><Pencil className="h-4 w-4" />{tt("change_bill", "Change")}</button><button type="button" data-testid="transfer-bill" disabled={busy} onClick={() => void act("transfer")} className={`${topButton} bg-blue-700 text-white hover:bg-blue-800`}><Send className="h-4 w-4 rtl:-scale-x-100" />{tt("transfer_roznamcha", "Transfer to Roznamcha")}</button></>}
+            {bill.status === "with_admin" && admin && (ask ? <>
               <button type="button" onClick={() => { setAsk(""); setProblems([]); }} className={`${topButton} border border-slate-300 dark:border-slate-700`}>{tt("cancel", "Cancel")}</button>
-              {ask === "post" ? <button type="button" disabled={busy} onClick={() => void act(edit ? "save_post" : "post")} className={`${topButton} bg-emerald-700 text-white hover:bg-emerald-800`}><CheckCircle2 className="h-4 w-4" />{tt("yes_post", "Yes, post to ledger")}</button> : <button type="button" disabled={busy} onClick={() => void act("return")} className={`${topButton} bg-rose-700 text-white hover:bg-rose-800`}><Undo2 className="h-4 w-4" />{tt("return_bill", "Return Bill")}</button>}
+              {ask === "post" ? <button type="button" disabled={busy} onClick={() => void act("post")} className={`${topButton} bg-emerald-700 text-white hover:bg-emerald-800`}><CheckCircle2 className="h-4 w-4" />{tt("yes_post", "Yes, post to ledger")}</button> : <button type="button" disabled={busy} onClick={() => void act("return")} className={`${topButton} bg-rose-700 text-white hover:bg-rose-800`}><Undo2 className="h-4 w-4" />{tt("return_bill", "Return Bill")}</button>}
             </> : <>
               <button type="button" onClick={() => setAsk("return")} className={`${topButton} border border-rose-300 text-rose-800 dark:text-rose-300`}><Undo2 className="h-4 w-4" />{tt("return_bill", "Return Bill")}</button>
               <button type="button" onClick={() => setAsk("post")} className={`${topButton} bg-emerald-700 text-white hover:bg-emerald-800`}><CheckCircle2 className="h-4 w-4" />{tt("post_bill", "Post Bill")}</button>

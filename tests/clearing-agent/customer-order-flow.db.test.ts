@@ -211,19 +211,22 @@ describe.skipIf(!local)("customer order flow (local database)", () => {
     const ok = await post(bills.POST, { action: "save", key: b.key, bill: { lines, branchId: DXB } }, order.id);
     expect(ok.body.data.expense_bills.find((x: any) => x.key === b.key), JSON.stringify(ok.body)).toMatchObject({ branchId: DXB, baseCurrency: "AED", amount: "100", status: "draft" });
 
-    // the admin enters a bill and it goes to the ledger in one step; accounts of another branch of the country are possible, of another country never
+    // written, transferred to the Roznamcha, and posted by the admin of the bill's own branch; another country's account is never taken
+    const { waitingBills } = await import("@/lib/services/clearing-order-flow-service");
     const pkr = lines.map((l) => ({ ...l, currency: "PKR", amount: "700" })), entry = { lines: pkr, branchId: QTA, debit: { id: EXP }, credit: { id: CASH } };
-    const wrong = await post(bills.POST, { action: "save_post", key: b.key, bill: { lines, branchId: DXB, debit: { id: EXP }, credit: { id: CASH } } }, order.id);
-    expect(wrong.status).toBe(422);
-    holder.session = quetta();
-    expect((await post(bills.POST, { action: "save_post", key: b.key, bill: entry }, order.id)).status).not.toBe(200);
-    holder.session = session();
-    const booked = await post(bills.POST, { action: "save_post", key: b.key, bill: entry }, order.id);
+    expect((await post(bills.POST, { action: "transfer", key: b.key, bill: { lines, branchId: DXB, debit: { id: EXP }, credit: { id: CASH } } }, order.id)).status).toBe(422);
+    expect((await post(bills.POST, { action: "transfer", key: b.key, bill: entry }, order.id)).status).toBe(200);
+    const branchAdmin = (city: string, main: string, land: string) => session({ userId: QUSER, fullName: "Branch Admin", isSuperAdmin: false, isGlobalScope: false, operationalDomains: ["shipping"], roles: ["city_branch_admin"], permissions: ["shipping_records:read", "shipping_records:update", "roznamcha:create", "roznamcha:read", "roznamcha:post"], countryIds: [], countryBranchIds: [], cityBranchIds: [city], assignments: [{ role: "city_branch_admin", countryId: land, countryBranchId: main, cityBranchId: city }] });
+    const waits = async (who: any) => (await waitingBills(who)).some((x) => x.order.id === order.id && x.keys.includes(b.key));
+    expect(await waits(branchAdmin(QTA, MAIN_PK, PK))).toBe(true); expect(await waits(branchAdmin(DXB, MAIN_AE, AE))).toBe(false); expect(await waits(session())).toBe(true);
+    holder.session = branchAdmin(DXB, MAIN_AE, AE);
+    expect((await post(bills.POST, { action: "post", key: b.key }, order.id)).status).toBe(403);
+    holder.session = branchAdmin(QTA, MAIN_PK, PK);
+    const booked = await post(bills.POST, { action: "post", key: b.key }, order.id);
     expect(booked.status, JSON.stringify(booked.body)).toBe(200);
-    const mine = booked.body.data.expense_bills.find((x: any) => x.key === b.key);
-    expect(mine).toMatchObject({ status: "posted", amount: "700", baseCurrency: "PKR", debit: { id: EXP }, credit: { id: CASH } });
-    expect(mine.adminTaskId).toBeUndefined();
-    expect((await post(bills.POST, { action: "save_post", key: b.key, bill: entry }, order.id)).status).toBe(409);
+    expect(booked.body.data.expense_bills.find((x: any) => x.key === b.key)).toMatchObject({ status: "posted", postedBy: "Branch Admin", amount: "700", baseCurrency: "PKR" });
+    holder.session = session();
+    expect(await waits(session())).toBe(false);
   }, 60_000);
 
   it("customs work goes to the chosen form, and the agent's entry clears it", async () => {
