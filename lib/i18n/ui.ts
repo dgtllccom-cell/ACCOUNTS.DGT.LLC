@@ -18570,6 +18570,11 @@ export type UiKey =
   | "lsx.final_currency"
   | "lsx.g_amount"
   | "lsx.g_balance"
+  | "voice.write_in"
+  | "voice.translate_now"
+  | "voice.already_in_language"
+  | "voice.translate_not_configured"
+  | "voice.translate_failed"
   | "slr.back"
   | "slr.print"
   | "slr.more"
@@ -52074,6 +52079,11 @@ const en: Dict = {
   "lsx.final_currency": "Final currency",
   "lsx.g_amount": "Amount",
   "lsx.g_balance": "Balance",
+  "voice.write_in": "Write the field in",
+  "voice.translate_now": "Translate",
+  "voice.already_in_language": "Already in this language",
+  "voice.translate_not_configured": "Translation is not switched on for this ERP yet (the translation key is not set on the server). The spoken text is kept as it is.",
+  "voice.translate_failed": "Translation did not work this time. The spoken text is kept as it is; you can try again or edit it.",
   "slr.back": "Back",
   "slr.print": "Print",
   "slr.more": "More",
@@ -85626,6 +85636,11 @@ const ur: Dict = {
   "lsx.final_currency": "فائنل کرنسی",
   "lsx.g_amount": "رقم",
   "lsx.g_balance": "بیلنس",
+  "voice.write_in": "فیلڈ اس زبان میں لکھیں",
+  "voice.translate_now": "ترجمہ کریں",
+  "voice.already_in_language": "پہلے سے اسی زبان میں ہے",
+  "voice.translate_not_configured": "اس ERP میں ترجمہ ابھی چالو نہیں (سرور پر ترجمے کی چابی نہیں لگی)۔ بولا ہوا متن جیسا ہے ویسا رکھا گیا ہے۔",
+  "voice.translate_failed": "اس بار ترجمہ نہیں ہو سکا۔ بولا ہوا متن جیسا ہے رکھا گیا ہے؛ دوبارہ کوشش کریں یا خود درست کریں۔",
   "slr.back": "واپس",
   "slr.print": "پرنٹ",
   "slr.more": "مزید",
@@ -119103,6 +119118,11 @@ const ar: Dict = {
   "lsx.final_currency": "العملة النهائية",
   "lsx.g_amount": "المبلغ",
   "lsx.g_balance": "الرصيد",
+  "voice.write_in": "اكتب الحقل بلغة",
+  "voice.translate_now": "ترجمة",
+  "voice.already_in_language": "بهذه اللغة بالفعل",
+  "voice.translate_not_configured": "الترجمة غير مفعّلة بعد في هذا النظام (مفتاح الترجمة غير مضبوط على الخادم). تم الإبقاء على النص المنطوق كما هو.",
+  "voice.translate_failed": "لم تنجح الترجمة هذه المرة. تم الإبقاء على النص المنطوق؛ يمكنك المحاولة مرة أخرى أو تعديله.",
   "slr.back": "رجوع",
   "slr.print": "طباعة",
   "slr.more": "المزيد",
@@ -152579,6 +152599,11 @@ const fa: Dict = {
   "lsx.final_currency": "ارز نهایی",
   "lsx.g_amount": "مبلغ",
   "lsx.g_balance": "مانده",
+  "voice.write_in": "فیلد را به این زبان بنویس",
+  "voice.translate_now": "ترجمه کن",
+  "voice.already_in_language": "از قبل به همین زبان است",
+  "voice.translate_not_configured": "ترجمه هنوز در این ERP فعال نیست (کلید ترجمه روی سرور تنظیم نشده). متن گفته‌شده همان‌طور نگه داشته شد.",
+  "voice.translate_failed": "این بار ترجمه انجام نشد. متن گفته‌شده نگه داشته شد؛ دوباره تلاش کنید یا آن را ویرایش کنید.",
   "slr.back": "بازگشت",
   "slr.print": "چاپ",
   "slr.more": "بیشتر",
@@ -186062,6 +186087,11 @@ const ps: Dict = {
   "lsx.final_currency": "نهايي اسعار",
   "lsx.g_amount": "مبلغ",
   "lsx.g_balance": "بیلانس",
+  "voice.write_in": "ډګر په دې ژبه ولیکئ",
+  "voice.translate_now": "ژباړه",
+  "voice.already_in_language": "دمخه په همدې ژبه ده",
+  "voice.translate_not_configured": "په دې ERP کې ژباړه لا فعاله نه ده (په سرور کې د ژباړې کیلي نه ده ایښودل شوې). ویل شوی متن همداسې پاتې شو.",
+  "voice.translate_failed": "دا ځل ژباړه ونه شوه. ویل شوی متن پاتې شو؛ بیا هڅه وکړئ یا یې سم کړئ.",
   "slr.back": "شاته",
   "slr.print": "چاپ",
   "slr.more": "نور",

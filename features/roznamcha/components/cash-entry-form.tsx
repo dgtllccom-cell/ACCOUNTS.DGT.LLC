@@ -1,5 +1,6 @@
 "use client";
 
+import { VoiceDictateButton } from "@/components/voice-dictate-button";
 import { openCashVoucher } from "@/lib/reports/open-cash-voucher";
 import { PageStripActions } from "@/components/layout/page-strip-actions";
 import { CurrencyName } from "@/components/i18n/currency-name";
@@ -4820,6 +4821,7 @@ export function CashEntryForm({
                     className="w-full resize-none rounded-lg border border-slate-200 bg-white p-2 pr-14 text-[11px] font-medium text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                   />
                   <span className="absolute bottom-1.5 right-2 text-[9px] font-medium text-slate-400">{remarks.length} / 500</span>
+                  <span className="absolute top-1.5 end-2"><VoiceDictateButton context="roznamcha" value={remarks} onChange={(v) => setRemarks(v.slice(0, 500))} /></span>
                 </div>
               </section>
             </div>
@@ -6461,7 +6463,10 @@ export function CashEntryForm({
                       </div>
                       {/* Remarks / Notes Textarea */}
                       <div className="space-y-1">
-                        <Label className="text-[10px] font-bold text-slate-500 uppercase">{tr("cj.mRemarks", "Remarks / Notes")}</Label>
+                        <div className="flex items-center justify-between gap-2">
+                          <Label className="text-[10px] font-bold text-slate-500 uppercase">{tr("cj.mRemarks", "Remarks / Notes")}</Label>
+                          <VoiceDictateButton context="roznamcha" value={remarks} onChange={(v) => setRemarks(v.slice(0, 1000))} />
+                        </div>
                         <textarea
                           rows={6}
                           maxLength={1000}

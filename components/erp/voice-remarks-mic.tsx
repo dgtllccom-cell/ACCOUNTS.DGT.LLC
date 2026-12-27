@@ -74,6 +74,41 @@ export function VoiceRemarksMic({
   const [error, setError] = useState<string | null>(null);
   const [durationSec, setDurationSec] = useState(0);
   const [translating, setTranslating] = useState(false);
+  // Owner 27-Dec-2026: speak in any of the five languages, write the field in the chosen one.
+  const [writeLang, setWriteLang] = useState<SupportedLanguage>(activeLang);
+  const [textLang, setTextLang] = useState<SupportedLanguage>(activeLang);
+  const [translateNote, setTranslateNote] = useState<string | null>(null);
+
+  async function translateTranscript() {
+    const text = transcript.trim();
+    if (!text) return;
+    const source = textLang;
+    if (source === writeLang) return;
+    setTranslating(true);
+    setTranslateNote(null);
+    try {
+      const res = await fetch("/api/erp/voice/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, source, target: writeLang }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (json?.ok && typeof json.text === "string") {
+        setTranscript(json.text);
+        setTextLang(writeLang);
+      } else {
+        setTranslateNote(
+          json?.reason === "not_configured"
+            ? s.t("translate_not_configured", "Translation is not switched on for this ERP yet (the translation key is not set on the server). The spoken text is kept as it is.")
+            : s.t("translate_failed", "Translation did not work this time. The spoken text is kept as it is; you can try again or edit it."),
+        );
+      }
+    } catch {
+      setTranslateNote(s.t("translate_failed", "Translation did not work this time. The spoken text is kept as it is; you can try again or edit it."));
+    } finally {
+      setTranslating(false);
+    }
+  }
 
   const recognitionRef = useRef<any>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -104,6 +139,8 @@ export function VoiceRemarksMic({
     setDurationSec(0);
     setIsPaused(false);
     isPausedRef.current = false;
+    setTextLang(selectedLang);
+    setTranslateNote(null);
 
     // Gate on secure context + API support BEFORE touching the mic, so an http LAN
     // origin shows the actionable "open the https link" message rather than a
@@ -455,8 +492,36 @@ export function VoiceRemarksMic({
                 onChange={(e) => setTranscript(e.target.value)}
                 placeholder={placeholder}
                 className="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-medium text-slate-800 shadow-2xs outline-none focus:border-cyan-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
-                dir={isRtl ? "rtl" : "ltr"}
+                dir={textLang === "en" ? "ltr" : "rtl"}
               />
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2 text-xs dark:border-slate-800 dark:bg-slate-950/60" data-testid="voice-write-in">
+                <Languages className="h-4 w-4 text-cyan-600" aria-hidden />
+                <span className="font-bold text-slate-600 dark:text-slate-300">{s.t("write_in", "Write the field in")}</span>
+                <select
+                  value={writeLang}
+                  onChange={(e) => setWriteLang(e.target.value as SupportedLanguage)}
+                  aria-label={s.t("write_in", "Write the field in")}
+                  className="h-7 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                >
+                  {supportedLanguages.map((l) => <option key={l.code} value={l.code}>{l.nativeName}</option>)}
+                </select>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={translateTranscript}
+                  disabled={!transcript.trim() || translating || isRecording || textLang === writeLang}
+                  className="h-7 px-2.5 text-xs font-bold text-cyan-700"
+                  data-testid="voice-translate"
+                >
+                  {translating ? <Loader2 className="me-1 h-3 w-3 animate-spin" /> : <Sparkles className="me-1 h-3 w-3" />}
+                  {s.t("translate_now", "Translate")}
+                </Button>
+                {textLang === writeLang && transcript.trim() ? (
+                  <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">{s.t("already_in_language", "Already in this language")}</span>
+                ) : null}
+              </div>
+              {translateNote ? <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">{translateNote}</p> : null}
             </div>
 
             {/* Options Bar: Append vs Replace */}
