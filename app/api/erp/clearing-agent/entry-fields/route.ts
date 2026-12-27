@@ -12,13 +12,14 @@ export async function GET() {
   } catch (error) { return handleApiError(error); }
 }
 
-/** PUT { setup } keeps the fields for everyone. Super Admin only. */
+/** PUT { setup, before } keeps the fields for everyone. Super Admin only. `before` is what the form was opened with: fields changed by someone else since then are not overwritten. */
 export async function PUT(request: NextRequest) {
   try {
     const session = await requireErpSession();
     if (!session.isSuperAdmin) return apiError("FORBIDDEN", "Only the Super Admin can change the fields of the customs forms.", 403);
     const body = await request.json().catch(() => null);
     if (!body?.setup || typeof body.setup !== "object") return apiError("INVALID", "The fields are missing.", 400);
+    if (body.before !== undefined && JSON.stringify(cleanSetup(body.before)) !== JSON.stringify(await readEntrySetup())) return apiError("CHANGED", "Another user changed these fields in the meantime. Press Refresh, then make your change again.", 409);
     return apiOk({ setup: await saveEntrySetup(cleanSetup(body.setup)) });
   } catch (error) { return handleApiError(error); }
 }
