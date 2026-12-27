@@ -81,6 +81,37 @@ export interface PsLoadingDetail {
   containerNo: string;
 }
 
+/** A Local Purchase bill as the lot report shows it (no loading / B/L — goods bought in-country into a warehouse). DISPLAY ONLY. */
+export interface PsLocalPurchaseDetail {
+  billNo: string;
+  manualBillNo: string;
+  billDate: string | null;
+  /** seller (the LP's sales account) */
+  sellerAccountNo: string;
+  sellerAccountName: string;
+  purchaseAccountNo: string;
+  purchaseAccountName: string;
+  /** e.g. "Loading by Truck" / shipping mode */
+  shipmentType: string;
+  truckNo: string;
+  driverName: string;
+  loadingDate: string | null;
+  /** accepted / posted date */
+  acceptedDate: string | null;
+  /** date the goods were confirmed into the warehouse */
+  receivedDate: string | null;
+  status: string;
+  intoWarehouses: Array<{
+    transferNo: string;
+    warehouseId: string | null;
+    warehouseName: string;
+    qty: number;
+    date: string | null;
+    truckNo: string;
+    status: string;
+  }>;
+}
+
 export interface PsSaleItem {
   id: string;
   salesOrderId: string | null;
@@ -135,6 +166,11 @@ export interface PsSaleItem {
   customerStage?: PsSaleCustomerStage;
   /** Branch / shop that made the sale (sales_orders city or main branch). */
   soldByBranch?: string;
+  /** sales form delivery facts (display only) */
+  deliveryType?: string;
+  deliverTo?: string;
+  deliveryDate?: string | null;
+  deliveryStatus?: string;
 }
 
 export interface PsManagedPosition {
@@ -208,6 +244,8 @@ export interface PsStockChunk {
   loading?: PsLoadingDetail;
   /** Loading records of the booking that carry no loaded quantity yet (planned / pending) — shown on the not-loaded remainder. */
   plannedLoadings?: PsLoadingDetail[];
+  /** Local Purchase bill facts (display only). */
+  localPurchase?: PsLocalPurchaseDetail;
 }
 
 export interface PsCardSummary {
@@ -342,6 +380,7 @@ export interface PsPurchasedDetailItem {
   soldAllocations: PsPurchasedSoldAllocation[];
   remainingQty: number;
   plannedLoadings?: PsLoadingDetail[];
+  localPurchase?: PsLocalPurchaseDetail;
 }
 
 export interface PsLotDetailView {
@@ -1334,6 +1373,7 @@ export function buildPsLotDetailView(
         soldAllocations: chAllocs,
         remainingQty: chRem,
         plannedLoadings: ch.plannedLoadings ? [...ch.plannedLoadings] : undefined,
+        localPurchase: ch.localPurchase,
       });
     } else {
       existing.qty = q4(existing.qty + ch.purchasedQty);
@@ -1747,4 +1787,107 @@ export function collectPurchaseArrivalLines(
   }
   const rank: Record<PsArrivalLineStatus, number> = { received: 0, partly_received: 0, on_the_way: 0, planned: 1, not_loaded: 2 };
   return lines.sort((x, y) => rank[x.status] - rank[y.status] || (x.loadingDate ?? "").localeCompare(y.loadingDate ?? ""));
+}
+
+/** All purchased items of the same purchase bill as `item` inside the lot (a bill can be split over several rows). */
+export function sameBillItems(purchasedItems: PsPurchasedDetailItem[], item: PsPurchasedDetailItem): PsPurchasedDetailItem[] {
+  const same = purchasedItems.filter((p) =>
+    item.purchaseBillId ? p.purchaseBillId === item.purchaseBillId && p.sourceKind === item.sourceKind : p.chunkId === item.chunkId,
+  );
+  return same.length > 0 ? same : [item];
+}
+
+/** The lot's sold items that were taken from this purchase bill (matched through the bill's sold allocations). */
+export function salesFromPurchase(soldItems: PsSaleItem[], billItems: PsPurchasedDetailItem[]): PsSaleItem[] {
+  const ids = new Set<string>();
+  const orders = new Set<string>();
+  const bills = new Set<string>();
+  for (const p of billItems) {
+    for (const a of p.soldAllocations) {
+      ids.add(a.saleId);
+      if (a.salesOrderId) orders.add(a.salesOrderId);
+      else if (a.salesBillNo) bills.add(a.salesBillNo);
+    }
+  }
+  return soldItems.filter(
+    (s) => ids.has(s.id) || (s.salesOrderId && orders.has(s.salesOrderId)) || (!s.salesOrderId && bills.has(s.salesBillNo)),
+  );
+}
+
+/** The purchase bills a sale was taken from — one representative item per bill (use sameBillItems for its rows). */
+export function purchasesForSale(purchasedItems: PsPurchasedDetailItem[], sale: PsSaleItem): PsPurchasedDetailItem[] {
+  const hits = purchasedItems.filter((p) =>
+    p.soldAllocations.some(
+      (a) => a.saleId === sale.id || (sale.salesOrderId && a.salesOrderId === sale.salesOrderId),
+    ) ||
+    (sale.linkedPurchaseBillId ? p.purchaseBillId === sale.linkedPurchaseBillId : false),
+  );
+  const seen = new Set<string>();
+  const out: PsPurchasedDetailItem[] = [];
+  for (const p of hits) {
+    const k = p.purchaseBillId ? `${p.sourceKind}:${p.purchaseBillId}` : p.chunkId;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(p);
+  }
+  return out;
+}
+
+export interface PsLocalPurchaseLine {
+  key: string;
+  transferNo: string;
+  warehouseId: string | null;
+  warehouseName: string;
+  truckNo: string;
+  date: string | null;
+  unit: string;
+  qty: number;
+  grossKg: number;
+  netKg: number;
+  status: string;
+}
+
+/**
+ * "How did this come to me" for a Local Purchase: one line per warehouse-in transfer of the bill (goods confirmed into a
+ * warehouse), else one line for the bill itself. Weights are shared out by quantity.
+ */
+export function localPurchaseLines(billItems: PsPurchasedDetailItem[]): PsLocalPurchaseLine[] {
+  const lines: PsLocalPurchaseLine[] = [];
+  for (const p of billItems) {
+    const lp = p.localPurchase;
+    const unit = normalizeStockUnit(p.unit);
+    const moves = (lp?.intoWarehouses ?? []).filter((m) => m.qty > EPS);
+    if (moves.length > 0) {
+      moves.forEach((m, i) => {
+        lines.push({
+          key: `${p.chunkId}:${m.transferNo || i}`,
+          transferNo: m.transferNo,
+          warehouseId: m.warehouseId,
+          warehouseName: m.warehouseName,
+          truckNo: m.truckNo || lp?.truckNo || "",
+          date: m.date ?? lp?.receivedDate ?? null,
+          unit,
+          qty: m.qty,
+          grossKg: p.qty > EPS ? q4((p.grossKg * m.qty) / p.qty) : 0,
+          netKg: p.qty > EPS ? q4((p.netKg * m.qty) / p.qty) : 0,
+          status: m.status,
+        });
+      });
+    } else {
+      lines.push({
+        key: p.chunkId,
+        transferNo: "",
+        warehouseId: p.warehouseId ?? null,
+        warehouseName: p.warehouseName && p.warehouseName !== "—" ? p.warehouseName : "",
+        truckNo: lp?.truckNo ?? "",
+        date: lp?.receivedDate ?? null,
+        unit,
+        qty: p.qty,
+        grossKg: p.grossKg,
+        netKg: p.netKg,
+        status: lp?.status ?? "",
+      });
+    }
+  }
+  return lines;
 }
