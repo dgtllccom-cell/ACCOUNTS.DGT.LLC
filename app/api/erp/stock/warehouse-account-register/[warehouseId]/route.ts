@@ -24,7 +24,7 @@ const querySchema = z.object({
   lotKey: z.string().trim().max(240).optional(),
   page: z.coerce.number().int().min(1).default(1),
   lotPage: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(200).default(50),
+  limit: z.coerce.number().int().min(1).max(1000).default(50),
 });
 
 export async function GET(
@@ -145,7 +145,7 @@ export async function GET(
                  coalesce(lane.seal_no, '') AS seal_no,
                  lane.gross_weight AS gross_kg,
                  lane.net_weight AS net_kg,
-                 coalesce(p.full_name, sm.notes, '') AS party_name,
+                 coalesce(sale.customer_name, CASE WHEN sm.movement_type = 'STOCK_OUT' THEN '' END, p.full_name, sm.notes, '') AS party_name,
                  coalesce(p.full_name, '') AS created_by_name, sm.created_at,
                  lot.id::text AS purchase_lot_id, lot.lot_ref AS billing_lot_ref,
                  CASE WHEN sm.movement_type = 'STOCK_IN' THEN 'in'
@@ -195,9 +195,20 @@ export async function GET(
           LEFT JOIN LATERAL (
             SELECT lot.*
             FROM public.purchase_lots lot
-            WHERE (lot.id = transfer.lot_id OR lot.lot_ref = sm.reference_no) ${lotScope}
-            ORDER BY (lot.id = transfer.lot_id) DESC NULLS LAST, lot.id LIMIT 1
+            -- a sale / issue out carries its lot only in the notes ("sale: LOT-2612-000002 out"): read it so the
+            -- goods-out shows its lot and links back to the goods-in receipt of the same lot (owner 27-Dec-2026)
+            WHERE (lot.id = transfer.lot_id OR lot.lot_ref = sm.reference_no
+                   OR lot.lot_ref = substring(coalesce(sm.notes, '') from '(LOT-[A-Za-z0-9-]+)')) ${lotScope}
+            ORDER BY (lot.id = transfer.lot_id) DESC NULLS LAST, (lot.lot_ref = sm.reference_no) DESC NULLS LAST, lot.id LIMIT 1
           ) lot ON true
+          -- the customer of a sale / goods issue (never the logged-in user who saved the movement)
+          LEFT JOIN LATERAL (
+            SELECT coalesce(nullif(trim(so.customer_name), ''), nullif(trim(to_jsonb(cust)->>'name'), '')) AS customer_name
+            FROM public.sales_orders so
+            LEFT JOIN public.enterprise_accounts cust ON cust.id = so.customer_account_id
+            WHERE sm.movement_type = 'STOCK_OUT' AND so.sales_order_no = sm.reference_no AND so.deleted_at IS NULL
+            ORDER BY so.created_at DESC LIMIT 1
+          ) sale ON true
           LEFT JOIN public.local_purchases lp ON lp.id = coalesce(journal.local_purchase_id, transfer.local_purchase_id, lot.local_purchase_id) AND lp.deleted_at IS NULL
           WHERE sm.warehouse_id = ${warehouseId}::uuid AND sm.deleted_at IS NULL ${movementScope}
 

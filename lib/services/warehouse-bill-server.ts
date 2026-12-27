@@ -5,7 +5,7 @@ import { sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
 import { warehouseLotEndpointScope } from "@/lib/stock/warehouse-register-lots";
 import { warehouseAccountNumber, warehouseRegisterScope, warehouseRegisterSource } from "@/lib/stock/warehouse-register-scope";
 import { loadWarehousePayments } from "@/lib/services/warehouse-charges-server";
-import { allocateWarehouseBillPayments, type WarehouseBillLot, type WarehouseBillMovement } from "@/lib/stock/warehouse-bill";
+import { allocateWarehouseBillPayments, warehouseBillLotAmounts, type WarehouseBillLot, type WarehouseBillMovement } from "@/lib/stock/warehouse-bill";
 
 type Sql = ReturnType<typeof postgres>;
 
@@ -14,15 +14,19 @@ export async function listWarehousesForBill(sql: Sql, session: ErpSession) {
   const rows = await sql`
     SELECT w.id::text AS warehouse_id, w.warehouse_name, coalesce(w.warehouse_type, '') AS warehouse_type,
            coalesce(${warehouseAccountNumber(sql)}, '') AS account_no, coalesce(account.name, w.warehouse_name) AS account_name,
-           coalesce(cib.name, cb.name, '') AS branch_name
+           coalesce(cib.name, cb.name, '') AS branch_name,
+           (SELECT count(DISTINCT lm.lot_id)::int FROM public.lot_movements lm
+             WHERE lm.to_warehouse_id = w.id OR lm.from_warehouse_id = w.id) AS lot_count
     ${warehouseRegisterSource(sql)}
     WHERE w.deleted_at IS NULL ${warehouseRegisterScope(sql, session)}
-    ORDER BY w.warehouse_name
+    ORDER BY (SELECT count(*) FROM public.lot_movements lm WHERE lm.to_warehouse_id = w.id OR lm.from_warehouse_id = w.id) > 0 DESC, w.warehouse_name
     LIMIT 500
   `;
   return rows.map((r: any) => ({
     id: String(r.warehouse_id), name: String(r.warehouse_name || ""), type: String(r.warehouse_type || ""),
     accountNo: String(r.account_no || ""), accountName: String(r.account_name || ""), branch: String(r.branch_name || ""),
+    // warehouses that hold / held goods come first: the bill page opens the first one with goods, not an empty one
+    lotCount: Number(r.lot_count || 0),
   }));
 }
 
@@ -108,7 +112,7 @@ export async function loadWarehouseBills(sql: Sql, session: ErpSession, warehous
              to_char(b.date_from, 'YYYY-MM-DD') AS date_from, to_char(b.date_to, 'YYYY-MM-DD') AS date_to,
              b.period_type, b.charge_basis, b.warehouse_kind, b.currency, b.rent_amount, b.handling_amount, b.total_amount,
              b.roznamcha_entry_id::text AS roznamcha_entry_id, b.debit_ledger_id::text AS debit_ledger_id,
-             b.credit_ledger_id::text AS credit_ledger_id,
+             b.credit_ledger_id::text AS credit_ledger_id, b.lines_json,
              coalesce(nullif(re.entry_serial_number, ''), nullif(re.voucher_no, ''), re.journal_no) AS entry_no,
              (SELECT coalesce(array_agg(DISTINCT x->>'lotRef'), '{}'::text[]) FROM jsonb_array_elements(coalesce(b.lines_json->'rentLines', '[]'::jsonb)) x) AS lot_refs
       FROM public.warehouse_bills b
@@ -134,6 +138,7 @@ export async function loadWarehouseBills(sql: Sql, session: ErpSession, warehous
       basis: b.charge_basis, kind: b.warehouse_kind, currency: b.currency, rentAmount: Number(b.rent_amount || 0),
       handlingAmount: Number(b.handling_amount || 0), totalAmount: Number(b.total_amount || 0), roznamchaEntryId: b.roznamcha_entry_id,
       entryNo: b.roznamcha_entry_id ? String(b.entry_no || "") : null, lotRefs: (b.lot_refs ?? []) as string[], debitLedgerId: b.debit_ledger_id as string,
+      lotAmounts: warehouseBillLotAmounts(b.lines_json),
       paid: alloc.get(b.id)?.paid ?? 0, due: alloc.get(b.id)?.due ?? Number(b.total_amount || 0), status: alloc.get(b.id)?.status ?? "due",
     })),
   };

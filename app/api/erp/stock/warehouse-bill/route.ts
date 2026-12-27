@@ -107,8 +107,11 @@ export async function GET(request: NextRequest) {
       let saved: any = null;
       if (q.billId && !tableMissing) {
         const [row] = await sql`SELECT b.*, to_char(b.date_from,'YYYY-MM-DD') AS d_from, to_char(b.date_to,'YYYY-MM-DD') AS d_to,
-                                       to_char(b.bill_date,'YYYY-MM-DD') AS d_bill
-                                FROM public.warehouse_bills b WHERE b.id = ${q.billId}::uuid AND b.warehouse_id = ${q.warehouseId}::uuid LIMIT 1`;
+                                       to_char(b.bill_date,'YYYY-MM-DD') AS d_bill,
+                                       concat_ws(' · ', nullif(dl.name, ''), nullif(dl.code, '')) AS debit_label
+                                FROM public.warehouse_bills b
+                                LEFT JOIN public.ledgers dl ON dl.id = b.debit_ledger_id
+                                WHERE b.id = ${q.billId}::uuid AND b.warehouse_id = ${q.warehouseId}::uuid LIMIT 1`;
         saved = row ?? null;
       }
       return {
