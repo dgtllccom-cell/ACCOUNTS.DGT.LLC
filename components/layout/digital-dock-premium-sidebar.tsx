@@ -454,6 +454,10 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
         icon: Users,
         children: [
           { label: nt("Clearing Journal"), href: "/dashboard/clearing-agent/journal", icon: ClipboardList },
+          { label: nt("Import Customs Entry"), href: "/dashboard/clearing-agent/import-customs-entry", icon: Landmark },
+          { label: nt("Export Customs Entry"), href: "/dashboard/clearing-agent/export-customs-entry", icon: Landmark },
+          { label: nt("Down Transit Customs Entry"), href: "/dashboard/clearing-agent/down-transit-entry", icon: Landmark },
+          { label: nt("Up Transit Customs Entry"), href: "/dashboard/clearing-agent/up-transit-entry", icon: Landmark },
           { label: nt("Agent Entry"), href: "/dashboard/shipping-line/agent-entry", icon: Users },
           { label: nt("Agent List"), href: "/dashboard/clearing-agent/list", icon: ClipboardList },
           { label: nt("Agent Documents"), href: "/dashboard/clearing-agent/agent-custom-entry", icon: FileText },

@@ -96,7 +96,7 @@ describe.skipIf(!local)("customer order flow (local database)", () => {
     // the user's task opens this order
     const { listTransferCenterItems } = await import("@/lib/services/inter-country-transfer-service");
     const inbox = await listTransferCenterItems({ session: quetta() as any, tab: "incoming", transferType: "all", limit: 50, offset: 0 });
-    expect(inbox.transfers.find((x: any) => x.source_id === order.id)?.metadata.targetUrl).toBe(`/dashboard/clearing-agent/customer-order?id=${order.id}&work=loading`);
+    expect(inbox.transfers.find((x: any) => x.source_id === order.id)?.metadata.targetUrl).toBe(`/dashboard/clearing-agent/export-customs-entry?work=${encodeURIComponent(`${order.id}|loading`)}`);
 
     // the DR account of Pakistan, by the admin
     const { NextRequest } = await import("next/server");
@@ -224,5 +224,39 @@ describe.skipIf(!local)("customer order flow (local database)", () => {
     expect(mine).toMatchObject({ status: "posted", amount: "700", baseCurrency: "PKR", debit: { id: EXP }, credit: { id: CASH } });
     expect(mine.adminTaskId).toBeUndefined();
     expect((await post(bills.POST, { action: "save_post", key: b.key, bill: entry }, order.id)).status).toBe(409);
+  }, 60_000);
+
+  it("customs work goes to the chosen form, and the agent's entry clears it", async () => {
+    const orders = await import("@/app/api/erp/clearing-agent/customer-order/route"), work = await import("@/app/api/erp/clearing-agent/customer-order/[id]/office-work/route");
+    const { customsWorks } = await import("@/lib/clearing/customs-entries"), { getCustomerOrderById } = await import("@/lib/services/clearing-customer-order-service"), { withFlow } = await import("@/lib/clearing/order-flow");
+    holder.session = session();
+    const made = await post(orders.POST, form()); expect(made.status, JSON.stringify(made.body)).toBeLessThan(300);
+    const orderId = made.body.data.id, act = (b: any) => post(work.POST, b, orderId), works = async () => customsWorks(withFlow((await getCustomerOrderById(orderId)) as any));
+    const sent = await act({ action: "customs_form", key: "loading", form: "down_transit" });
+    expect(sent.status, JSON.stringify(sent.body)).toBe(200);
+    expect(sent.body.data.customs_forms).toEqual({ loading: "down_transit" });
+    const [task] = await sql`select metadata from inter_country_transfers where id = ${sent.body.data.office_tasks.loading.id}`, meta = typeof task.metadata === "string" ? JSON.parse(task.metadata) : task.metadata;
+    expect(meta.targetUrl).toBe(`/dashboard/clearing-agent/down-transit-entry?work=${encodeURIComponent(`${orderId}|loading`)}`);
+    expect((await works()).map((w) => [w.key, w.form, w.sent])).toEqual([["loading", "down_transit", true], ["receiving", "import", false]]);
+
+    holder.session = session({ userId: CUST, isSuperAdmin: false, roles: ["city_branch_user"], permissions: ["shipping_records:read", "shipping_records:update"], cityBranchIds: [QTA], countryBranchIds: [], countryIds: [] });
+    expect((await act({ action: "customs_entry", key: "loading", status: "submitted", values: {} })).status).toBe(403);
+    holder.session = quetta();
+    const values: any = { declarationNo: "GD-1", declarationDate: "2026-12-27", station: "Chaman", transitFee: "500", duty: "not of this form" };
+    expect((await act({ action: "customs_entry", key: "loading", status: "submitted", values: { ...values, transitFee: "-1" } })).status).toBe(422);
+    const saved = await act({ action: "customs_entry", key: "loading", status: "under_inspection", values });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    const entry = saved.body.data.customs_entries.loading;
+    expect(entry).toMatchObject({ form: "down_transit", status: "under_inspection", values: { declarationNo: "GD-1", transitFee: "500" } });
+    expect(entry.values.duty).toBeUndefined(); expect(entry.serials.entry).toMatch(/^CDT\//);
+    expect((await act({ action: "customs_entry", key: "loading", status: "cleared", values })).status).toBe(422);
+    const full = { ...values, permitNo: "TP-1", entryPoint: "Chaman", entryDate: "2026-12-26", exitPoint: "Karachi Port", exitDate: "2026-12-27" };
+    const done = await act({ action: "customs_entry", key: "loading", status: "cleared", values: full });
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+    expect(done.body.data.customs_entries.loading.serials).toEqual(entry.serials);
+    expect(done.body.data.progress["customs-loading"].note).toBe("GD-1"); expect(done.body.data.office_tasks.loading.status).toBe("completed");
+    expect((await act({ action: "customs_entry", key: "loading", status: "submitted", values: full })).status).toBe(409);
+    holder.session = session();
+    expect((await act({ action: "customs_form", key: "loading", form: "import" })).status).toBe(409);
   }, 60_000);
 });

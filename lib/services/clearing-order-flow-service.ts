@@ -11,6 +11,7 @@ import { hasRolePermission } from "@/lib/permissions/middleware";
 import { mayPostOrderBills } from "@/lib/clearing/bill-roles";
 import { officeChoiceMark, officeChosen, officePlaces, ownOfficeWork, type OfficeTask } from "@/lib/clearing/office-work";
 import { billEditable, type BillAccount, type BillLine, type OrderBillKind, type OrderExpenseBill } from "@/lib/clearing/order-expense-bills";
+import { customsForm, customsLink, customsWorks, formOf, missingToClear, readEntry, usualForm, type CustomsEntry, type CustomsForm, type EntryStatus } from "@/lib/clearing/customs-entries";
 import { orderStages } from "@/lib/clearing/order-stages";
 import { flowOf, withFlow } from "@/lib/clearing/order-flow";
 import { acceptHandover, completeHandover, createHandoverTransfer, rejectInterCountryTransfer, returnTransferForCorrection } from "@/lib/services/inter-country-transfer-service";
@@ -293,15 +294,15 @@ export async function sendOfficeWork(session: ErpSession, orderId: string, only?
         const sent = await createHandoverTransfer({
           session, transferType: "clearing_bill", sourceCountryId: from.countryId, sourceCountryBranchId: from.countryBranchId, sourceCityBranchId: from.cityBranchId,
           destCountryId: to.countryId, destCountryBranchId: to.countryBranchId, destCityBranchId: to.cityBranchId, receiverUserId: w.userId, sourceTable: "clearing_customer_orders", sourceId: orderId,
-          orderReference: order.order_no, customerPartyName: order.customer_name ?? null, narration: `Customer order ${order.order_no}: ${task}. Write the expense bill and complete the work.`,
-          metadata: { requestedTask: task, currentStage: w.branchName, workKey: w.key, targetUrl: `/dashboard/clearing-agent/customer-order?id=${orderId}&work=${encodeURIComponent(w.key)}` }
+          orderReference: order.order_no, customerPartyName: order.customer_name ?? null, narration: `Customer order ${order.order_no}: ${task}. Fill the ${customsForm(formOf(order, w.key)).name} and write its expense bill.`,
+          metadata: { requestedTask: task, currentStage: w.branchName, workKey: w.key, targetUrl: customsLink(formOf(order, w.key), orderId, w.key) }
         });
         tasks[w.key] = { id: sent.id, userId: w.userId, userName: w.userName, branchName: w.branchName, status: "sent" };
         names.push(w.userName);
       } catch (e: any) { failed = e?.message || "The work was not sent."; }
     }
     const s = stampOf(session);
-    for (const p of officePlaces(order)) if (p.needed && officeChosen(p) && (!only || p.key === only) && notes[p.key]?.mark !== officeChoiceMark(p) && (p.external || p.userId === session.userId || tasks[p.key])) notes[p.key] = { mark: officeChoiceMark(p), at: s.at, by: s.by };
+    for (const p of officePlaces(order)) if (p.needed && officeChosen(p) && (!only || p.key === only) && (notes[p.key]?.mark !== officeChoiceMark(p) || (notes[p.key]?.form ?? usualForm(order, p.key)) !== formOf(order, p.key)) && (p.external || p.userId === session.userId || tasks[p.key])) notes[p.key] = { mark: officeChoiceMark(p), form: formOf(order, p.key), at: s.at, by: s.by };
     await changeFlow(orderId, async (_s, _o, flow) => { flow.office_tasks = tasks; flow.office_notes = notes; return true; });
     return { office_tasks: tasks, office_notes: notes, names, failed };
   });
@@ -338,6 +339,47 @@ export async function setProgress(session: ErpSession, orderId: string, key: str
     return { progress: flow.progress };
   });
 }
+// ── the clearing agent's customs forms ────────────────────────────────────────────────────────────────────────────────
+
+/** Sends the customs work of one place to one of the four forms. */
+export async function sendToCustomsForm(session: ErpSession, orderId: string, key: string, form: CustomsForm) {
+  const customs_forms = await changeFlow(orderId, async (_s, order, flow) => {
+    const work = customsWorks(order).find((w) => w.key === key) ?? stop("Choose the office of this customs work first.", "NO_OFFICE");
+    if (work.done && work.form !== form) stop("This customs work is already cleared.", "LOCKED", 409);
+    flow.customs_forms = { ...flow.customs_forms, [key]: form };
+    return flow.customs_forms as Rec;
+  });
+  return { customs_forms, ...(await sendOfficeWork(session, orderId, key)) };
+}
+
+/** The agent's entry of one place. "Cleared" also finishes that customs step of the order and closes the user's task. */
+export async function saveCustomsEntry(session: ErpSession, orderId: string, key: string, input: Rec, status: EntryStatus) {
+  return withKeyedLock(`order-customs:${orderId}:${key}`, async () => {
+    const order = await readOrder(orderId), work = customsWorks(order).find((w) => w.key === key) ?? stop("This customs work was not found.", "NOT_FOUND", 404), admin = mayPostOrderBills(session);
+    if (!admin && work.userId && work.userId !== session.userId) stop("Only the user who has this work can write it.", "NOT_YOURS", 403);
+    const was = work.entry, cleared = was?.status === "cleared";
+    if (cleared && !admin) stop("This entry is cleared. Only the admin can change it.", "LOCKED", 409);
+    const { values, wrong } = readEntry(work.form, input), next = cleared ? "cleared" : status;
+    if (wrong.length) stop(`Not a valid value: ${wrong.map((x) => x.name).join(", ")}.`, "WRONG_VALUE");
+    const missing = next === "cleared" ? missingToClear(work.form, values) : [];
+    if (missing.length) stop(`Write first: ${missing.map((x) => x.name).join(", ")}.`, "MISSING");
+    if (next === "cleared" && !work.done) await setProgress(session, orderId, `customs-${key}`, true, values.declarationNo);
+    return changeFlow(orderId, async (sql, now, flow) => {
+      const s = stampOf(session);
+      let serials = was?.form === work.form ? was.serials : undefined;
+      if (!serials) {
+        const at = (await branchInfo(sql, work.branchId)) ?? (await branchInfo(sql, now.city_branch_id));
+        const [row] = await sql`select allocate_4level_serials(${`clearing_customs_${work.form}`}, ${at?.countryId ?? "GLOBAL"}, ${at?.branchId ?? "GLOBAL"}, ${customsForm(work.form).prefix}) as res`;
+        if (!row?.res?.entry_serial) throw new Error("The entry number could not be given.");
+        serials = { superAdmin: row.res.super_admin_serial, country: row.res.country_serial, branch: row.res.branch_serial, entry: row.res.entry_serial };
+      }
+      const entry: CustomsEntry = { form: work.form, status: next, serials, values, savedBy: s.by, savedAt: s.at, ...(next === "cleared" ? { clearedBy: was?.clearedBy ?? s.by, clearedAt: was?.clearedAt ?? s.at } : {}) };
+      flow.customs_entries = { ...flow.customs_entries, [key]: entry };
+      return { customs_entries: flow.customs_entries as Rec, progress: flow.progress as Rec, office_tasks: flow.office_tasks as Rec };
+    });
+  });
+}
+
 /** Remembers when the truck was confirmed and the goods completed; the step itself stays the order's own status. */
 export const markStage = (session: ErpSession, orderId: string, key: "truck" | "goods") => changeFlow(orderId, async (_s, _o, flow) => {
   flow.progress = { ...flow.progress, [key]: stampOf(session) };

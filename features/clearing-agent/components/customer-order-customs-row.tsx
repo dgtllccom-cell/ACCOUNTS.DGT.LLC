@@ -5,8 +5,8 @@ import { CustomerOrderOfficeFields, type Office, type OfficeChoice, type OfficeL
 import { t } from "@/lib/i18n/ui";
 
 /** Customs work at one end of the route: needed or not, and whose office does it. Same choice as on a transit country. */
-export function CustomerOrderCustomsRow({ lang, title, required, office, routeCountryId, lists, onRequired, onOffice, testId, save, children }: {
-  lang: string; title: string; required: boolean; office: Office; routeCountryId: string; lists: OfficeLists; onRequired: (on: boolean) => void; onOffice: (next: OfficeChoice) => void; testId: string; children?: ReactNode; save?: { saved: boolean; busy: boolean; onSave: () => void };
+export function CustomerOrderCustomsRow({ lang, title, required, office, routeCountryId, lists, onRequired, onOffice, testId, save, customsForm, children }: {
+  lang: string; title: string; required: boolean; office: Office; routeCountryId: string; lists: OfficeLists; onRequired: (on: boolean) => void; onOffice: (next: OfficeChoice) => void; testId: string; children?: ReactNode; customsForm?: ReactNode; save?: { saved: boolean; busy: boolean; onSave: () => void };
 }) {
   const tt = (key: string, fallback: string) => t(lang as never, `com.${key}`, fallback);
   const seg = (on: boolean, tone: string) => `flex-1 inline-flex items-center justify-center rounded-lg px-2 py-1.5 text-xs font-bold ${on ? `${tone} text-white` : "text-slate-600 dark:text-slate-300"}`;
@@ -19,7 +19,7 @@ export function CustomerOrderCustomsRow({ lang, title, required, office, routeCo
           <button type="button" aria-pressed={!required} onClick={() => onRequired(false)} className={seg(!required, "bg-slate-700")}>{tt("no", "No")}</button>
         </div>
       </div>
-      {required && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><CustomerOrderOfficeFields lang={lang} office={office} routeCountryId={routeCountryId} lists={lists} onChange={onOffice} save={save}>{children}</CustomerOrderOfficeFields></div>}
+      {required && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><CustomerOrderOfficeFields lang={lang} office={office} routeCountryId={routeCountryId} lists={lists} onChange={onOffice} save={save} customsForm={customsForm}>{children}</CustomerOrderOfficeFields></div>}
     </div>
   );
 }

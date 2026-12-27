@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, ArrowRightLeft, BookOpen, Check, ChevronDown, ClipboardList, FolderOpen, Landmark, MoreVertical, Package, Plane, Radio, Ship, Train, Truck, X } from "lucide-react";
 import { demoNewBtn } from "@/components/design/demo-kit";
 import { ClearingBand } from "@/features/clearing-agent/components/clearing-band";
+import { SendToCustomsForm } from "@/features/clearing-agent/components/customs-form-select";
 import { KpiCards3 } from "@/components/ui/kpi-cards3";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { apiGet, apiPost } from "@/lib/api/client";
@@ -71,6 +72,7 @@ export function ClearingJournal({ lang, view, onTransfer }: { lang: string; view
   const [find, setFind] = useState("");
   const [only, setOnly] = useState<{ phase?: Phase; unit?: string; country?: string; branch?: string }>({});
   const [open, setOpen] = useState("");
+  const [customs, setCustoms] = useState("");
   const [feed, setFeed] = useState(false);
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const [readAt, setReadAt] = useState<Date | null>(null);
@@ -180,23 +182,25 @@ export function ClearingJournal({ lang, view, onTransfer }: { lang: string; view
                   </>}
                   <Cell className={`${td} min-w-[190px]`} data-testid="now-at">{nowCell(r)}</Cell>
                   {view === "journal" && <Cell className={`${td} whitespace-nowrap`}>{bills(o)}</Cell>}
-                  <Cell className={`${td} text-end`} data-print-exclude onClick={(e) => e.stopPropagation()}><RowMenu lang={lang} o={o} onSteps={() => setOpen(on ? "" : o.id)} onTransfer={onTransfer} /></Cell>
+                  <Cell className={`${td} text-end`} data-print-exclude onClick={(e) => e.stopPropagation()}><RowMenu lang={lang} o={o} onSteps={() => setOpen(on ? "" : o.id)} onTransfer={onTransfer} onCustoms={() => setCustoms(o.id)} /></Cell>
                 </tr>
                 {on && <tr data-print-exclude className="border-b border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/40"><td colSpan={heads.length + 1} className="p-0"><OrderSteps lang={lang} row={r} fresh={fresh} onSaved={load} /></td></tr>}
               </Fragment>;
             })}</tbody>
           </table></div></section>
         )}
+      {customs && orders.some((o) => o.id === customs) && <SendToCustomsForm lang={lang} order={orders.find((o) => o.id === customs)!} onClose={() => setCustoms("")} onSent={load} />}
     </div>
   );
 }
 
-function RowMenu({ lang, o, onSteps, onTransfer }: { lang: string; o: Order; onSteps: () => void; onTransfer?: (id: string) => void }) {
+function RowMenu({ lang, o, onSteps, onTransfer, onCustoms }: { lang: string; o: Order; onSteps: () => void; onCustoms: () => void; onTransfer?: (id: string) => void }) {
   const tt = (k: string, f: string) => t(lang as never, `com.${k}`, f), [open, setOpen] = useState(false), item = "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start font-semibold hover:bg-slate-100 dark:hover:bg-slate-800";
   return <Popover open={open} onOpenChange={setOpen}><PopoverTrigger asChild><button type="button" aria-label={`${tt("more", "More")}, ${o.order_no}`} className="grid h-8 w-8 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"><MoreVertical className="h-4 w-4" /></button></PopoverTrigger>
     <PopoverContent align="end" className="w-56 p-1.5 text-xs text-slate-900 dark:text-white">
       <button type="button" className={item} onClick={() => { setOpen(false); onSteps(); }}><ClipboardList className="h-4 w-4 text-slate-500" />{tt("jr_steps", "Steps and messages")}</button>
       <Link href={`/dashboard/clearing-agent/customer-order?id=${o.id}` as never} className={item}><FolderOpen className="h-4 w-4 text-slate-500" />{tt("jr_open_order", "Open order")}</Link>
+      <button type="button" data-testid="to-customs-form" className={item} onClick={() => { setOpen(false); onCustoms(); }}><Landmark className="h-4 w-4 text-slate-500" />{tt("cf_send_menu", "Transfer to customs form")}</button>
       {onTransfer && <button type="button" className={item} onClick={() => { setOpen(false); onTransfer(o.id); }}><ArrowRightLeft className="h-4 w-4 text-slate-500" />{tt("jr_transfer", "Transfer")}</button>}
     </PopoverContent></Popover>;
 }
