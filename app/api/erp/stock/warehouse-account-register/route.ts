@@ -116,6 +116,7 @@ export async function GET(request: NextRequest) {
             FROM (SELECT goods_name FROM (${receiptGoods}) g UNION SELECT goods_name FROM (${lotGoods}) l) names), '') AS goods_names,
           coalesce((SELECT string_agg(DISTINCT l.lot_no, ' · ' ORDER BY l.lot_no) FROM (${lotGoods}) l), '') AS lot_nos,
           movements.last_movement_date,
+          movements.first_movement_date,
           inventory.remaining_stock AS inventory_remaining_stock,
           inventory.reserved_stock AS inventory_reserved_stock,
           inventory.available_stock AS inventory_available_stock,
@@ -123,7 +124,7 @@ export async function GET(request: NextRequest) {
           lots.gross_weight_kg, lots.net_weight_kg, lots.lot_totals_by_unit
         ${source}
         LEFT JOIN LATERAL (
-          SELECT max(sm.movement_date) AS last_movement_date
+          SELECT max(sm.movement_date) AS last_movement_date, min(sm.movement_date) AS first_movement_date
           FROM public.stock_movements sm
           WHERE sm.warehouse_id = w.id AND sm.deleted_at IS NULL
             ${movementScope}

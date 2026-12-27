@@ -18618,6 +18618,12 @@ export type UiKey =
   | "psj.lr_sum_loadings"
   | "psj.lr_no_lines"
   | "psj.lr_why_zero"
+  | "war.show_empty"
+  | "war.date_in_short"
+  | "war.date_last_short"
+  | "war.col_date_in_last"
+  | "war.wh_search_other"
+  | "war.wh_search_ph"
   | "voice.write_in"
   | "voice.translate_now"
   | "voice.already_in_language"
@@ -52175,6 +52181,12 @@ const en: Dict = {
   "psj.lr_sum_loadings": "Loadings",
   "psj.lr_no_lines": "No loading recorded for this purchase entry yet.",
   "psj.lr_why_zero": "No quantity of this purchase entry has been loaded yet — its loading record is still pending, so no container or B/L is attached. Containers appear here as soon as the loading is saved with a loaded quantity.",
+  "war.show_empty": "Show empty warehouses too",
+  "war.date_in_short": "In",
+  "war.date_last_short": "Last",
+  "war.col_date_in_last": "DATE IN · LAST MOVEMENT",
+  "war.wh_search_other": "Warehouse",
+  "war.wh_search_ph": "Search warehouse…",
   "voice.write_in": "Write the field in",
   "voice.translate_now": "Translate",
   "voice.already_in_language": "Already in this language",
@@ -85780,6 +85792,12 @@ const ur: Dict = {
   "psj.lr_sum_loadings": "لوڈنگز",
   "psj.lr_no_lines": "اس خریداری انٹری کی ابھی کوئی لوڈنگ درج نہیں۔",
   "psj.lr_why_zero": "اس خریداری انٹری کی کوئی مقدار ابھی لوڈ نہیں ہوئی — اس کا لوڈنگ ریکارڈ ابھی زیر التوا ہے، اس لیے کوئی کنٹینر یا بی/ایل منسلک نہیں۔ لوڈ شدہ مقدار کے ساتھ لوڈنگ محفوظ ہوتے ہی کنٹینر یہاں نظر آئیں گے۔",
+  "war.show_empty": "خالی گودام بھی دکھائیں",
+  "war.date_in_short": "آمد",
+  "war.date_last_short": "آخری",
+  "war.col_date_in_last": "آمد کی تاریخ · آخری حرکت",
+  "war.wh_search_other": "گودام",
+  "war.wh_search_ph": "گودام تلاش کریں…",
   "voice.write_in": "فیلڈ اس زبان میں لکھیں",
   "voice.translate_now": "ترجمہ کریں",
   "voice.already_in_language": "پہلے سے اسی زبان میں ہے",
@@ -119310,6 +119328,12 @@ const ar: Dict = {
   "psj.lr_sum_loadings": "عمليات التحميل",
   "psj.lr_no_lines": "لا يوجد تحميل مسجل لقيد الشراء هذا بعد.",
   "psj.lr_why_zero": "لم تُحمَّل أي كمية من قيد الشراء هذا بعد — سجل التحميل ما زال معلقًا، لذلك لا توجد حاوية أو بوليصة شحن مرفقة. ستظهر الحاويات هنا فور حفظ التحميل بكمية محمّلة.",
+  "war.show_empty": "إظهار المستودعات الفارغة أيضًا",
+  "war.date_in_short": "دخول",
+  "war.date_last_short": "الأخير",
+  "war.col_date_in_last": "تاريخ الدخول · آخر حركة",
+  "war.wh_search_other": "المستودع",
+  "war.wh_search_ph": "ابحث عن مستودع…",
   "voice.write_in": "اكتب الحقل بلغة",
   "voice.translate_now": "ترجمة",
   "voice.already_in_language": "بهذه اللغة بالفعل",
@@ -152839,6 +152863,12 @@ const fa: Dict = {
   "psj.lr_sum_loadings": "بارگیری‌ها",
   "psj.lr_no_lines": "هنوز بارگیری برای این ثبت خرید ثبت نشده است.",
   "psj.lr_why_zero": "هنوز هیچ مقداری از این ثبت خرید بارگیری نشده است — سند بارگیری آن هنوز در انتظار است، بنابراین هیچ کانتینر یا بارنامه‌ای پیوست نیست. به محض ثبت بارگیری با مقدار بارشده، کانتینرها اینجا نمایش داده می‌شوند.",
+  "war.show_empty": "انبارهای خالی را هم نشان بده",
+  "war.date_in_short": "ورود",
+  "war.date_last_short": "آخرین",
+  "war.col_date_in_last": "تاریخ ورود · آخرین حرکت",
+  "war.wh_search_other": "انبار",
+  "war.wh_search_ph": "جستجوی انبار…",
   "voice.write_in": "فیلد را به این زبان بنویس",
   "voice.translate_now": "ترجمه کن",
   "voice.already_in_language": "از قبل به همین زبان است",
@@ -186375,6 +186405,12 @@ const ps: Dict = {
   "psj.lr_sum_loadings": "بارونه",
   "psj.lr_no_lines": "د دې پېرود ثبت لپاره لا کوم بار نه دی ثبت شوی.",
   "psj.lr_why_zero": "د دې پېرود ثبت هېڅ مقدار لا نه دی بار شوی — د بارولو ریکارډ یې لا په تمه دی، نو هېڅ کانټینر یا بارنامه نه ده نښلول شوې. کله چې بار د بار شوي مقدار سره خوندي شي، کانټینرونه به دلته ښکاره شي.",
+  "war.show_empty": "تش ګودامونه هم وښایه",
+  "war.date_in_short": "راتګ",
+  "war.date_last_short": "وروستی",
+  "war.col_date_in_last": "د راتګ نېټه · وروستی خوځښت",
+  "war.wh_search_other": "ګودام",
+  "war.wh_search_ph": "ګودام ولټوئ…",
   "voice.write_in": "ډګر په دې ژبه ولیکئ",
   "voice.translate_now": "ژباړه",
   "voice.already_in_language": "دمخه په همدې ژبه ده",
