@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef, useCallback, useMemo } from "react";
+import { PagePrintMenu } from "@/components/layout/page-print-menu";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
 import {
@@ -1255,6 +1256,7 @@ export function DocumentManager({ initialScope = "branch_user", allowedScopes = 
             className="hidden"
             accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg"
           />
+          <PagePrintMenu title={th("Document Management")} />
 
           <div className="relative">
             <Button
