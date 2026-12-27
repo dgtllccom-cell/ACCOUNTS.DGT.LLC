@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { roznamchaPostingSchema } from "@/lib/api/erp-validation";
+import { warehouseBillLotAmounts, warehouseBillMakeBlocker } from "@/lib/stock/warehouse-bill";
+import { applyWarehouseBillTemplate, DEFAULT_WAREHOUSE_BILL_TEMPLATE, renderWarehouseBillHtml, WAREHOUSE_BILL_TEMPLATE_KEYS } from "@/lib/reports/warehouse-bill-print";
 import {
   allocateWarehouseBillPayments,
   buildWarehouseBillRoznamchaPayload,
@@ -212,5 +214,73 @@ describe("warehouse bill Business Roznamcha posting", () => {
     expect(decideWarehouseBillPosting({ roznamchaEntryId: "e1" }, null)).toEqual({ action: "already_posted", entryId: "e1" });
     expect(decideWarehouseBillPosting({ roznamchaEntryId: null }, "e2")).toEqual({ action: "link_existing", entryId: "e2" });
     expect(decideWarehouseBillPosting({ roznamchaEntryId: null }, null)).toEqual({ action: "post", entryId: null });
+  });
+});
+
+
+describe("Make bill — why it 'did not generate' (owner 27-Dec-2026)", () => {
+  // Production, read-only (DAMAAN Warehouse ACC-000069, AED, own ledger a9c8…): one lot in on 22-Dec, sold out on 24-Dec.
+  const dLots: WarehouseBillLot[] = [{ lotId: "w", lotRef: "LOT-2612-000002", goodsName: "Walnut Kernel", detail: "", unit: "UNIT", purchaseBillNo: "", cbmPerUnit: null }];
+  const dMoves: WarehouseBillMovement[] = [
+    { lotId: "w", date: "2026-12-22", qty: 2100, direction: "in", entryNo: "GT-2026-000001" },
+    { lotId: "w", date: "2026-12-24", qty: 2100, direction: "out", entryNo: "SO-00000002" },
+  ];
+  const base = { hasData: true, currency: "AED", ownLedgerId: "own", basis: "piece" as const, lotsMissingCbm: 0, debitLedgerId: "dr" };
+
+  it("the page opened with rate 0, so the bill amount was 0 and the server refused it (ZERO_AMOUNT) — now the reason is shown", () => {
+    const calc = calculateWarehouseBill(dLots, dMoves, { periodType: "monthly", dateFrom: "2026-12-01", dateTo: "2026-12-31", basis: "piece", rate: 0, includeHandling: true, handlingInRate: 0, handlingOutRate: 0 });
+    expect(calc.rentLines).toHaveLength(1);
+    expect(calc.totalAmount).toBe(0);
+    expect(warehouseBillMakeBlocker({ ...base, rentLineCount: calc.rentLines.length, stockLineCount: calc.stockLines.length, rate: 0, includeHandling: true, totalAmount: calc.totalAmount })).toBe("NO_RATE");
+  });
+
+  it("an empty warehouse (the first by alphabet) gives NO_GOODS, never a silent disabled button", () => {
+    const calc = calculateWarehouseBill([], [], { periodType: "monthly", dateFrom: "2026-12-01", dateTo: "2026-12-31", basis: "piece", rate: 5, includeHandling: false, handlingInRate: 0, handlingOutRate: 0 });
+    expect(warehouseBillMakeBlocker({ ...base, rentLineCount: calc.rentLines.length, stockLineCount: calc.stockLines.length, rate: 5, totalAmount: calc.totalAmount })).toBe("NO_GOODS");
+  });
+
+  it("with a rate and a DR account the Super Admin can make the DAMAAN bill (2 days × 2,100 × rate ÷ 31)", () => {
+    const calc = calculateWarehouseBill(dLots, dMoves, { periodType: "monthly", dateFrom: "2026-12-01", dateTo: "2026-12-31", basis: "piece", rate: 1, includeHandling: true, handlingInRate: 0.1, handlingOutRate: 0.1 });
+    expect(calc.rentAmount).toBe(135.48);
+    expect(calc.handlingAmount).toBe(420);
+    const blocker = warehouseBillMakeBlocker({ ...base, rentLineCount: calc.rentLines.length, stockLineCount: calc.stockLines.length, rate: 1, includeHandling: true, handlingInRate: 0.1, handlingOutRate: 0.1, totalAmount: calc.totalAmount });
+    expect(blocker).toBeNull();
+    expect(warehouseBillMakeBlocker({ ...base, debitLedgerId: "", rentLineCount: 1, stockLineCount: 1, rate: 1, totalAmount: 10 })).toBe("NO_DEBIT_ACCOUNT");
+    expect(warehouseBillMakeBlocker({ ...base, debitLedgerId: "own", rentLineCount: 1, stockLineCount: 1, rate: 1, totalAmount: 10 })).toBe("SAME_ACCOUNT");
+    expect(warehouseBillMakeBlocker({ ...base, alreadyPosted: true, rentLineCount: 1, stockLineCount: 1, rate: 1, totalAmount: 10 })).toBe("ALREADY_POSTED");
+    expect(warehouseBillMakeBlocker({ ...base, ownLedgerId: null, rentLineCount: 1, stockLineCount: 1, rate: 1, totalAmount: 10 })).toBe("NO_WAREHOUSE_ACCOUNT");
+    expect(warehouseBillMakeBlocker({ ...base, currency: "", rentLineCount: 1, stockLineCount: 1, rate: 1, totalAmount: 10 })).toBe("NO_CURRENCY");
+  });
+
+  it("per-lot amounts of a saved bill come from its rent + handling lines (also from string-encoded JSON)", () => {
+    const lines = { rentLines: [{ lotRef: "A", amount: 10.5 }, { lotRef: "B", amount: 4 }], handlingLines: [{ lotRef: "A", amount: 2 }] };
+    expect(warehouseBillLotAmounts(lines)).toEqual({ A: 12.5, B: 4 });
+    expect(warehouseBillLotAmounts(JSON.stringify(lines))).toEqual({ A: 12.5, B: 4 });
+    expect(warehouseBillLotAmounts(null)).toEqual({});
+  });
+});
+
+describe("Warehouse bill document templates (cold / dry) — full A4", () => {
+  const tr = (_k: string, fb: string) => fb;
+  const d = {
+    kind: "cold" as const, companyName: "DGT", branchLine: "Dubai", billNo: "WHB-AE-0001", billDate: "2026-12-31", warehouseName: "DAMAAN Warehouse",
+    warehouseAccountNo: "ACC-000069", dateFrom: "2026-12-01", dateTo: "2026-12-31", periodType: "monthly" as const, basis: "piece" as const, rate: 1, currency: "AED",
+    debitAccount: "DR", creditAccount: "CR", includeHandling: false, includeStock: false, rentLines: [], handlingLines: [], stockLines: [], rentAmount: 10, handlingAmount: 0, paidAmount: 0, totalAmount: 10,
+  };
+  it("keys live in the document template system and the default fills a full A4 page", () => {
+    expect(WAREHOUSE_BILL_TEMPLATE_KEYS).toEqual({ cold: "warehouse_expenses_bill_cold", dry: "warehouse_expenses_bill_dry" });
+    const html = renderWarehouseBillHtml(d, tr, "en", "ltr");
+    expect(html).toContain("@page{size:A4 portrait;margin:10mm}");
+    expect(html).toContain("font-size:13px");
+    expect(html).toContain("COLD STORAGE BILL");
+    expect(html).not.toContain("{{");
+  });
+  it("an edited template is used, its scripts / handlers are removed and unknown placeholders are blank", () => {
+    const html = renderWarehouseBillHtml(d, tr, "ur", "rtl", `<html dir="{{dir}}"><body onload="x()"><script>alert(1)</script><h1>{{title}}</h1>{{bill_no}} {{nope}}</body></html>`);
+    expect(html).toContain('dir="rtl"');
+    expect(html).toContain("<h1>COLD STORAGE BILL</h1>");
+    expect(html).toContain("WHB-AE-0001");
+    expect(html).not.toMatch(/script|onload|\{\{/);
+    expect(applyWarehouseBillTemplate(DEFAULT_WAREHOUSE_BILL_TEMPLATE, {})).not.toContain("{{");
   });
 });

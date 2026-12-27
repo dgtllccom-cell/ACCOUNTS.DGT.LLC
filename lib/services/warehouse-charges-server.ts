@@ -210,7 +210,9 @@ export async function loadWarehousePayments(
       JOIN public.roznamcha_entries re ON re.id = rl.roznamcha_entry_id
       JOIN public.ledgers l ON l.id = rl.ledger_id
       WHERE re.deleted_at IS NULL
-        AND re.status IN ('approved', 'posted')
+        -- status is the document_status enum (draft/posted/cancelled/transferred): compare as text — a literal
+        -- 'approved' against the enum raised 22P02 and the catch below returned NO payments at all.
+        AND re.status::text IN ('approved', 'posted', 'transferred')
         AND rl.debit > 0
         AND (l.enterprise_account_id = ${accountId}::uuid OR l.account_id = ${accountId}::uuid)
       ORDER BY re.entry_date DESC

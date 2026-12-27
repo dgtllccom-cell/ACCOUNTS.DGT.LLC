@@ -12,14 +12,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, CheckCircle2, CreditCard, Eye, FileDown, Loader2, MoreVertical, Printer, RefreshCw, Warehouse, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, CreditCard, Eye, FileCode2, FileDown, Loader2, MoreVertical, Printer, RefreshCw, RotateCcw, Save, Search, Warehouse, X } from "lucide-react";
 import { newUuid } from "@/lib/client/new-uuid";
 import { DemoTopBar, DemoCards, DemoCard, DemoTileRow, DemoTile, DemoTablePanel, DemoListBar, demoGhostBtn, demoTabClass } from "@/components/design/demo-kit";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
-import { apiGet, apiPost, ApiRequestError } from "@/lib/api/client";
-import { printStore } from "@/lib/store/print-store";
-import { t as tUi } from "@/lib/i18n/ui";
+import { apiFetch, apiGet, apiPost, ApiRequestError } from "@/lib/api/client";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import {
   calculateWarehouseBill,
@@ -30,10 +28,14 @@ import {
   type WarehouseBillMovement,
   type WarehouseBillPeriodType,
   type WarehouseBillResult,
+  isIsoDate,
+  warehouseBillMakeBlocker,
+  type WarehouseBillBlocker,
 } from "@/lib/stock/warehouse-bill";
-import { dmy, renderWarehouseBillHtml, type WarehouseBillPrintData } from "@/lib/reports/warehouse-bill-print";
+import { dmy, WAREHOUSE_BILL_TEMPLATE_PLACEHOLDERS, type WarehouseBillPrintData } from "@/lib/reports/warehouse-bill-print";
+import { forgetWarehouseBillTemplate, loadWarehouseBillTemplate, openSavedWarehouseBill, openWarehouseBillPrint, warehouseBillHtml } from "./warehouse-bill-open";
 
-type WarehouseOption = { id: string; name: string; type: string; accountNo: string; accountName: string; branch: string };
+type WarehouseOption = { id: string; name: string; type: string; accountNo: string; accountName: string; branch: string; lotCount?: number };
 type BillRow = {
   id: string; billNo: string; billDate: string; dateFrom: string; dateTo: string; periodType: WarehouseBillPeriodType; basis: WarehouseBillBasis;
   kind: WarehouseBillKind; currency: string; rentAmount: number; handlingAmount: number; totalAmount: number; roznamchaEntryId: string | null;
@@ -71,9 +73,19 @@ export function WarehouseExpensesBillView({ lang: langProp }: { lang?: string })
   const [warehouseId, setWarehouseId] = useState<string>(search.get("warehouseId") ?? "");
   const [periodType, setPeriodType] = useState<WarehouseBillPeriodType>("monthly");
   const initial = defaultWarehouseBillPeriod("monthly", today());
-  const [dateFrom, setDateFrom] = useState(initial.dateFrom);
-  const [dateTo, setDateTo] = useState(initial.dateTo);
-  const [billDate, setBillDate] = useState(initial.dateTo);
+  // the warehouse window's "Make bill" passes its own From → To
+  const qFrom = search.get("dateFrom") ?? "";
+  const qTo = search.get("dateTo") ?? "";
+  const startFrom = isIsoDate(qFrom) ? qFrom : initial.dateFrom;
+  const startTo = isIsoDate(qTo) && qTo >= startFrom ? qTo : isIsoDate(qFrom) ? defaultWarehouseBillPeriod("monthly", qFrom).dateTo : initial.dateTo;
+  const [dateFrom, setDateFrom] = useState(startFrom);
+  const [dateTo, setDateTo] = useState(startTo);
+  const [billDate, setBillDate] = useState(startTo);
+  const [pickQuery, setPickQuery] = useState("");
+  const [tplOpen, setTplOpen] = useState(false);
+  const [tplDraft, setTplDraft] = useState("");
+  const [tplHtml, setTplHtml] = useState<string | null>(null);
+  const [tplSaving, setTplSaving] = useState(false);
   const [basis, setBasis] = useState<WarehouseBillBasis>("piece");
   const [rate, setRate] = useState(0);
   const [kind, setKind] = useState<WarehouseBillKind>("dry");
@@ -101,7 +113,8 @@ export function WarehouseExpensesBillView({ lang: langProp }: { lang?: string })
   useEffect(() => {
     apiGet<{ warehouses: WarehouseOption[] }>("/api/erp/stock/warehouse-bill").then((r) => {
       setWarehouses(r.warehouses ?? []);
-      if (!warehouseId && r.warehouses?.[0]) setWarehouseId(r.warehouses[0].id);
+      // open a warehouse that has goods (the list comes goods-first), never an empty one by alphabet
+      if (!warehouseId && r.warehouses?.[0]) setWarehouseId((r.warehouses.find((w) => (w.lotCount ?? 0) > 0) ?? r.warehouses[0]).id);
     }).catch(() => setWarehouses([]));
     import("@/features/reports/ledger-report/ledger-report-api").then(({ listLedgerReportLedgers }) =>
       listLedgerReportLedgers({ reportScope: "super_admin", limit: 2000 }).then((r) => setLedgers((r.ledgers ?? []) as LedgerOption[])).catch(() => setLedgers([])));
@@ -174,32 +187,32 @@ export function WarehouseExpensesBillView({ lang: langProp }: { lang?: string })
       handlingAmount: calc.handlingAmount, paidAmount: existingBill?.paid ?? 0, totalAmount: calc.totalAmount, ...override,
     };
   };
-  const html = (d: WarehouseBillPrintData, l: string = lang) =>
-    renderWarehouseBillHtml(d, (k, fb) => tUi(l as SupportedLanguage, `whb.${k}` as never, fb), l, ["ur", "ar", "fa", "ps"].includes(l) ? "rtl" : "ltr");
-  const openPrint = (d: WarehouseBillPrintData | null) => {
-    if (!d) return;
-    printStore.openPrint(html(d), `${d.kind === "cold" ? s.t("print_title_cold", "COLD STORAGE BILL") : s.t("print_title_dry", "WAREHOUSE STORAGE BILL")} ${d.billNo}`, {
-      lang, templateKey: d.kind === "cold" ? "warehouse-bill-cold" : "warehouse-bill-dry", formKey: d.kind === "cold" ? "warehouse-bill-cold" : "warehouse-bill-dry",
-      rebuild: ({ lang: l }) => html(d, l),
-    });
+  // the editable document template of this bill kind (document_html_templates) is used for preview, Print and PDF
+  useEffect(() => {
+    let alive = true;
+    void loadWarehouseBillTemplate(kind).then((t) => { if (alive) { setTplHtml(t); setTplDraft(t ?? ""); } });
+    return () => { alive = false; };
+  }, [kind]);
+  const html = (d: WarehouseBillPrintData, l: string = lang) => warehouseBillHtml(d, l, tplHtml);
+  const openPrint = (d: WarehouseBillPrintData | null) => { if (d) void openWarehouseBillPrint(d, lang); };
+  const saveTemplate = async (reset: boolean) => {
+    setTplSaving(true);
+    try {
+      const r = await apiFetch<{ htmlTemplate: string }>("/api/erp/stock/warehouse-bill/template", { method: "PUT", body: JSON.stringify({ kind, htmlTemplate: reset ? "" : tplDraft, resetDefault: reset }) });
+      forgetWarehouseBillTemplate(kind, r.htmlTemplate);
+      setTplHtml(r.htmlTemplate); setTplDraft(r.htmlTemplate);
+      setMessage({ ok: true, text: reset ? s.t("tpl_reset_ok", "Template reset to the default design.") : s.t("tpl_saved", "Template saved. Print and PDF use it now.") });
+      setTplOpen(false);
+    } catch {
+      setMessage({ ok: false, text: s.t("tpl_save_failed", "The template could not be saved.") });
+    } finally {
+      setTplSaving(false);
+    }
   };
 
   const viewSaved = async (b: BillRow) => {
     if (!data) return;
-    const r = await apiGet<BillData>(`/api/erp/stock/warehouse-bill?warehouseId=${encodeURIComponent(data.warehouse.id)}&billId=${encodeURIComponent(b.id)}`);
-    const sv = r.saved;
-    if (!sv) return;
-    const lines = sv.lines_json ?? {};
-    const dr = ledgers.find((l) => l.ledgerId === sv.debit_ledger_id);
-    openPrint({
-      kind: sv.warehouse_kind, companyName: r.warehouse.companyName, companyLogo: r.warehouse.companyLogo,
-      branchLine: [r.warehouse.branch, r.warehouse.country].filter(Boolean).join(" · "), billNo: sv.bill_no, billDate: sv.d_bill,
-      warehouseName: r.warehouse.name, warehouseAccountNo: r.warehouse.accountNo, dateFrom: sv.d_from, dateTo: sv.d_to, periodType: sv.period_type,
-      basis: sv.charge_basis, rate: Number(sv.rent_rate), currency: sv.currency, debitAccount: dr ? ledgerLabel(dr) : String(sv.debit_ledger_id), creditAccount: crLabel,
-      chamber: sv.chamber ?? "", temperature: sv.temperature ?? "", humidity: sv.humidity ?? "", storeBay: sv.store_bay ?? "", insuranceNote: sv.insurance_note ?? "",
-      includeHandling: Boolean(sv.include_handling), includeStock: Boolean(sv.include_stock), rentLines: lines.rentLines ?? [], handlingLines: lines.handlingLines ?? [],
-      stockLines: lines.stockLines ?? [], rentAmount: Number(sv.rent_amount), handlingAmount: Number(sv.handling_amount), paidAmount: b.paid, totalAmount: Number(sv.total_amount),
-    });
+    await openSavedWarehouseBill({ warehouseId: data.warehouse.id, billId: b.id, paid: b.paid, lang });
   };
 
   const errorText = (e: unknown) => {
@@ -217,12 +230,31 @@ export function WarehouseExpensesBillView({ lang: langProp }: { lang?: string })
     }
   };
 
+  const blocker = warehouseBillMakeBlocker({
+    hasData: Boolean(data && calc), tableMissing: data?.tableMissing, currency: data?.warehouse.currency, ownLedgerId: data?.ownLedger?.id ?? null,
+    alreadyPosted: Boolean(existingBill?.roznamchaEntryId), rentLineCount: calc?.rentLines.length ?? 0, stockLineCount: calc?.stockLines.length ?? 0,
+    rate, handlingInRate, handlingOutRate, includeHandling, totalAmount: calc?.totalAmount ?? 0, basis, lotsMissingCbm: calc?.lotsMissingCbm.length ?? 0, debitLedgerId,
+  });
+  const blockerText = (b: WarehouseBillBlocker): string => {
+    switch (b) {
+      case "NO_WAREHOUSE": return s.t("blk_no_warehouse", "Choose a warehouse and the bill dates first.");
+      case "MIGRATION_PENDING": return s.t("err_migration", "The warehouse bill table is not installed yet. Ask the administrator to apply the update.");
+      case "NO_CURRENCY": return s.t("err_no_currency", "The warehouse country has no currency set. Set the country currency first.");
+      case "NO_WAREHOUSE_ACCOUNT": return s.t("err_no_account", "This warehouse has no linked account. Link the warehouse to its account first.");
+      case "ALREADY_POSTED": return s.t("btn_made", "Bill already made for this period");
+      case "NO_GOODS": return s.t("blk_no_goods", "There are no goods in this warehouse in this period — choose another warehouse or other dates.");
+      case "NO_RATE": return s.t("blk_no_rate", "Type the rent rate (or a goods in / out rate) — with no rate the bill amount is zero.");
+      case "ZERO_AMOUNT": return s.t("err_zero", "The bill amount must be greater than zero.");
+      case "CBM_MISSING": return s.t("err_cbm", "Type the CBM per unit for every lot before making a CBM bill.");
+      case "NO_DEBIT_ACCOUNT": return s.t("err_dr", "Choose the DR account (charge this bill to).");
+      case "SAME_ACCOUNT": return s.t("err_same", "The DR account must be different from the warehouse own account.");
+    }
+  };
+
   const makeBill = async () => {
     setMessage(null);
     if (!data || !calc) return;
-    if (!debitLedgerId) { setMessage({ ok: false, text: s.t("err_dr", "Choose the DR account (charge this bill to).") }); return; }
-    if (!data.ownLedger) { setMessage({ ok: false, text: s.t("err_no_account", "This warehouse has no linked account. Link the warehouse to its account first.") }); return; }
-    if (basis === "cbm" && calc.lotsMissingCbm.length) { setMessage({ ok: false, text: s.t("err_cbm", "Type the CBM per unit for every lot before making a CBM bill.") }); return; }
+    if (blocker) { setMessage({ ok: false, text: blockerText(blocker) }); return; }
     setSaving(true);
     try {
       const r = await apiPost<{ billId: string; billNo: string; entryId: string | null; alreadyPosted: boolean }>("/api/erp/stock/warehouse-bill", {
@@ -339,6 +371,34 @@ export function WarehouseExpensesBillView({ lang: langProp }: { lang?: string })
 
       {tab === 1 && (
         <>
+          <section data-testid="whb-chooser" className="grid gap-2 rounded-xl border border-indigo-200 bg-indigo-50/50 p-3 dark:border-indigo-900 dark:bg-indigo-950/30">
+            <div className="flex flex-wrap items-end gap-2.5">
+              <b className="me-1 self-center text-sm font-extrabold text-indigo-900 dark:text-indigo-200">{s.t("pick_title", "Choose warehouse & dates")}</b>
+              <label className={`${labelCls} min-w-[14rem] flex-1`}>{s.t("pick_search", "Search warehouse")}
+                <span className="relative">
+                  <Search className="pointer-events-none absolute start-2.5 top-2.5 h-4 w-4 text-slate-400" aria-hidden />
+                  <input data-testid="whb-pick-search" className={`${inputCls} ps-8`} value={pickQuery} onChange={(e) => setPickQuery(e.target.value)} placeholder={s.t("pick_search_ph", "Name, account no. or branch…")} />
+                </span>
+              </label>
+              <label className={labelCls}>{s.t("f_from", "From date")}<input type="date" className={inputCls} value={dateFrom} onChange={(e) => changeFrom(e.target.value)} /></label>
+              <label className={labelCls}>{s.t("f_to", "To date")}<input type="date" className={inputCls} value={dateTo} min={dateFrom} onChange={(e) => setDateTo(e.target.value)} /></label>
+            </div>
+            <div className="text-[11.5px] font-extrabold text-slate-600 dark:text-slate-300">{s.t("pick_with_goods", "Warehouses with goods")}</div>
+            <div className="flex flex-wrap gap-2" role="list">
+              {(() => {
+                const k = pickQuery.trim().toLowerCase();
+                const list = warehouses.filter((w) => (k ? `${w.name} ${w.accountNo} ${w.branch}`.toLowerCase().includes(k) : (w.lotCount ?? 0) > 0));
+                if (list.length === 0) return <span className="text-xs font-semibold text-slate-500">{s.t("pick_none", "No warehouse with goods found in your scope.")}</span>;
+                return list.map((w) => (
+                  <button key={w.id} type="button" role="listitem" data-testid="whb-pick-item" onClick={() => { setWarehouseId(w.id); setPosted(null); setMessage(null); setCbmOverrides({}); }}
+                    className={`grid rounded-lg border px-3 py-1.5 text-start ${w.id === warehouseId ? "border-indigo-600 bg-indigo-900 text-white" : "border-slate-300 bg-white text-slate-900 hover:border-indigo-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"}`}>
+                    <span className="text-[13px] font-extrabold">{w.name}</span>
+                    <span className={`text-[11px] font-semibold ${w.id === warehouseId ? "text-indigo-100" : "text-slate-500"}`}><bdi dir="ltr">{w.accountNo || "—"}</bdi>{w.branch ? ` · ${w.branch}` : ""} · <bdi dir="ltr">{w.lotCount ?? 0}</bdi> {s.t("pick_lots", "lots")}</span>
+                  </button>
+                ));
+              })()}
+            </div>
+          </section>
           <div className="grid grid-cols-1 gap-x-3.5 gap-y-2.5 rounded-xl border border-slate-200 bg-white p-3.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 dark:border-slate-800 dark:bg-slate-900">
             <label className={labelCls}>{s.t("f_warehouse", "Warehouse (account)")}
               <select className={inputCls} value={warehouseId} onChange={(e) => { setWarehouseId(e.target.value); setPosted(null); setMessage(null); setCbmOverrides({}); }} data-testid="whb-warehouse">
@@ -352,8 +412,6 @@ export function WarehouseExpensesBillView({ lang: langProp }: { lang?: string })
                 <option value="ten_days">{s.t("period_ten", "Every 10 days")}</option>
               </select>
             </label>
-            <label className={labelCls}>{s.t("f_from", "From date")}<input type="date" className={inputCls} value={dateFrom} onChange={(e) => changeFrom(e.target.value)} /></label>
-            <label className={labelCls}>{s.t("f_to", "To date")}<input type="date" className={inputCls} value={dateTo} min={dateFrom} onChange={(e) => setDateTo(e.target.value)} /></label>
             <label className={labelCls}>{s.t("f_basis", "Charge by")}
               <select className={inputCls} value={basis} onChange={(e) => setBasis(e.target.value as WarehouseBillBasis)}>
                 <option value="piece">{s.t("basis_piece", "Carton / Bag (per piece)")}</option>
@@ -508,7 +566,12 @@ export function WarehouseExpensesBillView({ lang: langProp }: { lang?: string })
           {summaryStrip}
           <div className="flex flex-wrap justify-end gap-2.5">
             <button type="button" onClick={() => setTab(2)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-4 text-sm font-extrabold text-indigo-900"><Eye className="h-4 w-4" aria-hidden />{s.t("btn_preview", "Preview bill")}</button>
-            <button type="button" data-testid="whb-make" disabled={saving || !calc || !data || data.tableMissing || !data.warehouse.currency || Boolean(existingBill?.roznamchaEntryId)} onClick={() => void makeBill()}
+            {blocker && blocker !== "ALREADY_POSTED" ? (
+              <p role="note" data-testid="whb-blocker" className="me-auto inline-flex items-center gap-1.5 self-center text-[12.5px] font-bold text-amber-800 dark:text-amber-200">
+                <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />{blockerText(blocker)}
+              </p>
+            ) : null}
+            <button type="button" data-testid="whb-make" disabled={saving || blocker === "ALREADY_POSTED"} onClick={() => void makeBill()}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-700 px-4 text-sm font-extrabold text-white disabled:opacity-50">
               {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="h-4 w-4" aria-hidden />}
               {existingBill?.roznamchaEntryId ? s.t("btn_made", "Bill already made for this period") : s.t("btn_make", "Make bill & send to Roznamcha")}
@@ -523,7 +586,18 @@ export function WarehouseExpensesBillView({ lang: langProp }: { lang?: string })
             <button type="button" onClick={() => setTab(1)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-4 text-sm font-extrabold text-indigo-900"><ArrowLeft className={`h-4 w-4 ${s.isRtl ? "rotate-180" : ""}`} aria-hidden />{s.t("btn_back_bill", "Back to bill")}</button>
             <button type="button" onClick={() => openPrint(printData())} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-4 text-sm font-extrabold text-indigo-900"><Printer className="h-4 w-4" aria-hidden />{s.t("print", "Print")}</button>
             <button type="button" onClick={() => openPrint(printData())} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-4 text-sm font-extrabold text-indigo-900"><FileDown className="h-4 w-4" aria-hidden />PDF</button>
+            <button type="button" data-testid="whb-tpl-edit" onClick={() => setTplOpen((v) => !v)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-4 text-sm font-extrabold text-indigo-900"><FileCode2 className="h-4 w-4" aria-hidden />{s.t("tpl_edit", "Edit bill template")}</button>
           </div>
+          {tplOpen ? (
+            <div className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+              <div className="text-xs font-extrabold text-slate-600 dark:text-slate-300">{kind === "cold" ? s.t("kind_cold", "Cold store") : s.t("kind_dry", "General (dry) warehouse")} · {s.t("tpl_placeholders", "Placeholders")}: <bdi dir="ltr" className="font-mono font-medium">{WAREHOUSE_BILL_TEMPLATE_PLACEHOLDERS.join(" ")}</bdi></div>
+              <textarea dir="ltr" value={tplDraft} onChange={(e) => setTplDraft(e.target.value)} className="min-h-[320px] rounded-lg border border-slate-300 bg-white p-2.5 font-mono text-xs dark:border-slate-700 dark:bg-slate-950" />
+              <div className="flex flex-wrap justify-end gap-2">
+                <button type="button" disabled={tplSaving} onClick={() => void saveTemplate(true)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 text-sm font-extrabold disabled:opacity-50"><RotateCcw className="h-4 w-4" aria-hidden />{s.t("tpl_reset", "Reset to default")}</button>
+                <button type="button" disabled={tplSaving} onClick={() => void saveTemplate(false)} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-900 px-4 text-sm font-extrabold text-white disabled:opacity-50"><Save className="h-4 w-4" aria-hidden />{s.t("tpl_save", "Save template")}</button>
+              </div>
+            </div>
+          ) : null}
           {printData() ? (
             <iframe title={s.t("tab_print", "Bill (print)")} srcDoc={html(printData()!)} className="mx-auto h-[1400px] w-full max-w-[1100px] rounded-md border border-slate-300 bg-white"
               onLoad={(e) => { const doc = e.currentTarget.contentDocument; if (doc) e.currentTarget.style.height = `${doc.documentElement.scrollHeight + 24}px`; }} />
