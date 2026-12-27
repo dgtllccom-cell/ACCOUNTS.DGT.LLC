@@ -599,17 +599,17 @@ function printReport(rows?: PurchaseReport[], lang?: string) {
   } else {
     // Show a proper "no records" report instead of window.print() which prints the dashboard shell
     openUniversalPrintReport({
-      title: "Purchase Booking Confirmation Register",
-      subtitle: "No records matched the current filters",
+      title: t(effectiveLang, "prt.pb_confirm_register", "Purchase Booking Confirmation Register"),
+      subtitle: t(effectiveLang, "prt.no_records_filters", "No records matched the current filters"),
       lang: effectiveLang,
       moduleType: "purchase_procurement",
       orientation: "portrait",
       scope: { scopeLevel: "Purchase Booking Register", userName: "" },
       columns: [
-        { key: "purchaseBookingOrderNumber", label: "PO Number" },
-        { key: "bookingDate", label: "Date", format: "date" },
-        { key: "supplierName", label: "Supplier" },
-        { key: "totalPurchaseAmount", label: "Total Amount", format: "currency" },
+        { key: "purchaseBookingOrderNumber", label: t(effectiveLang, "purchase.po_number", "PO Number") },
+        { key: "bookingDate", label: t(effectiveLang, "invacc.col_date", "Date"), format: "date" },
+        { key: "supplierName", label: t(effectiveLang, "plb.f_supplier", "Supplier") },
+        { key: "totalPurchaseAmount", label: t(effectiveLang, "lpw.total_amount", "Total Amount"), format: "currency" },
       ],
       rows: [],
       autoPrint: false,

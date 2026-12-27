@@ -745,6 +745,13 @@ export function PurchaseOrderWizard({
   const [dbAccountsLoading, setDbAccountsLoading] = useState(true);
   const [branchAccountCandidates, setBranchAccountCandidates] = useState(null);
   const accountChoice = useRef({ purchase: null, sales: null });
+  // A late background lookup must never overwrite what the user just picked: every pick/typing bumps the sequence, and only an exact match is applied.
+  const lookupSeq = useRef({ purchase: 0, sales: 0 });
+  const accountTextMatches = (acc, q) => {
+    const n = String(q || "").trim().toLowerCase();
+    return Boolean(n) && [acc?.accountCode, acc?.rawAccountCode, acc?.manualReferenceNumber, acc?.customerNumber, acc?.accountName, acc?.mobile, acc?.whatsapp]
+      .some((v) => String(v || "").trim().toLowerCase() === n);
+  };
   const [customQtyNames, setCustomQtyNames] = useState([]);
   // Shared Settings masters (Option Masters): quantity names, divide types, price types — one list for every booking screen.
   const qtyMasters = useOptionMasters("quantity_name");
@@ -2344,6 +2351,7 @@ export function PurchaseOrderWizard({
 
   const applyAccountMaster = (type, account, automaticScope = null) => {
     if (!account) return;
+    lookupSeq.current[type] = (lookupSeq.current[type] || 0) + 1;
     const accountNo = account.accountCode || account.rawAccountCode || account.ledgerCode || account.code || "";
 
     // A branch may reuse another branch's code; never enrich a selected ID with that other record.
@@ -2442,11 +2450,12 @@ export function PurchaseOrderWizard({
 
   const triggerBackgroundLookup = async (type, query) => {
     if (!query || query.trim().length < 2) return;
+    const seq = ++lookupSeq.current[type];
     try {
       const account = await lookupAccountMaster(query, form.countryId, null, null, isSuperAdmin);
-      if (account) {
-        applyAccountMaster(type, account);
-      }
+      // typed/picked something else meanwhile, or the fuzzy hit is not what was typed → leave the user's choice alone
+      if (seq !== lookupSeq.current[type] || !accountTextMatches(account, query)) return;
+      applyAccountMaster(type, account);
     } catch (err) {
       console.error("Background lookup failed:", err);
     }
@@ -2454,6 +2463,7 @@ export function PurchaseOrderWizard({
 
   const handleTextChange = (type, val) => {
     accountChoice.current[type] = { mode: "manual" };
+    lookupSeq.current[type] = (lookupSeq.current[type] || 0) + 1;
     const rawVal = val;
     const cleanVal = (val || "").trim().toLowerCase();
 

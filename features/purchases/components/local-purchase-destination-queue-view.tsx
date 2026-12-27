@@ -1819,7 +1819,7 @@ export function LocalPurchaseDestinationQueueView({
                   );
                 })()}
                 <Button
-                  onClick={() => printDomFragmentViaModal("printable-modal-voucher", "Voucher")}
+                  onClick={() => printDomFragmentViaModal("printable-modal-voucher", t(activeLang, "prt.voucher", "Voucher"), { lang: activeLang })}
                   className="h-8 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1"
                 >
                   <Printer className="h-3.5 w-3.5" /> {th("Print")}

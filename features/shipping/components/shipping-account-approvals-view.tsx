@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { Th } from "@/components/ui/translated-th";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
+import { PagePrintMenu } from "@/components/layout/page-print-menu";
 
 type HistoryRow = { to_status: string; note: string | null; created_at: string; actor_name: string | null };
 type ApprovalRequest = {
@@ -107,7 +108,9 @@ export function ShippingAccountApprovalsView({ lang: langProp }: { lang?: Suppor
             ))}
           </>
         }
-      />
+      >
+        <PagePrintMenu title={s.t("title", "Shipping Account Approvals")} />
+      </DemoTopBar>
 
       {message && (
         <div role="status" className={`rounded border px-3 py-2 text-xs ${message.kind === "ok" ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-red-300 bg-red-50 text-red-800"}`}>

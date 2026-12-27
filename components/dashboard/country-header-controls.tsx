@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { PagePrintMenu } from "@/components/layout/page-print-menu";
 import { SlidersHorizontal } from "lucide-react";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
@@ -29,6 +30,7 @@ export function CountryHeaderControls() {
         <SlidersHorizontal className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
         <span>{label}</span>
       </button>
+      <PagePrintMenu />
     </div>
   );
 }

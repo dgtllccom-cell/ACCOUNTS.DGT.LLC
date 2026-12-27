@@ -2,6 +2,7 @@ import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { generateReportHtml, escapeHtml, formatMoney, formatNumber, formatDate, type ERPCompanyInfo } from "./erp-report-template-builder";
 import { autoTranslate5Languages } from "@/lib/i18n/multilingual-translator";
 import { printStore } from "@/lib/store/print-store";
+import { t as tUi } from "@/lib/i18n/ui";
 
 export type PurchaseBookingGoodsItem = {
   srNo: number;
@@ -244,7 +245,7 @@ export function openPurchaseBookingOrderPrintReport(input: {
 
   const html = generateReportHtml({
     reportKind: "accounting",
-    title: "PURCHASE BOOKING ORDER DOCUMENT",
+    title: tUi(targetLang, "purchase.header_order_title", "Purchase Booking Order").toUpperCase(),
     orientation: "portrait",
     companyInfo,
     filters: [
@@ -266,7 +267,7 @@ export function openPurchaseBookingOrderPrintReport(input: {
   });
 
   try {
-    printStore.openPrint(html, `Purchase Booking Order - ${o.systemBillNo}`);
+    printStore.openPrint(html, `${tUi(targetLang, "purchase.header_order_title", "Purchase Booking Order")} - ${o.systemBillNo}`, { lang: targetLang });
     return;
   } catch (e) {
     console.warn("Could not open in printStore, falling back to window.open", e);

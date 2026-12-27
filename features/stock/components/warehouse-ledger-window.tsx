@@ -122,7 +122,48 @@ export function WarehouseAccountSearch({ choices, currentId, onPick, lang }: {
 export type WindowBill = {
   id: string; billNo: string; billDate?: string; dateFrom: string; dateTo: string; currency: string; totalAmount: number; paid: number; due: number;
   status: "paid" | "part" | "due"; roznamchaEntryId: string | null; entryNo: string | null; lotRefs: string[]; lotAmounts?: Record<string, number>;
+  serials?: { global: string | null; country: string | null; branch: string | null; entry: string | null };
+  madeOn?: string | null; madeBy?: string | null; transferredOn?: string | null; transferredBy?: string | null;
 };
+
+/**
+ * The 4 small "packets" of one warehouse bill in a goods-ledger row (owner 27-Dec-2026):
+ * [bill serial + bill date (hover = all 4 serials)] [made by user] [bill total + currency] [transferred to Roznamcha: date · user · entry no.]
+ */
+export function WarehouseBillPackets({ bill, lang, onOpen }: { bill: WindowBill & { seq: number }; lang?: string; onOpen: () => void }) {
+  const s = useErpScreen("war", lang);
+  const serial = bill.serials?.global || bill.billNo;
+  const title = [
+    `${s.t("ser_global", "Global")}: ${bill.serials?.global || "—"}`, `${s.t("ser_country", "Country")}: ${bill.serials?.country || "—"}`,
+    `${s.t("ser_branch", "Branch")}: ${bill.serials?.branch || "—"}`, `${s.t("ser_bill", "Bill code")}: ${bill.billNo}`,
+  ].join("\n");
+  const box = "min-w-0 border border-violet-200 bg-white px-1 py-0.5 text-[10px] leading-tight dark:border-violet-900 dark:bg-slate-900";
+  return (
+    <button type="button" data-testid="wh-bill-packets" onClick={onOpen} className="grid w-full grid-cols-4 text-start">
+      <span className={box} title={title}>
+        <b className="block font-black text-violet-700">{s.t("wl_bill_seq", "Bill")} <bdi dir="ltr">{bill.seq}</bdi> · <bdi dir="ltr" className="font-mono">{serial}</bdi></b>
+        <bdi dir="ltr" className="block text-slate-500">{shortDay(bill.billDate || bill.dateTo)}</bdi>
+      </span>
+      <span className={box}>
+        <span className="block font-bold text-slate-500">{s.t("wl_made_by", "Made by")}</span>
+        <span className="block font-bold">{bill.madeBy || "—"}</span>
+      </span>
+      <span className={box}>
+        <span className="block font-bold text-slate-500">{s.t("wl_amount", "Amount")}</span>
+        <bdi dir="ltr" className="block font-mono font-black">{bill.currency} {fmt2(bill.totalAmount)}</bdi>
+      </span>
+      <span className={`${box} ${bill.roznamchaEntryId ? "bg-emerald-50 dark:bg-emerald-950/30" : ""}`}>
+        {bill.roznamchaEntryId ? (
+          <>
+            <span className="block font-bold text-emerald-700">{s.t("wl_transferred", "Transferred to ledger")}</span>
+            <bdi dir="ltr" className="block">{shortDay(bill.transferredOn)} · {bill.transferredBy || "—"}</bdi>
+            <bdi dir="ltr" className="block font-mono font-bold">{bill.entryNo || "—"}</bdi>
+          </>
+        ) : <span className="block text-slate-500">{s.t("wl_not_transferred", "Not transferred yet")}</span>}
+      </span>
+    </button>
+  );
+}
 
 export function WarehouseBillsIcon({ count, onClick, lang }: { count: number; onClick: () => void; lang?: string }) {
   const s = useErpScreen("war", lang);

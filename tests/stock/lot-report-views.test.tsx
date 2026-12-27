@@ -55,19 +55,34 @@ describe("stock lot reports", () => {
     stub();
     render(<StockLotWarehouseView lang="en" role="branch_admin" />);
     await waitFor(() => expect(screen.getAllByText(/Al Quoz/).length).toBeGreaterThan(0));
-    // nothing is listed under the table any more: clicking the On the way number opens the lot panel focused on that place
+    // clicking the On the way number opens the full-screen lot document focused on that place
     expect(screen.queryByTestId("lwh-panel")).toBeNull();
     fireEvent.click(screen.getAllByRole("button").find((b) => b.textContent === "300")!);
-    const panel = screen.getByTestId("lwh-panel");
-    expect(panel.textContent).toContain("TGHU2");
-    expect(panel.textContent).toContain("Not yet arrived");
-    expect(screen.getByTestId("lwh-panel-sum").textContent).toContain("= balance 300");
+    const doc = () => screen.getByTestId("lwh-doc-frame").getAttribute("srcdoc") ?? "";
+    expect(doc()).toContain("TGHU2");
+    expect(doc()).toContain("Not yet arrived");
+    expect(doc()).toContain("= balance 300");
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByTestId("lwh-panel")).toBeNull();
-    // clicking a lot row opens the whole lot: the sale with its customer
-    fireEvent.click(screen.getAllByTestId("lwh-row")[0]);
-    expect(screen.getByTestId("lwh-panel").textContent).toContain("Al Baraka");
+    // the Entries column lists the sale entry serials; click opens the document on the sales
+    expect(screen.getByTestId("lwh-entries").textContent).toContain("AE-S01-0021");
+    fireEvent.click(screen.getByTestId("lwh-entries"));
+    expect((screen.getByTestId("lwh-doc-focus") as HTMLSelectElement).value).toBe("sales");
+    expect(doc()).toContain("Al Baraka");
+    // Print A4 / PDF goes to the universal print preview with the same document
+    const { printStore } = await import("@/lib/store/print-store");
+    fireEvent.click(screen.getByTestId("lwh-doc-print"));
+    expect(printStore.getState().isOpen).toBe(true);
+    expect(printStore.getState().htmlContent).toContain("size:A4 portrait");
+    printStore.closePrint();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    // the table's own Print: A4 landscape
+    fireEvent.click(screen.getByTestId("lwh-print"));
+    expect(printStore.getState().htmlContent).toContain("size:A4 landscape");
+    printStore.closePrint();
+    // bill type column + bill cell (date on top, serial under)
+    expect(screen.getAllByText("Purchase booking").length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId("lwh-bill")[0].textContent).toContain("AE-001-0015");
     // status filter: Sold keeps only the sold row
     fireEvent.change(screen.getByTestId("lwh-status"), { target: { value: "sold" } });
     expect(screen.getAllByRole("button").some((b) => b.textContent === "300")).toBe(false);

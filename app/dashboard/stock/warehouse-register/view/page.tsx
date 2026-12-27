@@ -1,32 +1,39 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { createPortal } from "react-dom";
-import { WAREHOUSE_PRINT_CSS, WarehouseBillPrintSheet, type PrintOrientation } from "@/features/stock/components/warehouse-bill-print-sheet";
+import { MoreVertical, Warehouse, X } from "lucide-react";
 import { translateHeader } from "@/lib/i18n/table-headers";
+import { translateValue } from "@/lib/i18n/table-values";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
-import type { BillDetail, LaneSummary, LoadDetail, SaleSummary, TransferDetail } from "@/lib/stock/register-detail";
+import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import { printStore } from "@/lib/store/print-store";
+import type { BillDetail, LoadDetail, SaleSummary, TransferDetail } from "@/lib/stock/register-detail";
+import {
+  billLinks, billSummaryCards, fillLoadUnits, fmtNum, goodsLoadingSummary, groupBillLoadings, loadState, qtyText, type UnitQty,
+} from "@/lib/stock/register-bill-view";
+import { groupStateLabel, renderWarehouseBillPrintHtml } from "@/lib/stock/register-bill-print-html";
 import { WarehouseEntryView } from "./warehouse-entry-view";
-import { Warehouse } from "lucide-react";
-import { DemoListBar, DemoTablePanel, DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
+import { DemoListBar, DemoTablePanel, DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 type Detail = BillDetail | LoadDetail | TransferDetail;
+type Tr = (key: string, fallback: string) => string;
 
-const fmt = (n: number | null | undefined) => (n === null || n === undefined ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: 3 }));
-const val = (v: string | number | null | undefined) => (v === null || v === undefined || v === "" ? "—" : String(v));
+const DASH = "—";
+const val = (v: string | number | null | undefined) => (v === null || v === undefined || v === "" ? DASH : String(v));
 
 const PRINT_CSS = `
 @media print {
-  @page { size: A4 landscape; margin: 8mm; }
+  @page { size: A4 portrait; margin: 8mm; }
   body * { visibility: hidden !important; }
   #register-print-area, #register-print-area * { visibility: visible !important; }
   #register-print-area { position: absolute; left: 0; top: 0; width: 100%; }
   .no-print { display: none !important; }
 }`;
 
-// Older warehouse labels are not all present in the global column-header dictionary.
+// Older warehouse labels used by the single-entry views, not all present in the global column-header dictionary.
 const WAREHOUSE_LANGUAGES = ["ur", "ar", "fa", "ps"] as const;
 const WAREHOUSE_DETAIL_LABELS: Record<string, readonly [string, string, string, string]> = {
   "TRUCK NUMBER": ["ٹرک نمبر", "رقم الشاحنة", "شماره کامیون", "د لارۍ شمېره"],
@@ -54,267 +61,331 @@ const WAREHOUSE_DETAIL_LABELS: Record<string, readonly [string, string, string, 
 };
 
 const DETAIL_PATH = "/dashboard/stock/warehouse-register/view";
+const REGISTER_PATH = "/dashboard/stock/warehouse-register";
+const detailHref = (params: Record<string, string>) => `${DETAIL_PATH}?${new URLSearchParams(params).toString()}`;
 
-function detailHref(params: Record<string, string>) {
-  return `${DETAIL_PATH}?${new URLSearchParams(params).toString()}`;
-}
+/* ------------------------------------------------------------------ building blocks */
 
 function Section({ id, title, count, children }: { id?: string; title: string; count?: number; children: ReactNode }) {
   return (
     <section id={id} className="min-w-0 scroll-mt-24">
-      <DemoTablePanel>
-        <DemoListBar title={title} count={count} />
-        <div className="min-w-0 p-3">{children}</div>
+      <DemoTablePanel className="rounded-xl">
+        <DemoListBar title={title} count={count} className="py-1.5" />
+        <div className="min-w-0 p-2">{children}</div>
       </DemoTablePanel>
     </section>
   );
 }
 
+type Col = { label: string; num?: boolean };
+const cellBase = "border border-slate-300 px-1.5 py-1 align-top [overflow-wrap:anywhere] dark:border-slate-700";
+
+/** Full grid lines, numbers right-aligned (logical end), no truncation; scrolls sideways on small screens. */
+function GridTable({ cols, children, empty, minWidth = 640, testId }: { cols: Col[]; children: ReactNode; empty?: string | false; minWidth?: number; testId?: string }) {
+  return (
+    <div className="w-full max-w-full overflow-x-auto" tabIndex={0} data-testid={testId}>
+      <table className="w-full border-collapse text-[11px] leading-snug text-slate-900 dark:text-slate-100" style={{ minWidth }}>
+        <thead className="bg-slate-100 text-[10px] font-black uppercase text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+          <tr>{cols.map((c, i) => <th key={i} scope="col" className={`${cellBase} ${c.num ? "text-end" : "text-start"}`}>{c.label}</th>)}</tr>
+        </thead>
+        <tbody>
+          {children}
+          {empty ? <tr><td colSpan={cols.length} className={`${cellBase} py-3 text-center text-slate-500`}>{empty}</td></tr> : null}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+const Td = ({ children, num, className = "" }: { children: ReactNode; num?: boolean; className?: string }) => (
+  <td className={`${cellBase} ${num ? "whitespace-nowrap text-end tabular-nums" : "text-start"} ${className}`}>{children}</td>
+);
+
+function ViewLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link href={href} className="no-print inline-flex min-h-[44px] items-center rounded border border-slate-300 bg-white px-2 font-bold text-teal-900 hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 sm:min-h-7">
+      {label}
+    </Link>
+  );
+}
+
 function Fields({ items }: { items: Array<[string, string]> }) {
   return (
-    <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2 xl:grid-cols-3">
+    <dl className="grid grid-cols-1 border-s border-t border-slate-300 sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-700">
       {items.map(([k, v]) => (
-        <div key={k} className="min-w-0">
+        <div key={k} className="min-w-0 border-b border-e border-slate-300 px-2 py-1 dark:border-slate-700">
           <dt className="text-[10px] font-black uppercase text-slate-500">{k}</dt>
-          <dd className="break-words text-[12px] font-semibold text-black">{v}</dd>
+          <dd className="text-[12px] font-semibold text-slate-950 [overflow-wrap:anywhere] dark:text-slate-50"><bdi>{v}</bdi></dd>
         </div>
       ))}
     </dl>
   );
 }
 
-function Grid({ head, rows, empty = "—", actions = false }: { head: string[]; rows: ReactNode[][]; empty?: string; actions?: boolean }) {
-  const actionIndex = actions ? head.length - 1 : -1;
-  return (
-    <div className="w-full max-w-full overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700" tabIndex={0}>
-      <table className="w-full min-w-[720px] text-[11px]">
-        <thead className="bg-slate-100 text-[10px] font-black uppercase text-slate-700">
-          <tr>
-            {head.map((h, i) => (
-              <th key={i} scope="col" className={`px-2 py-1 text-start ${i === actionIndex ? "sticky end-0 z-10 border-s border-slate-200 bg-slate-100" : ""}`}>{h}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 && (
-            <tr>
-              <td colSpan={head.length} className="px-2 py-3 text-center text-slate-500">{empty}</td>
-            </tr>
-          )}
-          {rows.map((r, i) => (
-            <tr key={i} className="border-t border-slate-100">
-              {r.map((c, j) => (
-                <td key={j} className={`px-2 py-1 text-black ${j === actionIndex ? "sticky end-0 border-s border-slate-100 bg-white" : ""}`}>{c}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
+/* ------------------------------------------------------------------ bill content */
 
-type Translate = (label: string) => string;
-
-function RowActions({ href, t }: { href: string; t: Translate }) {
-  const style = "inline-flex min-h-[44px] sm:min-h-8 items-center rounded border border-slate-300 bg-white px-2 font-bold text-teal-900 hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700";
-  return (
-    <div className="no-print flex items-center gap-1 whitespace-nowrap">
-      <Link href={href} className={style}>{t("VIEW")}</Link>
-      <Link href={`${href}&print=a4`} className={style}>{t("PRINT")}</Link>
-    </div>
-  );
-}
-
-function vehicleFields(load: LaneSummary, t: Translate): Array<[string, string]> {
-  return [
-    [t("LOADING DATE"), load.loadingDate],
-    [t("TRUCK NUMBER"), load.truck],
-    [t("CONTAINER NUMBER"), load.container],
-    [t("CONTAINER TYPE"), val(load.containerType)],
-    [t("BL NUMBER"), load.bl],
-    [t("DRIVER"), load.driver],
-    [t("DRIVER PHONE"), val(load.driverPhone)],
-    [t("TRANSPORT MODE"), val(load.transportMode)],
-    [t("FROM"), load.loadingPort],
-    [t("TO"), load.receivingPort],
-    [t("INTO WAREHOUSE"), val(load.warehouse)],
-    [t("CURRENT LOCATION"), val(load.currentLocation)],
-    [t("LOADED QUANTITY"), `${fmt(load.qty)} ${load.unit}`.trim()],
-    [t("GROSS WT (KG)"), fmt(load.gross)],
-    [t("TARE WT (KG)"), fmt(load.tare)],
-    [t("NET WT (KG)"), fmt(load.net)],
-    [t("STATUS"), load.status],
-    [t("RESPONSIBLE"), val(load.responsible)],
-    [t("REMARKS"), val(load.remarks)],
-  ];
-}
-
-function saleFields(sale: SaleSummary, t: Translate): Array<[string, string]> {
-  return [
-    ["SALES ORDER NO.", sale.saleNo], ["SALE DATE", sale.date], ["CUSTOMER", sale.customer],
-    ["GOODS NAME", sale.goodsName], ["QTY", fmt(sale.qty)], ["UNIT", val(sale.unit)],
-    ["NET WT (KG)", fmt(sale.net)], ["AMOUNT", fmt(sale.amount)], ["CURRENCY", sale.currency],
-    ["STATUS", sale.status], ["PAYMENT STATUS", sale.paymentStatus],
-  ].map(([label, value]) => [t(label), value]);
-}
-
-function BillContent({ detail, t }: { detail: BillDetail; t: Translate }) {
-  const billParams = { kind: "bill", type: detail.billType, id: detail.id };
-  const loadHref = (row: LaneSummary) => detailHref({
+function BillContent({ detail, tr, lang }: { detail: BillDetail; tr: Tr; lang: string }) {
+  const unitLabel = (u: string) => (u ? translateValue(lang, u) : "");
+  const status = (v: string) => (v && v !== DASH ? translateValue(lang, v) : DASH);
+  const q = (list: UnitQty[]) => qtyText(list, unitLabel);
+  const withUnit = (n: number | null, unit: string) => `${fmtNum(n)}${unit ? ` ${unitLabel(unit)}` : ""}`;
+  const groups = useMemo(() => groupBillLoadings(fillLoadUnits(detail.loads, detail.goods)), [detail.loads, detail.goods]);
+  const summary = useMemo(() => goodsLoadingSummary(detail.goods, groups), [detail.goods, groups]);
+  const cards = useMemo(() => billSummaryCards(detail), [detail]);
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const toggle = (k: string) => setOpen((prev) => {
+    const next = new Set(prev);
+    if (next.has(k)) next.delete(k); else next.add(k);
+    return next;
+  });
+  const empty = tr("empty", "No entries found.");
+  const loadingTitle = (i: number) => tr("loading_n", "Loading {n}").replace("{n}", String(i));
+  const vehicles = (c: number, t: number) => [
+    c ? tr("containers_n", "{n} containers").replace("{n}", String(c)) : "",
+    t ? tr("trucks_n", "{n} trucks").replace("{n}", String(t)) : "",
+  ].filter(Boolean).join(" · ") || DASH;
+  const loadHref = (row: BillDetail["loads"][number]) => detailHref({
     kind: "loading", id: row.id,
     ...(row.entryType === "local" && row.entryBillId ? { type: "local", billId: row.entryBillId } : {}),
   });
-  const saleRows = detail.sales ?? [];
-  const empty = t("NO ENTRIES FOUND");
-  const balanceRows = detail.quantityGroups?.length
-    ? detail.quantityGroups
-    : [{ unit: "", original: null, loaded: null, transferred: null, sold: null, remaining: null, shortage: 0 }];
-  const remaining = balanceRows.map((group) => group.unit ? `${fmt(group.remaining)} ${group.unit}` : fmt(group.remaining)).join(" / ");
-  const flow = [
-    ["PURCHASE", "bill-details", detail.purchaseNo, "border-blue-200 bg-blue-50 text-blue-950"],
-    ["LOADING", "loading", detail.loads.length, "border-amber-200 bg-amber-50 text-amber-950"],
-    ["TRANSFER", "transfers", detail.transfers.length, "border-violet-200 bg-violet-50 text-violet-950"],
-    ["SALES", "sales", saleRows.length, "border-rose-200 bg-rose-50 text-rose-950"],
-    ["REMAINING BALANCE", "remaining", remaining, "border-emerald-200 bg-emerald-50 text-emerald-950"],
-  ] as const;
+  const saleLines = (s: SaleSummary) => (s.quantityLines?.length ? s.quantityLines : [{ unit: s.unit, qty: s.qty }]);
 
   return (
     <>
-      <h1 className="break-words text-lg font-black text-black">{t("BILL DETAILS")} · <bdi>{detail.purchaseNo}</bdi></h1>
-      <nav aria-label={t("BILL DETAILS")} className="no-print">
-        <ol className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-          {flow.map(([label, id, value, color], index) => (
-            <li key={id} className={index === flow.length - 1 ? "col-span-2 sm:col-span-1" : "min-w-0"}>
-              <a href={`#${id}`} className={`flex min-h-11 h-full items-center gap-2 rounded-lg border p-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 ${color}`}>
-                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-white/90 text-[11px] font-black tabular-nums" aria-hidden="true">{index + 1}</span>
-                <span className="min-w-0">
-                  <span className="block text-[10px] font-black uppercase leading-tight">{t(label)}</span>
-                  <bdi className="block break-words text-[11px] font-semibold tabular-nums">{value}</bdi>
-                </span>
-              </a>
-            </li>
-          ))}
-        </ol>
-      </nav>
-
-      <Section id="bill-details" title={t("BILL DETAILS")}>
+      <Section id="bill-details" title={tr("sec_bill", "Bill details")}>
         <Fields items={[
-          [t("PURCHASE NO."), detail.purchaseNo],
-          [t("PURCHASE DATE"), detail.purchaseDate],
-          [t("PURCHASE TYPE"), detail.billType === "booking" ? t("PURCHASE BOOKING") : t("LOCAL PURCHASE")],
-          [t("MANUAL BILL NO"), detail.manualNo],
-          [t("SUPPLIER"), detail.supplier],
-          [t("SALES ACCOUNT"), detail.salesAccount],
-          [t("COUNTRY"), detail.country],
-          [t("BRANCH"), detail.branch],
-          [t("PURCHASE CURRENCY"), detail.currency],
-          [t("EXCHANGE RATE"), fmt(detail.exchangeRate)],
-          [t("FINAL AMOUNT"), fmt(detail.totalAmount)],
-          [t("PAYMENT TYPE"), detail.paymentType],
-          [t("STATUS"), detail.status],
-          [t("PAYMENT STATUS"), detail.paymentStatus],
+          [tr("f_purchase_no", "Purchase no."), detail.purchaseNo],
+          [tr("f_date", "Purchase date"), detail.purchaseDate],
+          [tr("f_type", "Bill type"), detail.billType === "booking" ? tr("type_booking", "Purchase booking") : tr("type_local", "Local purchase")],
+          [tr("f_manual", "Manual bill no."), detail.manualNo],
+          [tr("f_supplier", "Supplier"), detail.supplier],
+          [tr("f_purchase_account", "Purchase account"), detail.purchaseAccount],
+          [tr("f_sales_account", "Sales account"), detail.salesAccount],
+          [tr("f_country", "Country"), detail.country],
+          [tr("f_branch", "Branch"), detail.branch],
+          [tr("f_currency", "Currency"), detail.currency],
+          [tr("f_rate", "Exchange rate"), fmtNum(detail.exchangeRate)],
+          [tr("f_amount", "Final amount"), fmtNum(detail.totalAmount)],
+          [tr("f_payment_type", "Payment type"), detail.paymentType],
+          [tr("f_status", "Status"), status(detail.status)],
+          [tr("f_payment_status", "Payment status"), status(detail.paymentStatus)],
         ]} />
       </Section>
 
-      <Section title={t("GOODS NAME")}>
-        <Grid
-          empty={empty}
-          head={[t("GOODS NAME"), t("QTY"), t("UNIT"), t("GROSS WT (KG)"), t("NET WT (KG)"), t("FINAL AMOUNT"), t("PURCHASE CURRENCY")]}
-          rows={detail.goods.map((g) => [g.goodsName, fmt(g.qty), val(g.unit), fmt(g.gross), fmt(g.net), fmt(g.totalAmount), g.currency])}
-        />
-      </Section>
-
-      <Section id="loading" title={t("LOADING & STOCK TRANSFER ENTRIES")} count={detail.loads.length}>
-        <Grid
-          actions
-          empty={empty}
-          head={[t("ENTRY NO."), t("LOADING DATE"), t("GOODS NAME"), t("LOADED QUANTITY"), t("UNIT"), t("GROSS WT (KG)"), t("NET WT (KG)"), t("CONTAINER NUMBER"), t("TRUCK NUMBER"), t("DRIVER"), t("BL NUMBER"), t("LOADING COUNTRY"), t("RECEIVING COUNTRY"), t("STATUS"), t("DESTINATION"), t("ACTIONS")]}
-          rows={detail.loads.map((l) => [
-            l.loadingNo, l.loadingDate, l.goodsName, fmt(l.qty), val(l.unit), fmt(l.gross), fmt(l.net), l.container, l.truck, l.driver,
-            l.bl, l.loadingPort, l.receivingPort, l.status, l.disposition, l.linkable === false ? "—" : <RowActions href={loadHref(l)} t={t} />,
-          ])}
-        />
-        {detail.loads.length > 0 && (
-          <div className="mt-3" data-testid="wr-vehicle-details">
-            <h3 className="mb-2 text-[11px] font-black uppercase text-teal-900">{t("TRUCK / CONTAINER DETAILS")}</h3>
-            <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
-              {detail.loads.map((l) => {
-                const identifier = [l.truck, l.container].find((value) => value && value !== "—");
-                return (
-                  <article key={l.id} className="min-w-0 rounded-lg border border-amber-200 bg-amber-50/40 p-2.5" data-testid="wr-vehicle-card">
-                    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                      <bdi className="break-words font-mono text-[12px] font-black text-amber-900">{l.loadingNo}</bdi>
-                      {identifier && <bdi className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-black uppercase text-amber-900">{identifier}</bdi>}
-                    </div>
-                    <Fields items={vehicleFields(l, t)} />
-                  </article>
-                );
-              })}
-            </div>
-          </div>
-        )}
-      </Section>
-
-      <Section id="transfers" title={t("TRANSFER HISTORY")} count={detail.transfers.length}>
-        <Grid
-          actions
-          empty={empty}
-          head={[t("TRANSFER NO."), t("TRANSFER DATE"), t("DESTINATION"), t("WAREHOUSE"), t("GOODS NAME"), t("QTY"), t("UNIT"), t("BROUGHT IN BY"), t("TRUCK NUMBER"), t("CONTAINER NUMBER"), t("DRIVER"), t("STATUS"), t("REFERENCE"), t("ACTIONS")]}
-          rows={detail.transfers.map((x) => [
-            x.transferNo, x.date, x.destination, x.warehouse, x.goodsName, fmt(x.qty), val(x.unit),
-            val(x.loadingNo), val(x.truck), val(x.container), val(x.driver), x.status, x.reference,
-            <RowActions href={detailHref({ kind: x.entryKind ?? "transfer", id: x.id })} t={t} />,
-          ])}
-        />
-      </Section>
-
-      <Section id="sales" title={t("SALES ENTRIES")} count={saleRows.length}>
-        <Grid
-          actions
-          empty={empty}
-          head={[t("SALES ORDER NO."), t("SALE DATE"), t("CUSTOMER"), t("GOODS NAME"), t("QTY"), t("UNIT"), t("NET WT (KG)"), t("AMOUNT"), t("CURRENCY"), t("STATUS"), t("PAYMENT STATUS"), t("ACTIONS")]}
-          rows={saleRows.map((x) => [
-            ...saleFields(x, t).map(([, value]) => value),
-            <RowActions href={detailHref({ ...billParams, sale: x.id })} t={t} />,
-          ])}
-        />
-      </Section>
-
-      <Section id="remaining" title={t("REMAINING BALANCE")}>
-        <div className="space-y-2">
-          {balanceRows.map((balance) => (
-            <div key={balance.unit} className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-2.5">
-              {balance.unit && <bdi className="mb-2 inline-block rounded border border-emerald-200 bg-white px-2 py-0.5 text-[11px] font-black text-emerald-900">{balance.unit}</bdi>}
-              <dl className="grid grid-cols-2 gap-2 md:grid-cols-5">
-                {([
-                  ["ORIGINAL QUANTITY", balance.original, "border-slate-200 bg-white text-slate-800"],
-                  ["LOADED QUANTITY", balance.loaded, "border-amber-200 bg-amber-50 text-amber-950"],
-                  ["TRANSFERRED QUANTITY", balance.transferred, "border-violet-200 bg-violet-50 text-violet-950"],
-                  ["SOLD QUANTITY", balance.sold, "border-rose-200 bg-rose-50 text-rose-950"],
-                  ["REMAINING BALANCE", balance.remaining, "col-span-2 border-emerald-200 bg-emerald-100/40 text-emerald-950 md:col-span-1"],
-                ] as const).map(([label, quantity, color]) => (
-                  <div key={label} className={`min-w-0 rounded-md border px-2 py-1.5 ${color}`}>
-                    <dt className="text-[10px] font-bold uppercase">{t(label)}</dt>
-                    <dd className="text-sm font-black tabular-nums"><bdi>{fmt(quantity)}</bdi></dd>
-                  </div>
-                ))}
-              </dl>
-              {(balance.shortage ?? 0) > 0 && (
-                <p className="mt-2 text-xs font-bold text-amber-950">
-                  {t("SHORTAGE / DAMAGE")}: <bdi>{fmt(balance.shortage ?? null)} {balance.unit}</bdi>
-                </p>
-              )}
-            </div>
+      <Section id="goods" title={tr("sec_goods", "Goods")} count={detail.goods.length}>
+        <GridTable testId="wsrb-goods" empty={detail.goods.length ? false : empty} cols={[
+          { label: tr("c_no", "No."), num: true }, { label: tr("c_goods", "Goods name") }, { label: tr("c_brand", "Brand") }, { label: tr("c_size", "Size") },
+          { label: tr("c_quality", "Quality / packing") }, { label: tr("c_qty", "Qty"), num: true }, { label: tr("c_unit", "Unit") },
+          { label: tr("c_gross", "Gross (kg)"), num: true }, { label: tr("c_net", "Net (kg)"), num: true },
+        ]}>
+          {detail.goods.map((g, i) => (
+            <tr key={i}>
+              <Td num>{i + 1}</Td><Td>{val(g.goodsName)}</Td><Td>{val(g.brand)}</Td><Td>{val(g.size)}</Td>
+              <Td>{val([g.quality && g.quality !== DASH ? g.quality : "", g.packing ? `${fmtNum(g.packing)} KG` : ""].filter(Boolean).join(" · "))}</Td>
+              <Td num>{fmtNum(g.qty)}</Td><Td>{val(unitLabel(g.unit))}</Td><Td num>{fmtNum(g.gross)}</Td><Td num>{fmtNum(g.net)}</Td>
+            </tr>
           ))}
-        </div>
+        </GridTable>
       </Section>
+
+      <Section id="loading" title={tr("sec_loadings", "Loadings")} count={groups.length}>
+        <GridTable testId="wsrb-loadings" minWidth={860} empty={groups.length ? false : empty} cols={[
+          { label: "" }, { label: tr("c_loading", "Loading") }, { label: tr("c_date", "Date") }, { label: tr("c_loading_no", "Loading no.") },
+          { label: tr("c_vehicles", "Containers / trucks") }, { label: tr("c_qty", "Qty"), num: true }, { label: tr("c_gross", "Gross (kg)"), num: true },
+          { label: tr("c_net", "Net (kg)"), num: true }, { label: tr("c_from_to", "From → To") }, { label: tr("c_status", "Status") },
+        ]}>
+          {groups.map((g) => {
+            const expanded = open.has(g.key);
+            return (
+              <Fragment key={g.key}>
+                <tr className="bg-amber-50/70 font-semibold dark:bg-amber-950/30" data-testid="wsrb-loading-row">
+                  <Td>
+                    <button type="button" onClick={() => toggle(g.key)} aria-expanded={expanded}
+                      aria-label={expanded ? tr("collapse", "Hide containers / trucks") : tr("expand", "Show containers / trucks")}
+                      className="no-print grid size-7 place-items-center rounded border border-amber-300 bg-white text-sm font-black text-amber-900 hover:bg-amber-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700">
+                      {expanded ? "−" : "+"}
+                    </button>
+                  </Td>
+                  <Td>{loadingTitle(g.index)}</Td><Td>{g.date}</Td><Td><bdi>{g.loadingNo}</bdi></Td><Td>{vehicles(g.containers, g.trucks)}</Td>
+                  <Td num>{q(g.qty)}</Td><Td num>{fmtNum(g.gross)}</Td><Td num>{fmtNum(g.net)}</Td>
+                  <Td><bdi>{g.from}</bdi> <span aria-hidden="true" className="inline-block rtl:rotate-180">→</span> <bdi>{g.to}</bdi></Td><Td>{groupStateLabel(tr, g.state)}</Td>
+                </tr>
+                {expanded && (
+                  <tr>
+                    <td colSpan={10} className="border border-slate-300 bg-slate-50 p-1.5 dark:border-slate-700 dark:bg-slate-900">
+                      <GridTable minWidth={820} cols={[
+                        { label: tr("c_no", "No."), num: true }, { label: tr("c_container", "Container no.") }, { label: tr("c_seal", "Seal no.") },
+                        { label: tr("c_bl", "B/L no.") }, { label: tr("c_truck", "Truck no.") }, { label: tr("c_qty", "Qty"), num: true },
+                        { label: tr("c_gross", "Gross (kg)"), num: true }, { label: tr("c_net", "Net (kg)"), num: true },
+                        { label: tr("c_received", "Received / on the way") }, { label: tr("c_actions", "Actions") },
+                      ]}>
+                        {g.children.map((c, ci) => {
+                          const st = loadState(c);
+                          return (
+                            <tr key={c.id} data-testid="wsrb-loading-sub">
+                              <Td num>{`${g.index}.${ci + 1}`}</Td><Td><bdi>{c.container}</bdi></Td><Td><bdi>{val(c.seal)}</bdi></Td><Td><bdi>{c.bl}</bdi></Td>
+                              <Td><bdi>{c.truck}</bdi></Td><Td num>{withUnit(c.qty, c.unit)}</Td><Td num>{fmtNum(c.gross)}</Td><Td num>{fmtNum(c.net)}</Td>
+                              <Td>{groupStateLabel(tr, st)}{st === "received" && c.receivedAt && c.receivedAt !== DASH ? ` · ${c.receivedAt}` : ""}</Td>
+                              <Td>{c.linkable === false ? DASH : <ViewLink href={loadHref(c)} label={tr("view", "View")} />}</Td>
+                            </tr>
+                          );
+                        })}
+                      </GridTable>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
+        </GridTable>
+
+        <h3 className="mb-1 mt-3 text-[11px] font-black uppercase text-teal-900 dark:text-teal-200">{tr("sec_goods_summary", "Goods loading summary")}</h3>
+        <GridTable testId="wsrb-goods-summary" minWidth={560 + groups.length * 70} empty={summary.length ? false : empty} cols={[
+          { label: tr("c_goods", "Goods name") }, { label: tr("c_brand", "Brand") }, { label: tr("c_size", "Size") }, { label: tr("c_purchased", "Purchased"), num: true },
+          ...groups.map((g) => ({ label: loadingTitle(g.index), num: true })),
+          { label: tr("c_loaded_total", "Loaded so far"), num: true }, { label: tr("c_not_loaded", "Not loaded"), num: true },
+        ]}>
+          {summary.map((r, i) => (
+            <tr key={i}>
+              <Td>{r.unmatched ? tr("unmatched", "Not matched to a goods line") : val(r.goodsName)}</Td><Td>{val(r.brand)}</Td><Td>{val(r.size)}</Td>
+              <Td num>{r.purchased === null ? DASH : withUnit(r.purchased, r.unit)}</Td>
+              {r.perLoading.map((x, gi) => <Td key={gi} num>{fmtNum(x)}</Td>)}
+              <Td num className="font-black">{withUnit(r.loaded, r.unit)}</Td>
+              <Td num className="font-black">{r.notLoaded === null ? DASH : withUnit(r.notLoaded, r.unit)}</Td>
+            </tr>
+          ))}
+        </GridTable>
+      </Section>
+
+      <Section id="sales" title={tr("sec_sales", "Sales from this bill")} count={detail.sales.length}>
+        <GridTable testId="wsrb-sales" minWidth={900} empty={detail.sales.length ? false : empty} cols={[
+          { label: tr("c_sale_entry", "Sale entry") }, { label: tr("c_serial", "Serial") }, { label: tr("c_date", "Date") }, { label: tr("c_customer", "Customer") },
+          { label: tr("c_goods", "Goods name") }, { label: tr("c_qty", "Qty"), num: true }, { label: tr("c_gross", "Gross (kg)"), num: true },
+          { label: tr("c_net", "Net (kg)"), num: true }, { label: tr("c_invoice_type", "Invoice type") }, { label: tr("c_status", "Status") }, { label: tr("c_actions", "Actions") },
+        ]}>
+          {detail.sales.map((s) => (
+            <tr key={s.id}>
+              <Td><bdi>{s.saleNo}</bdi></Td><Td><bdi>{val(s.entrySerial)}</bdi></Td><Td>{s.date}</Td><Td>{s.customer}</Td><Td>{s.goodsName}</Td>
+              <Td num>{saleLines(s).map((l) => withUnit(l.qty, l.unit)).join(" · ")}</Td><Td num>{fmtNum(s.gross)}</Td><Td num>{fmtNum(s.net)}</Td>
+              <Td>{status(s.invoiceType ?? DASH)}</Td><Td>{status(s.status)}</Td>
+              <Td><ViewLink href={detailHref({ kind: "bill", type: detail.billType, id: detail.id, sale: s.id })} label={tr("view", "View")} /></Td>
+            </tr>
+          ))}
+        </GridTable>
+      </Section>
+
+      <Section id="transfers" title={tr("sec_transfers", "Transfer history")} count={detail.transfers.length}>
+        <GridTable testId="wsrb-transfers" minWidth={820} empty={detail.transfers.length ? false : empty} cols={[
+          { label: tr("c_transfer_no", "Transfer no.") }, { label: tr("c_date", "Date") }, { label: tr("c_destination", "Destination") },
+          { label: tr("c_warehouse", "Warehouse") }, { label: tr("c_goods", "Goods name") }, { label: tr("c_qty", "Qty"), num: true },
+          { label: tr("c_status", "Status") }, { label: tr("c_reference", "Reference") }, { label: tr("c_actions", "Actions") },
+        ]}>
+          {detail.transfers.map((x) => (
+            <tr key={x.id}>
+              <Td><bdi>{x.transferNo}</bdi></Td><Td>{x.date}</Td><Td>{status(x.destination)}</Td><Td>{x.warehouse}</Td><Td>{x.goodsName}</Td>
+              <Td num>{withUnit(x.qty, x.unit)}</Td><Td>{status(x.status)}</Td><Td><bdi>{x.reference}</bdi></Td>
+              <Td><ViewLink href={detailHref({ kind: x.entryKind ?? "transfer", id: x.id })} label={tr("view", "View")} /></Td>
+            </tr>
+          ))}
+        </GridTable>
+      </Section>
+
+      <section id="remaining" aria-label={tr("sec_summary", "Summary")} className="grid scroll-mt-24 grid-cols-1 gap-2 md:grid-cols-3" data-testid="wsrb-cards">
+        <SummaryCard tone="blue" title={tr("card_purchased", "Total purchased in this bill")} rows={[
+          [tr("k_qty", "Quantity"), q(cards.purchased.qty), true],
+          [tr("k_gross", "Gross weight"), fmtNum(cards.purchased.gross)],
+          [tr("k_net", "Net weight"), fmtNum(cards.purchased.net)],
+        ]} />
+        <SummaryCard tone="amber" title={tr("card_today", "As of today")} rows={[
+          [tr("k_received", "Received"), q(cards.received), true],
+          [tr("k_on_the_way", "On the way"), q(cards.onTheWay)],
+          [tr("k_not_loaded", "Not loaded yet"), q(cards.notLoaded)],
+          [tr("k_with_customers", "With customers"), q(cards.withCustomers)],
+        ]} />
+        <SummaryCard tone="emerald" title={tr("card_sold", "Sold and remaining")} rows={[
+          [tr("k_sold", "Sold"), q(cards.sold), true],
+          ...(cards.shortage.some((x) => x.qty) ? [[tr("k_shortage", "Shortage / damage"), q(cards.shortage)] as [string, string]] : []),
+          [tr("k_remaining", "Remaining balance"), q(cards.remaining), true],
+          ...(cards.stockRemaining ? [[tr("k_stock_remaining", "Stock register balance"), q(cards.stockRemaining)] as [string, string]] : []),
+        ]} />
+      </section>
     </>
   );
 }
 
+const TONES = {
+  blue: "border-t-blue-600",
+  amber: "border-t-amber-500",
+  emerald: "border-t-emerald-600",
+} as const;
+function SummaryCard({ title, rows, tone }: { title: string; rows: Array<[string, string, boolean?]>; tone: keyof typeof TONES }) {
+  return (
+    <article className={`min-w-0 rounded-xl border border-t-[3px] border-slate-200 bg-white px-3 py-2 shadow-2xs dark:border-slate-800 dark:bg-slate-900 ${TONES[tone]}`}>
+      <h2 className="mb-1 text-[11px] font-black uppercase text-slate-700 dark:text-slate-200">{title}</h2>
+      <dl className="divide-y divide-slate-100 dark:divide-slate-800">
+        {rows.map(([k, v, strong]) => (
+          <div key={k} className="flex flex-wrap items-baseline justify-between gap-x-3 py-0.5">
+            <dt className="text-[11px] font-semibold text-slate-500">{k}</dt>
+            <dd className={`text-end text-[12px] tabular-nums text-slate-950 [overflow-wrap:anywhere] dark:text-slate-50 ${strong ? "font-black" : "font-semibold"}`}><bdi>{v}</bdi></dd>
+          </div>
+        ))}
+      </dl>
+    </article>
+  );
+}
+
+/* ------------------------------------------------------------------ top bar */
+
+function BillTitle({ detail, tr }: { detail: BillDetail; tr: Tr }) {
+  const s = detail.serials;
+  return (
+    <span className="group relative inline-flex flex-col outline-none" tabIndex={0} data-testid="wsrb-title">
+      <span className="text-[15px] leading-tight">{tr("title_bill", "Bill details")} · <bdi>{detail.purchaseNo}</bdi></span>
+      <span className="text-[11px] font-semibold text-white/80"><bdi>{detail.purchaseDate}</bdi></span>
+      {s && (
+        <span role="tooltip" className="pointer-events-none invisible absolute start-0 top-full z-50 mt-1 w-60 rounded-lg border border-slate-200 bg-white p-2 text-[11px] font-semibold text-slate-900 opacity-0 shadow-xl transition group-hover:visible group-hover:opacity-100 group-focus:visible group-focus:opacity-100">
+          <span className="mb-1 block text-[10px] font-black uppercase text-teal-800">{tr("serials", "Audit serials")}</span>
+          {([
+            [tr("serial_global", "Global serial"), s.superAdmin], [tr("serial_country", "Country serial"), s.country],
+            [tr("serial_branch", "Branch serial"), s.branch], [tr("serial_entry", "Entry serial"), s.entry],
+          ] as const).map(([k, v]) => (
+            <span key={k} className="flex justify-between gap-2 border-b border-slate-100 py-0.5 last:border-0">
+              <span className="text-slate-500">{k}</span><bdi className="font-mono font-black">{v}</bdi>
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
+type MenuItem = { label: string; onSelect?: () => void; href?: string; testId?: string };
+function MoreMenu({ items, label, dir }: { items: MenuItem[]; label: string; dir: "rtl" | "ltr" }) {
+  const [open, setOpen] = useState(false);
+  const cls = "flex min-h-11 w-full items-center rounded-md px-2.5 text-start text-xs font-semibold text-slate-800 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-700 lg:min-h-8";
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button type="button" aria-label={label} title={label} className={demoGhostBtn} data-testid="wsrb-more">
+          <MoreVertical aria-hidden="true" className="h-4 w-4" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent dir={dir} align={dir === "rtl" ? "start" : "end"} collisionPadding={8} className="w-56 max-w-[calc(100vw-1rem)] p-1" aria-label={label}>
+        {items.map((item) => item.href ? (
+          <Link key={item.label} href={item.href} onClick={() => setOpen(false)} className={cls} data-testid={item.testId}>{item.label}</Link>
+        ) : (
+          <button key={item.label} type="button" onClick={() => { setOpen(false); item.onSelect?.(); }} className={cls} data-testid={item.testId}>{item.label}</button>
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/* ------------------------------------------------------------------ page */
+
 function ViewInner() {
   const lang = useActiveLanguage();
+  const screen = useErpScreen("wsrb", lang);
+  const tr = screen.t;
   const languageIndex = WAREHOUSE_LANGUAGES.findIndex((code) => code === lang);
   const t = (label: string) => {
     const translated = translateHeader(lang, label);
@@ -330,34 +401,14 @@ function ViewInner() {
   const saleId = sp.get("sale") ?? "";
   const autoPrint = sp.get("print");
   const printed = useRef<string | null>(null);
-  const requestKey = JSON.stringify([kind, type, id, billId, lang]);
+  const [refresh, setRefresh] = useState(0);
+  const requestKey = JSON.stringify([kind, type, id, billId, lang, refresh]);
   const [result, setResult] = useState<{ key: string; detail: Detail } | null>(null);
   const detail = result?.key === requestKey ? result.detail : null;
   const [error, setError] = useState<string>("");
   const [loading, setLoading] = useState(true);
-  const [orientation, setOrientation] = useState<PrintOrientation>("portrait");
-  const [preview, setPreview] = useState(false);
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
   const isBill = detail?.kind === "bill" && !saleId;
   const sale = detail?.kind === "bill" && saleId ? (detail.sales ?? []).find((row) => row.id === saleId) : null;
-  const canPrint = !loading && Boolean(isBill || sale);
-  const printAs = (o: PrintOrientation) => {
-    setOrientation(o);
-    // let React paint the chosen orientation before the browser print dialog snapshots the page
-    window.setTimeout(() => window.print(), 200);
-  };
-  // A bill prints its own A4 sheet (portaled to <body>, so nothing else takes page space); other views print the page.
-  const billPrintCss = `
-${WAREHOUSE_PRINT_CSS}
-#wbp-print-root { display: none; }
-@media print {
-  @page { size: A4 ${orientation}; margin: 8mm; }
-  html, body { background: #fff !important; }
-  body > *:not(#wbp-print-root) { display: none !important; }
-  #wbp-print-root { display: block !important; }
-  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-}`;
 
   useEffect(() => {
     let cancelled = false;
@@ -372,10 +423,10 @@ ${WAREHOUSE_PRINT_CSS}
         if (!res.ok || !body?.ok) throw new Error(body?.error?.message || "load failed");
         if (!cancelled) setResult({ key: requestKey, detail: body.data.detail });
       })
-      .catch((e) => {
+      .catch(() => {
         if (!cancelled) {
           setResult(null);
-          setError(String(e?.message || "load failed"));
+          setError(tr("error", "Could not load this bill."));
         }
       })
       .finally(() => {
@@ -384,30 +435,41 @@ ${WAREHOUSE_PRINT_CSS}
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tr follows lang, already in the key
   }, [kind, type, id, billId, lang, requestKey]);
 
+  /** Print / PDF through the shared preview: template picker, per-form design, language + orientation rebuild, Print, PDF. */
+  const openBillPrint = (bill: BillDetail) => {
+    const printedAt = new Date().toISOString().slice(0, 16).replace("T", " ");
+    const html = renderWarehouseBillPrintHtml(bill, { lang, orientation: "portrait", printedAt });
+    printStore.openPrint(html, `${tr("title_bill", "Bill details")} · ${bill.purchaseNo}`, {
+      lang,
+      templateKey: "inventory:warehouse_bill",
+      formKey: "stock/warehouse-register|bill",
+      rebuild: ({ lang: l, orientation }) => renderWarehouseBillPrintHtml(bill, { lang: l, orientation, printedAt }),
+    });
+  };
+
   useEffect(() => {
-    if (loading || !mounted || !isBill || !autoPrint || detail?.id !== id) return;
+    if (loading || !isBill || !autoPrint || detail?.kind !== "bill" || detail.id !== id) return;
     const key = `${id}:${autoPrint}`;
     if (printed.current === key) return;
-    const timer = window.setTimeout(() => {
-      printed.current = key;
-      window.print();
-    }, 200);
-    return () => window.clearTimeout(timer);
-  }, [autoPrint, detail?.id, id, isBill, loading, mounted]);
+    printed.current = key;
+    openBillPrint(detail);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- open once per bill + print flag
+  }, [autoPrint, detail, id, isBill, loading]);
 
   // Content arrives after the page's first anchor scroll. Retry against the rendered section.
   useEffect(() => {
     if (!isBill || loading || detail?.id !== id) return;
     const hash = window.location.hash.slice(1);
-    if (["bill-details", "loading", "transfers", "sales", "remaining"].includes(hash)) {
+    if (["bill-details", "goods", "loading", "transfers", "sales", "remaining"].includes(hash)) {
       document.getElementById(hash)?.scrollIntoView?.({ block: "start" });
     }
   }, [detail?.id, id, isBill, loading]);
 
   useEffect(() => {
-    if (loading || !mounted || !autoPrint || !detail || detail.id !== id || !sale) return;
+    if (loading || !autoPrint || !detail || detail.id !== id || !sale) return;
     const key = `${id}:${saleId}:${autoPrint}`;
     if (printed.current === key) return;
     const timer = window.setTimeout(() => {
@@ -415,90 +477,73 @@ ${WAREHOUSE_PRINT_CSS}
       window.print();
     }, 200);
     return () => window.clearTimeout(timer);
-  }, [autoPrint, detail, id, loading, mounted, sale, saleId]);
+  }, [autoPrint, detail, id, loading, sale, saleId]);
 
   if (!loading && detail && detail.kind !== "bill") {
     return <WarehouseEntryView detail={detail} t={t} direction={isRtl ? "rtl" : "ltr"} autoPrint={autoPrint} />;
   }
 
   const back = () => {
-    if (saleId && detail?.kind === "bill") {
-      router.push(detailHref({ kind: "bill", type: detail.billType, id: detail.id }) + "#sales");
-    } else {
-      router.push("/dashboard/stock/warehouse-register");
-    }
+    if (saleId && detail?.kind === "bill") router.push(detailHref({ kind: "bill", type: detail.billType, id: detail.id }) + "#sales");
+    else router.push(REGISTER_PATH);
   };
+  const close = () => router.push(REGISTER_PATH);
+  const bill = detail?.kind === "bill" ? detail : null;
+  const links = bill ? billLinks(bill) : null;
+  const menu: MenuItem[] = isBill && bill && links ? [
+    { label: tr("print", "Print"), onSelect: () => openBillPrint(bill), testId: "wsrb-print" },
+    { label: tr("pdf", "PDF"), onSelect: () => openBillPrint(bill), testId: "wsrb-pdf" },
+    { label: tr("invoice_template", "Invoice template"), onSelect: () => openBillPrint(bill), testId: "wsrb-template" },
+    { label: tr("refresh", "Refresh"), onSelect: () => setRefresh((n) => n + 1) },
+    { label: tr("open_bill", "Open bill"), href: links.bill },
+    { label: tr("open_loading", "Open loading"), href: links.loading },
+  ] : sale ? [
+    { label: tr("print", "Print"), onSelect: () => window.print() },
+    { label: tr("pdf", "PDF"), onSelect: () => window.print() },
+  ] : [{ label: tr("refresh", "Refresh"), onSelect: () => setRefresh((n) => n + 1) }];
 
   return (
-    <div dir={isRtl ? "rtl" : "ltr"} className="w-full min-w-0 space-y-3 p-3 md:p-4">
-      <style dangerouslySetInnerHTML={{ __html: isBill ? billPrintCss : PRINT_CSS }} />
+    <div dir={screen.dir} className="mx-auto w-full min-w-0 max-w-[1280px] space-y-2.5 p-2 md:p-3">
+      <style dangerouslySetInnerHTML={{ __html: PRINT_CSS }} />
       <DemoTopBar
         className="no-print"
         icon={<Warehouse />}
-        title={saleId ? t("SALES ENTRIES") : t("BILL DETAILS")}
+        title={isBill && bill ? <BillTitle detail={bill} tr={tr} /> : sale && bill ? <>{tr("sale_entry_title", "Sales entry")} · <bdi>{sale.saleNo}</bdi></> : tr("title_bill", "Bill details")}
         onBack={back}
-        backLabel={saleId ? t("BILL DETAILS") : t("WAREHOUSE STOCK REGISTER")}
+        backLabel={tr("back", "Back")}
       >
-          {isBill ? (
-            <>
-              <button type="button" data-testid="wbp-preview" onClick={() => setPreview((v) => !v)} aria-pressed={preview} className={preview ? demoWhiteBtn : demoGhostBtn}>{t("PRINT PREVIEW")}</button>
-              <button type="button" data-testid="wbp-print-portrait" onClick={() => printAs("portrait")} className={demoGhostBtn}>{t("PRINT PORTRAIT")}</button>
-              <button type="button" data-testid="wbp-print-landscape" onClick={() => printAs("landscape")} className={demoGhostBtn}>{t("PRINT LANDSCAPE")}</button>
-              <button type="button" onClick={() => printAs(orientation)} className={demoGhostBtn}>{t("PDF")}</button>
-            </>
-          ) : canPrint && (
-            <>
-              <button type="button" onClick={() => window.print()} className={demoGhostBtn}>{t("PRINT")}</button>
-              <button type="button" onClick={() => window.print()} className={demoGhostBtn}>{t("PDF")}</button>
-            </>
-          )}
-          <button type="button" onClick={back} className={demoGhostBtn}>{t("CLOSE")}</button>
+        <MoreMenu items={menu} label={tr("more", "More actions")} dir={screen.dir} />
+        <button type="button" onClick={close} aria-label={tr("close", "Close")} title={tr("close", "Close")} className={demoGhostBtn} data-testid="wsrb-close">
+          <X aria-hidden="true" className="h-4 w-4" />
+        </button>
       </DemoTopBar>
 
-      {loading && <p className="text-[12px] text-slate-500">{t("LOADING")}</p>}
-      {!loading && error && (
-        <div className="rounded-md border border-rose-300 bg-rose-50 p-3 text-[12px] text-rose-800">{error}</div>
-      )}
-
-      {!loading && detail?.kind === "bill" && isBill && preview && (
-        <div className="no-print overflow-x-auto rounded-lg border border-slate-300 bg-slate-200 p-3" data-testid="wbp-preview-frame">
-          <div className="mb-2 flex items-center gap-2 text-[11px] font-bold">
-            <button type="button" onClick={() => setOrientation("portrait")} className={`h-7 rounded px-2 ${orientation === "portrait" ? "bg-teal-800 text-white" : "bg-white"}`}>{t("PORTRAIT")}</button>
-            <button type="button" onClick={() => setOrientation("landscape")} className={`h-7 rounded px-2 ${orientation === "landscape" ? "bg-teal-800 text-white" : "bg-white"}`}>{t("LANDSCAPE")}</button>
-          </div>
-          <div className="mx-auto w-fit bg-white p-[8mm] shadow-lg">
-            <WarehouseBillPrintSheet detail={detail} orientation={orientation} t={t} />
-          </div>
-        </div>
-      )}
-
-      {mounted && detail?.kind === "bill" && isBill
-        ? createPortal(
-            <div id="wbp-print-root" dir={isRtl ? "rtl" : "ltr"}>
-              <WarehouseBillPrintSheet detail={detail} orientation={orientation} t={t} />
-            </div>,
-            document.body
-          )
-        : null}
+      {loading && <p className="text-[12px] text-slate-500">{tr("loading_data", "Loading…")}</p>}
+      {!loading && error && <div className="rounded-md border border-rose-300 bg-rose-50 p-3 text-[12px] text-rose-800">{error}</div>}
 
       {!loading && detail && (
-        <div id="register-print-area" className="space-y-3">
-          {detail.kind === "bill" && isBill && <BillContent detail={detail} t={t} />}
+        <div id="register-print-area" className="space-y-2.5">
+          {bill && isBill && <BillContent detail={bill} tr={tr} lang={lang} />}
 
-          {sale && detail.kind === "bill" && (
-            <section>
-              <h1 className="mb-3 text-lg font-black text-black">{t("SALES ENTRIES")} · <bdi>{sale.saleNo}</bdi></h1>
-              <Section title={t("ENTRY DETAILS")}>
-                <Fields items={[[t("ORIGINAL BILL"), detail.purchaseNo], ...saleFields(sale, t)]} />
-              </Section>
-            </section>
+          {sale && bill && (
+            <Section title={tr("sale_entry_title", "Sales entry")}>
+              <Fields items={[
+                [tr("original_bill", "Original bill"), bill.purchaseNo],
+                [tr("c_sale_entry", "Sale entry"), sale.saleNo], [tr("c_serial", "Serial"), val(sale.entrySerial)], [tr("c_date", "Date"), sale.date],
+                [tr("c_customer", "Customer"), sale.customer], [tr("c_goods", "Goods name"), sale.goodsName],
+                [tr("c_qty", "Qty"), `${fmtNum(sale.qty)}${sale.unit ? ` ${translateValue(lang, sale.unit)}` : ""}`],
+                [tr("c_net", "Net (kg)"), fmtNum(sale.net)], [tr("f_amount", "Final amount"), fmtNum(sale.amount)], [tr("f_currency", "Currency"), sale.currency],
+                [tr("c_invoice_type", "Invoice type"), val(sale.invoiceType)], [tr("c_status", "Status"), translateValue(lang, sale.status)],
+                [tr("f_payment_status", "Payment status"), translateValue(lang, sale.paymentStatus)],
+              ]} />
+            </Section>
           )}
 
           {saleId && !sale && (
-            <p role="status" className="rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-600">{t("NO RECORDS FOUND")}</p>
+            <p role="status" className="rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-600">{tr("no_records", "No records found.")}</p>
           )}
 
-          <footer className="text-[10px] text-slate-500">{t("STOCK ENTERS THIS REGISTER ONLY THROUGH A CONFIRMED WAREHOUSE TRANSFER.")}</footer>
+          <footer className="text-[10px] text-slate-500">{tr("footer_note", "Stock enters this register only through a confirmed warehouse transfer.")}</footer>
         </div>
       )}
     </div>

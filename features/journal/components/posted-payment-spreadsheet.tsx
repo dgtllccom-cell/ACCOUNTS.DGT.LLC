@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { usePostedPaymentRegister } from "@/lib/journal/use-posted-payment-register";
 import { postedSummary, type PaymentArea, type PaymentSource } from "@/lib/journal/posted-payment-summary";
+import { PagePrintMenu } from "@/components/layout/page-print-menu";
 
 const fmt = (n: number | null | undefined, decimals = 2) => n == null ? "—" : n.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 const money = (n: number | null | undefined, c: string) => n == null ? "—" : `${fmt(n)} ${c}`;
@@ -66,6 +67,7 @@ export function PostedPaymentSpreadsheet({ lang, initialArea, initialSource }: {
     <DemoTopBar title={t("Posting Spreadsheet")}>
       <button type="button" className={demoGhostBtn} onClick={()=>setRefresh(v=>v+1)}>{t("Refresh")}</button>
       <button type="button" className={demoGhostBtn} disabled={!register.data} onClick={download}>{t("Export CSV")}</button>
+      <PagePrintMenu title={t("Posting Spreadsheet")} />
     </DemoTopBar>
     <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
       <label className="flex flex-col gap-1 text-xs">{t("Payment Option")}<select className={control} value={option} onChange={e=>{setOption(e.target.value as typeof option);setCountry("");setPage(0);setExpanded(null)}}>{options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></label>

@@ -1,10 +1,12 @@
 "use client";
 
-import { DEMO_THEME, DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
+import { DEMO_THEME, DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 import { localizeGoods } from "@/lib/i18n/transliteration";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Boxes, Hourglass, MoreVertical, ShoppingCart, Truck, Warehouse } from "lucide-react";
+import { Boxes, Hourglass, MoreVertical, ShoppingCart, Truck, Warehouse, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { stockToneClasses } from "@/components/reports/stock-summary-card";
 import { SavedText } from "@/components/i18n/saved-text";
 import { DemoCard } from "@/components/ui/demo-card";
@@ -257,6 +259,8 @@ function SerialDetails({ purchase, onClose, t }: { purchase: PurchaseRow; onClos
 
 export default function WarehouseStockRegisterPage() {
   const lang = useActiveLanguage();
+  const s = useErpScreen("wsrl", lang);
+  const router = useRouter();
   const t = (label: string) => REGISTER_LABELS[label]?.[lang] ?? translateHeader(lang, label);
   // status codes (loaded, customs_pending, re_export, completed ...) are shown as translated labels, never as raw codes
   const statusLabel = (code: string) => (code === DASH ? DASH : code === "re_export" ? t("RE-EXPORT") : t(code.replace(/_/g, " ").toUpperCase()));
@@ -534,7 +538,8 @@ export default function WarehouseStockRegisterPage() {
       <DemoTopBar
         title={t("WAREHOUSE STOCK REGISTER")}
         icon={<Warehouse />}
-        chips={[t("PURCHASE • LOT • LOADING • TRANSFER • STOCK BALANCE")]}
+        onBack={() => router.push("/dashboard/stock")}
+        backLabel={s.t("back", "Back")}
         search={query}
         onSearch={setQuery}
         searchPlaceholder={t("SEARCH BILL NO., SUPPLIER, GOODS...")}
@@ -562,62 +567,35 @@ export default function WarehouseStockRegisterPage() {
         </fieldset>
         ) : undefined}
       >
-          <Link href="/dashboard/stock" className={demoGhostBtn}>
-            <span aria-hidden="true" className="rtl:rotate-180">←</span>
-            <span>{t("BACK")}</span>
+          {/* One thin bar: Back → title → search → ⋮ (Print, PDF, Refresh, reports) → ✕ */}
+          <Popover open={actionsOpen} onOpenChange={setActionsOpen}>
+            <PopoverTrigger asChild>
+              <button type="button" className={demoGhostBtn} aria-label={s.t("more", "More actions")} title={s.t("more", "More actions")} data-testid="wsr-more">
+                <MoreVertical aria-hidden="true" className="h-4 w-4" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent dir={isRtl ? "rtl" : "ltr"} align={isRtl ? "start" : "end"} collisionPadding={8} aria-label={s.t("more", "More actions")}
+              className="w-56 max-w-[calc(100vw-1rem)] p-1">
+              {[
+                { label: s.t("print", "Print"), run: printRegister },
+                { label: s.t("pdf", "PDF"), run: printRegister },
+                { label: s.t("refresh", "Refresh"), run: () => setRefreshKey((k) => k + 1) },
+              ].map(({ label, run }) => (
+                <button key={label} type="button" disabled={loading} onClick={() => { setActionsOpen(false); run(); }}
+                  className="flex min-h-11 w-full items-center rounded-md px-2.5 text-start text-xs font-semibold text-slate-800 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-700 disabled:opacity-50 lg:min-h-8">
+                  {label}
+                </button>
+              ))}
+              <Link href="/dashboard/stock/reports" onClick={() => setActionsOpen(false)}
+                className="flex min-h-11 items-center rounded-md px-2.5 text-xs font-semibold text-slate-800 hover:bg-teal-50 lg:min-h-8">{t("STOCK REPORTS")}</Link>
+              <Link href="/dashboard/purchase/purchase-booking-journal-report" onClick={() => setActionsOpen(false)}
+                className="flex min-h-11 items-center rounded-md px-2.5 text-xs font-semibold text-slate-800 hover:bg-teal-50 lg:min-h-8">{t("PURCHASE JOURNAL")}</Link>
+            </PopoverContent>
+          </Popover>
+          <Link href="/dashboard/stock" className={demoGhostBtn} aria-label={s.t("close", "Close")} title={s.t("close", "Close")} data-testid="wsr-close">
+            <X aria-hidden="true" className="h-4 w-4" />
           </Link>
-
-
-          <button
-            type="button"
-            onClick={() => setRefreshKey((k) => k + 1)}
-            disabled={loading}
-            className={demoGhostBtn}
-          >
-            <span aria-hidden="true">↻</span>
-            <span>{t("REFRESH")}</span>
-          </button>
-          <button
-            type="button"
-            onClick={printRegister}
-            disabled={loading}
-            className={demoWhiteBtn}
-          >
-            <span aria-hidden="true">⎙</span>
-            <span>{t("PRINT")}</span>
-          </button>
-          {/* Actions 3 dots */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setActionsOpen((v) => !v)}
-              className={demoGhostBtn}
-              title={t("ACTIONS")}
-            >
-              <span className="text-sm font-black">⋮</span>
-            </button>
-            {actionsOpen && (
-              <div className="absolute end-0 top-10 z-30 w-44 rounded-xl border border-slate-200 bg-white p-1 shadow-lg animate-in fade-in zoom-in-95 duration-150">
-                <Link
-                  href="/dashboard/stock/reports"
-                  className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900"
-                  onClick={() => setActionsOpen(false)}
-                >
-                  <span>📊</span>
-                  <span>{t("STOCK REPORTS")}</span>
-                </Link>
-                <Link
-                  href="/dashboard/purchase/purchase-booking-journal-report"
-                  className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900"
-                  onClick={() => setActionsOpen(false)}
-                >
-                  <span>📑</span>
-                  <span>{t("PURCHASE JOURNAL")}</span>
-                </Link>
-              </div>
-            )}
-          </div>
-              </DemoTopBar>
+      </DemoTopBar>
 
       {failed && (
         <div className="rounded-xl border border-rose-300 bg-rose-50 p-2 text-[11px] text-rose-800">

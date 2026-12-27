@@ -572,7 +572,7 @@ export function RoznamchaTypeReportView({
     let printIdx = 1;
     openUniversalPrintReport({
       title: localizedPageTitle,
-      subtitle: `From: ${fromDate || "Start"} | To: ${toDate || "Today"} | Total Entries: ${data?.totalCount ?? printRows.length}`,
+      subtitle: `${t(currentLang, "invacc.from", "From")}: ${fromDate || t(currentLang, "asr2.lbl_start", "Start")} | ${t(currentLang, "invacc.to", "To")}: ${toDate || t(currentLang, "dashboard.today", "Today")} | ${t(currentLang, "rozrep.total_entries", "Total Entries")}: ${data?.totalCount ?? printRows.length}`,
       lang: currentLang,
       moduleType: "roznamcha",
       orientation: "landscape",

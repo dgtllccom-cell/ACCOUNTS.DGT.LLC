@@ -10,6 +10,7 @@ const { language, fetchRegister, printReport } = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/i18n/use-active-language", () => ({ useActiveLanguage: () => language.current }));
 vi.mock("@/lib/reports/universal-print-engine", () => ({ openUniversalPrintReport: printReport }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const booking = {
   key: "booking:original-1",
@@ -86,7 +87,8 @@ describe("Warehouse Stock Register (main page)", () => {
     expect(within(groupTable).getByText("United Arab Emirates")).toBeTruthy();
     expect(within(groupTable).getAllByText(/2,500 Carton.*3 Bag|3 Bag.*2,500 Carton/i)).toHaveLength(1);
     expect(screen.queryByText(/2,503/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "PRINT" }));
+    fireEvent.click(screen.getByTestId("wsr-more"));
+    fireEvent.click(await screen.findByRole("button", { name: "Print" }));
     expect(printReport.mock.calls[0]?.[0].totals.qty).toMatch(/3 Bag.*2,500 Carton/i);
   });
 

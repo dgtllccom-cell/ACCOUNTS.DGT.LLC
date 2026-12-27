@@ -10,6 +10,7 @@ import { Th } from "@/components/ui/translated-th";
 import { SearchSelect, type SearchSelectOption } from "@/components/ui/search-select";
 
 import { DemoTopBar, DemoCards, DemoCard, DemoBigFigure, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
+import { PagePrintMenu } from "@/components/layout/page-print-menu";
 interface JobCostLine {
   id: string;
   expenseType: string;
@@ -202,7 +203,9 @@ export function ShippingJobCostView({ lang: langProp }: { lang: SupportedLanguag
         title={tt("title", "Shipping Job Cost & Inter-Branch Claims")}
         chips={[tt("module_badge", "Shipping / Clearing Job Costing")]}
         below={<p className="m-0 text-xs font-medium text-indigo-100">{tt("subtitle", "Customer Charges vs actual Job Expenses for one order, with cross-branch expense claims kept separate and counted once.")}</p>}
-      />
+      >
+        <PagePrintMenu title={tt("title", "Shipping Job Cost & Inter-Branch Claims")} />
+      </DemoTopBar>
 
       {error ? <div className="bg-rose-500/10 border border-rose-500/30 text-rose-400 rounded-xl p-4 text-sm font-medium">{error}</div> : null}
 

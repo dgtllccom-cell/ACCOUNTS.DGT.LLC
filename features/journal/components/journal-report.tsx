@@ -343,7 +343,7 @@ export default function JournalReport({
   const handlePrint = () => {
     openUniversalPrintReport({
       title: tr(currentLevel === "country" ? "Country Journal Report" : currentLevel === "branch" ? "Branch Journal Report" : "Salesman Journal Report"),
-      subtitle: `Total ${records.length} journal records`,
+      subtitle: `${t(lang, "report.kpi_total_records", "Total Records")}: ${records.length}`,
       lang: lang as any,
       moduleType: "journal",
       orientation: "landscape",

@@ -1,6 +1,8 @@
 "use client";
 
 import { printStore } from "@/lib/store/print-store";
+import { SLIM_PAGE_MARGIN_MM, SLIM_PRINT_FONT, SLIM_PRINT_RTL_FONT, slimCellFontPt } from "@/lib/reports/slim-print-css";
+import { getUiDictionaries } from "@/lib/i18n/ui";
 
 /**
  * Safe replacement for the `document.body.innerHTML = fragment; window.print();
@@ -19,7 +21,12 @@ import { printStore } from "@/lib/store/print-store";
 export function printDomFragmentViaModal(
   elementId: string | HTMLElement,
   title: string,
-  opts: { lang?: string; orientation?: "portrait" | "landscape"; /** print what was typed in an entry form, not only its labels */ keepValues?: boolean } = {},
+  opts: {
+    lang?: string;
+    orientation?: "portrait" | "landscape";
+    /** print what was typed in an entry form, not only its labels */ keepValues?: boolean;
+    /** a page print whose heading lives in the (stripped) top bar: put the title on the paper when no h1/h2 is left */ ensureHeading?: boolean;
+  } = {},
 ): boolean {
   if (typeof document === "undefined") return false;
   const el = typeof elementId === "string" ? document.getElementById(elementId) : elementId;
@@ -27,6 +34,10 @@ export function printDomFragmentViaModal(
 
   const clone = el.cloneNode(true) as HTMLElement;
   if (opts.keepValues) writeFormValues(el, clone);
+  // Row-action columns go first, while their buttons are still there to recognise them and before any
+  // element-level strip removes a marked header (or body cell) on its own and shifts the other columns.
+  // Language-independent: marked columns, translated "Actions" headers (all 5 languages), icon-only button columns.
+  clone.querySelectorAll("table").forEach((table) => removeActionColumns(table as HTMLTableElement));
   // Tailwind's print classes mean the same here as on paper.
   clone.querySelectorAll<HTMLElement>("[class~='print:hidden']").forEach((node) => node.remove());
   clone.querySelectorAll<HTMLElement>("[class~='hidden'][class~='print:block']").forEach((node) => node.classList.remove("hidden"));
@@ -47,7 +58,7 @@ export function printDomFragmentViaModal(
   // ── 1) Remove application chrome + interactive controls ────────────────────
   const STRIP = [
     // app chrome
-    "[data-erp-page-actions]", "[data-print-exclude]", ".no-print", ".no-print-toolbar",
+    "[data-erp-page-actions]", "[data-print-exclude]", "[data-print-hide]", ".no-print", ".no-print-toolbar",
     ".screen-only", ".erp-no-print",
     "nav", "[role='navigation']", "#erp-page-actions-slot", "#erp-page-title-slot",
     "[data-dgt-connect]", "[data-radix-popper-content-wrapper]", "[data-floating-widget]",
@@ -106,11 +117,7 @@ export function printDomFragmentViaModal(
     }
   });
 
-  // ── 2) Drop the "Actions" column from data tables (header + each row cell) ──
-  //   Multi-row headers (a group row "MASTER REFERENCE | … | ACTIONS" above the leaf row) are
-  //   handled by LOGICAL column position (colSpan aware): the old code looked at the group row
-  //   only and deleted the wrong physical cell in every row.
-  clone.querySelectorAll("table").forEach((table) => removeActionColumns(table as HTMLTableElement));
+  // ── 2) "Actions" columns were dropped right after cloning (see removeActionColumns) ──
 
   // ── 3) Collapse now-empty wrappers left behind by the strip pass ───────────
   for (let pass = 0; pass < 3; pass++) {
@@ -121,8 +128,15 @@ export function printDomFragmentViaModal(
     });
   }
 
+  if (!clone.innerHTML.replace(/<[^>]+>/g, "").trim()) return false;
+  if (opts.ensureHeading && title.trim() && !clone.querySelector("h1, h2")) {
+    const h = document.createElement("h1");
+    h.textContent = title.trim();
+    h.setAttribute("data-print-title", "true");
+    h.style.cssText = "margin:0 0 4pt;font-weight:800";
+    clone.insertBefore(h, clone.firstChild);
+  }
   const inner = clone.innerHTML;
-  if (!inner || !inner.replace(/<[^>]+>/g, "").trim()) return false;
 
   const lang = opts.lang || (typeof document !== "undefined" ? document.documentElement.lang : "en") || "en";
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
@@ -130,6 +144,9 @@ export function printDomFragmentViaModal(
   // so columns are not clipped (the modal still lets the user flip it back).
   const widestTableCols = Math.max(0, ...Array.from(clone.querySelectorAll("table")).map((t) => logicalColumnCount(t as HTMLTableElement)));
   const orientation = opts.orientation || (widestTableCols >= 7 ? "landscape" : "portrait");
+  // Slim A4 standard (lib/reports/slim-print-css.ts): narrow face, compact cells, thin full grid.
+  const cellPt = slimCellFontPt(widestTableCols);
+  const m = SLIM_PAGE_MARGIN_MM;
 
   // Pull the page's stylesheets so Tailwind utility classes still resolve, but
   // override them below to guarantee a light, ink-friendly document.
@@ -145,10 +162,11 @@ export function printDomFragmentViaModal(
 <title>${title.replace(/[<>&"]/g, "")}</title>
 ${styleLinks}
 <style>
-  @page { size: A4 ${orientation}; margin: 12mm; }
+  @page { size: A4 ${orientation}; margin: ${m.top}mm ${m.side}mm ${m.bottom}mm ${m.side}mm; }
   :root { color-scheme: light; }
   html, body { margin: 0; padding: 0; background: #fff !important; color: #111 !important; }
-  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; font-size: 12px; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; font-size: 9pt; }
+  #__frag, #__frag * { font-family: ${isRtl ? SLIM_PRINT_RTL_FONT : SLIM_PRINT_FONT} !important; }
   /* Force a light document regardless of the app's active (often dark) theme */
   #__frag, #__frag * {
     background-image: none !important;
@@ -161,7 +179,7 @@ ${styleLinks}
   #__frag [class*="bg-zinc-9"], #__frag [class*="bg-black"], #__frag [class*="from-slate"],
   #__frag [class*="to-indigo"], #__frag [class*="via-slate"] { background: #f8fafc !important; }
   #__frag table { width: 100%; border-collapse: collapse; table-layout: auto; }
-  #__frag th, #__frag td { border: 1px solid #94a3b8 !important; padding: 3px 5px !important; text-align: ${isRtl ? "right" : "left"}; font-size: ${widestTableCols >= 9 ? "9px" : "10px"}; }
+  #__frag th, #__frag td { border: 0.5pt solid #7c8a9c !important; padding: 1.5pt 3pt !important; line-height: 1.2; text-align: ${isRtl ? "right" : "left"}; font-size: ${cellPt}pt !important; }
   /* headers keep whole words — never fragment "COUNTRY" into "COU / NTR / Y" */
   #__frag th { white-space: ${widestTableCols >= 12 ? "normal" : "nowrap"}; overflow-wrap: normal; word-break: keep-all; }
   /* (12+ columns cannot fit A4 landscape on one heading line each: they wrap BETWEEN words, never inside one) */
@@ -192,7 +210,7 @@ ${styleLinks}
   #__frag h1, #__frag h2, #__frag h3 { text-wrap: balance; overflow-wrap: break-word; }
   #__frag button, #__frag input, #__frag select, #__frag textarea { display: none !important; }
   /* a printed document shows whole values: no on-screen ellipsis ("United Arab Emira…") */
-  #__frag .truncate { overflow: visible !important; white-space: normal !important; text-overflow: clip !important; max-width: none !important; }
+  #__frag .truncate, #__frag [class*="line-clamp"], #__frag [class*="text-ellipsis"] { -webkit-line-clamp: unset !important; overflow: visible !important; white-space: normal !important; text-overflow: clip !important; max-width: none !important; }
   /* Multi-page document pagination: allow voucher root and large document containers to paginate cleanly */
   #__frag, #__frag > div, #sales-booking-voucher-root, [data-printable-document] {
     page-break-inside: auto !important;
@@ -253,8 +271,11 @@ export function printScreen(title?: string): void {
   if (typeof document === "undefined") return;
   const dialogs = Array.from(document.querySelectorAll<HTMLElement>("[data-erp-dialog], [role='dialog']")).filter((d) => d.getClientRects().length > 0);
   const target = dialogs[dialogs.length - 1] ?? document.querySelector<HTMLElement>("main[data-erp-content], main");
-  const heading = target?.querySelector("h1, h2")?.textContent?.trim();
-  if (target && printDomFragmentViaModal(target, title || heading || document.title || "Document", { lang: document.documentElement.lang, keepValues: true })) return;
+  const isDialog = !!target && dialogs.includes(target);
+  // The page's translated heading (the ERP bar's title slot, then the content's own h1/h2) — the English <title> metadata is the last resort.
+  const slotTitle = isDialog ? "" : document.getElementById("erp-page-title-slot")?.textContent?.trim();
+  const heading = slotTitle || target?.querySelector("h1, h2")?.textContent?.trim();
+  if (target && printDomFragmentViaModal(target, title || heading || document.title || "Document", { lang: document.documentElement.lang, keepValues: true, ensureHeading: !isDialog })) return;
   window.print();
 }
 
@@ -278,22 +299,89 @@ export function cellAtLogicalColumn(row: HTMLTableRowElement, col: number): HTML
   return null;
 }
 
+/** Marks a page can put on a row-action column (header or cells) so it never prints, in any language. */
+export const PRINT_HIDE_COLUMN_SELECTOR = "[data-print-hide], [data-print-exclude], [data-row-actions], [data-table-actions], [data-col='actions'], .no-print, .erp-no-print";
+
+const normLabel = (text: string) => (text || "").replace(/[\s\u200c\u200f\u200e]+/g, " ").replace(/^[\s:：•·\-–—()[\]]+|[\s:：•·\-–—()[\]]+$/g, "").trim().toLocaleLowerCase();
+
+let actionLabels: Set<string> | null = null;
 /**
- * Remove "Actions" columns (header label "Action(s)", or an empty header over buttons/links)
- * from a table. Works on the leaf header row by logical column index; spanning group cells are
- * narrowed (colSpan − 1) instead of deleted.
+ * Every translation of the "Action" / "Actions" column heading in the central dictionary (EN / UR / AR / FA / PS),
+ * normalised. Built once from lib/i18n/ui.ts, so a new translated key is picked up without touching this file.
+ */
+export function actionHeaderLabels(): ReadonlySet<string> {
+  if (actionLabels) return actionLabels;
+  const set = new Set<string>(["action", "actions", "action(s)", "row actions"]);
+  try {
+    const dicts = getUiDictionaries() as unknown as Record<string, Record<string, string>>;
+    const en = dicts.en || {};
+    for (const key of Object.keys(en)) {
+      if (!set.has(normLabel(en[key]))) continue;
+      for (const lang of ["en", "ur", "ar", "fa", "ps"]) {
+        const v = dicts[lang]?.[key];
+        if (v) set.add(normLabel(v));
+      }
+    }
+  } catch {
+    /* dictionary unavailable — the English labels and the column marks still work */
+  }
+  set.delete("");
+  actionLabels = set;
+  return set;
+}
+
+/** Is this column heading an "Action(s)" heading in any of the five ERP languages? */
+export function isActionHeaderLabel(text: string | null | undefined): boolean {
+  const n = normLabel(String(text ?? ""));
+  return !!n && actionHeaderLabels().has(n);
+}
+
+const CONTROL_SELECTOR = "button:not([data-print-text]), a, input, select, textarea, svg, [role='menu'], [role='menuitem'], [role='button']:not([data-print-text])";
+
+/** Business text in a cell once its controls (buttons, links, icons, menus) are left out. */
+function cellDataText(cell: Element): string {
+  const copy = cell.cloneNode(true) as Element;
+  copy.querySelectorAll(CONTROL_SELECTOR).forEach((n) => n.remove());
+  return (copy.textContent || "").trim();
+}
+
+/** A cell that holds only icon buttons (no words on them, no business text beside them). */
+function isIconControlCell(cell: Element): boolean {
+  const buttons = Array.from(cell.querySelectorAll("button:not([data-print-text]), [role='button']:not([data-print-text])"));
+  if (!buttons.length || cellDataText(cell)) return false;
+  return buttons.every((b) => !(b.textContent || "").trim());
+}
+
+/**
+ * Remove row-action columns from a table — language-independent (owner rule: prints are the same in EN / UR / PS / FA / AR):
+ *  1. a leaf header cell marked {@link PRINT_HIDE_COLUMN_SELECTOR} (`data-print-hide` is the canonical mark), or a column whose
+ *     body cells carry that mark;
+ *  2. a header reading "Action(s)" in any of the five languages (from the dictionary) whose cells hold no business text
+ *     (an audit-trail "Action" column with "Created / Updated" stays);
+ *  3. an empty header over buttons / links, or any column whose every filled cell is icon-only buttons.
+ * Works on the leaf header row by logical column index; spanning group cells are narrowed (colSpan − 1) instead of deleted.
  */
 export function removeActionColumns(table: HTMLTableElement): void {
   const headRows = table.tHead ? Array.from(table.tHead.rows) : table.rows[0] ? [table.rows[0]] : [];
   const leaf = headRows[headRows.length - 1];
   if (!leaf) return;
+  const bodyRows = Array.from(table.rows).filter((r) => !headRows.includes(r) && !(r.parentElement && r.parentElement.tagName === "TFOOT"));
+  const bodyCells = (col: number) =>
+    bodyRows.map((r) => cellAtLogicalColumn(r, col)).filter((c): c is HTMLTableCellElement => !!c && Math.max(1, c.colSpan || 1) === 1);
   const actionCols: number[] = [];
   let pos = 0;
   for (const c of Array.from(leaf.cells)) {
     const span = Math.max(1, c.colSpan || 1);
-    const txt = (c.textContent || "").trim().toLowerCase();
-    if (span === 1 && (txt === "actions" || txt === "action" || (txt === "" && c.querySelectorAll("button,a").length > 0))) {
-      actionCols.push(pos);
+    if (span === 1) {
+      const txt = (c.textContent || "").trim();
+      const cells = bodyCells(pos);
+      const marked = c.matches(PRINT_HIDE_COLUMN_SELECTOR) || (cells.length > 0 && cells.every((b) => b.matches(PRINT_HIDE_COLUMN_SELECTOR) || !b.textContent?.trim()) && cells.some((b) => b.matches(PRINT_HIDE_COLUMN_SELECTOR)));
+      // a translated "Action(s)" heading over buttons / links, or over empty cells; plain text under it is data (audit "Action")
+      const labelled = isActionHeaderLabel(txt) && (cells.some((b) => b.querySelector(CONTROL_SELECTOR)) || cells.every((b) => !cellDataText(b)));
+      const emptyOverControls = txt === "" && (c.querySelectorAll("button,a").length > 0 || (cells.some((b) => b.querySelector(CONTROL_SELECTOR)) && cells.every((b) => !cellDataText(b))));
+      const filled = cells.filter((b) => (b.textContent || "").trim() || b.querySelector("button,[role='button']"));
+      const iconOnly = filled.length > 0 && filled.every(isIconControlCell) && cells.every((b) => !cellDataText(b));
+      if (marked || labelled || emptyOverControls || iconOnly) actionCols.push(pos);
     }
     pos += span;
   }

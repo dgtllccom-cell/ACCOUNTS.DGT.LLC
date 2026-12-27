@@ -1,5 +1,6 @@
 import { openUniversalPrintReport } from "./universal-print-engine";
 import type { ERPCompanyInfo } from "./erp-report-template-builder";
+import { t } from "@/lib/i18n/ui";
 
 export type CustomerLedgerRow = {
   srNo: number;
@@ -57,7 +58,7 @@ export function openCustomerLedgerPrintReport(input: {
 
   openUniversalPrintReport({
     moduleType: "ledger",
-    title: "Customer Account Ledger Statement",
+    title: t(lang, "prt.customer_ledger", "Customer Account Ledger Statement"),
     subtitle: `${r.customerName} (${r.customerCode})`,
     documentNo: r.customerCode,
     lang,

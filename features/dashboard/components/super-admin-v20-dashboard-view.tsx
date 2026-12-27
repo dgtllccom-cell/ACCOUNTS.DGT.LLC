@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useCallback } from "react";
+import { PagePrintMenu } from "@/components/layout/page-print-menu";
 import Link from "next/link";
 import type { Route } from "next";
 import {
@@ -381,6 +382,7 @@ export function SuperAdminV20DashboardView({ data }: { data: DashboardV20Data })
 
             {/* 3. Reloading / Sync Ledgers Button */}
             <SyncLedgersButton className={demoNewBtn} />
+        <PagePrintMenu />
       </DemoTopBar>
 
       {/* 3. KEY BUSINESS INDICATORS (6 VIBRANT CARDS) */}

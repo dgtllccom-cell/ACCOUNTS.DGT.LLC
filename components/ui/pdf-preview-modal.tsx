@@ -33,6 +33,7 @@ import { studioWord } from "@/lib/i18n/office-studio";
 import { useFormDesign } from "@/features/office-studio/use-form-design";
 import { FormDesignPanel, PanelButtons, useSidePanel } from "@/features/office-studio/components/form-design-panel";
 import { applyPrintTemplateStyle, isPrintTemplateStyle, type PrintTemplateStyle } from "@/lib/reports/print-template-style";
+import { htmlWantsLandscape, injectSlimPrintCss } from "@/lib/reports/slim-print-css";
 
 const DOC_LANGS: Array<{ code: string; label: string }> = [
   { code: "en", label: "English" }, { code: "ur", label: "اردو" }, { code: "ps", label: "پښتو" },
@@ -259,7 +260,7 @@ export function PdfPreviewModal() {
         detectedPages = sheetCount;
       } else {
         const rowCount = (htmlContent.match(/<tr\b[^>]*>/gi) || []).length;
-        const wantsLandscape = /@page[^}]*\blandscape\b/i.test(htmlContent) || /size\s*:\s*landscape/i.test(htmlContent);
+        const wantsLandscape = htmlWantsLandscape(htmlContent);
         const firstCap = wantsLandscape ? 14 : 28;
         const nextCap = wantsLandscape ? 22 : 36;
         if (rowCount > firstCap) {
@@ -274,8 +275,8 @@ export function PdfPreviewModal() {
       // portrait crushes 20+ columns into per-character wrapping. Detect and
       // default to the document's own orientation (user can still toggle).
       const openedHtml = drawsDesign ? sourceHtml : htmlContent;
-      const wantsLandscape = /@page[^}]*\blandscape\b/i.test(openedHtml)
-        || /size\s*:\s*landscape/i.test(openedHtml);
+      // A wide table (9+ columns) with no explicit page size also opens landscape (slim A4 standard).
+      const wantsLandscape = htmlWantsLandscape(openedHtml);
       setOrientation(canDesign && design.orientation ? design.orientation : wantsLandscape ? "landscape" : "portrait");
     }
   }, [isOpen, htmlContent, sourceHtml, drawsDesign, canDesign, design.orientation]);
@@ -534,10 +535,13 @@ export function PdfPreviewModal() {
   // bypassing the preview and freezing the renderer. Strip any auto-print
   // script — the user drives Print / Save-as-PDF from the toolbar above.
   // ...and every form printed from here carries the Damaan Business Group seal faint in the centre (owner 25-Dec-2026).
-  const sanitizedHtml = withGroupSeal((htmlContent || "").replace(
+  // Every non-fixed document also gets the slim A4 safety net (thin grid lines, no "…" cut-off,
+  // repeated headers, compact wide tables) — lib/reports/slim-print-css.ts. Fixed A4 sheets keep their exact layout.
+  const strippedHtml = (htmlContent || "").replace(
     /<script\b[^>]*>[\s\S]*?<\/script>/gi,
     (block) => (/window\.print\s*\(|__ERP_A4_AUTOPRINT__/.test(block) ? "" : block)
-  ));
+  );
+  const sanitizedHtml = withGroupSeal(fixedA4Pages ? strippedHtml : injectSlimPrintCss(strippedHtml));
   const fixedVoucherPortrait = fixedA4Pages || /^<!doctype html>\s*<html\b[^>]*\bdata-voucher-portrait="true"/i.test(sanitizedHtml);
   const scrollPreview = fixedA4Pages || /<html\b[^>]*\bdata-scroll-print-preview="true"/i.test(sanitizedHtml);
 
