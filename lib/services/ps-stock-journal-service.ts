@@ -40,9 +40,12 @@ import {
   buildJournalLocalPurchaseStockView,
   buildPsJournalView,
   buildPsLotDetailView,
+  classifySaleCustomerStage,
+  classifySaleSource,
   normalizeStockUnit,
   type PsAdvancedFilters,
   type PsContainerItem,
+  type PsLoadingDetail,
   type PsManagedPosition,
   type PsSaleItem,
   type PsStockChunk,
@@ -219,6 +222,30 @@ function extractSaleHeader(so: Row, slrs: Row[] = [], invoiceTypes: Array<{ code
   };
 }
 
+/** purchase_loading_records row → the lot report's loading line (display only). */
+function loadingDetailOf(plr: Row | null | undefined, whName: string): PsLoadingDetail | undefined {
+  if (!plr) return undefined;
+  const payload = parseJsonish(plr.report_payload) || {};
+  return {
+    loadingId: str(plr.id),
+    loadingNo: cleanDash(plr.loading_record_no),
+    loadingStatus: str(plr.loading_status),
+    loadingDate: dateOnly(plr.loaded_at ?? plr.created_at),
+    loadingPlace: cleanDash(plr.loading_location ?? plr.origin_text ?? payload?.loadingPlace ?? payload?.loadingLocation),
+    receivingPlace:
+      cleanDash(plr.receiving_location ?? plr.destination_text ?? payload?.receivingPlace ?? payload?.receivingLocation) || whName,
+    departureDate: dateOnly(plr.departure_date),
+    expectedArrivalDate: dateOnly(plr.expected_arrival_date ?? payload?.expectedArrivalDate ?? payload?.eta),
+    receivedDate: dateOnly(plr.received_at ?? plr.actual_arrival_date),
+    blNo: cleanDash(plr.bl_number),
+    vesselName: cleanDash(plr.vessel_name),
+    containerNo: cleanDash(plr.container_number),
+  };
+}
+
+const soldByBranchOf = (so: Row | null | undefined): string =>
+  so ? cleanDash(so.city_branch_name || so.country_branch_name) : "";
+
 export interface PsFilterOptionSet {
   role: StockRoleTier;
   lockedCountryId: string | null;
@@ -383,7 +410,16 @@ export async function loadCanonicalPsStockChunks(
                    plr.loading_status, plr.created_at, plr.loaded_at,
                    plr.loaded_quantity, plr.received_quantity, plr.damaged_quantity, plr.shortage_quantity,
                    plr.receiving_warehouse_id::text AS receiving_warehouse_id, plr.receiving_goods_id::text AS receiving_goods_id,
-                   plr.report_payload
+                   plr.report_payload,
+                   to_jsonb(plr)->>'loading_location' AS loading_location,
+                   to_jsonb(plr)->>'receiving_location' AS receiving_location,
+                   to_jsonb(plr)->>'origin_text' AS origin_text,
+                   to_jsonb(plr)->>'destination_text' AS destination_text,
+                   to_jsonb(plr)->>'departure_date' AS departure_date,
+                   to_jsonb(plr)->>'expected_arrival_date' AS expected_arrival_date,
+                   to_jsonb(plr)->>'actual_arrival_date' AS actual_arrival_date,
+                   to_jsonb(plr)->>'received_at' AS received_at,
+                   to_jsonb(plr)->>'vessel_name' AS vessel_name
             FROM public.purchase_loading_records plr
             WHERE plr.deleted_at IS NULL AND plr.purchase_order_id = ANY(${poIds}::uuid[])
             ORDER BY plr.created_at ASC, plr.id ASC
@@ -646,6 +682,11 @@ export async function loadCanonicalPsStockChunks(
     const countryName = cleanDash(po.country_name || form.branchCountry || form.countryName) || "—";
 
     const plrList = plrByPo.get(po.id) ?? [];
+    // loading records with no loaded quantity yet (planned / pending): shown on the not-loaded remainder, never counted
+    let plannedLoadings: PsLoadingDetail[] | undefined = plrList
+      .filter((p: Row) => num(p.loaded_quantity) <= EPS)
+      .map((p: Row) => loadingDetailOf(p, (p.receiving_warehouse_id && whNameMap.get(p.receiving_warehouse_id)) || "")!)
+      .filter(Boolean);
     // the SAME LoadingFact builder as Journal Booking Stock / Stock Balance: the current truck (a shifted load is on its new truck) cannot differ
     const facts: LoadingFact[] = plrList.map((p: Row) => loadingFactFromRow(p));
     const factById = new Map<string, LoadingFact>(facts.map((f) => [f.id, f]));
@@ -829,6 +870,13 @@ export async function loadCanonicalPsStockChunks(
               qty: sq,
               grossKg: sW.gross,
               netKg: sW.net,
+              sourceStage: classifySaleSource({ via: "stock_journal" }),
+              customerStage: classifySaleCustomerStage({
+                deliveryStatus: so?.delivery_status,
+                journalStatus: j.status,
+                hasSalesLoading: Boolean(so && (slrsBySo.get(so.id) ?? []).length > 0),
+              }),
+              soldByBranch: soldByBranchOf(so),
             });
           }
         }
@@ -885,6 +933,7 @@ export async function loadCanonicalPsStockChunks(
           inTransitQty: q4(lc.inTransit),
           notLoaded: false,
           sales,
+          loading: loadingDetailOf(plr, whName),
         };
 
         chunks.push(chunk);
@@ -953,7 +1002,9 @@ export async function loadCanonicalPsStockChunks(
           inTransitQty: 0,
           notLoaded: true,
           sales: [],
+          plannedLoadings: plannedLoadings && plannedLoadings.length > 0 ? plannedLoadings : undefined,
         };
+        plannedLoadings = undefined; // attach once per booking
         chunks.push(chunk);
         poChunkList.push(chunk);
         registerRef(lotName, chunk);
@@ -1110,6 +1161,13 @@ export async function loadCanonicalPsStockChunks(
           qty: sq,
           grossKg: sW.gross,
           netKg: sW.net,
+          sourceStage: classifySaleSource({ via: "goods_transfer" }),
+          customerStage: classifySaleCustomerStage({
+            deliveryStatus: so?.delivery_status,
+            transferStatus: str(t.status),
+            hasSalesLoading: Boolean(so && (slrsBySo.get(so.id) ?? []).length > 0),
+          }),
+          soldByBranch: soldByBranchOf(so),
         });
       }
 
@@ -1315,6 +1373,20 @@ export async function loadCanonicalPsStockChunks(
         qty: sq,
         grossKg: sGross,
         netKg: sNet,
+        sourceStage: classifySaleSource({
+          via: targetChunk ? "sales_order_link" : "unlinked",
+          sourceKind: targetChunk?.sourceKind ?? null,
+          sourceNotLoaded: targetChunk?.notLoaded,
+          sourceLoadedQty: targetChunk?.purchasedQty,
+          sourceInTransitQty: targetChunk?.inTransitQty,
+          sourceReceivedDate: targetChunk?.loading?.receivedDate ?? null,
+          saleDate: sh.date,
+        }),
+        customerStage: classifySaleCustomerStage({
+          deliveryStatus: so.delivery_status,
+          hasSalesLoading: (slrsBySo.get(so.id) ?? []).length > 0,
+        }),
+        soldByBranch: soldByBranchOf(so),
       };
 
       if (targetChunk) {

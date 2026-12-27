@@ -513,6 +513,15 @@ describe("Part A-D: P/S Lot Stock Report & Warehouse Register + Charges + Invoic
     fireEvent.click(toggleBtn);
     expect(await within(lotDetail).findByText(/LD-IN-01/)).toBeTruthy();
 
+    // Purchase entry opens the wide "How did this come to me" panel with one line per loading / container
+    fireEvent.click(within(lotDetail).getByTestId("psj-open-purchase-PE-01"));
+    const panel = await screen.findByTestId("psj-purchase-detail-modal");
+    expect(within(panel).getByTestId("psj-arrival-lines")).toBeTruthy();
+    expect(within(panel).getAllByTestId("psj-arrival-row").length).toBeGreaterThan(0);
+    expect(within(panel).getByText(/LD-IN-01/)).toBeTruthy();
+    fireEvent.click(within(panel).getByRole("button", { name: /Close/i }));
+    await waitFor(() => expect(screen.queryByTestId("psj-purchase-detail-modal")).toBeNull());
+
     // Clicking warehouse link opens shared WarehouseDetailWindowModal
     const whButtons = within(lotDetail).getAllByRole("button", { name: /DAMAAN Warehouse/i });
     fireEvent.click(whButtons[0]);
