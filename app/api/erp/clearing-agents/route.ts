@@ -1,4 +1,5 @@
 import { isClearingMenu } from "@/lib/permissions/clearing-menu";
+import { mayAddAgent } from "@/lib/clearing/agent-rights";
 import { NextRequest } from "next/server";
 import { apiCreated, apiError, apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
@@ -34,12 +35,8 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    // Was fully anonymous ("allow fallback userId if unauthenticated demo") —
-    // no permission string exists yet for this resource to gate on safely
-    // without guessing which roles should be excluded, so the minimal,
-    // non-breaking fix is requiring a real session, matching every other
-    // creation endpoint in this codebase.
     const session = await requireErpSession();
+    if (!mayAddAgent(session)) return apiError("FORBIDDEN", "Only an admin may enter a new clearing agent.", 403);
 
     const body = await request.json();
     if (!body?.name || !String(body.name).trim()) {

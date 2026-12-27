@@ -3,22 +3,11 @@ export const runtime = "nodejs";
 
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { apiOk, handleApiError } from "@/lib/api/response";
+import { apiError, apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
-import { authorizeApiScope } from "@/lib/api/scope-middleware";
-import { businessShippingHandoverService, type HandoverScope } from "@/lib/services/business-shipping-handover-service";
+import { businessShippingHandoverService } from "@/lib/services/business-shipping-handover-service";
+import { handoverScope as scopeOf, mayReceive, maySend } from "@/lib/api/handover-access";
 
-function scopeOf(session: any): HandoverScope {
-  const global = session.isSuperAdmin || (session.roles ?? []).includes("super_admin_reports");
-  return {
-    isSuperAdmin: !!session.isSuperAdmin,
-    isShippingScoped: !!session.isShippingScoped,
-    countryIds: global ? null : (session.countryIds ?? []),
-    countryBranchIds: global ? null : (session.countryBranchIds ?? []),
-    cityBranchIds: global ? null : (session.cityBranchIds ?? []),
-    clearingAgentIds: session.clearingAgentIds ?? [],
-  };
-}
 
 const idSchema = z.object({ id: z.string().uuid() });
 const patchSchema = z.discriminatedUnion("action", [
@@ -26,6 +15,18 @@ const patchSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("reject"), reason: z.string().trim().max(2000).optional() }),
   z.object({ action: z.literal("cancel") }),
 ]);
+
+/** One request, as the shipping side may see it, for the login that enters its order. */
+export async function GET(_request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  try {
+    const session = await requireErpSession();
+    mayReceive(session);
+    const { id } = idSchema.parse(await ctx.params), row = await businessShippingHandoverService.forEntry(id, scopeOf(session));
+    return row ? apiOk({ handover: row }) : apiError("NOT_FOUND", "This request was not found.", 404);
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
 
 export async function PATCH(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   try {
@@ -37,14 +38,14 @@ export async function PATCH(request: NextRequest, ctx: { params: Promise<{ id: s
 
     if (body.action === "approve") {
       // the receiving (shipping/clearing) side accepts the handover
-      authorizeApiScope(session, { resource: "shipping_records", action: "write" });
+      mayReceive(session);
       return apiOk({ result: await businessShippingHandoverService.approve(id, scope, session.userId, actorName) });
     }
     if (body.action === "reject") {
-      authorizeApiScope(session, { resource: "shipping_records", action: "write" });
+      mayReceive(session);
       return apiOk({ result: await businessShippingHandoverService.reject(id, body.reason || "Rejected by shipping.", scope, session.userId, actorName) });
     }
-    authorizeApiScope(session, { resource: "purchases", action: "write" });
+    maySend(session);
     return apiOk({ result: await businessShippingHandoverService.cancel(id, scope, session.userId) });
   } catch (error) {
     return handleApiError(error);

@@ -155,6 +155,7 @@ import { JournalTable, LevelTabs, useLevel } from "@/features/clearing-agent/com
 import { kg, orderCells, orderHeads, orderRow, placeOfOrder } from "@/features/clearing-agent/components/order-cells";
 import { OrderMenu, type OrderMenuItem } from "@/features/clearing-agent/components/order-menu";
 import { useErpPageNav } from "@/components/layout/erp-page-actions";
+import { BusinessRequestNote } from "@/features/clearing-agent/components/business-request-note";
 import { OrderPaper } from "@/features/clearing-agent/components/order-paper";
 import { afterClosing } from "@/features/clearing-agent/components/paper-view";
 import {
@@ -1386,7 +1387,7 @@ export function CustomerOrderManagementView() {
   const lang = useActiveLanguage();
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
   const userContext = useBranchUserContext();
-  const searchParams = useSearchParams(), router = useRouter(), pageNav = useErpPageNav(), openedLink = useRef("");
+  const searchParams = useSearchParams(), router = useRouter(), pageNav = useErpPageNav(), requestId = searchParams?.get("handover") ?? "", openedLink = useRef("");
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
   const [step1SubStep, setStep1SubStep] = useState<"1A" | "1B" | "1C">("1A");
@@ -3129,7 +3130,7 @@ export function CustomerOrderManagementView() {
         {
           method: editingOrderId ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(!editingOrderId && requestId ? { ...payload, handover_id: requestId } : payload)
         }
       );
 
@@ -4383,6 +4384,7 @@ export function CustomerOrderManagementView() {
         /* ========================================================================= */
         <div className="space-y-4 animate-in fade-in duration-200">
           {/* Unified Compact Top Header & Stepper Bar — Local Purchase Aesthetic */}
+          {requestId && <BusinessRequestNote lang={lang} id={requestId} />}
           <div ref={orderTopRef} className="scroll-mt-4 rounded-2xl border border-slate-200/90 bg-white p-3 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
             <div className="flex flex-col gap-2.5 xl:flex-row xl:flex-wrap xl:items-center xl:justify-between">
               {/* Left: Back + Breadcrumbs + Title */}

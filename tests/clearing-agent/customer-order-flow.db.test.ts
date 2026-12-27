@@ -36,7 +36,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 const session = (over: any = {}) => ({ userId: ADMIN, email: "a@test", fullName: "Test Admin", isSuperAdmin: true, isGlobalScope: true, canViewFinancials: true, roles: ["super_admin"], permissions: ["*:*"], countryIds: [AE, PK], countryBranchIds: [MAIN_AE, MAIN_PK], cityBranchIds: [DXB, QTA], clearingAgentIds: [], preferredLanguage: "en", ...over });
-const quetta = () => session({ userId: QUSER, fullName: "Quetta User", isSuperAdmin: false, isGlobalScope: false, roles: ["city_branch_user"], permissions: ["shipping_records:read", "shipping_records:update"], countryIds: [], countryBranchIds: [], cityBranchIds: [QTA] });
+const quetta = () => session({ userId: QUSER, fullName: "Quetta User", isSuperAdmin: false, isGlobalScope: false, operationalDomains: ["shipping"], roles: ["city_branch_user"], permissions: ["shipping_records:read", "shipping_records:update"], countryIds: [], countryBranchIds: [], cityBranchIds: [QTA] });
 const form = (over: any = {}) => ({
   operation_type: "import", movement_scenario: "Import", bill_choices: {}, transport_mode: "by_road", movement_type: "import", customer_id: null, customer_name: "Test Customer",
   loading_country_id: PK, loading_country_name: "Pakistan", receiving_country_id: AE, receiving_country_name: "United Arab Emirates",
@@ -199,6 +199,40 @@ describe.skipIf(!local)("customer order flow (local database)", () => {
     await post(office.POST, { action: "progress", key: last, done: false }, order.id);
     expect(currentStage(orderStages(await read()))!.key).toBe(last);
   }, 120_000);
+
+  it("a business request is only a message: accepting makes no order, the one who enters it is linked to it once", async () => {
+    const { NextRequest } = await import("next/server"), one = await import("@/app/api/erp/handovers/[id]/route"), list = await import("@/app/api/erp/handovers/route"), orders = await import("@/app/api/erp/clearing-agent/customer-order/route");
+    const H = id(71), OTHER = id(72), AGENT = id(73), FOREIGN = id(74), count = async () => (await sql`select count(*)::int as n from clearing_customer_orders`)[0].n, read = async () => (await sql`select status, shipping_request_id from business_shipping_handovers where id = ${H}`)[0];
+    await sql`set session_replication_role = replica`;
+    await put("clearing_agents", [{ id: AGENT, name: "Own Agent" }, { id: FOREIGN, name: "Other Agent" }]);
+    const row = { action_type: "create_shipping_request", status: "submitted", business_source_module: "purchase_orders", business_source_id: id(75), country_id: PK, shared_payload: sql.json({ supplierName: "Shipper A" }) };
+    await put("business_shipping_handovers", [{ ...row, id: H, handover_no: "HO-71", clearing_agent_id: AGENT }, { ...row, id: OTHER, handover_no: "HO-72", clearing_agent_id: FOREIGN }]);
+    await sql`set session_replication_role = origin`;
+    const call = async (method: "GET" | "PATCH", which: string, body?: any) => { const res = await one[method](new NextRequest("http://localhost/api", { method, body: body && JSON.stringify(body) }), { params: Promise.resolve({ id: which }) }); return { status: res.status, body: await res.json() }; };
+    const agent = session({ userId: QUSER, isSuperAdmin: false, isGlobalScope: false, isShippingScoped: true, operationalDomains: ["shipping"], roles: ["agent_user"], permissions: ["shipping_records:read", "shipping_records:create", "shipping_records:update"], clearingAgentIds: [AGENT] });
+    const before = await count();
+
+    // the business side does not answer its own request, and an agent answers only what was given to him
+    holder.session = { ...agent, isShippingScoped: false, clearingAgentIds: [], operationalDomains: ["business"], roles: ["country_admin"] };
+    expect((await call("PATCH", H, { action: "approve" })).status).toBe(403);
+    holder.session = agent;
+    expect((await call("PATCH", OTHER, { action: "approve" })).status).not.toBe(200);
+    expect((await call("GET", OTHER)).status).toBe(404);
+    const seen = (await (await list.GET(new NextRequest("http://localhost/api?as=agent"))).json()).data.rows;
+    expect(seen.map((x: any) => x.handover_no)).toEqual(["HO-71"]);
+
+    expect((await call("PATCH", H, { action: "approve" })).status).toBe(200);
+    expect(await count()).toBe(before); expect(await read()).toMatchObject({ status: "accepted", shipping_request_id: null });
+    expect((await call("GET", H)).body.data.handover).toMatchObject({ handover_no: "HO-71", shared_payload: { supplierName: "Shipper A" } });
+
+    // his own order is tied to the request; a second order never takes it over, nor does the request of another agent
+    holder.session = session();
+    const made = (await post(orders.POST, form({ handover_id: H }))).body.data;
+    expect((await read()).shipping_request_id).toBe(made.id);
+    expect((await post(orders.POST, form({ handover_id: H }))).body.success).toBe(true);
+    expect((await read()).shipping_request_id).toBe(made.id);
+    expect((await call("PATCH", H, { action: "reject", reason: "late" })).status).not.toBe(200);
+  }, 60_000);
 
   it("an order without a branch gets its bill numbers again when the branch is chosen", async () => {
     holder.session = session();

@@ -312,6 +312,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
     label: nt("Purchase, Sales & Trade"),
     icon: ShoppingCart,
     children: [
+      { label: nt("Requests to Shipping"), href: "/dashboard/handovers", icon: Inbox },
       {
         key: "sub-purchase-booking",
         label: nt("Purchase Booking"),
@@ -434,6 +435,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
     icon: Ship,
     children: [
       { label: nt("New Customer Order"), href: "/dashboard/clearing-agent/customer-order", icon: ListPlus },
+      { label: nt("Business Requests"), href: "/dashboard/shipping-line/handover-inbox", icon: Inbox },
       { label: nt("Customer Order Transfer"), href: "/dashboard/clearing-agent/order-transfer", icon: ArrowRightLeft },
       { label: nt("Customer Bills"), href: "/dashboard/clearing-agent/customer-bill", icon: Receipt },
       {

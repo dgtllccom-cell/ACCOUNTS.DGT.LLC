@@ -14,7 +14,7 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
 import { apiGet, apiPatch, apiPost } from "@/lib/api/client";
 import { t } from "@/lib/i18n/ui";
-import { isClearingMenu } from "@/lib/permissions/clearing-menu";
+import { mayAddAgent, mayChangeAgent } from "@/lib/clearing/agent-rights";
 import type { ClearingAgentRow } from "@/lib/repositories/clearing-agents-repository";
 
 /** An agent with the names behind its ids. */
@@ -24,7 +24,7 @@ const day = (v: unknown) => { const d = new Date(String(v || "")); return Number
 /** The list of the clearing agents in the register design: the Super Admin sees them by country and branch, a country by its branches, a branch as one list. */
 /** A login bound to its own agent changes that agent only: the server refuses it a new one. */
 export function ClearingAgentListView({ initialAgents: agents }: { initialAgents: AgentLine[] }) {
-  const lang = useActiveLanguage(), tt = (k: string, f: string) => t(lang as never, `com.${k}` as never, f), router = useRouter(), me = useBranchUserContext().context, { levels, level, setLevel } = useLevel(me), mayAdd = Boolean(me) && !isClearingMenu(me!), [find, setFind] = useState("");
+  const lang = useActiveLanguage(), tt = (k: string, f: string) => t(lang as never, `com.${k}` as never, f), router = useRouter(), me = useBranchUserContext().context, { levels, level, setLevel } = useLevel(me), mayAdd = mayAddAgent(me), /* a login bound to its own agents is sent only those */ who = me && { ...me, clearingAgentIds: agents.map((a) => a.id) }, [find, setFind] = useState("");
   const words = find.trim().toLowerCase(), code = (a: AgentLine) => a.clearing_agent_code || a.code || "—", active = (a: AgentLine) => (a.status || "active") === "active", whole = (a: AgentLine) => Boolean(a.phone && a.contact_person && a.head_office_country_id);
   const rows = agents.filter((a) => !words || [a.name, code(a), a.contact_person, a.phone, a.email, a.country_name, a.branch_name, a.created_by_name].join(" ").toLowerCase().includes(words));
   const gA = tt("ag_agent", "Agent"), gC = tt("ag_contact", "Contact"), gS = tt("band_status", "Status");
@@ -38,10 +38,10 @@ export function ClearingAgentListView({ initialAgents: agents }: { initialAgents
         {mayAdd && <button type="button" data-testid="new-agent" onClick={() => setForm("new")} className={demoNewBtn}><Plus className="h-4 w-4" />{tt("new_word", "New")}</button>}
       </ClearingBand>
       {!rows.length ? <p className="m-0 rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900">{agents.length ? tt("ag_no_match", "No agent matches.") : tt("ag_empty", "No agent yet. Press New to enter one.")}</p>
-        : <JournalTable lang={lang} id="agent-list-table" testId="agent-row" title={tt("ag_list", "Clearing Agent List")} heads={heads} rows={rows} keyOf={(a) => a.id} level={level} noBar onOpen={setForm}
+        : <JournalTable lang={lang} id="agent-list-table" testId="agent-row" title={tt("ag_list", "Clearing Agent List")} heads={heads} rows={rows} keyOf={(a) => a.id} level={level} noBar onOpen={(a) => { if (mayChangeAgent(who, a.id)) setForm(a); }}
           words={words3} tone={(a) => (!active(a) ? "red" : whole(a) ? "done" : "yellow")}
           place={(a) => ({ country: a.country_name || tt("no_country_yet", "No country yet"), branch: a.branch_name || a.created_by_name || tt("no_branch_yet", "No branch yet") })}
-          menu={(a) => <OrderMenu lang={lang} items={[{ label: tt("edit", "Edit"), icon: <Pencil />, onSelect: () => setForm(a) }]} />}
+          menu={(a) => mayChangeAgent(who, a.id) && <OrderMenu lang={lang} items={[{ label: tt("edit", "Edit"), icon: <Pencil />, onSelect: () => setForm(a) }]} />}
           cells={(a) => [<b key="c" dir="ltr" className={`${mono} text-blue-800 dark:text-blue-300`}>{code(a)}</b>, <Tip key="n" className="font-bold" title={a.name} rows={[[tt("ag_code", "Agent Code"), code(a)], [tt("ag_person", "Contact Person"), a.contact_person], [tt("phone", "Phone"), a.phone], [tt("email", "Email"), a.email], [tt("country", "Country"), a.country_name], [tt("made_by", "Entered By"), a.created_by_name], [tt("date", "Date"), day(a.created_at)], [tt("remarks", "Remarks"), a.notes]]}>{a.name}</Tip>,
             <span key="k" className="flex items-center gap-1.5">{a.company_id ? <Building2 className="h-4 w-4 text-slate-500" /> : <Users className="h-4 w-4 text-slate-500" />}{a.company_id ? tt("company", "Company") : tt("ag_person_kind", "Person")}</span>, a.country_name || missing, a.contact_person || missing,
             a.phone ? <a key="p" href={`tel:${a.phone}`} dir="ltr" onClick={(e) => e.stopPropagation()} className="flex w-fit items-center gap-1 whitespace-nowrap hover:text-blue-700"><Phone className="h-3 w-3" />{a.phone}</a> : missing, a.email ? <span key="e" dir="ltr" className="flex items-center gap-1"><Mail className="h-3 w-3 shrink-0" />{a.email}</span> : "—",
