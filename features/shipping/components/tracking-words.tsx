@@ -1,11 +1,15 @@
 import type { ReactNode } from "react";
-import { clock, day } from "@/features/clearing-agent/components/order-cells";
+import { clock as clockOf, day as dayOf } from "@/features/clearing-agent/components/order-cells";
 import { stageWords } from "@/features/clearing-agent/components/order-stage-words";
 import type { Way } from "@/lib/clearing/transport-plan";
 import { t } from "@/lib/i18n/ui";
 import type { EntryStep, TrackLine, TrackNow, TrackRef } from "@/lib/shipping/tracking-lines";
 import { ENTRY_MODES, MODES, statusWord, type Word } from "@/lib/shipping/transport-entries";
 import type { TrackingEventCode } from "@/lib/types/shipment-tracking";
+
+/** A date or a time keeps its own order inside Urdu, Arabic, Persian and Pashto lines. */
+const ltr = (v: string) => (v ? `\u2066${v}\u2069` : "");
+export const clock = (v: unknown) => ltr(clockOf(v)), day = (v: unknown) => ltr(dayOf(v));
 
 /** What a written position says. The same words stand in the table, the messages and the form. */
 export const EVENT_WORDS: Record<TrackingEventCode, string> = {

@@ -5,7 +5,6 @@ import { Eye, FileDown, Plane, Send, Ship, Train, Truck } from "lucide-react";
 import { DemoChip } from "@/components/design/demo-kit";
 import { ClearingBand } from "@/features/clearing-agent/components/clearing-band";
 import { JournalTable, LevelTabs, Tip, mono, soft, useLevel, type Head } from "@/features/clearing-agent/components/journal-table";
-import { day } from "@/features/clearing-agent/components/order-cells";
 import { OrderMenu } from "@/features/clearing-agent/components/order-menu";
 import { OrderTrackingDesk } from "@/features/shipping/components/order-tracking-desk";
 import { apiGet } from "@/lib/api/client";
@@ -15,7 +14,7 @@ import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { TRACK_WAYS, type TrackBoard, type TrackLine } from "@/lib/shipping/tracking-lines";
 import type { Tone } from "@/lib/shipping/transport-entries";
 import { TrackingPaper } from "./tracking-paper";
-import { mainRef, nowWords, refPair, refRows, shortPlace, trackWord, wayWord } from "./tracking-words";
+import { day, mainRef, nowWords, refPair, refRows, shortPlace, trackWord, wayWord } from "./tracking-words";
 
 const REFRESH = 30_000;
 const ICONS: Record<Way, typeof Ship> = { by_sea: Ship, by_road: Truck, by_air: Plane, by_rail: Train };
@@ -52,8 +51,8 @@ export function ShippingTrackingView({ initialId = "", initialWay = "", initialT
       <span key="n" className="block whitespace-nowrap"><b dir="ltr" className={`${mono} text-blue-800 dark:text-blue-300`}>{l.no}</b><span className={soft}>{day(l.date)}</span></span>,
       <span key="c" className="block"><Tip className={`font-bold ${party.length < 24 ? "whitespace-nowrap" : ""}`} title={party} rows={[[tt("customer", "Customer"), l.customer], [tt("exporter", "Exporter"), l.exporter], [tt("importer", "Importer"), l.importer], [tt("notify", "Notify Party"), l.notify], [tt("goods", "Goods"), l.goods], [tt("order_no", "Order No."), l.kind === "entry" ? l.orderNo : ""]]}>{party || "—"}</Tip>{other && other !== party && other.length < 26 && <span className={`${soft} whitespace-nowrap`}>{other}</span>}</span>,
       ...(level === "branch" ? [<b key="b">{l.branch || "—"}</b>] : []),
-      <span key="w" className="block whitespace-nowrap"><Tip title={tt("way", "Way")} rows={l.ways.map((w, i) => [`${i + 1}`, wayWord(lang, w)] as [string, string])} className="!no-underline"><span className="flex gap-1.5 text-blue-700 dark:text-blue-300">{l.ways.map((w) => { const I = ICONS[w]; return <span key={w} role="img" aria-label={wayWord(lang, w)}><I className="h-3.5 w-3.5" /></span>; })}</span></Tip>{r?.doc && <span dir="ltr" className={`${soft} ${mono}`}>{r.doc}</span>}</span>,
-      <span key="v" className="block whitespace-nowrap">{vehicle ? <Tip className="font-bold" title={tt("vehicle", "Vessel / Truck / Flight")} rows={facts}><bdi>{vehicle}</bdi>{more > 0 ? ` +${more}` : ""}</Tip> : "—"}{second && <span className={soft}><bdi>{second}</bdi></span>}</span>,
+      <span key="w" className="block whitespace-nowrap"><Tip title={tt("way", "Way")} rows={l.ways.map((w, i) => [`${i + 1}`, wayWord(lang, w)] as [string, string])} className="!no-underline"><span className="flex gap-1.5 text-blue-700 dark:text-blue-300">{l.ways.map((w) => { const I = ICONS[w]; return <span key={w} role="img" aria-label={wayWord(lang, w)}><I className="h-3.5 w-3.5" /></span>; })}</span></Tip>{r?.doc && <span className={`${soft} ${mono}`}><bdi dir="ltr">{r.doc}</bdi></span>}</span>,
+      <span key="v" className="block whitespace-nowrap">{vehicle ? <Tip className="font-bold" title={tt("vehicle", "Vessel / Truck / Flight")} rows={facts}><bdi>{vehicle}</bdi>{more > 0 ? <bdi dir="ltr" className="ms-1">+{more}</bdi> : ""}</Tip> : "—"}{second && <span className={soft}><bdi>{second}</bdi></span>}</span>,
       <span key="f" className="block whitespace-nowrap"><Tip className="font-bold" title={tt("route", "Route")} rows={[[tt("from", "From"), l.from], ...l.via.map((v, i) => [`${tt("via", "Via")} ${i + 1}`, v] as [string, string]), [tt("to", "To"), l.to]]}>{shortPlace(l.from) || "—"}</Tip>{l.departure && <span className={soft}>{day(l.departure)}</span>}</span>,
       <span key="t" className="block whitespace-nowrap"><Tip className="font-bold" title={l.to} rows={[[tt("arrival", "Arrival"), day(l.arrival)], [tt("note", "Note"), l.late ? tt("late", "this date has passed") : ""]]}>{shortPlace(l.to) || "—"}</Tip>{l.arrival && <span className={l.late ? "block text-[10.5px] font-bold text-rose-700 dark:text-rose-300" : soft}>{day(l.arrival)}</span>}</span>,
       <span key="p" data-testid="now-cell" className="block whitespace-nowrap"><Tip className={`font-bold ${INK[l.tone]}`} title={tt("now", "Where It Is Now")} rows={now.rows}>{now.top}</Tip>{now.below && <span className={soft}>{now.below}</span>}</span>,
@@ -71,7 +70,7 @@ export function ShippingTrackingView({ initialId = "", initialWay = "", initialT
   const pickWay = (w: Way | "") => { setBills(false); setWay(w); }, box = "m-0 rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300";
   return (
     <div dir={s.dir} data-no-hover-title data-testid="shipping-tracking" className="mx-auto max-w-[1680px] space-y-3 text-slate-900 dark:text-white">
-      <ClearingBand lang={lang} title={title} icon={<Ship />} search={find} onSearch={setFind} searchPlaceholder={tt("find", "Search BL, vessel, container, truck, driver, airway bill, train...")} onRefresh={() => void load()} printId="shipping-tracking-table"
+      <ClearingBand lang={lang} title={title} icon={<Ship />} search={find} onSearch={setFind} searchPlaceholder={tt("find", "Search number, name or place")} onRefresh={() => void load()} printId="shipping-tracking-table"
         menu={rows.length && !bills ? [{ key: "csv", label: tt("csv", "Save this list for Excel"), icon: <FileDown className="h-4 w-4" />, onSelect: csv }] : []}
         below={<>
           <DemoChip testId="way-all" on={!bills && !way} onClick={() => pickWay("")}>{tt("all", "All")} {data?.counts.all ?? ""}</DemoChip>

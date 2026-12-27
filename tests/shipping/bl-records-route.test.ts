@@ -91,6 +91,22 @@ describe("changing", () => {
     await PATCH(req("/api", { id: ID, debit: 0, currencyCode: "USD", reportPayload: { goodsItems: [] } }));
     expect(opsOf("shipping_bl_records", "update")[0][1]).not.toHaveProperty("debit");
   });
+  it("written positions belong to the tracking page: the form can neither bring nor change them", async () => {
+    const real = [{ id: "1", place: "Chaman" }], forged = { ...row().report_payload, tracking: [{ id: "x", place: "Nowhere" }] };
+    await POST(req("/api", { ...entry, reportPayload: { ...entry.reportPayload, tracking: forged.tracking } }));
+    expect(opsOf("shipping_bl_records", "insert")[0][1].report_payload.tracking).toBeUndefined();
+    h.results["shipping_bl_records.select"] = { data: row({ report_payload: { ...row().report_payload, tracking: real } }), error: null }; h.results["shipping_bl_records.update"] = { data: row(), error: null };
+    await PATCH(req("/api", { id: ID, reportPayload: forged }));
+    expect(opsOf("shipping_bl_records", "update")[0][1].report_payload.tracking).toEqual(real);
+  });
+  it("a ship that left is written at its port of loading, one that arrived at the port of discharge", async () => {
+    const ports = { order_id: ORDER, loading_port: "Jebel Ali", discharge_port: "Karachi" };
+    for (const [shipmentStatus, place] of [["in_transit", "Jebel Ali"], ["arrived", "Karachi"], ["cleared", null]] as const) {
+      h.calls = []; h.results["shipping_bl_records.select"] = { data: row(ports), error: null }; h.results["shipping_bl_records.update"] = { data: row(ports), error: null };
+      await PATCH(req("/api", { id: ID, shipmentStatus }));
+      expect(opsOf("shipment_tracking_events", "insert")[0][1].location_name, shipmentStatus).toBe(place);
+    }
+  });
   it("another agent's entry is not found, for change and for delete; an unknown status is refused", async () => {
     h.results["shipping_bl_records.select"] = { data: row({ clearing_agent_id: OTHER }), error: null }; h.results["shipping_bl_records.update"] = { data: row(), error: null };
     h.session = { ...h.session, isSuperAdmin: false, roles: ["agent_user"], operationalDomains: ["shipping"], isShippingScoped: true, clearingAgentIds: [AGENT] };

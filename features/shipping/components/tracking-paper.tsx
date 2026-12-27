@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { FileText, FolderOpen, MapPin, Printer } from "lucide-react";
-import { clock, day } from "@/features/clearing-agent/components/order-cells";
 import { EventText, stageWords } from "@/features/clearing-agent/components/order-stage-words";
 import { Facts, PaperView, SideCard, StepList, type PaperAction, type PaperStep } from "@/features/clearing-agent/components/paper-view";
 import { apiGet, apiPost } from "@/lib/api/client";
@@ -11,7 +10,7 @@ import { t } from "@/lib/i18n/ui";
 import type { TrackDetail } from "@/lib/services/shipping-tracking-service";
 import { entryPage, type TrackStep } from "@/lib/shipping/tracking-lines";
 import type { TrackingEventCode } from "@/lib/types/shipment-tracking";
-import { eventWord, nowWords, refRows, stepWord, trackWord, wayWord } from "./tracking-words";
+import { clock, day, eventWord, nowWords, refRows, stepWord, trackWord, wayWord } from "./tracking-words";
 
 const ALL_WAYS: TrackingEventCode[] = ["booking_confirmed", "loaded", "vessel_departed", "transshipment", "arrived", "discharged", "closed"], SEA: TrackingEventCode[] = ["booking_confirmed", "empty_picked_up", "gate_in", "loaded", "vessel_departed", "transshipment", "arrived", "discharged", "gate_out", "empty_returned", "closed"];
 /** now, in the form a date-time field reads: local time without a zone */
