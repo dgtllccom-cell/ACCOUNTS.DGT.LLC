@@ -197,6 +197,7 @@ type TruckRow = {
   engine_number: string | null;
   registration_number: string | null;
   truck_type: string | null;
+  registration_kind?: string | null;
   make: string | null;
   manufacturing_year: number | null;
   color: string | null;
@@ -289,6 +290,7 @@ const EMPTY_FORM = {
   engineNumber: "",
   registrationNumber: "",
   truckType: "",
+  registrationKind: "permanent",
   make: "",
   manufacturingYear: "",
   color: "",
@@ -1190,6 +1192,7 @@ export function TruckRecreationWizard({
         registrationDate: (row.created_at || "").slice(0, 10) || new Date().toISOString().slice(0, 10),
         registrationNumber: row.registration_number || "",
         truckType: row.truck_type || "",
+        registrationKind: row.registration_kind === "temporary" ? "temporary" : "permanent",
         make: row.make || "",
         manufacturingYear: row.manufacturing_year ? String(row.manufacturing_year) : "",
         color: row.color || "",
@@ -1340,6 +1343,7 @@ export function TruckRecreationWizard({
         status: form.status,
         registration_number: form.registrationNumber.trim() || null,
         truck_type: form.truckType || null,
+        registration_kind: form.registrationKind === "temporary" ? "temporary" : "permanent",
         make: form.make || null,
         manufacturing_year: form.manufacturingYear ? Number(form.manufacturingYear) : null,
         color: form.color || null,
@@ -2613,6 +2617,7 @@ export function TruckRecreationWizard({
                         <ArrowUpDown className="h-3 w-3 text-slate-400" />
                       </div>
                     </th>
+                    <th className="py-3.5 px-3 text-start">{tt("trk.registration_kind", "Registration kind")}</th>
                     {visibleCols.branch && (
                       <th className="py-3.5 px-3 text-start">{tt("trk.col_branch", "Branch")}</th>
                     )}
@@ -2701,6 +2706,12 @@ export function TruckRecreationWizard({
                           <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${statusBadgeClasses(row.status)}`}>
                             <span className={`h-1.5 w-1.5 rounded-full ${row.status === "active" ? "bg-emerald-500" : row.status === "suspended" || row.status === "pending" ? "bg-amber-500" : "bg-rose-500"}`} />
                             {statusLabel(row.status)}
+                          </span>
+                        </td>
+
+                        <td className="py-3.5 px-3" data-testid="trk-row-kind">
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${row.registration_kind === "temporary" ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-800"}`}>
+                            {row.registration_kind === "temporary" ? tt("trk.kind_temporary", "Temporary") : tt("trk.kind_permanent", "Permanent")}
                           </span>
                         </td>
 
@@ -3069,6 +3080,20 @@ export function TruckRecreationWizard({
                               {optionLabel(o)}
                             </option>
                           ))}
+                        </select>
+                      </label>
+                      <label className="space-y-1 text-xs">
+                        <span className="font-bold text-slate-700 dark:text-slate-300">
+                          {tt("trk.registration_kind", "Registration kind")}
+                        </span>
+                        <select
+                          data-testid="trk-registration-kind"
+                          value={form.registrationKind}
+                          onChange={(e) => setForm((p) => ({ ...p, registrationKind: e.target.value }))}
+                          className="h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        >
+                          <option value="permanent">{tt("trk.kind_permanent", "Permanent")}</option>
+                          <option value="temporary">{tt("trk.kind_temporary", "Temporary")}</option>
                         </select>
                       </label>
                       <label className="space-y-1 text-xs">

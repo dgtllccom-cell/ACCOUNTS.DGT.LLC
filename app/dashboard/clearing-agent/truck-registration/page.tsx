@@ -45,6 +45,7 @@ export default async function TruckRegistrationPage() {
                t.driver_person_id, t.registration_expiry_date, t.insurance_expiry_date, t.driver_docs_expiry_date,
                t.base_state_province_id, t.base_district_id, t.base_city_id, t.status, t.notes, t.is_active,
                t.created_at, t.updated_at,
+               coalesce(to_jsonb(t)->>'registration_kind', 'permanent') as registration_kind,
                t.owner_name_en, t.owner_name_ur, t.owner_name_ar, t.owner_name_fa, t.owner_name_ps,
                t.driver_name_en, t.driver_name_ur, t.driver_name_ar, t.driver_name_fa, t.driver_name_ps,
                t.transport_company_en, t.transport_company_ur, t.transport_company_ar, t.transport_company_fa, t.transport_company_ps,

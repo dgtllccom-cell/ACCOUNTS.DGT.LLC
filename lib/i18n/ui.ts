@@ -242,6 +242,13 @@ export type UiKey =
   | "lent.pick_truck_choose"
   | "lent.f_quantity_name"
   | "lent.quantity_name_hint"
+  | "lent.truck_kind_permanent"
+  | "lent.truck_kind_temporary"
+  | "lent.truck_change"
+  | "lent.truck_register_new"
+  | "lent.truck_use_temporary"
+  | "lent.truck_search_master"
+  | "lent.wh_search"
   | "lent.truck_mode_none"
   | "lent.truck_mode_none_sub"
   | "lent.truck_mode_temp"
@@ -9223,6 +9230,7 @@ export type UiKey =
   | "trk.driver_details_card" | "trk.owner_code_label" | "trk.company_code_label" | "trk.transporter_code_label"
   | "trk.list_title" | "trk.col_serials" | "trk.col_owner" | "trk.col_truck_no" | "trk.col_truck_name"
   | "trk.col_model" | "trk.col_company" | "trk.col_transporter" | "trk.col_driver" | "trk.col_reg_date"
+  | "trk.registration_kind" | "trk.kind_permanent" | "trk.kind_temporary"
   | "trk.col_branch" | "trk.search_trucks_ph" | "trk.no_trucks_found" | "trk.serial_global"
   | "trk.serial_country" | "trk.serial_branch" | "trk.serial_city" | "trk.duplicate_error"
   | "trk.required_fields_error" | "trk.updated_success_msg"
@@ -20120,6 +20128,13 @@ const en: Dict = {
   "lent.pick_truck_choose": "Select a truck from the Truck Master",
   "lent.f_quantity_name": "Quantity name",
   "lent.quantity_name_hint": "from the bill / Quantity Name master",
+  "lent.truck_kind_permanent": "Permanent",
+  "lent.truck_kind_temporary": "Temporary",
+  "lent.truck_change": "Change truck",
+  "lent.truck_register_new": "Register new truck",
+  "lent.truck_use_temporary": "Not in master? Enter as temporary truck",
+  "lent.truck_search_master": "Search the Truck Master instead",
+  "lent.wh_search": "Search warehouse by name, code or area…",
   "lent.truck_mode_none": "No truck",
   "lent.truck_mode_none_sub": "Goods not on a truck",
   "lent.truck_mode_temp": "Temporary truck",
@@ -29881,6 +29896,9 @@ const en: Dict = {
   "trk.col_transporter": "Transporter",
   "trk.col_driver": "Driver",
   "trk.col_reg_date": "Reg. Date",
+  "trk.registration_kind": "Registration kind",
+  "trk.kind_permanent": "Permanent",
+  "trk.kind_temporary": "Temporary",
   "trk.col_branch": "Branch",
   "trk.search_trucks_ph": "Search trucks...",
   "trk.no_trucks_found": "No registered trucks found.",
@@ -54486,6 +54504,13 @@ const ur: Dict = {
   "lent.pick_truck_choose": "ٹرک ماسٹر سے ٹرک منتخب کریں",
   "lent.f_quantity_name": "مقدار کا نام",
   "lent.quantity_name_hint": "بل / مقدار نام ماسٹر سے",
+  "lent.truck_kind_permanent": "مستقل",
+  "lent.truck_kind_temporary": "عارضی",
+  "lent.truck_change": "ٹرک تبدیل کریں",
+  "lent.truck_register_new": "نیا ٹرک رجسٹر کریں",
+  "lent.truck_use_temporary": "ماسٹر میں نہیں؟ عارضی ٹرک کے طور پر درج کریں",
+  "lent.truck_search_master": "اس کے بجائے ٹرک ماسٹر میں تلاش کریں",
+  "lent.wh_search": "نام، کوڈ یا علاقے سے ویئرہاؤس تلاش کریں…",
   "lent.truck_mode_none": "ٹرک نہیں",
   "lent.truck_mode_none_sub": "مال ٹرک پر نہیں",
   "lent.truck_mode_temp": "عارضی ٹرک",
@@ -64096,6 +64121,9 @@ const ur: Dict = {
   "trk.col_transporter": "ٹرانسپورٹر",
   "trk.col_driver": "ڈرائیور",
   "trk.col_reg_date": "اندراج کی تاریخ",
+  "trk.registration_kind": "رجسٹریشن کی قسم",
+  "trk.kind_permanent": "مستقل",
+  "trk.kind_temporary": "عارضی",
   "trk.col_branch": "برانچ",
   "trk.search_trucks_ph": "ٹرک تلاش کریں...",
   "trk.no_trucks_found": "کوئی رجسٹرڈ ٹرک نہیں ملا۔",
@@ -88743,6 +88771,13 @@ const ar: Dict = {
   "lent.pick_truck_choose": "اختر شاحنة من سجل الشاحنات الرئيسي",
   "lent.f_quantity_name": "اسم الكمية",
   "lent.quantity_name_hint": "من الفاتورة / سجل أسماء الكميات",
+  "lent.truck_kind_permanent": "دائمة",
+  "lent.truck_kind_temporary": "مؤقتة",
+  "lent.truck_change": "تغيير الشاحنة",
+  "lent.truck_register_new": "تسجيل شاحنة جديدة",
+  "lent.truck_use_temporary": "ليست في السجل؟ أدخلها كشاحنة مؤقتة",
+  "lent.truck_search_master": "ابحث في سجل الشاحنات بدلًا من ذلك",
+  "lent.wh_search": "ابحث عن المستودع بالاسم أو الرمز أو المنطقة…",
   "lent.truck_mode_none": "بدون شاحنة",
   "lent.truck_mode_none_sub": "البضاعة ليست على شاحنة",
   "lent.truck_mode_temp": "شاحنة مؤقتة",
@@ -98315,6 +98350,9 @@ const ar: Dict = {
   "trk.col_transporter": "الناقل",
   "trk.col_driver": "السائق",
   "trk.col_reg_date": "تاريخ التسجيل",
+  "trk.registration_kind": "نوع التسجيل",
+  "trk.kind_permanent": "دائمة",
+  "trk.kind_temporary": "مؤقتة",
   "trk.col_branch": "الفرع",
   "trk.search_trucks_ph": "البحث عن الشاحنات...",
   "trk.no_trucks_found": "لم يتم العثور على شاحنات مسجلة.",
@@ -123001,6 +123039,13 @@ const fa: Dict = {
   "lent.pick_truck_choose": "کامیون را از اطلاعات اصلی کامیون انتخاب کنید",
   "lent.f_quantity_name": "نام مقدار",
   "lent.quantity_name_hint": "از فاکتور / اطلاعات اصلی نام مقدار",
+  "lent.truck_kind_permanent": "دائمی",
+  "lent.truck_kind_temporary": "موقت",
+  "lent.truck_change": "تغییر کامیون",
+  "lent.truck_register_new": "ثبت کامیون جدید",
+  "lent.truck_use_temporary": "در اطلاعات اصلی نیست؟ به‌صورت کامیون موقت وارد کنید",
+  "lent.truck_search_master": "به‌جای آن در اطلاعات اصلی کامیون جستجو کنید",
+  "lent.wh_search": "جستجوی انبار با نام، کد یا منطقه…",
   "lent.truck_mode_none": "بدون کامیون",
   "lent.truck_mode_none_sub": "کالا روی کامیون نیست",
   "lent.truck_mode_temp": "کامیون موقت",
@@ -132572,6 +132617,9 @@ const fa: Dict = {
   "trk.col_transporter": "حمل‌کننده",
   "trk.col_driver": "راننده",
   "trk.col_reg_date": "تاریخ ثبت",
+  "trk.registration_kind": "نوع ثبت",
+  "trk.kind_permanent": "دائمی",
+  "trk.kind_temporary": "موقت",
   "trk.col_branch": "شعبه",
   "trk.search_trucks_ph": "جستجوی کامیون‌ها...",
   "trk.no_trucks_found": "هیچ کامیون ثبت‌شده‌ای یافت نشد.",
@@ -157258,6 +157306,13 @@ const ps: Dict = {
   "lent.pick_truck_choose": "له ټرک ماسټر څخه ټرک وټاکئ",
   "lent.f_quantity_name": "د مقدار نوم",
   "lent.quantity_name_hint": "له بل / د مقدار نوم ماسټر څخه",
+  "lent.truck_kind_permanent": "دايمي",
+  "lent.truck_kind_temporary": "لنډمهاله",
+  "lent.truck_change": "ټرک بدل کړئ",
+  "lent.truck_register_new": "نوی ټرک ثبت کړئ",
+  "lent.truck_use_temporary": "په ماسټر کې نشته؟ د لنډمهاله ټرک په توګه یې ولیکئ",
+  "lent.truck_search_master": "پر ځای یې د ټرک په ماسټر کې ولټوئ",
+  "lent.wh_search": "د نوم، کوډ یا سیمې له مخې ګودام ولټوئ…",
   "lent.truck_mode_none": "لارۍ نشته",
   "lent.truck_mode_none_sub": "توکي په لارۍ کې نه دي",
   "lent.truck_mode_temp": "لنډمهاله لارۍ",
@@ -166836,6 +166891,9 @@ const ps: Dict = {
   "trk.col_transporter": "لېږدوونکی",
   "trk.col_driver": "چلوونکی",
   "trk.col_reg_date": "د ثبت نېټه",
+  "trk.registration_kind": "د ثبت ډول",
+  "trk.kind_permanent": "دايمي",
+  "trk.kind_temporary": "لنډمهاله",
   "trk.col_branch": "څانګه",
   "trk.search_trucks_ph": "موټرونه ولټوئ...",
   "trk.no_trucks_found": "هیڅ ثبت شوی موټر ونه موندل شو.",
