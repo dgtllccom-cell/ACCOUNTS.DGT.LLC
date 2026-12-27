@@ -1,22 +1,24 @@
 "use client";
 
-import { DemoTablePanel, DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
+import { DemoChip, DemoTopBar, demoGhostBtn, demoNewBtn, demoSelect } from "@/components/design/demo-kit";
 import { IntakeDraftPicker } from "@/features/document-intelligence/components/intake-draft-picker";
-import { useEffect, useState, useCallback } from "react";
-import { useRouter } from "next/navigation";
-import { Plus, RefreshCcw, Search, ScanLine, Ship, ArrowLeft, Edit2, Trash2, Eye } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Th } from "@/components/ui/translated-th";
+import { useCallback, useEffect, useState } from "react";
+import { Edit2, Eye, FileDown, Plus, Printer, RefreshCcw, Trash2 } from "lucide-react";
+import { useErpPageNav } from "@/components/layout/erp-page-actions";
+import { JournalTable, LevelTabs, soft, useLevel, type Head } from "@/features/clearing-agent/components/journal-table";
+import { PaperView } from "@/features/clearing-agent/components/paper-view";
+import { openTransportPrint, transportHtml } from "@/lib/reports/transport-entry-print";
+import type { BlGoodsItem } from "@/lib/shipping/entry-goods";
+import { OrderMenu } from "@/features/clearing-agent/components/order-menu";
+import { useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
-import { getLanguageDirection } from "@/lib/i18n/languages";
-import { t } from "@/lib/i18n/ui";
 import { JournalPrintButton } from "@/components/reports/journal-print-button";
-import { BlEntryView } from "./bl-entry-view";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import { t } from "@/lib/i18n/ui";
+import { ENTRY_STATUSES, MODES, byWork, formFromRecord, statusWord, toneOf, type EntryMode, type Tone, type Word } from "@/lib/shipping/transport-entries";
+import { BlEntryView, MODE_ICONS } from "./bl-entry-view";
 
-type BlRecordRow = {
+type EntryRow = {
   id: string;
   bl_number: string | null;
   shipping_line_name: string | null;
@@ -28,281 +30,182 @@ type BlRecordRow = {
   eta: string | null;
   etd: string | null;
   shipment_status: string | null;
-  currency_code: string | null;
   report_payload?: any;
   created_at: string;
-  countries?: { name?: string } | null;
   city_branches?: { name?: string; code?: string } | null;
+  country_branches?: { name?: string; code?: string } | null;
 };
 
-export function BlRecordsRegister({
-  context = "shipping",
-  lang: langProp,
-  initialStatus = "",
-}: {
-  context?: "shipping" | "purchase";
-  lang?: SupportedLanguage;
-  initialStatus?: string;
-}) {
-  const router = useRouter();
-  const lang = langProp ?? "en";
-  const s = useErpScreen("bler", lang);
-  const isRtl = getLanguageDirection(lang) === "rtl";
-  const _ = (key: Parameters<typeof t>[1], fallback: string) => t(lang, key, fallback);
+const TONES: Array<{ tone: Tone; word: Word; dot: string }> = [
+  { tone: "red", word: ["tent.tone_red", "Not started"], dot: "bg-rose-500" },
+  { tone: "yellow", word: ["tent.tone_yellow", "Running"], dot: "bg-amber-400" },
+  { tone: "done", word: ["tent.tone_done", "Complete"], dot: "bg-slate-300" }
+];
 
-  const [rows, setRows] = useState<BlRecordRow[]>([]);
+/** What moves the goods: vessel and voyage, truck and driver, flight and pieces, train and wagon. */
+export function vehicleOf(mode: EntryMode, r: Pick<EntryRow, "vessel_name" | "voyage_number" | "container_number" | "report_payload">): [string, string] {
+  const x = r.report_payload?.transport ?? {};
+  const pair = mode === "sea" ? [r.vessel_name, r.voyage_number] : mode === "road" ? [r.container_number, x.driverName] : mode === "air" ? [r.voyage_number, x.pieces] : [r.voyage_number, r.container_number];
+  return [String(pair[0] || "-"), String(pair[1] || "-")];
+}
+const branchOf = (r: EntryRow) => r.city_branches?.name || r.city_branches?.code || r.country_branches?.name || "-";
+
+/** The register of one way of transport. The four Shipping Line entries are this one component with another `mode`. */
+export function BlRecordsRegister({ mode = "sea", lang: langProp, initialStatus = "", initialQuery = "" }: { mode?: EntryMode; lang?: SupportedLanguage; initialStatus?: string; initialQuery?: string }) {
+  const s = useErpScreen("bler", langProp ?? "en"), lang = s.lang as SupportedLanguage, m = MODES[mode], Icon = MODE_ICONS[mode];
+  const _ = (key: Parameters<typeof t>[1], fallback: string) => t(lang, key, fallback);
+  const word = (w: Word) => t(lang, w[0] as never, w[1]).replace(/\s*\*\s*$/, "");
+
+  const [rows, setRows] = useState<EntryRow[]>([]), nav = useErpPageNav(), { levels, level, setLevel } = useLevel(useBranchUserContext().context);
   const [loading, setLoading] = useState(true);
-  const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState(initialStatus || "");
-  const [viewMode, setViewMode] = useState<"list" | "form">("list");
-  const [editingRecord, setEditingRecord] = useState<BlRecordRow | null>(null);
+  const [failed, setFailed] = useState("");
+  const [note, setNote] = useState("");
+  const [query, setQuery] = useState(initialQuery);
+  const [statusFilter, setStatusFilter] = useState(initialStatus);
+  const [tone, setTone] = useState<Tone | "">("");
+  const [open, setOpen] = useState<{ record: EntryRow | null; readOnly: boolean } | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const filteredRows = statusFilter
-    ? rows.filter((r) => (r.shipment_status || "").toLowerCase().includes(statusFilter.toLowerCase()))
-    : rows;
+  const read = useCallback(async (q: string): Promise<EntryRow[]> => {
+    const params = new URLSearchParams({ mode, limit: "300", lang });
+    if (q.trim()) params.set("q", q.trim());
+    const res = await fetch(`/api/erp/shipping/bl-records?${params.toString()}`, { cache: "no-store" });
+    const json = await res.json();
+    // the API answers 200 with a setup message when the table itself could not be read
+    if (!res.ok || !json?.ok || json.data?.setupRequired) throw new Error(json?.error?.message || json?.data?.setupMessage || "");
+    return Array.isArray(json.data?.records) ? json.data.records : [];
+  }, [mode, lang]);
 
-  const loadRows = useCallback(async (q = "") => {
+  const load = useCallback(async (q: string) => {
     setLoading(true);
     try {
-      const params = new URLSearchParams();
-      if (q) params.set("q", q);
-      params.set("limit", "200");
-      const res = await fetch(`/api/erp/shipping/bl-records?${params.toString()}`, { cache: "no-store" });
-      const json = await res.json();
-      const records = json?.data?.records ?? [];
-      setRows(Array.isArray(records) ? records : []);
-    } catch {
-      setRows([]);
+      setRows(await read(q));
+      setFailed("");
+    } catch (error) {
+      setFailed([t(lang, "tent.err_read", "The entries could not be read. Press Refresh."), error instanceof Error ? error.message : ""].filter(Boolean).join(" "));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [read, lang]);
 
   useEffect(() => {
-    void loadRows();
-  }, [loadRows]);
+    void load(initialQuery);
+  }, [load, initialQuery]);
 
-  async function handleDeleteRecord(id: string) {
-    if (!confirm(_("ble.confirm_delete_record", "Are you sure you want to delete this Bill of Lading record? This will soft-delete the record."))) return;
-    setDeletingId(id);
+  const byStatus = rows.filter((r) => !statusFilter || (r.shipment_status || "").toLowerCase() === statusFilter.toLowerCase());
+  const shown = byWork(byStatus.filter((r) => !tone || toneOf(r.shipment_status) === tone));
+  const otherStatuses = [...new Set(rows.map((r) => r.shipment_status || "").concat(statusFilter))].filter((x) => x && !(ENTRY_STATUSES as readonly string[]).includes(x));
+
+  async function remove(r: EntryRow) {
+    if (!confirm(_("tent.confirm_delete", "Delete entry {no}?").replace("{no}", r.bl_number ?? ""))) return;
+    setDeletingId(r.id);
+    setNote("");
     try {
-      const res = await fetch(`/api/erp/shipping/bl-records?id=${encodeURIComponent(id)}`, {
-        method: "DELETE"
-      });
+      const res = await fetch(`/api/erp/shipping/bl-records?id=${encodeURIComponent(r.id)}`, { method: "DELETE" });
       const json = await res.json();
-      if (!res.ok || !json.ok) {
-        alert(json?.error?.message || _("ble.err_load", "Failed to delete record"));
-      } else {
-        await loadRows(query);
-      }
-    } catch (err) {
-      alert(err instanceof Error ? err.message : _("ble.err_load", "Failed to delete record"));
+      if (!res.ok || !json.ok) throw new Error(json?.error?.message || "");
+      await load(query);
+    } catch (error) {
+      setFailed((error instanceof Error && error.message) || _("tent.err_delete", "The entry was not deleted. Try again."));
     } finally {
       setDeletingId(null);
     }
   }
 
-  if (viewMode === "form") {
+  function show(record: EntryRow | null, readOnly = false) {
+    setNote("");
+    setOpen({ record, readOnly });
+  }
+  function back() {
+    setOpen(null);
+    void load(query);
+  }
+
+  const paper = open?.readOnly && open.record ? { lang, mode, form: formFromRecord(open.record), goods: (open.record.report_payload?.goodsItems ?? []) as BlGoodsItem[] } : null;
+  if (open && !paper) {
     return (
-      <div dir={isRtl ? "rtl" : "ltr"} className="space-y-3">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="h-8 border-slate-700 bg-slate-800 text-xs text-slate-200 hover:bg-slate-700"
-          onClick={() => {
-            setViewMode("list");
-            setEditingRecord(null);
-            void loadRows(query);
-          }}
-        >
-          <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-          {_("bler.back_to_register", "Back to B/L Register")}
-        </Button>
+      <div dir={s.dir} className="p-3">
         <BlEntryView
-          context={context}
-          initialRecord={editingRecord}
-          onBack={() => {
-            setViewMode("list");
-            setEditingRecord(null);
-            void loadRows(query);
-          }}
+          key={`${open.record?.id ?? "new"}-${open.readOnly}`}
+          mode={mode}
+          initialRecord={open.record}
+          readOnly={false}
+          onEdit={() => show(open.record)}
+          onSaved={(message) => { setNote(message); back(); }}
+          onBack={back}
         />
       </div>
     );
   }
 
+  const gE = _("com.band_entry", "Entry"), gW = _("com.band_route", "Route and Ports"), gS = _("com.band_status", "Status");
+  const heads: Head[] = [{ group: gE, label: word(m.doc.word) }, { group: gE, label: _("tent.order_no", "Order No.") }, { group: gE, label: word(m.carrier.word), width: 105 }, { group: gE, label: word(m.vehicle), width: 105 }, { group: gE, label: _("com.exporter", "Exporter"), sub: _("com.importer", "Importer"), width: 105 },
+    { group: gW, label: word(m.from.word), width: 110 }, { group: gW, label: word(m.to.word), width: 110 }, { group: gW, label: _("tent.departure_date", "Departure Date"), sub: _("tent.arrival_date", "Arrival Date") },
+    ...(level === "branch" ? [{ group: gS, label: _("bler.col_branch", "Branch"), width: 110 }] : []), { group: gS, label: _("bler.col_status", "Status") }, { group: gS, label: _("common.view", "View") }];
   return (
-    <div dir={isRtl ? "rtl" : "ltr"} className="mx-auto max-w-[1680px] space-y-3 p-3">
-      <DemoTopBar
-        icon={<Ship />}
-        title={<>{_("bler.title", "Bill of Lading Register")} ({filteredRows.length})</>}
-      >
-            <div className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") void loadRows(query);
-                }}
-                placeholder={_("bler.search_ph", "Search B/L, container, vessel...")}
-                className="h-8 rounded-[9px] border-0 bg-white ps-8 text-xs text-slate-900"
-              />
-            </div>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-8 rounded-[9px] border-0 bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-white/60"
-            >
-              <option value="">{s.t("all_statuses", "All Statuses")}</option>
-              <option value="draft">{s.t("status_draft", "Draft")}</option>
-              <option value="loaded">{s.t("status_loaded", "Loaded")}</option>
-              <option value="in_transit">{s.t("status_in_transit", "In Transit")}</option>
-              <option value="sailing">{s.t("status_sailing", "Sailing")}</option>
-              <option value="arrived">{s.t("status_arrived", "Arrived")}</option>
-              <option value="customs_hold">{s.t("status_customs_hold", "Customs Hold")}</option>
-              <option value="cleared">{s.t("status_cleared", "Cleared")}</option>
-              <option value="delivered">{s.t("status_delivered", "Delivered")}</option>
-            </select>
-            <button type="button" className={demoGhostBtn} onClick={() => void loadRows(query)} disabled={loading}>
-              <RefreshCcw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            </button>
-            <JournalPrintButton
-              title={_("bler.title", "Bill of Lading Register")}
-              columns={[
-                { key: "bl_number", label: _("bler.col_bl_no", "BL No"), align: "center" },
-                { key: "shipping_line_name", label: _("bler.col_shipping_line", "Shipping Line") },
-                { key: (r) => `${(r as any).vessel_name ?? ""} / ${(r as any).voyage_number ?? ""}`, label: _("bler.col_vessel_voyage", "Vessel / Voyage") },
-                { key: (r) => `${(r as any).loading_port ?? ""} -> ${(r as any).discharge_port ?? ""}`, label: _("bler.col_route", "Route") },
-                { key: "eta", label: "ETA", align: "center", format: "date" },
-                { key: "etd", label: "ETD", align: "center", format: "date" },
-                { key: "shipment_status", label: _("bler.col_status", "Status"), align: "center", format: "status" },
-                { key: (r) => String((r as any).city_branches?.name || (r as any).city_branches?.code || ""), label: _("bler.col_branch", "Branch") },
-              ]}
-              rows={rows as unknown as Record<string, unknown>[]}
-              fetchFullData={async () => {
-                const params = new URLSearchParams();
-                if (query.trim()) params.set("q", query.trim());
-                params.set("limit", "300");
-                const res = await fetch(`/api/erp/shipping/bl-records?${params.toString()}`, { cache: "no-store" });
-                const json = await res.json();
-                const records = json?.data?.records ?? [];
-                return (Array.isArray(records) ? records : []) as Record<string, unknown>[];
-              }}
-              filters={query.trim() ? [{ label: _("common.search", "Search"), value: query.trim() }] : []}
-              orientation="landscape"
-            />
-            {/* Scan / Upload + Continue a reviewed Document Intelligence draft → opens the B/L form pre-filled. */}
-            <IntakeDraftPicker
-              targetModule="shipping_bl_records"
-              domain={context === "shipping" ? "shipping" : "business"}
-              lang={lang}
-              onPicked={() => {
-                setEditingRecord(null);
-                setViewMode("form");
-              }}
-            />
-            <button
-              type="button"
-              className={demoNewBtn}
-              onClick={() => {
-                setEditingRecord(null);
-                setViewMode("form");
-              }}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {_("bler.new_entry", "New B/L Entry")}
-            </button>
+    <div dir={s.dir} className="mx-auto max-w-[1680px] space-y-3 p-3" data-testid={`entry-register-${mode}`}>
+      <DemoTopBar icon={<Icon />} title={word(m.title)} onBack={nav.back} backLabel={_("com.back", "Back")}
+        below={<><LevelTabs lang={lang} levels={levels} level={level} onLevel={setLevel} />
+          <span className="ms-auto flex flex-wrap items-center gap-1.5"><DemoChip on={!tone} onClick={() => setTone("")}>{_("tent.all", "All")} {byStatus.length}</DemoChip>{TONES.map((x) => (
+            <DemoChip key={x.tone} testId={`tone-${x.tone}`} on={tone === x.tone} onClick={() => setTone(tone === x.tone ? "" : x.tone)}>
+              <i className={`h-2 w-2 rounded-full ${x.dot}`} />{word(x.word)} {byStatus.filter((r) => toneOf(r.shipment_status) === x.tone).length}
+            </DemoChip>))}</span></>}>
+        <form role="search" onSubmit={(e) => { e.preventDefault(); void load(query); }}>
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={word(m.search)} aria-label={word(m.search)}
+            className="h-9 w-full rounded-[10px] border-0 bg-white px-3 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-white/60 sm:w-64" />
+        </form>
+        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label={_("bler.col_status", "Status")} className={demoSelect}>
+          <option value="">{_("bler.col_status", "Status")}: {_("tent.all", "All")}</option>
+          {[...ENTRY_STATUSES, ...otherStatuses].map((x) => <option key={x} value={x}>{word(statusWord(x))}</option>)}
+        </select>
+        <span className="text-slate-900">
+        <JournalPrintButton
+          title={word(m.title)}
+          columns={[
+            { key: "bl_number", label: word(m.doc.word), align: "center" },
+            { key: (r) => String((r as any).report_payload?.orderNo ?? ""), label: _("tent.order_no", "Order No."), align: "center" },
+            { key: "shipping_line_name", label: word(m.carrier.word) },
+            { key: (r) => vehicleOf(mode, r as unknown as EntryRow).join(" / "), label: word(m.vehicle) },
+            { key: (r) => `${(r as any).loading_port ?? ""} -> ${(r as any).discharge_port ?? ""}`, label: _("bler.col_route", "Route") },
+            { key: "etd", label: _("tent.departure_date", "Departure Date"), align: "center", format: "date" },
+            { key: "eta", label: _("tent.arrival_date", "Arrival Date"), align: "center", format: "date" },
+            { key: (r) => word(statusWord(String((r as any).shipment_status ?? ""))), label: _("bler.col_status", "Status"), align: "center" },
+            { key: (r) => branchOf(r as unknown as EntryRow), label: _("bler.col_branch", "Branch") }
+          ]}
+          rows={shown as unknown as Record<string, unknown>[]}
+          filters={[...(query.trim() ? [{ label: _("common.search", "Search"), value: query.trim() }] : []), ...(statusFilter ? [{ label: _("bler.col_status", "Status"), value: word(statusWord(statusFilter)) }] : [])]}
+          orientation="landscape"
+        />
+        </span>
+        <button type="button" className={demoGhostBtn} onClick={() => void load(query)} disabled={loading} aria-label={_("common.refresh", "Refresh")}>
+          <RefreshCcw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+        </button>
+        <button type="button" data-testid="entry-new" className={demoNewBtn} onClick={() => show(null)}>
+          <Plus className="h-3.5 w-3.5" />
+          {word(m.newEntry)}
+        </button>
       </DemoTopBar>
-      <DemoTablePanel>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1180px] text-left text-xs">
-              <thead className="border-b bg-muted/50">
-                <tr>
-                  <Th className="px-3 py-2 font-black uppercase">{_("bler.col_bl_no", "BL No")}</Th>
-                  <Th className="px-3 py-2 font-black uppercase">{_("bler.col_shipping_line", "Shipping Line")}</Th>
-                  <Th className="px-3 py-2 font-black uppercase">{_("bler.col_vessel_voyage", "Vessel / Voyage")}</Th>
-                  <Th className="px-3 py-2 font-black uppercase">{_("bler.col_route", "Route")}</Th>
-                  <Th className="px-3 py-2 font-black uppercase">{_("bler.col_eta_etd", "ETA / ETD")}</Th>
-                  <Th className="px-3 py-2 font-black uppercase">{_("bler.col_status", "Status")}</Th>
-                  <Th className="px-3 py-2 font-black uppercase">{_("bler.col_branch", "Branch")}</Th>
-                  <Th className="px-3 py-2 text-right font-black uppercase">{_("common.actions", "Actions")}</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={8} className="px-3 py-8 text-center text-muted-foreground">
-                      {_("common.loading", "Loading...")}
-                    </td>
-                  </tr>
-                ) : filteredRows.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="px-3 py-8 text-center text-muted-foreground">
-                      {statusFilter
-                        ? `No B/L records found with status "${statusFilter}".`
-                        : _("bler.empty", 'No B/L records found. Click "New B/L Entry" to create one.')}
-                    </td>
-                  </tr>
-                ) : (
-                  filteredRows.map((r) => (
-                    <tr key={r.id} className="border-b hover:bg-muted/30 transition">
-                      <td className="px-3 py-2 font-mono font-semibold text-cyan-700 dark:text-cyan-300">
-                        {r.bl_number || "-"}
-                      </td>
-                      <td className="px-3 py-2">{r.shipping_line_name || "-"}</td>
-                      <td className="px-3 py-2">
-                        {r.vessel_name || "-"} / {r.voyage_number || "-"}
-                      </td>
-                      <td className="px-3 py-2">
-                        {r.loading_port || "-"} &rarr; {r.discharge_port || "-"}
-                      </td>
-                      <td className="px-3 py-2 tabular-nums">
-                        {r.eta || "-"} / {r.etd || "-"}
-                      </td>
-                      <td className="px-3 py-2">
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold uppercase text-slate-700 dark:bg-slate-800 dark:text-slate-200 whitespace-nowrap">
-                          {r.shipment_status || "-"}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2">{r.city_branches?.name || r.city_branches?.code || "-"}</td>
-                      <td className="px-3 py-2 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 px-2 text-xs font-semibold text-cyan-600 hover:bg-cyan-50 dark:text-cyan-400 dark:hover:bg-cyan-950/40"
-                            onClick={() => {
-                              setEditingRecord(r);
-                              setViewMode("form");
-                            }}
-                          >
-                            <Edit2 className="mr-1 h-3 w-3" />
-                            {_("ble.act_edit", "Edit")}
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 px-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
-                            onClick={() => handleDeleteRecord(r.id)}
-                            disabled={deletingId === r.id}
-                          >
-                            <Trash2 className="mr-1 h-3 w-3" />
-                            {_("ble.act_delete", "Delete")}
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-      </DemoTablePanel>
+      {/* Scan / Upload + Continue a reviewed Document Intelligence draft → opens the B/L form pre-filled. */}
+      {mode === "sea" ? <div className="flex flex-wrap justify-end gap-1.5 [&_:is(a,button)]:!bg-white [&_:is(a,button)]:!text-slate-900 dark:[&_:is(a,button)]:!bg-slate-900 dark:[&_:is(a,button)]:!text-white"><IntakeDraftPicker targetModule="shipping_bl_records" domain="shipping" lang={lang} onPicked={() => show(null)} /></div> : null}
+      {note ? <p role="status" className="m-0 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">{note}</p> : null}
+      {failed ? <p role="alert" className="m-0 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-900 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200">{failed}</p> : null}
+      {!shown.length ? (failed ? null : <p className="m-0 rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">{loading && !rows.length ? _("common.loading", "Loading...") : rows.length || query.trim() ? _("tent.no_match", "No entry matches.") : word(m.empty)}</p>) : null}
+      <div hidden={!shown.length && !tone}>
+        <JournalTable lang={lang} id="transport-entries" testId="entry-row" title={word(m.title)} heads={heads} rows={shown} keyOf={(r) => r.id} level={level} noBar tone={(r) => toneOf(r.shipment_status)} onOpen={(r) => show(r, true)}
+          place={(r) => ({ country: r.country_branches?.name || branchOf(r), branch: branchOf(r) })} menu={(r) => <OrderMenu lang={lang} items={[
+            { label: _("common.edit", "Edit"), icon: <Edit2 />, onSelect: () => show(r) }, { label: _("common.delete", "Delete"), icon: <Trash2 />, red: true, disabled: deletingId === r.id, onSelect: () => void remove(r) }]} />}
+          cells={(r) => { const [main, second] = vehicleOf(mode, r), p = r.report_payload ?? {}, x = p.transport ?? {}; return [
+            <button key="n" type="button" data-print-text dir="ltr" className="whitespace-nowrap font-mono text-[11.5px] font-bold text-blue-800 hover:underline dark:text-blue-300" onClick={(e) => { e.stopPropagation(); show(r, true); }}>{r.bl_number || "-"}</button>,
+            p.orderNo ? <span key="o" dir="ltr" className="whitespace-nowrap font-mono text-[11.5px]">{p.orderNo}</span> : "—",
+            <b key="c">{r.shipping_line_name || "-"}</b>, <span key="v"><b><bdi>{main}</bdi></b><span className={soft}><bdi>{second}</bdi></span></span>,
+            <span key="p"><b>{p.exporter || "—"}</b><span className={soft}>{p.importer || ""}</span></span>, <b key="f">{r.loading_port || "-"}</b>, <b key="t">{r.discharge_port || "-"}</b>, <span key="d" dir="ltr" className="whitespace-nowrap">{r.etd || "-"}<span className={soft}>{r.eta || "-"}</span></span>,
+            ...(level === "branch" ? [<b key="b">{branchOf(r)}</b>] : []), <b key="s" className={{ red: "text-rose-700 dark:text-rose-300", yellow: "text-amber-800 dark:text-amber-300", done: "text-emerald-700 dark:text-emerald-300" }[toneOf(r.shipment_status)]}>{word(statusWord(r.shipment_status || "draft"))}</b>,
+            <button key="w" type="button" className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md border border-blue-300 px-2 font-bold text-blue-800 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-300" onClick={(e) => { e.stopPropagation(); show(r, true); }}><Eye className="h-4 w-4" />{_("common.view", "View")}</button>]; }} />
+      </div>
+      {paper && open?.record && <PaperView lang={lang} testId="transport-paper" title={word(m.formTitle)} sub={<><span dir="ltr">{paper.form.blNumber}</span>{paper.form.orderNo ? <>, <span dir="ltr">{paper.form.orderNo}</span></> : null}</>} onClose={() => setOpen(null)} mark={JSON.stringify(open.record)} html={() => transportHtml(paper)}
+        chip={<span className="whitespace-nowrap rounded-full bg-white px-2.5 py-1 text-xs font-bold text-blue-900">{word(statusWord(paper.form.shipmentStatus))}</span>}
+        main={<button type="button" onClick={() => show(open.record)} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white hover:bg-emerald-700"><Edit2 className="h-4 w-4" />{_("common.edit", "Edit")}</button>}
+        actions={[{ key: "edit", label: _("common.edit", "Edit"), icon: <Edit2 />, onSelect: () => show(open.record) }, { key: "print", label: _("com.print_word", "Print"), icon: <Printer />, onSelect: () => void openTransportPrint(paper) }, { key: "pdf", label: _("com.pdf_word", "PDF"), icon: <FileDown />, onSelect: () => void openTransportPrint(paper) }]} />}
     </div>
   );
 }

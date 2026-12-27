@@ -4,6 +4,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { syncRecordTranslations } from "@/lib/i18n/record-translation-sync";
 import { requireErpSession } from "@/lib/auth/session";
+import { shippingRecordsDenied } from "@/lib/api/tracking-access";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { rethrowIfNextControlFlow } from "@/lib/api/response";
 
@@ -17,6 +18,8 @@ const geoId = (v: unknown) => (typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4
 export async function GET(req: NextRequest) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     authorizeApiScope(session, { resource: "shipping_records", action: "read" });
     const viaPg = await withLocalPg(async (sql) => {
       return sql`
@@ -45,6 +48,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     authorizeApiScope(session, { resource: "shipping_records", action: "create" });
     const body = await req.json();
 
@@ -158,6 +163,8 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     authorizeApiScope(session, { resource: "shipping_records", action: "update" });
     const body = await req.json();
     const id = body.id;

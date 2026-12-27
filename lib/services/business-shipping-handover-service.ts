@@ -1,5 +1,4 @@
 import { withLocalPg } from "@/lib/db/local-postgres";
-import { saveCustomerOrder } from "@/lib/services/clearing-customer-order-service";
 
 /**
  * Controlled Business → Shipping / Clearing handover (spec §13).
@@ -60,10 +59,11 @@ function pickGoods(entries: any[] | null | undefined): Array<Record<string, any>
 function scopeOk(scope: HandoverScope, row: { country_id?: string | null; country_branch_id?: string | null; city_branch_id?: string | null; clearing_agent_id?: string | null }): boolean {
   if (scope.isSuperAdmin) return true;
   if (scope.isShippingScoped) {
-    return !row.clearing_agent_id || !scope.clearingAgentIds || scope.clearingAgentIds.includes(row.clearing_agent_id);
+    // an agent works only on what was given to him; a request without an agent is for the branch
+    return Boolean(row.clearing_agent_id && scope.clearingAgentIds?.includes(row.clearing_agent_id));
   }
   if (scope.countryIds && row.country_id && !scope.countryIds.includes(row.country_id)) return false;
-  if (scope.cityBranchIds && row.city_branch_id && !scope.cityBranchIds.includes(row.city_branch_id)) return false;
+  if (scope.cityBranchIds?.length && row.city_branch_id && !scope.cityBranchIds.includes(row.city_branch_id)) return false;
   return true;
 }
 
@@ -149,47 +149,10 @@ export class BusinessShippingHandoverService {
       if (!scopeOk(scope, h)) throw new Error("Handover is outside your authorized scope.");
       if (!["submitted", "draft"].includes(h.status)) throw new Error(`Handover is ${h.status}.`);
 
-      // Reuse the existing Shipping / Clearing workflow: a "create_shipping_request"
-      // handover, on acceptance, opens a real clearing_customer_order (never a new
-      // module) from the whitelisted payload — and records its id back on the
-      // handover so the shipment / BL workflow can pick it up.
-      let shippingRequestId: string | null = h.shipping_request_id ?? null;
-      if (h.action_type === "create_shipping_request" && !shippingRequestId) {
-        const sp = h.shared_payload || {};
-        try {
-          const created = await saveCustomerOrder({
-            customerName: sp.consigneeName || sp.importerName || sp.customerName || sp.supplierName || "Shipping Party",
-            exporterName: sp.supplierName || sp.shipperName || sp.exporterName || null,
-            importerName: sp.consigneeName || sp.importerName || null,
-            buyerName: sp.customerName || null,
-            routeName: [sp.portOfLoading || sp.loadingPort, sp.portOfDischarge || sp.receivedPort].filter(Boolean).join(" → ") || null,
-            shipmentType: sp.containerSize?.includes("LCL") ? "LCL" : "FCL",
-            transportMode: /air/i.test(sp.transportMode || sp.shippingMode || "") ? "by_air" : "by_sea",
-            movementType: "import",
-            loadingCountryName: sp.loadingCountry || null,
-            receivingCountryName: sp.receivedCountry || null,
-            loadingPortName: sp.portOfLoading || sp.loadingPort || null,
-            destinationPortName: sp.portOfDischarge || sp.receivedPort || null,
-            cargoDetails: [
-              ...(Array.isArray(sp.goods) ? sp.goods.map((g: any) => `${g.description || g.goodsName || ""}${g.quantity ? ` x${g.quantity}${g.unit || ""}` : ""}`.trim()) : []),
-              h.container_numbers?.length ? `Containers: ${h.container_numbers.join(", ")}` : "",
-              sp.deliveryTerms || sp.incoterms ? `Incoterm: ${sp.deliveryTerms || sp.incoterms}` : "",
-            ].filter(Boolean).join("; ") || null,
-            remarks: `From Business handover ${h.handover_no}${h.contract_reference ? ` (contract ${h.contract_reference})` : ""}`,
-            status: "pending",
-            countryId: h.country_id,
-            countryBranchId: h.country_branch_id,
-            cityBranchId: h.city_branch_id,
-          } as never);
-          shippingRequestId = created?.order?.id ?? null;
-        } catch {
-          // non-fatal — the handover is still accepted; the request can be opened manually
-        }
-      }
-
+      // The shipping side only receives the message (owner, 27-Dec-2026). It enters its own customer order; `linkOrder` ties the two
+      // together when that order is saved.
       await sql`UPDATE public.business_shipping_handovers SET
-        status = 'accepted', approved_by = ${actorId}, approved_by_name = ${actorName}, approved_at = now(),
-        shipping_request_id = ${shippingRequestId}, updated_at = now() WHERE id = ${id}`;
+        status = 'accepted', approved_by = ${actorId}, approved_by_name = ${actorName}, approved_at = now(), updated_at = now() WHERE id = ${id}`;
       if (h.source_intake_job_id) {
         await sql`INSERT INTO public.document_intake_events (job_id, action, detail, actor_id, actor_name)
           VALUES (${h.source_intake_job_id}, 'shipping_handover_accepted', ${sql.json({ handoverNo: h.handover_no } as never)}, ${actorId}, ${actorName})`;
@@ -198,11 +161,30 @@ export class BusinessShippingHandoverService {
     });
   }
 
+  /** One accepted request for the person who enters its order: only what the business shared. */
+  async forEntry(id: string, scope: HandoverScope) {
+    return withLocalPg(async (sql) => {
+      const h = (await sql`SELECT * FROM public.business_shipping_handover_shared_v WHERE id = ${id}`)?.[0];
+      return h && scopeOk(scope, h) ? h : null;
+    });
+  }
+
+  /** The order the shipping side entered for a request. One request has one order; a request that is not accepted or is not this login's is left alone. */
+  async linkOrder(id: string, orderId: string, scope: HandoverScope): Promise<boolean> {
+    return (await withLocalPg(async (sql) => {
+      const h = (await sql`SELECT * FROM public.business_shipping_handovers WHERE id = ${id} AND deleted_at IS NULL`)?.[0];
+      if (!h || h.status !== "accepted" || !scopeOk(scope, h)) return false;
+      const done = await sql`UPDATE public.business_shipping_handovers SET shipping_request_id = ${orderId}, updated_at = now() WHERE id = ${id} AND status = 'accepted' AND shipping_request_id IS NULL RETURNING id`;
+      return done.length === 1;
+    })) ?? false;
+  }
+
   async reject(id: string, reason: string, scope: HandoverScope, actorId: string, actorName: string | null) {
     return withLocalPg(async (sql) => {
       const h = (await sql`SELECT * FROM public.business_shipping_handovers WHERE id = ${id} AND deleted_at IS NULL`)?.[0];
       if (!h) throw new Error("Handover not found.");
       if (!scopeOk(scope, h)) throw new Error("Handover is outside your authorized scope.");
+      if (h.shipping_request_id) throw new Error("An order was already entered for this request.");
       await sql`UPDATE public.business_shipping_handovers SET status = 'rejected', rejected_reason = ${reason}, updated_at = now() WHERE id = ${id}`;
       return { id, status: "rejected" };
     });
@@ -240,7 +222,12 @@ export class BusinessShippingHandoverService {
       if (filters.status) where.push(sql`h.status = ${filters.status}`);
       if (!scope.isSuperAdmin) {
         const agents = scope.clearingAgentIds ?? [];
-        where.push(sql`h.clearing_agent_id = ANY(${agents})`);
+        // an agent sees his own; the shipping staff of a branch sees the requests of its own country and branch
+        if (scope.isShippingScoped || agents.length) where.push(sql`h.clearing_agent_id = ANY(${agents})`);
+        else {
+          if (scope.countryIds) where.push(sql`h.country_id = ANY(${scope.countryIds})`);
+          if (scope.cityBranchIds?.length) where.push(sql`(h.city_branch_id IS NULL OR h.city_branch_id = ANY(${scope.cityBranchIds}))`);
+        }
       }
       const w = where.length ? where.reduce((a, p, i) => (i === 0 ? p : sql`${a} AND ${p}`)) : sql`true`;
       return (await sql`SELECT h.* FROM public.business_shipping_handover_shared_v h WHERE ${w} ORDER BY h.created_at DESC LIMIT 200`) ?? [];

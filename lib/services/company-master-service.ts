@@ -10,6 +10,7 @@
  *   Branches stay branches: an Internal company is linked to the branches that operate under it
  *   through the existing city_branches.company_id / country_branches.company_id columns.
  */
+import { sessionRecordSides } from "@/lib/api/tracking-access";
 import type { ErpSession } from "@/lib/auth/session";
 import { withLocalPg, withReadPg } from "@/lib/db/local-postgres";
 import { ApiClientError } from "@/lib/api/response";
@@ -207,6 +208,7 @@ const days = (d: string | null) => (d ? Math.round((new Date(d + "T00:00:00Z").g
 export async function getCompany360(session: ErpSession, companyId: string) {
   await assertCompanyAccess(session, companyId);
   const scope = sessionSqlScope(session);
+  const sides = sessionRecordSides(session); // Business and Shipping records stay apart on the shared company page
   const canSeeAccounts = session.isSuperAdmin || hasRolePermission(session, "accounts", "read") || hasRolePermission(session, "ledgers", "read");
   return withReadPg(async (sql) => {
     const [company] = (await sql`SELECT * FROM public.companies WHERE id = ${companyId}::uuid AND deleted_at IS NULL`) as any[];
@@ -245,20 +247,20 @@ export async function getCompany360(session: ErpSession, companyId: string) {
       (async () => (await sql`
       SELECT po.id, po.purchase_order_no, po.purchase_contract_no, po.created_at, po.order_total, po.currency_code, po.status
       FROM public.purchase_orders po
-      WHERE po.supplier_company_id = ${companyId}::uuid AND po.deleted_at IS NULL AND ${sqlScopeCondition(sql, scope, "po")}
+      WHERE po.supplier_company_id = ${companyId}::uuid AND po.deleted_at IS NULL AND ${sides.business ? sqlScopeCondition(sql, scope, "po") : sql`FALSE`}
       ORDER BY po.created_at DESC LIMIT 50
     `) as any[])(),
       (async () => (await sql`
       SELECT bi.id, bi.invoice_no, bi.document_date, bi.document_total_value, bi.document_currency, bi.status
       FROM public.business_edit_invoices bi
-      WHERE bi.company_id = ${companyId}::uuid AND bi.deleted_at IS NULL AND ${sqlScopeCondition(sql, scope, "bi")}
+      WHERE bi.company_id = ${companyId}::uuid AND bi.deleted_at IS NULL AND ${sides.business ? sqlScopeCondition(sql, scope, "bi") : sql`FALSE`}
       ORDER BY bi.created_at DESC LIMIT 50
     `) as any[])(),
       (async () => (await sql`
       SELECT DISTINCT o.id, o.order_no, o.created_at, o.status
       FROM public.clearing_customer_order_parties p
       JOIN public.clearing_customer_orders o ON o.id = p.order_id
-      WHERE p.party_company_id = ${companyId}::uuid AND o.deleted_at IS NULL AND ${sqlScopeCondition(sql, scope, "o")}
+      WHERE p.party_company_id = ${companyId}::uuid AND o.deleted_at IS NULL AND ${sides.shipping ? sqlScopeCondition(sql, scope, "o") : sql`FALSE`}
       ORDER BY o.created_at DESC LIMIT 50
     `) as any[])(),
       (async () => (await sql`

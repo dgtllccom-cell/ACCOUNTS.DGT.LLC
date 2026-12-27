@@ -1,11 +1,11 @@
 import React from "react";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WarehouseDetailWindowModal } from "@/features/stock/components/warehouse-register-modals";
 
 const { apiGet, apiFetch, print, openPrint } = vi.hoisted(() => ({ apiGet: vi.fn(), apiFetch: vi.fn(), print: vi.fn(), openPrint: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiGet, apiFetch }));
-vi.mock("@/lib/reports/universal-print-engine", () => ({ openUniversalPrintReport: print }));
+vi.mock("@/lib/reports/warehouse-print-open", () => ({ openWarehouseRegisterPrint: print }));
 vi.mock("@/lib/store/print-store", () => ({ printStore: { openPrint } }));
 vi.mock("@/lib/i18n/use-erp-screen", () => ({
   useErpScreen: () => ({ lang: "en", dir: "ltr", isRtl: false, t: (_key: string, fallback: string) => fallback, tGlobal: (_key: string, fallback: string) => fallback }),
@@ -70,14 +70,21 @@ describe("Warehouse window as a goods ledger", () => {
     expect(cells[8].textContent).toBe("07/12/26"); // OUT date
     expect(cells[9].textContent).toBe("500"); // OUT qty
     expect(cells[10].textContent).toContain("2,000");
-    expect(cells[11].textContent).toContain("Bill 2"); // the December bill covers this lot on 07-Dec
-    expect(cells[11].textContent).toContain("WHB-AE-0002");
+    // 4 packets per bill of this lot: serial + date · made by · amount · transferred to Roznamcha
+    const packets = within(cells[11]).getAllByTestId("wh-bill-packets");
+    expect(packets).toHaveLength(2);
+    expect(packets[1].textContent).toContain("Bill 2");
+    expect(packets[1].textContent).toContain("AED 300.00");
+    expect(packets[1].textContent).toContain("BR-9");
+    expect(packets[0].textContent).toContain("Not transferred yet");
     const closing = within(popup).getByText(/^Closing balance/).closest("tr")!;
     expect(closing.textContent).toContain("2,000 CARTONS");
     fireEvent.click(within(popup).getByRole("button", { name: "Print" }));
     const rows = print.mock.calls[0][0].rows;
     expect(rows[0]).toMatchObject({ date: "Opening balance", bal: "2,500 CARTONS" });
-    expect(rows[1]).toMatchObject({ date: "LOT-9 · 07/12/26", outQty: "500", bal: "2,000 CARTONS", bill: "Bill 2 · WHB-AE-0002" });
+    expect(rows[1]).toMatchObject({ date: "LOT-9 · 07/12/26", outQty: "500", bal: "2,000 CARTONS" });
+    expect(rows[1].bill).toContain("Bill 1 · WHB-AE-0001");
+    expect(rows[1].bill).toContain("Bill 2 · WHB-AE-0002");
     expect(rows[1]).not.toHaveProperty("party");
   });
 
@@ -132,7 +139,8 @@ describe("Warehouse window as a goods ledger", () => {
     fireEvent.click(within(panel).getByRole("button", { name: /Print A4/ }));
     const html = openPrint.mock.calls[0][0] as string;
     expect(html).toContain("@page{size:A4 portrait");
-    expect(html).toContain("font-size:13px");
+    expect(html).toContain("Arial Narrow"); // slim print font
+    expect(html).toContain("0.5pt solid"); // thin full grid
     expect(html).toContain("SO-00000002");
     expect(html).toContain("LP-JRN-48");
   });
@@ -177,5 +185,20 @@ describe("Warehouse window as a goods ledger", () => {
     expect(panel.textContent).toContain("SO-00000002");
     fireEvent.click(within(panel).getByRole("button", { name: /Print A4/ }));
     expect(openPrint.mock.calls.at(-1)?.[0]).toContain("@page{size:A4 portrait");
+  });
+
+  it("Back unwinds one level at a time: goods-in panel → window → previous page", async () => {
+    window.history.replaceState(null, "", "/dashboard/stock/warehouse-account-register");
+    const onClose = vi.fn();
+    render(<WarehouseDetailWindowModal warehouseId={warehouseId} open dir="ltr" lang="en" onClose={onClose} />);
+    await screen.findByRole("button", { name: "SO-00000002" });
+    expect(window.location.search).toBe(`?wh=${warehouseId}`);
+    fireEvent.click(screen.getAllByTestId("wh-qty-in")[0]);
+    expect(window.location.search).toContain("panel=in-LOT-9");
+    await act(async () => { window.history.back(); await new Promise((r) => setTimeout(r, 30)); });
+    expect(screen.queryByTestId("wh-lot-qty-panel")).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => { window.history.back(); await new Promise((r) => setTimeout(r, 30)); });
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });

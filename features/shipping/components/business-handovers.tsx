@@ -29,7 +29,7 @@ export function BusinessHandovers({ lang }: { lang?: string }) {
   const s = useErpScreen("dintake", lang);
   const [rows, setRows] = useState<Row[]>([]);
   const [agents, setAgents] = useState<Row[]>([]);
-  const [pos, setPos] = useState<Row[]>([]);
+  const [pos, setPos] = useState<Row[]>([]), [sales, setSales] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showNew, setShowNew] = useState(false);
@@ -38,14 +38,16 @@ export function BusinessHandovers({ lang }: { lang?: string }) {
     setLoading(true);
     setError(null);
     try {
-      const [h, a, p] = await Promise.all([
+      const [h, a, p, so] = await Promise.all([
         apiGet<{ rows: Row[] }>("/api/erp/handovers"),
         apiGet<{ rows?: Row[]; data?: Row[] }>("/api/erp/clearing-agents").catch(() => ({ rows: [] })),
-        apiGet<{ rows?: Row[]; data?: Row[]; orders?: Row[] }>("/api/erp/purchases/orders?limit=50").catch(() => ({ rows: [] })),
+        apiGet<any>("/api/erp/purchases/orders?limit=200").catch(() => []),
+        apiGet<any>("/api/erp/sales/orders?limit=200").catch(() => []),
       ]);
       setRows(h.rows ?? []);
-      setAgents((a as any).rows ?? (a as any).data ?? []);
-      setPos((p as any).rows ?? (p as any).data ?? (p as any).orders ?? []);
+      setAgents((a as any).clearingAgents ?? (a as any).rows ?? []);
+const list = (d: any): Row[] => (Array.isArray(d) ? d : d?.rows ?? d?.data ?? d?.orders ?? []);
+      setPos(list(p)); setSales(list(so));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -127,16 +129,16 @@ export function BusinessHandovers({ lang }: { lang?: string }) {
       </div>
 
       {showNew ? (
-        <NewHandoverDrawer s={s} agents={agents} pos={pos} onClose={() => setShowNew(false)} onDone={() => { setShowNew(false); void load(); }} />
+        <NewHandoverDrawer s={s} agents={agents} pos={pos} sales={sales} onClose={() => setShowNew(false)} onDone={() => { setShowNew(false); void load(); }} />
       ) : null}
     </section>
   );
 }
 
-function NewHandoverDrawer({ s, agents, pos, onClose, onDone }: { s: ReturnType<typeof useErpScreen>; agents: Row[]; pos: Row[]; onClose: () => void; onDone: () => void }) {
+function NewHandoverDrawer({ s, agents, pos, sales, onClose, onDone }: { s: ReturnType<typeof useErpScreen>; agents: Row[]; pos: Row[]; sales: Row[]; onClose: () => void; onDone: () => void }) {
   const [module, setModule] = useState<"purchase_orders" | "sales_orders">("purchase_orders");
   const [sourceId, setSourceId] = useState("");
-  const [actionType, setActionType] = useState("assign_clearing_agent");
+  const [actionType, setActionType] = useState("create_shipping_request");
   const [agentId, setAgentId] = useState("");
   const [containers, setContainers] = useState("");
   const [busy, setBusy] = useState(false);
@@ -182,7 +184,9 @@ function NewHandoverDrawer({ s, agents, pos, onClose, onDone }: { s: ReturnType<
               <option value="">{s.t("bh_choose", "Choose…")}</option>
               {module === "purchase_orders" ? pos.map((p) => (
                 <option key={p.id} value={p.id}>{p.purchase_order_no || p.purchase_contract_no || p.id}</option>
-              )) : null}
+              )) : sales.map((p) => (
+                <option key={p.id} value={p.id}>{p.sales_order_no || p.sales_contract_no || p.id}</option>
+              ))}
             </select>
           </L>
           <L label={s.t("bh_f_action", "Handover Action")}>

@@ -7,6 +7,7 @@
  * translated. Full grid lines, no truncation, no Total row under the tables (the summary strip carries the totals).
  */
 import { escapeHtml } from "@/lib/stock/warehouse-charges";
+import { warehousePrintBase } from "@/lib/reports/warehouse-print-style";
 import type { WarehouseBillHandlingLine, WarehouseBillKind, WarehouseBillRentLine, WarehouseBillStockLine } from "@/lib/stock/warehouse-bill";
 
 export type WarehouseBillTr = (key: string, fallback: string) => string;
@@ -111,24 +112,7 @@ export const WAREHOUSE_BILL_TEMPLATE_PLACEHOLDERS = [
 ] as const;
 
 /** A4 sheet: the content fills the full printable width; type sizes chosen so the bill reads full-size on A4 (not shrunk). */
-export const WAREHOUSE_BILL_STYLES = `@page{size:A4 portrait;margin:10mm}
-*{box-sizing:border-box}html,body{width:100%;margin:0;padding:0}body{font-family:Inter,"Noto Naskh Arabic","Noto Nastaliq Urdu",Arial,sans-serif;color:#0f172a;font-size:13px;line-height:1.45;print-color-adjust:exact;-webkit-print-color-adjust:exact}
-.paper{display:grid;gap:12px;width:100%}
-.ph{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:3px solid #312e81;padding-bottom:10px}
-.ph h2{margin:0;font-size:22px;color:#312e81}.ph .sub{font-size:13px;color:#475569}.ph .no{font-family:monospace;font-weight:900;font-size:16px}
-.ph .r{text-align:end}.ph img{max-height:54px;margin-inline-end:10px;vertical-align:middle}
-.meta{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid #94a3b8}
-.meta div{padding:7px 9px;border:1px solid #cbd5e1}.meta small{display:block;color:#64748b;font-weight:800;font-size:11px}
-h3{margin:6px 0 0;font-size:15px;color:#312e81}
-table{width:100%;border-collapse:collapse;page-break-inside:auto}tr{page-break-inside:avoid}thead{display:table-header-group}
-th,td{border:1px solid #94a3b8;padding:6px 7px;text-align:start;vertical-align:top;white-space:normal;word-break:normal}
-th{background:#eef2ff;font-size:12px}td{font-size:12.5px}th small,td small{display:block;font-weight:500;color:#64748b;font-size:11px}
-.n{text-align:end}.mono{font-family:monospace;color:#1d4ed8}.in{color:#047857;font-weight:800}.out{color:#b91c1c;font-weight:800}
-.empty{text-align:center;color:#64748b;padding:12px}
-.sum{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid #94a3b8}.sum div{padding:10px 12px;border-inline-end:1px solid #cbd5e1}
-.sum small{display:block;font-size:12px;font-weight:800;color:#64748b}.sum b{font-size:17px}.sum .g{background:#312e81;color:#fff}.sum .g small{color:#c7d2fe}
-.terms{font-size:12px;color:#475569;border-top:1px dashed #94a3b8;padding-top:8px;line-height:1.7}
-.sign{display:flex;justify-content:space-between;font-size:13px;color:#475569;padding-top:34px}`;
+export const WAREHOUSE_BILL_STYLES = warehousePrintBase("portrait", "#312e81");
 
 export const DEFAULT_WAREHOUSE_BILL_TEMPLATE = `<!doctype html><html lang="{{lang}}" dir="{{dir}}"><head><meta charset="utf-8"><title>{{title}} {{bill_no_text}}</title><style>{{styles}}</style></head><body><div class="paper">
 <div class="ph"><div>{{company_logo}}<h2 style="display:inline">{{company_name}}</h2><div class="sub">{{branch_line}}</div></div><div class="r"><h2>{{title}}</h2><div class="no">{{bill_no}}</div></div></div>

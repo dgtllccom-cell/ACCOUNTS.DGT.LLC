@@ -6,7 +6,7 @@ import { LocationHierarchySelect } from "@/features/locations/components/locatio
 import { LiveReportCardMenu } from "@/features/clearing-agent/components/live-report-card-menu";
 import { pl } from "@/lib/reports/print-label";
 import React, { Fragment, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   Anchor,
@@ -151,7 +151,13 @@ import { useTruckTypes } from "@/features/clearing-agent/components/truck-type-s
 import { blankVehicle, stuffingLabel, stuffingMissing, type CrossStuffing } from "@/lib/clearing/cross-stuffing";
 import { orderBills, warehouseSlot, type OrderExpenseBill } from "@/lib/clearing/order-expense-bills";
 import { CustomerOrderWarehouseModal } from "@/features/clearing-agent/components/customer-order-warehouse-modal";
-import { CustomerOrderFullDetailsView } from "@/features/clearing-agent/components/customer-order-full-details-view";
+import { JournalTable, LevelTabs, useLevel } from "@/features/clearing-agent/components/journal-table";
+import { kg, orderCells, orderHeads, orderRow, placeOfOrder } from "@/features/clearing-agent/components/order-cells";
+import { OrderMenu, type OrderMenuItem } from "@/features/clearing-agent/components/order-menu";
+import { useErpPageNav } from "@/components/layout/erp-page-actions";
+import { BusinessRequestNote } from "@/features/clearing-agent/components/business-request-note";
+import { OrderPaper } from "@/features/clearing-agent/components/order-paper";
+import { afterClosing } from "@/features/clearing-agent/components/paper-view";
 import {
   isTruckPlaceholder,
   legTruckRegistrationType,
@@ -1381,7 +1387,7 @@ export function CustomerOrderManagementView() {
   const lang = useActiveLanguage();
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
   const userContext = useBranchUserContext();
-  const searchParams = useSearchParams();
+  const searchParams = useSearchParams(), router = useRouter(), pageNav = useErpPageNav(), requestId = searchParams?.get("handover") ?? "", openedLink = useRef("");
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
   const [step1SubStep, setStep1SubStep] = useState<"1A" | "1B" | "1C">("1A");
@@ -1510,8 +1516,6 @@ export function CustomerOrderManagementView() {
   } | null>(null);
   const [handoffModalOpen, setHandoffModalOpen] = useState(false);
   const [approvalActionOrderId, setApprovalActionOrderId] = useState<string | null>(null);
-  const [activeActionMenuId, setActiveActionMenuId] = useState<string | null>(null);
-  const [actionMenuAnchor, setActionMenuAnchor] = useState<{ id: string; top: number; bottom: number; right: number } | null>(null);
   const [isMoreActionsOpen, setIsMoreActionsOpen] = useState(false);
 
   // Master data lists for 1B & 1C
@@ -1651,13 +1655,16 @@ export function CustomerOrderManagementView() {
     }
 
     const id = searchParams?.get("id") || searchParams?.get("orderId");
-    const view = searchParams?.get("view");
+    const view = searchParams?.get("view"), link = searchParams?.toString() ?? "";
+    // a link opens its order once; reading the list again does not open it a second time
+    if (openedLink.current === link) return;
     if (view === "report" || view === "final" || view === "details") {
       if (orders.length > 0) {
         const found = orders.find(
           (o) => o.id === id || o.order_no === id || (o as any).manual_bill_no === id
         );
         if (found) {
+          openedLink.current = link;
           setViewOrder(found);
           return;
         }
@@ -1668,23 +1675,11 @@ export function CustomerOrderManagementView() {
   // Listen for click-outside to close active action dropups
   useEffect(() => {
     const handleClickOutside = () => {
-      setActiveActionMenuId(null);
-      setActionMenuAnchor(null);
       setIsMoreActionsOpen(false);
     };
-    const handleScroll = () => {
-      if (activeActionMenuId) {
-        setActiveActionMenuId(null);
-        setActionMenuAnchor(null);
-      }
-    };
     window.addEventListener("click", handleClickOutside);
-    window.addEventListener("scroll", handleScroll, true);
-    return () => {
-      window.removeEventListener("click", handleClickOutside);
-      window.removeEventListener("scroll", handleScroll, true);
-    };
-  }, [activeActionMenuId]);
+    return () => window.removeEventListener("click", handleClickOutside);
+  }, []);
 
   // Auto-initialize branchScope once branch user context loads
   useEffect(() => {
@@ -2193,12 +2188,9 @@ export function CustomerOrderManagementView() {
 
     // Status filter
     if (statusFilter && statusFilter !== "all") {
-      if (statusFilter === "draft") {
-        list = list.filter((o) => !o.status || o.status === "draft" || o.status === "pending" || o.status === "pending_approval");
-      } else if (statusFilter === "in_transit") {
-        list = list.filter((o) => o.status === "in_transit" || o.status === "loaded" || o.status === "customs_pending");
-      } else if (statusFilter === "completed") {
-        list = list.filter((o) => o.status === "cleared" || o.status === "completed");
+      const tone = { draft: "red", in_transit: "yellow", completed: "done" }[statusFilter];
+      if (tone) {
+        list = list.filter((o) => orderRow(o as any).tone === tone);
       } else {
         list = list.filter((o) => (o.status || "pending").toLowerCase() === statusFilter.toLowerCase());
       }
@@ -2223,21 +2215,19 @@ export function CustomerOrderManagementView() {
     return list;
   }, [scopedOrders, queueTab, userContext.context?.userId, statusFilter, registryFilters.status, modeFilter, movementFilter, registryFilters.movementType]);
 
-  // Client pagination
-  const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 10;
-  const totalPages = Math.max(1, Math.ceil(visibleOrders.length / pageSize));
-
-  useEffect(() => {
-    if (currentPage > totalPages) {
-      setCurrentPage(1);
-    }
-  }, [totalPages, currentPage]);
-
-  const paginatedOrders = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return visibleOrders.slice(start, start + pageSize);
-  }, [visibleOrders, currentPage, pageSize]);
+  /** every action of an order in one list, the same as before */
+  const menuOf = (o: ClearingCustomerOrderRow): OrderMenuItem[] => { const no = o.order_no || `CL-${o.id.slice(0, 6)}`, busy = approvalActionOrderId === o.id; return [
+    { label: tt("view_full_order", "View Full Order"), icon: <Eye />, onSelect: () => setViewOrder(o) },
+    { label: tt("edit_resume_step", "Edit / Resume Wizard"), icon: <Pencil />, onSelect: () => loadEditOrder(o) },
+    { label: tt("print", "Print"), icon: <Printer />, onSelect: () => void handlePrintOrder(o) },
+    { label: tt("download_pdf", "Download PDF"), icon: <FileDown />, onSelect: () => void handlePrintOrder(o) },
+    { label: tt("view_activity_timeline", "Activity Timeline & Audit"), icon: <Activity />, onSelect: () => { setTimelineOrder({ id: o.id, orderNo: no }); setTimelineModalOpen(true); } },
+    { label: tt("return_for_correction_btn", "Return for Correction"), icon: <AlertTriangle />, red: true, onSelect: () => { setReturnOrderInfo({ id: o.id, orderNo: no, stage: o.current_stage === "goods_entry_required" ? "1C" : "1B" }); setReturnModalOpen(true); } },
+    ...(o.status === "booking_confirmed" ? [{ label: tt("submit_for_approval", "Submit for Approval"), icon: <CheckCircle2 />, disabled: busy, onSelect: () => void handleOrderApprovalAction(o.id, "submit") }] : []),
+    ...(o.status === "pending_approval" ? [{ label: tt("approve_order", "Approve Order"), icon: <CheckCircle2 />, disabled: busy, onSelect: () => void handleOrderApprovalAction(o.id, "approve") }, { label: tt("reject_order", "Reject Order"), icon: <X />, red: true, disabled: busy, onSelect: () => void handleOrderApprovalAction(o.id, "reject") }] : []),
+    { label: tt("delete_order", "Delete Order"), icon: <Trash2 />, red: true, onSelect: () => void handleDeleteOrder(o.id) }
+  ]; };
+  const registry = useMemo(() => visibleOrders.map((o) => orderRow(o as any)), [visibleOrders]), { levels, level, setLevel } = useLevel(userContext.context);
 
   const queueCounts = useMemo(() => {
     const currentUserId = userContext.context?.userId;
@@ -2275,17 +2265,14 @@ export function CustomerOrderManagementView() {
 
   const orderCounts = useMemo(() => {
     const total = scopedOrders.length;
-    const draft = scopedOrders.filter((o) => !o.status || o.status === "draft" || o.status === "pending" || o.status === "pending_approval").length;
-    const confirmed = scopedOrders.filter((o) => o.status === "booking_confirmed" || o.status === "confirmed" || o.status === "accepted" || o.status === "in_progress").length;
-    const inTransit = scopedOrders.filter((o) => o.status === "in_transit" || o.status === "loaded" || o.status === "customs_pending").length;
-    const cleared = scopedOrders.filter((o) => o.status === "cleared" || o.status === "completed").length;
+    // the same three states as the colours of the table: nothing done yet, being worked on, finished
+    const tones = scopedOrders.map((o) => orderRow(o as any).tone), draft = tones.filter((x) => x === "red").length, inTransit = tones.filter((x) => x === "yellow").length, cleared = tones.filter((x) => x === "done").length;
     const totalVolume = scopedOrders.reduce((sum, o) => sum + (Number(o.goods_quantity) || 0), 0);
     const uniqueRoutes = new Set(scopedOrders.map((o) => o.route_name || `${o.loading_country_name || ""}-${o.receiving_country_name || ""}`).filter(Boolean)).size;
 
     return {
       total,
       draft,
-      confirmed,
       inTransit,
       cleared,
       totalVolume,
@@ -2750,7 +2737,6 @@ export function CustomerOrderManagementView() {
     // completeness guess must not override it.)
   };
 
-  const openedLink = useRef("");
   // Deep-link support: a Handover Inbox "Open Linked Form" click lands here with
   // ?id=<orderId> — auto-open the SAME order (never a fresh blank form) once the
   // orders list has loaded far enough to find it.
@@ -3144,7 +3130,7 @@ export function CustomerOrderManagementView() {
         {
           method: editingOrderId ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(!editingOrderId && requestId ? { ...payload, handover_id: requestId } : payload)
         }
       );
 
@@ -3815,23 +3801,9 @@ export function CustomerOrderManagementView() {
         lang={lang}
       />
 
-      {viewOrder ? (
-        <CustomerOrderFullDetailsView
-          order={viewOrder}
-          countries={countries}
-          accounts={accounts}
-          customers={customers}
-          companies={companies}
-          countryBranches={countryBranches}
-          cityBranches={cityBranches}
-          onClose={() => setViewOrder(null)}
-          onEdit={(ord) => {
-            loadEditOrder(ord);
-            setViewOrder(null);
-          }}
-          lang={lang}
-        />
-      ) : !isFormOpen ? (
+      {viewOrder && !isFormOpen && <OrderPaper lang={lang} order={(orders.find((o) => o.id === viewOrder.id) ?? viewOrder) as any} customer={customers.find((c) => c.id === viewOrder.customer_id) as any} account={accounts.find((a) => a.id === viewOrder.account_id) as any} onClose={() => setViewOrder(null)}
+        onSaved={() => fetchInitialData()} onEdit={() => { loadEditOrder(viewOrder); setViewOrder(null); }} onTransfer={() => { setViewOrder(null); afterClosing(() => router.push(`/dashboard/clearing-agent/order-transfer?orderId=${viewOrder.id}` as any)); }} />}
+      {!isFormOpen ? (
         /* ========================================================================= */
         /* MODE 1: ENTERPRISE CUSTOMER ORDERS REGISTRY (MAIN SCREEN TABLE VIEW)      */
         /* ========================================================================= */
@@ -3842,14 +3814,7 @@ export function CustomerOrderManagementView() {
             title={tt("live_report_title", "Live Customer Order Report")}
             chips={[tt("super_admin_all_countries", "Super Admin • All countries and branches")]}
           >
-                <Link
-                  href="/dashboard"
-                  className={demoGhostBtn}
-                  title={tt("back_to_dashboard", "Back to Dashboard")}
-                >
-                  <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" />
-                  <span>{tt("back", "Back")}</span>
-                </Link>
+              <button type="button" data-testid="orders-back" onClick={pageNav.back} className={demoGhostBtn}><ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" /><span>{tt("back", "Back")}</span></button>
               {/* Right Controls: Search, Filters, Date-Range, Refresh, Export/Print, + New Order */}
               <div className="flex flex-wrap items-center gap-1.5">
                 {/* Search in this page dropdown / input */}
@@ -4006,9 +3971,9 @@ export function CustomerOrderManagementView() {
           {/* 3 flat cards (owner-approved design) — same counts as before */}
           {(() => {
             const total = scopedOrders.length;
-            const active = orderCounts.confirmed + orderCounts.inTransit;
+            const active = orderCounts.inTransit;
             const pct = (n: number) => (total > 0 ? `${Math.round((n / total) * 100)}%` : "0%");
-            const DOT: Record<string, string> = { "bg-blue-600": "#2563eb", "bg-emerald-500": "#10b981", "bg-amber-500": "#f59e0b", "bg-slate-500": "#64748b" };
+            const DOT: Record<string, string> = { "bg-rose-500": "#f43f5e", "bg-blue-600": "#2563eb", "bg-emerald-500": "#10b981", "bg-amber-500": "#f59e0b", "bg-slate-500": "#64748b" };
             const cell = (dot: string, label: string, value: number, sub?: string, onClick?: () => void, on?: boolean) => (
               <DemoTile color={DOT[dot] ?? "#334155"} label={label} value={<span dir="ltr">{value}</span>} note={sub} onClick={onClick} on={on} />
             );
@@ -4017,21 +3982,21 @@ export function CustomerOrderManagementView() {
                 <KitCard color={DEMO_CARD_COLORS[0]} icon={<ShoppingCart />} title={tt("card_order_summary", "Order Summary")} sub={tt("all_countries_and_branches", "All countries and branches")}>
                   <DemoBigFigure value={<span dir="ltr">{total}</span>} badge={tt("all_orders_in_system", "All orders in system")} />
                   <div className="mb-3 flex h-2 overflow-hidden rounded-[9px] bg-slate-100 dark:bg-slate-800">
-                    <span className="h-full bg-amber-500" style={{ width: total ? `${(orderCounts.draft / total) * 100}%` : "0%" }} />
-                    <span className="h-full bg-blue-600" style={{ width: total ? `${(active / total) * 100}%` : "0%" }} />
+                    <span className="h-full bg-rose-500" style={{ width: total ? `${(orderCounts.draft / total) * 100}%` : "0%" }} />
+                    <span className="h-full bg-amber-500" style={{ width: total ? `${(active / total) * 100}%` : "0%" }} />
                     <span className="h-full bg-emerald-500" style={{ width: total ? `${(orderCounts.cleared / total) * 100}%` : "0%" }} />
                   </div>
                   <DemoTileRow cols={2}>
-                    {cell("bg-blue-600", tt("currently_active", "Currently active"), active)}
+                    {cell("bg-amber-500", tt("currently_active", "Currently active"), active)}
                     {cell("bg-emerald-500", tt("delivered_and_invoiced", "Delivered & invoiced"), orderCounts.cleared)}
                   </DemoTileRow>
                 </KitCard>
 
                 <KitCard color={DEMO_CARD_COLORS[1]} icon={<Boxes />} title={tt("co2_status_transport", "Order Status & Transport")} sub={tt("co2_click_filter", "Click to filter the registry")}>
                   <DemoTileRow cols={3}>
-                    {cell("bg-amber-500", tt("pending_approval", "Pending Approval"), orderCounts.draft, pct(orderCounts.draft), () => setStatusFilter(statusFilter === "draft" ? "all" : "draft"), statusFilter === "draft")}
-                    {cell("bg-blue-600", tt("in_transit", "In Transit"), orderCounts.inTransit, pct(orderCounts.inTransit), () => setStatusFilter(statusFilter === "in_transit" ? "all" : "in_transit"), statusFilter === "in_transit")}
-                    {cell("bg-emerald-500", tt("completed", "Completed"), orderCounts.cleared, pct(orderCounts.cleared), () => setStatusFilter(statusFilter === "completed" ? "all" : "completed"), statusFilter === "completed")}
+                    {cell("bg-rose-500", tt("tone_red", "Not started"), orderCounts.draft, pct(orderCounts.draft), () => setStatusFilter(statusFilter === "draft" ? "all" : "draft"), statusFilter === "draft")}
+                    {cell("bg-amber-500", tt("tone_yellow", "Work running"), orderCounts.inTransit, pct(orderCounts.inTransit), () => setStatusFilter(statusFilter === "in_transit" ? "all" : "in_transit"), statusFilter === "in_transit")}
+                    {cell("bg-emerald-500", tt("tone_done", "Complete"), orderCounts.cleared, pct(orderCounts.cleared), () => setStatusFilter(statusFilter === "completed" ? "all" : "completed"), statusFilter === "completed")}
                   </DemoTileRow>
                   <p className="pb-1.5 pt-2.5 text-[10px] font-extrabold uppercase tracking-[0.06em] text-slate-500">{tt("card_transport_modes", "Transport Modes")}</p>
                   <DemoTileRow cols={4}>
@@ -4135,7 +4100,7 @@ export function CustomerOrderManagementView() {
                     : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800"
                 }`}
               >
-                <span>{tt("pending", "Pending")}</span>
+                <span>{tt("tone_red", "Not started")}</span>
                 <span className={`text-[11px] font-mono ${statusFilter === "draft" ? "text-blue-100" : "text-slate-400"}`}>
                   ({orderCounts.draft})
                 </span>
@@ -4150,7 +4115,7 @@ export function CustomerOrderManagementView() {
                     : "text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/40"
                 }`}
               >
-                <span>{tt("in_transit", "In Transit")}</span>
+                <span>{tt("tone_yellow", "Work running")}</span>
                 <span className={`text-[11px] font-mono ${statusFilter === "in_transit" ? "text-blue-100" : "text-blue-500"}`}>
                   ({orderCounts.inTransit})
                 </span>
@@ -4165,7 +4130,7 @@ export function CustomerOrderManagementView() {
                     : "text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
                 }`}
               >
-                <span>{tt("completed", "Completed")}</span>
+                <span>{tt("tone_done", "Complete")}</span>
                 <span className={`text-[11px] font-mono ${statusFilter === "completed" ? "text-blue-100" : "text-emerald-500"}`}>
                   ({orderCounts.cleared})
                 </span>
@@ -4173,15 +4138,11 @@ export function CustomerOrderManagementView() {
             </div>
           </div>
 
-          {/* Full Enterprise Customer Orders Registry Table — Compact Local Purchase Style */}
-          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white px-4 py-3 dark:border-slate-800 dark:from-slate-850 dark:to-slate-900">
-              <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
-                <FileText className="h-4 w-4 text-blue-600" />
-                <span>{tt("registry_table_title", "Customer Shipping Orders Registry")}</span>
-              </div>
-              <div className="flex items-center gap-2">
-              <JournalPrintButton
+          {visibleOrders.length === 0 ? <p className="m-0 rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900">{loading ? tt("reading", "Reading...") : orders.length ? tt("jr_no_match", "No order matches.") : tt("jr_empty", "No customer order yet.")}</p> : (
+            <JournalTable lang={lang} id="customer-orders-table" testId="order-row" title={tt("registry_table_title", "Customer Shipping Orders Registry")} heads={orderHeads(lang, level === "branch")} rows={registry} keyOf={(r) => r.o.id} tone={(r) => r.tone} place={(r) => placeOfOrder(lang, r.o)} level={level} cells={(r) => orderCells(lang, r, level === "branch")}
+              onOpen={(r) => setViewOrder(r.o as ClearingCustomerOrderRow)}
+              bar={<><LevelTabs lang={lang} levels={levels} level={level} onLevel={setLevel} />
+<span className="text-slate-900"><JournalPrintButton
                 title={tt("registry_table_title", "Customer Shipping Orders Registry")}
                 columns={[
                   { key: "order_no", label: tt("th_order_no", "Order No"), align: "center" },
@@ -4204,498 +4165,10 @@ export function CustomerOrderManagementView() {
                   ...((searchQuery || filterState.query) ? [{ label: pl("Search"), value: String(searchQuery || filterState.query) }] : []),
                 ]}
                 orientation="landscape"
-              />
-              <span className="text-[11px] font-mono font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 px-2.5 py-0.5 rounded-full border border-blue-200 dark:border-blue-800 whitespace-nowrap">
-                {visibleOrders.length} / {orders.length} {tt("visible", "visible")}
-              </span>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead className="border-b border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-850 text-[11px] font-black uppercase tracking-wider sticky top-0">
-                  <tr>
-                    <Th className="px-3.5 py-3">#</Th>
-                    <Th className="px-3.5 py-3">{tt("th_order_no_date", "Order No / Date")}</Th>
-                    <Th className="px-3.5 py-3">{tt("th_customer_account", "Customer / Account")}</Th>
-                    <Th className="px-3.5 py-3">{tt("th_country_branch", "Country / Branch")}</Th>
-                    <Th className="px-3.5 py-3">{tt("th_mode_movement", "Mode / Movement")}</Th>
-                    <Th className="px-3.5 py-3">{tt("th_goods", "Goods")}</Th>
-                    <Th className="px-3.5 py-3">{tt("th_route", "Route")}</Th>
-                    <Th className="px-3.5 py-3">{tt("th_stage_status", "Stage / Status")}</Th>
-                    <Th className="px-3.5 py-3">{tt("th_next_action", "Next Action")}</Th>
-                    <Th className="px-3.5 py-3 text-right">{tt("th_actions", "Actions")}</Th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {visibleOrders.length === 0 ? (
-                    <tr>
-                      <td colSpan={10} className="px-4 py-12 text-center text-slate-400">
-                        <div className="mx-auto max-w-sm space-y-3">
-                          <Route className="mx-auto h-8 w-8 text-slate-300 dark:text-slate-600" />
-                          <p className="text-sm font-bold text-slate-600 dark:text-slate-300">
-                            {tt("no_orders_found", "No customer orders found.")}
-                          </p>
-                          <p className="text-xs text-slate-400">
-                            {tt("no_orders_desc", "Click '+ New Order' above to create a new customer shipping order.")}
-                          </p>
-                          <button
-                            type="button"
-                            onClick={handleStartNewOrder}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700"
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                            <span>{tt("new", "New Order")}</span>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : (
-                    paginatedOrders.map((order, index) => {
-                      const isSelected = editingOrderId === order.id;
-                      const dateFormatted = order.created_at
-                        ? new Date(order.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
-                        : "—";
-                      const linkedCust = customers.find((c) => c.id === order.customer_id || c.name === order.customer_name);
-                      const linkedAcc = accounts.find((a) =>
-                        a.id === order.account_id ||
-                        (linkedCust && (a.id === (linkedCust as any).account_id || a.id === (linkedCust as any).accountId))
-                      );
-
-                      const cName = (
-                        order.loading_country_name ||
-                        order.receiving_country_name ||
-                        (order as any).country_name ||
-                        ""
-                      ).toLowerCase();
-                      const cFlag = (cName.includes("emirates") || cName.includes("uae") || order.country_id === "ae")
-                        ? { flag: "🇦🇪", name: tt("country_uae", "UAE") }
-                        : (cName.includes("afghan") || order.country_id === "af")
-                        ? { flag: "🇦🇫", name: tt("country_afghanistan", "Afghanistan") }
-                        : (cName.includes("china") || order.country_id === "cn")
-                        ? { flag: "🇨🇳", name: tt("country_china", "China") }
-                        : (cName.includes("iran") || order.country_id === "ir")
-                        ? { flag: "🇮🇷", name: tt("country_iran", "Iran") }
-                        : { flag: "🇵🇰", name: tt("country_pakistan", "Pakistan") };
-
-                      const m = (order.transport_mode || "road").toLowerCase();
-                      const modeInfo = m.includes("sea")
-                        ? { icon: Ship, label: tt("mode_sea", "Sea") }
-                        : m.includes("air")
-                        ? { icon: Plane, label: tt("mode_air", "Air") }
-                        : (m.includes("train") || m.includes("rail"))
-                        ? { icon: Train, label: tt("mode_train", "Train") }
-                        : { icon: Truck, label: tt("mode_road", "Road") };
-                      const ModeIcon = modeInfo.icon;
-
-                      const movementLabel = (() => {
-                        if (order.movement_type) {
-                          const mt = order.movement_type.toLowerCase();
-                          if (mt.includes("import")) return tt("movement_import", "Import");
-                          if (mt.includes("export")) return tt("movement_export", "Export");
-                          if (mt.includes("transit")) return tt("movement_transit", "Transit");
-                          if (mt.includes("local")) return tt("movement_local", "Local");
-                          if (mt.includes("inter")) return tt("movement_international", "International");
-                          if (mt.includes("region")) return tt("movement_regional", "Regional");
-                        }
-                        return tt("movement_local", "Local");
-                      })();
-
-                      const goodsWeightDisplay = order.goods_gross_weight && Number(order.goods_gross_weight) > 0
-                        ? `${Number(order.goods_gross_weight) >= 1000 ? roundKg(Number(order.goods_gross_weight) / 1000) + " MT" : order.goods_gross_weight + " kg"}`
-                        : order.goods_quantity
-                        ? `${order.goods_quantity} ${order.goods_unit || "MT"}`
-                        : "—";
-
-                      const routeDisplay = formatOrderCompleteRoute(order);
-
-                      const s = (order.status || "pending_approval").toLowerCase();
-                      const isCompleted = s === "completed" || order.current_stage === "goods_completed";
-                      const isInTransit = s === "in_transit" || s === "approved";
-
-                      return (
-                        <tr
-                          key={order.id}
-                          className={`hover:bg-slate-50/80 transition dark:hover:bg-slate-800/50 ${
-                            isSelected ? "bg-blue-50/60 dark:bg-blue-950/30 font-semibold" : ""
-                          }`}
-                        >
-                          {/* 1: # */}
-                          <td className="px-4 py-3.5 text-xs font-bold text-slate-500 dark:text-slate-400">
-                            {(currentPage - 1) * pageSize + index + 1}
-                          </td>
-
-                          {/* 2: Order No / Date */}
-                          <td className="px-4 py-3.5 whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={() => setViewOrder(order)}
-                              className="font-bold text-xs text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 transition text-left cursor-pointer"
-                              title={tt("view_full_order", "View Full Order")}
-                            >
-                              {order.order_no || `CO-${String(order.id).slice(0, 6)}`}
-                            </button>
-                            <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
-                              {dateFormatted}
-                            </div>
-                          </td>
-
-                          {/* 3: Customer / Account */}
-                          <td className="px-4 py-3.5 whitespace-nowrap">
-                            <div className="font-bold text-xs text-slate-900 dark:text-slate-100">
-                              {order.customer_name || linkedCust?.name || "—"}
-                            </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                              {linkedAcc?.account_number || (linkedAcc as any)?.code || (order as any).account_no || "—"}
-                            </div>
-                          </td>
-
-                          {/* 4: Country / Branch */}
-                          <td className="px-4 py-3.5 whitespace-nowrap">
-                            <div className="flex items-center gap-1.5 font-bold text-xs text-slate-900 dark:text-slate-100">
-                              <span className="text-base leading-none">{cFlag.flag}</span>
-                              <span>{cFlag.name}</span>
-                            </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                              {order.branch_name || userContext.context?.branchName || "—"}
-                            </div>
-                          </td>
-
-                          {/* 5: Mode / Movement */}
-                          <td className="px-4 py-3.5 whitespace-nowrap">
-                            <div className="flex items-center gap-1.5 font-bold text-xs text-slate-900 dark:text-slate-100">
-                              <ModeIcon className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                              <span>{modeInfo.label}</span>
-                            </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 capitalize mt-0.5">
-                              {movementLabel}
-                            </div>
-                          </td>
-
-                          {/* 6: Goods */}
-                          <td className="px-4 py-3.5 whitespace-nowrap">
-                            <div className="font-bold text-xs text-slate-900 dark:text-slate-100">
-                              {order.goods_name || "—"}
-                            </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                              {goodsWeightDisplay}
-                            </div>
-                          </td>
-
-                          {/* 7: Route */}
-                          <td className="px-4 py-3.5 whitespace-nowrap text-xs font-medium text-slate-700 dark:text-slate-300">
-                            {routeDisplay}
-                          </td>
-
-                          {/* 8: Stage / Status */}
-                          <td className="px-4 py-3.5 whitespace-nowrap">
-                            {isCompleted ? (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/50 dark:border-emerald-800 dark:text-emerald-300">
-                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                                <span>{tt("status_completed", "Completed")}</span>
-                              </span>
-                            ) : isInTransit ? (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 border border-blue-200/80 dark:bg-blue-950/50 dark:border-blue-800 dark:text-blue-300">
-                                <Truck className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                                <span>{tt("status_in_transit", "In Transit")}</span>
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 border border-amber-200/80 dark:bg-amber-950/50 dark:border-amber-800 dark:text-amber-300">
-                                <Clock className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                                <span>{tt("status_pending_approval", "Pending Approval")}</span>
-                              </span>
-                            )}
-                          </td>
-
-                          {/* 9: Next Action */}
-                          <td className="px-4 py-3.5 whitespace-nowrap">
-                            {isCompleted ? (
-                              <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 font-medium">
-                                <CheckCircle2 className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                                <span>{tt("closed", "Closed")}</span>
-                              </div>
-                            ) : isInTransit ? (
-                              <div className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300 font-medium">
-                                {index % 2 === 0 ? (
-                                  <>
-                                    <Boxes className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                                    <span>{tt("confirm_loading", "Confirm loading")}</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Truck className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                                    <span>{tt("check_arrival", "Check arrival")}</span>
-                                  </>
-                                )}
-                              </div>
-                            ) : (
-                              <div className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300 font-medium">
-                                <FileText className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                                <span>{tt("review_documents", "Review documents")}</span>
-                              </div>
-                            )}
-                          </td>
-
-                          {/* 10: Actions */}
-                          <td className="px-4 py-3.5 whitespace-nowrap text-right">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                const rect = e.currentTarget.getBoundingClientRect();
-                                if (activeActionMenuId === order.id) {
-                                  setActiveActionMenuId(null);
-                                  setActionMenuAnchor(null);
-                                } else {
-                                  setActiveActionMenuId(order.id);
-                                  setActionMenuAnchor({
-                                    id: order.id,
-                                    top: rect.top,
-                                    bottom: rect.bottom,
-                                    right: rect.right
-                                  });
-                                }
-                              }}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-500 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition"
-                              title={tt("th_actions", "Actions")}
-                            >
-                              <MoreHorizontal className="h-5 w-5" />
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Bottom Summary & Pagination Bar */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-100 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                <span>{visibleOrders.length} {tt("visible_orders_stat", "visible orders")}</span>
-                <span className="mx-2">•</span>
-                <span>{roundKg(visibleOrders.reduce((sum, o) => sum + (Number(o.goods_gross_weight) || 0), 0) / 1000).toLocaleString()} MT {tt("cargo_stat", "cargo")}</span>
-              </div>
-              <div className="flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-400">
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  disabled={currentPage <= 1}
-                  className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800 text-slate-500 disabled:opacity-40 disabled:cursor-not-allowed"
-                  title={tt("prev_page", "Previous page")}
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                </button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1)
-                  .filter((p) => p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1)
-                  .reduce<(number | string)[]>((acc, p, idx, arr) => {
-                    if (idx > 0 && (p as number) - (arr[idx - 1] as number) > 1) {
-                      acc.push("…");
-                    }
-                    acc.push(p);
-                    return acc;
-                  }, [])
-                  .map((item, idx) =>
-                    typeof item === "string" ? (
-                      <span key={`ellipsis-${idx}`} className="px-1 text-slate-400">…</span>
-                    ) : (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => setCurrentPage(item)}
-                        className={`flex h-7 w-7 items-center justify-center rounded-md font-bold transition ${
-                          currentPage === item
-                            ? "bg-blue-600 text-white shadow-xs"
-                            : "border border-transparent hover:border-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
-                        }`}
-                      >
-                        {item}
-                      </button>
-                    )
-                  )}
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={currentPage >= totalPages}
-                  className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800 text-slate-500 disabled:opacity-40 disabled:cursor-not-allowed"
-                  title={tt("next_page", "Next page")}
-                >
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Fixed Floating Action Dropup Menu for Table Rows */}
-          {activeActionMenuId && actionMenuAnchor && (() => {
-            const targetOrder = orders.find((o) => o.id === activeActionMenuId);
-            if (!targetOrder) return null;
-            const isDropup = actionMenuAnchor.top > (typeof window !== "undefined" ? window.innerHeight - 260 : 500);
-            return (
-              <div
-                className="fixed z-[99999] w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xl dark:border-slate-800 dark:bg-slate-900 text-xs font-medium divide-y divide-slate-100 dark:divide-slate-800 animate-in fade-in zoom-in-95 duration-100"
-                style={{
-                  top: isDropup ? undefined : actionMenuAnchor.bottom + 4,
-                  bottom: isDropup ? (typeof window !== "undefined" ? window.innerHeight - actionMenuAnchor.top + 4 : 200) : undefined,
-                  right: typeof window !== "undefined" ? Math.max(16, window.innerWidth - actionMenuAnchor.right) : 16
-                }}
-                onClick={(e) => e.stopPropagation()}
-              >
-                {/* Reference Design Actions: View Full Order, View Report, Print, Download PDF */}
-                <div className="py-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setViewOrder(targetOrder);
-                      setActiveActionMenuId(null);
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-200 dark:hover:bg-blue-950/50 dark:hover:text-blue-300 transition"
-                  >
-                    <Eye className="h-4 w-4 text-blue-600 shrink-0" />
-                    <span className="font-medium">{tt("view_full_order", "View Full Order")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handlePrintOrder(targetOrder);
-                      setActiveActionMenuId(null);
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-200 dark:hover:bg-blue-950/50 dark:hover:text-blue-300 transition"
-                  >
-                    <BarChart3 className="h-4 w-4 text-blue-600 shrink-0" />
-                    <span className="font-medium">{tt("view_report", "View Report")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handlePrintOrder(targetOrder);
-                      setActiveActionMenuId(null);
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-200 dark:hover:bg-blue-950/50 dark:hover:text-blue-300 transition"
-                  >
-                    <Printer className="h-4 w-4 text-blue-600 shrink-0" />
-                    <span className="font-medium">{tt("print", "Print")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handlePrintOrder(targetOrder);
-                      setActiveActionMenuId(null);
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-200 dark:hover:bg-blue-950/50 dark:hover:text-blue-300 transition"
-                  >
-                    <FileDown className="h-4 w-4 text-blue-600 shrink-0" />
-                    <span className="font-medium">{tt("download_pdf", "Download PDF")}</span>
-                  </button>
-                </div>
-
-                {/* Secondary existing functional actions */}
-                <div className="py-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      loadEditOrder(targetOrder);
-                      setActiveActionMenuId(null);
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 transition"
-                  >
-                    <Pencil className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                    <span>{tt("edit_resume_step", "Edit / Resume Wizard")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTimelineOrder({ id: targetOrder.id, orderNo: targetOrder.order_no || `CL-${targetOrder.id.slice(0, 6)}` });
-                      setTimelineModalOpen(true);
-                      setActiveActionMenuId(null);
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 transition"
-                  >
-                    <Activity className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                    <span>{tt("view_activity_timeline", "Activity Timeline & Audit")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setReturnOrderInfo({
-                        id: targetOrder.id,
-                        orderNo: targetOrder.order_no || `CL-${targetOrder.id.slice(0, 6)}`,
-                        stage: targetOrder.current_stage === "goods_entry_required" ? "1C" : "1B"
-                      });
-                      setReturnModalOpen(true);
-                      setActiveActionMenuId(null);
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
-                  >
-                    <AlertTriangle className="h-3.5 w-3.5 text-rose-500 shrink-0" />
-                    <span>{tt("return_for_correction_btn", "Return for Correction")}</span>
-                  </button>
-                </div>
-
-                {(targetOrder.status === "booking_confirmed" || targetOrder.status === "pending_approval") ? (
-                  <div className="py-1">
-                    {targetOrder.status === "booking_confirmed" ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void handleOrderApprovalAction(targetOrder.id, "submit");
-                          setActiveActionMenuId(null);
-                        }}
-                        disabled={approvalActionOrderId === targetOrder.id}
-                        className="flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                        <span>{tt("submit_for_approval", "Submit for Approval")}</span>
-                      </button>
-                    ) : null}
-                    {targetOrder.status === "pending_approval" ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void handleOrderApprovalAction(targetOrder.id, "approve");
-                            setActiveActionMenuId(null);
-                          }}
-                          disabled={approvalActionOrderId === targetOrder.id}
-                          className="flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
-                        >
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                          <span>{tt("approve_order", "Approve Order")}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void handleOrderApprovalAction(targetOrder.id, "reject");
-                            setActiveActionMenuId(null);
-                          }}
-                          disabled={approvalActionOrderId === targetOrder.id}
-                          className="flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                        >
-                          <X className="h-3.5 w-3.5 text-rose-600 shrink-0" />
-                          <span>{tt("reject_order", "Reject Order")}</span>
-                        </button>
-                      </>
-                    ) : null}
-                  </div>
-                ) : null}
-
-                <div className="py-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void handleDeleteOrder(targetOrder.id);
-                      setActiveActionMenuId(null);
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold"
-                  >
-                    <Trash2 className="h-3.5 w-3.5 shrink-0" />
-                    <span>{tt("delete_order", "Delete Order")}</span>
-                  </button>
-                </div>
-              </div>
-            );
-          })()}
+              /></span>
+              </>}
+              menu={(r) => <OrderMenu lang={lang} items={menuOf(r.o as ClearingCustomerOrderRow)} />}
+              foot={<span className="flex flex-wrap justify-between gap-3"><span>{registry.length} {tt("jr_orders", "orders")}</span><span>{tt("jr_gross", "Gross")}: {kg(registry.reduce((n, r) => n + r.gross, 0))}, {tt("jr_net_col", "Net")}: {kg(registry.reduce((n, r) => n + r.net, 0))}</span></span>} />)}
 
           {/* 4 Canonical Order Serials Modal requested by User */}
           {selectedOrderForSerials ? (
@@ -4911,6 +4384,7 @@ export function CustomerOrderManagementView() {
         /* ========================================================================= */
         <div className="space-y-4 animate-in fade-in duration-200">
           {/* Unified Compact Top Header & Stepper Bar — Local Purchase Aesthetic */}
+          {requestId && <BusinessRequestNote lang={lang} id={requestId} />}
           <div ref={orderTopRef} className="scroll-mt-4 rounded-2xl border border-slate-200/90 bg-white p-3 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
             <div className="flex flex-col gap-2.5 xl:flex-row xl:flex-wrap xl:items-center xl:justify-between">
               {/* Left: Back + Breadcrumbs + Title */}
@@ -4919,7 +4393,6 @@ export function CustomerOrderManagementView() {
                   type="button"
                   onClick={() => {
                     setIsFormOpen(false);
-                    setActiveActionMenuId(null);
                   }}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 transition"
                 >
@@ -4933,7 +4406,6 @@ export function CustomerOrderManagementView() {
                       type="button"
                       onClick={() => {
                         setIsFormOpen(false);
-                        setActiveActionMenuId(null);
                       }}
                       className="hover:text-slate-600 dark:hover:text-slate-200"
                     >
@@ -4944,7 +4416,6 @@ export function CustomerOrderManagementView() {
                       type="button"
                       onClick={() => {
                         setIsFormOpen(false);
-                        setActiveActionMenuId(null);
                       }}
                       className="hover:text-slate-600 dark:hover:text-slate-200"
                     >
@@ -5069,7 +4540,6 @@ export function CustomerOrderManagementView() {
                   type="button"
                   onClick={() => {
                     setIsFormOpen(false);
-                    setActiveActionMenuId(null);
                   }}
                   className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-rose-200/80 bg-rose-50/70 text-rose-600 shadow-2xs hover:border-rose-300 hover:bg-rose-100 hover:text-rose-700 transition"
                   title={tt("close", "Close")}

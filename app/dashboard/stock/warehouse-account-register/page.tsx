@@ -3,9 +3,9 @@
 import { DemoListBar, DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 import { localizeGoods } from "@/lib/i18n/transliteration";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { stepBack } from "@/lib/hooks/use-history-layer";
 import {
-  ArrowLeft,
   Calendar,
   FileText,
   FolderOpen,
@@ -13,7 +13,6 @@ import {
   MoreVertical,
   Printer,
   RefreshCw,
-  Search,
   Warehouse,
   Coins,
   Globe2,
@@ -22,7 +21,7 @@ import { apiGet } from "@/lib/api/client";
 import { formatWarehouseLotTotals, type WarehouseLotUnitTotal } from "@/lib/stock/warehouse-register-display";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { DemoCard } from "@/components/ui/demo-card";
-import { openUniversalPrintReport } from "@/lib/reports/universal-print-engine";
+import { openWarehouseRegisterPrint } from "@/lib/reports/warehouse-print-open";
 import { DateRangePresetPicker, defaultAugToToday } from "@/components/stock/date-range-preset-picker";
 import {
   WarehouseDetailWindowModal,
@@ -70,6 +69,7 @@ type WarehouseRow = {
 };
 
 type ApiResponse = {
+  role?: string;
   rows: WarehouseRow[];
   summary: {
     totalWarehouses: number;
@@ -87,6 +87,7 @@ type ApiResponse = {
 
 export default function WarehouseAccountRegisterPage() {
   const s = useErpScreen("war");
+  const router = useRouter();
 
   const defRange = useMemo(() => defaultAugToToday(), []);
   const [dateFrom, setDateFrom] = useState(defRange.from);
@@ -152,6 +153,8 @@ export default function WarehouseAccountRegisterPage() {
   }, [load]);
 
   const rows = data?.rows ?? [];
+  const roleLevel: "super" | "country" | "branch" = data?.role === "super_admin" ? "super" : data?.role === "country_admin" ? "country" : "branch";
+  const roleChip = roleLevel === "super" ? s.t("role_super", "Super Admin · all countries") : roleLevel === "country" ? s.t("role_country", "Country Admin") : s.t("role_branch", "Branch");
   // Owner 27-Dec-2026: the register shows the warehouses that hold or held goods; empty ones only on request.
   const [showEmpty, setShowEmpty] = useState(false);
   const hasGoods = (r: WarehouseRow) => (r.lot_totals_by_unit ?? []).some((u) => Number(u.received) > 0 || Number(u.remaining) > 0 || Number(u.dispatched) > 0 || Number(u.transit) > 0) || Boolean(r.last_movement_date);
@@ -190,7 +193,7 @@ export default function WarehouseAccountRegisterPage() {
 
 
   const handlePrintRegister = () => {
-    openUniversalPrintReport({
+    openWarehouseRegisterPrint({
       moduleType: "inventory",
       reportType: "register",
       orientation: "landscape",
@@ -278,13 +281,18 @@ export default function WarehouseAccountRegisterPage() {
     <div
       dir={s.dir}
       data-testid="warehouse-register-page"
-      className="mx-auto flex max-w-[1920px] flex-col gap-4 overflow-x-hidden p-3 sm:p-4"
+      className="mx-auto flex max-w-[1920px] flex-col gap-2.5 overflow-x-hidden p-2 sm:p-3"
     >
       {/* Top Bar: Back + Crumb + Title + Search + Date Range + 3-dot Menu */}
       <DemoTopBar
         title={s.t("title", "Warehouse Register")}
         icon={<Warehouse />}
-        chips={[<span key="bc">{s.t("wh_stock_journal", "Stock Journal")} › {s.t("crumb_stock", "Stock")}</span>]}
+        // one thin bar, one Back (the bar's own — the ERP band Back is not added again); Back steps back through history
+        onBack={() => stepBack(() => router.push("/dashboard/stock"))}
+        backLabel={s.t("btn_back", "Back")}
+        level={roleLevel}
+        className="py-1.5"
+        chips={[<span key="role" data-testid="war-role">● {roleChip}</span>]}
         search={searchInput}
         onSearch={(v) => {
           setSearchInput(v);
@@ -293,10 +301,6 @@ export default function WarehouseAccountRegisterPage() {
         }}
         searchPlaceholder={s.t("search_ph_full", "Search warehouse, goods, lot...")}
       >
-          <Link href="/dashboard/stock" className={demoGhostBtn}>
-            <ArrowLeft className={`h-3.5 w-3.5 ${s.isRtl ? "rotate-180" : ""}`} aria-hidden />
-            <span>{s.t("btn_back", "Back")}</span>
-          </Link>
 
 
 
@@ -376,14 +380,14 @@ export default function WarehouseAccountRegisterPage() {
           byCountry.set(k, e);
         });
         const cell = (dot: string, label: string, big: string, small?: string) => (
-          <div className="min-w-0 p-2.5">
+          <div className="min-w-0 px-2 py-1.5">
             <span className="flex items-center gap-1.5 text-[10.5px] font-black uppercase text-slate-500"><span className={`h-1.5 w-1.5 flex-none rounded-full ${dot}`} />{label}</span>
-            <b className="mt-0.5 block break-words font-mono text-base font-black text-slate-900 dark:text-slate-100" dir="ltr">{big}</b>
+            <b className="block break-words font-mono text-sm font-black text-slate-900 dark:text-slate-100" dir="ltr">{big}</b>
             {small && <small className="block break-words text-[10.5px] text-slate-500">{small}</small>}
           </div>
         );
         return (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3" data-testid="war-3-cards">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-3" data-testid="war-3-cards">
             <DemoCard tone="blue" icon={<Warehouse className="h-4 w-4" />} title={s.t("card_wh_accounts", "Warehouse Accounts")} sub={`${uniqueCountries.length || "—"} ${s.t("lbl_countries", "Countries")} · ${summary?.totalWarehouses ?? rows.length} ${s.t("kpi_warehouses", "Warehouses")}`}>
               <div className="border-t border-slate-100 dark:border-slate-800">
                 <div className="grid grid-cols-2 divide-x divide-slate-100 border-b border-slate-100 dark:divide-slate-800 dark:border-slate-800 rtl:divide-x-reverse">
@@ -400,10 +404,10 @@ export default function WarehouseAccountRegisterPage() {
 
             <DemoCard tone="rose" icon={<Coins className="h-4 w-4" />} title={s.t("war2_charges_title", "Warehouse Charges")} sub={s.t("war2_charges_sub", "Total charges, paid and remaining payment")} testId="war-financial-strip">
               <div className="flex flex-wrap items-end justify-between gap-2">
-                <span className="font-mono text-2xl font-black text-rose-600" dir="ltr"><small className="me-1 text-xs text-slate-500">{cur}</small>{money(summary?.remainingPayment)}</span>
+                <span className="font-mono text-lg font-black text-rose-600" dir="ltr"><small className="me-1 text-xs text-slate-500">{cur}</small>{money(summary?.remainingPayment)}</span>
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{s.t("fin_remaining_payment", "Remaining Payment")}</span>
               </div>
-              <div className="my-2 flex h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+              <div className="my-1 flex h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                 <span className="h-full bg-emerald-600" style={{ width: `${paidPct}%` }} />
                 <span className="h-full bg-rose-500" style={{ width: `${tc > 0 ? 100 - paidPct : 0}%` }} />
               </div>
@@ -426,7 +430,7 @@ export default function WarehouseAccountRegisterPage() {
                       <button
                         type="button"
                         onClick={() => { const v = search === name ? "" : name; setSearchInput(v); setSearch(v); setPage(1); }}
-                        className={`flex w-full items-center gap-2 py-2 text-start ${search === name ? "bg-violet-50 dark:bg-violet-950/40" : "hover:bg-slate-50 dark:hover:bg-slate-800/50"}`}
+                        className={`flex w-full items-center gap-2 py-1 text-start ${search === name ? "bg-violet-50 dark:bg-violet-950/40" : "hover:bg-slate-50 dark:hover:bg-slate-800/50"}`}
                       >
                         <span className="text-base leading-none">{e.flag}</span>
                         <b className="min-w-0 flex-1 break-words text-xs text-slate-900 dark:text-slate-100">{name}</b>
@@ -460,25 +464,25 @@ export default function WarehouseAccountRegisterPage() {
         </DemoListBar>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1280px] border-collapse text-xs" data-testid="war-table">
+          <table className="w-full min-w-[1040px] border-collapse text-[11.5px]" data-testid="war-table">
             <thead>
               <tr className="divide-x divide-slate-200 border-b border-slate-200 bg-slate-100/90 text-[10.5px] font-black uppercase text-slate-700 dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                <th className="px-3 py-2 text-start">{s.t("col_warehouse_name", "WAREHOUSE NAME")}</th>
-                <th className="px-3 py-2 text-start">{s.t("col_account_no", "ACCOUNT NO.")}</th>
-                <th className="px-3 py-2 text-start">{s.t("col_branch", "BRANCH")}</th>
-                <th className="px-3 py-2 text-start">{s.t("col_country", "COUNTRY")}</th>
+                <th className="whitespace-nowrap px-2 py-1 text-start">{s.t("col_warehouse_name", "WAREHOUSE NAME")}</th>
+                <th className="whitespace-nowrap px-2 py-1 text-start">{s.t("col_account_no", "ACCOUNT NO.")}</th>
+                <th className="whitespace-nowrap px-2 py-1 text-start">{s.t("col_branch", "BRANCH")}</th>
+                <th className="whitespace-nowrap px-2 py-1 text-start">{s.t("col_country", "COUNTRY")}</th>
                 {/* One line per warehouse account: totals only (owner 2026-12-14) — goods, sizes, brands and lots are in
                     the warehouse's own view (click its name). */}
-                <th className="px-3 py-2 text-end">{s.t("wh_in", "IN")}</th>
-                <th className="px-3 py-2 text-end">{s.t("wh_out", "OUT")}</th>
-                <th className="px-3 py-2 text-end">{s.tGlobal("inv.total_on_hand", "Total on hand")}</th>
-                <th className="px-3 py-2 text-end">{s.t("col_gross_kg", "Gross (Kg)")}</th>
-                <th className="px-3 py-2 text-end">{s.t("col_net_kg", "Net (Kg)")}</th>
-                <th className="px-3 py-2 text-start">{s.t("col_date_in_last", "DATE IN · LAST MOVEMENT")}</th>
-                <th className="px-3 py-2 text-end">{s.t("col_total_charges", "TOTAL CHARGES")}</th>
-                <th className="px-3 py-2 text-end">{s.t("col_total_paid", "TOTAL PAID")}</th>
-                <th className="px-3 py-2 text-end">{s.t("col_remaining_payment", "REMAINING PAYMENT")}</th>
-                <th className="w-12 px-2 py-2 text-center"></th>
+                <th className="whitespace-nowrap px-2 py-1 text-end">{s.t("wh_in", "IN")}</th>
+                <th className="whitespace-nowrap px-2 py-1 text-end">{s.t("wh_out", "OUT")}</th>
+                <th className="whitespace-nowrap px-2 py-1 text-end">{s.tGlobal("inv.total_on_hand", "Total on hand")}</th>
+                <th className="whitespace-nowrap px-2 py-1 text-end">{s.t("col_gross_kg", "Gross (Kg)")}</th>
+                <th className="whitespace-nowrap px-2 py-1 text-end">{s.t("col_net_kg", "Net (Kg)")}</th>
+                <th className="whitespace-nowrap px-2 py-1 text-start">{s.t("col_date_in_last", "DATE IN · LAST MOVEMENT")}</th>
+                <th className="whitespace-nowrap px-2 py-1 text-end">{s.t("col_total_charges", "TOTAL CHARGES")}</th>
+                <th className="whitespace-nowrap px-2 py-1 text-end">{s.t("col_total_paid", "TOTAL PAID")}</th>
+                <th className="whitespace-nowrap px-2 py-1 text-end">{s.t("col_remaining_payment", "REMAINING PAYMENT")}</th>
+                <th className="w-10 px-1.5 py-1 text-center"></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -500,9 +504,9 @@ export default function WarehouseAccountRegisterPage() {
                   return (
                     <tr
                       key={r.warehouse_id}
-                      className="divide-x divide-slate-200 hover:bg-emerald-50/30 dark:divide-slate-800 dark:hover:bg-slate-800/40"
+                      className="divide-x divide-slate-200 leading-tight hover:bg-emerald-50/30 dark:divide-slate-800 dark:hover:bg-slate-800/40"
                     >
-                      <td className="px-3 py-2">
+                      <td className="whitespace-nowrap px-2 py-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <button
                             type="button"
@@ -518,40 +522,40 @@ export default function WarehouseAccountRegisterPage() {
                           )}
                         </div>
                       </td>
-                      <td className="px-3 py-2 font-mono font-bold text-slate-700 dark:text-slate-300" dir="ltr">
+                      <td className="whitespace-nowrap px-2 py-1 font-mono font-bold text-slate-700 dark:text-slate-300" dir="ltr">
                         {r.account_no || "—"}
                       </td>
-                      <td className="px-3 py-2 text-slate-700 dark:text-slate-300">
+                      <td className="whitespace-nowrap px-2 py-1 text-slate-700 dark:text-slate-300">
                         {r.city_branch_name || r.main_branch_name || "—"}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2 text-slate-700 dark:text-slate-300">
+                      <td className="whitespace-nowrap whitespace-nowrap px-2 py-1 text-slate-700 dark:text-slate-300">
                         {r.country_name || "—"}
                       </td>
-                      <td className="px-3 py-2 text-end font-mono font-bold text-emerald-700" dir="ltr">
+                      <td className="whitespace-nowrap px-2 py-1 text-end font-mono font-bold text-emerald-700" dir="ltr">
                         {formatWarehouseLotTotals(r.lot_totals_by_unit ?? [], "received")}
                       </td>
-                      <td className="px-3 py-2 text-end font-mono font-bold text-rose-700" dir="ltr">
+                      <td className="whitespace-nowrap px-2 py-1 text-end font-mono font-bold text-rose-700" dir="ltr">
                         {formatWarehouseLotTotals(r.lot_totals_by_unit ?? [], "dispatched")}
                       </td>
-                      <td className="px-3 py-2 text-end font-mono font-black text-slate-950 dark:text-white" dir="ltr">
+                      <td className="whitespace-nowrap px-2 py-1 text-end font-mono font-black text-slate-950 dark:text-white" dir="ltr">
                         {formatWarehouseLotTotals(r.lot_totals_by_unit ?? [], "remaining")}
                       </td>
-                      <td className="px-3 py-2 text-end font-mono" dir="ltr">{r.gross_weight_kg == null ? "—" : fmtNum(r.gross_weight_kg)}</td>
-                      <td className="px-3 py-2 text-end font-mono" dir="ltr">{r.net_weight_kg == null ? "—" : fmtNum(r.net_weight_kg)}</td>
-                      <td className="whitespace-nowrap px-3 py-2 font-mono text-[11px] text-slate-500" dir="ltr">
+                      <td className="whitespace-nowrap px-2 py-1 text-end font-mono" dir="ltr">{r.gross_weight_kg == null ? "—" : fmtNum(r.gross_weight_kg)}</td>
+                      <td className="whitespace-nowrap px-2 py-1 text-end font-mono" dir="ltr">{r.net_weight_kg == null ? "—" : fmtNum(r.net_weight_kg)}</td>
+                      <td className="whitespace-nowrap whitespace-nowrap px-2 py-1 font-mono text-[11px] text-slate-500" dir="ltr">
                         <div><span className="text-slate-400">{s.t("date_in_short", "In")}:</span> {r.first_movement_date ? String(r.first_movement_date).slice(0, 10) : "—"}</div>
                         <div><span className="text-slate-400">{s.t("date_last_short", "Last")}:</span> {r.last_movement_date ? String(r.last_movement_date).slice(0, 10) : "—"}</div>
                       </td>
-                      <td className="px-3 py-2 text-end font-mono font-bold text-blue-800 dark:text-blue-300" dir="ltr">
+                      <td className="whitespace-nowrap px-2 py-1 text-end font-mono font-bold text-blue-800 dark:text-blue-300" dir="ltr">
                         {r.total_charges_all_months == null ? "—" : [fmtNum(r.total_charges_all_months), r.currency].filter(Boolean).join(" ")}
                       </td>
-                      <td className="px-3 py-2 text-end font-mono font-bold text-emerald-700 dark:text-emerald-300" dir="ltr">
+                      <td className="whitespace-nowrap px-2 py-1 text-end font-mono font-bold text-emerald-700 dark:text-emerald-300" dir="ltr">
                         {r.total_paid_all_months == null ? "—" : [fmtNum(r.total_paid_all_months), r.currency].filter(Boolean).join(" ")}
                       </td>
-                      <td className="px-3 py-2 text-end font-mono font-black text-rose-600 dark:text-rose-400" dir="ltr">
+                      <td className="whitespace-nowrap px-2 py-1 text-end font-mono font-black text-rose-600 dark:text-rose-400" dir="ltr">
                         {r.remaining_payment == null ? "—" : [fmtNum(r.remaining_payment), r.currency].filter(Boolean).join(" ")}
                       </td>
-                      <td className="relative px-2 py-2 text-center">
+                      <td className="relative px-1.5 py-1 text-center">
                         <button
                           type="button"
                           aria-label={s.t("col_actions", "Actions")}

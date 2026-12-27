@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
+import { shippingRecordsDenied } from "@/lib/api/tracking-access";
 import { authorizeApiScope, enforceScopeFilter } from "@/lib/api/scope-middleware";
 import { isGlobalSession } from "@/lib/permissions/middleware";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -62,6 +63,9 @@ export async function GET(request: NextRequest) {
       countryBranchId: query.countryBranchId ?? null,
       cityBranchId: query.cityBranchId ?? null
     });
+
+    const denied = config.resource === "shipping" ? shippingRecordsDenied(session) : null;
+    if (denied) return denied;
 
     const supabase = createSupabaseAdminClient() as any;
     let dbQuery = supabase.from(query.table).select(config.columns).limit(query.limit);

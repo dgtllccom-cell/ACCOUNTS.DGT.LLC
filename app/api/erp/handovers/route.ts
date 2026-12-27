@@ -6,21 +6,11 @@ import { z } from "zod";
 import { apiOk, apiCreated, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
-import { businessShippingHandoverService, type HandoverScope } from "@/lib/services/business-shipping-handover-service";
+import { businessShippingHandoverService } from "@/lib/services/business-shipping-handover-service";
+import { handoverScope as scopeOf, mayReceive, maySend } from "@/lib/api/handover-access";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeRecordFields } from "@/lib/i18n/localize-records";
 
-function scopeOf(session: any): HandoverScope {
-  const global = session.isSuperAdmin || (session.roles ?? []).includes("super_admin_reports");
-  return {
-    isSuperAdmin: !!session.isSuperAdmin,
-    isShippingScoped: !!session.isShippingScoped,
-    countryIds: global ? null : (session.countryIds ?? []),
-    countryBranchIds: global ? null : (session.countryBranchIds ?? []),
-    cityBranchIds: global ? null : (session.cityBranchIds ?? []),
-    clearingAgentIds: session.clearingAgentIds ?? [],
-  };
-}
 
 const createSchema = z.object({
   actionType: z.enum(["create_shipping_request", "send_to_shipping_line", "assign_clearing_agent", "approve_shipping_handover"]),
@@ -71,8 +61,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const session = await requireErpSession();
-    authorizeApiScope(session, { resource: "purchases", action: "write" });
     const body = createSchema.parse(await request.json());
+    maySend(session, body.businessSourceModule);
     const res = await businessShippingHandoverService.create(body, scopeOf(session), session.userId, session.fullName ?? null);
     return apiCreated(res);
   } catch (error) {

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ApiClientError, apiOk, handleApiError } from "@/lib/api/response";
 import { uuidSchema } from "@/lib/api/erp-validation";
 import { requireErpSession } from "@/lib/auth/session";
+import { assertNotShippingOnly } from "@/lib/permissions/shipping-explicit-gate";
 import { authorizeApiScope, recordInSessionScope } from "@/lib/api/scope-middleware";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { getRequestLanguage } from "@/lib/i18n/server";
@@ -46,6 +47,7 @@ const patchSaleInvoiceTypeSchema = z.object({
 export async function GET(request: NextRequest) {
   try {
     const session = await requireErpSession();
+    assertNotShippingOnly(session, "The purchase & sales stock report");
     const sp = request.nextUrl.searchParams;
     const rawParams = Object.fromEntries(
       [...sp.entries()].map(([k, v]) => [k, v === "" && k !== "stockStatus" ? undefined : v]),

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { apiOk, handleApiError, ApiClientError } from "@/lib/api/response";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { requireErpSession } from "@/lib/auth/session";
+import { shippingRecordsDenied } from "@/lib/api/tracking-access";
 import { canAccessOrder } from "@/lib/services/clearing-customer-order-scope";
 import { getCustomerOrderById } from "@/lib/services/clearing-customer-order-service";
 import { completeOfficeWork, saveCustomsEntry, sendOfficeWork, sendToCustomsForm, setProgress, setSentTo } from "@/lib/services/clearing-order-flow-service";
@@ -23,6 +24,8 @@ const schema = z.discriminatedUnion("action", [
 export async function POST(req: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     authorizeApiScope(session, { resource: "shipping_records", action: "update" });
     const { id } = await context.params;
     const order = await getCustomerOrderById(id);
