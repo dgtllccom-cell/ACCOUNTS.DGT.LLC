@@ -111,7 +111,7 @@ it("adds a transit leg (e.g. By Road to the port, then By Sea) between loading a
     receivedCountry: "United Arab Emirates", receivedPort: "Jebel Ali Port", paymentCondition: "Credit Terms" };
   expect(salesBookingStep3Missing({ ...complete, transitStops: [{ mode: "By Sea", countryName: "" }] })).toEqual(["sbk.transit_stage"]);
   expect(salesBookingStep3Missing({ ...complete, transitStops: [{ mode: "By Sea", countryName: "Pakistan" }] })).toEqual(["sbk.transit_stage"]);
-  expect(salesBookingStep3Missing({ ...viaRoad, transitStops: [{ mode: "By Sea", exitMode: "By Road", countryName: "Pakistan" }] })).toEqual([]);
+  expect(salesBookingStep3Missing({ ...complete, transitStops: [{ mode: "By Sea", exitMode: "By Road", countryName: "Pakistan" }] })).toEqual([]);
   fireEvent.click(screen.getByTestId("sbk-transit-remove-0"));
   expect(latest.transitStops).toHaveLength(0);
   expect(latest.hasTransit).toBe(false);
