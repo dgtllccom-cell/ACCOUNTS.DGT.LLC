@@ -41,6 +41,7 @@ import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { UnifiedActionMenu } from "@/components/ui/unified-action-menu";
 import { apiGet, apiPost } from "@/lib/api/client";
 import { t } from "@/lib/i18n/ui";
+import { useOptionMasters } from "@/lib/master-data/option-masters-client";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { accountInBookingScope, isCustomerAccount } from "@/lib/sales/ledger-scope";
 import { rtlLanguages } from "@/lib/i18n/languages";
@@ -152,6 +153,32 @@ export function InternationalSalesBookingView({ lang: langProp }: { lang?: strin
   const [receivingDate, setReceivingDate] = useState(todayIso());
   const [containerType, setContainerType] = useState("dry");
   const [containerSize, setContainerSize] = useState("40ft");
+  // Masters (Settings → Option Masters / Locations / Ports), the same lists Purchase Booking uses
+  const containerTypeMasters = useOptionMasters("container_type");
+  const containerSizeMasters = useOptionMasters("container_size");
+  const [masterCountries, setMasterCountries] = useState<string[]>([]);
+  const [loadPortRows, setLoadPortRows] = useState<any[]>([]);
+  const [recPortRows, setRecPortRows] = useState<any[]>([]);
+  useEffect(() => {
+    let live = true;
+    const pick = (j: any, k: string) => j?.data?.[k] || j?.[k] || [];
+    void Promise.all([
+      fetch("/api/erp/locations/countries?all=true&limit=500").then((r) => r.json()).catch(() => null),
+      fetch("/api/erp/ports/loading?all=true&limit=500").then((r) => r.json()).catch(() => null),
+      fetch("/api/erp/ports/received?all=true&limit=500").then((r) => r.json()).catch(() => null),
+    ]).then(([c, lp, rp]) => {
+      if (!live) return;
+      setMasterCountries(Array.from(new Set((pick(c, "countries") as any[]).map((x) => String(x?.name ?? "").trim()).filter(Boolean))).sort());
+      setLoadPortRows(pick(lp, "ports")); setRecPortRows(pick(rp, "ports"));
+    });
+    return () => { live = false; };
+  }, []);
+  const portNames = (rows: any[], country: string) => {
+    const c = country.trim().toLowerCase();
+    const byCountry = rows.filter((p) => [p?.country?.name, p?.country_name, p?.countryName].some((n) => String(n ?? "").trim().toLowerCase() === c));
+    return Array.from(new Set((c && byCountry.length ? byCountry : rows).map((p) => String(p?.name ?? p?.port_name ?? "").trim()).filter(Boolean))).sort();
+  };
+  const withCurrent = (names: string[], cur: string) => Array.from(new Set([...names, cur].filter(Boolean))).map((n) => ({ label: n, value: n }));
   const [containerNo, setContainerNo] = useState("");
   const [destinationBranch, setDestinationBranch] = useState("");
 
@@ -596,12 +623,12 @@ export function InternationalSalesBookingView({ lang: langProp }: { lang?: strin
               <div className="grid grid-cols-2 gap-2">
                 <Field label={tt("isb.loading_date", "Loading date") + " *"}><ErpDatePicker mode="single" lang={lang as any} size="sm" value={{ from: loadingDate }} onApply={(v: any) => setLoadingDate(v.from ?? "")} /></Field>
                 <Field label={tt("isb.receiving_date", "Receiving date") + " *"}><ErpDatePicker mode="single" lang={lang as any} size="sm" value={{ from: receivingDate }} onApply={(v: any) => setReceivingDate(v.from ?? "")} /></Field>
-                <Field label={tt("isb.loading_country", "Loading country") + " *"}><Input value={loadingCountry} onChange={(e) => setLoadingCountry(e.target.value)} className="h-9" /></Field>
-                <Field label={tt("isb.loading_port", "Loading port") + " *"}><Input value={loadingPort} onChange={(e) => setLoadingPort(e.target.value)} className="h-9" /></Field>
-                <Field label={tt("isb.receiving_country", "Receiving country") + " *"}><Input value={receivingCountry} onChange={(e) => setReceivingCountry(e.target.value)} className="h-9" /></Field>
-                <Field label={tt("isb.receiving_port", "Receiving port") + " *"}><Input value={receivingPort} onChange={(e) => setReceivingPort(e.target.value)} className="h-9" /></Field>
-                <Field label={tt("isb.container_type", "Container type")}><Select value={containerType} onChange={setContainerType} options={[["dry", tt("isb.cont_dry", "Dry")], ["reefer", tt("isb.cont_reefer", "Reefer")], ["open_top", tt("isb.cont_open", "Open top")]]} /></Field>
-                <Field label={tt("isb.container_size", "Container size")}><Select value={containerSize} onChange={setContainerSize} options={[["20ft", "20 ft"], ["40ft", "40 ft"], ["40hc", "40 ft HC"]]} /></Field>
+                <Field label={tt("isb.loading_country", "Loading country") + " *"}><SearchSelect label="" options={withCurrent(masterCountries, loadingCountry)} value={loadingCountry} onValueChange={(v: string) => { setLoadingCountry(v); setLoadingPort(""); }} placeholder={tt("isb.loading_country", "Loading country")} /></Field>
+                <Field label={tt("isb.loading_port", "Loading port") + " *"}><SearchSelect label="" options={withCurrent(portNames(loadPortRows, loadingCountry), loadingPort)} value={loadingPort} onValueChange={setLoadingPort} placeholder={tt("isb.loading_port", "Loading port")} /></Field>
+                <Field label={tt("isb.receiving_country", "Receiving country") + " *"}><SearchSelect label="" options={withCurrent(masterCountries, receivingCountry)} value={receivingCountry} onValueChange={(v: string) => { setReceivingCountry(v); setReceivingPort(""); }} placeholder={tt("isb.receiving_country", "Receiving country")} /></Field>
+                <Field label={tt("isb.receiving_port", "Receiving port") + " *"}><SearchSelect label="" options={withCurrent(portNames(recPortRows, receivingCountry), receivingPort)} value={receivingPort} onValueChange={setReceivingPort} placeholder={tt("isb.receiving_port", "Receiving port")} /></Field>
+                <Field label={tt("isb.container_type", "Container type")}><Select value={containerType} onChange={setContainerType} options={mergeChoices([["dry", tt("isb.cont_dry", "Dry")], ["reefer", tt("isb.cont_reefer", "Reefer")], ["open_top", tt("isb.cont_open", "Open top")]], containerTypeMasters.options, containerType)} /></Field>
+                <Field label={tt("isb.container_size", "Container size")}><Select value={containerSize} onChange={setContainerSize} options={mergeChoices([["20ft", "20 ft"], ["40ft", "40 ft"], ["40hc", "40 ft HC"]], containerSizeMasters.options, containerSize)} /></Field>
                 <Field label={tt("isb.container_no", "Container no. (optional)")}><Input value={containerNo} onChange={(e) => setContainerNo(e.target.value)} className="h-9" /></Field>
                 <Field label={tt("isb.destination_branch", "Destination branch") + " *"}><Input value={destinationBranch} onChange={(e) => setDestinationBranch(e.target.value)} className="h-9" placeholder={tt("isb.dest_ph", "e.g. Quetta City Branch")} /></Field>
               </div>
@@ -898,6 +925,14 @@ export function InternationalSalesBookingView({ lang: langProp }: { lang?: strin
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <label className="block"><span className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</span>{children}</label>;
 }
+function mergeChoices(builtIn: Array<[string, string]>, masters: Array<{ code: string; name: string }>, current: string): Array<[string, string]> {
+  const have = new Set(builtIn.map(([v]) => v));
+  const extra: Array<[string, string]> = masters.filter((m) => m.code && !have.has(m.code)).map((m) => [m.code, m.name || m.code]);
+  const out = [...builtIn, ...extra];
+  if (current && !out.some(([v]) => v === current)) out.push([current, current]);
+  return out;
+}
+
 function Select({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: Array<[string, string]> }) {
   return <select value={value} onChange={(e) => onChange(e.target.value)} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>;
 }
