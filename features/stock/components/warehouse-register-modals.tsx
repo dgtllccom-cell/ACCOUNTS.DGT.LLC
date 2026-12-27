@@ -24,6 +24,7 @@ import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { formatWarehouseLotTotals, type WarehouseLotUnitTotal } from "@/lib/stock/warehouse-register-display";
 import { openGoodsInReceiptPrint, WarehouseGoodsInReceipt, WAREHOUSE_PRINT_FORMATS, warehouseReceiptLabel, type PrintFormat } from "./warehouse-goods-in-receipt";
 import { openUniversalPrintReport } from "@/lib/reports/universal-print-engine";
+import { WarehouseBillsStrip } from "./warehouse-bills-strip";
 import {
   DEFAULT_WAREHOUSE_INVOICE_TEMPLATE,
   WAREHOUSE_INVOICE_PLACEHOLDERS,
@@ -1230,6 +1231,8 @@ export function WarehouseDetailWindowModal({
 
         {/* Body */}
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
+          {/* Read-only: warehouse bills are made and paid in Daily Cash Roznamcha → Warehouse Expenses Bill */}
+          <WarehouseBillsStrip warehouseId={warehouseId} lotRef={lotKey || undefined} lang={lang} />
           {error && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-700">
               {error}
