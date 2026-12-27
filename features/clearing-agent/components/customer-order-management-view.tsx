@@ -542,6 +542,11 @@ function goodsWeights(g: Partial<CustomerOrderGoodsItem>) {
   const tare = Number(g.emptyWeight) || (Number(g.emptyKgPerUnit) || 0) * qty;
   return { qty, gross, tare, net: Math.max(0, gross - tare) };
 }
+/** Truck Registration links the driver and transporter as persons; the order needs their name and mobile written. */
+const truckWithPeople = (k: any) => ({
+  ...k, driver_name: k.driver_name || k.driver_display_name || "", driver_mobile: k.driver_mobile || k.driver_display_mobile || "",
+  transport_company: k.transport_company || k.transporter_display_name || k.company_display_name || "", owner_name: k.owner_name || k.owner_display_name || ""
+});
 const roundKg = (n: number, digits = 3) => Number(n.toFixed(digits));
 
 function roundPrecision(val: number, decimals = 2): number {
@@ -1782,7 +1787,7 @@ export function CustomerOrderManagementView() {
       setPorts(extractArray(portJson, ["ports", "data"]));
       setClearingAgents(extractArray(agentJson, ["clearingAgents", "data"]));
       setShippingLines(extractArray(lineJson, ["shippingLines", "data"]));
-      setTrucksList(extractArray(truckJson, ["trucks", "data"]));
+      setTrucksList(extractArray(truckJson, ["trucks", "data"]).map(truckWithPeople));
       setWarehousesList(extractArray(warehouseJson, ["warehouses", "data"]));
       setGoodsMasterList(extractArray(goodsJson, ["goods", "data"]));
       setCountryBranches(
