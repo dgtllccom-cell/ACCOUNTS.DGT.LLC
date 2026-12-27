@@ -5,12 +5,13 @@
  * One thin top bar (the global ERP bar: Back → title → role chip → search / place → ⋮ → ✕), 3 role-wise cards with this page's own
  * figures, the matrix (quality lots × places: On the way, each port, each warehouse, the store, with Total IN, Sold, Lot balance).
  * A status dropdown (All · Confirmed · Loading · On the way · In warehouse · Sold) narrows the rows behind the table and cards.
- * Clicking a lot (or any number) opens the lot panel (./lot-warehouse-panel.tsx, centred A4 window — not under the table): how the
- * goods came and how they were sold, focused on a place when a place number was clicked; the lines always add up
- * (lib/stock-journal/lot-cell-detail.ts). The panel always tells the WHOLE lot, whatever the status filter.
+ * Clicking a lot (or any number, or the Entries cell) opens the full-screen lot document (./lot-warehouse-panel.tsx, an A4 page built by
+ * lib/stock-journal/lot-print.ts — the same HTML prints / saves as PDF through printStore), focused on a place or on the sales when one was
+ * clicked; the lines always add up (lib/stock-journal/lot-cell-detail.ts). The document always tells the WHOLE lot, whatever the status
+ * filter. The page's Print button prints the lot × place table on A4 landscape.
  */
 import React, { useCallback, useMemo, useState } from "react";
-import { Download, RefreshCw } from "lucide-react";
+import { Download, Printer, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { translateValue } from "@/lib/i18n/table-values";
@@ -18,8 +19,10 @@ import { rgTd, rgNum, RgHead } from "@/components/design/register-cells";
 import { TopBarTools } from "@/components/layout/top-bar-tools";
 import { useErpPageMenu } from "@/components/layout/erp-page-menu";
 import { toCsv } from "@/lib/reports/center-print";
+import { printStore } from "@/lib/store/print-store";
+import { buildLotTableHtml, billSerialsTitle, type LotDocFocus } from "@/lib/stock-journal/lot-print";
 import { buildQualityLots, fmtDay, placeColumns, type Lot, type Place } from "@/lib/stock-journal/lot-reports";
-import { filterRowsByStatus, lotBills, lotRefs, summarizeLots, STATUS_FILTERS, type CellColumn, type StatusFilter } from "@/lib/stock-journal/lot-cell-detail";
+import { filterRowsByStatus, lotBills, lotRefs, saleEntries, summarizeLots, STATUS_FILTERS, type CellColumn, type StatusFilter } from "@/lib/stock-journal/lot-cell-detail";
 import { LotWarehousePanel } from "./lot-warehouse-panel";
 import { LotCards, LotCard, LotKpis, LotRows, LotPanel, StateRow, lotTable, fmtQty, roleLevelOf, roleChipText, useJournalRows, placeLabel } from "./lot-report-kit";
 
@@ -40,10 +43,13 @@ export function StockLotWarehouseView({ lang: langProp, role }: { lang?: string;
   const [search, setSearch] = useState("");
   const [placeKey, setPlaceKey] = useState("");
   const [sel, setSel] = useState<{ lot: string; col: CellColumn } | null>(null);
-  const [panel, setPanel] = useState<{ lot: string; focus: string | null } | null>(null);
-  const openPanel = (l: Lot, col: CellColumn) => { setSel({ lot: l.key, col }); setPanel({ lot: l.key, focus: col.kind === "place" ? col.placeKey : null }); };
+  const [panel, setPanel] = useState<{ lot: string; focus: LotDocFocus } | null>(null);
+  const openPanel = (l: Lot, col: CellColumn | { kind: "entries" }) => {
+    if (col.kind !== "entries") setSel({ lot: l.key, col });
+    setPanel({ lot: l.key, focus: col.kind === "place" ? { kind: "place", placeKey: col.placeKey } : col.kind === "sold" || col.kind === "entries" ? { kind: "sales" } : { kind: "lot" } });
+  };
   const closePanel = useCallback(() => setPanel(null), []);
-  const focusPanel = useCallback((k: string | null) => setPanel((p) => (p ? { ...p, focus: k } : p)), []);
+  const focusPanel = useCallback((f: LotDocFocus) => setPanel((p) => (p ? { ...p, focus: f } : p)), []);
   const panelLot = panel ? allLots.find((l) => l.key === panel.lot) ?? null : null;
   const unit = (u: string) => (u ? translateValue(s.lang, u) : "");
 
@@ -75,23 +81,48 @@ export function StockLotWarehouseView({ lang: langProp, role }: { lang?: string;
   const branches = new Set(shown.map((l) => l.branchCode || l.branchName).filter(Boolean)).size;
   const warehouses = allPlaces.filter((p) => p.kind === "warehouse" && shown.some((l) => (l.places.get(p.key)?.qty ?? 0) > 0)).length;
 
-  // ── ⋮ menu: export, refresh, the other stock reports (print stays the bar's own default item) ──
+  // ── the table as plain cells: CSV export and Print use the same columns as the screen ──
+  const tableData = () => {
+    const head = [s.t("col_purchase_date", "Purchase no. · date"), s.t("col_bill_type", "Bill type"), s.t("col_lot_short", "Lot"), s.t("col_goods", "Goods name"),
+      s.t("col_goods_sub3", "Size · Brand · Origin"), s.t("col_unit", "Qty unit"), s.t("total_in", "Total IN"), s.t("sold", "Sold"), s.t("col_entries", "Entries"),
+      ...places.map((p) => placeLabel(s, p)), s.t("lot_balance", "Lot balance")];
+    const body = shown.map((l) => {
+      const bills = lotBills(l);
+      return [bills.map((b) => `${fmtDay(b.date)}\n${b.billNumber}`).join("\n"), [...new Set(bills.map((b) => typeText(b.sourceType)))].join("\n"),
+        lotRefs(l).join("\n"), l.goods || "—", sub3(l), unit(l.unit) || "—", fmtQty(l.inQty), fmtQty(l.outQty),
+        saleEntries(l).map((e) => e.entryNo).join("\n") || "—", ...places.map((p) => fmtQty(l.places.get(p.key)?.qty ?? 0)), fmtQty(l.balance)];
+    });
+    const totals = [s.t("total_each_place", "Total in each place"), "", "", "", "", "", fmtQty(sum.inQty), fmtQty(sum.outQty), "",
+      ...places.map((p) => fmtQty(shown.reduce((a, l) => a + (l.places.get(p.key)?.qty ?? 0), 0))), fmtQty(sum.balance)];
+    const numeric = [6, 7, ...places.map((_, i) => 9 + i), 9 + places.length];
+    const widths = [9, 7, 8, 10, 11, 6, 6, 6, 8, ...places.map(() => 6), 7];
+    return { head, body, totals, numeric, widths };
+  };
+  const printTable = () => {
+    const d = tableData();
+    const filters = [roleChipText(s, level, rows), `${s.t("col_status", "Status")}: ${statusText[status]}`,
+      placeKey ? `${s.t("all_places", "All places")}: ${placeLabel(s, allPlaces.find((p) => p.key === placeKey))}` : "", search ? `${s.t("search", "Search")}: ${search}` : "",
+      `${shown.length} ${s.t("lots", "lots")}`].filter(Boolean);
+    const html = buildLotTableHtml({ t: s.t, lang: s.lang, dir: s.dir, title: s.t("lwh_title", "Lot × Warehouse balance"), filters,
+      printedAt: new Date().toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }), ...d });
+    printStore.openPrint(html, s.t("lwh_title", "Lot × Warehouse balance"), { lang: s.lang, templateKey: "inventory:lot-warehouse" });
+  };
   const exportCsv = () => {
-    const head = [s.t("col_purchase_date", "Purchase no. · date"), s.t("col_lot_short", "Lot"), s.t("col_goods", "Goods name"), s.t("col_goods_sub3", "Size · Brand · Origin"), s.t("col_unit", "Qty unit"),
-      s.t("total_in", "Total IN"), s.t("sold", "Sold"), ...places.map((p) => placeLabel(s, p)), s.t("lot_balance", "Lot balance")];
-    const body = shown.map((l) => [lotBills(l).map((b) => `${b.billNumber} ${fmtDay(b.date)}`).join(" | "), lotRefs(l).join(" | "), l.goods, sub3(l), unit(l.unit), fmtQty(l.inQty), fmtQty(l.outQty), ...places.map((p) => fmtQty(l.places.get(p.key)?.qty ?? 0)), fmtQty(l.balance)]);
-    const url = URL.createObjectURL(new Blob([toCsv(head, body)], { type: "text/csv;charset=utf-8" }));
+    const d = tableData();
+    const flat = (v: string) => v.split("\n").join(" | ");
+    const url = URL.createObjectURL(new Blob([toCsv(d.head, [...d.body, d.totals].map((r) => r.map(flat)))], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url; a.download = "lot-warehouse-balance.csv"; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   useErpPageMenu([
+    { key: "print-table", label: s.t("print", "Print"), icon: <Printer className="h-4 w-4" aria-hidden />, onSelect: printTable, disabled: shown.length === 0 },
     { key: "csv", label: s.t("export_csv", "Export CSV"), icon: <Download className="h-4 w-4" aria-hidden />, onSelect: exportCsv, disabled: shown.length === 0 },
     { key: "refresh", label: s.t("refresh", "Refresh"), icon: <RefreshCw className="h-4 w-4" aria-hidden />, onSelect: retry },
     { key: "lot-ledger", label: s.t("nav_lot_ledger", "Stock Lot Ledger"), onSelect: () => { window.location.href = "/dashboard/stock/lot-ledger"; }, separatorBefore: true },
     { key: "pipeline", label: s.t("nav_pipeline", "Booked · On the way · Received"), onSelect: () => { window.location.href = "/dashboard/stock/pipeline"; } },
     { key: "journal", label: s.t("open_journal", "Open Stock Journal"), onSelect: () => { window.location.href = "/dashboard/purchase/stock/journal"; } },
-  ], { hideDefaults: ["edit", "refresh"] });
+  ], { hideDefaults: ["edit", "refresh", "print", "pdf"] });
 
   const numCell = (l: Lot, col: CellColumn, v: number, tone: string, big = false) => {
     const on = active?.lot.key === l.key && colKey(active.col) === colKey(col);
@@ -117,6 +148,10 @@ export function StockLotWarehouseView({ lang: langProp, role }: { lang?: string;
         <select aria-label={s.t("col_status", "Status")} data-testid="lwh-status" value={status} onChange={(e) => { setStatus(e.target.value as StatusFilter); setSel(null); }} className={cn(barField, "w-full font-bold sm:w-auto")}>
           {STATUS_FILTERS.map((f) => <option key={f} value={f}>{statusText[f]}</option>)}
         </select>
+        <button type="button" onClick={printTable} disabled={shown.length === 0} data-testid="lwh-print"
+          className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+          <Printer className="h-3.5 w-3.5" aria-hidden="true" />{s.t("print", "Print")}
+        </button>
       </TopBarTools>
 
       <LotCards>
@@ -157,32 +192,35 @@ export function StockLotWarehouseView({ lang: langProp, role }: { lang?: string;
         <table className={lotTable} data-no-cards>
           <thead>
             <tr>
-              <RgHead label={s.t("col_purchase_date", "Purchase no. · date")} sub={s.t("col_purchase_type", "Local purchase / Purchase booking")} />
+              <RgHead label={s.t("col_purchase_date", "Purchase no. · date")} sub={s.t("col_purchase_sub", "date · bill serial (hover: 4 serials)")} />
+              <RgHead label={s.t("col_bill_type", "Bill type")} />
               <RgHead label={s.t("col_lot_short", "Lot")} />
               <RgHead label={s.t("col_goods", "Goods name")} />
               <RgHead label={s.t("col_goods_sub3", "Size · Brand · Origin")} />
               <RgHead label={s.t("col_unit", "Qty unit")} />
               <RgHead numeric label={s.t("total_in", "Total IN")} />
               <RgHead numeric label={s.t("sold", "Sold")} />
+              <RgHead label={s.t("col_entries", "Entries")} sub={s.t("col_entries_sub", "sale entry serials")} />
               {places.map((p) => <RgHead key={p.key} numeric label={pname(p)} />)}
               <RgHead numeric label={s.t("lot_balance", "Lot balance")} />
             </tr>
           </thead>
           <tbody>
-            <StateRow cols={8 + places.length} loading={loading} failed={failed} empty={shown.length === 0} s={s} onRetry={retry} />
+            <StateRow cols={10 + places.length} loading={loading} failed={failed} empty={shown.length === 0} s={s} onRetry={retry} />
             {!loading && !failed && shown.map((l) => (
               <tr key={l.key} onClick={() => openPanel(l, { kind: "balance" })} className="cursor-pointer hover:bg-indigo-50/60" data-testid="lwh-row">
                 <td className={cn(rgTd, cTd, "whitespace-nowrap")}>{(() => {
                   const bills = lotBills(l);
                   const f = bills[0];
                   return f ? (
-                    <span title={bills.map((b) => `${b.billNumber} · ${fmtDay(b.date)}`).join("\n")}>
-                      <b className="font-mono" dir="ltr">{f.billNumber}</b> <span className="text-slate-500" dir="ltr">{fmtDay(f.date)}</span>
+                    <span title={bills.map((b) => billSerialsTitle(s.t, b)).join("\n\n")} className="cursor-help" data-testid="lwh-bill">
+                      <span className="block text-[10.5px] text-slate-500" dir="ltr">{fmtDay(f.date)}</span>
+                      <b className="font-mono" dir="ltr">{f.billNumber}</b>
                       {bills.length > 1 ? <span className="ms-1 rounded-full bg-slate-200 px-1.5 text-[10px] font-bold text-slate-700" dir="ltr">+{bills.length - 1}</span> : null}
-                      <small className="block text-[10px] text-slate-500">{[...new Set(bills.map((b) => typeText(b.sourceType)))].join(" · ")}</small>
                     </span>
                   ) : "—";
                 })()}</td>
+                <td className={cn(rgTd, cTd, "whitespace-nowrap")}>{[...new Set(lotBills(l).map((b) => typeText(b.sourceType)))].map((x) => <span key={x} className="block">{x}</span>)}</td>
                 <td className={cn(rgTd, cTd, "whitespace-nowrap")}>
                   <button type="button" onClick={(e) => { e.stopPropagation(); openPanel(l, { kind: "balance" }); }} className="font-mono font-bold text-blue-700 hover:underline" dir="ltr">{lotRefs(l).join(" · ")}</button>
                 </td>
@@ -191,15 +229,26 @@ export function StockLotWarehouseView({ lang: langProp, role }: { lang?: string;
                 <td className={cn(rgTd, cTd, "whitespace-nowrap")}>{unit(l.unit) || "—"}</td>
                 {numCell(l, { kind: "in" }, l.inQty, "text-emerald-700")}
                 {numCell(l, { kind: "sold" }, l.outQty, "text-red-700")}
+                <td className={cn(rgTd, cTd, "whitespace-nowrap")}>{(() => {
+                  const es = saleEntries(l);
+                  return es.length ? (
+                    <button type="button" onClick={(e) => { e.stopPropagation(); openPanel(l, { kind: "entries" }); }} className="text-start hover:underline" data-testid="lwh-entries"
+                      title={es.map((e) => `${e.entryNo} · ${fmtDay(e.date)} · ${fmtQty(e.qty)}${e.party ? ` · ${e.party}` : ""}`).join("\n")}>
+                      <b className="text-red-700" dir="ltr">{es.length}</b>
+                      {es.map((e) => <span key={`${e.entryNo}-${e.date}`} className="block font-mono text-[10.5px] text-violet-700" dir="ltr">{e.entryNo}</span>)}
+                    </button>
+                  ) : <span className="text-slate-300">—</span>;
+                })()}</td>
                 {places.map((p) => <React.Fragment key={p.key}>{numCell(l, { kind: "place", placeKey: p.key }, l.places.get(p.key)?.qty ?? 0, p.kind === "transit" ? "text-blue-700" : "text-slate-900")}</React.Fragment>)}
                 {numCell(l, { kind: "balance" }, l.balance, "text-slate-900", true)}
               </tr>
             ))}
             {!loading && !failed && shown.length > 0 ? (
               <tr className="bg-slate-100 font-black">
-                <td colSpan={5} className={cn(rgTd, cTd)}>{s.t("total_each_place", "Total in each place")}</td>
+                <td colSpan={6} className={cn(rgTd, cTd)}>{s.t("total_each_place", "Total in each place")}</td>
                 <td className={cn(rgTd, cTd, rgNum)} dir="ltr">{fmtQty(sum.inQty)}</td>
                 <td className={cn(rgTd, cTd, rgNum)} dir="ltr">{fmtQty(sum.outQty)}</td>
+                <td className={cn(rgTd, cTd)} />
                 {places.map((p) => <td key={p.key} className={cn(rgTd, cTd, rgNum)} dir="ltr">{fmtQty(shown.reduce((a, l) => a + (l.places.get(p.key)?.qty ?? 0), 0))}</td>)}
                 <td className={cn(rgTd, cTd, rgNum)} dir="ltr">{fmtQty(sum.balance)}</td>
               </tr>
@@ -209,7 +258,7 @@ export function StockLotWarehouseView({ lang: langProp, role }: { lang?: string;
       </LotPanel>
 
       {panelLot ? (
-        <LotWarehousePanel s={s} lot={panelLot} focus={panel!.focus} places={allPlaces} pname={pname} unit={unit}
+        <LotWarehousePanel s={s} lot={panelLot} focus={panel!.focus} pname={pname} unit={unit} scope={roleChipText(s, level, rows)}
           onFocus={focusPanel} onClose={closePanel} />
       ) : null}
     </div>

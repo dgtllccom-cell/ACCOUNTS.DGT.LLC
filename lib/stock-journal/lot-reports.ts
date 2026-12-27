@@ -20,7 +20,7 @@ export type LotRow = Pick<
   | "quantity" | "bookedQuantity" | "grossWeight" | "netWeight" | "truckOrContainer" | "blNumber" | "loadingRecordId" | "loadingRecordNo"
   | "warehouseName" | "transferId" | "transferNo" | "destinationType" | "customerName" | "salesOrderNo" | "documentRef" | "confirmedAt"
   | "issuedAt" | "countryName" | "branchName" | "supplierName"
-> & Partial<Pick<StockJournalRow, "systemBillNumber" | "countryId" | "countryBranchId" | "cityBranchId" | "cityBranchCode" | "mainBranchCode" | "countryCode" | "stockStatus" | "loadingDetail">>;
+> & Partial<Pick<StockJournalRow, "systemBillNumber" | "countryId" | "countryBranchId" | "cityBranchId" | "cityBranchCode" | "mainBranchCode" | "countryCode" | "stockStatus" | "loadingDetail" | "serials" | "issueType">>;
 
 export type PlaceKind = "transit" | "port" | "warehouse" | "store";
 export type Place = { key: string; kind: PlaceKind; name: string };
@@ -100,6 +100,10 @@ export type LotEvent = {
   containers: string[];
   /** loading record no. behind the entry ("" for local purchases) */
   loadingNo: string;
+  /** the purchase bill the entry belongs to (Purchase Booking / Local Purchase id) */
+  sourceId: string;
+  /** sale entries: how it left (local_sales / export / direct_sale / warehouse issue type), "" otherwise */
+  saleType: string;
   /** "<sourceId>|<loadingId>" for Purchase Booking entries (links a loading IN to the rows still on the way), "" otherwise */
   groupKey: string;
   party: string;
@@ -152,7 +156,8 @@ const KIND_ORDER: Record<LotEventKind, number> = { in: 0, move: 1, sale: 2 };
 export function lotEvents(rows: LotRow[]): LotEvent[] {
   const ev: Omit<LotEvent, "inQty" | "outQty" | "balance">[] = [];
   const base = (r: LotRow) => ({
-    billNumber: billOf(r), sourceType: r.sourceType, blNumber: clean(r.blNumber), loadingNo: clean(r.loadingRecordNo),
+    billNumber: billOf(r), sourceType: r.sourceType, sourceId: r.sourceId, blNumber: clean(r.blNumber), loadingNo: clean(r.loadingRecordNo),
+    saleType: r.stage === "sold" ? clean(r.destinationType) || clean(r.issueType) : "",
     groupKey: r.sourceType === "purchase_booking" ? loadingKeyOf(r) : "",
   });
   const stock = rows.filter((r) => r.stage !== "booking" && n(r.quantity) > EPS);
