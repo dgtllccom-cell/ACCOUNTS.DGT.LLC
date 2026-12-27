@@ -54,11 +54,11 @@ const readEntries = (sql: any, s: ErpSession, only: any) => sql`
   LEFT JOIN public.city_branches cb ON cb.id = b.city_branch_id LEFT JOIN public.country_branches mb ON mb.id = b.country_branch_id
   LEFT JOIN public.countries c ON c.id = coalesce(cb.country_id, mb.country_id, b.country_id) LEFT JOIN public.profiles p ON p.id = b.created_by
   WHERE b.deleted_at IS NULL AND b.purchase_order_id IS NULL AND b.sales_order_id IS NULL AND b.loading_record_id IS NULL AND ${entryScope(sql, s)} AND ${only} ORDER BY b.created_at DESC`;
-/** `all`: every event of the orders; otherwise the newest one that has happened, which is all the register needs */
+/** `all`: every event of the orders; otherwise the newest one that has happened and says where the goods are, which is all the register needs */
 const readEvents = (sql: any, ids: string[], all: boolean) => sql`
   SELECT ${all ? sql`` : sql`DISTINCT ON (e.order_id)`} e.id, e.order_id, e.event_code, e.location_name, e.event_time, e.status, e.remarks, e.eta, p.full_name AS by_name
   FROM public.shipment_tracking_events e LEFT JOIN public.profiles p ON p.id = e.created_by
-  WHERE e.deleted_at IS NULL AND e.order_id = ANY(${ids}::uuid[]) ${all ? sql`` : sql`AND e.status <> 'scheduled' AND e.event_time <= now()`}
+  WHERE e.deleted_at IS NULL AND e.order_id = ANY(${ids}::uuid[]) ${all ? sql`` : sql`AND e.status <> 'scheduled' AND e.event_time <= now() AND NOT (e.event_code = 'vessel_voyage_change' AND (coalesce(e.location_name, '') = '' OR e.remarks LIKE 'Status updated to %'))`}
   ORDER BY e.order_id, e.event_time DESC, e.created_at DESC`;
 
 const group = (l: Rec[]) => l.reduce<Map<string, Rec[]>>((m, r) => m.set(String(r.order_id), [...(m.get(String(r.order_id)) ?? []), r]), new Map());

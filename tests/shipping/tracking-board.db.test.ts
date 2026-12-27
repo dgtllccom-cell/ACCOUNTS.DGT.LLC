@@ -121,6 +121,10 @@ describe.skipIf(!local)("Shipping tracking (local database)", () => {
     const { data } = await open(O_SEA);
     expect(data.line).toMatchObject({ tone: "yellow", now: { kind: "position", place: "Karachi Port", by: "Tracking Admin" }, next: { place: "Lahore, Pakistan", way: "by_road" } });
     expect(data.steps.find((s: any) => s.state === "now").key).toBe("move-from-port");
+    // the BL form notes a changed date or status as an event without a place: the last known place stays
+    await sql`insert into shipment_tracking_events (order_id, event_code, event_name, location_name, remarks, event_time) values (${O_SEA}, 'vessel_voyage_change', 'Schedule Update', 'Karachi', 'Status updated to cleared', now()), (${O_SEA}, 'vessel_voyage_change', 'Schedule Update', null, 'New date', now())`;
+    const listed = (await read()).data.rows.find((r: any) => r.no === "T-TRK-1"), opened = (await open(O_SEA)).data.line;
+    for (const l of [listed, opened]) expect(l.now).toMatchObject({ place: "Karachi Port", code: "arrived" });
     expect((await read("&mode=by_sea&tone=yellow")).data.rows.map((r: any) => r.no)).toContain("T-TRK-1");
   });
 });

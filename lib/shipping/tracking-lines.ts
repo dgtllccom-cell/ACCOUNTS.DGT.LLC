@@ -106,13 +106,13 @@ function reachedBy(stages: OrderStage[], at: Position | undefined): number {
 const isMark = (s: OrderStage) => s.done && Boolean(s.at) && (s.kind === "move" || s.kind === "customs");
 
 function orderView(o: Rec, positions: Position[], entries: Rec[]) {
-  const stages = orderStages(o), moves = stages.filter((s) => s.kind === "move"), last = positions[0];
+  const stages = orderStages(o), moves = stages.filter((s) => s.kind === "move"), last = positions.find((p) => p.place || p.code !== "vessel_voyage_change"); // a changed vessel or date without a place says nothing about where it is
   const delivered = DELIVERED.has(last?.code ?? "") || (moves.length > 0 && !currentStage(stages)) || /delivered|cancelled/i.test(str(o.status));
   const reached = reachedBy(stages, last), behind = (i: number) => delivered || stages.slice(i).some((s) => s.done && s.kind !== "order") || stages[i].done || i <= reached;
   const at = stages.findIndex((_, i) => !behind(i)), now = at < 0 ? null : stages[at];
   const steps: TrackStep[] = stages.map((s, i) => ({ key: s.key, state: behind(i) ? "done" : i === at ? "now" : "later", stage: s, place: s.kind === "move" ? s.to ?? "" : s.place, at: s.done ? iso(s.at) : "", by: s.done ? s.by ?? "" : "" }));
   const mark = stages.filter(isMark).sort((a, b) => iso(b.at).localeCompare(iso(a.at)))[0], markAt = iso(mark?.at);
-  const begun = stages.some((s) => s.done && s.key !== "order") || positions.some((p) => p.code !== "booking_confirmed") || entries.some((r) => toneOf(r.shipment_status) !== "red");
+  const begun = stages.some((s) => s.done && s.key !== "order") || positions.some((p) => p.code !== "booking_confirmed" && (p.place || p.code !== "vessel_voyage_change")) || entries.some((r) => toneOf(r.shipment_status) !== "red");
   const tone: Tone = delivered ? "done" : begun ? "yellow" : "red";
   const place: TrackNow = delivered ? { kind: "delivered", place: /cancelled/i.test(str(o.status)) ? "" : moves.at(-1)?.to || str(o.receiving_place) || str(o.receiving_country_name), at: [last?.at ?? "", markAt].sort().at(-1)!, by: last && last.at >= markAt ? last.by : mark?.by ?? "" }
     : last && last.at >= markAt ? { kind: "position", place: last.place, at: last.at, by: last.by, code: last.code }
