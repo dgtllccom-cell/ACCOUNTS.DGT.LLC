@@ -724,11 +724,13 @@ async function columnIds(tx: any, input: ClearingCustomerOrderInput) {
     select id from (select id, 1 as n from public.ledgers where id = ${id}::uuid
       union all select id, 2 from public.ledgers where enterprise_account_id = ${id}::uuid) x order by n limit 1`) : null; };
   const treatment = async (v: unknown) => { const id = uuid(v); return id ? one(tx`select id from public.erp_customs_treatments where id = ${id}::uuid`) : null; };
+  // sent together: one round to the database instead of three
+  const [customerId, loadingPortId, destinationPortId] = await Promise.all([
+    customer(input.customerId), port(trimOrNull(input.loadingPortId) ?? input.exitBorderPortId), port(trimOrNull(input.destinationPortId) ?? input.entryBorderPortId)
+  ]);
   return {
-    customerId: await customer(input.customerId),
-    loadingPortId: await port(trimOrNull(input.loadingPortId) ?? input.exitBorderPortId),
-    destinationPortId: await port(trimOrNull(input.destinationPortId) ?? input.entryBorderPortId),
-    ledger, treatment, customer
+    customerId, loadingPortId, destinationPortId,
+    ledger, treatment
   };
 }
 
@@ -1234,7 +1236,11 @@ export async function saveCustomerOrder(input: ClearingCustomerOrderInput) {
           : [];
         const keptIds = new Set<string>();
 
-        for (const leg of normalizedLegs) {
+        const legIds = await Promise.all(normalizedLegs.map(async (leg) => {
+          const [office, partner] = await Promise.all([ids.treatment(leg.customsOfficeId), ids.ledger(leg.partnerAccountId ?? leg.partner_account_id)]);
+          return { office, partner };
+        }));
+        for (const [legIndex, leg] of normalizedLegs.entries()) {
           const legPayload = {
             order_id: orderRow.id,
             leg_no: leg.legNo,
@@ -1248,7 +1254,7 @@ export async function saveCustomerOrder(input: ClearingCustomerOrderInput) {
             to_location_id: leg.toLocationId,
             from_gate_id: leg.fromGateId,
             to_gate_id: leg.toGateId,
-            customs_office_id: await ids.treatment(leg.customsOfficeId),
+            customs_office_id: legIds[legIndex].office,
             customs_treatment: leg.customsTreatment,
             transport_mode: leg.transportMode,
             responsible_country_branch_id: leg.responsibleCountryBranchId,
@@ -1305,7 +1311,7 @@ export async function saveCustomerOrder(input: ClearingCustomerOrderInput) {
             handler_type: leg.handlerType ?? leg.handler_type ?? "our_branch",
             partner_type: leg.partnerType ?? leg.partner_type ?? null,
             partner_name: leg.partnerName ?? leg.partner_name ?? null,
-            partner_account_id: await ids.ledger(leg.partnerAccountId ?? leg.partner_account_id),
+            partner_account_id: legIds[legIndex].partner,
             partner_account_number: leg.partnerAccountNumber ?? leg.partner_account_number ?? null,
             partner_country_name: leg.partnerCountryName ?? leg.partner_country_name ?? null,
             insurance_required: Boolean(leg.insuranceRequired ?? leg.insurance_required ?? false),

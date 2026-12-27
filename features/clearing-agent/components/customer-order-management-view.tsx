@@ -2368,6 +2368,7 @@ export function CustomerOrderManagementView() {
     setEditingGoodsIdx(null);
     setCurrentStep(1);
     setStep1SubStep("1A");
+    setE1SubSection(1);
   };
 
   const handleStartNewOrder = () => {
@@ -4470,7 +4471,7 @@ export function CustomerOrderManagementView() {
               <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 <span>{visibleOrders.length} {tt("visible_orders_stat", "visible orders")}</span>
                 <span className="mx-2">•</span>
-                <span>{visibleOrders.reduce((sum, o) => sum + (Number(o.goods_quantity) || 0), 0)} MT {tt("cargo_stat", "cargo")}</span>
+                <span>{roundKg(visibleOrders.reduce((sum, o) => sum + (Number(o.goods_gross_weight) || 0), 0) / 1000).toLocaleString()} MT {tt("cargo_stat", "cargo")}</span>
               </div>
               <div className="flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-400">
                 <button
@@ -7750,7 +7751,7 @@ function Step1BookingCustomer({
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-emerald-900 dark:text-emerald-300 flex items-center gap-1.5">
                   <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-white text-[11px] font-black">
-                    {editingGoodsIdx !== null ? editingGoodsIdx + 1 : (formData.goods_items || []).length + 1}
+                    {editingGoodsIdx !== null ? editingGoodsIdx + 1 : (formData.goods_items || []).filter((g) => String(g.goodsName || "").trim()).length + 1}
                   </span>
                   <span>{editingGoodsIdx !== null ? tt("edit_goods_item_num", "Edit Goods Item #{n}").replace("{n}", String(editingGoodsIdx + 1)) : tt("add_goods_item", "Add Goods Item")}</span>
                 </span>
