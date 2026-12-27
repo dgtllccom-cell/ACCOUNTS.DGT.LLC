@@ -273,15 +273,16 @@ function TileRow({ cols, children, flushTop }: { cols: 2 | 3; children: React.Re
 }
 
 /** Card 1 — totals in ONE currency (USD for Super Admin, the local currency for a country / branch). */
-export function RegisterSummaryCard({ lang, view, title, amountLabel, lines, missing = [], testId = "reg-summary" }: {
+export function RegisterSummaryCard({ lang, view, title, amountLabel, lines, missing = [], testId = "reg-summary", sub, children }: {
   lang: string; view: RegisterLevel; title: React.ReactNode; amountLabel: string; lines: MoneyLine[]; missing?: string[]; testId?: string;
+  /** replaces the note under the title (and the rate note) */ sub?: React.ReactNode; /** the page's own tiles under the totals */ children?: React.ReactNode;
 }) {
   const tt = useT(lang);
   const pctOf = (l: MoneyLine) => (l.amount > 0 ? Math.round((l.paid / l.amount) * 100) : 0);
   const color = "#2563eb";
   return (
     <section data-testid={testId} className={cardCls} style={{ borderTopColor: color }}>
-      <CardHead color={color} icon={<DollarSign className="h-[18px] w-[18px]" aria-hidden="true" />} title={title} sub={view === "super" ? tt("reg.usd_note", "In USD at the latest daily USD rate.") : tt("reg.sub_local", "In the local currency")} />
+      <CardHead color={color} icon={<DollarSign className="h-[18px] w-[18px]" aria-hidden="true" />} title={title} sub={sub ? sub : view === "super" ? tt("reg.usd_note", "In USD at the latest daily USD rate.") : tt("reg.sub_local", "In the local currency")} />
       <div className="px-3.5 pb-3">
         {lines.length === 0 ? (
           <p className="py-4 text-center text-xs text-slate-400" data-testid={`${testId}-empty`}>—</p>
@@ -298,7 +299,8 @@ export function RegisterSummaryCard({ lang, view, title, amountLabel, lines, mis
             </TileRow>
           </div>
         ))}
-        {view === "super" && (missing.length > 0 || lines.some((l) => l.currency !== "USD")) && (
+        {children}
+        {!sub && view === "super" && (missing.length > 0 || lines.some((l) => l.currency !== "USD")) && (
           <p className="pt-2 text-[10.5px] text-slate-400" data-testid={`${testId}-rate-note`}>
             {lines.some((l) => l.currency !== "USD") && <>{tt("reg.native_note", "Shown in its own currency where there is no daily USD rate.")} </>}
             {missing.length > 0 && <>{tt("reg.no_rate", "No daily rate (not included):")} {missing.join(", ")}</>}
@@ -310,9 +312,9 @@ export function RegisterSummaryCard({ lang, view, title, amountLabel, lines, mis
 }
 
 /** Card 2 — bills: total, fully paid, still with a balance (+ pending / partial / completed when given). Click a cell to filter. */
-export function RegisterStatusCard({ lang, total, paid, balance, extra, onPick, title, testId = "reg-status" }: {
+export function RegisterStatusCard({ lang, total, paid, balance, extra, onPick, title, testId = "reg-status", children }: {
   lang: string; title?: React.ReactNode; view: RegisterLevel; total: number; paid: number; balance: number;
-  extra?: { pending: number; partial: number; completed: number }; onPick?: (key: "all" | "pending" | "partial" | "completed") => void; testId?: string;
+  extra?: { pending: number; partial: number; completed: number }; onPick?: (key: "all" | "pending" | "partial" | "completed") => void; testId?: string; children?: React.ReactNode;
 }) {
   const tt = useT(lang);
   const pct = (n: number) => (total > 0 ? `${Math.round((n / total) * 100)}%` : "0%");
@@ -341,20 +343,21 @@ export function RegisterStatusCard({ lang, total, paid, balance, extra, onPick, 
             {tile("#0f172a", tt("reg.completed", "Completed"), extra.completed, "completed", pct(extra.completed), "completed")}
           </TileRow>
         )}
+        {children}
       </div>
     </section>
   );
 }
 
 /** Card 3 — country-wise (super), branch-wise (country) or payment-type-wise (branch). A row opens the next view down. */
-export function RegisterBreakdownCard({ lang, view, title, rows, labelOf, onPick, onBack, backLabel, testId = "reg-breakdown" }: {
+export function RegisterBreakdownCard({ lang, view, title, rows, labelOf, onPick, onBack, backLabel, testId = "reg-breakdown", firstCol: firstColName }: {
   lang: string; view: RegisterLevel; title: React.ReactNode; rows: BreakdownRow[]; labelOf?: (key: string) => string;
-  onPick?: (key: string) => void; onBack?: () => void; backLabel?: string; testId?: string;
+  onPick?: (key: string) => void; onBack?: () => void; backLabel?: string; testId?: string; /** what the rows are, when they are not countries, branches or payment types */ firstCol?: string;
 }) {
   const tt = useT(lang);
   const [q, setQ] = React.useState("");
   const shownRows = rows.filter((r) => !q.trim() || (labelOf ? labelOf(r.key) : r.label).toLowerCase().includes(q.trim().toLowerCase()));
-  const firstCol = view === "super" ? tt("reg.col_country", "Country") : view === "country" ? tt("reg.col_branch", "Branch") : tt("reg.col_payment_type", "Payment Type");
+  const firstCol = firstColName ? firstColName : view === "super" ? tt("reg.col_country", "Country") : view === "country" ? tt("reg.col_branch", "Branch") : tt("reg.col_payment_type", "Payment Type");
   return (
     <section data-testid={testId} className={cardCls} style={{ borderTopColor: "#0891b2" }}>
       <CardHead

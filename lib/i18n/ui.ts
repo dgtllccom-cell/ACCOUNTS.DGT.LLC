@@ -16983,6 +16983,12 @@ export type UiKey =
   | "tpb.total_received"
   | "tpb.transport_due"
   | "tpb.transport_payable"
+  | "tpb.purchase_currency"
+  | "tpb.all_currencies"
+  | "tpb.all_countries"
+  | "tpb.all_branches"
+  | "tpb.summary_purchase"
+  | "tpb.total_purchase"
   | "tpb.type"
   | "tpb.users_active"
   | "tpb.view_as"
@@ -21390,6 +21396,12 @@ const en: Dict = {
   "tpb.total_received": "Total received",
   "tpb.transport_due": "Transport balance due",
   "tpb.transport_payable": "Total transport payable",
+  "tpb.purchase_currency": "Purchase Currency",
+  "tpb.all_currencies": "All currencies",
+  "tpb.all_countries": "All countries",
+  "tpb.all_branches": "All branches",
+  "tpb.summary_purchase": "Purchase Booking Summary",
+  "tpb.total_purchase": "Total Purchase",
   "tpb.type": "Type",
   "tpb.users_active": "Users active",
   "tpb.view_as": "View as",
@@ -56366,6 +56378,12 @@ const ur: Dict = {
   "tpb.total_received": "کل وصول شدہ",
   "tpb.transport_due": "ٹرانسپورٹ باقی واجب الادا",
   "tpb.transport_payable": "کل ٹرانسپورٹ قابل ادا",
+  "tpb.purchase_currency": "خریداری کی کرنسی",
+  "tpb.all_currencies": "تمام کرنسیاں",
+  "tpb.all_countries": "تمام ممالک",
+  "tpb.all_branches": "تمام برانچیں",
+  "tpb.summary_purchase": "پرچیز بکنگ کا خلاصہ",
+  "tpb.total_purchase": "کل خریداری",
   "tpb.type": "قسم",
   "tpb.users_active": "فعال یوزرز",
   "tpb.view_as": "بطور دیکھیں",
@@ -91233,6 +91251,12 @@ const ar: Dict = {
   "tpb.total_received": "إجمالي المستلم",
   "tpb.transport_due": "رصيد النقل المستحق",
   "tpb.transport_payable": "إجمالي النقل المستحق",
+  "tpb.purchase_currency": "عملة الشراء",
+  "tpb.all_currencies": "كل العملات",
+  "tpb.all_countries": "كل الدول",
+  "tpb.all_branches": "كل الفروع",
+  "tpb.summary_purchase": "ملخص حجوزات الشراء",
+  "tpb.total_purchase": "إجمالي الشراء",
   "tpb.type": "النوع",
   "tpb.users_active": "المستخدمون النشطون",
   "tpb.view_as": "عرض بصفة",
@@ -126101,6 +126125,12 @@ const fa: Dict = {
   "tpb.total_received": "جمع دریافتی",
   "tpb.transport_due": "مانده بدهی حمل",
   "tpb.transport_payable": "جمع حمل قابل پرداخت",
+  "tpb.purchase_currency": "ارز خرید",
+  "tpb.all_currencies": "همه ارزها",
+  "tpb.all_countries": "همه کشورها",
+  "tpb.all_branches": "همه شعبه‌ها",
+  "tpb.summary_purchase": "خلاصه رزرو خرید",
+  "tpb.total_purchase": "کل خرید",
   "tpb.type": "نوع",
   "tpb.users_active": "کاربران فعال",
   "tpb.view_as": "نمایش به‌عنوان",
@@ -160968,6 +160998,12 @@ const ps: Dict = {
   "tpb.total_received": "ټول ترلاسه شوی",
   "tpb.transport_due": "د ټرانسپورټ پاتې پور",
   "tpb.transport_payable": "د ټرانسپورټ ټوله د ورکړې وړ",
+  "tpb.purchase_currency": "د پېرود اسعار",
+  "tpb.all_currencies": "ټول اسعار",
+  "tpb.all_countries": "ټول هېوادونه",
+  "tpb.all_branches": "ټولې څانګې",
+  "tpb.summary_purchase": "د پېرود بکنګ لنډیز",
+  "tpb.total_purchase": "ټول پېرود",
   "tpb.type": "ډول",
   "tpb.users_active": "فعال کارنان",
   "tpb.view_as": "د دې په توګه وګورئ",
