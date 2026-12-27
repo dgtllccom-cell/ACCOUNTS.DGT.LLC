@@ -225,3 +225,26 @@ export function shortDay(iso: string | null | undefined): string {
 export function formatUnitQty(list: readonly UnitQty[], fmt: (n: number) => string = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 3 })): string {
   return list.length ? list.map((x) => `${fmt(x.qty)} ${x.unit}`).join(" · ") : "0";
 }
+
+/**
+ * The warehouse bill that covers a movement: a bill of the same lot whose period holds the movement date; else the latest
+ * bill of that lot (a goods-in before the period is still billed for the days it stayed). Null when no bill has the lot.
+ */
+export function billForMovement<B extends { lotRefs: string[]; dateFrom?: string | null; dateTo?: string | null }>(bills: readonly B[], lotRef: string, day: string): B | null {
+  if (!lotRef) return null;
+  const ofLot = bills.filter((b) => b.lotRefs.includes(lotRef));
+  if (!ofLot.length) return null;
+  const covering = ofLot.find((b) => (!b.dateFrom || day >= b.dateFrom) && (!b.dateTo || day <= b.dateTo));
+  if (covering) return covering;
+  return ofLot.slice().sort((a, b) => String(b.dateTo || "").localeCompare(String(a.dateTo || "")))[0] ?? null;
+}
+
+/** Filter inside one warehouse account: lot, goods name, quality / brand / size, document — every word must match. */
+export function filterLedgerMoves<M extends WarehouseLedgerMovement>(moves: readonly M[], text: string): M[] {
+  const words = String(text || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return moves.slice();
+  return moves.filter((m) => {
+    const hay = [m.lotRef, m.goodsName, m.detail, m.document, m.containerOrTruck].filter(Boolean).join(" ").toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+}

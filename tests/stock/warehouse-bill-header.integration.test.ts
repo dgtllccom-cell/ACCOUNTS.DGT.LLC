@@ -5,6 +5,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { loadScopedWarehouseHeader } from "@/lib/services/warehouse-charges-server";
+import { ensureWarehouseBillSerials } from "@/lib/services/warehouse-bill-server";
 
 vi.mock("@/lib/api/scope-middleware", () => ({
   sessionSqlScope: () => ({ kind: "all" }),
@@ -62,5 +63,22 @@ describe("loadScopedWarehouseHeader on the production column set", () => {
     await sql`insert into public.country_company_profiles values ('00000000-0000-4000-8000-000000000002', ${AE}, 'DGT UAE', 'logo.png', true, null)`;
     const h = await loadScopedWarehouseHeader(sql, { isSuperAdmin: true } as any, W);
     expect(h).toMatchObject({ company_name: "DGT UAE", company_logo: "logo.png", account_id: ACC });
+  });
+
+  it("writes the bill's 4 serials once from the shared allocator, and never fails a database without the columns", async () => {
+    await sql`create table public.warehouse_bills(id uuid primary key, bill_no text)`;
+    await sql`insert into public.warehouse_bills values ('00000000-0000-4000-8000-0000000000b1', 'WHB-AE-0001')`;
+    const allocate = vi.fn(async () => ({ superAdminSerial: "WHB-SA-1", countrySerial: "AE-WHB-1", branchSerial: "DXB-WHB-1", entrySerial: "WHB/DXB/1" }));
+    const scope = { countryId: AE, countryBranchId: null, cityBranchId: "00000000-0000-4000-8000-0000000000c1" };
+    // migration 20261298 not applied yet: nothing is allocated and nothing throws
+    expect(await ensureWarehouseBillSerials(sql, "00000000-0000-4000-8000-0000000000b1", scope, allocate)).toBeNull();
+    expect(allocate).not.toHaveBeenCalled();
+    await sql`alter table public.warehouse_bills add column super_admin_serial text, add column country_serial text, add column branch_serial text, add column entry_serial text`;
+    await ensureWarehouseBillSerials(sql, "00000000-0000-4000-8000-0000000000b1", scope, allocate);
+    expect(allocate).toHaveBeenCalledWith("warehouse_bills", { countryId: AE, branchKey: scope.cityBranchId, prefix: "WHB" });
+    const [row] = await sql`select super_admin_serial, country_serial, branch_serial, entry_serial from public.warehouse_bills`;
+    expect(row).toEqual({ super_admin_serial: "WHB-SA-1", country_serial: "AE-WHB-1", branch_serial: "DXB-WHB-1", entry_serial: "WHB/DXB/1" });
+    await ensureWarehouseBillSerials(sql, "00000000-0000-4000-8000-0000000000b1", scope, allocate);
+    expect(allocate).toHaveBeenCalledTimes(1); // written once, never re-allocated
   });
 });
