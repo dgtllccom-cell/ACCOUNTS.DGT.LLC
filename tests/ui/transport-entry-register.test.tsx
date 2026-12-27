@@ -27,10 +27,10 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 it("reads only its own way and shows not started first, complete last and plain", async () => {
   render(<BlRecordsRegister mode="road" />);
   const rows = await screen.findAllByTestId("entry-row");
-  expect(sent[0].url).toContain("mode=road");
+  expect(sent.find((x) => x.url.includes("bl-records"))!.url).toContain("mode=road");
   expect(rows.map((r) => [within(r).getAllByRole("button")[0].textContent, r.dataset.tone])).toEqual([["CMR-1", "red"], ["CMR-2", "yellow"], ["CMR-3", "done"]]);
   expect(rows[0].className).toContain("#e11d48"); expect(rows[1].className).toContain("#f59e0b"); expect(rows[2].className).not.toContain("inset");
-  expect(rows[0].textContent).toContain("TKR-1 / Ali"); expect(rows[0].textContent).toContain("CO-7");
+  expect(rows[0].textContent).toContain("TKR-1Ali"); expect(rows[0].textContent).toContain("CO-7");
   expect(screen.queryByTestId("scan")).toBeNull();
   fireEvent.click(screen.getByTestId("tone-yellow"));
   expect(screen.getAllByTestId("entry-row")).toHaveLength(1);
@@ -55,7 +55,8 @@ it("a new entry says what is missing on any step, saves, and stands in the regis
 });
 it("a refused save keeps the form and shows the reason", async () => {
   render(<BlRecordsRegister mode="road" />);
-  fireEvent.click(within((await screen.findAllByTestId("entry-row"))[0]).getByRole("button", { name: "Edit" }));
+  fireEvent.click(within((await screen.findAllByTestId("entry-row"))[0]).getByRole("button", { name: "View" }));
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
   fail = "The number CMR-1 is already used by another entry.";
   fireEvent.click(screen.getByTestId("entry-save"));
   // the truck of this record is written, so the save goes to the server

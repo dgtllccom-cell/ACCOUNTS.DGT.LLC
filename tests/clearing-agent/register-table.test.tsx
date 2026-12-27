@@ -7,6 +7,7 @@ import { orderRow } from "@/features/clearing-agent/components/order-cells";
 import { parentPathFor } from "@/components/layout/erp-page-actions";
 import { DAMAN_SIDEBAR_ITEMS } from "@/components/layout/digital-dock-premium-sidebar";
 
+(globalThis as { React?: typeof React }).React = React;
 afterEach(cleanup);
 type R = { id: string; tone: WorkTone; country: string; branch: string };
 const rows: R[] = [{ id: "done", tone: "done", country: "UAE", branch: "Dubai" }, { id: "red", tone: "red", country: "UAE", branch: "Dubai" }, { id: "yellow", tone: "yellow", country: "PK", branch: "Karachi" }];

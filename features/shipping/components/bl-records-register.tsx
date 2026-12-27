@@ -1,11 +1,13 @@
 "use client";
 
-import { DemoChip, DemoListBar, DemoTablePanel, DemoTopBar, demoGhostBtn, demoNewBtn, demoSelect } from "@/components/design/demo-kit";
+import { DemoChip, DemoTopBar, demoGhostBtn, demoNewBtn, demoSelect } from "@/components/design/demo-kit";
 import { IntakeDraftPicker } from "@/features/document-intelligence/components/intake-draft-picker";
 import { useCallback, useEffect, useState } from "react";
-import { Edit2, Eye, Plus, RefreshCcw, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Th } from "@/components/ui/translated-th";
+import { ArrowLeft, Edit2, Eye, Plus, RefreshCcw, Trash2 } from "lucide-react";
+import { useErpPageNav } from "@/components/layout/erp-page-actions";
+import { JournalTable, LevelTabs, soft, useLevel, type Head } from "@/features/clearing-agent/components/journal-table";
+import { OrderMenu } from "@/features/clearing-agent/components/order-menu";
+import { useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { JournalPrintButton } from "@/components/reports/journal-print-button";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -31,12 +33,6 @@ type EntryRow = {
   country_branches?: { name?: string; code?: string } | null;
 };
 
-/** The state of the work on the edge of the line: not started red, running yellow, complete plain. */
-const EDGE: Record<Tone, string> = {
-  red: "[&>td:first-child]:shadow-[inset_4px_0_0_#e11d48] rtl:[&>td:first-child]:shadow-[inset_-4px_0_0_#e11d48]",
-  yellow: "[&>td:first-child]:shadow-[inset_4px_0_0_#f59e0b] rtl:[&>td:first-child]:shadow-[inset_-4px_0_0_#f59e0b]",
-  done: ""
-};
 const TONES: Array<{ tone: Tone; word: Word; dot: string }> = [
   { tone: "red", word: ["tent.tone_red", "Not started"], dot: "bg-rose-500" },
   { tone: "yellow", word: ["tent.tone_yellow", "Running"], dot: "bg-amber-400" },
@@ -57,7 +53,7 @@ export function BlRecordsRegister({ mode = "sea", lang: langProp, initialStatus 
   const _ = (key: Parameters<typeof t>[1], fallback: string) => t(lang, key, fallback);
   const word = (w: Word) => t(lang, w[0] as never, w[1]).replace(/\s*\*\s*$/, "");
 
-  const [rows, setRows] = useState<EntryRow[]>([]);
+  const [rows, setRows] = useState<EntryRow[]>([]), nav = useErpPageNav(), { levels, level, setLevel } = useLevel(useBranchUserContext().context);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState("");
   const [note, setNote] = useState("");
@@ -138,11 +134,14 @@ export function BlRecordsRegister({ mode = "sea", lang: langProp, initialStatus 
     );
   }
 
-  const act = "h-7 px-2 text-xs font-semibold";
-  const arrow = s.isRtl ? "←" : "→";
+  const gE = _("com.band_entry", "Entry"), gW = _("com.band_route", "Route and Ports"), gS = _("com.band_status", "Status");
+  const heads: Head[] = [{ group: gE, label: word(m.doc.word) }, { group: gE, label: _("tent.order_no", "Order No.") }, { group: gE, label: word(m.carrier.word), width: 120 }, { group: gE, label: word(m.vehicle), width: 120 }, { group: gE, label: _("com.exporter", "Exporter"), sub: _("com.importer", "Importer"), width: 120 },
+    { group: gW, label: word(m.from.word), width: 110 }, { group: gW, label: word(m.to.word), width: 110 }, { group: gW, label: _("tent.departure_date", "Departure Date") }, { group: gW, label: _("tent.arrival_date", "Arrival Date") },
+    { group: gS, label: _("bler.col_branch", "Branch"), width: 110 }, { group: gS, label: _("bler.col_status", "Status") }, { group: gS, label: _("common.view", "View") }];
   return (
     <div dir={s.dir} className="mx-auto max-w-[1680px] space-y-3 p-3" data-testid={`entry-register-${mode}`}>
       <DemoTopBar icon={<Icon />} title={word(m.title)}>
+        <button type="button" data-testid="entries-back" className={demoGhostBtn} onClick={nav.back}><ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />{_("com.back", "Back")}</button>
         <form role="search" onSubmit={(e) => { e.preventDefault(); void load(query); }}>
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={word(m.search)} aria-label={word(m.search)}
             className="h-8 w-full rounded-[9px] border-0 bg-white px-3 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-white/60 sm:w-64" />
@@ -154,6 +153,7 @@ export function BlRecordsRegister({ mode = "sea", lang: langProp, initialStatus 
         <button type="button" className={demoGhostBtn} onClick={() => void load(query)} disabled={loading} aria-label={_("common.refresh", "Refresh")}>
           <RefreshCcw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
         </button>
+        <span className="text-slate-900">
         <JournalPrintButton
           title={word(m.title)}
           columns={[
@@ -171,8 +171,9 @@ export function BlRecordsRegister({ mode = "sea", lang: langProp, initialStatus 
           filters={[...(query.trim() ? [{ label: _("common.search", "Search"), value: query.trim() }] : []), ...(statusFilter ? [{ label: _("bler.col_status", "Status"), value: word(statusWord(statusFilter)) }] : [])]}
           orientation="landscape"
         />
+        </span>
         {/* Scan / Upload + Continue a reviewed Document Intelligence draft → opens the B/L form pre-filled. */}
-        {mode === "sea" ? <IntakeDraftPicker targetModule="shipping_bl_records" domain="shipping" lang={lang} onPicked={() => show(null)} /> : null}
+        {mode === "sea" ? <span className="flex flex-wrap items-center gap-1.5 [&_:is(a,button)]:!bg-white [&_:is(a,button)]:!text-slate-900"><IntakeDraftPicker targetModule="shipping_bl_records" domain="shipping" lang={lang} onPicked={() => show(null)} /></span> : null}
         <button type="button" data-testid="entry-new" className={demoNewBtn} onClick={() => show(null)}>
           <Plus className="h-3.5 w-3.5" />
           {word(m.newEntry)}
@@ -180,61 +181,23 @@ export function BlRecordsRegister({ mode = "sea", lang: langProp, initialStatus 
       </DemoTopBar>
       {note ? <p role="status" className="m-0 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">{note}</p> : null}
       {failed ? <p role="alert" className="m-0 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-900 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200">{failed}</p> : null}
-      <DemoTablePanel>
-        <DemoListBar title={word(m.title)} count={shown.length}>
-          {TONES.map((x) => (
+      {!shown.length ? (failed ? null : <p className="m-0 rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">{loading && !rows.length ? _("common.loading", "Loading...") : rows.length || query.trim() ? _("tent.no_match", "No entry matches.") : word(m.empty)}</p>) : null}
+      <div hidden={!shown.length && !tone}>
+        <JournalTable lang={lang} id="transport-entries" testId="entry-row" title={word(m.title)} heads={heads} rows={shown} keyOf={(r) => r.id} level={level} noLegend tone={(r) => toneOf(r.shipment_status)} onOpen={(r) => show(r, true)}
+          place={(r) => ({ country: r.country_branches?.name || branchOf(r), branch: branchOf(r) })} menu={(r) => <OrderMenu lang={lang} items={[
+            { label: _("common.edit", "Edit"), icon: <Edit2 />, onSelect: () => show(r) }, { label: _("common.delete", "Delete"), icon: <Trash2 />, red: true, disabled: deletingId === r.id, onSelect: () => void remove(r) }]} />}
+          bar={<><LevelTabs lang={lang} levels={levels} level={level} onLevel={setLevel} />{TONES.map((x) => (
             <DemoChip key={x.tone} testId={`tone-${x.tone}`} on={tone === x.tone} onClick={() => setTone(tone === x.tone ? "" : x.tone)}>
               <i className={`h-2 w-2 rounded-full ${x.dot}`} />{word(x.word)} {byStatus.filter((r) => toneOf(r.shipment_status) === x.tone).length}
-            </DemoChip>
-          ))}
-        </DemoListBar>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1180px] text-start text-xs text-slate-900 dark:text-slate-100">
-            <thead className="border-b bg-muted/50">
-              <tr>
-                {[word(m.doc.word), word(m.carrier.word), word(m.vehicle), _("bler.col_route", "Route"), _("tent.dates", "Departure / Arrival"), _("bler.col_status", "Status"), _("bler.col_branch", "Branch")].map((h) => (
-                  <Th key={h} className="px-3 py-2 !text-start font-black uppercase">{h}</Th>
-                ))}
-                <Th className="px-3 py-2 !text-end font-black uppercase">{_("common.actions", "Actions")}</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading && !rows.length ? (
-                <tr><td colSpan={8} className="px-3 py-8 text-center text-muted-foreground">{_("common.loading", "Loading...")}</td></tr>
-              ) : shown.length === 0 ? (
-                failed ? null : <tr><td colSpan={8} className="px-3 py-8 text-center text-muted-foreground">{rows.length || query.trim() ? _("tent.no_match", "No entry matches.") : word(m.empty)}</td></tr>
-              ) : (
-                shown.map((r) => {
-                  const [main, second] = vehicleOf(mode, r), orderNo = r.report_payload?.orderNo;
-                  return (
-                    <tr key={r.id} data-testid="entry-row" data-tone={toneOf(r.shipment_status)} className={`border-b transition hover:bg-muted/30 ${EDGE[toneOf(r.shipment_status)]}`}>
-                      <td className="px-3 py-2">
-                        <button type="button" dir="ltr" className="font-mono font-semibold text-cyan-700 hover:underline dark:text-cyan-300" onClick={() => show(r, true)}>{r.bl_number || "-"}</button>
-                        {orderNo ? <span className="mt-0.5 block text-[11px] text-slate-600 dark:text-slate-400">{_("tent.order_no", "Order No.")} <span dir="ltr">{orderNo}</span></span> : null}
-                      </td>
-                      <td className="px-3 py-2">{r.shipping_line_name || "-"}</td>
-                      <td className="px-3 py-2"><bdi>{main}</bdi> / <bdi>{second}</bdi></td>
-                      <td className="px-3 py-2">{r.loading_port || "-"} {arrow} {r.discharge_port || "-"}</td>
-                      <td className="px-3 py-2 tabular-nums"><span dir="ltr">{r.etd || "-"}</span> / <span dir="ltr">{r.eta || "-"}</span></td>
-                      <td className="px-3 py-2">
-                        <span className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{word(statusWord(r.shipment_status || "draft"))}</span>
-                      </td>
-                      <td className="px-3 py-2">{branchOf(r)}</td>
-                      <td className="px-3 py-2">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button type="button" size="sm" variant="ghost" className={`${act} text-slate-700 dark:text-slate-300`} onClick={() => show(r, true)}><Eye className="me-1 h-3 w-3" />{_("common.view", "View")}</Button>
-                          <Button type="button" size="sm" variant="ghost" className={`${act} text-cyan-700 hover:bg-cyan-50 dark:text-cyan-400 dark:hover:bg-cyan-950/40`} onClick={() => show(r)}><Edit2 className="me-1 h-3 w-3" />{_("common.edit", "Edit")}</Button>
-                          <Button type="button" size="sm" variant="ghost" className={`${act} text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40`} onClick={() => void remove(r)} disabled={deletingId === r.id}><Trash2 className="me-1 h-3 w-3" />{_("common.delete", "Delete")}</Button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </DemoTablePanel>
+            </DemoChip>))}</>}
+          cells={(r) => { const [main, second] = vehicleOf(mode, r), p = r.report_payload ?? {}, x = p.transport ?? {}; return [
+            <button key="n" type="button" data-print-text dir="ltr" className="whitespace-nowrap font-mono text-[11.5px] font-bold text-blue-800 hover:underline dark:text-blue-300" onClick={(e) => { e.stopPropagation(); show(r, true); }}>{r.bl_number || "-"}</button>,
+            p.orderNo ? <span key="o" dir="ltr" className="whitespace-nowrap font-mono text-[11.5px]">{p.orderNo}</span> : "—",
+            <b key="c">{r.shipping_line_name || "-"}</b>, <span key="v"><b><bdi>{main}</bdi></b><span className={soft}><bdi>{second}</bdi></span>{x.driverPhone && <span className={soft} dir="ltr">{x.driverPhone}</span>}</span>,
+            <span key="p"><b>{p.exporter || "—"}</b><span className={soft}>{p.importer || ""}</span></span>, <b key="f">{r.loading_port || "-"}</b>, <b key="t">{r.discharge_port || "-"}</b>, <span key="d" dir="ltr" className="whitespace-nowrap">{r.etd || "-"}</span>, <span key="a" dir="ltr" className="whitespace-nowrap">{r.eta || "-"}</span>,
+            <b key="b">{branchOf(r)}</b>, <b key="s" className={{ red: "text-rose-700 dark:text-rose-300", yellow: "text-amber-800 dark:text-amber-300", done: "text-emerald-700 dark:text-emerald-300" }[toneOf(r.shipment_status)]}>{word(statusWord(r.shipment_status || "draft"))}</b>,
+            <button key="w" type="button" className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-blue-300 px-2.5 font-bold text-blue-800 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-300" onClick={(e) => { e.stopPropagation(); show(r, true); }}><Eye className="h-4 w-4" />{_("common.view", "View")}</button>]; }} />
+      </div>
     </div>
   );
 }

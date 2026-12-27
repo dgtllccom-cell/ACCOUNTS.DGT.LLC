@@ -13,7 +13,7 @@ const ORDER: Record<WorkTone, number> = { red: 0, yellow: 1, done: 2 };
 const EDGE: Record<WorkTone, string> = {
   red: "bg-rose-50 hover:bg-rose-100 dark:bg-[#2a1520] dark:hover:bg-[#361a28] [&>td:first-child]:shadow-[inset_4px_0_0_#e11d48] rtl:[&>td:first-child]:shadow-[inset_-4px_0_0_#e11d48]",
   yellow: "bg-amber-50 hover:bg-amber-100 dark:bg-[#272011] dark:hover:bg-[#332a16] [&>td:first-child]:shadow-[inset_4px_0_0_#f59e0b] rtl:[&>td:first-child]:shadow-[inset_-4px_0_0_#f59e0b]",
-  done: "bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800 [&>td:first-child]:shadow-[inset_4px_0_0_#059669] rtl:[&>td:first-child]:shadow-[inset_-4px_0_0_#059669]"
+  done: "bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800"
 };
 export const soft = "mt-0.5 block text-[11px] text-slate-600 dark:text-slate-400";
 export const mono = "font-mono text-[11.5px]";
@@ -47,12 +47,12 @@ export function LevelTabs({ lang, levels, level, onLevel }: { lang: string; leve
 export type Head = { group: string; label: string; sub?: string; end?: boolean; width?: number };
 /**
  * The register table of the Shipping & Clearing pages, in the look of the Purchase Booking register: blue bar, a line of group titles,
- * ruled cells, and the state of the work on the edge of the line. Not started is red and first, running is yellow, finished goes to the bottom.
+ * ruled cells, and the state of the work on the edge of the line. Not started is red and first, running is yellow, finished is plain and goes to the bottom.
  */
-export function JournalTable<T>({ lang, id, title, heads, rows, keyOf, cells, tone, place, level, bar, onOpen, menu, foot, words: own, testId = "journal-row" }: {
+export function JournalTable<T>({ lang, id, title, heads, rows, keyOf, cells, tone, place, level, bar, onOpen, menu, foot, words: own, noLegend, testId = "journal-row" }: {
   lang: string; id: string; title: string; heads: Head[]; rows: T[]; keyOf: (r: T) => string; cells: (r: T, no: number) => ReactNode[]; tone: (r: T) => WorkTone;
   /** country and branch of a line: the Super Admin's table is grouped by both, a country's by its branches */ place: (r: T) => { country: string; branch: string };
-  level: BillLevel; bar?: ReactNode; onOpen: (r: T) => void; menu?: (r: T) => ReactNode; foot?: ReactNode; /** what the three colours mean here, when it is not work */ words?: Record<WorkTone, string>; testId?: string;
+  level: BillLevel; bar?: ReactNode; onOpen: (r: T) => void; menu?: (r: T) => ReactNode; foot?: ReactNode; /** what the three colours mean here, when it is not work */ words?: Record<WorkTone, string>; testId?: string; /** the bar has its own */ noLegend?: boolean;
 }) {
   const tt = (k: string, f: string) => t(lang as never, `com.${k}` as never, f), counts = (l: T[]) => (["red", "yellow", "done"] as const).map((x) => l.filter((r) => tone(r) === x).length);
   const words: Record<WorkTone, string> = own ?? { red: tt("tone_red", "Not started"), yellow: tt("tone_yellow", "Work running"), done: tt("tone_done", "Complete") }, dot: Record<WorkTone, string> = { red: "bg-rose-500", yellow: "bg-amber-400", done: "bg-emerald-500" };
@@ -71,11 +71,11 @@ export function JournalTable<T>({ lang, id, title, heads, rows, keyOf, cells, to
       <span className="flex flex-wrap items-center gap-x-4 gap-y-1"><b className={deep ? "text-xs" : "text-[13px] text-indigo-950 dark:text-indigo-100"}>{name}</b><span className="text-slate-600 dark:text-slate-300">{l.length}</span>{([["red", red], ["yellow", yellow], ["done", done]] as const).filter(([, n]) => n).map(([x, n]) => <span key={x} className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200"><i className={`h-2 w-2 rounded-full ${dot[x]}`} />{words[x]}: <b>{n}</b></span>)}</span></td></tr>); };
   return (
     <DemoTablePanel>
-      <DemoListBar title={title} count={rows.length}>{bar}<span className="flex items-center gap-3 ps-2 text-[11px] font-semibold">{(["red", "yellow", "done"] as const).map((x) => <span key={x} className="flex items-center gap-1.5"><i className={`h-2 w-2 rounded-full ${dot[x]}`} />{words[x]}</span>)}</span></DemoListBar>
+      <DemoListBar title={title} count={rows.length}>{bar}{!noLegend && <span className="flex items-center gap-3 ps-2 text-[11px] font-semibold">{(["red", "yellow", "done"] as const).map((x) => <span key={x} className="flex items-center gap-1.5"><i className={`h-2 w-2 rounded-full ${dot[x]}`} />{words[x]}</span>)}</span>}</DemoListBar>
       <div id={id} className="overflow-x-auto"><table data-no-cards className="w-full border-collapse text-xs text-slate-900 dark:text-white" data-testid={`${id}-table`}>
         <thead><tr className="bg-[#16314f] text-white"><th aria-hidden="true" className="border border-[#2b4a6d]" />{bands.map((b, i) => <th key={i} colSpan={b.n} className="border border-[#2b4a6d] px-3 py-1.5 !text-center text-[11px] font-bold uppercase tracking-wide">{b.name}</th>)}{menu && <th aria-hidden="true" data-print-exclude className="border border-[#2b4a6d]" />}</tr>
           <tr className="bg-blue-50 text-indigo-950 dark:bg-slate-800 dark:text-slate-100"><th className={`${th} !text-center`}>#</th>{heads.map((h) => <th key={h.label} className={`${th} ${h.end ? "!text-end" : "!text-start"}`}>{h.label}{h.sub && <small className="block text-[10.5px] font-semibold text-slate-600 dark:text-slate-400">{h.sub}</small>}</th>)}{menu && <th data-print-exclude className={th}><span className="sr-only">{tt("more", "More")}</span></th>}</tr></thead>
-        <tbody>{level === "super" ? by(sorted, (r) => place(r).country).map(([c, l]) => <Fragment key={c}>{groupRow(c, c, l, false)}{by(l, (r) => place(r).branch).map(([b, bl]) => <Fragment key={b}>{groupRow(`${c}|${b}`, b, bl, true)}{bl.map(line)}</Fragment>)}</Fragment>)
+        <tbody>{level === "super" ? by(sorted, (r) => place(r).country).map(([c, l]) => <Fragment key={c}>{groupRow(c, c, l, false)}{by(l, (r) => place(r).branch).map(([b, bl]) => <Fragment key={b}>{b !== c && groupRow(`${c}|${b}`, b, bl, true)}{bl.map(line)}</Fragment>)}</Fragment>)
           : level === "country" ? by(sorted, (r) => place(r).branch).map(([b, l]) => <Fragment key={b}>{groupRow(b, b, l, false)}{l.map(line)}</Fragment>) : sorted.map(line)}</tbody>
         {foot && <tfoot><tr><td colSpan={span} className="border border-slate-200 bg-blue-50 px-3 py-2.5 font-bold text-indigo-950 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">{foot}</td></tr></tfoot>}
       </table></div>

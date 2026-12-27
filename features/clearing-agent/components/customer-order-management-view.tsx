@@ -3971,7 +3971,7 @@ export function CustomerOrderManagementView() {
             const total = scopedOrders.length;
             const active = orderCounts.inTransit;
             const pct = (n: number) => (total > 0 ? `${Math.round((n / total) * 100)}%` : "0%");
-            const DOT: Record<string, string> = { "bg-blue-600": "#2563eb", "bg-emerald-500": "#10b981", "bg-amber-500": "#f59e0b", "bg-slate-500": "#64748b" };
+            const DOT: Record<string, string> = { "bg-rose-500": "#f43f5e", "bg-blue-600": "#2563eb", "bg-emerald-500": "#10b981", "bg-amber-500": "#f59e0b", "bg-slate-500": "#64748b" };
             const cell = (dot: string, label: string, value: number, sub?: string, onClick?: () => void, on?: boolean) => (
               <DemoTile color={DOT[dot] ?? "#334155"} label={label} value={<span dir="ltr">{value}</span>} note={sub} onClick={onClick} on={on} />
             );
@@ -3980,20 +3980,20 @@ export function CustomerOrderManagementView() {
                 <KitCard color={DEMO_CARD_COLORS[0]} icon={<ShoppingCart />} title={tt("card_order_summary", "Order Summary")} sub={tt("all_countries_and_branches", "All countries and branches")}>
                   <DemoBigFigure value={<span dir="ltr">{total}</span>} badge={tt("all_orders_in_system", "All orders in system")} />
                   <div className="mb-3 flex h-2 overflow-hidden rounded-[9px] bg-slate-100 dark:bg-slate-800">
-                    <span className="h-full bg-amber-500" style={{ width: total ? `${(orderCounts.draft / total) * 100}%` : "0%" }} />
-                    <span className="h-full bg-blue-600" style={{ width: total ? `${(active / total) * 100}%` : "0%" }} />
+                    <span className="h-full bg-rose-500" style={{ width: total ? `${(orderCounts.draft / total) * 100}%` : "0%" }} />
+                    <span className="h-full bg-amber-500" style={{ width: total ? `${(active / total) * 100}%` : "0%" }} />
                     <span className="h-full bg-emerald-500" style={{ width: total ? `${(orderCounts.cleared / total) * 100}%` : "0%" }} />
                   </div>
                   <DemoTileRow cols={2}>
-                    {cell("bg-blue-600", tt("currently_active", "Currently active"), active)}
+                    {cell("bg-amber-500", tt("currently_active", "Currently active"), active)}
                     {cell("bg-emerald-500", tt("delivered_and_invoiced", "Delivered & invoiced"), orderCounts.cleared)}
                   </DemoTileRow>
                 </KitCard>
 
                 <KitCard color={DEMO_CARD_COLORS[1]} icon={<Boxes />} title={tt("co2_status_transport", "Order Status & Transport")} sub={tt("co2_click_filter", "Click to filter the registry")}>
                   <DemoTileRow cols={3}>
-                    {cell("bg-amber-500", tt("tone_red", "Not started"), orderCounts.draft, pct(orderCounts.draft), () => setStatusFilter(statusFilter === "draft" ? "all" : "draft"), statusFilter === "draft")}
-                    {cell("bg-blue-600", tt("tone_yellow", "Work running"), orderCounts.inTransit, pct(orderCounts.inTransit), () => setStatusFilter(statusFilter === "in_transit" ? "all" : "in_transit"), statusFilter === "in_transit")}
+                    {cell("bg-rose-500", tt("tone_red", "Not started"), orderCounts.draft, pct(orderCounts.draft), () => setStatusFilter(statusFilter === "draft" ? "all" : "draft"), statusFilter === "draft")}
+                    {cell("bg-amber-500", tt("tone_yellow", "Work running"), orderCounts.inTransit, pct(orderCounts.inTransit), () => setStatusFilter(statusFilter === "in_transit" ? "all" : "in_transit"), statusFilter === "in_transit")}
                     {cell("bg-emerald-500", tt("tone_done", "Complete"), orderCounts.cleared, pct(orderCounts.cleared), () => setStatusFilter(statusFilter === "completed" ? "all" : "completed"), statusFilter === "completed")}
                   </DemoTileRow>
                   <p className="pb-1.5 pt-2.5 text-[10px] font-extrabold uppercase tracking-[0.06em] text-slate-500">{tt("card_transport_modes", "Transport Modes")}</p>

@@ -113,6 +113,7 @@ export function parentPathFor(pathname: string) {
     "/dashboard/new-entry/branches/super-admin": "/dashboard/branch-management/general-report",
     "/dashboard/new-entry/users/registration": "/dashboard/new-entry/users/journal-report",
     "/dashboard/new-entry/users/journal-report": "/dashboard/new-entry/users/journal-report",
+    "/dashboard/shipping-line/agent-entry": "/dashboard/clearing-agent/list",
     "/dashboard/accounts/setup": "/dashboard/accounts",
     "/dashboard/accounts/view": "/dashboard/accounts",
     "/dashboard/purchase/new-purchase-booking-order": "/dashboard/purchase/purchase-order",
@@ -122,7 +123,7 @@ export function parentPathFor(pathname: string) {
 
   if (explicitParents[pathname]) return explicitParents[pathname];
   // Shipping & Clearing: Back stays in the section. Its first page is the customer order; the agent's pages belong to the Clearing Journal.
-  if (/^\/dashboard\/(clearing-agent|shipping-line)\/./.test(pathname) && pathname !== CLEARING_HOME) return /-(expenses|bill)$/.test(pathname) ? "/dashboard/clearing-agent/general-expenses" === pathname ? CLEARING_HOME : "/dashboard/clearing-agent/general-expenses" : /(customs-entry|transit-entry|\/list|entry-master|agent-entry)$/.test(pathname) ? "/dashboard/clearing-agent/journal" : CLEARING_HOME;
+  if (/^\/dashboard\/clearing-agent\/./.test(pathname) && pathname !== CLEARING_HOME) return /-(expenses|bill)$/.test(pathname) ? "/dashboard/clearing-agent/general-expenses" === pathname ? CLEARING_HOME : "/dashboard/clearing-agent/general-expenses" : /(customs-entry|transit-entry|\/list|entry-master)$/.test(pathname) ? "/dashboard/clearing-agent/journal" : CLEARING_HOME;
 
   const parts = pathname.split("/").filter(Boolean);
   if (parts.length <= 1) return "/dashboard";
