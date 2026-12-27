@@ -27,7 +27,7 @@ const plain = (lang: string, w: Word) => t(lang as never, w[0] as never, w[1]);
 const modeOfWay = (w: Way) => MODES[ENTRY_MODES.find((m) => MODES[m].way === w) ?? "sea"];
 
 /** The place without its country, for the table; the whole name shows when it is pointed at. */
-export const shortPlace = (v: string) => v.split(",")[0].trim();
+export const shortPlace = (v: string) => v.split(",")[0].replace(/\s*\([^)]*\)\s*$/, "").replace(/\bInternational Airport\b/, "Airport").trim();
 
 /** Two lines about where the goods are, and everything behind them. */
 export function nowWords(lang: string, n: TrackNow): { top: string; below: string; rows: Array<[string, ReactNode]> } {

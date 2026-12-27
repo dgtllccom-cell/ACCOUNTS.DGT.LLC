@@ -71,7 +71,7 @@ export function PurchaseLoadTracking({ laneId, lang: langProp }: { laneId?: stri
     { group: gW, label: tt("h_by", "Vessel or Truck"), sub: tt("h_by_sub", "Container or Driver"), width: 130 },
     { group: gR, label: tt("h_from", "From"), sub: tt("h_to", "To"), width: 130 }, { group: gR, label: tt("h_dep", "Departure"), sub: tt("h_eta", "Expected Arrival"), width: 92 },
     { group: gN, label: tt("h_now", "Where It Is Now"), sub: tt("h_now_sub", "Place, Time"), width: 160 }, { group: gN, label: tt("h_next", "Next Place"), sub: tt("h_next_sub", "Next Step"), width: 118 }];
-  const words = { red: tt("tone_red", "Not started"), yellow: tt("tone_yellow", "Running"), done: tt("tone_done", "Complete") }, one = "line-clamp-1 break-all";
+  const words = { red: tt("tone_red", "Not started"), yellow: tt("tone_yellow", "Running"), done: tt("tone_done", "Complete") }, one = "line-clamp-1 break-words";
   const tab = (on: boolean) => `inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-bold ${on ? "bg-white text-indigo-950" : "text-white hover:bg-white/15"}`;
 
   return (
