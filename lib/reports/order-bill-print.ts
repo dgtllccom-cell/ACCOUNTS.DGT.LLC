@@ -16,7 +16,7 @@ const col = (key: string, label: string, width: number, align: PrintColumn["alig
 const words = (lang: string) => (key: string, fallback: string) => t(lang as never, `com.${key}` as never, fallback);
 const routeOf = (o: Rec) => [o.loading_country_name, ...((o.intermediate_stages || []) as Rec[]).map((s) => s.countryName), o.receiving_country_name].filter(Boolean).join(" → ");
 const workOf = (lang: string, b: OrderExpenseBill) => { const w = words(lang); return `${{ loading: w("bill_loading", "Loading customs"), transit: w("bill_transit", "Transit customs"), re_export: w("bill_reexport", "Import and re-export customs"), import: w("bill_import", "Import customs"), receiving: w("bill_receiving", "Receiving customs"), truck: w("bill_truck", "Truck"), customer: w("bill_customer", "Customer order"), warehouse: w("bill_warehouse", "Warehouse"), cross_stuffing: w("cross_stuffing", "Cross-Stuffing"), other: w("bill_other", "Other expenses") }[b.work]}: ${b.place}`; };
-const statusOf = (lang: string, b: OrderExpenseBill) => { const w = words(lang); return { draft: w("st_draft", "Draft"), with_admin: w("st_with_admin", "With admin"), returned: w("st_returned", "Returned"), posted: w("st_posted", "Posted") }[b.status ?? "draft"]; };
+const statusOf = (lang: string, b: OrderExpenseBill) => { const w = words(lang); return { draft: w("st_draft", "Draft"), with_admin: w("st_with_admin", "In Roznamcha, not posted"), returned: w("st_returned", "Returned"), posted: w("st_posted", "Posted") }[b.status ?? "draft"]; };
 const company = (br: DocumentBranding | null): PrintDocument["company"] => ({ name: br?.legalName || br?.entityName || "", address: br?.address ?? null, phone: br?.phone ?? null, email: br?.email ?? null, website: br?.website ?? null, taxNumber: br?.taxNumber ?? null, logoUrl: br?.logoUrl ?? null, stampUrl: br?.stampUrl ?? null });
 const goodsSection = (lang: string, o: Rec) => { const w = words(lang); const goods = ((o.goods_items || []) as Rec[]).filter((g) => g.goodsName); return goods.length ? [{ title: w("goods", "Goods"), columns: [col("g", w("goods", "Goods"), 50), col("q", w("packages_col", "Packages"), 25, "end"), col("k", w("gross_wt_kg_col", "Gross Weight (kg)"), 25, "end")], rows: goods.map((g) => ({ g: String(g.goodsName), q: `${Number(g.quantity).toLocaleString("en-US")} ${g.unit || ""}`, k: (Number(g.grossWeight || g.totalKg) || 0).toLocaleString("en-US") })) }] : []; };
 
@@ -48,15 +48,21 @@ function generalDocument(lang: SupportedLanguage, o: Rec, br: DocumentBranding |
   };
 }
 
-async function open(lang: SupportedLanguage, order: Rec, title: string, formKey: string, build: (lang: SupportedLanguage, br: DocumentBranding | null) => PrintDocument) {
+type Build = (lang: SupportedLanguage, br: DocumentBranding | null) => PrintDocument;
+async function renderer(lang: SupportedLanguage, order: Rec, build: Build) {
   const br = await resolveDocumentBranding({ countryId: order.country_id ?? null, countryBranchId: order.country_branch_id ?? null, cityBranchId: order.city_branch_id ?? null }, lang).catch(() => null);
-  const render = (to: SupportedLanguage, orientation?: PrintOrientation, chosenDesign?: FormDesign | null) => {
+  return (to: SupportedLanguage, orientation?: PrintOrientation, chosenDesign?: FormDesign | null) => {
     const chosen = cleanFormDesign(chosenDesign) ?? DEFAULT_FORM_DESIGN;
     const d = { ...chosen, design: chosen.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : chosen.design };
     return renderFlowDocument(leaveOutParts(build(to, br), chosen), { ...defaultOptions(CUSTOMER_ORDER_KIND, to), textSize: Math.round((88 * chosen.textSize) / 100), design: d.design, accent: d.accent ?? "", pageColour: d.pageColour, paper: d.paper, orientation: orientation ?? d.orientation ?? "portrait", customWidthMm: d.customWidthMm, customHeightMm: d.customHeightMm, marginMm: designMargin(d), showQr: false }, frameCss(d));
   };
+}
+async function open(lang: SupportedLanguage, order: Rec, title: string, formKey: string, build: Build) {
+  const render = await renderer(lang, order, build);
   printStore.openPrint(render(lang), title, { lang, formKey, drawsDesign: true, rebuild: (r) => render(r.lang as SupportedLanguage, r.orientation, r.design) });
 }
 
+/** The bill as it prints, to look at before it is transferred or posted. */
+export const orderBillHtml = async (lang: SupportedLanguage, order: Rec, bill: OrderExpenseBill) => (await renderer(lang, order, (l, br) => billDocument(l, order, bill, br)))(lang);
 export const openOrderBillPrint = ({ lang, order, bill }: { lang: SupportedLanguage; order: Rec; bill: OrderExpenseBill }) => open(lang, order, `${words(lang)("expense_bill", "Expense Bill")} ${bill.serials?.entry ?? ""}`, "shipping|order-expense-bill", (l, br) => billDocument(l, order, bill, br));
 export const openGeneralBillPrint = ({ lang, order }: { lang: SupportedLanguage; order: Rec }) => open(lang, order, `${words(lang)("general_bill", "General Expenses Bill")} ${order.order_no ?? ""}`, "shipping|order-general-bill", (l, br) => generalDocument(l, order, br));
