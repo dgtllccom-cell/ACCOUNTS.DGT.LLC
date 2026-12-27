@@ -5,6 +5,7 @@ import { Paperclip, Send, Save, X, AlertCircle } from "lucide-react";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { rtlLanguages } from "@/lib/i18n/languages";
 import { t } from "@/lib/i18n/ui";
+import { ComposePanel, ComposeRow, composeInputClass } from "@/features/email/components/outlook/outlook-ui";
 
 export interface ComposeInitialData {
   to?: string;
@@ -178,28 +179,14 @@ export function ComposeModal({
   };
 
   return (
-    <div
-      dir={isRtl ? "rtl" : "ltr"}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:justify-end sm:pe-6 sm:pb-0 bg-slate-900/50 backdrop-blur-sm"
-    >
-      <div className="relative w-full sm:max-w-2xl h-full sm:h-auto rounded-t-2xl sm:rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col sm:max-h-[85vh] sm:mb-6">
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 bg-slate-900 text-white border-b border-slate-800 shrink-0">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold tracking-wide">{getTitle()}</span>
-            {draftSavedMessage && (
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-medium animate-pulse">
-                {draftSavedMessage}
-              </span>
-            )}
+    <div dir={isRtl ? "rtl" : "ltr"}>
+      <ComposePanel title={getTitle()} onClose={onClose} testId="public-mail-compose">
+        {draftSavedMessage && (
+          <div className="flex items-center gap-2 bg-[#f0f9ff] px-4 py-2 text-xs font-semibold text-[#0f6cbd]">
+            <Save className="h-4 w-4" />
+            <span>{draftSavedMessage}</span>
           </div>
-          <button
-            onClick={onClose}
-            className="text-slate-400 hover:text-white transition-colors p-1 rounded-lg hover:bg-slate-800"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        )}
 
         {/* Form */}
         <form onSubmit={handleSend} className="flex flex-col flex-1 overflow-y-auto">
@@ -210,44 +197,41 @@ export function ComposeModal({
             </div>
           )}
 
-          {/* From */}
-          <div className="flex items-center px-5 py-2.5 border-b border-slate-100 dark:border-slate-800 text-xs text-slate-500">
-            <span className="w-16 font-semibold shrink-0">{tt("mail.from_field", "From:")}</span>
-            <span className="text-slate-800 dark:text-slate-200 font-mono font-medium truncate">{senderEmail}</span>
-          </div>
-
-          {/* To */}
-          <div className="flex items-center px-5 py-2.5 border-b border-slate-100 dark:border-slate-800 text-xs">
-            <span className="w-16 font-semibold text-slate-500 shrink-0">{tt("mail.to_field", "To:")}</span>
+          <ComposeRow label={tt("mail.from_label", "From")}>
+            <span dir="ltr" className="block break-all py-1.5 text-sm font-medium text-slate-800 dark:text-slate-200">{senderEmail}</span>
+          </ComposeRow>
+          <ComposeRow label={tt("mail.to_label", "To")} htmlFor="public-mail-to">
             <input
+              id="public-mail-to"
               type="email"
+              dir="ltr"
               value={to}
               onChange={(e) => setTo(e.target.value)}
               placeholder={tt("mail.recipient_placeholder", "recipient@example.com, gmail.com, etc.")}
-              className="flex-1 bg-transparent border-none outline-none text-slate-800 dark:text-white placeholder:text-slate-400 text-xs min-w-0"
+              className={composeInputClass}
               required
             />
-          </div>
-
-          {/* Subject */}
-          <div className="flex items-center px-5 py-2.5 border-b border-slate-100 dark:border-slate-800 text-xs">
-            <span className="w-16 font-semibold text-slate-500 shrink-0">{tt("mail.subject_field", "Subject:")}</span>
+          </ComposeRow>
+          <ComposeRow label={tt("mailx.subject", "Subject")} htmlFor="public-mail-subject">
             <input
+              id="public-mail-subject"
               type="text"
+              dir="auto"
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
               placeholder={tt("mail.subject_placeholder", "Email subject...")}
-              className="flex-1 bg-transparent border-none outline-none text-slate-800 dark:text-white font-medium placeholder:text-slate-400 text-xs min-w-0"
+              className={composeInputClass}
               required
             />
-          </div>
+          </ComposeRow>
 
           {/* Body */}
-          <div className="p-5 flex-1 flex flex-col min-h-[220px]">
+          <div className="px-4 py-3 flex-1 flex flex-col min-h-[220px]">
             <textarea
               value={body}
               onChange={(e) => setBody(e.target.value)}
               placeholder={tt("mail.body_placeholder", "Type your message here...")}
+              dir="auto"
               className="w-full flex-1 bg-transparent border-none outline-none resize-none text-slate-800 dark:text-slate-100 text-sm leading-relaxed placeholder:text-slate-400 font-sans"
             />
           </div>
@@ -276,7 +260,7 @@ export function ComposeModal({
           )}
 
           {/* Footer Bar */}
-          <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
+          <div className="px-4 py-2.5 border-t border-[#e5e7eb] dark:border-slate-800 flex flex-row-reverse flex-wrap items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
               <input
                 type="file"
@@ -321,7 +305,7 @@ export function ComposeModal({
               <button
                 type="submit"
                 disabled={loading || isOverQuota}
-                className="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-md shadow-blue-600/30 disabled:opacity-50 transition-all flex items-center gap-2"
+                className="px-5 py-2 rounded-md text-sm font-semibold bg-[#0f6cbd] hover:bg-[#115ea3] text-white shadow-sm disabled:opacity-50 transition-all flex items-center gap-2"
               >
                 {loading ? (
                   <span>{tt("mail.sending", "Sending...")}</span>
@@ -335,7 +319,7 @@ export function ComposeModal({
             </div>
           </div>
         </form>
-      </div>
+      </ComposePanel>
     </div>
   );
 }
