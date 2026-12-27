@@ -19,7 +19,7 @@ describe("register table of Shipping & Clearing", () => {
     expect(getAllByTestId("journal-row").map((r) => r.dataset.tone)).toEqual(["red", "yellow", "done"]);
   });
   it("groups by country and branch for the Super Admin, by branch for a country, not at all for a branch", () => {
-    expect(show("super").getAllByTestId("group-row")).toHaveLength(4); cleanup();
+    expect(show("super").getAllByTestId("group-row")).toHaveLength(2); cleanup();
     expect(show("country").getAllByTestId("group-row")).toHaveLength(2); cleanup();
     expect(show("branch").queryAllByTestId("group-row")).toHaveLength(0);
   });

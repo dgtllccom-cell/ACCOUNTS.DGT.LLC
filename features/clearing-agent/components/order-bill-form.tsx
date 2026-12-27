@@ -5,11 +5,11 @@ import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, Boxes, Building2, CheckCircle2, Eye, FileDown, FileText, MoreVertical, Landmark, Pencil, Plus, Printer, Save, Send, Trash2, Undo2 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SearchSelect } from "@/components/ui/search-select";
-import { Facts, PaperSheet, SideCard, StepList, StepStrip, useBackCloses, type PaperStep } from "@/features/clearing-agent/components/paper-view";
+import { PaperSheet, SideCard, StepList, StepsButton, useBackCloses, type PaperStep } from "@/features/clearing-agent/components/paper-view";
 import { BillSerials, billWork } from "@/features/clearing-agent/components/customer-order-expense-bills";
 import { apiGet, apiPost } from "@/lib/api/client";
 import { mayPostOrderBills } from "@/lib/clearing/bill-roles";
-import { billByKey, billCurrency, billEditable, billSteps, type BillAccount, type BillLine, type OrderBillKind, type OrderExpenseBill } from "@/lib/clearing/order-expense-bills";
+import { billByKey, billCurrency, billEditable, billNumber, billSteps, billsInOrder, type BillAccount, type BillLine, type OrderBillKind, type OrderExpenseBill } from "@/lib/clearing/order-expense-bills";
 import { partsWithTruck } from "@/lib/clearing/transport-plan";
 import { calculateExpenseLine } from "@/lib/finance/expense-line-calculator";
 import { useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
@@ -46,8 +46,13 @@ export function BillStatusChip({ lang, bill }: { lang: string; bill: OrderExpens
   return <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${look[0]}`}>{look[1]}</span>;
 }
 
+/** The bills of one order side by side by their numbers: 0008(1), 0008(2) ... */
+export function BillTabs({ lang, order, current, onOpen }: { lang: string; order: Record<string, any>; current?: string; onOpen: (key: string) => void }) {
+  return <nav aria-label={t(lang as never, "com.bills_of_order" as never, "Bills of This Order")} data-testid="bill-tabs" className="flex flex-wrap justify-center gap-1.5">{billsInOrder(order).map((b) => <button key={b.key} type="button" title={billKindName(lang, b.type, b.hired)} aria-current={b.key === current ? "true" : undefined} onClick={() => onOpen(b.key)} className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold ${b.key === current ? "border-blue-900 bg-blue-900 text-white" : "border-slate-300 bg-white hover:border-blue-500 dark:border-slate-700 dark:bg-slate-900"}`}><i className={`h-2 w-2 rounded-full ${b.status === "posted" ? "bg-emerald-500" : Number(b.amount) > 0 ? "bg-amber-400" : "bg-rose-500"}`} /><span dir="ltr" className="font-mono">{billNumber(order, b)}</span></button>)}</nav>;
+}
+
 /** One expense bill of a customer order in the ERP's bill layout: five cards on top, its rows below. It is written, looked at as it prints, and transferred to the Roznamcha; there the branch, country or Super Admin posts it. */
-export function OrderBillForm({ lang, order, billKey, startView, onClose, onBills }: { lang: string; order: Record<string, any> & { id: string }; billKey: string; /** opens the bill as it prints, not its entry */ startView?: boolean; onClose: () => void; onBills: (bills: OrderExpenseBill[], invoice?: OrderExpenseBill) => Promise<void> | void }) {
+export function OrderBillForm({ lang, order, billKey, startView, onClose, onBills, onOpenBill }: { lang: string; order: Record<string, any> & { id: string }; billKey: string; /** opens the bill as it prints, not its entry */ startView?: boolean; onClose: () => void; /** goes to another bill of the same order */ onOpenBill?: (key: string) => void; onBills: (bills: OrderExpenseBill[], invoice?: OrderExpenseBill) => Promise<void> | void }) {
   const tt = (key: string, fallback: string) => t(lang as never, `com.${key}`, fallback);
   const session = useBranchUserContext().context;
   const saved = useMemo(() => billByKey(order, billKey), [order, billKey]);
@@ -66,7 +71,7 @@ export function OrderBillForm({ lang, order, billKey, startView, onClose, onBill
   const [message, setMessage] = useState("");
   const [ask, setAsk] = useState<"" | "post" | "return">("");
   const [view, setView] = useState(Boolean(startView) || Boolean(saved && !billEditable(saved)));
-  const [reason, setReason] = useState(""), [menu, setMenu] = useState(false);
+  const [reason, setReason] = useState(""), [menu, setMenu] = useState(false), [showSteps, setShowSteps] = useState(false);
   useBackCloses(onClose);
 
   useEffect(() => {
@@ -165,30 +170,27 @@ export function OrderBillForm({ lang, order, billKey, startView, onClose, onBill
 
   return createPortal(
     <div role="dialog" data-over-paper data-full-page aria-modal="true" aria-label={billKindName(lang, bill.type, bill.hired)} data-testid="bill-form" dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"} className="fixed inset-0 z-[80] overflow-y-auto bg-slate-100 p-3 !pb-24 text-slate-900 sm:p-4 dark:bg-slate-950 dark:text-white">
-      <div className="mx-auto max-w-[1700px] space-y-3">
+      <div className={`mx-auto space-y-3 ${view ? "max-w-[1110px]" : "max-w-[1700px]"}`}>
         <header className="flex flex-wrap items-center gap-2 rounded-2xl bg-blue-900 px-4 py-3 text-white">
           <FileText className="h-5 w-5" />
-          <div className="me-auto min-w-0"><h1 className="m-0 text-base font-bold">{billKindName(lang, bill.type, bill.hired)}</h1><p className="m-0 text-xs text-blue-200">{billWork(lang, bill)} · <span dir="ltr">{order.order_no}</span></p></div>
+          <div className="me-auto min-w-0"><h1 className="m-0 text-base font-bold">{bill.type !== "invoice" && <span dir="ltr" className="me-2 font-mono">{billNumber(order, bill)}</span>}{billKindName(lang, bill.type, bill.hired)}</h1><p className="m-0 text-xs text-blue-200">{billWork(lang, bill)} · <span dir="ltr">{order.order_no}</span></p></div>
           <BillStatusChip lang={lang} bill={bill} />
+          {view && <StepsButton lang={lang} on={showSteps} onPress={() => setShowSteps(!showSteps)} />}
           <Popover open={menu} onOpenChange={setMenu}><PopoverTrigger asChild><button type="button" data-testid="bill-menu" aria-label={tt("more", "More")} className="order-last grid h-9 w-9 place-items-center rounded-lg border border-blue-400 text-white hover:bg-blue-800"><MoreVertical className="h-4 w-4" /></button></PopoverTrigger><PopoverContent align="end" className="z-[85] w-56 p-1.5 text-xs text-slate-900 dark:text-white">
             {([...(edit && view ? [["edit", tt("edit_bill", "Edit bill"), <Pencil key="i" className="h-4 w-4 text-slate-500" />, () => { setView(false); setProblems([]); }]] : []), ["print", tt("print_word", "Print"), <Printer key="i" className="h-4 w-4 text-slate-500" />, print], ["pdf", tt("pdf_word", "PDF"), <FileDown key="i" className="h-4 w-4 text-slate-500" />, print]] as Array<[string, string, ReactNode, () => void]>).map(([k, label, icon, press]) => <button key={k} type="button" data-testid={`bill-${k}`} onClick={() => { setMenu(false); press(); }} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">{icon}{label}</button>)}</PopoverContent></Popover>
           <button type="button" onClick={onClose} className={`${topButton} bg-white text-blue-900`}><ArrowLeft className="h-4 w-4 rtl:rotate-180" />{tt("back", "Back")}</button>
         </header>
+        {view && onOpenBill && bill.type !== "invoice" && <BillTabs lang={lang} order={order} current={bill.key} onOpen={onOpenBill} />}
 
         {bill.status === "returned" && <p className="m-0 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-900 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200">{tt("returned_why", "Returned by the admin")}: {bill.returnReason}</p>}
         {bill.status === "with_admin" && <p className="m-0 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-900 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200">{tt("sent_by_at", "Transferred by {name}, {at}").replace("{name}", bill.sentBy || "—").replace("{at}", when(bill.sentAt))}. {admin ? tt("admin_check", "Check the bill, then post it or return it.") : tt("wait_admin", "Waiting for the branch, country or Super Admin. DR and CR are not in the ledger yet.")}</p>}
         {message && <p role="status" className="m-0 flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"><CheckCircle2 className="h-4 w-4" />{message}</p>}
         {problems.length > 0 && <ul role="alert" className="m-0 list-none space-y-1 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-900 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
 
-        {view && <><StepStrip steps={steps} label={tt("bill_step_title", "Step by step")} />
-          <div className="grid items-start gap-3 lg:grid-cols-[290px_minmax(0,1fr)]">
-            <aside className="space-y-3 max-lg:order-2">
-              <SideCard title={tt("where_now", "Where It Is Now")}><StepList steps={steps} /></SideCard>
-              <SideCard title={tt("done_by", "Work Done By")}><Facts rows={[party, [tt("branch_user_label", "Branch User"), bill.userName], [tt("work", "Work"), billWork(lang, bill)], [tt("booked_in", "Booked in Branch"), [bill.branchName, bill.countryName].filter(Boolean).join(", ")], ["DR", debit && `${debit.name}, ${debit.code}`], ["CR", bill.credit && `${bill.credit.name}, ${bill.credit.code}`], [tt("voucher_no", "Voucher No."), bill.voucherNo]]} /></SideCard>
-              <SideCard title={tt("customer", "Customer")}><Facts rows={[[tt("name", "Name"), order.customer_name], [tt("account_no", "Account No."), order.customer_account_no], [tt("phone", "Phone"), order.customer_phone && <span dir="ltr">{order.customer_phone}</span>], [tt("route", "Route"), route]]} /></SideCard>
-            </aside>
-            <PaperSheet lang={lang} testId="bill-view" mark={JSON.stringify([bill, debit, total])} html={() => orderBillHtml(lang as never, order, { ...bill, debit, amount: String(total) })} />
-          </div></>}
+        {view && <div className={showSteps ? "grid items-start justify-center gap-4 lg:grid-cols-[270px_minmax(0,820px)]" : ""}>
+          {showSteps && <SideCard title={tt("where_now", "Where It Is Now")}><StepList steps={steps} /></SideCard>}
+          <PaperSheet lang={lang} testId="bill-view" mark={JSON.stringify([bill, debit, total])} html={() => orderBillHtml(lang as never, order, { ...bill, debit, amount: String(total) })} />
+        </div>}
         {!view && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
           <section className={`${card} border-t-indigo-500`}>{head(1, tt("card_branch", "Branch & Bill For"), <Building2 className="h-3.5 w-3.5" />)}
             {facts([[tt("user", "User"), session?.userName || "—"], [tt("date", "Date"), edit ? <input key="d" type="date" aria-label={tt("date", "Date")} value={bill.date || ""} onChange={(e) => setBill({ ...bill, date: e.target.value })} className="rounded-md border border-slate-300 bg-white px-1.5 py-0.5 text-xs dark:border-slate-700 dark:bg-slate-800" /> : bill.date], party, [tt("booked_in", "Booked in Branch"), edit && !lines.length ? "" : bill.branchName ?? ""], [tt("branch_user_label", "Branch User"), bill.userName], [tt("work", "Work"), billWork(lang, bill)], [tt("base_currency", "Base Currency"), base]])}

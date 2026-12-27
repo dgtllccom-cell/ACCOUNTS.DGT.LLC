@@ -67,7 +67,7 @@ it("a refused save keeps the form and shows the reason", async () => {
 it("View opens the entry to look only, with a way to Edit", async () => {
   render(<BlRecordsRegister mode="road" />);
   fireEvent.click(within((await screen.findAllByTestId("entry-row"))[0]).getByRole("button", { name: "View" }));
-  expect(screen.getByTestId("entry-report").textContent).toContain("Ali");
+  await waitFor(() => expect(screen.getByTestId("transport-paper").querySelector("iframe")!.getAttribute("srcdoc")).toContain("Ali"));
   expect(screen.queryByTestId("entry-save")).toBeNull(); expect(screen.queryByRole("textbox")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Edit" }));
   expect(screen.getByTestId("entry-save")).toBeTruthy();

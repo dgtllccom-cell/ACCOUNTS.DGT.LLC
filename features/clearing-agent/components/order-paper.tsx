@@ -6,7 +6,7 @@ import { billMoney } from "@/features/clearing-agent/components/customer-order-e
 import { billKindName, when } from "@/features/clearing-agent/components/order-bill-form";
 import { clock, holderFacts, orderRow, placeOfOrder, statusCell, type Order } from "@/features/clearing-agent/components/order-cells";
 import { EventText, stageWords } from "@/features/clearing-agent/components/order-stage-words";
-import { Facts, PaperView, SideCard, StepList, StepStrip, type PaperAction, type PaperStep } from "@/features/clearing-agent/components/paper-view";
+import { Facts, PaperView, SideCard, StepList, type PaperAction, type PaperStep } from "@/features/clearing-agent/components/paper-view";
 import { apiPost } from "@/lib/api/client";
 import { orderBills } from "@/lib/clearing/order-expense-bills";
 import { orderEvents } from "@/lib/clearing/order-stages";
@@ -30,7 +30,6 @@ export function OrderPaper({ lang, order: o, customer, account, onClose, onSaved
   ];
   return (
     <PaperView lang={lang} testId="order-paper" title={tt("co_print_title", "Customer Order")} sub={<><span dir="ltr">{o.order_no}</span>{o.customer_name ? `, ${o.customer_name}` : ""}</>} actions={actions} onClose={onClose} mark={`${o.id}${o.updated_at ?? ""}`} html={() => customerOrderHtml(print)}
-      strip={<StepStrip steps={steps} label={tt("jr_steps", "Steps and messages")} />}
       side={<>
         <SideCard title={tt("made_by", "Entered By")}><Facts rows={[[tt("user", "User"), o.created_by_name || "—"], [tt("branch", "Branch"), place.branch], [tt("country", "Country"), place.country], [tt("date", "Date"), when(o.created_at)]]} /></SideCard>
         <SideCard title={tt("where_now", "Where It Is Now")}><div className="mb-4 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">{statusCell(lang, r)}</div><StepList steps={steps} />

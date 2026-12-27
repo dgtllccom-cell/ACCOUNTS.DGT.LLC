@@ -22,6 +22,7 @@ import { apiGet } from "@/lib/api/client";
 import { useIntakeDraft } from "@/lib/document-intelligence/use-intake-draft";
 import { escapeHtml as esc } from "@/lib/reports/erp-report-template-builder";
 import { calculateBlGoodsItem, type BlGoodsItem } from "@/lib/shipping/entry-goods";
+import { openTransportPrint } from "@/lib/reports/transport-entry-print";
 import { ENTRY_STATUSES, MODES, bodyFromForm, emptyEntryForm, formFromOrder, formFromRecord, goodsFromOrder, orderParts, problemOf, statusWord, totalsOf, wayFields, type EntryField, type EntryMode, type FormKey, type Word } from "@/lib/shipping/transport-entries";
 
 export { calculateBlGoodsItem, type BlGoodsItem };
@@ -363,148 +364,18 @@ export function BlEntryView({
   /** a field's value as it is read: a choice in the reader's language */
   const shown = (f: EntryField) => { const v = form[f.key], o = f.options?.find((x) => x.value === v); return o ? word(o.word) : v; };
   const facts: Array<{ title: string; tone: string; rows: Array<[string, string, boolean?]> }> = [
-    { title: _("tent.entry", "Entry"), tone: "text-cyan-400", rows: [
+    { title: _("tent.entry", "Entry"), tone: "text-blue-700 dark:text-cyan-400", rows: [
       [word(m.doc.word), form.blNumber, true], [plain("ble.lbl_issue_date", "Issue Date"), form.issueDate, true], [plain("ble.lbl_issue_serial", "Issue Serial No"), form.issueSerial, true],
       ...(mode === "sea" ? [[_("ble.lbl_bl_type", "BL Type"), blTypeLabel(form.blType)] as [string, string]] : []), [_("bler.col_status", "Status"), word(statusWord(form.shipmentStatus))], [_("tent.order_no", "Order No."), form.orderNo, true] ] },
-    { title: _("tent.transport", "Transport"), tone: "text-amber-400", rows: fields.filter((f) => f !== m.doc && ![m.from, m.to].includes(f) && f.type !== "date").map((f) => [word(f.word), shown(f), f.ltr]) },
-    { title: _("ble.ml_route", "Route"), tone: "text-emerald-400", rows: [...fields.filter((f) => [m.from, m.to].includes(f) || f.type === "date").map((f) => [word(f.word), shown(f), f.type === "date"] as [string, string, boolean]), [_("tent.route_countries", "Route Countries"), form.routeCountry]] },
-    { title: _("tent.parties", "Parties"), tone: "text-slate-300", rows: [[plain("ble.lbl_importer", "Importer"), form.importer], [plain("ble.lbl_exporter", "Exporter"), form.exporter], [plain("ble.lbl_notify_party", "Notify Party"), form.notifyParty], [plain("ble.lbl_customer_account", "Customer Account No"), form.customerAccountNo, true]] },
-    { title: _("ble.ms_booking", "Booking Details"), tone: "text-slate-300", rows: [[plain("ble.lbl_booking_no", "Booking No"), form.bookingNo, true], [plain("ble.lbl_booking_company_name", "Booking Company Name"), form.bookingCompanyName], [plain("ble.lbl_booking_date", "Booking Date"), form.bookingDate, true], [plain("ble.lbl_shipment_type", "Shipment Type"), word([`ble.opt_${form.shipmentType.toLowerCase()}`, form.shipmentType])]] },
-    { title: _("ble.lbl_remarks", "Remarks"), tone: "text-slate-300", rows: [["", form.carrierRemarks]] }
+    { title: _("tent.transport", "Transport"), tone: "text-amber-700 dark:text-amber-400", rows: fields.filter((f) => f !== m.doc && ![m.from, m.to].includes(f) && f.type !== "date").map((f) => [word(f.word), shown(f), f.ltr]) },
+    { title: _("ble.ml_route", "Route"), tone: "text-emerald-700 dark:text-emerald-400", rows: [...fields.filter((f) => [m.from, m.to].includes(f) || f.type === "date").map((f) => [word(f.word), shown(f), f.type === "date"] as [string, string, boolean]), [_("tent.route_countries", "Route Countries"), form.routeCountry]] },
+    { title: _("tent.parties", "Parties"), tone: "text-slate-700 dark:text-slate-300", rows: [[plain("ble.lbl_importer", "Importer"), form.importer], [plain("ble.lbl_exporter", "Exporter"), form.exporter], [plain("ble.lbl_notify_party", "Notify Party"), form.notifyParty], [plain("ble.lbl_customer_account", "Customer Account No"), form.customerAccountNo, true]] },
+    { title: _("ble.ms_booking", "Booking Details"), tone: "text-slate-700 dark:text-slate-300", rows: [[plain("ble.lbl_booking_no", "Booking No"), form.bookingNo, true], [plain("ble.lbl_booking_company_name", "Booking Company Name"), form.bookingCompanyName], [plain("ble.lbl_booking_date", "Booking Date"), form.bookingDate, true], [plain("ble.lbl_shipment_type", "Shipment Type"), word([`ble.opt_${form.shipmentType.toLowerCase()}`, form.shipmentType])]] },
+    { title: _("ble.lbl_remarks", "Remarks"), tone: "text-slate-700 dark:text-slate-300", rows: [["", form.carrierRemarks]] }
   ];
 
-  // Print the entry with its goods
-  function handlePrintReport() {
-    const titleText = `${word(m.formTitle)}${form.blNumber ? ` ${form.blNumber}` : ""}`;
-    const htmlContent = `
-      <!DOCTYPE html>
-      <html dir="${isRtl ? "rtl" : "ltr"}" lang="${lang}">
-      <head>
-        <meta charset="utf-8">
-        <title>${esc(titleText)}</title>
-        <style>
-          @page { size: A4 landscape; margin: 12mm; }
-          body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11px; color: #1e293b; margin: 0; padding: 10px; }
-          .header { border-bottom: 2px solid #0284c7; padding-bottom: 8px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: flex-end; }
-          .title { font-size: 18px; font-weight: 900; color: #0369a1; text-transform: uppercase; }
-          .subtitle { font-size: 10px; color: #64748b; }
-          .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
-          .card { border: 1px solid #cbd5e1; border-radius: 4px; padding: 6px 8px; background: #f8fafc; }
-          .card-title { font-size: 9px; font-weight: 800; color: #0284c7; text-transform: uppercase; margin-bottom: 4px; border-bottom: 1px dotted #cbd5e1; }
-          .line { display: flex; justify-content: space-between; font-size: 9.5px; margin-bottom: 2px; }
-          .line span:first-child { color: #64748b; font-weight: bold; }
-          table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 9.5px; }
-          th { background: #0f172a; color: #ffffff; padding: 5px 6px; text-align: start; font-weight: 800; border: 1px solid #334155; }
-          td { padding: 5px 6px; border: 1px solid #e2e8f0; }
-          tr:nth-child(even) { background: #f8fafc; }
-          .num, th.num { text-align: end; font-variant-numeric: tabular-nums; }
-          .net { color: #d97706; font-weight: 800; }
-          .empty { color: #e11d48; }
-          .total-bar { display: flex; justify-content: flex-end; gap: 24px; margin-top: 12px; padding: 8px 12px; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 4px; font-size: 11px; }
-          .total-item { text-align: right; }
-          .total-label { font-size: 9px; text-transform: uppercase; color: #0369a1; font-weight: 800; }
-          .total-val { font-size: 13px; font-weight: 900; }
-          .grand-amount { color: #0284c7; font-size: 15px; }
-          .signatures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 40px; text-align: center; }
-          .sig-line { border-top: 1px solid #94a3b8; padding-top: 4px; font-weight: bold; font-size: 10px; color: #475569; }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <div>
-            <div class="title">${esc(titleText)}</div>
-            <div class="subtitle">${esc([form.issueDate, form.orderNo].filter(Boolean).join(" | "))}</div>
-          </div>
-          <div style="text-align: end;"><b>ACCOUNTS.DGT.LLC</b><br><span style="color: #64748b;">${esc(form.routeCountry)}</span></div>
-        </div>
-        <div class="cards">
-          ${facts.map((c) => `<div class="card"><div class="card-title">${esc(c.title)}</div>${c.rows.map(([k, v, ltr]) => `<div class="line"><span>${k ? `${esc(k)}:` : ""}</span> <span${ltr ? ' dir="ltr"' : ""}>${esc(v || "-")}</span></div>`).join("")}</div>`).join("")}
-        </div>
-
-        <table>
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>${_("ble.gt_good_name", "Good Name")}</th>
-              <th>${_("ble.lbl_size", "Size")}</th>
-              <th>${_("ble.lbl_brand", "Brand")}</th>
-              <th>${_("ble.lbl_origin", "Origin")}</th>
-              <th>${_("ble.lbl_hs_code", "HS Code")}</th>
-              <th>${_("ble.lbl_allot_name", "Allot Name")}</th>
-              <th>${_("ble.lbl_warehouse", "Warehouse")}</th>
-              <th>${_("ble.lbl_qty_name", "Qty Name")}</th>
-              <th class="num">${_("ble.gt_qty_no", "Qty No")}</th>
-              <th class="num">${_("ble.gt_total_gross_kg", "Total Gross KG")}</th>
-              <th class="num">${_("ble.gt_total_empty_kg", "Total Empty KG")}</th>
-              <th class="num">${_("ble.gt_net_weight_kg", "Net Weight KG")}</th>
-              <th>${_("ble.lbl_price_type", "Price Type")}</th>
-              <th>${_("ble.lbl_divide_type", "Divide Type")}</th>
-              <th>${_("ble.lbl_primary_cur", "Primary Cur")}</th>
-              <th>${_("ble.lbl_op", "OP")}</th>
-              <th>${_("ble.lbl_secondary_cur", "Secondary Cur")}</th>
-              <th class="num">${_("ble.lbl_final_amount", "Final Amount")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${
-              goodsItems.length === 0
-                ? `<tr><td colspan="19" style="text-align: center; padding: 20px; color: #94a3b8;">${esc(_("tent.no_goods", "No goods in this entry yet. Write them in step 3 and press Submit."))}</td></tr>`
-                : goodsItems
-                    .map(
-                      (item, i) => `
-                <tr>
-                  <td>${String(i + 1).padStart(2, "0")}</td>
-                  <td><b>${esc(item.goodsName)}</b></td>
-                  <td>${esc(item.goodsSize || "-")}</td>
-                  <td>${esc(item.goodsBrand || "-")}</td>
-                  <td>${esc(item.goodsOrigin || "-")}</td>
-                  <td>${esc(item.hsCode || "-")}</td>
-                  <td>${esc(item.allotName || "-")}</td>
-                  <td>${esc(item.warehouse || "-")}</td>
-                  <td>${esc(item.qtyName)}</td>
-                  <td class="num">${item.qtyNo}</td>
-                  <td class="num">${money(item.totalGrossWeight)}</td>
-                  <td class="num empty">${money(item.totalEmptyWeight)}</td>
-                  <td class="num net">${money(item.netWeight)}</td>
-                  <td>${esc(item.priceType)}</td>
-                  <td>${esc(item.divideType)}</td>
-                  <td>${esc(item.currency1)} - ${money(item.rate1)}</td>
-                  <td>${esc(item.op)}</td>
-                  <td>${esc(item.currency2)} - ${money(item.rate2)}</td>
-                  <td class="num"><b>${money(item.finalAmount)}</b></td>
-                </tr>
-              `
-                    )
-                    .join("")
-            }
-          </tbody>
-        </table>
-
-        <div class="total-bar">
-          <div class="total-item">
-            <div class="total-label">${_("ble.total_kgs", "Total KGS")}</div>
-            <div class="total-val">${money(grandTotals.totalKgs)}</div>
-          </div>
-          <div class="total-item">
-            <div class="total-label">${_("ble.net_weight", "Net Weight")}</div>
-            <div class="total-val" style="color: #d97706;">${money(grandTotals.netWeight)}</div>
-          </div>
-          <div class="total-item">
-            <div class="total-label">${_("ble.lbl_grand_final_amount", "Grand Final Amount")}</div>
-            <div class="total-val grand-amount">${money(grandTotals.finalAmount)} ${grandTotals.currency}</div>
-          </div>
-        </div>
-
-        <div class="signatures">
-          <div class="sig-line">${_("tent.prepared_by", "Prepared By")}</div>
-          <div class="sig-line">${_("tent.checked_by", "Checked By")}</div>
-          <div class="sig-line">${_("tent.approved_by", "Approved By")}</div>
-        </div>
-      </body>
-      </html>
-    `;
-    printStore.openPrint(htmlContent, titleText, { lang, templateKey: "bl-goods-container-report" });
-  }
+  // the entry in the ERP's own print template
+  const handlePrintReport = () => void openTransportPrint({ lang: lang as never, mode, form, goods: goodsItems });
 
   // Export CSV
   function exportCsv() {
@@ -590,10 +461,10 @@ export function BlEntryView({
       {entryError ? <p role="alert" className="m-0 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-900 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200">{entryError}</p> : null}
       {note ? <p role="status" className="m-0 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">{note}</p> : null}
 
-      <div className={cn("grid gap-3 rounded-lg bg-[#080d19] p-3 text-slate-100", !readOnly && "xl:grid-cols-[330px_minmax(0,1fr)]")}>
+      <div className={cn("grid gap-3 rounded-lg bg-white dark:bg-[#080d19] p-3 text-slate-900 dark:text-slate-100", !readOnly && "xl:grid-cols-[330px_minmax(0,1fr)]")}>
         {/* Left Panel */}
         {readOnly ? null : (
-        <div className="space-y-2 rounded-lg border border-slate-800 bg-[#0c1424] p-2.5">
+        <div className="space-y-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1424] p-2.5">
           {/* Top 3 Step Buttons */}
           <div className="grid grid-cols-3 gap-1">
             {([
@@ -610,7 +481,7 @@ export function BlEntryView({
                   "min-h-8 rounded border px-1 text-[11px] font-bold transition",
                   activeStep === step
                     ? "border-blue-500 bg-blue-600 text-white shadow-sm"
-                    : "border-slate-800 bg-slate-900/60 text-slate-400 hover:border-slate-700 hover:text-slate-200"
+                    : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-slate-600 dark:text-slate-400 hover:border-slate-400 dark:hover:border-slate-700 hover:text-slate-900 dark:hover:text-slate-200"
                 )}
               >
                 {label}
@@ -620,16 +491,16 @@ export function BlEntryView({
 
           {/* STEP 1: order, parties & booking */}
           {activeStep === 1 ? (
-            <div className="space-y-2.5 rounded-lg border border-slate-800 bg-slate-900/50 p-2.5">
+            <div className="space-y-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 p-2.5">
               {!form.id ? (
                 <div className="space-y-1" data-testid="entry-order-pick">
-                  <Label className="text-[11px] font-bold uppercase text-slate-400">{_("tent.order_pick", "Fill from a customer order")}</Label>
-                  {ordersState === "failed" ? <p className="m-0 text-[11px] text-amber-400">{_("tent.order_failed", "The customer orders could not be read. You can still write the entry by hand.")}</p>
-                    : ordersState === "ready" && !parts.length ? <p className="m-0 text-[11px] text-slate-400">{_("tent.order_none", "No customer order goes this way yet.")}</p>
+                  <Label className="text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400">{_("tent.order_pick", "Fill from a customer order")}</Label>
+                  {ordersState === "failed" ? <p className="m-0 text-[11px] text-amber-700 dark:text-amber-400">{_("tent.order_failed", "The customer orders could not be read. You can still write the entry by hand.")}</p>
+                    : ordersState === "ready" && !parts.length ? <p className="m-0 text-[11px] text-slate-600 dark:text-slate-400">{_("tent.order_none", "No customer order goes this way yet.")}</p>
                     : <SearchSelect value={form.orderId ? `${form.orderId}|${form.orderPart}` : ""} loading={ordersState === "loading"} placeholder={_("tent.order_choose", "Choose an order...")} onValueChange={fillFromOrder}
                         options={parts.map((p) => ({ value: p.value, label: [p.order.order_no, p.order.customer_name, [p.part.from, p.part.to].filter(Boolean).join(isRtl ? " ← " : " → ")].filter(Boolean).join(" · "), keywords: [p.order.order_no, p.order.customer_name, p.part.from, p.part.to, p.part.carrier.truckNumber, p.part.carrier.containerNo, p.part.carrier.blNo, p.part.carrier.waybillNo].filter(Boolean).join(" ") }))} />}
                 </div>
-              ) : form.orderNo ? <p className="m-0 text-[11px] text-slate-300">{_("tent.order_no", "Order No.")}: <b dir="ltr">{form.orderNo}</b></p> : null}
+              ) : form.orderNo ? <p className="m-0 text-[11px] text-slate-700 dark:text-slate-300">{_("tent.order_no", "Order No.")}: <b dir="ltr">{form.orderNo}</b></p> : null}
               <Field label={`${plain("ble.lbl_importer", "Importer")} *`} name="importer" value={form.importer} onChange={(v) => updateField("importer", v)} placeholder={_("ble.ph_importer", "Select / enter importer...")} />
               <Field label={`${plain("ble.lbl_exporter", "Exporter")} *`} name="exporter" value={form.exporter} onChange={(v) => updateField("exporter", v)} placeholder={_("ble.ph_exporter", "Select / enter exporter...")} />
               <Field label={_("ble.lbl_notify_party", "Notify Party")} name="notifyParty" value={form.notifyParty} onChange={(v) => updateField("notifyParty", v)} placeholder={_("ble.ph_notify_party", "Enter notify party (optional)...")} />
@@ -653,7 +524,7 @@ export function BlEntryView({
 
           {/* STEP 2: the transport document and its way */}
           {activeStep === 2 ? (
-            <div className="space-y-2.5 rounded-lg border border-slate-800 bg-slate-900/50 p-2.5">
+            <div className="space-y-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 p-2.5">
               <div className="grid grid-cols-2 items-end gap-2">
                 {fields.map(input)}
                 <Field label={_("bler.col_status", "Status")} name="shipmentStatus" value={form.shipmentStatus} onChange={(v) => updateField("shipmentStatus", v)} asSelect
@@ -668,7 +539,7 @@ export function BlEntryView({
               </div>
               <Field label={_("ble.lbl_remarks", "Remarks")} name="carrierRemarks" value={form.carrierRemarks} onChange={(v) => updateField("carrierRemarks", v)} />
               <div className="pt-2 flex gap-2">
-                <Button type="button" variant="outline" className="h-8 flex-1 border-slate-700 bg-slate-800 text-xs" onClick={() => setActiveStep(1)}>
+                <Button type="button" variant="outline" className="h-8 flex-1 border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-xs" onClick={() => setActiveStep(1)}>
                   {_("common.back", "Back")}
                 </Button>
                 <Button type="button" className="h-8 flex-1 bg-blue-600 text-xs font-bold text-white hover:bg-blue-500" onClick={() => setActiveStep(3)}>
@@ -680,8 +551,8 @@ export function BlEntryView({
 
           {/* STEP 3: Goods Entry (Approved Reference Design) */}
           {activeStep === 3 ? (
-            <div className="space-y-2 rounded-lg border border-slate-800 bg-[#0a1120] p-2.5">
-              <div className="text-[11px] font-black uppercase tracking-wider text-amber-400">
+            <div className="space-y-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0a1120] p-2.5">
+              <div className="text-[11px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">
                 {editingIdx !== null ? `${_("ble.act_edit", "Edit")} - ${_("ble.lbl_goods", "Goods")}` : _("ble.step3_label", "3) Goods Entry")}
               </div>
 
@@ -743,7 +614,7 @@ export function BlEntryView({
                   onChange={(v) => updateDraftGoods("allotName", v)}
                 />
                 <div className="space-y-0.5">
-                  <Label className="text-[11px] font-bold uppercase text-slate-400">
+                  <Label className="text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400">
                     {_("ble.lbl_w_acc", "W.Acc")}
                   </Label>
                   <select
@@ -757,7 +628,7 @@ export function BlEntryView({
                         wAcc: led ? `${led.code || ""} ${led.name || ""}`.trim() : ""
                       }));
                     }}
-                    className="h-7 w-full rounded border border-slate-700 bg-[#0d1627] px-2 text-[11px] text-slate-200 outline-none focus:border-cyan-500"
+                    className="h-7 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0d1627] px-2 text-[11px] text-slate-800 dark:text-slate-200 outline-none focus:border-cyan-500"
                   >
                     <option value="">{_("tent.choose", "Choose...")}</option>
                     {ledgers.map((led) => (
@@ -771,7 +642,7 @@ export function BlEntryView({
 
               {/* Warehouse Dropdown */}
               <div className="space-y-0.5">
-                <Label className="text-[11px] font-bold uppercase text-slate-400">
+                <Label className="text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400">
                   {_("ble.lbl_warehouse", "Warehouse")}
                 </Label>
                 <select
@@ -785,7 +656,7 @@ export function BlEntryView({
                       warehouseId: wh?.id || ""
                     }));
                   }}
-                  className="h-7 w-full rounded border border-slate-700 bg-[#0d1627] px-2 text-[11px] text-slate-200 outline-none focus:border-cyan-500"
+                  className="h-7 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0d1627] px-2 text-[11px] text-slate-800 dark:text-slate-200 outline-none focus:border-cyan-500"
                 >
                   <option value="">{_("tent.choose", "Choose...")}</option>
                   {warehouses.map((w) => (
@@ -799,13 +670,13 @@ export function BlEntryView({
               {/* Qty Name & Quantity No */}
               <div className="grid grid-cols-2 gap-1.5">
                 <div className="space-y-0.5">
-                  <Label className="text-[11px] font-bold uppercase text-slate-400">
+                  <Label className="text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400">
                     {_("ble.lbl_qty_name", "Qty Name")}
                   </Label>
                   <select
                     value={draftGoods.qtyName}
                     onChange={(e) => updateDraftGoods("qtyName", e.target.value)}
-                    className="h-7 w-full rounded border border-slate-700 bg-[#0d1627] px-2 text-[11px] text-slate-200 outline-none focus:border-cyan-500"
+                    className="h-7 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0d1627] px-2 text-[11px] text-slate-800 dark:text-slate-200 outline-none focus:border-cyan-500"
                   >
                     <option value="BAGS">BAGS</option>
                     <option value="COTTON">COTTON</option>
@@ -841,13 +712,13 @@ export function BlEntryView({
               {/* Price Type & Divide Type */}
               <div className="grid grid-cols-2 gap-1.5">
                 <div className="space-y-0.5">
-                  <Label className="text-[11px] font-bold uppercase text-slate-400">
+                  <Label className="text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400">
                     {_("ble.lbl_price_type", "Price Type")}
                   </Label>
                   <select
                     value={draftGoods.priceType}
                     onChange={(e) => updateDraftGoods("priceType", e.target.value)}
-                    className="h-7 w-full rounded border border-slate-700 bg-[#0d1627] px-2 text-[11px] text-slate-200 outline-none focus:border-cyan-500"
+                    className="h-7 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0d1627] px-2 text-[11px] text-slate-800 dark:text-slate-200 outline-none focus:border-cyan-500"
                   >
                     <option value="P/KGs">P/KGs</option>
                     <option value="P/TON">P/TON</option>
@@ -855,13 +726,13 @@ export function BlEntryView({
                   </select>
                 </div>
                 <div className="space-y-0.5">
-                  <Label className="text-[11px] font-bold uppercase text-slate-400">
+                  <Label className="text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400">
                     {_("ble.lbl_divide_type", "Divide Type")}
                   </Label>
                   <select
                     value={draftGoods.divideType}
                     onChange={(e) => updateDraftGoods("divideType", e.target.value)}
-                    className="h-7 w-full rounded border border-slate-700 bg-[#0d1627] px-2 text-[11px] text-slate-200 outline-none focus:border-cyan-500"
+                    className="h-7 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0d1627] px-2 text-[11px] text-slate-800 dark:text-slate-200 outline-none focus:border-cyan-500"
                   >
                     <option value="D/KGs">D/KGs</option>
                     <option value="D/TON">D/TON</option>
@@ -872,13 +743,13 @@ export function BlEntryView({
               {/* Currency 1, Rate 1, OP */}
               <div className="grid grid-cols-[1fr_1fr_48px] gap-1.5">
                 <div className="space-y-0.5">
-                  <Label className="text-[11px] font-bold uppercase text-slate-400">
+                  <Label className="text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400">
                     {_("ble.lbl_currency_1", "Currency 1")}
                   </Label>
                   <select
                     value={draftGoods.currency1}
                     onChange={(e) => updateDraftGoods("currency1", e.target.value)}
-                    className="h-7 w-full rounded border border-slate-700 bg-[#0d1627] px-2 text-[11px] text-slate-200 outline-none focus:border-cyan-500"
+                    className="h-7 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0d1627] px-2 text-[11px] text-slate-800 dark:text-slate-200 outline-none focus:border-cyan-500"
                   >
                     <option value="USD">USD</option>
                     <option value="AED">AED</option>
@@ -896,13 +767,13 @@ export function BlEntryView({
                   onChange={(v) => updateDraftGoods("rate1", v)}
                 />
                 <div className="space-y-0.5">
-                  <Label className="text-[11px] font-bold uppercase text-slate-400">
+                  <Label className="text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400">
                     {_("ble.lbl_op", "OP")}
                   </Label>
                   <select
                     value={draftGoods.op}
                     onChange={(e) => updateDraftGoods("op", e.target.value)}
-                    className="h-7 w-full rounded border border-slate-700 bg-[#0d1627] px-1 text-center text-[11px] font-black text-cyan-400 outline-none focus:border-cyan-500"
+                    className="h-7 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0d1627] px-1 text-center text-[11px] font-black text-blue-700 dark:text-cyan-400 outline-none focus:border-cyan-500"
                   >
                     <option value="*">*</option>
                     <option value="/">/</option>
@@ -913,13 +784,13 @@ export function BlEntryView({
               {/* Currency 2 & Rate 2 */}
               <div className="grid grid-cols-2 gap-1.5">
                 <div className="space-y-0.5">
-                  <Label className="text-[11px] font-bold uppercase text-slate-400">
+                  <Label className="text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400">
                     {_("ble.lbl_currency_2", "Currency 2")}
                   </Label>
                   <select
                     value={draftGoods.currency2}
                     onChange={(e) => updateDraftGoods("currency2", e.target.value)}
-                    className="h-7 w-full rounded border border-slate-700 bg-[#0d1627] px-2 text-[11px] text-slate-200 outline-none focus:border-cyan-500"
+                    className="h-7 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0d1627] px-2 text-[11px] text-slate-800 dark:text-slate-200 outline-none focus:border-cyan-500"
                   >
                     <option value="PKR">PKR</option>
                     <option value="USD">USD</option>
@@ -938,23 +809,23 @@ export function BlEntryView({
               </div>
 
               {/* Live Calculation Summary Box (Matching reference screenshot) */}
-              <div className="rounded border border-slate-800 bg-[#070d18] p-2 text-[11px] space-y-1">
-                <div className="flex justify-between border-b border-slate-800/80 pb-0.5">
-                  <span className="text-slate-400">{_("ble.total_kgs", "Total KGS")}: <b className="text-slate-200">{money(liveDraftCalc.totalGrossWeight)}</b></span>
-                  <span className="text-slate-400">{_("ble.gt_total_empty_kg", "Total Empty KG")}: <b className="text-slate-200">{money(liveDraftCalc.totalEmptyWeight)}</b></span>
+              <div className="rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#070d18] p-2 text-[11px] space-y-1">
+                <div className="flex justify-between border-b border-slate-200 dark:border-slate-800/80 pb-0.5">
+                  <span className="text-slate-600 dark:text-slate-400">{_("ble.total_kgs", "Total KGS")}: <b className="text-slate-800 dark:text-slate-200">{money(liveDraftCalc.totalGrossWeight)}</b></span>
+                  <span className="text-slate-600 dark:text-slate-400">{_("ble.gt_total_empty_kg", "Total Empty KG")}: <b className="text-slate-800 dark:text-slate-200">{money(liveDraftCalc.totalEmptyWeight)}</b></span>
                 </div>
-                <div className="flex justify-between border-b border-slate-800/80 pb-0.5">
-                  <span className="text-slate-400">{_("ble.net_weight", "Net Weight")}: <b className="text-amber-400 font-black">{money(liveDraftCalc.netWeight)}</b></span>
-                  <span className="text-slate-400">{_("tent.tons", "Tons")}: <b className="text-slate-200">{liveDraftCalc.tons}</b></span>
+                <div className="flex justify-between border-b border-slate-200 dark:border-slate-800/80 pb-0.5">
+                  <span className="text-slate-600 dark:text-slate-400">{_("ble.net_weight", "Net Weight")}: <b className="text-amber-700 dark:text-amber-400 font-black">{money(liveDraftCalc.netWeight)}</b></span>
+                  <span className="text-slate-600 dark:text-slate-400">{_("tent.tons", "Tons")}: <b className="text-slate-800 dark:text-slate-200">{liveDraftCalc.tons}</b></span>
                 </div>
                 <div className="pt-0.5 text-end">
-                  <span className="text-slate-400 font-bold me-1">{_("ble.lbl_final_amount", "Final Amount")}:</span>
-                  <b className="text-cyan-400 font-black text-xs">{money(liveDraftCalc.finalAmount)} {draftGoods.currency2}</b>
+                  <span className="text-slate-600 dark:text-slate-400 font-bold me-1">{_("ble.lbl_final_amount", "Final Amount")}:</span>
+                  <b className="text-blue-700 dark:text-cyan-400 font-black text-xs">{money(liveDraftCalc.finalAmount)} {draftGoods.currency2}</b>
                 </div>
               </div>
 
               {errorMessage ? (
-                <div className="rounded bg-rose-950/70 border border-rose-800 p-1.5 text-[11px] text-rose-200">
+                <div className="rounded bg-rose-50 dark:bg-rose-950/70 border border-rose-300 dark:border-rose-800 p-1.5 text-[11px] text-rose-200">
                   {errorMessage}
                 </div>
               ) : null}
@@ -963,7 +834,7 @@ export function BlEntryView({
               <div className="grid grid-cols-2 gap-1.5 pt-1">
                 <button
                   type="button"
-                  className="h-8 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200 border border-slate-700 transition"
+                  className="h-8 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-bold text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 transition"
                   onClick={() => {
                     const tempItem: BlGoodsItem = {
                       id: "temp",
@@ -1013,26 +884,26 @@ export function BlEntryView({
 
         {/* Right Section: the entry as it stands + its goods */}
         <div className="space-y-3 min-w-0">
-          <div className="rounded-lg border border-slate-800 bg-[#0c1424] p-3 space-y-2.5 shadow-md" data-testid="entry-report">
-            <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1424] p-3 space-y-2.5 shadow-md" data-testid="entry-report">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800/80 pb-2">
               <div className="flex items-center gap-2">
                 <div className="h-4 w-1 rounded bg-cyan-400" />
-                <span className="text-xs font-black uppercase tracking-wider text-slate-100">{word(m.formTitle)}</span>
+                <span className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-slate-100">{word(m.formTitle)}</span>
               </div>
               {readOnly ? null : (
-                <Button type="button" size="sm" variant="outline" className="h-7 border-blue-600/70 bg-blue-950/40 text-[11px] font-extrabold text-blue-400 hover:bg-blue-900/60 hover:text-white" onClick={handleClearEntry}>
+                <Button type="button" size="sm" variant="outline" className="h-7 border-blue-300 dark:border-blue-600/70 bg-blue-50 dark:bg-blue-950/40 text-[11px] font-extrabold text-blue-700 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/60 hover:text-slate-900 dark:hover:text-white" onClick={handleClearEntry}>
                   {_("tent.clear_entry", "Clear Entry")}
                 </Button>
               )}
             </div>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {facts.map((c) => (
-                <div key={c.title} className="rounded border border-slate-800 bg-[#080e1a] p-2 space-y-1 text-[11px]">
-                  <div className={cn("border-b border-slate-800 pb-0.5 text-[11px] font-black uppercase tracking-wider", c.tone)}>{c.title}</div>
+                <div key={c.title} className="rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#080e1a] p-2 space-y-1 text-[11px]">
+                  <div className={cn("border-b border-slate-200 dark:border-slate-800 pb-0.5 text-[11px] font-black uppercase tracking-wider", c.tone)}>{c.title}</div>
                   {c.rows.map(([k, v, ltr], i) => (
-                    <div key={k || i} className="flex justify-between gap-3 border-b border-dotted border-slate-800 pb-0.5 last:border-0">
-                      {k ? <span className="shrink-0 font-bold text-slate-400">{k}</span> : null}
-                      <span dir={ltr ? "ltr" : undefined} className={cn("min-w-0 break-words font-bold text-slate-200", k && "text-end")}>{v || "—"}</span>
+                    <div key={k || i} className="flex justify-between gap-3 border-b border-dotted border-slate-200 dark:border-slate-800 pb-0.5 last:border-0">
+                      {k ? <span className="shrink-0 font-bold text-slate-600 dark:text-slate-400">{k}</span> : null}
+                      <span dir={ltr ? "ltr" : undefined} className={cn("min-w-0 break-words font-bold text-slate-800 dark:text-slate-200", k && "text-end")}>{v || "—"}</span>
                     </div>
                   ))}
                 </div>
@@ -1041,11 +912,11 @@ export function BlEntryView({
           </div>
 
           {/* Bottom Panel: GOODS CONTAINER REPORT (19 Columns Live Table) */}
-          <div className="rounded-lg border border-slate-800 bg-[#0c1424] p-3 space-y-2.5 shadow-md">
-            <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1424] p-3 space-y-2.5 shadow-md">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800/80 pb-2">
               <div className="flex items-center gap-2">
                 <div className="h-4 w-1 rounded bg-amber-400" />
-                <span className="text-xs font-black uppercase tracking-wider text-slate-100">
+                <span className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-slate-100">
                   {_("tent.goods", "Goods")}
                 </span>
               </div>
@@ -1054,7 +925,7 @@ export function BlEntryView({
                 type="button"
                 size="sm"
                 variant="outline"
-                className="h-7 border-rose-800/80 bg-rose-950/40 text-[11px] font-extrabold text-rose-400 hover:bg-rose-900/60 hover:text-white"
+                className="h-7 border-rose-300 dark:border-rose-800/80 bg-rose-50 dark:bg-rose-950/40 text-[11px] font-extrabold text-rose-700 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 hover:text-slate-900 dark:hover:text-white"
                 onClick={handleClearAllGoods}
               >
                 {_("ble.btn_clear_all", "Clear All Data")}
@@ -1063,97 +934,97 @@ export function BlEntryView({
             </div>
 
             {/* 19 Columns Live Table */}
-            <div className="overflow-x-auto rounded border border-slate-800">
+            <div className="overflow-x-auto rounded border border-slate-200 dark:border-slate-800">
               <table className="w-full min-w-[1360px] border-separate border-spacing-0 text-[11px]">
-                <thead className="bg-[#0b1322] text-slate-300">
-                  <tr className="border-b border-slate-800">
-                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-400 border-b border-slate-800">#</Th>
-                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-400 border-b border-slate-800">{_("ble.gt_good_name", "Good Name")}</Th>
-                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-400 border-b border-slate-800">{_("ble.lbl_size", "Size")}</Th>
-                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-400 border-b border-slate-800">{_("ble.lbl_brand", "Brand")}</Th>
-                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-400 border-b border-slate-800">{_("ble.lbl_origin", "Origin")}</Th>
-                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-400 border-b border-slate-800">{_("ble.lbl_hs_code", "HS Code")}</Th>
-                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-400 border-b border-slate-800">{_("ble.lbl_allot_name", "Allot Name")}</Th>
-                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-400 border-b border-slate-800">{_("ble.lbl_warehouse", "Warehouse")}</Th>
-                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-400 border-b border-slate-800">{_("ble.lbl_qty_name", "Qty Name")}</Th>
-                    <Th className="px-2.5 py-2 text-right text-[11px] font-black uppercase text-slate-400 border-b border-slate-800">{_("ble.gt_qty_no", "Qty No")}</Th>
-                    <Th className="px-2.5 py-2 text-right text-[11px] font-black uppercase text-slate-400 border-b border-slate-800">{_("ble.gt_total_gross_kg", "Qty KGS")}</Th>
-                    <Th className="px-2.5 py-2 text-right text-[11px] font-black uppercase text-slate-400 border-b border-slate-800">{_("ble.lbl_empty_per_bag", "Empty KGS")}</Th>
-                    <Th className="px-2.5 py-2 text-right text-[11px] font-black uppercase text-slate-400 border-b border-slate-800">{_("ble.gt_net_weight_kg", "Net Weight")}</Th>
-                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-400 border-b border-slate-800">{_("ble.lbl_price_type", "Price Type")}</Th>
-                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-400 border-b border-slate-800">{_("ble.lbl_divide_type", "Divide Type")}</Th>
-                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-400 border-b border-slate-800">{_("ble.lbl_primary_cur", "Primary Cur")}</Th>
-                    <Th className="px-2 py-2 text-center text-[11px] font-black uppercase text-slate-400 border-b border-slate-800">{_("ble.lbl_op", "OP")}</Th>
-                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-400 border-b border-slate-800">{_("ble.lbl_secondary_cur", "Secondary Cur")}</Th>
-                    <Th className="px-2.5 py-2 text-right text-[11px] font-black uppercase text-slate-400 border-b border-slate-800">{_("ble.lbl_final_amount", "Final Amount")}</Th>
-                    <Th className="px-2 py-2 text-center text-[11px] font-black uppercase text-slate-400 border-b border-slate-800">···</Th>
+                <thead className="bg-white dark:bg-[#0b1322] text-slate-700 dark:text-slate-300">
+                  <tr className="border-b border-slate-200 dark:border-slate-800">
+                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">#</Th>
+                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">{_("ble.gt_good_name", "Good Name")}</Th>
+                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">{_("ble.lbl_size", "Size")}</Th>
+                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">{_("ble.lbl_brand", "Brand")}</Th>
+                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">{_("ble.lbl_origin", "Origin")}</Th>
+                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">{_("ble.lbl_hs_code", "HS Code")}</Th>
+                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">{_("ble.lbl_allot_name", "Allot Name")}</Th>
+                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">{_("ble.lbl_warehouse", "Warehouse")}</Th>
+                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">{_("ble.lbl_qty_name", "Qty Name")}</Th>
+                    <Th className="px-2.5 py-2 text-right text-[11px] font-black uppercase text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">{_("ble.gt_qty_no", "Qty No")}</Th>
+                    <Th className="px-2.5 py-2 text-right text-[11px] font-black uppercase text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">{_("ble.gt_total_gross_kg", "Qty KGS")}</Th>
+                    <Th className="px-2.5 py-2 text-right text-[11px] font-black uppercase text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">{_("ble.lbl_empty_per_bag", "Empty KGS")}</Th>
+                    <Th className="px-2.5 py-2 text-right text-[11px] font-black uppercase text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">{_("ble.gt_net_weight_kg", "Net Weight")}</Th>
+                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">{_("ble.lbl_price_type", "Price Type")}</Th>
+                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">{_("ble.lbl_divide_type", "Divide Type")}</Th>
+                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">{_("ble.lbl_primary_cur", "Primary Cur")}</Th>
+                    <Th className="px-2 py-2 text-center text-[11px] font-black uppercase text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">{_("ble.lbl_op", "OP")}</Th>
+                    <Th className="px-2.5 py-2 text-left text-[11px] font-black uppercase text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">{_("ble.lbl_secondary_cur", "Secondary Cur")}</Th>
+                    <Th className="px-2.5 py-2 text-right text-[11px] font-black uppercase text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">{_("ble.lbl_final_amount", "Final Amount")}</Th>
+                    <Th className="px-2 py-2 text-center text-[11px] font-black uppercase text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">···</Th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800 bg-[#080e19]">
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-[#080e19]">
                   {goodsItems.length === 0 ? (
                     <tr>
-                      <td colSpan={20} className="px-3 py-8 text-center text-xs text-slate-500">
+                      <td colSpan={20} className="px-3 py-8 text-center text-xs text-slate-600 dark:text-slate-500">
                         {_("tent.no_goods", "No goods in this entry yet. Write them in step 3 and press Submit.")}
                       </td>
                     </tr>
                   ) : (
                     goodsItems.map((item, idx) => (
-                      <tr key={item.id} className="hover:bg-slate-800/40 transition">
-                        <td className="px-2.5 py-2 font-mono text-slate-400">{String(idx + 1).padStart(2, "0")}</td>
-                        <td className="px-2.5 py-2 font-black text-cyan-400">{item.goodsName}</td>
-                        <td className="px-2.5 py-2 text-slate-300">{item.goodsSize || "—"}</td>
-                        <td className="px-2.5 py-2 text-slate-300">{item.goodsBrand || "—"}</td>
-                        <td className="px-2.5 py-2 text-slate-300">{item.goodsOrigin || "—"}</td>
-                        <td className="px-2.5 py-2 text-slate-400 font-mono">{item.hsCode || "—"}</td>
-                        <td className="px-2.5 py-2 text-slate-300">{item.allotName || "—"}</td>
-                        <td className="px-2.5 py-2 text-blue-400 font-semibold">{item.warehouse || "—"}</td>
-                        <td className="px-2.5 py-2 text-slate-400 uppercase">{item.qtyName}</td>
-                        <td className="px-2.5 py-2 text-right font-mono text-slate-200">{item.qtyNo}</td>
-                        <td className="px-2.5 py-2 text-right font-mono text-slate-200">{money(item.totalGrossWeight)}</td>
-                        <td className="px-2.5 py-2 text-right font-mono font-semibold text-rose-400">{money(item.totalEmptyWeight)}</td>
-                        <td className="px-2.5 py-2 text-right font-mono font-black text-amber-400">{money(item.netWeight)}</td>
-                        <td className="px-2.5 py-2 text-slate-300 text-[11px]">{item.priceType}</td>
-                        <td className="px-2.5 py-2 text-slate-300 text-[11px]">{item.divideType}</td>
-                        <td className="px-2.5 py-2 text-slate-300 font-mono text-[11px]">{item.currency1} - {money(item.rate1)}</td>
-                        <td className="px-2 py-2 text-center font-black text-cyan-400">{item.op}</td>
-                        <td className="px-2.5 py-2 text-slate-300 font-mono text-[11px]">{item.currency2} - {money(item.rate2)}</td>
-                        <td className="px-2.5 py-2 text-right font-mono font-black text-cyan-400">{money(item.finalAmount)}</td>
+                      <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                        <td className="px-2.5 py-2 font-mono text-slate-600 dark:text-slate-400">{String(idx + 1).padStart(2, "0")}</td>
+                        <td className="px-2.5 py-2 font-black text-blue-700 dark:text-cyan-400">{item.goodsName}</td>
+                        <td className="px-2.5 py-2 text-slate-700 dark:text-slate-300">{item.goodsSize || "—"}</td>
+                        <td className="px-2.5 py-2 text-slate-700 dark:text-slate-300">{item.goodsBrand || "—"}</td>
+                        <td className="px-2.5 py-2 text-slate-700 dark:text-slate-300">{item.goodsOrigin || "—"}</td>
+                        <td className="px-2.5 py-2 text-slate-600 dark:text-slate-400 font-mono">{item.hsCode || "—"}</td>
+                        <td className="px-2.5 py-2 text-slate-700 dark:text-slate-300">{item.allotName || "—"}</td>
+                        <td className="px-2.5 py-2 text-blue-700 dark:text-blue-400 font-semibold">{item.warehouse || "—"}</td>
+                        <td className="px-2.5 py-2 text-slate-600 dark:text-slate-400 uppercase">{item.qtyName}</td>
+                        <td className="px-2.5 py-2 text-right font-mono text-slate-800 dark:text-slate-200">{item.qtyNo}</td>
+                        <td className="px-2.5 py-2 text-right font-mono text-slate-800 dark:text-slate-200">{money(item.totalGrossWeight)}</td>
+                        <td className="px-2.5 py-2 text-right font-mono font-semibold text-rose-700 dark:text-rose-400">{money(item.totalEmptyWeight)}</td>
+                        <td className="px-2.5 py-2 text-right font-mono font-black text-amber-700 dark:text-amber-400">{money(item.netWeight)}</td>
+                        <td className="px-2.5 py-2 text-slate-700 dark:text-slate-300 text-[11px]">{item.priceType}</td>
+                        <td className="px-2.5 py-2 text-slate-700 dark:text-slate-300 text-[11px]">{item.divideType}</td>
+                        <td className="px-2.5 py-2 text-slate-700 dark:text-slate-300 font-mono text-[11px]">{item.currency1} - {money(item.rate1)}</td>
+                        <td className="px-2 py-2 text-center font-black text-blue-700 dark:text-cyan-400">{item.op}</td>
+                        <td className="px-2.5 py-2 text-slate-700 dark:text-slate-300 font-mono text-[11px]">{item.currency2} - {money(item.rate2)}</td>
+                        <td className="px-2.5 py-2 text-right font-mono font-black text-blue-700 dark:text-cyan-400">{money(item.finalAmount)}</td>
                         <td className="px-2 py-2 text-center relative">
                           <button
                             type="button"
-                            className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                            className="rounded p-1 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100"
                             onClick={() => setActiveRowMenuIdx((curr) => (curr === idx ? null : idx))}
                           >
                             <MoreVertical className="h-4 w-4" />
                           </button>
                           {activeRowMenuIdx === idx ? (
-                            <div className="absolute end-2 top-8 z-30 w-32 rounded border border-slate-700 bg-[#0f172a] py-1 text-start text-xs shadow-2xl">
+                            <div className="absolute end-2 top-8 z-30 w-32 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0f172a] py-1 text-start text-xs shadow-2xl">
                               <button
                                 type="button"
-                                className="flex w-full items-center gap-2 px-3 py-1.5 text-slate-200 hover:bg-slate-800"
+                                className="flex w-full items-center gap-2 px-3 py-1.5 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
                                 onClick={() => {
                                   setViewDetailsItem(item);
                                   setActiveRowMenuIdx(null);
                                 }}
                               >
-                                <Eye className="h-3.5 w-3.5 text-cyan-400" />
+                                <Eye className="h-3.5 w-3.5 text-blue-700 dark:text-cyan-400" />
                                 {_("ble.act_view", "View")}
                               </button>
                               {readOnly ? null : (<>
                               <button
                                 type="button"
-                                className="flex w-full items-center gap-2 px-3 py-1.5 text-slate-200 hover:bg-slate-800"
+                                className="flex w-full items-center gap-2 px-3 py-1.5 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
                                 onClick={() => handleEditItem(idx)}
                               >
-                                <Edit2 className="h-3.5 w-3.5 text-amber-400" />
+                                <Edit2 className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
                                 {_("ble.act_edit", "Edit")}
                               </button>
                               <button
                                 type="button"
-                                className="flex w-full items-center gap-2 px-3 py-1.5 text-rose-300 hover:bg-rose-950/60"
+                                className="flex w-full items-center gap-2 px-3 py-1.5 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/60"
                                 onClick={() => handleDeleteItem(idx)}
                               >
-                                <Trash2 className="h-3.5 w-3.5 text-rose-400" />
+                                <Trash2 className="h-3.5 w-3.5 text-rose-700 dark:text-rose-400" />
                                 {_("ble.act_delete", "Delete")}
                               </button>
                               </>)}
@@ -1168,25 +1039,25 @@ export function BlEntryView({
             </div>
 
             {/* Bottom Summary Bar: Matching approved reference screenshot */}
-            <div className="flex flex-wrap items-center justify-end gap-6 rounded border border-slate-800 bg-[#09101c] p-2.5 text-right">
+            <div className="flex flex-wrap items-center justify-end gap-6 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#09101c] p-2.5 text-right">
               <div>
-                <span className="block text-[11px] font-black uppercase text-slate-500">
+                <span className="block text-[11px] font-black uppercase text-slate-600 dark:text-slate-500">
                   {_("ble.total_kgs", "TOTAL KGS")}
                 </span>
-                <b className="text-sm font-black text-slate-100">{money(grandTotals.totalKgs)}</b>
+                <b className="text-sm font-black text-slate-900 dark:text-slate-100">{money(grandTotals.totalKgs)}</b>
               </div>
               <div>
-                <span className="block text-[11px] font-black uppercase text-slate-500">
+                <span className="block text-[11px] font-black uppercase text-slate-600 dark:text-slate-500">
                   {_("ble.net_weight", "NET WEIGHT")}
                 </span>
-                <b className="text-sm font-black text-amber-400">{money(grandTotals.netWeight)}</b>
+                <b className="text-sm font-black text-amber-700 dark:text-amber-400">{money(grandTotals.netWeight)}</b>
               </div>
               <div className="pl-4">
-                <span className="block text-[11px] font-black uppercase text-cyan-500">
+                <span className="block text-[11px] font-black uppercase text-blue-600 dark:text-cyan-500">
                   {_("ble.lbl_grand_final_amount", "GRAND FINAL AMOUNT")}
                 </span>
-                <b className="text-lg md:text-xl font-black text-cyan-400">
-                  {money(grandTotals.finalAmount)} <span className="text-xs font-bold text-cyan-300">{grandTotals.currency}</span>
+                <b className="text-lg md:text-xl font-black text-blue-700 dark:text-cyan-400">
+                  {money(grandTotals.finalAmount)} <span className="text-xs font-bold text-blue-800 dark:text-cyan-300">{grandTotals.currency}</span>
                 </b>
               </div>
             </div>
@@ -1196,35 +1067,35 @@ export function BlEntryView({
 
       {/* Quality Report Modal */}
       {qualityModalItem ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-4 backdrop-blur-sm">
-          <div className="max-h-[90vh] w-full overflow-y-auto max-w-md rounded-lg border border-slate-700 bg-[#0f172a] p-4 text-slate-100 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/70 p-3 sm:p-4 backdrop-blur-sm">
+          <div className="max-h-[90vh] w-full overflow-y-auto max-w-md rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0f172a] p-4 text-slate-900 dark:text-slate-100 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">
               <div className="flex items-center gap-2">
-                <FileCheck className="h-5 w-5 text-emerald-400" />
+                <FileCheck className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />
                 <h3 className="text-sm font-black uppercase tracking-wide">
                   {_("ble.btn_quality_report", "Quality Report")}
                 </h3>
               </div>
               <button
                 type="button"
-                className="rounded p-1 text-slate-400 hover:text-white"
+                className="rounded p-1 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                 onClick={() => setQualityModalItem(null)}
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="space-y-2.5 py-3 text-xs">
-              <div className="rounded bg-slate-900/80 p-2.5 border border-slate-800 space-y-1">
+              <div className="rounded bg-blue-50 dark:bg-slate-900/80 p-2.5 border border-slate-200 dark:border-slate-800 space-y-1">
                 <div className="flex justify-between">
-                  <span className="text-slate-400">{_("ble.gt_good_name", "Good Name")}</span>
-                  <b className="text-cyan-400">{qualityModalItem.goodsName}</b>
+                  <span className="text-slate-600 dark:text-slate-400">{_("ble.gt_good_name", "Good Name")}</span>
+                  <b className="text-blue-700 dark:text-cyan-400">{qualityModalItem.goodsName}</b>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">{_("ble.lbl_origin", "Origin")} / {_("ble.lbl_brand", "Brand")}</span>
+                  <span className="text-slate-600 dark:text-slate-400">{_("ble.lbl_origin", "Origin")} / {_("ble.lbl_brand", "Brand")}</span>
                   <span>{qualityModalItem.goodsOrigin || "—"} / {qualityModalItem.goodsBrand || "—"}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">{_("ble.lbl_allot_name", "Allot Name")}</span>
+                  <span className="text-slate-600 dark:text-slate-400">{_("ble.lbl_allot_name", "Allot Name")}</span>
                   <span className="font-mono">{qualityModalItem.allotName || "—"}</span>
                 </div>
               </div>
@@ -1236,25 +1107,25 @@ export function BlEntryView({
                   ["ble.q_purity", "Purity Grade"],
                   ["ble.q_defect", "Defect Tolerance"]
                 ] as const).map(([key, fallback]) => (
-                  <div key={key} className="rounded border border-slate-800 bg-[#080e1a] p-2">
-                    <div className="text-[11px] uppercase text-slate-500">{_(key, fallback)}</div>
-                    <div className="text-sm font-black text-slate-400">{_("ble.q_not_recorded", "Not recorded")}</div>
+                  <div key={key} className="rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#080e1a] p-2">
+                    <div className="text-[11px] uppercase text-slate-600 dark:text-slate-500">{_(key, fallback)}</div>
+                    <div className="text-sm font-black text-slate-600 dark:text-slate-400">{_("ble.q_not_recorded", "Not recorded")}</div>
                   </div>
                 ))}
-                <div className="rounded border border-slate-800 bg-[#080e1a] p-2">
-                  <div className="text-[11px] uppercase text-slate-500">{_("ble.q_inspection_status", "Inspection Status")}</div>
+                <div className="rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#080e1a] p-2">
+                  <div className="text-[11px] uppercase text-slate-600 dark:text-slate-500">{_("ble.q_inspection_status", "Inspection Status")}</div>
                   {/* "Passed" on older lines was written automatically (the form never had an inspection input), so it is not a result */}
                   {qualityModalItem.qualityReportStatus && qualityModalItem.qualityReportStatus !== "Passed" ? (
-                    <div className="text-sm font-black text-emerald-400 flex items-center gap-1">
+                    <div className="text-sm font-black text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
                       <CheckCircle2 className="h-3.5 w-3.5" /> {qualityModalItem.qualityReportStatus}
                     </div>
                   ) : (
-                    <div className="text-sm font-black text-slate-400">{_("ble.q_not_inspected", "Not inspected")}</div>
+                    <div className="text-sm font-black text-slate-600 dark:text-slate-400">{_("ble.q_not_inspected", "Not inspected")}</div>
                   )}
                 </div>
               </div>
             </div>
-            <div className="border-t border-slate-800 pt-2 flex justify-end">
+            <div className="border-t border-slate-200 dark:border-slate-800 pt-2 flex justify-end">
               <Button type="button" size="sm" className="bg-blue-600 text-white" onClick={() => setQualityModalItem(null)}>
                 {_("common.close", "Close")}
               </Button>
@@ -1265,18 +1136,18 @@ export function BlEntryView({
 
       {/* View Item Details Modal */}
       {viewDetailsItem ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-4 backdrop-blur-sm">
-          <div className="max-h-[90vh] w-full overflow-y-auto max-w-lg rounded-lg border border-slate-700 bg-[#0f172a] p-4 text-slate-100 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/70 p-3 sm:p-4 backdrop-blur-sm">
+          <div className="max-h-[90vh] w-full overflow-y-auto max-w-lg rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0f172a] p-4 text-slate-900 dark:text-slate-100 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">
               <div className="flex items-center gap-2">
-                <Eye className="h-5 w-5 text-cyan-400" />
+                <Eye className="h-5 w-5 text-blue-700 dark:text-cyan-400" />
                 <h3 className="text-sm font-black uppercase tracking-wide">
                   {_("ble.act_view", "View")} {_("ble.lbl_goods", "Goods")} - {viewDetailsItem.goodsName}
                 </h3>
               </div>
               <button
                 type="button"
-                className="rounded p-1 text-slate-400 hover:text-white"
+                className="rounded p-1 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                 onClick={() => setViewDetailsItem(null)}
               >
                 <X className="h-4 w-4" />
@@ -1284,46 +1155,46 @@ export function BlEntryView({
             </div>
             <div className="space-y-2 py-3 text-xs">
               <div className="grid grid-cols-2 gap-2">
-                <div className="p-2 bg-slate-900 border border-slate-800 rounded">
-                  <span className="text-slate-400 text-[11px] block">{_("ble.gt_good_name", "Good Name")}</span>
-                  <b className="text-cyan-400">{viewDetailsItem.goodsName}</b>
+                <div className="p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded">
+                  <span className="text-slate-600 dark:text-slate-400 text-[11px] block">{_("ble.gt_good_name", "Good Name")}</span>
+                  <b className="text-blue-700 dark:text-cyan-400">{viewDetailsItem.goodsName}</b>
                 </div>
-                <div className="p-2 bg-slate-900 border border-slate-800 rounded">
-                  <span className="text-slate-400 text-[11px] block">{_("ble.lbl_warehouse", "Warehouse")}</span>
-                  <b className="text-blue-400">{viewDetailsItem.warehouse || "—"}</b>
+                <div className="p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded">
+                  <span className="text-slate-600 dark:text-slate-400 text-[11px] block">{_("ble.lbl_warehouse", "Warehouse")}</span>
+                  <b className="text-blue-700 dark:text-blue-400">{viewDetailsItem.warehouse || "—"}</b>
                 </div>
-                <div className="p-2 bg-slate-900 border border-slate-800 rounded">
-                  <span className="text-slate-400 text-[11px] block">{_("ble.lbl_size", "Size")} / {_("ble.lbl_brand", "Brand")}</span>
+                <div className="p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded">
+                  <span className="text-slate-600 dark:text-slate-400 text-[11px] block">{_("ble.lbl_size", "Size")} / {_("ble.lbl_brand", "Brand")}</span>
                   <b>{viewDetailsItem.goodsSize || "—"} / {viewDetailsItem.goodsBrand || "—"}</b>
                 </div>
-                <div className="p-2 bg-slate-900 border border-slate-800 rounded">
-                  <span className="text-slate-400 text-[11px] block">{_("ble.lbl_origin", "Origin")} / {_("ble.lbl_hs_code", "HS Code")}</span>
+                <div className="p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded">
+                  <span className="text-slate-600 dark:text-slate-400 text-[11px] block">{_("ble.lbl_origin", "Origin")} / {_("ble.lbl_hs_code", "HS Code")}</span>
                   <b>{viewDetailsItem.goodsOrigin || "—"} / {viewDetailsItem.hsCode || "—"}</b>
                 </div>
-                <div className="p-2 bg-slate-900 border border-slate-800 rounded">
-                  <span className="text-slate-400 text-[11px] block">{_("ble.lbl_qty_no", "Quantity No")} / {_("ble.total_kgs", "Total KGS")}</span>
+                <div className="p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded">
+                  <span className="text-slate-600 dark:text-slate-400 text-[11px] block">{_("ble.lbl_qty_no", "Quantity No")} / {_("ble.total_kgs", "Total KGS")}</span>
                   <b>{viewDetailsItem.qtyNo} {viewDetailsItem.qtyName} ({money(viewDetailsItem.totalGrossWeight)} KG)</b>
                 </div>
-                <div className="p-2 bg-slate-900 border border-slate-800 rounded">
-                  <span className="text-slate-400 text-[11px] block">{_("ble.gt_total_empty_kg", "Total Empty KG")} / {_("ble.net_weight", "Net Weight")}</span>
-                  <b><span className="text-rose-400">{money(viewDetailsItem.totalEmptyWeight)}</span> / <span className="text-amber-400">{money(viewDetailsItem.netWeight)} KG</span></b>
+                <div className="p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded">
+                  <span className="text-slate-600 dark:text-slate-400 text-[11px] block">{_("ble.gt_total_empty_kg", "Total Empty KG")} / {_("ble.net_weight", "Net Weight")}</span>
+                  <b><span className="text-rose-700 dark:text-rose-400">{money(viewDetailsItem.totalEmptyWeight)}</span> / <span className="text-amber-700 dark:text-amber-400">{money(viewDetailsItem.netWeight)} KG</span></b>
                 </div>
-                <div className="p-2 bg-slate-900 border border-slate-800 rounded">
-                  <span className="text-slate-400 text-[11px] block">{_("ble.d_price_divide", "Price & Divide Basis")}</span>
+                <div className="p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded">
+                  <span className="text-slate-600 dark:text-slate-400 text-[11px] block">{_("ble.d_price_divide", "Price & Divide Basis")}</span>
                   <b>{viewDetailsItem.priceType} | {viewDetailsItem.divideType}</b>
                 </div>
-                <div className="p-2 bg-slate-900 border border-slate-800 rounded">
-                  <span className="text-slate-400 text-[11px] block">{_("ble.d_rates_conversion", "Rates & Conversion")}</span>
+                <div className="p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded">
+                  <span className="text-slate-600 dark:text-slate-400 text-[11px] block">{_("ble.d_rates_conversion", "Rates & Conversion")}</span>
                   <b dir="ltr">{viewDetailsItem.currency1} {money(viewDetailsItem.rate1)} {viewDetailsItem.op} {viewDetailsItem.currency2} {money(viewDetailsItem.rate2)}</b>
                 </div>
               </div>
-              <div className="p-3 bg-cyan-950/40 border border-cyan-800 rounded text-end">
-                <span className="text-[11px] text-cyan-300 font-bold uppercase block">{_("form.final_amount", "Final Amount")}</span>
-                <span className="text-lg font-black text-cyan-400">{money(viewDetailsItem.finalAmount)} {viewDetailsItem.currency2}</span>
+              <div className="p-3 bg-blue-50 dark:bg-cyan-950/40 border border-blue-300 dark:border-cyan-800 rounded text-end">
+                <span className="text-[11px] text-blue-800 dark:text-cyan-300 font-bold uppercase block">{_("form.final_amount", "Final Amount")}</span>
+                <span className="text-lg font-black text-blue-700 dark:text-cyan-400">{money(viewDetailsItem.finalAmount)} {viewDetailsItem.currency2}</span>
               </div>
             </div>
-            <div className="border-t border-slate-800 pt-2 flex justify-end">
-              <Button type="button" size="sm" className="bg-slate-800 text-white" onClick={() => setViewDetailsItem(null)}>
+            <div className="border-t border-slate-200 dark:border-slate-800 pt-2 flex justify-end">
+              <Button type="button" size="sm" className="bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white" onClick={() => setViewDetailsItem(null)}>
                 {_("common.close", "Close")}
               </Button>
             </div>
@@ -1349,13 +1220,13 @@ function CompactField({
 }) {
   return (
     <div className="space-y-0.5">
-      <Label className="text-[11px] font-bold uppercase text-slate-400">{label}</Label>
+      <Label className="text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400">{label}</Label>
       <Input
         type={type}
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className="h-7 border-slate-700 bg-[#0d1627] px-2 text-[11px] text-slate-200 placeholder:text-slate-600 focus-visible:ring-1 focus-visible:ring-cyan-500"
+        className="h-7 border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0d1627] px-2 text-[11px] text-slate-800 dark:text-slate-200 placeholder:text-slate-500 dark:placeholder:text-slate-600 focus-visible:ring-1 focus-visible:ring-cyan-500"
       />
     </div>
   );
@@ -1389,13 +1260,13 @@ function Field({
   const id = `entry-${name}`;
   return (
     <div className="space-y-0.5 min-w-0">
-      <Label htmlFor={id} className="text-[11px] font-bold uppercase text-slate-400">{label}</Label>
+      <Label htmlFor={id} className="text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400">{label}</Label>
       {asSelect ? (
         <select
           id={id}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="h-7 w-full rounded border border-slate-700 bg-[#0d1627] px-2 text-[11px] text-slate-200 focus:border-cyan-500"
+          className="h-7 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0d1627] px-2 text-[11px] text-slate-800 dark:text-slate-200 focus:border-cyan-500"
         >
           {options.map((option) => (
             <option key={option.value} value={option.value}>
@@ -1414,7 +1285,7 @@ function Field({
           value={value}
           placeholder={placeholder}
           onChange={(event) => onChange(event.target.value)}
-          className="h-7 border-slate-700 bg-[#0d1627] px-2 text-[11px] text-slate-200 placeholder:text-slate-500 focus-visible:ring-1 focus-visible:ring-cyan-500"
+          className="h-7 border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0d1627] px-2 text-[11px] text-slate-800 dark:text-slate-200 placeholder:text-slate-500 focus-visible:ring-1 focus-visible:ring-cyan-500"
         />
       )}
       {list ? <datalist id={`${id}-names`}>{list.map((n) => <option key={n} value={n} />)}</datalist> : null}

@@ -4137,7 +4137,7 @@ export function CustomerOrderManagementView() {
           </div>
 
           {visibleOrders.length === 0 ? <p className="m-0 rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900">{loading ? tt("reading", "Reading...") : orders.length ? tt("jr_no_match", "No order matches.") : tt("jr_empty", "No customer order yet.")}</p> : (
-            <JournalTable lang={lang} id="customer-orders-table" testId="order-row" title={tt("registry_table_title", "Customer Shipping Orders Registry")} heads={orderHeads(lang)} rows={registry} keyOf={(r) => r.o.id} tone={(r) => r.tone} place={(r) => placeOfOrder(lang, r.o)} level={level} cells={(r) => orderCells(lang, r)}
+            <JournalTable lang={lang} id="customer-orders-table" testId="order-row" title={tt("registry_table_title", "Customer Shipping Orders Registry")} heads={orderHeads(lang, level === "branch")} rows={registry} keyOf={(r) => r.o.id} tone={(r) => r.tone} place={(r) => placeOfOrder(lang, r.o)} level={level} cells={(r) => orderCells(lang, r, level === "branch")}
               onOpen={(r) => setViewOrder(r.o as ClearingCustomerOrderRow)}
               bar={<><LevelTabs lang={lang} levels={levels} level={level} onLevel={setLevel} />
 <span className="text-slate-900"><JournalPrintButton

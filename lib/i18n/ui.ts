@@ -15014,6 +15014,9 @@ export type UiKey =
   | "com.step"
   | "com.tab_freight"
   | "com.write_amount"
+  | "com.ag_agents"
+  | "com.loading_word"
+  | "com.receiving_word"
   | "com.tone_red"
   | "com.tone_yellow"
   | "com.tone_done"
@@ -50472,6 +50475,9 @@ const en: Dict = {
   "com.step": "Step",
   "com.tab_freight": "Truck Freight / Rent Bills",
   "com.write_amount": "Write the amount",
+  "com.ag_agents": "agents",
+  "com.loading_word": "Loading",
+  "com.receiving_word": "Receiving",
   "com.tone_red": "Not started",
   "com.tone_yellow": "Work running",
   "com.tone_done": "Complete",
@@ -84867,6 +84873,9 @@ const ur: Dict = {
   "com.step": "مرحلہ",
   "com.tab_freight": "ٹرک کرایہ بلز",
   "com.write_amount": "رقم لکھیں",
+  "com.ag_agents": "ایجنٹ",
+  "com.loading_word": "لوڈنگ",
+  "com.receiving_word": "وصولی",
   "com.tone_red": "شروع نہیں ہوا",
   "com.tone_yellow": "کام جاری",
   "com.tone_done": "مکمل",
@@ -119420,6 +119429,9 @@ const ar: Dict = {
   "com.step": "الخطوة",
   "com.tab_freight": "فواتير أجرة الشاحنات",
   "com.write_amount": "اكتب المبلغ",
+  "com.ag_agents": "وكلاء",
+  "com.loading_word": "التحميل",
+  "com.receiving_word": "الاستلام",
   "com.tone_red": "لم يبدأ",
   "com.tone_yellow": "العمل جارٍ",
   "com.tone_done": "مكتمل",
@@ -153972,6 +153984,9 @@ const fa: Dict = {
   "com.step": "مرحله",
   "com.tab_freight": "صورت‌حساب‌های کرایه کامیون",
   "com.write_amount": "مبلغ را بنویسید",
+  "com.ag_agents": "نماینده",
+  "com.loading_word": "بارگیری",
+  "com.receiving_word": "دریافت",
   "com.tone_red": "شروع نشده",
   "com.tone_yellow": "کار در جریان",
   "com.tone_done": "تکمیل",
@@ -188529,6 +188544,9 @@ const ps: Dict = {
   "com.step": "ګام",
   "com.tab_freight": "د ټرک د کرایې بلونه",
   "com.write_amount": "اندازه ولیکئ",
+  "com.ag_agents": "استازي",
+  "com.loading_word": "بارول",
+  "com.receiving_word": "ترلاسه کول",
   "com.tone_red": "نه دی پیل شوی",
   "com.tone_yellow": "کار روان دی",
   "com.tone_done": "بشپړ",

@@ -7,7 +7,7 @@ import { Building2, Mail, Pencil, Phone, Plus, Save, UserPlus, Users, X } from "
 import { demoNewBtn } from "@/components/design/demo-kit";
 import { SearchSelect } from "@/components/ui/search-select";
 import { ClearingBand } from "@/features/clearing-agent/components/clearing-band";
-import { JournalTable, LevelTabs, Tip, mono, soft, useLevel, type Head } from "@/features/clearing-agent/components/journal-table";
+import { JournalTable, Legend, LevelTabs, Tip, mono, soft, useLevel, type Head } from "@/features/clearing-agent/components/journal-table";
 import { OrderMenu } from "@/features/clearing-agent/components/order-menu";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
@@ -26,16 +26,17 @@ export function ClearingAgentListView({ initialAgents: agents }: { initialAgents
   const rows = agents.filter((a) => !words || [a.name, code(a), a.contact_person, a.phone, a.email, a.country_name, a.branch_name, a.created_by_name].join(" ").toLowerCase().includes(words));
   const gA = tt("ag_agent", "Agent"), gC = tt("ag_contact", "Contact"), gS = tt("band_status", "Status");
   const heads: Head[] = [{ group: gA, label: tt("ag_code", "Agent Code") }, { group: gA, label: tt("ag_name", "Agent Name"), width: 170 }, { group: gA, label: tt("ag_kind", "Kind") }, { group: gA, label: tt("country", "Country"), width: 110 }, { group: gC, label: tt("ag_person", "Contact Person"), width: 130 }, { group: gC, label: tt("phone", "Phone") }, { group: gC, label: tt("email", "Email") }, { group: gS, label: tt("made_in_branch", "Made in Branch"), sub: tt("made_by", "Entered By"), width: 130 }, { group: gS, label: tt("common_status", "Status") }];
+  const words3 = { red: tt("ag_inactive", "Not active"), yellow: tt("ag_missing", "Details missing"), done: tt("ag_active", "Active") };
   const [form, setForm] = useState<AgentLine | "new" | null>(null), missing = <span className="font-semibold text-rose-700 dark:text-rose-300">{tt("not_written", "Not written")}</span>;
   return (
     <div data-no-hover-title className="space-y-3 text-slate-900 dark:text-white" data-testid="agent-list">
-      <ClearingBand lang={lang} title={tt("ag_list", "Clearing Agent List")} icon={<Users />} search={find} onSearch={setFind} searchPlaceholder={tt("ag_find", "Search name, code, phone, country or branch")} onRefresh={() => router.refresh()} printId="agent-list-table"
+      <ClearingBand lang={lang} title={tt("ag_list", "Clearing Agent List")} icon={<Users />} search={find} onSearch={setFind} searchPlaceholder={tt("ag_find", "Search name, code, phone, country or branch")} onRefresh={() => router.refresh()} printId="agent-list-table" below={<><span className="text-xs font-bold text-white">{rows.length} {tt("ag_agents", "agents")}</span><span className="ms-auto flex flex-wrap items-center gap-2 text-white"><LevelTabs lang={lang} levels={levels} level={level} onLevel={setLevel} /><Legend words={words3} /></span></>}
         menu={[{ key: "agent-account", label: tt("cf_new_account", "New agent account"), icon: <UserPlus className="h-4 w-4" />, onSelect: () => router.push("/dashboard/accounts/setup" as never) }]}>
         <button type="button" data-testid="new-agent" onClick={() => setForm("new")} className={demoNewBtn}><Plus className="h-4 w-4" />{tt("new_word", "New")}</button>
       </ClearingBand>
       {!rows.length ? <p className="m-0 rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900">{agents.length ? tt("ag_no_match", "No agent matches.") : tt("ag_empty", "No agent yet. Press New to enter one.")}</p>
-        : <JournalTable lang={lang} id="agent-list-table" testId="agent-row" title={tt("ag_list", "Clearing Agent List")} heads={heads} rows={rows} keyOf={(a) => a.id} level={level} bar={<LevelTabs lang={lang} levels={levels} level={level} onLevel={setLevel} />} onOpen={setForm}
-          words={{ red: tt("ag_inactive", "Not active"), yellow: tt("ag_missing", "Details missing"), done: tt("ag_active", "Active") }} tone={(a) => (!active(a) ? "red" : whole(a) ? "done" : "yellow")}
+        : <JournalTable lang={lang} id="agent-list-table" testId="agent-row" title={tt("ag_list", "Clearing Agent List")} heads={heads} rows={rows} keyOf={(a) => a.id} level={level} noBar onOpen={setForm}
+          words={words3} tone={(a) => (!active(a) ? "red" : whole(a) ? "done" : "yellow")}
           place={(a) => ({ country: a.country_name || tt("no_country_yet", "No country yet"), branch: a.branch_name || a.created_by_name || tt("no_branch_yet", "No branch yet") })}
           menu={(a) => <OrderMenu lang={lang} items={[{ label: tt("edit", "Edit"), icon: <Pencil />, onSelect: () => setForm(a) }]} />}
           cells={(a) => [<b key="c" dir="ltr" className={`${mono} text-blue-800 dark:text-blue-300`}>{code(a)}</b>, <Tip key="n" className="font-bold" title={a.name} rows={[[tt("ag_code", "Agent Code"), code(a)], [tt("ag_person", "Contact Person"), a.contact_person], [tt("phone", "Phone"), a.phone], [tt("email", "Email"), a.email], [tt("country", "Country"), a.country_name], [tt("made_by", "Entered By"), a.created_by_name], [tt("date", "Date"), day(a.created_at)], [tt("remarks", "Remarks"), a.notes]]}>{a.name}</Tip>,

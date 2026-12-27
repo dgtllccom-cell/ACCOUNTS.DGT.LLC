@@ -163,3 +163,7 @@ export function billSteps(b: OrderExpenseBill): BillStep[] {
     { key: "posted", done: b.status === "posted", at: b.postedAt, by: b.postedBy }
   ];
 }
+
+/** The order's own last number with the place of the bill in it, by its Super Admin serial, so a number never changes when another bill is added. */
+export const billsInOrder = (o: Rec): OrderExpenseBill[] => orderBills(o).filter((b) => b.serials).sort((a, b) => a.serials!.superAdmin.localeCompare(b.serials!.superAdmin, "en", { numeric: true }));
+export const billNumber = (o: Rec, b: OrderExpenseBill): string => { const n = billsInOrder(o).findIndex((x) => x.key === b.key) + 1, last = String(o.order_no || "").split("-").at(-1) || ""; return n ? `${last}(${n})` : b.serials?.entry ?? ""; };

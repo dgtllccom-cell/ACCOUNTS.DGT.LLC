@@ -3,16 +3,19 @@
 import { DemoChip, DemoTopBar, demoGhostBtn, demoNewBtn, demoSelect } from "@/components/design/demo-kit";
 import { IntakeDraftPicker } from "@/features/document-intelligence/components/intake-draft-picker";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Edit2, Eye, Plus, RefreshCcw, Trash2 } from "lucide-react";
+import { Edit2, Eye, FileDown, Plus, Printer, RefreshCcw, Trash2 } from "lucide-react";
 import { useErpPageNav } from "@/components/layout/erp-page-actions";
 import { JournalTable, LevelTabs, soft, useLevel, type Head } from "@/features/clearing-agent/components/journal-table";
+import { PaperView } from "@/features/clearing-agent/components/paper-view";
+import { openTransportPrint, transportHtml } from "@/lib/reports/transport-entry-print";
+import type { BlGoodsItem } from "@/lib/shipping/entry-goods";
 import { OrderMenu } from "@/features/clearing-agent/components/order-menu";
 import { useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { JournalPrintButton } from "@/components/reports/journal-print-button";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { t } from "@/lib/i18n/ui";
-import { ENTRY_STATUSES, MODES, byWork, statusWord, toneOf, type EntryMode, type Tone, type Word } from "@/lib/shipping/transport-entries";
+import { ENTRY_STATUSES, MODES, byWork, formFromRecord, statusWord, toneOf, type EntryMode, type Tone, type Word } from "@/lib/shipping/transport-entries";
 import { BlEntryView, MODE_ICONS } from "./bl-entry-view";
 
 type EntryRow = {
@@ -118,14 +121,15 @@ export function BlRecordsRegister({ mode = "sea", lang: langProp, initialStatus 
     void load(query);
   }
 
-  if (open) {
+  const paper = open?.readOnly && open.record ? { lang, mode, form: formFromRecord(open.record), goods: (open.record.report_payload?.goodsItems ?? []) as BlGoodsItem[] } : null;
+  if (open && !paper) {
     return (
       <div dir={s.dir} className="p-3">
         <BlEntryView
           key={`${open.record?.id ?? "new"}-${open.readOnly}`}
           mode={mode}
           initialRecord={open.record}
-          readOnly={open.readOnly}
+          readOnly={false}
           onEdit={() => show(open.record)}
           onSaved={(message) => { setNote(message); back(); }}
           onBack={back}
@@ -135,24 +139,25 @@ export function BlRecordsRegister({ mode = "sea", lang: langProp, initialStatus 
   }
 
   const gE = _("com.band_entry", "Entry"), gW = _("com.band_route", "Route and Ports"), gS = _("com.band_status", "Status");
-  const heads: Head[] = [{ group: gE, label: word(m.doc.word) }, { group: gE, label: _("tent.order_no", "Order No.") }, { group: gE, label: word(m.carrier.word), width: 120 }, { group: gE, label: word(m.vehicle), width: 120 }, { group: gE, label: _("com.exporter", "Exporter"), sub: _("com.importer", "Importer"), width: 120 },
-    { group: gW, label: word(m.from.word), width: 110 }, { group: gW, label: word(m.to.word), width: 110 }, { group: gW, label: _("tent.departure_date", "Departure Date") }, { group: gW, label: _("tent.arrival_date", "Arrival Date") },
-    { group: gS, label: _("bler.col_branch", "Branch"), width: 110 }, { group: gS, label: _("bler.col_status", "Status") }, { group: gS, label: _("common.view", "View") }];
+  const heads: Head[] = [{ group: gE, label: word(m.doc.word) }, { group: gE, label: _("tent.order_no", "Order No.") }, { group: gE, label: word(m.carrier.word), width: 105 }, { group: gE, label: word(m.vehicle), width: 105 }, { group: gE, label: _("com.exporter", "Exporter"), sub: _("com.importer", "Importer"), width: 105 },
+    { group: gW, label: word(m.from.word), width: 110 }, { group: gW, label: word(m.to.word), width: 110 }, { group: gW, label: _("tent.departure_date", "Departure Date"), sub: _("tent.arrival_date", "Arrival Date") },
+    ...(level === "branch" ? [{ group: gS, label: _("bler.col_branch", "Branch"), width: 110 }] : []), { group: gS, label: _("bler.col_status", "Status") }, { group: gS, label: _("common.view", "View") }];
   return (
     <div dir={s.dir} className="mx-auto max-w-[1680px] space-y-3 p-3" data-testid={`entry-register-${mode}`}>
-      <DemoTopBar icon={<Icon />} title={word(m.title)}>
-        <button type="button" data-testid="entries-back" className={demoGhostBtn} onClick={nav.back}><ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />{_("com.back", "Back")}</button>
+      <DemoTopBar icon={<Icon />} title={word(m.title)} onBack={nav.back} backLabel={_("com.back", "Back")}
+        below={<><LevelTabs lang={lang} levels={levels} level={level} onLevel={setLevel} />
+          <span className="ms-auto flex flex-wrap items-center gap-1.5"><DemoChip on={!tone} onClick={() => setTone("")}>{_("tent.all", "All")} {byStatus.length}</DemoChip>{TONES.map((x) => (
+            <DemoChip key={x.tone} testId={`tone-${x.tone}`} on={tone === x.tone} onClick={() => setTone(tone === x.tone ? "" : x.tone)}>
+              <i className={`h-2 w-2 rounded-full ${x.dot}`} />{word(x.word)} {byStatus.filter((r) => toneOf(r.shipment_status) === x.tone).length}
+            </DemoChip>))}</span></>}>
         <form role="search" onSubmit={(e) => { e.preventDefault(); void load(query); }}>
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={word(m.search)} aria-label={word(m.search)}
-            className="h-8 w-full rounded-[9px] border-0 bg-white px-3 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-white/60 sm:w-64" />
+            className="h-9 w-full rounded-[10px] border-0 bg-white px-3 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-white/60 sm:w-64" />
         </form>
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label={_("bler.col_status", "Status")} className={demoSelect}>
-          <option value="">{_("tent.all", "All")}</option>
+          <option value="">{_("bler.col_status", "Status")}: {_("tent.all", "All")}</option>
           {[...ENTRY_STATUSES, ...otherStatuses].map((x) => <option key={x} value={x}>{word(statusWord(x))}</option>)}
         </select>
-        <button type="button" className={demoGhostBtn} onClick={() => void load(query)} disabled={loading} aria-label={_("common.refresh", "Refresh")}>
-          <RefreshCcw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-        </button>
         <span className="text-slate-900">
         <JournalPrintButton
           title={word(m.title)}
@@ -172,32 +177,35 @@ export function BlRecordsRegister({ mode = "sea", lang: langProp, initialStatus 
           orientation="landscape"
         />
         </span>
-        {/* Scan / Upload + Continue a reviewed Document Intelligence draft → opens the B/L form pre-filled. */}
-        {mode === "sea" ? <span className="flex flex-wrap items-center gap-1.5 [&_:is(a,button)]:!bg-white [&_:is(a,button)]:!text-slate-900"><IntakeDraftPicker targetModule="shipping_bl_records" domain="shipping" lang={lang} onPicked={() => show(null)} /></span> : null}
+        <button type="button" className={demoGhostBtn} onClick={() => void load(query)} disabled={loading} aria-label={_("common.refresh", "Refresh")}>
+          <RefreshCcw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+        </button>
         <button type="button" data-testid="entry-new" className={demoNewBtn} onClick={() => show(null)}>
           <Plus className="h-3.5 w-3.5" />
           {word(m.newEntry)}
         </button>
       </DemoTopBar>
+      {/* Scan / Upload + Continue a reviewed Document Intelligence draft → opens the B/L form pre-filled. */}
+      {mode === "sea" ? <div className="flex flex-wrap justify-end gap-1.5 [&_:is(a,button)]:!bg-white [&_:is(a,button)]:!text-slate-900 dark:[&_:is(a,button)]:!bg-slate-900 dark:[&_:is(a,button)]:!text-white"><IntakeDraftPicker targetModule="shipping_bl_records" domain="shipping" lang={lang} onPicked={() => show(null)} /></div> : null}
       {note ? <p role="status" className="m-0 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">{note}</p> : null}
       {failed ? <p role="alert" className="m-0 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-900 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200">{failed}</p> : null}
       {!shown.length ? (failed ? null : <p className="m-0 rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">{loading && !rows.length ? _("common.loading", "Loading...") : rows.length || query.trim() ? _("tent.no_match", "No entry matches.") : word(m.empty)}</p>) : null}
       <div hidden={!shown.length && !tone}>
-        <JournalTable lang={lang} id="transport-entries" testId="entry-row" title={word(m.title)} heads={heads} rows={shown} keyOf={(r) => r.id} level={level} noLegend tone={(r) => toneOf(r.shipment_status)} onOpen={(r) => show(r, true)}
+        <JournalTable lang={lang} id="transport-entries" testId="entry-row" title={word(m.title)} heads={heads} rows={shown} keyOf={(r) => r.id} level={level} noBar tone={(r) => toneOf(r.shipment_status)} onOpen={(r) => show(r, true)}
           place={(r) => ({ country: r.country_branches?.name || branchOf(r), branch: branchOf(r) })} menu={(r) => <OrderMenu lang={lang} items={[
             { label: _("common.edit", "Edit"), icon: <Edit2 />, onSelect: () => show(r) }, { label: _("common.delete", "Delete"), icon: <Trash2 />, red: true, disabled: deletingId === r.id, onSelect: () => void remove(r) }]} />}
-          bar={<><LevelTabs lang={lang} levels={levels} level={level} onLevel={setLevel} />{TONES.map((x) => (
-            <DemoChip key={x.tone} testId={`tone-${x.tone}`} on={tone === x.tone} onClick={() => setTone(tone === x.tone ? "" : x.tone)}>
-              <i className={`h-2 w-2 rounded-full ${x.dot}`} />{word(x.word)} {byStatus.filter((r) => toneOf(r.shipment_status) === x.tone).length}
-            </DemoChip>))}</>}
           cells={(r) => { const [main, second] = vehicleOf(mode, r), p = r.report_payload ?? {}, x = p.transport ?? {}; return [
             <button key="n" type="button" data-print-text dir="ltr" className="whitespace-nowrap font-mono text-[11.5px] font-bold text-blue-800 hover:underline dark:text-blue-300" onClick={(e) => { e.stopPropagation(); show(r, true); }}>{r.bl_number || "-"}</button>,
             p.orderNo ? <span key="o" dir="ltr" className="whitespace-nowrap font-mono text-[11.5px]">{p.orderNo}</span> : "—",
-            <b key="c">{r.shipping_line_name || "-"}</b>, <span key="v"><b><bdi>{main}</bdi></b><span className={soft}><bdi>{second}</bdi></span>{x.driverPhone && <span className={soft} dir="ltr">{x.driverPhone}</span>}</span>,
-            <span key="p"><b>{p.exporter || "—"}</b><span className={soft}>{p.importer || ""}</span></span>, <b key="f">{r.loading_port || "-"}</b>, <b key="t">{r.discharge_port || "-"}</b>, <span key="d" dir="ltr" className="whitespace-nowrap">{r.etd || "-"}</span>, <span key="a" dir="ltr" className="whitespace-nowrap">{r.eta || "-"}</span>,
-            <b key="b">{branchOf(r)}</b>, <b key="s" className={{ red: "text-rose-700 dark:text-rose-300", yellow: "text-amber-800 dark:text-amber-300", done: "text-emerald-700 dark:text-emerald-300" }[toneOf(r.shipment_status)]}>{word(statusWord(r.shipment_status || "draft"))}</b>,
-            <button key="w" type="button" className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-blue-300 px-2.5 font-bold text-blue-800 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-300" onClick={(e) => { e.stopPropagation(); show(r, true); }}><Eye className="h-4 w-4" />{_("common.view", "View")}</button>]; }} />
+            <b key="c">{r.shipping_line_name || "-"}</b>, <span key="v"><b><bdi>{main}</bdi></b><span className={soft}><bdi>{second}</bdi></span></span>,
+            <span key="p"><b>{p.exporter || "—"}</b><span className={soft}>{p.importer || ""}</span></span>, <b key="f">{r.loading_port || "-"}</b>, <b key="t">{r.discharge_port || "-"}</b>, <span key="d" dir="ltr" className="whitespace-nowrap">{r.etd || "-"}<span className={soft}>{r.eta || "-"}</span></span>,
+            ...(level === "branch" ? [<b key="b">{branchOf(r)}</b>] : []), <b key="s" className={{ red: "text-rose-700 dark:text-rose-300", yellow: "text-amber-800 dark:text-amber-300", done: "text-emerald-700 dark:text-emerald-300" }[toneOf(r.shipment_status)]}>{word(statusWord(r.shipment_status || "draft"))}</b>,
+            <button key="w" type="button" className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md border border-blue-300 px-2 font-bold text-blue-800 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-300" onClick={(e) => { e.stopPropagation(); show(r, true); }}><Eye className="h-4 w-4" />{_("common.view", "View")}</button>]; }} />
       </div>
+      {paper && open?.record && <PaperView lang={lang} testId="transport-paper" title={word(m.formTitle)} sub={<><span dir="ltr">{paper.form.blNumber}</span>{paper.form.orderNo ? <>, <span dir="ltr">{paper.form.orderNo}</span></> : null}</>} onClose={() => setOpen(null)} mark={JSON.stringify(open.record)} html={() => transportHtml(paper)}
+        chip={<span className="whitespace-nowrap rounded-full bg-white px-2.5 py-1 text-xs font-bold text-blue-900">{word(statusWord(paper.form.shipmentStatus))}</span>}
+        main={<button type="button" onClick={() => show(open.record)} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white hover:bg-emerald-700"><Edit2 className="h-4 w-4" />{_("common.edit", "Edit")}</button>}
+        actions={[{ key: "edit", label: _("common.edit", "Edit"), icon: <Edit2 />, onSelect: () => show(open.record) }, { key: "print", label: _("com.print_word", "Print"), icon: <Printer />, onSelect: () => void openTransportPrint(paper) }, { key: "pdf", label: _("com.pdf_word", "PDF"), icon: <FileDown />, onSelect: () => void openTransportPrint(paper) }]} />}
     </div>
   );
 }

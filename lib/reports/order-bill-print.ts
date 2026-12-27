@@ -14,12 +14,12 @@ import { printStore } from "@/lib/store/print-store";
 
 type Rec = Record<string, any>;
 const money = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const col = (key: string, label: string, width: number, align: PrintColumn["align"] = "start"): PrintColumn => ({ key, label, width, align });
+export const col = (key: string, label: string, width: number, align: PrintColumn["align"] = "start"): PrintColumn => ({ key, label, width, align });
 const words = (lang: string) => (key: string, fallback: string) => t(lang as never, `com.${key}` as never, fallback);
 const routeOf = (o: Rec) => [o.loading_country_name, ...((o.intermediate_stages || []) as Rec[]).map((s) => s.countryName), o.receiving_country_name].filter(Boolean).join(" → ");
 const workOf = (lang: string, b: OrderExpenseBill) => { const w = words(lang); return `${{ loading: w("bill_loading", "Loading customs"), transit: w("bill_transit", "Transit customs"), re_export: w("bill_reexport", "Import and re-export customs"), import: w("bill_import", "Import customs"), receiving: w("bill_receiving", "Receiving customs"), truck: w("bill_truck", "Truck"), customer: w("bill_customer", "Customer order"), warehouse: w("bill_warehouse", "Warehouse"), cross_stuffing: w("cross_stuffing", "Cross-Stuffing"), other: w("bill_other", "Other expenses") }[b.work]}: ${b.place}`; };
 const statusOf = (lang: string, b: OrderExpenseBill) => { const w = words(lang); return { draft: w("st_draft", "Draft"), with_admin: w("st_with_admin", "In Roznamcha, not posted"), returned: w("st_returned", "Returned"), posted: w("st_posted", "Posted") }[b.status ?? "draft"]; };
-const company = (br: DocumentBranding | null): PrintDocument["company"] => ({ name: br?.legalName || br?.entityName || "", address: br?.address ?? null, phone: br?.phone ?? null, email: br?.email ?? null, website: br?.website ?? null, taxNumber: br?.taxNumber ?? null, logoUrl: br?.logoUrl ?? null, stampUrl: br?.stampUrl ?? null });
+export const company = (br: DocumentBranding | null): PrintDocument["company"] => ({ name: br?.legalName || br?.entityName || "", address: br?.address ?? null, phone: br?.phone ?? null, email: br?.email ?? null, website: br?.website ?? null, taxNumber: br?.taxNumber ?? null, logoUrl: br?.logoUrl ?? null, stampUrl: br?.stampUrl ?? null });
 const goodsSection = (lang: string, o: Rec) => { const w = words(lang); const goods = ((o.goods_items || []) as Rec[]).filter((g) => g.goodsName); return goods.length ? [{ title: w("goods", "Goods"), columns: [col("g", w("goods", "Goods"), 50), col("q", w("packages_col", "Packages"), 25, "end"), col("k", w("gross_wt_kg_col", "Gross Weight (kg)"), 25, "end")], rows: goods.map((g) => ({ g: String(g.goodsName), q: `${Number(g.quantity).toLocaleString("en-US")} ${g.unit || ""}`, k: (Number(g.grossWeight || g.totalKg) || 0).toLocaleString("en-US") })) }] : []; };
 
 function billDocument(lang: SupportedLanguage, o: Rec, b: OrderExpenseBill, br: DocumentBranding | null): PrintDocument {
@@ -62,19 +62,18 @@ async function renderer(lang: SupportedLanguage, order: Rec, build: Build, at?: 
     return renderFlowDocument(leaveOutParts(build(to, br), chosen), { ...defaultOptions(CUSTOMER_ORDER_KIND, to), textSize: Math.round((88 * chosen.textSize) / 100), design: d.design, accent: d.accent ?? "", pageColour: d.pageColour, paper: d.paper, orientation: orientation ?? d.orientation ?? "portrait", customWidthMm: d.customWidthMm, customHeightMm: d.customHeightMm, marginMm: designMargin(d), showQr: false }, frameCss(d));
   };
 }
-async function open(lang: SupportedLanguage, order: Rec, title: string, formKey: string, build: Build, at?: Office) {
+export async function openPaper(lang: SupportedLanguage, order: Rec, title: string, formKey: string, build: Build, at?: Office) {
   const render = await renderer(lang, order, build, at);
   printStore.openPrint(render(lang), title, { lang, formKey, drawsDesign: true, rebuild: (r) => render(r.lang as SupportedLanguage, r.orientation, r.design) });
 }
 
 const BILL_FORM = "shipping|order-expense-bill", GENERAL_FORM = "shipping|order-general-bill", CUSTOMS_ENTRY_FORM = "shipping|customs-entry";
 /** A paper as it prints, in the design its form is kept with. */
-async function sheet(lang: SupportedLanguage, order: Rec, formKey: string, build: Build, at?: Office) { const [render, design] = await Promise.all([renderer(lang, order, build, at), currentFormDesign(formKey)]); return render(lang, undefined, design); }
+export async function sheet(lang: SupportedLanguage, order: Rec, formKey: string, build: Build, at?: Office) { const [render, design] = await Promise.all([renderer(lang, order, build, at), currentFormDesign(formKey)]); return render(lang, undefined, design); }
 /** The bill as it prints, in the design this form is kept with, to look at before it is transferred or posted. */
 export const orderBillHtml = async (lang: SupportedLanguage, order: Rec, bill: OrderExpenseBill) => sheet(lang, order, BILL_FORM, (l, br) => billDocument(l, order, bill, br), bill);
-export const generalBillHtml = (lang: SupportedLanguage, order: Rec) => sheet(lang, order, GENERAL_FORM, (l, br) => generalDocument(l, order, br));
-export const openOrderBillPrint = ({ lang, order, bill }: { lang: SupportedLanguage; order: Rec; bill: OrderExpenseBill }) => open(lang, order, `${words(lang)("expense_bill", "Expense Bill")} ${bill.serials?.entry ?? ""}`, BILL_FORM, (l, br) => billDocument(l, order, bill, br), bill);
-export const openGeneralBillPrint = ({ lang, order }: { lang: SupportedLanguage; order: Rec }) => open(lang, order, `${words(lang)("general_bill", "General Expenses Bill")} ${order.order_no ?? ""}`, GENERAL_FORM, (l, br) => generalDocument(l, order, br));
+export const openOrderBillPrint = ({ lang, order, bill }: { lang: SupportedLanguage; order: Rec; bill: OrderExpenseBill }) => openPaper(lang, order, `${words(lang)("expense_bill", "Expense Bill")} ${bill.serials?.entry ?? ""}`, BILL_FORM, (l, br) => billDocument(l, order, bill, br), bill);
+export const openGeneralBillPrint = ({ lang, order }: { lang: SupportedLanguage; order: Rec }) => openPaper(lang, order, `${words(lang)("general_bill", "General Expenses Bill")} ${order.order_no ?? ""}`, GENERAL_FORM, (l, br) => generalDocument(l, order, br));
 
 const formWord = (lang: string, f: CustomsForm) => { const x = customsForm(f); return words(lang)(x.key, x.name); };
 /** One customs entry of the Clearing Agent, with everything the agent wrote. */
@@ -96,5 +95,5 @@ export function customsDocument(lang: SupportedLanguage, o: Rec, x: CustomsWork,
     notes: values.remarks ? { label: w("remarks", "Remarks"), text: values.remarks } : null, signatures: [w("sign_prepared", "Prepared by"), w("sign_checked", "Checked by"), w("sign_approved", "Approved by")]
   };
 }
-export const openCustomsPrint = ({ lang, order, work, values, at, fields }: { lang: SupportedLanguage; order: Rec; work: CustomsWork; values: Record<string, string>; at?: Office; /** as set in the Agent Entry Master Form */ fields?: EntryField[] }) => open(lang, order, `${formWord(lang, work.form)} ${(work.entry?.form === work.form && work.entry.serials?.entry) || order.order_no || ""}`, CUSTOMS_ENTRY_FORM, (l, br) => customsDocument(l, order, work, values, br, fields), at);
+export const openCustomsPrint = ({ lang, order, work, values, at, fields }: { lang: SupportedLanguage; order: Rec; work: CustomsWork; values: Record<string, string>; at?: Office; /** as set in the Agent Entry Master Form */ fields?: EntryField[] }) => openPaper(lang, order, `${formWord(lang, work.form)} ${(work.entry?.form === work.form && work.entry.serials?.entry) || order.order_no || ""}`, CUSTOMS_ENTRY_FORM, (l, br) => customsDocument(l, order, work, values, br, fields), at);
 export const customsHtml = ({ lang, order, work, values, at, fields }: { lang: SupportedLanguage; order: Rec; work: CustomsWork; values: Record<string, string>; at?: Office; fields?: EntryField[] }) => sheet(lang, order, CUSTOMS_ENTRY_FORM, (l, br) => customsDocument(l, order, work, values, br, fields), at);
