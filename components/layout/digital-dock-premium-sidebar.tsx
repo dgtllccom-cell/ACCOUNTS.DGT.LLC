@@ -460,6 +460,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
           { label: nt("Up Transit Customs Entry"), href: "/dashboard/clearing-agent/up-transit-entry", icon: Landmark },
           { label: nt("Agent Entry"), href: "/dashboard/shipping-line/agent-entry", icon: Users },
           { label: nt("Agent List"), href: "/dashboard/clearing-agent/list", icon: ClipboardList },
+          { label: nt("Business Agent Register"), href: "/dashboard/clearing-agent/business-agents", icon: Users },
           { label: nt("Agent Documents"), href: "/dashboard/clearing-agent/agent-custom-entry", icon: FileText },
           { label: nt("Agent Payment Entry"), href: "/dashboard/clearing-agent/payment-bill-entry", icon: CreditCard },
           { label: nt("Agent Reports"), href: "/dashboard/shipping-line/shipment-report", icon: FileBarChart },
@@ -1241,6 +1242,7 @@ function DigitalDockPremiumSidebarContent({
     : s === "Bill Report Details" ? tUi(lang, "brl.title", "Bill Report Details")
     : s === "Sales Loading" ? tUi(lang, "nav.sales_loading")
     : s === "Purchase Status Journal" ? tUi(lang, "pstj.title", "Purchase Status Journal")
+    : s === "Business Agent Register" ? tUi(lang, "bar.title", "Business Agent Register")
     : s === "Warehouse Expenses Bill" ? tUi(lang, "whb.title", "Warehouse Expenses Bill") : translateHeader(lang, s);
 
   const userRolesSet = useMemo(() => new Set((roles ?? []).map(String)), [roles]);

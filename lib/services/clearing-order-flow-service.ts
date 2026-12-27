@@ -7,13 +7,14 @@ import { withLocalPg } from "@/lib/db/local-postgres";
 import { withKeyedLock } from "@/lib/db/keyed-lock";
 import { calculateExpenseLine, ExpenseCalcError } from "@/lib/finance/expense-line-calculator";
 import { requireConfiguredTax, resolveBranchExpenseContext } from "@/lib/finance/expense-branch-context";
-import { hasRolePermission } from "@/lib/permissions/middleware";
+import { canAccessCityBranch, hasRolePermission } from "@/lib/permissions/middleware";
 import { mayPostOrderBills } from "@/lib/clearing/bill-roles";
 import { officeChoiceMark, officeChosen, officePlaces, ownOfficeWork, type OfficeTask } from "@/lib/clearing/office-work";
 import { billEditable, type BillAccount, type BillLine, type OrderBillKind, type OrderExpenseBill } from "@/lib/clearing/order-expense-bills";
 import { customsForm, customsLink, customsWorks, formOf, missingToClear, readEntry, usualForm, type CustomsEntry, type CustomsForm, type EntryStatus } from "@/lib/clearing/customs-entries";
 import { orderStages } from "@/lib/clearing/order-stages";
 import { flowOf, withFlow } from "@/lib/clearing/order-flow";
+import { withRegisterFacts } from "@/lib/services/clearing-order-register";
 import { acceptHandover, completeHandover, createHandoverTransfer, rejectInterCountryTransfer, returnTransferForCorrection } from "@/lib/services/inter-country-transfer-service";
 
 type Rec = Record<string, any>;
@@ -144,7 +145,7 @@ async function ledgerOf(sql: any, account: BillAccount, currency: string): Promi
 const findBill = (bills: OrderExpenseBill[], key: string): OrderExpenseBill => bills.find((b) => b.key === key) ?? stop("This bill was not found.", "BILL_NOT_FOUND", 404);
 const stampOf = (session: ErpSession) => ({ by: session.fullName || session.email || "", at: new Date().toISOString() });
 
-export async function saveOrderBill(session: ErpSession, orderId: string, key: string, input: BillInput, transfer: boolean, direct = false): Promise<OrderExpenseBill[]> {
+export async function saveOrderBill(session: ErpSession, orderId: string, key: string, input: BillInput, transfer: boolean): Promise<OrderExpenseBill[]> {
   const accounts = await listExpenseAccounts(), wide = mayCrossBranch(session);
   const done = await changeFlow(orderId, async (sql, order, flow) => {
     const bills: OrderExpenseBill[] = (flow.expense_bills ?? []).slice();
@@ -169,15 +170,15 @@ export async function saveOrderBill(session: ErpSession, orderId: string, key: s
     flow.expense_bills = bills.map((b) => (b.key === key ? next : b));
     return { bills: flow.expense_bills as OrderExpenseBill[], bill: next, at, order };
   });
-  if (!transfer || direct) return done.bills;
-  // the admin of that country finds the bill in the Transfer & Handover Center
+  if (!transfer) return done.bills;
+  // the admins of that branch and country find the bill in the Roznamcha and in the Transfer & Handover Center
   try {
     const from = await senderScope(session, done.at);
     const task = await createHandoverTransfer({
       session, transferType: "clearing_bill", sourceCountryId: from.countryId, sourceCountryBranchId: from.countryBranchId, sourceCityBranchId: from.cityBranchId,
-      destCountryId: done.at.countryId, destCountryBranchId: null, destCityBranchId: null, receiverUserId: null, sourceTable: "clearing_customer_orders", sourceId: orderId,
+      destCountryId: done.at.countryId, destCountryBranchId: done.at.countryBranchId, destCityBranchId: done.at.branchId, receiverUserId: null, sourceTable: "clearing_customer_orders", sourceId: orderId,
       narration: `Expense bill ${done.bill.serials?.entry ?? ""} is ready. Check it and post it.`, billNumber: done.bill.serials?.entry ?? null, orderReference: done.order.order_no, customerPartyName: done.order.customer_name ?? null,
-      metadata: { requestedTask: `Check and post bill ${done.bill.serials?.entry ?? ""}`, billKey: `${orderId}|${key}`, targetUrl: `/dashboard/clearing-agent/general-expenses?bill=${encodeURIComponent(`${orderId}|${key}`)}` }
+      metadata: { requestedTask: `Check and post bill ${done.bill.serials?.entry ?? ""}`, billKey: `${orderId}|${key}`, targetUrl: `/dashboard/roznamcha/reports/business?bill=${encodeURIComponent(`${orderId}|${key}`)}` }
     });
     return await patchBill(orderId, key, { adminTaskId: task.id });
   } catch (e) {
@@ -191,30 +192,15 @@ const patchBill = (orderId: string, key: string, patch: Partial<OrderExpenseBill
   return flow.expense_bills as OrderExpenseBill[];
 });
 
-/** The admin writes and posts in one go: the same checks and the same posting, without a task to himself. If the ledger refuses, the bill is open again. */
-export async function saveAndPostOrderBill(session: ErpSession, req: NextRequest, orderId: string, key: string, input: BillInput): Promise<OrderExpenseBill[]> {
-  adminOnly(session);
-  await saveOrderBill(session, orderId, key, input, true, true);
-  try {
-    return await postOrderBill(session, req, orderId, key);
-  } catch (e) {
-    await changeFlow(orderId, async (sql, _order, flow) => {
-      const bill = findBill(flow.expense_bills ?? [], key);
-      const [made] = isUuid(bill.expensesBillId) ? await sql`select transferred_to_roznamcha from public.expenses_bills where id = ${bill.expensesBillId}::uuid` : [];
-      if (bill.status === "with_admin" && !made?.transferred_to_roznamcha) flow.expense_bills = flow.expense_bills.map((b: OrderExpenseBill) => (b.key === key ? { ...b, status: "draft", sentBy: undefined, sentAt: undefined } : b));
-      return true;
-    }).catch(() => null);
-    throw e;
-  }
-}
-
-const adminOnly = (session: ErpSession) => { if (!mayPostOrderBills(session)) stop("Only the admin can do this.", "ADMIN_ONLY", 403); };
+/** Posting and returning: an admin, and only for a bill booked in his own country or branch. */
+const adminOnly = (session: ErpSession, bill?: OrderExpenseBill) => { if (!mayPostOrderBills(session) || (bill && !(bill.branchId && canAccessCityBranch(session, bill.branchId)))) stop("Only the Super Admin, the country admin or the branch admin of this bill can do this.", "ADMIN_ONLY", 403); };
 
 export async function returnOrderBill(session: ErpSession, orderId: string, key: string, reason: string): Promise<OrderExpenseBill[]> {
   adminOnly(session);
   if (!reason.trim()) stop("Write why the bill is returned.", "REASON_REQUIRED");
   return withKeyedLock(`order-bill:${orderId}:${key}`, async () => {
     const bill = await changeFlow(orderId, async (_s, _o, flow) => findBill(flow.expense_bills ?? [], key));
+    adminOnly(session, bill);
     if (bill.status !== "with_admin") stop("This bill is not waiting for the admin.", "NOT_WAITING", 409);
     if (bill.adminTaskId) await returnTransferForCorrection({ session, transferId: bill.adminTaskId, reason }).catch(() => null);
     return patchBill(orderId, key, { status: "returned", returnReason: reason.trim().slice(0, 1000), adminTaskId: undefined });
@@ -231,6 +217,7 @@ export async function postOrderBill(session: ErpSession, req: NextRequest, order
   return withKeyedLock(`order-bill:${orderId}:${key}`, async () => {
     const { bill, order, debit, credit } = await changeFlow(orderId, async (sql, o, flow) => {
       const b = findBill(flow.expense_bills ?? [], key);
+      adminOnly(session, b);
       if (b.status !== "with_admin") stop("This bill is not waiting for the admin.", "NOT_WAITING", 409);
       if (!b.debit || !b.credit || !b.branchId) stop("The bill needs its branch, a DR and a CR account.", "ACCOUNTS_MISSING");
       const cur = b.baseCurrency || "";
@@ -256,6 +243,14 @@ export async function postOrderBill(session: ErpSession, req: NextRequest, order
     const s = stampOf(session);
     return patchBill(orderId, key, { status: "posted", postedBy: s.by, postedAt: s.at, voucherNo: (booked as Rec[])[0]?.serial_no ?? "" });
   });
+}
+
+/** Transferred bills that are not posted yet, each with its order: what the Roznamcha shows in red to the admins of the bill's branch and country. */
+export async function waitingBills(session: ErpSession): Promise<Array<{ order: Rec; keys: string[] }>> {
+  const rows = await db((sql) => sql`select * from public.clearing_customer_orders where deleted_at is null and order_flow->'expense_bills' @> '[{"status":"with_admin"}]'::jsonb order by updated_at desc limit 500`);
+  const found = (rows as Rec[]).map((row) => withFlow(row)).map((order) => ({ order, keys: ((order.expense_bills ?? []) as OrderExpenseBill[]).filter((b) => b.status === "with_admin" && b.branchId && canAccessCityBranch(session, b.branchId)).map((b) => b.key) })).filter((x) => x.keys.length);
+  const orders = await withRegisterFacts(found.map((x) => x.order), { bills: false });
+  return found.map((x, i) => ({ order: orders[i], keys: x.keys }));
 }
 
 // ── work of our offices ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -355,7 +350,7 @@ export async function sendToCustomsForm(session: ErpSession, orderId: string, ke
 /** The agent's entry of one place. "Cleared" also finishes that customs step of the order and closes the user's task. */
 export async function saveCustomsEntry(session: ErpSession, orderId: string, key: string, input: Rec, status: EntryStatus) {
   return withKeyedLock(`order-customs:${orderId}:${key}`, async () => {
-    const order = await readOrder(orderId), work = customsWorks(order).find((w) => w.key === key) ?? stop("This customs work was not found.", "NOT_FOUND", 404), admin = mayPostOrderBills(session);
+    const order = await readOrder(orderId), work = customsWorks(order).find((w) => w.key === key) ?? stop("This customs work was not found.", "NOT_FOUND", 404), admin = mayPostOrderBills(session) && (!work.branchId || canAccessCityBranch(session, work.branchId));
     if (!admin && work.userId && work.userId !== session.userId) stop("Only the user who has this work can write it.", "NOT_YOURS", 403);
     const was = work.entry, cleared = was?.status === "cleared";
     if (cleared && !admin) stop("This entry is cleared. Only the admin can change it.", "LOCKED", 409);

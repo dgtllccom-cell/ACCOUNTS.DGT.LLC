@@ -453,3 +453,64 @@ export function decideWarehouseBillPosting(bill: { roznamchaEntryId: string | nu
   if (existingEntryId) return { action: "link_existing", entryId: existingEntryId };
   return { action: "post", entryId: null };
 }
+
+/* ------------------------------------------------------------------ per-lot amounts of a saved bill */
+
+/** Amount of a saved bill that belongs to each lot: its rent lines + handling lines of that lot (from lines_json). */
+export function warehouseBillLotAmounts(lines: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  let parsed: unknown = lines;
+  if (typeof parsed === "string") { try { parsed = JSON.parse(parsed); } catch { parsed = null; } }
+  const obj = (parsed && typeof parsed === "object" ? parsed : {}) as { rentLines?: unknown; handlingLines?: unknown };
+  for (const list of [obj.rentLines, obj.handlingLines]) {
+    if (!Array.isArray(list)) continue;
+    for (const l of list as Array<{ lotRef?: unknown; amount?: unknown }>) {
+      const ref = String(l?.lotRef ?? "").trim();
+      if (!ref) continue;
+      out[ref] = round2((out[ref] ?? 0) + (Number(l?.amount) || 0));
+    }
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ why "Make bill" cannot run (shown, never silent) */
+
+export type WarehouseBillBlocker =
+  | "NO_WAREHOUSE" | "MIGRATION_PENDING" | "NO_CURRENCY" | "NO_WAREHOUSE_ACCOUNT" | "ALREADY_POSTED"
+  | "NO_GOODS" | "NO_RATE" | "ZERO_AMOUNT" | "CBM_MISSING" | "NO_DEBIT_ACCOUNT" | "SAME_ACCOUNT";
+
+/**
+ * The first reason the bill cannot be made yet, or null when "Make bill" may post. The screen shows this reason in words
+ * instead of a silently disabled button (owner 27-Dec-2026: "the bill is still closed").
+ */
+export function warehouseBillMakeBlocker(input: {
+  hasData: boolean;
+  tableMissing?: boolean;
+  currency?: string | null;
+  ownLedgerId?: string | null;
+  alreadyPosted?: boolean;
+  rentLineCount: number;
+  stockLineCount: number;
+  rate: number;
+  handlingInRate?: number;
+  handlingOutRate?: number;
+  includeHandling?: boolean;
+  totalAmount: number;
+  basis: WarehouseBillBasis;
+  lotsMissingCbm: number;
+  debitLedgerId?: string | null;
+}): WarehouseBillBlocker | null {
+  if (!input.hasData) return "NO_WAREHOUSE";
+  if (input.tableMissing) return "MIGRATION_PENDING";
+  if (!String(input.currency || "").trim()) return "NO_CURRENCY";
+  if (!input.ownLedgerId) return "NO_WAREHOUSE_ACCOUNT";
+  if (input.alreadyPosted) return "ALREADY_POSTED";
+  if (input.rentLineCount === 0 && input.stockLineCount === 0) return "NO_GOODS";
+  if (input.basis === "cbm" && input.lotsMissingCbm > 0) return "CBM_MISSING";
+  const anyRate = (Number(input.rate) || 0) > 0 || (input.includeHandling && ((Number(input.handlingInRate) || 0) > 0 || (Number(input.handlingOutRate) || 0) > 0));
+  if (!anyRate) return "NO_RATE";
+  if (!(round2(input.totalAmount) > 0)) return "ZERO_AMOUNT";
+  if (!input.debitLedgerId) return "NO_DEBIT_ACCOUNT";
+  if (input.debitLedgerId === input.ownLedgerId) return "SAME_ACCOUNT";
+  return null;
+}
