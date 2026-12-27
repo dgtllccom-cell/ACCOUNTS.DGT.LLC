@@ -98,6 +98,10 @@ export type LotEvent = {
   sourceType: LotRow["sourceType"];
   blNumber: string;
   containers: string[];
+  /** loading record no. behind the entry ("" for local purchases) */
+  loadingNo: string;
+  /** "<sourceId>|<loadingId>" for Purchase Booking entries (links a loading IN to the rows still on the way), "" otherwise */
+  groupKey: string;
   party: string;
   qty: number;
   from: Place | null;
@@ -138,6 +142,8 @@ export type Lot = {
   where: Record<PlaceKind, number>;
 };
 
+/** One Purchase Booking loading (bill + loading record). */
+export const loadingKeyOf = (r: LotRow) => `${r.sourceId}|${r.loadingRecordId || r.id}`;
 const billOf = (r: LotRow) => clean(r.systemBillNumber) || clean(r.billNumber) || "—";
 const uniq = (xs: string[]) => [...new Set(xs.map(clean).filter(Boolean))];
 const KIND_ORDER: Record<LotEventKind, number> = { in: 0, move: 1, sale: 2 };
@@ -145,14 +151,17 @@ const KIND_ORDER: Record<LotEventKind, number> = { in: 0, move: 1, sale: 2 };
 /** Every IN / MOVE / SALE of one lot, read from its rows (date order, with a running balance). */
 export function lotEvents(rows: LotRow[]): LotEvent[] {
   const ev: Omit<LotEvent, "inQty" | "outQty" | "balance">[] = [];
-  const base = (r: LotRow) => ({ billNumber: billOf(r), sourceType: r.sourceType, blNumber: clean(r.blNumber) });
+  const base = (r: LotRow) => ({
+    billNumber: billOf(r), sourceType: r.sourceType, blNumber: clean(r.blNumber), loadingNo: clean(r.loadingRecordNo),
+    groupKey: r.sourceType === "purchase_booking" ? loadingKeyOf(r) : "",
+  });
   const stock = rows.filter((r) => r.stage !== "booking" && n(r.quantity) > EPS);
 
   // Purchase Booking: one IN per loading (all rows of that loading), one arrival MOVE per loading
   const loadings = new Map<string, LotRow[]>();
   for (const r of stock) {
     if (r.sourceType !== "purchase_booking") continue;
-    const k = `${r.sourceId}|${r.loadingRecordId || r.id}`;
+    const k = loadingKeyOf(r);
     (loadings.get(k) ?? loadings.set(k, []).get(k)!).push(r);
   }
   for (const [k, group] of loadings) {
