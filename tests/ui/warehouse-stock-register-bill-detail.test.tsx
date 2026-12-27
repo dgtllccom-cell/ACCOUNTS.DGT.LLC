@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { printStore } from "@/lib/store/print-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import WarehouseRegisterViewPage from "@/app/dashboard/stock/warehouse-register/view/page";
 import type { BillDetail, LaneSummary } from "@/lib/stock/register-detail";
@@ -23,20 +24,21 @@ const legacyLoad: LaneSummary = {
   container: "CONT-1", truck: "TRUCK-1", driver: "Recorded Driver", bl: "BL-1", loadingPort: "Dubai", receivingPort: "Kabul",
   status: "loaded", disposition: "recorded", linkable: true, entryType: "local", entryBillId: billId,
 };
-const uuidLoad = { ...legacyLoad, id: loadId, loadingNo: "LL-UUID-18", linkable: true };
+const uuidLoad = { ...legacyLoad, id: loadId, loadingNo: "LL-UUID-18", linkable: true, container: "CONT-2", bl: "BL-2", loadingDate: "2026-11-23", receivedAt: "2026-11-24" };
 const detail: BillDetail = {
   kind: "bill", billType: "local", id: billId, purchaseNo: "LP-UNIT-380", purchaseDate: "2026-11-20", manualNo: "M-20",
   supplier: "Recorded Supplier", purchaseAccount: "Registered Purchase", salesAccount: "Registered Sales", country: "UAE", branch: "Dubai",
   currency: "AED", exchangeRate: 1, totalAmount: 10, paymentType: "credit", status: "posted", paymentStatus: "unpaid",
   goods: [
-    { goodsName: "Walnuts", qty: 200, unit: "Carton", gross: 2000, net: 1950, totalAmount: 10, currency: "AED" },
+    { goodsName: "Walnuts", qty: 200, unit: "Carton", gross: 2000, net: 1950, totalAmount: 10, currency: "AED", brand: "Golden", size: "Large", packing: 10 },
     { goodsName: "Pistachios", qty: 10, unit: "Bag", gross: null, net: null, totalAmount: 25, currency: "USD" },
   ],
   loads: [legacyLoad, uuidLoad],
   transfers: [{ entryKind: "goods_transfer", id: "gt-109", transferNo: "GT-TEST-109", date: "2026-11-24",
     destination: "Warehouse", warehouse: "Recorded Warehouse", goodsName: "Walnuts", qty: 20, unit: "Carton", status: "dispatched", reference: "Ref" }],
   sales: [{ id: "sale-103", saleNo: "SO-TEST-103", date: "2026-11-25", customer: "Recorded Customer", goodsName: "Walnuts",
-    qty: 7, unit: "Carton", net: 20, amount: 35, currency: "AED", status: "completed", paymentStatus: "paid", deliveryStatus: "delivered" }],
+    qty: 7, unit: "Carton", net: 20, amount: 35, currency: "AED", status: "completed", paymentStatus: "paid", deliveryStatus: "delivered", entrySerial: "SALE/DXB/1" }],
+  serials: { superAdmin: "SA-9", country: "AE-9", branch: "DXB-9", entry: "E-9" },
   quantities: { original: null, loaded: null, transferred: null, sold: null, remaining: null },
   quantityGroups: [
     { unit: "Carton", original: 200, loaded: 40, transferred: 20, sold: 7, remaining: 193 },
@@ -64,41 +66,62 @@ afterEach(() => {
 });
 
 describe("warehouse bill detail page", () => {
-  it("renders the existing bill, all five flow destinations, scoped entries, and row actions", async () => {
+  it("renders the bill, goods, loadings with their containers, sales, transfers and the three cards", async () => {
     render(<WarehouseRegisterViewPage />);
     const heading = await screen.findByRole("heading", { level: 1, name: /LP-UNIT-380/ });
-    expect(heading).toBeTruthy();
-    const nav = screen.getByRole("navigation");
-    expect(within(nav).getAllByRole("link").map((anchor) => anchor.getAttribute("href")))
-      .toEqual(["#bill-details", "#loading", "#transfers", "#sales", "#remaining"]);
-    expect(section("loading").getByText("LL-OLD-17", { selector: "td" })).toBeTruthy();
-    expect(section("loading").getAllByText("TRUCK-1").length).toBeGreaterThan(0);
-    const currentLoad = section("loading").getByText("LL-UUID-18", { selector: "td" }).closest("tr")!;
-    const loadView = new URL(within(currentLoad).getByRole("link", { name: "VIEW" }).getAttribute("href")!, location.origin);
+    expect(heading.textContent).toContain("2026-11-20");
+    expect(heading.textContent).toContain("SA-9");
+    expect(section("goods").getByText("Pistachios")).toBeTruthy();
+    expect(section("goods").getByText("Golden")).toBeTruthy();
+    // two loading entries (different B/L), each expands to its container / truck rows
+    expect(screen.getAllByTestId("wsrb-loading-row")).toHaveLength(2);
+    expect(screen.queryAllByTestId("wsrb-loading-sub")).toHaveLength(0);
+    fireEvent.click(section("loading").getAllByRole("button", { name: "Show containers / trucks" })[1]);
+    const sub = screen.getAllByTestId("wsrb-loading-sub");
+    expect(sub).toHaveLength(1);
+    expect(within(sub[0]).getByText("CONT-2")).toBeTruthy();
+    const loadView = new URL(within(sub[0]).getByRole("link", { name: "View" }).getAttribute("href")!, location.origin);
     expect(Object.fromEntries(loadView.searchParams)).toEqual({ kind: "loading", id: loadId, type: "local", billId });
-    expect(section("transfers").getByRole("link", { name: "PRINT" }).getAttribute("href")).toContain("kind=goods_transfer&id=gt-109&print=a4");
-    expect(section("sales").getByRole("link", { name: "VIEW" }).getAttribute("href")).toContain("sale=sale-103");
-    expect(section("remaining").getByText("193")).toBeTruthy();
-    expect(section("remaining").getByText("Bag")).toBeTruthy();
-    expect(section("remaining").getAllByText("—")).toHaveLength(2);
-    expect(document.getElementById("wbp-print-root")?.textContent).toContain("200 Carton / 10 Bag");
-    expect(document.getElementById("wbp-print-root")?.textContent).toContain("10.00 AED / 25.00 USD");
-    expect(document.getElementById("wbp-print-root")?.textContent).not.toContain("210");
+    expect(section("transfers").getByRole("link", { name: "View" }).getAttribute("href")).toContain("kind=goods_transfer&id=gt-109");
+    expect(section("sales").getByRole("link", { name: "View" }).getAttribute("href")).toContain("sale=sale-103");
+    expect(section("sales").getByText("SALE/DXB/1")).toBeTruthy();
+    // cards reconcile: 200 Carton purchased, 40 loaded (20 received), 7 sold, 193 remaining
+    const cards = within(screen.getByTestId("wsrb-cards"));
+    expect(cards.getByText("10 Bag · 200 Carton")).toBeTruthy();
+    expect(cards.getAllByText("0 Bag · 20 Carton").length).toBe(2);
+    expect(cards.getByText("10 Bag · 160 Carton")).toBeTruthy();
+    expect(cards.getByText("10 Bag · 193 Carton")).toBeTruthy();
+  });
+
+  it("puts Print, PDF, invoice template, refresh, open bill and open loading in the ⋮ menu and prints through the shared preview", async () => {
+    render(<WarehouseRegisterViewPage />);
+    await screen.findByRole("heading", { level: 1, name: /LP-UNIT-380/ });
+    fireEvent.click(screen.getByTestId("wsrb-more"));
+    expect(screen.getByRole("link", { name: "Open bill" }).getAttribute("href")).toBe(`/dashboard/purchase/local-purchase/${billId}`);
+    expect(screen.getByRole("link", { name: "Open loading" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Invoice template" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Print" }));
+    const state = printStore.getState();
+    expect(state.isOpen).toBe(true);
+    expect(state.htmlContent).toContain("size: A4 portrait");
+    expect(state.htmlContent).toContain("LP-UNIT-380");
+    expect(state.rebuild?.({ lang: "ur", orientation: "portrait" })).toContain('dir="rtl"');
+    printStore.closePrint();
   });
 
   it.each([
-    ["en", "ltr", "TRANSFER", "NO ENTRIES FOUND"],
-    ["ur", "rtl", "منتقلی", "کوئی اندراج نہیں ملا"],
-    ["ar", "rtl", "تحويل", "لم يتم العثور على إدخالات"],
-    ["fa", "rtl", "انتقال", "هیچ ورودی یافت نشد"],
-    ["ps", "rtl", "لیږد", "هیڅ ننوتنه ونه موندل شوه"],
-  ])("shows a localized empty transfer history and navigation in %s", async (lang, direction, transfer, empty) => {
+    ["en", "ltr", "Transfer history", "No entries found."],
+    ["ur", "rtl", "ٹرانسفر کی تاریخ", "کوئی اندراج نہیں ملا۔"],
+    ["ar", "rtl", "سجل التحويلات", "لم يتم العثور على قيود."],
+    ["fa", "rtl", "تاریخچه انتقال", "هیچ ثبتی یافت نشد."],
+    ["ps", "rtl", "د لېږد تاریخچه", "هیڅ ثبت ونه موندل شو."],
+  ])("shows a localized empty transfer history in %s", async (lang, direction, title, empty) => {
     view.lang = lang;
     response = { ...detail, transfers: [] };
     render(<WarehouseRegisterViewPage />);
     await screen.findByRole("heading", { level: 1, name: /LP-UNIT-380/ });
-    expect(screen.getByRole("navigation").closest("[dir]")?.getAttribute("dir")).toBe(direction);
-    expect(within(screen.getByRole("navigation")).getByRole("link", { name: new RegExp(transfer) })).toBeTruthy();
+    expect(document.getElementById("transfers")!.closest("[dir]")?.getAttribute("dir")).toBe(direction);
+    expect(section("transfers").getByText(title)).toBeTruthy();
     expect(section("transfers").getByText(empty)).toBeTruthy();
   });
 
@@ -118,8 +141,9 @@ describe("warehouse bill detail page", () => {
   it("forwards a historical loading token to the API with the original bill scope", async () => {
     const mounted = render(<WarehouseRegisterViewPage />);
     await screen.findByRole("heading", { level: 1, name: /LP-UNIT-380/ });
-    const legacyRow = section("loading").getByText("LL-OLD-17", { selector: "td" }).closest("tr")!;
-    const historical = new URL(within(legacyRow).getByRole("link", { name: "VIEW" }).getAttribute("href")!, location.origin);
+    fireEvent.click(section("loading").getAllByRole("button", { name: "Show containers / trucks" })[0]);
+    const legacyRow = screen.getAllByTestId("wsrb-loading-sub")[0];
+    const historical = new URL(within(legacyRow).getByRole("link", { name: "View" }).getAttribute("href")!, location.origin);
     expect(Object.fromEntries(historical.searchParams)).toEqual({ kind: "loading", id: legacyToken, type: "local", billId });
     view.query = historical.search.slice(1);
     request.mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true, data: {

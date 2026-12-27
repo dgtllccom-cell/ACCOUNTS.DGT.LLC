@@ -35,8 +35,13 @@ async function readBill(sql: Sql, scope: SqlScope, type: BillType, id: string) {
 
 async function readLoads(sql: Sql, scope: SqlScope, type: BillType, billId: string) {
   const laneBill = type === "booking" ? sql`l.purchase_order_id = ${billId}` : sql`l.local_purchase_id = ${billId}`;
-  const lanes = await sql`select l.* from public.purchase_lane_loads l where ${laneBill}
-    and l.deleted_at is null and ${sqlScopeCondition(sql, scope, "l")}`;
+  // Container evidence (seal, batch, received) lives on the booking loading record a lane projects; read it alongside.
+  const lanes = await sql`select l.*, rec.seal_number as rec_seal, rec.loading_batch_id as rec_batch_id,
+      rec.loading_batch_no as rec_batch_no, rec.loading_record_no as rec_no, rec.received_at as rec_received_at,
+      rec.actual_arrival_date as rec_arrival, rec.shipment_status as rec_shipment
+    from public.purchase_lane_loads l
+    left join public.purchase_loading_records rec on l.source_type = 'purchase_booking' and rec.id = l.source_id and rec.deleted_at is null
+    where ${laneBill} and l.deleted_at is null and ${sqlScopeCondition(sql, scope, "l")}`;
   const records = type === "booking" ? await sql`select r.* from public.purchase_loading_records r
     where r.purchase_order_id = ${billId} and r.deleted_at is null and ${sqlScopeCondition(sql, scope, "r")}` : [];
   return mergeBillLoads(lanes, records);
