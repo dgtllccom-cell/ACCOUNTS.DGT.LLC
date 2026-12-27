@@ -582,7 +582,6 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
             unit={unit}
             money={saleMoney}
             entries={entries}
-            initialOpen={entries.map((e) => e.key)}
             empty={tt("no_history", "No loading saved yet.")}
           />
         </div>
