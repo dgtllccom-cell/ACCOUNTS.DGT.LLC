@@ -642,7 +642,7 @@ export function SbkRightSide({ form, goodsEntries, lang, onEdit, onDelete, showR
 export const SBK_OPTIONS = {
   // How the payment is received — a label only, shown to the other side; it posts nothing.
   paymethod: [["cash", "pbk.pm_cash"], ["bank", "pbk.pm_bank"], ["transfer_account", "pbk.pm_transfer_account"]],
-  pay: [["Invoice", "sbk.opt_pay_invoice"], ["Advance Payment", "sbk.opt_pay_advance"], ["Cash", "sbk.opt_pay_cash"], ["Credit", "sbk.opt_pay_credit"],
+  pay: [["Invoice", "sbk.opt_pay_invoice"], ["Advance Payment", "sbk.opt_pay_advance"], ["Cash", "sbk.opt_pay_cash"], ["Credit", "sbk.opt_pay_credit"], ["Final", "sbk.opt_pay_final"],
     ["Account Transfer", "sbk.opt_pay_account_transfer"], ["Bank Transfer", "sbk.opt_pay_bank_transfer"], ["Letter of Credit", "sbk.opt_pay_lc"], ["Cheque", "sbk.opt_pay_cheque"]],
   leg: [["By Road", "sbk.opt_ship_road"], ["By Sea", "sbk.opt_ship_sea"], ["By Air", "sbk.opt_ship_air"], ["By Train", "sbk.opt_ship_train"]],
   ship: [["By Sea", "sbk.opt_ship_sea"], ["By Road", "sbk.opt_ship_road"], ["By Air", "sbk.opt_ship_air"], ["By Train", "sbk.opt_ship_train"], ["Transit", "sbk.opt_ship_transit"]],

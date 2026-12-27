@@ -59,6 +59,28 @@ export interface PsContainerItem {
   netKg: number;
 }
 
+/** Which stock a sale was taken from (display only — never changes a quantity). */
+export type PsSaleSourceStage = "available" | "in_transit" | "booking" | "unknown";
+/** Where the sold goods are now from the customer's side (display only). */
+export type PsSaleCustomerStage = "delivered" | "on_way_to_customer" | "not_dispatched" | "unknown";
+
+/** One purchase loading record (purchase_loading_records) as the lot report shows it. DISPLAY ONLY. */
+export interface PsLoadingDetail {
+  loadingId: string;
+  loadingNo: string;
+  loadingStatus: string;
+  loadingDate: string | null;
+  loadingPlace: string;
+  receivingPlace: string;
+  departureDate: string | null;
+  expectedArrivalDate: string | null;
+  /** received_at, else actual_arrival_date */
+  receivedDate: string | null;
+  blNo: string;
+  vesselName: string;
+  containerNo: string;
+}
+
 export interface PsSaleItem {
   id: string;
   salesOrderId: string | null;
@@ -107,6 +129,12 @@ export interface PsSaleItem {
   qty: number;
   grossKg: number;
   netKg: number;
+  /** Which stock this sale came out of (see classifySaleSource). */
+  sourceStage?: PsSaleSourceStage;
+  /** Delivered / on the way to customer / not dispatched (see classifySaleCustomerStage). */
+  customerStage?: PsSaleCustomerStage;
+  /** Branch / shop that made the sale (sales_orders city or main branch). */
+  soldByBranch?: string;
 }
 
 export interface PsManagedPosition {
@@ -176,6 +204,10 @@ export interface PsStockChunk {
   managedPositions?: PsManagedPosition[];
   /** Warehouse-filtered balance is a physical position, not the complete commercial bill balance. */
   warehousePositionView?: boolean;
+  /** The loading record behind a loaded Purchase Booking chunk (display only). */
+  loading?: PsLoadingDetail;
+  /** Loading records of the booking that carry no loaded quantity yet (planned / pending) — shown on the not-loaded remainder. */
+  plannedLoadings?: PsLoadingDetail[];
 }
 
 export interface PsCardSummary {
@@ -304,9 +336,12 @@ export interface PsPurchasedDetailItem {
     containers: PsContainerItem[];
     soldAllocations: PsPurchasedSoldAllocation[];
     remainingQty: number;
+    blNo?: string;
+    loading?: PsLoadingDetail;
   }>;
   soldAllocations: PsPurchasedSoldAllocation[];
   remainingQty: number;
+  plannedLoadings?: PsLoadingDetail[];
 }
 
 export interface PsLotDetailView {
@@ -1253,6 +1288,8 @@ export function buildPsLotDetailView(
       containers: chContainers.map((c, idx) => ({ ...c, no: idx + 1 })),
       soldAllocations: chAllocs,
       remainingQty: chRem,
+      blNo: ch.blNo || "",
+      loading: ch.loading,
     };
 
     const existing = groupedPurchases.get(groupKey);
@@ -1296,6 +1333,7 @@ export function buildPsLotDetailView(
         arrivals: [arrivalEntry],
         soldAllocations: chAllocs,
         remainingQty: chRem,
+        plannedLoadings: ch.plannedLoadings ? [...ch.plannedLoadings] : undefined,
       });
     } else {
       existing.qty = q4(existing.qty + ch.purchasedQty);
@@ -1307,6 +1345,7 @@ export function buildPsLotDetailView(
       existing.notLoaded = Boolean(existing.notLoaded && ch.notLoaded);
       existing.remainingQty = q4(existing.remainingQty + chRem);
       existing.arrivals = [...(existing.arrivals ?? []), arrivalEntry];
+      if (ch.plannedLoadings?.length) existing.plannedLoadings = [...(existing.plannedLoadings ?? []), ...ch.plannedLoadings];
       for (const c of chContainers) {
         existing.containers.push({ ...c, no: existing.containers.length + 1 });
       }
@@ -1386,6 +1425,9 @@ export function buildPsLotDetailView(
         existing.grossKg = q4(existing.grossKg + s.grossKg);
         existing.netKg = q4(existing.netKg + s.netKg);
         existing.loadings = [...(existing.loadings ?? []), loadingItem];
+        // one sale split over chunks in different stages cannot be named honestly with one label
+        if (existing.sourceStage !== s.sourceStage) existing.sourceStage = "unknown";
+        if (existing.customerStage !== s.customerStage) existing.customerStage = "unknown";
         if (s.containers) existing.containers = [...(existing.containers ?? []), ...s.containers];
       }
     }
@@ -1423,4 +1465,286 @@ export function buildPsLotDetailView(
     purchasedItems,
     soldItems,
   };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Lot Stock Report — quantity flow, where each sale came from, how the goods arrived.
+// All pure / display only: they read the figures above and never create or move stock.
+// ─────────────────────────────────────────────────────────────────────────────
+
+const lowerStr = (v: unknown) => (v == null ? "" : String(v).trim().toLowerCase());
+
+/**
+ * Which stock a sale was taken from.
+ *   - stock_journal / goods_transfer: the Stock Journal confirms stock only after it was received, and a Local Purchase
+ *     goods transfer leaves from a warehouse slot → "available".
+ *   - sales_order_link (a sales order matched to a purchase chunk by lot / reference / purchase order):
+ *       not loaded chunk → "booking"; nothing received yet → "in_transit"; received after the sale date → "in_transit";
+ *       received (fully, or partly with the sale on/after the received date) → "available"; partly received with no
+ *       received date to compare → "unknown".
+ *   - unlinked → "unknown".
+ */
+export function classifySaleSource(input: {
+  via: "stock_journal" | "goods_transfer" | "sales_order_link" | "unlinked";
+  sourceKind?: PsStockChunk["sourceKind"] | null;
+  sourceNotLoaded?: boolean;
+  sourceLoadedQty?: number;
+  sourceInTransitQty?: number;
+  sourceReceivedDate?: string | null;
+  saleDate?: string | null;
+}): PsSaleSourceStage {
+  if (input.via === "stock_journal" || input.via === "goods_transfer") return "available";
+  if (input.via === "unlinked" || !input.sourceKind || input.sourceKind === "unlinked_sale") return "unknown";
+  if (input.sourceKind === "opening_stock" || input.sourceKind === "local_purchase") return "available";
+  if (input.sourceNotLoaded) return "booking";
+  const loaded = input.sourceLoadedQty ?? 0;
+  const transit = input.sourceInTransitQty ?? 0;
+  const recDate = (input.sourceReceivedDate ?? "").slice(0, 10);
+  const saleDate = (input.saleDate ?? "").slice(0, 10);
+  if (loaded > EPS && transit >= loaded - EPS) return "in_transit";
+  if (recDate && saleDate && saleDate < recDate) return "in_transit";
+  if (transit <= EPS) return "available";
+  return recDate && saleDate ? "available" : "unknown";
+}
+
+const DELIVERED = new Set(["delivered", "completed", "complete", "received", "closed", "fully_delivered"]);
+const ON_WAY = new Set(["in_transit", "dispatched", "shipped", "on_the_way", "loaded", "partially_delivered", "partial", "out_for_delivery"]);
+const NOT_DISPATCHED = new Set(["pending", "draft", "booked", "confirmed", "reserved", "not_dispatched", "open"]);
+
+/** Where the sold goods are now, from the sale's own facts (delivery status, transfer / journal status, sales loading). */
+export function classifySaleCustomerStage(input: {
+  deliveryStatus?: string | null;
+  transferStatus?: string | null;
+  journalStatus?: string | null;
+  hasSalesLoading?: boolean;
+}): PsSaleCustomerStage {
+  const ds = lowerStr(input.deliveryStatus);
+  if (DELIVERED.has(ds)) return "delivered";
+  if (ON_WAY.has(ds)) return "on_way_to_customer";
+  const ts = lowerStr(input.transferStatus);
+  if (ts === "completed" || ts === "confirmed") return "delivered";
+  if (ts === "in_transit") return "on_way_to_customer";
+  const js = lowerStr(input.journalStatus);
+  if (js === "issued") return "on_way_to_customer";
+  if (input.hasSalesLoading) return "on_way_to_customer";
+  if (js === "confirmed" || NOT_DISPATCHED.has(ds)) return "not_dispatched";
+  return "unknown";
+}
+
+export interface PsLotFlowFigure {
+  qty: UnitQty;
+  grossKg: number;
+  netKg: number;
+}
+
+export interface PsLotQuantityFlow {
+  booked: PsLotFlowFigure;
+  loaded: PsLotFlowFigure;
+  notLoaded: PsLotFlowFigure;
+  received: PsLotFlowFigure;
+  inTransit: PsLotFlowFigure;
+  /** damage / shortage / treatment loss + branch transfers out */
+  lossAndTransfer: PsLotFlowFigure;
+  sold: PsLotFlowFigure;
+  soldByCustomerStage: Record<PsSaleCustomerStage, PsLotFlowFigure>;
+  soldBySource: Record<PsSaleSourceStage, PsLotFlowFigure>;
+  /** loaded − sold − loss/transfer  ( = inHand + onWay ) */
+  balance: PsLotFlowFigure;
+  /** received − sold − loss/transfer */
+  balanceInHand: PsLotFlowFigure;
+  /** still on the way to us */
+  balanceOnWay: PsLotFlowFigure;
+}
+
+const emptyFigure = (): PsLotFlowFigure => ({ qty: {}, grossKg: 0, netKg: 0 });
+const addFigure = (f: PsLotFlowFigure, unit: string, qty: number, gross: number, net: number) => {
+  addUnitQty(f.qty, unit, qty);
+  f.grossKg = q4(f.grossKg + gross);
+  f.netKg = q4(f.netKg + net);
+};
+const subFigure = (a: PsLotFlowFigure, ...rest: PsLotFlowFigure[]): PsLotFlowFigure => {
+  const out: PsLotFlowFigure = { qty: { ...a.qty }, grossKg: a.grossKg, netKg: a.netKg };
+  for (const b of rest) {
+    for (const [u, v] of Object.entries(b.qty)) addUnitQty(out.qty, u, -v);
+    out.grossKg = q4(out.grossKg - b.grossKg);
+    out.netKg = q4(out.netKg - b.netKg);
+  }
+  return out;
+};
+const share = (total: number, part: number, whole: number) => (whole > EPS ? q4((total * part) / whole) : 0);
+
+/**
+ * Booked → Loaded → Received → With customers → Balance for one lot, per unit with gross / net.
+ * Reconciles by construction: booked = loaded + notLoaded; loaded = received + inTransit;
+ * balance = received + inTransit − sold − loss/transfer = balanceInHand + balanceOnWay.
+ */
+export function summarizeLotQuantityFlow(detail: Pick<PsLotDetailView, "purchasedItems" | "soldItems">): PsLotQuantityFlow {
+  const booked = emptyFigure();
+  const loaded = emptyFigure();
+  const notLoaded = emptyFigure();
+  const inTransit = emptyFigure();
+  const lossAndTransfer = emptyFigure();
+  for (const p of detail.purchasedItems) {
+    const unit = normalizeStockUnit(p.unit);
+    const arrivals = p.arrivals && p.arrivals.length > 0
+      ? p.arrivals
+      : [{ qty: p.qty, grossKg: p.grossKg, netKg: p.netKg, inTransitQty: p.inTransitQty ?? 0, notLoaded: Boolean(p.notLoaded) }];
+    for (const a of arrivals) {
+      addFigure(booked, unit, a.qty, a.grossKg, a.netKg);
+      if (a.notLoaded) {
+        addFigure(notLoaded, unit, a.qty, a.grossKg, a.netKg);
+        continue;
+      }
+      addFigure(loaded, unit, a.qty, a.grossKg, a.netKg);
+      const t = Math.min(a.qty, Math.max(0, a.inTransitQty));
+      if (t > EPS) addFigure(inTransit, unit, t, share(a.grossKg, t, a.qty), share(a.netKg, t, a.qty));
+    }
+    const lt = q4((p.adjustedQty ?? 0) + (p.transferredQty ?? 0));
+    if (lt > EPS) addFigure(lossAndTransfer, unit, lt, share(p.grossKg, lt, p.qty), share(p.netKg, lt, p.qty));
+  }
+  const received = subFigure(loaded, inTransit);
+
+  const sold = emptyFigure();
+  const soldByCustomerStage: Record<PsSaleCustomerStage, PsLotFlowFigure> = {
+    delivered: emptyFigure(),
+    on_way_to_customer: emptyFigure(),
+    not_dispatched: emptyFigure(),
+    unknown: emptyFigure(),
+  };
+  const soldBySource: Record<PsSaleSourceStage, PsLotFlowFigure> = {
+    available: emptyFigure(),
+    in_transit: emptyFigure(),
+    booking: emptyFigure(),
+    unknown: emptyFigure(),
+  };
+  for (const s of detail.soldItems) {
+    const unit = normalizeStockUnit(s.unit);
+    addFigure(sold, unit, s.qty, s.grossKg, s.netKg);
+    addFigure(soldByCustomerStage[s.customerStage ?? "unknown"], unit, s.qty, s.grossKg, s.netKg);
+    addFigure(soldBySource[s.sourceStage ?? "unknown"], unit, s.qty, s.grossKg, s.netKg);
+  }
+
+  const balanceInHand = subFigure(received, sold, lossAndTransfer);
+  const balanceOnWay = subFigure(inTransit);
+  const balance = subFigure(loaded, sold, lossAndTransfer);
+  return {
+    booked, loaded, notLoaded, received, inTransit, lossAndTransfer, sold,
+    soldByCustomerStage, soldBySource, balance, balanceInHand, balanceOnWay,
+  };
+}
+
+export type PsArrivalLineStatus = "received" | "partly_received" | "on_the_way" | "not_loaded" | "planned";
+
+export interface PsArrivalLine {
+  key: string;
+  status: PsArrivalLineStatus;
+  loadingNo: string;
+  loadingDate: string | null;
+  blNo: string;
+  containers: PsContainerItem[];
+  unit: string;
+  qty: number;
+  grossKg: number;
+  netKg: number;
+  receivedQty: number;
+  inTransitQty: number;
+  loadingPlace: string;
+  receivingPlace: string;
+  receivedDate: string | null;
+  expectedArrivalDate: string | null;
+  warehouseId: string | null;
+  warehouseName: string;
+}
+
+const dashless = (v: string | null | undefined) => {
+  const t = (v ?? "").trim();
+  return t === "—" ? "" : t;
+};
+
+/**
+ * "How did this come to me": every loading of ONE purchase entry inside the lot, one line per loading record — taken from all
+ * purchased items of the same purchase bill (a bill loaded on several B/Ls is split into several rows of the table above),
+ * plus the not-loaded remainder and loading records that are planned but carry no loaded quantity yet.
+ */
+export function collectPurchaseArrivalLines(
+  purchasedItems: PsPurchasedDetailItem[],
+  item: PsPurchasedDetailItem,
+): PsArrivalLine[] {
+  const same = purchasedItems.filter((p) =>
+    item.purchaseBillId ? p.purchaseBillId === item.purchaseBillId && p.sourceKind === item.sourceKind : p.chunkId === item.chunkId,
+  );
+  const items = same.length > 0 ? same : [item];
+  const lines: PsArrivalLine[] = [];
+  const seenPlanned = new Set<string>();
+  for (const p of items) {
+    const unit = normalizeStockUnit(p.unit);
+    const arrivals = p.arrivals && p.arrivals.length > 0
+      ? p.arrivals
+      : [{
+          chunkId: p.chunkId, entryRef: p.entryRef, date: p.date, loadingNo: p.loadingNo, containerNo: p.containerNo,
+          qty: p.qty, grossKg: p.grossKg, netKg: p.netKg, inTransitQty: p.inTransitQty ?? 0, notLoaded: Boolean(p.notLoaded),
+          warehouseId: p.warehouseId ?? null, warehouseName: p.warehouseName ?? "", containers: p.containers,
+          soldAllocations: p.soldAllocations, remainingQty: p.remainingQty, blNo: p.blNo, loading: undefined,
+        }];
+    for (const a of arrivals) {
+      const ld = a.loading;
+      const transit = a.notLoaded ? 0 : Math.min(a.qty, Math.max(0, a.inTransitQty));
+      const receivedQty = a.notLoaded ? 0 : q4(a.qty - transit);
+      const status: PsArrivalLineStatus = a.notLoaded
+        ? "not_loaded"
+        : transit <= EPS
+          ? "received"
+          : receivedQty <= EPS
+            ? "on_the_way"
+            : "partly_received";
+      lines.push({
+        key: a.chunkId,
+        status,
+        loadingNo: a.notLoaded ? "" : dashless(ld?.loadingNo || a.loadingNo),
+        loadingDate: a.notLoaded ? null : ld?.loadingDate ?? a.date ?? null,
+        blNo: a.notLoaded ? "" : dashless(ld?.blNo || a.blNo || ""),
+        containers: a.notLoaded ? [] : a.containers,
+        unit,
+        qty: a.qty,
+        grossKg: a.grossKg,
+        netKg: a.netKg,
+        receivedQty,
+        inTransitQty: q4(transit),
+        loadingPlace: dashless(ld?.loadingPlace),
+        receivingPlace: dashless(ld?.receivingPlace) || (status === "received" || status === "partly_received" ? dashless(a.warehouseName) : ""),
+        receivedDate: status === "received" || status === "partly_received" ? ld?.receivedDate ?? null : null,
+        expectedArrivalDate: ld?.expectedArrivalDate ?? null,
+        warehouseId: a.warehouseId ?? null,
+        warehouseName: dashless(a.warehouseName),
+      });
+    }
+    for (const pl of p.plannedLoadings ?? []) {
+      if (seenPlanned.has(pl.loadingId)) continue;
+      seenPlanned.add(pl.loadingId);
+      lines.push({
+        key: `planned:${pl.loadingId}`,
+        status: "planned",
+        loadingNo: dashless(pl.loadingNo),
+        loadingDate: pl.loadingDate,
+        blNo: dashless(pl.blNo),
+        containers: dashless(pl.containerNo)
+          ? [{ no: 1, containerNo: pl.containerNo, seal: "—", size: "—", qty: 0, unit, grossKg: 0, netKg: 0 }]
+          : [],
+        unit,
+        qty: 0,
+        grossKg: 0,
+        netKg: 0,
+        receivedQty: 0,
+        inTransitQty: 0,
+        loadingPlace: dashless(pl.loadingPlace),
+        receivingPlace: dashless(pl.receivingPlace),
+        receivedDate: null,
+        expectedArrivalDate: pl.expectedArrivalDate,
+        warehouseId: null,
+        warehouseName: "",
+      });
+    }
+  }
+  const rank: Record<PsArrivalLineStatus, number> = { received: 0, partly_received: 0, on_the_way: 0, planned: 1, not_loaded: 2 };
+  return lines.sort((x, y) => rank[x.status] - rank[y.status] || (x.loadingDate ?? "").localeCompare(y.loadingDate ?? ""));
 }
