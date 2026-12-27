@@ -68,7 +68,11 @@ describe("Sales Loading", () => {
     }
     expect(loadingReadiness(onFile("Invoice", { invoice_finalized: false }))).toBe("awaiting_invoice");
     expect(loadingReadiness(onFile("Invoice", { invoice_finalized: true }))).toBe("ready");
-    for (const label of ["Advance", "Advance Payment", "", "Cash Advance"]) {
+    for (const label of ["Advance", "Advance Payment"]) {
+      expect(loadingReadiness(onFile(label, { paid_amount: 0 }))).toBe("payment_not_eligible");
+      expect(loadingReadiness(onFile(label, { paid_amount: 999 }))).toBe("ready");
+    }
+    for (const label of ["", "Cash Advance"]) {
       expect(loadingReadiness(onFile(label, { paid_amount: 999, invoice_finalized: true }))).toBe("payment_not_eligible");
     }
     const endorse = onFile("Cash");
