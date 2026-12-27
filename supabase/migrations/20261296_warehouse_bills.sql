@@ -1,13 +1,16 @@
 -- ============================================================================
--- 20261296 — Warehouse Bill (owner design 27-Dec-2026)
+-- 20261296 — Warehouse Expenses Bill (owner design 27-Dec-2026)
 --
--- One row per bill made on Stock › Warehouse Bill: monthly or 10-day storage rent by
+-- One row per bill made on Daily Cash Roznamcha › Warehouse Expenses Bill, in the warehouse
+-- country's own currency, numbered per country (WHB-<ISO>-NNNN): monthly or 10-day storage rent by
 -- piece or CBM, optional goods in / out handling, stock statement and the optional
 -- cold-store / dry-store details printed on the bill.
 --
 -- Posting: "Make bill" writes ONE Business Roznamcha entry through the shared posting
 -- service (postRoznamchaWithErpSession) with source_module = 'warehouse_bill',
--- source_transaction_type = 'warehouse_invoice', source_transaction_id = warehouse_bills.id.
+-- source_transaction_type = 'warehouse_expenses_bill', source_transaction_id = warehouse_bills.id.
+-- Paying it on the same screen posts DR warehouse ledger / CR cash-bank with
+-- source_transaction_type = 'warehouse_expenses_bill_payment' and voucher WHP-<bill no>-NN.
 -- The existing unique index roznamcha_entries_source_unique_idx already makes a second
 -- entry for the same bill impossible; roznamcha_entry_id below is UNIQUE as well.
 --

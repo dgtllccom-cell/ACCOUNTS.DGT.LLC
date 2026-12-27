@@ -8,6 +8,11 @@ import {
   defaultWarehouseBillPeriod,
   formatWarehouseBillNo,
   roznamchaTypeForLedgers,
+  resolveWarehouseBillCurrency,
+  sumWarehouseBillsByCurrency,
+  buildWarehouseBillPaymentPayload,
+  warehouseBillPaymentVoucher,
+  WAREHOUSE_BILL_PAYMENT_SOURCE_TYPE,
   WAREHOUSE_BILL_SOURCE_MODULE,
   WAREHOUSE_BILL_SOURCE_TYPE,
   type WarehouseBillLot,
@@ -96,8 +101,9 @@ describe("warehouse bill rent", () => {
     expect(() => calculateWarehouseBill(lots, mv, { ...base, dateFrom: "2026-12-31", dateTo: "2026-12-01" })).toThrow("INVALID_PERIOD");
   });
 
-  it("numbers the bill like the warehouse invoices", () => {
-    expect(formatWarehouseBillNo("2026-12-01", 4)).toBe("WHB-2612-0004");
+  it("numbers the bills per country", () => {
+    expect(formatWarehouseBillNo("AE", 4)).toBe("WHB-AE-0004");
+    expect(formatWarehouseBillNo("pk", 1)).toBe("WHB-PK-0001");
   });
 });
 
@@ -111,22 +117,78 @@ describe("warehouse bill paid / due", () => {
     expect(res.get("b2")).toEqual({ paid: 100, due: 200, status: "part" });
     expect(res.get("b3")).toEqual({ paid: 0, due: 500, status: "due" });
   });
+
+  it("gives a payment made against a bill (WHP-<bill no>-NN) to that bill first", () => {
+    const res = allocateWarehouseBillPayments(
+      [{ id: "b1", billDate: "2026-10-31", billNo: "WHB-AE-0001", totalAmount: 300 }, { id: "b2", billDate: "2026-11-30", billNo: "WHB-AE-0002", totalAmount: 300 }],
+      [{ date: "2026-12-01", amount: 200, reference: warehouseBillPaymentVoucher("WHB-AE-0002", 1) }],
+    );
+    expect(res.get("b2")).toEqual({ paid: 200, due: 100, status: "part" });
+    expect(res.get("b1")).toEqual({ paid: 0, due: 300, status: "due" });
+  });
+
+  it("never pays a bill with money of another currency, and never adds totals across currencies", () => {
+    const res = allocateWarehouseBillPayments(
+      [{ id: "pk", billDate: "2026-12-31", billNo: "WHB-PK-0001", totalAmount: 50000, currency: "PKR" }, { id: "ae", billDate: "2026-12-31", billNo: "WHB-AE-0001", totalAmount: 500, currency: "AED" }],
+      [{ date: "2026-12-31", amount: 20000, currency: "PKR" }],
+    );
+    expect(res.get("pk")).toEqual({ paid: 20000, due: 30000, status: "part" });
+    expect(res.get("ae")).toEqual({ paid: 0, due: 500, status: "due" });
+    expect(sumWarehouseBillsByCurrency([
+      { currency: "PKR", totalAmount: 50000, paid: 20000, due: 30000 }, { currency: "AED", totalAmount: 500, paid: 0, due: 500 },
+    ])).toEqual([{ currency: "PKR", count: 1, total: 50000, paid: 20000, due: 30000 }, { currency: "AED", count: 1, total: 500, paid: 0, due: 500 }]);
+  });
 });
+
+describe("warehouse bill currency (each country in its own currency)", () => {
+  it("uses the warehouse country currency, never a default, and refuses accounts kept in another currency", () => {
+    expect(resolveWarehouseBillCurrency("pkr", ["PKR", null])).toEqual({ currency: "PKR" });
+    expect(resolveWarehouseBillCurrency(null, ["AED"])).toEqual({ error: "NO_CURRENCY" });
+    expect(resolveWarehouseBillCurrency("PKR", ["PKR", "AED"])).toEqual({ error: "CURRENCY_MISMATCH", currency: "PKR" });
+  });
+
+  it("bills a Pakistan warehouse in PKR end to end (rent, posting, payment)", () => {
+    const r = calculateWarehouseBill(lots, mv, { ...base, rate: 40, handlingInRate: 5, handlingOutRate: 5 });
+    const posting = buildWarehouseBillRoznamchaPayload({ ...postingBase, billNo: formatWarehouseBillNo("PK", 1), totalAmount: r.totalAmount, currency: "PKR", warehouseName: "Quetta Warehouse 02" });
+    expect(posting.voucherNo).toBe("WHB-PK-0001");
+    expect(posting.lines.every((l) => l.currency === "PKR" && l.exchangeRate === 1)).toBe(true);
+    expect(posting.lines[0].debit).toBe(r.totalAmount);
+    const payment = buildWarehouseBillPaymentPayload({
+      paymentId: "1f0f3a52-8f8e-4d55-9a53-6a3a5f2c1a11", billNo: "WHB-PK-0001", voucherNo: warehouseBillPaymentVoucher("WHB-PK-0001", 1), paymentDate: "2026-12-31",
+      amount: 1000, due: r.totalAmount, currency: "PKR", warehouseName: "Quetta Warehouse 02",
+      warehouseLedger: postingBase.creditLedger, paidFromLedger: { id: "2a1b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", scope: "city_branch" },
+      countryId: null, countryBranchId: null, cityBranchId: postingBase.cityBranchId,
+    });
+    expect(payment.lines[0]).toMatchObject({ ledgerId: postingBase.creditLedger.id, debit: 1000, currency: "PKR" });
+    expect(payment.lines[1]).toMatchObject({ credit: 1000, currency: "PKR" });
+    expect(payment.voucherNo).toBe("WHP-WHB-PK-0001-01");
+    expect(payment.sourceTransactionType).toBe(WAREHOUSE_BILL_PAYMENT_SOURCE_TYPE);
+    expect(() => roznamchaPostingSchema.parse(payment)).not.toThrow();
+    expect(() => buildWarehouseBillPaymentPayload({ paymentId: "x", billNo: "WHB-PK-0001", voucherNo: "v", paymentDate: "2026-12-31", amount: r.totalAmount + 1, due: r.totalAmount, currency: "PKR", warehouseName: "Q", warehouseLedger: postingBase.creditLedger, paidFromLedger: { id: "p", scope: "city_branch" }, countryId: null, countryBranchId: null, cityBranchId: null })).toThrow("OVER_DUE");
+  });
+});
+
+const postingBase = {
+    billId: "8b0f3a52-8f8e-4d55-9a53-6a3a5f2c1a11", billNo: "WHB-AE-0004", billDate: "2026-12-31", dateFrom: "2026-12-01", dateTo: "2026-12-31",
+    totalAmount: 6589.92, currency: "AED", warehouseName: "DAMAAN Warehouse",
+    debitLedger: { id: "5b6d2f0e-2b8a-4a2b-9d0c-1e2f3a4b5c6d", scope: "city_branch" }, creditLedger: { id: "6c7e3f1a-3c9b-4b3c-8e1d-2f3a4b5c6d7e", scope: "city_branch" },
+    countryId: "7d8f4a2b-4d0c-4c4d-9f2e-3a4b5c6d7e8f", countryBranchId: null, cityBranchId: "9e0a5b3c-5e1d-4d5e-8a3f-4b5c6d7e8f90",
+};
 
 describe("warehouse bill Business Roznamcha posting", () => {
   const input = {
-    billId: "8b0f3a52-8f8e-4d55-9a53-6a3a5f2c1a11", billNo: "WHB-2612-0004", billDate: "2026-12-31", dateFrom: "2026-12-01", dateTo: "2026-12-31",
+    billId: "8b0f3a52-8f8e-4d55-9a53-6a3a5f2c1a11", billNo: "WHB-AE-0004", billDate: "2026-12-31", dateFrom: "2026-12-01", dateTo: "2026-12-31",
     totalAmount: 6589.92, currency: "AED", warehouseName: "DAMAAN Warehouse",
     debitLedger: { id: "5b6d2f0e-2b8a-4a2b-9d0c-1e2f3a4b5c6d", scope: "city_branch" }, creditLedger: { id: "6c7e3f1a-3c9b-4b3c-8e1d-2f3a4b5c6d7e", scope: "city_branch" },
     countryId: "7d8f4a2b-4d0c-4c4d-9f2e-3a4b5c6d7e8f", countryBranchId: null, cityBranchId: "9e0a5b3c-5e1d-4d5e-8a3f-4b5c6d7e8f90",
   };
 
-  it("posts DR = selected account and CR = warehouse own account for the bill total, as a Warehouse Invoice", () => {
+  it("posts DR = selected account and CR = warehouse own account for the bill total, as a Warehouse Expenses Bill", () => {
     const p = buildWarehouseBillRoznamchaPayload(input);
     expect(p.lines[0]).toMatchObject({ ledgerId: input.debitLedger.id, debit: 6589.92, credit: 0, currency: "AED" });
     expect(p.lines[1]).toMatchObject({ ledgerId: input.creditLedger.id, debit: 0, credit: 6589.92 });
     expect(p.roznamchaCategory).toBe("business");
-    expect(p.paymentDetails).toMatchObject({ invoiceName: "Warehouse Invoice", invoiceNumber: "WHB-2612-0004" });
+    expect(p.paymentDetails).toMatchObject({ invoiceName: "Warehouse Expenses Bill", invoiceNumber: "WHB-AE-0004" });
     expect(p.sourceModule).toBe(WAREHOUSE_BILL_SOURCE_MODULE);
     expect(p.sourceTransactionType).toBe(WAREHOUSE_BILL_SOURCE_TYPE);
     expect(p.sourceTransactionId).toBe(input.billId);

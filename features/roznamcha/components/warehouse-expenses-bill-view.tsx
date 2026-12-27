@@ -3,15 +3,17 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- DB rows from postgres.js are untyped */
 
 /**
- * Warehouse Bill (owner design 27-Dec-2026, demo "WHB"): make a monthly / 10-day storage bill by piece or CBM for one
- * warehouse, with goods in / out handling and a stock statement; "Make bill" saves it and transfers it to Cash Entry →
- * Business Roznamcha as a "Warehouse Invoice" (DR = account chosen on the bill, CR = the warehouse own account).
- * Payment stays the normal Daily Payment against the warehouse account.
+ * Daily Cash Roznamcha → Warehouse Expenses Bill (owner design 27-Dec-2026, demo "WHB"): make a monthly / 10-day storage bill by
+ * piece or CBM for one warehouse, with goods in / out handling and a stock statement. "Make bill" saves it and transfers it to
+ * Business Roznamcha as a "Warehouse Expenses Bill" (DR = account chosen on the bill, CR = the warehouse own ledger).
+ * The bill is paid on this same screen (tab 3 → Pay): DR = warehouse own ledger, CR = the cash / bank account paid from.
+ * Every amount is in the warehouse country's own currency (never converted). The stock side only shows these bills read-only.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Eye, FileDown, Loader2, MoreVertical, Printer, RefreshCw, Warehouse, X } from "lucide-react";
+import { ArrowLeft, CheckCircle2, CreditCard, Eye, FileDown, Loader2, MoreVertical, Printer, RefreshCw, Warehouse, X } from "lucide-react";
+import { newUuid } from "@/lib/client/new-uuid";
 import { DemoTopBar, DemoCards, DemoCard, DemoTileRow, DemoTile, DemoTablePanel, DemoListBar, demoGhostBtn, demoTabClass } from "@/components/design/demo-kit";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -46,7 +48,7 @@ type BillData = {
   tableMissing: boolean;
   saved: any;
 };
-type LedgerOption = { ledgerId: string; ledgerName: string; ledgerCode: string; accountCode: string | null; countryId: string | null };
+type LedgerOption = { ledgerId: string; ledgerName: string; ledgerCode: string; accountCode: string | null; countryId: string | null; ledgerCurrency?: string | null };
 
 const n2 = (n: number) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const n0 = (n: number) => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 3 });
@@ -60,7 +62,7 @@ const td = "border border-slate-300 px-2 py-1.5 align-top text-[12.5px] dark:bor
 const tdN = `${td} text-end tabular-nums`;
 const sub = "block text-[11px] font-medium text-slate-500";
 
-export function WarehouseBillView({ lang: langProp }: { lang?: string }) {
+export function WarehouseExpensesBillView({ lang: langProp }: { lang?: string }) {
   const s = useErpScreen("whb", langProp);
   const lang = s.lang as SupportedLanguage;
   const search = useSearchParams();
@@ -93,6 +95,8 @@ export function WarehouseBillView({ lang: langProp }: { lang?: string }) {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [posted, setPosted] = useState<{ billId: string; billNo: string; entryId: string | null } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [pay, setPay] = useState<{ bill: BillRow; paymentId: string; ledgerId: string; amount: number; date: string } | null>(null);
+  const [paying, setPaying] = useState(false);
 
   useEffect(() => {
     apiGet<{ warehouses: WarehouseOption[] }>("/api/erp/stock/warehouse-bill").then((r) => {
@@ -139,14 +143,18 @@ export function WarehouseBillView({ lang: langProp }: { lang?: string }) {
   const cur = data?.warehouse.currency ?? "";
   const ledgerLabel = (l: LedgerOption | undefined) => (l ? `${l.ledgerName} · ${l.accountCode || l.ledgerCode}` : "");
   const ledgerOptions = useMemo(() => ledgers
-    .filter((l) => l.ledgerId !== data?.ownLedger?.id && (!data?.warehouse.countryId || !l.countryId || l.countryId === data.warehouse.countryId))
-    .map((l) => ({ value: l.ledgerId, label: ledgerLabel(l) })), [ledgers, data]);
+    // same country and same currency only: a warehouse bill is never posted in another currency
+    .filter((l) => l.ledgerId !== data?.ownLedger?.id && (!data?.warehouse.countryId || !l.countryId || l.countryId === data.warehouse.countryId)
+      && (!l.ledgerCurrency || !cur || l.ledgerCurrency.toUpperCase() === cur.toUpperCase()))
+    .map((l) => ({ value: l.ledgerId, label: ledgerLabel(l) })), [ledgers, data, cur]);
   const drLabel = ledgerLabel(ledgers.find((l) => l.ledgerId === debitLedgerId));
   const crLabel = data?.ownLedger ? `${data.ownLedger.name}${data.warehouse.accountNo ? ` · ${data.warehouse.accountNo}` : ""}` : "";
   const periodLabel = `${dmy(dateFrom)} – ${dmy(dateTo)}`;
   const existingBill = data?.bills.find((b) => b.dateFrom === dateFrom && b.dateTo === dateTo) ?? null;
-  const billsPaid = (data?.bills ?? []).reduce((a, b) => a + b.paid, 0);
-  const billsDue = (data?.bills ?? []).reduce((a, b) => a + b.due, 0);
+  // only bills in this warehouse's currency are added up (never across currencies)
+  const sameCurrencyBills = (data?.bills ?? []).filter((b) => (b.currency || "").toUpperCase() === cur.toUpperCase());
+  const billsPaid = sameCurrencyBills.reduce((a, b) => a + b.paid, 0);
+  const billsDue = sameCurrencyBills.reduce((a, b) => a + b.due, 0);
   const goodsByUnit = useMemo(() => {
     const m = new Map<string, number>();
     for (const l of calc?.stockLines ?? []) if (l.closing > 0) m.set(l.unit || "—", (m.get(l.unit || "—") ?? 0) + l.closing);
@@ -197,6 +205,8 @@ export function WarehouseBillView({ lang: langProp }: { lang?: string }) {
   const errorText = (e: unknown) => {
     const code = e instanceof ApiRequestError ? e.code : null;
     switch (code) {
+      case "NO_CURRENCY": return s.t("err_no_currency", "The warehouse country has no currency set. Set the country currency first.");
+      case "CURRENCY_MISMATCH": return s.t("err_currency_mismatch", "Both accounts must be kept in the warehouse country's currency.");
       case "ZERO_AMOUNT": return s.t("err_zero", "The bill amount must be greater than zero.");
       case "SAME_ACCOUNT": return s.t("err_same", "The DR account must be different from the warehouse own account.");
       case "CBM_MISSING": return s.t("err_cbm", "Type the CBM per unit for every lot before making a CBM bill.");
@@ -220,13 +230,34 @@ export function WarehouseBillView({ lang: langProp }: { lang?: string }) {
         includeStock, kind, chamber, temperature, humidity, storeBay, insuranceNote, cbmOverrides, debitLedgerId,
       });
       setPosted({ billId: r.billId, billNo: r.billNo, entryId: r.entryId });
-      setMessage({ ok: true, text: r.alreadyPosted ? s.t("msg_already", "This bill was already made and sent to Roznamcha. Nothing was posted twice.") : s.t("msg_posted", "Bill made and sent to Business Roznamcha as a Warehouse Invoice.") });
+      setMessage({ ok: true, text: r.alreadyPosted ? s.t("msg_already", "This bill was already made and sent to Roznamcha. Nothing was posted twice.") : s.t("msg_posted", "Bill made and sent to Business Roznamcha as a Warehouse Expenses Bill.") });
       setTab(3);
       await load();
     } catch (e) {
       setMessage({ ok: false, text: errorText(e) });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const openPay = (b: BillRow) => { setMessage(null); setPay({ bill: b, paymentId: newUuid(), ledgerId: "", amount: b.due, date: today() }); };
+  const submitPay = async () => {
+    if (!pay) return;
+    if (!pay.ledgerId) { setMessage({ ok: false, text: s.t("err_paid_from", "Choose the cash / bank account the bill is paid from.") }); return; }
+    if (!(pay.amount > 0) || pay.amount > pay.bill.due + 0.004) { setMessage({ ok: false, text: s.t("err_over_due", "The payment must be more than zero and not more than the amount due.") }); return; }
+    setPaying(true);
+    try {
+      const r = await apiPost<{ entryId: string; alreadyPosted: boolean }>("/api/erp/stock/warehouse-bill", {
+        action: "pay", billId: pay.bill.id, paymentId: pay.paymentId, paidFromLedgerId: pay.ledgerId, amount: pay.amount, paymentDate: pay.date,
+      });
+      setMessage({ ok: true, text: r.alreadyPosted ? s.t("msg_pay_already", "This payment was already saved. Nothing was posted twice.") : s.t("msg_paid", "Payment saved in Roznamcha and the bill is updated.") });
+      setPay(null);
+      await load();
+    } catch (e) {
+      const code = e instanceof ApiRequestError ? e.code : null;
+      setMessage({ ok: false, text: code === "OVER_DUE" ? s.t("err_over_due", "The payment must be more than zero and not more than the amount due.") : errorText(e) });
+    } finally {
+      setPaying(false);
     }
   };
 
@@ -249,9 +280,9 @@ export function WarehouseBillView({ lang: langProp }: { lang?: string }) {
   );
 
   return (
-    <div dir={s.dir} data-testid="warehouse-bill-page" className="mx-auto flex max-w-[1920px] flex-col gap-3 overflow-x-hidden p-3 sm:p-4">
-      <DemoTopBar title={s.t("title", "Warehouse Bill")} icon={<Warehouse />} chips={[<span key="c">{s.t("crumb", "Stock › Warehouse")}</span>]}>
-        <Link href="/dashboard/stock/warehouse-account-register" className={demoGhostBtn}>
+    <div dir={s.dir} data-testid="warehouse-expenses-bill-page" className="mx-auto flex max-w-[1920px] flex-col gap-3 overflow-x-hidden p-3 sm:p-4">
+      <DemoTopBar title={s.t("title", "Warehouse Expenses Bill")} icon={<Warehouse />} chips={[<span key="c">{s.t("crumb", "Daily Cash Roznamcha › Expenses bills")}</span>]}>
+        <Link href="/dashboard/roznamcha" className={demoGhostBtn}>
           <ArrowLeft className={`h-3.5 w-3.5 ${s.isRtl ? "rotate-180" : ""}`} aria-hidden /><span>{s.t("back", "Back")}</span>
         </Link>
         <div className="flex flex-wrap items-center gap-1 rounded-[10px] bg-white/10 p-0.5" role="tablist">
@@ -270,9 +301,12 @@ export function WarehouseBillView({ lang: langProp }: { lang?: string }) {
             </div>
           )}
         </div>
-        <Link href="/dashboard/stock" aria-label={s.t("close", "Close")} className={demoGhostBtn}><X className="h-4 w-4" aria-hidden /></Link>
+        <Link href="/dashboard/roznamcha" aria-label={s.t("close", "Close")} className={demoGhostBtn}><X className="h-4 w-4" aria-hidden /></Link>
       </DemoTopBar>
 
+      {data && !data.warehouse.currency ? (
+        <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">{s.t("err_no_currency", "The warehouse country has no currency set. Set the country currency first.")}</p>
+      ) : null}
       {data?.tableMissing ? (
         <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">{s.t("err_migration", "The warehouse bill table is not installed yet. Ask the administrator to apply the update.")}</p>
       ) : null}
@@ -296,7 +330,7 @@ export function WarehouseBillView({ lang: langProp }: { lang?: string }) {
         </DemoCard>
         <DemoCard title={s.t("card_bills", "Warehouse bills")} sub={s.t("card_bills_sub", "sent to Business Roznamcha")} color="#b91c1c">
           <DemoTileRow cols={3} flushTop>
-            <DemoTile color="#0f172a" label={s.t("k_bills", "Bills")} value={data?.bills.length ?? 0} />
+            <DemoTile color="#0f172a" label={s.t("k_bills", "Bills")} value={sameCurrencyBills.length} />
             <DemoTile color="#047857" label={`${s.t("k_paid", "Paid")} ${cur}`} value={n2(billsPaid)} />
             <DemoTile color="#b91c1c" label={`${s.t("k_due", "Due")} ${cur}`} value={n2(billsDue)} />
           </DemoTileRow>
@@ -474,7 +508,7 @@ export function WarehouseBillView({ lang: langProp }: { lang?: string }) {
           {summaryStrip}
           <div className="flex flex-wrap justify-end gap-2.5">
             <button type="button" onClick={() => setTab(2)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-4 text-sm font-extrabold text-indigo-900"><Eye className="h-4 w-4" aria-hidden />{s.t("btn_preview", "Preview bill")}</button>
-            <button type="button" data-testid="whb-make" disabled={saving || !calc || !data || data.tableMissing || Boolean(existingBill?.roznamchaEntryId)} onClick={() => void makeBill()}
+            <button type="button" data-testid="whb-make" disabled={saving || !calc || !data || data.tableMissing || !data.warehouse.currency || Boolean(existingBill?.roznamchaEntryId)} onClick={() => void makeBill()}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-700 px-4 text-sm font-extrabold text-white disabled:opacity-50">
               {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="h-4 w-4" aria-hidden />}
               {existingBill?.roznamchaEntryId ? s.t("btn_made", "Bill already made for this period") : s.t("btn_make", "Make bill & send to Roznamcha")}
@@ -500,7 +534,7 @@ export function WarehouseBillView({ lang: langProp }: { lang?: string }) {
       {tab === 3 && (
         <div className="grid gap-3">
           <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12.5px] leading-relaxed text-slate-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
-            {s.t("roz_how", "When you press Make bill, the bill is transferred to Cash Entry → Business Roznamcha as a Warehouse Invoice with its number. DR = the account chosen on the bill, CR = the warehouse own account. The bill then shows below as due; pay it with the normal Daily Payment entry on the warehouse account.")}
+            {s.t("roz_how", "When you press Make bill, the bill is transferred to Business Roznamcha as a Warehouse Expenses Bill with its number. DR = the account chosen on the bill, CR = the warehouse own account. The bill then shows below as due; press Pay to pay it from cash or bank (DR = warehouse account, CR = the account paid from).")}
           </p>
           <DemoTablePanel>
             <DemoListBar title={s.t("roz_entry_title", "Business Roznamcha — entry made by this bill")} suffix={shownBill ? `${dmy(shownBill.billDate)} · ${data?.warehouse.branch ?? ""}` : undefined} />
@@ -514,7 +548,7 @@ export function WarehouseBillView({ lang: langProp }: { lang?: string }) {
                     <>
                       <tr>
                         <td className={`${td} whitespace-nowrap`}><bdi dir="ltr">{dmy(shownBill.billDate)}</bdi></td>
-                        <td className={`${td} font-bold`}>{s.t("invoice_type", "Warehouse Invoice")}</td>
+                        <td className={`${td} font-bold`}>{s.t("invoice_type", "Warehouse Expenses Bill")}</td>
                         <td className={`${td} whitespace-nowrap font-mono font-bold text-violet-700`}><bdi dir="ltr">{shownBill.billNo}</bdi></td>
                         <td className={`${td} whitespace-nowrap font-bold`}>{drLabel || "—"}</td>
                         <td className={td}>{s.t("roz_details", "Warehouse rent + handling")} · {data?.warehouse.name} · <bdi dir="ltr">{dmy(shownBill.dateFrom)} – {dmy(shownBill.dateTo)}</bdi></td>
@@ -522,7 +556,7 @@ export function WarehouseBillView({ lang: langProp }: { lang?: string }) {
                       </tr>
                       <tr>
                         <td className={`${td} whitespace-nowrap`}><bdi dir="ltr">{dmy(shownBill.billDate)}</bdi></td>
-                        <td className={`${td} font-bold`}>{s.t("invoice_type", "Warehouse Invoice")}</td>
+                        <td className={`${td} font-bold`}>{s.t("invoice_type", "Warehouse Expenses Bill")}</td>
                         <td className={`${td} whitespace-nowrap font-mono font-bold text-violet-700`}><bdi dir="ltr">{shownBill.billNo}</bdi></td>
                         <td className={`${td} whitespace-nowrap font-bold`}>{crLabel}</td>
                         <td className={td}>{s.t("roz_payable", "Warehouse bill payable")}</td>
@@ -554,7 +588,9 @@ export function WarehouseBillView({ lang: langProp }: { lang?: string }) {
                       <td className={`${td} whitespace-nowrap`}>
                         <span className="inline-flex flex-wrap gap-1.5">
                           <button type="button" onClick={() => void viewSaved(b)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-indigo-200 bg-white px-2.5 text-xs font-extrabold text-indigo-900"><Eye className="h-3.5 w-3.5" aria-hidden />{s.t("btn_view", "View")}</button>
-                          {b.due > 0 ? <Link href="/dashboard/roznamcha/cash-entry" className="inline-flex h-8 items-center gap-1 rounded-lg bg-emerald-700 px-2.5 text-xs font-extrabold text-white">{s.t("btn_pay", "Pay")}</Link> : null}
+                          {b.due > 0 && b.roznamchaEntryId ? (
+                            <button type="button" data-testid="whb-pay" onClick={() => openPay(b)} className="inline-flex h-8 items-center gap-1 rounded-lg bg-emerald-700 px-2.5 text-xs font-extrabold text-white"><CreditCard className="h-3.5 w-3.5" aria-hidden />{s.t("btn_pay", "Pay")}</button>
+                          ) : null}
                         </span>
                       </td>
                     </tr>
@@ -565,6 +601,37 @@ export function WarehouseBillView({ lang: langProp }: { lang?: string }) {
           </DemoTablePanel>
         </div>
       )}
+      {pay ? (
+        <div role="dialog" aria-modal="true" aria-label={s.t("pay_title", "Pay warehouse expenses bill")} className="fixed inset-0 z-50 grid place-items-center bg-slate-900/50 p-3">
+          <div className="grid w-full max-w-lg gap-3 rounded-2xl bg-white p-4 shadow-2xl dark:bg-slate-900">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="m-0 text-base font-extrabold">{s.t("pay_title", "Pay warehouse expenses bill")}</h2>
+                <p className="m-0 text-xs font-semibold text-slate-500"><bdi dir="ltr" className="font-mono">{pay.bill.billNo}</bdi> · {data?.warehouse.name} · {s.t("k_due", "Due")} {pay.bill.currency} {n2(pay.bill.due)}</p>
+              </div>
+              <button type="button" aria-label={s.t("close", "Close")} onClick={() => setPay(null)} className="rounded-lg p-1 hover:bg-slate-100"><X className="h-4 w-4" aria-hidden /></button>
+            </div>
+            <div className="grid gap-1 rounded-lg border border-blue-100 bg-blue-50/60 p-2.5 text-xs font-bold">
+              <span className="text-blue-700">DR · {s.t("pay_dr", "Warehouse own account")}</span>
+              <span className="text-sm text-slate-900">{crLabel || "—"}</span>
+            </div>
+            <div className={`${labelCls} rounded-lg border border-emerald-100 bg-emerald-50/60 p-2.5`}>
+              <span className="text-emerald-700">CR · {s.t("pay_cr", "Paid from (cash / bank account)")}</span>
+              <SearchableSelect value={pay.ledgerId} onChange={(v) => setPay((p) => (p ? { ...p, ledgerId: v } : p))} options={ledgerOptions} placeholder={s.t("f_dr_ph", "Search & select account...")} className="w-full" />
+            </div>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <label className={labelCls}>{s.t("pay_amount", "Amount")} ({pay.bill.currency})<input type="number" min={0} step="0.01" max={pay.bill.due} className={inputCls} value={pay.amount} onChange={(e) => setPay((p) => (p ? { ...p, amount: Number(e.target.value) || 0 } : p))} /></label>
+              <label className={labelCls}>{s.t("pay_date", "Payment date")}<input type="date" className={inputCls} value={pay.date} onChange={(e) => setPay((p) => (p ? { ...p, date: e.target.value } : p))} /></label>
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" onClick={() => setPay(null)} className="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-extrabold">{s.t("cancel", "Cancel")}</button>
+              <button type="button" data-testid="whb-pay-save" disabled={paying} onClick={() => void submitPay()} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-700 px-4 text-sm font-extrabold text-white disabled:opacity-50">
+                {paying ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="h-4 w-4" aria-hidden />}{s.t("pay_save", "Save payment")}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

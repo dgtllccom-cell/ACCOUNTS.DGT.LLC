@@ -204,7 +204,8 @@ export async function loadWarehousePayments(
         rl.id::text AS id,
         re.entry_date::text AS entry_date,
         coalesce(nullif(re.voucher_no, ''), nullif(re.reference_no, ''), re.journal_no) AS reference,
-        rl.debit::numeric AS amount
+        rl.debit::numeric AS amount,
+        upper(coalesce(rl.currency, '')) AS currency
       FROM public.roznamcha_lines rl
       JOIN public.roznamcha_entries re ON re.id = rl.roznamcha_entry_id
       JOIN public.ledgers l ON l.id = rl.ledger_id
@@ -221,6 +222,7 @@ export async function loadWarehousePayments(
       reference: String(r.reference || "—"),
       billingMonth: String(r.entry_date || "").slice(0, 7),
       amount: Number(r.amount || 0),
+      currency: String(r.currency || ""),
     }));
   } catch {
     // Graceful fallback if ledger linkage differs on custom instances
@@ -445,6 +447,8 @@ export async function loadScopedWarehouseHeader(sql: any, session: ErpSession, w
       coalesce(cb.name, '') AS main_branch_name,
       coalesce(cib.name, cib.city_name, '') AS city_branch_name,
       coalesce(c.currency_code, 'AED') AS country_currency,
+      nullif(upper(trim(c.currency_code)), '') AS country_currency_code,
+      upper(coalesce(nullif(trim(c.iso2), ''), nullif(trim(c.iso3), ''), '')) AS country_iso,
       coalesce(comp.company_name, 'DAMAAN GENERAL TRADING L.L.C') AS company_name,
       coalesce(comp.logo_url, '') AS company_logo
     FROM (SELECT w2.* FROM public.warehouses w2 WHERE w2.id = ${warehouseId}::uuid AND w2.deleted_at IS NULL) w

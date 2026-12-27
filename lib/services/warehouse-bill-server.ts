@@ -41,10 +41,10 @@ export async function loadWarehouseOwnLedger(sql: Sql, accountId: string | null,
 
 export async function loadLedgerForBill(sql: Sql, ledgerId: string) {
   const [row] = await sql`
-    SELECT id::text AS id, scope::text AS scope, coalesce(name, '') AS name, coalesce(code, '') AS code
+    SELECT id::text AS id, scope::text AS scope, coalesce(name, '') AS name, coalesce(code, '') AS code, currency
     FROM public.ledgers WHERE id = ${ledgerId}::uuid AND deleted_at IS NULL AND coalesce(is_active, true) LIMIT 1
   `;
-  return row ? { id: String(row.id), scope: row.scope ? String(row.scope) : null, name: String(row.name), code: String(row.code) } : null;
+  return row ? { id: String(row.id), scope: row.scope ? String(row.scope) : null, name: String(row.name), code: String(row.code), currency: row.currency ? String(row.currency) : null } : null;
 }
 
 /**
@@ -108,8 +108,11 @@ export async function loadWarehouseBills(sql: Sql, session: ErpSession, warehous
              to_char(b.date_from, 'YYYY-MM-DD') AS date_from, to_char(b.date_to, 'YYYY-MM-DD') AS date_to,
              b.period_type, b.charge_basis, b.warehouse_kind, b.currency, b.rent_amount, b.handling_amount, b.total_amount,
              b.roznamcha_entry_id::text AS roznamcha_entry_id, b.debit_ledger_id::text AS debit_ledger_id,
-             b.credit_ledger_id::text AS credit_ledger_id
+             b.credit_ledger_id::text AS credit_ledger_id,
+             coalesce(nullif(re.entry_serial_number, ''), nullif(re.voucher_no, ''), re.journal_no) AS entry_no,
+             (SELECT coalesce(array_agg(DISTINCT x->>'lotRef'), '{}'::text[]) FROM jsonb_array_elements(coalesce(b.lines_json->'rentLines', '[]'::jsonb)) x) AS lot_refs
       FROM public.warehouse_bills b
+      LEFT JOIN public.roznamcha_entries re ON re.id = b.roznamcha_entry_id AND re.deleted_at IS NULL
       WHERE b.warehouse_id = ${warehouseId}::uuid
         AND ${sqlScopeCondition(sql, sessionSqlScope(session), "b")}
       ORDER BY b.bill_date DESC, b.bill_no DESC
@@ -121,8 +124,8 @@ export async function loadWarehouseBills(sql: Sql, session: ErpSession, warehous
   }
   const payments = await loadWarehousePayments(sql, warehouseId, accountId);
   const alloc = allocateWarehouseBillPayments(
-    bills.map((b) => ({ id: b.id, billDate: b.bill_date, billNo: b.bill_no, totalAmount: Number(b.total_amount || 0) })),
-    payments.map((p) => ({ date: p.date, amount: p.amount })),
+    bills.map((b) => ({ id: b.id, billDate: b.bill_date, billNo: b.bill_no, totalAmount: Number(b.total_amount || 0), currency: String(b.currency || "") })),
+    payments.map((p) => ({ date: p.date, amount: p.amount, reference: p.reference, currency: p.currency })),
   );
   return {
     tableMissing: false,
@@ -130,6 +133,7 @@ export async function loadWarehouseBills(sql: Sql, session: ErpSession, warehous
       id: b.id, billNo: b.bill_no, billDate: b.bill_date, dateFrom: b.date_from, dateTo: b.date_to, periodType: b.period_type,
       basis: b.charge_basis, kind: b.warehouse_kind, currency: b.currency, rentAmount: Number(b.rent_amount || 0),
       handlingAmount: Number(b.handling_amount || 0), totalAmount: Number(b.total_amount || 0), roznamchaEntryId: b.roznamcha_entry_id,
+      entryNo: b.roznamcha_entry_id ? String(b.entry_no || "") : null, lotRefs: (b.lot_refs ?? []) as string[], debitLedgerId: b.debit_ledger_id as string,
       paid: alloc.get(b.id)?.paid ?? 0, due: alloc.get(b.id)?.due ?? Number(b.total_amount || 0), status: alloc.get(b.id)?.status ?? "due",
     })),
   };

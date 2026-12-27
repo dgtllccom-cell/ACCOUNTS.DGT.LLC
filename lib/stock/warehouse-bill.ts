@@ -236,41 +236,99 @@ export function calculateWarehouseBill(lots: WarehouseBillLot[], movements: Ware
   return { periodDays, rentLines, handlingLines, stockLines, rentAmount, handlingAmount, totalAmount: round2(rentAmount + handlingAmount), lotsMissingCbm };
 }
 
-/** Bill no. — same shape as formatWarehouseInvoiceNo (WHI-YYMM-NNNN) with the WHB prefix of the Warehouse Bill. */
-export function formatWarehouseBillNo(dateFrom: string, serial: number): string {
-  const [y = "2026", m = "01"] = dateFrom.split("-");
-  return `WHB-${y.slice(-2)}${m.padStart(2, "0")}-${String(Math.max(1, Math.trunc(serial))).padStart(4, "0")}`;
+/** Bill no. per country: WHB-<country ISO>-NNNN (e.g. WHB-PK-0001, WHB-AE-0004); each country numbers its own bills. */
+export function warehouseBillNoPrefix(countryIso: string): string {
+  const iso = String(countryIso || "").trim().toUpperCase().replace(/[^A-Z]/g, "") || "XX";
+  return `WHB-${iso}-`;
+}
+export function formatWarehouseBillNo(countryIso: string, serial: number): string {
+  return `${warehouseBillNoPrefix(countryIso)}${String(Math.max(1, Math.trunc(serial))).padStart(4, "0")}`;
+}
+
+/**
+ * The bill currency is the warehouse country's own currency — never a default and never converted. The warehouse own ledger
+ * and every account the bill posts to must be kept in that same currency.
+ */
+export function resolveWarehouseBillCurrency(countryCurrency: string | null | undefined, ledgerCurrencies: Array<string | null | undefined>): { currency: string } | { error: "NO_CURRENCY" | "CURRENCY_MISMATCH"; currency?: string } {
+  const currency = String(countryCurrency || "").trim().toUpperCase();
+  if (!currency) return { error: "NO_CURRENCY" };
+  const mismatch = ledgerCurrencies.some((c) => c && String(c).trim() && String(c).trim().toUpperCase() !== currency);
+  return mismatch ? { error: "CURRENCY_MISMATCH", currency } : { currency };
 }
 
 /* ------------------------------------------------------------------ paid / due */
 
-export interface WarehouseBillForPayment { id: string; billDate: string; billNo: string; totalAmount: number }
-export interface WarehousePaymentForBill { date: string; amount: number }
+export interface WarehouseBillForPayment { id: string; billDate: string; billNo: string; totalAmount: number; currency?: string }
+export interface WarehousePaymentForBill { date: string; amount: number; reference?: string; currency?: string }
+
+/** Voucher no. of the n-th payment made against a bill on the Warehouse Expenses Bill screen. */
+export function warehouseBillPaymentVoucher(billNo: string, serial: number): string {
+  return `WHP-${billNo}-${String(Math.max(1, Math.trunc(serial))).padStart(2, "0")}`;
+}
 
 /**
- * Paid / due per bill from the normal Daily Payments on the warehouse account (debits read by loadWarehousePayments),
- * applied to the oldest bill first.
+ * Paid / due per bill from the Daily Payments on the warehouse account (debits read by loadWarehousePayments).
+ * A payment made against a bill on the Warehouse Expenses Bill screen (voucher WHP-<bill no>-NN) goes to that bill first;
+ * every other payment on the warehouse account is applied to the oldest bill first.
  */
 export function allocateWarehouseBillPayments(bills: WarehouseBillForPayment[], payments: WarehousePaymentForBill[]) {
-  let pool = round2(payments.reduce((s, p) => s + Math.max(0, Number(p.amount) || 0), 0));
+  // Each currency is reconciled on its own: a PKR payment never pays an AED bill.
+  const out = new Map<string, { paid: number; due: number; status: "paid" | "part" | "due" }>();
+  const cur = (c?: string) => String(c || "").trim().toUpperCase();
+  const currencies = [...new Set(bills.map((b) => cur(b.currency)))];
+  for (const c of currencies) {
+    const group = bills.filter((b) => cur(b.currency) === c);
+    const pays = payments.filter((p) => !c || !cur(p.currency) || cur(p.currency) === c);
+    for (const [id, v] of allocateOneCurrency(group, pays)) out.set(id, v);
+  }
+  return out;
+}
+
+function allocateOneCurrency(bills: WarehouseBillForPayment[], payments: WarehousePaymentForBill[]) {
   const ordered = bills.slice().sort((a, b) => a.billDate.localeCompare(b.billDate) || a.billNo.localeCompare(b.billNo));
+  const paid = new Map<string, number>(ordered.map((b) => [b.id, 0]));
+  let pool = 0;
+  for (const p of payments) {
+    const amount = Math.max(0, Number(p.amount) || 0);
+    const target = p.reference ? ordered.find((b) => p.reference!.startsWith(`WHP-${b.billNo}-`)) : undefined;
+    if (!target) { pool += amount; continue; }
+    const room = round2(target.totalAmount - (paid.get(target.id) ?? 0));
+    const used = Math.min(room, amount);
+    paid.set(target.id, round2((paid.get(target.id) ?? 0) + used));
+    pool += amount - used;
+  }
+  pool = round2(pool);
   const out = new Map<string, { paid: number; due: number; status: "paid" | "part" | "due" }>();
   for (const b of ordered) {
     const total = round2(b.totalAmount);
-    const paid = round2(Math.min(total, pool));
-    pool = round2(pool - paid);
-    const due = round2(total - paid);
-    out.set(b.id, { paid, due, status: due <= 0.004 ? "paid" : paid > 0 ? "part" : "due" });
+    const extra = round2(Math.min(total - (paid.get(b.id) ?? 0), pool));
+    pool = round2(pool - extra);
+    const p = round2((paid.get(b.id) ?? 0) + extra);
+    const due = round2(total - p);
+    out.set(b.id, { paid: p, due, status: due <= 0.004 ? "paid" : p > 0 ? "part" : "due" });
   }
   return out;
+}
+
+/** Totals of a bills list, per currency (never added across currencies). */
+export function sumWarehouseBillsByCurrency(bills: Array<{ currency: string; totalAmount: number; paid: number; due: number }>) {
+  const m = new Map<string, { count: number; total: number; paid: number; due: number }>();
+  for (const b of bills) {
+    const k = String(b.currency || "").toUpperCase();
+    const cur = m.get(k) ?? { count: 0, total: 0, paid: 0, due: 0 };
+    m.set(k, { count: cur.count + 1, total: round2(cur.total + b.totalAmount), paid: round2(cur.paid + b.paid), due: round2(cur.due + b.due) });
+  }
+  return [...m.entries()].map(([currency, v]) => ({ currency, ...v }));
 }
 
 /* ------------------------------------------------------------------ Business Roznamcha posting */
 
 export const WAREHOUSE_BILL_SOURCE_MODULE = "warehouse_bill";
-/** Registered invoice type: shown as "Warehouse Invoice" in the Roznamcha reports (roz.entry_type_wh_invoice). */
-export const WAREHOUSE_BILL_SOURCE_TYPE = "warehouse_invoice";
-export const WAREHOUSE_BILL_INVOICE_NAME = "Warehouse Invoice";
+/** Registered invoice type: shown as "Warehouse Expenses Bill" in the Roznamcha reports (roz.entry_type_wh_expenses_bill). */
+export const WAREHOUSE_BILL_SOURCE_TYPE = "warehouse_expenses_bill";
+/** Payment of a bill (Daily Cash Roznamcha → Warehouse Expenses Bill → Pay): DR warehouse own ledger, CR cash / bank. */
+export const WAREHOUSE_BILL_PAYMENT_SOURCE_TYPE = "warehouse_expenses_bill_payment";
+export const WAREHOUSE_BILL_INVOICE_NAME = "Warehouse Expenses Bill";
 
 export interface WarehouseBillPostingInput {
   billId: string;
@@ -337,6 +395,54 @@ export function buildWarehouseBillRoznamchaPayload(input: WarehouseBillPostingIn
     lines: [
       { ledgerId: input.debitLedger.id, debit: amount, credit: 0, currency: input.currency, exchangeRate: 1, description: details, paymentEntryType: "transfer" as const },
       { ledgerId: input.creditLedger.id, debit: 0, credit: amount, currency: input.currency, exchangeRate: 1, description: "Warehouse bill payable", paymentEntryType: "transfer" as const },
+    ],
+  };
+}
+
+export interface WarehouseBillPaymentInput {
+  paymentId: string;
+  billNo: string;
+  voucherNo: string;
+  paymentDate: string;
+  amount: number;
+  due: number;
+  currency: string;
+  warehouseName: string;
+  warehouseLedger: { id: string; scope: string | null };
+  paidFromLedger: { id: string; scope: string | null };
+  countryId: string | null;
+  countryBranchId: string | null;
+  cityBranchId: string | null;
+}
+
+/** Pay a Warehouse Expenses Bill: DR = warehouse own ledger (clears the payable), CR = the cash / bank account paid from. */
+export function buildWarehouseBillPaymentPayload(input: WarehouseBillPaymentInput) {
+  const amount = round2(input.amount);
+  if (!(amount > 0)) throw new Error("ZERO_AMOUNT");
+  if (amount > round2(input.due) + 0.004) throw new Error("OVER_DUE");
+  if (input.warehouseLedger.id === input.paidFromLedger.id) throw new Error("SAME_ACCOUNT");
+  if (!input.currency) throw new Error("NO_CURRENCY");
+  const details = `Warehouse Expenses Bill payment · ${input.billNo} · ${input.warehouseName}`;
+  return {
+    mode: "post" as const,
+    type: roznamchaTypeForLedgers([input.warehouseLedger.scope, input.paidFromLedger.scope]),
+    countryId: input.countryId ?? undefined,
+    countryBranchId: input.countryBranchId ?? undefined,
+    cityBranchId: input.cityBranchId ?? undefined,
+    entryDate: input.paymentDate,
+    journalNo: input.voucherNo,
+    voucherNo: input.voucherNo,
+    referenceNo: input.billNo,
+    narration: details,
+    sourceModule: WAREHOUSE_BILL_SOURCE_MODULE,
+    sourceTransactionType: WAREHOUSE_BILL_PAYMENT_SOURCE_TYPE,
+    sourceTransactionId: input.paymentId,
+    sourceReferenceNo: input.billNo,
+    originalLanguage: "en" as const,
+    paymentDetails: { invoiceType: WAREHOUSE_BILL_INVOICE_NAME, invoiceName: WAREHOUSE_BILL_INVOICE_NAME, invoiceNumber: input.billNo, purpose: details },
+    lines: [
+      { ledgerId: input.warehouseLedger.id, debit: amount, credit: 0, currency: input.currency, exchangeRate: 1, description: details, paymentEntryType: "transfer" as const },
+      { ledgerId: input.paidFromLedger.id, debit: 0, credit: amount, currency: input.currency, exchangeRate: 1, description: details, paymentEntryType: "transfer" as const },
     ],
   };
 }

@@ -81,7 +81,8 @@ function formatStatus(status: string | null | undefined, lang: SupportedLanguage
 function formatEntryType(val: string | null | undefined, lang: SupportedLanguage): string {
   if (!val) return "-";
   const norm = val.toLowerCase().replace(/[\s_-]+/g, "_");
-  if (norm === "warehouse_invoice") return t(lang, "roz.entry_type_wh_invoice", "Warehouse Invoice");
+  if (norm === "warehouse_expenses_bill") return t(lang, "roz.entry_type_wh_expenses_bill", "Warehouse Expenses Bill");
+  if (norm === "warehouse_expenses_bill_payment") return t(lang, "roz.entry_type_wh_expenses_bill_pay", "Warehouse Expenses Bill Payment");
   if (norm.includes("purchase_booking_transfer") || norm.includes("purchase_transfer") || norm.includes("booking_transfer")) {
     return t(lang, "roz.entry_type_po_transfer", "Purchase Booking Transfer");
   }
