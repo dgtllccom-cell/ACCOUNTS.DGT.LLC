@@ -219,6 +219,9 @@ function extractSaleHeader(so: Row, slrs: Row[] = [], invoiceTypes: Array<{ code
     saleType,
     date,
     goodsEntries,
+    deliveryType: cleanDash(form.deliveryType ?? form.deliveryMode),
+    deliverTo: cleanDash(form.deliverTo),
+    deliveryDate: dateOnly(form.deliveryDate),
   };
 }
 
@@ -380,12 +383,30 @@ export async function loadCanonicalPsStockChunks(
                to_jsonb(lp)->>'purchase_account_name' AS purchase_account_name,
                to_jsonb(lp)->>'sales_account_name' AS sales_account_name,
                to_jsonb(lp)->>'sales_account_id' AS sales_account_id,
+               pacc.name AS purchase_account_ledger_name, sacc.name AS sales_account_ledger_name,
+               to_jsonb(lp)->>'transfer_date' AS transfer_date,
+               to_jsonb(lp)->>'driver_name' AS driver_name,
+               to_jsonb(lp)->>'loading_date' AS loading_date,
+               to_jsonb(lp)->>'shipping_mode' AS shipping_mode,
+               to_jsonb(lp)->'loading_details' AS loading_details,
+               to_jsonb(lp)->>'accepted_at' AS accepted_at,
+               to_jsonb(lp)->>'warehouse_transfer_status' AS warehouse_transfer_status,
+               to_jsonb(lp)->>'warehouse_transferred_at' AS warehouse_transferred_at,
+               to_jsonb(lp)->>'warehouse_id' AS lp_warehouse_id,
                lp.country_id::text AS country_id, lp.country_branch_id::text AS country_branch_id, lp.city_branch_id::text AS city_branch_id,
                lp.created_at,
                c.name AS country_name, coalesce(c.iso2, '') AS country_code,
                cb.name AS country_branch_name, coalesce(cb.code, '') AS country_branch_code,
                coalesce(cib.name, cib.city_name) AS city_branch_name, coalesce(cib.code, '') AS city_branch_code
         FROM public.local_purchases lp
+        LEFT JOIN LATERAL (
+          SELECT ea.name FROM public.enterprise_accounts ea
+          WHERE ea.deleted_at IS NULL AND lp.purchase_account_no IS NOT NULL AND ea.code = lp.purchase_account_no LIMIT 1
+        ) pacc ON true
+        LEFT JOIN LATERAL (
+          SELECT ea.name FROM public.enterprise_accounts ea
+          WHERE ea.deleted_at IS NULL AND lp.sales_account_no IS NOT NULL AND ea.code = lp.sales_account_no LIMIT 1
+        ) sacc ON true
         LEFT JOIN public.countries c ON c.id = lp.country_id
         LEFT JOIN public.country_branches cb ON cb.id = lp.country_branch_id
         LEFT JOIN public.city_branches cib ON cib.id = lp.city_branch_id
@@ -502,6 +523,7 @@ export async function loadCanonicalPsStockChunks(
       lotIds.length
         ? sql`
             SELECT t.id::text AS id, t.lot_id::text AS lot_id, t.purpose, t.status, t.qty,
+                   t.dest_warehouse_id::text AS dest_warehouse_id, t.transport,
                    t.sales_order_id::text AS sales_order_id, t.created_at, t.completed_at, t.transfer_no
             FROM public.goods_transfers t
             WHERE t.lot_id = ANY(${lotIds}::uuid[]) AND coalesce(t.status::text, '') <> 'cancelled'
@@ -880,6 +902,10 @@ export async function loadCanonicalPsStockChunks(
                 hasSalesLoading: Boolean(so && (slrsBySo.get(so.id) ?? []).length > 0),
               }),
               soldByBranch: soldByBranchOf(so),
+              deliveryType: sh?.deliveryType ?? "",
+              deliverTo: sh?.deliverTo ?? "",
+              deliveryDate: sh?.deliveryDate ?? null,
+              deliveryStatus: str(so?.delivery_status),
             });
           }
         }
@@ -1028,7 +1054,7 @@ export async function loadCanonicalPsStockChunks(
     const lpDate = dateOnly(lp.created_at);
     const supplierName =
       (lp.sales_account_id && acctMap.get(lp.sales_account_id)) ||
-      cleanDash(lp.supplier_name || lp.sales_account_name || lp.purchase_account_name) ||
+      cleanDash(lp.supplier_name || lp.sales_account_name || lp.sales_account_ledger_name || lp.purchase_account_name) ||
       "—";
     const supplierNo = cleanDash(lp.sales_account_no || lp.purchase_account_no) || "—";
     const branchId = lp.city_branch_id || lp.country_branch_id || null;
@@ -1102,6 +1128,22 @@ export async function loadCanonicalPsStockChunks(
         .reduce((acc, p) => acc + p.qty, 0));
 
       const transfers = lot.id ? gtByLot.get(lot.id) ?? [] : [];
+      const lpLoading = parseJsonish(lp.loading_details) || {};
+      // goods confirmed INTO a warehouse (not a sale, not a branch export) — display only
+      const intoWarehouses = transfers
+        .filter((t: Row) => !SALE_PURPOSES.has(str(t.purpose)) && str(t.purpose) !== "export_dgt_branch" && t.dest_warehouse_id)
+        .map((t: Row) => {
+          const tr = parseJsonish(t.transport) || {};
+          return {
+            transferNo: cleanDash(t.transfer_no),
+            warehouseId: t.dest_warehouse_id ?? null,
+            warehouseName: (t.dest_warehouse_id && whNameMap.get(t.dest_warehouse_id)) || "",
+            qty: q4(num(t.qty)),
+            date: dateOnly(t.completed_at ?? tr?.date ?? t.created_at),
+            truckNo: cleanDash(tr?.truck ?? tr?.truckNo),
+            status: str(t.status),
+          };
+        });
       const branchTransferQty = q4(
         transfers
           .filter((t: Row) => t.purpose === "export_dgt_branch" && ["in_transit", "completed", "confirmed"].includes(str(t.status)))
@@ -1146,7 +1188,7 @@ export async function loadCanonicalPsStockChunks(
           linkedPurchaseBillId: lp.id,
           linkedPurchaseNo: lpBillNo,
           linkedPurchaseAccountNo: cleanDash(lp.purchase_account_no) || supplierNo,
-          linkedPurchaseAccountName: cleanDash(lp.purchase_account_name) || supplierName,
+          linkedPurchaseAccountName: cleanDash(lp.purchase_account_name || lp.purchase_account_ledger_name) || supplierName,
           linkedSupplierName: supplierName,
           loadingId: sh?.loadingId ?? null,
           loadingNo: sh?.loadingNo ?? "",
@@ -1171,6 +1213,10 @@ export async function loadCanonicalPsStockChunks(
             hasSalesLoading: Boolean(so && (slrsBySo.get(so.id) ?? []).length > 0),
           }),
           soldByBranch: soldByBranchOf(so),
+          deliveryType: sh?.deliveryType ?? "",
+          deliverTo: sh?.deliverTo ?? "",
+          deliveryDate: sh?.deliveryDate ?? null,
+          deliveryStatus: str(so?.delivery_status),
         });
       }
 
@@ -1203,7 +1249,7 @@ export async function loadCanonicalPsStockChunks(
         blNo: "",
         containerNo: cleanDash(lp.truck_no),
         purchaseAccountNo: cleanDash(lp.purchase_account_no) || "—",
-        purchaseAccountName: cleanDash(lp.purchase_account_name) || "—",
+        purchaseAccountName: cleanDash(lp.purchase_account_name || lp.purchase_account_ledger_name) || "—",
         supplierAccountNo: supplierNo,
         supplierAccountName: supplierName,
         supplierShipperName: supplierName,
@@ -1225,6 +1271,25 @@ export async function loadCanonicalPsStockChunks(
         inTransitQty,
         notLoaded: false,
         sales,
+        localPurchase: {
+          billNo: lpBillNo,
+          manualBillNo: manualNo !== lpBillNo ? manualNo : "",
+          billDate: lpDate,
+          sellerAccountNo: cleanDash(lp.sales_account_no),
+          sellerAccountName: supplierName !== "—" ? supplierName : "",
+          purchaseAccountNo: cleanDash(lp.purchase_account_no),
+          purchaseAccountName: cleanDash(lp.purchase_account_name || lp.purchase_account_ledger_name),
+          shipmentType: cleanDash(lpLoading?.shipmentType ?? lp.shipping_mode),
+          truckNo: cleanDash(lp.truck_no || lpLoading?.truckNo),
+          driverName: cleanDash(lp.driver_name || lpLoading?.driverName),
+          loadingDate: dateOnly(lp.loading_date ?? lpLoading?.loadingDate),
+          acceptedDate: dateOnly(lp.accepted_at),
+          receivedDate:
+            intoWarehouses.find((m) => m.status === "completed")?.date ??
+            dateOnly(lp.warehouse_transferred_at ?? lp.transfer_date),
+          status: cleanDash(lp.warehouse_transfer_status || lp.status),
+          intoWarehouses,
+        },
       };
 
       chunks.push(chunk);
@@ -1390,6 +1455,10 @@ export async function loadCanonicalPsStockChunks(
           hasSalesLoading: (slrsBySo.get(so.id) ?? []).length > 0,
         }),
         soldByBranch: soldByBranchOf(so),
+        deliveryType: sh.deliveryType,
+        deliverTo: sh.deliverTo,
+        deliveryDate: sh.deliveryDate,
+        deliveryStatus: str(so.delivery_status),
       };
 
       if (targetChunk) {
