@@ -206,6 +206,7 @@ describe.skipIf(!local)("customer order flow (local database)", () => {
     await sql`set session_replication_role = replica`;
     await put("clearing_agents", [{ id: AGENT, name: "Own Agent" }, { id: FOREIGN, name: "Other Agent" }]);
     const row = { action_type: "create_shipping_request", status: "submitted", business_source_module: "purchase_orders", business_source_id: id(75), country_id: PK, shared_payload: sql.json({ supplierName: "Shipper A" }) };
+    await sql`delete from business_shipping_handovers where id in (${H}, ${OTHER})`;
     await put("business_shipping_handovers", [{ ...row, id: H, handover_no: "HO-71", clearing_agent_id: AGENT }, { ...row, id: OTHER, handover_no: "HO-72", clearing_agent_id: FOREIGN }]);
     await sql`set session_replication_role = origin`;
     const call = async (method: "GET" | "PATCH", which: string, body?: any) => { const res = await one[method](new NextRequest("http://localhost/api", { method, body: body && JSON.stringify(body) }), { params: Promise.resolve({ id: which }) }); return { status: res.status, body: await res.json() }; };

@@ -5,6 +5,8 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { apiError, apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
+import { localizeRecordFields } from "@/lib/i18n/localize-records";
+import { getRequestLanguage } from "@/lib/i18n/server";
 import { businessShippingHandoverService } from "@/lib/services/business-shipping-handover-service";
 import { handoverScope as scopeOf, mayReceive, maySend } from "@/lib/api/handover-access";
 
@@ -17,12 +19,15 @@ const patchSchema = z.discriminatedUnion("action", [
 ]);
 
 /** One request, as the shipping side may see it, for the login that enters its order. */
-export async function GET(_request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+export async function GET(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   try {
     const session = await requireErpSession();
     mayReceive(session);
     const { id } = idSchema.parse(await ctx.params), row = await businessShippingHandoverService.forEntry(id, scopeOf(session));
-    return row ? apiOk({ handover: row }) : apiError("NOT_FOUND", "This request was not found.", 404);
+    if (!row) return apiError("NOT_FOUND", "This request was not found.", 404);
+    const lang = await getRequestLanguage(request.nextUrl.searchParams.get("lang"));
+    const [handover] = await localizeRecordFields<any>([row], "business_shipping_handovers", ["approved_by_name"], lang).catch(() => [row]);
+    return apiOk({ handover });
   } catch (error) {
     return handleApiError(error);
   }
