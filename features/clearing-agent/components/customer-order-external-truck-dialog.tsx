@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect } from "react";
 import { Truck, X, Plus, UploadCloud, CheckCircle2, History, AlertTriangle } from "lucide-react";
+import { OptionMasterSelect } from "@/components/ui/option-master-select";
+import { TruckTypeSelect } from "@/features/clearing-agent/components/truck-type-select";
 import { t } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import {
@@ -68,8 +70,8 @@ function CustomerOrderExternalTruckDialogBody({
     plateNumber: initialValues?.plateNumber || "",
     driverName: initialValues?.driverName || "",
     driverMobile: initialValues?.driverMobile || "",
-    vehicleType: initialValues?.vehicleType || "Container Trailer",
-    containerSize: initialValues?.containerSize || "40ft",
+    vehicleType: initialValues?.vehicleType || "Trailer",
+    containerSize: initialValues?.containerSize || "40 FT",
     loadingLocation: initialValues?.loadingLocation || "",
     arrivalDate: initialValues?.arrivalDate || new Date().toISOString().slice(0, 10),
     arrivalTime: initialValues?.arrivalTime || "14:30",
@@ -278,35 +280,11 @@ function CustomerOrderExternalTruckDialogBody({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase text-slate-500 mb-0.5">
-                  {tt("vehicle_type", "Vehicle Type")} *
-                </label>
-                <select
-                  value={form.vehicleType}
-                  onChange={(e) => setForm({ ...form, vehicleType: e.target.value })}
-                  className={selectClass}
-                >
-                  <option value="Container Trailer">{tt("container_trailer", "Container Trailer")}</option>
-                  <option value="Flat Bed Trailer">{tt("flat_bed_trailer", "Flat Bed Trailer")}</option>
-                  <option value="Box Truck">{tt("box_truck", "Box Truck")}</option>
-                  <option value="Reefer Truck">{tt("reefer_truck", "Reefer Truck")}</option>
-                </select>
+                <TruckTypeSelect lang={lang} testId="truck-type" label={`${tt("vehicle_type", "Vehicle Type")} *`} value={form.vehicleType} onChange={(v) => setForm((c) => ({ ...c, vehicleType: v }))} />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase text-slate-500 mb-0.5">
-                  {tt("container_size", "Container Size")} *
-                </label>
-                <select
-                  value={form.containerSize}
-                  onChange={(e) => setForm({ ...form, containerSize: e.target.value })}
-                  className={selectClass}
-                >
-                  <option value="20ft">20ft</option>
-                  <option value="40ft">40ft</option>
-                  <option value="40ft HQ">40ft HQ</option>
-                  <option value="45ft">45ft</option>
-                </select>
+                <OptionMasterSelect kind="container_size" lang={lang} testId="truck-container-size" label={tt("container_size", "Container Size")} value={form.containerSize} onChange={(v) => setForm((c) => ({ ...c, containerSize: v }))} />
               </div>
 
               <div>

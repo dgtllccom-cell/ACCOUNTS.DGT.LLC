@@ -5,12 +5,14 @@ import { ArrowRight } from "lucide-react";
 import { SimpleModal } from "@/components/ui/simple-modal";
 import { stuffingMissing, type CrossStuffing, type StuffingField, type StuffingVehicle } from "@/lib/clearing/cross-stuffing";
 import type { KnownTruck } from "@/features/clearing-agent/components/customer-order-external-truck-dialog";
+import { TruckTypeSelect, useTruckTypes } from "@/features/clearing-agent/components/truck-type-select";
 import { t } from "@/lib/i18n/ui";
 
 /** Goods move from one container or truck into another: both vehicles are written, side by side. */
 export function CustomerOrderCrossStuffingDialog({ lang, initial, trucks, onClose, onApply }: { lang: string; initial: CrossStuffing; trucks: KnownTruck[]; onClose: () => void; onApply: (c: CrossStuffing) => void }) {
   const tt = (key: string, fallback: string) => t(lang as never, `com.${key}`, fallback);
   const [form, setForm] = useState(initial);
+  const { nameOf } = useTruckTypes();
   const [tried, setTried] = useState(false);
   const missing = tried ? stuffingMissing(form) : [];
   const box = (f: StuffingField) => `w-full rounded-xl border bg-white px-3 py-2 text-xs text-slate-900 dark:bg-slate-800 dark:text-white ${missing.includes(f) ? "border-rose-500" : "border-slate-200 dark:border-slate-700"}`;
@@ -28,15 +30,11 @@ export function CustomerOrderCrossStuffingDialog({ lang, initial, trucks, onClos
       <fieldset className="m-0 min-w-0 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
         <legend className="px-1 text-xs font-bold text-slate-900 dark:text-white">{title}</legend>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          <label className="block"><span className={caption}>{tt("vehicle_kind", "Vehicle")} *</span>
-            <select data-testid={`stuff-${side}-kind`} value={v.kind} onChange={(e) => set(side, { kind: e.target.value as StuffingVehicle["kind"], ...(e.target.value === "container" ? {} : { containerNumber: "", blNumber: "" }) })} className={box(`${side}.kind`)}>
-              <option value="">{tt("select_vehicle_kind", "Select...")}</option>
-              <option value="container">{tt("kind_container", "Container")}</option>
-              <option value="open_truck">{tt("kind_open_truck", "Open truck")}</option>
-              <option value="covered_truck">{tt("kind_covered_truck", "Covered truck")}</option>
-            </select></label>
+          <div className={missing.includes(`${side}.kind`) ? "rounded-xl ring-1 ring-rose-500" : ""}>
+            <TruckTypeSelect lang={lang} testId={`stuff-${side}-kind`} label={`${tt("vehicle_kind", "Vehicle")} *`} value={v.kind === "covered_truck" ? tt("kind_covered_truck", "Covered truck") : v.kind === "open_truck" ? tt("kind_open_truck", "Open truck") : v.kind}
+              extra={[{ value: "container", label: tt("kind_container", "Container") }]} onChange={(kind) => set(side, { kind, ...(kind === "container" ? {} : { containerNumber: "", blNumber: "" }) })} /></div>
           <label className="block"><span className={caption}>{tt("from_truck_master", "From Truck Master")}</span>
-            <select value="" onChange={(e) => { const k = trucks.find((x) => x.id === e.target.value) as (KnownTruck & Record<string, any>) | undefined; if (k) set(side, { truckNumber: k.truck_number, driverName: k.driver_name || v.driverName, driverMobile: k.driver_mobile || v.driverMobile, truckName: k.truck_type || v.truckName }); }} className={box("place").replace("border-rose-500", "border-slate-200")}>
+            <select value="" onChange={(e) => { const k = trucks.find((x) => x.id === e.target.value) as (KnownTruck & Record<string, any>) | undefined; if (k) set(side, { truckNumber: k.truck_number, driverName: k.driver_name || v.driverName, driverMobile: k.driver_mobile || v.driverMobile, truckName: k.truck_type ? nameOf(k.truck_type) : v.truckName }); }} className={box("place").replace("border-rose-500", "border-slate-200")}>
               <option value="">{tt("fill_from_truck", "Fill from a saved truck")}</option>
               {trucks.map((k) => <option key={k.id} value={k.id}>{k.truck_number}</option>)}
             </select></label>

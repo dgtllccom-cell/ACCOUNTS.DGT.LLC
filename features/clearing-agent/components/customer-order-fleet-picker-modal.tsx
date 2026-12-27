@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import { Truck, Search, X, Check, RotateCcw, Filter } from "lucide-react";
+import { useTruckTypes } from "@/features/clearing-agent/components/truck-type-select";
 import { t } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 
@@ -53,11 +54,10 @@ function CustomerOrderFleetPickerModalBody({
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
   const tt = (key: string, fb: string) => t(lang, ("com." + key) as never, fb);
 
+  const { types, nameOf } = useTruckTypes();
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState(selectedTruckId || "");
   const [vehicleTypeFilter, setVehicleTypeFilter] = useState("all");
-  const [containerSizeFilter, setContainerSizeFilter] = useState("all");
-  const [availabilityFilter, setAvailabilityFilter] = useState("all");
   const [transporterFilter, setTransporterFilter] = useState("all");
 
   const filteredTrucks = useMemo(() => {
@@ -73,19 +73,15 @@ function CustomerOrderFleetPickerModalBody({
 
       const matchType =
         vehicleTypeFilter === "all" ||
-        (trk.vehicle_type || trk.truck_type || "").toLowerCase().includes(vehicleTypeFilter.toLowerCase());
-
-      const matchSize =
-        containerSizeFilter === "all" ||
-        (trk.container_size || "").toLowerCase().includes(containerSizeFilter.toLowerCase());
+        nameOf(trk.vehicle_type || trk.truck_type || "") === vehicleTypeFilter;
 
       const matchTransporter =
         transporterFilter === "all" ||
         (trk.transport_company || trk.owner_name || "") === transporterFilter;
 
-      return matchQuery && matchType && matchSize && matchTransporter;
+      return matchQuery && matchType && matchTransporter;
     });
-  }, [trucks, query, vehicleTypeFilter, containerSizeFilter, transporterFilter]);
+  }, [trucks, query, vehicleTypeFilter, transporterFilter, nameOf]);
 
   const uniqueTransporters = useMemo(() => {
     const set = new Set<string>();
@@ -107,8 +103,6 @@ function CustomerOrderFleetPickerModalBody({
   const handleClearFilters = () => {
     setQuery("");
     setVehicleTypeFilter("all");
-    setContainerSizeFilter("all");
-    setAvailabilityFilter("all");
     setTransporterFilter("all");
   };
 
@@ -161,7 +155,7 @@ function CustomerOrderFleetPickerModalBody({
         </div>
 
         {/* Filter Row */}
-        <div className="mb-4 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+        <div className="mb-4 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
           <div>
             <label className="block text-[11px] font-bold uppercase text-slate-400 mb-0.5">
               {tt("vehicle_type", "Vehicle Type")}
@@ -172,25 +166,7 @@ function CustomerOrderFleetPickerModalBody({
               className="w-full rounded-lg border border-slate-200 bg-white p-1.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
             >
               <option value="all">{tt("all_types", "All Types")}</option>
-              <option value="container">{tt("type_container_trailer", "Container Trailer")}</option>
-              <option value="flatbed">{tt("type_flatbed", "Flat Bed Trailer")}</option>
-              <option value="box">{tt("type_box_truck", "Box Truck")}</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-bold uppercase text-slate-400 mb-0.5">
-              {tt("container_size", "Container Size")}
-            </label>
-            <select
-              value={containerSizeFilter}
-              onChange={(e) => setContainerSizeFilter(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 bg-white p-1.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            >
-              <option value="all">{tt("all_sizes", "All Sizes")}</option>
-              <option value="20ft">20ft</option>
-              <option value="40ft">40ft</option>
-              <option value="40ft HQ">40ft HQ</option>
+              {types.map((x) => <option key={x.code} value={x.name_en}>{String(x[`name_${lang}`] || x.name_en)}</option>)}
             </select>
           </div>
 
@@ -234,32 +210,29 @@ function CustomerOrderFleetPickerModalBody({
                 <th className="py-2.5 px-3">{tt("col_truck_no", "Truck No")}</th>
                 <th className="py-2.5 px-3">{tt("col_plate_no", "Plate No")}</th>
                 <th className="py-2.5 px-3">{tt("col_vehicle_type", "Vehicle Type")}</th>
-                <th className="py-2.5 px-3">{tt("col_container_size", "Container Size")}</th>
                 <th className="py-2.5 px-3">{tt("col_transporter", "Transporter")}</th>
                 <th className="py-2.5 px-3">{tt("col_driver", "Driver")}</th>
                 <th className="py-2.5 px-3">{tt("col_current_status", "Current Status")}</th>
-                <th className="py-2.5 px-3">{tt("col_availability", "Availability")}</th>
                 <th className="py-2.5 px-3 text-center">{tt("col_action", "Action")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
               {filteredTrucks.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="py-8 text-center text-xs text-slate-400">
+                  <td colSpan={9} className="py-8 text-center text-xs text-slate-400">
                     {tt("no_fleet_trucks_found", "No permanent trucks found in Fleet Master matching your criteria.")}
                   </td>
                 </tr>
               ) : (
                 filteredTrucks.map((trk, idx) => {
                   const isSelected = selectedId === trk.id;
-                  const truckNo = trk.truck_number || `TK-${String(idx + 1).padStart(3, "0")}`;
+                  const truckNo = trk.truck_number || "—";
                   const plateNo = trk.plate_number || trk.registration_number || "—";
-                  const vType = trk.vehicle_type || trk.truck_type || "Container Trailer";
-                  const cSize = trk.container_size || (idx % 2 === 0 ? "40ft" : "20ft");
-                  const transporter = trk.transport_company || trk.owner_name || "Internal Fleet";
-                  const driver = trk.driver_name || "Assigned Driver";
-                  const status = trk.status || "Active";
-                  const avail = trk.availability || "Available Now";
+                  const kind = types.find((x) => x.name_en === nameOf(trk.vehicle_type || trk.truck_type || ""));
+                  const vType = String(kind?.[`name_${lang}`] || kind?.name_en || trk.vehicle_type || trk.truck_type || "—");
+                  const transporter = trk.transport_company || trk.owner_name || "—";
+                  const driver = trk.driver_name || "—";
+                  const status = trk.status || "—";
 
                   return (
                     <tr
@@ -288,17 +261,11 @@ function CustomerOrderFleetPickerModalBody({
                         {plateNo}
                       </td>
                       <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300">{vType}</td>
-                      <td className="py-2.5 px-3 font-mono text-slate-700 dark:text-slate-300">{cSize}</td>
                       <td className="py-2.5 px-3 text-slate-700 dark:text-slate-200">{transporter}</td>
                       <td className="py-2.5 px-3 text-slate-800 dark:text-slate-100 font-semibold">{driver}</td>
                       <td className="py-2.5 px-3">
                         <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 whitespace-nowrap">
                           {status}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 whitespace-nowrap">
-                          {avail}
                         </span>
                       </td>
                       <td className="py-2.5 px-3 text-center">

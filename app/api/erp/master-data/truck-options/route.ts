@@ -41,3 +41,31 @@ export async function GET() {
     return NextResponse.json({ error: err.message || "Failed to load truck options" }, { status: 500 });
   }
 }
+
+/** Adds a truck type ("+ New" in the customer order), or returns the one that already exists. Truck Registration shows it too. */
+export async function POST(req: Request) {
+  try {
+    const session = await requireErpSession();
+    authorizeApiScope(session, { resource: "shipping_records", action: "update" });
+    const body = await req.json().catch(() => null);
+    const name = String(body?.name ?? "").trim().replace(/\s+/g, " ").slice(0, 80);
+    if (body?.category !== "truck_type" || name.length < 2) return NextResponse.json({ error: "Write the name of the truck type." }, { status: 400 });
+    const code = name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "") || `type_${Date.now()}`;
+    const option = await withLocalPg(async (sql) => {
+      const [had] = await sql`select id, code, name_en, name_ur, name_ar, name_fa, name_ps from public.erp_truck_master_options where category = 'truck_type' and (code = ${code} or lower(name_en) = lower(${name})) limit 1`;
+      if (had) {
+        await sql`update public.erp_truck_master_options set is_active = true where id = ${had.id} and is_active = false`;
+        return had;
+      }
+      const [made] = await sql`
+        insert into public.erp_truck_master_options (category, code, name_en, sort_order) values ('truck_type', ${code}, ${name}, 100)
+        on conflict (category, code) do update set is_active = true returning id, code, name_en, name_ur, name_ar, name_fa, name_ps`;
+      return made;
+    });
+    if (!option) return NextResponse.json({ error: "The database could not be reached. Try again." }, { status: 503 });
+    return NextResponse.json({ option });
+  } catch (err: any) {
+    rethrowIfNextControlFlow(err);
+    return NextResponse.json({ error: err.message || "Failed to save the truck type" }, { status: err?.status ?? 500 });
+  }
+}
