@@ -10,6 +10,7 @@ import { acquireIdempotencyLock, buildReplayedResponse, commitIdempotencySuccess
 import { deriveLocalPurchasePostingState } from "@/lib/services/local-purchase-posting-state";
 import { ensureLotsForPurchase } from "@/lib/services/goods-transfer-service";
 import { assertLedgerMatchesPurchase, resolveLedger } from "@/lib/services/local-purchase-ledgers";
+import { isLoadingFirstBill, isLocalPurchaseLoadingFirstEnabled } from "@/lib/purchases/local-purchase-loading-first";
 
 const transferSchema = z.object({
   purchaseId: z.string().uuid(),
@@ -125,6 +126,12 @@ export async function POST(request: NextRequest) {
         // POST of a new draft must not bypass Transfer Payment verification.
         if (purchase.status !== "accepted") {
           throw new ApiClientError("Transfer this bill for review before posting it from Transfer Payment.", { status: 409, code: "REVIEW_REQUIRED" });
+        }
+
+        // Loading-first rule: nothing posts before loading is confirmed. The ledger posting happens, share by share, when each
+        // loading entry is confirmed (destination-stage). Bills that are already posted never reach this line.
+        if (isLoadingFirstBill(purchase, isLocalPurchaseLoadingFirstEnabled())) {
+          throw new ApiClientError("This bill posts to the ledger automatically when its loading is confirmed. Confirm the loading instead.", { status: 409, code: "LOADING_FIRST" });
         }
 
         // A destination-country purchase created by an Inter-Country Trade is posted only by an authorized

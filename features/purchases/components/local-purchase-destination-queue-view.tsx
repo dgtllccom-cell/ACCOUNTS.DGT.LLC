@@ -56,6 +56,7 @@ import { localPurchaseLoadingStats } from "@/lib/purchases/local-purchase-loadin
 import { LoadingDocumentsDialog, LoadingDocumentsMenuItems, type LoadingDocRequest } from "@/components/invoices/loading-documents";
 import { combineLoadingOverrides, localPurchaseEntryOverride } from "@/lib/reports/trade-documents/loading-documents";
 import { laneReportHref, sendLoadedToJournal } from "@/lib/purchases/lane-client";
+import { isLoadingFirstBill, isLocalPurchaseLoadingFirstEnabled } from "@/lib/purchases/local-purchase-loading-first";
 
 type Stage = "warehouse_transfer" | "loading" | "export";
 
@@ -454,7 +455,7 @@ export function LocalPurchaseDestinationQueueView({
             const anyLinked = linked as any;
             const serial = String(anyLinked.journal_serial_no || anyLinked.journalSerialNo || anyLinked.manual_bill_no || linkedBillId.slice(0, 8));
             const target = resolveLocalPurchaseDestination(anyLinked);
-            if (String(linked.status || "").toLowerCase() !== "posted") notice = { kind: "not_posted", serial };
+            if (!isLoadingFirstBill(anyLinked, isLocalPurchaseLoadingFirstEnabled()) && String(linked.status || "").toLowerCase() !== "posted") notice = { kind: "not_posted", serial };
             else if (!target) notice = { kind: "no_destination", serial };
             else if (target !== stage) notice = { kind: "other_queue", serial, target };
           }
@@ -464,7 +465,8 @@ export function LocalPurchaseDestinationQueueView({
           // Operational loading/warehouse/export queues must never expose review-only
           // purchases. The destination-stage API itself requires status = posted.
           // Filtering here avoids presenting an action that would necessarily 409.
-          if (String(p.status || "").toLowerCase() !== "posted") return false;
+          // Loading-first (flag): a submitted bill is loaded BEFORE it posts, so an unposted "accepted" bill belongs in Loading.
+          if (!isLoadingFirstBill(p as any, isLocalPurchaseLoadingFirstEnabled()) && String(p.status || "").toLowerCase() !== "posted") return false;
           // A bill belongs to the queue its saved destination resolves to: the same resolver the destination-stage API checks.
           // A stage status alone never places a bill in a queue (a warehouse-completed bill must not show under Loading).
           return resolveLocalPurchaseDestination(p as any) === stage;
