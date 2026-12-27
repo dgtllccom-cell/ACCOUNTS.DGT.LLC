@@ -1078,6 +1078,17 @@ export function SalesOrderWizard({ session, useSalesBookingTransferReport = fals
     })));
   };
 
+  // A booking whose sales and final currency are both chosen is always a "configured" booking, even when the user never
+  // touched the currency boxes (for example AED sold for AED). Without the flag the bill kept the lot's stale currency
+  // (USD) and its payment screen showed USD amounts and the old purchase wording.
+  useEffect(() => {
+    if (isTransferred || form.bookingCurrencyConfigured === true || form.transferAudit) return;
+    if (!form.salesCurrency || !form.secondaryCurrency || !goodsEntries.length) return;
+    if (!getBookingCurrencies(form).rate.ok) return;
+    updateBookingCurrency("salesCurrency", form.salesCurrency);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.salesCurrency, form.secondaryCurrency, form.exchangeRate, form.operator, form.bookingCurrencyConfigured, goodsEntries.length, isTransferred]);
+
   const reportTotals = useMemo(() => {
     const totalGross = goodsEntries.reduce((sum, item) => sum + Number(item.grossWeight || 0), 0);
     const totalNet = goodsEntries.reduce((sum, item) => sum + Number(item.netWeight || 0), 0);

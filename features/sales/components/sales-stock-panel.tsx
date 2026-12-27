@@ -250,6 +250,7 @@ export function SalesStockPanel({
                               onClick={event => { event.stopPropagation(); setSelectedKey(k); setHistoryOpen(true); }}>
                               {fmt(l.soldQty ?? 0)}
                             </button>
+                            {l.soldOn ? <div data-testid="stock-lot-sold-on" className="mt-0.5 max-w-[140px] break-words text-[10px] font-semibold text-slate-500 dark:text-slate-400">{l.soldOn}</div> : null}
                           </td>
                           <td className={`px-2 py-2 font-black tabular-nums ${remaining > 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-600"}`}>{fmt(remaining)}</td>
                         </tr>

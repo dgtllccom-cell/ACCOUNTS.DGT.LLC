@@ -16149,6 +16149,7 @@ export type UiKey =
   | "sbk.transit_stop"
   | "sbk.transit_remove"
   | "sbk.transit_mode"
+  | "sbk.transit_exit_mode"
   | "sbk.transit_date"
   | "sbk.transit_country"
   | "sbk.transit_port"
@@ -17314,6 +17315,7 @@ export type UiKey =
   | "sbk.opt_pay_invoice"
   | "sbk.opt_pay_advance"
   | "sbk.opt_pay_cash"
+  | "sbk.opt_pay_final"
   | "sbk.opt_pay_credit"
   | "sbk.opt_pay_account_transfer"
   | "sbk.opt_pay_bank_transfer"
@@ -19891,6 +19893,7 @@ const en: Dict = {
   "sbk.transit_stop": "Transit stop",
   "sbk.transit_remove": "Remove transit stop",
   "sbk.transit_mode": "Transit by",
+  "sbk.transit_exit_mode": "Exit transit by",
   "sbk.transit_date": "Transit date",
   "sbk.transit_country": "Transit country",
   "sbk.transit_port": "Transit port / border",
@@ -20196,6 +20199,7 @@ const en: Dict = {
   "sbk.opt_pay_invoice": "Invoice",
   "sbk.opt_pay_advance": "Advance Payment",
   "sbk.opt_pay_cash": "Cash",
+  "sbk.opt_pay_final": "Final",
   "sbk.opt_pay_credit": "Credit",
   "sbk.opt_pay_account_transfer": "Account Transfer",
   "sbk.opt_pay_bank_transfer": "Bank Transfer",
@@ -53487,6 +53491,7 @@ const ur: Dict = {
   "sbk.transit_stop": "ٹرانزٹ اسٹاپ",
   "sbk.transit_remove": "ٹرانزٹ اسٹاپ ہٹائیں",
   "sbk.transit_mode": "ٹرانزٹ ذریعہ",
+  "sbk.transit_exit_mode": "ٹرانزٹ سے نکلے بذریعہ",
   "sbk.transit_date": "ٹرانزٹ تاریخ",
   "sbk.transit_country": "ٹرانزٹ ملک",
   "sbk.transit_port": "ٹرانزٹ پورٹ / بارڈر",
@@ -53792,6 +53797,7 @@ const ur: Dict = {
   "sbk.opt_pay_invoice": "انوائس",
   "sbk.opt_pay_advance": "ایڈوانس ادائیگی",
   "sbk.opt_pay_cash": "نقد",
+  "sbk.opt_pay_final": "فائنل",
   "sbk.opt_pay_credit": "ادھار",
   "sbk.opt_pay_account_transfer": "اکاؤنٹ ٹرانسفر",
   "sbk.opt_pay_bank_transfer": "بینک ٹرانسفر",
@@ -86974,6 +86980,7 @@ const ar: Dict = {
   "sbk.transit_stop": "محطة العبور",
   "sbk.transit_remove": "إزالة محطة العبور",
   "sbk.transit_mode": "العبور عن طريق",
+  "sbk.transit_exit_mode": "الخروج من العبور عن طريق",
   "sbk.transit_date": "تاريخ العبور",
   "sbk.transit_country": "دولة العبور",
   "sbk.transit_port": "ميناء / منفذ العبور",
@@ -87279,6 +87286,7 @@ const ar: Dict = {
   "sbk.opt_pay_invoice": "فاتورة",
   "sbk.opt_pay_advance": "دفعة مقدمة",
   "sbk.opt_pay_cash": "نقداً",
+  "sbk.opt_pay_final": "نهائي",
   "sbk.opt_pay_credit": "آجل",
   "sbk.opt_pay_account_transfer": "تحويل حساب",
   "sbk.opt_pay_bank_transfer": "تحويل بنكي",
@@ -120462,6 +120470,7 @@ const fa: Dict = {
   "sbk.transit_stop": "توقف ترانزیت",
   "sbk.transit_remove": "حذف توقف ترانزیت",
   "sbk.transit_mode": "ترانزیت از طریق",
+  "sbk.transit_exit_mode": "خروج از ترانزیت از طریق",
   "sbk.transit_date": "تاریخ ترانزیت",
   "sbk.transit_country": "کشور ترانزیت",
   "sbk.transit_port": "بندر / مرز ترانزیت",
@@ -120767,6 +120776,7 @@ const fa: Dict = {
   "sbk.opt_pay_invoice": "فاکتور",
   "sbk.opt_pay_advance": "پیش‌پرداخت",
   "sbk.opt_pay_cash": "نقدی",
+  "sbk.opt_pay_final": "نهایی",
   "sbk.opt_pay_credit": "نسیه",
   "sbk.opt_pay_account_transfer": "انتقال حساب",
   "sbk.opt_pay_bank_transfer": "حواله بانکی",
@@ -153949,6 +153959,7 @@ const ps: Dict = {
   "sbk.transit_stop": "د ترانزیټ تمځای",
   "sbk.transit_remove": "د ترانزیټ تمځای لرې کړئ",
   "sbk.transit_mode": "ترانزیټ د لارې",
+  "sbk.transit_exit_mode": "له ترانزیټ څخه وتل د لارې",
   "sbk.transit_date": "د ترانزیټ نېټه",
   "sbk.transit_country": "د ترانزیټ هېواد",
   "sbk.transit_port": "د ترانزیټ بندر / پوله",
@@ -154254,6 +154265,7 @@ const ps: Dict = {
   "sbk.opt_pay_invoice": "انوایس",
   "sbk.opt_pay_advance": "مخکې تادیه",
   "sbk.opt_pay_cash": "نغدې",
+  "sbk.opt_pay_final": "وروستی",
   "sbk.opt_pay_credit": "پور",
   "sbk.opt_pay_account_transfer": "د حساب لېږد",
   "sbk.opt_pay_bank_transfer": "بانکي لېږد",
