@@ -92,7 +92,7 @@ export async function setExpenseAccount(session: ErpSession, branchId: string, k
 
 const TITLE: Record<OrderBillKind, string> = { customer: "customer_expenses", customs: "customs_expenses", truck: "truck_expenses", warehouse: "other_expenses", other: "other_expenses" };
 export const orderBillTitle = (kind: OrderBillKind) => TITLE[kind];
-type BillInput = { date?: string; remarks?: string; lines?: BillLine[]; credit?: BillAccount | null; branchId?: string | null };
+type BillInput = { date?: string; remarks?: string; lines?: BillLine[]; debit?: BillAccount | null; credit?: BillAccount | null; branchId?: string | null };
 
 /** Every row is worked out again here from what was typed; the figures of the browser are not stored. */
 async function workedLines(sql: any, at: BranchInfo, lines: BillLine[]): Promise<BillLine[]> {
@@ -150,7 +150,7 @@ export async function saveOrderBill(session: ErpSession, orderId: string, key: s
     const total = Math.round(lines.reduce((n, l) => n + l.total, 0) * 100) / 100;
     const next: OrderExpenseBill = {
       ...bill, lines, amount: total ? String(total) : "", baseCurrency: at.baseCurrency, date: /^\d{4}-\d{2}-\d{2}$/.test(input.date ?? "") ? input.date : bill.date || today(), remarks: String(input.remarks ?? "").slice(0, 1000),
-      debit: accounts[at.branchId]?.[bill.type] ?? null, credit: await accountOf(sql, input.credit, at), status: bill.status === "returned" ? "returned" : "draft"
+      debit: (await accountOf(sql, input.debit, at)) ?? accounts[at.branchId]?.[bill.type as OrderBillKind] ?? null, credit: await accountOf(sql, input.credit, at), status: bill.status === "returned" ? "returned" : "draft"
     };
     if (transfer) {
       if (!(total > 0)) stop("Add at least one row with an amount.", "ZERO_TOTAL");
@@ -223,7 +223,7 @@ export async function postOrderBill(session: ErpSession, req: NextRequest, order
       return json;
     };
     const made = await call(await import("@/app/api/erp/expenses/route"), "/api/erp/expenses", {
-      header: { ...(bill.expensesBillId ? { id: bill.expensesBillId } : {}), billSerial: "AUTO", branch: bill.branchId, billDate: bill.date || today(), billMode: "attached", billTitle: TITLE[bill.type], referenceNo: order.order_no, debitLedgerId: debit, creditLedgerId: credit },
+      header: { ...(bill.expensesBillId ? { id: bill.expensesBillId } : {}), billSerial: "AUTO", branch: bill.branchId, billDate: bill.date || today(), billMode: "attached", billTitle: TITLE[bill.type as OrderBillKind], referenceNo: order.order_no, debitLedgerId: debit, creditLedgerId: credit },
       entries: (bill.lines ?? []).map((l, i) => ({ rowSerial: i + 1, details: l.details, qty: Number(l.qty) || 0, unitPrice: Number(l.unitPrice) || 0, amount: Number(l.amount), currency: l.currency, operation: l.operation, exchangeRate: Number(l.exchangeRate) || 0, finalAmount: l.converted, taxOn: Number(l.taxPct) > 0, taxPct: Number(l.taxPct) || 0, taxAmt: l.tax, grandAmount: l.total, taxMode: Number(l.taxPct) > 0 ? "exclusive" : "exempt", taxCode: l.taxCode || null }))
     });
     await patchBill(orderId, key, { expensesBillId: made.billId });

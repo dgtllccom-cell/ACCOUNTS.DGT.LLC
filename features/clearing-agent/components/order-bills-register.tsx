@@ -1,51 +1,72 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { ChevronDown, FolderOpen, MoreVertical, Printer, Receipt, RefreshCw, Settings2 } from "lucide-react";
-import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
-import { KpiCards3 } from "@/components/ui/kpi-cards3";
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { Check, ClipboardList, Coins, FolderOpen, Landmark, MoreVertical, Pencil, Phone, Printer, Receipt, RefreshCw, Settings2, Truck, User, Warehouse, X } from "lucide-react";
+import { DEMO_CARD_COLORS, DemoBar, DemoBigFigure, DemoCard, DemoRows, DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SearchSelect } from "@/components/ui/search-select";
-import { billMoney, billWork } from "@/features/clearing-agent/components/customer-order-expense-bills";
-import { BillStatusChip, OrderBillForm, accountsOfBranch, canPostBills, readBranches, type ExpenseAccounts, type ExpenseBranch } from "@/features/clearing-agent/components/order-bill-form";
+import { BillSerials, billMoney, billWork } from "@/features/clearing-agent/components/customer-order-expense-bills";
+import { OrderBillForm, accountsOfBranch, billKindName, canPostBills, readBranches, when, type ExpenseAccounts, type ExpenseBranch } from "@/features/clearing-agent/components/order-bill-form";
 import { apiGet, apiPut } from "@/lib/api/client";
-import { billTotals, orderBills, type OrderBillKind, type OrderExpenseBill } from "@/lib/clearing/order-expense-bills";
+import { billEditable, billSteps, billTotals, bookOf, invoiceOf, orderBills, type BillAccount, type BillBook, type BillStep, type OrderBillKind, type OrderExpenseBill } from "@/lib/clearing/order-expense-bills";
+import { partsWithTruck } from "@/lib/clearing/transport-plan";
 import { useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
 import { openGeneralBillPrint, openOrderBillPrint } from "@/lib/reports/order-bill-print";
 import { t } from "@/lib/i18n/ui";
 
 type Order = Record<string, any> & { id: string };
-type Tab = "general" | OrderBillKind | "admin";
-const totals = (bills: OrderExpenseBill[]) => billTotals(bills).map(([c, v]) => `${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${c}`).join(" + ");
-
-const countryCode = (b: OrderExpenseBill) => b.serials?.country.split("-")[0] ?? "";
-const branchCode = (b: OrderExpenseBill) => b.serials?.branch.split("-")[0] ?? "";
+type Item = { order: Order; bill: OrderExpenseBill };
+type Need = "" | BillStep["key"] | "with_admin" | "done";
+const money = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const totals = (bills: OrderExpenseBill[]) => billTotals(bills).map(([c, v]) => `${money(v)} ${c}`).join(" + ");
 const day = (v: unknown) => { const d = new Date(String(v || "")); return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }); };
 const written = (b: OrderExpenseBill) => Number(b.amount) > 0;
+const routeOf = (o: Order) => [o.loading_country_name, ...((o.intermediate_stages || []) as any[]).map((x) => x.countryName), o.receiving_country_name].filter(Boolean).join(" → ");
+/** a bill that has no branch yet still belongs to the country its work is in */
+const countryOf = ({ order: o, bill: b }: Item) => b.countryName || (b.type === "customs" && b.place) || o.loading_country_name || "";
+const branchOf = ({ order: o, bill: b }: Item) => b.branchName || (b.partyKind === "branch" ? b.partyName : "") || o.branch_name || "";
+/** the step a bill waits at */
+const needOf = (b: OrderExpenseBill): Exclude<Need, ""> => (b.status === "posted" ? "done" : b.status === "with_admin" ? "with_admin" : !written(b) ? "amount" : !b.debit || !b.credit ? "accounts" : "sent");
+
+export const BILL_BOOKS: Array<{ id: BillBook; href: string; key: string; name: string; icon: typeof Receipt }> = [
+  { id: "general", href: "/dashboard/clearing-agent/general-expenses", key: "general_expenses", name: "General Expenses", icon: ClipboardList },
+  { id: "invoice", href: "/dashboard/clearing-agent/customer-bill", key: "book_invoice", name: "Customer Bills", icon: Receipt },
+  { id: "customer", href: "/dashboard/clearing-agent/customer-expenses", key: "tab_customer", name: "Customer Expenses Bills", icon: User },
+  { id: "customs", href: "/dashboard/clearing-agent/customs-expenses", key: "tab_customs", name: "Custom Bills", icon: Landmark },
+  { id: "truck", href: "/dashboard/clearing-agent/truck-expenses", key: "tab_truck", name: "Truck Expenses Bills", icon: Truck },
+  { id: "freight", href: "/dashboard/clearing-agent/truck-freight-bill", key: "tab_freight", name: "Truck Freight / Rent Bills", icon: Truck },
+  { id: "warehouse", href: "/dashboard/clearing-agent/warehouse-expenses", key: "tab_warehouse", name: "Warehouse Expenses Bills", icon: Warehouse },
+  { id: "other", href: "/dashboard/clearing-agent/other-expenses", key: "tab_other", name: "Other Expenses Bills", icon: Coins }
+];
 
 /** A small list that opens only when it is pressed, so a row carries no buttons. */
-function Drop({ label, trigger, className, align = "start", children }: { label: string; trigger: ReactNode; className: string; align?: "start" | "end"; children: (close: () => void) => ReactNode }) {
+function Drop({ label, trigger, className, children }: { label: string; trigger: ReactNode; className: string; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild><button type="button" aria-label={label} title={label} className={className}>{trigger}</button></PopoverTrigger>
-      <PopoverContent align={align} className="max-h-[70vh] w-80 max-w-[calc(100vw-16px)] overflow-y-auto p-1.5 text-xs text-slate-900 dark:text-white">{children(() => setOpen(false))}</PopoverContent>
+      <PopoverContent align="end" className="w-60 max-w-[calc(100vw-16px)] p-1.5 text-xs text-slate-900 dark:text-white">{children(() => setOpen(false))}</PopoverContent>
     </Popover>
   );
 }
 const item = "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start font-semibold hover:bg-slate-100 dark:hover:bg-slate-800";
 const dots = "grid h-8 w-8 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800";
+const RED = "text-rose-700 dark:text-rose-300", GREEN = "text-emerald-700 dark:text-emerald-300", AMBER = "text-amber-700 dark:text-amber-300";
+const soft = "mt-0.5 block text-slate-600 dark:text-slate-400";
+const btn = "inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold";
 
-/** General Expenses: one General Expenses Bill per order with everything it cost, the bills of each kind on their own, and what waits for the admin. */
-export function OrderBillsRegister({ lang, openBill }: { lang: string; /** "orderId|billKey" of a task's link */ openBill?: string | null }) {
+/** The bill pages of Shipping & Clearing in one design. "general" has one line per order with all its bills; every other book has one line per bill. What is still open is red, what is finished is green. */
+export function OrderBillsRegister({ lang, book = "general", openBill }: { lang: string; book?: BillBook; /** "orderId|billKey" of a task's link */ openBill?: string | null }) {
   const tt = (key: string, fallback: string) => t(lang as never, `com.${key}`, fallback);
   const admin = canPostBills(useBranchUserContext().context);
   const [orders, setOrders] = useState<Order[]>([]);
-  const [tab, setTab] = useState<Tab>("general");
   const [find, setFind] = useState("");
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [open, setOpen] = useState<{ order: string; key: string } | null>(null);
+  const [more, setMore] = useState("");
   const [setup, setSetup] = useState(false);
+  const [only, setOnly] = useState<{ need: Need; country: string; branch: string }>({ need: "", country: "", branch: "" });
   const load = useCallback(async () => {
     try { const res = await apiGet<Order[] | { data?: Order[] }>("/api/erp/clearing-agent/customer-order"), list = Array.isArray(res) ? res : res?.data; setOrders(Array.isArray(list) ? list : []); setState("ready"); } catch { setState("failed"); }
   }, []);
@@ -53,109 +74,138 @@ export function OrderBillsRegister({ lang, openBill }: { lang: string; /** "orde
   useEffect(() => { if (openBill) { const at = openBill.indexOf("|"); setOpen({ order: openBill.slice(0, at), key: openBill.slice(at + 1) }); } }, [openBill]);
 
   // bills are made when an order is saved; one that has no serial yet is not a bill
-  const billsOf = (o: Order) => orderBills(o).filter((b) => b.serials);
-  const [at, setAt] = useState({ country: "", branch: "" });
-  const here = (b: OrderExpenseBill) => (!at.country || countryCode(b) === at.country) && (!at.branch || branchCode(b) === at.branch);
-  const fits = (b: OrderExpenseBill) => tab === "general" || (tab === "admin" ? b.status === "with_admin" : b.type === tab);
-  const words = find.trim().toLowerCase();
-  const found = (o: Order, b?: OrderExpenseBill) => !words || [o.order_no, o.customer_name, o.truck_number, ...(b ? [b.partyName, b.userName, b.accountNo, b.voucherNo, ...Object.values(b.serials ?? {})] : [])].join(" ").toLowerCase().includes(words);
-  const everything = orders.flatMap((order) => billsOf(order).map((bill) => ({ order, bill })));
-  const all = everything.filter(({ bill }) => here(bill));
-  const rows = all.filter(({ order, bill }) => fits(bill) && found(order, bill));
-  const general = orders.filter((o) => billsOf(o).some(here) && (found(o) || billsOf(o).some((b) => found(o, b))));
-  const tabs: Array<[Tab, string, number]> = [["general", tt("tab_general", "General Expenses Bill"), orders.filter((o) => billsOf(o).some(here)).length], ...([["customer", tt("tab_customer", "Customer Expenses Bills")], ["customs", tt("tab_customs", "Custom Bills")], ["truck", tt("tab_truck", "Truck Expenses Bills")], ["warehouse", tt("tab_warehouse", "Warehouse Expenses Bills")], ["other", tt("tab_other", "Other Expenses Bills")]] as Array<[Tab, string]>).map(([id, name]) => [id, name, all.filter(({ bill }) => bill.type === id).length] as [Tab, string, number]), ["admin", admin ? tt("tab_admin", "Waiting to Post") : tt("tab_sent", "With Admin"), all.filter(({ bill }) => bill.status === "with_admin").length]];
-  const th = "whitespace-nowrap px-3 py-2 text-start font-semibold", td = "px-3 py-2.5 align-top", mono = `${td} whitespace-nowrap font-mono`;
-  const sum = (b: OrderExpenseBill) => Number(b.amount) > 0 ? <b>{billMoney(b)}</b> : <span className="font-semibold text-amber-700 dark:text-amber-300">{tt("not_written", "Not written")}</span>;
-  const openBillForm = (order: Order, bill: OrderExpenseBill) => setOpen({ order: order.id, key: bill.key });
-  /** the bills behind one cell; pressing one opens it */
-  const billList = (order: Order, bills: OrderExpenseBill[], close: () => void) => bills.map((b) => (
-    <button key={b.key} type="button" data-testid="open-bill" onClick={() => { close(); openBillForm(order, b); }} className="block w-full rounded-lg px-2.5 py-2 text-start hover:bg-slate-100 dark:hover:bg-slate-800">
-      <span className="flex justify-between gap-3"><b className="font-mono" dir="ltr">{b.serials!.entry}</b>{sum(b)}</span>
-      <span className="mt-0.5 block font-semibold">{[b.partyName, b.userName || b.accountNo].filter(Boolean).join(", ")}</span>
-      <span className="mt-0.5 block text-slate-500 dark:text-slate-400">{billWork(lang, b)}</span>
-      {b.status && b.status !== "draft" && <span className="mt-1 block"><BillStatusChip lang={lang} bill={b} /></span>}
-    </button>
-  ));
-  const cell = (order: Order, name: string, bills: OrderExpenseBill[]) => !bills.length ? <span className="text-slate-400">—</span> : (
-    <Drop label={`${name}, ${order.order_no}`} className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md py-1 font-semibold hover:text-blue-700 dark:hover:text-blue-300 ${bills.every(written) ? "" : "text-amber-700 dark:text-amber-300"}`}
-      trigger={<>{totals(bills) || `${bills.length} ${bills.length === 1 ? tt("bill_one", "bill") : tt("bill_many", "bills")}`}<ChevronDown className="h-3.5 w-3.5 opacity-60" /></>}>{(close) => billList(order, bills, close)}</Drop>
-  );
-  const kinds: Array<[OrderBillKind, string]> = [["customer", tt("customer_exp", "Customer Exp.")], ["customs", tt("custom_exp", "Custom")], ["truck", tt("truck", "Truck")], ["warehouse", tt("bill_warehouse", "Warehouse")], ["other", tt("other_exp", "Other")]];
+  const billsOf = (o: Order, of: BillBook): OrderExpenseBill[] => (of === "invoice" ? [invoiceOf(o)].filter((b): b is OrderExpenseBill => !!b?.serials) : orderBills(o).filter((b) => b.serials && (of === "general" || bookOf(b) === of)));
+  const itemsOf = (of: BillBook): Item[] => orders.flatMap((order) => billsOf(order, of).map((bill) => ({ order, bill })));
+  const here = BILL_BOOKS.find((b) => b.id === book)!, HereIcon = here.icon, general = book === "general";
+  const all = itemsOf(book), words = find.trim().toLowerCase();
+  const text = (o: Order, bills: OrderExpenseBill[]) => [o.order_no, o.customer_name, o.customer_phone, o.truck_number, routeOf(o), ...bills.flatMap((b) => [b.partyName, b.userName, b.accountNo, b.voucherNo, b.place, b.debit?.name, b.credit?.name, ...Object.values(b.serials ?? {})])].join(" ").toLowerCase();
+  const none = tt("no_branch_yet", "No branch yet");
+  const fits = (x: Item) => (!only.need || needOf(x.bill) === only.need) && (!only.country || (countryOf(x) || none) === only.country) && (!only.branch || (branchOf(x) || none) === only.branch);
+  const rows = all.filter((x) => fits(x) && (!words || text(x.order, [x.bill]).includes(words)));
+  const lines = orders.map((order) => ({ order, bills: billsOf(order, "general") })).filter(({ order, bills }) => bills.some((bill) => fits({ order, bill })) && (!words || text(order, bills).includes(words)));
+  const flip = <K extends keyof typeof only>(k: K, v: (typeof only)[K]) => () => setOnly({ ...only, [k]: only[k] === v ? "" : v });
 
-  // cards: the whole company, then every country, then every branch; pressing one shows only its bills
-  const names = new Map<string, string>([["GLB", tt("no_branch_yet", "No branch yet")], ...everything.filter(({ bill: b }) => b.branchName).map(({ bill: b }) => [branchCode(b), b.branchName!] as [string, string])]);
-  const countryNames = new Map(everything.filter(({ bill: b }) => b.countryName).map(({ bill: b }) => [countryCode(b), b.countryName!]));
-  const countryName = (code: string) => { if (code === "GLB") return tt("no_branch_yet", "No branch yet"); const known = countryNames.get(code); if (known) return known; try { return new Intl.DisplayNames([lang || "en"], { type: "region" }).of(code) || code; } catch { return code; } };
-  const group = (of: (b: OrderExpenseBill) => string, from: OrderExpenseBill[]) => [...new Set(from.map(of))].filter(Boolean).sort().map((code) => [code, from.filter((b) => of(b) === code)] as const);
-  const allBills = everything.map((x) => x.bill), inCountry = allBills.filter((b) => !at.country || countryCode(b) === at.country);
-  const count = (bills: OrderExpenseBill[]) => `${bills.length} ${bills.length === 1 ? tt("bill_one", "bill") : tt("bill_many", "bills")}`;
+  const count = (n: number) => `${n} ${n === 1 ? tt("bill_one", "bill") : tt("bill_many", "bills")}`;
+  const ofM = (n: number, m: number) => tt("n_of_m", "{n} of {m}").replace("{n}", String(n)).replace("{m}", String(m));
+  const posted = (l: Item[]) => l.filter((x) => x.bill.status === "posted").length;
   const pick = (on: boolean, label: string, press: () => void) => <button type="button" aria-pressed={on} onClick={press} className={`text-start font-semibold hover:underline ${on ? "text-blue-700 underline dark:text-blue-300" : ""}`}>{label}</button>;
-  const figure = (bills: OrderExpenseBill[]) => totals(bills) || count(bills);
-  const cards = [
-    { title: tt("card_super", "Super Admin"), sub: tt("card_super_sub", "All countries and branches"), value: figure(allBills), rows: [[tt("customer_orders", "Customer orders"), orders.filter((o) => billsOf(o).length).length], [tt("amount_not_written", "Amount not written"), allBills.filter((b) => !written(b)).length], [tt("tab_admin", "Waiting to Post"), allBills.filter((b) => b.status === "with_admin").length]] as Array<[ReactNode, ReactNode]> },
-    { title: tt("card_country", "Country Admin"), sub: at.country ? countryName(at.country) : tt("card_all_countries", "All countries"), value: figure(inCountry), rows: group(countryCode, allBills).map(([code, bills]) => [pick(at.country === code, countryName(code), () => setAt({ country: at.country === code ? "" : code, branch: "" })), figure(bills)] as [ReactNode, ReactNode]) },
-    { title: tt("branch", "Branch"), sub: at.branch ? names.get(at.branch) || at.branch : tt("card_all_branches", "All branches"), value: figure(inCountry.filter(here)), rows: group(branchCode, inCountry).map(([code, bills]) => [pick(at.branch === code, names.get(code) || code, () => setAt({ ...at, branch: at.branch === code ? "" : code })), figure(bills)] as [ReactNode, ReactNode]) }
+  const needs: Array<[Exclude<Need, "">, string, string]> = [["amount", tt("amount_not_written", "Amount not written"), RED], ["accounts", tt("accounts_open", "DR / CR not chosen"), RED], ["sent", tt("not_sent", "Not sent to admin"), RED], ["with_admin", tt("tab_admin", "Waiting to Post"), AMBER], ["done", tt("st_posted", "Posted"), GREEN]];
+  const groups = (of: (x: Item) => string, from: Item[]) => [...from.reduce((m, x) => m.set(of(x) || none, [...(m.get(of(x) || none) ?? []), x]), new Map<string, Item[]>())].sort((a, b) => b[1].length - a[1].length);
+  const share = (l: Item[]) => <span className="block"><span className="block">{totals(l.map((x) => x.bill)) || count(l.length)}</span><span className={`block font-semibold ${posted(l) === l.length ? GREEN : RED}`}>{tt("n_posted", "{n} posted").replace("{n}", ofM(posted(l), l.length))}</span></span>;
+  const inCountry = all.filter((x) => !only.country || (countryOf(x) || none) === only.country);
+  const levels = [
+    { title: tt("card_super", "Super Admin"), sub: tt("card_super_sub", "All countries and branches"), list: all, rows: needs.map(([id, name, tone]) => { const n = all.filter((x) => needOf(x.bill) === id).length; return [pick(only.need === id, name, flip("need", id)), <span key={id} className={n ? tone : ""}>{n}</span>] as [ReactNode, ReactNode]; }) },
+    { title: tt("card_country", "Country Admin"), sub: only.country || tt("card_all_countries", "All countries"), list: inCountry, rows: groups(countryOf, all).map(([n, l]) => [pick(only.country === n, n, () => setOnly({ ...only, country: only.country === n ? "" : n, branch: "" })), share(l)] as [ReactNode, ReactNode]) },
+    { title: tt("jr_branch_admin", "Branch Admin"), sub: only.branch || tt("card_all_branches", "All branches"), list: inCountry.filter((x) => !only.branch || (branchOf(x) || none) === only.branch), rows: groups(branchOf, inCountry).map(([n, l]) => [pick(only.branch === n, n, flip("branch", n)), share(l)] as [ReactNode, ReactNode]) }
   ];
-  const card = "overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900";
+
+  const card = "overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900", th = "whitespace-nowrap px-3 py-2.5 !text-start font-semibold", td = "px-3 py-3 align-top";
+  const openForm = (o: Order, b: OrderExpenseBill) => setOpen({ order: o.id, key: b.key });
+  const account = (a?: BillAccount | null) => (a ? <><b>{a.name}</b><span className={`${soft} font-mono`} dir="ltr">{a.code}</span></> : <b className={RED}>{tt("not_chosen", "Not chosen")}</b>);
+  const sum = (b: OrderExpenseBill) => (written(b) ? <b>{billMoney(b)}</b> : <b className={RED}>{tt("not_written", "Not written")}</b>);
+  const customer = (o: Order) => <><b>{o.customer_name || "—"}</b>{o.customer_phone && <a href={`tel:${o.customer_phone}`} dir="ltr" onClick={(e) => e.stopPropagation()} className="mt-0.5 flex w-fit items-center gap-1 text-slate-600 hover:text-blue-700 dark:text-slate-400"><Phone className="h-3 w-3" />{o.customer_phone}</a>}</>;
+  const orderCell = (o: Order) => <><b className="whitespace-nowrap font-mono" dir="ltr">{o.order_no}</b><span className={soft}>{routeOf(o)}</span></>;
+  const forWhom = (o: Order, b: OrderExpenseBill) => {
+    if (b.type === "truck") { const no = b.key.slice(6), c = partsWithTruck(o).find((p) => String(p.carrier.truckNumber).trim().toLowerCase() === no)?.carrier; return <><b>{c?.truckNumber || no}</b><span className={soft}>{[c?.driverName, c?.company].filter(Boolean).join(", ")}</span>{c?.driverMobile && <span className={soft} dir="ltr">{c.driverMobile}</span>}</>; }
+    return <><b>{[b.partyName, b.userName || b.accountNo].filter(Boolean).join(", ")}</b><span className={soft}>{billWork(lang, b)}</span></>;
+  };
+  const stepNow = (b: OrderExpenseBill) => { const n = needOf(b); return n === "done" ? <b className={GREEN}>{tt("bill_complete", "Complete")}</b> : <b className={n === "with_admin" ? AMBER : RED}>{b.status === "returned" ? tt("st_returned", "Returned") : needs.find(([id]) => id === n)![1]}</b>; };
+  const strip = (b: OrderExpenseBill) => { const s = billSteps(b), n = s.filter((x) => x.done).length; return <><span className="block whitespace-nowrap">{stepNow(b)}</span><span className="mt-1.5 flex items-center gap-2"><span className="flex w-20 gap-0.5" aria-hidden="true">{s.map((x) => <i key={x.key} className={`h-1.5 flex-1 rounded-full ${x.done ? "bg-emerald-600" : "bg-rose-500"}`} />)}</span><span className="whitespace-nowrap text-slate-600 dark:text-slate-400">{ofM(n, s.length)}</span></span></>; };
+  const menu = (o: Order, b?: OrderExpenseBill) => { const id = o.id + (b?.key ?? ""); return (
+    <Drop label={`${tt("more", "More")}, ${b?.serials?.entry ?? o.order_no}`} className={dots} trigger={<MoreVertical className="h-4 w-4" />}>{(close) => <>
+      <button type="button" className={item} onClick={() => { close(); setMore(more === id ? "" : id); }}><ClipboardList className="h-4 w-4 text-slate-500" />{tt("full_details", "Full details")}</button>
+      {b && <button type="button" data-testid="open-bill" className={item} onClick={() => { close(); openForm(o, b); }}>{billEditable(b) ? <><Pencil className="h-4 w-4 text-slate-500" />{tt("edit_bill", "Edit bill")}</> : <><FolderOpen className="h-4 w-4 text-slate-500" />{tt("open_bill", "Open bill")}</>}</button>}
+      <button type="button" className={item} onClick={() => { close(); void (b ? openOrderBillPrint({ lang: lang as never, order: o, bill: b }) : openGeneralBillPrint({ lang: lang as never, order: o })); }}><Printer className="h-4 w-4 text-slate-500" />{tt("print_or_pdf", "Print / PDF")}</button>
+      <Link href={`/dashboard/clearing-agent/customer-order?id=${o.id}` as never} className={item}><Receipt className="h-4 w-4 text-slate-500" />{tt("jr_open_order", "Open order")}</Link>
+    </>}</Drop>); };
+  const heads = general ? [tt("order_no", "Order No."), tt("customer", "Customer"), tt("customer_exp", "Customer Exp."), tt("custom_exp", "Custom"), tt("truck", "Truck"), tt("freight_exp", "Freight / Rent"), tt("bill_warehouse", "Warehouse"), tt("other_exp", "Other"), tt("total", "Total"), tt("bill_steps", "Bills posted")]
+    : [tt("bill_no", "Bill No."), tt("order_no", "Order No."), tt("customer", "Customer"), ...(book === "invoice" || book === "customer" ? [] : [book === "truck" || book === "freight" ? tt("truck", "Truck") : tt("bill_for", "Bill For")]), tt("dr_account", "DR Account"), tt("cr_account", "CR Account"), tt("amount", "Amount"), ...(book === "invoice" ? [tt("order_cost", "Order Expenses")] : []), tt("step", "Step")];
+  const kinds: Array<Exclude<BillBook, "general" | "invoice">> = ["customer", "customs", "truck", "freight", "warehouse", "other"];
+  const cell = (bills: OrderExpenseBill[]) => { if (!bills.length) return <span className="text-slate-400">—</span>; const n = bills.filter((b) => b.status === "posted").length; return <><b className="whitespace-nowrap">{totals(bills) || count(bills.length)}</b><span className={`mt-0.5 block whitespace-nowrap font-semibold ${n === bills.length ? GREEN : bills.every((b) => needOf(b) === "with_admin" || b.status === "posted") ? AMBER : RED}`}>{n === bills.length ? tt("st_posted", "Posted") : bills.length === 1 ? needs.find(([id]) => id === needOf(bills[0]))![1] : ofM(n, bills.length)}</span></>; };
   const current = open && orders.find((o) => o.id === open.order);
+  const shown = general ? lines.length : rows.length;
+  const rowClass = (on: boolean) => `cursor-pointer border-b border-slate-100 dark:border-slate-800 ${on ? "bg-blue-50/60 dark:bg-blue-950/30" : "hover:bg-slate-50 dark:hover:bg-slate-800/50"}`;
 
   return (
-    <div className="space-y-3 text-slate-900 dark:text-white" data-testid="bills-register">
-      <DemoTopBar title={tt("general_expenses", "General Expenses")} icon={<Receipt />} search={find} onSearch={setFind} searchPlaceholder={tt("find_bills", "Search customer, order, truck or serial")}>
-        <Drop label={tt("more", "More")} align="end" className={demoGhostBtn} trigger={<><MoreVertical className="h-3.5 w-3.5" />{tt("more", "More")}</>}>{(close) => <>
-          <button type="button" className={item} onClick={() => { close(); void load(); }}><RefreshCw className="h-4 w-4 text-slate-500" />{tt("refresh", "Refresh")}</button>
-          {admin && <button type="button" className={item} onClick={() => { close(); setSetup(!setup); }}><Settings2 className="h-4 w-4 text-slate-500" />{tt("expense_accounts", "Expense Accounts")}</button>}
-        </>}</Drop>
+    <div className="space-y-3 text-slate-900 dark:text-white" data-testid="bills-register" data-book={book}>
+      <DemoTopBar title={tt(here.key, here.name)} icon={<HereIcon />} search={find} onSearch={setFind} searchPlaceholder={tt("find_bills_all", "Search customer, phone, order, truck, account or serial")}>
+        {admin && <button type="button" onClick={() => setSetup(!setup)} className={demoGhostBtn}><Settings2 className="h-3.5 w-3.5" />{tt("expense_accounts", "Expense Accounts")}</button>}
+        <button type="button" onClick={() => void load()} className={demoGhostBtn}><RefreshCw className="h-3.5 w-3.5" />{tt("refresh", "Refresh")}</button>
+        <Link href="/dashboard/clearing-agent/customer-order" className={demoNewBtn}>{tt("jr_new", "+ New Order")}</Link>
       </DemoTopBar>
+      <nav aria-label={tt("bill_pages", "Bill pages")} className="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 text-xs dark:border-slate-800 dark:bg-slate-900" data-testid="bill-books">
+        {BILL_BOOKS.map((b) => { const l = b.id === "general" ? orders.filter((o) => billsOf(o, "general").length).length : itemsOf(b.id).length; return <Link key={b.id} href={b.href as never} aria-current={b.id === book ? "page" : undefined} className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-2 font-bold ${b.id === book ? "bg-blue-700 text-white" : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"}`}><b.icon className="h-3.5 w-3.5" />{tt(b.key, b.name)}<span className={b.id === book ? "text-blue-100" : "text-slate-500"}>{l}</span></Link>; })}
+      </nav>
       {setup && admin && <ExpenseAccountSetup lang={lang} />}
-      {state === "ready" && everything.length > 0 && <KpiCards3 cards={cards} />}
-      <div className="flex flex-wrap items-center gap-3 text-xs">
-        <select data-testid="bills-kind" aria-label={tt("show_bills", "Bills to show")} value={tab} onChange={(e) => setTab(e.target.value as Tab)} className="h-10 min-w-[240px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold dark:border-slate-700 dark:bg-slate-900">
-          {tabs.map(([id, name, n]) => <option key={id} value={id}>{name} ({n})</option>)}
-        </select>
-        {(at.country || at.branch) && <button type="button" onClick={() => setAt({ country: "", branch: "" })} className="font-bold text-blue-700 hover:underline dark:text-blue-300">{tt("show_all", "Show all")}</button>}
-      </div>
+      {state === "ready" && all.length > 0 && <div className="grid grid-cols-1 gap-3 lg:grid-cols-3" data-testid="level-cards">{levels.map((l, i) => (
+        <DemoCard key={i} title={l.title} sub={l.sub} color={DEMO_CARD_COLORS[i]}>
+          <DemoBigFigure value={totals(l.list.map((x) => x.bill)) || count(l.list.length)} badge={totals(l.list.map((x) => x.bill)) ? count(l.list.length) : undefined} />
+          <div role="img" aria-label={tt("n_posted", "{n} posted").replace("{n}", ofM(posted(l.list), l.list.length))}><DemoBar pct={l.list.length ? (posted(l.list) / l.list.length) * 100 : 0} b="#f43f5e" /></div>
+          <div className="max-h-52 overflow-y-auto"><DemoRows rows={l.rows} /></div>
+        </DemoCard>))}</div>}
+      {(only.need || only.country || only.branch) && <button type="button" onClick={() => setOnly({ need: "", country: "", branch: "" })} className="flex items-center gap-1 text-xs font-bold text-blue-700 hover:underline dark:text-blue-300"><X className="h-3.5 w-3.5" />{tt("show_all", "Show all")}</button>}
 
-      {state !== "ready" ? <p className={`${card} m-0 p-8 text-center text-xs text-slate-500`}>{state === "failed" ? tt("bills_failed", "The bills could not be read. Press Refresh.") : tt("reading", "Reading...")}</p>
-        : tab === "general" ? (general.length ? (
-          <section className={card}><div className="overflow-x-auto"><table className="w-full border-collapse text-xs" data-testid="general-table">
-            <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300"><tr>{[tt("order_no", "Order No."), tt("date", "Date"), tt("bill_no", "Bill No."), tt("customer", "Customer"), tt("route", "Route"), ...kinds.map(([, name]) => name), tt("total", "Total"), tt("st_posted", "Posted")].map((h) => <th key={h} className={th}>{h}</th>)}<th className={th}><span className="sr-only">{tt("more", "More")}</span></th></tr></thead>
-            <tbody>{general.map((o) => {
-              const bills = billsOf(o).filter(here), main = bills.find((b) => b.type === "customer") ?? bills[0];
-              return (
-                <tr key={o.id} data-testid="general-bill" className="border-b border-slate-100 last:border-0 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50 [&>td]:!align-middle">
-                  <td className={`${mono} font-bold`} dir="ltr">{o.order_no}</td>
-                  <td className={`${td} whitespace-nowrap`}>{day(main.date || o.order_date || o.created_at)}</td>
-                  <td className={`${mono} font-bold text-blue-800 dark:text-blue-300`} dir="ltr">{main.serials!.entry}</td>
-                  <td className={`${td} whitespace-nowrap font-semibold`}>{o.customer_name || "—"}</td>
-                  <td className={`${td} min-w-[170px]`}>{[o.loading_country_name, ...((o.intermediate_stages || []) as any[]).map((x) => x.countryName), o.receiving_country_name].filter(Boolean).join(" → ")}</td>
-                  {kinds.map(([kind, name]) => <td key={kind} className={td}>{cell(o, name, bills.filter((b) => b.type === kind))}</td>)}
-                  <td className={`${td} whitespace-nowrap font-bold`}>{totals(bills) || "—"}</td>
-                  <td className={`${td} whitespace-nowrap`}>{tt("n_of_m", "{n} of {m}").replace("{n}", String(bills.filter((b) => b.status === "posted").length)).replace("{m}", String(bills.length))}</td>
-                  <td className={`${td} text-end`}><Drop label={`${tt("more", "More")}, ${o.order_no}`} align="end" className={dots} trigger={<MoreVertical className="h-4 w-4" />}>{(close) => <>
-                    <button type="button" className={`${item} mb-1 border-b border-slate-100 dark:border-slate-800`} onClick={() => { close(); void openGeneralBillPrint({ lang: lang as never, order: o }); }}><Printer className="h-4 w-4 text-slate-500" />{tt("print_general", "Print General Expenses Bill")}</button>
-                    {billList(o, bills, close)}
-                  </>}</Drop></td>
-                </tr>
-              );
-            })}</tbody>
-          </table></div></section>
-        ) : <p className={`${card} m-0 p-8 text-center text-xs text-slate-500`}>{words ? tt("bills_no_match", "No bill matches this search.") : tt("bills_empty", "No bill yet. Save a customer order and its bills come here.")}</p>)
-          : (
-            <section className={card}>
-              {!rows.length ? <p className="m-0 p-8 text-center text-xs text-slate-500">{words ? tt("bills_no_match", "No bill matches this search.") : tab === "admin" ? tt("none_waiting", "No bill is waiting for the admin.") : tt("bills_empty", "No bill yet. Save a customer order and its bills come here.")}</p> : (
-                <div className="overflow-x-auto"><table className="w-full border-collapse text-xs">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300"><tr>{[tt("date", "Date"), tt("serial_super", "Super Admin Serial"), tt("country_serial", "Country Serial"), tt("branch_serial", "Branch Serial"), tt("entry_serial", "Entry Serial"), tt("order_no", "Order No."), tt("customer", "Customer"), tt("bill_for", "Bill For"), "DR / CR", tt("status", "Status")].map((h) => <th key={h} className={th}>{h}</th>)}<th className={`${th} !text-end`}>{tt("amount", "Amount")}</th><th className={th}><span className="sr-only">{tt("open_bill", "Open bill")}</span></th></tr></thead>
-                  <tbody>{rows.map(({ order: o, bill: b }) => <tr key={o.id + b.key} className="border-b border-slate-100 last:border-0 dark:border-slate-800"><td className={`${td} whitespace-nowrap`}>{day(b.date)}</td><td className={`${mono} font-bold text-blue-800 dark:text-blue-300`}>{b.serials!.superAdmin}</td><td className={mono}>{b.serials!.country}</td><td className={mono}>{b.serials!.branch}</td><td className={mono}>{b.serials!.entry}</td><td className={mono}>{o.order_no}</td><td className={`${td} font-semibold`}>{o.customer_name || "—"}</td><td className={`${td} min-w-[180px]`}><b>{[b.partyName, b.userName || b.accountNo].filter(Boolean).join(", ")}</b><span className="mt-0.5 block text-slate-500 dark:text-slate-400">{billWork(lang, b)}</span></td><td className={`${td} min-w-[140px]`}>{b.credit ? <><span className="block">DR {b.debit?.name || "—"}</span><span className="block">CR {b.credit.name}</span></> : "—"}</td><td className={td}>{!b.status || b.status === "draft" ? <span className="text-slate-500">{tt("st_draft", "Draft")}</span> : <BillStatusChip lang={lang} bill={b} />}</td><td className={`${td} whitespace-nowrap text-end`}>{sum(b)}</td><td className={`${td} text-end`}><Drop label={`${tt("more", "More")}, ${b.serials!.entry}`} align="end" className={dots} trigger={<MoreVertical className="h-4 w-4" />}>{(close) => <>
-                    <button type="button" data-testid="open-bill" className={item} onClick={() => { close(); openBillForm(o, b); }}><FolderOpen className="h-4 w-4 text-slate-500" />{tt("open_bill", "Open bill")}</button>
-                    <button type="button" className={item} onClick={() => { close(); void openOrderBillPrint({ lang: lang as never, order: o, bill: b }); }}><Printer className="h-4 w-4 text-slate-500" />{tt("print_or_pdf", "Print / PDF")}</button>
-                  </>}</Drop></td></tr>)}</tbody>
-                  <tfoot><tr className="bg-slate-50 font-bold dark:bg-slate-800"><td colSpan={10} className="px-3 py-2.5 text-end">{tt("total", "Total")}</td><td className="whitespace-nowrap px-3 py-2.5 text-end">{totals(rows.map((r) => r.bill)) || "—"}</td><td /></tr></tfoot>
-                </table></div>
-              )}
-            </section>
-          )}
-      {current && <OrderBillForm key={open.order + open.key} lang={lang} order={current} billKey={open.key} onClose={() => setOpen(null)} onBills={(expense_bills) => setOrders((list) => list.map((o) => (o.id === current.id ? { ...o, expense_bills } : o)))} />}
+      {state !== "ready" || !shown ? <p className={`${card} m-0 p-8 text-center text-xs text-slate-500`}>{state === "failed" ? tt("bills_failed", "The bills could not be read. Press Refresh.") : state === "loading" ? tt("reading", "Reading...") : all.length ? tt("bills_no_match", "No bill matches this search.") : tt("bills_empty", "No bill yet. Save a customer order and its bills come here.")}</p> : (
+        <section className={card}><div className="overflow-x-auto"><table className="w-full border-collapse text-xs" data-testid={general ? "general-table" : "bill-table"}>
+          <thead className="border-b border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-200"><tr>{heads.map((h) => <th key={h} className={th}>{h}</th>)}<th className={th}><span className="sr-only">{tt("more", "More")}</span></th></tr></thead>
+          <tbody>{general ? lines.map(({ order: o, bills }) => { const on = more === o.id, n = bills.filter((b) => b.status === "posted").length; return (
+            <Fragment key={o.id}>
+              <tr data-testid="general-bill" onClick={() => setMore(on ? "" : o.id)} className={rowClass(on)}>
+                <td className={`${td} min-w-[150px]`}><button type="button" aria-expanded={on} dir="ltr" className="whitespace-nowrap font-mono font-bold text-blue-800 hover:underline dark:text-blue-300">{o.order_no}</button><span className={soft}>{day(o.order_date || o.created_at)}</span><span className={soft}>{routeOf(o)}</span></td>
+                <td className={`${td} min-w-[150px]`}>{customer(o)}</td>
+                {kinds.map((k) => <td key={k} className={td}>{cell(bills.filter((b) => bookOf(b) === k))}</td>)}
+                <td className={`${td} whitespace-nowrap font-bold`}>{totals(bills) || "—"}</td>
+                <td className={td}><b className={`whitespace-nowrap ${n === bills.length ? GREEN : RED}`}>{ofM(n, bills.length)}</b><span className="mt-1.5 flex w-20 gap-0.5" aria-hidden="true">{bills.map((b) => <i key={b.key} className={`h-1.5 flex-1 rounded-full ${b.status === "posted" ? "bg-emerald-600" : b.status === "with_admin" ? "bg-amber-500" : "bg-rose-500"}`} />)}</span></td>
+                <td className={`${td} text-end`} onClick={(e) => e.stopPropagation()}>{menu(o)}</td>
+              </tr>
+              {on && <tr className="border-b border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/40"><td colSpan={heads.length + 1} className="p-4" data-testid="bill-details">
+                <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"><table className="w-full border-collapse text-xs">
+                  <thead className="border-b border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-300"><tr>{[tt("bill_no", "Bill No."), tt("bill_for", "Bill For"), tt("dr_account", "DR Account"), tt("cr_account", "CR Account"), tt("amount", "Amount"), tt("step", "Step")].map((h) => <th key={h} className={th}>{h}</th>)}<th className={th}><span className="sr-only">{tt("open_bill", "Open bill")}</span></th></tr></thead>
+                  <tbody>{bills.map((b) => <tr key={b.key} className="border-b border-slate-100 last:border-0 dark:border-slate-800"><td className={td}><b className="whitespace-nowrap font-mono" dir="ltr">{b.serials!.entry}</b><span className={soft}>{billKindName(lang, b.type, b.hired)}</span></td><td className={`${td} min-w-[160px]`}>{forWhom(o, b)}</td><td className={td}>{account(b.debit)}</td><td className={td}>{account(b.credit)}</td><td className={`${td} whitespace-nowrap`}>{sum(b)}</td><td className={td}>{strip(b)}</td><td className={`${td} text-end`}><button type="button" data-testid="open-bill" onClick={() => openForm(o, b)} className={`${btn} border border-slate-300 hover:bg-slate-50 dark:border-slate-700`}>{billEditable(b) ? <><Pencil className="h-3.5 w-3.5" />{tt("edit", "Edit")}</> : <><FolderOpen className="h-3.5 w-3.5" />{tt("open", "Open")}</>}</button></td></tr>)}</tbody>
+                </table></div></td></tr>}
+            </Fragment>); }) : rows.map(({ order: o, bill: b }) => { const id = o.id + b.key, on = more === id; return (
+            <Fragment key={id}>
+              <tr data-testid="bill-row" onClick={() => setMore(on ? "" : id)} className={rowClass(on)}>
+                <td className={td}><button type="button" aria-expanded={on} dir="ltr" className="whitespace-nowrap font-mono font-bold text-blue-800 hover:underline dark:text-blue-300">{b.serials!.entry}</button><span className={soft}>{day(b.date || o.created_at)}</span></td>
+                <td className={`${td} min-w-[150px]`}>{orderCell(o)}</td><td className={`${td} min-w-[150px]`}>{customer(o)}</td>
+                {book !== "invoice" && book !== "customer" && <td className={`${td} min-w-[150px]`}>{forWhom(o, b)}</td>}
+                <td className={`${td} min-w-[120px]`}>{account(b.debit)}</td><td className={`${td} min-w-[120px]`}>{account(b.credit)}</td>
+                <td className={`${td} whitespace-nowrap`}>{sum(b)}</td>
+                {book === "invoice" && <td className={`${td} whitespace-nowrap`}>{totals(billsOf(o, "general")) || "—"}</td>}
+                <td className={td}>{strip(b)}</td><td className={`${td} text-end`} onClick={(e) => e.stopPropagation()}>{menu(o, b)}</td>
+              </tr>
+              {on && <tr className="border-b border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/40"><td colSpan={heads.length + 1} className="p-0"><BillDetails lang={lang} order={o} bill={b} onOpen={() => openForm(o, b)} /></td></tr>}
+            </Fragment>); })}</tbody>
+          {!general && <tfoot><tr className="bg-slate-100 font-bold dark:bg-slate-800"><td colSpan={heads.length + 1} className="px-3 py-2.5"><span className="flex flex-wrap justify-between gap-3"><span>{count(rows.length)}</span><span>{tt("total", "Total")}: {totals(rows.map((r) => r.bill)) || "—"}</span></span></td></tr></tfoot>}
+        </table></div></section>
+      )}
+      {current && open && <OrderBillForm key={open.order + open.key} lang={lang} order={current} billKey={open.key} onClose={() => setOpen(null)} onBills={(expense_bills, customer_bill) => setOrders((list) => list.map((o) => (o.id === current.id ? { ...o, expense_bills, ...(customer_bill ? { customer_bill } : {}) } : o)))} />}
+    </div>
+  );
+}
+
+/** Everything about one bill under its line: the customer, the bill's numbers, its rows, and its steps with what is still open in red. */
+function BillDetails({ lang, order: o, bill: b, onOpen }: { lang: string; order: Order; bill: OrderExpenseBill; onOpen: () => void }) {
+  const tt = (key: string, fallback: string) => t(lang as never, `com.${key}`, fallback);
+  const facts = (rows: Array<[string, ReactNode]>) => <dl className="m-0 space-y-1.5">{rows.filter(([, v]) => v).map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="shrink-0 text-slate-600 dark:text-slate-400">{k}</dt><dd className="m-0 min-w-0 break-words text-end font-semibold">{v}</dd></div>)}</dl>;
+  const names: Record<BillStep["key"], [string, string]> = { amount: [tt("amount_written", "Amount written"), tt("write_amount", "Write the amount")], accounts: [tt("accounts_chosen", "DR and CR accounts chosen"), tt("choose_accounts", "Choose the DR and CR accounts")], sent: [tt("sent_admin", "Sent to the admin"), tt("send_admin", "Send to the admin")], posted: [tt("in_ledger", "Posted in the ledger"), tt("post_ledger", "Admin posts it in the ledger")] };
+  const goods = ((o.goods_items || []) as any[]).filter((g) => String(g.goodsName || "").trim()), h = "m-0 mb-2.5 text-[13px] font-bold", box = "rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900";
+  return (
+    <div className="space-y-3 p-4 text-xs" data-testid="bill-details">
+      <div className="grid gap-3 lg:grid-cols-3">
+        <section className={box}><h4 className={h}>{tt("customer", "Customer")}</h4>{facts([[tt("name", "Name"), o.customer_name], [tt("account_no", "Account No."), o.customer_account_no], [tt("company", "Company"), o.customer_company], [tt("phone", "Phone"), o.customer_phone && <a key="t" href={`tel:${o.customer_phone}`} dir="ltr" className="text-blue-700 hover:underline dark:text-blue-300">{o.customer_phone}</a>], [tt("email", "Email"), o.customer_email], [tt("address", "Address"), o.customer_address], [tt("route", "Route"), routeOf(o)], [tt("goods", "Goods"), goods.map((g) => `${g.goodsName}, ${Number(g.quantity).toLocaleString("en-US")} ${g.unit}`).join("; ")]])}</section>
+        <section className={box}><h4 className={h}>{billKindName(lang, b.type, b.hired)}</h4>{b.serials && <BillSerials lang={lang} serials={b.serials} />}<div className="mt-2.5">{facts([[tt("booked_in", "Booked in Branch"), b.branchName], [tt("work", "Work"), billWork(lang, b)], [tt("voucher_no", "Voucher No."), b.voucherNo], [tt("remarks", "Remarks"), b.remarks]])}</div></section>
+        <section className={box}><h4 className={h}>{tt("bill_step_title", "Step by step")}</h4>
+          <ol className="m-0 list-none space-y-2.5 p-0">{billSteps(b).map((s) => <li key={s.key} data-done={s.done} className="flex gap-2.5"><span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-white ${s.done ? "bg-emerald-600" : "bg-rose-600"}`}>{s.done ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : <X className="h-3.5 w-3.5" strokeWidth={3} />}</span><span className="min-w-0 pt-0.5"><b className={s.done ? "" : RED}>{names[s.key][s.done ? 0 : 1]}</b>{s.done && (s.at || s.by) && <span className={soft}>{[s.by, s.at && when(s.at)].filter(Boolean).join(", ")}</span>}{s.key === "sent" && b.status === "returned" && b.returnReason && <span className={`mt-0.5 block font-semibold ${RED}`}>{tt("returned_why", "Returned by the admin")}: {b.returnReason}</span>}</span></li>)}</ol>
+        </section>
+      </div>
+      {!!b.lines?.length && <div className={`${box} overflow-x-auto !p-0`}><table className="w-full border-collapse"><thead className="border-b border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-300"><tr><th className="px-3 py-2 !text-start font-semibold">{tt("details", "Details")}</th>{[tt("qty", "Qty"), tt("unit_price", "Unit Price"), tt("tax_amount", "Tax Amount"), tt("total", "Total")].map((x) => <th key={x} className="px-3 py-2 !text-end font-semibold">{x}</th>)}</tr></thead>
+        <tbody>{b.lines.map((l) => <tr key={l.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800"><td className="px-3 py-2 font-semibold">{l.details}</td><td className="px-3 py-2 text-end">{Number(l.qty) || "—"}</td><td className="px-3 py-2 text-end">{Number(l.unitPrice) ? money(Number(l.unitPrice)) : "—"}</td><td className="px-3 py-2 text-end">{l.tax ? money(l.tax) : "—"}</td><td className="px-3 py-2 text-end font-bold">{money(l.total)} {b.baseCurrency}</td></tr>)}</tbody></table></div>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={onOpen} className={`${btn} bg-blue-700 text-white hover:bg-blue-800`}>{billEditable(b) ? <><Pencil className="h-4 w-4" />{tt("edit_bill", "Edit bill")}</> : <><FolderOpen className="h-4 w-4" />{tt("open_bill", "Open bill")}</>}</button>
+        <button type="button" onClick={() => void openOrderBillPrint({ lang: lang as never, order: o, bill: b })} className={`${btn} border border-slate-300 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900`}><Printer className="h-4 w-4" />{tt("print_or_pdf", "Print / PDF")}</button>
+        <Link href={`/dashboard/clearing-agent/customer-order?id=${o.id}` as never} className={`${btn} border border-slate-300 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900`}><Receipt className="h-4 w-4" />{tt("jr_open_order", "Open order")}</Link>
+      </div>
     </div>
   );
 }

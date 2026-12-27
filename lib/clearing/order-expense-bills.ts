@@ -5,6 +5,8 @@
 import { partsWithTruck } from "@/lib/clearing/transport-plan";
 
 export type OrderBillKind = "customer" | "customs" | "truck" | "warehouse" | "other";
+/** the ERP's bill pages: every kind of expense on its own, the rent of hired trucks apart from the expenses of our own trucks, the bill the customer pays, and all together */
+export type BillBook = "general" | "invoice" | "customer" | "customs" | "truck" | "freight" | "warehouse" | "other";
 export type BillAccount = { id: string; code: string; name: string };
 /** One row of a bill, as in the ERP's expense bill: the row total is in the bill's base currency. */
 export type BillLine = { id: string; details: string; qty: string; unitPrice: string; amount: string; currency: string; operation: "*" | "/"; exchangeRate: string; taxPct: string; taxCode?: string; converted: number; tax: number; total: number };
@@ -13,7 +15,8 @@ export type BillStatus = "draft" | "with_admin" | "returned" | "posted";
 export type OrderExpenseBill = {
   /** the same work for the same party is the same bill, however often the order is saved */
   key: string;
-  type: OrderBillKind;
+  /** "invoice" is the bill the customer pays; every other kind is what the order costs us */
+  type: OrderBillKind | "invoice";
   work: "loading" | "transit" | "re_export" | "import" | "receiving" | "truck" | "customer" | "warehouse" | "cross_stuffing" | "other";
   /** what the bill belongs to on the form; the Yes / No question is kept under it */
   slot: string;
@@ -23,6 +26,8 @@ export type OrderExpenseBill = {
   partyName: string;
   /** number of the other office's ERP account */
   accountNo?: string;
+  /** a truck taken on rent: its bill is freight, not our own truck's expense */
+  hired?: boolean;
   /** our branch: the user who does the work */
   userName?: string;
   /** the four ERP serials, given by the server when the order is saved */
@@ -88,7 +93,7 @@ function works(o: Rec): OrderExpenseBill[] {
     const no = String(p.carrier.truckNumber).trim(), way = `${p.from} → ${p.to}`, had = trucks.get(no.toLowerCase());
     if (had) had.ways.push(way); else trucks.set(no.toLowerCase(), { slot: n === 0 ? "truck" : `truck:${p.key}`, at: p, ways: [way] });
   });
-  for (const [no, { slot, at, ways }] of trucks) out.push({ slot, key: `truck:${no}`, type: "truck", work: "truck", place: [at.carrier.truckNumber, ...ways].join(", "), partyKind: "truck", partyId: at.carrier.truckId || "", partyName: at.carrier.company || at.carrier.driverName || String(at.carrier.truckNumber) });
+  for (const [no, { slot, at, ways }] of trucks) out.push({ slot, key: `truck:${no}`, type: "truck", work: "truck", hired: at.carrier.mode === "hired", place: [at.carrier.truckNumber, ...ways].join(", "), partyKind: "truck", partyId: at.carrier.truckId || "", partyName: at.carrier.company || at.carrier.driverName || String(at.carrier.truckNumber) });
   for (const x of (Array.isArray(o.other_bills) ? o.other_bills : []) as Rec[]) if (x.title) out.push({ slot: `other:${x.id}`, key: `other:${x.id}`, type: "other", work: "other", place: x.title, partyKind: "other", partyId: "", partyName: x.title });
   // one bill per warehouse, however many goods lines use it
   const stores = new Map<string, { g: Rec; goods: string[] }>();
@@ -134,4 +139,25 @@ export function billTotals(bills: OrderExpenseBill[]): Array<[string, number]> {
   const sums = new Map<string, number>();
   for (const b of bills) if (Number(b.amount) > 0) sums.set(billCurrency(b), Math.round(((sums.get(billCurrency(b)) ?? 0) + Number(b.amount)) * 100) / 100);
   return [...sums];
+}
+
+/** The one bill the customer pays for an order, kept beside the expense bills and never added to them. */
+export function invoiceOf(o: Rec): OrderExpenseBill | null {
+  if (!o.customer_id && !o.customer_name) return null;
+  const place = [o.loading_country_name, o.receiving_country_name].filter(Boolean).join(" → ");
+  return { ...(o.customer_bill ?? {}), key: "invoice", slot: "invoice", type: "invoice", work: "customer", place, partyKind: "customer", partyId: o.customer_id || "", partyName: o.customer_name || "" } as OrderExpenseBill;
+}
+export const billByKey = (o: Rec, key: string): OrderExpenseBill | undefined => (key === "invoice" ? invoiceOf(o) ?? undefined : orderBills(o).find((b) => b.key === key));
+export const bookOf = (b: OrderExpenseBill): Exclude<BillBook, "general"> => (b.type === "truck" && b.hired ? "freight" : b.type);
+
+export type BillStep = { key: "amount" | "accounts" | "sent" | "posted"; done: boolean; at?: string; by?: string };
+/** What a bill needs before it is complete, in order. A step that is open is what still has to be done. */
+export function billSteps(b: OrderExpenseBill): BillStep[] {
+  const gone = b.status === "with_admin" || b.status === "posted";
+  return [
+    { key: "amount", done: Number(b.amount) > 0 },
+    { key: "accounts", done: !!b.debit && !!b.credit },
+    { key: "sent", done: gone, at: gone ? b.sentAt : undefined, by: gone ? b.sentBy : undefined },
+    { key: "posted", done: b.status === "posted", at: b.postedAt, by: b.postedBy }
+  ];
 }
