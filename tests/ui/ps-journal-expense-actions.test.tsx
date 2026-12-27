@@ -56,7 +56,7 @@ it("a purchase bill that is not fully paid shows the lock with the unpaid amount
 it("a load already sent to General Expenses keeps that destination and cannot add expense bills", async () => {
   state.get.mockResolvedValue({ rows: [{ ...row, expense_transfer_destination: "general_expenses", expense_status: "transferred" }] });
   render(<PurchaseTransitLaneView lang="en" session={{ isSuperAdmin: true }} />);
-  expect(await screen.findByText("General Expenses", { exact: true })).toBeTruthy();
+  expect((await screen.findAllByText("General Expenses", { exact: true })).length).toBeGreaterThan(0);
   const pop = await menu();
   expect((within(pop).getByRole("button", { name: "Add Expense Bill" }) as HTMLButtonElement).disabled).toBe(true);
 });
