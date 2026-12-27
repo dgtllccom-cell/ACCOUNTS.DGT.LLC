@@ -129,7 +129,7 @@ function CustomsEntryForm({ lang, row, admin, userId, onClose, onSaved }: { lang
   const serials = w.entry?.form === w.form ? w.entry.serials : undefined, c = w.carrier, truck = partsWithTruck(o).map((p) => [p.carrier.truckNumber, p.carrier.driverName].filter(Boolean).join(", "));
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={title} data-testid="customs-form-page" dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"} className="fixed inset-0 z-[70] overflow-y-auto bg-slate-100 p-3 text-slate-900 sm:p-4 dark:bg-slate-950 dark:text-white">
+    <div role="dialog" data-full-page aria-modal="true" aria-label={title} data-testid="customs-form-page" dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"} className="fixed inset-0 z-[70] overflow-y-auto bg-slate-100 p-3 text-slate-900 sm:p-4 dark:bg-slate-950 dark:text-white">
       <div className="mx-auto max-w-[1700px] space-y-3">
         <header className="flex flex-wrap items-center gap-2 rounded-2xl bg-blue-900 px-4 py-3 text-white">
           <Landmark className="h-5 w-5" /><div className="me-auto min-w-0"><h1 className="m-0 text-base font-bold">{title}</h1><p className="m-0 text-xs text-blue-200">{w.place} · <span dir="ltr">{o.order_no}</span></p></div>
