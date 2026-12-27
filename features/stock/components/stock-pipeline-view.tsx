@@ -6,13 +6,20 @@
  * quantity below; then two registers: Received (one line per received row) and On the way (one line per transit row). No amounts.
  */
 import React, { useMemo, useState } from "react";
-import { Ship } from "lucide-react";
+import { Download, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { translateValue } from "@/lib/i18n/table-values";
 import { rgTd, rgNum, RgHead, RgSub } from "@/components/design/register-cells";
+import { TopBarTools } from "@/components/layout/top-bar-tools";
+import { useErpPageMenu } from "@/components/layout/erp-page-menu";
+import { toCsv } from "@/lib/reports/center-print";
+import { buildBillDetail } from "@/lib/stock-journal/bill-detail";
+import { StockPipelineBillDetail } from "./stock-pipeline-bill-detail";
 import { buildBillPipelines, buildQualityLots, fmtDay, lotKeyOf, onTheWayRows, receivedRows, rowWeight, type BillPipeline, type LotRow, type Measure } from "@/lib/stock-journal/lot-reports";
-import { LotTopBar, LotCards, LotCard, LotKpis, LotRows, LotPanel, StateRow, barInput, lotTable, fmtQty, fmtKg, roleLevelOf, roleChipText, useJournalRows } from "./lot-report-kit";
+import { LotCards, LotCard, LotKpis, LotRows, LotPanel, StateRow, lotTable, fmtQty, fmtKg, roleLevelOf, roleChipText, useJournalRows } from "./lot-report-kit";
+
+const barField = "h-8 rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100";
 
 export function StockPipelineView({ lang: langProp, role }: { lang?: string; role?: string | null }) {
   const s = useErpScreen("slr", langProp);
@@ -45,7 +52,63 @@ export function StockPipelineView({ lang: langProp, role }: { lang?: string; rol
       cSold: cont((r) => r.stage === "sold"), cInHand: cont((r) => r.stage !== "transit" && r.stage !== "sold"),
     };
   }, [scoped, bills]);
-  const example = bills.find((b) => b.loaded.qty > 0 && b.notLoaded > 0) ?? bills[0];
+
+  // ── 3rd card, role-wise: Super Admin → per country · Country Admin → per branch · Branch → its bills by status ──
+  const billMeta = useMemo(() => {
+    const m = new Map<string, LotRow>();
+    for (const r of scoped) if (!m.has(r.sourceId)) m.set(r.sourceId, r);
+    return m;
+  }, [scoped]);
+  const roleGroups = useMemo(() => {
+    const groupOf = (b: BillPipeline) => {
+      const r = billMeta.get(b.sourceId);
+      if (level === "super") return r?.countryName || "—";
+      return `${r?.branchName || "—"}${r?.cityBranchCode ? ` (${r.cityBranchCode})` : ""}`;
+    };
+    const g = new Map<string, { name: string; bills: number; booked: number; inHand: number }>();
+    for (const b of bills) {
+      const k = groupOf(b);
+      const cur = g.get(k) ?? { name: k, bills: 0, booked: 0, inHand: 0 };
+      cur.bills += 1; cur.booked += b.booked; cur.inHand += b.inHand.qty;
+      g.set(k, cur);
+    }
+    return [...g.values()].sort((a, b) => b.bills - a.bills || a.name.localeCompare(b.name));
+  }, [bills, billMeta, level]);
+  const byStatus = useMemo(() => {
+    const c = { notLoaded: 0, onTheWay: 0, inHand: 0, allSold: 0 };
+    for (const b of bills) {
+      if (b.inHand.qty > 0) c.inHand += 1;
+      else if (b.onTheWay.qty > 0) c.onTheWay += 1;
+      else if (b.loaded.qty <= 0) c.notLoaded += 1;
+      else c.allSold += 1;
+    }
+    return c;
+  }, [bills]);
+  const countries = new Set(scoped.map((r) => r.countryName).filter(Boolean)).size;
+  const branches = new Set(scoped.map((r) => r.cityBranchCode || r.branchName).filter(Boolean)).size;
+
+  // ── click a bill → the full A4 detail (same rows as the bill's line) ──
+  const [openBill, setOpenBill] = useState<string | null>(null);
+  const detail = useMemo(() => (openBill ? buildBillDetail(scoped, openBill, lotNo) : null), [openBill, scoped, lotNo]);
+
+  // ── ⋮ menu: export, refresh, the other stock reports (Print stays the bar's own default item) ──
+  const exportCsv = () => {
+    const head = [s.t("col_bill", "Bill no."), s.t("col_date", "Date"), s.t("col_lot_short", "Lot"), s.t("col_goods", "Goods name"), s.t("col_goods_sub3", "Size · Brand · Origin"), s.t("col_unit", "Qty unit"),
+      s.t("booked", "Booked"), s.t("loaded", "Loaded"), s.t("not_loaded", "Not loaded"), s.t("on_the_way", "On the way"), s.t("received", "Received"), s.t("sold", "Sold"), s.t("in_hand", "In hand")];
+    const body = bills.map((b) => [b.billNumber, fmtDay(b.date), b.lotNos.join(", "), b.goods, b.goodsSub, unit(b.unit), fmtQty(b.booked), fmtQty(b.loaded.qty), fmtQty(b.notLoaded),
+      fmtQty(b.onTheWay.qty), fmtQty(b.received.qty), fmtQty(b.sold.qty), fmtQty(b.inHand.qty)]);
+    const url = URL.createObjectURL(new Blob([toCsv(head, body)], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = "stock-booked-on-the-way-received.csv"; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  useErpPageMenu([
+    { key: "csv", label: s.t("export_csv", "Export CSV"), icon: <Download className="h-4 w-4" aria-hidden />, onSelect: exportCsv, disabled: bills.length === 0 },
+    { key: "refresh", label: s.t("refresh", "Refresh"), icon: <RefreshCw className="h-4 w-4" aria-hidden />, onSelect: retry },
+    { key: "lot-ledger", label: s.t("nav_lot_ledger", "Stock Lot Ledger"), onSelect: () => { window.location.href = "/dashboard/stock/lot-ledger"; }, separatorBefore: true },
+    { key: "lot-wh", label: s.t("nav_lot_wh", "Lot × Warehouse balance"), onSelect: () => { window.location.href = "/dashboard/stock/lot-warehouse"; } },
+    { key: "journal", label: s.t("open_journal", "Open Stock Journal"), onSelect: () => { window.location.href = "/dashboard/purchase/stock/journal"; } },
+  ], { hideDefaults: ["edit", "refresh"] });
 
   const cell = (m: Measure | number, color: string, u: string, withCont = true) => {
     const qty = typeof m === "number" ? m : m.qty;
@@ -100,7 +163,7 @@ export function StockPipelineView({ lang: langProp, role }: { lang?: string; rol
     return (
       <>
         <td className={rgTd}>{i + 1}</td>
-        <td className={cn(rgTd, "whitespace-nowrap")}><b className="font-mono text-blue-700" dir="ltr">{r.systemBillNumber || r.billNumber}</b><RgSub><span dir="ltr">{lotNo(r) || "—"}</span></RgSub></td>
+        <td className={cn(rgTd, "whitespace-nowrap")}><button type="button" onClick={() => setOpenBill(r.sourceId)} title={s.t("stp_click_hint", "click a bill to see its full detail")} className="cursor-pointer font-mono font-bold text-blue-700 underline decoration-dotted underline-offset-2 hover:text-blue-900" dir="ltr">{r.systemBillNumber || r.billNumber}</button><RgSub><span dir="ltr">{lotNo(r) || "—"}</span></RgSub></td>
         <td className={cn(rgTd, "whitespace-nowrap")}><b className="font-mono" dir="ltr">{r.blNumber || "—"}</b><RgSub>{r.loadingDetail?.transportMode ? translateValue(s.lang, r.loadingDetail.transportMode) : "—"}</RgSub></td>
         <td className={cn(rgTd, "whitespace-nowrap")}><span className="font-mono font-extrabold" dir="ltr">{r.truckOrContainer || "—"}</span>{r.loadingRecordNo ? <RgSub><span dir="ltr">{r.loadingRecordNo}</span></RgSub> : null}</td>
         {goodsCell(r)}
@@ -113,12 +176,13 @@ export function StockPipelineView({ lang: langProp, role }: { lang?: string; rol
 
   return (
     <div dir={s.dir} className="grid gap-3 p-2 text-[13px] sm:p-3" data-testid="stock-pipeline">
-      <LotTopBar s={s} title={s.t("stp_title", "Stock — Booked · On the way · Received")} icon={<Ship />} roleChip={roleChipText(s, level, rows)} onRefresh={retry}>
-        <input aria-label={s.t("search", "Search")} value={search} onChange={(e) => setSearch(e.target.value)} placeholder={s.t("stp_search", "Bill, B/L, container, goods…")} className={cn(barInput, "w-full sm:w-[210px]")} />
-      </LotTopBar>
+      <TopBarTools title={s.t("stp_title", "Stock — Booked · On the way · Received")}>
+        <span data-testid="stp-role" className="inline-flex h-8 items-center whitespace-nowrap rounded-full border border-blue-200 bg-blue-50 px-3 text-xs font-bold text-blue-800">● {roleChipText(s, level, rows)}</span>
+        <input aria-label={s.t("search", "Search")} value={search} onChange={(e) => setSearch(e.target.value)} placeholder={s.t("stp_search", "Bill, B/L, container, goods…")} className={cn(barField, "w-full sm:w-[210px]")} />
+      </TopBarTools>
 
       <LotCards>
-        <LotCard title={s.t("quantity_title", "Quantity")} sub={`${s.t("all_open_bills", "All open bills")} · ${bills.length} ${s.t("bills", "bills")}`} color="#2563eb" testId="stp-card-qty">
+        <LotCard title={s.t("quantity_title", "Quantity")} sub={`${s.t("all_open_bills", "All open bills")} · ${bills.length} ${s.t("bills", "bills")}${level === "super" ? ` · ${countries} ${s.t("stp_countries_l", "countries")}` : level === "country" ? ` · ${branches} ${s.t("lwh_branches_l", "branches")}` : ""}`} color="#2563eb" testId="stp-card-qty">
           <LotKpis items={[
             { label: s.t("booked", "Booked"), value: fmtQty(tot.booked), color: "#0f172a" },
             { label: s.t("loaded", "Loaded"), value: fmtQty(tot.loaded), color: "#1d4ed8" },
@@ -134,18 +198,26 @@ export function StockPipelineView({ lang: langProp, role }: { lang?: string; rol
             { label: `🏬 ${s.t("in_hand_long", "In hand (received − sold)")}`, value: <span dir="ltr">{tot.cInHand} · {fmtQty(tot.inHand)}</span> },
           ]} />
         </LotCard>
-        <LotCard title={example ? `${s.t("example", "Example")} — ${example.billNumber}` : s.t("example", "Example")} sub={example ? `${fmtQty(example.booked)} ${unit(example.unit)} ${s.t("booked_l", "booked")}` : undefined} color="#7c3aed" testId="stp-card-example">
-          {example ? (
+        <LotCard testId="stp-card-role" color="#7c3aed"
+          title={level === "super" ? s.t("stp_c3_super", "Countries covered") : level === "country" ? s.t("stp_c3_country", "Branches covered") : s.t("stp_c3_branch", "My bills by status")}
+          sub={level === "branch" ? `${bills.length} ${s.t("bills", "bills")}` : s.t("stp_c3_sub", "bills · booked · in hand")}>
+          {level === "branch" ? (
             <LotRows rows={[
-              { label: <span dir="ltr">{s.t("booked", "Booked")} {fmtQty(example.booked)} → {s.t("loaded", "Loaded")} {fmtQty(example.loaded.qty)}</span>, value: `${fmtQty(example.notLoaded)} ${s.t("not_loaded_l", "not loaded")}` },
-              { label: <span dir="ltr">{s.t("loaded", "Loaded")} {fmtQty(example.loaded.qty)} → {s.t("received", "Received")} {fmtQty(example.received.qty)}</span>, value: `${fmtQty(example.onTheWay.qty)} ${s.t("on_the_way_l", "on the way")}` },
-              { label: <span dir="ltr">{s.t("received", "Received")} {fmtQty(example.received.qty)} → {s.t("sold", "Sold")} {fmtQty(example.sold.qty)}</span>, value: `${fmtQty(example.inHand.qty)} ${s.t("in_hand_l", "in hand")}` },
+              { dot: "#065f46", label: <>🏬 {s.t("stp_st_in_hand", "Goods in hand")}</>, value: <span dir="ltr">{byStatus.inHand}</span> },
+              { dot: "#2563eb", label: <>🚢 {s.t("on_the_way", "On the way")}</>, value: <span dir="ltr">{byStatus.onTheWay}</span> },
+              { dot: "#94a3b8", label: s.t("stp_st_not_loaded", "Not loaded yet"), value: <span dir="ltr">{byStatus.notLoaded}</span> },
+              { dot: "#b91c1c", label: <>🛒 {s.t("stp_st_all_sold", "All sold")}</>, value: <span dir="ltr">{byStatus.allSold}</span> },
             ]} />
-          ) : <p className="m-0 text-[12px] text-slate-500">{s.t("empty", "No stock found.")}</p>}
+          ) : (
+            <LotRows rows={roleGroups.length ? roleGroups.map((g) => ({
+              label: <span>{g.name} <small className="text-slate-500">· {g.bills} {s.t("bills", "bills")}</small></span>,
+              value: <span dir="ltr">{fmtQty(g.booked)} · {fmtQty(g.inHand)}</span>,
+            })) : [{ label: s.t("empty", "No stock found."), value: "—" }]} />
+          )}
         </LotCard>
       </LotCards>
 
-      <LotPanel title={s.t("by_bill", "Stock by bill — one entry each")} count={`${bills.length} ${s.t("bills", "bills")}`} hint={s.t("by_bill_hint", "containers, with quantity below · no amounts")}>
+      <LotPanel title={s.t("by_bill", "Stock by bill — one entry each")} count={`${bills.length} ${s.t("bills", "bills")}`} hint={s.t("stp_click_hint", "click a bill to see its full detail")}>
         <table className={lotTable} data-no-cards>
           <thead>
             <tr>
@@ -165,10 +237,11 @@ export function StockPipelineView({ lang: langProp, role }: { lang?: string; rol
           <tbody>
             <StateRow cols={11} loading={loading} failed={failed} empty={bills.length === 0} s={s} onRetry={retry} />
             {!loading && !failed && bills.map((b, i) => (
-              <tr key={b.sourceId} className="align-top">
+              <tr key={b.sourceId} className="cursor-pointer align-top hover:bg-indigo-50/60" onClick={() => setOpenBill(b.sourceId)} data-testid="stp-bill-row">
                 <td className={rgTd}><b>{String(i + 1).padStart(2, "0")}</b></td>
                 <td className={cn(rgTd, "whitespace-nowrap")}>
-                  <b className="font-mono text-blue-700" dir="ltr">{b.billNumber}</b>
+                  <button type="button" onClick={(e) => { e.stopPropagation(); setOpenBill(b.sourceId); }} title={s.t("stp_click_hint", "click a bill to see its full detail")}
+                    className="cursor-pointer font-mono font-bold text-blue-700 underline decoration-dotted underline-offset-2 hover:text-blue-900" dir="ltr">{b.billNumber}</button>
                   <RgSub><span dir="ltr">{fmtDay(b.date)}{b.lotNos.length ? ` · ${b.lotNos.join(", ")}` : ""}</span></RgSub>
                   <RgSub>{b.sourceType === "local_purchase" ? s.t("local_purchase", "Local purchase") : s.t("purchase_booking", "Purchase booking")}</RgSub>
                 </td>
@@ -238,6 +311,8 @@ export function StockPipelineView({ lang: langProp, role }: { lang?: string; rol
           </table>
         </LotPanel>
       )}
+
+      {detail ? <StockPipelineBillDetail s={s} detail={detail} onClose={() => setOpenBill(null)} /> : null}
     </div>
   );
 }
