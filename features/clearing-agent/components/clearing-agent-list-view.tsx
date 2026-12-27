@@ -9,10 +9,12 @@ import { SearchSelect } from "@/components/ui/search-select";
 import { ClearingBand } from "@/features/clearing-agent/components/clearing-band";
 import { JournalTable, Legend, LevelTabs, Tip, mono, soft, useLevel, type Head } from "@/features/clearing-agent/components/journal-table";
 import { OrderMenu } from "@/features/clearing-agent/components/order-menu";
+import { useDialogFocus } from "@/features/clearing-agent/components/paper-view";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
 import { apiGet, apiPatch, apiPost } from "@/lib/api/client";
 import { t } from "@/lib/i18n/ui";
+import { isClearingMenu } from "@/lib/permissions/clearing-menu";
 import type { ClearingAgentRow } from "@/lib/repositories/clearing-agents-repository";
 
 /** An agent with the names behind its ids. */
@@ -20,8 +22,9 @@ export type AgentLine = ClearingAgentRow & { country_name?: string | null; branc
 const day = (v: unknown) => { const d = new Date(String(v || "")); return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }); };
 
 /** The list of the clearing agents in the register design: the Super Admin sees them by country and branch, a country by its branches, a branch as one list. */
+/** A login bound to its own agent changes that agent only: the server refuses it a new one. */
 export function ClearingAgentListView({ initialAgents: agents }: { initialAgents: AgentLine[] }) {
-  const lang = useActiveLanguage(), tt = (k: string, f: string) => t(lang as never, `com.${k}` as never, f), router = useRouter(), { levels, level, setLevel } = useLevel(useBranchUserContext().context), [find, setFind] = useState("");
+  const lang = useActiveLanguage(), tt = (k: string, f: string) => t(lang as never, `com.${k}` as never, f), router = useRouter(), me = useBranchUserContext().context, { levels, level, setLevel } = useLevel(me), mayAdd = Boolean(me) && !isClearingMenu(me!), [find, setFind] = useState("");
   const words = find.trim().toLowerCase(), code = (a: AgentLine) => a.clearing_agent_code || a.code || "—", active = (a: AgentLine) => (a.status || "active") === "active", whole = (a: AgentLine) => Boolean(a.phone && a.contact_person && a.head_office_country_id);
   const rows = agents.filter((a) => !words || [a.name, code(a), a.contact_person, a.phone, a.email, a.country_name, a.branch_name, a.created_by_name].join(" ").toLowerCase().includes(words));
   const gA = tt("ag_agent", "Agent"), gC = tt("ag_contact", "Contact"), gS = tt("band_status", "Status");
@@ -31,8 +34,8 @@ export function ClearingAgentListView({ initialAgents: agents }: { initialAgents
   return (
     <div data-no-hover-title className="space-y-3 text-slate-900 dark:text-white" data-testid="agent-list">
       <ClearingBand lang={lang} title={tt("ag_list", "Clearing Agent List")} icon={<Users />} search={find} onSearch={setFind} searchPlaceholder={tt("ag_find", "Search name, code, phone, country or branch")} onRefresh={() => router.refresh()} printId="agent-list-table" below={<><span className="text-xs font-bold text-white">{rows.length} {tt("ag_agents", "agents")}</span><span className="ms-auto flex flex-wrap items-center gap-2 text-white"><LevelTabs lang={lang} levels={levels} level={level} onLevel={setLevel} /><Legend words={words3} /></span></>}
-        menu={[{ key: "agent-account", label: tt("cf_new_account", "New agent account"), icon: <UserPlus className="h-4 w-4" />, onSelect: () => router.push("/dashboard/accounts/setup" as never) }]}>
-        <button type="button" data-testid="new-agent" onClick={() => setForm("new")} className={demoNewBtn}><Plus className="h-4 w-4" />{tt("new_word", "New")}</button>
+        menu={!mayAdd ? [] : [{ key: "agent-account", label: tt("cf_new_account", "New agent account"), icon: <UserPlus className="h-4 w-4" />, onSelect: () => router.push("/dashboard/accounts/setup" as never) }]}>
+        {mayAdd && <button type="button" data-testid="new-agent" onClick={() => setForm("new")} className={demoNewBtn}><Plus className="h-4 w-4" />{tt("new_word", "New")}</button>}
       </ClearingBand>
       {!rows.length ? <p className="m-0 rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900">{agents.length ? tt("ag_no_match", "No agent matches.") : tt("ag_empty", "No agent yet. Press New to enter one.")}</p>
         : <JournalTable lang={lang} id="agent-list-table" testId="agent-row" title={tt("ag_list", "Clearing Agent List")} heads={heads} rows={rows} keyOf={(a) => a.id} level={level} noBar onOpen={setForm}
@@ -51,6 +54,7 @@ export function ClearingAgentListView({ initialAgents: agents }: { initialAgents
 /** One agent: name, country and contact. His ledger account is made in New Account, like every account of the ERP. */
 function AgentForm({ lang, agent, onClose, onSaved }: { lang: string; agent: AgentLine | null; onClose: () => void; onSaved: () => void }) {
   const tt = (k: string, f: string) => t(lang as never, `com.${k}` as never, f);
+  const dialog = useDialogFocus<HTMLDivElement>();
   const [v, setV] = useState({ name: agent?.name ?? "", headOfficeCountryId: agent?.head_office_country_id ?? "", contactPerson: agent?.contact_person ?? "", phone: agent?.phone ?? "", email: agent?.email ?? "", status: agent?.status ?? "active", notes: agent?.notes ?? "" });
   const [countries, setCountries] = useState<Array<{ id: string; name: string }>>([]), [busy, setBusy] = useState(false), [error, setError] = useState("");
   useEffect(() => { let live = true; apiGet<{ countries?: Array<{ id: string; name: string }> }>("/api/erp/locations/countries?all=true").then((d) => { if (live) setCountries(d.countries ?? []); }).catch(() => null); return () => { live = false; }; }, []);
@@ -62,7 +66,7 @@ function AgentForm({ lang, agent, onClose, onSaved }: { lang: string; agent: Age
   const cap = "mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-300", box = "h-10 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800";
   const field = (k: "name" | "contactPerson" | "phone" | "email", label: string, type = "text") => <label><span className={cap}>{label}</span><input data-testid={`agent-${k}`} type={type} dir={k === "phone" || k === "email" ? "ltr" : "auto"} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} className={box} /></label>;
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={tt("ag_agent", "Agent")} data-testid="agent-form" className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-slate-900/50 p-3" dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"} onKeyDown={(e) => e.key === "Escape" && onClose()}>
+    <div ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={tt("ag_agent", "Agent")} data-testid="agent-form" className="outline-none fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-slate-900/50 p-3" dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"} onKeyDown={(e) => e.key === "Escape" && !e.defaultPrevented && onClose()}>
       <form onSubmit={(e) => { e.preventDefault(); void save(); }} className="w-full max-w-2xl rounded-2xl bg-white text-xs text-slate-900 dark:bg-slate-900 dark:text-white">
         <header className="flex items-center gap-2 rounded-t-2xl bg-blue-900 px-4 py-3 text-white"><Users className="h-5 w-5" /><h2 className="m-0 me-auto text-sm font-bold">{agent ? agent.name : tt("ag_new", "New Agent")}{agent && <span className="ms-2 font-mono text-xs font-normal text-blue-200" dir="ltr">{agent.clearing_agent_code || agent.code}</span>}</h2><button type="button" aria-label={tt("close", "Close")} onClick={onClose} className="grid h-9 w-9 place-items-center rounded-lg hover:bg-blue-800"><X className="h-4 w-4" /></button></header>
         <div className="grid gap-4 p-4 sm:grid-cols-2">

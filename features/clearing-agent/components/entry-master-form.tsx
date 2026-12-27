@@ -17,7 +17,7 @@ export function EntryMasterForm({ lang }: { lang: string }) {
   const tt = (k: string, f: string) => t(lang as never, `com.${k}` as never, f);
   const [form, setForm] = useState<CustomsForm>("import"), [setup, setSetup] = useState<EntrySetup | null>(null), [saved, setSaved] = useState(""), [mayChange, setMay] = useState(false), [find, setFind] = useState("");
   const [draft, setDraft] = useState(BLANK), [also, setAlso] = useState<CustomsForm[]>([]), [note, setNote] = useState<{ ok: boolean; text: string } | null>(null), [busy, setBusy] = useState(false);
-  const load = async () => { try { const d = await apiGet<{ setup: EntrySetup; canChange: boolean }>("/api/erp/clearing-agent/entry-fields"); setSetup(d.setup ?? {}); setSaved(JSON.stringify(d.setup ?? {})); setMay(d.canChange); } catch (e: any) { setSetup({}); setNote({ ok: false, text: e?.message || tt("em_failed", "The fields could not be read. Press Refresh.") }); } };
+  const load = async () => { try { const d = await apiGet<{ setup: EntrySetup; canChange: boolean }>("/api/erp/clearing-agent/entry-fields"); setSetup(d.setup ?? {}); setSaved(JSON.stringify(d.setup ?? {})); setMay(d.canChange); } catch (e: any) { /* what was read before stays: an empty form that is saved would drop every own field */ setSetup((s) => s ?? {}); setNote({ ok: false, text: e?.message || tt("em_failed", "The fields could not be read. Press Refresh.") }); } };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void load(); }, []);
   const now = setup?.[form] ?? {}, own = now.own ?? [], changed = setup !== null && JSON.stringify(setup) !== saved;
@@ -38,11 +38,11 @@ export function EntryMasterForm({ lang }: { lang: string }) {
   const save = async () => {
     if (draft.name.trim()) { setNote({ ok: false, text: tt("em_not_added", "A field is written but not added. Press Add Field first.") }); return; }
     setBusy(true);
-    try { const d = await apiPut<{ setup: EntrySetup }>("/api/erp/clearing-agent/entry-fields", { setup }); setSetup(d.setup); setSaved(JSON.stringify(d.setup)); setNote({ ok: true, text: tt("em_saved", "Saved. The four customs forms now have these fields.") }); } catch (e: any) { setNote({ ok: false, text: e?.message || tt("jr_not_saved", "This was not saved. Try again.") }); } finally { setBusy(false); }
+    try { const d = await apiPut<{ setup: EntrySetup }>("/api/erp/clearing-agent/entry-fields", { setup, before: JSON.parse(saved || "{}") }); setSetup(d.setup); setSaved(JSON.stringify(d.setup)); setNote({ ok: true, text: tt("em_saved", "Saved. The four customs forms now have these fields.") }); } catch (e: any) { setNote({ ok: false, text: e?.status === 409 ? tt("em_changed", "Another user changed these fields in the meantime. Press Refresh, then make your change again.") : e?.message || tt("jr_not_saved", "This was not saved. Try again.") }); } finally { setBusy(false); }
   };
   const words = find.trim().toLowerCase(), hit = (n: string) => !words || n.toLowerCase().includes(words);
   const td = "border border-slate-200 px-3 py-2.5 dark:border-slate-700", box = "h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800", cap = "mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-300", btn = "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-bold disabled:opacity-50";
-  const check = (label: string, on: boolean, set: (v: boolean) => void, id: string) => <input type="checkbox" data-testid={id} aria-label={label} checked={on} disabled={!mayChange} onChange={(e) => set(e.target.checked)} className="h-4 w-4 accent-blue-700" />;
+  const check = (label: string, on: boolean, set: (v: boolean) => void, id: string) => <><span hidden data-print-only="">{on ? "✓" : "—"}</span><input type="checkbox" data-testid={id} aria-label={label} checked={on} disabled={!mayChange} onChange={(e) => set(e.target.checked)} className="h-4 w-4 accent-blue-700" /></>;
   let n = 0;
   return (
     <div data-no-hover-title className="space-y-3 text-xs text-slate-900 dark:text-white" data-testid="entry-master">

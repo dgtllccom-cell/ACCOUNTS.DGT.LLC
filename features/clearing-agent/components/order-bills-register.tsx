@@ -18,7 +18,7 @@ import { useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
 import { openGeneralBillPrint, openOrderBillPrint, orderBillHtml } from "@/lib/reports/order-bill-print";
 import { JournalTable, LevelTabs, Tip, soft, useLevel, type Head, type WorkTone } from "@/features/clearing-agent/components/journal-table";
 import { branchCell, customerCell, orderNoCell, placeOfOrder } from "@/features/clearing-agent/components/order-cells";
-import { PaperSheet, PaperView } from "@/features/clearing-agent/components/paper-view";
+import { PaperSheet, PaperView, afterClosing } from "@/features/clearing-agent/components/paper-view";
 import { t } from "@/lib/i18n/ui";
 
 type Order = Record<string, any> & { id: string };
@@ -105,7 +105,7 @@ export function OrderBillsRegister({ lang, book = "general", openBill, entriesHr
 
   const card = "overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900";
   // the bill the customer pays has its own form and posting; a written bill opens as it prints, an empty one opens to be written
-  const openForm = (o: Order, b: OrderExpenseBill, entry?: boolean) => (b.billId ? router.push(`/dashboard/clearing-agent/customer-bill?id=${b.billId}&mode=edit` as never) : setOpen({ order: o.id, key: b.key, view: !entry && written(b) }));
+  const openForm = (o: Order, b: OrderExpenseBill, entry?: boolean) => (b.billId ? (setPaper(""), afterClosing(() => router.push(`/dashboard/clearing-agent/customer-bill?id=${b.billId}&mode=edit` as never))) : setOpen({ order: o.id, key: b.key, view: !entry && written(b) }));
   const step = (b: OrderExpenseBill) => { const n = needOf(b); return n === "done" ? { word: tt("st_posted", "Posted"), ink: GREEN } : { word: b.status === "returned" ? tt("st_returned", "Returned") : needs.find(([id]) => id === n)![1], ink: n === "amount" ? RED : AMBER }; };
   const tone = (l: OrderExpenseBill[]): WorkTone => (l.length && l.every((b) => b.status === "posted") ? "done" : l.some(written) ? "yellow" : "red");
   const account = (side: "DR" | "CR", a?: BillAccount | null) => <span className="flex items-baseline gap-1.5 whitespace-nowrap"><b className={`rounded px-1 text-[10.5px] ${side === "DR" ? "bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200" : "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"}`}>{side}</b>{a ? <Tip className="font-semibold" title={a.name} rows={[[tt("account_no", "Account No."), a.code]]}>{a.name}</Tip> : <b className={RED}>{tt("not_chosen", "Not chosen")}</b>}</span>;

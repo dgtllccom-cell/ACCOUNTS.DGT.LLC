@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { customsDocument } from "@/lib/reports/order-bill-print";
 import { chargesOf, missingToClear, readEntry } from "@/lib/clearing/customs-entries";
 import { cleanSetup, fieldsOf, keepHidden } from "@/lib/clearing/entry-fields";
+
+const kept = vi.hoisted(() => ({ setup: {} as any, writes: 0 }));
+vi.mock("@/lib/auth/session", () => ({ requireErpSession: async () => ({ isSuperAdmin: true }) }));
+vi.mock("@/lib/services/clearing-entry-fields-service", () => ({ readEntrySetup: async () => kept.setup, saveEntrySetup: async (s: unknown) => { kept.writes++; kept.setup = s; return s; } }));
 
 const own = { key: "x_ticket1", name: "Ticket No.", type: "text", group: "declaration", must: true }, tax = { key: "x_newtax1", name: "New Tax", type: "text", group: "charges" };
 
@@ -26,5 +31,16 @@ describe("Agent Entry Master Form", () => {
   it("leaves out what does not belong in the setting", () => {
     expect(cleanSetup({ import: { rules: { nothing: { off: true }, duty: { off: "yes" } }, own: [{ ...own, key: "duty" }, { ...own, name: " " }, { ...own, group: "x" }, own, own] }, other: {} })).toEqual({ import: { own: [own] } });
     expect(cleanSetup(null)).toEqual({});
+  });
+  it("does not overwrite what another user saved since the form was opened", async () => {
+    const { PUT } = await import("@/app/api/erp/clearing-agent/entry-fields/route"), put = (body: unknown) => PUT(new Request("http://x/api", { method: "PUT", body: JSON.stringify(body) }) as never);
+    kept.setup = cleanSetup({ import: { own: [own] } });
+    expect((await put({ setup: { export: { own: [tax] } }, before: {} })).status).toBe(409); expect(kept.writes).toBe(0);
+    expect((await put({ setup: { import: { own: [own, tax] } }, before: { import: { own: [own] } } })).status).toBe(200); expect(kept.setup.import.own).toHaveLength(2);
+  });
+  it("prints an own number as a number and the ERP's own values as money", () => {
+    const fields = fieldsOf("import", cleanSetup({ import: { own: [{ key: "x_packages", name: "Packages", type: "number", group: "way" }] } }));
+    const doc = customsDocument("en", { order_no: "A-1" }, { key: "receiving", form: "import", place: "UAE", carrier: {} } as never, { x_packages: "200", value: "5", currency: "AED" }, null, fields);
+    expect(doc.fields?.find((f) => f.label === "Packages")?.value).toBe("200"); expect(doc.fields?.find((f) => f.label === "Declared Value")?.value).toBe("5.00 AED");
   });
 });

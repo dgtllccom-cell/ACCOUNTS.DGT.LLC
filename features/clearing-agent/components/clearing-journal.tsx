@@ -11,6 +11,7 @@ import { JournalTable, LevelTabs, Tip, useLevel } from "@/features/clearing-agen
 import { billKindName } from "@/features/clearing-agent/components/order-bill-form";
 import { clock, kg, num, orderCells, orderHeads, orderRow, orderText, placeOfOrder, uniq, type Order, type OrderRow } from "@/features/clearing-agent/components/order-cells";
 import { OrderPaper } from "@/features/clearing-agent/components/order-paper";
+import { afterClosing } from "@/features/clearing-agent/components/paper-view";
 import { EventText, stageWords } from "@/features/clearing-agent/components/order-stage-words";
 import { KpiCards3 } from "@/components/ui/kpi-cards3";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -120,7 +121,7 @@ export function ClearingJournal({ lang, view, onTransfer }: { lang: string; view
             cells={(r) => { const l = orderCells(lang, r, level === "branch"); return view === "journal" ? [...l.slice(0, -1), <span key="next" className="block whitespace-nowrap">{l.at(-1)}<span className="block text-[10.5px]">{tt("band_bill", "Bill")}: {bills(r.o)}</span></span>] : l; }} onOpen={(r) => setOpen(r.o.id)} menu={(r) => <RowMenu lang={lang} o={r.o} onView={() => setOpen(r.o.id)} onTransfer={onTransfer} onCustoms={() => setCustoms(r.o.id)} />}
             foot={<span className="flex flex-wrap justify-between gap-3"><span>{rows.length} {tt("jr_orders", "orders")}</span><span>{tt("jr_gross", "Gross")}: {kg(rows.reduce((n, r) => n + r.gross, 0))}, {tt("jr_net_col", "Net")}: {kg(rows.reduce((n, r) => n + r.net, 0))}</span></span>} />
         )}
-      {current && <OrderPaper lang={lang} order={current} onClose={() => setOpen("")} onSaved={load} onEdit={() => router.push(`/dashboard/clearing-agent/customer-order?id=${current.id}` as never)} onCustoms={() => setCustoms(current.id)} onTransfer={onTransfer ? () => onTransfer(current.id) : undefined} />}
+      {current && <OrderPaper lang={lang} order={current} onClose={() => setOpen("")} onSaved={load} onEdit={() => { setOpen(""); afterClosing(() => router.push(`/dashboard/clearing-agent/customer-order?id=${current.id}` as never)); }} onCustoms={() => setCustoms(current.id)} onTransfer={onTransfer ? () => { setOpen(""); afterClosing(() => onTransfer(current.id)); } : undefined} />}
       {customs && orders.some((o) => o.id === customs) && <SendToCustomsForm lang={lang} order={orders.find((o) => o.id === customs)!} onClose={() => setCustoms("")} onSent={load} />}
     </div>
   );

@@ -14967,6 +14967,7 @@ export type UiKey =
   | "com.jr_no_goods"
   | "com.jr_no_match"
   | "com.jr_not_saved"
+  | "com.em_changed"
   | "com.jr_not_sent"
   | "com.jr_note"
   | "com.jr_note_customs"
@@ -50428,6 +50429,7 @@ const en: Dict = {
   "com.jr_no_goods": "Not written yet",
   "com.jr_no_match": "No order matches.",
   "com.jr_not_saved": "This was not saved. Try again.",
+  "com.em_changed": "Another user changed these fields in the meantime. Press Refresh, then make your change again.",
   "com.jr_not_sent": "Not sent to anyone",
   "com.jr_note": "Note (optional)",
   "com.jr_note_customs": "Declaration or gate pass no. (optional)",
@@ -84826,6 +84828,7 @@ const ur: Dict = {
   "com.jr_no_goods": "ابھی نہیں لکھا",
   "com.jr_no_match": "کوئی آرڈر نہیں ملا۔",
   "com.jr_not_saved": "یہ محفوظ نہیں ہوا۔ دوبارہ کوشش کریں۔",
+  "com.em_changed": "اس دوران کسی اور نے یہ خانے بدل دیے ہیں۔ ریفریش دبائیں، پھر اپنی تبدیلی دوبارہ کریں۔",
   "com.jr_not_sent": "کسی کو نہیں بھیجا",
   "com.jr_note": "نوٹ (اختیاری)",
   "com.jr_note_customs": "ڈیکلریشن یا گیٹ پاس نمبر (اختیاری)",
@@ -119382,6 +119385,7 @@ const ar: Dict = {
   "com.jr_no_goods": "لم تُكتب بعد",
   "com.jr_no_match": "لا يوجد طلب مطابق.",
   "com.jr_not_saved": "لم يُحفظ. حاول مرة أخرى.",
+  "com.em_changed": "غيّر مستخدم آخر هذه الحقول في هذه الأثناء. اضغط تحديث ثم أجرِ تغييرك من جديد.",
   "com.jr_not_sent": "لم يُرسل إلى أحد",
   "com.jr_note": "ملاحظة (اختياري)",
   "com.jr_note_customs": "رقم البيان أو تصريح البوابة (اختياري)",
@@ -153937,6 +153941,7 @@ const fa: Dict = {
   "com.jr_no_goods": "هنوز نوشته نشده",
   "com.jr_no_match": "سفارشی مطابق نیست.",
   "com.jr_not_saved": "ذخیره نشد. دوباره تلاش کنید.",
+  "com.em_changed": "در این میان کاربر دیگری این فیلدها را تغییر داده است. دکمه تازه‌سازی را بزنید و تغییر خود را دوباره انجام دهید.",
   "com.jr_not_sent": "به کسی فرستاده نشده",
   "com.jr_note": "یادداشت (اختیاری)",
   "com.jr_note_customs": "شماره اظهارنامه یا برگه خروج (اختیاری)",
@@ -188497,6 +188502,7 @@ const ps: Dict = {
   "com.jr_no_goods": "لا نه دي لیکل شوي",
   "com.jr_no_match": "هېڅ امر ونه موندل شو.",
   "com.jr_not_saved": "دا خوندي نه شو. بیا هڅه وکړئ.",
+  "com.em_changed": "په دې منځ کې بل کارن دا ډګرونه بدل کړي دي. تازه کول کېکاږئ، بیا خپل بدلون له سره وکړئ.",
   "com.jr_not_sent": "چا ته نه دی استول شوی",
   "com.jr_note": "یادښت (اختیاري)",
   "com.jr_note_customs": "د اظهارنامې یا ګېټ پاس شمېره (اختیاري)",

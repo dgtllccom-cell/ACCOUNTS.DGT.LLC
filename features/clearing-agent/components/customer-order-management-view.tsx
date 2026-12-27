@@ -156,6 +156,7 @@ import { kg, orderCells, orderHeads, orderRow, placeOfOrder } from "@/features/c
 import { OrderMenu, type OrderMenuItem } from "@/features/clearing-agent/components/order-menu";
 import { useErpPageNav } from "@/components/layout/erp-page-actions";
 import { OrderPaper } from "@/features/clearing-agent/components/order-paper";
+import { afterClosing } from "@/features/clearing-agent/components/paper-view";
 import {
   isTruckPlaceholder,
   legTruckRegistrationType,
@@ -3800,7 +3801,7 @@ export function CustomerOrderManagementView() {
       />
 
       {viewOrder && !isFormOpen && <OrderPaper lang={lang} order={(orders.find((o) => o.id === viewOrder.id) ?? viewOrder) as any} customer={customers.find((c) => c.id === viewOrder.customer_id) as any} account={accounts.find((a) => a.id === viewOrder.account_id) as any} onClose={() => setViewOrder(null)}
-        onSaved={() => fetchInitialData()} onEdit={() => { loadEditOrder(viewOrder); setViewOrder(null); }} onTransfer={() => router.push(`/dashboard/clearing-agent/order-transfer?orderId=${viewOrder.id}` as any)} />}
+        onSaved={() => fetchInitialData()} onEdit={() => { loadEditOrder(viewOrder); setViewOrder(null); }} onTransfer={() => { setViewOrder(null); afterClosing(() => router.push(`/dashboard/clearing-agent/order-transfer?orderId=${viewOrder.id}` as any)); }} />}
       {!isFormOpen ? (
         /* ========================================================================= */
         /* MODE 1: ENTERPRISE CUSTOMER ORDERS REGISTRY (MAIN SCREEN TABLE VIEW)      */

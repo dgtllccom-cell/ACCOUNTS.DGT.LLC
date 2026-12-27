@@ -14,7 +14,7 @@ import { BillSerials, billMoney } from "@/features/clearing-agent/components/cus
 import { customsFormName } from "@/features/clearing-agent/components/customs-form-select";
 import { JournalTable, LevelTabs, Tip, mono, soft, useLevel, type Head } from "@/features/clearing-agent/components/journal-table";
 import { amountCell, customerCell, goodsCell, holderFacts, orderNoCell, orderRow, shortCountry, statusCell } from "@/features/clearing-agent/components/order-cells";
-import { Facts, PaperView, SideCard, StepList, type PaperStep } from "@/features/clearing-agent/components/paper-view";
+import { BackCloses, Facts, PaperView, afterClosing, useDialogFocus, SideCard, StepList, type PaperStep } from "@/features/clearing-agent/components/paper-view";
 import { useEntrySetup } from "@/features/clearing-agent/components/use-entry-fields";
 import { fieldsOf, type EntrySetup } from "@/lib/clearing/entry-fields";
 import { OrderBillForm, canPostBills, when } from "@/features/clearing-agent/components/order-bill-form";
@@ -89,7 +89,7 @@ export function CustomsEntryRegister({ lang, form, openWork }: { lang: string; f
               <span key="p"><Tip className="whitespace-nowrap font-bold" title={w.place} rows={[[tt("route", "Route"), [...new Set([w.from, w.to].filter(Boolean))].join(" → ")], [tt("truck", "Truck"), truck], [tt("ce_container", "Container No."), w.carrier.containerNo]]}>{shortCountry(w.place)}</Tip><span className={`${soft} whitespace-nowrap`} dir="ltr">{truck.split(", ")[0] || w.carrier.containerNo || ""}{truck.includes(", ") ? ` +${truck.split(", ").length - 1}` : ""}</span></span>,
               <span key="d" dir="ltr" className={`${mono} whitespace-nowrap`}>{w.entry?.values.declarationNo || "—"}<span className="block font-sans">{chargesIn(r)}</span></span>, <span key="s"><Chip lang={lang} s={s} /></span>]; }} />)}
       {newOpen && <NewEntry lang={lang} form={form} orders={orders} onClose={() => setNewOpen(false)} onSaved={load} onMade={(id) => { setNewOpen(false); setOpen(id); }} />}
-      {setup && current && current.w.form === form && <CustomsEntryForm key={open} lang={lang} setup={setup} row={current} admin={canPostBills(me)} userId={me?.userId ?? ""} onClose={() => { setOpen(""); if (openWork) router.replace(CUSTOMS_FORMS.find((f) => f.id === form)!.href as never); }} onSaved={load} />}
+      {setup && current && current.w.form === form && <CustomsEntryForm key={open} lang={lang} setup={setup} row={current} admin={canPostBills(me)} userId={me?.userId ?? ""} onClose={() => { setOpen(""); if (openWork) afterClosing(() => router.replace(CUSTOMS_FORMS.find((f) => f.id === form)!.href as never)); }} onSaved={load} />}
     </div>
   );
 }
@@ -108,13 +108,14 @@ function Dots({ lang, r, setup, onOpen, onSaved }: { lang: string; r: Row; setup
 /** A new entry of this form: the order is chosen, then the customs place it is for. */
 function NewEntry({ lang, form, orders, onClose, onSaved, onMade }: { lang: string; form: CustomsForm; orders: Order[]; onClose: () => void; onSaved: () => Promise<void>; onMade: (id: string) => void }) {
   const tt = (k: string, f: string) => t(lang as never, `com.${k}` as never, f), [id, setId] = useState(""), [busy, setBusy] = useState(""), [error, setError] = useState("");
+  const box = useDialogFocus<HTMLDivElement>();
   const free = useMemo(() => orders.map((o) => ({ o, works: customsWorks(o).filter((w) => !w.done && !w.entry && !(w.sent && w.form === form)) })).filter((x) => x.works.length), [orders, form]), at = free.find((x) => x.o.id === id);
   const make = async (w: CustomsWork) => {
     setBusy(w.key); setError("");
     try { const done = await apiPost<any>(`/api/erp/clearing-agent/customer-order/${id}/office-work`, { action: "customs_form", key: w.key, form }); if (done?.failed) { setError(done.failed); return; } await onSaved(); onMade(`${id}|${w.key}`); } catch (e: any) { setError(e?.message || tt("jr_not_saved", "This was not saved. Try again.")); } finally { setBusy(""); }
   };
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={customsFormName(lang, form)} data-testid="new-entry-form" className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-slate-900/50 p-3" dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"} onClick={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => e.key === "Escape" && onClose()}>
+    <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={customsFormName(lang, form)} data-testid="new-entry-form" className="outline-none fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-slate-900/50 p-3" dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"} onClick={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => e.key === "Escape" && !e.defaultPrevented && onClose()}>
       <section className="w-full max-w-xl rounded-2xl bg-white text-xs text-slate-900 dark:bg-slate-900 dark:text-white">
         <header className="flex items-center gap-2 rounded-t-2xl bg-blue-900 px-4 py-3 text-white"><Landmark className="h-5 w-5" /><h2 className="m-0 me-auto text-sm font-bold">{tt("new_word", "New")}: {customsFormName(lang, form)}</h2><button type="button" aria-label={tt("close", "Close")} onClick={onClose} className="grid h-9 w-9 place-items-center rounded-lg hover:bg-blue-800"><X className="h-4 w-4" /></button></header>
         <div className="space-y-4 p-4">
@@ -158,6 +159,7 @@ function CustomsEntryForm({ lang, row, setup, admin, userId, onClose, onSaved }:
   const btn = "inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold disabled:opacity-60", box = "h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800", cap = "mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-300";
   const facts = (l: Array<[string, ReactNode]>) => <dl className="m-0 space-y-1.5 text-xs">{l.filter(([, v]) => v).map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="shrink-0 text-slate-600 dark:text-slate-400">{k}</dt><dd className="m-0 min-w-0 break-words text-end font-semibold">{v}</dd></div>)}</dl>;
   const top = (n: number, name: string, icon: ReactNode, line: string, body: ReactNode) => <section className={`rounded-2xl border border-t-[3px] border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900 ${line}`}><h2 className="m-0 mb-2.5 flex items-center gap-1.5 border-b border-slate-100 pb-2 text-xs font-bold dark:border-slate-800">{icon}{n}. {name}</h2>{body}</section>;
+  const back = () => (w.entry ? setView(true) : onClose());
   const input = (x: EntryField) => <label key={x.key} className="min-w-0"><span className={cap}>{word(x)}{x.must ? " *" : ""}</span>{edit ? <input data-testid={`ce-${x.key}`} type={x.type} min={x.type === "number" ? 0 : undefined} step={x.type === "number" ? "any" : undefined} dir={x.type === "text" ? "auto" : "ltr"} value={values[x.key] ?? ""} onChange={(e) => setValues({ ...values, [x.key]: e.target.value })} className={box} /> : <output className="block min-h-9 rounded-lg bg-slate-50 px-2.5 py-2 text-xs font-semibold dark:bg-slate-800">{x.type === "date" ? day(values[x.key]) || "—" : values[x.key] || "—"}</output>}</label>;
   const block = (name: string, group: EntryField["group"], more?: ReactNode) => <fieldset className="m-0 min-w-0 border-0 border-b border-slate-200 p-3.5 dark:border-slate-800"><legend className="float-start mb-2.5 w-full p-0 text-xs font-bold text-blue-800 dark:text-blue-300">{name}</legend><div className="clear-both grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-4 xl:grid-cols-6">{fields.filter((x) => x.group === group).map(input)}{more}</div></fieldset>;
   // an entry that moved to another form gets that form's number when it is saved
@@ -177,11 +179,12 @@ function CustomsEntryForm({ lang, row, setup, admin, userId, onClose, onSaved }:
 
   return createPortal(
     <div role="dialog" data-full-page aria-modal="true" aria-label={title} data-testid="customs-form-page" dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"} className="fixed inset-0 z-[70] overflow-y-auto bg-slate-100 p-3 !pb-24 text-slate-900 sm:p-4 dark:bg-slate-950 dark:text-white">
+      <BackCloses onClose={back} />
       <div className="mx-auto max-w-[1700px] space-y-3">
         <header className="flex flex-wrap items-center gap-2 rounded-2xl bg-blue-900 px-4 py-3 text-white">
           <Landmark className="h-5 w-5" /><div className="me-auto min-w-0"><h1 className="m-0 text-base font-bold">{title}</h1><p className="m-0 text-xs text-blue-200">{w.place} · <span dir="ltr">{o.order_no}</span></p></div>
           <Chip lang={lang} s={workState(w)} />
-          <button type="button" onClick={() => (w.entry ? setView(true) : onClose())} className={`${btn} bg-white text-blue-900`}><ArrowLeft className="h-4 w-4 rtl:rotate-180" />{tt("back", "Back")}</button>
+          <button type="button" onClick={back} className={`${btn} bg-white text-blue-900`}><ArrowLeft className="h-4 w-4 rtl:rotate-180" />{tt("back", "Back")}</button>
         </header>
         {message && <p role="status" className="m-0 flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"><CheckCircle2 className="h-4 w-4" />{message}</p>}
         {problems.length > 0 && <ul role="alert" className="m-0 list-none space-y-1 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-900 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}

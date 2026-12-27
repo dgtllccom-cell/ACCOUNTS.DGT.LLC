@@ -88,7 +88,7 @@ export function customsDocument(lang: SupportedLanguage, o: Rec, x: CustomsWork,
       { role: w("ce_with", "Work With"), lines: [...new Set([x.userName, x.officeName].filter(Boolean))] }
     ],
     fields: ([[w("serial_super", "Super Admin Serial"), serials?.superAdmin], [w("country_serial", "Country Serial"), serials?.country], [w("branch_serial", "Branch Serial"), serials?.branch], [w("order_no", "Order No."), o.order_no], [w("status", "Status"), status],
-      [w("truck", "Truck"), partsWithTruck(o).map((p) => p.carrier.truckNumber).join(", ")], ...all.filter((f) => f.group !== "charges").map((f) => [name(f), f.type === "number" && values[f.key] ? `${money(Number(values[f.key]))} ${cur}` : values[f.key]]),
+      [w("truck", "Truck"), partsWithTruck(o).map((p) => p.carrier.truckNumber).join(", ")], ...all.filter((f) => f.group !== "charges").map((f) => [name(f), f.type === "number" && f.word && values[f.key] ? `${money(Number(values[f.key]))} ${cur}` : values[f.key]]),
       ...(!all.some((f) => f.key === "containerNo") ? [[w("ce_container", "Container No."), c.containerNo]] : [])] as Array<[string, string | undefined]>).filter(([, v]) => v).map(([label, value]) => ({ label, value: value! })),
     columns: [col("n", "#", 8, "center"), col("d", w("ce_group_charges", "Duty and Charges"), 62), col("a", `${w("amount", "Amount")}${cur ? ` (${cur})` : ""}`, 30, "end")],
     rows: fee.map((f, i) => ({ n: String(i + 1), d: name(f), a: Number(values[f.key]) ? money(Number(values[f.key])) : "—" })), foot: { d: w("total", "Total"), a: money(chargesOf(x.form, values, all)) }, sections: goodsSection(lang, o),

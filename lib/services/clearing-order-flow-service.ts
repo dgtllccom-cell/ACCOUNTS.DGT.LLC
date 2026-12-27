@@ -10,7 +10,7 @@ import { requireConfiguredTax, resolveBranchExpenseContext } from "@/lib/finance
 import { canAccessCityBranch, hasRolePermission } from "@/lib/permissions/middleware";
 import { mayPostOrderBills } from "@/lib/clearing/bill-roles";
 import { officeChoiceMark, officeChosen, officePlaces, ownOfficeWork, type OfficeTask } from "@/lib/clearing/office-work";
-import { billEditable, type BillAccount, type BillLine, type OrderBillKind, type OrderExpenseBill } from "@/lib/clearing/order-expense-bills";
+import { billEditable, withPlaces, type BillAccount, type BillLine, type OrderBillKind, type OrderExpenseBill } from "@/lib/clearing/order-expense-bills";
 import { fieldsOf, keepHidden } from "@/lib/clearing/entry-fields";
 import { readEntrySetup } from "@/lib/services/clearing-entry-fields-service";
 import { customsForm, customsLink, customsWorks, formOf, missingToClear, readEntry, usualForm, type CustomsEntry, type CustomsForm, type EntryStatus } from "@/lib/clearing/customs-entries";
@@ -55,7 +55,7 @@ export async function numberNewBills(sql: any, order: Rec, bills: OrderExpenseBi
   const home = await branchInfo(sql, order.city_branch_id);
   const out: OrderExpenseBill[] = [];
   for (const b of bills) out.push(b.serials ? b : await numberBill(sql, b, (b.partyKind === "branch" ? await branchInfo(sql, b.partyId) : null) ?? home));
-  return out;
+  return withPlaces(out);
 }
 
 async function readOrder(orderId: string): Promise<Rec> {
@@ -151,7 +151,7 @@ const stampOf = (session: ErpSession) => ({ by: session.fullName || session.emai
 export async function saveOrderBill(session: ErpSession, orderId: string, key: string, input: BillInput, transfer: boolean): Promise<OrderExpenseBill[]> {
   const accounts = await listExpenseAccounts(), wide = mayCrossBranch(session);
   const done = await changeFlow(orderId, async (sql, order, flow) => {
-    const bills: OrderExpenseBill[] = (flow.expense_bills ?? []).slice();
+    const bills: OrderExpenseBill[] = withPlaces(flow.expense_bills ?? []);
     let bill = findBill(bills, key);
     if (!billEditable(bill)) stop("This bill is already with the admin.", "LOCKED", 409);
     const at = (await branchInfo(sql, input.branchId ?? bill.branchId)) ?? stop("Choose the branch of this bill.", "BRANCH_REQUIRED");

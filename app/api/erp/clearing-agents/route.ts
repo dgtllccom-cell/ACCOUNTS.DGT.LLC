@@ -59,7 +59,8 @@ export async function POST(request: NextRequest) {
       email: body.email ?? null,
       status: body.status ?? "active",
       notes: body.notes ?? null,
-      originalLanguage: body.originalLanguage || "en"
+      originalLanguage: body.originalLanguage || "en",
+      createdBy: session.userId
     });
 
     await translateMasterRecord(
