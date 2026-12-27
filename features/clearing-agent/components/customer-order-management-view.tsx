@@ -154,6 +154,7 @@ import { CustomerOrderWarehouseModal } from "@/features/clearing-agent/component
 import { JournalTable, LevelTabs, useLevel } from "@/features/clearing-agent/components/journal-table";
 import { kg, orderCells, orderHeads, orderRow, placeOfOrder } from "@/features/clearing-agent/components/order-cells";
 import { OrderMenu, type OrderMenuItem } from "@/features/clearing-agent/components/order-menu";
+import { useErpPageNav } from "@/components/layout/erp-page-actions";
 import { OrderPaper } from "@/features/clearing-agent/components/order-paper";
 import {
   isTruckPlaceholder,
@@ -1384,7 +1385,7 @@ export function CustomerOrderManagementView() {
   const lang = useActiveLanguage();
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
   const userContext = useBranchUserContext();
-  const searchParams = useSearchParams(), router = useRouter(), openedLink = useRef("");
+  const searchParams = useSearchParams(), router = useRouter(), pageNav = useErpPageNav(), openedLink = useRef("");
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
   const [step1SubStep, setStep1SubStep] = useState<"1A" | "1B" | "1C">("1A");
@@ -2185,12 +2186,9 @@ export function CustomerOrderManagementView() {
 
     // Status filter
     if (statusFilter && statusFilter !== "all") {
-      if (statusFilter === "draft") {
-        list = list.filter((o) => !o.status || o.status === "draft" || o.status === "pending" || o.status === "pending_approval");
-      } else if (statusFilter === "in_transit") {
-        list = list.filter((o) => o.status === "in_transit" || o.status === "loaded" || o.status === "customs_pending");
-      } else if (statusFilter === "completed") {
-        list = list.filter((o) => o.status === "cleared" || o.status === "completed");
+      const tone = { draft: "red", in_transit: "yellow", completed: "done" }[statusFilter];
+      if (tone) {
+        list = list.filter((o) => orderRow(o as any).tone === tone);
       } else {
         list = list.filter((o) => (o.status || "pending").toLowerCase() === statusFilter.toLowerCase());
       }
@@ -2265,17 +2263,14 @@ export function CustomerOrderManagementView() {
 
   const orderCounts = useMemo(() => {
     const total = scopedOrders.length;
-    const draft = scopedOrders.filter((o) => !o.status || o.status === "draft" || o.status === "pending" || o.status === "pending_approval").length;
-    const confirmed = scopedOrders.filter((o) => o.status === "booking_confirmed" || o.status === "confirmed" || o.status === "accepted" || o.status === "in_progress").length;
-    const inTransit = scopedOrders.filter((o) => o.status === "in_transit" || o.status === "loaded" || o.status === "customs_pending").length;
-    const cleared = scopedOrders.filter((o) => o.status === "cleared" || o.status === "completed").length;
+    // the same three states as the colours of the table: nothing done yet, being worked on, finished
+    const tones = scopedOrders.map((o) => orderRow(o as any).tone), draft = tones.filter((x) => x === "red").length, inTransit = tones.filter((x) => x === "yellow").length, cleared = tones.filter((x) => x === "done").length;
     const totalVolume = scopedOrders.reduce((sum, o) => sum + (Number(o.goods_quantity) || 0), 0);
     const uniqueRoutes = new Set(scopedOrders.map((o) => o.route_name || `${o.loading_country_name || ""}-${o.receiving_country_name || ""}`).filter(Boolean)).size;
 
     return {
       total,
       draft,
-      confirmed,
       inTransit,
       cleared,
       totalVolume,
@@ -3817,6 +3812,7 @@ export function CustomerOrderManagementView() {
             title={tt("live_report_title", "Live Customer Order Report")}
             chips={[tt("super_admin_all_countries", "Super Admin • All countries and branches")]}
           >
+              <button type="button" data-testid="orders-back" onClick={pageNav.back} className={demoGhostBtn}><ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" /><span>{tt("back", "Back")}</span></button>
               {/* Right Controls: Search, Filters, Date-Range, Refresh, Export/Print, + New Order */}
               <div className="flex flex-wrap items-center gap-1.5">
                 {/* Search in this page dropdown / input */}
@@ -3973,7 +3969,7 @@ export function CustomerOrderManagementView() {
           {/* 3 flat cards (owner-approved design) — same counts as before */}
           {(() => {
             const total = scopedOrders.length;
-            const active = orderCounts.confirmed + orderCounts.inTransit;
+            const active = orderCounts.inTransit;
             const pct = (n: number) => (total > 0 ? `${Math.round((n / total) * 100)}%` : "0%");
             const DOT: Record<string, string> = { "bg-blue-600": "#2563eb", "bg-emerald-500": "#10b981", "bg-amber-500": "#f59e0b", "bg-slate-500": "#64748b" };
             const cell = (dot: string, label: string, value: number, sub?: string, onClick?: () => void, on?: boolean) => (
@@ -3996,9 +3992,9 @@ export function CustomerOrderManagementView() {
 
                 <KitCard color={DEMO_CARD_COLORS[1]} icon={<Boxes />} title={tt("co2_status_transport", "Order Status & Transport")} sub={tt("co2_click_filter", "Click to filter the registry")}>
                   <DemoTileRow cols={3}>
-                    {cell("bg-amber-500", tt("pending_approval", "Pending Approval"), orderCounts.draft, pct(orderCounts.draft), () => setStatusFilter(statusFilter === "draft" ? "all" : "draft"), statusFilter === "draft")}
-                    {cell("bg-blue-600", tt("in_transit", "In Transit"), orderCounts.inTransit, pct(orderCounts.inTransit), () => setStatusFilter(statusFilter === "in_transit" ? "all" : "in_transit"), statusFilter === "in_transit")}
-                    {cell("bg-emerald-500", tt("completed", "Completed"), orderCounts.cleared, pct(orderCounts.cleared), () => setStatusFilter(statusFilter === "completed" ? "all" : "completed"), statusFilter === "completed")}
+                    {cell("bg-amber-500", tt("tone_red", "Not started"), orderCounts.draft, pct(orderCounts.draft), () => setStatusFilter(statusFilter === "draft" ? "all" : "draft"), statusFilter === "draft")}
+                    {cell("bg-blue-600", tt("tone_yellow", "Work running"), orderCounts.inTransit, pct(orderCounts.inTransit), () => setStatusFilter(statusFilter === "in_transit" ? "all" : "in_transit"), statusFilter === "in_transit")}
+                    {cell("bg-emerald-500", tt("tone_done", "Complete"), orderCounts.cleared, pct(orderCounts.cleared), () => setStatusFilter(statusFilter === "completed" ? "all" : "completed"), statusFilter === "completed")}
                   </DemoTileRow>
                   <p className="pb-1.5 pt-2.5 text-[10px] font-extrabold uppercase tracking-[0.06em] text-slate-500">{tt("card_transport_modes", "Transport Modes")}</p>
                   <DemoTileRow cols={4}>
@@ -4102,7 +4098,7 @@ export function CustomerOrderManagementView() {
                     : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800"
                 }`}
               >
-                <span>{tt("pending", "Pending")}</span>
+                <span>{tt("tone_red", "Not started")}</span>
                 <span className={`text-[11px] font-mono ${statusFilter === "draft" ? "text-blue-100" : "text-slate-400"}`}>
                   ({orderCounts.draft})
                 </span>
@@ -4117,7 +4113,7 @@ export function CustomerOrderManagementView() {
                     : "text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/40"
                 }`}
               >
-                <span>{tt("in_transit", "In Transit")}</span>
+                <span>{tt("tone_yellow", "Work running")}</span>
                 <span className={`text-[11px] font-mono ${statusFilter === "in_transit" ? "text-blue-100" : "text-blue-500"}`}>
                   ({orderCounts.inTransit})
                 </span>
@@ -4132,7 +4128,7 @@ export function CustomerOrderManagementView() {
                     : "text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
                 }`}
               >
-                <span>{tt("completed", "Completed")}</span>
+                <span>{tt("tone_done", "Complete")}</span>
                 <span className={`text-[11px] font-mono ${statusFilter === "completed" ? "text-blue-100" : "text-emerald-500"}`}>
                   ({orderCounts.cleared})
                 </span>
@@ -4144,7 +4140,7 @@ export function CustomerOrderManagementView() {
             <JournalTable lang={lang} id="customer-orders-table" testId="order-row" title={tt("registry_table_title", "Customer Shipping Orders Registry")} heads={orderHeads(lang)} rows={registry} keyOf={(r) => r.o.id} tone={(r) => r.tone} place={(r) => placeOfOrder(lang, r.o)} level={level} cells={(r) => orderCells(lang, r)}
               onOpen={(r) => setViewOrder(r.o as ClearingCustomerOrderRow)}
               bar={<><LevelTabs lang={lang} levels={levels} level={level} onLevel={setLevel} />
-              <JournalPrintButton
+<span className="text-slate-900"><JournalPrintButton
                 title={tt("registry_table_title", "Customer Shipping Orders Registry")}
                 columns={[
                   { key: "order_no", label: tt("th_order_no", "Order No"), align: "center" },
@@ -4167,7 +4163,7 @@ export function CustomerOrderManagementView() {
                   ...((searchQuery || filterState.query) ? [{ label: pl("Search"), value: String(searchQuery || filterState.query) }] : []),
                 ]}
                 orientation="landscape"
-              />
+              /></span>
               </>}
               menu={(r) => <OrderMenu lang={lang} items={menuOf(r.o as ClearingCustomerOrderRow)} />}
               foot={<span className="flex flex-wrap justify-between gap-3"><span>{registry.length} {tt("jr_orders", "orders")}</span><span>{tt("jr_gross", "Gross")}: {kg(registry.reduce((n, r) => n + r.gross, 0))}, {tt("jr_net_col", "Net")}: {kg(registry.reduce((n, r) => n + r.net, 0))}</span></span>} />)}

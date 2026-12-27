@@ -43,7 +43,7 @@ function generalDocument(lang: SupportedLanguage, o: Rec, br: DocumentBranding |
   return {
     kind: CUSTOMER_ORDER_KIND, title: w("general_bill", "General Expenses Bill"), number: o.order_no ?? null, date: String(o.created_at || "").slice(0, 10), company: company(br),
     parties: [{ role: w("customer", "Customer"), lines: [o.customer_name || "—"] }, { role: w("route", "Route"), lines: [routeOf(o) || "—"] }, { role: w("truck", "Truck"), lines: partsWithTruck(o).map((p) => [p.carrier.truckNumber, p.carrier.driverName].filter(Boolean).join(", ")).concat(partsWithTruck(o).length ? [] : ["—"]) }],
-    columns: [col("n", "#", 5, "center"), col("s", w("bill_no", "Bill No."), 20), col("w", w("work", "Work"), 29), col("f", w("bill_for", "Bill For"), 22), col("t", w("status", "Status"), 10), col("a", w("amount", "Amount"), 14, "end")],
+    columns: [col("n", "#", 5, "center"), col("s", w("bill_no", "Bill No."), 20), col("w", w("work", "Work"), 25), col("f", w("bill_for", "Bill For"), 20), col("t", w("status", "Status"), 16), col("a", w("amount", "Amount"), 14, "end")],
     rows: bills.map((b, i) => ({ n: String(i + 1), s: b.serials?.entry ?? "—", w: workOf(lang, b), f: [b.partyName, b.userName || b.accountNo].filter(Boolean).join(", "), t: statusOf(lang, b), a: Number(b.amount) > 0 ? `${money(Number(b.amount))} ${billCurrency(b)}` : "—" })),
     foot: { w: w("total", "Total"), a: billTotals(bills).map(([c, v]) => `${money(v)} ${c}`).join("\n") || "—" }, sections: goodsSection(lang, o),
     signatures: [w("sign_prepared", "Prepared by"), w("sign_checked", "Checked by"), w("sign_approved", "Approved by")]

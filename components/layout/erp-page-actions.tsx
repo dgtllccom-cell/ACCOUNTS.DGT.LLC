@@ -106,7 +106,7 @@ function returnToFromUrl(): string | null {
   return v;
 }
 
-function parentPathFor(pathname: string) {
+export function parentPathFor(pathname: string) {
   const explicitParents: Record<string, string> = {
     "/dashboard/new-entry/branch-entry/country-branch": "/dashboard/branch-management/general-report",
     "/dashboard/new-entry/branch-entry/city-branch": "/dashboard/branch-management/general-report",

@@ -11,9 +11,9 @@ import { t } from "@/lib/i18n/ui";
 export type WorkTone = "red" | "yellow" | "done";
 const ORDER: Record<WorkTone, number> = { red: 0, yellow: 1, done: 2 };
 const EDGE: Record<WorkTone, string> = {
-  red: "bg-rose-50/70 hover:bg-rose-50 dark:bg-rose-950/20 dark:hover:bg-rose-950/40 [&>td:first-child]:shadow-[inset_4px_0_0_#e11d48] rtl:[&>td:first-child]:shadow-[inset_-4px_0_0_#e11d48]",
-  yellow: "bg-amber-50/70 hover:bg-amber-50 dark:bg-amber-950/20 dark:hover:bg-amber-950/40 [&>td:first-child]:shadow-[inset_4px_0_0_#f59e0b] rtl:[&>td:first-child]:shadow-[inset_-4px_0_0_#f59e0b]",
-  done: "hover:bg-slate-50 dark:hover:bg-slate-800/50 [&>td:first-child]:shadow-[inset_4px_0_0_#059669] rtl:[&>td:first-child]:shadow-[inset_-4px_0_0_#059669]"
+  red: "bg-rose-50 hover:bg-rose-100 dark:bg-[#2a1520] dark:hover:bg-[#361a28] [&>td:first-child]:shadow-[inset_4px_0_0_#e11d48] rtl:[&>td:first-child]:shadow-[inset_-4px_0_0_#e11d48]",
+  yellow: "bg-amber-50 hover:bg-amber-100 dark:bg-[#272011] dark:hover:bg-[#332a16] [&>td:first-child]:shadow-[inset_4px_0_0_#f59e0b] rtl:[&>td:first-child]:shadow-[inset_-4px_0_0_#f59e0b]",
+  done: "bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800 [&>td:first-child]:shadow-[inset_4px_0_0_#059669] rtl:[&>td:first-child]:shadow-[inset_-4px_0_0_#059669]"
 };
 export const soft = "mt-0.5 block text-[11px] text-slate-600 dark:text-slate-400";
 export const mono = "font-mono text-[11.5px]";
@@ -58,13 +58,13 @@ export function JournalTable<T>({ lang, id, title, heads, rows, keyOf, cells, to
   const words: Record<WorkTone, string> = own ?? { red: tt("tone_red", "Not started"), yellow: tt("tone_yellow", "Work running"), done: tt("tone_done", "Complete") }, dot: Record<WorkTone, string> = { red: "bg-rose-500", yellow: "bg-amber-400", done: "bg-emerald-500" };
   const bands = heads.reduce<Array<{ name: string; n: number }>>((l, h) => { const last = l.at(-1); if (last?.name === h.group) last.n++; else l.push({ name: h.group, n: 1 }); return l; }, []);
   const sorted = [...rows].sort((a, b) => ORDER[tone(a)] - ORDER[tone(b)]), by = (l: T[], of: (r: T) => string) => [...l.reduce((m, r) => m.set(of(r), [...(m.get(of(r)) ?? []), r]), new Map<string, T[]>())];
-  const span = heads.length + 1 + (menu ? 1 : 0), th = "border border-slate-200 px-3 py-2 align-bottom font-bold dark:border-slate-700", td = "border border-slate-200 px-3 py-2.5 align-top dark:border-slate-700";
+  const span = heads.length + 1 + (menu ? 1 : 0), th = "border border-slate-200 px-2 py-2 align-bottom font-bold dark:border-slate-700", td = "border border-slate-200 px-2 py-2.5 align-top dark:border-slate-700";
   let no = 0;
   const line = (r: T) => { no++; return (
     <tr key={keyOf(r)} data-testid={testId} data-tone={tone(r)} onClick={() => onOpen(r)} className={`cursor-pointer transition-colors ${EDGE[tone(r)]}`}>
       <Cell className={`${td} w-10 text-center font-bold text-slate-600 dark:text-slate-300`}>{no}</Cell>
       {cells(r, no).map((c, i) => <Cell key={i} className={`${td} ${heads[i].end ? "text-end tabular-nums" : ""}`} style={heads[i].width ? { minWidth: heads[i].width } : undefined}>{c}</Cell>)}
-      {menu && <Cell className={`${td} w-12 text-center`} data-print-exclude onClick={(e) => e.stopPropagation()}>{menu(r)}</Cell>}
+      {menu && <Cell className={`${td} sticky end-0 w-11 bg-inherit !px-1 text-center`} data-print-exclude onClick={(e) => e.stopPropagation()}>{menu(r)}</Cell>}
     </tr>); };
   const groupRow = (key: string, name: string, l: T[], deep: boolean) => { const [red, yellow, done] = counts(l); return (
     <tr key={key} data-testid="group-row"><td colSpan={span} className={`border border-slate-200 px-3 dark:border-slate-700 ${deep ? "bg-slate-50 py-1.5 ps-8 dark:bg-slate-800/50" : "bg-indigo-50 py-2 dark:bg-indigo-950/40"}`}>
