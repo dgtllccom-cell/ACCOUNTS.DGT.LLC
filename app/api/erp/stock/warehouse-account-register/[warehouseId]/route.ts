@@ -156,7 +156,10 @@ export async function GET(
                             AND lm.from_warehouse_id = sm.warehouse_id AND lm.to_warehouse_id IS DISTINCT FROM sm.warehouse_id
                             AND lm.from_state IN ('available','reserved','loading') AND lm.qty = sm.quantity
                             AND lm.movement_type <> 'shortage')
-                        THEN 'out' END AS qty_direction
+                        THEN 'out' END AS qty_direction,
+                 -- where the goods came from (supplier of the purchase) and the sale's invoice type, for the IN / OUT panels
+                 coalesce(nullif(trim(to_jsonb(lp)->>'supplier_name'), ''), '') AS source_party,
+                 coalesce(sale.invoice_type, '') AS invoice_type
           FROM public.stock_movements sm
           LEFT JOIN public.goods g ON g.id = sm.goods_id
           LEFT JOIN public.goods_variations gv ON gv.id = sm.goods_variation_id
@@ -203,7 +206,8 @@ export async function GET(
           ) lot ON true
           -- the customer of a sale / goods issue (never the logged-in user who saved the movement)
           LEFT JOIN LATERAL (
-            SELECT coalesce(nullif(trim(so.customer_name), ''), nullif(trim(to_jsonb(cust)->>'name'), '')) AS customer_name
+            SELECT coalesce(nullif(trim(so.customer_name), ''), nullif(trim(to_jsonb(cust)->>'name'), '')) AS customer_name,
+                   coalesce(to_jsonb(so)->>'invoice_type', '') AS invoice_type
             FROM public.sales_orders so
             LEFT JOIN public.enterprise_accounts cust ON cust.id = so.customer_account_id
             WHERE sm.movement_type = 'STOCK_OUT' AND so.sales_order_no = sm.reference_no AND so.deleted_at IS NULL
@@ -218,7 +222,8 @@ export async function GET(
                  j.quantity, NULL, NULL, j.transfer_no, j.remarks, j.goods_name, '',
                  coalesce(po.purchase_order_no, coalesce(nullif(trim(lp.journal_serial_no), ''), nullif(trim(lp.manual_bill_no), ''), 'LP-' || left(lp.id::text, 8))), j.unit,
                  '', j.transfer_no, '', NULL::numeric, NULL::numeric, coalesce(p.full_name, ''), coalesce(p.full_name, ''), j.created_at,
-                 NULL::text, NULL::text, NULL::text
+                 NULL::text, NULL::text, NULL::text,
+                 coalesce(nullif(trim(to_jsonb(lp)->>'supplier_name'), ''), ''), ''
           FROM public.journal_stock_transfers j
           LEFT JOIN public.purchase_orders po ON po.id = j.purchase_order_id
           LEFT JOIN public.local_purchases lp ON lp.id = j.local_purchase_id
@@ -239,7 +244,8 @@ export async function GET(
                  CASE WHEN EXISTS (SELECT 1 FROM public.lot_movements lm
                    WHERE lm.lot_id = lot.id AND lm.transfer_id = transfer.id AND lm.to_warehouse_id = transfer.dest_warehouse_id
                      AND lm.from_warehouse_id IS DISTINCT FROM transfer.dest_warehouse_id AND lm.to_state = 'available' AND lm.qty = transfer.qty
-                 ) THEN 'in' END
+                 ) THEN 'in' END,
+                 coalesce(nullif(trim(to_jsonb(lp)->>'supplier_name'), ''), ''), ''
           FROM public.goods_transfers transfer
           JOIN public.purchase_lots lot ON lot.id = transfer.lot_id
           JOIN public.local_purchases lp ON lp.id = transfer.local_purchase_id

@@ -143,3 +143,87 @@ export async function loadWarehouseBills(sql: Sql, session: ErpSession, warehous
     })),
   };
 }
+
+/**
+ * The four serials of a bill (global · country · branch · entry) from the shared allocator, written once after the bill is
+ * saved. Tolerates a database where migration 20261298 is not applied yet (the bill itself is never blocked by this).
+ */
+export async function ensureWarehouseBillSerials(
+  sql: Sql,
+  billId: string,
+  scope: { countryId: string | null; countryBranchId: string | null; cityBranchId: string | null },
+  allocate: (entityType: string, opts: { countryId?: string | null; branchKey?: string | null; prefix?: string }) => Promise<{ superAdminSerial: string | null; countrySerial: string | null; branchSerial: string | null; entrySerial: string | null }>,
+) {
+  try {
+    const [row] = await sql`SELECT to_jsonb(b)->>'super_admin_serial' AS s, (to_jsonb(b) ? 'super_admin_serial') AS has_col
+                            FROM public.warehouse_bills b WHERE b.id = ${billId}::uuid LIMIT 1`;
+    if (!row || !row.has_col || row.s) return null;
+    const s = await allocate("warehouse_bills", { countryId: scope.countryId, branchKey: scope.cityBranchId || scope.countryBranchId, prefix: "WHB" });
+    await sql`UPDATE public.warehouse_bills SET super_admin_serial = ${s.superAdminSerial}, country_serial = ${s.countrySerial},
+                branch_serial = ${s.branchSerial}, entry_serial = ${s.entrySerial}
+              WHERE id = ${billId}::uuid AND super_admin_serial IS NULL`;
+    return s;
+  } catch (e) {
+    console.error("[warehouse-bill] serials not written", billId, e);
+    return null;
+  }
+}
+
+/** All warehouse bills in the user's scope for the bill register (one row per bill, paid / due per warehouse account). */
+export async function loadWarehouseBillRegister(sql: Sql, session: ErpSession) {
+  let rows: any[] = [];
+  try {
+    rows = await sql`
+      SELECT b.id::text AS id, b.bill_no, to_char(b.bill_date, 'YYYY-MM-DD') AS bill_date,
+             to_char(b.date_from, 'YYYY-MM-DD') AS date_from, to_char(b.date_to, 'YYYY-MM-DD') AS date_to,
+             b.period_type, b.charge_basis, b.warehouse_kind, b.rent_rate, b.currency, b.rent_amount, b.handling_amount, b.total_amount,
+             b.roznamcha_entry_id::text AS roznamcha_entry_id, b.warehouse_id::text AS warehouse_id, b.lines_json,
+             to_jsonb(b)->>'super_admin_serial' AS super_admin_serial, to_jsonb(b)->>'country_serial' AS country_serial,
+             to_jsonb(b)->>'branch_serial' AS branch_serial, to_jsonb(b)->>'entry_serial' AS entry_serial,
+             coalesce(w.warehouse_name, '') AS warehouse_name,
+             concat_ws(' · ', nullif(dl.name, ''), nullif(dl.code, '')) AS debit_label,
+             concat_ws(' · ', nullif(cl.name, ''), nullif(cl.code, '')) AS credit_label,
+             cl.enterprise_account_id::text AS account_id,
+             coalesce(nullif(re.entry_serial_number, ''), nullif(re.voucher_no, ''), re.journal_no) AS entry_no
+      FROM public.warehouse_bills b
+      LEFT JOIN public.warehouses w ON w.id = b.warehouse_id
+      LEFT JOIN public.ledgers dl ON dl.id = b.debit_ledger_id
+      LEFT JOIN public.ledgers cl ON cl.id = b.credit_ledger_id
+      LEFT JOIN public.roznamcha_entries re ON re.id = b.roznamcha_entry_id AND re.deleted_at IS NULL
+      WHERE ${sqlScopeCondition(sql, sessionSqlScope(session), "b")}
+      ORDER BY b.bill_date DESC, b.created_at DESC
+      LIMIT 500
+    `;
+  } catch (e: any) {
+    if (e?.code === "42P01") return { bills: [], tableMissing: true };
+    throw e;
+  }
+  const paidById = new Map<string, { paid: number; due: number; status: "paid" | "part" | "due" }>();
+  const byWarehouse = new Map<string, any[]>();
+  for (const r of rows) byWarehouse.set(r.warehouse_id, [...(byWarehouse.get(r.warehouse_id) ?? []), r]);
+  for (const [warehouseId, list] of byWarehouse) {
+    const payments = await loadWarehousePayments(sql, warehouseId, list[0]?.account_id ?? null);
+    const alloc = allocateWarehouseBillPayments(
+      list.map((b) => ({ id: b.id, billDate: b.bill_date, billNo: b.bill_no, totalAmount: Number(b.total_amount || 0), currency: String(b.currency || "") })),
+      payments.map((p) => ({ date: p.date, amount: p.amount, reference: p.reference, currency: p.currency })),
+    );
+    for (const [id, v] of alloc) paidById.set(id, v);
+  }
+  return {
+    tableMissing: false,
+    bills: rows.map((b) => {
+      const amounts = warehouseBillLotAmounts(b.lines_json);
+      const total = Number(b.total_amount || 0);
+      const a = paidById.get(b.id) ?? { paid: 0, due: total, status: "due" as const };
+      return {
+        id: b.id, billNo: b.bill_no, billDate: b.bill_date, dateFrom: b.date_from, dateTo: b.date_to, periodType: b.period_type,
+        basis: b.charge_basis, kind: b.warehouse_kind, rate: Number(b.rent_rate || 0), currency: b.currency,
+        rentAmount: Number(b.rent_amount || 0), handlingAmount: Number(b.handling_amount || 0), totalAmount: total,
+        warehouseId: b.warehouse_id, warehouseName: b.warehouse_name, debitLabel: b.debit_label, creditLabel: b.credit_label,
+        roznamchaEntryId: b.roznamcha_entry_id, entryNo: b.roznamcha_entry_id ? String(b.entry_no || "") : null,
+        lotRefs: Object.keys(amounts), serials: { global: b.super_admin_serial ?? null, country: b.country_serial ?? null, branch: b.branch_serial ?? null, entry: b.entry_serial ?? null },
+        paid: a.paid, due: a.due, status: a.status,
+      };
+    }),
+  };
+}

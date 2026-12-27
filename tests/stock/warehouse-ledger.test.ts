@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  billForMovement,
+  filterLedgerMoves,
   buildWarehouseLedger,
   buildWarehouseLotLedger,
   formatUnitQty,
@@ -92,5 +94,30 @@ describe("warehouse goods ledger", () => {
     ]);
     expect(n.map((b) => [b.id, b.seq])).toEqual([["a", 1], ["b", 2], ["c", 3]]);
     expect(shortDay("2026-12-07T10:00:00Z")).toBe("07/12/26");
+  });
+});
+
+
+describe("warehouse window: Bill column and the in-account filter", () => {
+  const bills = [
+    { id: "n", billNo: "WHB-AE-0001", lotRefs: ["LOT-1"], dateFrom: "2026-11-01", dateTo: "2026-11-30" },
+    { id: "d", billNo: "WHB-AE-0002", lotRefs: ["LOT-1", "LOT-2"], dateFrom: "2026-12-01", dateTo: "2026-12-31" },
+  ];
+  it("picks the bill of the same lot whose period holds the date, else the latest bill of that lot", () => {
+    expect(billForMovement(bills, "LOT-1", "2026-11-20")?.id).toBe("n");
+    expect(billForMovement(bills, "LOT-1", "2026-12-05")?.id).toBe("d");
+    expect(billForMovement(bills, "LOT-2", "2026-10-01")?.id).toBe("d");
+    expect(billForMovement(bills, "LOT-9", "2026-12-05")).toBeNull();
+    expect(billForMovement(bills, "", "2026-12-05")).toBeNull();
+  });
+  it("filters by lot, goods, quality / brand and document; every word must match", () => {
+    const list = [
+      { ...mv("a", "2026-12-01", "in", 1, "LOT-1"), goodsName: "Walnut Kernel", detail: "Chile / 32mm" },
+      { ...mv("b", "2026-12-02", "in", 1, "LOT-2"), goodsName: "Almond", detail: "Nonpareil" },
+    ];
+    expect(filterLedgerMoves(list, "walnut").map((m) => m.id)).toEqual(["a"]);
+    expect(filterLedgerMoves(list, "lot-2 nonpareil").map((m) => m.id)).toEqual(["b"]);
+    expect(filterLedgerMoves(list, "walnut nonpareil")).toEqual([]);
+    expect(filterLedgerMoves(list, "  ")).toHaveLength(2);
   });
 });
