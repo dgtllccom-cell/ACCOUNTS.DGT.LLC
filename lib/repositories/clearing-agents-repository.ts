@@ -57,6 +57,8 @@ export type ClearingAgentWriteInput = {
   status?: string | null;
   notes?: string | null;
   originalLanguage?: string;
+  /** who enters the agent: the list shows it by his branch */
+  createdBy?: string | null;
 };
 
 const CLEARING_AGENT_SELECT = [
@@ -223,7 +225,7 @@ export class ClearingAgentsRepository {
         const rows = await localSql`
           INSERT INTO public.clearing_agents (
             name, code, clearing_agent_code, person_id, company_id, head_office_country_id, contact_person, phone, email,
-            status, notes, original_language_code, created_at, updated_at
+            status, notes, original_language_code, created_by, created_at, updated_at
           ) VALUES (
             ${(payload.name as string) || ""},
             ${generatedCode},
@@ -237,6 +239,7 @@ export class ClearingAgentsRepository {
             ${(payload.status as string) || "active"},
             ${(payload.notes as string) || null},
             ${input.originalLanguage || "en"},
+            (select id from public.profiles where id = ${input.createdBy ?? null}::uuid),
             ${now}, ${now}
           )
           RETURNING id
@@ -261,6 +264,7 @@ export class ClearingAgentsRepository {
       code: fallbackCode,
       clearing_agent_code: fallbackCode,
       original_language_code: input.originalLanguage || "en",
+      created_by: input.createdBy ?? null,
       created_at: now,
       updated_at: now
     }).select("id").single();
@@ -288,17 +292,18 @@ export class ClearingAgentsRepository {
     if (localDbUrl) {
       const localSql = postgres(localDbUrl, { max: 1, prepare: false });
       try {
+        // a field that was emptied on the form is emptied; one that was not sent stays
         const rows = await localSql`
           UPDATE public.clearing_agents SET
             name = COALESCE(${payload.name !== undefined ? (payload.name as string) : null}, name),
             person_id = ${finalPersonId}::uuid,
             company_id = ${finalCompanyId}::uuid,
-            head_office_country_id = COALESCE(${payload.head_office_country_id !== undefined ? (payload.head_office_country_id ? String(payload.head_office_country_id) : null) : null}::uuid, head_office_country_id),
-            contact_person = COALESCE(${payload.contact_person !== undefined ? (payload.contact_person as string) : null}, contact_person),
-            phone = COALESCE(${payload.phone !== undefined ? (payload.phone as string) : null}, phone),
-            email = COALESCE(${payload.email !== undefined ? (payload.email as string) : null}, email),
+            head_office_country_id = CASE WHEN ${payload.head_office_country_id !== undefined} THEN ${(payload.head_office_country_id as string | null | undefined) ?? null}::uuid ELSE head_office_country_id END,
+            contact_person = CASE WHEN ${payload.contact_person !== undefined} THEN ${(payload.contact_person as string | null | undefined) ?? null}::text ELSE contact_person END,
+            phone = CASE WHEN ${payload.phone !== undefined} THEN ${(payload.phone as string | null | undefined) ?? null}::text ELSE phone END,
+            email = CASE WHEN ${payload.email !== undefined} THEN ${(payload.email as string | null | undefined) ?? null}::text ELSE email END,
             status = COALESCE(${payload.status !== undefined ? (payload.status as string) : null}, status),
-            notes = COALESCE(${payload.notes !== undefined ? (payload.notes as string) : null}, notes),
+            notes = CASE WHEN ${payload.notes !== undefined} THEN ${(payload.notes as string | null | undefined) ?? null}::text ELSE notes END,
             updated_at = ${now}
           WHERE id = ${id}::uuid AND deleted_at IS NULL
           RETURNING id

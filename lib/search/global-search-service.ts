@@ -23,6 +23,7 @@ import { hasRolePermission, isGlobalSession } from "@/lib/permissions/middleware
 import { searchRecordIdsByTranslation } from "@/lib/i18n/localize-records";
 import { loadCenterRows } from "@/lib/reports/center-register";
 import { CENTER_TYPES } from "@/lib/reports/center-totals";
+import { sessionRecordSides } from "@/lib/api/tracking-access";
 import { assertCenterRead, sessionReportDomains } from "@/lib/reports/report-access";
 
 export type SearchResultItem = {
@@ -462,6 +463,8 @@ export async function globalSearch(
   const selectedModules = options.modules || Object.keys(MODULE_MAP);
 
   const searchPromises: Promise<SearchResultItem[]>[] = [];
+  // A record of the other side (Business / Shipping) contributes nothing either, whatever permission the role carries.
+  const sides = sessionRecordSides(session);
   // A module the login holds no permission for contributes nothing — not even a title (search must not outrun the menu).
   const can = (resource: string) => hasRolePermission(session, resource, "read");
 
@@ -470,7 +473,7 @@ export async function globalSearch(
     try { assertCenterRead(session, domain); return true; } catch { return false; }
   };
   // the register already covers purchase orders and BLs; the narrower searches serve a login without report access
-  if (selectedModules.includes("purchase_order") && can("purchases") && !readsReports("business")) {
+  if (selectedModules.includes("purchase_order") && sides.business && can("purchases") && !readsReports("business")) {
     searchPromises.push(searchPurchaseOrders(supabase, needle, scope, perModuleLimit));
   }
   if (selectedModules.includes("records")) {
@@ -482,7 +485,7 @@ export async function globalSearch(
   if (selectedModules.includes("customer") && can("customers")) {
     searchPromises.push(searchCustomers(supabase, needle, scope, perModuleLimit));
   }
-  if (selectedModules.includes("shipping") && can("shipping_records") && !readsReports("shipping")) {
+  if (selectedModules.includes("shipping") && sides.shipping && can("shipping_records") && !readsReports("shipping")) {
     searchPromises.push(searchShipping(supabase, needle, scope, perModuleLimit));
   }
   if ((selectedModules.includes("country") || selectedModules.includes("country_branch") || selectedModules.includes("city_branch")) && (can("countries") || can("country_branches") || can("city_branches"))) {

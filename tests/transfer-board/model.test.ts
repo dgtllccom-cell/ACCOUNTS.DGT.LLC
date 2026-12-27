@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardTotals, filterRows, goodsPosition, groupRows, isFullyPaid, localPurchasePaid, type BoardRow } from "@/lib/transfer-board/model";
+import { billCurrencies, billPayState, boardRegLine, boardTotals, filterRows, goodsPosition, groupRows, inCurrency, isFullyPaid, localPurchasePaid, type BoardRow } from "@/lib/transfer-board/model";
 
 const row = (over: Partial<BoardRow> = {}): BoardRow => ({
   id: "1", kind: "purchase_booking", bookingNo: "AE-001-0005", billNo: "DUBAI-0005", superSerial: "SA-1", countrySerial: "AE-1", branchSerial: "B-1",
@@ -47,5 +47,21 @@ describe("transfer board model", () => {
     const t = boardTotals(rows);
     expect(t.bills).toBe(3);
     expect(t.open).toBe(3);
+  });
+});
+
+describe("purchase currency and the cards of the Purchase Booking register", () => {
+  const inr = row({ id: "2", bill: { currency: "INR", total: 1000, advance: 0, paid: 250, remaining: 750 }, final: { currency: "AED", total: 41.8, rate: 0.0418 } });
+  const cny = row({ id: "3", bill: { currency: "CNY", total: 100, advance: 0, paid: 100, remaining: 0 }, final: { currency: "AED", total: 51, rate: 0.51 } });
+  it("lists the currencies bought in, and keeps only the chosen one", () => {
+    expect(billCurrencies([inr, cny, { ...cny, id: "4" }])).toEqual([{ currency: "CNY", bills: 2 }, { currency: "INR", bills: 1 }]);
+    expect([inr, cny].filter((r) => inCurrency(r, "INR")).map((r) => r.id)).toEqual(["2"]);
+    expect([inr, cny].filter((r) => inCurrency(r, "")).length).toBe(2);
+  });
+  it("reads a bill in its final currency, or in its own", () => {
+    expect(boardRegLine(inr)).toMatchObject({ currency: "AED", amount: 41.8, paid: 10.45, isPaid: false });
+    expect(boardRegLine(inr, true)).toMatchObject({ currency: "INR", amount: 1000, paid: 250 });
+    expect(boardRegLine(row({ final: null }))).toMatchObject({ currency: "USD", amount: 116250, paid: 58125 });
+    expect([row({ bill: { ...inr.bill, paid: 0, remaining: 1000 } }), inr, cny].map(billPayState)).toEqual(["pending", "partial", "completed"]);
   });
 });

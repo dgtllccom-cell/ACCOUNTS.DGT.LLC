@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { PersonPicker } from "@/components/erp/person-picker";
 import { CompanyPicker } from "@/features/companies/components/company-picker";
 import { apiGet, apiPost } from "@/lib/api/client";
+import { mayAddAgent } from "@/lib/clearing/agent-rights";
+import { useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
 import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { localizeName } from "@/lib/i18n/transliteration";
@@ -53,6 +55,7 @@ export function ClearingAgentPicker({
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState<ClearingAgentRow[]>([]);
   const [openCreate, setOpenCreate] = useState(false);
+  const mayAdd = mayAddAgent(useBranchUserContext().context);
   const [newName, setNewName] = useState("");
   const [ownerType, setOwnerType] = useState<"none" | "person" | "company">("none");
   const [newPersonId, setNewPersonId] = useState("");
@@ -112,8 +115,8 @@ export function ClearingAgentPicker({
         onValueChange={onValueChange}
         createLabel={t(lang, "cla.new_clearing_agent", "New Clearing Agent")}
         createButtonPlacement="both"
-        onCreateWithSearch={createClearingAgent}
-        onCreateNew={allowCreate ? async () => setOpenCreate(true) : undefined}
+        onCreateWithSearch={mayAdd ? createClearingAgent : undefined}
+        onCreateNew={allowCreate && mayAdd ? async () => setOpenCreate(true) : undefined}
       />
 
       {openCreate ? (

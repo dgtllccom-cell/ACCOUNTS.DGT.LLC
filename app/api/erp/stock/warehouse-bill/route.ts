@@ -34,7 +34,9 @@ import {
   WAREHOUSE_BILL_SOURCE_TYPE,
   WAREHOUSE_BILL_PAYMENT_SOURCE_TYPE,
   buildWarehouseBillPaymentPayload,
+  chargeLinesToPrintLines,
   resolveWarehouseBillCurrency,
+  totalWarehouseBillChargeLines,
   warehouseBillNoPrefix,
   warehouseBillPaymentVoucher,
 } from "@/lib/stock/warehouse-bill";
@@ -79,6 +81,19 @@ const postSchema = z.object({
   insuranceNote: z.string().trim().max(240).optional().default(""),
   cbmOverrides: z.record(z.string().uuid(), z.coerce.number().min(0).max(1000)).optional().default({}),
   debitLedgerId: z.string().uuid(),
+  /** entry screen: charge lines added one by one (amounts are recomputed here; total = sum of lines) */
+  lines: z.array(z.object({
+    id: z.string().max(64),
+    kind: z.enum(["rent", "handling_in", "handling_out"]),
+    lotRef: z.string().trim().max(120),
+    goodsName: z.string().trim().max(200).optional().default(""),
+    unit: z.string().trim().max(40).optional().default(""),
+    dateFrom: isoDate,
+    dateTo: isoDate,
+    basis: z.enum(["piece", "cbm"]),
+    qty: z.coerce.number().min(0).max(1e9),
+    rate: z.coerce.number().min(0).max(1e9),
+  })).max(300).optional().default([]),
 }).refine((b) => b.dateTo >= b.dateFrom, { message: "whb.err_date_range", path: ["dateTo"] });
 
 function scopeOf(warehouse: any) {
@@ -197,8 +212,11 @@ async function makeBill(session: Awaited<ReturnType<typeof requireErpSession>>, 
     }
 
     const { lots, movements } = await loadWarehouseBillMovements(sql, session, body.warehouseId, body.dateTo);
-    const calc = calculateWarehouseBill(lots, movements, { ...body, cbmOverrides: body.cbmOverrides });
-    if (body.basis === "cbm" && calc.lotsMissingCbm.length) {
+    const auto = calculateWarehouseBill(lots, movements, { ...body, cbmOverrides: body.cbmOverrides });
+    // a bill made line by line: the lines are the bill (server-side amounts); otherwise the automatic per-lot calculation
+    const manual = body.lines.length ? totalWarehouseBillChargeLines(body.lines, body.periodType) : null;
+    const calc = manual ? { ...auto, ...chargeLinesToPrintLines(manual.lines), rentAmount: manual.rentAmount, handlingAmount: manual.handlingAmount, totalAmount: manual.totalAmount, lotsMissingCbm: [] as string[] } : auto;
+    if (!manual && body.basis === "cbm" && calc.lotsMissingCbm.length) {
       throw new ApiClientError("Type the CBM per unit for every lot before making a CBM bill.", { status: 422, code: "CBM_MISSING", details: calc.lotsMissingCbm });
     }
     if (!(calc.totalAmount > 0) && !existing?.roznamcha_entry_id) throw new ApiClientError("The bill amount must be greater than zero.", { status: 422, code: "ZERO_AMOUNT" });
@@ -213,7 +231,7 @@ async function makeBill(session: Awaited<ReturnType<typeof requireErpSession>>, 
       const prefix = warehouseBillNoPrefix(String(warehouse.country_iso || ""));
       const [seq] = await sql`SELECT coalesce(max(substring(bill_no from '[0-9]+$')::int), 0) + 1 AS n FROM public.warehouse_bills WHERE bill_no LIKE ${prefix + "%"}`;
       const billNo = formatWarehouseBillNo(String(warehouse.country_iso || ""), Number(seq?.n || 1));
-      const snapshot = { rentLines: calc.rentLines, handlingLines: calc.handlingLines, stockLines: body.includeStock ? calc.stockLines : [], periodDays: calc.periodDays };
+      const snapshot = { rentLines: calc.rentLines, handlingLines: calc.handlingLines, stockLines: body.includeStock ? calc.stockLines : [], periodDays: calc.periodDays, chargeLines: manual?.lines ?? [] };
       [existing] = await sql`
         INSERT INTO public.warehouse_bills (
           bill_no, warehouse_id, period_type, date_from, date_to, bill_date, charge_basis, rent_rate, include_handling,
@@ -243,7 +261,7 @@ async function makeBill(session: Awaited<ReturnType<typeof requireErpSession>>, 
     const decision = decideWarehouseBillPosting({ roznamchaEntryId: existing.roznamcha_entry_id ?? null }, entry?.id ?? null);
     if (decision.action === "post") {
       // Saved earlier but never posted (e.g. the posting failed): post what the user sees now, not the old figures.
-      const snapshot = { rentLines: calc.rentLines, handlingLines: calc.handlingLines, stockLines: body.includeStock ? calc.stockLines : [], periodDays: calc.periodDays };
+      const snapshot = { rentLines: calc.rentLines, handlingLines: calc.handlingLines, stockLines: body.includeStock ? calc.stockLines : [], periodDays: calc.periodDays, chargeLines: manual?.lines ?? [] };
       [existing] = await sql`
         UPDATE public.warehouse_bills SET period_type = ${body.periodType}, bill_date = ${body.billDate}::date, charge_basis = ${body.basis},
           rent_rate = ${body.rate}, include_handling = ${body.includeHandling}, handling_in_rate = ${body.handlingInRate},

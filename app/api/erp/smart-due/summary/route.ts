@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
+import { sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
 import { apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
+import { sessionRecordSides } from "@/lib/api/tracking-access";
 import { withLocalPg } from "@/lib/db/local-postgres";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +25,9 @@ export async function GET(request: NextRequest) {
       scopeCityBranchIds = [...new Set(session.cityBranchIds)];
     }
 
-    const isShipping = session.isShippingScoped;
+    // Business bills and Shipping records stay apart: a one-side login gets only its own side's due items
+    const sides = sessionRecordSides(session);
+    const isShipping = session.isShippingScoped || !sides.business;
 
     const result = await withLocalPg(async (sql) => {
       const scopeWhere = session.isSuperAdmin
@@ -32,7 +36,8 @@ export async function GET(request: NextRequest) {
             city_branch_id = ANY(${scopeCityBranchIds}::uuid[])
             OR country_branch_id = ANY(${scopeCountryBranchIds}::uuid[])
             OR country_id = ANY(${scopeCountryIds}::uuid[])
-          )`;
+          ) AND ${sqlScopeCondition(sql, sessionSqlScope(session), "")}`; // the same scope rule as the item list
+
 
       const explicitWhere = cityBranchId
         ? sql`city_branch_id = ${cityBranchId}`
@@ -80,7 +85,7 @@ export async function GET(request: NextRequest) {
               ELSE 'upcoming'
             END AS urgency_class
           FROM public.shipping_bl_records
-          WHERE deleted_at IS NULL AND shipment_status NOT IN ('delivered','completed')
+          WHERE ${sides.shipping ? sql`TRUE` : sql`FALSE`} AND deleted_at IS NULL AND shipment_status NOT IN ('delivered','completed')
             AND (${scopeWhere}) AND (${explicitWhere})
         )
         , shipping_line AS (
@@ -94,7 +99,7 @@ export async function GET(request: NextRequest) {
               ELSE 'upcoming'
             END AS urgency_class
           FROM public.shipping_line_records
-          WHERE deleted_at IS NULL AND shipment_status NOT IN ('delivered','completed')
+          WHERE ${sides.shipping ? sql`TRUE` : sql`FALSE`} AND deleted_at IS NULL AND shipment_status NOT IN ('delivered','completed')
             AND (${scopeWhere}) AND (${explicitWhere})
         )
         , followups AS (

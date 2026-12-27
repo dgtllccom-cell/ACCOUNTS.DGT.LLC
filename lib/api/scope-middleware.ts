@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import type { ErpSession } from "@/lib/auth/session";
 import { requireErpSession } from "@/lib/auth/session";
-import { authorize, isCountryRoleFor, isGlobalSession, canAccessCityBranch, canAccessCountry, canAccessCountryBranch, hasRolePermission, ErpPermissionError, type PermissionCheck } from "@/lib/permissions/middleware";
+import { assertResourceDomain, authorize, isCountryRoleFor, isGlobalSession, canAccessCityBranch, canAccessCountry, canAccessCountryBranch, hasRolePermission, ErpPermissionError, type PermissionCheck } from "@/lib/permissions/middleware";
 import { isCountryLevelRole } from "@/lib/permissions/enterprise-roles";
 
 export type ApiScope = {
@@ -28,8 +28,10 @@ export async function requireAuthorizedSession(check: PermissionCheck): Promise<
  * Loading / Transit & Lane are OPERATIONAL (quantities, BL, containers, trucks, routes). A login holding purchase_logistics:<action>
  * passes without purchases:<action>; a login with purchases:<action> keeps working exactly as before. Financial fields are removed
  * from the payload for logins that may not see amounts (see lib/purchases/loading-redaction).
+ * purchase_logistics itself carries no domain, so the Business domain is checked here: these loads are never a Shipping-only login's.
  */
 export function authorizeLogistics(session: ErpSession, input: { action: string } & ApiScope) {
+  assertResourceDomain(session, "purchases");
   const resource = hasRolePermission(session, "purchases", input.action) ? "purchases" : "purchase_logistics";
   authorizeApiScope(session, { resource, ...input });
 }
@@ -69,6 +71,7 @@ export function authorizeApiScopeEither(
     destination: ApiScope | null | undefined;
   }
 ) {
+  assertResourceDomain(session, input.resource);
   if (!hasRolePermission(session, input.resource, input.action)) {
     throw new ErpPermissionError(`Missing permission: ${input.resource}:${input.action}`);
   }

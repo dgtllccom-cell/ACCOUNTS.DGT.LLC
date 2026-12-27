@@ -143,8 +143,11 @@ export async function GET(
                  coalesce(nullif(lane.vehicle_number, ''), nullif(lane.container_number, ''),
                           nullif(to_jsonb(transfer)->'transport'->>'vehicleNo', ''), '') AS container_or_truck,
                  coalesce(lane.seal_no, '') AS seal_no,
-                 lane.gross_weight AS gross_kg,
-                 lane.net_weight AS net_kg,
+                 -- weights: the loading lane, else the local purchase's own gross / net in proportion to this movement's quantity
+                 coalesce(lane.gross_weight, CASE WHEN nullif(to_jsonb(lp)->>'numbers', '')::numeric > 0
+                   THEN round((to_jsonb(lp)->>'total_gross_weight')::numeric * sm.quantity / (to_jsonb(lp)->>'numbers')::numeric, 2) END) AS gross_kg,
+                 coalesce(lane.net_weight, CASE WHEN nullif(to_jsonb(lp)->>'numbers', '')::numeric > 0
+                   THEN round((to_jsonb(lp)->>'net_weight')::numeric * sm.quantity / (to_jsonb(lp)->>'numbers')::numeric, 2) END) AS net_kg,
                  coalesce(sale.customer_name, CASE WHEN sm.movement_type = 'STOCK_OUT' THEN '' END, p.full_name, sm.notes, '') AS party_name,
                  coalesce(p.full_name, '') AS created_by_name, sm.created_at,
                  lot.id::text AS purchase_lot_id, lot.lot_ref AS billing_lot_ref,
@@ -158,7 +161,8 @@ export async function GET(
                             AND lm.movement_type <> 'shortage')
                         THEN 'out' END AS qty_direction,
                  -- where the goods came from (supplier of the purchase) and the sale's invoice type, for the IN / OUT panels
-                 coalesce(nullif(trim(to_jsonb(lp)->>'supplier_name'), ''), '') AS source_party,
+                 -- the seller: supplier name, else the seller account of the local purchase (sales_account_no → account name · code)
+                 coalesce(nullif(trim(to_jsonb(lp)->>'supplier_name'), ''), seller.label, '') AS source_party,
                  coalesce(sale.invoice_type, '') AS invoice_type
           FROM public.stock_movements sm
           LEFT JOIN public.goods g ON g.id = sm.goods_id
@@ -214,6 +218,13 @@ export async function GET(
             ORDER BY so.created_at DESC LIMIT 1
           ) sale ON true
           LEFT JOIN public.local_purchases lp ON lp.id = coalesce(journal.local_purchase_id, transfer.local_purchase_id, lot.local_purchase_id) AND lp.deleted_at IS NULL
+          LEFT JOIN LATERAL (
+            SELECT concat_ws(' · ', nullif(to_jsonb(sa)->>'name', ''), nullif(to_jsonb(lp)->>'sales_account_no', '')) AS label
+            FROM public.enterprise_accounts sa
+            WHERE nullif(to_jsonb(lp)->>'sales_account_no', '') IS NOT NULL
+              AND (sa.code = to_jsonb(lp)->>'sales_account_no' OR to_jsonb(sa)->>'account_number' = to_jsonb(lp)->>'sales_account_no')
+            ORDER BY sa.id LIMIT 1
+          ) seller ON true
           WHERE sm.warehouse_id = ${warehouseId}::uuid AND sm.deleted_at IS NULL ${movementScope}
 
           UNION ALL
