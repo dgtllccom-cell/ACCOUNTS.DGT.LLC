@@ -11,7 +11,7 @@
  * Every line says whether its goods are received (confirmed) or not yet arrived. Nothing here changes a quantity.
  */
 import {
-  ledger, loadingKeyOf, whereOf, TRANSIT, portPlace, warehousePlace, STORE,
+  ledger, loadingKeyOf, rowWeight, whereOf, TRANSIT, portPlace, warehousePlace, STORE,
   type Lot, type LotEvent, type LotEventDoc, type LotEventKind, type LotRow, type Place,
 } from "./lot-reports";
 
@@ -42,6 +42,12 @@ export type CellLine = {
   pending: number;
   /** when the goods of this line arrived / were confirmed (null = not yet arrived) */
   receivedDate: string | null;
+  sourceId: string;
+  sourceType: LotRow["sourceType"];
+  /** sale lines: local_sales / export / direct_sale …, "" otherwise */
+  saleType: string;
+  gross: number;
+  net: number;
 };
 
 export type CellDetail = {
@@ -109,6 +115,7 @@ const toLine = (e: LotEvent, pending: Map<string, number>, arrived: Map<string, 
   return {
     id: e.id, date: e.date, kind: e.kind, doc: e.doc, entryNo: e.entryNo, billNumber: e.billNumber, loadingNo: e.loadingNo,
     blNumber: e.blNumber, containers: e.containers, from: e.from, to: e.to, party: e.party, inQty, outQty, balance, ...st, receivedDate,
+    sourceId: e.sourceId, sourceType: e.sourceType, saleType: e.kind === "sale" ? e.saleType : "", gross: e.gross, net: e.net,
   };
 };
 
@@ -147,6 +154,10 @@ function rowLines(lot: Lot, placeKey: string): CellLine[] {
       status: transit ? "on_the_way" : "received",
       pending: transit ? qty : 0,
       receivedDate: transit ? null : day(r.confirmedAt || r.loadingDetail?.receivedAt || r.date),
+      sourceId: r.sourceId,
+      sourceType: r.sourceType,
+      saleType: "",
+      ...rowWeight(r, qty),
     });
   }
   return out;
@@ -261,14 +272,27 @@ export function filterRowsByStatus<T extends LotRow>(rows: T[], f: StatusFilter)
   });
 }
 
-export type LotBill = { billNumber: string; date: string | null; sourceType: LotRow["sourceType"] };
+export type LotBill = {
+  sourceId: string;
+  billNumber: string;
+  date: string | null;
+  sourceType: LotRow["sourceType"];
+  /** the bill's four serials: global (super admin), country, branch and the bill's own code */
+  serials: { global: string; country: string; branch: string; code: string };
+  supplier: string;
+};
 
 /** The purchase bills of a lot (Purchase Booking and Local Purchase), oldest first. */
 export function lotBills(lot: Pick<Lot, "rows">): LotBill[] {
   const m = new Map<string, LotBill>();
   for (const r of lot.rows) {
     const bill = clean(r.systemBillNumber) || clean(r.billNumber) || "—";
-    if (!m.has(r.sourceId)) m.set(r.sourceId, { billNumber: bill, date: day(r.date), sourceType: r.sourceType });
+    if (!m.has(r.sourceId)) {
+      m.set(r.sourceId, {
+        sourceId: r.sourceId, billNumber: bill, date: day(r.date), sourceType: r.sourceType, supplier: clean(r.supplierName),
+        serials: { global: clean(r.serials?.superAdmin), country: clean(r.serials?.country), branch: clean(r.serials?.branch), code: clean(r.serials?.entry) || bill },
+      });
+    }
   }
   return [...m.values()].sort((a, b) => String(a.date || "9999").localeCompare(String(b.date || "9999")) || a.billNumber.localeCompare(b.billNumber));
 }
@@ -279,4 +303,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function lotRefs(lot: Pick<Lot, "rows" | "lotNo">): string[] {
   const refs = [...new Set(lot.rows.filter((r) => r.sourceType === "local_purchase").map((r) => clean(r.lineKey)).filter((k) => k && !UUID.test(k)))];
   return refs.length ? refs : [lot.lotNo];
+}
+
+/** The sale entries that make a lot's Sold quantity (one per sale / issue), oldest first. */
+export function saleEntries(lot: Pick<Lot, "events">): Array<{ entryNo: string; date: string | null; qty: number; party: string }> {
+  return lot.events.filter((e) => e.kind === "sale").map((e) => ({ entryNo: e.entryNo, date: e.date, qty: e.qty, party: e.party }));
 }
