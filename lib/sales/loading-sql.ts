@@ -1,5 +1,5 @@
 import { sqlLocalSalesSource } from "@/lib/sales/local-sales-source";
-import { ACCOUNT_TRANSFER_LOADING_LABELS, IMMEDIATE_LOADING_LABELS, INVOICE_LOADING_LABELS, type SalesLoadingSource } from "@/lib/sales/loading-workflow";
+import { ACCOUNT_TRANSFER_LOADING_LABELS, ADVANCE_LOADING_LABELS, IMMEDIATE_LOADING_LABELS, INVOICE_LOADING_LABELS, type SalesLoadingSource } from "@/lib/sales/loading-workflow";
 
 /** SQL fragments shared by the Sales Loading routes (register, create, edit / delete, bill parties). `o` = public.sales_orders. */
 export function documentScope(sql: any, source: SalesLoadingSource) {
@@ -19,6 +19,7 @@ export function paymentEligibility(sql: any) {
   const label = sql`(case when ${recorded} = 'advance' and ${labelAtTransfer} = any(${[...ACCOUNT_TRANSFER_LOADING_LABELS]}::text[])
     then ${labelAtTransfer} else coalesce(${recorded}, ${labelAtTransfer}) end)`;
   return sql`(${label} = any(${[...IMMEDIATE_LOADING_LABELS]}::text[]) or
+    (${label} = any(${[...ADVANCE_LOADING_LABELS]}::text[]) and coalesce(o.paid_amount, 0) > 0) or
     (${label} = any(${[...INVOICE_LOADING_LABELS]}::text[]) and ${invoiceVerification(sql)}))`;
 }
 
