@@ -59,12 +59,13 @@ export const ENTRY_FIELDS: Record<CustomsForm, EntryField[]> = {
   down_transit: TRANSIT, up_transit: TRANSIT
 };
 const EXTRA = ["currency", "remarks"];
-export const chargesOf = (form: CustomsForm, values: Rec): number => Math.round(ENTRY_FIELDS[form].filter((x) => x.group === "charges").reduce((n, x) => n + (Number(values[x.key]) || 0), 0) * 100) / 100;
-export const missingToClear = (form: CustomsForm, values: Rec): EntryField[] => ENTRY_FIELDS[form].filter((x) => x.must && !String(values[x.key] ?? "").trim());
+/** `fields`: those of the Agent Entry Master Form (`fieldsOf`); without them the ERP's own */
+export const chargesOf = (form: CustomsForm, values: Rec, fields: EntryField[] = ENTRY_FIELDS[form]): number => Math.round(fields.filter((x) => x.group === "charges").reduce((n, x) => n + (Number(values[x.key]) || 0), 0) * 100) / 100;
+export const missingToClear = (form: CustomsForm, values: Rec, fields: EntryField[] = ENTRY_FIELDS[form]): EntryField[] => fields.filter((x) => x.must && !String(values[x.key] ?? "").trim());
 /** Keeps the fields of this form only, each in its own shape; `wrong` are the ones that cannot be read. */
-export function readEntry(form: CustomsForm, input: Rec): { values: Record<string, string>; wrong: EntryField[] } {
+export function readEntry(form: CustomsForm, input: Rec, fields: EntryField[] = ENTRY_FIELDS[form]): { values: Record<string, string>; wrong: EntryField[] } {
   const values: Record<string, string> = {}, wrong: EntryField[] = [];
-  for (const x of ENTRY_FIELDS[form]) {
+  for (const x of fields) {
     const v = String(input[x.key] ?? "").trim().slice(0, 200);
     if (!v) continue;
     if (x.type === "number" ? !(Number(v) >= 0 && Number(v) < 1e13) : x.type === "date" && (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v)))) wrong.push(x); else values[x.key] = v;

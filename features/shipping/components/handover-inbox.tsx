@@ -2,6 +2,7 @@
 
 import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { Loader2, Inbox, CheckCircle2, XCircle, RefreshCw, ChevronLeft, Ship, Package } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { JournalPrintButton } from "@/components/reports/journal-print-button";
@@ -59,8 +60,8 @@ export function ShippingHandoverInbox({ lang }: { lang?: string }) {
         body.reason = r;
       }
       await apiPatch(`/api/erp/handovers/${id}`, body);
-      setOpenId(null);
-      await load();
+      // an accepted request stays open: its order is entered next
+      if (action === "approve") setStatus("accepted"); else { setOpenId(null); await load(); }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -132,10 +133,11 @@ export function ShippingHandoverInbox({ lang }: { lang?: string }) {
             </div>
           ) : null}
 
-          {open.status === "accepted" && open.shipping_request_id ? (
-            <p className="mt-3 rounded-lg bg-emerald-50 px-2 py-1.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-              {s.t("hi_request_opened", "A clearing customer order was opened from this handover — continue it in the Customer Order / BL workflow.")}
-            </p>
+          {open.status === "accepted" ? (
+            <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-emerald-50 px-3 py-2.5 text-xs font-bold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+              <span className="min-w-0 flex-1">{open.shipping_request_id ? s.t("hi_entered", "The customer order of this request is entered.") : s.t("hi_enter_now", "The request is accepted. Now enter the customer order yourself.")}</span>
+              <Link data-testid="enter-order" href={(open.shipping_request_id ? `/dashboard/clearing-agent/customer-order?id=${open.shipping_request_id}` : `/dashboard/clearing-agent/customer-order?create=true&handover=${open.id}`) as never} className="rounded-lg bg-emerald-700 px-3 py-2 text-white hover:bg-emerald-800">{open.shipping_request_id ? s.t("hi_open_order", "Open the order") : s.t("hi_enter_order", "Enter the order")}</Link>
+            </div>
           ) : null}
 
           <p className="mt-3 rounded-lg bg-slate-50 px-2 py-1.5 text-[11px] text-slate-400 dark:bg-slate-800/60">
@@ -163,7 +165,7 @@ export function ShippingHandoverInbox({ lang }: { lang?: string }) {
         <DemoTopBar
           icon={<Inbox />}
           title={s.t("hi_title", "Shipping Handover Inbox")}
-          below={<span className="text-[11px] font-semibold text-indigo-100">{s.t("hi_blurb", "Handovers that a business team has authorized to your agency. Accept one to bring it into the shipment / BL workflow.")}</span>}
+          below={<span className="text-[11px] font-semibold text-indigo-100">{s.t("hi_blurb", "Requests a business team has sent to you. Accept one, then enter its customer order yourself.")}</span>}
         >
           <JournalPrintButton
             title={s.t("hi_title", "Shipping Handover Inbox")}
@@ -215,7 +217,7 @@ export function ShippingHandoverInbox({ lang }: { lang?: string }) {
                   <td className="px-3 py-2 text-slate-500">{s.t(`hi_action_${r.action_type}`, r.action_type)}</td>
                   <td className="px-3 py-2 text-slate-600 dark:text-slate-300">{r.contract_reference || r.bl_reference || "—"}</td>
                   <td className="px-3 py-2 tabular-nums text-slate-500">{(r.container_numbers ?? []).length}</td>
-                  <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${TONE[r.status] || TONE.draft}`}>{s.t(`hi_st_${r.status}`, r.status)}</span></td>
+                  <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${TONE[r.status] || TONE.draft}`}>{r.status === "accepted" && !r.shipping_request_id ? s.t("hi_to_enter", "Accepted, order not entered") : s.t(`hi_st_${r.status}`, r.status)}</span></td>
                 </tr>
               ))}
             </tbody>

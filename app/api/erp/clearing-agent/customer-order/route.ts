@@ -1,5 +1,8 @@
+import { handoverScope } from "@/lib/api/handover-access";
+import { businessShippingHandoverService } from "@/lib/services/business-shipping-handover-service";
 import { NextRequest, NextResponse } from "next/server";
 import { requireErpSession } from "@/lib/auth/session";
+import { shippingRecordsDenied } from "@/lib/api/tracking-access";
 import { flowFromBody } from "@/lib/clearing/order-flow";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { hasRolePermission, isGlobalSession } from "@/lib/permissions/middleware";
@@ -52,6 +55,8 @@ function scopeOf(session: any): CustomerOrderScopeFilter {
 export async function GET(req: NextRequest) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     if (
       !hasRolePermission(session, "shipping_records", "read") &&
       !hasRolePermission(session, "clearing_orders", "read") &&
@@ -97,6 +102,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     if (
       !hasRolePermission(session, "shipping_records", "create") &&
       !hasRolePermission(session, "clearing_orders", "create") &&
@@ -238,6 +245,9 @@ export async function POST(req: NextRequest) {
     });
 
 
+    // the order was entered for a request of the business side: tie the two together (a link that cannot be made does not undo the order)
+    const handoverId = String(body.handover_id ?? "");
+    if (result.order?.id && /^[0-9a-f-]{36}$/i.test(handoverId)) await businessShippingHandoverService.linkOrder(handoverId, String(result.order.id), handoverScope(session)).catch((e) => console.warn("The order was saved, its business request was not linked.", e));
     return NextResponse.json({ success: true, data: result.order, party_links: result.partyLinks, legs: result.legs, loading_allocations: result.loadingAllocations });
   } catch (error: any) {
     rethrowIfNextControlFlow(error);

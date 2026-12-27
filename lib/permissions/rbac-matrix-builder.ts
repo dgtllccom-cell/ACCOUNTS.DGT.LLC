@@ -187,6 +187,51 @@ export const ERP_PERMISSION_HIERARCHY: ErpModulePermissionDef[] = [
             }
           },
           {
+            key: "shipping_line_truck_entry",
+            name: "Truck Entry",
+            description: "Truck waybill / CMR, truck and trailer, driver, borders",
+            actions: {
+              view: ["shipping_records:read", "route:/dashboard/shipping-line/truck-entry"],
+              create: ["shipping_records:create"],
+              edit: ["shipping_records:update"],
+              delete: ["shipping_records:delete"],
+              submit_transfer: ["shipping_transfers:create"],
+              approve: ["record_transfers:create"],
+              print: ["reports:read"],
+              export: ["reports:export"]
+            }
+          },
+          {
+            key: "shipping_line_air_entry",
+            name: "Air Entry",
+            description: "Air waybill (MAWB / HAWB), airline, flight, pieces and chargeable weight",
+            actions: {
+              view: ["shipping_records:read", "route:/dashboard/shipping-line/air-entry"],
+              create: ["shipping_records:create"],
+              edit: ["shipping_records:update"],
+              delete: ["shipping_records:delete"],
+              submit_transfer: ["shipping_transfers:create"],
+              approve: ["record_transfers:create"],
+              print: ["reports:read"],
+              export: ["reports:export"]
+            }
+          },
+          {
+            key: "shipping_line_train_entry",
+            name: "Train Entry",
+            description: "Rail waybill, train and wagon number, rail operator, stations",
+            actions: {
+              view: ["shipping_records:read", "route:/dashboard/shipping-line/train-entry"],
+              create: ["shipping_records:create"],
+              edit: ["shipping_records:update"],
+              delete: ["shipping_records:delete"],
+              submit_transfer: ["shipping_transfers:create"],
+              approve: ["record_transfers:create"],
+              print: ["reports:read"],
+              export: ["reports:export"]
+            }
+          },
+          {
             key: "shipping_line_shipment_report",
             name: "Shipment Report & Tracking",
             description: "Vessel position tracking, arrival notifications and container status logs",

@@ -3,6 +3,8 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireErpSession } from "@/lib/auth/session";
+import { authorizeApiScope } from "@/lib/api/scope-middleware";
+import { ErpPermissionError } from "@/lib/permissions/middleware";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { normalizeIsoDate } from "@/lib/services/payment-due-tracking";
 import { rethrowIfNextControlFlow } from "@/lib/api/response";
@@ -23,7 +25,15 @@ export async function POST(request: NextRequest) {
 
     const newDate = normalizeIsoDate(parsed.agreedDueDate);
 
+    const resource = parsed.module === "purchase" ? "purchases" : "sales";
+    authorizeApiScope(session, { resource, action: "update" });
+
     const result = await withLocalPg(async (sql) => {
+      // the bill's own country / branch decides, as for every other change of a purchase or sales bill
+      const table = parsed.module === "sales" ? "sales_orders" : parsed.orderType === "local_purchase" ? "local_purchases" : "purchase_orders";
+      const [bill] = await sql`SELECT country_id, country_branch_id, city_branch_id FROM public.${sql(table)} WHERE id = ${parsed.orderId}::uuid AND deleted_at IS NULL`;
+      if (!bill) throw new Error("The bill was not found.");
+      authorizeApiScope(session, { resource, action: "update", countryId: bill.country_id, countryBranchId: bill.country_branch_id, cityBranchId: bill.city_branch_id });
       if (parsed.module === "purchase") {
         if (parsed.orderType === "local_purchase") {
           const [updated] = await sql`
@@ -161,7 +171,7 @@ export async function POST(request: NextRequest) {
     rethrowIfNextControlFlow(err);
     return NextResponse.json(
       { error: err?.message || "Failed to update agreed payment due date." },
-      { status: 400 }
+      { status: err instanceof ErpPermissionError ? 403 : 400 }
     );
   }
 }

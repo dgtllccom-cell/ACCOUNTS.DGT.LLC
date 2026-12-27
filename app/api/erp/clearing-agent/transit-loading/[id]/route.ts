@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireErpSession } from "@/lib/auth/session";
+import { shippingRecordsDenied } from "@/lib/api/tracking-access";
+import { truckFormScopeSql } from "@/lib/api/truck-form-scope";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { saveVerifiedEnterpriseRecordTranslations } from "@/lib/services/enterprise-multilingual-service";
@@ -17,6 +19,8 @@ const NUM = ["quantity"];
 export async function PATCH(req: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     authorizeApiScope(session, { resource: "shipping_records", action: "update" });
     const { id } = await context.params;
     const body = await req.json();
@@ -28,7 +32,7 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     const data = await withLocalPg(async (sql) => {
       const rows = await sql`
         update public.transit_truck_loadings set ${(sql as any)(patch)}
-        where id = ${id}::uuid and deleted_at is null
+        where id = ${id}::uuid and deleted_at is null and ${truckFormScopeSql(sql, session)}
         returning id, country_id, country_branch_id, city_branch_id, super_admin_serial, country_serial,
                   branch_serial, entry_serial, truck_id, transit_date, transit_serial, transit_company,
                   transit_company_id, truck_number, driver_name, driver_mobile, goods_name, quantity, unit,
@@ -65,15 +69,19 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
 export async function DELETE(_req: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     authorizeApiScope(session, { resource: "shipping_records", action: "delete" });
     const { id } = await context.params;
-    await withLocalPg(async (sql) => {
-      await sql`
+    const removed = await withLocalPg(async (sql) => {
+      return sql`
         update public.transit_truck_loadings
         set deleted_at = now(), updated_at = now(), is_active = false
-        where id = ${id}::uuid and deleted_at is null
+        where id = ${id}::uuid and deleted_at is null and ${truckFormScopeSql(sql, session)}
+        returning id
       `;
     });
+    if (!removed?.length) return NextResponse.json({ error: "Record not found." }, { status: 404 });
     return NextResponse.json({ ok: true });
   } catch (err: any) {
     rethrowIfNextControlFlow(err);

@@ -72,6 +72,8 @@ import {
   ShieldAlert,
   Smartphone,
   ShieldCheck,
+  Plane,
+  TrainFront,
   Ship,
   ShoppingCart,
   Sliders,
@@ -310,6 +312,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
     label: nt("Purchase, Sales & Trade"),
     icon: ShoppingCart,
     children: [
+      { label: nt("Requests to Shipping"), href: "/dashboard/handovers", icon: Inbox },
       {
         key: "sub-purchase-booking",
         label: nt("Purchase Booking"),
@@ -432,6 +435,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
     icon: Ship,
     children: [
       { label: nt("New Customer Order"), href: "/dashboard/clearing-agent/customer-order", icon: ListPlus },
+      { label: nt("Business Requests"), href: "/dashboard/shipping-line/handover-inbox", icon: Inbox },
       { label: nt("Customer Order Transfer"), href: "/dashboard/clearing-agent/order-transfer", icon: ArrowRightLeft },
       { label: nt("Customer Bills"), href: "/dashboard/clearing-agent/customer-bill", icon: Receipt },
       {
@@ -458,11 +462,10 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
           { label: nt("Export Customs Entry"), href: "/dashboard/clearing-agent/export-customs-entry", icon: Landmark },
           { label: nt("Down Transit Customs Entry"), href: "/dashboard/clearing-agent/down-transit-entry", icon: Landmark },
           { label: nt("Up Transit Customs Entry"), href: "/dashboard/clearing-agent/up-transit-entry", icon: Landmark },
-          { label: nt("Agent Entry"), href: "/dashboard/shipping-line/agent-entry", icon: Users },
+          { label: nt("Agent Entry Master Form"), href: "/dashboard/clearing-agent/entry-master", icon: ClipboardList },
           { label: nt("Agent List"), href: "/dashboard/clearing-agent/list", icon: ClipboardList },
           { label: nt("Business Agent Register"), href: "/dashboard/clearing-agent/business-agents", icon: Users },
           { label: nt("Agent Documents"), href: "/dashboard/clearing-agent/agent-custom-entry", icon: FileText },
-          { label: nt("Agent Payment Entry"), href: "/dashboard/clearing-agent/payment-bill-entry", icon: CreditCard },
           { label: nt("Agent Reports"), href: "/dashboard/shipping-line/shipment-report", icon: FileBarChart },
           { label: nt("Track Shipment (Clearing & Cargo)"), href: "/dashboard/tracking", icon: Compass, },
         ],
@@ -476,17 +479,18 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
         ],
       },
       {
+        // Accounts are made in New Entry > New Account only (owner rule): no account entry, access or approval link belongs here.
         key: "sub-shipping-line",
         label: nt("Shipping Line"),
         icon: Ship,
         children: [
           { label: nt("Shipping Lines"), href: "/dashboard/shipping-line", icon: Ship },
           { label: nt("BL Entry"), href: "/dashboard/shipping-line/bl-entry", icon: FileText },
+          { label: nt("Truck Entry"), href: "/dashboard/shipping-line/truck-entry", icon: Truck },
+          { label: nt("Air Entry"), href: "/dashboard/shipping-line/air-entry", icon: Plane },
+          { label: nt("Train Entry"), href: "/dashboard/shipping-line/train-entry", icon: TrainFront },
           { label: nt("Track Shipment (Container & Vessel)"), href: "/dashboard/shipping-line/tracking?type=vessel", icon: Compass, },
           { label: nt("Free Country Shipping Claims"), href: "/dashboard/inter-country-transfers?category=shipping_line", icon: ArrowRightLeft },
-          { label: nt("Shipping Account Access"), href: "/dashboard/shipping-line/account-access", icon: Wallet },
-          { label: nt("Shipping Account Approvals"), href: "/dashboard/shipping-line/account-approvals", icon: ShieldCheck },
-          { label: nt("Shipping Accounts Setup"), href: "/dashboard/accounts/setup?domain=shipping", icon: BookOpen },
         ],
       },
       { label: nt("Clearing Workspace"), href: "/dashboard/clearing-agent/clearing-workspace", icon: FileCheck2 },

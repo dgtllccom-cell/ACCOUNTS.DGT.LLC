@@ -17,13 +17,22 @@ const SERVER_KEYS = ["sent_to", "office_tasks", "office_notes", "expense_bills",
 
 export const flowOf = (row: Rec | null | undefined): Rec => parseJsonObject(row?.order_flow);
 
+/** A list of an old order can hold empty places or be kept as text; one such order must not stop the whole register. */
+function objectsOf(value: unknown): Rec[] {
+  let list = value;
+  if (typeof list === "string") { try { list = JSON.parse(list); } catch { list = []; } }
+  return Array.isArray(list) ? list.filter((x) => x && typeof x === "object") : [];
+}
+
 /** The order as the form reads it. */
 export function withFlow<T extends Rec>(row: T): T {
   if (!row) return row;
   const { order_flow: _stored, ...order } = row;
   const flow = flowOf(row), extra: Rec = {};
   for (const key of [...FLOW_KEYS, ...SERVER_KEYS]) if (flow[key] !== undefined && order[key] == null) extra[key] = flow[key];
-  return { ...extra, ...order, ...extra } as unknown as T;
+  const out: Rec = { ...extra, ...order, ...extra };
+  for (const key of ["goods_items", "intermediate_stages"]) if (out[key] != null) out[key] = objectsOf(out[key]);
+  return out as unknown as T;
 }
 
 /** The flow fields a save carries, or null when the request comes from a screen that does not know them. */

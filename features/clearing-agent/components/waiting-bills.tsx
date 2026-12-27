@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, CircleAlert, Printer } from "lucide-react";
 import { OrderBillForm, billKindName, canPostBills, when } from "@/features/clearing-agent/components/order-bill-form";
 import { billMoney } from "@/features/clearing-agent/components/customer-order-expense-bills";
 import { apiGet } from "@/lib/api/client";
 import { billTotals, orderBills, type BillAccount, type OrderExpenseBill } from "@/lib/clearing/order-expense-bills";
+import { afterClosing } from "@/features/clearing-agent/components/paper-view";
 import { useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
 import { openOrderBillPrint } from "@/lib/reports/order-bill-print";
 import { t } from "@/lib/i18n/ui";
@@ -18,13 +19,13 @@ const day = (v: unknown) => { const d = new Date(String(v || "")); return Number
 export function WaitingBills({ lang, onPosted }: { lang: string; onPosted?: () => void }) {
   const tt = (k: string, f: string) => t(lang as never, `com.${k}` as never, f), admin = canPostBills(useBranchUserContext().context);
   const router = useRouter(), path = usePathname(), asked = useSearchParams().get("bill");
-  const [list, setList] = useState<Array<{ order: Order; keys: string[] }>>([]), [open, setOpen] = useState<{ order: Order; key: string } | null>(null);
+  const shown = useRef(""), [list, setList] = useState<Array<{ order: Order; keys: string[] }>>([]), [open, setOpen] = useState<{ order: Order; key: string } | null>(null);
   const load = useCallback(() => apiGet<{ waiting: Array<{ order: Order; keys: string[] }> }>("/api/erp/clearing-agent/waiting-bills").then((d) => { setList(d.waiting ?? []); return d.waiting ?? []; }).catch(() => []), []);
   useEffect(() => { void load(); const again = () => { if (document.visibilityState === "visible") void load(); }; document.addEventListener("visibilitychange", again); return () => document.removeEventListener("visibilitychange", again); }, [load]);
-  // a task's link opens its bill
-  useEffect(() => { if (!asked) return; const at = asked.indexOf("|"), x = list.find((w) => w.order.id === asked.slice(0, at) && w.keys.includes(asked.slice(at + 1))); if (x) setOpen({ order: x.order, key: asked.slice(at + 1) }); }, [asked, list]);
+  // a task's link opens its bill, once: reading the list again must not open a bill that was closed
+  useEffect(() => { if (!asked || shown.current === asked) return; const at = asked.indexOf("|"), x = list.find((w) => w.order.id === asked.slice(0, at) && w.keys.includes(asked.slice(at + 1))); if (x) { shown.current = asked; setOpen({ order: x.order, key: asked.slice(at + 1) }); } }, [asked, list]);
   const rows = list.flatMap(({ order, keys }) => orderBills(order).filter((b) => keys.includes(b.key)).map((bill) => ({ order, bill })));
-  const close = () => { setOpen(null); if (asked) router.replace(path as never); void load(); };
+  const close = () => { setOpen(null); if (asked) afterClosing(() => router.replace(path as never)); void load(); };
   if (!rows.length && !open) return null;
   const th = "whitespace-nowrap px-3 py-2.5 !text-start font-bold", td = "px-3 py-2.5 align-top", soft = "mt-0.5 block font-normal opacity-80";
   const account = (a?: BillAccount | null) => <><b>{a?.name ?? "—"}</b><span className={`${soft} font-mono`} dir="ltr">{a?.code}</span></>;

@@ -5,6 +5,7 @@ import { optionalUuidSchema } from "@/lib/api/erp-validation";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { createApiSupabaseClient, requireSupabaseData, writeAuditLog } from "@/lib/api/supabase";
 import { requireErpSession } from "@/lib/auth/session";
+import { shippingRecordsDenied } from "@/lib/api/tracking-access";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeRecordFields } from "@/lib/i18n/localize-records";
 
@@ -38,6 +39,8 @@ const shippingLineSchema = z.object({
 export async function GET(request: NextRequest) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     const params = request.nextUrl.searchParams;
     const countryId = params.get("countryId");
     const countryBranchId = params.get("countryBranchId");
@@ -91,6 +94,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     const body = shippingLineSchema.parse(await request.json());
 
     authorizeApiScope(session, {

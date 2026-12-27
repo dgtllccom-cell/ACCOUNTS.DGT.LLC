@@ -461,8 +461,10 @@ export function warehouseBillLotAmounts(lines: unknown): Record<string, number> 
   const out: Record<string, number> = {};
   let parsed: unknown = lines;
   if (typeof parsed === "string") { try { parsed = JSON.parse(parsed); } catch { parsed = null; } }
-  const obj = (parsed && typeof parsed === "object" ? parsed : {}) as { rentLines?: unknown; handlingLines?: unknown };
-  for (const list of [obj.rentLines, obj.handlingLines]) {
+  const obj = (parsed && typeof parsed === "object" ? parsed : {}) as { rentLines?: unknown; handlingLines?: unknown; chargeLines?: unknown };
+  // a bill made line by line keeps its charge lines; older bills have rent + handling lines
+  const lists = Array.isArray(obj.chargeLines) && obj.chargeLines.length ? [obj.chargeLines] : [obj.rentLines, obj.handlingLines];
+  for (const list of lists) {
     if (!Array.isArray(list)) continue;
     for (const l of list as Array<{ lotRef?: unknown; amount?: unknown }>) {
       const ref = String(l?.lotRef ?? "").trim();
@@ -509,6 +511,97 @@ export function warehouseBillMakeBlocker(input: {
   if (input.basis === "cbm" && input.lotsMissingCbm > 0) return "CBM_MISSING";
   const anyRate = (Number(input.rate) || 0) > 0 || (input.includeHandling && ((Number(input.handlingInRate) || 0) > 0 || (Number(input.handlingOutRate) || 0) > 0));
   if (!anyRate) return "NO_RATE";
+  if (!(round2(input.totalAmount) > 0)) return "ZERO_AMOUNT";
+  if (!input.debitLedgerId) return "NO_DEBIT_ACCOUNT";
+  if (input.debitLedgerId === input.ownLedgerId) return "SAME_ACCOUNT";
+  return null;
+}
+
+/* ------------------------------------------------------------------ charge lines (entry screen: line 1, 2, 3 … then Save bill) */
+
+export type WarehouseBillChargeKind = "rent" | "handling_in" | "handling_out";
+
+export interface WarehouseBillChargeLine {
+  id: string;
+  kind: WarehouseBillChargeKind;
+  /** lot reference, or "*" for all lots of the warehouse */
+  lotRef: string;
+  goodsName: string;
+  unit: string;
+  dateFrom: string;
+  dateTo: string;
+  basis: WarehouseBillBasis;
+  /** pieces, or CBM when basis = cbm */
+  qty: number;
+  rate: number;
+  /** filled by computeWarehouseBillChargeLine (never trusted from the client) */
+  days?: number;
+  periodDays?: number;
+  amount?: number;
+}
+
+/**
+ * Amount of one charge line. Rent = qty × rate × days ÷ period days (days = From…To inclusive, period days = the month of From for
+ * a monthly bill, 10 for a 10-day bill). Handling (goods in / out) = qty × rate.
+ */
+export function computeWarehouseBillChargeLine(line: WarehouseBillChargeLine, periodType: WarehouseBillPeriodType): Required<WarehouseBillChargeLine> {
+  const qty = Math.max(0, Number(line.qty) || 0);
+  const rate = Math.max(0, Number(line.rate) || 0);
+  const valid = isIsoDate(line.dateFrom) && isIsoDate(line.dateTo) && line.dateTo >= line.dateFrom;
+  const days = valid ? daysBetweenInclusive(line.dateFrom, line.dateTo) : 0;
+  const periodDays = isIsoDate(line.dateFrom) ? warehouseBillPeriodDays(periodType, line.dateFrom) : 30;
+  const amount = line.kind === "rent" ? round2((qty * rate * days) / periodDays) : round2(qty * rate);
+  return { ...line, qty: round4(qty), rate, days, periodDays, amount, goodsName: line.goodsName ?? "", unit: line.unit ?? "" };
+}
+
+/** Totals of the lines: rent, handling, bill total (= sum of lines). */
+export function totalWarehouseBillChargeLines(lines: WarehouseBillChargeLine[], periodType: WarehouseBillPeriodType) {
+  const done = lines.map((l) => computeWarehouseBillChargeLine(l, periodType));
+  const rentAmount = round2(done.filter((l) => l.kind === "rent").reduce((s, l) => s + l.amount, 0));
+  const handlingAmount = round2(done.filter((l) => l.kind !== "rent").reduce((s, l) => s + l.amount, 0));
+  return { lines: done, rentAmount, handlingAmount, totalAmount: round2(rentAmount + handlingAmount) };
+}
+
+/** "Fill lines from stock": one rent line per lot stretch (and one handling line per goods in / out) from the automatic bill. */
+export function warehouseBillLinesFromCalc(calc: WarehouseBillResult, basis: WarehouseBillBasis, newId: () => string): WarehouseBillChargeLine[] {
+  const rent = calc.rentLines.map((l) => ({
+    id: newId(), kind: "rent" as const, lotRef: l.lotRef, goodsName: l.goodsName, unit: basis === "cbm" ? "CBM" : l.unit,
+    dateFrom: l.from, dateTo: l.to ?? l.from, basis, qty: basis === "cbm" ? (l.cbm ?? 0) : l.qty, rate: l.rate,
+  }));
+  // a stretch "still in" at the end of the period runs to the period end
+  for (let i = 0; i < rent.length; i++) if (calc.rentLines[i].to == null) rent[i].dateTo = addDays(calc.rentLines[i].from, calc.rentLines[i].days - 1);
+  const handling = calc.handlingLines.map((l) => ({
+    id: newId(), kind: (l.direction === "in" ? "handling_in" : "handling_out") as WarehouseBillChargeKind, lotRef: l.lotRef, goodsName: l.goodsName,
+    unit: basis === "cbm" ? "CBM" : l.unit, dateFrom: l.date, dateTo: l.date, basis, qty: basis === "cbm" ? l.units : l.qty, rate: l.rate,
+  }));
+  return [...rent, ...handling];
+}
+
+/** Charge lines → the snapshot shapes the A4 bill prints (rent table + handling table). */
+export function chargeLinesToPrintLines(lines: Array<Required<WarehouseBillChargeLine>>): { rentLines: WarehouseBillRentLine[]; handlingLines: WarehouseBillHandlingLine[] } {
+  return {
+    rentLines: lines.filter((l) => l.kind === "rent").map((l) => ({
+      lotId: l.lotRef, lotRef: l.lotRef, goodsName: l.goodsName, detail: "", unit: l.unit, purchaseBillNo: "", firstInDate: null,
+      from: l.dateFrom, to: l.dateTo, days: l.days, qty: l.basis === "cbm" ? 0 : l.qty, cbm: l.basis === "cbm" ? l.qty : null, units: l.qty, rate: l.rate, amount: l.amount,
+    })),
+    handlingLines: lines.filter((l) => l.kind !== "rent").map((l) => ({
+      date: l.dateFrom, entryNo: "", direction: l.kind === "handling_in" ? "in" as const : "out" as const, lotId: l.lotRef, lotRef: l.lotRef,
+      goodsName: l.goodsName, unit: l.unit, qty: l.qty, units: l.qty, rate: l.rate, amount: l.amount,
+    })),
+  };
+}
+
+/** Why "Save bill" (line-by-line entry) cannot post yet, or null. Shown in words next to the button. */
+export function warehouseBillLinesBlocker(input: {
+  hasData: boolean; tableMissing?: boolean; currency?: string | null; ownLedgerId?: string | null; alreadyPosted?: boolean;
+  lineCount: number; totalAmount: number; debitLedgerId?: string | null;
+}): "NO_WAREHOUSE" | "MIGRATION_PENDING" | "NO_CURRENCY" | "NO_WAREHOUSE_ACCOUNT" | "ALREADY_POSTED" | "NO_LINES" | "ZERO_AMOUNT" | "NO_DEBIT_ACCOUNT" | "SAME_ACCOUNT" | null {
+  if (!input.hasData) return "NO_WAREHOUSE";
+  if (input.tableMissing) return "MIGRATION_PENDING";
+  if (!String(input.currency || "").trim()) return "NO_CURRENCY";
+  if (!input.ownLedgerId) return "NO_WAREHOUSE_ACCOUNT";
+  if (input.alreadyPosted) return "ALREADY_POSTED";
+  if (input.lineCount === 0) return "NO_LINES";
   if (!(round2(input.totalAmount) > 0)) return "ZERO_AMOUNT";
   if (!input.debitLedgerId) return "NO_DEBIT_ACCOUNT";
   if (input.debitLedgerId === input.ownLedgerId) return "SAME_ACCOUNT";

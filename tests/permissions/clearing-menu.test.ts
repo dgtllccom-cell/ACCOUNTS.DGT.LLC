@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { CLEARING_MENU_PATHS, CLEARING_MENU_MARKER, CLEARING_MENU_PERMISSIONS, capClearingMenuPermissions, clearingMenuAllowsApi, clearingAgentForWrite, clearingRecordAllowed } from "@/lib/permissions/clearing-menu";
+import { CLEARING_MENU_PATHS, CLEARING_MENU_UNLISTED, CLEARING_MENU_MARKER, CLEARING_MENU_PERMISSIONS, capClearingMenuPermissions, clearingMenuAllowsApi, clearingAgentForWrite, clearingRecordAllowed } from "@/lib/permissions/clearing-menu";
 import { visibleMenuHrefsFor } from "@/components/layout/digital-dock-premium-sidebar";
 import { evaluateRouteAccess } from "@/lib/navigation/route-policy";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 const session = (extra = {}) => ({ isSuperAdmin: false, roles: ["city_operations_admin"], permissions: [...CLEARING_MENU_PERMISSIONS], countryIds: ["pk"], countryBranchIds: ["pk-main"], cityBranchIds: ["chaman"], clearingAgentIds: ["agent"], operationalDomains: ["shipping"], assignments: [{ countryId: "pk", countryBranchId: "pk-main", cityBranchId: "chaman" }], ...extra }) as any;
 describe("assigned Clearing Agent menu boundary", () => {
-  it("shows precisely the six authorized links and all route gates agree", () => {
+  it("shows precisely the authorized links and all route gates agree", () => {
     const s = session();
-    expect(visibleMenuHrefsFor(s.roles, s.permissions, { operationalDomains: ["shipping"], canViewFinancials: false }).sort()).toEqual([...CLEARING_MENU_PATHS].sort());
+    expect(visibleMenuHrefsFor(s.roles, s.permissions, { operationalDomains: ["shipping"], canViewFinancials: false }).sort()).toEqual(CLEARING_MENU_PATHS.filter((p) => !CLEARING_MENU_UNLISTED.includes(p)).sort());
     for (const pathname of CLEARING_MENU_PATHS) expect(evaluateRouteAccess({ ...s, pathname }).allowed).toBe(true);
   });
   it.each(["/dashboard", "/dashboard/shipping-line", "/dashboard/purchase", "/dashboard/roznamcha/cash-entry", "/dashboard/users", "/dashboard/accounts/setup", "/dashboard/clearing-agent/customer-order"])("denies unrelated page %s even with inherited wildcards", (pathname) => {

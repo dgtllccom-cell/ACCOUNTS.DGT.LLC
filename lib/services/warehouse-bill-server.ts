@@ -114,9 +114,16 @@ export async function loadWarehouseBills(sql: Sql, session: ErpSession, warehous
              b.roznamcha_entry_id::text AS roznamcha_entry_id, b.debit_ledger_id::text AS debit_ledger_id,
              b.credit_ledger_id::text AS credit_ledger_id, b.lines_json,
              coalesce(nullif(re.entry_serial_number, ''), nullif(re.voucher_no, ''), re.journal_no) AS entry_no,
-             (SELECT coalesce(array_agg(DISTINCT x->>'lotRef'), '{}'::text[]) FROM jsonb_array_elements(coalesce(b.lines_json->'rentLines', '[]'::jsonb)) x) AS lot_refs
+             (SELECT coalesce(array_agg(DISTINCT x->>'lotRef'), '{}'::text[]) FROM jsonb_array_elements(coalesce(b.lines_json->'rentLines', '[]'::jsonb)) x) AS lot_refs,
+             -- the 4 "packets" of the warehouse window: serials · made by · total · transferred to Roznamcha (date, user, entry no.)
+             to_jsonb(b)->>'super_admin_serial' AS super_admin_serial, to_jsonb(b)->>'country_serial' AS country_serial,
+             to_jsonb(b)->>'branch_serial' AS branch_serial, to_jsonb(b)->>'entry_serial' AS entry_serial,
+             to_char(b.created_at, 'YYYY-MM-DD') AS made_on, coalesce(maker.full_name, '') AS made_by,
+             to_char(re.entry_date, 'YYYY-MM-DD') AS transferred_on, coalesce(poster.full_name, '') AS transferred_by
       FROM public.warehouse_bills b
       LEFT JOIN public.roznamcha_entries re ON re.id = b.roznamcha_entry_id AND re.deleted_at IS NULL
+      LEFT JOIN public.profiles maker ON maker.id = b.created_by
+      LEFT JOIN public.profiles poster ON poster.id = re.created_by
       WHERE b.warehouse_id = ${warehouseId}::uuid
         AND ${sqlScopeCondition(sql, sessionSqlScope(session), "b")}
       ORDER BY b.bill_date DESC, b.bill_no DESC
@@ -137,8 +144,13 @@ export async function loadWarehouseBills(sql: Sql, session: ErpSession, warehous
       id: b.id, billNo: b.bill_no, billDate: b.bill_date, dateFrom: b.date_from, dateTo: b.date_to, periodType: b.period_type,
       basis: b.charge_basis, kind: b.warehouse_kind, currency: b.currency, rentAmount: Number(b.rent_amount || 0),
       handlingAmount: Number(b.handling_amount || 0), totalAmount: Number(b.total_amount || 0), roznamchaEntryId: b.roznamcha_entry_id,
-      entryNo: b.roznamcha_entry_id ? String(b.entry_no || "") : null, lotRefs: (b.lot_refs ?? []) as string[], debitLedgerId: b.debit_ledger_id as string,
+      entryNo: b.roznamcha_entry_id ? String(b.entry_no || "") : null,
+      lotRefs: [...new Set([...((b.lot_refs ?? []) as string[]), ...Object.keys(warehouseBillLotAmounts(b.lines_json))])].filter((x) => x && x !== "*"),
+      debitLedgerId: b.debit_ledger_id as string,
       lotAmounts: warehouseBillLotAmounts(b.lines_json),
+      serials: { global: b.super_admin_serial ?? null, country: b.country_serial ?? null, branch: b.branch_serial ?? null, entry: b.entry_serial ?? null },
+      madeOn: b.made_on ?? null, madeBy: b.made_by || null, transferredOn: b.roznamcha_entry_id ? (b.transferred_on ?? null) : null,
+      transferredBy: b.roznamcha_entry_id ? (b.transferred_by || null) : null,
       paid: alloc.get(b.id)?.paid ?? 0, due: alloc.get(b.id)?.due ?? Number(b.total_amount || 0), status: alloc.get(b.id)?.status ?? "due",
     })),
   };
