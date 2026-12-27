@@ -17,7 +17,7 @@ it("opens one original bill ledger with accounts and each later loading's own da
  expect(within(journal).getByText("PO-10 [1]")).toBeTruthy();expect(within(journal).getByText("PO-10 [2]")).toBeTruthy();
  expect(within(journal).getByText("01/11/2026")).toBeTruthy();expect(within(journal).getByText("12/11/2026")).toBeTruthy();
  expect(within(journal).getByText("BL-1")).toBeTruthy();expect(within(journal).getByText("BL-2")).toBeTruthy();
- expect(within(journal).getAllByRole("link")[1].getAttribute("href")).toContain("lane-2");
+ expect(within(journal).getAllByRole("link")[1].getAttribute("href")).toBe("/dashboard/purchase/shipment-tracking?purchaseLaneId=lane-2");
  expect(fetch).toHaveBeenCalledTimes(1);
 });
 it("prints the same loading rows and frozen bill total without posting anything",async()=>{
