@@ -92,9 +92,9 @@ function selectedBranchOption(branch: CountryBranchRow): SearchSelectOption {
   };
 }
 
-async function printWizardSummary() {
+async function printWizardSummary(lang: string) {
   const { printDomFragmentViaModal } = await import("@/lib/reports/print-dom-fragment");
-  if (!printDomFragmentViaModal("city-branch-wizard-print", "City Branch Registration")) printScreen();
+  if (!printDomFragmentViaModal("city-branch-wizard-print", t(lang, "prt.city_branch_registration", "City Branch Registration"), { lang })) printScreen();
 }
 
 const STEP_I18N: Record<StepKey, { title: string; sub: string }> = {
@@ -358,7 +358,7 @@ export function CityBranchRegistrationWizard() {
             <Button variant="outline" onClick={() => window.history.back()}>
               <ArrowLeft className="mr-2 h-4 w-4" /> {_("cbr.btn_back", "Back")}
             </Button>
-            <Button variant="outline" onClick={printWizardSummary}>
+            <Button variant="outline" onClick={() => void printWizardSummary(lang)}>
               <Download className="mr-2 h-4 w-4" /> {_("cbr.btn_download_pdf", "Download PDF")}
             </Button>
           </div>
@@ -606,7 +606,7 @@ export function CityBranchRegistrationWizard() {
                   {saving ? _("cbr.btn_submitting", "Submitting...") : _("cbr.btn_submit", "Submit City Branch")}
                 </Button>
               )}
-              <Button variant="outline" onClick={printWizardSummary}>
+              <Button variant="outline" onClick={() => void printWizardSummary(lang)}>
                 <Download className="mr-2 h-4 w-4" /> {_("cbr.btn_download_pdf_summary", "Download PDF Summary")}
               </Button>
             </div>

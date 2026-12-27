@@ -9,6 +9,7 @@ import { translateHeader } from "@/lib/i18n/table-headers";
 import { generateReportHtml, escapeHtml, type ERPCompanyInfo } from "./erp-report-template-builder";
 import { printStore } from "@/lib/store/print-store";
 import type { LocalPurchasePaymentStatementData } from "@/lib/purchases/local-purchase-payment-statement";
+import { t as tUi } from "@/lib/i18n/ui";
 
 export type PaymentStatementSheetOptions = {
   lang?: string;
@@ -147,7 +148,7 @@ export function buildLocalPurchasePaymentStatementHtml(d: LocalPurchasePaymentSt
   return generateReportHtml({
     reportKind: "accounting",
     linkedPaymentStatement: true,
-    title: "PAYMENT STATEMENT",
+    title: tUi(lang, "prt.payment_statement", "Payment Statement").toUpperCase(),
     subtitle: translateHeader(lang, "LOCAL PURCHASE"),
     documentNo: d.billNo,
     orientation,
@@ -176,7 +177,7 @@ export function openLocalPurchasePaymentStatement(d: LocalPurchasePaymentStateme
   const lang = opts.lang || localStorage.getItem("erp_lang") || document.documentElement.lang || "en";
   const build = (o: { lang?: string; orientation?: "portrait" | "landscape" }) =>
     buildLocalPurchasePaymentStatementHtml(d, { ...opts, lang: o.lang || lang, orientation: o.orientation || opts.orientation || "portrait" });
-  printStore.openPrint(build({ lang }), `Payment Statement ${d.billNo}`, { rebuild: build as never, lang });
+  printStore.openPrint(build({ lang }), `${tUi(lang, "prt.payment_statement", "Payment Statement")} ${d.billNo}`, { rebuild: build as never, lang });
 }
 
 export async function fetchLocalPurchasePaymentStatement(id: string, lang: string): Promise<LocalPurchasePaymentStatementData> {

@@ -22,6 +22,7 @@ import { printStore } from "@/lib/store/print-store";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- saved booking rows are free-form JSON (same as lib/purchases/booking-report.ts)
 type AnyRec = Record<string, any>;
 import { bookingCurrencyMode, type BookingCurrencyMode } from "@/lib/purchases/booking-currency";
+import { t as tUi } from "@/lib/i18n/ui";
 export type { BookingCurrencyMode };
 export type BookingSheetOptions = {
   lang?: string;
@@ -255,7 +256,7 @@ export function buildPurchaseBookingOrderSheetHtml(record: AnyRec, opts: Booking
 
   return generateReportHtml({
     reportKind: "accounting",
-    title: "PURCHASE BOOKING ORDER",
+    title: tUi(lang, "purchase.header_order_title", "Purchase Booking Order").toUpperCase(),
     orientation,
     companyInfo: {
       ...(opts.companyInfo || {}),
@@ -285,7 +286,7 @@ export function openPurchaseBookingOrderSheet(record: AnyRec, opts: BookingSheet
     buildPurchaseBookingOrderSheetHtml(record, { ...opts, lang: o.lang || lang, orientation: o.orientation || opts.orientation || "portrait" });
   const no = String(record.purchase_order_no || record.purchaseBookingOrderNumber || "");
   const mode = (opts.currencyMode || bookingCurrencyMode(record)) === "full" ? "" : " (Final Currency)";
-  printStore.openPrint(build({ lang }), `Purchase Booking Order ${no}${mode}`.trim(), { rebuild: build as never, lang });
+  printStore.openPrint(build({ lang }), `${tUi(lang, "purchase.header_order_title", "Purchase Booking Order")} ${no}${mode}`.trim(), { rebuild: build as never, lang });
 }
 
 /** Loads the saved booking row (the same API the form opens) and prints it. */

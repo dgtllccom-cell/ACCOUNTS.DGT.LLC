@@ -682,7 +682,7 @@ export function LocalPurchaseJournalReportView({ session }: { session: any }) {
                                       onClick={() => {
                                         setSelectedRowForVoucher(row);
                                         setOpenRowMenuId(null);
-                                        setTimeout(() => printDomFragmentViaModal("printable-modal-voucher", "Voucher"), 250);
+                                        setTimeout(() => printDomFragmentViaModal("printable-modal-voucher", t(activeLang, "prt.voucher", "Voucher"), { lang: activeLang }), 250);
                                       }}
                                       className="w-full text-left px-3 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center gap-2 font-medium text-slate-700 dark:text-slate-200"
                                     >
@@ -847,7 +847,7 @@ export function LocalPurchaseJournalReportView({ session }: { session: any }) {
                   </Button>
                 )}
                 <Button
-                  onClick={() => printDomFragmentViaModal("printable-modal-voucher", "Voucher")}
+                  onClick={() => printDomFragmentViaModal("printable-modal-voucher", t(activeLang, "prt.voucher", "Voucher"), { lang: activeLang })}
                   className="h-8 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1"
                 >
                   <Printer className="h-3.5 w-3.5" /> {th("Print")}

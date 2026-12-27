@@ -321,7 +321,10 @@ export function ErpPageActions({ children, backLink, title: titleOverride, subti
     if (main) {
       if (!main.id) main.id = "erp-generic-page-print";
       const { printDomFragmentViaModal } = await import("@/lib/reports/print-dom-fragment");
-      if (printDomFragmentViaModal(main.id, document.title || t(lang, "pa.print", "Print"), { lang })) return;
+      // The page's own (translated) heading names the print — never the English <title> metadata.
+      const slotTitle = document.getElementById("erp-page-title-slot")?.textContent?.trim();
+      const heading = slotTitle || (typeof title === "string" ? title : "") || document.title || t(lang, "pa.print", "Print");
+      if (printDomFragmentViaModal(main.id, heading, { lang, ensureHeading: true })) return;
     }
     if (typeof window !== "undefined") window.print();
   }

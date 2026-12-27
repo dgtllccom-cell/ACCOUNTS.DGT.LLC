@@ -378,7 +378,7 @@ export function TransportPaymentBookingWorkspace() {
       </body>
       </html>
     `;
-    printStore.openPrint(html, `Transport-Receipt-${record.purchaseOrderNo}`);
+    printStore.openPrint(html, `${t(activeLang, "prt.transport_receipt", "Transport Receipt")} ${record.purchaseOrderNo}`, { lang: activeLang });
   }
 
   function exportCsv() {

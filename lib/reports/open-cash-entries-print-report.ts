@@ -1,5 +1,6 @@
 import { generateReportHtml, escapeHtml, formatMoney, formatDate, type ERPCompanyInfo } from "./erp-report-template-builder";
 import { printStore } from "@/lib/store/print-store";
+import { t as tUi } from "@/lib/i18n/ui";
 
 export type CashEntryLine = {
   id: string;
@@ -95,7 +96,7 @@ export function openRecentCashEntriesPrintReport(input: {
 
   const html = generateReportHtml({
     reportKind: "accounting",
-    title: "RECENT CASH ENTRIES (ROZNAMCHA REPORT)",
+    title: tUi(lang, "prep.cash_entries_title", "Recent Cash Entries (Roznamacha) Report").toUpperCase(),
     orientation: "portrait",
     companyInfo,
     filters: [
@@ -110,5 +111,5 @@ export function openRecentCashEntriesPrintReport(input: {
     lang
   });
 
-  printStore.openPrint(html, "Roznamcha", { lang, templateKey: "cash-entries" });
+  printStore.openPrint(html, tUi(lang, "roz.tab_roznamcha", "Roznamcha"), { lang, templateKey: "cash-entries" });
 }
