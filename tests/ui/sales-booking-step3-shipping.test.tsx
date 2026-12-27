@@ -55,6 +55,10 @@ it("lists exactly what a booking still owes and lets a complete one through", ()
   // Destination Branch was removed from Step 3; currencies / rate belong to Step 1 only
   expect(salesBookingStep3Missing({ ...complete, destinationBranchName: "", salesCurrency: "", secondaryCurrency: "", exchangeRate: "" })).toEqual([]);
   expect(salesBookingStep3Missing({ ...complete, receivedPort: "" })).toEqual(["sbk.receiving_port"]);
+  // loaded by sea, received by road (landlocked): the transit country/port in between is required
+  const viaRoad = { ...complete, loadingMode: "By Sea", receivingMode: "By Road", receivedCountry: "Afghanistan", receivedPort: "Torkham" };
+  expect(salesBookingStep3Missing(viaRoad)).toEqual(["sbk.transit_stage"]);
+  expect(salesBookingStep3Missing({ ...viaRoad, transitStops: [{ mode: "By Sea", countryName: "Pakistan" }] })).toEqual([]);
   // Local Sales keep their simple form: no route required
   expect(salesBookingStep3Missing({ ...complete, loadingCountry: "" }, true)).toEqual([]);
 });

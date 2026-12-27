@@ -28,7 +28,10 @@ export function salesBookingStep3Missing(form, isLocalSale = false) {
     if (!(form.loadingPort || form.loadingBorder || form.airportName)) missing.push("sbk.loading_port");
     if (!(form.receivedCountry || form.receivingCountry)) missing.push("sbk.receiving_country");
     if (!(form.receivedPort || form.receivingPort)) missing.push("sbk.receiving_port");
-    if (salesTransitStops(form).some((stop) => !stop.mode || !stop.countryName)) missing.push("sbk.transit_stage");
+    const stops = salesTransitStops(form);
+    if (stops.some((stop) => !stop.mode || !stop.countryName)) missing.push("sbk.transit_stage");
+    // Goods loaded by sea and received by road (e.g. India → Karachi → Torkham) must name the transit country/port in between.
+    else if (stops.length === 0 && legMode(form, "loading") === "By Sea" && legMode(form, "receiving") === "By Road") missing.push("sbk.transit_stage");
   }
   if (!form.paymentCondition) missing.push("sbk.payment_condition");
   return missing;
@@ -107,7 +110,7 @@ export function SalesBookingStep3({
           <SbkSection icon={ArrowUpRight}>{t(lang, "pbk.leg_loading")}</SbkSection>
           {dateField("sbk.loading_date", "sbk-loading-date", "loadingDate")}
           <BookingRouteFields side="loading" testId="sales-booking-loading-route" className="flex flex-col sm:grid sm:grid-cols-2 gap-2"
-            shippingMode={legMode(form, "loading")} onModeChange={(v) => set({ loadingMode: v })} countryLabel={`${s("sbk.loading_country")} *`} autoPickLocation
+            shippingMode={legMode(form, "loading")} onModeChange={(v) => set({ loadingMode: v })} countryLabel={`${s("sbk.loading_country")} *`} 
             value={{ countryId: form.loadingCountryId || "", countryName: form.loadingCountry || "", locationId: form.loadingLocationId || "",
               locationName: form.loadingPort || form.airportName || form.loadingBorder || "" }}
             onChange={(leg) => setForm((p) => {
@@ -143,7 +146,7 @@ export function SalesBookingStep3({
                   </SbkField>
                 </div>
                 <BookingRouteFields side="loading" testId={`sbk-transit-route-${i}`} className="grid grid-cols-1 gap-2"
-                  shippingMode={stop.mode || "By Sea"} countryLabel={`${s("sbk.transit_country")} *`} locationLabel={s("pbk.transit_entry_port")} autoPickLocation
+                  shippingMode={stop.mode || "By Sea"} countryLabel={`${s("sbk.transit_country")} *`} locationLabel={s("pbk.transit_entry_port")} 
                   value={{ countryId: stop.countryId || "", countryName: stop.countryName || "", locationId: stop.locationId || "", locationName: stop.locationName || "" }}
                   onChange={(leg) => {
                     const countryChanged = (stop.countryId || "") !== (leg.countryId || "");
@@ -163,7 +166,7 @@ export function SalesBookingStep3({
           <SbkSection icon={ArrowDownLeft}>{t(lang, "pbk.leg_receiving")}</SbkSection>
           {dateField("sbk.receiving_date", "sbk-receiving-date", "receivedDate")}
           <BookingRouteFields side="receiving" testId="sales-booking-receiving-route" className="flex flex-col sm:grid sm:grid-cols-2 gap-2"
-            shippingMode={legMode(form, "receiving")} onModeChange={(v) => set({ receivingMode: v })} countryLabel={`${s("sbk.receiving_country")} *`} autoPickLocation
+            shippingMode={legMode(form, "receiving")} onModeChange={(v) => set({ receivingMode: v })} countryLabel={`${s("sbk.receiving_country")} *`} 
             value={{ countryId: form.receivedCountryId || "", countryName: form.receivedCountry || form.destinationCountry || "",
               locationId: form.receivedLocationId || "", locationName: form.receivedPort || form.receivingPort || form.destinationPort || "" }}
             onChange={(leg) => setForm((p) => {
