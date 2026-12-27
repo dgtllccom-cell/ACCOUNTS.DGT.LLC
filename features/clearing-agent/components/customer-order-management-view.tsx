@@ -145,6 +145,7 @@ import { CustomerOrderReviewSubmitView } from "@/features/clearing-agent/compone
 import { CustomerOrderCrossStuffingDialog } from "@/features/clearing-agent/components/customer-order-cross-stuffing-dialog";
 import { billWork } from "@/features/clearing-agent/components/customer-order-expense-bills";
 import { CustomerOrderOtherDetails } from "@/features/clearing-agent/components/customer-order-other-details";
+import { useTruckTypes } from "@/features/clearing-agent/components/truck-type-select";
 import { blankVehicle, stuffingLabel, stuffingMissing, type CrossStuffing } from "@/lib/clearing/cross-stuffing";
 import { orderBills, warehouseSlot, type OrderExpenseBill } from "@/lib/clearing/order-expense-bills";
 import { CustomerOrderWarehouseModal } from "@/features/clearing-agent/components/customer-order-warehouse-modal";
@@ -5675,6 +5676,7 @@ function Step1BookingCustomer({
   const [externalTruckOpen, setExternalTruckOpen] = useState(false);
   /** the part of the way whose truck is being chosen */
   const [truckFor, setTruckFor] = useState("");
+  const { nameOf: truckTypeName, codeOf: truckTypeCode } = useTruckTypes();
   /** The first truck stays in the order's own truck fields; every other part keeps its carrier beside them. */
   const putCarrier = (key: string, patch: Partial<Carrier>) => setFormData((c) => {
     if (key !== mainPartKey(c)) return { ...c, carriers: { ...c.carriers, [key]: { ...c.carriers?.[key], ...patch } } };
@@ -8045,7 +8047,7 @@ function Step1BookingCustomer({
         selectedTruckId={chosenCarrier.truckId || formData.truck_id}
         onSelectTruck={(trk) => {
           if (truckFor && truckFor !== mainPartKey(formData)) {
-            putCarrier(truckFor, { mode: "permanent", truckId: trk.id, truckNumber: trk.truck_number || trk.plate_number || trk.registration_number || "", driverName: trk.driver_name || "", driverMobile: trk.driver_mobile || trk.driver_phone || "", company: trk.transport_company || trk.owner_name || "", vehicleType: trk.vehicle_type || trk.truck_type || "" });
+            putCarrier(truckFor, { mode: "permanent", truckId: trk.id, truckNumber: trk.truck_number || trk.plate_number || trk.registration_number || "", driverName: trk.driver_name || "", driverMobile: trk.driver_mobile || trk.driver_phone || "", company: trk.transport_company || trk.owner_name || "", vehicleType: truckTypeName(trk.vehicle_type || trk.truck_type || "") });
             setFleetPickerOpen(false);
             return;
           }
@@ -8058,8 +8060,8 @@ function Step1BookingCustomer({
             truck_driver_name: trk.driver_name || "",
             truck_driver_mobile: trk.driver_mobile || trk.driver_phone || "",
             truck_transport_company: trk.transport_company || trk.owner_name || "",
-            truck_vehicle_type: trk.vehicle_type || trk.truck_type || c.truck_vehicle_type,
-            truck_description: [trk.truck_type, trk.make, trk.model, trk.color].filter(Boolean).join(" • ")
+            truck_vehicle_type: truckTypeName(trk.vehicle_type || trk.truck_type || "") || c.truck_vehicle_type,
+            truck_description: [truckTypeName(trk.truck_type || ""), trk.make, trk.model, trk.color].filter(Boolean).join(" • ")
           }));
           setFleetPickerOpen(false);
         }}
@@ -8081,7 +8083,7 @@ function Step1BookingCustomer({
             const res = await fetch("/api/erp/master-data/trucks", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ truck_number: data.truckNumber, registration_number: data.plateNumber !== data.truckNumber ? data.plateNumber : null, truck_type: data.vehicleType, transport_company: data.transporterName, driver_name: data.driverName, driver_mobile: data.driverMobile, notes: data.remarks })
+              body: JSON.stringify({ truck_number: data.truckNumber, registration_number: data.plateNumber !== data.truckNumber ? data.plateNumber : null, truck_type: truckTypeCode(data.vehicleType), transport_company: data.transporterName, driver_name: data.driverName, driver_mobile: data.driverMobile, notes: data.remarks })
             });
             const json = await res.json().catch(() => null);
             const kept = json?.truck ?? json?.data?.truck;

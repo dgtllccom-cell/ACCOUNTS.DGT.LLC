@@ -24,7 +24,6 @@ export const readBranches = (d: any): ExpenseBranch[] => (Array.isArray(d) ? d :
 /** Accounts the ledger takes for a branch: its own and its main branch's. */
 export const accountsOfBranch = <A extends { scope?: string | null; city_branch_id?: string | null; country_branch_id?: string | null }>(accounts: A[], branch?: ExpenseBranch): A[] =>
   !branch ? [] : accounts.filter((a) => a.scope !== "country" && a.scope !== "super_admin" && (!a.city_branch_id || a.city_branch_id === branch.id) && (!a.country_branch_id || a.country_branch_id === branch.countryBranchId));
-const CURRENCIES = ["AED", "PKR", "USD", "AFN", "IRR", "INR"];
 const amount = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const when = (v?: string) => { const d = new Date(v || ""); return Number.isNaN(d.getTime()) ? v || "" : d.toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }); };
 const blankLine = (currency: string): BillLine => ({ id: "", details: "", qty: "", unitPrice: "", amount: "", currency, operation: "*", exchangeRate: "", taxPct: "", converted: 0, tax: 0, total: 0 });
@@ -51,6 +50,8 @@ export function OrderBillForm({ lang, order, billKey, onClose, onBills }: { lang
   const saved = useMemo(() => orderBills(order).find((b) => b.key === billKey), [order, billKey]);
   const [bill, setBill] = useState<OrderExpenseBill | undefined>(saved);
   const [accounts, setAccounts] = useState<Account[]>([]);
+  /** the currencies of the ERP's countries (Location Management), and the dollar */
+  const [currencies, setCurrencies] = useState<string[]>(["USD"]);
   const [defaults, setDefaults] = useState<ExpenseAccounts>({});
   const [branches, setBranches] = useState<ExpenseBranch[]>([]);
   /** what the ERP knows about the bill's branch: its base currency, country and tax codes */
@@ -68,6 +69,7 @@ export function OrderBillForm({ lang, order, billKey, onClose, onBills }: { lang
     void Promise.all([apiGet<any>("/api/erp/accounting/accounts?limit=1000"), apiGet<any>("/api/erp/clearing-agent/expense-accounts")])
       .then(([a, d]) => { if (live) { setAccounts(Array.isArray(a) ? a : a.accounts ?? []); setDefaults(d.accounts ?? {}); } })
       .catch((e) => { if (live) setProblems([e?.message || tt("err_accounts", "The accounts could not be read.")]); });
+    apiGet<any>("/api/erp/locations/countries?all=true").then((d) => { if (live) setCurrencies([...new Set<string>(["USD", ...((d.countries ?? []) as any[]).map((c) => String(c.currency_code || "").toUpperCase()).filter((c) => /^[A-Z]{3}$/.test(c)).sort()])]); }).catch(() => null);
     apiGet<any>("/api/branch-management/city-branches").then((d) => { if (live) setBranches(readBranches(d)); }).catch(() => null);
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -180,7 +182,7 @@ export function OrderBillForm({ lang, order, billKey, onClose, onBills }: { lang
               <label><span className={cap}>{tt("qty", "Qty")}</span><input data-testid="line-qty" type="number" min="0" step="any" dir="ltr" value={line.qty} onChange={(e) => setLine({ ...line, qty: e.target.value })} className={box} /></label>
               <label><span className={cap}>{tt("unit_price", "Unit Price")}</span><input data-testid="line-price" type="number" min="0" step="any" dir="ltr" value={line.unitPrice} onChange={(e) => setLine({ ...line, unitPrice: e.target.value })} className={box} /></label>
               <label><span className={cap}>{tt("amount", "Amount")}</span><input data-testid="line-amount" type="number" min="0" step="any" dir="ltr" readOnly={Number(line.qty) > 0 && Number(line.unitPrice) > 0} value={Number(line.qty) > 0 && Number(line.unitPrice) > 0 ? String(worked?.originalAmount ?? "") : line.amount} onChange={(e) => setLine({ ...line, amount: e.target.value })} className={`${box} read-only:bg-slate-100 dark:read-only:bg-slate-900`} /></label>
-              <label><span className={cap}>{tt("currency", "Currency")}</span><select value={line.currency} onChange={(e) => setLine({ ...line, currency: e.target.value, exchangeRate: "" })} className={box}>{[...new Set([base, ...CURRENCIES])].map((c) => <option key={c}>{c}</option>)}</select></label>
+              <label><span className={cap}>{tt("currency", "Currency")}</span><select value={line.currency} onChange={(e) => setLine({ ...line, currency: e.target.value, exchangeRate: "" })} className={box}>{[...new Set([base, line.currency, ...currencies])].filter(Boolean).map((c) => <option key={c}>{c}</option>)}</select></label>
               <div><span className={cap}>{tt("rate_to", "Rate to {c}").replace("{c}", base)}</span><div className="flex gap-1"><select aria-label={tt("operation_sign", "Multiply or divide")} disabled={line.currency === base} value={line.operation} onChange={(e) => setLine({ ...line, operation: e.target.value as "*" | "/" })} className={`${box} !w-[68px] shrink-0 disabled:opacity-50`}><option value="*">×</option><option value="/">÷</option></select><input aria-label={tt("exchange_rate", "Exchange rate")} type="number" min="0" step="any" dir="ltr" disabled={line.currency === base} value={line.currency === base ? "1" : line.exchangeRate} onChange={(e) => setLine({ ...line, exchangeRate: e.target.value })} className={`${box} disabled:opacity-50`} /></div></div>
               <label><span className={cap}>{tt("tax_pct", "Tax %")}</span><select data-testid="line-tax" value={line.taxCode || ""} onChange={(e) => { const tax = at?.taxOptions.find((x) => x.code === e.target.value); setLine({ ...line, taxCode: tax?.code ?? "", taxPct: tax ? String(tax.rate) : "" }); }} className={box}><option value="">{tt("no_tax", "No tax")}</option>{(at?.taxOptions ?? []).map((x) => <option key={x.code} value={x.code}>{x.name} ({x.rate}%)</option>)}</select></label>
               <div><span className={cap}>{tt("total", "Total")} ({base})</span><output className="flex h-9 items-center justify-end rounded-lg bg-slate-100 px-2.5 text-xs font-bold tabular-nums dark:bg-slate-800">{worked ? amount(worked.grandAmount) : "0.00"}</output></div>
