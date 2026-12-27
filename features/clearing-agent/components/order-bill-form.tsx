@@ -15,12 +15,12 @@ import { openOrderBillPrint } from "@/lib/reports/order-bill-print";
 import { printStore } from "@/lib/store/print-store";
 import { t } from "@/lib/i18n/ui";
 
-type Account = { id: string; name: string; code?: string | null; currency?: string | null; current_balance?: number | string | null; scope?: string | null; city_branch_id?: string | null; country_branch_id?: string | null };
+type Account = { id: string; name: string; code?: string | null; currency?: string | null; current_balance?: number | string | null; scope?: string | null; city_branch_id?: string | null; country_branch_id?: string | null; country_id?: string | null; is_active?: boolean | null; category?: string | null };
 /** city branch id → kind of bill → the company's expense account (DR) */
 export type ExpenseAccounts = Record<string, Partial<Record<OrderBillKind, BillAccount>>>;
 type TaxChoice = { code: string; name: string; rate: number };
-export type ExpenseBranch = { id: string; name: string; countryBranchId: string | null };
-export const readBranches = (d: any): ExpenseBranch[] => (Array.isArray(d) ? d : d?.cityBranches ?? []).map((b: any) => ({ id: b.id, name: b.name, countryBranchId: b.country_branch_id ?? b.countryBranchId ?? null }));
+export type ExpenseBranch = { id: string; name: string; countryBranchId: string | null; countryId?: string | null };
+export const readBranches = (d: any): ExpenseBranch[] => (Array.isArray(d) ? d : d?.cityBranches ?? []).map((b: any) => ({ id: b.id, name: b.name, countryBranchId: b.country_branch_id ?? b.countryBranchId ?? null, countryId: b.country_id ?? b.countryId ?? null }));
 /** Accounts the ledger takes for a branch: its own and its main branch's. */
 export const accountsOfBranch = <A extends { scope?: string | null; city_branch_id?: string | null; country_branch_id?: string | null }>(accounts: A[], branch?: ExpenseBranch): A[] =>
   !branch ? [] : accounts.filter((a) => a.scope !== "country" && a.scope !== "super_admin" && (!a.city_branch_id || a.city_branch_id === branch.id) && (!a.country_branch_id || a.country_branch_id === branch.countryBranchId));
@@ -92,8 +92,19 @@ export function OrderBillForm({ lang, order, billKey, onClose, onBills }: { lang
   // the account chosen on the bill; until one is chosen, the customer's own account (his bill) or the branch's expense account
   const own = bill.type === "invoice" ? accounts.find((a) => (a as any).customer_id && (a as any).customer_id === bill.partyId) : undefined;
   const debit = bill.debit ?? (!edit ? null : bill.type === "invoice" ? as(own?.id) : defaults[branchId]?.[bill.type] ?? null);
-  const choices = (not?: string) => accountsOfBranch(accounts, branches.find((b) => b.id === branchId)).filter((a) => a.id !== not).map((a) => ({ value: a.id, label: a.name, code: a.code || undefined }));
   const lines = bill.lines ?? [];
+  const homeOf = (a: Account) => branches.find((b) => b.id === a.city_branch_id) ?? branches.find((b) => b.countryBranchId && b.countryBranchId === a.country_branch_id);
+  const countryOfAccount = (a: Account) => a.country_id ?? homeOf(a)?.countryId ?? null, billCountry = branches.find((b) => b.id === branchId)?.countryId ?? null;
+  // every account the user may see (the server gives the Super Admin all, a country its own, a branch its own); the ledger never books two
+  // countries in one bill, so once the other side or a row is there the list keeps to that country. Investment and customer AR accounts of the whole company cannot be booked by a branch.
+  const choices = (other?: BillAccount | null) => accounts.filter((a) => a.id !== other?.id && a.is_active !== false && a.scope !== "country" && a.scope !== "super_admin" && (!(lines.length || other) || !billCountry || !countryOfAccount(a) || countryOfAccount(a) === billCountry))
+    .map((a) => ({ value: a.id, label: [a.name, homeOf(a)?.name, a.currency].filter(Boolean).join(", "), code: (a as any).account_number || a.code || undefined }));
+  /** choosing an account also books the bill in its branch, unless it already has one of the same country */
+  const choose = (side: "debit" | "credit", id: string) => {
+    const a = accounts.find((x) => x.id === id), home = a && (a.city_branch_id ? homeOf(a) : branches.filter((b) => b.countryBranchId === a.country_branch_id).length === 1 ? homeOf(a) : undefined);
+    const move = a && home && !lines.length && (!branchId || (billCountry && countryOfAccount(a) !== billCountry));
+    setBill({ ...bill, [side]: as(id), ...(move ? { branchId: home.id, branchName: home.name, baseCurrency: "" } : {}) });
+  };
   const total = Math.round(lines.reduce((n, l) => n + l.total, 0) * 100) / 100;
   const goods = ((order.goods_items || []) as any[]).filter((g) => String(g.goodsName || "").trim() && (bill.type !== "warehouse" || g.warehouseName === bill.partyName));
   const gross = goods.reduce((n, g) => n + (Number(g.grossWeight || g.totalKg) || 0), 0);
@@ -109,22 +120,25 @@ export function OrderBillForm({ lang, order, billKey, onClose, onBills }: { lang
     setLine(blankLine(base)); setProblems([]); setMessage("");
   };
 
-  const act = async (action: "save" | "transfer" | "post" | "return") => {
-    if (action === "transfer") {
-      const missing = [...(lines.length ? [] : [tt("need_row", "Add at least one row.")]), ...(debit ? [] : [tt("need_debit_pick", "Select the debit (DR) account.")]), ...(bill.credit ? [] : [tt("need_credit", "Select the credit (CR) account.")]), ...(debit && bill.credit?.id === debit.id ? [tt("same_account", "DR and CR must be two different accounts.")] : [])];
-      if (missing.length) { setProblems(missing); return; }
-    }
-    if ((action === "save" || action === "transfer") && !branchId) { setProblems([tt("need_branch", "Choose the branch of this bill first.")]); return; }
-    if ((action === "save" || action === "transfer") && line.details.trim()) { setProblems([tt("row_not_added", "One row is written but not added. Press Add Row first.")]); return; }
+  /** what is missing before the bill can be saved, or booked */
+  const ready = (whole: boolean) => {
+    const missing = [...(branchId ? [] : [tt("need_branch", "Choose the branch of this bill first.")]), ...(line.details.trim() ? [tt("row_not_added", "One row is written but not added. Press Add Row first.")] : []),
+      ...(whole ? [...(lines.length ? [] : [tt("need_row", "Add at least one row.")]), ...(debit ? [] : [tt("need_debit_pick", "Select the debit (DR) account.")]), ...(bill.credit ? [] : [tt("need_credit", "Select the credit (CR) account.")]), ...(debit && bill.credit?.id === debit.id ? [tt("same_account", "DR and CR must be two different accounts.")] : [])] : [])];
+    setProblems(missing);
+    return !missing.length;
+  };
+
+  const act = async (action: "save" | "transfer" | "post" | "return" | "save_post") => {
+    if (action !== "post" && action !== "return" && !ready(action !== "save")) return;
     if (action === "return" && !reason.trim()) { setProblems([tt("need_reason", "Write why the bill is returned.")]); return; }
     setBusy(true); setProblems([]); setMessage("");
     try {
       const next = await apiPost<{ expense_bills: OrderExpenseBill[]; customer_bill?: OrderExpenseBill }>(`/api/erp/clearing-agent/customer-order/${order.id}/bills`, {
-        action, key: bill.key, reason: reason.trim() || undefined, ...(action === "save" || action === "transfer" ? { bill: { date: bill.date, remarks: bill.remarks, lines, branchId, debit, credit: bill.credit ?? null } } : {})
+        action, key: bill.key, reason: reason.trim() || undefined, ...(action === "save" || action === "transfer" || action === "save_post" ? { bill: { date: bill.date, remarks: bill.remarks, lines, branchId, debit, credit: bill.credit ?? null } } : {})
       });
       await onBills(next.expense_bills, next.customer_bill);
       setBill(billByKey({ ...order, expense_bills: next.expense_bills, customer_bill: next.customer_bill ?? order.customer_bill }, bill.key)); setAsk(""); setReason("");
-      setMessage({ save: tt("bill_saved", "Bill saved."), transfer: tt("bill_transferred", "Bill transferred to the admin. It is in the ledger only after the admin posts it."), post: tt("bill_posted", "Bill posted. DR and CR are in the ledger."), return: tt("bill_returned", "Bill returned to the branch.") }[action]);
+      setMessage({ save: tt("bill_saved", "Bill saved."), transfer: tt("bill_transferred", "Bill transferred to the admin. It is in the ledger only after the admin posts it."), save_post: tt("bill_posted_direct", "Bill posted. DR and CR are in the Roznamcha and the ledger."), post: tt("bill_posted", "Bill posted. DR and CR are in the ledger."), return: tt("bill_returned", "Bill returned to the branch.") }[action]);
     } catch (e: any) { setProblems([e?.message || tt("err_bill", "The bill was not saved. Try again.")]); } finally { setBusy(false); }
   };
 
@@ -164,13 +178,13 @@ export function OrderBillForm({ lang, order, billKey, onClose, onBills }: { lang
             <div className="mt-2">{facts([[tt("order_no", "Order No."), <span key="o" dir="ltr">{order.order_no}</span>], [tt("voucher_no", "Voucher No."), bill.voucherNo]])}</div>
           </section>
           <section data-testid="bill-debit" className={`${card} border-t-blue-600`}>{head(3, tt("card_debit", "Debit Account (DR)"), <ArrowRight className="h-3.5 w-3.5" />, "text-blue-700 dark:text-blue-300")}
-            {edit && <div className="mb-2"><SearchSelect label={`${tt("charged_to", "Charge to account")} *`} value={debit?.id || ""} placeholder={tt("select_erp_account", "Account no. or name...")} options={choices(bill.credit?.id)} onValueChange={(id) => setBill({ ...bill, debit: as(id) })} /></div>}
+            {edit && <div className="mb-2"><SearchSelect label={`${tt("charged_to", "Charge to account")} *`} value={debit?.id || ""} placeholder={tt("select_erp_account", "Account no. or name...")} options={choices(bill.credit)} onValueChange={(id) => choose("debit", id)} /></div>}
             {debit ? accountFacts(debit) : <p className="m-0 text-xs font-semibold text-rose-700 dark:text-rose-300">{tt("not_chosen", "Not chosen")}</p>}
             <h3 className="m-0 mb-1.5 mt-3 border-t border-slate-100 pt-2 text-xs font-bold dark:border-slate-800">{tt("bill_customer_title", "Customer of this bill")}</h3>
             {facts([[tt("customer", "Customer"), order.customer_name || "—"], [tt("phone", "Phone"), order.customer_phone ? <span key="p" dir="ltr">{order.customer_phone}</span> : ""], [tt("route", "Route"), route]])}
           </section>
           <section data-testid="bill-credit" className={`${card} border-t-emerald-600`}>{head(4, tt("card_credit", "Credit Account (CR)"), <Landmark className="h-3.5 w-3.5" />, "text-emerald-700 dark:text-emerald-300")}
-            {edit && <div className="mb-2"><SearchSelect label={`${bill.type === "invoice" ? tt("income_account", "Income account") : tt("paid_from", "Money goes from")} *`} value={bill.credit?.id || ""} placeholder={tt("select_erp_account", "Account no. or name...")} options={choices(debit?.id)} onValueChange={(id) => setBill({ ...bill, credit: as(id) })} /></div>}
+            {edit && <div className="mb-2"><SearchSelect label={`${bill.type === "invoice" ? tt("income_account", "Income account") : tt("paid_from", "Money goes from")} *`} value={bill.credit?.id || ""} placeholder={tt("select_erp_account", "Account no. or name...")} options={choices(bill.debit)} onValueChange={(id) => choose("credit", id)} /></div>}
             {bill.credit ? accountFacts(bill.credit) : <p className="m-0 text-xs text-slate-500 dark:text-slate-400">{tt("credit_hint", "This account is credited when the admin posts the bill.")}</p>}
           </section>
           <section className={`${card} border-t-amber-500`}>{head(5, tt("card_goods", "Goods & Summary"), <Boxes className="h-3.5 w-3.5" />)}
@@ -187,16 +201,16 @@ export function OrderBillForm({ lang, order, billKey, onClose, onBills }: { lang
               <label><span className={cap}>{tt("unit_price", "Unit Price")}</span><input data-testid="line-price" type="number" min="0" step="any" dir="ltr" value={line.unitPrice} onChange={(e) => setLine({ ...line, unitPrice: e.target.value })} className={box} /></label>
               <label><span className={cap}>{tt("amount", "Amount")}</span><input data-testid="line-amount" type="number" min="0" step="any" dir="ltr" readOnly={Number(line.qty) > 0 && Number(line.unitPrice) > 0} value={Number(line.qty) > 0 && Number(line.unitPrice) > 0 ? String(worked?.originalAmount ?? "") : line.amount} onChange={(e) => setLine({ ...line, amount: e.target.value })} className={`${box} read-only:bg-slate-100 dark:read-only:bg-slate-900`} /></label>
               <label><span className={cap}>{tt("currency", "Currency")}</span><select value={line.currency} onChange={(e) => setLine({ ...line, currency: e.target.value, exchangeRate: "" })} className={box}>{[...new Set([base, line.currency, ...currencies])].filter(Boolean).map((c) => <option key={c}>{c}</option>)}</select></label>
-              <div><span className={cap}>{tt("rate_to", "Rate to {c}").replace("{c}", base)}</span><div className="flex gap-1"><select aria-label={tt("operation_sign", "Multiply or divide")} disabled={line.currency === base} value={line.operation} onChange={(e) => setLine({ ...line, operation: e.target.value as "*" | "/" })} className={`${box} !w-[68px] shrink-0 disabled:opacity-50`}><option value="*">×</option><option value="/">÷</option></select><input aria-label={tt("exchange_rate", "Exchange rate")} type="number" min="0" step="any" dir="ltr" disabled={line.currency === base} value={line.currency === base ? "1" : line.exchangeRate} onChange={(e) => setLine({ ...line, exchangeRate: e.target.value })} className={`${box} disabled:opacity-50`} /></div></div>
+              <div><span className={cap}>{tt("rate_to", "Rate to {c}").replace("{c}", base || "—")}</span><div className="flex gap-1"><select aria-label={tt("operation_sign", "Multiply or divide")} disabled={line.currency === base} value={line.operation} onChange={(e) => setLine({ ...line, operation: e.target.value as "*" | "/" })} className={`${box} !w-[68px] shrink-0 disabled:opacity-50`}><option value="*">×</option><option value="/">÷</option></select><input aria-label={tt("exchange_rate", "Exchange rate")} type="number" min="0" step="any" dir="ltr" disabled={line.currency === base} value={line.currency === base ? "1" : line.exchangeRate} onChange={(e) => setLine({ ...line, exchangeRate: e.target.value })} className={`${box} disabled:opacity-50`} /></div></div>
               <label><span className={cap}>{tt("tax_pct", "Tax %")}</span><select data-testid="line-tax" value={line.taxCode || ""} onChange={(e) => { const tax = at?.taxOptions.find((x) => x.code === e.target.value); setLine({ ...line, taxCode: tax?.code ?? "", taxPct: tax ? String(tax.rate) : "" }); }} className={box}><option value="">{tt("no_tax", "No tax")}</option>{(at?.taxOptions ?? []).map((x) => <option key={x.code} value={x.code}>{x.name} ({x.rate}%)</option>)}</select></label>
-              <div><span className={cap}>{tt("total", "Total")} ({base})</span><output className="flex h-9 items-center justify-end rounded-lg bg-slate-100 px-2.5 text-xs font-bold tabular-nums dark:bg-slate-800">{worked ? amount(worked.grandAmount) : "0.00"}</output></div>
+              <div><span className={cap}>{tt("total", "Total")}{base ? ` (${base})` : ""}</span><output className="flex h-9 items-center justify-end rounded-lg bg-slate-100 px-2.5 text-xs font-bold tabular-nums dark:bg-slate-800">{worked ? amount(worked.grandAmount) : "0.00"}</output></div>
               <div className="flex gap-1.5"><button type="submit" className={`${topButton} bg-blue-700 text-white hover:bg-blue-800`}><Plus className="h-4 w-4" />{line.id ? tt("update_row", "Update Row") : tt("add_row", "Add Row")}</button>{line.id && <button type="button" onClick={() => setLine(blankLine(base))} className={`${topButton} border border-slate-300 dark:border-slate-700`}>{tt("cancel", "Cancel")}</button>}</div>
             </form>
           )}
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-xs" data-testid="bill-lines">
               <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300"><tr>
-                <th className={`${th} text-start`}>{tt("no", "No.")}</th><th className={`${th} text-start`}>{tt("details", "Details")}</th>{[tt("qty", "Qty"), tt("unit_price", "Unit Price"), tt("amount", "Amount"), tt("rate", "Rate"), tt("converted", "Converted"), tt("tax_pct", "Tax %"), tt("tax_amount", "Tax Amount"), `${tt("total", "Total")} (${base})`].map((h) => <th key={h} className={`${th} text-end`}>{h}</th>)}{edit && <th className={th}><span className="sr-only">{tt("actions_col", "Actions")}</span></th>}
+                <th className={`${th} text-start`}>{tt("no", "No.")}</th><th className={`${th} text-start`}>{tt("details", "Details")}</th>{[tt("qty", "Qty"), tt("unit_price", "Unit Price"), tt("amount", "Amount"), tt("rate", "Rate"), tt("converted", "Converted"), tt("tax_pct", "Tax %"), tt("tax_amount", "Tax Amount"), `${tt("total", "Total")}${base ? ` (${base})` : ""}`].map((h) => <th key={h} className={`${th} text-end`}>{h}</th>)}{edit && <th className={th}><span className="sr-only">{tt("actions_col", "Actions")}</span></th>}
               </tr></thead>
               <tbody>
                 {!lines.length && <tr><td colSpan={edit ? 11 : 10} className="px-3 py-10 text-center text-slate-500">{edit ? tt("no_rows", "No rows yet. Write the details and amount above, then press Add Row.") : tt("no_rows_short", "No rows.")}</td></tr>}
@@ -223,10 +237,10 @@ export function OrderBillForm({ lang, order, billKey, onClose, onBills }: { lang
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 p-3.5 dark:border-slate-800">
             {edit && <label className="me-auto flex min-w-[240px] flex-1 items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">{tt("remarks", "Remarks")}<input value={bill.remarks || ""} onChange={(e) => setBill({ ...bill, remarks: e.target.value })} className={`${box} max-w-md`} /></label>}
             {!edit && bill.remarks && <p className="m-0 me-auto text-xs"><b>{tt("remarks", "Remarks")}: </b>{bill.remarks}</p>}
-            {edit && <><button type="button" disabled={busy} onClick={() => void act("save")} className={`${topButton} border border-slate-300 dark:border-slate-700`}><Save className="h-4 w-4" />{tt("save", "Save")}</button><button type="button" disabled={busy} onClick={() => void act("transfer")} className={`${topButton} bg-blue-700 text-white hover:bg-blue-800`}><Send className="h-4 w-4" />{tt("transfer_to_admin", "Transfer to Admin")}</button></>}
-            {bill.status === "with_admin" && admin && (ask ? <>
+            {edit && !(ask === "post" && admin) && <><button type="button" disabled={busy} onClick={() => void act("save")} className={`${topButton} border border-slate-300 dark:border-slate-700`}><Save className="h-4 w-4" />{tt("save", "Save")}</button>{admin && bill.type !== "invoice" ? <button type="button" data-testid="post-direct" disabled={busy} onClick={() => { if (ready(true)) setAsk("post"); }} className={`${topButton} bg-emerald-700 text-white hover:bg-emerald-800`}><CheckCircle2 className="h-4 w-4" />{tt("post_roznamcha", "Post to Roznamcha")}</button> : <button type="button" disabled={busy} onClick={() => void act("transfer")} className={`${topButton} bg-blue-700 text-white hover:bg-blue-800`}><Send className="h-4 w-4" />{tt("transfer_to_admin", "Transfer to Admin")}</button>}</>}
+            {(bill.status === "with_admin" || (edit && ask === "post")) && admin && (ask ? <>
               <button type="button" onClick={() => { setAsk(""); setProblems([]); }} className={`${topButton} border border-slate-300 dark:border-slate-700`}>{tt("cancel", "Cancel")}</button>
-              {ask === "post" ? <button type="button" disabled={busy} onClick={() => void act("post")} className={`${topButton} bg-emerald-700 text-white hover:bg-emerald-800`}><CheckCircle2 className="h-4 w-4" />{tt("yes_post", "Yes, post to ledger")}</button> : <button type="button" disabled={busy} onClick={() => void act("return")} className={`${topButton} bg-rose-700 text-white hover:bg-rose-800`}><Undo2 className="h-4 w-4" />{tt("return_bill", "Return Bill")}</button>}
+              {ask === "post" ? <button type="button" disabled={busy} onClick={() => void act(edit ? "save_post" : "post")} className={`${topButton} bg-emerald-700 text-white hover:bg-emerald-800`}><CheckCircle2 className="h-4 w-4" />{tt("yes_post", "Yes, post to ledger")}</button> : <button type="button" disabled={busy} onClick={() => void act("return")} className={`${topButton} bg-rose-700 text-white hover:bg-rose-800`}><Undo2 className="h-4 w-4" />{tt("return_bill", "Return Bill")}</button>}
             </> : <>
               <button type="button" onClick={() => setAsk("return")} className={`${topButton} border border-rose-300 text-rose-800 dark:text-rose-300`}><Undo2 className="h-4 w-4" />{tt("return_bill", "Return Bill")}</button>
               <button type="button" onClick={() => setAsk("post")} className={`${topButton} bg-emerald-700 text-white hover:bg-emerald-800`}><CheckCircle2 className="h-4 w-4" />{tt("post_bill", "Post Bill")}</button>

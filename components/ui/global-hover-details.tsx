@@ -25,6 +25,8 @@ export function hoverDetailsTarget(start: EventTarget | null): { anchor: HTMLEle
 
   const cell = el.closest("tbody td") as HTMLElement | null;
   if (cell) {
+    // a cell that holds a whole section (an opened row with its own table) is not one value
+    if (cell.querySelector("table, section, form")) return null;
     if (cell.hasAttribute("title") || isEditableCell(cell)) return null; // keep a native tooltip; editable cells show their own value
     const text = cellHoverText(cell);
     return text ? { anchor: cell, text } : null;

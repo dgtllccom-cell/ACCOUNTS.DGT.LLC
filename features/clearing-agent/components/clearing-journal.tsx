@@ -116,7 +116,7 @@ export function ClearingJournal({ lang, view, onTransfer }: { lang: string; view
     { title: tt("jr_branch_admin", "Branch Admin"), sub: only.branch || tt("jr_branch_sub", "Orders with work at each branch"), value: `${uniq(all.flatMap((r) => r.branches)).length} ${tt("jr_branches", "branches")}`, rows: tally(all.flatMap((r) => r.branches)).map(([b, n]) => [pick(only.branch === b, b, same("branch", b)), n] as [ReactNode, ReactNode]) }
   ];
 
-  const card = "overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900", th = "whitespace-nowrap px-3 py-2.5 text-start font-semibold", td = "px-3 py-3 align-top", soft = "mt-0.5 block text-slate-600 dark:text-slate-400";
+  const card = "overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900", th = "whitespace-nowrap px-3 py-2.5 !text-start font-semibold", td = "px-3 py-3 align-top", soft = "mt-0.5 block text-slate-600 dark:text-slate-400";
   const side = (o: Order, s: "loading" | "receiving") => { const point = s === "loading" ? o.exit_border_port_name || o.loading_port_name : o.entry_border_port_name || o.destination_port_name; return <><b>{[o[`${s}_place`], o[`${s}_country_name`]].filter(Boolean).join(", ") || "—"}</b>{point && <span className={soft}>{point}</span>}<span className={soft}>{day(o[`${s}_date`])}</span></>; };
   const nowCell = (r: Row) => {
     const s = r.now, done = r.stages.filter((x) => x.done).length;
@@ -129,11 +129,11 @@ export function ClearingJournal({ lang, view, onTransfer }: { lang: string; view
   const goodsCell = (r: Row) => (r.goods.length ? r.goods.map((g, i) => <span key={i} className={i ? "mt-1 block" : "block"}><b>{g.goodsName}</b>{r.goods.length > 1 && <span className="text-slate-600 dark:text-slate-400">, {num(g.quantity).toLocaleString("en-US")} {g.unit}</span>}</span>) : <span className="text-slate-500">{tt("jr_no_goods", "Not written yet")}</span>);
   const bills = (o: Order) => { const l = orderBills(o).filter((b) => b.serials); return l.length ? tt("n_of_m", "{n} of {m}").replace("{n}", String(l.filter((b) => b.status === "posted").length)).replace("{m}", String(l.length)) : "—"; };
   const heads = view === "transfer" ? [tt("order_no", "Order No."), tt("jr_customer", "Customer Account"), tt("jr_loading", "Loading"), tt("jr_receiving", "Receiving"), tt("jr_goods_col", "Goods"), tt("jr_qty", "Total Qty"), tt("jr_gross", "Gross"), tt("jr_net_col", "Net"), tt("jr_now", "Now At")]
-    : [tt("order_no", "Order No."), tt("serial_super", "Super Admin Serial"), tt("country_serial", "Country Serial"), tt("branch_serial", "Branch Serial"), tt("entry_serial", "Entry Serial"), tt("jr_customer", "Customer Account"), tt("route", "Route"), tt("jr_goods_col", "Goods"), tt("jr_now", "Now At"), tt("jr_bills_posted", "Bills Posted")];
+    : [tt("order_no", "Order No."), `${tt("card_super", "Super Admin")} / ${tt("jr_country", "Country")}`, `${tt("branch", "Branch")} / ${tt("jr_entry", "Entry")}`, tt("jr_customer", "Customer Account"), tt("route", "Route"), tt("jr_goods_col", "Goods"), tt("jr_now", "Now At"), tt("jr_bills_posted", "Bills Posted")];
   const mono = `${td} whitespace-nowrap font-mono`, latest = events[0];
 
   return (
-    <div className="space-y-3 text-slate-900 dark:text-white" data-testid={`clearing-${view}`}>
+    <div data-no-hover-title className="space-y-3 text-slate-900 dark:text-white" data-testid={`clearing-${view}`}>
       <ClearingBand lang={lang} title={view === "transfer" ? tt("jr_transfer_title", "Customer Order Transfer") : tt("jr_title", "Clearing Journal")} icon={view === "transfer" ? <ArrowRightLeft /> : <BookOpen />} search={find} onSearch={setFind} searchPlaceholder={tt("jr_find", "Search order, customer, goods, truck or serial")} onRefresh={() => void load()} printId="clearing-journal-table">
         <Link href="/dashboard/clearing-agent/customer-order" className={demoNewBtn}>{tt("jr_new", "+ New Order")}</Link>
       </ClearingBand>
@@ -175,7 +175,7 @@ export function ClearingJournal({ lang, view, onTransfer }: { lang: string; view
                     <Cell className={`${td} whitespace-nowrap font-bold`}>{r.qty ? r.qty.toLocaleString("en-US") : "—"}{r.unit && <span className="block font-normal text-slate-600 dark:text-slate-400">{r.unit}</span>}</Cell>
                     <Cell className={`${td} whitespace-nowrap`}>{r.gross ? kg(r.gross) : "—"}</Cell><Cell className={`${td} whitespace-nowrap font-bold`}>{r.net ? kg(r.net) : "—"}</Cell>
                   </> : <>
-                    <Cell className={mono} dir="ltr">{o.super_admin_serial || "—"}</Cell><Cell className={mono} dir="ltr">{o.country_serial || "—"}</Cell><Cell className={mono} dir="ltr">{o.branch_serial || "—"}</Cell><Cell className={mono} dir="ltr">{o.entry_serial || "—"}</Cell>
+                    <Cell className={mono} dir="ltr">{o.super_admin_serial || "—"}<span className={soft}>{o.country_serial || "—"}</span></Cell><Cell className={mono} dir="ltr">{o.branch_serial || "—"}<span className={soft}>{o.entry_serial || "—"}</span></Cell>
                     <Cell className={`${td} min-w-[100px] font-bold`}>{o.customer_name || "—"}</Cell><Cell className={`${td} min-w-[130px]`}>{r.countries.join(" → ") || "—"}</Cell><Cell className={`${td} min-w-[110px]`}>{goodsCell(r)}{r.gross > 0 && <span className={soft}>{kg(r.gross)}</span>}</Cell>
                   </>}
                   <Cell className={`${td} min-w-[190px]`} data-testid="now-at">{nowCell(r)}</Cell>

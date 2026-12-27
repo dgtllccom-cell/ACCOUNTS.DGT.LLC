@@ -6,14 +6,14 @@ import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { requireErpSession } from "@/lib/auth/session";
 import { canAccessOrder } from "@/lib/services/clearing-customer-order-scope";
 import { getCustomerOrderById } from "@/lib/services/clearing-customer-order-service";
-import { postOrderBill, returnOrderBill, saveOrderBill } from "@/lib/services/clearing-order-flow-service";
+import { postOrderBill, returnOrderBill, saveAndPostOrderBill, saveOrderBill } from "@/lib/services/clearing-order-flow-service";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const text = z.union([z.string(), z.number()]).nullish().transform((v) => (v == null ? "" : String(v)));
 const schema = z.object({
-  action: z.enum(["save", "transfer", "return", "post"]),
+  action: z.enum(["save", "transfer", "return", "post", "save_post"]),
   key: z.string().trim().min(1).max(300),
   reason: z.string().max(1000).optional(),
   bill: z.object({
@@ -34,9 +34,10 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
     if (!order) throw new ApiClientError("Customer order not found.", { status: 404, code: "NOT_FOUND" });
     if (!canAccessOrder(session, order)) throw new ApiClientError("Not authorized to edit this order.", { status: 403, code: "FORBIDDEN" });
     const body = schema.parse(await req.json());
-    const expense_bills = body.action === "post" ? await postOrderBill(session, req, id, body.key)
+    const input = () => ({ ...body.bill, date: body.bill?.date ?? undefined, remarks: body.bill?.remarks ?? undefined, debit: body.bill?.debit ? { id: body.bill.debit.id, code: "", name: "" } : null, credit: body.bill?.credit ? { id: body.bill.credit.id, code: "", name: "" } : null, lines: (body.bill?.lines ?? []) as any });
+    const expense_bills = body.action === "save_post" ? await saveAndPostOrderBill(session, req, id, body.key, input()) : body.action === "post" ? await postOrderBill(session, req, id, body.key)
       : body.action === "return" ? await returnOrderBill(session, id, body.key, body.reason ?? "")
-      : await saveOrderBill(session, id, body.key, { ...body.bill, date: body.bill?.date ?? undefined, remarks: body.bill?.remarks ?? undefined, debit: body.bill?.debit ? { id: body.bill.debit.id, code: "", name: "" } : null, credit: body.bill?.credit ? { id: body.bill.credit.id, code: "", name: "" } : null, lines: (body.bill?.lines ?? []) as any }, body.action === "transfer");
+      : await saveOrderBill(session, id, body.key, input(), body.action === "transfer");
     if (body.action !== "save") await auditApiAction(req, { action: `clearing.order_bill.${body.action}`, entityTable: "clearing_customer_orders", entityId: id, after: { key: body.key, bill: expense_bills.find((b) => b.key === body.key) } }).catch(() => null);
     return apiOk({ expense_bills });
   } catch (error) {

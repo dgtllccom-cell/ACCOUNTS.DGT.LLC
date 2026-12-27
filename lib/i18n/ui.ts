@@ -14857,6 +14857,14 @@ export type UiKey =
   | "com.step"
   | "com.tab_freight"
   | "com.write_amount"
+  | "com.bill"
+  | "com.dr_cr"
+  | "com.enter_bill"
+  | "com.show_bills_of"
+  | "com.post_roznamcha"
+  | "com.bill_posted_direct"
+  | "com.jr_country"
+  | "com.jr_entry"
   | "sreg.account"
   | "sreg.balance"
   | "sreg.bill"
@@ -49649,6 +49657,14 @@ const en: Dict = {
   "com.step": "Step",
   "com.tab_freight": "Truck Freight / Rent Bills",
   "com.write_amount": "Write the amount",
+  "com.bill": "Bill",
+  "com.dr_cr": "DR / CR",
+  "com.enter_bill": "Enter the bill",
+  "com.show_bills_of": "Bills of this order",
+  "com.post_roznamcha": "Post to Roznamcha",
+  "com.bill_posted_direct": "Bill posted. DR and CR are in the Roznamcha and the ledger.",
+  "com.jr_country": "Country",
+  "com.jr_entry": "Entry",
   "sreg.account": "Account",
   "sreg.balance": "Balance",
   "sreg.bill": "Bill",
@@ -83384,6 +83400,14 @@ const ur: Dict = {
   "com.step": "مرحلہ",
   "com.tab_freight": "ٹرک کرایہ بلز",
   "com.write_amount": "رقم لکھیں",
+  "com.bill": "بل",
+  "com.dr_cr": "DR / CR",
+  "com.enter_bill": "بل درج کریں",
+  "com.show_bills_of": "اس آرڈر کے بل",
+  "com.post_roznamcha": "روزنامچے میں پوسٹ کریں",
+  "com.bill_posted_direct": "بل پوسٹ ہو گیا۔ DR اور CR روزنامچے اور لیجر میں آ گئے۔",
+  "com.jr_country": "ملک",
+  "com.jr_entry": "انٹری",
   "sreg.account": "اکاؤنٹ",
   "sreg.balance": "باقی رقم",
   "sreg.bill": "بل",
@@ -117277,6 +117301,14 @@ const ar: Dict = {
   "com.step": "الخطوة",
   "com.tab_freight": "فواتير أجرة الشاحنات",
   "com.write_amount": "اكتب المبلغ",
+  "com.bill": "الفاتورة",
+  "com.dr_cr": "DR / CR",
+  "com.enter_bill": "أدخل الفاتورة",
+  "com.show_bills_of": "فواتير هذا الطلب",
+  "com.post_roznamcha": "ترحيل إلى اليومية",
+  "com.bill_posted_direct": "رُحّلت الفاتورة. DR و CR في اليومية ودفتر الأستاذ.",
+  "com.jr_country": "الدولة",
+  "com.jr_entry": "القيد",
   "sreg.account": "الحساب",
   "sreg.balance": "المتبقي",
   "sreg.bill": "الفاتورة",
@@ -151169,6 +151201,14 @@ const fa: Dict = {
   "com.step": "مرحله",
   "com.tab_freight": "صورت‌حساب‌های کرایه کامیون",
   "com.write_amount": "مبلغ را بنویسید",
+  "com.bill": "صورت‌حساب",
+  "com.dr_cr": "DR / CR",
+  "com.enter_bill": "ثبت صورت‌حساب",
+  "com.show_bills_of": "صورت‌حساب‌های این سفارش",
+  "com.post_roznamcha": "ثبت در روزنامچه",
+  "com.bill_posted_direct": "صورت‌حساب ثبت شد. DR و CR در روزنامچه و دفتر کل است.",
+  "com.jr_country": "کشور",
+  "com.jr_entry": "ثبت",
   "sreg.account": "حساب",
   "sreg.balance": "باقی‌مانده",
   "sreg.bill": "صورت‌حساب",
@@ -185066,6 +185106,14 @@ const ps: Dict = {
   "com.step": "ګام",
   "com.tab_freight": "د ټرک د کرایې بلونه",
   "com.write_amount": "اندازه ولیکئ",
+  "com.bill": "بل",
+  "com.dr_cr": "DR / CR",
+  "com.enter_bill": "بل داخل کړئ",
+  "com.show_bills_of": "د دې امر بلونه",
+  "com.post_roznamcha": "روزنامچې ته پوسټ کړئ",
+  "com.bill_posted_direct": "بل پوسټ شو. DR او CR په روزنامچه او لیجر کې دي.",
+  "com.jr_country": "هېواد",
+  "com.jr_entry": "داخله",
   "sreg.account": "حساب",
   "sreg.balance": "پاتې اندازه",
   "sreg.bill": "بل",
