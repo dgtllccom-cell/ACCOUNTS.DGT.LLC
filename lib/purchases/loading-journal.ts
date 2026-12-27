@@ -54,5 +54,5 @@ export function loadingJournalLinks(laneId: string, purchaseOrderId?: string | n
   if (purchaseOrderId) params.set("purchaseOrderId", purchaseOrderId);
   else if (localPurchaseId) params.set("sourceId", localPurchaseId);
   if (laneId) params.set("laneId", laneId);
-  return { expenses: `/dashboard/expenses/purchase?${params}`, tracking: `/dashboard/tracking?purchaseLaneId=${encodeURIComponent(laneId)}` };
+  return { expenses: `/dashboard/expenses/purchase?${params}`, tracking: `/dashboard/purchase/shipment-tracking?purchaseLaneId=${encodeURIComponent(laneId)}` };
 }

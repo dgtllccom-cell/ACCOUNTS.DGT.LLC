@@ -18,10 +18,10 @@ export default async function BusinessShipmentTrackingPage({
   const canReadLoads = hasRolePermission(session, "purchases", "read") || hasRolePermission(session, "purchase_logistics", "read");
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
-      {canReadLoads && <PurchaseLoadTracking laneId={purchaseLaneId} />}
       <CanonicalShipmentTrackingView
         domain="business"
         initialShipmentId={id || null}
+        topSlot={canReadLoads ? <PurchaseLoadTracking laneId={purchaseLaneId} /> : undefined}
         title={t(lang, "cst.business_title", "Business Cargo & Container Tracking")}
         description={t(lang, "cst.business_desc", "Track physical movement of purchased goods, containers, and vessel routes across domestic and international transit.")}
       />

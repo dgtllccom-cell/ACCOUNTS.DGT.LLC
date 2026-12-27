@@ -132,6 +132,12 @@ function statusBadgeClass(stage: string) {
   }
 }
 
+/** Shipping list traffic light: not started red, running amber, finished green. */
+function shippingStateClass(stage: string) {
+  if (stage === "completed") return statusBadgeClass("completed");
+  return statusBadgeClass(stage === "booking" ? "delayed" : "loading");
+}
+
 // Dates are business data: always the same numerals/format, whatever the UI language.
 function formatDate(d: string | null | undefined) {
   if (!d) return DASH;
@@ -502,7 +508,7 @@ export function CanonicalShipmentTrackingView({
   );
 
   const statusPill = (stage: string, size: "sm" | "md" = "sm") => (
-    <span className={cn("inline-flex items-center whitespace-nowrap rounded-full border font-bold", size === "sm" ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs", statusBadgeClass(stage))}>{statusLabel(stage)}</span>
+    <span className={cn("inline-flex items-center whitespace-nowrap rounded-full border font-bold", size === "sm" ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs", domain === "shipping" ? shippingStateClass(stage) : statusBadgeClass(stage))}>{statusLabel(stage)}</span>
   );
 
   const etaCell = (row: TrackingListRow) => (

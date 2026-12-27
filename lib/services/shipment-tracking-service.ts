@@ -1,6 +1,7 @@
 import { clearingAgentCondition, clearingRecordAllowed } from "@/lib/permissions/clearing-menu";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import type { ErpSession } from "@/lib/auth/session";
+import { effectiveTrackingDomain, trackingDomainCondition } from "@/lib/api/tracking-access";
 import { ApiClientError } from "@/lib/api/response";
 import { recordInSessionScope, sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
 import {
@@ -136,7 +137,7 @@ function whereClause(sql: any, session: ErpSession, f: TrackingListFilter) {
       : f.view === "trucks"
       ? sql`AND (coalesce(al.truck_number,'') <> '' OR coalesce(o.truck_number,'') <> '')`
       : sql``;
-  return sql`WHERE o.deleted_at IS NULL AND ${scope} AND ${clearingAgentCondition(sql, session, "o.clearing_agent_id")} ${mode} ${status} ${view} ${searchCondition(sql, f.query ?? "", f.field ?? "all")}`;
+  return sql`WHERE o.deleted_at IS NULL AND ${scope} AND ${clearingAgentCondition(sql, session, "o.clearing_agent_id")} AND ${trackingDomainCondition(sql, f.domain, "o.id")} ${mode} ${status} ${view} ${searchCondition(sql, f.query ?? "", f.field ?? "all")}`;
 }
 
 const DASH = "—";
@@ -230,6 +231,8 @@ export class ShipmentTrackingService {
         LIMIT 1
       `) as any[];
       const handover = handovers[0] ?? null;
+      // Business view: only a shipment that came from a Business handover (same rule as the list)
+      if (!handover && effectiveTrackingDomain(session, domain) === "business") return null;
 
       const activeLeg =
         legs.find((l) => l.id === order.current_leg_id) ||
@@ -327,8 +330,8 @@ export class ShipmentTrackingService {
   ): Promise<TrackingEventRow> {
     return withLocalPg(async (sql) => {
       const orders = (await sql`
-        SELECT * FROM public.clearing_customer_orders
-        WHERE id = ${input.orderId} AND deleted_at IS NULL
+        SELECT * FROM public.clearing_customer_orders o
+        WHERE o.id = ${input.orderId} AND o.deleted_at IS NULL AND ${trackingDomainCondition(sql, effectiveTrackingDomain(session, "both"), "o.id")}
       `) as any[];
       // out-of-scope and missing look the same
       if (!orders.length || !recordInSessionScope(session, orders[0]) || !clearingRecordAllowed(session, orders[0], "clearing_agent_id")) {
@@ -420,7 +423,7 @@ export class ShipmentTrackingService {
     field: TrackingSearchField = "all",
     view: "all" | "containers" | "shipments" | "trucks" = "all"
   ) {
-    const filter: TrackingListFilter = { query, field, domain, mode: modeFilter, status: statusFilter, view };
+    const filter: TrackingListFilter = { query, field, domain: effectiveTrackingDomain(session, domain), mode: modeFilter, status: statusFilter, view };
     return withLocalPg(async (sql) => {
       const where = whereClause(sql, session, filter);
 
