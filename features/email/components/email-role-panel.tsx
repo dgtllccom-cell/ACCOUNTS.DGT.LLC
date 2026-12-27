@@ -1,38 +1,24 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Building2, Check, Globe2, Plus, Search, Shield, User, Users } from 'lucide-react';
+import { Check, Plus, Search, X } from 'lucide-react';
 import type { MailRole } from '@/lib/email/recipient-scope';
 import type { ErpScreen } from '@/lib/i18n/use-erp-screen';
-import type React from 'react';
-import { DemoTopBar, demoWhiteBtn, type DemoLevel } from '@/components/design/demo-kit';
-
-const LEVEL: Record<MailRole, DemoLevel> = { super_admin: 'super', country_admin: 'country', branch_admin: 'branch', user: 'super' };
+import { avatarColour } from './outlook/outlook-ui';
 
 type Recipient = { id: string; name: string; email: string; role: string | null };
 
-const THEMES = {
-  super_admin: { gradient: 'from-rose-600 via-red-600 to-orange-500', Icon: Shield, title: ['role_super_title', 'Super Admin Mail Centre'], note: ['role_super_note', 'Every country and branch mailbox in one place.'] },
-  country_admin: { gradient: 'from-blue-700 via-indigo-600 to-sky-500', Icon: Globe2, title: ['role_country_title', 'Country Admin Mail'], note: ['role_country_note', 'Mailboxes and users of your country.'] },
-  branch_admin: { gradient: 'from-emerald-700 via-teal-600 to-cyan-500', Icon: Building2, title: ['role_branch_title', 'Branch Admin Mail'], note: ['role_branch_note', 'Your branch mailbox and branch team.'] },
-  user: { gradient: 'from-violet-700 via-purple-600 to-fuchsia-500', Icon: User, title: ['role_user_title', 'My Mail'], note: ['role_user_note', 'Send and receive mail for your branch.'] },
-} as const;
+/** Title of the mail scope for each role (shown at the top of the folder pane). */
+export const ROLE_TITLE: Record<MailRole, [string, string]> = {
+  super_admin: ['role_super_title', 'Super Admin Mail Centre'],
+  country_admin: ['role_country_title', 'Country Admin Mail'],
+  branch_admin: ['role_branch_title', 'Branch Admin Mail'],
+  user: ['role_user_title', 'My Mail'],
+};
 
-/** Role-themed banner with the directory of system users this login may email. */
-export function EmailRolePanel({ role, screen: s, mailboxCount, onWrite, below }: {
-  role: MailRole;
-  screen: ErpScreen;
-  mailboxCount: number;
-  onWrite: (emails: string[]) => void;
-  /** Second line of the top bar (the mail section tabs). */
-  below?: React.ReactNode;
-}) {
+/** System users this login may email (from /api/erp/email/recipients). */
+export function useMailRecipients() {
   const [recipients, setRecipients] = useState<Recipient[]>([]);
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const [picked, setPicked] = useState<string[]>([]);
-  const theme = THEMES[role];
-
   useEffect(() => {
     let alive = true;
     fetch('/api/erp/email/recipients', { credentials: 'include' })
@@ -41,6 +27,19 @@ export function EmailRolePanel({ role, screen: s, mailboxCount, onWrite, below }
       .catch(() => { /* the directory stays empty; addresses can still be typed */ });
     return () => { alive = false; };
   }, []);
+  return recipients;
+}
+
+/** People pane: pick system users and start a new mail to them. */
+export function SystemUsersPanel({ role, screen: s, recipients, onWrite, onClose }: {
+  role: MailRole;
+  screen: ErpScreen;
+  recipients: Recipient[];
+  onWrite: (emails: string[]) => void;
+  onClose: () => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -51,55 +50,44 @@ export function EmailRolePanel({ role, screen: s, mailboxCount, onWrite, below }
     setPicked((list) => (list.includes(email) ? list.filter((e) => e !== email) : [...list, email]));
 
   return (
-    <section className="space-y-3" data-testid={`email-panel-${role}`}>
-      <DemoTopBar
-        level={LEVEL[role]}
-        icon={<theme.Icon />}
-        title={s.t(theme.title[0], theme.title[1])}
-        chips={[s.t(theme.note[0], theme.note[1]), `${s.t('mailboxes', 'Mailboxes')}: ${mailboxCount}`]}
-        below={below}
-      >
-        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={demoWhiteBtn}>
-          <Users className="w-3.5 h-3.5" />
-          {s.t('system_users', 'System users')} ({recipients.length})
+    <section className="flex h-full flex-col" data-testid={`email-panel-${role}`}>
+      <div className="flex shrink-0 items-center gap-2 border-b border-[#e5e7eb] px-4 py-3 dark:border-slate-800">
+        <h3 className="flex-1 text-base font-semibold">{s.t('system_users', 'System users')} ({recipients.length})</h3>
+        <button type="button" onClick={onClose} aria-label={s.tGlobal('mailx.close', 'Close')} className="rounded p-1 text-slate-500 hover:bg-[#e8eef7] dark:hover:bg-slate-800">
+          <X className="h-4 w-4" />
         </button>
-      </DemoTopBar>
-
-      {open && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm md:p-4 space-y-3 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative flex-1 min-w-[180px]">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute start-2.5 top-2.5" />
-              <input value={query} onChange={(e) => setQuery(e.target.value)}
-                placeholder={s.t('search_users', 'Search users by name or email')}
-                className="w-full ps-8 pe-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
-            </div>
-            <button type="button" disabled={picked.length === 0} onClick={() => { onWrite(picked); setPicked([]); }}
-              className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold disabled:opacity-40 flex items-center gap-1.5">
-              <Plus className="w-3.5 h-3.5" />
-              {s.t('write_to_selected', 'Email selected')} ({picked.length})
-            </button>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4 max-h-64 overflow-y-auto">
-            {shown.map((r) => {
-              const on = picked.includes(r.email);
-              return (
-                <button key={r.id} type="button" onClick={() => toggle(r.email)} aria-pressed={on}
-                  className={`text-start p-2.5 rounded-xl border flex items-center gap-2.5 transition ${on ? 'border-slate-900 bg-slate-100 dark:border-white dark:bg-slate-800' : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60'}`}>
-                  <span className={`w-8 h-8 shrink-0 rounded-full bg-gradient-to-br ${theme.gradient} text-white text-[11px] font-bold flex items-center justify-center`}>
-                    {on ? <Check className="w-4 h-4" /> : (r.name || r.email).slice(0, 2).toUpperCase()}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-xs font-bold break-words">{r.name}</span>
-                    <span className="block text-[11px] text-slate-500 break-all" dir="ltr">{r.email}</span>
-                  </span>
-                </button>
-              );
-            })}
-            {shown.length === 0 && <p className="text-xs text-slate-500 p-2">{s.t('no_users', 'No users found')}</p>}
-          </div>
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 py-3">
+        <div className="relative min-w-[180px] flex-1">
+          <Search className="absolute start-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)}
+            placeholder={s.t('search_users', 'Search users by name or email')}
+            className="w-full rounded-md border border-[#d1d5db] bg-white py-2 pe-3 ps-8 text-sm dark:border-slate-700 dark:bg-slate-900" />
         </div>
-      )}
+        <button type="button" disabled={picked.length === 0} onClick={() => { onWrite(picked); setPicked([]); }}
+          className="flex items-center gap-1.5 rounded-md bg-[#0f6cbd] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">
+          <Plus className="h-4 w-4" />
+          {s.t('write_to_selected', 'Email selected')} ({picked.length})
+        </button>
+      </div>
+      <div className="grid min-h-0 flex-1 content-start gap-2 overflow-y-auto px-4 pb-4 sm:grid-cols-2">
+        {shown.map((r) => {
+          const on = picked.includes(r.email);
+          return (
+            <button key={r.id} type="button" onClick={() => toggle(r.email)} aria-pressed={on}
+              className={`flex items-center gap-2.5 rounded-lg border p-2.5 text-start transition ${on ? 'border-[#0f6cbd] bg-[#dbeafe] dark:bg-slate-800' : 'border-[#e5e7eb] hover:bg-[#f5f8fc] dark:border-slate-700 dark:hover:bg-slate-800/60'}`}>
+              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white ${avatarColour(r.email)}`}>
+                {on ? <Check className="h-4 w-4" /> : (r.name || r.email).slice(0, 2).toUpperCase()}
+              </span>
+              <span className="min-w-0">
+                <span className="block break-words text-sm font-semibold">{r.name}</span>
+                <span className="block break-all text-xs text-slate-500" dir="ltr">{r.email}</span>
+              </span>
+            </button>
+          );
+        })}
+        {shown.length === 0 && <p className="p-2 text-sm text-slate-500">{s.t('no_users', 'No users found')}</p>}
+      </div>
     </section>
   );
 }
