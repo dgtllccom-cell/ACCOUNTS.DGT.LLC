@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireErpSession } from "@/lib/auth/session";
 import { shippingRecordsDenied } from "@/lib/api/tracking-access";
+import { truckFormScopeSql } from "@/lib/api/truck-form-scope";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { allocateFormSerials } from "@/lib/services/form-serials";
@@ -40,7 +41,7 @@ export async function GET(req: Request) {
                remarks, status, is_active, created_at, updated_at
         from public.transit_truck_loadings
         where deleted_at is null
-          and (${session.isSuperAdmin ? sql`true` : sql`(country_id = any(${session.countryIds}) or country_id is null)`})
+          and ${truckFormScopeSql(sql, session)}
           and (${searchLike ? sql`(truck_number ilike ${searchLike} or transit_company ilike ${searchLike} or goods_name ilike ${searchLike} or transit_serial ilike ${searchLike} or container_number ilike ${searchLike})` : sql`true`})
         order by transit_date desc
       `;

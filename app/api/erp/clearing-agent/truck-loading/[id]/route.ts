@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireErpSession } from "@/lib/auth/session";
 import { shippingRecordsDenied } from "@/lib/api/tracking-access";
+import { truckFormInScope } from "@/lib/api/truck-form-scope";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { saveVerifiedEnterpriseRecordTranslations } from "@/lib/services/enterprise-multilingual-service";
@@ -42,7 +43,8 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
 
     const supabase = createSupabaseAdminClient() as any;
 
-    const { data: before } = await supabase.from("truck_loadings").select("report_payload").eq("id", id).single();
+    const { data: before } = await supabase.from("truck_loadings").select("report_payload, country_id, country_branch_id, city_branch_id, created_by").eq("id", id).is("deleted_at", null).maybeSingle();
+    if (!truckFormInScope(session, before)) return NextResponse.json({ error: "Record not found." }, { status: 404 });
     patch.report_payload = { ...(before?.report_payload ?? {}), ...extractReportPayload(body) };
 
     const { data, error } = await supabase.from("truck_loadings").update(patch).eq("id", id).is("deleted_at", null).select(COLS).single();
@@ -79,6 +81,8 @@ export async function DELETE(_req: Request, context: { params: Promise<{ id: str
     authorizeApiScope(session, { resource: "shipping_records", action: "delete" });
     const { id } = await context.params;
     const supabase = createSupabaseAdminClient() as any;
+    const { data: before } = await supabase.from("truck_loadings").select("country_id, country_branch_id, city_branch_id, created_by").eq("id", id).is("deleted_at", null).maybeSingle();
+    if (!truckFormInScope(session, before)) return NextResponse.json({ error: "Record not found." }, { status: 404 });
     const { error } = await supabase
       .from("truck_loadings")
       .update({ deleted_at: new Date().toISOString(), updated_at: new Date().toISOString(), is_active: false })

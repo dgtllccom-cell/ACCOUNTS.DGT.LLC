@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireErpSession } from "@/lib/auth/session";
 import { shippingRecordsDenied } from "@/lib/api/tracking-access";
+import { truckFormScopeSql } from "@/lib/api/truck-form-scope";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { rethrowIfNextControlFlow } from "@/lib/api/response";
@@ -48,7 +49,7 @@ export async function GET(req: Request) {
           from public.cross_stuffing_lines l
           where l.event_id = e.id
         ) line_totals on true
-        where e.deleted_at is null
+        where e.deleted_at is null and ${truckFormScopeSql(sql, session, "e")}
           and (${containerId ? sql`e.container_id = ${containerId}::uuid` : sql`true`})
         order by e.created_at desc
         limit ${limit}

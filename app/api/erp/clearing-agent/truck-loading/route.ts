@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireErpSession } from "@/lib/auth/session";
 import { shippingRecordsDenied } from "@/lib/api/tracking-access";
+import { truckFormInScope } from "@/lib/api/truck-form-scope";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { allocateFormSerials } from "@/lib/services/form-serials";
@@ -28,7 +29,7 @@ export async function GET(req: Request) {
     const search = (searchParams.get("search") || "").trim();
 
     const supabase = createSupabaseAdminClient();
-    let q = supabase.from("truck_loadings").select(COLS).is("deleted_at", null).order("loading_date", { ascending: false });
+    let q = supabase.from("truck_loadings").select(`${COLS}, created_by`).is("deleted_at", null).order("loading_date", { ascending: false });
     if (!session.isSuperAdmin && session.countryIds && session.countryIds.length > 0) {
       q = q.or(`country_id.in.(${session.countryIds.join(",")}),country_id.is.null`);
     }
@@ -37,7 +38,7 @@ export async function GET(req: Request) {
     }
     const { data, error } = await q;
     if (error) throw error;
-    return NextResponse.json({ records: data || [] });
+    return NextResponse.json({ records: ((data || []) as any[]).filter((row) => truckFormInScope(session, row)) });
   } catch (err: any) {
     return handleApiError(err);
   }
