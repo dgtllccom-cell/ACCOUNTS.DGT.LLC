@@ -176,3 +176,31 @@ export function boardTotals(rows: BoardRow[]) {
     open: rows.filter((r) => !isFullyPaid(r)).length,
   };
 }
+
+/** The purchase / bill currencies of the rows, with how many bills each has: the choices of the filter window. */
+export function billCurrencies(rows: BoardRow[]) {
+  const m = new Map<string, number>();
+  for (const r of rows) { const c = str(r.bill.currency).toUpperCase(); if (c) m.set(c, (m.get(c) ?? 0) + 1); }
+  return [...m.entries()].map(([currency, bills]) => ({ currency, bills })).sort((a, b) => b.bills - a.bills || a.currency.localeCompare(b.currency));
+}
+/** Only the bills bought in one currency; "" keeps all. */
+export const inCurrency = (r: BoardRow, currency: string) => !currency || str(r.bill.currency).toUpperCase() === currency;
+
+/** pending = nothing paid on the bill yet, partial = some, completed = nothing remains. */
+export const billPayState = (r: BoardRow): "pending" | "partial" | "completed" => (r.bill.total > 0 && r.bill.remaining <= 0.005 ? "completed" : r.bill.paid > 0.005 ? "partial" : "pending");
+
+/**
+ * One bill as the register cards read it, by the same rule as the Purchase Booking register: the final currency and amount,
+ * and what is paid at the bill's own rate. `own` gives the figures in the currency the bill was bought in.
+ */
+export function boardRegLine(r: BoardRow, own = false) {
+  const final = !own && r.final && r.final.currency && r.final.total > 0 ? r.final : null;
+  const share = r.bill.total > 0 ? Math.min(1, r.bill.paid / r.bill.total) : 0;
+  return {
+    country: r.countryName || "—", branch: r.branchName || "—", group: r.userName || "—",
+    currency: str(final ? final.currency : r.bill.currency).toUpperCase() || null,
+    amount: final ? final.total : r.bill.total,
+    paid: final ? round2(final.total * share) : r.bill.paid,
+    isPaid: billPayState(r) === "completed",
+  };
+}
