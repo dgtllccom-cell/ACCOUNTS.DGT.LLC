@@ -19,7 +19,20 @@ export function PaperSheet({ lang, html, mark, testId = "paper" }: { lang: strin
   </div>;
 }
 
-let leaving: ReturnType<typeof setTimeout> | undefined;
+let leaving: ReturnType<typeof setTimeout> | undefined, going = false, waiting: Array<() => void> = [];
+/** Takes the closed window's own step out of the history. Next does not hear of it: page and address stay the same, and hearing it would throw away a navigation that has just begun. */
+function stepBack(mark: string) {
+  const at = window.location.href; going = true;
+  const done = (e?: PopStateEvent) => {
+    window.removeEventListener("popstate", done, true); clearTimeout(late); going = false;
+    if (e && window.location.href === at && window.history.state?.over !== mark) e.stopImmediatePropagation();
+    const next = waiting; waiting = []; next.forEach((go) => go());
+  };
+  const late = setTimeout(() => done(), 600);
+  window.addEventListener("popstate", done, true); window.history.back();
+}
+/** Goes to another page once the window that was just closed has left the history, so Back from there comes to this page at once. */
+export function afterClosing(go: () => void) { setTimeout(() => { if (leaving || going) waiting.push(go); else go(); }, 0); }
 /** The browser's own Back closes a window that lies over the page, instead of leaving the page. A window that takes the place of another keeps its step in the history. */
 export function useBackCloses(onClose: () => void) {
   const close = useRef(onClose); close.current = onClose;
@@ -28,8 +41,35 @@ export function useBackCloses(onClose: () => void) {
     if (leaving) { clearTimeout(leaving); leaving = undefined; window.history.replaceState(state, ""); } else window.history.pushState(state, "");
     const back = () => { if (window.history.state?.over !== mark && !gone) { gone = true; close.current(); } };
     window.addEventListener("popstate", back);
-    return () => { window.removeEventListener("popstate", back); if (gone || window.history.state?.over !== mark) return; gone = true; leaving = setTimeout(() => { leaving = undefined; if (window.history.state?.over === mark) window.history.back(); }, 0); };
+    return () => { window.removeEventListener("popstate", back); if (gone || window.history.state?.over !== mark) return; gone = true; leaving = setTimeout(() => { leaving = undefined; if (window.history.state?.over === mark) stepBack(mark); else { const next = waiting; waiting = []; next.forEach((go) => go()); } }, 0); };
   }, []);
+}
+/** The same for a window that is not a component of its own. */
+export function BackCloses({ onClose }: { onClose: () => void }) { useBackCloses(onClose); return null; }
+
+/**
+ * Escape closes only what lies on top: an open list or menu first, then the window over the paper, then the paper. It is read before the
+ * others hear the key, while everything is still on the screen.
+ */
+export function useEscapeCloses(onClose: () => void, over = "") {
+  const close = useRef(onClose); close.current = onClose;
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || printStore.getState().isOpen || document.querySelector(`[data-radix-popper-content-wrapper],[cmdk-root]${over ? `,${over}` : ""}`)) return;
+      e.preventDefault(); close.current();
+    };
+    window.addEventListener("keydown", key, true); return () => window.removeEventListener("keydown", key, true);
+  }, [over]);
+}
+/** The keyboard goes into the window that opened, and back to where it was when the window closes. */
+export function useDialogFocus<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null, box = ref.current;
+    if (box && !box.contains(before)) box.focus({ preventScroll: true });
+    return () => { if (before?.isConnected && (!document.activeElement || document.activeElement === document.body || box?.contains(document.activeElement))) before.focus({ preventScroll: true }); };
+  }, []);
+  return ref;
 }
 
 export type PaperStep = { key: string; title: string; state: "done" | "now" | "later"; who?: string; at?: string; note?: string };
@@ -54,11 +94,12 @@ export function PaperView({ lang, title, sub, chip, actions, main, side, html, m
 }) {
   const tt = (k: string, f: string) => t(lang as never, `com.${k}` as never, f), [open, setOpen] = useState(false), [more, setMore] = useState(false);
   useBackCloses(onClose);
-  useEffect(() => { const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !printStore.getState().isOpen && !document.querySelector("[data-over-paper]")) onClose(); }; window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key); }, [onClose]);
+  useEscapeCloses(onClose, "[data-over-paper]");
+  const box = useDialogFocus<HTMLDivElement>();
   if (typeof document === "undefined") return null;
   const btn = "inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold";
   return createPortal(
-    <div role="dialog" data-full-page aria-modal="true" aria-label={title} data-testid={testId} dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"} className="fixed inset-0 z-[70] overflow-y-auto bg-slate-100 p-3 !pb-24 text-slate-900 sm:p-4 dark:bg-slate-950 dark:text-white">
+    <div ref={box} tabIndex={-1} role="dialog" data-full-page aria-modal="true" aria-label={title} data-testid={testId} dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"} className="fixed inset-0 z-[70] overflow-y-auto outline-none bg-slate-100 p-3 !pb-24 text-slate-900 sm:p-4 dark:bg-slate-950 dark:text-white">
       <div className="mx-auto max-w-[1110px] space-y-4">
         <header className="sticky top-0 z-20 flex flex-wrap items-center gap-2 rounded-2xl bg-blue-900 px-3 py-2.5 text-white shadow-lg">
           <button type="button" data-testid="paper-back" onClick={onClose} className={`${btn} bg-white text-blue-900`}><ArrowLeft className="h-4 w-4 rtl:rotate-180" />{tt("back", "Back")}</button>

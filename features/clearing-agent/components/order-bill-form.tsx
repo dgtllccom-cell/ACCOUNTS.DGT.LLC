@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, Boxes, Building2, CheckCircle2, Eye, FileDown, FileText, MoreVertical, Landmark, Pencil, Plus, Printer, Save, Send, Trash2, Undo2 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SearchSelect } from "@/components/ui/search-select";
-import { PaperSheet, SideCard, StepList, StepsButton, useBackCloses, type PaperStep } from "@/features/clearing-agent/components/paper-view";
+import { PaperSheet, SideCard, StepList, StepsButton, useBackCloses, useDialogFocus, useEscapeCloses, type PaperStep } from "@/features/clearing-agent/components/paper-view";
 import { BillSerials, billWork } from "@/features/clearing-agent/components/customer-order-expense-bills";
 import { apiGet, apiPost } from "@/lib/api/client";
 import { mayPostOrderBills } from "@/lib/clearing/bill-roles";
@@ -14,7 +14,6 @@ import { partsWithTruck } from "@/lib/clearing/transport-plan";
 import { calculateExpenseLine } from "@/lib/finance/expense-line-calculator";
 import { useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
 import { openOrderBillPrint, orderBillHtml } from "@/lib/reports/order-bill-print";
-import { printStore } from "@/lib/store/print-store";
 import { t } from "@/lib/i18n/ui";
 
 type Account = { id: string; name: string; code?: string | null; currency?: string | null; current_balance?: number | string | null; scope?: string | null; city_branch_id?: string | null; country_branch_id?: string | null; country_id?: string | null; is_active?: boolean | null; category?: string | null };
@@ -93,7 +92,8 @@ export function OrderBillForm({ lang, order, billKey, startView, onClose, onBill
       .catch(() => { if (live) setAt(null); });
     return () => { live = false; };
   }, [branchId]);
-  useEffect(() => { const close = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector("[cmdk-root]") && !printStore.getState().isOpen) onClose(); }; window.addEventListener("keydown", close); return () => window.removeEventListener("keydown", close); }, [onClose]);
+  useEscapeCloses(onClose);
+  const box_ = useDialogFocus<HTMLDivElement>();
   if (!bill || typeof document === "undefined") return null;
 
   const edit = billEditable(bill), admin = canPostBills(session);
@@ -169,7 +169,7 @@ export function OrderBillForm({ lang, order, billKey, startView, onClose, onBill
   const steps: PaperStep[] = done.map((s, i) => ({ key: s.key, title: stepWords[s.key][s.done ? 0 : 1], state: s.done ? "done" : i === at0 ? "now" : "later", who: s.done ? s.by : undefined, at: s.done && s.at ? when(s.at) : undefined }));
 
   return createPortal(
-    <div role="dialog" data-over-paper data-full-page aria-modal="true" aria-label={billKindName(lang, bill.type, bill.hired)} data-testid="bill-form" dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"} className="fixed inset-0 z-[80] overflow-y-auto bg-slate-100 p-3 !pb-24 text-slate-900 sm:p-4 dark:bg-slate-950 dark:text-white">
+    <div ref={box_} tabIndex={-1} role="dialog" data-over-paper data-full-page aria-modal="true" aria-label={billKindName(lang, bill.type, bill.hired)} data-testid="bill-form" dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"} className="fixed inset-0 z-[80] overflow-y-auto outline-none bg-slate-100 p-3 !pb-24 text-slate-900 sm:p-4 dark:bg-slate-950 dark:text-white">
       <div className={`mx-auto space-y-3 ${view ? "max-w-[1110px]" : "max-w-[1700px]"}`}>
         <header className="flex flex-wrap items-center gap-2 rounded-2xl bg-blue-900 px-4 py-3 text-white">
           <FileText className="h-5 w-5" />

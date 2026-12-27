@@ -9,6 +9,7 @@ import { SearchSelect } from "@/components/ui/search-select";
 import { ClearingBand } from "@/features/clearing-agent/components/clearing-band";
 import { JournalTable, Legend, LevelTabs, Tip, mono, soft, useLevel, type Head } from "@/features/clearing-agent/components/journal-table";
 import { OrderMenu } from "@/features/clearing-agent/components/order-menu";
+import { useDialogFocus } from "@/features/clearing-agent/components/paper-view";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
 import { apiGet, apiPatch, apiPost } from "@/lib/api/client";
@@ -51,6 +52,7 @@ export function ClearingAgentListView({ initialAgents: agents }: { initialAgents
 /** One agent: name, country and contact. His ledger account is made in New Account, like every account of the ERP. */
 function AgentForm({ lang, agent, onClose, onSaved }: { lang: string; agent: AgentLine | null; onClose: () => void; onSaved: () => void }) {
   const tt = (k: string, f: string) => t(lang as never, `com.${k}` as never, f);
+  const dialog = useDialogFocus<HTMLDivElement>();
   const [v, setV] = useState({ name: agent?.name ?? "", headOfficeCountryId: agent?.head_office_country_id ?? "", contactPerson: agent?.contact_person ?? "", phone: agent?.phone ?? "", email: agent?.email ?? "", status: agent?.status ?? "active", notes: agent?.notes ?? "" });
   const [countries, setCountries] = useState<Array<{ id: string; name: string }>>([]), [busy, setBusy] = useState(false), [error, setError] = useState("");
   useEffect(() => { let live = true; apiGet<{ countries?: Array<{ id: string; name: string }> }>("/api/erp/locations/countries?all=true").then((d) => { if (live) setCountries(d.countries ?? []); }).catch(() => null); return () => { live = false; }; }, []);
@@ -62,7 +64,7 @@ function AgentForm({ lang, agent, onClose, onSaved }: { lang: string; agent: Age
   const cap = "mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-300", box = "h-10 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800";
   const field = (k: "name" | "contactPerson" | "phone" | "email", label: string, type = "text") => <label><span className={cap}>{label}</span><input data-testid={`agent-${k}`} type={type} dir={k === "phone" || k === "email" ? "ltr" : "auto"} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} className={box} /></label>;
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={tt("ag_agent", "Agent")} data-testid="agent-form" className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-slate-900/50 p-3" dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"} onKeyDown={(e) => e.key === "Escape" && onClose()}>
+    <div ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={tt("ag_agent", "Agent")} data-testid="agent-form" className="outline-none fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-slate-900/50 p-3" dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"} onKeyDown={(e) => e.key === "Escape" && !e.defaultPrevented && onClose()}>
       <form onSubmit={(e) => { e.preventDefault(); void save(); }} className="w-full max-w-2xl rounded-2xl bg-white text-xs text-slate-900 dark:bg-slate-900 dark:text-white">
         <header className="flex items-center gap-2 rounded-t-2xl bg-blue-900 px-4 py-3 text-white"><Users className="h-5 w-5" /><h2 className="m-0 me-auto text-sm font-bold">{agent ? agent.name : tt("ag_new", "New Agent")}{agent && <span className="ms-2 font-mono text-xs font-normal text-blue-200" dir="ltr">{agent.clearing_agent_code || agent.code}</span>}</h2><button type="button" aria-label={tt("close", "Close")} onClick={onClose} className="grid h-9 w-9 place-items-center rounded-lg hover:bg-blue-800"><X className="h-4 w-4" /></button></header>
         <div className="grid gap-4 p-4 sm:grid-cols-2">
