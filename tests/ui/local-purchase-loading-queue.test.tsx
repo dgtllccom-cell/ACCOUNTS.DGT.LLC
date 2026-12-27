@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({
 import { LocalPurchaseDestinationQueueView } from "@/features/purchases/components/local-purchase-destination-queue-view";
 
 /** Purchase loading asks first: no truck / temporary / permanent (Truck Registration). */
-const pickTruckMode = (m: "temporary" | "permanent") => { const b = screen.queryByTestId(`lent-truck-mode-${m}`); if (b && b.getAttribute("aria-checked") !== "true") fireEvent.click(b); };
+const pickTruckMode = (m: "temporary" | "permanent") => { if (m === "temporary") { const b = screen.queryByTestId("lent-truck-temp-entry"); if (b) fireEvent.click(b); } };
 
 
 // LP-JRN-00000009 as saved in Production (read only): transferred & posted 21 Nov, booked for Loading by Truck, not loaded yet

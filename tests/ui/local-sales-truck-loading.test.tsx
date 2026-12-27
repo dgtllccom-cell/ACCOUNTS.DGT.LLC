@@ -5,7 +5,7 @@ import { createSalesLoadingSchema, toLoadingOrder } from "@/lib/sales/loading-wo
 import { SalesLoadingView } from "@/features/sales/components/sales-loading-view";
 
 /** Purchase loading asks first: no truck / temporary / permanent (Truck Registration). */
-const pickTruckMode = (m: "temporary" | "permanent") => { const b = screen.queryByTestId(`lent-truck-mode-${m}`); if (b && b.getAttribute("aria-checked") !== "true") fireEvent.click(b); };
+const pickTruckMode = (m: "temporary" | "permanent") => { if (m === "temporary") { const b = screen.queryByTestId("lent-truck-temp-entry"); if (b) fireEvent.click(b); } };
 
 
 vi.mock("@/lib/i18n/use-active-language", () => ({ useActiveLanguage: () => "en" }));
@@ -70,7 +70,7 @@ it("opens the shared New Loading Entry side panel over the register instead of t
 it("saves a registered truck going to a warehouse: one POST with the truck id, the destination and one quantity", async () => {
   const fetchMock = server();
   await openPanel(fetchMock);
-  pickTruckMode("permanent"); fireEvent.change(await screen.findByTestId("lent-pick-truck"), { target: { value: registered.id } });
+  pickTruckMode("permanent"); fireEvent.click((await screen.findAllByTestId("lent-registered-truck-row"))[0]);
   expect(field("lent-truck-no").value).toBe("DXB-A-12345");
   expect(field("lent-driver-name").value).toBe("Rahim Khan");
   type("lent-qty", "200");
@@ -197,10 +197,15 @@ it("records a loading with no truck: a unique row key, no truck on the board", a
 it("labels a master truck as Registered and a typed-in truck as Temporary, and shows the quantity name from the master", async () => {
   await openPanel(server());
   expect((screen.getByTestId("lent-qty-name") as HTMLSelectElement).value).toBe("Cartons");
-  pickTruckMode("permanent"); fireEvent.change(await screen.findByTestId("lent-pick-truck"), { target: { value: registered.id } });
+  const row = (await screen.findAllByTestId("lent-registered-truck-row"))[0];
+  expect(within(row).getByTestId("lent-registered-truck-kind").textContent).toBe("Permanent");
+  expect(screen.getByTestId("lent-truck-register-new").getAttribute("href")).toContain("truck-registration");
+  fireEvent.click(row);
   expect(screen.getByTestId("lent-truck-kind-note").textContent).toMatch(/Registered truck/);
   expect(field("lent-truck-no").readOnly).toBe(true);
-  pickTruckMode("temporary"); type("lent-truck-no", "sharjah 777");
+  await click("lent-truck-change");
+  await click("lent-truck-temp-entry");
+  type("lent-truck-no", "sharjah 777");
   expect(screen.getByTestId("lent-truck-kind-note").textContent).toMatch(/Temporary truck/);
   expect(field("lent-truck-no").readOnly).toBe(false);
 });

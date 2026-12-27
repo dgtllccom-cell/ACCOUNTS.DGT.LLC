@@ -242,6 +242,13 @@ export type UiKey =
   | "lent.pick_truck_choose"
   | "lent.f_quantity_name"
   | "lent.quantity_name_hint"
+  | "lent.truck_kind_permanent"
+  | "lent.truck_kind_temporary"
+  | "lent.truck_change"
+  | "lent.truck_register_new"
+  | "lent.truck_use_temporary"
+  | "lent.truck_search_master"
+  | "lent.wh_search"
   | "lent.truck_mode_none"
   | "lent.truck_mode_none_sub"
   | "lent.truck_mode_temp"
@@ -20119,6 +20126,13 @@ const en: Dict = {
   "lent.pick_truck_choose": "Select a truck from the Truck Master",
   "lent.f_quantity_name": "Quantity name",
   "lent.quantity_name_hint": "from the bill / Quantity Name master",
+  "lent.truck_kind_permanent": "Permanent",
+  "lent.truck_kind_temporary": "Temporary",
+  "lent.truck_change": "Change truck",
+  "lent.truck_register_new": "Register new truck",
+  "lent.truck_use_temporary": "Not in master? Enter as temporary truck",
+  "lent.truck_search_master": "Search the Truck Master instead",
+  "lent.wh_search": "Search warehouse by name, code or area…",
   "lent.truck_mode_none": "No truck",
   "lent.truck_mode_none_sub": "Goods not on a truck",
   "lent.truck_mode_temp": "Temporary truck",
@@ -54484,6 +54498,13 @@ const ur: Dict = {
   "lent.pick_truck_choose": "ٹرک ماسٹر سے ٹرک منتخب کریں",
   "lent.f_quantity_name": "مقدار کا نام",
   "lent.quantity_name_hint": "بل / مقدار نام ماسٹر سے",
+  "lent.truck_kind_permanent": "مستقل",
+  "lent.truck_kind_temporary": "عارضی",
+  "lent.truck_change": "ٹرک تبدیل کریں",
+  "lent.truck_register_new": "نیا ٹرک رجسٹر کریں",
+  "lent.truck_use_temporary": "ماسٹر میں نہیں؟ عارضی ٹرک کے طور پر درج کریں",
+  "lent.truck_search_master": "اس کے بجائے ٹرک ماسٹر میں تلاش کریں",
+  "lent.wh_search": "نام، کوڈ یا علاقے سے ویئرہاؤس تلاش کریں…",
   "lent.truck_mode_none": "ٹرک نہیں",
   "lent.truck_mode_none_sub": "مال ٹرک پر نہیں",
   "lent.truck_mode_temp": "عارضی ٹرک",
@@ -88740,6 +88761,13 @@ const ar: Dict = {
   "lent.pick_truck_choose": "اختر شاحنة من سجل الشاحنات الرئيسي",
   "lent.f_quantity_name": "اسم الكمية",
   "lent.quantity_name_hint": "من الفاتورة / سجل أسماء الكميات",
+  "lent.truck_kind_permanent": "دائمة",
+  "lent.truck_kind_temporary": "مؤقتة",
+  "lent.truck_change": "تغيير الشاحنة",
+  "lent.truck_register_new": "تسجيل شاحنة جديدة",
+  "lent.truck_use_temporary": "ليست في السجل؟ أدخلها كشاحنة مؤقتة",
+  "lent.truck_search_master": "ابحث في سجل الشاحنات بدلًا من ذلك",
+  "lent.wh_search": "ابحث عن المستودع بالاسم أو الرمز أو المنطقة…",
   "lent.truck_mode_none": "بدون شاحنة",
   "lent.truck_mode_none_sub": "البضاعة ليست على شاحنة",
   "lent.truck_mode_temp": "شاحنة مؤقتة",
@@ -122997,6 +123025,13 @@ const fa: Dict = {
   "lent.pick_truck_choose": "کامیون را از اطلاعات اصلی کامیون انتخاب کنید",
   "lent.f_quantity_name": "نام مقدار",
   "lent.quantity_name_hint": "از فاکتور / اطلاعات اصلی نام مقدار",
+  "lent.truck_kind_permanent": "دائمی",
+  "lent.truck_kind_temporary": "موقت",
+  "lent.truck_change": "تغییر کامیون",
+  "lent.truck_register_new": "ثبت کامیون جدید",
+  "lent.truck_use_temporary": "در اطلاعات اصلی نیست؟ به‌صورت کامیون موقت وارد کنید",
+  "lent.truck_search_master": "به‌جای آن در اطلاعات اصلی کامیون جستجو کنید",
+  "lent.wh_search": "جستجوی انبار با نام، کد یا منطقه…",
   "lent.truck_mode_none": "بدون کامیون",
   "lent.truck_mode_none_sub": "کالا روی کامیون نیست",
   "lent.truck_mode_temp": "کامیون موقت",
@@ -157253,6 +157288,13 @@ const ps: Dict = {
   "lent.pick_truck_choose": "له ټرک ماسټر څخه ټرک وټاکئ",
   "lent.f_quantity_name": "د مقدار نوم",
   "lent.quantity_name_hint": "له بل / د مقدار نوم ماسټر څخه",
+  "lent.truck_kind_permanent": "دايمي",
+  "lent.truck_kind_temporary": "لنډمهاله",
+  "lent.truck_change": "ټرک بدل کړئ",
+  "lent.truck_register_new": "نوی ټرک ثبت کړئ",
+  "lent.truck_use_temporary": "په ماسټر کې نشته؟ د لنډمهاله ټرک په توګه یې ولیکئ",
+  "lent.truck_search_master": "پر ځای یې د ټرک په ماسټر کې ولټوئ",
+  "lent.wh_search": "د نوم، کوډ یا سیمې له مخې ګودام ولټوئ…",
   "lent.truck_mode_none": "لارۍ نشته",
   "lent.truck_mode_none_sub": "توکي په لارۍ کې نه دي",
   "lent.truck_mode_temp": "لنډمهاله لارۍ",

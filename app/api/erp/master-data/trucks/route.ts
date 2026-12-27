@@ -57,6 +57,7 @@ export async function GET(req: Request) {
                t.driver_person_id, t.registration_expiry_date, t.insurance_expiry_date, t.driver_docs_expiry_date,
                t.base_state_province_id, t.base_district_id, t.base_city_id, t.driver_country_id, t.driver_state_province_id, t.driver_district_id, t.driver_city_id, t.driver_address, t.status, t.notes, t.is_active,
                t.created_at, t.updated_at,
+               coalesce(to_jsonb(t)->>'registration_kind', 'permanent') as registration_kind,
                owner.customer_name as owner_display_name,
                driver.customer_name as driver_display_name,
                coalesce(nullif(driver.mobile, ''), driver.whatsapp) as driver_display_mobile,
