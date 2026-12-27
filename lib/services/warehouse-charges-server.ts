@@ -451,8 +451,10 @@ export async function loadScopedWarehouseHeader(sql: any, session: ErpSession, w
       coalesce(c.currency_code, 'AED') AS country_currency,
       nullif(upper(trim(c.currency_code)), '') AS country_currency_code,
       upper(coalesce(nullif(trim(c.iso2), ''), nullif(trim(c.iso3), ''), '')) AS country_iso,
-      coalesce(comp.company_name, 'DAMAAN GENERAL TRADING L.L.C') AS company_name,
-      coalesce(comp.logo_url, '') AS company_logo
+      -- read through jsonb: the profile's logo column is company_logo_url (there is no logo_url) — naming a missing column
+      -- made this whole header query fail (42703), so the Warehouse Expenses Bill and the charges screen got no warehouse at all
+      coalesce(nullif(comp.j->>'company_name', ''), 'DAMAAN GENERAL TRADING L.L.C') AS company_name,
+      coalesce(nullif(comp.j->>'company_logo_url', ''), nullif(comp.j->>'logo_url', ''), '') AS company_logo
     FROM (SELECT w2.* FROM public.warehouses w2 WHERE w2.id = ${warehouseId}::uuid AND w2.deleted_at IS NULL) w
     LEFT JOIN LATERAL (
       SELECT ea.id, ea.name, ea.account_number, ea.code, ea.country_id, ea.country_branch_id, ea.city_branch_id
@@ -470,7 +472,12 @@ export async function loadScopedWarehouseHeader(sql: any, session: ErpSession, w
     LEFT JOIN public.countries c ON c.id = coalesce(account.country_id, w.country_id)
     LEFT JOIN public.country_branches cb ON cb.id = account.country_branch_id
     LEFT JOIN public.city_branches cib ON cib.id = account.city_branch_id
-    LEFT JOIN public.country_company_profiles comp ON comp.country_id = c.id
+    LEFT JOIN LATERAL (
+      SELECT to_jsonb(p) AS j FROM public.country_company_profiles p
+      WHERE p.country_id = c.id
+      ORDER BY (to_jsonb(p)->>'deleted_at') IS NULL DESC, coalesce((to_jsonb(p)->>'is_active')::boolean, true) DESC
+      LIMIT 1
+    ) comp ON true
     WHERE true ${scopeCondition}
     LIMIT 1
   `;
