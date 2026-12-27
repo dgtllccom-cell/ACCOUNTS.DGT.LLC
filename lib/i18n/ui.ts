@@ -14388,6 +14388,7 @@ export type UiKey =
   | "com.operation_type_col"
   | "com.has_expense_bill"
   | "com.vehicle_kind"
+  | "com.truck_type_new"
   | "com.select_vehicle_kind"
   | "com.kind_container"
   | "com.kind_open_truck"
@@ -48761,6 +48762,7 @@ const en: Dict = {
   "com.operation_type_col": "Operation Type",
   "com.has_expense_bill": "Expense bill",
   "com.vehicle_kind": "Vehicle",
+  "com.truck_type_new": "New truck type",
   "com.select_vehicle_kind": "Select...",
   "com.kind_container": "Container",
   "com.kind_open_truck": "Open truck",
@@ -82079,6 +82081,7 @@ const ur: Dict = {
   "com.operation_type_col": "آپریشن کی قسم",
   "com.has_expense_bill": "اخراجات کا بل",
   "com.vehicle_kind": "گاڑی",
+  "com.truck_type_new": "نئی ٹرک قسم",
   "com.select_vehicle_kind": "منتخب کریں",
   "com.kind_container": "کنٹینر",
   "com.kind_open_truck": "کھلا ٹرک",
@@ -115555,6 +115558,7 @@ const ar: Dict = {
   "com.operation_type_col": "نوع العملية",
   "com.has_expense_bill": "فاتورة مصروفات",
   "com.vehicle_kind": "المركبة",
+  "com.truck_type_new": "نوع شاحنة جديد",
   "com.select_vehicle_kind": "اختر",
   "com.kind_container": "الحاوية",
   "com.kind_open_truck": "شاحنة مكشوفة",
@@ -149030,6 +149034,7 @@ const fa: Dict = {
   "com.operation_type_col": "نوع عملیات",
   "com.has_expense_bill": "صورتحساب هزینه",
   "com.vehicle_kind": "وسیله نقلیه",
+  "com.truck_type_new": "نوع کامیون جدید",
   "com.select_vehicle_kind": "انتخاب کنید",
   "com.kind_container": "کانتینر",
   "com.kind_open_truck": "کامیون روباز",
@@ -182510,6 +182515,7 @@ const ps: Dict = {
   "com.operation_type_col": "د عملیاتو ډول",
   "com.has_expense_bill": "د لګښت بیل",
   "com.vehicle_kind": "موټر",
+  "com.truck_type_new": "د ټرک نوی ډول",
   "com.select_vehicle_kind": "وټاکئ",
   "com.kind_container": "کانتینر",
   "com.kind_open_truck": "خلاص ټرک",

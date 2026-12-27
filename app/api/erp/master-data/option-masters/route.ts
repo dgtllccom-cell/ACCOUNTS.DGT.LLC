@@ -16,7 +16,7 @@ const KINDS = ["quantity_name", "divide_type", "price_type", "quality_detail",
 const BOOKING_OPTION_KINDS: readonly string[] = ["payment_condition", "payment_method", "send_receive_term", "container_name", "container_size", "price_type", "quality_detail", "quantity_name", "divide_type"];
 const TRANSFER_OPTION_KINDS: readonly string[] = ["transfer_destination", "expense_bill_type", "next_action"];
 /** Read and added to from the customer order form by the users who write customer orders. */
-const ORDER_OPTION_KINDS: readonly string[] = [...KINDS.filter((k) => k.startsWith("order_type_")), "quantity_name", "quality_detail"];
+const ORDER_OPTION_KINDS: readonly string[] = [...KINDS.filter((k) => k.startsWith("order_type_")), "quantity_name", "quality_detail", "container_size"];
 type Kind = (typeof KINDS)[number];
 const isKind = (v: unknown): v is Kind => KINDS.includes(v as Kind);
 
