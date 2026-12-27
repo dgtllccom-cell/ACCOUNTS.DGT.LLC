@@ -529,7 +529,7 @@ export default function WarehouseStockRegisterPage() {
   const emptyText = t("NO STOCK IN WAREHOUSES YET");
 
   return (
-    <div dir={isRtl ? "rtl" : "ltr"} data-page-chrome="true" className="w-full space-y-3 p-3 md:p-4">
+    <div dir={isRtl ? "rtl" : "ltr"} className="w-full space-y-3 p-3 md:p-4">
       {/* ══ CONSOLIDATED TOP WHITE TOOLBAR ══ */}
       <DemoTopBar
         title={t("WAREHOUSE STOCK REGISTER")}

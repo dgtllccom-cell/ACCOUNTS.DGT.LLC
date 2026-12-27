@@ -7,7 +7,7 @@ import { officeChoiceMark, officePlaces, type OfficeTask } from "@/lib/clearing/
 import { orderBills } from "@/lib/clearing/order-expense-bills";
 import { t } from "@/lib/i18n/ui";
 
-export type OfficeNote = { mark: string; at: string; by: string };
+export type OfficeNote = { mark: string; at: string; by: string; form?: string };
 type Account = { id: string; name: string; code?: string | null; currency?: string | null; current_balance?: number | string | null };
 
 /** Short messages in the live report: who got the customs work of each place, the account or branch, and the bill it made. */

@@ -10,10 +10,10 @@ export const FLOW_KEYS = [
   "operation_type", "movement_scenario", "ship_route", "ship_modes", "routing_mode", "intermediate_stages", "loading_date", "receiving_date",
   "loading_gate_id", "loading_gate_name", "receiving_gate_id", "receiving_gate_name", "loading_customs_office_id", "receiving_customs_office_id",
   "loading_customs_agent_account_code", "receiving_customs_agent_account_code", "final_destination_city_code", "cargo_insurance",
-  "service_type", "cargo_type", "incoterms", "bill_choices", "carriers", "other_bills"
+  "service_type", "cargo_type", "incoterms", "bill_choices", "carriers", "other_bills", "customs_forms"
 ] as const;
 /** Written only by their own actions (send work, complete work, bills), never by saving the form. */
-const SERVER_KEYS = ["sent_to", "office_tasks", "office_notes", "expense_bills", "progress"] as const;
+const SERVER_KEYS = ["sent_to", "office_tasks", "office_notes", "expense_bills", "progress", "customs_entries"] as const;
 
 export const flowOf = (row: Rec | null | undefined): Rec => parseJsonObject(row?.order_flow);
 

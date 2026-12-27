@@ -38,13 +38,14 @@ const FIELD = "w-full h-9 rounded-xl border border-slate-200 bg-white px-3 text-
 const LABEL = "block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1";
 
 /** Transit countries between loading and receiving, in travel order: where the goods pass, and whose office does the work there. */
-export function CustomerOrderTransitCard({ lang, stages, firstMode, countries, lists, billChoice, saveOf, locked, onToggle, onAdd, onRemove, onChange, masterVersion, onOpenMaster, reExport = false }: {
+export function CustomerOrderTransitCard({ lang, stages, firstMode, countries, lists, billChoice, customsForm, saveOf, locked, onToggle, onAdd, onRemove, onChange, masterVersion, onOpenMaster, reExport = false }: {
   lang: string;
   stages: TransitStage[];
   firstMode: string;
   countries: Named[];
   lists: OfficeLists;
   billChoice?: (stage: TransitStage) => ReactNode;
+  customsForm?: (stage: TransitStage) => ReactNode;
   saveOf?: (stage: TransitStage) => { saved: boolean; busy: boolean; onSave: () => void };
   /** The chosen operation cannot go direct (transit). */
   locked: boolean;
@@ -130,7 +131,7 @@ export function CustomerOrderTransitCard({ lang, stages, firstMode, countries, l
                 refreshKey={masterVersion} onAddNew={onOpenMaster ? () => onOpenMaster(i, "locations", "exit") : undefined}
                 label={`${reExport ? `${tt("reexport_from", "Re-export from")}: ` : ""}${leave === "by_sea" ? tt("exit_port", "Exit Port") : tt("exit_border_port_lbl", "Exit Border / Point")} *`}
                 onChange={(id, name) => onChange(i, { exitPointId: id, exitPoint: name, exitPointType: leave === "by_sea" ? "port" : "border" })} />
-              <CustomerOrderOfficeFields lang={lang} routeCountryId={s.countryId} lists={lists} save={saveOf?.(s)}
+              <CustomerOrderOfficeFields lang={lang} routeCountryId={s.countryId} lists={lists} save={saveOf?.(s)} customsForm={customsForm?.(s)}
                 office={{ external: s.handledBy === "external_agent", branchId: s.branchId, userId: s.userId || "", accountId: s.agentAccountId || "" }}
                 onChange={(o) => onChange(i, { handledBy: o.external ? "external_agent" : "our_branch", branchId: o.branchId, branchName: o.branchName, userId: o.userId, userName: o.userName, agentAccountId: o.accountId, agentAccountName: o.accountName, agentAccountCode: o.accountCode })}>{billChoice?.(s)}</CustomerOrderOfficeFields>
             </div>
