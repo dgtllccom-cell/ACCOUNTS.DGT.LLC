@@ -51,12 +51,26 @@ it("shows both currencies and marks the remaining stage", async () => {
   expect(props.onOpenPayment).toHaveBeenCalledWith(order);
 });
 
-it("the document carries accounts, serials, both currencies, payments and loadings, and the print is the same document", async () => {
+it("the screen is an app view (cards, DR | CR, goods, loadings) and the formal bill goes only to Print / PDF", async () => {
   render(<BookingLedgerTransferDialog {...props} />);
-  const page = (await screen.findByTestId("transfer-frame")).getAttribute("srcdoc")!;
-  for (const x of ["+971 4 000", "Deira", "GBL-77", "UAE-66", "DXB-55", "193,375.00", "710,653.13", "19,337.00", "174,038.00", "DXB-9", "LD-1", "MSKU1", "Loading is going on"]) expect(page).toContain(x);
+  await screen.findByTestId("transfer-cards");
+  expect(screen.queryByTestId("transfer-frame")).toBeNull();
+  expect(screen.queryByTestId("transfer-sheet")).toBeNull();
+  expect(screen.getByTestId("transfer-status").textContent).toBe("Pending");
+  expect(screen.getByTestId("transfer-title").getAttribute("title")).toBe("AE-001-0004 · GBL-77 · UAE-66 · DXB-55");
+  expect(screen.getByTestId("transfer-card-amounts").textContent).toContain("710,653.13");
+  expect(screen.getByTestId("transfer-debit").textContent).toContain("+971 4 000");
+  expect(screen.getByTestId("transfer-credit").textContent).toContain("Deira");
+  const goods = screen.getByTestId("transfer-goods");
+  expect(goods.textContent).toContain("Cashew");
+  expect(goods.querySelector("tfoot")).toBeNull();
+  expect(screen.getByTestId("transfer-loading").textContent).toContain("MSKU1");
+  fireEvent.click(screen.getByTestId("transfer-menu"));
+  expect(screen.getByTestId("transfer-open-bill").getAttribute("href")).toContain("new-purchase-booking-order?id=o1");
+  expect(screen.getByTestId("transfer-open-ledger").getAttribute("href")).toContain("ledgerId=d");
   fireEvent.click(screen.getByTestId("transfer-print"));
-  expect(printStore.getState().htmlContent).toContain("GBL-77");
+  const page = printStore.getState().htmlContent;
+  for (const x of ["+971 4 000", "Deira", "GBL-77", "UAE-66", "DXB-55", "193,375.00", "710,653.13", "19,337.00", "174,038.00", "DXB-9", "LD-1", "MSKU1", "Loading is going on", "Arial Narrow"]) expect(page).toContain(x);
   expect(screen.getByTestId("transfer-place").textContent).toContain("500 / 1,300");
 });
 

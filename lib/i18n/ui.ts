@@ -18903,6 +18903,19 @@ export type UiKey =
   | "lsx.final_currency"
   | "lsx.g_amount"
   | "lsx.g_balance"
+  | "btr.back"
+  | "btr.pending"
+  | "btr.more"
+  | "btr.save_pdf"
+  | "btr.invoice_template"
+  | "btr.open_bill"
+  | "btr.open_ledger"
+  | "btr.amounts"
+  | "btr.status"
+  | "btr.loading_receiving"
+  | "btr.transferred_on"
+  | "btr.transferred_by"
+  | "btr.not_transferred"
   | "war.wl_in_qty"
   | "war.wl_out_qty"
   | "war.wl_bill_col"
@@ -53340,6 +53353,19 @@ const en: Dict = {
   "lsx.final_currency": "Final currency",
   "lsx.g_amount": "Amount",
   "lsx.g_balance": "Balance",
+  "btr.back": "Back",
+  "btr.pending": "Pending",
+  "btr.more": "More actions",
+  "btr.save_pdf": "Save as PDF",
+  "btr.invoice_template": "Invoice template",
+  "btr.open_bill": "Open bill",
+  "btr.open_ledger": "Open ledger",
+  "btr.amounts": "Amounts",
+  "btr.status": "Status",
+  "btr.loading_receiving": "Loading / Receiving",
+  "btr.transferred_on": "Transferred on",
+  "btr.transferred_by": "Transferred by",
+  "btr.not_transferred": "Not transferred yet",
   "war.wl_in_qty": "IN qty",
   "war.wl_out_qty": "OUT qty",
   "war.wl_bill_col": "Bill",
@@ -87825,6 +87851,19 @@ const ur: Dict = {
   "lsx.final_currency": "فائنل کرنسی",
   "lsx.g_amount": "رقم",
   "lsx.g_balance": "بیلنس",
+  "btr.back": "واپس",
+  "btr.pending": "زیرِ التوا",
+  "btr.more": "مزید اختیارات",
+  "btr.save_pdf": "پی ڈی ایف محفوظ کریں",
+  "btr.invoice_template": "انوائس ٹیمپلیٹ",
+  "btr.open_bill": "بل کھولیں",
+  "btr.open_ledger": "لیجر کھولیں",
+  "btr.amounts": "رقوم",
+  "btr.status": "حالت",
+  "btr.loading_receiving": "لوڈنگ / وصولی",
+  "btr.transferred_on": "ٹرانسفر کی تاریخ",
+  "btr.transferred_by": "ٹرانسفر کرنے والا",
+  "btr.not_transferred": "ابھی ٹرانسفر نہیں ہوا",
   "war.wl_in_qty": "آمد مقدار",
   "war.wl_out_qty": "روانگی مقدار",
   "war.wl_bill_col": "بل",
@@ -122235,6 +122274,19 @@ const ar: Dict = {
   "lsx.final_currency": "العملة النهائية",
   "lsx.g_amount": "المبلغ",
   "lsx.g_balance": "الرصيد",
+  "btr.back": "رجوع",
+  "btr.pending": "قيد الانتظار",
+  "btr.more": "إجراءات أخرى",
+  "btr.save_pdf": "حفظ كملف PDF",
+  "btr.invoice_template": "قالب الفاتورة",
+  "btr.open_bill": "فتح الفاتورة",
+  "btr.open_ledger": "فتح دفتر الأستاذ",
+  "btr.amounts": "المبالغ",
+  "btr.status": "الحالة",
+  "btr.loading_receiving": "التحميل / الاستلام",
+  "btr.transferred_on": "تاريخ التحويل",
+  "btr.transferred_by": "حوّله",
+  "btr.not_transferred": "لم يُحوَّل بعد",
   "war.wl_in_qty": "كمية الوارد",
   "war.wl_out_qty": "كمية الصادر",
   "war.wl_bill_col": "الفاتورة",
@@ -156644,6 +156696,19 @@ const fa: Dict = {
   "lsx.final_currency": "ارز نهایی",
   "lsx.g_amount": "مبلغ",
   "lsx.g_balance": "مانده",
+  "btr.back": "بازگشت",
+  "btr.pending": "در انتظار",
+  "btr.more": "اقدامات بیشتر",
+  "btr.save_pdf": "ذخیره به PDF",
+  "btr.invoice_template": "قالب فاکتور",
+  "btr.open_bill": "باز کردن بل",
+  "btr.open_ledger": "باز کردن دفتر کل",
+  "btr.amounts": "مبالغ",
+  "btr.status": "وضعیت",
+  "btr.loading_receiving": "بارگیری / دریافت",
+  "btr.transferred_on": "تاریخ انتقال",
+  "btr.transferred_by": "انتقال‌دهنده",
+  "btr.not_transferred": "هنوز منتقل نشده",
   "war.wl_in_qty": "مقدار ورود",
   "war.wl_out_qty": "مقدار خروج",
   "war.wl_bill_col": "صورتحساب",
@@ -191060,6 +191125,19 @@ const ps: Dict = {
   "lsx.final_currency": "نهايي اسعار",
   "lsx.g_amount": "مبلغ",
   "lsx.g_balance": "بیلانس",
+  "btr.back": "شاته",
+  "btr.pending": "پاتې",
+  "btr.more": "نور کارونه",
+  "btr.save_pdf": "د PDF په توګه خوندي کړئ",
+  "btr.invoice_template": "د انوائس کينډۍ",
+  "btr.open_bill": "بل پرانيزئ",
+  "btr.open_ledger": "لېجر پرانيزئ",
+  "btr.amounts": "پیسې",
+  "btr.status": "حالت",
+  "btr.loading_receiving": "بارول / ترلاسه کول",
+  "btr.transferred_on": "د لېږد نېټه",
+  "btr.transferred_by": "لېږدونکی",
+  "btr.not_transferred": "لا نه دی لېږدول شوی",
   "war.wl_in_qty": "د راتګ مقدار",
   "war.wl_out_qty": "د وتلو مقدار",
   "war.wl_bill_col": "بل",
