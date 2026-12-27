@@ -4,6 +4,7 @@ import { escapeHtml, formatMoney, formatNumber, formatDate, reportVerifyPayload,
 import { qrCodeSvgMarkup } from "@/components/ui/qr-code";
 import { autoTranslate5Languages } from "@/lib/i18n/multilingual-translator";
 import { printStore } from "@/lib/store/print-store";
+import { SLIM_PRINT_FONT, SLIM_PRINT_RTL_FONT, SLIM_PAGE_MARGIN_MM, autoOrientation, slimCellFontPt, slimPrintSafetyCss } from "./slim-print-css";
 
 export type PrintModuleType = 
   | "ledger" 
@@ -189,12 +190,9 @@ export function buildUniversalPrintHtml(input: UniversalPrintInput): string {
     Boolean(ledgerSummary && (ledgerSummary.accountCode || ledgerSummary.openingBalance != null || ledgerSummary.closingBalance != null));
 
   // Auto-detect orientation
-  const effectiveOrientation: "portrait" | "landscape" =
-    input.orientation === "portrait"
-      ? "portrait"
-      : input.orientation === "landscape" || columns.length > 8
-      ? "landscape"
-      : "portrait";
+  const effectiveOrientation: "portrait" | "landscape" = autoOrientation(columns.length, input.orientation);
+  // Slim A4 standard: narrow compact cells, smaller still for very wide registers.
+  const cellPt = slimCellFontPt(columns.length);
 
   const targetLang = (lang || (typeof document !== "undefined" ? ((typeof localStorage !== "undefined" && localStorage.getItem("erp_lang")) || document.documentElement.lang || "en") : "en")) as "en" | "ur" | "ar" | "fa" | "ps";
   
@@ -276,11 +274,11 @@ export function buildUniversalPrintHtml(input: UniversalPrintInput): string {
   <meta charset="utf-8" />
   <title>${escapeHtml(title)} - ${escapeHtml(printDateFormatted)}</title>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;600;700&family=Outfit:wght@300;400;500;600;700;800;900&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;600;700&family=Roboto+Condensed:wght@400;700&display=swap');
 
     @page {
       size: A4 ${effectiveOrientation};
-      margin: 6mm 6mm 11mm 6mm;
+      margin: ${SLIM_PAGE_MARGIN_MM.top}mm ${SLIM_PAGE_MARGIN_MM.side}mm ${SLIM_PAGE_MARGIN_MM.bottom}mm ${SLIM_PAGE_MARGIN_MM.side}mm;
       orphans: 3;
       widows: 3;
       @bottom-right { content: "${tr("PAGE")} " counter(page) " / " counter(pages); font: 700 7pt sans-serif; color: #112b3d; }
@@ -293,8 +291,8 @@ export function buildUniversalPrintHtml(input: UniversalPrintInput): string {
     }
 
     body {
-      font-family: ${isRtl ? "'Noto Naskh Arabic', 'Segoe UI', Tahoma, Arial, sans-serif" : "'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"};
-      font-size: 7.2pt;
+      font-family: ${isRtl ? SLIM_PRINT_RTL_FONT : SLIM_PRINT_FONT};
+      font-size: 8.5pt;
       line-height: 1.28;
       color: #0f172a;
       background: #ffffff;
@@ -472,9 +470,8 @@ export function buildUniversalPrintHtml(input: UniversalPrintInput): string {
       line-height: 1.35;
     }
     .meta-item {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow-wrap: break-word;
+      white-space: normal;
     }
     .meta-item strong {
       color: #475569;
@@ -520,6 +517,7 @@ export function buildUniversalPrintHtml(input: UniversalPrintInput): string {
     .kpi-card.red { border-inline-start: 3px solid #dc2626; }
     .kpi-card.purple { border-inline-start: 3px solid #7c3aed; }
     .kpi-card.slate { border-inline-start: 3px solid #475569; }
+    ${slimPrintSafetyCss()}
     .filter-strip {
       border: 1px solid #e2e8f0;
       border-radius: 4px;
@@ -559,7 +557,7 @@ export function buildUniversalPrintHtml(input: UniversalPrintInput): string {
     .summary-box-val {
       font-size: 9pt;
       font-weight: 900;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
       color: #0f172a;
       margin-top: 1px;
     }
@@ -576,32 +574,36 @@ export function buildUniversalPrintHtml(input: UniversalPrintInput): string {
     .report-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 7pt;
+      font-size: ${cellPt}pt;
       margin-bottom: 6px;
-      table-layout: fixed;
+      /* auto: each column gets the width its values need; long text wraps at spaces, numbers never break */
+      table-layout: auto;
     }
     .report-table th {
       background: #0f172a;
       color: #ffffff;
       font-weight: 800;
       text-transform: uppercase;
-      font-size: 6.2pt;
-      letter-spacing: 0.2px;
-      padding: 3.5px 4px;
-      border: 1px solid #0f172a;
+      font-size: ${Math.max(6.5, cellPt - 0.5)}pt;
+      letter-spacing: 0;
+      line-height: 1.15;
+      padding: 2pt 2.5pt;
+      border: 0.5pt solid #0f172a;
       text-align: ${isRtl ? "right" : "left"};
-      word-wrap: break-word;
-      word-break: break-word;
+      overflow-wrap: break-word;
+      word-break: normal;
     }
     .report-table td {
-      padding: 3px 4px;
-      border: 1px solid #cbd5e1;
+      padding: 1.5pt 2.5pt;
+      border: 0.5pt solid #7c8a9c;
       color: #1e293b;
-      vertical-align: middle;
-      word-wrap: break-word;
-      word-break: break-word;
+      line-height: 1.2;
+      vertical-align: top;
       overflow-wrap: break-word;
+      word-break: normal;
     }
+    /* amounts, quantities and balances stay on one line */
+    .report-table td.font-mono { white-space: nowrap; }
     .report-table tbody tr {
       page-break-inside: avoid !important;
       break-inside: avoid !important;
@@ -614,7 +616,7 @@ export function buildUniversalPrintHtml(input: UniversalPrintInput): string {
     .text-left { text-align: left !important; }
     .text-start { text-align: ${isRtl ? "right" : "left"} !important; }
     .text-end { text-align: ${isRtl ? "left" : "right"} !important; }
-    .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .font-mono { font-variant-numeric: tabular-nums; }
     .font-bold { font-weight: 800; }
 
     /* RTL Logical Properties */
@@ -631,9 +633,10 @@ export function buildUniversalPrintHtml(input: UniversalPrintInput): string {
       border-top: 2px solid #0f172a;
     }
     .totals-row td {
-      border: 1px solid #94a3b8;
-      padding: 3.5px 4px;
-      font-size: 7.2pt;
+      border: 0.5pt solid #475569;
+      padding: 2pt 2.5pt;
+      font-size: ${cellPt}pt;
+      white-space: nowrap;
     }
 
     /* ── 5. COMPACT SIGNATURES & FOOTER ───────────────── */

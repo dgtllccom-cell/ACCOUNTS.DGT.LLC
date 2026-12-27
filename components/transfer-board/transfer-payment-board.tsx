@@ -8,15 +8,16 @@ import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { ScopeFilter, useScopeFilter } from "@/components/layout/top-bar-tools";
 import { DEMO_CARD_COLORS, DemoCard, DemoCards, DemoChip, DemoListBar, DemoRows, DemoTablePanel, DemoTile, DemoTileRow, DemoTopBar, demoGhostBtn, demoInput, demoListBtn } from "@/components/design/demo-kit";
 import { ColumnsButton, GoodsLine, useColumnPrefs, type ColumnDef } from "@/components/design/table-tools";
-import { SearchFilters, inDateRange, optionsOf } from "@/components/filters/search-filters-modal";
+import { SearchFilterField, SearchFilters, inDateRange, optionsOf, sfControl } from "@/components/filters/search-filters-modal";
 import { GmailPagination } from "@/components/ui/gmail-pagination";
 import { useGmailPage } from "@/components/ui/use-gmail-page";
 import { useErpPageMenu } from "@/components/layout/erp-page-menu";
 import { printStore } from "@/lib/store/print-store";
 import { cn } from "@/lib/utils";
+import { RegisterBreakdownCard, RegisterCards, RegisterStatusCard, RegisterSummaryCard, registerBreakdown, registerMoney, registerStatus, registerViewLevel, usdSummary, usdTotals, useUsdRates } from "@/components/registers/register-chrome";
 import { RgAccounts, RgBranchOrUser, RgHead, RgMoney, RgSerial, RgSub, rgGroupTh, rgNum, rgTd } from "@/components/design/register-cells";
 import {
-  boardTotals, filterRows, groupRows, isFullyPaid,
+  billCurrencies, billPayState, boardRegLine, boardTotals, filterRows, groupRows, inCurrency, isFullyPaid,
   type BoardFilter, type BoardKind, type BoardRow, type BoardViewer, type GoodsStage,
 } from "@/lib/transfer-board/model";
 
@@ -112,6 +113,8 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
   const [dateTo, setDateTo] = useState("");
   const [fCountry, setFCountry] = useState("");
   const [fBranch, setFBranch] = useState("");
+  const [fCurrency, setFCurrency] = useState("");
+  const [payState, setPayState] = useState<"all" | "pending" | "partial" | "completed">("all");
   const [menuId, setMenuId] = useState<string | null>(null);
   const [historyRow, setHistoryRow] = useState<BoardRow | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -147,11 +150,29 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
   const activeView: BoardViewer = viewer === "super" ? (viewAs ?? "super") : viewer;
   // The one role + country/branch dropdown narrows the rows already loaded (the server still scopes them).
   const sf = useScopeFilter(rows, (r) => r.countryName, (r) => r.branchName);
-  const visible = useMemo(() => filterRows(sf.filtered, filter, search).filter((r) => inDateRange(r.date, dateFrom, dateTo) && (!fCountry || r.countryName === fCountry) && (!fBranch || r.branchName === fBranch)), [sf.filtered, filter, search, dateFrom, dateTo, fCountry, fBranch]);
+  const chosen = useMemo(() => filterRows(sf.filtered, filter, search).filter((r) => inDateRange(r.date, dateFrom, dateTo) && (!fCountry || r.countryName === fCountry) && (!fBranch || r.branchName === fBranch) && inCurrency(r, fCurrency)), [sf.filtered, filter, search, dateFrom, dateTo, fCountry, fBranch, fCurrency]);
+  // The chosen currency keeps only the bills bought in it, in the table and in the cards; a tile of the status card narrows the table alone.
+  const visible = useMemo(() => (payState === "all" ? chosen : chosen.filter((r) => billPayState(r) === payState)), [chosen, payState]);
   const gp = useGmailPage(visible);
-  const totals = useMemo(() => boardTotals(rows), [rows]);
+  const cardsLikeBooking = kind === "purchase_booking";
+  const totals = useMemo(() => boardTotals(cardsLikeBooking ? chosen : rows), [cardsLikeBooking, chosen, rows]);
   const groups = useMemo(() => groupRows(rows, activeView), [rows, activeView]);
   const counts = useMemo(() => ({ all: rows.length, outstanding: rows.filter((r) => !isFullyPaid(r)).length, paid: rows.filter((r) => isFullyPaid(r)).length }), [rows]);
+  const currencies = useMemo(() => billCurrencies(rows), [rows]);
+  // Cards of the Purchase Booking register: USD at the latest daily rate for the Super Admin, the local currency for a country or branch.
+  const cardView = registerViewLevel(activeView, fCountry, fBranch);
+  const usdRates = useUsdRates(cardsLikeBooking && (cardView === "super" || Boolean(fCurrency)));
+  const regLines = useMemo(() => chosen.map((r) => boardRegLine(r)), [chosen]);
+  const summary = useMemo(() => {
+    const local = registerMoney(regLines);
+    if (!fCurrency) return cardView === "super" ? usdSummary(local, usdRates).lines : local;
+    // one purchase currency: its own total first, then the same bills in USD
+    const own = registerMoney(chosen.map((r) => boardRegLine(r, true))), usd = usdTotals(local, usdRates);
+    return fCurrency !== "USD" && usd.line && !usd.missing.length ? [...own, usd.line] : own;
+  }, [regLines, chosen, cardView, usdRates, fCurrency]);
+  const payCounts = useMemo(() => ({ pending: chosen.filter((r) => billPayState(r) === "pending").length, partial: chosen.filter((r) => billPayState(r) === "partial").length, completed: chosen.filter((r) => billPayState(r) === "completed").length }), [chosen]);
+  const breakdown = useMemo(() => registerBreakdown(fCurrency ? chosen.map((r) => boardRegLine(r, true)) : regLines, cardView), [regLines, chosen, cardView, fCurrency]);
+  const cardsBack = cardView === "branch" && activeView !== "branch" ? { label: s.t("all_branches", "All branches"), run: () => setFBranch("") } : cardView === "country" && activeView === "super" ? { label: s.t("all_countries", "All countries"), run: () => { setFCountry(""); setFBranch(""); } } : null;
   const roleLabel = (v: BoardViewer) => v === "super" ? s.t("role_super", "Super Admin") : v === "country" ? s.t("role_country", "Country Admin") : s.t("role_branch", "Branch Admin");
   const groupTitle = activeView === "super" ? s.t("panel2_country", "Country-wise bills") : activeView === "country" ? s.t("panel2_branch", "Branch-wise bills") : s.t("panel2_user", "User-wise bills");
   const groupCol = activeView === "super" ? s.t("col_country", "Country") : activeView === "country" ? s.t("col_branch", "Branch") : s.t("col_user", "User");
@@ -245,21 +266,49 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
             className={`${demoInput} w-full ps-8`} />
         </label>
         <SearchFilters testId="tpb-filters" level={activeView}
-          activeCount={(dateFrom || dateTo ? 1 : 0) + (filter !== "all" ? 1 : 0) + (search ? 1 : 0) + (fCountry ? 1 : 0) + (fBranch ? 1 : 0)}
+          activeCount={(dateFrom || dateTo ? 1 : 0) + (filter !== "all" ? 1 : 0) + (search ? 1 : 0) + (fCountry ? 1 : 0) + (fBranch ? 1 : 0) + (fCurrency ? 1 : 0) + (payState !== "all" ? 1 : 0)}
           country={fCountry} onCountryChange={(v) => { setFCountry(v); setFBranch(""); }} countryOptions={optionsOf(rows, (r) => r.countryName)}
           branch={fBranch} onBranchChange={setFBranch} branchOptions={optionsOf(rows.filter((r) => !fCountry || r.countryName === fCountry), (r) => r.branchName)}
           status={filter === "all" ? "" : filter} onStatusChange={(v) => setFilter((v || "all") as BoardFilter)}
           statuses={filters.map((f) => ({ value: f.id === "all" ? "" : f.id, label: f.label, count: counts[f.id], tone: f.id === "paid" ? "emerald" as const : f.id === "outstanding" ? "rose" as const : "slate" as const }))}
           dateRange={{ from: dateFrom, to: dateTo }} onDateRangeChange={(a, b) => { setDateFrom(a); setDateTo(b); }}
           searchQuery={search} onSearchQueryChange={setSearch} searchPlaceholder={s.t("search", "Search booking, bill, account, goods, transporter, container…")}
-          onReset={() => { setDateFrom(""); setDateTo(""); setFilter("all"); setSearch(""); setFCountry(""); setFBranch(""); }}
-          saveKey={`erp_filter_preset:tpb:${kind}`} preset={{ dateFrom, dateTo, filter, search, fCountry, fBranch }} />
+          onReset={() => { setDateFrom(""); setDateTo(""); setFilter("all"); setSearch(""); setFCountry(""); setFBranch(""); setFCurrency(""); setPayState("all"); }}
+          saveKey={`erp_filter_preset:tpb:${kind}`} preset={{ dateFrom, dateTo, filter, search, fCountry, fBranch, fCurrency }}>
+          <SearchFilterField label={isSales ? s.t("currency", "Currency") : s.t("purchase_currency", "Purchase Currency")}>
+            <select value={fCurrency} onChange={(e) => setFCurrency(e.target.value)} className={sfControl} data-testid="sf-currency">
+              <option value="">{s.t("all_currencies", "All currencies")}</option>
+              {currencies.map((c) => <option key={c.currency} value={c.currency}>{c.currency} ({fmt(c.bills, lang)})</option>)}
+            </select>
+          </SearchFilterField>
+        </SearchFilters>
         <button type="button" onClick={() => void load()} data-testid="tpb-refresh" className={demoGhostBtn}>
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />{s.t("refresh", "Refresh")}
         </button>
       </DemoTopBar>
 
       {/* Three page cards, as in the demo: 1 · branch & user · 2 · bills per group · 3 · totals now (tiles on one level) */}
+      {/* Purchase Booking transport payment: the same three cards as the Purchase Booking register (owner, 27-Dec), with the transport and goods figures of this page */}
+      {cardsLikeBooking ? (
+      <RegisterCards>
+        <RegisterSummaryCard lang={lang} view={cardView} title={s.t("summary_purchase", "Purchase Booking Summary")} amountLabel={s.t("total_purchase", "Total Purchase")} lines={summary} sub={fCurrency ? `${s.t("purchase_currency", "Purchase Currency")}: ${fCurrency}` : undefined} testId="tpb-summary">
+          <DemoTileRow cols={2}>
+            <DemoTile color="#d97706" label={s.t("transport_payable", "Total transport payable")} value={<MoneyLines list={totals.transportPayable} lang={lang} className="text-xs" />} />
+            <DemoTile color="#e11d48" label={s.t("transport_due", "Transport balance due")} value={<MoneyLines list={totals.transportDue} lang={lang} className="text-xs" />} />
+          </DemoTileRow>
+        </RegisterSummaryCard>
+        <RegisterStatusCard lang={lang} view={cardView} {...registerStatus(regLines)} extra={payCounts} onPick={setPayState} testId="tpb-status">
+          <DemoTileRow cols={2} flushTop>
+            <DemoTile color="#059669" label={s.t("goods_balance", "Goods in purchase balance")} value={<MoneyLines list={totals.goodsBalance} lang={lang} className="text-xs" />} />
+            <DemoTile color="#0284c7" label={s.t("goods_transit", "Goods in transit")} value={<MoneyLines list={totals.goodsInTransit} lang={lang} className="text-xs" />} />
+          </DemoTileRow>
+        </RegisterStatusCard>
+        <RegisterBreakdownCard lang={lang} view={cardView} rows={breakdown} testId="tpb-breakdown"
+          title={cardView === "super" ? s.t("panel2_country", "Country-wise bills") : cardView === "country" ? s.t("panel2_branch", "Branch-wise bills") : s.t("panel2_user", "User-wise bills")}
+          firstCol={cardView === "branch" ? s.t("col_user", "User") : undefined}
+          onPick={cardView === "super" ? setFCountry : cardView === "country" ? setFBranch : undefined} onBack={cardsBack?.run} backLabel={cardsBack?.label} />
+      </RegisterCards>
+      ) : (
       <DemoCards>
         <DemoCard title={s.t("panel3", "Totals now")} sub={s.t("totals_sub", "Bills, goods and transport")} icon={<Wallet />} color={DEMO_CARD_COLORS[0]}>
           <DemoTileRow cols={2}>
@@ -291,6 +340,7 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
           <DemoRows rows={groupRowsForCard.length ? groupRowsForCard : [["—", s.t("empty", "No transferred bills yet.")]]} />
         </DemoCard>
       </DemoCards>
+      )}
 
       {/* Table: list bar (with the status chips) on top, pager at the bottom */}
       <DemoTablePanel>

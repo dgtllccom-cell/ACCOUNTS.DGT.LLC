@@ -1,5 +1,6 @@
 "use client";
 import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
+import { PagePrintMenu } from "@/components/layout/page-print-menu";
 import { DemoKpiCards } from "@/features/settings/components/demo-list-helpers";
 
 import React, { useMemo, useState, useEffect } from "react";
@@ -203,6 +204,7 @@ export function BranchAdminDashboardOverview({ data, financialsHidden = false }:
           <Ship className="h-3.5 w-3.5 shrink-0" />
           <span>{translateHeader(lang, "Shipping Line Dashboard")}</span>
         </Link>
+        <PagePrintMenu />
       </DemoTopBar>
 
       {financialsHidden && (

@@ -1,6 +1,7 @@
 "use client";
 
 import { DemoTile, DemoTopBar, DEMO_CARD_COLORS, demoGhostBtn } from "@/components/design/demo-kit";
+import { PagePrintMenu } from "@/components/layout/page-print-menu";
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -282,6 +283,7 @@ export function LogisticsDashboardOverview({
             {/* "Dashboard Settings", not "Settings": the top bar already has a Settings (preferences) button */}
             <span>{tt("dash.dashboard_settings", "Dashboard Settings")}</span>
           </button>
+          <PagePrintMenu />
         </DemoTopBar>
       )}
 
