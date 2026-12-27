@@ -18,9 +18,10 @@ import { t as tUi } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { warehouseMovementDates, warehouseMovementDirection } from "@/lib/stock/warehouse-account-display";
 import { dmy } from "@/lib/reports/warehouse-bill-print";
-import { renderWarehouseMovementDetailHtml } from "@/lib/reports/warehouse-movement-detail-print";
+import { renderWarehouseLotQtyHtml, renderWarehouseMovementDetailHtml } from "@/lib/reports/warehouse-movement-detail-print";
 import {
   buildWarehouseLedger,
+  formatUnitQty,
   linkWarehouseOutsToReceiptsFifo,
   numberWarehouseBills,
   shortDay,
@@ -393,6 +394,128 @@ export function WarehouseMovementFullDetail({ detail, row, serverLinks, dir, lan
               </table>
             </div>
           </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ IN / OUT quantity of a lot (A4, invoice-template style) */
+
+/**
+ * Clicking an IN quantity (or the lot) shows how the goods of that lot came into this warehouse — every goods-in entry
+ * 1, 2, 3 … with entry no., date, supplier, purchase bill, transfer, container / truck, seal, quantity and gross / net — and an
+ * OUT quantity shows every sale / loading out: sale entry, date, customer, invoice type, truck, quantity, weights and the
+ * goods-in receipt(s) it was taken from. 3 cards on top: came in · went out · balance of the lot.
+ */
+export function WarehouseLotQtyPanel({ detail, dir: qtyDir, lotRef, focusId, pageDir, lang, onOpenEntry, onClose }: {
+  detail: WarehouseDetailApiPayload;
+  dir: "in" | "out";
+  lotRef: string;
+  focusId?: string;
+  pageDir: "ltr" | "rtl";
+  lang?: string;
+  onOpenEntry: (id: string, kind: "receipt" | "loading") => void;
+  onClose: () => void;
+}) {
+  const s = useErpScreen("war", lang);
+  const w = detail.warehouse;
+  const moves = useMemo(() => detail.movements.map(toLedgerMovement).reverse(), [detail.movements]);
+  const ofLot = useMemo(() => (lotRef ? moves.filter((m) => m.lotRef === lotRef) : moves.filter((m) => m.id === focusId)), [moves, lotRef, focusId]);
+  const ledger = useMemo(() => buildWarehouseLedger(ofLot), [ofLot]);
+  const fifo = useMemo(() => linkWarehouseOutsToReceiptsFifo(ofLot), [ofLot]);
+  const isOut = qtyDir === "out";
+  const entries = ofLot.filter((m) => m.direction === qtyDir);
+  const unit = ledger.closing[0]?.unit ?? ledger.totalIn[0]?.unit ?? String(entries[0]?.unit ?? "");
+  const kg = (n: number | null | undefined) => (n == null ? "—" : `${fmt2(Number(n))} kg`);
+  const goods = [localizeGoods(ofLot[0]?.row.goods_name, s.lang), ofLot[0]?.row.variation_name].filter(Boolean).join(" · ") || "—";
+  const cards: Array<[string, string]> = [
+    [s.t("wl_came_in", "Came in"), formatUnitQty(ledger.totalIn, fmtQ)],
+    [s.t("wl_went_out", "Went out"), formatUnitQty(ledger.totalOut, fmtQ)],
+    [s.t("col_balance", "Balance"), formatUnitQty(ledger.closing, fmtQ)],
+  ];
+  const fieldsOf = (m: LedgerMove): Array<[string, string]> => {
+    const r = m.row;
+    const common: Array<[string, string]> = [
+      [s.t("wl_qty", "Quantity"), `${fmtQ(Number(r.quantity) || 0)} ${r.unit ?? ""}`.trim()],
+      [s.t("wl_gross_net", "Gross / net weight"), `${kg(r.gross_kg)} / ${kg(r.net_kg)}`],
+      [s.t("wh_container_truck", "Container / truck"), r.container_or_truck || "—"],
+      [s.t("wl_seal", "Seal no."), r.seal_no || "—"],
+    ];
+    if (!isOut) {
+      return [
+        [s.t("wl_entry_no", "Entry no."), r.reference_no || m.document || "—"],
+        [s.t("col_date", "Date"), String(r.movement_date ?? "").slice(0, 16).replace("T", " ") || "—"],
+        [s.t("wl_from_account", "From (supplier / account)"), r.source_party || "—"],
+        [s.t("wl_purchase_bill", "Purchase bill"), r.purchase_bill_no || "—"],
+        ...common,
+        [s.t("wl_entry_by", "Entered by"), r.created_by_name || "—"],
+      ];
+    }
+    const taken = (fifo[m.id] ?? []).map((f) => `${f.entryRef} (${fmtQ(f.takenQty)})`).join(", ");
+    return [
+      [s.t("wl_sale_entry", "Sale entry"), r.reference_no || m.document || "—"],
+      [s.t("col_date", "Date"), String(r.movement_date ?? "").slice(0, 16).replace("T", " ") || "—"],
+      [s.t("wl_customer", "Customer / party"), r.party_name || "—"],
+      [s.t("wl_invoice_type", "Invoice type"), r.invoice_type || "—"],
+      ...common,
+      [s.t("wl_taken_from", "Taken from receipt"), taken || "—"],
+    ];
+  };
+  const print = () => {
+    const html = (l: string) => renderWarehouseLotQtyHtml({
+      companyName: w.warehouse_name, warehouseName: w.warehouse_name, warehouseAccountNo: w.account_no, lotRef: lotRef || "—", goods, isOut, cards,
+      entries: entries.map((m, i) => ({ no: i + 1, fields: fieldsOf(m) })),
+    }, (k, fb) => tUi(l as SupportedLanguage, `war.${k}` as never, fb), l, ["ur", "ar", "fa", "ps"].includes(l) ? "rtl" : "ltr");
+    printStore.openPrint(html(s.lang), `${isOut ? s.t("wl_doc_lot_out", "GOODS OUT (SALES) — LOT") : s.t("wl_doc_lot_in", "GOODS IN — LOT")} ${lotRef}`, {
+      lang: s.lang, templateKey: "warehouse-lot-entries", formKey: "warehouse-lot-entries", rebuild: ({ lang: l }) => html(l),
+    });
+  };
+  return (
+    <div dir={pageDir} className="fixed inset-0 z-[71] flex items-center justify-center bg-slate-950/60 sm:p-4" onClick={onClose}>
+      <div role="dialog" aria-modal="true" data-testid="wh-lot-qty-panel" aria-label={isOut ? s.t("wl_doc_lot_out", "GOODS OUT (SALES) — LOT") : s.t("wl_doc_lot_in", "GOODS IN — LOT")}
+        onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}
+        className="flex h-full w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-[94vh] sm:max-w-[min(1100px,96vw)] sm:rounded-2xl dark:bg-slate-900">
+        <div className="flex flex-wrap items-center gap-2 border-b-4 border-teal-700 bg-slate-50 px-4 py-2.5 dark:bg-slate-800/70">
+          <div className="min-w-0">
+            <div className="text-[11px] font-semibold text-slate-500">{w.warehouse_name} · <bdi dir="ltr">{w.account_no}</bdi> · {goods}</div>
+            <h3 className="m-0 text-base font-black text-teal-800 dark:text-teal-300">{isOut ? s.t("wl_doc_lot_out", "GOODS OUT (SALES) — LOT") : s.t("wl_doc_lot_in", "GOODS IN — LOT")} <bdi dir="ltr" className="font-mono">{lotRef || "—"}</bdi></h3>
+          </div>
+          <span className="ms-auto flex items-center gap-2">
+            <button type="button" onClick={print} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-teal-800 px-3 text-xs font-black text-white hover:bg-teal-900"><Printer className="h-3.5 w-3.5" aria-hidden />{s.t("wl_print_a4", "Print A4 / PDF")}</button>
+            <button type="button" onClick={onClose} className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold dark:border-slate-700 dark:bg-slate-800"><X className="h-3.5 w-3.5" aria-hidden />{s.t("btn_close", "Close")}</button>
+          </span>
+        </div>
+        <div className="flex-1 space-y-3 overflow-y-auto p-4">
+          <dl className="grid grid-cols-1 border border-slate-300 sm:grid-cols-3 dark:border-slate-700">
+            {cards.map(([k, v], i) => (
+              <div key={k} className={`border border-slate-300 px-3 py-2.5 dark:border-slate-700 ${i === 0 ? "bg-emerald-50 dark:bg-emerald-950/30" : i === 1 ? "bg-rose-50 dark:bg-rose-950/30" : "bg-blue-50 dark:bg-blue-950/30"}`}>
+                <dt className="text-[11px] font-extrabold uppercase text-slate-500">{k}</dt>
+                <dd className="m-0 font-mono text-lg font-black" dir="ltr">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <h4 className="m-0 text-xs font-black uppercase text-teal-800 dark:text-teal-300">{isOut ? s.t("wl_how_sold", "How the goods went out (sales / loading)") : s.t("wl_how_came", "How the goods came in")} · <bdi dir="ltr">{entries.length}</bdi> · {unit}</h4>
+          {entries.length === 0 ? <p className="text-sm text-slate-500">{s.t("wh_no_movements", "No movements recorded for this warehouse in the selected period.")}</p> : null}
+          {entries.map((m, i) => (
+            <section key={m.id} data-testid="wh-lot-entry" className={`overflow-hidden rounded-lg border-2 ${m.id === focusId ? "border-amber-500" : "border-teal-700"}`}>
+              <header className="flex flex-wrap items-center gap-2 bg-teal-50 px-3 py-1.5 dark:bg-slate-800">
+                <b className="text-sm text-teal-800 dark:text-teal-300">{s.t("wl_entry", "Entry")} <bdi dir="ltr">{i + 1}</bdi></b>
+                <bdi dir="ltr" className="font-mono text-xs font-bold">{m.document || "—"}</bdi>
+                <button type="button" onClick={() => onOpenEntry(m.id, isOut ? "loading" : "receipt")} className="ms-auto inline-flex h-7 items-center gap-1 rounded-md border border-teal-700 px-2 text-[11px] font-black text-teal-800 dark:text-teal-300">
+                  <ExternalLink className="h-3 w-3" aria-hidden />{s.t("wl_open_entry", "Open entry")}
+                </button>
+              </header>
+              <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+                {fieldsOf(m).map(([k, v]) => (
+                  <div key={k} className="border border-slate-200 px-2.5 py-1.5 dark:border-slate-700">
+                    <dt className="text-[10.5px] font-extrabold uppercase text-slate-500">{k}</dt>
+                    <dd className="m-0 break-words text-[13px] font-black text-slate-900 dark:text-white"><bdi>{v}</bdi></dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))}
         </div>
       </div>
     </div>

@@ -32,9 +32,10 @@ import {
   WarehouseAccountSearch,
   WarehouseBillsIcon,
   WarehouseBillsPanel,
+  WarehouseLotQtyPanel,
   WarehouseMovementFullDetail,
 } from "./warehouse-ledger-window";
-import { buildWarehouseLedger, buildWarehouseLotLedger, formatUnitQty, shortDay } from "@/lib/stock/warehouse-ledger";
+import { billForMovement, buildWarehouseLedger, buildWarehouseLotLedger, filterLedgerMoves, formatUnitQty, numberWarehouseBills, shortDay } from "@/lib/stock/warehouse-ledger";
 import {
   DEFAULT_WAREHOUSE_INVOICE_TEMPLATE,
   WAREHOUSE_INVOICE_PLACEHOLDERS,
@@ -112,6 +113,10 @@ export type WarehouseDetailApiPayload = {
     gross_kg?: number | null;
     net_kg?: number | null;
     party_name?: string;
+    /** supplier of the purchase the goods came from (goods in) */
+    source_party?: string;
+    /** sale invoice type (goods out) */
+    invoice_type?: string;
     created_by_name: string;
     running_balance: number;
     created_at: string;
@@ -885,7 +890,7 @@ export function WarehouseDetailWindowModal({
   const [to, setTo] = useState(dateTo ?? "");
   const [view, setView] = useState<"moves" | "lots">("moves");
   const [lotFilter, setLotFilter] = useState(lotKey);
-  useEffect(() => { setLotFilter(lotKey); }, [lotKey, currentId]);
+  useEffect(() => { setLotFilter(lotKey); setTextFilter(""); setQtyPanel(null); }, [lotKey, currentId]);
   const [loading, setLoading] = useState(false);
   const [reload, setReload] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -895,6 +900,8 @@ export function WarehouseDetailWindowModal({
   const [moreOpen, setMoreOpen] = useState(false);
   const [chargesOpen, setChargesOpen] = useState(false);
   const [billsPanel, setBillsPanel] = useState<{ lotRef?: string } | null>(null);
+  const [textFilter, setTextFilter] = useState("");
+  const [qtyPanel, setQtyPanel] = useState<{ dir: "in" | "out"; lotRef: string; focusId: string } | null>(null);
   const wording = warehouseAccountLabels(lang);
   const choices = useWarehouseChoices(warehouseChoices);
   const bills = useWarehouseBills(currentId, reload);
@@ -954,9 +961,11 @@ export function WarehouseDetailWindowModal({
     const hit = allMoves.filter((m) => m.lotRef.toLowerCase() === k || String(m.row.billing_lot_ref ?? "").toLowerCase() === k);
     return hit.length ? hit : allMoves;
   }, [allMoves, lotFilter]);
+  const shownMoves = useMemo(() => filterLedgerMoves(lotMoves, textFilter), [lotMoves, textFilter]);
+  const numberedBills = useMemo(() => numberWarehouseBills(bills), [bills]);
   const range = useMemo(() => ({ dateFrom: from || null, dateTo: to || null }), [from, to]);
-  const ledger = useMemo(() => buildWarehouseLedger(lotMoves, range), [lotMoves, range]);
-  const lotLines = useMemo(() => buildWarehouseLotLedger(allMoves, bills, range), [allMoves, bills, range]);
+  const ledger = useMemo(() => buildWarehouseLedger(shownMoves, range), [shownMoves, range]);
+  const lotLines = useMemo(() => buildWarehouseLotLedger(filterLedgerMoves(allMoves, textFilter), bills, range), [allMoves, bills, range, textFilter]);
 
   if (!open) return null;
 
@@ -1004,34 +1013,36 @@ export function WarehouseDetailWindowModal({
         { key: "bal", label: tr("col_balance", "BALANCE"), align: "right" },
         { key: "billed", label: tr("wl_lot_billed", "Billed"), align: "right" },
       ] : [
-        { key: "date", label: `${s.tGlobal("common.date", "Date")} · ${tr("col_lot_no", "LOT NO.")}` },
+        { key: "date", label: `${tr("col_lot_no", "LOT NO.")} · ${s.tGlobal("common.date", "Date")}` },
         { key: "movement", label: tr("col_movement", "MOVEMENT") },
         { key: "doc", label: tr("wh_doc_entry", "DOCUMENT / ENTRY") },
         { key: "vehicle", label: tr("wh_container_truck", "CONTAINER / TRUCK") },
-        { key: "goods", label: `${tr("col_goods_name", "GOODS NAME")} · ${tr("wh_brand_size", "BRAND / SIZE")}` },
-        { key: "party", label: tr("wh_party", "PARTY") },
-        { key: "inQty", label: tr("wh_in", "IN"), align: "right" },
-        { key: "outQty", label: tr("wh_out", "OUT"), align: "right" },
+        { key: "goods", label: tr("col_goods_name", "GOODS NAME") },
+        { key: "brand", label: tr("wh_brand_size", "BRAND / SIZE") },
+        { key: "inQty", label: tr("wl_in_qty", "IN qty"), align: "right" },
+        { key: "outQty", label: tr("wl_out_qty", "OUT qty"), align: "right" },
         { key: "bal", label: tr("col_balance", "BALANCE"), align: "right" },
+        { key: "bill", label: tr("wl_bill_col", "Bill") },
       ],
       rows: isLots ? lotLines.map((l) => ({
         lot: l.lotRef, goods: [localizeGoods(l.goodsName, s.lang), l.detail].filter(Boolean).join(" · "), dateIn: shortDay(l.firstIn), dateOut: shortDay(l.lastOut),
         opening: `${fmtQty(l.opening)} ${l.unit}`, inQty: fmtQty(l.qtyIn), outQty: fmtQty(l.qtyOut), bal: `${fmtQty(l.closing)} ${l.unit}`,
         billed: l.billedByCurrency.map((b) => `${b.currency} ${fmtNum(b.amount)}`).join(" · ") || "—",
       })) : [
-        { date: tr("wl_opening", "Opening balance"), movement: "", doc: "", vehicle: "", goods: "", party: "", inQty: "", outQty: "", bal: formatUnitQty(ledger.opening, fmtQty) },
+        { date: tr("wl_opening", "Opening balance"), movement: "", doc: "", vehicle: "", goods: "", brand: "", inQty: "", outQty: "", bal: formatUnitQty(ledger.opening, fmtQty), bill: "" },
         ...ledger.rows.map((r) => ({
-          date: `${shortDay(r.movement.date)} · ${r.movement.lotRef || "—"}`,
+          date: `${r.movement.lotRef || "—"} · ${shortDay(r.movement.date)}`,
           movement: movementName(r.movement.direction, r.movement.row.movement_type),
           doc: r.movement.document || "—",
           vehicle: r.movement.containerOrTruck || "—",
-          goods: [localizeGoods(r.movement.row.goods_name, s.lang) || "—", r.movement.row.variation_name].filter(Boolean).join(" · "),
-          party: r.movement.row.party_name || "—",
+          goods: localizeGoods(r.movement.row.goods_name, s.lang) || "—",
+          brand: r.movement.row.variation_name || "—",
+          bill: (() => { const b = billForMovement(numberedBills, r.movement.lotRef, String(r.movement.date).slice(0, 10)); return b ? `${tr("wl_bill_seq", "Bill")} ${b.seq} · ${b.billNo}` : "—"; })(),
           inQty: r.inQty ? fmtQty(r.inQty) : "",
           outQty: r.outQty ? fmtQty(r.outQty) : "",
           bal: `${fmtQty(r.balance)} ${r.unit}`,
         })),
-        { date: tr("wl_closing", "Closing balance"), movement: "", doc: "", vehicle: "", goods: "", party: "", inQty: formatUnitQty(ledger.totalIn, fmtQty), outQty: formatUnitQty(ledger.totalOut, fmtQty), bal: formatUnitQty(ledger.closing, fmtQty) },
+        { date: tr("wl_closing", "Closing balance"), movement: "", doc: "", vehicle: "", goods: "", brand: "", inQty: formatUnitQty(ledger.totalIn, fmtQty), outQty: formatUnitQty(ledger.totalOut, fmtQty), bal: formatUnitQty(ledger.closing, fmtQty), bill: "" },
       ],
     });
   };
@@ -1057,6 +1068,12 @@ export function WarehouseDetailWindowModal({
             </h2>
           </div>
           <WarehouseAccountSearch choices={choices} currentId={currentId} onPick={switchTo} lang={lang} />
+          <label className="flex h-9 min-w-[12rem] flex-1 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2 text-xs sm:max-w-xs dark:border-slate-700 dark:bg-slate-950">
+            <Search className="h-3.5 w-3.5 shrink-0 text-teal-700" aria-hidden />
+            <span className="sr-only">{tr("wl_filter_in_account", "Filter this account: lot, goods, quality, brand…")}</span>
+            <input data-testid="wh-ledger-filter" value={textFilter} onChange={(e) => setTextFilter(e.target.value)} placeholder={tr("wl_filter_in_account", "Filter this account: lot, goods, quality, brand…")}
+              className="min-w-0 flex-1 bg-transparent font-semibold text-slate-900 outline-none dark:text-slate-100" />
+          </label>
           <label className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 text-xs font-bold dark:border-slate-700 dark:bg-slate-950">
             <span className="text-slate-500">{tr("wl_from", "From")}</span>
             <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} data-testid="wh-ledger-from" className="bg-transparent font-mono text-xs outline-none" />
@@ -1168,50 +1185,56 @@ export function WarehouseDetailWindowModal({
 
               {view === "moves" ? (
                 <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-                  <table className="w-full min-w-[920px] border-collapse text-[11.5px]">
+                  <table className="w-full min-w-[1000px] border-collapse text-[11.5px]" data-testid="wh-ledger-table">
                     <thead className="bg-teal-900 text-[10px] font-black uppercase text-white dark:bg-teal-950">
                       <tr>
-                        <th className={`${h} w-[1%] whitespace-nowrap`}>{s.tGlobal("common.date", "Date")}<span className="block font-semibold normal-case opacity-80">{tr("col_lot_no", "LOT NO.")}</span></th>
+                        <th className={`${h} w-[1%] whitespace-nowrap`}>{tr("col_lot_no", "LOT NO.")}<span className="block font-semibold normal-case opacity-80">{s.tGlobal("common.date", "Date")}</span></th>
                         <th className={`${h} w-[1%] whitespace-nowrap`}>{tr("col_movement", "MOVEMENT")}</th>
-                        <th className={h}>{tr("wh_doc_entry", "DOCUMENT / ENTRY")}</th>
-                        <th className={h}>{tr("wh_container_truck", "CONTAINER / TRUCK")}</th>
-                        <th className={h}>{tr("col_goods_name", "GOODS NAME")} · {tr("wh_brand_size", "BRAND / SIZE")}</th>
-                        <th className={h}>{tr("wh_party", "PARTY")}</th>
-                        <th className={`${h} w-[1%] whitespace-nowrap`}>{wording.dateIn}</th>
-                        <th className={`${h} w-[1%] whitespace-nowrap`}>{wording.dateOut}</th>
-                        <th className={`${h} w-[1%] whitespace-nowrap text-end`}>{tr("wh_in", "IN")}</th>
-                        <th className={`${h} w-[1%] whitespace-nowrap text-end`}>{tr("wh_out", "OUT")}</th>
+                        <th className={`${h} w-[1%]`}>{tr("wh_doc_entry", "DOCUMENT / ENTRY")}</th>
+                        <th className={`${h} w-[1%]`}>{tr("wh_container_truck", "CONTAINER / TRUCK")}</th>
+                        <th className={h}>{tr("col_goods_name", "GOODS NAME")}</th>
+                        <th className={`${h} w-[1%]`}>{tr("wh_brand_size", "BRAND / SIZE")}</th>
+                        <th className={`${h} w-[1%] whitespace-nowrap`}>{tr("wl_in_date", "IN date")}</th>
+                        <th className={`${h} w-[1%] whitespace-nowrap text-end`}>{tr("wl_in_qty", "IN qty")}</th>
+                        <th className={`${h} w-[1%] whitespace-nowrap`}>{tr("wl_out_date", "OUT date")}</th>
+                        <th className={`${h} w-[1%] whitespace-nowrap text-end`}>{tr("wl_out_qty", "OUT qty")}</th>
                         <th className={`${h} w-[1%] whitespace-nowrap text-end`}>{tr("col_balance", "BALANCE")}</th>
-                        <th scope="col" className={`${h} w-[1%] text-center`}>
-                          <WarehouseBillsIcon count={bills.length} onClick={() => setBillsPanel({})} lang={lang} />
+                        <th className={`${h} w-[1%] whitespace-nowrap`}>
+                          <span className="inline-flex items-center gap-1">{tr("wl_bill_col", "Bill")}<WarehouseBillsIcon count={bills.length} onClick={() => setBillsPanel({})} lang={lang} /></span>
                         </th>
+                        <th scope="col" className={`${h} w-[1%] text-center`}><span className="sr-only">{tr("col_actions", "Actions")}</span></th>
                       </tr>
                     </thead>
                     <tbody>
                       <tr className="bg-slate-100 font-black dark:bg-slate-800">
                         <td colSpan={10} className={c}>{tr("wl_opening", "Opening balance")}{from ? <> · <bdi dir="ltr" className="font-mono">{shortDay(from)}</bdi></> : null}</td>
                         <td className={`${c} whitespace-nowrap text-end font-mono`} dir="ltr">{formatUnitQty(ledger.opening, fmtQty)}</td>
-                        <td className={c} />
+                        <td className={c} colSpan={2} />
                       </tr>
                       {ledger.rows.length === 0 ? (
-                        <tr><td colSpan={12} className={`${c} p-6 text-center text-slate-400`}>{tr("wh_no_movements", "No movements recorded for this warehouse in the selected period.")}</td></tr>
+                        <tr><td colSpan={13} className={`${c} p-6 text-center text-slate-400`}>{tr("wh_no_movements", "No movements recorded for this warehouse in the selected period.")}</td></tr>
                       ) : ledger.rows.map((r) => {
                         const m = r.movement.row;
                         const direction = r.movement.direction;
                         const isIn = direction === "in";
                         const isOut = direction === "out";
-                        const dates = warehouseMovementDates(m);
                         const kind: "receipt" | "loading" = isOut ? "loading" : "receipt";
                         const viewRow = { kind, id: m.id, fallbackRow: m };
                         const menu = rowMenu?.id === m.id ? rowMenu : null;
                         const menuId = `wh-actions-${currentId}-${m.id}`;
                         const doc = r.movement.document || "—";
+                        const day = shortDay(m.movement_date);
+                        const bill = billForMovement(numberedBills, r.movement.lotRef, String(m.movement_date || "").slice(0, 10));
+                        const qtyBtn = (dir: "in" | "out", qty: number) => (
+                          <button type="button" data-testid={`wh-qty-${dir}`} onClick={(event) => { event.stopPropagation(); setQtyPanel({ dir, lotRef: r.movement.lotRef, focusId: m.id }); }}
+                            className={`font-mono font-bold underline decoration-dotted ${dir === "in" ? "text-emerald-700" : "text-rose-700"}`}>{fmtQty(qty)}</button>
+                        );
                         return (
                           <tr key={m.id} onClick={() => setSelectedMovement(viewRow)}
                             className={`cursor-pointer transition hover:bg-blue-50/50 dark:hover:bg-slate-800/50 ${highlightOutgoing && isOut ? "bg-amber-50/70 dark:bg-amber-950/20" : ""}`}>
                             <td className={`${c} whitespace-nowrap font-mono`} dir="ltr">
-                              <span className="block font-bold">{shortDay(m.movement_date)}</span>
-                              <span className="block text-[10.5px] text-blue-700 dark:text-blue-300">{r.movement.lotRef || "—"}</span>
+                              <button type="button" className="block font-black text-blue-700 underline decoration-dotted dark:text-blue-300" onClick={(event) => { event.stopPropagation(); setQtyPanel({ dir: isOut ? "out" : "in", lotRef: r.movement.lotRef, focusId: m.id }); }}>{r.movement.lotRef || "—"}</button>
+                              <span className="block text-[10.5px] text-slate-500">{day}</span>
                             </td>
                             <td className={`${c} whitespace-nowrap`}>
                               <span className={`inline-block rounded-full px-1.5 py-0.5 text-[10px] font-black uppercase ${isIn ? "bg-emerald-100 text-emerald-800" : isOut ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700"}`}>
@@ -1221,17 +1244,22 @@ export function WarehouseDetailWindowModal({
                             <td className={`${c} font-mono font-bold text-blue-700`} dir="ltr">
                               <button type="button" className="break-all text-start underline decoration-dotted" onClick={(event) => { event.stopPropagation(); setSelectedMovement(viewRow); }}>{doc}</button>
                             </td>
-                            <td className={`${c} break-all font-mono font-bold`} dir="ltr">{r.movement.containerOrTruck || "—"}</td>
-                            <td className={`${c} font-bold text-slate-900 dark:text-slate-100`}>
-                              {localizeGoods(m.goods_name, s.lang) || "—"}
-                              {m.variation_name ? <span className="block text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">{m.variation_name}</span> : null}
-                            </td>
-                            <td className={`${c} text-slate-700 dark:text-slate-300`}>{m.party_name || "—"}</td>
-                            <td className={`${c} whitespace-nowrap font-mono text-emerald-800 dark:text-emerald-200`} dir="ltr">{shortDay(dates.dateIn)}</td>
-                            <td className={`${c} whitespace-nowrap font-mono text-rose-800 dark:text-rose-200`} dir="ltr">{shortDay(dates.dateOut)}</td>
-                            <td className={`${c} whitespace-nowrap text-end font-mono font-bold text-emerald-700`} dir="ltr">{r.inQty ? fmtQty(r.inQty) : ""}</td>
-                            <td className={`${c} whitespace-nowrap text-end font-mono font-bold text-rose-700`} dir="ltr">{r.outQty ? fmtQty(r.outQty) : ""}</td>
+                            <td className={`${c} max-w-[8rem] break-all font-mono text-[10.5px] font-bold`} dir="ltr">{r.movement.containerOrTruck || "—"}</td>
+                            <td className={`${c} font-bold text-slate-900 dark:text-slate-100`}>{localizeGoods(m.goods_name, s.lang) || "—"}</td>
+                            <td className={`${c} text-[10.5px] font-semibold text-slate-600 dark:text-slate-300`}>{m.variation_name || "—"}</td>
+                            <td className={`${c} whitespace-nowrap font-mono text-emerald-800 dark:text-emerald-200`} dir="ltr">{isIn ? day : ""}</td>
+                            <td className={`${c} whitespace-nowrap text-end`} dir="ltr">{r.inQty ? qtyBtn("in", r.inQty) : ""}</td>
+                            <td className={`${c} whitespace-nowrap font-mono text-rose-800 dark:text-rose-200`} dir="ltr">{isOut ? day : ""}</td>
+                            <td className={`${c} whitespace-nowrap text-end`} dir="ltr">{r.outQty ? qtyBtn("out", r.outQty) : ""}</td>
                             <td className={`${c} whitespace-nowrap text-end font-mono font-black text-slate-900 dark:text-white`} dir="ltr">{r.balance === 0 ? "NIL" : fmtQty(r.balance)} <span className="text-[10px] font-bold text-slate-500">{r.unit}</span></td>
+                            <td className={`${c} whitespace-nowrap`} onClick={(event) => event.stopPropagation()}>
+                              {bill ? (
+                                <button type="button" data-testid="wh-row-bill" onClick={() => setBillsPanel({ lotRef: r.movement.lotRef || undefined })} className="text-start">
+                                  <span className="block font-black text-violet-700">{tr("wl_bill_seq", "Bill")} <bdi dir="ltr">{bill.seq}</bdi></span>
+                                  <bdi dir="ltr" className="block font-mono text-[10.5px] text-slate-500">{bill.billNo} · {shortDay(bill.billDate || bill.dateTo)}</bdi>
+                                </button>
+                              ) : <span className="text-slate-400">—</span>}
+                            </td>
                             <td data-wh-row-actions className={`${c} text-center`} onClick={(event) => event.stopPropagation()}>
                               <button type="button" aria-label={`${tr("col_actions", "Actions")}: ${doc}`} aria-expanded={Boolean(menu)} aria-controls={menu ? menuId : undefined}
                                 onClick={(event) => toggleMenu(m.id, event.currentTarget)}
@@ -1263,11 +1291,12 @@ export function WarehouseDetailWindowModal({
                         );
                       })}
                       <tr className="bg-slate-100 font-black dark:bg-slate-800">
-                        <td colSpan={8} className={c}>{tr("wl_closing", "Closing balance")}{to ? <> · <bdi dir="ltr" className="font-mono">{shortDay(to)}</bdi></> : null}</td>
+                        <td colSpan={7} className={c}>{tr("wl_closing", "Closing balance")}{to ? <> · <bdi dir="ltr" className="font-mono">{shortDay(to)}</bdi></> : null}</td>
                         <td className={`${c} whitespace-nowrap text-end font-mono text-emerald-700`} dir="ltr">{formatUnitQty(ledger.totalIn, fmtQty)}</td>
+                        <td className={c} />
                         <td className={`${c} whitespace-nowrap text-end font-mono text-rose-700`} dir="ltr">{formatUnitQty(ledger.totalOut, fmtQty)}</td>
                         <td className={`${c} whitespace-nowrap text-end font-mono`} dir="ltr">{formatUnitQty(ledger.closing, fmtQty)}</td>
-                        <td className={c} />
+                        <td className={c} colSpan={2} />
                       </tr>
                     </tbody>
                   </table>
@@ -1332,6 +1361,11 @@ export function WarehouseDetailWindowModal({
           onSelectLoading={(id) => setSelectedMovement({ kind: "loading", id })}
           onClose={() => setSelectedMovement(null)}
         />
+      )}
+
+      {qtyPanel && detail && (
+        <WarehouseLotQtyPanel detail={detail} dir={qtyPanel.dir} lotRef={qtyPanel.lotRef} focusId={qtyPanel.focusId} pageDir={dir} lang={lang}
+          onOpenEntry={(id, k) => { setQtyPanel(null); setSelectedMovement({ kind: k, id }); }} onClose={() => setQtyPanel(null)} />
       )}
 
       {billsPanel && (
