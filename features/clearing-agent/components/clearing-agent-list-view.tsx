@@ -14,6 +14,7 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
 import { apiGet, apiPatch, apiPost } from "@/lib/api/client";
 import { t } from "@/lib/i18n/ui";
+import { isClearingMenu } from "@/lib/permissions/clearing-menu";
 import type { ClearingAgentRow } from "@/lib/repositories/clearing-agents-repository";
 
 /** An agent with the names behind its ids. */
@@ -21,8 +22,9 @@ export type AgentLine = ClearingAgentRow & { country_name?: string | null; branc
 const day = (v: unknown) => { const d = new Date(String(v || "")); return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }); };
 
 /** The list of the clearing agents in the register design: the Super Admin sees them by country and branch, a country by its branches, a branch as one list. */
+/** A login bound to its own agent changes that agent only: the server refuses it a new one. */
 export function ClearingAgentListView({ initialAgents: agents }: { initialAgents: AgentLine[] }) {
-  const lang = useActiveLanguage(), tt = (k: string, f: string) => t(lang as never, `com.${k}` as never, f), router = useRouter(), { levels, level, setLevel } = useLevel(useBranchUserContext().context), [find, setFind] = useState("");
+  const lang = useActiveLanguage(), tt = (k: string, f: string) => t(lang as never, `com.${k}` as never, f), router = useRouter(), me = useBranchUserContext().context, { levels, level, setLevel } = useLevel(me), mayAdd = Boolean(me) && !isClearingMenu(me!), [find, setFind] = useState("");
   const words = find.trim().toLowerCase(), code = (a: AgentLine) => a.clearing_agent_code || a.code || "—", active = (a: AgentLine) => (a.status || "active") === "active", whole = (a: AgentLine) => Boolean(a.phone && a.contact_person && a.head_office_country_id);
   const rows = agents.filter((a) => !words || [a.name, code(a), a.contact_person, a.phone, a.email, a.country_name, a.branch_name, a.created_by_name].join(" ").toLowerCase().includes(words));
   const gA = tt("ag_agent", "Agent"), gC = tt("ag_contact", "Contact"), gS = tt("band_status", "Status");
@@ -32,8 +34,8 @@ export function ClearingAgentListView({ initialAgents: agents }: { initialAgents
   return (
     <div data-no-hover-title className="space-y-3 text-slate-900 dark:text-white" data-testid="agent-list">
       <ClearingBand lang={lang} title={tt("ag_list", "Clearing Agent List")} icon={<Users />} search={find} onSearch={setFind} searchPlaceholder={tt("ag_find", "Search name, code, phone, country or branch")} onRefresh={() => router.refresh()} printId="agent-list-table" below={<><span className="text-xs font-bold text-white">{rows.length} {tt("ag_agents", "agents")}</span><span className="ms-auto flex flex-wrap items-center gap-2 text-white"><LevelTabs lang={lang} levels={levels} level={level} onLevel={setLevel} /><Legend words={words3} /></span></>}
-        menu={[{ key: "agent-account", label: tt("cf_new_account", "New agent account"), icon: <UserPlus className="h-4 w-4" />, onSelect: () => router.push("/dashboard/accounts/setup" as never) }]}>
-        <button type="button" data-testid="new-agent" onClick={() => setForm("new")} className={demoNewBtn}><Plus className="h-4 w-4" />{tt("new_word", "New")}</button>
+        menu={!mayAdd ? [] : [{ key: "agent-account", label: tt("cf_new_account", "New agent account"), icon: <UserPlus className="h-4 w-4" />, onSelect: () => router.push("/dashboard/accounts/setup" as never) }]}>
+        {mayAdd && <button type="button" data-testid="new-agent" onClick={() => setForm("new")} className={demoNewBtn}><Plus className="h-4 w-4" />{tt("new_word", "New")}</button>}
       </ClearingBand>
       {!rows.length ? <p className="m-0 rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900">{agents.length ? tt("ag_no_match", "No agent matches.") : tt("ag_empty", "No agent yet. Press New to enter one.")}</p>
         : <JournalTable lang={lang} id="agent-list-table" testId="agent-row" title={tt("ag_list", "Clearing Agent List")} heads={heads} rows={rows} keyOf={(a) => a.id} level={level} noBar onOpen={setForm}
