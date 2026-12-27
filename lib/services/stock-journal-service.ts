@@ -253,6 +253,25 @@ export function lotWeight(weight: unknown, qty: unknown, purchased: unknown): nu
   return p > 0 ? q4((w * num(qty)) / p) : w;
 }
 
+type LotSlotSaleRow = { slot_id?: string; sales_order_no?: string | null; customer_name?: string | null; sold_at?: Date | string | null };
+/**
+ * Customer / sales order / sale date of a SOLD local-purchase lot slot, read from its linked sales order.
+ * Display only: never changes a quantity. Not sold, or no sales order found -> nothing (the row keeps its defaults).
+ */
+export function lotSlotSale(
+  stage: StockStage,
+  sale: LotSlotSaleRow | null | undefined,
+): Partial<Pick<StockJournalRow, "customerName" | "salesOrderNo" | "issuedAt">> {
+  if (stage !== "sold" || !sale) return {};
+  const out: Partial<Pick<StockJournalRow, "customerName" | "salesOrderNo" | "issuedAt">> = {};
+  const customer = String(sale.customer_name ?? "").trim();
+  const order = String(sale.sales_order_no ?? "").trim();
+  if (customer) out.customerName = customer;
+  if (order) out.salesOrderNo = order;
+  if (sale.sold_at) out.issuedAt = iso(sale.sold_at);
+  return out;
+}
+
 function addCard(card: CardTotals, row: StockJournalRow) {
   card.lines += 1;
   card.qty = q4(card.qty + row.quantity);
@@ -477,6 +496,25 @@ export async function loadStockJournal(session: ErpSession, f: JournalFilters) {
       : [];
     const lotIds = lots.map((l: any) => l.id);
     const lotStock = lotIds.length ? await listWarehouseJournalLotSlots(sql, lotIds) : [];
+    // The sale behind each sold / exported lot slot: its sales order (number + customer) and the sale movement's date.
+    // The slot itself carries only the sales order id (lot_stock.reference_id) and the warehouse's arrival transfer no.,
+    // so without this the "How it was sold" line showed the GT receipt no. and no customer (LOT-2612-000002 -> SO-00000002).
+    const soldSlotIds = lotStock.filter((s) => s.state === "sold" || s.state === "exported").map((s) => String(s.id));
+    const lotSales: LotSlotSaleRow[] = soldSlotIds.length
+      ? await sql`
+          select ls.id as slot_id, so.sales_order_no,
+                 coalesce(nullif(trim(so.customer_name), ''), nullif(trim(to_jsonb(cust)->>'name'), '')) as customer_name,
+                 mv.created_at as sold_at
+          from public.lot_stock ls
+          left join lateral (
+            select m.reference_id, m.created_at from public.lot_movements m
+            where m.lot_id = ls.lot_id and m.to_state = ls.state and m.reference_type = 'sales_order'
+            order by (m.reference_id = ls.reference_id) desc nulls last, m.created_at desc limit 1
+          ) mv on true
+          join public.sales_orders so on so.id = coalesce(ls.reference_id, mv.reference_id) and so.deleted_at is null
+          left join public.enterprise_accounts cust on cust.id = so.customer_account_id
+          where ls.id = any(${soldSlotIds}::uuid[])`
+      : [];
 
     const confs = poIds.length || lpIds.length
       ? await sql`
@@ -492,7 +530,7 @@ export async function loadStockJournal(session: ErpSession, f: JournalFilters) {
       where w.deleted_at is null and coalesce(w.is_active, true) = true
         and ${scope.kind === "all" ? sql`true` : scope.kind === "none" ? sql`false` : sql`(w.country_id is null or w.country_id = any(${session.countryIds ?? []}::uuid[]))`}
       order by w.warehouse_name asc`;
-    return { pos, plrs, clearing, remainingPays, lps, lots, lotStock, confs, warehouses };
+    return { pos, plrs, clearing, remainingPays, lps, lots, lotStock, lotSales, confs, warehouses };
   });
   if (!data) throw new Error("Unable to load the stock database.");
 
@@ -716,6 +754,7 @@ export async function loadStockJournal(session: ErpSession, f: JournalFilters) {
   for (const l of data.lots) (lotsByLp.get(l.local_purchase_id) ?? lotsByLp.set(l.local_purchase_id, []).get(l.local_purchase_id)!).push(l);
   const stockByLot = new Map<string, any[]>();
   for (const s of data.lotStock) (stockByLot.get(s.lot_id) ?? stockByLot.set(s.lot_id, []).get(s.lot_id)!).push(s);
+  const saleBySlot = new Map<string, LotSlotSaleRow>(data.lotSales.map((x) => [String(x.slot_id), x]));
 
   for (const lp of data.lps) {
     const status = String(lp.status || "").toLowerCase();
@@ -809,6 +848,7 @@ export async function loadStockJournal(session: ErpSession, f: JournalFilters) {
             truckOrContainer: s.transfer_vehicle_no || lp.truck_no || "",
             transferNo: s.transfer_no || null,
             destinationType: s.warehouse_destination ? "warehouse" : null,
+            ...lotSlotSale(st, saleBySlot.get(s.id)),
             stockStatus: s.state === "in_transit" ? "in_transit" : s.state === "loading" ? "loaded"
               : (s.state === "available" || s.state === "reserved") && s.warehouse_id ? "in_warehouse" : null,
             // this lot's share of its own recorded weight (a part-sold lot shows only the part in this state)

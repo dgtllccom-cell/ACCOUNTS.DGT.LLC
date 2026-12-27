@@ -19,7 +19,7 @@ export function changePublicMailLanguage(next: SupportedLanguage) {
   window.dispatchEvent(new Event("erp_language_changed"));
 }
 
-export function MailLanguageSwitcher({ language }: { language: SupportedLanguage }) {
+export function MailLanguageSwitcher({ language, onDark }: { language: SupportedLanguage; /** white text for the blue mail top bar */ onDark?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -39,7 +39,7 @@ export function MailLanguageSwitcher({ language }: { language: SupportedLanguage
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+        className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${onDark ? "text-white hover:bg-white/15" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"}`}
         title={t(language, "mail.language_label", "Language")}
       >
         <Globe className="h-4 w-4" />

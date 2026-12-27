@@ -1,24 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import {
-  ArrowLeft,
-  Check,
-  Clock,
-  Copy,
-  Download,
-  Forward,
-  KeyRound,
-  MailCheck,
-  MailOpen,
-  Paperclip,
-  RefreshCw,
-  Reply,
-  ReplyAll,
-  ShieldCheck,
-  Star,
-  Trash2,
-} from "lucide-react";
+import { Check, Copy, Download, Forward, KeyRound, Paperclip, Reply, ReplyAll, ShieldCheck } from "lucide-react";
+import { PillButton, ReadingHeader } from "@/features/email/components/outlook/outlook-ui";
 import type { MailMessage } from "@/lib/public-mail/webmail-service";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { rtlLanguages, type SupportedLanguage } from "@/lib/i18n/languages";
@@ -27,14 +11,9 @@ import { t } from "@/lib/i18n/ui";
 interface MailViewProps {
   message: MailMessage;
   onBack: () => void;
-  onDelete: (id: string) => void;
-  onToggleStar: (id: string, isStarred: boolean) => void;
-  onToggleRead?: (id: string, isRead: boolean) => void;
   onReply: (message: MailMessage) => void;
   onReplyAll?: (message: MailMessage) => void;
   onForward?: (message: MailMessage) => void;
-  onRestore?: (id: string) => void;
-  onPermanentDelete?: (id: string) => void;
 }
 
 function localeForLang(lang: SupportedLanguage): string {
@@ -50,21 +29,15 @@ function localeForLang(lang: SupportedLanguage): string {
 export function MailView({
   message,
   onBack,
-  onDelete,
-  onToggleStar,
-  onToggleRead,
   onReply,
   onReplyAll,
   onForward,
-  onRestore,
-  onPermanentDelete,
 }: MailViewProps) {
   const [copied, setCopied] = useState(false);
   const lang = useActiveLanguage();
   const isRtl = rtlLanguages.includes(lang);
   const tt = (key: Parameters<typeof t>[1], fallback: string) => t(lang, key, fallback);
 
-  const isTrash = message.folder === "trash";
 
   const handleCopyCode = () => {
     if (message.extracted_code) {
@@ -83,145 +56,28 @@ export function MailView({
   });
 
   return (
-    <div dir={isRtl ? "rtl" : "ltr"} className="flex flex-col h-full bg-white dark:bg-slate-900 overflow-y-auto">
-      {/* Top Action Bar */}
-      <div className="flex items-center justify-between px-3 sm:px-6 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 sticky top-0 z-10 gap-2">
-        <div className="flex items-center gap-1 sm:gap-2">
-          <button
-            onClick={onBack}
-            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
-            title={tt("mail.back_to_list", "Back to list")}
-          >
-            <ArrowLeft className={`h-4 w-4 ${isRtl ? "rotate-180" : ""}`} />
-          </button>
-          <button
-            onClick={() => onToggleStar(message.id, !message.is_starred)}
-            className={`p-1.5 rounded-lg transition-colors ${
-              message.is_starred
-                ? "text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/30"
-                : "text-slate-400 hover:text-slate-600 hover:bg-slate-200 dark:hover:bg-slate-700"
-            }`}
-            title={tt("mail.star_message", "Star message")}
-          >
-            <Star className={`h-4 w-4 ${message.is_starred ? "fill-amber-500" : ""}`} />
-          </button>
-
-          {onToggleRead && (
-            <button
-              onClick={() => onToggleRead(message.id, !message.is_read)}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
-              title={message.is_read ? tt("mail.mark_unread", "Mark as unread") : tt("mail.mark_read", "Mark as read")}
-            >
-              {message.is_read ? <MailOpen className="h-4 w-4" /> : <MailCheck className="h-4 w-4" />}
-            </button>
-          )}
-
-          {isTrash ? (
-            <>
-              {onRestore && (
-                <button
-                  onClick={() => onRestore(message.id)}
-                  className="px-2.5 py-1 rounded-lg text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 flex items-center gap-1"
-                  title={tt("mail.restore_to_inbox", "Restore to Inbox")}
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">{tt("mail.restore", "Restore")}</span>
-                </button>
-              )}
-              {onPermanentDelete && (
-                <button
-                  onClick={() => onPermanentDelete(message.id)}
-                  className="px-2.5 py-1 rounded-lg text-xs font-medium text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 hover:bg-red-100 flex items-center gap-1"
-                  title={tt("mail.delete_permanently", "Delete permanently")}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">{tt("mail.delete_forever", "Delete Forever")}</span>
-                </button>
-              )}
-            </>
-          ) : (
-            <button
-              onClick={() => onDelete(message.id)}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
-              title={tt("mail.delete_move_trash", "Delete / Move to Trash")}
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-
-        {/* Actions: Reply, Reply All, Forward */}
-        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
-          <button
-            onClick={() => onReply(message)}
-            className="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-1.5 shadow-sm transition-colors"
-            title={tt("mail.reply_to_sender", "Reply to sender")}
-          >
-            <Reply className={`h-3.5 w-3.5 text-blue-500 ${isRtl ? "scale-x-[-1]" : ""}`} />
-            <span className="hidden sm:inline">{tt("mail.reply", "Reply")}</span>
-          </button>
-
-          {onReplyAll && (
-            <button
-              onClick={() => onReplyAll(message)}
-              className="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-1.5 shadow-sm transition-colors"
-              title={tt("mail.reply_all_hint", "Reply to all recipients")}
-            >
-              <ReplyAll className={`h-3.5 w-3.5 text-indigo-500 ${isRtl ? "scale-x-[-1]" : ""}`} />
-              <span className="hidden sm:inline">{tt("mail.reply_all", "Reply All")}</span>
-            </button>
-          )}
-
-          {onForward && (
-            <button
-              onClick={() => onForward(message)}
-              className="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-1.5 shadow-sm transition-colors"
-              title={tt("mail.forward_message", "Forward message")}
-            >
-              <Forward className={`h-3.5 w-3.5 text-slate-500 ${isRtl ? "scale-x-[-1]" : ""}`} />
-              <span className="hidden sm:inline">{tt("mail.forward", "Forward")}</span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Email Header */}
-      <div className="p-4 sm:p-6 border-b border-slate-100 dark:border-slate-800">
-        <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight break-words">
-          {message.subject || tt("mail.no_subject", "(No Subject)")}
-        </h1>
-
-        <div className="mt-4 flex flex-col sm:flex-row items-start sm:items-start justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="h-10 w-10 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white font-bold text-sm shadow-sm shrink-0">
-              {(message.sender_name || message.sender_email)[0]?.toUpperCase()}
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                  {message.sender_name || message.sender_email}
-                </span>
-                {message.sender_verified && (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 shrink-0">
-                    <ShieldCheck className="h-3 w-3" />
-                    {tt("mail.verified", "Verified")}
-                  </span>
-                )}
-              </div>
-              <div className="text-xs text-slate-500 flex items-center gap-1 mt-0.5 font-mono flex-wrap">
-                <span>{tt("mail.from_label", "From")}: &lt;{message.sender_email}&gt;</span>
-                <span className="mx-1">&bull;</span>
-                <span>{tt("mail.to_label", "To")}: &lt;{message.recipient_email}&gt;</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="text-xs text-slate-400 shrink-0 flex items-center gap-1 tabular-nums">
-            <Clock className="h-3.5 w-3.5" />
-            <span>{formattedDate}</span>
-          </div>
-        </div>
-      </div>
+    <div dir={isRtl ? "rtl" : "ltr"} className="flex flex-col min-h-full bg-white dark:bg-slate-950" data-testid="public-mail-reading-pane">
+      <ReadingHeader
+        subject={message.subject || tt("mail.no_subject", "(No Subject)")}
+        senderName={message.sender_name || message.sender_email}
+        senderEmail={message.sender_email}
+        to={message.recipient_email}
+        time={formattedDate}
+        onBack={onBack}
+        badge={message.sender_verified ? (
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 shrink-0">
+            <ShieldCheck className="h-3 w-3" />
+            {tt("mail.verified", "Verified")}
+          </span>
+        ) : undefined}
+        actions={(
+          <>
+            <PillButton icon={<Reply />} label={tt("mail.reply", "Reply")} onClick={() => onReply(message)} />
+            {onReplyAll && <PillButton icon={<ReplyAll />} label={tt("mail.reply_all", "Reply All")} onClick={() => onReplyAll(message)} />}
+            {onForward && <PillButton icon={<Forward />} label={tt("mail.forward", "Forward")} onClick={() => onForward(message)} />}
+          </>
+        )}
+      />
 
       {/* Verification Code Box (Auto-Extracted OTP) */}
       {message.is_verification_code && message.extracted_code && (
@@ -298,7 +154,7 @@ export function MailView({
                       <Paperclip className="h-3.5 w-3.5" />
                     </div>
                     <div className="min-w-0">
-                      <p className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-[180px]">
+                      <p dir="ltr" className="font-medium text-slate-800 dark:text-slate-200 break-all">
                         {att.name}
                       </p>
                       <p className="text-[11px] text-slate-400 tabular-nums">{(att.size / 1024).toFixed(1)} {tt("mail.kb_size", "KB")}</p>

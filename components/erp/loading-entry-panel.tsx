@@ -126,10 +126,10 @@ const STATUS_LABEL: Record<StockStatus, [string, string]> = {
   loaded: ["st_loaded", "Loaded"], in_transit: ["st_in_transit", "In transit"], at_port: ["st_at_port", "At port"], in_warehouse: ["st_in_warehouse", "In warehouse"],
 };
 
-type RegistryTruck = { id: string; truck_number: string; truck_type?: string | null; transport_company?: string | null; driver_name?: string | null; driver_mobile?: string | null };
+type RegistryTruck = { truck_name?: string | null; registration_kind?: string | null; id: string; truck_number: string; truck_type?: string | null; transport_company?: string | null; driver_name?: string | null; driver_mobile?: string | null };
 
 /** Search the central Truck Registration (same list the Truck Registration page keeps) and pick one truck. Read-only lookup. */
-function RegisteredTruckSearch({ label, placeholder, emptyText, onPick }: { label: string; placeholder: string; emptyText: string; onPick: (t: RegistryTruck) => void }) {
+function RegisteredTruckSearch({ label, placeholder, emptyText, kindLabel, onPick }: { label: string; placeholder: string; emptyText: string; kindLabel: (kind: string) => string; onPick: (t: RegistryTruck) => void }) {
   const [q, setQ] = useState("");
   const [rows, setRows] = useState<RegistryTruck[]>([]);
   const [busy, setBusy] = useState(false);
@@ -156,8 +156,8 @@ function RegisteredTruckSearch({ label, placeholder, emptyText, onPick }: { labe
         {rows.map((t) => (
           <button key={t.id} type="button" data-testid="lent-registered-truck-row" onClick={() => { setPicked(t.id); onPick(t); }}
             className={`flex w-full items-center justify-between gap-2 border-b border-slate-100 px-3 py-1.5 text-start text-xs last:border-0 hover:bg-blue-50 dark:border-slate-800 dark:hover:bg-slate-800 ${picked === t.id ? "bg-blue-50 dark:bg-blue-950/40" : ""}`}>
-            <span><b className="font-mono" dir="ltr">{t.truck_number}</b>{t.transport_company ? <span className="ms-1 text-slate-500">· {t.transport_company}</span> : null}</span>
-            <span className="text-[11px] text-slate-500">{t.driver_name || ""}</span>
+            <span><b className="font-mono" dir="ltr">{t.truck_number}</b>{t.transport_company ? <span className="ms-1 text-slate-500">· {t.transport_company}</span> : null}{t.driver_name ? <span className="ms-1 text-slate-500">· {t.driver_name}</span> : null}</span>
+            <span data-testid="lent-registered-truck-kind" className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold ${t.registration_kind === "temporary" ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-800"}`}>{kindLabel(t.registration_kind === "temporary" ? "temporary" : "permanent")}</span>
           </button>
         ))}
       </div>
@@ -222,6 +222,7 @@ function PanelBody(props: LoadingEntryPanelProps) {
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [warehouses, setWarehouses] = useState<WarehouseRecord[]>([]);
+  const [whQuery, setWhQuery] = useState("");
   const [trucks, setTrucks] = useState<RegisteredTruck[]>([]);
   // Quantity Name master (the list Purchase / Sales Booking use). The bill's own unit is always listed so an older free-text unit still shows.
   const [masterNames, setMasterNames] = useState<string[]>([]);
@@ -301,15 +302,15 @@ function PanelBody(props: LoadingEntryPanelProps) {
   };
 
   // Purchase loading: first choose — no truck · temporary (Arzi) truck typed by hand · permanent truck from Truck Registration.
-  const [truckMode, setTruckModeState] = useState<"none" | "temporary" | "permanent">(() => (values.truckId ? "permanent" : values.truckNo ? "temporary" : "none"));
-  const setTruckMode = (m: "none" | "temporary" | "permanent") => {
+  const [truckMode, setTruckModeState] = useState<"temporary" | "permanent">(() => (values.truckNo && !values.truckId ? "temporary" : "permanent"));
+  const setTruckMode = (m: "temporary" | "permanent") => {
     setTruckModeState(m);
     if (m !== "temporary") setValues((v) => ({ ...v, truckId: undefined, truckNo: "", truckName: "", driverName: "", driverMobile: "" }));
   };
   const pickRegisteredTruck = (t: RegistryTruck) => {
     // Same as the registered-truck select: the registered truck's id plus its number / driver / mobile.
     setValues((v) => ({
-      ...v, truckId: t.id, truckNo: t.truck_number, truckName: [t.truck_type, t.transport_company].filter(Boolean).join(" · "),
+      ...v, truckId: t.id, truckNo: t.truck_number, truckName: t.truck_name || [t.truck_type, t.transport_company].filter(Boolean).join(" · "),
       driverName: t.driver_name ?? "", driverMobile: t.driver_mobile ?? "",
     }));
   };
@@ -367,6 +368,11 @@ function PanelBody(props: LoadingEntryPanelProps) {
   const newestFirst = useMemo(() => sortNewestFirst(entries), [entries]);
   const shownError = serverError || props.error || null;
   const pickedWarehouse = values.warehouseOther ? undefined : warehouses.find((w) => w.id === values.warehouseId);
+  const shownWarehouses = useMemo(() => {
+    const q = whQuery.trim().toLowerCase();
+    if (!q) return warehouses;
+    return warehouses.filter((w) => w.id === values.warehouseId || [w.warehouse_name, w.warehouse_code, w.area_name, w.city_name, w.full_address].some((x) => String(x ?? "").toLowerCase().includes(q)));
+  }, [warehouses, whQuery, values.warehouseId]);
   const whSelectValue = values.warehouseOther ? OTHER : warehouses.some((w) => w.id === values.warehouseId) ? values.warehouseId : "";
   const exportSpecs = EXPORT_MODE_FIELDS[values.exportMode];
   const title = props.titleText || s.t("title", "New Loading Entry");
@@ -513,31 +519,35 @@ function PanelBody(props: LoadingEntryPanelProps) {
                   {s.t("truck_optional_note", "Add a truck only if the goods are loaded on one — leave it empty otherwise.")}
                 </p>
               )}
-              {purchaseLoading && (
-                <div role="radiogroup" aria-label={s.t("sec_truck_title", "Truck")} className="mb-3 grid grid-cols-3 gap-2" data-testid="lent-truck-mode">
-                  {([
-                    ["none", s.t("truck_mode_none", "No truck"), s.t("truck_mode_none_sub", "Goods not on a truck")],
-                    ["temporary", s.t("truck_mode_temp", "Temporary truck"), s.t("truck_mode_temp_sub", "Arzi — type the details")],
-                    ["permanent", s.t("truck_mode_perm", "Permanent truck"), s.t("truck_mode_perm_sub", "From Truck Registration")],
-                  ] as const).map(([k, label, sub]) => (
-                    <button key={k} type="button" role="radio" aria-checked={truckMode === k} data-testid={`lent-truck-mode-${k}`} onClick={() => setTruckMode(k)}
-                      className={`rounded-lg border px-2 py-2 text-center text-[11.5px] font-bold transition ${truckMode === k ? "border-blue-500 bg-blue-50 text-blue-800 dark:bg-blue-950/50 dark:text-blue-200" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"}`}>
-                      {label}
-                      <span className="block text-[10.5px] font-medium text-slate-500">{sub}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {purchaseLoading && truckMode === "permanent" && trucks.length === 0 && (
+              {purchaseLoading && truckMode === "permanent" && !values.truckId && (
                 <RegisteredTruckSearch
                   label={s.t("pick_registered_truck", "Search Truck Registration")}
                   placeholder={s.t("ph_registered_truck", "Truck number, driver, company…")}
                   emptyText={s.t("no_registered_truck", "No registered truck found.")}
+                  kindLabel={(k) => (k === "temporary" ? s.t("truck_kind_temporary", "Temporary") : s.t("truck_kind_permanent", "Permanent"))}
                   onPick={pickRegisteredTruck}
                 />
               )}
-              {(!purchaseLoading || truckMode !== "none") && (<>
-              {(!purchaseLoading || truckMode === "permanent") && trucks.length > 0 && (
+              {purchaseLoading && (
+                <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px]" data-testid="lent-truck-actions">
+                  {values.truckId && (
+                    <button type="button" data-testid="lent-truck-change" onClick={() => { setTruckModeState("permanent"); setValues((v) => ({ ...v, truckId: undefined, truckNo: "", truckName: "", driverName: "", driverMobile: "" })); }}
+                      className="rounded-md border border-slate-200 px-2 py-1 font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200">{s.t("truck_change", "Change truck")}</button>
+                  )}
+                  {!values.truckId && truckMode === "permanent" && (<>
+                    <a href="/dashboard/clearing-agent/truck-registration" target="_blank" rel="noreferrer" data-testid="lent-truck-register-new"
+                      className="rounded-md border border-blue-200 bg-blue-50 px-2 py-1 font-semibold text-blue-800 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200">{s.t("truck_register_new", "Register new truck")}</a>
+                    <button type="button" data-testid="lent-truck-temp-entry" onClick={() => setTruckMode("temporary")}
+                      className="rounded-md border border-amber-300 px-2 py-1 font-semibold text-amber-900 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-200">{s.t("truck_use_temporary", "Not in master? Enter as temporary truck")}</button>
+                  </>)}
+                  {!values.truckId && truckMode === "temporary" && (
+                    <button type="button" data-testid="lent-truck-search-master" onClick={() => setTruckMode("permanent")}
+                      className="rounded-md border border-slate-200 px-2 py-1 font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200">{s.t("truck_search_master", "Search the Truck Master instead")}</button>
+                  )}
+                </div>
+              )}
+              {(!purchaseLoading || values.truckId || truckMode === "temporary") && (<>
+              {!purchaseLoading && trucks.length > 0 && (
                 <Field htmlFor={id("pick")} label={s.t("pick_truck", "Registered truck")} className="mb-3">
                   <select id={id("pick")} data-testid="lent-pick-truck" className={selectCls} value={values.truckId ?? ""} onChange={(e) => pickTruck(e.target.value)}>
                     <option value="">{purchaseLoading ? s.t("pick_truck_choose", "Select a truck from the Truck Master") : s.t("pick_truck_manual", "Enter manually")}</option>
@@ -545,7 +555,7 @@ function PanelBody(props: LoadingEntryPanelProps) {
                   </select>
                 </Field>
               )}
-              {purchaseLoading && truckMode !== "none" && (
+              {purchaseLoading && (values.truckId || truckMode === "temporary") && (
                 <p data-testid="lent-truck-kind-note" className={cn("mb-3 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold",
                   values.truckId ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
                     : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200")}>
@@ -650,10 +660,14 @@ function PanelBody(props: LoadingEntryPanelProps) {
                   <Field htmlFor={id("wh")} label={purchaseLoading ? s.t("wh_transfer_to", "Transfer to warehouse (account)") : s.t("wh_name", "Warehouse name")} required
                     className={purchaseLoading ? "sm:col-span-2" : undefined}
                     error={values.warehouseOther ? undefined : errorOf("warehouse.name")} errorId="lent-err-warehouse-name">
+                    {warehouses.length > 6 && (
+                      <Input data-testid="lent-wh-search" dir="auto" className={cn(fieldCls, "mb-1.5")} placeholder={s.t("wh_search", "Search warehouse by name, code or area…")}
+                        value={whQuery} onChange={(e) => setWhQuery(e.target.value)} aria-label={s.t("wh_search", "Search warehouse by name, code or area…")} />
+                    )}
                     <select id={id("wh")} data-testid="lent-wh-select" className={selectCls} value={whSelectValue}
                       aria-invalid={values.warehouseOther ? undefined : invalid("warehouse.name")} onChange={(e) => pickWarehouse(e.target.value)}>
                       <option value="">{s.t("wh_pick", "Select warehouse")}</option>
-                      {warehouses.map((w) => <option key={w.id} value={w.id}>{w.warehouse_code ? `${w.warehouse_code} · ` : ""}{w.warehouse_name}</option>)}
+                      {shownWarehouses.map((w) => <option key={w.id} value={w.id}>{w.warehouse_code ? `${w.warehouse_code} · ` : ""}{w.warehouse_name}{(w.area_name || w.city_name) ? ` · ${w.area_name || w.city_name}` : ""}</option>)}
                       <option value={OTHER}>{s.t("wh_other", "Other")}</option>
                     </select>
                   </Field>
@@ -664,9 +678,9 @@ function PanelBody(props: LoadingEntryPanelProps) {
                         <bdi className="text-end font-mono font-bold">{pickedWarehouse.warehouse_code || "—"}</bdi>
                         <span className="text-slate-500">{s.t("wh_name", "Warehouse name")}</span>
                         <span className="text-end font-bold">{pickedWarehouse.warehouse_name}</span>
-                        {(pickedWarehouse.city_name || pickedWarehouse.country_name) && (<>
+                        {(pickedWarehouse.area_name || pickedWarehouse.city_name || pickedWarehouse.country_name) && (<>
                           <span className="text-slate-500">{s.t("wh_location", "Location")}</span>
-                          <span className="text-end font-semibold">{[pickedWarehouse.city_name, pickedWarehouse.country_name].filter(Boolean).join(", ")}</span>
+                          <span className="text-end font-semibold">{[pickedWarehouse.area_name, pickedWarehouse.city_name, pickedWarehouse.country_name].filter(Boolean).join(", ")}</span>
                         </>)}
                       </div>
                     )
