@@ -285,6 +285,9 @@ export const ACCOUNT_TRANSFER_LOADING_LABELS = ["account transfer", "account_tra
 // "Final" posts the DR/CR directly with no separate payment, so the goods go straight to loading (its recorded kind is "remaining").
 export const IMMEDIATE_LOADING_LABELS = ["credit", "credit payment", "cash", "cash payment", "final", "final payment", "remaining", ...ACCOUNT_TRANSFER_LOADING_LABELS] as const;
 export const INVOICE_LOADING_LABELS = ["invoice", "invoice payment"] as const;
+// Advance bills work like Purchase Booking: once the advance receipt is posted (paid_amount > 0) the goods may be loaded;
+// the balance is then paid per loading entry (Remaining). Before any advance is received they stay not eligible.
+export const ADVANCE_LOADING_LABELS = ["advance", "advance payment"] as const;
 
 const normalizePayment = (v: unknown) => text(v).toLowerCase();
 const inLabels = (labels: readonly string[], value: string) => labels.includes(value);
@@ -305,6 +308,8 @@ export function loadingReadiness(row: Record<string, unknown>) {
     ? originalOrLegacy : (recorded || originalOrLegacy);
   if (inLabels(INVOICE_LOADING_LABELS, label)) {
     if (row.invoice_finalized !== true) return "awaiting_invoice";
+  } else if (inLabels(ADVANCE_LOADING_LABELS, label)) {
+    if (!(Number(row.paid_amount) > 0)) return "payment_not_eligible";
   } else if (!inLabels(IMMEDIATE_LOADING_LABELS, label)) return "payment_not_eligible";
   const needsLot = form.isEndorseSale === true || form.saleType === "endorse" || data.isEndorseSale === true;
   if (needsLot && (!data.goodsEntries?.length || data.goodsEntries.some((g: any) => !text(g.managedLotId || g.journalTransferId || g.stockLotNo || g.lotNo || g.lotRef) || number(g.qtyNo ?? g.quantity) <= 0))) return "awaiting_lot";

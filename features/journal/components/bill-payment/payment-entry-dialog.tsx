@@ -148,8 +148,9 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
       } else {
         const res = await fetch("/api/erp/banks", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ bankName: name, isActive: true, ...(countryId ? { countryId } : {}) }) });
         const body = await res.json().catch(() => null);
-        if (!res.ok || body?.success === false || body?.ok === false) throw new Error(body?.error?.message || body?.error || String(res.status));
-        const bank = body?.data?.bank ?? body?.data ?? body?.bank;
+        // The name list may not be saved to the Bank master (e.g. a required master field); the receipt still carries the typed bank name.
+        const saved = res.ok && body?.success !== false && body?.ok !== false;
+        const bank = saved ? (body?.data?.bank ?? body?.data ?? body?.bank) : null;
         if (bank?.id) { setBanks((now) => [...now.filter((b) => b.id !== bank.id), bank]); set({ bankId: bank.id, bankName: bank.bank_name || name }); setOtherBank(false); }
         else set({ bankId: undefined, bankName: name });
       }
