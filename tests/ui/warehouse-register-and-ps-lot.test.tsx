@@ -516,11 +516,20 @@ describe("Part A-D: P/S Lot Stock Report & Warehouse Register + Charges + Invoic
     // Purchase entry opens the wide "How did this come to me" panel with one line per loading / container
     fireEvent.click(within(lotDetail).getByTestId("psj-open-purchase-PE-01"));
     const panel = await screen.findByTestId("psj-purchase-detail-modal");
-    expect(within(panel).getByTestId("psj-arrival-lines")).toBeTruthy();
+    // a Local Purchase shows its own facts (seller, warehouse, received date), not empty loading / B/L columns
+    expect(within(panel).getByTestId("psj-lp-arrival-lines")).toBeTruthy();
+    expect(within(panel).queryByTestId("psj-arrival-lines")).toBeNull();
     expect(within(panel).getAllByTestId("psj-arrival-row").length).toBeGreaterThan(0);
-    expect(within(panel).getByText(/LD-IN-01/)).toBeTruthy();
-    fireEvent.click(within(panel).getByRole("button", { name: /Close/i }));
-    await waitFor(() => expect(screen.queryByTestId("psj-purchase-detail-modal")).toBeNull());
+    const soldRows = within(panel).getAllByTestId("psj-sold-from-purchase-row");
+    expect(soldRows.length).toBe(1);
+    // sold row opens the wide "How was this sold" panel tracing back to the purchase
+    fireEvent.click(within(soldRows[0]).getByRole("button", { name: /SL-JRN-00000022/ }));
+    const salePanel = await screen.findByTestId("psj-sale-detail-modal");
+    expect(within(salePanel).getByText(/How was this sold/i)).toBeTruthy();
+    expect(within(salePanel).getAllByTestId("psj-sale-source-purchase").length).toBe(1);
+    expect(within(salePanel).getByTestId("psj-lp-arrival-lines")).toBeTruthy();
+    fireEvent.click(within(salePanel).getByRole("button", { name: /Close/i }));
+    await waitFor(() => expect(screen.queryByTestId("psj-sale-detail-modal")).toBeNull());
 
     // Clicking warehouse link opens shared WarehouseDetailWindowModal
     const whButtons = within(lotDetail).getAllByRole("button", { name: /DAMAAN Warehouse/i });
