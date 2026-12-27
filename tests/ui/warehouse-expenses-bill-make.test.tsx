@@ -8,7 +8,8 @@ const { apiGet, apiPost, apiFetch, params, router, openSaved } = vi.hoisted(() =
 }));
 vi.mock("@/lib/api/client", () => ({ apiGet, apiPost, apiFetch, ApiRequestError: class extends Error { code = ""; } }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => params.value, useRouter: () => router, usePathname: () => "/dashboard/roznamcha/warehouse-expenses-bill" }));
-vi.mock("@/lib/store/print-store", () => ({ printStore: { openPrint: vi.fn() } }));
+vi.mock("@/lib/store/print-store", () => ({ printStore: { openPrint: vi.fn() }, usePrintStore: () => ({ isOpen: false, closePrint: vi.fn() }) }));
+vi.mock("@/lib/reports/warehouse-print-open", () => ({ openWarehouseRegisterPrint: vi.fn() }));
 vi.mock("@/features/reports/ledger-report/ledger-report-api", () => ({ listLedgerReportLedgers: () => Promise.resolve({ ledgers: [
   { ledgerId: "dr", ledgerName: "DGT Trading", ledgerCode: "L9", accountCode: "ACC-1", countryId: "c1", ledgerCurrency: "AED" },
 ] }) }));
@@ -69,26 +70,54 @@ describe("Warehouse Expenses Bill — register, + New modal, Back", () => {
     await waitFor(() => expect(openSaved).toHaveBeenCalledWith({ warehouseId: damaan, billId: "b1", paid: 0, lang: "en" }));
   });
 
-  it("+ New opens the entry modal on a warehouse with goods; rate 0 shows the reason; Save posts and the modal closes", async () => {
+  it("+ New opens the split entry: lines are added one by one on the left and appear in the report on the right; Save bill posts the lines", async () => {
+    apiPost.mockResolvedValue({ billId: "b9", billNo: "WHB-AE-0009", entryId: "e9", alreadyPosted: false });
     render(<WarehouseExpensesBillView lang="en" role="super_admin" />);
     await screen.findByTestId("whb-row");
     fireEvent.click(screen.getByTestId("whb-new"));
-    const modal = await screen.findByTestId("whb-new-modal");
+    const entry = await screen.findByTestId("whb-entry");
     await waitFor(() => expect(apiGet).toHaveBeenCalledWith(expect.stringContaining(`warehouseId=${damaan}`)));
-    await waitFor(() => expect(within(modal).getByTestId("whb-blocker").textContent).toContain("Type the rent rate"));
-    expect((within(modal).getByDisplayValue("DAMAAN Warehouse · ACC-000069") as HTMLInputElement).readOnly).toBe(true); // CR auto
-    fireEvent.change(within(modal).getByTestId("whb-rate"), { target: { value: "1" } });
-    await waitFor(() => expect(within(modal).getByTestId("whb-blocker").textContent).toContain("Choose the DR account"));
-    expect(within(modal).getByTestId("whb-amount").textContent).toContain("AED 135.48");
-    fireEvent.click(within(modal).getByTestId("whb-make"));
+    expect((within(entry).getByDisplayValue("DAMAAN Warehouse · ACC-000069") as HTMLInputElement).readOnly).toBe(true); // CR auto
+    await waitFor(() => expect(within(entry).getByTestId("whb-blocker").textContent).toContain("Add at least one charge line"));
+    // line 1: storage rent of the lot, quantity from stock, rate 1 → 2,100 × 1 × 31 ÷ 31
+    await waitFor(() => expect(within(entry).getByRole("option", { name: /LOT-2612-000002/ })).toBeTruthy());
+    fireEvent.change(within(entry).getByTestId("whb-line-lot"), { target: { value: "LOT-2612-000002" } });
+    expect((within(entry).getByTestId("whb-line-qty") as HTMLInputElement).value).toBe("2100");
+    fireEvent.change(within(entry).getByTestId("whb-line-rate"), { target: { value: "1" } });
+    expect(within(entry).getByTestId("whb-line-amount").textContent).toContain("2,100.00");
+    fireEvent.click(within(entry).getByTestId("whb-line-save"));
+    // line 2: goods out handling 2,100 × 0.1
+    fireEvent.change(within(entry).getByTestId("whb-line-kind"), { target: { value: "handling_out" } });
+    fireEvent.change(within(entry).getByTestId("whb-line-lot"), { target: { value: "LOT-2612-000002" } });
+    fireEvent.change(within(entry).getByTestId("whb-line-rate"), { target: { value: "0.1" } });
+    fireEvent.click(within(entry).getByTestId("whb-line-save"));
+    expect(within(entry).getAllByTestId("whb-line-row")).toHaveLength(2);
+    expect(within(entry).getByTestId("whb-amount").textContent).toContain("AED 2,310.00");
+    await waitFor(() => expect(within(entry).getByTestId("whb-blocker").textContent).toContain("Choose the DR account"));
+    fireEvent.click(within(entry).getByTestId("whb-make"));
     expect(apiPost).not.toHaveBeenCalled();
   });
 
+  it("Fill lines from stock adds one line per lot stretch so the rates can be edited", async () => {
+    render(<WarehouseExpensesBillView lang="en" role="super_admin" />);
+    await screen.findByTestId("whb-row");
+    fireEvent.click(screen.getByTestId("whb-new"));
+    const entry = await screen.findByTestId("whb-entry");
+    await waitFor(() => expect((within(entry).getByTestId("whb-fill") as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.change(within(entry).getByTestId("whb-rate"), { target: { value: "1" } });
+    fireEvent.click(within(entry).getByTestId("whb-fill"));
+    const rows = within(entry).getAllByTestId("whb-line-row");
+    expect(rows.length).toBeGreaterThanOrEqual(1);
+    expect(rows[0].textContent).toContain("LOT-2612-000002");
+  });
+
   it("Back goes back to where the user came from (history), with /dashboard/roznamcha as the fallback", async () => {
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
     const len = vi.spyOn(window.history, "length", "get").mockReturnValue(3);
     render(<WarehouseExpensesBillView lang="en" role="super_admin" />);
     fireEvent.click(await screen.findByRole("button", { name: /Back/ }));
-    expect(router.back).toHaveBeenCalledOnce();
+    expect(back).toHaveBeenCalledOnce();
+    back.mockRestore();
     len.mockReturnValue(1);
     fireEvent.click(screen.getByRole("button", { name: /Back/ }));
     expect(router.push).toHaveBeenCalledWith("/dashboard/roznamcha");

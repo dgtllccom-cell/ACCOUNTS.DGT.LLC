@@ -14,19 +14,28 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, CheckCircle2, CreditCard, Eye, FileCode2, Loader2, MoreVertical, Plus, RefreshCw, RotateCcw, Save, Warehouse, X } from "lucide-react";
+import { AlertTriangle, Printer, CheckCircle2, CreditCard, Eye, FileCode2, Loader2, MoreVertical, Plus, RefreshCw, RotateCcw, Save, Warehouse, X } from "lucide-react";
 import { newUuid } from "@/lib/client/new-uuid";
 import { DemoTopBar, DemoCards, DemoCard, DemoTileRow, DemoTile, DemoTablePanel, DemoListBar, demoGhostBtn, demoNewBtn, type DemoLevel } from "@/components/design/demo-kit";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { apiFetch, apiGet, apiPost, ApiRequestError } from "@/lib/api/client";
+import { stepBack, useHistoryLayer } from "@/lib/hooks/use-history-layer";
+import { usePrintStore } from "@/lib/store/print-store";
+import { openWarehouseRegisterPrint } from "@/lib/reports/warehouse-print-open";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import {
   calculateWarehouseBill,
   defaultWarehouseBillPeriod,
   isIsoDate,
   sumWarehouseBillsByCurrency,
-  warehouseBillMakeBlocker,
+  chargeLinesToPrintLines,
+  computeWarehouseBillChargeLine,
+  totalWarehouseBillChargeLines,
+  warehouseBillLinesBlocker,
+  warehouseBillLinesFromCalc,
+  type WarehouseBillChargeKind,
+  type WarehouseBillChargeLine,
   type WarehouseBillBasis,
   type WarehouseBillBlocker,
   type WarehouseBillKind,
@@ -191,6 +200,37 @@ export function WarehouseExpensesBillView({ lang: langProp, role }: { lang?: str
     }
   }, [data, periodType, dateFrom, dateTo, basis, rate, includeHandling, handlingInRate, handlingOutRate, cbmOverrides]);
 
+  /* ---------------- charge lines (line 1, 2, 3 … → Save bill) ---------------- */
+  const [lines, setLines] = useState<WarehouseBillChargeLine[]>([]);
+  const blankLine = (): WarehouseBillChargeLine => ({ id: newUuid(), kind: "rent", lotRef: "*", goodsName: "", unit: "", dateFrom, dateTo, basis, qty: 0, rate: 0 });
+  const [draft, setDraft] = useState<WarehouseBillChargeLine | null>(null);
+  const line = draft ?? blankLine();
+  const setLine = (patch: Partial<WarehouseBillChargeLine>) => setDraft({ ...line, ...patch });
+  const built = useMemo(() => totalWarehouseBillChargeLines(lines, periodType), [lines, periodType]);
+  const draftCalc = computeWarehouseBillChargeLine(line, periodType);
+  const editing = lines.some((l) => l.id === line.id);
+  /** quantity of a lot (or of all lots) in store during the bill period, from the stock statement */
+  const qtyFor = (lotRef: string) => {
+    const st = calc?.stockLines ?? [];
+    const pick = lotRef === "*" ? st : st.filter((l) => l.lotRef === lotRef);
+    return pick.reduce((a, l) => a + Math.max(l.opening + l.qtyIn, l.closing), 0);
+  };
+  const chooseLot = (lotRef: string) => {
+    const lot = data?.lots.find((l) => l.lotRef === lotRef);
+    setLine({ lotRef, goodsName: lotRef === "*" ? "" : lot?.goodsName ?? "", unit: lotRef === "*" ? "" : lot?.unit ?? "", qty: qtyFor(lotRef) });
+  };
+  const saveLine = () => {
+    setFormMsg(null);
+    if (!(draftCalc.amount > 0)) { setFormMsg(s.t("blk_line_zero", "Type the quantity and the rate of this line (the amount is zero).")); return; }
+    setLines((prev) => (editing ? prev.map((l) => (l.id === line.id ? line : l)) : [...prev, line]));
+    setDraft({ ...blankLine(), kind: line.kind, basis: line.basis, rate: line.rate });
+  };
+  const fillFromStock = () => {
+    if (!calc) return;
+    const filled = warehouseBillLinesFromCalc(calc, basis, newUuid);
+    setLines((prev) => [...prev, ...filled]);
+  };
+
   const cur = data?.warehouse.currency ?? "";
   const ledgerLabel = (l: LedgerOption | undefined) => (l ? `${l.ledgerName} · ${l.accountCode || l.ledgerCode}` : "");
   const ledgerOptionsFor = (currency: string, countryId: string | null | undefined, exclude?: string | null) => ledgers
@@ -211,19 +251,20 @@ export function WarehouseExpensesBillView({ lang: langProp, role }: { lang?: str
       branchLine: [data.warehouse.branch, data.warehouse.country].filter(Boolean).join(" · "),
       billNo: existingBill?.billNo ?? s.t("bill_no_auto", "(auto)"), billDate,
       warehouseName: data.warehouse.name, warehouseAccountNo: data.warehouse.accountNo, dateFrom, dateTo, periodType, basis, rate, currency: cur,
-      debitAccount: drLabel, creditAccount: crLabel, chamber, temperature, humidity, storeBay, insuranceNote, includeHandling, includeStock,
-      rentLines: calc.rentLines, handlingLines: calc.handlingLines, stockLines: calc.stockLines, rentAmount: calc.rentAmount,
-      handlingAmount: calc.handlingAmount, paidAmount: existingBill?.paid ?? 0, totalAmount: calc.totalAmount,
+      debitAccount: drLabel, creditAccount: crLabel, chamber, temperature, humidity, storeBay, insuranceNote, includeStock,
+      ...chargeLinesToPrintLines(built.lines), stockLines: includeStock ? calc.stockLines : [], rentAmount: built.rentAmount,
+      handlingAmount: built.handlingAmount, paidAmount: existingBill?.paid ?? 0, totalAmount: built.totalAmount,
+      includeHandling: built.lines.some((l) => l.kind !== "rent"),
     };
   };
 
-  const blocker = warehouseBillMakeBlocker({
+  const blocker = warehouseBillLinesBlocker({
     hasData: Boolean(data && calc), tableMissing: data?.tableMissing, currency: data?.warehouse.currency, ownLedgerId: data?.ownLedger?.id ?? null,
-    alreadyPosted: Boolean(existingBill?.roznamchaEntryId), rentLineCount: calc?.rentLines.length ?? 0, stockLineCount: calc?.stockLines.length ?? 0,
-    rate, handlingInRate, handlingOutRate, includeHandling, totalAmount: calc?.totalAmount ?? 0, basis, lotsMissingCbm: calc?.lotsMissingCbm.length ?? 0, debitLedgerId,
+    alreadyPosted: Boolean(existingBill?.roznamchaEntryId), lineCount: lines.length, totalAmount: built.totalAmount, debitLedgerId,
   });
-  const blockerText = (b: WarehouseBillBlocker): string => {
+  const blockerText = (b: WarehouseBillBlocker | "NO_LINES"): string => {
     switch (b) {
+      case "NO_LINES": return s.t("blk_no_lines", "Add at least one charge line (or press Fill lines from stock).");
       case "NO_WAREHOUSE": return s.t("blk_no_warehouse", "Choose a warehouse and the bill dates first.");
       case "MIGRATION_PENDING": return s.t("err_migration", "The warehouse bill table is not installed yet. Ask the administrator to apply the update.");
       case "NO_CURRENCY": return s.t("err_no_currency", "The warehouse country has no currency set. Set the country currency first.");
@@ -259,12 +300,14 @@ export function WarehouseExpensesBillView({ lang: langProp, role }: { lang?: str
     setSaving(true);
     try {
       const r = await apiPost<{ billId: string; billNo: string; entryId: string | null; alreadyPosted: boolean }>("/api/erp/stock/warehouse-bill", {
-        warehouseId: data.warehouse.id, periodType, dateFrom, dateTo, billDate, basis, rate, includeHandling, handlingInRate, handlingOutRate,
-        includeStock, kind, chamber, temperature, humidity, storeBay, insuranceNote, cbmOverrides, debitLedgerId,
+        warehouseId: data.warehouse.id, periodType, dateFrom, dateTo, billDate, basis, rate, includeHandling: built.lines.some((l) => l.kind !== "rent"),
+        handlingInRate, handlingOutRate, includeStock, kind, chamber, temperature, humidity, storeBay, insuranceNote, cbmOverrides, debitLedgerId,
+        lines: lines.map(({ id, kind: k, lotRef, goodsName, unit, dateFrom: f, dateTo: t, basis: b, qty, rate: r }) => ({ id, kind: k, lotRef, goodsName, unit, dateFrom: f, dateTo: t, basis: b, qty, rate: r })),
       });
       setMessage({ ok: true, text: `${r.alreadyPosted ? s.t("msg_already", "This bill was already made and sent to Roznamcha. Nothing was posted twice.") : s.t("msg_posted", "Bill made and sent to Business Roznamcha as a Warehouse Expenses Bill.")} ${r.billNo}` });
       setNewOpen(false);
       setData(null);
+      setLines([]); setDraft(null);
       await loadRegister();
     } catch (e) {
       setFormMsg(errorText(e));
@@ -276,7 +319,7 @@ export function WarehouseExpensesBillView({ lang: langProp, role }: { lang?: str
   /* ---------------- open / pay / template ---------------- */
   const openBill = async (b: RegisterBill) => {
     setOpening(b.id);
-    try { await openSavedWarehouseBill({ warehouseId: b.warehouseId, billId: b.id, paid: b.paid, lang }); } finally { setOpening(null); }
+    try { if (await openSavedWarehouseBill({ warehouseId: b.warehouseId, billId: b.id, paid: b.paid, lang })) setBillView(true); } finally { setOpening(null); }
   };
 
   const [pay, setPay] = useState<{ bill: RegisterBill; paymentId: string; ledgerId: string; amount: number; date: string } | null>(null);
@@ -322,10 +365,30 @@ export function WarehouseExpensesBillView({ lang: langProp, role }: { lang?: str
   };
 
   // Back = where the user came from (history), never a fixed jump to the warehouse page
-  const goBack = () => {
-    if (typeof window !== "undefined" && window.history.length > 1) router.back();
-    else router.push("/dashboard/roznamcha");
-  };
+  const printRegister = () => openWarehouseRegisterPrint({
+    moduleType: "inventory", reportType: "register", orientation: "landscape", lang,
+    title: s.t("reg_title", "Warehouse bills register"),
+    subtitle: [roleChip, q ? `${s.t("reg_search", "Search bill, warehouse, lot, account…")} ${q}` : ""].filter(Boolean).join(" · "),
+    kpis: totals.map((t) => ({ label: `${s.t("k_total", "Total")} ${t.currency}`, value: `${n2(t.total)} · ${s.t("k_paid", "Paid")} ${n2(t.paid)} · ${s.t("k_due", "Due")} ${n2(t.due)}`, color: "blue" as const })),
+    columns: [
+      { key: "no", label: s.t("th_bill_no", "Bill no.") }, { key: "period", label: s.t("f_period", "Bill period") },
+      { key: "wh", label: s.t("f_warehouse", "Warehouse (account)") }, { key: "lots", label: s.t("th_lot", "Lot") },
+      { key: "dr", label: s.t("th_dr", "DR account") }, { key: "cr", label: s.t("th_cr", "CR (warehouse) account") },
+      { key: "amt", label: s.t("th_bill_amount", "Bill amount"), align: "right" }, { key: "paid", label: s.t("k_paid", "Paid"), align: "right" },
+      { key: "due", label: s.t("k_due", "Due"), align: "right" }, { key: "entry", label: s.t("th_roz_entry", "Roznamcha entry") },
+    ],
+    rows: shown.map((b) => ({
+      no: `${b.serials.global || b.billNo} · ${dmy(b.billDate)}`, period: `${dmy(b.dateFrom)} – ${dmy(b.dateTo)}`, wh: b.warehouseName, lots: b.lotRefs.join(", ") || "—",
+      dr: b.debitLabel || "—", cr: b.creditLabel || "—", amt: `${b.currency} ${n2(b.totalAmount)}`, paid: n2(b.paid), due: n2(b.due), entry: b.entryNo || "—",
+    })),
+  });
+  const goBack = () => stepBack(() => router.push("/dashboard/roznamcha"));
+  // the entry screen and an opened A4 bill are history steps: Back closes them one at a time, then leaves the page
+  useHistoryLayer("new", newOpen, () => setNewOpen(false), warehouseId || "1");
+  const print = usePrintStore();
+  const [billView, setBillView] = useState(false);
+  useEffect(() => { if (!print.isOpen) setBillView(false); }, [print.isOpen]);
+  useHistoryLayer("bill", billView && print.isOpen, () => { setBillView(false); print.closePrint(); });
 
   const statusChip = (st: RegisterBill["status"]) => (
     <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-extrabold ${st === "paid" ? "bg-emerald-100 text-emerald-700" : st === "part" ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-700"}`}>
@@ -333,59 +396,13 @@ export function WarehouseExpensesBillView({ lang: langProp, role }: { lang?: str
     </span>
   );
   const roleChip = level === "super" ? s.t("role_super", "Super Admin · all countries") : level === "country" ? s.t("role_country", "Country Admin") : s.t("role_branch", "Branch");
-  const rateLabel = `${s.t("f_rate", "Rent rate")}${cur ? ` (${cur})` : ""} ${basis === "cbm" ? s.t("per_cbm", "per CBM") : s.t("per_piece", "per piece")} ${periodType === "monthly" ? s.t("per_month", "per month") : s.t("per_ten", "per 10 days")}`;
   const serialTitle = (b: RegisterBill) => [
     `${s.t("ser_global", "Global")}: ${b.serials.global || "—"}`, `${s.t("ser_country", "Country")}: ${b.serials.country || "—"}`,
     `${s.t("ser_branch", "Branch")}: ${b.serials.branch || "—"}`, `${s.t("ser_bill", "Bill code")}: ${b.billNo}`,
   ].join("\n");
 
-  return (
-    <div dir={s.dir} data-testid="warehouse-expenses-bill-page" className="mx-auto flex max-w-[1920px] flex-col gap-3 overflow-x-hidden p-3 sm:p-4">
-      <DemoTopBar level={level} title={s.t("title", "Warehouse Expenses Bill")} icon={<Warehouse />} onBack={goBack} backLabel={s.t("back", "Back")}
-        chips={[<span key="r" data-testid="whb-role">● {roleChip}</span>]} search={q} onSearch={setQ} searchPlaceholder={s.t("reg_search", "Search bill, warehouse, lot, account…")}>
-        <button type="button" data-testid="whb-new" onClick={() => { setFormMsg(null); setNewOpen(true); }} className={demoNewBtn}><Plus className="h-3.5 w-3.5" aria-hidden />{s.t("btn_new", "New")}</button>
-        <div className="relative">
-          <button type="button" aria-label={s.t("more", "More")} aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className={demoGhostBtn}><MoreVertical className="h-4 w-4" aria-hidden /></button>
-          {menuOpen && (
-            <div role="menu" className="absolute end-0 top-full z-40 mt-1.5 w-60 rounded-xl border border-slate-200 bg-white p-1.5 text-slate-900 shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-              <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); void loadRegister(); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800"><RefreshCw className={`h-3.5 w-3.5 ${registerLoading ? "animate-spin" : ""}`} aria-hidden />{s.t("refresh", "Refresh")}</button>
-              <button type="button" role="menuitem" onClick={() => void openTemplate("cold")} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800"><FileCode2 className="h-3.5 w-3.5" aria-hidden />{s.t("tpl_edit", "Edit bill template")} · {s.t("kind_cold", "Cold store")}</button>
-              <button type="button" role="menuitem" onClick={() => void openTemplate("dry")} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800"><FileCode2 className="h-3.5 w-3.5" aria-hidden />{s.t("tpl_edit", "Edit bill template")} · {s.t("kind_dry", "General (dry) warehouse")}</button>
-            </div>
-          )}
-        </div>
-        <button type="button" aria-label={s.t("close", "Close")} onClick={goBack} className={demoGhostBtn}><X className="h-4 w-4" aria-hidden /></button>
-      </DemoTopBar>
-
-      {tableMissing ? <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">{s.t("err_migration", "The warehouse bill table is not installed yet. Ask the administrator to apply the update.")}</p> : null}
-      {message ? <p role="status" className={`rounded-lg border px-3 py-2 text-sm font-bold ${message.ok ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-rose-300 bg-rose-50 text-rose-800"}`}>{message.text}</p> : null}
-
-      <DemoCards>
-        <DemoCard title={s.t("card_bills", "Warehouse bills")} sub={s.t("card_bills_sub", "sent to Business Roznamcha")} color="#312e81">
-          <DemoTileRow cols={3} flushTop>
-            <DemoTile color="#0f172a" label={s.t("k_bills", "Bills")} value={register.length} />
-            <DemoTile color="#1d4ed8" label={s.t("k_this_month", "This month")} value={monthCount} />
-            <DemoTile color="#7c3aed" label={s.t("k_warehouses", "Warehouses")} value={warehouseCount} />
-          </DemoTileRow>
-        </DemoCard>
-        <DemoCard title={s.t("card_amounts", "Billed · paid · due")} sub={s.t("card_amounts_sub", "each currency on its own")} color="#047857">
-          <DemoTileRow cols={3} flushTop>
-            <DemoTile color="#0f172a" label={`${s.t("k_total", "Total")} ${t0.currency}`} value={n2(t0.total)} />
-            <DemoTile color="#047857" label={`${s.t("k_paid", "Paid")} ${t0.currency}`} value={n2(t0.paid)} />
-            <DemoTile color="#b91c1c" label={`${s.t("k_due", "Due")} ${t0.currency}`} value={n2(t0.due)} />
-          </DemoTileRow>
-          {totals.length > 1 ? <p className="px-3.5 pb-2 text-[11px] font-bold text-slate-500">{totals.slice(1).map((t) => `${t.currency} ${n2(t.total)} · ${s.t("k_due", "Due")} ${n2(t.due)}`).join(" | ")}</p> : null}
-        </DemoCard>
-        <DemoCard title={s.t("card_roznamcha", "Roznamcha")} sub={s.t("card_roznamcha_sub", "transferred to the ledger")} color="#b91c1c">
-          <DemoTileRow cols={3} flushTop>
-            <DemoTile color="#047857" label={s.t("k_transferred", "Transferred")} value={transferred} />
-            <DemoTile color="#b45309" label={s.t("k_not_transferred", "Not transferred")} value={register.length - transferred} />
-            <DemoTile color="#0f172a" label={s.t("k_fully_paid", "Fully paid")} value={register.filter((b) => b.status === "paid").length} />
-          </DemoTileRow>
-        </DemoCard>
-      </DemoCards>
-
-      <DemoTablePanel>
+  const registerTable = (
+    <DemoTablePanel>
         <DemoListBar level={level} title={s.t("reg_title", "Warehouse bills register")} count={shown.length} />
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1180px] border-collapse" data-testid="whb-register">
@@ -431,94 +448,195 @@ export function WarehouseExpensesBillView({ lang: langProp, role }: { lang?: str
           </table>
         </div>
       </DemoTablePanel>
+  );
+
+  return (
+    <div dir={s.dir} data-testid="warehouse-expenses-bill-page" className="mx-auto flex max-w-[1920px] flex-col gap-3 overflow-x-hidden p-3 sm:p-4">
+      <DemoTopBar level={level} title={s.t("title", "Warehouse Expenses Bill")} icon={<Warehouse />} onBack={goBack} backLabel={s.t("back", "Back")}
+        chips={[<span key="r" data-testid="whb-role">● {roleChip}</span>]} search={q} onSearch={setQ} searchPlaceholder={s.t("reg_search", "Search bill, warehouse, lot, account…")}>
+        <button type="button" data-testid="whb-new" onClick={() => { setFormMsg(null); setNewOpen(true); }} className={demoNewBtn}><Plus className="h-3.5 w-3.5" aria-hidden />{s.t("btn_new", "New")}</button>
+        <div className="relative">
+          <button type="button" aria-label={s.t("more", "More")} aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className={demoGhostBtn}><MoreVertical className="h-4 w-4" aria-hidden /></button>
+          {menuOpen && (
+            <div role="menu" className="absolute end-0 top-full z-40 mt-1.5 w-60 rounded-xl border border-slate-200 bg-white p-1.5 text-slate-900 shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+              <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); void loadRegister(); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800"><RefreshCw className={`h-3.5 w-3.5 ${registerLoading ? "animate-spin" : ""}`} aria-hidden />{s.t("refresh", "Refresh")}</button>
+              <button type="button" role="menuitem" data-testid="whb-print-register" onClick={() => { setMenuOpen(false); printRegister(); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800"><Printer className="h-3.5 w-3.5" aria-hidden />{s.t("print_register", "Print register")}</button>
+              <button type="button" role="menuitem" onClick={() => void openTemplate("cold")} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800"><FileCode2 className="h-3.5 w-3.5" aria-hidden />{s.t("tpl_edit", "Edit bill template")} · {s.t("kind_cold", "Cold store")}</button>
+              <button type="button" role="menuitem" onClick={() => void openTemplate("dry")} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800"><FileCode2 className="h-3.5 w-3.5" aria-hidden />{s.t("tpl_edit", "Edit bill template")} · {s.t("kind_dry", "General (dry) warehouse")}</button>
+            </div>
+          )}
+        </div>
+        <button type="button" aria-label={s.t("close", "Close")} onClick={goBack} className={demoGhostBtn}><X className="h-4 w-4" aria-hidden /></button>
+      </DemoTopBar>
+
+      {tableMissing ? <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">{s.t("err_migration", "The warehouse bill table is not installed yet. Ask the administrator to apply the update.")}</p> : null}
+      {message ? <p role="status" className={`rounded-lg border px-3 py-2 text-sm font-bold ${message.ok ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-rose-300 bg-rose-50 text-rose-800"}`}>{message.text}</p> : null}
+
+      <DemoCards>
+        <DemoCard title={s.t("card_bills", "Warehouse bills")} sub={s.t("card_bills_sub", "sent to Business Roznamcha")} color="#312e81">
+          <DemoTileRow cols={3} flushTop>
+            <DemoTile color="#0f172a" label={s.t("k_bills", "Bills")} value={register.length} />
+            <DemoTile color="#1d4ed8" label={s.t("k_this_month", "This month")} value={monthCount} />
+            <DemoTile color="#7c3aed" label={s.t("k_warehouses", "Warehouses")} value={warehouseCount} />
+          </DemoTileRow>
+        </DemoCard>
+        <DemoCard title={s.t("card_amounts", "Billed · paid · due")} sub={s.t("card_amounts_sub", "each currency on its own")} color="#047857">
+          <DemoTileRow cols={3} flushTop>
+            <DemoTile color="#0f172a" label={`${s.t("k_total", "Total")} ${t0.currency}`} value={n2(t0.total)} />
+            <DemoTile color="#047857" label={`${s.t("k_paid", "Paid")} ${t0.currency}`} value={n2(t0.paid)} />
+            <DemoTile color="#b91c1c" label={`${s.t("k_due", "Due")} ${t0.currency}`} value={n2(t0.due)} />
+          </DemoTileRow>
+          {totals.length > 1 ? <p className="px-3.5 pb-2 text-[11px] font-bold text-slate-500">{totals.slice(1).map((t) => `${t.currency} ${n2(t.total)} · ${s.t("k_due", "Due")} ${n2(t.due)}`).join(" | ")}</p> : null}
+        </DemoCard>
+        <DemoCard title={s.t("card_roznamcha", "Roznamcha")} sub={s.t("card_roznamcha_sub", "transferred to the ledger")} color="#b91c1c">
+          <DemoTileRow cols={3} flushTop>
+            <DemoTile color="#047857" label={s.t("k_transferred", "Transferred")} value={transferred} />
+            <DemoTile color="#b45309" label={s.t("k_not_transferred", "Not transferred")} value={register.length - transferred} />
+            <DemoTile color="#0f172a" label={s.t("k_fully_paid", "Fully paid")} value={register.filter((b) => b.status === "paid").length} />
+          </DemoTileRow>
+        </DemoCard>
+      </DemoCards>
+
 
       {newOpen ? (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/55 p-2 sm:p-4" onClick={() => setNewOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-label={s.t("new_title", "New warehouse expenses bill")} data-testid="whb-new-modal" onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => { if (e.key === "Escape") setNewOpen(false); }}
-            className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
-            <div className="flex items-center gap-2 border-b border-slate-200 bg-indigo-900 px-4 py-2.5 text-white dark:border-slate-800">
-              <Warehouse className="h-4 w-4" aria-hidden />
-              <h2 className="m-0 text-sm font-extrabold">{s.t("new_title", "New warehouse expenses bill")}</h2>
-              <button type="button" aria-label={s.t("close", "Close")} onClick={() => setNewOpen(false)} className="ms-auto rounded-lg p-1 hover:bg-white/15"><X className="h-4 w-4" aria-hidden /></button>
+        <div className="grid items-start gap-3 lg:grid-cols-[minmax(300px,360px)_minmax(0,1fr)]" data-testid="whb-entry">
+          {/* LEFT: narrow entry form (like the Daily Payment entry) */}
+          <aside className="grid gap-2.5 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900" aria-label={s.t("new_title", "New warehouse expenses bill")}>
+            <div className="flex items-center gap-2">
+              <Warehouse className="h-4 w-4 text-indigo-700" aria-hidden />
+              <h2 className="m-0 text-sm font-extrabold text-indigo-900 dark:text-indigo-200">{s.t("new_title", "New warehouse expenses bill")}</h2>
+              <button type="button" aria-label={s.t("close", "Close")} onClick={() => setNewOpen(false)} className="ms-auto rounded-lg p-1 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-4 w-4" aria-hidden /></button>
             </div>
-            <div className="grid flex-1 gap-3 overflow-y-auto p-4">
-              <div className="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
-                <div className={`${labelCls} sm:col-span-2`}>{s.t("f_warehouse", "Warehouse (account)")}
-                  <SearchableSelect value={warehouseId} onChange={(v) => { setWarehouseId(v); setCbmOverrides({}); setFormMsg(null); }} options={warehouseOptions} placeholder={s.t("pick_search_ph", "Name, account no. or branch…")} className="w-full" />
-                </div>
-                <label className={labelCls}>{s.t("f_period", "Bill period")}
-                  <select className={inputCls} value={periodType} onChange={(e) => changePeriodType(e.target.value as WarehouseBillPeriodType)}>
-                    <option value="monthly">{s.t("period_monthly", "Monthly")}</option>
-                    <option value="ten_days">{s.t("period_ten", "Every 10 days")}</option>
+            <div className={labelCls}>{s.t("f_warehouse", "Warehouse (account)")}
+              <SearchableSelect value={warehouseId} onChange={(v) => { setWarehouseId(v); setLines([]); setDraft(null); setFormMsg(null); }} options={warehouseOptions} placeholder={s.t("pick_search_ph", "Name, account no. or branch…")} className="w-full" />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <label className={labelCls}>{s.t("f_period", "Bill period")}
+                <select className={inputCls} value={periodType} onChange={(e) => changePeriodType(e.target.value as WarehouseBillPeriodType)}>
+                  <option value="monthly">{s.t("period_monthly", "Monthly")}</option>
+                  <option value="ten_days">{s.t("period_ten", "Every 10 days")}</option>
+                </select>
+              </label>
+              <label className={labelCls}>{s.t("f_kind", "Warehouse type (print template)")}
+                <select className={inputCls} value={kind} onChange={(e) => setKind(e.target.value as WarehouseBillKind)}>
+                  <option value="cold">{s.t("kind_cold", "Cold store")}</option>
+                  <option value="dry">{s.t("kind_dry", "General (dry) warehouse")}</option>
+                </select>
+              </label>
+              <label className={labelCls}>{s.t("f_from", "From date")}<input type="date" className={inputCls} value={dateFrom} onChange={(e) => changeFrom(e.target.value)} /></label>
+              <label className={labelCls}>{s.t("f_to", "To date")}<input type="date" className={inputCls} value={dateTo} min={dateFrom} onChange={(e) => setDateTo(e.target.value)} /></label>
+              <label className={labelCls}>{s.t("f_bill_date", "Bill date")}<input type="date" className={inputCls} value={billDate} onChange={(e) => setBillDate(e.target.value)} /></label>
+              {kind === "cold"
+                ? <label className={labelCls}>{s.t("f_chamber", "Chamber (optional)")}<input className={inputCls} value={chamber} onChange={(e) => setChamber(e.target.value)} /></label>
+                : <label className={labelCls}>{s.t("f_store_bay", "Store / bay (optional)")}<input className={inputCls} value={storeBay} onChange={(e) => setStoreBay(e.target.value)} /></label>}
+            </div>
+
+            {/* one charge line at a time */}
+            <fieldset className="grid gap-2 rounded-lg border border-indigo-200 bg-indigo-50/40 p-2.5 dark:border-indigo-900 dark:bg-indigo-950/20" data-testid="whb-line-form">
+              <legend className="px-1 text-xs font-extrabold text-indigo-900 dark:text-indigo-200">{s.t("line_title", "Charge line")} <bdi dir="ltr">{editing ? lines.findIndex((l) => l.id === line.id) + 1 : lines.length + 1}</bdi></legend>
+              <div className="grid grid-cols-2 gap-2">
+                <label className={labelCls}>{s.t("line_kind", "Charge")}
+                  <select className={inputCls} data-testid="whb-line-kind" value={line.kind} onChange={(e) => setLine({ kind: e.target.value as WarehouseBillChargeKind })}>
+                    <option value="rent">{s.t("t_rent", "Storage rent")}</option>
+                    <option value="handling_in">{s.t("work_in", "Goods in (unloading)")}</option>
+                    <option value="handling_out">{s.t("work_out", "Goods out (loading)")}</option>
                   </select>
                 </label>
-                <label className={labelCls}>{s.t("f_kind", "Warehouse type (print template)")}
-                  <select className={inputCls} value={kind} onChange={(e) => setKind(e.target.value as WarehouseBillKind)}>
-                    <option value="cold">{s.t("kind_cold", "Cold store")}</option>
-                    <option value="dry">{s.t("kind_dry", "General (dry) warehouse")}</option>
+                <label className={labelCls}>{s.t("th_lot", "Lot")}
+                  <select className={inputCls} data-testid="whb-line-lot" value={line.lotRef} onChange={(e) => chooseLot(e.target.value)}>
+                    <option value="*">{s.t("line_all_lots", "All lots")}</option>
+                    {(data?.lots ?? []).map((l) => <option key={l.lotId} value={l.lotRef}>{l.lotRef} · {l.goodsName}</option>)}
                   </select>
                 </label>
-                <label className={labelCls}>{s.t("f_from", "From date")}<input type="date" className={inputCls} value={dateFrom} onChange={(e) => changeFrom(e.target.value)} /></label>
-                <label className={labelCls}>{s.t("f_to", "To date")}<input type="date" className={inputCls} value={dateTo} min={dateFrom} onChange={(e) => setDateTo(e.target.value)} /></label>
+                <label className={labelCls}>{s.t("th_from", "From")}<input type="date" className={inputCls} value={line.dateFrom} onChange={(e) => setLine({ dateFrom: e.target.value })} /></label>
+                <label className={labelCls}>{s.t("th_to_out", "To (out)")}<input type="date" className={inputCls} value={line.dateTo} min={line.dateFrom} onChange={(e) => setLine({ dateTo: e.target.value })} /></label>
                 <label className={labelCls}>{s.t("f_basis", "Charge by")}
-                  <select className={inputCls} value={basis} onChange={(e) => setBasis(e.target.value as WarehouseBillBasis)}>
+                  <select className={inputCls} value={line.basis} onChange={(e) => setLine({ basis: e.target.value as WarehouseBillBasis })}>
                     <option value="piece">{s.t("basis_piece", "Carton / Bag (per piece)")}</option>
                     <option value="cbm">CBM</option>
                   </select>
                 </label>
-                <label className={labelCls}>{rateLabel}<input type="number" min={0} step="0.01" className={inputCls} value={rate} onChange={(e) => setRate(Number(e.target.value) || 0)} data-testid="whb-rate" /></label>
-                <label className={`${labelCls} sm:col-span-2`}><span className="inline-flex items-center gap-2"><input type="checkbox" className="h-4 w-4" checked={includeHandling} onChange={(e) => setIncludeHandling(e.target.checked)} />{s.t("opt_handling", "Loading / unloading expenses (goods in & out)")}</span></label>
-                {includeHandling ? (
-                  <>
-                    <label className={labelCls}>{s.t("in_rate", "In rate")}<input type="number" min={0} step="0.01" className={inputCls} value={handlingInRate} onChange={(e) => setHandlingInRate(Number(e.target.value) || 0)} /></label>
-                    <label className={labelCls}>{s.t("out_rate", "Out rate")}<input type="number" min={0} step="0.01" className={inputCls} value={handlingOutRate} onChange={(e) => setHandlingOutRate(Number(e.target.value) || 0)} /></label>
-                  </>
-                ) : null}
-                <div className={`${labelCls} sm:col-span-2`}>{s.t("f_dr", "DR — charge this bill to (account)")}
-                  <SearchableSelect value={debitLedgerId} onChange={setDebitLedgerId} options={ledgerOptions} placeholder={s.t("f_dr_ph", "Search & select account...")} className="w-full" />
+                <label className={labelCls}>{line.basis === "cbm" ? "CBM" : s.t("th_qty", "Qty")}<input type="number" min={0} step="0.001" className={inputCls} data-testid="whb-line-qty" value={line.qty} onChange={(e) => setLine({ qty: Number(e.target.value) || 0 })} /></label>
+                <label className={labelCls}>{s.t("th_rate", "Rate")}{cur ? ` (${cur})` : ""}<input type="number" min={0} step="0.01" className={inputCls} data-testid="whb-line-rate" value={line.rate} onChange={(e) => setLine({ rate: Number(e.target.value) || 0 })} /></label>
+                <div className={labelCls}>{s.t("th_amount", "Amount")}
+                  <output className={`${inputCls} flex items-center bg-white font-mono font-black`} data-testid="whb-line-amount" dir="ltr">{cur} {n2(draftCalc.amount)}</output>
                 </div>
-                <label className={labelCls}>{s.t("f_cr", "CR — warehouse own account")}<input className={`${inputCls} bg-slate-50`} readOnly value={crLabel || (loading ? s.t("loading", "Loading...") : s.t("no_own_account", "Not linked"))} /></label>
-                <label className={labelCls}>{s.t("f_bill_date", "Bill date")}<input type="date" className={inputCls} value={billDate} onChange={(e) => setBillDate(e.target.value)} /></label>
-                {kind === "cold" ? (
-                  <>
-                    <label className={labelCls}>{s.t("f_chamber", "Chamber (optional)")}<input className={inputCls} value={chamber} onChange={(e) => setChamber(e.target.value)} /></label>
-                    <label className={labelCls}>{s.t("f_temperature", "Temperature (optional)")}<input className={inputCls} value={temperature} onChange={(e) => setTemperature(e.target.value)} /></label>
-                    <label className={labelCls}>{s.t("f_humidity", "Humidity (optional)")}<input className={inputCls} value={humidity} onChange={(e) => setHumidity(e.target.value)} /></label>
-                  </>
-                ) : (
-                  <>
-                    <label className={labelCls}>{s.t("f_store_bay", "Store / bay (optional)")}<input className={inputCls} value={storeBay} onChange={(e) => setStoreBay(e.target.value)} /></label>
-                    <label className={labelCls}>{s.t("f_insurance", "Insurance (optional)")}<input className={inputCls} value={insuranceNote} onChange={(e) => setInsuranceNote(e.target.value)} /></label>
-                  </>
-                )}
-                <label className={`${labelCls} sm:col-span-2`}><span className="inline-flex items-center gap-2"><input type="checkbox" className="h-4 w-4" checked={includeStock} onChange={(e) => setIncludeStock(e.target.checked)} />{s.t("opt_stock", "Stock statement (opening · in · out · closing)")}</span></label>
-                {basis === "cbm" && calc ? calc.stockLines.filter((l) => calc.lotsMissingCbm.includes(l.lotId)).map((l) => (
-                  <label key={l.lotId} className={labelCls}>{s.t("th_cbm_unit", "CBM per unit")} · <bdi dir="ltr" className="font-mono">{l.lotRef}</bdi>
-                    <input type="number" min={0} step="0.001" className={inputCls} value={cbmOverrides[l.lotId] ?? ""} onChange={(e) => setCbmOverrides((p) => ({ ...p, [l.lotId]: Number(e.target.value) || 0 }))} />
-                  </label>
-                )) : null}
               </div>
+              {line.kind === "rent" ? <p className="m-0 text-[11px] font-semibold text-slate-500"><bdi dir="ltr">{draftCalc.days}</bdi> {s.t("th_days", "Days")} · {s.t("period_days", "period days")} <bdi dir="ltr">{draftCalc.periodDays}</bdi></p> : null}
+              <div className="flex flex-wrap gap-2">
+                <button type="button" data-testid="whb-line-save" onClick={saveLine} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-900 px-3 text-xs font-extrabold text-white"><Save className="h-3.5 w-3.5" aria-hidden />{editing ? s.t("line_update", "Update line") : s.t("line_save", "Save line")}</button>
+                {editing ? <button type="button" onClick={() => setDraft(null)} className="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-extrabold">{s.t("cancel", "Cancel")}</button> : null}
+                <button type="button" data-testid="whb-fill" disabled={!calc} onClick={fillFromStock} className="ms-auto inline-flex h-9 items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-3 text-xs font-extrabold text-indigo-900 disabled:opacity-50"><RefreshCw className="h-3.5 w-3.5" aria-hidden />{s.t("line_fill", "Fill lines from stock")}</button>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <label className={labelCls}>{s.t("fill_rent_rate", "Fill: rent rate")}<input type="number" min={0} step="0.01" className={inputCls} value={rate} onChange={(e) => setRate(Number(e.target.value) || 0)} data-testid="whb-rate" /></label>
+                <label className={labelCls}>{s.t("in_rate", "In rate")}<input type="number" min={0} step="0.01" className={inputCls} value={handlingInRate} onChange={(e) => { setHandlingInRate(Number(e.target.value) || 0); setIncludeHandling(true); }} /></label>
+                <label className={labelCls}>{s.t("out_rate", "Out rate")}<input type="number" min={0} step="0.01" className={inputCls} value={handlingOutRate} onChange={(e) => { setHandlingOutRate(Number(e.target.value) || 0); setIncludeHandling(true); }} /></label>
+              </div>
+            </fieldset>
 
-              <div className="grid grid-cols-3 overflow-hidden rounded-xl border border-slate-300 dark:border-slate-700" data-testid="whb-amount">
-                <div className="border-e border-slate-200 px-3 py-2 dark:border-slate-800"><small className="block text-[11px] font-extrabold text-slate-500">{s.t("s_rent", "Storage rent")}</small><b className="tabular-nums"><bdi dir="ltr">{cur} {n2(calc?.rentAmount ?? 0)}</bdi></b></div>
-                <div className={`border-e border-slate-200 px-3 py-2 dark:border-slate-800 ${includeHandling ? "" : "opacity-40"}`}><small className="block text-[11px] font-extrabold text-slate-500">{s.t("s_handling", "Goods in / out handling")}</small><b className="tabular-nums"><bdi dir="ltr">{cur} {n2(includeHandling ? calc?.handlingAmount ?? 0 : 0)}</bdi></b></div>
-                <div className="bg-indigo-900 px-3 py-2 text-white"><small className="block text-[11px] font-extrabold text-indigo-200">{s.t("s_bill_amount", "Bill amount")}</small><b className="tabular-nums"><bdi dir="ltr">{cur} {n2(calc?.totalAmount ?? 0)}</bdi></b></div>
-              </div>
-              {blocker && blocker !== "ALREADY_POSTED" ? <p role="note" data-testid="whb-blocker" className="m-0 inline-flex items-center gap-1.5 text-[12.5px] font-bold text-amber-800 dark:text-amber-200"><AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />{blockerText(blocker)}</p> : null}
-              {formMsg ? <p role="alert" className="m-0 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-bold text-rose-800">{formMsg}</p> : null}
+            {/* last: who pays → Save bill → Business Roznamcha */}
+            <div className={labelCls}>{s.t("f_dr", "DR — charge this bill to (account)")}
+              <SearchableSelect value={debitLedgerId} onChange={setDebitLedgerId} options={ledgerOptions} placeholder={s.t("f_dr_ph", "Search & select account...")} className="w-full" />
             </div>
-            <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-2.5 dark:border-slate-800 dark:bg-slate-800/60">
-              <button type="button" onClick={() => setNewOpen(false)} className="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-extrabold">{s.t("cancel", "Cancel")}</button>
-              <button type="button" disabled={!printData()} onClick={() => { const d = printData(); if (d) void openWarehouseBillPrint(d, lang); }} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-4 text-sm font-extrabold text-indigo-900 disabled:opacity-50"><Eye className="h-4 w-4" aria-hidden />{s.t("btn_preview", "Preview bill")}</button>
-              <button type="button" data-testid="whb-make" disabled={saving || blocker === "ALREADY_POSTED"} onClick={() => void makeBill()} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-700 px-4 text-sm font-extrabold text-white disabled:opacity-50">
+            <label className={labelCls}>{s.t("f_cr", "CR — warehouse own account")}<input className={`${inputCls} bg-slate-50`} readOnly value={crLabel || (loading ? s.t("loading", "Loading...") : s.t("no_own_account", "Not linked"))} /></label>
+            <label className={`${labelCls} flex-row items-center gap-2`}><input type="checkbox" className="h-4 w-4" checked={includeStock} onChange={(e) => setIncludeStock(e.target.checked)} />{s.t("opt_stock", "Stock statement (opening · in · out · closing)")}</label>
+            {blocker && blocker !== "ALREADY_POSTED" ? <p role="note" data-testid="whb-blocker" className="m-0 inline-flex items-start gap-1.5 text-[12px] font-bold text-amber-800 dark:text-amber-200"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{blockerText(blocker)}</p> : null}
+            {formMsg ? <p role="alert" className="m-0 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-bold text-rose-800">{formMsg}</p> : null}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={!printData()} onClick={() => { const d = printData(); if (d) void openWarehouseBillPrint(d, lang); }} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-3 text-xs font-extrabold text-indigo-900 disabled:opacity-50"><Eye className="h-3.5 w-3.5" aria-hidden />{s.t("btn_preview", "Preview bill")}</button>
+              <button type="button" data-testid="whb-make" disabled={saving || blocker === "ALREADY_POSTED"} onClick={() => void makeBill()} className="ms-auto inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-extrabold text-white disabled:opacity-50">
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="h-4 w-4" aria-hidden />}
-                {existingBill?.roznamchaEntryId ? s.t("btn_made", "Bill already made for this period") : s.t("btn_make", "Make bill & send to Roznamcha")}
+                {existingBill?.roznamchaEntryId ? s.t("btn_made", "Bill already made for this period") : s.t("btn_save_bill", "Save bill & send to Roznamcha")}
               </button>
             </div>
-          </div>
+          </aside>
+
+          {/* RIGHT: live report — the bill being built, then the saved bills */}
+          <section className="grid min-w-0 gap-3">
+            <DemoTablePanel>
+              <DemoListBar level={level} title={`${s.t("report_title", "This bill")} · ${data?.warehouse.name ?? "—"}`} suffix={`${dmy(dateFrom)} – ${dmy(dateTo)} · ${existingBill?.billNo ?? s.t("bill_no_auto", "(auto)")}`} count={lines.length} />
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[760px] border-collapse" data-testid="whb-lines">
+                  <thead><tr>
+                    <th className={th}>#</th><th className={th}>{s.t("line_kind", "Charge")}</th><th className={th}>{s.t("th_lot", "Lot")}<span className="block text-[11px] font-medium text-slate-500">{s.t("th_goods", "Goods")}</span></th>
+                    <th className={th}>{s.t("th_from", "From")} – {s.t("th_to_out", "To (out)")}</th><th className={thN}>{s.t("th_days", "Days")}</th><th className={th}>{s.t("f_basis", "Charge by")}</th>
+                    <th className={thN}>{s.t("th_qty", "Qty")}</th><th className={thN}>{s.t("th_rate", "Rate")}</th><th className={thN}>{s.t("th_amount", "Amount")} {cur}</th><th className={th}><span className="sr-only">{s.t("th_action", "Action")}</span></th>
+                  </tr></thead>
+                  <tbody>
+                    {built.lines.length === 0 ? <tr><td colSpan={10} className={`${td} p-4 text-center text-slate-500`}>{s.t("lines_empty", "No charge lines yet — add line 1 on the left, or press Fill lines from stock.")}</td></tr> : null}
+                    {built.lines.map((l, i) => (
+                      <tr key={l.id} data-testid="whb-line-row" className={l.id === line.id && editing ? "bg-amber-50 dark:bg-amber-950/30" : ""}>
+                        <td className={td}>{i + 1}</td>
+                        <td className={`${td} whitespace-nowrap font-bold`}>{l.kind === "rent" ? s.t("t_rent", "Storage rent") : l.kind === "handling_in" ? s.t("work_in", "Goods in (unloading)") : s.t("work_out", "Goods out (loading)")}</td>
+                        <td className={`${td} whitespace-nowrap`}><bdi dir="ltr" className="font-mono font-bold text-blue-700">{l.lotRef === "*" ? s.t("line_all_lots", "All lots") : l.lotRef}</bdi><span className="block text-[11px] text-slate-500">{l.goodsName}</span></td>
+                        <td className={`${td} whitespace-nowrap`}><bdi dir="ltr">{dmy(l.dateFrom)} – {dmy(l.dateTo)}</bdi></td>
+                        <td className={tdN}>{l.kind === "rent" ? l.days : "—"}</td>
+                        <td className={`${td} whitespace-nowrap`}>{l.basis === "cbm" ? "CBM" : s.t("basis_piece_short", "Carton / Bag")}</td>
+                        <td className={tdN}><bdi dir="ltr">{l.qty.toLocaleString("en-US", { maximumFractionDigits: 3 })} {l.unit}</bdi></td>
+                        <td className={tdN}><bdi dir="ltr">{n2(l.rate)}</bdi></td>
+                        <td className={`${tdN} font-bold`}><bdi dir="ltr">{n2(l.amount)}</bdi></td>
+                        <td className={`${td} whitespace-nowrap`}>
+                          <span className="inline-flex gap-1">
+                            <button type="button" onClick={() => setDraft({ ...lines[i] })} className="inline-flex h-7 items-center rounded-md border border-indigo-200 px-2 text-[11px] font-extrabold text-indigo-900">{s.t("line_edit", "Edit")}</button>
+                            <button type="button" aria-label={s.t("line_delete", "Delete line")} onClick={() => setLines((p) => p.filter((x) => x.id !== l.id))} className="inline-flex h-7 items-center rounded-md border border-rose-200 px-2 text-[11px] font-extrabold text-rose-700"><X className="h-3 w-3" aria-hidden /></button>
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="grid grid-cols-3 border-t border-slate-300 dark:border-slate-700" data-testid="whb-amount">
+                <div className="border-e border-slate-200 px-3 py-2 dark:border-slate-800"><small className="block text-[11px] font-extrabold text-slate-500">{s.t("s_rent", "Storage rent")}</small><b className="tabular-nums"><bdi dir="ltr">{cur} {n2(built.rentAmount)}</bdi></b></div>
+                <div className="border-e border-slate-200 px-3 py-2 dark:border-slate-800"><small className="block text-[11px] font-extrabold text-slate-500">{s.t("s_handling", "Goods in / out handling")}</small><b className="tabular-nums"><bdi dir="ltr">{cur} {n2(built.handlingAmount)}</bdi></b></div>
+                <div className="bg-indigo-900 px-3 py-2 text-white"><small className="block text-[11px] font-extrabold text-indigo-200">{s.t("s_bill_amount", "Bill amount")}</small><b className="tabular-nums"><bdi dir="ltr">{cur} {n2(built.totalAmount)}</bdi></b></div>
+              </div>
+            </DemoTablePanel>
+            {registerTable}
+          </section>
         </div>
-      ) : null}
+      ) : registerTable}
 
       {pay ? (
         <div role="dialog" aria-modal="true" aria-label={s.t("pay_title", "Pay warehouse expenses bill")} className="fixed inset-0 z-50 grid place-items-center bg-slate-900/50 p-3">
