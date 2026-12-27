@@ -1,6 +1,6 @@
 /** An order's expense bill, and the order's General Expenses Bill, in the ERP's own print templates. */
 import { billCurrency, billTotals, orderBills, type OrderExpenseBill } from "@/lib/clearing/order-expense-bills";
-import { ENTRY_FIELDS, chargesOf, customsForm, type CustomsForm, type CustomsWork } from "@/lib/clearing/customs-entries";
+import { ENTRY_FIELDS, chargesOf, customsForm, type EntryField, type CustomsForm, type CustomsWork } from "@/lib/clearing/customs-entries";
 import { partsWithTruck } from "@/lib/clearing/transport-plan";
 import { t } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
@@ -67,16 +67,19 @@ async function open(lang: SupportedLanguage, order: Rec, title: string, formKey:
   printStore.openPrint(render(lang), title, { lang, formKey, drawsDesign: true, rebuild: (r) => render(r.lang as SupportedLanguage, r.orientation, r.design) });
 }
 
-const BILL_FORM = "shipping|order-expense-bill";
+const BILL_FORM = "shipping|order-expense-bill", GENERAL_FORM = "shipping|order-general-bill", CUSTOMS_ENTRY_FORM = "shipping|customs-entry";
+/** A paper as it prints, in the design its form is kept with. */
+async function sheet(lang: SupportedLanguage, order: Rec, formKey: string, build: Build, at?: Office) { const [render, design] = await Promise.all([renderer(lang, order, build, at), currentFormDesign(formKey)]); return render(lang, undefined, design); }
 /** The bill as it prints, in the design this form is kept with, to look at before it is transferred or posted. */
-export const orderBillHtml = async (lang: SupportedLanguage, order: Rec, bill: OrderExpenseBill) => { const [render, design] = await Promise.all([renderer(lang, order, (l, br) => billDocument(l, order, bill, br), bill), currentFormDesign(BILL_FORM)]); return render(lang, undefined, design); };
+export const orderBillHtml = async (lang: SupportedLanguage, order: Rec, bill: OrderExpenseBill) => sheet(lang, order, BILL_FORM, (l, br) => billDocument(l, order, bill, br), bill);
+export const generalBillHtml = (lang: SupportedLanguage, order: Rec) => sheet(lang, order, GENERAL_FORM, (l, br) => generalDocument(l, order, br));
 export const openOrderBillPrint = ({ lang, order, bill }: { lang: SupportedLanguage; order: Rec; bill: OrderExpenseBill }) => open(lang, order, `${words(lang)("expense_bill", "Expense Bill")} ${bill.serials?.entry ?? ""}`, BILL_FORM, (l, br) => billDocument(l, order, bill, br), bill);
-export const openGeneralBillPrint = ({ lang, order }: { lang: SupportedLanguage; order: Rec }) => open(lang, order, `${words(lang)("general_bill", "General Expenses Bill")} ${order.order_no ?? ""}`, "shipping|order-general-bill", (l, br) => generalDocument(l, order, br));
+export const openGeneralBillPrint = ({ lang, order }: { lang: SupportedLanguage; order: Rec }) => open(lang, order, `${words(lang)("general_bill", "General Expenses Bill")} ${order.order_no ?? ""}`, GENERAL_FORM, (l, br) => generalDocument(l, order, br));
 
 const formWord = (lang: string, f: CustomsForm) => { const x = customsForm(f); return words(lang)(x.key, x.name); };
 /** One customs entry of the Clearing Agent, with everything the agent wrote. */
-export function customsDocument(lang: SupportedLanguage, o: Rec, x: CustomsWork, values: Record<string, string>, br: DocumentBranding | null): PrintDocument {
-  const w = words(lang), serials = x.entry?.form === x.form ? x.entry.serials : undefined, c = x.carrier, all = ENTRY_FIELDS[x.form], cur = values.currency || "", fee = all.filter((f) => f.group === "charges");
+export function customsDocument(lang: SupportedLanguage, o: Rec, x: CustomsWork, values: Record<string, string>, br: DocumentBranding | null, all: EntryField[] = ENTRY_FIELDS[x.form]): PrintDocument {
+  const w = words(lang), serials = x.entry?.form === x.form ? x.entry.serials : undefined, c = x.carrier, name = (f: EntryField) => (f.word ? w(f.word, f.name) : f.name), cur = values.currency || "", fee = all.filter((f) => f.group === "charges");
   const state = x.done ? "cleared" : x.entry?.status, status = state ? w(`ce_${state}`, { submitted: "Submitted", under_inspection: "Under inspection", rejected: "Rejected", cleared: "Cleared" }[state]) : "";
   return {
     kind: CUSTOMER_ORDER_KIND, title: formWord(lang, x.form), number: serials?.entry ?? null, date: values.declarationDate || String(x.entry?.savedAt ?? "").slice(0, 10), company: company(br),
@@ -86,11 +89,12 @@ export function customsDocument(lang: SupportedLanguage, o: Rec, x: CustomsWork,
       { role: w("ce_with", "Work With"), lines: [...new Set([x.userName, x.officeName].filter(Boolean))] }
     ],
     fields: ([[w("serial_super", "Super Admin Serial"), serials?.superAdmin], [w("country_serial", "Country Serial"), serials?.country], [w("branch_serial", "Branch Serial"), serials?.branch], [w("order_no", "Order No."), o.order_no], [w("status", "Status"), status],
-      [w("truck", "Truck"), partsWithTruck(o).map((p) => p.carrier.truckNumber).join(", ")], ...all.filter((f) => f.group !== "charges").map((f) => [w(f.word, f.name), f.type === "number" && values[f.key] ? `${money(Number(values[f.key]))} ${cur}` : values[f.key]]),
+      [w("truck", "Truck"), partsWithTruck(o).map((p) => p.carrier.truckNumber).join(", ")], ...all.filter((f) => f.group !== "charges").map((f) => [name(f), f.type === "number" && values[f.key] ? `${money(Number(values[f.key]))} ${cur}` : values[f.key]]),
       ...(!all.some((f) => f.key === "containerNo") ? [[w("ce_container", "Container No."), c.containerNo]] : [])] as Array<[string, string | undefined]>).filter(([, v]) => v).map(([label, value]) => ({ label, value: value! })),
     columns: [col("n", "#", 8, "center"), col("d", w("ce_group_charges", "Duty and Charges"), 62), col("a", `${w("amount", "Amount")}${cur ? ` (${cur})` : ""}`, 30, "end")],
-    rows: fee.map((f, i) => ({ n: String(i + 1), d: w(f.word, f.name), a: Number(values[f.key]) ? money(Number(values[f.key])) : "—" })), foot: { d: w("total", "Total"), a: money(chargesOf(x.form, values)) }, sections: goodsSection(lang, o),
+    rows: fee.map((f, i) => ({ n: String(i + 1), d: name(f), a: Number(values[f.key]) ? money(Number(values[f.key])) : "—" })), foot: { d: w("total", "Total"), a: money(chargesOf(x.form, values, all)) }, sections: goodsSection(lang, o),
     notes: values.remarks ? { label: w("remarks", "Remarks"), text: values.remarks } : null, signatures: [w("sign_prepared", "Prepared by"), w("sign_checked", "Checked by"), w("sign_approved", "Approved by")]
   };
 }
-export const openCustomsPrint = ({ lang, order, work, values, at }: { lang: SupportedLanguage; order: Rec; work: CustomsWork; values: Record<string, string>; at?: Office }) => open(lang, order, `${formWord(lang, work.form)} ${(work.entry?.form === work.form && work.entry.serials?.entry) || order.order_no || ""}`, "shipping|customs-entry", (l, br) => customsDocument(l, order, work, values, br), at);
+export const openCustomsPrint = ({ lang, order, work, values, at, fields }: { lang: SupportedLanguage; order: Rec; work: CustomsWork; values: Record<string, string>; at?: Office; /** as set in the Agent Entry Master Form */ fields?: EntryField[] }) => open(lang, order, `${formWord(lang, work.form)} ${(work.entry?.form === work.form && work.entry.serials?.entry) || order.order_no || ""}`, CUSTOMS_ENTRY_FORM, (l, br) => customsDocument(l, order, work, values, br, fields), at);
+export const customsHtml = ({ lang, order, work, values, at, fields }: { lang: SupportedLanguage; order: Rec; work: CustomsWork; values: Record<string, string>; at?: Office; fields?: EntryField[] }) => sheet(lang, order, CUSTOMS_ENTRY_FORM, (l, br) => customsDocument(l, order, work, values, br, fields), at);

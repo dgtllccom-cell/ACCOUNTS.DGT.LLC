@@ -11,6 +11,8 @@ import { partName } from "@/features/clearing-agent/components/customer-order-tr
 import { containerOf, transportPlan } from "@/lib/clearing/transport-plan";
 import type { PrintColumn, PrintDocument, PrintOrientation } from "@/lib/print-templates/types";
 import { orderShipRouteLabel, scenarioLabel } from "@/lib/clearing/customer-order-flows";
+import { orderBills } from "@/lib/clearing/order-expense-bills";
+import { currentFormDesign } from "@/features/office-studio/use-form-design";
 import { resolveDocumentBranding, type DocumentBranding } from "@/lib/reports/resolve-document-branding";
 import { printStore } from "@/lib/store/print-store";
 
@@ -92,9 +94,14 @@ export function renderCustomerOrder(i: CustomerOrderPrintInput): string {
   }, frameCss(design));
 }
 
+/** The letterhead of the branch the order was entered in; an order of the Super Admin has none, then the branch that books its bills. */
+const brandingOf = (i: { lang: SupportedLanguage; order: Rec }) => { const bill = orderBills(i.order).find((b) => b.countryId); return resolveDocumentBranding(i.order.country_id || !bill ? { countryId: i.order.country_id ?? null, countryBranchId: i.order.country_branch_id ?? null, cityBranchId: i.order.city_branch_id ?? null } : { countryId: bill.countryId, cityBranchId: bill.branchId ?? null }, i.lang).catch(() => null); };
+/** The order as it prints, in the design this form is kept with. */
+export async function customerOrderHtml(i: Omit<CustomerOrderPrintInput, "branding" | "design">): Promise<string> { const [branding, design] = await Promise.all([brandingOf(i), currentFormDesign(CUSTOMER_ORDER_FORM_KEY)]); return renderCustomerOrder({ ...i, branding, design }); }
+
 /** Opens the order in the shared print preview: print, PDF, language, paper and every template design. */
 export async function openCustomerOrderPrint(i: Omit<CustomerOrderPrintInput, "branding" | "design">): Promise<void> {
-  const branding = await resolveDocumentBranding({ countryId: i.order.country_id ?? null, countryBranchId: i.order.country_branch_id ?? null, cityBranchId: i.order.city_branch_id ?? null }, i.lang).catch(() => null);
+  const branding = await brandingOf(i);
   const title = `${t(i.lang, "com.co_print_title" as never, "Customer Order")} — ${i.order.order_no || t(i.lang, "com.status_draft" as never, "Draft")}`;
   printStore.openPrint(renderCustomerOrder({ ...i, branding }), title, {
     lang: i.lang, formKey: CUSTOMER_ORDER_FORM_KEY, drawsDesign: true,

@@ -121,6 +121,8 @@ function parentPathFor(pathname: string) {
   };
 
   if (explicitParents[pathname]) return explicitParents[pathname];
+  // Shipping & Clearing: Back stays in the section. Its first page is the customer order; the agent's pages belong to the Clearing Journal.
+  if (/^\/dashboard\/(clearing-agent|shipping-line)\/./.test(pathname) && pathname !== CLEARING_HOME) return /-(expenses|bill)$/.test(pathname) ? "/dashboard/clearing-agent/general-expenses" === pathname ? CLEARING_HOME : "/dashboard/clearing-agent/general-expenses" : /(customs-entry|transit-entry|\/list|entry-master|agent-entry)$/.test(pathname) ? "/dashboard/clearing-agent/journal" : CLEARING_HOME;
 
   const parts = pathname.split("/").filter(Boolean);
   if (parts.length <= 1) return "/dashboard";
@@ -134,6 +136,7 @@ function parentPathFor(pathname: string) {
   return "/dashboard";
 }
 
+const CLEARING_HOME = "/dashboard/clearing-agent/customer-order";
 let KNOWN_HREFS: Set<string> | null = null;
 function knownMenuHrefs() {
   if (KNOWN_HREFS) return KNOWN_HREFS;

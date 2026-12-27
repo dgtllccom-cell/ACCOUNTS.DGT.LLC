@@ -121,6 +121,7 @@ const BASE_ROUTE_PERMISSION_MAP: Record<string, string[]> = {
   "/dashboard/clearing-agent/general-expenses": ["shipping_records:read", "expenses:read", "route:/dashboard/clearing-agent/general-expenses"],
   "/dashboard/clearing-agent/business-agents": ["reports:read", "route:/dashboard/clearing-agent/business-agents"],
   "/dashboard/clearing-agent/journal": ["shipping_records:read", "clearing_agents:read", "route:/dashboard/clearing-agent/journal"],
+  "/dashboard/clearing-agent/entry-master": ["shipping_records:read", "clearing_agents:read", "route:/dashboard/clearing-agent/entry-master"],
   "/dashboard/clearing-agent/import-customs-entry": ["shipping_records:read", "clearing_agents:read", "route:/dashboard/clearing-agent/import-customs-entry"],
   "/dashboard/clearing-agent/export-customs-entry": ["shipping_records:read", "clearing_agents:read", "route:/dashboard/clearing-agent/export-customs-entry"],
   "/dashboard/clearing-agent/down-transit-entry": ["shipping_records:read", "clearing_agents:read", "route:/dashboard/clearing-agent/down-transit-entry"],

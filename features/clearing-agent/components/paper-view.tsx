@@ -1,0 +1,75 @@
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { ArrowLeft, Check, MoreVertical } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { printStore } from "@/lib/store/print-store";
+import { t } from "@/lib/i18n/ui";
+
+/** A document exactly as it prints, on its own sheet; on a small screen the sheet is made smaller. */
+export function PaperSheet({ lang, html, mark, testId = "paper" }: { lang: string; /** makes the document */ html: () => Promise<string>; /** changes when the document changes */ mark: string; testId?: string }) {
+  const [doc, setDoc] = useState(""), [size, setSize] = useState({ scale: 1, height: 1123 }), box = useRef<HTMLDivElement>(null), frame = useRef<HTMLIFrameElement>(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { let live = true; void html().then((h) => { if (live) setDoc(h); }); return () => { live = false; }; }, [lang, mark]);
+  const fit = () => { const d = frame.current?.contentDocument; setSize({ scale: Math.min(1, (box.current?.clientWidth ?? 820) / 820), height: Math.max(600, d?.body?.scrollHeight ?? 1123) }); };
+  useEffect(() => { fit(); const watch = new ResizeObserver(fit); if (box.current) watch.observe(box.current); return () => watch.disconnect(); }, []);
+  return <div ref={box} dir="ltr" data-testid={testId} className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 py-4 dark:border-slate-800 dark:bg-slate-900" style={{ height: size.height * size.scale + 34 }}>
+    {doc ? <iframe ref={frame} title={t(lang as never, "com.view_bill" as never, "View bill")} srcDoc={doc} sandbox="allow-same-origin" onLoad={fit} className="mx-auto block border-0 bg-white" style={{ width: 820, height: size.height, transform: `scale(${size.scale})`, transformOrigin: "top left", ...(size.scale < 1 ? { marginInline: 0 } : {}) }} /> : <p className="m-0 p-8 text-center text-xs">{t(lang as never, "com.reading" as never, "Reading...")}</p>}
+  </div>;
+}
+
+/** The browser's own Back closes a window that lies over the page, instead of leaving the page. */
+export function useBackCloses(onClose: () => void) {
+  const close = useRef(onClose); close.current = onClose;
+  useEffect(() => {
+    const mark = `over-${Date.now()}`; let gone = false;
+    window.history.pushState({ ...(window.history.state ?? {}), over: mark }, "");
+    const back = () => { if (window.history.state?.over !== mark && !gone) { gone = true; close.current(); } };
+    window.addEventListener("popstate", back);
+    return () => { window.removeEventListener("popstate", back); if (!gone && window.history.state?.over === mark) { gone = true; window.history.back(); } };
+  }, []);
+}
+
+export type PaperStep = { key: string; title: string; state: "done" | "now" | "later"; who?: string; at?: string; note?: string };
+const DOT = { done: "bg-emerald-600 text-white", now: "bg-amber-400 text-amber-950", later: "border border-slate-300 bg-white text-slate-500 dark:border-slate-700 dark:bg-slate-900" };
+/** The steps of a paper from left to right: where it was, where it is. */
+export function StepStrip({ steps, label }: { steps: PaperStep[]; label: string }) {
+  return <ol aria-label={label} data-testid="step-strip" className="m-0 flex list-none gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 text-xs dark:border-slate-800 dark:bg-slate-900">{steps.map((s, i) => (
+    <li key={s.key} className={`flex min-w-[118px] flex-1 items-start gap-2 rounded-xl px-2.5 py-2 ${s.state === "done" ? "bg-emerald-50 dark:bg-emerald-950/40" : s.state === "now" ? "bg-amber-100 dark:bg-amber-950/50" : ""}`}><span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${DOT[s.state]}`}>{s.state === "done" ? <Check className="h-3 w-3" strokeWidth={3} /> : i + 1}</span><span className="min-w-0"><b className="block leading-snug">{s.title}</b>{s.at && <span className="block text-[11px] text-slate-600 dark:text-slate-400">{s.at}</span>}</span></li>))}</ol>;
+}
+export function StepList({ steps }: { steps: PaperStep[] }) {
+  return <ol className="m-0 list-none p-0 text-xs" data-testid="step-list">{steps.map((s, i) => (
+    <li key={s.key} className="relative flex gap-2.5 pb-4 last:pb-0">{i < steps.length - 1 && <i aria-hidden="true" className={`absolute start-[11px] top-6 h-[calc(100%-1.5rem)] w-0.5 ${s.state === "done" ? "bg-emerald-600" : "bg-slate-200 dark:bg-slate-700"}`} />}
+      <span className={`z-10 grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-bold ${DOT[s.state]}`}>{s.state === "done" ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : i + 1}</span>
+      <span className="min-w-0 pt-1"><b className={`block leading-snug ${s.state === "later" ? "font-semibold text-slate-600 dark:text-slate-400" : ""}`}>{s.title}</b>{s.who && <span className="mt-0.5 block text-slate-600 dark:text-slate-300">{s.who}</span>}{s.at && <span className="mt-0.5 block text-slate-600 dark:text-slate-400">{s.at}</span>}{s.note && <span className="mt-0.5 block font-semibold">{s.note}</span>}</span></li>))}</ol>;
+}
+export const SideCard = ({ title, children, right }: { title: string; children: ReactNode; right?: ReactNode }) => <section className="rounded-2xl border border-slate-200 bg-white p-4 text-xs dark:border-slate-800 dark:bg-slate-900"><h3 className="m-0 mb-3 flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5 text-[13px] font-bold dark:border-slate-800">{title}{right}</h3>{children}</section>;
+/** Name and value, each pair with room of its own. */
+export const Facts = ({ rows }: { rows: Array<[string, ReactNode]> }) => <dl className="m-0 space-y-3 text-xs">{rows.filter(([, v]) => v !== "" && v != null && v !== false).map(([k, v]) => <div key={k}><dt className="text-[11px] text-slate-600 dark:text-slate-400">{k}</dt><dd className="m-0 mt-1 break-words text-[13px] font-semibold">{v}</dd></div>)}</dl>;
+
+export type PaperAction = { key: string; label: string; icon: ReactNode; onSelect: () => void; testId?: string };
+/** One document opened over its register: the sheet in the middle, who has it and what happened to it at the side, every action in one menu. */
+export function PaperView({ lang, title, sub, chip, actions, main, strip, side, html, mark, children, foot, onClose, testId }: {
+  lang: string; title: string; sub?: ReactNode; chip?: ReactNode; actions: PaperAction[]; /** the next thing to do with this paper */ main?: ReactNode; strip?: ReactNode; side: ReactNode; html: () => Promise<string>; mark: string; children?: ReactNode; foot?: ReactNode; onClose: () => void; testId: string;
+}) {
+  const tt = (k: string, f: string) => t(lang as never, `com.${k}` as never, f), [open, setOpen] = useState(false);
+  useBackCloses(onClose);
+  useEffect(() => { const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !printStore.getState().isOpen && !document.querySelector("[data-over-paper]")) onClose(); }; window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key); }, [onClose]);
+  if (typeof document === "undefined") return null;
+  const btn = "inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold";
+  return createPortal(
+    <div role="dialog" data-full-page aria-modal="true" aria-label={title} data-testid={testId} dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"} className="fixed inset-0 z-[70] overflow-y-auto bg-slate-100 p-3 !pb-24 text-slate-900 sm:p-4 dark:bg-slate-950 dark:text-white">
+      <div className="mx-auto max-w-[1360px] space-y-3">
+        <header className="sticky top-0 z-20 flex flex-wrap items-center gap-2 rounded-2xl bg-blue-900 px-3 py-2.5 text-white shadow-lg">
+          <button type="button" data-testid="paper-back" onClick={onClose} className={`${btn} bg-white text-blue-900`}><ArrowLeft className="h-4 w-4 rtl:rotate-180" />{tt("back", "Back")}</button>
+          <div className="me-auto min-w-0 px-1.5"><h1 className="m-0 text-base font-bold leading-tight text-white">{title}</h1>{sub && <p className="m-0 text-xs text-blue-200">{sub}</p>}</div>
+          {chip}{main}
+          <Popover open={open} onOpenChange={setOpen}><PopoverTrigger asChild><button type="button" data-testid="paper-menu" aria-label={tt("more", "More")} className="grid h-9 w-9 place-items-center rounded-lg border border-blue-400 hover:bg-blue-800"><MoreVertical className="h-4 w-4" /></button></PopoverTrigger>
+            <PopoverContent align="end" className="z-[75] w-60 p-1.5 text-xs text-slate-900 dark:text-white">{actions.map((a) => <button key={a.key} type="button" data-testid={a.testId ?? `paper-${a.key}`} onClick={() => { setOpen(false); a.onSelect(); }} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 [&_svg]:h-4 [&_svg]:w-4 [&_svg]:text-slate-500">{a.icon}{a.label}</button>)}</PopoverContent></Popover>
+        </header>
+        {strip}
+        <div className="grid items-start gap-3 lg:grid-cols-[290px_minmax(0,1fr)]"><aside className="space-y-3 max-lg:order-2">{side}</aside><div className="min-w-0 space-y-3">{children}<PaperSheet lang={lang} html={html} mark={mark} />{foot}</div></div>
+      </div>
+    </div>, document.body);
+}
