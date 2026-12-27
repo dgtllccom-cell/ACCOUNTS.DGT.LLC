@@ -10,6 +10,7 @@ import { requireConfiguredTax, resolveBranchExpenseContext } from "@/lib/finance
 import { mayPostOrderBills } from "@/lib/clearing/bill-roles";
 import { officeChoiceMark, officeChosen, officePlaces, ownOfficeWork, type OfficeTask } from "@/lib/clearing/office-work";
 import { billEditable, type BillAccount, type BillLine, type OrderBillKind, type OrderExpenseBill } from "@/lib/clearing/order-expense-bills";
+import { orderStages } from "@/lib/clearing/order-stages";
 import { flowOf, withFlow } from "@/lib/clearing/order-flow";
 import { acceptHandover, completeHandover, createHandoverTransfer, rejectInterCountryTransfer, returnTransferForCorrection } from "@/lib/services/inter-country-transfer-service";
 
@@ -302,6 +303,25 @@ export async function completeOfficeWork(session: ErpSession, orderId: string, k
     return { office_tasks: flow.office_tasks };
   });
 }
+
+/** One step of the way is done (customs cleared by another office, border crossed, ship arrived, delivered), or was marked by mistake. */
+export async function setProgress(session: ErpSession, orderId: string, key: string, done: boolean, note?: string) {
+  const order = await readOrder(orderId), step = orderStages(order).find((s) => s.key === key);
+  if (!step || (step.kind !== "customs" && step.kind !== "move")) stop("This step was not found on the order.", "STEP_NOT_FOUND", 404);
+  const place = key.startsWith("customs-") ? key.slice(8) : "", task = place ? (order.office_tasks ?? {})[place] as OfficeTask | undefined : undefined;
+  // customs work of our own office is closed as that work, so it also leaves its user's Transfer Center
+  if (task && done && task.status !== "completed") await completeOfficeWork(session, orderId, place);
+  return changeFlow(orderId, async (_s, _o, flow) => {
+    const { [key]: _old, ...rest } = (flow.progress ?? {}) as Rec;
+    flow.progress = done ? { ...rest, [key]: { ...stampOf(session), ...(note ? { note } : {}) } } : rest;
+    return { progress: flow.progress };
+  });
+}
+/** Remembers when the truck was confirmed and the goods completed; the step itself stays the order's own status. */
+export const markStage = (session: ErpSession, orderId: string, key: "truck" | "goods") => changeFlow(orderId, async (_s, _o, flow) => {
+  flow.progress = { ...flow.progress, [key]: stampOf(session) };
+  return true;
+});
 
 export const setSentTo = (orderId: string, stage: string, target: Rec) => changeFlow(orderId, async (_s, _o, flow) => {
   flow.sent_to = { ...flow.sent_to, [stage]: target };

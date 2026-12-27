@@ -27,9 +27,9 @@ const Line = ({ share }: { share: Share }) => { const n = all(share) || 1; retur
 const Sums = ({ sums, none }: { sums: string[]; none: string }) => <p className="m-0 mb-3 flex flex-wrap items-baseline gap-x-4 gap-y-0.5 tabular-nums">{(sums.length ? sums : [none]).map((s, i) => <b key={s} className={`whitespace-nowrap font-extrabold tracking-tight ${i ? "text-base text-slate-600 dark:text-slate-300" : "text-2xl text-slate-900 dark:text-white"}`}>{s}</b>)}</p>;
 
 /** Super Admin with every bill by its step, Country Admin by country, Branch Admin by branch. Pressing a line shows only its bills. */
-export function BillLevelCards({ lang, sums, share, steps, step, onStep, countries, country, onCountry, branches, branch, onBranch, branchSums, countText }: {
+export function BillLevelCards({ lang, sums, share, steps, step, onStep, countries, country, onCountry, branches, branch, onBranch, branchSums, countText, doneLabel }: {
   lang: string; sums: string[]; share: Share; steps: StepRow[]; step: string; onStep: (id: string) => void;
-  countries: LevelRow[]; country: string; onCountry: (id: string) => void; branches: LevelRow[]; branch: string; onBranch: (id: string) => void; branchSums: string[]; countText: (n: number) => string;
+  countries: LevelRow[]; country: string; onCountry: (id: string) => void; branches: LevelRow[]; branch: string; onBranch: (id: string) => void; branchSums: string[]; countText: (n: number) => string; /** the word of a finished bill; "Posted" when not given */ doneLabel?: string;
 }) {
   const tt = (key: string, fallback: string) => t(lang as never, `com.${key}`, fallback);
   const badge = (n: number, text: string): ReactNode => <span className="shrink-0 self-start rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{n} {text}</span>;
@@ -39,14 +39,14 @@ export function BillLevelCards({ lang, sums, share, steps, step, onStep, countri
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[11px] font-extrabold text-white" style={{ background: color }} aria-hidden="true">{r.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase()}</span>
         <span className="min-w-0 flex-1"><span className="flex items-baseline justify-between gap-3"><b className="min-w-0 break-words">{r.name}</b><b className="shrink-0 text-end tabular-nums">{r.sums.join(" + ") || countText(all(r.share))}</b></span>
           <Line share={r.share} />
-          <span className="mt-1 block text-slate-600 dark:text-slate-400">{tt("n_posted", "{n} posted").replace("{n}", tt("n_of_m", "{n} of {m}").replace("{n}", String(r.share.posted)).replace("{m}", String(all(r.share))))}</span></span>
+          <span className="mt-1 block text-slate-600 dark:text-slate-400">{(doneLabel ? `${doneLabel}: {n}` : tt("n_posted", "{n} posted")).replace("{n}", tt("n_of_m", "{n} of {m}").replace("{n}", String(r.share.posted)).replace("{m}", String(all(r.share))))}</span></span>
       </button></li>))}</ul>
   );
   return (
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-3" data-testid="level-cards">
       <DemoCard title={tt("card_super", "Super Admin")} sub={tt("card_super_sub", "All countries and branches")} icon={<ShieldCheck />} color={DEMO_THEME.super.to} right={badge(all(share), tt("bill_many", "bills"))}>
         <Sums sums={sums} none={countText(all(share))} />
-        <div className="flex items-center gap-4"><Ring share={share} label={tt("st_posted", "Posted")} />
+        <div className="flex items-center gap-4"><Ring share={share} label={doneLabel ?? tt("st_posted", "Posted")} />
           <ul className="m-0 min-w-0 flex-1 list-none p-0 text-xs">{steps.map((s) => <li key={s.id}><button type="button" aria-pressed={step === s.id} onClick={() => onStep(s.id)} className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start font-semibold ${step === s.id ? "bg-blue-50 dark:bg-blue-950/40" : "hover:bg-slate-50 dark:hover:bg-slate-800/60"}`}><i className={`h-2 w-2 shrink-0 rounded-full ${DOT[s.tone]}`} /><span className="min-w-0 flex-1">{s.name}</span><b className={s.count ? INK[s.tone] : "text-slate-500"}>{s.count}</b></button></li>)}</ul></div>
       </DemoCard>
       <DemoCard title={tt("card_country", "Country Admin")} sub={country || tt("card_all_countries", "All countries")} icon={<Globe2 />} color={DEMO_THEME.country.to} right={badge(countries.length, countries.length === 1 ? tt("country_one", "country") : tt("jr_countries", "countries"))}>{list(countries, country, onCountry, DEMO_THEME.country.to)}</DemoCard>

@@ -59,6 +59,8 @@ export type OrderExpenseBill = {
   /** the admin's task in the Transfer & Handover Center, and the ERP expense bill made when it is posted */
   adminTaskId?: string;
   expensesBillId?: string;
+  /** the bill the customer pays: its own record, opened in the customer bill form */
+  billId?: string;
 };
 type Rec = Record<string, any>;
 

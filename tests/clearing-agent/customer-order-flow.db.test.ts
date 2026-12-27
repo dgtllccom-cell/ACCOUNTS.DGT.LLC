@@ -178,6 +178,26 @@ describe.skipIf(!local)("customer order flow (local database)", () => {
     expect(done.status, JSON.stringify(done.body)).toBe(200);
     const [row] = await sql`select status, goods_gross_weight::float as gross, goods_empty_weight::float as empty, goods_net_weight::float as net, goods_items from clearing_customer_orders where id = ${order.id}`;
     expect(row).toMatchObject({ status: "completed", gross: 10050, empty: 50, net: 10000 });
+
+    // the registers: contact, customer bill and the steps after the goods
+    const office = await import("@/app/api/erp/clearing-agent/customer-order/[id]/office-work/route"), { orderStages, currentStage } = await import("@/lib/clearing/order-stages");
+    await sql`update customers set mobile = '+971500000009' where id = ${CU}`;
+    const read = async () => (await (await orders.GET(new NextRequest("http://localhost/api"))).json()).data.find((o: any) => o.id === order.id);
+    let now = await read();
+    expect(now).toMatchObject({ customer_phone: "+971500000009", created_by_name: "Test Admin", branch_name: "Dubai City Branch" });
+    expect(now.customer_bill, JSON.stringify(now.customer_bill)).toMatchObject({ status: "draft", amount: "", type: "invoice" });
+    expect(now.progress).toMatchObject({ truck: { by: "Test Admin" }, goods: { by: "Test Admin" } });
+    expect((await post(office.POST, { action: "progress", key: "truck", done: true }, order.id)).status).toBe(404);
+    for (let i = 0; i < 12 && currentStage(orderStages(now)); i++) {
+      const step = currentStage(orderStages(now))!;
+      const marked = await post(office.POST, { action: "progress", key: step.key, done: true, note: "GP-1" }, order.id);
+      expect(marked.status, `${step.key} ${JSON.stringify(marked.body)}`).toBe(200);
+      now = await read();
+    }
+    expect(currentStage(orderStages(now))).toBeNull();
+    const last = orderStages(now).at(-1)!.key;
+    await post(office.POST, { action: "progress", key: last, done: false }, order.id);
+    expect(currentStage(orderStages(await read()))!.key).toBe(last);
   }, 120_000);
 
   it("an order without a branch gets its bill numbers again when the branch is chosen", async () => {

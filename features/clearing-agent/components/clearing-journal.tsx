@@ -206,7 +206,8 @@ function OrderSteps({ lang, row, fresh, onSaved }: { lang: string; row: Row; fre
   const tt = (k: string, f: string) => t(lang as never, `com.${k}`, f), { o, stages, now } = row;
   const [note, setNote] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const events = useMemo(() => orderEvents(o).sort((a, b) => b.at.localeCompare(a.at)), [o]);
-  const marked = stages.filter((s) => s.done && o.progress?.[s.key]).at(-1);
+  // a step can be taken back until its own office closed the work
+  const marked = stages.filter((s) => s.done && (s.kind === "move" || s.kind === "customs") && o.progress?.[s.key] && !(s.key.startsWith("customs-") && o.office_tasks?.[s.key.slice(8)])).at(-1);
   const save = async (key: string, done: boolean) => {
     setBusy(true); setError("");
     try { await apiPost(`/api/erp/clearing-agent/customer-order/${o.id}/office-work`, { action: "progress", key, done, note: note.trim() || undefined }); setNote(""); await onSaved(); } catch (e: any) { setError(e?.message || tt("jr_not_saved", "This was not saved. Try again.")); } finally { setBusy(false); }

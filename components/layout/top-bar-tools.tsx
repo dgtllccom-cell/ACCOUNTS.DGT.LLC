@@ -18,9 +18,10 @@ import React from "react";
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ChevronDown, MoreVertical, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, MoreVertical } from "lucide-react";
+import { demoGhostBtn } from "@/components/design/demo-kit-classes";
 import { useTopBarSlots } from "@/components/layout/use-top-bar-slots";
-import { stripBackBtn, stripCloseBtn, useErpPageNav } from "@/components/layout/erp-page-actions";
+import { stripBackBtn, stripBar, stripBarStyle, useErpPageNav } from "@/components/layout/erp-page-actions";
 import { useErpPageMenuState } from "@/components/layout/erp-page-menu";
 import { useErpScope, type ErpScope } from "@/lib/hooks/use-erp-scope";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
@@ -34,24 +35,16 @@ export function TopBarTools({ title, children }: { title?: ReactNode; children?:
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   if (!mounted) return null;
-  const titleNode = title ? <span className="truncate text-xs font-black tracking-tight text-slate-900 dark:text-slate-100 sm:text-sm">{title}</span> : null;
+  const titleNode = title ? <span className="truncate text-xs font-black tracking-tight text-white sm:text-sm">{title}</span> : null;
   if (!slots.actions) {
     // Pages that draw their own chrome (the global bar steps aside there): the same one thin bar, with its own Back and ✕.
     return (
-      <section data-page-chrome data-testid="tb-bar" className="no-print mb-2.5 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/80 bg-white px-2.5 py-2 shadow-xs dark:border-slate-800 dark:bg-slate-900/90">
-        <button type="button" onClick={nav.back} title={t(lang, "pa.back", "Back")} className={stripBackBtn}>
-          <span className="grid h-6 w-6 place-items-center rounded-full bg-blue-600 text-white transition-transform duration-150 group-hover:-translate-x-0.5 rtl:group-hover:translate-x-0.5">
-            <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
-          </span>
-          {t(lang, "pa.back", "Back")}
-        </button>
-        {titleNode ? <h1 className="m-0 min-w-0">{titleNode}</h1> : null}
+      <section data-page-chrome="fallback" data-testid="tb-bar" className={stripBar} style={stripBarStyle}>
+        <button type="button" onClick={nav.back} title={t(lang, "pa.back", "Back")} className={stripBackBtn}><ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden />{t(lang, "pa.back", "Back")}</button>
+        {title ? <h1 className="m-0 min-w-0 break-words text-base font-extrabold text-white">{title}</h1> : null}
         <div className="ms-auto flex flex-wrap items-center gap-1.5">
           {children}
           <FallbackActionsMenu />
-          <button type="button" onClick={nav.close} title={t(lang, "pa.close", "Close")} aria-label={t(lang, "pa.close_current_page", "Close current page")} className={stripCloseBtn}>
-            <X className="h-4 w-4" aria-hidden />
-          </button>
         </div>
       </section>
     );
@@ -80,12 +73,12 @@ function FallbackActionsMenu() {
   if (!list.length) return null;
   return (
     <div ref={ref} className="relative">
-      <button type="button" onClick={() => setOpen((o) => !o)} data-testid="tb-actions" className="inline-flex h-7 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-        <MoreVertical className="h-3.5 w-3.5 text-slate-500" aria-hidden />
+      <button type="button" onClick={() => setOpen((o) => !o)} data-testid="tb-actions" className={demoGhostBtn}>
+        <MoreVertical className="h-3.5 w-3.5" aria-hidden />
         {t(lang, "pa.actions", "Actions")}
       </button>
       {open ? (
-        <div role="menu" className="absolute end-0 top-full z-50 mt-1 w-52 rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+        <div role="menu" className="absolute end-0 top-full z-50 mt-1 w-52 rounded-xl border border-slate-200 bg-white p-1 text-slate-900 shadow-xl dark:text-slate-100 dark:border-slate-800 dark:bg-slate-900">
           {list.map((it) => (
             <button key={it.key} type="button" role="menuitem" disabled={it.disabled} onClick={() => { setOpen(false); it.onSelect(); }} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs font-bold hover:bg-slate-50 disabled:opacity-50 dark:hover:bg-slate-800">
               {it.icon}{it.label}
@@ -213,7 +206,7 @@ export function ScopeFilter({ scope, choices, value, onChange, viewAs, roleText 
         {canChoose ? <ChevronDown className="h-3 w-3 text-slate-400" aria-hidden /> : null}
       </button>
       {open && canChoose ? (
-        <div role="menu" className="absolute start-0 top-full z-50 mt-1 min-w-[230px] rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+        <div role="menu" className="absolute start-0 top-full z-50 mt-1 min-w-[230px] rounded-xl border border-slate-200 bg-white p-1 text-slate-900 shadow-xl dark:text-slate-100 dark:border-slate-800 dark:bg-slate-900">
           {viewAs ? (
             <>
               <p className="px-2.5 pb-1 pt-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400">{t(lang, "tb.view_as", "View as")}</p>
@@ -300,7 +293,7 @@ export function RowMoreMenu({ children, label }: { children: ReactNode; label?: 
       {pos && typeof document !== "undefined"
         ? createPortal(
             <div ref={menu} role="menu" style={{ position: "fixed", top: pos.top, left: pos.left }} onClick={() => setPos(null)}
-              className="z-[80] min-w-[160px] rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-800 dark:bg-slate-900 [&>button]:flex [&>button]:w-full [&>button]:items-center [&>button]:gap-2 [&>button]:rounded-lg [&>button]:px-2.5 [&>button]:py-1.5 [&>button]:text-start [&>button]:text-xs [&>button]:font-bold [&>button:hover]:bg-slate-50 dark:[&>button:hover]:bg-slate-800">
+              className="z-[80] min-w-[160px] rounded-xl border border-slate-200 bg-white p-1 text-slate-900 shadow-xl dark:text-slate-100 dark:border-slate-800 dark:bg-slate-900 [&>button]:flex [&>button]:w-full [&>button]:items-center [&>button]:gap-2 [&>button]:rounded-lg [&>button]:px-2.5 [&>button]:py-1.5 [&>button]:text-start [&>button]:text-xs [&>button]:font-bold [&>button:hover]:bg-slate-50 dark:[&>button:hover]:bg-slate-800">
               {children}
             </div>,
             document.body

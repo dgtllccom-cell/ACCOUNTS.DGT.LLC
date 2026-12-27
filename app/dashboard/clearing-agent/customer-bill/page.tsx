@@ -1,16 +1,17 @@
+"use client";
+
 import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { CustomerBillRegister } from "@/features/clearing-agent/components/customer-bill-register";
-import { getRequestLanguage } from "@/lib/i18n/server";
-import { t } from "@/lib/i18n/ui";
+import { OrderBillsRegister } from "@/features/clearing-agent/components/order-bills-register";
+import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 
-export const metadata = { title: "Clearing Agent — Customer Bills & Order Transfer Hub" };
+// Customer Bills: what each customer pays; ?id= / ?orderId= opens one bill, ?list=drafts the scanned and saved drafts
+function CustomerBills() {
+  const lang = useActiveLanguage(), sp = useSearchParams(), one = sp.get("id") || sp.get("orderId");
+  return one || sp.get("list") === "drafts" ? <CustomerBillRegister key={sp.toString()} lang={lang} /> : <OrderBillsRegister lang={lang} book="invoice" entriesHref="?list=drafts" />;
+}
 
-export default async function CustomerBillsPage() {
-  const lang = await getRequestLanguage();
-
-  return (
-    <Suspense fallback={<div className="p-8 text-center text-slate-400 font-bold">{t(lang, "cbill.reg_loading", "Loading customer orders and bills...")}</div>}>
-      <CustomerBillRegister lang={lang} />
-    </Suspense>
-  );
+export default function CustomerBillsPage() {
+  return <Suspense><CustomerBills /></Suspense>;
 }

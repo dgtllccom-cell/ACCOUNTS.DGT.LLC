@@ -443,6 +443,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
           { label: nt("Truck Expenses Bills"), href: "/dashboard/clearing-agent/truck-expenses", icon: Truck },
           { label: nt("Truck Freight / Rent Bills"), href: "/dashboard/clearing-agent/truck-freight-bill", icon: Truck },
           { label: nt("Customer Expenses Bills"), href: "/dashboard/clearing-agent/customer-expenses", icon: Receipt },
+          { label: nt("Warehouse Expenses Bills"), href: "/dashboard/clearing-agent/warehouse-expenses", icon: Warehouse },
           { label: nt("Other Expenses Bills"), href: "/dashboard/clearing-agent/other-expenses", icon: Receipt },
         ],
       },
@@ -451,6 +452,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
         label: nt("Clearing Agent"),
         icon: Users,
         children: [
+          { label: nt("Clearing Journal"), href: "/dashboard/clearing-agent/journal", icon: ClipboardList },
           { label: nt("Agent Entry"), href: "/dashboard/shipping-line/agent-entry", icon: Users },
           { label: nt("Agent List"), href: "/dashboard/clearing-agent/list", icon: ClipboardList },
           { label: nt("Agent Documents"), href: "/dashboard/clearing-agent/agent-custom-entry", icon: FileText },

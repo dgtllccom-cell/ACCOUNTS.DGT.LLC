@@ -36,7 +36,7 @@ export function orderStages(o: Rec): OrderStage[] {
   const customs = (i: number) => {
     const p = places[i];
     if (!p?.needed || !p.place || (!p.external && !p.branchId) || (p.external && !p.accountId)) return;
-    const task = tasks[p.key], closed = task?.status === "completed" ? { done: true, at: task.completedAt, by: task.userName } : mark(`customs-${p.key}`), [from, to] = points(p.key, i);
+    const task = tasks[p.key], closed = task?.status === "completed" ? { done: true, at: marks[`customs-${p.key}`]?.at ?? task.completedAt, by: marks[`customs-${p.key}`]?.by ?? task.userName, note: marks[`customs-${p.key}`]?.note } : mark(`customs-${p.key}`), [from, to] = points(p.key, i);
     out.push({ key: `customs-${p.key}`, kind: "customs", place: p.place, from: from || "", to: to && to !== from ? to : "", who: p.external ? p.accountName : p.userName, where: p.external ? "" : p.branchName, whoKind: p.external ? "office" : "user", ...closed });
   };
   const move = (key: string) => {

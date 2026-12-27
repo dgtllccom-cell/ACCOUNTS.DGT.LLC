@@ -10,6 +10,8 @@ type Row = { ur: string; ar: string; fa: string; ps: string };
 const r = (ur: string, ar: string, fa: string, ps: string): Row => ({ ur, ar, fa, ps });
 
 export const HEADER_EXTRA: Record<string, Row> = {
+  "CLEARING JOURNAL": r("کلیئرنگ جرنل", "يومية التخليص", "دفتر روزنامه ترخیص", "د کلیرنګ ژورنال"),
+  "WAREHOUSE EXPENSES BILLS": r("گودام اخراجات بلز", "فواتير مصاريف المستودع", "صورت‌حساب‌های هزینه انبار", "د ګودام د لګښتونو بلونه"),
 
   // Sales Booking menu — Sales counterparts of the Purchase Booking pages (Dec 2026)
   "FINALIZED SALES ORDERS": r("حتمی سیلز آرڈرز", "أوامر البيع النهائية", "سفارش‌های فروش نهایی", "وروستي د پلور امرونه"),

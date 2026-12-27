@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Check, ClipboardList, Coins, FolderOpen, Landmark, MoreVertical, Pencil, Phone, Printer, Receipt, Settings2, Truck, User, Warehouse, X } from "lucide-react";
 import { demoNewBtn, demoTabClass } from "@/components/design/demo-kit";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -60,9 +61,9 @@ const soft = "mt-0.5 block text-slate-600 dark:text-slate-400";
 const btn = "inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold";
 
 /** The bill pages of Shipping & Clearing in one design. "general" has one line per order with all its bills; every other book has one line per bill. What is still open is red, what is finished is green. */
-export function OrderBillsRegister({ lang, book = "general", openBill }: { lang: string; book?: BillBook; /** "orderId|billKey" of a task's link */ openBill?: string | null }) {
+export function OrderBillsRegister({ lang, book = "general", openBill, entriesHref }: { lang: string; book?: BillBook; /** the page of the same kind of bill entered without an order */ entriesHref?: string; /** "orderId|billKey" of a task's link */ openBill?: string | null }) {
   const tt = (key: string, fallback: string) => t(lang as never, `com.${key}`, fallback);
-  const admin = canPostBills(useBranchUserContext().context);
+  const admin = canPostBills(useBranchUserContext().context), router = useRouter();
   const [orders, setOrders] = useState<Order[]>([]);
   const [find, setFind] = useState("");
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
@@ -101,7 +102,8 @@ export function OrderBillsRegister({ lang, book = "general", openBill }: { lang:
 
 
   const card = "overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900", th = "whitespace-nowrap px-3 py-2.5 !text-start font-semibold", td = "px-3 py-3 align-top";
-  const openForm = (o: Order, b: OrderExpenseBill) => setOpen({ order: o.id, key: b.key });
+  // the bill the customer pays has its own form and posting
+  const openForm = (o: Order, b: OrderExpenseBill) => (b.billId ? router.push(`/dashboard/clearing-agent/customer-bill?id=${b.billId}&mode=edit` as never) : setOpen({ order: o.id, key: b.key }));
   const account = (a?: BillAccount | null) => (a ? <><b>{a.name}</b><span className={`${soft} font-mono`} dir="ltr">{a.code}</span></> : <b className={RED}>{tt("not_chosen", "Not chosen")}</b>);
   const sum = (b: OrderExpenseBill) => (written(b) ? <b>{billMoney(b)}</b> : <b className={RED}>{tt("not_written", "Not written")}</b>);
   const customer = (o: Order) => <><b>{o.customer_name || "—"}</b>{o.customer_phone && <a href={`tel:${o.customer_phone}`} dir="ltr" onClick={(e) => e.stopPropagation()} className="mt-0.5 flex w-fit items-center gap-1 text-slate-600 hover:text-blue-700 dark:text-slate-400"><Phone className="h-3 w-3" />{o.customer_phone}</a>}</>;
@@ -131,7 +133,7 @@ export function OrderBillsRegister({ lang, book = "general", openBill }: { lang:
   return (
     <div className="space-y-3 text-slate-900 dark:text-white" data-testid="bills-register" data-book={book}>
       <ClearingBand lang={lang} title={tt(here.key, here.name)} icon={<HereIcon />} search={find} onSearch={setFind} searchPlaceholder={tt("find_bills_all", "Search customer, phone, order, truck, account or serial")} onRefresh={() => void load()} printId="clearing-bills-table"
-        menu={admin ? [{ label: tt("expense_accounts", "Expense Accounts"), icon: <Settings2 />, onSelect: () => setSetup(!setup) }] : []}
+        menu={[...(entriesHref ? [{ key: "entries", label: tt("hand_entries", "Bills entered by hand"), icon: <Pencil className="h-4 w-4" />, onSelect: () => router.push(entriesHref as never) }] : []), ...(admin ? [{ key: "expense-accounts", label: tt("expense_accounts", "Expense Accounts"), icon: <Settings2 className="h-4 w-4" />, onSelect: () => setSetup(!setup) }] : [])]}
         below={<nav aria-label={tt("bill_pages", "Bill pages")} className="flex w-full gap-0.5 overflow-x-auto [scrollbar-width:none]" data-testid="bill-books">{BILL_BOOKS.map((b) => { const l = b.id === "general" ? orders.filter((o) => billsOf(o, "general").length).length : itemsOf(b.id).length; return <Link key={b.id} href={b.href as never} aria-current={b.id === book ? "page" : undefined} className={`${demoTabClass(b.id === book)} shrink-0 whitespace-nowrap !px-2.5`}>{tt(b.key, b.name)}<span className={b.id === book ? "text-slate-600" : "text-blue-100"}>{l}</span></Link>; })}</nav>}>
         <Link href="/dashboard/clearing-agent/customer-order" className={demoNewBtn}>{tt("jr_new", "+ New Order")}</Link>
       </ClearingBand>
