@@ -209,7 +209,8 @@ describe.skipIf(!local)("customer order flow (local database)", () => {
     const lines = [{ id: "1", details: "Fee", qty: "", unitPrice: "", amount: "100", currency: "AED", operation: "*", exchangeRate: "", taxPct: "" }];
     expect((await post(bills.POST, { action: "save", key: b.key, bill: { lines } }, order.id)).status).toBe(422);
     const ok = await post(bills.POST, { action: "save", key: b.key, bill: { lines, branchId: DXB } }, order.id);
-    expect(ok.body.data.expense_bills.find((x: any) => x.key === b.key), JSON.stringify(ok.body)).toMatchObject({ branchId: DXB, baseCurrency: "AED", amount: "100", status: "draft" });
+    expect(ok.body.data.expense_bills.find((x: any) => x.key === b.key), JSON.stringify(ok.body)).toMatchObject({ branchId: DXB, baseCurrency: "AED", amount: "100", status: "draft", no: b.no });
+    expect(b.no).toBe(1); expect(ok.body.data.expense_bills.map((x: any) => x.no)).toEqual(order.expense_bills.map((x: any) => x.no));
 
     // written, transferred to the Roznamcha, and posted by the admin of the bill's own branch; another country's account is never taken
     const { waitingBills } = await import("@/lib/services/clearing-order-flow-service");
