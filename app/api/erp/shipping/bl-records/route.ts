@@ -456,6 +456,8 @@ export async function POST(request: NextRequest) {
       // of leaving them silently discarded.
       report_payload: {
         ...(body.reportPayload ?? {}),
+        // positions are written only through the tracking page, with their writer and time
+        tracking: undefined,
         shippingType: MODES[mode].stored,
         orderId: order?.id ?? null,
         orderNo: order?.order_no ?? null,
@@ -557,6 +559,8 @@ export async function PATCH(request: NextRequest) {
     const updatedReportPayload = {
       ...reportPayload,
       ...incomingPayload,
+      // positions are written only through the tracking page, with their writer and time
+      tracking: reportPayload.tracking,
       shippingType: reportPayload.shippingType ?? MODES[mode].stored,
       orderId: order?.id ?? reportPayload.orderId ?? null,
       orderNo: order?.order_no ?? reportPayload.orderNo ?? null,
@@ -688,7 +692,8 @@ export async function PATCH(request: NextRequest) {
               leg_id: targetLegId,
               event_code: eventCode,
               event_name: eventName,
-              location_name: payload.discharge_port || payload.loading_port || null,
+              // a ship that left is at the port it left from; a changed date or vessel says nothing about where it is
+              location_name: (eventCode === "vessel_departed" ? payload.loading_port : eventCode === "vessel_voyage_change" ? null : payload.discharge_port) || null,
               event_time: new Date().toISOString(),
               status: "completed",
               provider_name: payload.shipping_line_name || null,

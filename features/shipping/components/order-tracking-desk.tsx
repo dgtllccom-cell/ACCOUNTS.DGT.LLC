@@ -8,7 +8,7 @@
  * expense-transfer record Order Transfer writes). Nothing here touches Purchase / Sales or the P/S Journal.
  */
 
-import { DemoListBar, DemoTablePanel } from "@/components/design/demo-kit";
+import { DemoTablePanel } from "@/components/design/demo-kit";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Send, X } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -42,13 +42,12 @@ const DESKS: Array<{ key: Dest; color: string }> = [
   { key: "clearing_agent", color: "#059669" },
 ];
 
-export function OrderTrackingDesk() {
+export function OrderTrackingDesk({ search = "" }: { /** from the search of the page's bar */ search?: string }) {
   const s = useErpScreen("otd");
   const lang = s.lang;
   const scope = useErpScope();
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [q, setQ] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   // Send to bill opens a transfer form first (like the Purchase / Local Purchase loading transfer): bill desk, the user it goes to, date, note.
@@ -117,9 +116,9 @@ export function OrderTrackingDesk() {
   };
 
   const rows = useMemo(() => {
-    const term = q.trim().toLowerCase();
+    const term = search.trim().toLowerCase();
     return (orders ?? []).filter((o) => !term || [o.order_no, o.customer_name, o.goods_name, o.route_name, o.truck_number, o.loading_country_name, o.receiving_country_name].some((v) => (v || "").toLowerCase().includes(term)));
-  }, [orders, q]);
+  }, [orders, search]);
   const all = orders ?? [];
   const has = (o: Order, d: Dest) => (o.expense_destinations ?? []).includes(d);
   const byMode = (m: string) => all.filter((o) => (o.transport_mode || "").toLowerCase().includes(m)).length;
@@ -151,10 +150,7 @@ export function OrderTrackingDesk() {
       />
 
       <DemoTablePanel>
-        <DemoListBar title={s.t("t_title", "Orders from Customer Order Transfer")} count={rows.length}>
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={s.t("search", "Search order, customer, truck…")} aria-label={s.t("search", "Search order, customer, truck…")}
-            className="h-[30px] w-full sm:w-56 rounded-full border-0 bg-white px-3 text-[11.5px] text-slate-900 outline-none focus:ring-2 focus:ring-white/60" data-testid="otd-search" />
-        </DemoListBar>
+        <h2 className="m-0 px-3 py-2.5 text-[13px] font-bold">{s.t("t_title", "Orders from Customer Order Transfer")} ({rows.length})</h2>
         {notice ? <p role="status" className={`px-3 py-1.5 text-[11.5px] font-semibold ${notice.ok ? "text-emerald-700" : "text-rose-600"}`}>{notice.text}</p> : null}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[880px] text-sm">
