@@ -41,10 +41,12 @@ export { demoGhostBtn, demoWhiteBtn, demoNewBtn, demoTabClass, demoListBtn, demo
 /* ------------------------------------------------------------------ top bar */
 
 export function DemoTopBar({
-  title, icon, chips, search, onSearch, searchPlaceholder, onBack, backLabel = "Back", children, below, level = "super", className, testId = "demo-top",
+  title, icon, start, chips, search, onSearch, searchPlaceholder, onBack, backLabel = "Back", children, below, level = "super", className, testId = "demo-top",
 }: {
   title: React.ReactNode;
   icon?: React.ReactNode;
+  /** Before the icon, at the start of the bar: the Back button of a page that has no white page strip. */
+  start?: React.ReactNode;
   /** Small chips next to the title, e.g. role / scope. The first chip is white. */
   chips?: React.ReactNode[];
   search?: string;
@@ -68,6 +70,7 @@ export function DemoTopBar({
       style={{ backgroundImage: `linear-gradient(120deg, ${th.from} 0%, ${th.mid} 45%, ${th.to} 100%)` }}
     >
       <div className="flex flex-wrap items-center gap-2">
+        {start}
         {icon ? <div className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-white/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] [&_svg]:h-4 [&_svg]:w-4">{icon}</div> : null}
         <div className="flex min-w-[200px] flex-1 flex-wrap items-center gap-2">
           <h1 className="m-0 text-base font-extrabold leading-tight tracking-[-0.01em] text-white">{title}</h1>

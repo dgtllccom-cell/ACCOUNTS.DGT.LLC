@@ -2,14 +2,16 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, ArrowRightLeft, BookOpen, Check, ChevronDown, ClipboardList, FolderOpen, Landmark, MoreVertical, Package, Plane, Radio, RefreshCw, Ship, Train, Truck, X } from "lucide-react";
-import { DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
+import { ArrowRight, ArrowRightLeft, BookOpen, Check, ChevronDown, ClipboardList, FolderOpen, Landmark, MoreVertical, Package, Plane, Radio, Ship, Train, Truck, X } from "lucide-react";
+import { demoNewBtn } from "@/components/design/demo-kit";
+import { ClearingBand } from "@/features/clearing-agent/components/clearing-band";
 import { KpiCards3 } from "@/components/ui/kpi-cards3";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { apiGet, apiPost } from "@/lib/api/client";
 import { officePlaces } from "@/lib/clearing/office-work";
 import { orderBills } from "@/lib/clearing/order-expense-bills";
 import { currentStage, orderEvents, orderStages, phaseOf, type OrderEvent, type OrderStage, type Phase } from "@/lib/clearing/order-stages";
+import { Cell } from "@/features/clearing-agent/components/clearing-band";
 import { t } from "@/lib/i18n/ui";
 
 type Order = Record<string, any> & { id: string };
@@ -132,10 +134,9 @@ export function ClearingJournal({ lang, view, onTransfer }: { lang: string; view
 
   return (
     <div className="space-y-3 text-slate-900 dark:text-white" data-testid={`clearing-${view}`}>
-      <DemoTopBar title={view === "transfer" ? tt("jr_transfer_title", "Customer Order Transfer") : tt("jr_title", "Clearing Journal")} icon={view === "transfer" ? <ArrowRightLeft /> : <BookOpen />} search={find} onSearch={setFind} searchPlaceholder={tt("jr_find", "Search order, customer, goods, truck or serial")}>
-        <button type="button" onClick={() => void load()} className={demoGhostBtn}><RefreshCw className="h-3.5 w-3.5" />{tt("refresh", "Refresh")}</button>
+      <ClearingBand lang={lang} title={view === "transfer" ? tt("jr_transfer_title", "Customer Order Transfer") : tt("jr_title", "Clearing Journal")} icon={view === "transfer" ? <ArrowRightLeft /> : <BookOpen />} search={find} onSearch={setFind} searchPlaceholder={tt("jr_find", "Search order, customer, goods, truck or serial")} onRefresh={() => void load()} printId="clearing-journal-table">
         <Link href="/dashboard/clearing-agent/customer-order" className={demoNewBtn}>{tt("jr_new", "+ New Order")}</Link>
-      </DemoTopBar>
+      </ClearingBand>
 
       {state === "ready" && all.length > 0 && <KpiCards3 cards={cards} />}
 
@@ -160,28 +161,28 @@ export function ClearingJournal({ lang, view, onTransfer }: { lang: string; view
 
       {state !== "ready" ? <p className={`${card} m-0 p-8 text-center text-xs text-slate-500`}>{state === "failed" ? tt("jr_failed", "The orders could not be read. Press Refresh.") : tt("reading", "Reading...")}</p>
         : !rows.length ? <p className={`${card} m-0 p-8 text-center text-xs text-slate-500`}>{all.length ? tt("jr_no_match", "No order matches.") : tt("jr_empty", "No order yet. Save a customer order and it comes here.")}</p> : (
-          <section className={card}><div className="overflow-x-auto"><table className="w-full border-collapse text-xs" data-testid="journal-table">
-            <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300"><tr>{heads.map((h) => <th key={h} className={th}>{h}</th>)}<th className={th}><span className="sr-only">{tt("more", "More")}</span></th></tr></thead>
+          <section id="clearing-journal-table" className={card}><div className="overflow-x-auto"><table className="w-full border-collapse text-xs" data-testid="journal-table">
+            <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300"><tr>{heads.map((h) => <th key={h} className={th}>{h}</th>)}<th data-print-exclude className={th}><span className="sr-only">{tt("more", "More")}</span></th></tr></thead>
             <tbody>{rows.map((r) => {
               const { o } = r, on = open === o.id, news = [...fresh].some((i) => i.startsWith(`${o.id}|`));
               return <Fragment key={o.id}>
                 <tr data-testid="journal-row" onClick={() => setOpen(on ? "" : o.id)} className={`cursor-pointer border-b border-slate-100 transition-colors dark:border-slate-800 ${news ? "bg-emerald-50 dark:bg-emerald-950/40" : on ? "bg-blue-50/60 dark:bg-blue-950/30" : "hover:bg-slate-50 dark:hover:bg-slate-800/50"}`}>
-                  <td className={`${td} whitespace-nowrap`}><button type="button" aria-expanded={on} dir="ltr" className="font-mono font-bold text-blue-800 hover:underline dark:text-blue-300">{o.order_no}</button><span className={soft}>{day(o.created_at)}</span></td>
+                  <Cell className={`${td} whitespace-nowrap`}><button type="button" data-print-text aria-expanded={on} dir="ltr" className="font-mono font-bold text-blue-800 hover:underline dark:text-blue-300">{o.order_no}</button><span className={soft}>{day(o.created_at)}</span></Cell>
                   {view === "transfer" ? <>
-                    <td className={`${td} min-w-[130px]`}><b>{o.customer_name || "—"}</b><span className={soft}>{o.movement_scenario || ""}</span></td>
-                    <td className={`${td} min-w-[150px]`}>{side(o, "loading")}</td><td className={`${td} min-w-[150px]`}>{side(o, "receiving")}</td>
-                    <td className={`${td} min-w-[140px]`}>{goodsCell(r)}</td>
-                    <td className={`${td} whitespace-nowrap font-bold`}>{r.qty ? r.qty.toLocaleString("en-US") : "—"}{r.unit && <span className="block font-normal text-slate-600 dark:text-slate-400">{r.unit}</span>}</td>
-                    <td className={`${td} whitespace-nowrap`}>{r.gross ? kg(r.gross) : "—"}</td><td className={`${td} whitespace-nowrap font-bold`}>{r.net ? kg(r.net) : "—"}</td>
+                    <Cell className={`${td} min-w-[130px]`}><b>{o.customer_name || "—"}</b><span className={soft}>{o.movement_scenario || ""}</span></Cell>
+                    <Cell className={`${td} min-w-[150px]`}>{side(o, "loading")}</Cell><Cell className={`${td} min-w-[150px]`}>{side(o, "receiving")}</Cell>
+                    <Cell className={`${td} min-w-[140px]`}>{goodsCell(r)}</Cell>
+                    <Cell className={`${td} whitespace-nowrap font-bold`}>{r.qty ? r.qty.toLocaleString("en-US") : "—"}{r.unit && <span className="block font-normal text-slate-600 dark:text-slate-400">{r.unit}</span>}</Cell>
+                    <Cell className={`${td} whitespace-nowrap`}>{r.gross ? kg(r.gross) : "—"}</Cell><Cell className={`${td} whitespace-nowrap font-bold`}>{r.net ? kg(r.net) : "—"}</Cell>
                   </> : <>
-                    <td className={mono} dir="ltr">{o.super_admin_serial || "—"}</td><td className={mono} dir="ltr">{o.country_serial || "—"}</td><td className={mono} dir="ltr">{o.branch_serial || "—"}</td><td className={mono} dir="ltr">{o.entry_serial || "—"}</td>
-                    <td className={`${td} min-w-[100px] font-bold`}>{o.customer_name || "—"}</td><td className={`${td} min-w-[130px]`}>{r.countries.join(" → ") || "—"}</td><td className={`${td} min-w-[110px]`}>{goodsCell(r)}{r.gross > 0 && <span className={soft}>{kg(r.gross)}</span>}</td>
+                    <Cell className={mono} dir="ltr">{o.super_admin_serial || "—"}</Cell><Cell className={mono} dir="ltr">{o.country_serial || "—"}</Cell><Cell className={mono} dir="ltr">{o.branch_serial || "—"}</Cell><Cell className={mono} dir="ltr">{o.entry_serial || "—"}</Cell>
+                    <Cell className={`${td} min-w-[100px] font-bold`}>{o.customer_name || "—"}</Cell><Cell className={`${td} min-w-[130px]`}>{r.countries.join(" → ") || "—"}</Cell><Cell className={`${td} min-w-[110px]`}>{goodsCell(r)}{r.gross > 0 && <span className={soft}>{kg(r.gross)}</span>}</Cell>
                   </>}
-                  <td className={`${td} min-w-[190px]`} data-testid="now-at">{nowCell(r)}</td>
-                  {view === "journal" && <td className={`${td} whitespace-nowrap`}>{bills(o)}</td>}
-                  <td className={`${td} text-end`} onClick={(e) => e.stopPropagation()}><RowMenu lang={lang} o={o} onSteps={() => setOpen(on ? "" : o.id)} onTransfer={onTransfer} /></td>
+                  <Cell className={`${td} min-w-[190px]`} data-testid="now-at">{nowCell(r)}</Cell>
+                  {view === "journal" && <Cell className={`${td} whitespace-nowrap`}>{bills(o)}</Cell>}
+                  <Cell className={`${td} text-end`} data-print-exclude onClick={(e) => e.stopPropagation()}><RowMenu lang={lang} o={o} onSteps={() => setOpen(on ? "" : o.id)} onTransfer={onTransfer} /></Cell>
                 </tr>
-                {on && <tr className="border-b border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/40"><td colSpan={heads.length + 1} className="p-0"><OrderSteps lang={lang} row={r} fresh={fresh} onSaved={load} /></td></tr>}
+                {on && <tr data-print-exclude className="border-b border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/40"><td colSpan={heads.length + 1} className="p-0"><OrderSteps lang={lang} row={r} fresh={fresh} onSaved={load} /></td></tr>}
               </Fragment>;
             })}</tbody>
           </table></div></section>
@@ -211,7 +212,7 @@ function OrderSteps({ lang, row, fresh, onSaved }: { lang: string; row: Row; fre
     try { await apiPost(`/api/erp/clearing-agent/customer-order/${o.id}/office-work`, { action: "progress", key, done, note: note.trim() || undefined }); setNote(""); await onSaved(); } catch (e: any) { setError(e?.message || tt("jr_not_saved", "This was not saved. Try again.")); } finally { setBusy(false); }
   };
   return (
-    <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_340px]" data-testid="order-steps">
+    <div className="grid gap-4 p-4 text-start lg:grid-cols-[minmax(0,1fr)_340px]" data-testid="order-steps">
       <ol className="m-0 list-none p-0 text-xs">{stages.map((s, i) => {
         const w = stageWords(lang, s), cur = s === now, link = s.kind === "truck" || s.kind === "goods";
         return <li key={s.key} data-testid="step" className="relative flex gap-3 pb-4 last:pb-0">
