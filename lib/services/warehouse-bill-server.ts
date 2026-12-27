@@ -1,0 +1,140 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- DB rows from postgres.js are untyped */
+import type postgres from "postgres";
+import type { ErpSession } from "@/lib/auth/session";
+import { sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
+import { warehouseLotEndpointScope } from "@/lib/stock/warehouse-register-lots";
+import { warehouseAccountNumber, warehouseRegisterScope, warehouseRegisterSource } from "@/lib/stock/warehouse-register-scope";
+import { loadWarehousePayments } from "@/lib/services/warehouse-charges-server";
+import { allocateWarehouseBillPayments, type WarehouseBillLot, type WarehouseBillMovement } from "@/lib/stock/warehouse-bill";
+
+type Sql = ReturnType<typeof postgres>;
+
+/** Warehouses in the user's scope for the bill's warehouse picker (same source + scope as the Warehouse Account Register). */
+export async function listWarehousesForBill(sql: Sql, session: ErpSession) {
+  const rows = await sql`
+    SELECT w.id::text AS warehouse_id, w.warehouse_name, coalesce(w.warehouse_type, '') AS warehouse_type,
+           coalesce(${warehouseAccountNumber(sql)}, '') AS account_no, coalesce(account.name, w.warehouse_name) AS account_name,
+           coalesce(cib.name, cb.name, '') AS branch_name
+    ${warehouseRegisterSource(sql)}
+    WHERE w.deleted_at IS NULL ${warehouseRegisterScope(sql, session)}
+    ORDER BY w.warehouse_name
+    LIMIT 500
+  `;
+  return rows.map((r: any) => ({
+    id: String(r.warehouse_id), name: String(r.warehouse_name || ""), type: String(r.warehouse_type || ""),
+    accountNo: String(r.account_no || ""), accountName: String(r.account_name || ""), branch: String(r.branch_name || ""),
+  }));
+}
+
+/** The warehouse own ledger (CR side): the active ledger of the warehouse's linked enterprise account. */
+export async function loadWarehouseOwnLedger(sql: Sql, accountId: string | null, countryId: string | null) {
+  if (!accountId) return null;
+  const [row] = await sql`
+    SELECT id::text AS id, scope::text AS scope, coalesce(name, '') AS name, coalesce(code, '') AS code, currency
+    FROM public.ledgers
+    WHERE enterprise_account_id = ${accountId}::uuid AND deleted_at IS NULL AND coalesce(is_active, true)
+    ORDER BY (country_id IS NOT DISTINCT FROM ${countryId}::uuid) DESC, created_at ASC
+    LIMIT 1
+  `;
+  return row ? { id: String(row.id), scope: row.scope ? String(row.scope) : null, name: String(row.name), code: String(row.code), currency: row.currency ? String(row.currency) : null } : null;
+}
+
+export async function loadLedgerForBill(sql: Sql, ledgerId: string) {
+  const [row] = await sql`
+    SELECT id::text AS id, scope::text AS scope, coalesce(name, '') AS name, coalesce(code, '') AS code, currency
+    FROM public.ledgers WHERE id = ${ledgerId}::uuid AND deleted_at IS NULL AND coalesce(is_active, true) LIMIT 1
+  `;
+  return row ? { id: String(row.id), scope: row.scope ? String(row.scope) : null, name: String(row.name), code: String(row.code), currency: row.currency ? String(row.currency) : null } : null;
+}
+
+/**
+ * Lots and their goods in / goods out at this warehouse, from lot_movements — the same movements and the same
+ * received / dispatched rules the Warehouse Account Register uses (lib/stock/warehouse-register-lots.ts):
+ *   in  = to this warehouse from somewhere else;
+ *   out = from this warehouse to somewhere else, or a sale (recorded with the same warehouse on both ends).
+ * Business date = the unloading date written on the receipt when there is one, otherwise the movement date.
+ */
+export async function loadWarehouseBillMovements(sql: Sql, session: ErpSession, warehouseId: string, dateTo: string) {
+  const rows = await sql`
+    SELECT lm.lot_id::text AS lot_id, lm.qty::numeric AS qty,
+           (lm.to_warehouse_id = ${warehouseId}::uuid AND lm.from_warehouse_id IS DISTINCT FROM lm.to_warehouse_id) AS received,
+           coalesce(
+             CASE WHEN lm.movement_type = 'warehouse_receipt'
+                    AND (to_jsonb(gt)->'transport'->'unloading'->>'receivedDate') ~ '^\\d{4}-\\d{2}-\\d{2}'
+                  THEN left(to_jsonb(gt)->'transport'->'unloading'->>'receivedDate', 10) END,
+             to_char((lm.created_at AT TIME ZONE 'UTC')::date, 'YYYY-MM-DD')) AS business_date,
+           coalesce(nullif(gt.transfer_no, ''), nullif(lm.reference_no, ''), '') AS entry_no,
+           lot.lot_ref, coalesce(lot.goods_name, '') AS goods_name, coalesce(lot.unit_name, '') AS unit_name,
+           concat_ws(' · ', nullif(nullif(trim(lot.size), ''), '-'), nullif(nullif(trim(lot.brand), ''), '-'), nullif(nullif(trim(lot.origin), ''), '-')) AS detail,
+           coalesce(nullif(trim(lp.journal_serial_no), ''), nullif(trim(lp.manual_bill_no), ''), '') AS purchase_bill_no
+    FROM public.lot_movements lm
+    JOIN public.purchase_lots lot ON lot.id = lm.lot_id
+    LEFT JOIN public.local_purchases lp ON lp.id = lot.local_purchase_id
+    LEFT JOIN public.goods_transfers gt ON gt.id = lm.transfer_id AND gt.lot_id = lm.lot_id
+    WHERE (lm.to_warehouse_id = ${warehouseId}::uuid OR lm.from_warehouse_id = ${warehouseId}::uuid)
+      AND (
+        (lm.to_warehouse_id = ${warehouseId}::uuid AND lm.from_warehouse_id IS DISTINCT FROM lm.to_warehouse_id)
+        OR (lm.from_warehouse_id = ${warehouseId}::uuid AND (lm.from_warehouse_id IS DISTINCT FROM lm.to_warehouse_id OR lm.movement_type = 'sale'))
+      )
+      AND (lm.created_at AT TIME ZONE 'UTC')::date <= ${dateTo}::date + 31
+      ${warehouseLotEndpointScope(sql, session, warehouseId, sql`lm.created_at`)}
+    ORDER BY lm.created_at ASC, lm.id ASC
+  `;
+  const lots = new Map<string, WarehouseBillLot>();
+  const movements: WarehouseBillMovement[] = [];
+  for (const r of rows as any[]) {
+    const lotId = String(r.lot_id);
+    if (!lots.has(lotId)) {
+      lots.set(lotId, {
+        lotId, lotRef: String(r.lot_ref || ""), goodsName: String(r.goods_name || ""), detail: String(r.detail || ""),
+        unit: String(r.unit_name || ""), purchaseBillNo: String(r.purchase_bill_no || ""),
+        // No CBM field exists in the lot / goods / packing data: the user types CBM per unit on the bill.
+        cbmPerUnit: null,
+      });
+    }
+    movements.push({
+      lotId, date: String(r.business_date).slice(0, 10), qty: Math.abs(Number(r.qty || 0)),
+      direction: r.received ? "in" : "out", entryNo: String(r.entry_no || ""),
+    });
+  }
+  return { lots: [...lots.values()], movements };
+}
+
+export async function loadWarehouseBills(sql: Sql, session: ErpSession, warehouseId: string, accountId: string | null) {
+  let bills: any[] = [];
+  try {
+    bills = await sql`
+      SELECT b.id::text AS id, b.bill_no, to_char(b.bill_date, 'YYYY-MM-DD') AS bill_date,
+             to_char(b.date_from, 'YYYY-MM-DD') AS date_from, to_char(b.date_to, 'YYYY-MM-DD') AS date_to,
+             b.period_type, b.charge_basis, b.warehouse_kind, b.currency, b.rent_amount, b.handling_amount, b.total_amount,
+             b.roznamcha_entry_id::text AS roznamcha_entry_id, b.debit_ledger_id::text AS debit_ledger_id,
+             b.credit_ledger_id::text AS credit_ledger_id,
+             coalesce(nullif(re.entry_serial_number, ''), nullif(re.voucher_no, ''), re.journal_no) AS entry_no,
+             (SELECT coalesce(array_agg(DISTINCT x->>'lotRef'), '{}'::text[]) FROM jsonb_array_elements(coalesce(b.lines_json->'rentLines', '[]'::jsonb)) x) AS lot_refs
+      FROM public.warehouse_bills b
+      LEFT JOIN public.roznamcha_entries re ON re.id = b.roznamcha_entry_id AND re.deleted_at IS NULL
+      WHERE b.warehouse_id = ${warehouseId}::uuid
+        AND ${sqlScopeCondition(sql, sessionSqlScope(session), "b")}
+      ORDER BY b.bill_date DESC, b.bill_no DESC
+      LIMIT 200
+    `;
+  } catch (e: any) {
+    if (e?.code === "42P01") return { bills: [], tableMissing: true };
+    throw e;
+  }
+  const payments = await loadWarehousePayments(sql, warehouseId, accountId);
+  const alloc = allocateWarehouseBillPayments(
+    bills.map((b) => ({ id: b.id, billDate: b.bill_date, billNo: b.bill_no, totalAmount: Number(b.total_amount || 0), currency: String(b.currency || "") })),
+    payments.map((p) => ({ date: p.date, amount: p.amount, reference: p.reference, currency: p.currency })),
+  );
+  return {
+    tableMissing: false,
+    bills: bills.map((b) => ({
+      id: b.id, billNo: b.bill_no, billDate: b.bill_date, dateFrom: b.date_from, dateTo: b.date_to, periodType: b.period_type,
+      basis: b.charge_basis, kind: b.warehouse_kind, currency: b.currency, rentAmount: Number(b.rent_amount || 0),
+      handlingAmount: Number(b.handling_amount || 0), totalAmount: Number(b.total_amount || 0), roznamchaEntryId: b.roznamcha_entry_id,
+      entryNo: b.roznamcha_entry_id ? String(b.entry_no || "") : null, lotRefs: (b.lot_refs ?? []) as string[], debitLedgerId: b.debit_ledger_id as string,
+      paid: alloc.get(b.id)?.paid ?? 0, due: alloc.get(b.id)?.due ?? Number(b.total_amount || 0), status: alloc.get(b.id)?.status ?? "due",
+    })),
+  };
+}
