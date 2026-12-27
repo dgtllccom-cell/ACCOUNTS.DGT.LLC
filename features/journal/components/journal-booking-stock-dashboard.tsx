@@ -1,5 +1,8 @@
 "use client";
-import { PageStripActions } from "@/components/layout/page-strip-actions";
+import { TopBarTools, scopeLevel } from "@/components/layout/top-bar-tools";
+import { useErpPageMenu } from "@/components/layout/erp-page-menu";
+import { useErpScope } from "@/lib/hooks/use-erp-scope";
+import { PurchaseLifePanel } from "./purchase-life-panel";
 import { printStore } from "@/lib/store/print-store";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import { t } from "@/lib/i18n/ui";
@@ -20,10 +23,10 @@ import {
 } from "lucide-react";
 import { SimpleModal } from "@/components/ui/simple-modal";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
-import { DemoTopBar, demoGhostBtn, demoNewBtn, demoInput } from "@/components/design/demo-kit";
+import { demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
 import { openScopedGenericReport } from "@/lib/reports/open-scoped-report";
 import type { CardTotals, StockJournalRow, StockJournalSummary } from "@/lib/services/stock-journal-service";
-import { stockJournalCountryQuantities } from "@/lib/stock-journal/country-quantities";
+import { stockJournalCountryQuantities, stockJournalPlaceQuantities } from "@/lib/stock-journal/country-quantities";
 import type { DestinationType, StockStage, StockStatus } from "@/lib/stock-journal/model";
 import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 
@@ -405,10 +408,13 @@ export function JournalBookingStockDashboard({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [openMenuRowId, setOpenMenuRowId] = useState<string | null>(null);
-  const [threeDotOpen, setThreeDotOpen] = useState(false);
   const [metricFilter, setMetricFilter] = useState<"" | "total" | "remaining" | "available">("");
   const [selectedCountry, setSelectedCountry] = useState<string>("");
   const [selectedUnit, setSelectedUnit] = useState<string>("");
+  /** Country Admin: a branch · Branch user: a warehouse — picked on the role-wise 3rd card (narrows the loaded rows only) */
+  const [selectedPlace, setSelectedPlace] = useState<string>("");
+  const scope = useErpScope();
+  const roleLevel = scopeLevel(scope);
 
   const [f, setF] = useState({
     search: "",
@@ -437,10 +443,7 @@ export function JournalBookingStockDashboard({
   }, [initialSourceType]);
 
   useEffect(() => {
-    const closeMenu = () => {
-      setOpenMenuRowId(null);
-      setThreeDotOpen(false);
-    };
+    const closeMenu = () => setOpenMenuRowId(null);
     window.addEventListener("click", closeMenu);
     return () => window.removeEventListener("click", closeMenu);
   }, []);
@@ -528,7 +531,7 @@ export function JournalBookingStockDashboard({
   const summary = data?.summary;
   const perms = data?.permissions ?? { confirm: false, issue: false, reverse: false };
   const warehouses = data?.warehouses ?? [];
-  const rows = data?.rows ?? [];
+  const rows = useMemo(() => data?.rows ?? [], [data]);
 
   const distinctCountries = useMemo(() => {
     const map = new Map<string, { id: string; name: string }>();
@@ -637,6 +640,27 @@ export function JournalBookingStockDashboard({
   }, [rows]);
 
   const countryBreakdown = useMemo(() => stockJournalCountryQuantities(rows), [rows]);
+  // the place the role-wise card groups by: branch (Country Admin) / warehouse (Branch user); Super Admin groups by country
+  const placeOf = useCallback((r: StockJournalRow) => (roleLevel === "country" ? r.branchName : r.warehouseName) || "", [roleLevel]);
+  const roleGroups = useMemo(() => {
+    if (roleLevel === "super_admin") {
+      return countryBreakdown.map((c) => ({ key: c.country, label: c.country || "—", flag: getCountryFlag(c.code, c.country), sub: c.branch ? `(${c.branch})` : "", units: c.units }));
+    }
+    return stockJournalPlaceQuantities(rows, placeOf).map((g) => ({
+      key: g.name,
+      label: g.name || (roleLevel === "country" ? "—" : s.t("pgs_not_in_warehouse", "Not in a warehouse yet")),
+      flag: "",
+      sub: `· ${g.lines} ${s.t("records", "records")}`,
+      units: g.units,
+    }));
+  }, [roleLevel, countryBreakdown, rows, placeOf, s]);
+  const roleChip = scope.loading
+    ? s.t("loading", "Loading…")
+    : roleLevel === "super_admin"
+      ? `${s.tGlobal("tb.role_super_admin", "Super Admin")} · ${s.tGlobal("tb.scope_all_countries", "All Countries (Global)")}`
+      : roleLevel === "country"
+        ? `${s.tGlobal("tb.role_country_admin", "Country Admin")} · ${scope.countryName || rows[0]?.countryName || "—"}`
+        : `${s.tGlobal("tb.role_branch_admin", "Branch Admin")} · ${scope.branchDisplayName || scope.cityBranchName || rows[0]?.branchName || "—"}`;
 
   const displayRows = useMemo(() => {
     return rows.filter((r) => {
@@ -652,14 +676,18 @@ export function JournalBookingStockDashboard({
       if (selectedUnit && (r.unit || "").toLowerCase() !== selectedUnit.toLowerCase()) {
         return false;
       }
+      if (selectedPlace && roleLevel !== "super_admin" && placeOf(r) !== selectedPlace) {
+        return false;
+      }
       return true;
     });
-  }, [rows, metricFilter, selectedCountry, selectedUnit]);
+  }, [rows, metricFilter, selectedCountry, selectedUnit, selectedPlace, roleLevel, placeOf]);
 
   const clearAllFilters = useCallback(() => {
     setMetricFilter("");
     setSelectedCountry("");
     setSelectedUnit("");
+    setSelectedPlace("");
     setTab("all");
     setDestination("");
     setSourceType("all");
@@ -684,7 +712,7 @@ export function JournalBookingStockDashboard({
     if (sourceType && sourceType !== "all") {
       chips.push({
         id: "sourceType",
-        label: sourceType === "local_purchase" ? "Local Purchase" : "Purchase Booking",
+        label: sourceType === "local_purchase" ? s.t("source_local_purchase", "Local Purchase") : s.t("source_purchase_booking", "Purchase Booking"),
         onRemove: () => setSourceType("all"),
       });
     }
@@ -693,10 +721,10 @@ export function JournalBookingStockDashboard({
         id: "metric",
         label:
           metricFilter === "total"
-            ? "Total stock"
+            ? s.t("metric_total_stock", "Total Stock")
             : metricFilter === "remaining"
-            ? "Remaining to receive"
-            : "Available balance",
+            ? s.t("metric_remaining_to_receive", "Remaining to Receive")
+            : s.t("metric_available_balance", "Available Balance"),
         onRemove: () => setMetricFilter(""),
       });
     }
@@ -705,6 +733,13 @@ export function JournalBookingStockDashboard({
         id: "country",
         label: `${s.t("col_country", "Country")}: ${selectedCountry}`,
         onRemove: () => setSelectedCountry(""),
+      });
+    }
+    if (selectedPlace && roleLevel !== "super_admin") {
+      chips.push({
+        id: "place",
+        label: `${roleLevel === "country" ? s.t("col_branch", "Branch") : s.t("col_warehouse", "Warehouse")}: ${selectedPlace}`,
+        onRemove: () => setSelectedPlace(""),
       });
     }
     if (selectedUnit) {
@@ -767,7 +802,7 @@ export function JournalBookingStockDashboard({
       });
     }
     return chips;
-  }, [sourceType, metricFilter, selectedCountry, selectedUnit, applied, distinctCountries, distinctBranches]);
+  }, [sourceType, metricFilter, selectedCountry, selectedUnit, selectedPlace, roleLevel, applied, distinctCountries, distinctBranches, s]);
 
   const flash = (m: string) => {
     setBanner(m);
@@ -966,6 +1001,16 @@ export function JournalBookingStockDashboard({
     } as any);
   };
 
+  // ⋮ of the ONE top bar: this page's Export / Print / Refresh (the bar's own Print / PDF / Refresh defaults are hidden for it)
+  useErpPageMenu(
+    [
+      { key: "sj-export-csv", label: s.t("export_csv", "Export CSV"), icon: <Download className="h-4 w-4 text-blue-600" />, onSelect: () => exportCsv() },
+      { key: "sj-print", label: s.t("print_pdf", "Print / PDF"), icon: <Printer className="h-4 w-4 text-indigo-600" />, onSelect: () => printRecords() },
+      { key: "sj-refresh", label: s.t("refresh_records", "Refresh records"), icon: <RefreshCw className="h-4 w-4" />, onSelect: () => void load(page) },
+    ],
+    { hideDefaults: ["print", "pdf", "refresh"] }
+  );
+
   const tabLabel = (t: StockTab) =>
     ({
       all: s.t("tab_all", "All Stock"),
@@ -998,172 +1043,69 @@ export function JournalBookingStockDashboard({
 
   return (
     <div dir={s.dir} data-testid="stock-journal" className="w-full min-h-screen max-w-none space-y-2.5 p-2 sm:p-4">
-      {/* ── Compact Unified Header Strip ── */}
-      <DemoTopBar
-        testId="sj-top"
-        icon={<Boxes />}
-        title={s.t("title_purchase_general_stock", "Purchase General Stock")}
-        chips={[s.t("eyebrow_inventory_journal", "INVENTORY / STOCK JOURNAL"), s.t("subtitle_purchase_general_stock", "Your stock, from booking to delivery.")]}
-      >
-        {/* Right: Search, Source Filters, Filters, Three-dot Menu, New Entry */}
-        <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
-          {/* Search Input */}
-          <div className="relative w-full sm:w-56">
-            <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <input
-              data-testid="sj-search"
-              value={f.search}
-              onChange={(e) => setF({ ...f, search: e.target.value })}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  setLoading(true);
-                  setApplied({ ...f });
-                  setPage(1);
-                }
-              }}
-              placeholder={s.t("search_ph_entry", "Search purchase, supplier, product or invoice…")}
-              className={`${demoInput.replace("px-2.5", "pe-2.5")} w-full ps-8`}
-            />
-          </div>
-
-          {/* Source filters: All Purchases / Local Purchase / Purchase Booking */}
-          <div className="flex flex-wrap items-center rounded-[9px] border border-white/25 bg-white/10 p-0.5">
-            <button
-              type="button"
-              onClick={() => {
-                setSourceType("all");
+      {/* ── ONE thin top bar (owner, 27 Dec 2026): the global ERP bar carries Back → title → role chip → search · source · Filters →
+             New Purchase Entry → ⋮ (Export CSV / Print / Refresh, registered with useErpPageMenu) → ✕. No second title strip. ── */}
+      <TopBarTools title={s.t("title_purchase_general_stock", "Purchase General Stock")}>
+        <span data-testid="sj-role" className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/30 bg-white/15 px-2.5 text-[11.5px] font-bold text-white">
+          <i className={`h-2 w-2 rounded-full ${roleLevel === "super_admin" ? "bg-indigo-300" : roleLevel === "country" ? "bg-emerald-300" : "bg-amber-300"}`} aria-hidden />
+          {roleChip}
+        </span>
+        <div className="relative w-full sm:w-52">
+          <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <input
+            data-testid="sj-search"
+            value={f.search}
+            onChange={(e) => setF({ ...f, search: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                setLoading(true);
+                setApplied({ ...f });
                 setPage(1);
-              }}
-              className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-bold transition ${
-                sourceType === "all"
-                  ? "bg-white text-indigo-800 shadow-xs font-black"
-                  : "text-white/85 hover:bg-white/15 hover:text-white"
-              }`}
-              title={s.t("source_all_purchases", "All Purchases")}
-            >
-              <Boxes className="h-3 w-3" />
-              <span>{s.t("source_all_purchases", "All Purchases")}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSourceType("local_purchase");
-                setPage(1);
-              }}
-              className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-bold transition ${
-                sourceType === "local_purchase"
-                  ? "bg-white text-indigo-800 shadow-xs font-black"
-                  : "text-white/85 hover:bg-white/15 hover:text-white"
-              }`}
-              title={s.t("source_local_purchase", "Local Purchase")}
-            >
-              <ShoppingBag className="h-3 w-3" />
-              <span>{s.t("source_local_purchase", "Local Purchase")}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSourceType("purchase_booking");
-                setPage(1);
-              }}
-              className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-bold transition ${
-                sourceType === "purchase_booking"
-                  ? "bg-white text-indigo-800 shadow-xs font-black"
-                  : "text-white/85 hover:bg-white/15 hover:text-white"
-              }`}
-              title={s.t("source_purchase_booking", "Purchase Booking")}
-            >
-              <FileText className="h-3 w-3" />
-              <span>{s.t("source_purchase_booking", "Purchase Booking")}</span>
-            </button>
-          </div>
-
-          {/* Filters Button */}
-          <button
-            type="button"
-            onClick={() => setFiltersOpen(true)}
-            className={demoGhostBtn}
-          >
-            <Filter className="h-3.5 w-3.5" />
-            <span>{s.t("filters", "Filters")}</span>
-            {activeChips.length > 0 && (
-              <span className="rounded-full bg-white px-1.5 py-0.2 text-[11px] font-black text-indigo-700">
-                {activeChips.length}
-              </span>
-            )}
-          </button>
-
-          {/* Refresh + ⋮ sit in the white page strip next to Back (owner, 25 Dec 2026); inline when the strip is absent. */}
-          <PageStripActions testId="sj-strip-actions">
-          {/* Refresh Button */}
-          <button
-            type="button"
-            onClick={() => void load(page)}
-            className={`${demoGhostBtn.replace("px-3", "px-0")} w-8 shrink-0 justify-center`}
-            title={s.t("refresh_records", "Refresh records")}
-            aria-label={s.t("refresh_records", "Refresh records")}
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-          </button>
-
-          {/* Three-dot menu for Export CSV & Print / PDF */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setThreeDotOpen((v) => !v);
-              }}
-              className={`${demoGhostBtn.replace("px-3", "px-0")} w-8 shrink-0 justify-center`}
-              aria-label={s.t("more_actions", "More actions")}
-              title={s.t("more_actions", "More actions")}
-            >
-              <MoreVertical className="h-3.5 w-3.5" />
-            </button>
-
-            {threeDotOpen && (
-              <div
-                onClick={(e) => e.stopPropagation()}
-                className="absolute end-0 top-9.5 z-50 w-44 rounded-xl border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-800"
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setThreeDotOpen(false);
-                    void exportCsv();
-                  }}
-                  className="flex w-full items-center gap-2 px-3 py-2 text-[12px] font-bold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
-                >
-                  <Download className="h-3.5 w-3.5 text-blue-600" />
-                  {s.t("export_csv", "Export CSV")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setThreeDotOpen(false);
-                    printRecords();
-                  }}
-                  className="flex w-full items-center gap-2 px-3 py-2 text-[12px] font-bold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
-                >
-                  <Printer className="h-3.5 w-3.5 text-indigo-600" />
-                  {s.t("print_pdf", "Print / PDF")}
-                </button>
-              </div>
-            )}
-          </div>
-          </PageStripActions>
-
-          {/* New Purchase Entry */}
-          <a
-            href="/dashboard/purchase/purchase-order"
-            className={demoNewBtn}
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>{s.t("btn_new_entry", "New Purchase Entry")}</span>
-          </a>
+              }
+            }}
+            aria-label={s.t("search_ph_entry", "Search purchase, supplier, product or invoice…")}
+            placeholder={s.t("search_ph_entry", "Search purchase, supplier, product or invoice…")}
+            className="h-7 w-full rounded-lg border-0 bg-white pe-2.5 ps-8 text-[11.5px] font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-white/60"
+          />
         </div>
-      </DemoTopBar>
 
+        {/* Source: All Purchases / Local Purchase / Purchase Booking */}
+        <div className="flex flex-wrap items-center rounded-[9px] border border-white/25 bg-white/10 p-0.5">
+          {([
+            { v: "all", icon: Boxes, label: s.t("source_all_purchases", "All Purchases") },
+            { v: "local_purchase", icon: ShoppingBag, label: s.t("source_local_purchase", "Local Purchase") },
+            { v: "purchase_booking", icon: FileText, label: s.t("source_purchase_booking", "Purchase Booking") },
+          ] as const).map((o) => (
+            <button
+              key={o.v}
+              type="button"
+              aria-pressed={sourceType === o.v}
+              onClick={() => {
+                setSourceType(o.v);
+                setPage(1);
+              }}
+              className={`inline-flex h-6 items-center gap-1 rounded-md px-2 text-[11px] font-bold transition ${
+                sourceType === o.v ? "bg-white text-indigo-800 shadow-xs font-black" : "bg-transparent text-white/85 hover:bg-white/15 hover:text-white"
+              }`}
+              title={o.label}
+            >
+              <o.icon className="h-3 w-3" />
+              <span>{o.label}</span>
+            </button>
+          ))}
+        </div>
+
+        <button type="button" onClick={() => setFiltersOpen(true)} className={`${demoGhostBtn} h-7`}>
+          <Filter className="h-3.5 w-3.5" />
+          <span>{s.t("filters", "Filters")}</span>
+          {activeChips.length > 0 && <span className="rounded-full bg-white px-1.5 text-[11px] font-black text-indigo-700">{activeChips.length}</span>}
+        </button>
+
+        <a href="/dashboard/purchase/purchase-order" className={`${demoNewBtn} h-7`}>
+          <Plus className="h-3.5 w-3.5" />
+          <span>{s.t("btn_new_entry", "New Purchase Entry")}</span>
+        </a>
+      </TopBarTools>
       {/* ── Active Filter Chips (if any) ── */}
       {activeChips.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5 print:hidden">
@@ -1189,244 +1131,116 @@ export function JournalBookingStockDashboard({
         </div>
       )}
 
-      {/* ── Three Compact Stock Report Panels (Requirement 3) ── */}
-      <section className="grid grid-cols-1 gap-3.5 rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900 lg:grid-cols-12 print:hidden">
-        {/* Panel 1: Stock Summary */}
-        <article className="min-w-0 rounded-2xl border border-t-[3px] border-slate-200 border-t-blue-600 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-4 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between gap-2 pb-2">
-              <div className="flex items-center gap-2">
-                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
-                  <Boxes className="h-4 w-4" />
-                </span>
-                <h2 className="text-sm font-black text-slate-900 dark:text-slate-100">
-                  {s.t("panel_stock_summary", "Stock Summary")}
-                </h2>
-              </div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                {s.t("panel_selected_scope", "Selected scope")}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-3 divide-x divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800 items-stretch rtl:divide-x-reverse">
-              {/* Total Stock */}
+      {/* ── 3 compact, role-wise cards (owner, 27 Dec 2026). One level: each card is plain rows with dividers, no box inside a box. ── */}
+      <section data-testid="sj-cards-row" className="grid grid-cols-1 gap-2 md:grid-cols-3 print:hidden">
+        {/* Card 1: Stock Summary — Total / Remaining to receive / Available, each unit on its own line */}
+        <article data-testid="sj-card-summary" className="min-w-0 rounded-xl border border-t-[3px] border-slate-200 border-t-blue-600 bg-white px-2.5 py-2 dark:border-slate-700 dark:bg-slate-900">
+          <header className="flex flex-wrap items-baseline justify-between gap-x-2 pb-1">
+            <h2 className="flex items-center gap-1.5 text-[12.5px] font-black text-slate-900 dark:text-slate-100"><Boxes className="h-3.5 w-3.5 text-blue-600" />{s.t("panel_stock_summary", "Stock Summary")}</h2>
+            <span className="text-[10.5px] font-bold text-slate-500">{roleChip}</span>
+          </header>
+          <div className="grid grid-cols-3 divide-x divide-slate-200 border-t border-slate-200 dark:divide-slate-700 dark:border-slate-700 rtl:divide-x-reverse">
+            {([
+              { k: "total", label: s.t("metric_total_stock", "Total Stock"), by: stockSummary.totalByUnit, tone: "text-slate-900 dark:text-slate-50", on: "bg-blue-50 dark:bg-blue-950/40" },
+              { k: "remaining", label: s.t("metric_remaining_to_receive", "Remaining to Receive"), by: stockSummary.remainingByUnit, tone: "text-amber-700 dark:text-amber-400", on: "bg-amber-50 dark:bg-amber-950/40" },
+              { k: "available", label: s.t("metric_available_balance", "Available Balance"), by: stockSummary.availableByUnit, tone: "text-emerald-700 dark:text-emerald-400", on: "bg-emerald-50 dark:bg-emerald-950/40" },
+            ] as const).map((m) => (
               <button
+                key={m.k}
                 type="button"
-                onClick={() => setMetricFilter((v) => (v === "total" ? "" : "total"))}
-                className={`flex flex-col justify-between p-2.5 text-start transition ${
-                  metricFilter === "total"
-                    ? "bg-blue-50/70 dark:bg-blue-950/40"
-                    : "hover:bg-slate-50 dark:hover:bg-slate-700/40"
-                }`}
+                aria-pressed={metricFilter === m.k}
+                onClick={() => setMetricFilter((v) => (v === m.k ? "" : m.k))}
+                className={`flex flex-col px-1.5 py-1 text-start transition ${metricFilter === m.k ? m.on : "hover:bg-slate-50 dark:hover:bg-slate-800"}`}
               >
-                <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  {s.t("metric_total_stock", "Total Stock")}
-                </span>
-                <div className="my-1.5 space-y-1">
-                  {distinctUnits.map((u) => {
-                    const qty = stockSummary.totalByUnit[u] || 0;
-                    return (
-                      <div key={u} className="flex items-baseline gap-1" dir="ltr">
-                        <span className="text-[17px] font-black text-slate-900 dark:text-slate-50 tabular-nums">
-                          {fmtNum(qty)}
-                        </span>
-                        <span className="text-[11px] font-medium text-slate-400">{unitLabel(u)}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-                <span className="text-[11px] text-blue-600 font-semibold dark:text-blue-400">
-                  {metricFilter === "total" ? `✓ ${t(s.lang, "tax_einv.set_f_active", "Active")}` : t(s.lang, "rozrep.click_to_view", "Click to view")}
-                </span>
+                <span className="text-[10.5px] font-bold uppercase leading-tight text-slate-500 dark:text-slate-400">{m.label}</span>
+                {distinctUnits.map((un) => (
+                  <span key={un} className="flex items-baseline gap-1" dir="ltr">
+                    <b className={`text-[14px] font-black tabular-nums ${m.tone}`}>{fmtNum(m.by[un] || 0)}</b>
+                    <small className="text-[10.5px] font-medium text-slate-500">{unitLabel(un)}</small>
+                  </span>
+                ))}
               </button>
-
-              {/* Remaining to Receive */}
-              <button
-                type="button"
-                onClick={() => setMetricFilter((v) => (v === "remaining" ? "" : "remaining"))}
-                className={`flex flex-col justify-between p-2.5 text-start transition ${
-                  metricFilter === "remaining"
-                    ? "bg-amber-50/70 dark:bg-amber-950/40"
-                    : "hover:bg-slate-50 dark:hover:bg-slate-700/40"
-                }`}
-              >
-                <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  {s.t("metric_remaining_to_receive", "Remaining to Receive")}
-                </span>
-                <div className="my-1.5 space-y-1">
-                  {distinctUnits.map((u) => {
-                    const qty = stockSummary.remainingByUnit[u] || 0;
-                    return (
-                      <div key={u} className="flex items-baseline gap-1" dir="ltr">
-                        <span className="text-[17px] font-black text-amber-600 dark:text-amber-400 tabular-nums">
-                          {fmtNum(qty)}
-                        </span>
-                        <span className="text-[11px] font-medium text-slate-400">{unitLabel(u)}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-                <span className="text-[11px] text-amber-600 font-semibold dark:text-amber-400">
-                  {metricFilter === "remaining" ? `✓ ${t(s.lang, "tax_einv.set_f_active", "Active")}` : t(s.lang, "rozrep.click_to_view", "Click to view")}
-                </span>
-              </button>
-
-              {/* Available Balance */}
-              <button
-                type="button"
-                onClick={() => setMetricFilter((v) => (v === "available" ? "" : "available"))}
-                className={`flex flex-col justify-between p-2.5 text-start transition ${
-                  metricFilter === "available"
-                    ? "bg-emerald-50/70 dark:bg-emerald-950/40"
-                    : "hover:bg-slate-50 dark:hover:bg-slate-700/40"
-                }`}
-              >
-                <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  {s.t("metric_available_balance", "Available Balance")}
-                </span>
-                <div className="my-1.5 space-y-1">
-                  {distinctUnits.map((u) => {
-                    const qty = stockSummary.availableByUnit[u] || 0;
-                    return (
-                      <div key={u} className="flex items-baseline gap-1" dir="ltr">
-                        <span className="text-[17px] font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
-                          {fmtNum(qty)}
-                        </span>
-                        <span className="text-[11px] font-medium text-slate-400">{unitLabel(u)}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-                <span className="text-[11px] text-emerald-600 font-semibold dark:text-emerald-400">
-                  {metricFilter === "available" ? `✓ ${t(s.lang, "tax_einv.set_f_active", "Active")}` : t(s.lang, "rozrep.click_to_view", "Click to view")}
-                </span>
-              </button>
-            </div>
-          </div>
-
-          <div className="border-t border-slate-100 pt-2 text-[11px] font-semibold text-emerald-700 dark:border-slate-800 dark:text-emerald-300">
-            {s.t("panel_stock_footnote", "Quantities stay separate by unit. No Bags / Boxes conversion.")}
+            ))}
           </div>
         </article>
 
-        {/* Panel 2: Stock by Stage */}
-        <article className="min-w-0 rounded-2xl border border-t-[3px] border-slate-200 border-t-violet-600 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-4 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between gap-2 pb-2">
-              <div className="flex items-center gap-2">
-                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-purple-50 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400">
-                  <Layers className="h-4 w-4" />
+        {/* Card 2: Stock by Stage — every stage with its record count, two columns */}
+        <article data-testid="sj-card-stages" className="min-w-0 rounded-xl border border-t-[3px] border-slate-200 border-t-violet-600 bg-white px-2.5 py-2 dark:border-slate-700 dark:bg-slate-900">
+          <header className="flex flex-wrap items-baseline justify-between gap-x-2 pb-1">
+            <h2 className="flex items-center gap-1.5 text-[12.5px] font-black text-slate-900 dark:text-slate-100"><Layers className="h-3.5 w-3.5 text-violet-600" />{s.t("panel_stock_by_stage", "Stock by Stage")}</h2>
+            <span className="text-[10.5px] font-bold text-slate-500">{s.t("panel_stage_footnote", "Click any stage to filter the table below.")}</span>
+          </header>
+          <div className="grid grid-cols-2 gap-x-3 border-t border-slate-200 dark:border-slate-700">
+            {STAGE_ITEMS.map((st) => (
+              <button
+                key={st.key}
+                type="button"
+                aria-pressed={tab === st.key}
+                onClick={() => {
+                  goTab(st.key);
+                  setMetricFilter("");
+                }}
+                className={`flex items-center justify-between gap-1.5 border-b border-slate-100 px-1 py-1 text-start text-[11.5px] dark:border-slate-800 ${
+                  tab === st.key ? "bg-violet-50 font-bold text-violet-800 dark:bg-violet-950/40 dark:text-violet-200" : "text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
+                }`}
+              >
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <i className={`h-2 w-2 shrink-0 rounded-full ${st.dotClass}`} aria-hidden />
+                  <span className="break-words font-semibold">{st.label}</span>
                 </span>
-                <h2 className="text-sm font-black text-slate-900 dark:text-slate-100">
-                  {s.t("panel_stock_by_stage", "Stock by Stage")}
-                </h2>
-              </div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                {s.t("panel_stage_records", "Records")}
-              </span>
-            </div>
+                <b className="tabular-nums" dir="ltr">{stageCounts[st.key] || 0}</b>
+              </button>
+            ))}
+          </div>
+        </article>
 
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {STAGE_ITEMS.map((st) => {
-                const count = stageCounts[st.key] || 0;
-                const isSelected = tab === st.key;
+        {/* Card 3: role-wise — Super Admin: country-wise · Country Admin: branch-wise · Branch: warehouse-wise. Click to filter. */}
+        <article data-testid="sj-card-role" data-level={roleLevel} className="min-w-0 rounded-xl border border-t-[3px] border-slate-200 border-t-cyan-600 bg-white px-2.5 py-2 dark:border-slate-700 dark:bg-slate-900">
+          <header className="flex flex-wrap items-baseline justify-between gap-x-2 pb-1">
+            <h2 className="flex items-center gap-1.5 text-[12.5px] font-black text-slate-900 dark:text-slate-100">
+              {roleLevel === "branch" ? <WarehouseIcon className="h-3.5 w-3.5 text-cyan-600" /> : <Globe className="h-3.5 w-3.5 text-cyan-600" />}
+              {roleLevel === "super_admin" ? s.t("panel_country_wise_stock", "Country-wise Stock") : roleLevel === "country" ? s.t("pgs_branch_wise", "Branch-wise Stock") : s.t("pgs_warehouse_wise", "Warehouse-wise Stock")}
+            </h2>
+            <span className="text-[10.5px] font-bold text-slate-500">
+              {(roleLevel === "super_admin" ? selectedCountry : selectedPlace)
+                ? s.t("pgs_filtering_click_clear", "Filtering · click again to clear")
+                : roleLevel === "super_admin" ? s.t("click_any_country", "Click any country to filter records.") : roleLevel === "country" ? s.t("pgs_click_branch", "Click a branch to filter records.") : s.t("pgs_click_warehouse", "Click a warehouse to filter records.")}
+            </span>
+          </header>
+          <div className="max-h-[132px] overflow-y-auto border-t border-slate-200 dark:border-slate-700" data-testid="sj-country-quantities">
+            {roleGroups.length === 0 ? (
+              <p className="px-1 py-2 text-[11.5px] text-slate-500">{s.t("no_country_records", "No country records")}</p>
+            ) : (
+              roleGroups.map((g) => {
+                const on = g.key !== "" && (roleLevel === "super_admin" ? selectedCountry === g.key : selectedPlace === g.key);
                 return (
                   <button
-                    key={st.key}
+                    key={g.key || "_none"}
                     type="button"
-                    onClick={() => {
-                      goTab(st.key);
-                      setMetricFilter("");
-                    }}
-                    className={`flex w-full items-center justify-between px-1 py-2 text-start transition text-xs ${
-                      isSelected
-                        ? "bg-violet-50 text-violet-800 font-bold dark:bg-violet-950/40 dark:text-violet-200"
-                        : "hover:bg-slate-50 text-slate-700 dark:text-slate-300 dark:hover:bg-slate-700/40"
+                    disabled={!g.key}
+                    aria-pressed={on}
+                    onClick={() => (roleLevel === "super_admin" ? setSelectedCountry((c) => (c === g.key ? "" : g.key)) : setSelectedPlace((c) => (c === g.key ? "" : g.key)))}
+                    className={`flex w-full flex-wrap items-baseline justify-between gap-x-2 border-b border-slate-100 px-1 py-1 text-start text-[11.5px] dark:border-slate-800 ${
+                      on ? "bg-cyan-50 font-bold text-cyan-900 dark:bg-cyan-950/40 dark:text-cyan-200" : "text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
                     }`}
                   >
-                    <span className="inline-flex min-w-0 items-center gap-2">
-                      <span className={`inline-block h-2 w-2 rounded-full shrink-0 ${st.dotClass}`} />
-                      <span className="break-words font-semibold">{st.label}</span>
+                    <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
+                      {g.flag ? <span className="leading-none">{g.flag}</span> : null}
+                      <span className="break-words font-semibold">{g.label}</span>
+                      {g.sub ? <small className="text-slate-500">{g.sub}</small> : null}
                     </span>
-                    <span className="ms-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-black tabular-nums text-slate-700 dark:bg-slate-800 dark:text-slate-200 whitespace-nowrap" dir="ltr">
-                      {count}
+                    <span className="flex flex-wrap justify-end gap-x-2 font-bold tabular-nums">
+                      {g.units.map(({ unit, quantity }) => (
+                        <span key={unit} className="whitespace-nowrap"><bdi>{fmtNum(quantity)}</bdi> {unitLabel(unit)}</span>
+                      ))}
                     </span>
                   </button>
                 );
-              })}
-            </div>
-          </div>
-
-          <div className="border-t border-slate-100 pt-2 text-[11px] font-semibold text-emerald-700 dark:border-slate-800 dark:text-emerald-300">
-            {s.t("panel_stage_footnote", "Click any stage to filter the table below.")}
-          </div>
-        </article>
-
-        {/* Panel 3: Country-wise Stock */}
-        <article className="min-w-0 rounded-2xl border border-t-[3px] border-slate-200 border-t-violet-600 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-4 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between gap-2 pb-2">
-              <div className="flex items-center gap-2">
-                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400">
-                  <Globe className="h-4 w-4" />
-                </span>
-                <h2 className="text-sm font-black text-slate-900 dark:text-slate-100">
-                  {s.t("panel_country_wise_stock", "Country-wise Stock")}
-                </h2>
-              </div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-violet-600 dark:text-violet-400">
-                {s.t("panel_click_to_filter", "Click to filter")}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-12 border-b border-slate-100 px-1 py-1.5 text-[11px] font-black uppercase tracking-wider text-slate-400 dark:border-slate-800">
-              <span className="col-span-6">{s.t("col_country_branch", "Country / Branch")}</span>
-              <span className="col-span-6 text-end">{t(s.lang, "common.quantity", "Quantity")}</span>
-            </div>
-
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {countryBreakdown.length === 0 ? (
-                <div className="p-4 text-center text-[11px] text-slate-400">
-                  {s.t("no_country_records", "No country records")}
-                </div>
-              ) : (
-                countryBreakdown.map((c) => {
-                  const isSelected = Boolean(c.country) && selectedCountry === c.country;
-                  return (
-                    <button
-                      key={c.country}
-                      type="button"
-                      disabled={!c.country}
-                      onClick={() => setSelectedCountry((cur) => (cur === c.country ? "" : c.country))}
-                      className={`grid w-full grid-cols-12 items-center px-1 py-2 text-start transition text-xs ${
-                        isSelected
-                          ? "bg-violet-50 text-violet-900 font-bold dark:bg-violet-950/40 dark:text-violet-200"
-                          : "hover:bg-slate-50 text-slate-700 dark:text-slate-300 dark:hover:bg-slate-700/40"
-                      }`}
-                    >
-                      <span className="col-span-6 flex min-w-0 flex-wrap items-center gap-1.5">
-                        <span className="text-sm leading-none shrink-0">{getCountryFlag(c.code, c.country)}</span>
-                        <span className="break-words font-semibold">{c.country || "—"}</span>
-                        {c.branch && <span className="break-words text-[11px] text-slate-400">({c.branch})</span>}
-                      </span>
-                      <span className="col-span-6 flex flex-wrap justify-end gap-x-2 gap-y-1 text-end font-bold tabular-nums" data-testid="sj-country-quantities">
-                        {c.units.map(({ unit, quantity }) => (
-                          <span key={unit} className="whitespace-nowrap"><bdi>{fmtNum(quantity)}</bdi> {unitLabel(unit)}</span>
-                        ))}
-                      </span>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          </div>
-
-          <div className="border-t border-slate-100 pt-2 text-[11px] font-semibold text-emerald-700 dark:border-slate-800 dark:text-emerald-300">
-            {selectedCountry ? s.t("filtering_by", "Filtering by {country} · Click row to clear").replace("{country}", selectedCountry) : s.t("click_any_country", "Click any country to filter records.")}
+              })
+            )}
           </div>
         </article>
       </section>
-
       {/* ── Filter Overlay Panel (SimpleModal) ── */}
       <SimpleModal
         isOpen={filtersOpen}
@@ -2233,15 +2047,16 @@ export function JournalBookingStockDashboard({
 
       {/* ── Modals ── */}
       {viewRow && (
-        <ViewModal
+        <PurchaseLifePanel
           s={s}
           row={viewRow}
+          unitLabel={unitLabel}
           onClose={() => setViewRow(null)}
           onOpenHistory={() => {
             setHistoryRow({
               sourceType: viewRow.sourceType,
               sourceId: viewRow.sourceId,
-              loadingRecordId: viewRow.loadingRecordId,
+              loadingRecordId: null,
               title: `${viewRow.billNumber} · ${viewRow.productName}`,
             });
             setViewRow(null);
@@ -2262,155 +2077,6 @@ export function JournalBookingStockDashboard({
       {customsRow && <CustomsModal s={s} row={customsRow} onClose={() => setCustomsRow(null)} onDone={(m) => { setCustomsRow(null); refreshAfter(m); }} />}
       {historyRow && <HistoryModal s={s} target={historyRow} onClose={() => setHistoryRow(null)} />}
     </div>
-  );
-}
-
-/* ─────────────────────────── ViewModal (Inspection) ─────────────────────────── */
-
-function ViewModal({
-  s,
-  row,
-  onClose,
-  onOpenHistory,
-  onOpenConfirm,
-  onOpenCustoms,
-}: {
-  s: ReturnType<typeof useErpScreen>;
-  row: StockJournalRow;
-  onClose: () => void;
-  onOpenHistory?: () => void;
-  onOpenConfirm?: () => void;
-  onOpenCustoms?: () => void;
-}) {
-  const grossWeight = row.grossWeight || row.quantity;
-  const netWeight = row.netWeight || (row.grossWeight ? Math.round(row.grossWeight * 0.984) : row.quantity);
-
-  return (
-    <SimpleModal title={`${row.billNumber} — ${row.productName || "Stock Details"}`} onClose={onClose} maxWidth="max-w-4xl">
-      <div className="space-y-4">
-        {/* Header summary badge */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3.5 dark:bg-slate-900/50">
-          <div className="flex items-center gap-2">
-            <span className="text-2xl">{getCountryFlag(row.countryCode, row.countryName)}</span>
-            <div>
-              <div className="text-[16px] font-black text-slate-900 dark:text-slate-50" dir="ltr">
-                {row.billNumber}
-              </div>
-              <div className="text-[12px] text-slate-500">
-                {row.countryName} · {row.branchName}
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <CustomsBadge status={row.customsStatus} stage={row.stage} t={s.t} />
-            <span
-              className={`inline-flex items-center rounded-full border px-3 py-1 text-[12px] font-bold ${
-                STAGE_STYLE[row.stage]?.cls || ""
-              }`}
-            >
-              {row.stage}
-            </span>
-          </div>
-        </div>
-
-        {/* 2-column info grid */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
-          <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-            <span className="block text-[11px] font-bold uppercase text-slate-400">{s.t("col_sales_account", "Sales Account")}</span>
-            <span className="text-[14px] font-black text-slate-800 dark:text-slate-100">{row.supplierName || "—"}</span>
-          </div>
-          <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-            <span className="block text-[11px] font-bold uppercase text-slate-400">{s.t("col_origin", "Origin")}</span>
-            <span className="text-[14px] font-black text-slate-800 dark:text-slate-100">{row.origin || row.countryName || "—"}</span>
-          </div>
-          <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-            <span className="block text-[11px] font-bold uppercase text-slate-400">{s.t("col_date", "Date")}</span>
-            <span className="text-[14px] font-black text-slate-800 dark:text-slate-100" dir="ltr">
-              {fmtDateDisplay(row.date)}
-            </span>
-          </div>
-          <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-            <span className="block text-[11px] font-bold uppercase text-slate-400">{s.t("col_goods_name", "Goods Name")}</span>
-            <span className="text-[14px] font-black text-slate-800 dark:text-slate-100">{row.productName || "—"}</span>
-          </div>
-          <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-            <span className="block text-[11px] font-bold uppercase text-slate-400">{s.t("col_quantity_unit", "Quantity & Unit")}</span>
-            <span className="text-[14px] font-black text-slate-800 dark:text-slate-100" dir="ltr">
-              {fmtNum(row.quantity)} {row.unit}
-            </span>
-          </div>
-          <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-            <span className="block text-[11px] font-bold uppercase text-slate-400">{s.t("col_gross_net", "Gross / Net Weight")}</span>
-            <span className="text-[14px] font-black text-slate-800 dark:text-slate-100" dir="ltr">
-              {fmtNum(grossWeight)} / {fmtNum(netWeight)} Kg
-            </span>
-          </div>
-          <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-            <span className="block text-[11px] font-bold uppercase text-slate-400">{s.t("col_booking_invoice_no", "Booking / Invoice")}</span>
-            <span className="text-[13px] font-bold text-blue-600 dark:text-blue-400" dir="ltr">
-              {row.bookingNo} / {row.invoiceNo}
-            </span>
-          </div>
-          <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-            <span className="block text-[11px] font-bold uppercase text-slate-400">{s.t("col_ship_details", "Ship Details")}</span>
-            <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
-              {row.shipDetails || row.truckOrContainer || "—"}
-            </span>
-          </div>
-          <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-            <span className="block text-[11px] font-bold uppercase text-slate-400">{s.t("col_warehouse", "Warehouse")}</span>
-            <span className="text-[14px] font-black text-slate-800 dark:text-slate-100">{row.warehouseName || "—"}</span>
-          </div>
-        </div>
-
-        {/* Progress & Receiving breakdown */}
-        <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-          <span className="block text-[12px] font-bold uppercase text-slate-500 mb-2">{s.t("progress_title", "Physical Progression & Receipt")}</span>
-          <ProgressCell r={row} t={s.t} />
-        </div>
-
-        {/* Action triggers */}
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-700">
-          {onOpenHistory && (
-            <button
-              type="button"
-              onClick={onOpenHistory}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-[13px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200"
-            >
-              <History className="h-4 w-4" />
-              {s.t("act_history", "History")}
-            </button>
-          )}
-          {row.stage === "ready" && row.canConfirm && onOpenConfirm && (
-            <button
-              type="button"
-              onClick={onOpenConfirm}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-[13px] font-bold text-white hover:bg-emerald-700"
-            >
-              <ClipboardCheck className="h-4 w-4" />
-              {s.t("act_confirm", "Confirm Stock")}
-            </button>
-          )}
-          {onOpenCustoms && row.loadingRecordId && (
-            <button
-              type="button"
-              onClick={onOpenCustoms}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-orange-300 bg-orange-50 px-3 text-[13px] font-bold text-orange-800 hover:bg-orange-100 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-200"
-            >
-              <ShieldCheck className="h-4 w-4" />
-              {s.t("act_customs", "Customs")}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[38px] rounded-lg border border-slate-300 px-4 text-[13px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200"
-          >
-            {s.t("close", "Close")}
-          </button>
-        </div>
-      </div>
-    </SimpleModal>
   );
 }
 
