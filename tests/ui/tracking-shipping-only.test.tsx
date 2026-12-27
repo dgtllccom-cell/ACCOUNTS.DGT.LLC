@@ -30,7 +30,7 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal("fetch", vi.fn(async (url: any) => {
     state.calls.push(String(url));
-    const data = String(url).includes("/tracking/list") ? { total: 3, rows: [shipment("1", "booking"), shipment("2", "shipment_bl"), shipment("3", "completed")] } : String(url).includes("/lane/tracking") ? { rows: [] } : null;
+    const data = String(url).includes("/tracking/list") ? { total: 3, rows: [shipment("1", "booking"), shipment("2", "shipment_bl"), shipment("3", "completed")] } : String(url).includes("/lane/tracking") ? { rows: [], cut: false } : null;
     return new Response(JSON.stringify({ ok: true, data }), { headers: { "content-type": "application/json" } });
   }));
 });
@@ -74,8 +74,10 @@ it("sends a Business-only login to the business page, which renders for it and d
   expect(await stopped()).toEqual({ kind: "redirect", to: "/dashboard/purchase/shipment-tracking" });
   render(await BusinessTrackingPage({ searchParams: Promise.resolve({}) }));
   const loads = await screen.findByTestId("purchase-load-tracking");
-  expect(screen.getByTestId("demo-top").compareDocumentPosition(loads) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  await waitFor(() => expect(state.calls.some((u) => u.includes("/tracking/list") && u.includes("domain=business"))).toBe(true));
+  // the business page is one list of the business loads; the register of the shipping side is not read by the browser at all
+  await waitFor(() => expect(state.calls.some((u) => u.includes("/api/erp/purchases/lane/tracking"))).toBe(true));
+  expect(state.calls.some((u) => u.includes("/api/erp/tracking/"))).toBe(false);
+  expect(loads.querySelectorAll("[data-testid=clearing-band]")).toHaveLength(1);
 });
 
 it("refuses a Business-only login that may not open the business page, and never widens a shipping login", async () => {
