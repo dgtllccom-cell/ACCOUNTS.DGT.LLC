@@ -168,6 +168,11 @@ export function RegisterHero({
       style={{ backgroundImage: `linear-gradient(120deg, ${th.from} 0%, ${view === "super" ? "#312e81" : th.from} 45%, ${th.to} 100%)` }}
     >
       <div className="flex flex-wrap items-center gap-2">
+        {onBack && (
+          <button type="button" onClick={onBack} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[9px] bg-white px-3 text-xs font-bold shadow-xs hover:bg-white/90 cursor-pointer" style={{ color: th.accent }}>
+            <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />{tt("reg.back", "Back")}
+          </button>
+        )}
         <div className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-white/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">{icon}</div>
         <div className="flex min-w-[220px] flex-1 flex-wrap items-center gap-2">
           <h1 className="m-0 text-base font-extrabold leading-tight tracking-[-0.01em] text-white">{title}</h1>
@@ -193,11 +198,6 @@ export function RegisterHero({
               className="h-8 w-52 rounded-[9px] border-0 bg-white ps-8 pe-3 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-white/60 sm:w-[240px]"
             />
           </label>
-          {onBack && (
-            <button type="button" onClick={onBack} className={regGhostBtn}>
-              <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />{tt("reg.back", "Back")}
-            </button>
-          )}
           <button type="button" data-testid={`${testId}-filter`} onClick={onFilter}
             className="inline-flex h-8 items-center gap-1.5 rounded-[9px] bg-white px-3 text-xs font-bold shadow-xs hover:bg-white/90 cursor-pointer" style={{ color: th.accent }}>
             <Filter className="h-3.5 w-3.5" aria-hidden="true" />{tt("reg.filter", "Filter")}

@@ -20,6 +20,8 @@ import {
   RouteContinuityError,
   type CustomerOrderScopeFilter
 } from "@/lib/services/clearing-customer-order-service";
+import { shippingAccountingDenied } from "@/lib/permissions/shipping-explicit-gate";
+import { withRegisterFacts } from "@/lib/services/clearing-order-register";
 import { transferSummaries } from "@/lib/services/clearing-order-expense-transfer";
 
 // Shipping Customer Orders carry real commercial/customs data scoped to a country,
@@ -83,7 +85,7 @@ export async function GET(req: NextRequest) {
       const s = transfers.get(String(o.id));
       return { ...o, expense_transfer: s?.latest ?? null, general_received: Boolean(s?.generalReceived), expense_destinations: s?.destinations ?? [], tracking_at: s?.trackingAt ?? null };
     });
-    return NextResponse.json({ success: true, data: withTransfers });
+    return NextResponse.json({ success: true, data: await withRegisterFacts(withTransfers, { bills: !shippingAccountingDenied(session) }) });
   } catch (error: any) {
     rethrowIfNextControlFlow(error);
     const invalidId = await invalidIdErrorOf(error);

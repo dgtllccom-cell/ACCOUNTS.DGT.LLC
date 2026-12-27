@@ -13,7 +13,7 @@ export const FLOW_KEYS = [
   "service_type", "cargo_type", "incoterms", "bill_choices", "carriers", "other_bills"
 ] as const;
 /** Written only by their own actions (send work, complete work, bills), never by saving the form. */
-const SERVER_KEYS = ["sent_to", "office_tasks", "office_notes", "expense_bills"] as const;
+const SERVER_KEYS = ["sent_to", "office_tasks", "office_notes", "expense_bills", "progress"] as const;
 
 export const flowOf = (row: Rec | null | undefined): Rec => parseJsonObject(row?.order_flow);
 

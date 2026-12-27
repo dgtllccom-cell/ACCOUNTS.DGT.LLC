@@ -14,6 +14,7 @@ import { useSearchParams } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Calendar, Inbox, Link2, Loader2, MapPin, Truck, User, UserCheck } from "lucide-react";
 import { ExpensesBillRegisterView } from "@/features/clearing-agent/components/expenses-bill-register-view";
 import { ExpensesBillEntryForm } from "@/features/roznamcha/components/expenses-bill-entry-form";
+import { OrderBillsRegister } from "@/features/clearing-agent/components/order-bills-register";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { GENERAL_RECEIVED_BILLS_HREF, orderBillTypeLabel, type OrderBillType } from "./order-bill-status";
@@ -54,6 +55,8 @@ function ExpenseBillPageInner({ type, billCategory, backKey, backFallback }: Pro
   const orderId = sp.get("orderId");
   const billId = sp.get("billId");
   const [viewMode, setViewMode] = useState<"register" | "entry">(orderId ? "entry" : "register");
+  // bills of customer orders come first; the bills entered by hand stay one press away (Actions, or ?list=entries)
+  const byHand = sp.get("list") === "entries";
   const [order, setOrder] = useState<OrderSummary | null>(null);
   const [orderState, setOrderState] = useState<"none" | "loading" | "ok" | "unavailable">(orderId ? "loading" : "none");
 
@@ -151,7 +154,7 @@ function ExpenseBillPageInner({ type, billCategory, backKey, backFallback }: Pro
           )}
         </div>
       ) : (
-        <ExpensesBillRegisterView category={type} onOpenEntryForm={() => setViewMode("entry")} />
+        !byHand ? <OrderBillsRegister lang={lang} book={type} entriesHref="?list=entries" /> : <ExpensesBillRegisterView category={type} onOpenEntryForm={() => setViewMode("entry")} />
       )}
     </div>
   );

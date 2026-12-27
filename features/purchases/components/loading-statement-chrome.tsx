@@ -59,7 +59,7 @@ export function LsMenu({ label, icon, items, testId, children, active }: {
 }
 
 /**
- * The page's ONE top bar. It carries data-page-chrome, so the global white strip steps aside (no second Back / ⋮ / ✕).
+ * The page's ONE top bar. It carries data-page-chrome, so the ERP's own bar steps aside. Back is the one way out; ✕ is drawn only where there is no Back.
  */
 export function LsTopBar({ lang, title, icon, role, search, onSearch, searchPlaceholder, children, actions, onBack, onClose, testId = "ls-top" }: {
   lang: string; title: ReactNode; icon?: ReactNode; role?: ReactNode;
@@ -85,10 +85,10 @@ export function LsTopBar({ lang, title, icon, role, search, onSearch, searchPlac
       <div className="flex flex-wrap items-center gap-1.5 [&_[data-testid=view-mode-toggle]]:border-white/30">
         {children}
         {actions && actions.length ? <LsMenu testId={`${testId}-actions`} icon={<MoreVertical className="h-3.5 w-3.5" aria-hidden />} label={t(lang, "pa.actions", "Actions")} items={actions} /> : null}
-        <button type="button" onClick={onClose} title={t(lang, "pa.close", "Close")} aria-label={t(lang, "pa.close", "Close")} data-testid={`${testId}-close`}
+        {onClose && !onBack ? <button type="button" onClick={onClose} title={t(lang, "pa.close", "Close")} aria-label={t(lang, "pa.close", "Close")} data-testid={`${testId}-close`}
           className="inline-flex h-[34px] w-[34px] cursor-pointer items-center justify-center rounded-lg border border-white bg-white text-[#b91c1c] hover:bg-rose-50">
           <X className="h-4 w-4" aria-hidden />
-        </button>
+        </button> : null}
       </div>
     </section>
   );

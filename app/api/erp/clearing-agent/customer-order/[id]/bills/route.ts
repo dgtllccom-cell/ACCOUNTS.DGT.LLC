@@ -18,6 +18,7 @@ const schema = z.object({
   reason: z.string().max(1000).optional(),
   bill: z.object({
     date: z.string().max(20).nullish(), remarks: z.string().max(1000).nullish(), branchId: z.string().uuid().nullish(),
+    debit: z.object({ id: z.string(), code: z.string().nullish(), name: z.string().nullish() }).nullish(),
     credit: z.object({ id: z.string(), code: z.string().nullish(), name: z.string().nullish() }).nullish(),
     lines: z.array(z.object({ id: text, details: text, qty: text, unitPrice: text, amount: text, currency: z.string().trim().min(2).max(10), operation: z.enum(["*", "/"]).catch("*"), exchangeRate: text, taxPct: text, taxCode: text })).max(200).default([])
   }).optional()
@@ -35,7 +36,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
     const body = schema.parse(await req.json());
     const expense_bills = body.action === "post" ? await postOrderBill(session, req, id, body.key)
       : body.action === "return" ? await returnOrderBill(session, id, body.key, body.reason ?? "")
-      : await saveOrderBill(session, id, body.key, { ...body.bill, date: body.bill?.date ?? undefined, remarks: body.bill?.remarks ?? undefined, credit: body.bill?.credit ? { id: body.bill.credit.id, code: "", name: "" } : null, lines: (body.bill?.lines ?? []) as any }, body.action === "transfer");
+      : await saveOrderBill(session, id, body.key, { ...body.bill, date: body.bill?.date ?? undefined, remarks: body.bill?.remarks ?? undefined, debit: body.bill?.debit ? { id: body.bill.debit.id, code: "", name: "" } : null, credit: body.bill?.credit ? { id: body.bill.credit.id, code: "", name: "" } : null, lines: (body.bill?.lines ?? []) as any }, body.action === "transfer");
     if (body.action !== "save") await auditApiAction(req, { action: `clearing.order_bill.${body.action}`, entityTable: "clearing_customer_orders", entityId: id, after: { key: body.key, bill: expense_bills.find((b) => b.key === body.key) } }).catch(() => null);
     return apiOk({ expense_bills });
   } catch (error) {

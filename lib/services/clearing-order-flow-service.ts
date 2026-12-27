@@ -10,6 +10,7 @@ import { requireConfiguredTax, resolveBranchExpenseContext } from "@/lib/finance
 import { mayPostOrderBills } from "@/lib/clearing/bill-roles";
 import { officeChoiceMark, officeChosen, officePlaces, ownOfficeWork, type OfficeTask } from "@/lib/clearing/office-work";
 import { billEditable, type BillAccount, type BillLine, type OrderBillKind, type OrderExpenseBill } from "@/lib/clearing/order-expense-bills";
+import { orderStages } from "@/lib/clearing/order-stages";
 import { flowOf, withFlow } from "@/lib/clearing/order-flow";
 import { acceptHandover, completeHandover, createHandoverTransfer, rejectInterCountryTransfer, returnTransferForCorrection } from "@/lib/services/inter-country-transfer-service";
 
@@ -92,7 +93,7 @@ export async function setExpenseAccount(session: ErpSession, branchId: string, k
 
 const TITLE: Record<OrderBillKind, string> = { customer: "customer_expenses", customs: "customs_expenses", truck: "truck_expenses", warehouse: "other_expenses", other: "other_expenses" };
 export const orderBillTitle = (kind: OrderBillKind) => TITLE[kind];
-type BillInput = { date?: string; remarks?: string; lines?: BillLine[]; credit?: BillAccount | null; branchId?: string | null };
+type BillInput = { date?: string; remarks?: string; lines?: BillLine[]; debit?: BillAccount | null; credit?: BillAccount | null; branchId?: string | null };
 
 /** Every row is worked out again here from what was typed; the figures of the browser are not stored. */
 async function workedLines(sql: any, at: BranchInfo, lines: BillLine[]): Promise<BillLine[]> {
@@ -150,7 +151,7 @@ export async function saveOrderBill(session: ErpSession, orderId: string, key: s
     const total = Math.round(lines.reduce((n, l) => n + l.total, 0) * 100) / 100;
     const next: OrderExpenseBill = {
       ...bill, lines, amount: total ? String(total) : "", baseCurrency: at.baseCurrency, date: /^\d{4}-\d{2}-\d{2}$/.test(input.date ?? "") ? input.date : bill.date || today(), remarks: String(input.remarks ?? "").slice(0, 1000),
-      debit: accounts[at.branchId]?.[bill.type] ?? null, credit: await accountOf(sql, input.credit, at), status: bill.status === "returned" ? "returned" : "draft"
+      debit: (await accountOf(sql, input.debit, at)) ?? accounts[at.branchId]?.[bill.type as OrderBillKind] ?? null, credit: await accountOf(sql, input.credit, at), status: bill.status === "returned" ? "returned" : "draft"
     };
     if (transfer) {
       if (!(total > 0)) stop("Add at least one row with an amount.", "ZERO_TOTAL");
@@ -223,7 +224,7 @@ export async function postOrderBill(session: ErpSession, req: NextRequest, order
       return json;
     };
     const made = await call(await import("@/app/api/erp/expenses/route"), "/api/erp/expenses", {
-      header: { ...(bill.expensesBillId ? { id: bill.expensesBillId } : {}), billSerial: "AUTO", branch: bill.branchId, billDate: bill.date || today(), billMode: "attached", billTitle: TITLE[bill.type], referenceNo: order.order_no, debitLedgerId: debit, creditLedgerId: credit },
+      header: { ...(bill.expensesBillId ? { id: bill.expensesBillId } : {}), billSerial: "AUTO", branch: bill.branchId, billDate: bill.date || today(), billMode: "attached", billTitle: TITLE[bill.type as OrderBillKind], referenceNo: order.order_no, debitLedgerId: debit, creditLedgerId: credit },
       entries: (bill.lines ?? []).map((l, i) => ({ rowSerial: i + 1, details: l.details, qty: Number(l.qty) || 0, unitPrice: Number(l.unitPrice) || 0, amount: Number(l.amount), currency: l.currency, operation: l.operation, exchangeRate: Number(l.exchangeRate) || 0, finalAmount: l.converted, taxOn: Number(l.taxPct) > 0, taxPct: Number(l.taxPct) || 0, taxAmt: l.tax, grandAmount: l.total, taxMode: Number(l.taxPct) > 0 ? "exclusive" : "exempt", taxCode: l.taxCode || null }))
     });
     await patchBill(orderId, key, { expensesBillId: made.billId });
@@ -302,6 +303,25 @@ export async function completeOfficeWork(session: ErpSession, orderId: string, k
     return { office_tasks: flow.office_tasks };
   });
 }
+
+/** One step of the way is done (customs cleared by another office, border crossed, ship arrived, delivered), or was marked by mistake. */
+export async function setProgress(session: ErpSession, orderId: string, key: string, done: boolean, note?: string) {
+  const order = await readOrder(orderId), step = orderStages(order).find((s) => s.key === key);
+  if (!step || (step.kind !== "customs" && step.kind !== "move")) stop("This step was not found on the order.", "STEP_NOT_FOUND", 404);
+  const place = key.startsWith("customs-") ? key.slice(8) : "", task = place ? (order.office_tasks ?? {})[place] as OfficeTask | undefined : undefined;
+  // customs work of our own office is closed as that work, so it also leaves its user's Transfer Center
+  if (task && done && task.status !== "completed") await completeOfficeWork(session, orderId, place);
+  return changeFlow(orderId, async (_s, _o, flow) => {
+    const { [key]: _old, ...rest } = (flow.progress ?? {}) as Rec;
+    flow.progress = done ? { ...rest, [key]: { ...stampOf(session), ...(note ? { note } : {}) } } : rest;
+    return { progress: flow.progress };
+  });
+}
+/** Remembers when the truck was confirmed and the goods completed; the step itself stays the order's own status. */
+export const markStage = (session: ErpSession, orderId: string, key: "truck" | "goods") => changeFlow(orderId, async (_s, _o, flow) => {
+  flow.progress = { ...flow.progress, [key]: stampOf(session) };
+  return true;
+});
 
 export const setSentTo = (orderId: string, stage: string, target: Rec) => changeFlow(orderId, async (_s, _o, flow) => {
   flow.sent_to = { ...flow.sent_to, [stage]: target };

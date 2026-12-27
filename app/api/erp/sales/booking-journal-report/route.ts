@@ -11,6 +11,8 @@ import { normalizeLanguage } from "@/lib/services/enterprise-multilingual-servic
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { parseRegisterPage, splitRegisterPage } from "@/lib/sales/register-pagination";
 import { localSalesSourcePostgrest, sqlLocalSalesSource } from "@/lib/sales/local-sales-source";
+import { orderLoadingFinance } from "@/lib/sales/loading-finance";
+import { readTransferReceiptSummaries } from "@/lib/sales/transfer-receipt-summary";
 import { localizeRecordFields, localizeRecordNames } from "@/lib/i18n/localize-records";
 
 const querySchema = z.object({
@@ -312,6 +314,21 @@ export async function GET(request: NextRequest) {
         normalized = resolved.map(({ product_name, sales_account_name, purchase_account_name, goods_description, ...r }) => ({ ...r, customerName: r.customer_name }));
       }
     }
+
+    // Where each bill is now: its loading records, and its money from posted receipts (the same figures as the Sales registers).
+    const viewFinancials = Boolean(session.isSuperAdmin || session.canViewFinancials);
+    const progress = register.rows.length ? await withReadPg(async (sql) => {
+      const ids = register.rows.map((row: any) => String(row.id));
+      const loads = await sql`select sales_order_id, count(*)::int as records, count(received_date)::int as received, min(loading_date)::text as first_at, max(received_date)::text as last_at
+        from public.sales_loading_records where sales_order_id = any(${ids}::uuid[]) group by sales_order_id`;
+      const receipts = viewFinancials ? await readTransferReceiptSummaries(sql as never, register.rows.map((row: any) => ({ id: String(row.id), form_data: row.form_data }))) : new Map();
+      return { loads: new Map(loads.map((l: any) => [String(l.sales_order_id), l])), receipts };
+    }).catch((error) => { console.warn("Sales journal: the bill steps could not be read.", error); return null; }) : null;
+    normalized = normalized.map((r: any, i: number) => {
+      const row = register.rows[i] as any, l: any = progress?.loads.get(String(r.id));
+      return { ...r, loading: l ? { records: l.records, received: l.received, firstAt: l.first_at, lastAt: l.last_at } : { records: 0, received: 0 },
+        finance: progress ? orderLoadingFinance({ ...row, transferReceiptSummary: progress.receipts.get(String(r.id)) }, { viewFinancials, viewFx: false }) : null };
+    });
 
     // Aggregation summary
     const summary = {

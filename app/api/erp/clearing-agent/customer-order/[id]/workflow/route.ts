@@ -11,6 +11,7 @@ const facilityUuid = (v: unknown) => (typeof v === "string" && /^[0-9a-f]{8}-[0-
 
 export const dynamic = "force-dynamic";
 
+import { markStage } from "@/lib/services/clearing-order-flow-service";
 import { NextResponse, type NextRequest } from "next/server";
 import { handleApiError, rethrowIfNextControlFlow, ApiClientError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
@@ -637,6 +638,7 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
         }
       });
 
+      await markStage(session, id, "truck").catch((e) => console.warn("Order step time was not kept.", e));
       return wfOk({ success: true, message: `Truck ${truckNumber.trim()} confirmed for order ${(order as any).order_no}.`, status: "truck_confirmed", current_stage: "goods_verification" });
     }
 
@@ -949,6 +951,7 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
         `;
       });
 
+      await markStage(session, id, "goods").catch((e) => console.warn("Order step time was not kept.", e));
       return wfOk({
         success: true,
         message: `Goods entry completed and order ${(order as any).order_no} finalized.`,

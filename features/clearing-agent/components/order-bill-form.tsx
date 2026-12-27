@@ -7,7 +7,7 @@ import { SearchSelect } from "@/components/ui/search-select";
 import { BillSerials, billWork } from "@/features/clearing-agent/components/customer-order-expense-bills";
 import { apiGet, apiPost } from "@/lib/api/client";
 import { mayPostOrderBills } from "@/lib/clearing/bill-roles";
-import { billCurrency, billEditable, orderBills, type BillAccount, type BillLine, type OrderBillKind, type OrderExpenseBill } from "@/lib/clearing/order-expense-bills";
+import { billByKey, billCurrency, billEditable, type BillAccount, type BillLine, type OrderBillKind, type OrderExpenseBill } from "@/lib/clearing/order-expense-bills";
 import { partsWithTruck } from "@/lib/clearing/transport-plan";
 import { calculateExpenseLine } from "@/lib/finance/expense-line-calculator";
 import { useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
@@ -30,9 +30,10 @@ const blankLine = (currency: string): BillLine => ({ id: "", details: "", qty: "
 
 export const canPostBills = mayPostOrderBills;
 
-export function billKindName(lang: string, kind: OrderBillKind): string {
+export function billKindName(lang: string, kind: OrderExpenseBill["type"], hired?: boolean): string {
   const tt = (key: string, fallback: string) => t(lang as never, `com.${key}`, fallback);
-  return { customer: tt("kind_customer_bill", "Customer Expenses Bill"), customs: tt("kind_custom_bill", "Custom Bill"), truck: tt("kind_truck_bill", "Truck Expenses Bill"), warehouse: tt("kind_warehouse_bill", "Warehouse Expenses Bill"), other: tt("kind_other_bill", "Other Expenses Bill") }[kind];
+  if (kind === "truck" && hired) return tt("kind_freight_bill", "Truck Freight / Rent Bill");
+  return { invoice: tt("kind_invoice", "Customer Bill"), customer: tt("kind_customer_bill", "Customer Expenses Bill"), customs: tt("kind_custom_bill", "Custom Bill"), truck: tt("kind_truck_bill", "Truck Expenses Bill"), warehouse: tt("kind_warehouse_bill", "Warehouse Expenses Bill"), other: tt("kind_other_bill", "Other Expenses Bill") }[kind];
 }
 
 export function BillStatusChip({ lang, bill }: { lang: string; bill: OrderExpenseBill }) {
@@ -44,10 +45,10 @@ export function BillStatusChip({ lang, bill }: { lang: string; bill: OrderExpens
 }
 
 /** One expense bill of a customer order in the ERP's bill layout: five cards on top, its rows below. The branch writes and transfers it; the admin posts it. */
-export function OrderBillForm({ lang, order, billKey, onClose, onBills }: { lang: string; order: Record<string, any> & { id: string }; billKey: string; onClose: () => void; onBills: (bills: OrderExpenseBill[]) => Promise<void> | void }) {
+export function OrderBillForm({ lang, order, billKey, onClose, onBills }: { lang: string; order: Record<string, any> & { id: string }; billKey: string; onClose: () => void; onBills: (bills: OrderExpenseBill[], invoice?: OrderExpenseBill) => Promise<void> | void }) {
   const tt = (key: string, fallback: string) => t(lang as never, `com.${key}`, fallback);
   const session = useBranchUserContext().context;
-  const saved = useMemo(() => orderBills(order).find((b) => b.key === billKey), [order, billKey]);
+  const saved = useMemo(() => billByKey(order, billKey), [order, billKey]);
   const [bill, setBill] = useState<OrderExpenseBill | undefined>(saved);
   const [accounts, setAccounts] = useState<Account[]>([]);
   /** the currencies of the ERP's countries (Location Management), and the dollar */
@@ -88,7 +89,10 @@ export function OrderBillForm({ lang, order, billKey, onClose, onBills }: { lang
 
   const edit = billEditable(bill), admin = canPostBills(session);
   const as = (id?: string): BillAccount | null => { const a = accounts.find((x) => x.id === id); return a ? { id: a.id, code: a.code || "", name: a.name } : null; };
-  const debit = edit ? defaults[branchId]?.[bill.type] ?? null : bill.debit ?? null;
+  // the account chosen on the bill; until one is chosen, the customer's own account (his bill) or the branch's expense account
+  const own = bill.type === "invoice" ? accounts.find((a) => (a as any).customer_id && (a as any).customer_id === bill.partyId) : undefined;
+  const debit = bill.debit ?? (!edit ? null : bill.type === "invoice" ? as(own?.id) : defaults[branchId]?.[bill.type] ?? null);
+  const choices = (not?: string) => accountsOfBranch(accounts, branches.find((b) => b.id === branchId)).filter((a) => a.id !== not).map((a) => ({ value: a.id, label: a.name, code: a.code || undefined }));
   const lines = bill.lines ?? [];
   const total = Math.round(lines.reduce((n, l) => n + l.total, 0) * 100) / 100;
   const goods = ((order.goods_items || []) as any[]).filter((g) => String(g.goodsName || "").trim() && (bill.type !== "warehouse" || g.warehouseName === bill.partyName));
@@ -107,7 +111,7 @@ export function OrderBillForm({ lang, order, billKey, onClose, onBills }: { lang
 
   const act = async (action: "save" | "transfer" | "post" | "return") => {
     if (action === "transfer") {
-      const missing = [...(lines.length ? [] : [tt("need_row", "Add at least one row.")]), ...(debit ? [] : [tt("need_debit", "The company expense account for this bill is not set. The admin sets it in General Expenses.")]), ...(bill.credit ? [] : [tt("need_credit", "Select the credit (CR) account.")]), ...(debit && bill.credit?.id === debit.id ? [tt("same_account", "DR and CR must be two different accounts.")] : [])];
+      const missing = [...(lines.length ? [] : [tt("need_row", "Add at least one row.")]), ...(debit ? [] : [tt("need_debit_pick", "Select the debit (DR) account.")]), ...(bill.credit ? [] : [tt("need_credit", "Select the credit (CR) account.")]), ...(debit && bill.credit?.id === debit.id ? [tt("same_account", "DR and CR must be two different accounts.")] : [])];
       if (missing.length) { setProblems(missing); return; }
     }
     if ((action === "save" || action === "transfer") && !branchId) { setProblems([tt("need_branch", "Choose the branch of this bill first.")]); return; }
@@ -115,11 +119,11 @@ export function OrderBillForm({ lang, order, billKey, onClose, onBills }: { lang
     if (action === "return" && !reason.trim()) { setProblems([tt("need_reason", "Write why the bill is returned.")]); return; }
     setBusy(true); setProblems([]); setMessage("");
     try {
-      const next = await apiPost<{ expense_bills: OrderExpenseBill[] }>(`/api/erp/clearing-agent/customer-order/${order.id}/bills`, {
-        action, key: bill.key, reason: reason.trim() || undefined, ...(action === "save" || action === "transfer" ? { bill: { date: bill.date, remarks: bill.remarks, lines, branchId, credit: bill.credit ?? null } } : {})
+      const next = await apiPost<{ expense_bills: OrderExpenseBill[]; customer_bill?: OrderExpenseBill }>(`/api/erp/clearing-agent/customer-order/${order.id}/bills`, {
+        action, key: bill.key, reason: reason.trim() || undefined, ...(action === "save" || action === "transfer" ? { bill: { date: bill.date, remarks: bill.remarks, lines, branchId, debit, credit: bill.credit ?? null } } : {})
       });
-      await onBills(next.expense_bills);
-      setBill(next.expense_bills.find((b) => b.key === bill.key)); setAsk(""); setReason("");
+      await onBills(next.expense_bills, next.customer_bill);
+      setBill(billByKey({ ...order, expense_bills: next.expense_bills, customer_bill: next.customer_bill ?? order.customer_bill }, bill.key)); setAsk(""); setReason("");
       setMessage({ save: tt("bill_saved", "Bill saved."), transfer: tt("bill_transferred", "Bill transferred to the admin. It is in the ledger only after the admin posts it."), post: tt("bill_posted", "Bill posted. DR and CR are in the ledger."), return: tt("bill_returned", "Bill returned to the branch.") }[action]);
     } catch (e: any) { setProblems([e?.message || tt("err_bill", "The bill was not saved. Try again.")]); } finally { setBusy(false); }
   };
@@ -135,11 +139,11 @@ export function OrderBillForm({ lang, order, billKey, onClose, onBills }: { lang
   const party: [string, string] = [bill.partyKind === "branch" ? tt("branch", "Branch") : bill.partyKind === "truck" ? tt("transport_company", "Transport Company") : bill.partyKind === "warehouse" ? tt("bill_warehouse", "Warehouse") : bill.partyKind === "customer" ? tt("customer", "Customer") : bill.partyKind === "other" ? tt("bill_for", "Bill For") : tt("other_office_account", "Other Office Account"), [bill.partyName, bill.accountNo].filter(Boolean).join(", ")];
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={billKindName(lang, bill.type)} data-testid="bill-form" dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"} className="fixed inset-0 z-[80] overflow-y-auto bg-slate-100 p-3 text-slate-900 sm:p-4 dark:bg-slate-950 dark:text-white">
+    <div role="dialog" aria-modal="true" aria-label={billKindName(lang, bill.type, bill.hired)} data-testid="bill-form" dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"} className="fixed inset-0 z-[80] overflow-y-auto bg-slate-100 p-3 text-slate-900 sm:p-4 dark:bg-slate-950 dark:text-white">
       <div className="mx-auto max-w-[1700px] space-y-3">
         <header className="flex flex-wrap items-center gap-2 rounded-2xl bg-blue-900 px-4 py-3 text-white">
           <FileText className="h-5 w-5" />
-          <div className="me-auto min-w-0"><h1 className="m-0 text-base font-bold">{billKindName(lang, bill.type)}</h1><p className="m-0 text-xs text-blue-200">{billWork(lang, bill)} · <span dir="ltr">{order.order_no}</span></p></div>
+          <div className="me-auto min-w-0"><h1 className="m-0 text-base font-bold">{billKindName(lang, bill.type, bill.hired)}</h1><p className="m-0 text-xs text-blue-200">{billWork(lang, bill)} · <span dir="ltr">{order.order_no}</span></p></div>
           <BillStatusChip lang={lang} bill={bill} />
           <button type="button" onClick={() => void openOrderBillPrint({ lang: lang as never, order, bill: { ...bill, debit, amount: String(total) } })} className={`${topButton} border border-blue-400 text-white hover:bg-blue-800`}><Printer className="h-4 w-4" />{tt("print_or_pdf", "Print / PDF")}</button>
           <button type="button" onClick={onClose} className={`${topButton} bg-white text-blue-900`}><ArrowLeft className="h-4 w-4 rtl:rotate-180" />{tt("back", "Back")}</button>
@@ -153,20 +157,20 @@ export function OrderBillForm({ lang, order, billKey, onClose, onBills }: { lang
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
           <section className={`${card} border-t-indigo-500`}>{head(1, tt("card_branch", "Branch & Bill For"), <Building2 className="h-3.5 w-3.5" />)}
             {facts([[tt("user", "User"), session?.userName || "—"], [tt("date", "Date"), edit ? <input key="d" type="date" aria-label={tt("date", "Date")} value={bill.date || ""} onChange={(e) => setBill({ ...bill, date: e.target.value })} className="rounded-md border border-slate-300 bg-white px-1.5 py-0.5 text-xs dark:border-slate-700 dark:bg-slate-800" /> : bill.date], party, [tt("booked_in", "Booked in Branch"), edit && !lines.length ? "" : bill.branchName ?? ""], [tt("branch_user_label", "Branch User"), bill.userName], [tt("work", "Work"), billWork(lang, bill)], [tt("base_currency", "Base Currency"), base]])}
-            {edit && !lines.length && <div className="mt-2" data-testid="bill-branch"><SearchSelect label={`${tt("booked_in", "Booked in Branch")} *`} value={branchId} placeholder={tt("select_branch", "Select branch...")} options={branches.map((b) => ({ value: b.id, label: b.name }))} onValueChange={(id) => setBill({ ...bill, branchId: id, branchName: branches.find((b) => b.id === id)?.name ?? "", baseCurrency: "", credit: null })} /></div>}
+            {edit && !lines.length && <div className="mt-2" data-testid="bill-branch"><SearchSelect label={`${tt("booked_in", "Booked in Branch")} *`} value={branchId} placeholder={tt("select_branch", "Select branch...")} options={branches.map((b) => ({ value: b.id, label: b.name }))} onValueChange={(id) => setBill({ ...bill, branchId: id, branchName: branches.find((b) => b.id === id)?.name ?? "", baseCurrency: "", debit: null, credit: null })} /></div>}
           </section>
           <section className={`${card} border-t-sky-500`}>{head(2, tt("card_bill_info", "Bill Info"), <FileText className="h-3.5 w-3.5" />)}
             {bill.serials && <BillSerials lang={lang} serials={bill.serials} />}
             <div className="mt-2">{facts([[tt("order_no", "Order No."), <span key="o" dir="ltr">{order.order_no}</span>], [tt("voucher_no", "Voucher No."), bill.voucherNo]])}</div>
           </section>
           <section data-testid="bill-debit" className={`${card} border-t-blue-600`}>{head(3, tt("card_debit", "Debit Account (DR)"), <ArrowRight className="h-3.5 w-3.5" />, "text-blue-700 dark:text-blue-300")}
-            {debit ? accountFacts(debit) : <p className="m-0 text-xs font-semibold text-amber-800 dark:text-amber-300">{tt("debit_not_set", "Company expense account not set.")}</p>}
-            {edit && debit && <p className="m-0 mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">{tt("debit_auto", "Comes by itself from the company's expense account.")}</p>}
+            {edit && <div className="mb-2"><SearchSelect label={`${tt("charged_to", "Charge to account")} *`} value={debit?.id || ""} placeholder={tt("select_erp_account", "Account no. or name...")} options={choices(bill.credit?.id)} onValueChange={(id) => setBill({ ...bill, debit: as(id) })} /></div>}
+            {debit ? accountFacts(debit) : <p className="m-0 text-xs font-semibold text-rose-700 dark:text-rose-300">{tt("not_chosen", "Not chosen")}</p>}
             <h3 className="m-0 mb-1.5 mt-3 border-t border-slate-100 pt-2 text-xs font-bold dark:border-slate-800">{tt("bill_customer_title", "Customer of this bill")}</h3>
-            {facts([[tt("customer", "Customer"), order.customer_name || "—"], [tt("route", "Route"), route]])}
+            {facts([[tt("customer", "Customer"), order.customer_name || "—"], [tt("phone", "Phone"), order.customer_phone ? <span key="p" dir="ltr">{order.customer_phone}</span> : ""], [tt("route", "Route"), route]])}
           </section>
           <section data-testid="bill-credit" className={`${card} border-t-emerald-600`}>{head(4, tt("card_credit", "Credit Account (CR)"), <Landmark className="h-3.5 w-3.5" />, "text-emerald-700 dark:text-emerald-300")}
-            {edit && <div className="mb-2"><SearchSelect label={`${tt("paid_from", "Money goes from")} *`} value={bill.credit?.id || ""} placeholder={tt("select_erp_account", "Account no. or name...")} options={accountsOfBranch(accounts, branches.find((b) => b.id === branchId)).filter((a) => a.id !== debit?.id).map((a) => ({ value: a.id, label: a.name, code: a.code || undefined }))} onValueChange={(id) => setBill({ ...bill, credit: as(id) })} /></div>}
+            {edit && <div className="mb-2"><SearchSelect label={`${bill.type === "invoice" ? tt("income_account", "Income account") : tt("paid_from", "Money goes from")} *`} value={bill.credit?.id || ""} placeholder={tt("select_erp_account", "Account no. or name...")} options={choices(debit?.id)} onValueChange={(id) => setBill({ ...bill, credit: as(id) })} /></div>}
             {bill.credit ? accountFacts(bill.credit) : <p className="m-0 text-xs text-slate-500 dark:text-slate-400">{tt("credit_hint", "This account is credited when the admin posts the bill.")}</p>}
           </section>
           <section className={`${card} border-t-amber-500`}>{head(5, tt("card_goods", "Goods & Summary"), <Boxes className="h-3.5 w-3.5" />)}
