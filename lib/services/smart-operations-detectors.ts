@@ -9,6 +9,7 @@
  * Severity: critical · needs_review · reminder.  A detector with zero findings reports "resolved".
  */
 import type { ErpSession } from "@/lib/auth/session";
+import { sessionRecordSides } from "@/lib/api/tracking-access";
 import { withReadPg } from "@/lib/db/local-postgres";
 import { sessionSqlScope, sqlScopeCondition, type SqlScope } from "@/lib/api/scope-middleware";
 
@@ -27,7 +28,8 @@ export type DetectorResult = { detector: string; group: string; severity: Severi
 const LIMIT = 25;
 const iso = (v: unknown) => (v ? (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10)) : null);
 
-type Def = { detector: string; group: string; severity: Severity; run: (sql: any, scope: SqlScope, session: ErpSession) => Promise<any[]>; map: (r: any) => Omit<Finding, "detector" | "severity"> };
+/** side: the detector reads records of the Business or the Shipping side only, so the other side's logins never run it. */
+type Def = { detector: string; side?: "business" | "shipping"; group: string; severity: Severity; run: (sql: any, scope: SqlScope, session: ErpSession) => Promise<any[]>; map: (r: any) => Omit<Finding, "detector" | "severity"> };
 
 /** Country-level master data (companies): global sees all, everyone else their countries. */
 function countryOnly(sql: any, session: ErpSession, col: string) {
@@ -65,7 +67,7 @@ const DETECTORS: Def[] = [
     map: (r) => ({ reference: r.ref ?? r.id, detail: r.cur, date: iso(r.entry_date), href: `/dashboard/roznamcha/reports/all?q=${encodeURIComponent(r.ref ?? "")}`, country: r.country }),
   },
   {
-    detector: "duplicate_invoice", group: "accounting", severity: "critical",
+    detector: "duplicate_invoice", side: "business", group: "accounting", severity: "critical",
     run: (sql, scope) => sql`
       SELECT lower(form_data->'form'->>'billNo') AS bill, string_agg(purchase_order_no, ', ' ORDER BY created_at) AS refs, count(*) AS n, max(created_at) AS last_at,
              (array_agg(country_id))[1] AS country_id
@@ -76,7 +78,7 @@ const DETECTORS: Def[] = [
     map: (r) => ({ reference: r.bill, detail: r.refs, date: iso(r.last_at), href: `/dashboard/purchase/purchase-booking-journal-report?q=${encodeURIComponent(r.bill ?? "")}`, country: null }),
   },
   {
-    detector: "missing_posting", group: "accounting", severity: "needs_review",
+    detector: "missing_posting", side: "business", group: "accounting", severity: "needs_review",
     run: (sql, scope) => sql`
       SELECT po.purchase_order_no AS ref, po.created_at, c.name AS country, 'purchase' AS kind
       FROM public.purchase_orders po LEFT JOIN public.countries c ON c.id = po.country_id
@@ -93,7 +95,7 @@ const DETECTORS: Def[] = [
     map: (r) => ({ reference: r.ref, detail: r.kind, date: iso(r.created_at), href: r.kind === "sales" ? `/dashboard/sales/sales-booking-journal-report?q=${encodeURIComponent(r.ref ?? "")}` : `/dashboard/purchase/purchase-booking-journal-report?q=${encodeURIComponent(r.ref ?? "")}`, country: r.country }),
   },
   {
-    detector: "payment_without_posting", group: "accounting", severity: "needs_review",
+    detector: "payment_without_posting", side: "business", group: "accounting", severity: "needs_review",
     run: (sql, scope) => sql`
       SELECT p.id, coalesce(p.reference_no, p.entry_serial, po.purchase_order_no) AS ref, p.entry_date, p.amount, p.currency_code, c.name AS country
       FROM public.purchase_order_payments p JOIN public.purchase_orders po ON po.id = p.purchase_order_id
@@ -103,14 +105,14 @@ const DETECTORS: Def[] = [
     map: (r) => ({ reference: r.ref, detail: `${r.currency_code ?? ""} ${Number(r.amount ?? 0).toLocaleString("en-US")}`, date: iso(r.entry_date), href: `/dashboard/journal/purchase-order-payment/history?q=${encodeURIComponent(r.ref ?? "")}`, country: r.country }),
   },
   {
-    detector: "settlement_discrepancy", group: "accounting", severity: "needs_review",
+    detector: "settlement_discrepancy", side: "business", group: "accounting", severity: "needs_review",
     run: (sql, scope) => sql`
       SELECT ev.* FROM public.settlement_exceptions_v ev WHERE ${sqlScopeCondition(sql, scope, "ev")} LIMIT ${LIMIT}`,
     map: (r) => ({ reference: r.source_reference_no ?? r.reference_no ?? r.id ?? "—", detail: r.exception_type ?? r.reason ?? null, date: iso(r.source_date ?? r.created_at), href: "/dashboard/settlement", country: r.country_name ?? null }),
   },
   // ── Receivables / payables / workflow ──────────────────────────────────
   {
-    detector: "overdue_receivable", group: "receivables", severity: "needs_review",
+    detector: "overdue_receivable", side: "business", group: "receivables", severity: "needs_review",
     run: (sql, scope) => sql`
       SELECT so.sales_order_no AS ref, so.customer_name, so.remaining_amount, so.currency_code, so.order_date, c.name AS country
       FROM public.sales_orders so LEFT JOIN public.countries c ON c.id = so.country_id
@@ -120,7 +122,7 @@ const DETECTORS: Def[] = [
     map: (r) => ({ reference: r.ref, detail: `${r.customer_name ?? ""} · ${r.currency_code ?? ""} ${Number(r.remaining_amount).toLocaleString("en-US")}`, date: iso(r.order_date), href: `/dashboard/journal/sales-order-payment/remaining?q=${encodeURIComponent(r.ref ?? "")}`, country: r.country }),
   },
   {
-    detector: "overdue_payable", group: "receivables", severity: "needs_review",
+    detector: "overdue_payable", side: "business", group: "receivables", severity: "needs_review",
     run: (sql, scope) => sql`
       SELECT po.purchase_order_no AS ref, po.remaining_due, po.currency_code, po.created_at, c.name AS country
       FROM public.purchase_orders po LEFT JOIN public.countries c ON c.id = po.country_id
@@ -130,7 +132,7 @@ const DETECTORS: Def[] = [
     map: (r) => ({ reference: r.ref, detail: `${r.currency_code ?? ""} ${Number(r.remaining_due).toLocaleString("en-US")}`, date: iso(r.created_at), href: `/dashboard/journal/purchase-order-payment/remaining?q=${encodeURIComponent(r.ref ?? "")}`, country: r.country }),
   },
   {
-    detector: "incomplete_workflow", group: "receivables", severity: "needs_review",
+    detector: "incomplete_workflow", side: "business", group: "receivables", severity: "needs_review",
     run: (sql, scope) => sql`
       SELECT po.purchase_order_no AS ref, po.created_at, c.name AS country, 'purchase' AS kind
       FROM public.purchase_orders po LEFT JOIN public.countries c ON c.id = po.country_id
@@ -179,7 +181,7 @@ const DETECTORS: Def[] = [
     // data vs each product's own configured min_stock_level/reorder_level — a product with
     // neither configured is never flagged, no invented thresholds). Never writes anything;
     // Smart Operations only ever detects and deep-links, per its own contract.
-    detector: "low_stock_alert", group: "inventory", severity: "needs_review",
+    detector: "low_stock_alert", side: "business", group: "inventory", severity: "needs_review",
     run: (sql, scope) => sql`
       SELECT v.product_name, v.sku, v.stock_status, v.quantity_available, v.suggested_restock_qty, v.updated_at, c.name AS country
       FROM public.product_low_stock_v v LEFT JOIN public.countries c ON c.id = v.country_id
@@ -195,7 +197,7 @@ const DETECTORS: Def[] = [
   },
   // ── Shipping / clearing ───────────────────────────────────────────────
   {
-    detector: "eta_passed_no_update", group: "shipping", severity: "needs_review",
+    detector: "eta_passed_no_update", side: "shipping", group: "shipping", severity: "needs_review",
     run: (sql, scope) => sql`
       SELECT b.bl_number AS ref, b.container_number, b.eta, b.shipment_status, c.name AS country
       FROM public.shipping_bl_records b LEFT JOIN public.countries c ON c.id = b.country_id
@@ -206,7 +208,7 @@ const DETECTORS: Def[] = [
     map: (r) => ({ reference: r.ref ?? "—", detail: `${r.container_number ?? ""} · ${r.shipment_status ?? ""}`, date: iso(r.eta), href: `/dashboard/shipping-line/tracking?q=${encodeURIComponent(r.ref ?? "")}`, country: r.country }),
   },
   {
-    detector: "missing_shipping_document", group: "shipping", severity: "reminder",
+    detector: "missing_shipping_document", side: "shipping", group: "shipping", severity: "reminder",
     run: (sql, scope) => sql`
       SELECT b.bl_number AS ref, b.created_at, c.name AS country
       FROM public.shipping_bl_records b LEFT JOIN public.countries c ON c.id = b.country_id
@@ -322,9 +324,10 @@ export const DETECTOR_CODES = DETECTORS.map((d) => d.detector);
  *  so one broken source never hides the rest. */
 export async function runControlChecks(session: ErpSession): Promise<{ generatedAt: string; results: Array<DetectorResult & { error?: boolean }> }> {
   const scope = sessionSqlScope(session);
+  const sides = sessionRecordSides(session);
   const results = await withReadPg(async (sql) =>
     Promise.all(
-      DETECTORS.map(async (d) => {
+      DETECTORS.filter((d) => !d.side || sides[d.side]).map(async (d) => {
         try {
           const rows = (await d.run(sql, scope, session)) as any[];
           const findings = rows.map((r) => ({ detector: d.detector, severity: d.severity, ...d.map(r) }));
