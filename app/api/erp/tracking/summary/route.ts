@@ -2,7 +2,7 @@ import { clearingAgentCondition } from "@/lib/permissions/clearing-menu";
 import { NextRequest, NextResponse } from "next/server";
 import { requireErpSession } from "@/lib/auth/session";
 import { rethrowIfNextControlFlow, handleApiError } from "@/lib/api/response";
-import { authorizeTrackingRead } from "@/lib/api/tracking-access";
+import { authorizeTrackingRead, effectiveTrackingDomain, trackingDomainCondition } from "@/lib/api/tracking-access";
 import { hasRolePermission } from "@/lib/permissions/middleware";
 import { sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
 import { withLocalPg } from "@/lib/db/local-postgres";
@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
     const session = await requireErpSession();
     authorizeTrackingRead(session);
     const { searchParams } = new URL(req.url);
-    const _domain = searchParams.get("domain") || "shipping";
+    const domain = effectiveTrackingDomain(session, searchParams.get("domain"));
 
     const data = await withLocalPg(async (sql) => {
       // ── Branch & User details ──────────────────────────────────────────
@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
 
       // ── Build scope filter ─────────────────────────────────────────────
       // Same strict scope rule as the list and the detail (one rule, no widening).
-      const scopeFilter = sql`AND ${sqlScopeCondition(sql, sessionSqlScope(session), "o")} AND ${clearingAgentCondition(sql, session, "o.clearing_agent_id")}`;
+      const scopeFilter = sql`AND ${sqlScopeCondition(sql, sessionSqlScope(session), "o")} AND ${clearingAgentCondition(sql, session, "o.clearing_agent_id")} AND ${trackingDomainCondition(sql, domain, "o.id")}`;
 
       // ── Shipment & Container Summary ───────────────────────────────────
       const summaryRows = (await sql`

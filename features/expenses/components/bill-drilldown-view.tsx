@@ -415,7 +415,7 @@ export function BillDrilldownView({ id, lang: langProp, focusExpenseBillId }: { 
                 <td className="px-3 py-3">{r.goodsName || data.goods.map((g: any) => g.name).join(", ") || "—"}</td><td className="px-3 py-3">{qtyFmt(r.quantity)}</td><td className="px-3 py-3">{qtyFmt(r.grossWeight)}</td><td className="px-3 py-3">{qtyFmt(r.netWeight)}</td>
                 <td className="px-3 py-3 font-mono">{r.finalAmount == null ? "—" : `${r.currency || fc} ${fmt(r.finalAmount)}`}</td>
                 <td className="px-3 py-3">{r.destination ? s.tGlobal(`plane.dest_${r.destination === "remaining_payment" ? "payment" : r.destination === "general_purchase_expenses" ? "expenses_p" : ""}`, r.destination) : "—"}<div className="text-xs text-slate-500">{r.status ? s.tGlobal(`plane.st_${r.status}`, r.status) : "—"}</div></td>
-                <td className="px-3 py-3">{r.laneId && <Link className="text-blue-700 underline dark:text-blue-300" href={`/dashboard/tracking?purchaseLaneId=${encodeURIComponent(r.laneId)}`}>{s.tGlobal("log.seg_tracking", "Tracking")}</Link>}</td>
+                <td className="px-3 py-3">{r.laneId && <Link className="text-blue-700 underline dark:text-blue-300" href={`/dashboard/purchase/shipment-tracking?purchaseLaneId=${encodeURIComponent(r.laneId)}`}>{s.tGlobal("log.seg_tracking", "Tracking")}</Link>}</td>
               </tr>)}</tbody>
             </table>
           </CardContent>
