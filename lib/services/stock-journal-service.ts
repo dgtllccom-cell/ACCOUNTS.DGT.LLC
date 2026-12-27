@@ -19,7 +19,7 @@ import { listWarehouseJournalLotSlots } from "@/lib/services/warehouse-transfer-
 import { localPurchaseBillNo, localPurchaseContractRef } from "@/lib/purchases/local-purchase-number";
 import type { ErpSession } from "@/lib/auth/session";
 import { ApiClientError } from "@/lib/api/response";
-import { ErpPermissionError, hasRolePermission, isGlobalSession } from "@/lib/permissions/middleware";
+import { assertResourceDomain, ErpPermissionError, hasRolePermission, isGlobalSession } from "@/lib/permissions/middleware";
 import {
   assertExplicitScopeAllowed,
   authorizeApiScope,
@@ -70,6 +70,7 @@ const iso = (v: unknown) => (v ? new Date(v as any).toISOString() : null);
  * outside their country / branch can be neither seen nor touched. A Country-to-Country booking is also in scope for its destination side.
  */
 export function assertRecordAccess(session: ErpSession, action: "read" | "update", rec: { country_id?: string | null; country_branch_id?: string | null; city_branch_id?: string | null }, dest?: { country_id?: string | null; country_branch_id?: string | null; city_branch_id?: string | null } | null) {
+  assertResourceDomain(session, "purchases");
   if (!hasRolePermission(session, "purchases", action)) throw new ErpPermissionError(`Missing permission: purchases:${action}`);
   if (isGlobalSession(session)) return;
   const destSet = !!dest && !!(dest.country_id || dest.country_branch_id || dest.city_branch_id);

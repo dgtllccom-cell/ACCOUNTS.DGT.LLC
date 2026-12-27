@@ -798,7 +798,7 @@ export function DashboardFrame({
         </header>
 
         <main data-erp-content className="w-full min-w-0 flex-1 overflow-x-hidden p-3 sm:p-4 lg:p-6 pb-[calc(9rem+env(safe-area-inset-bottom))] lg:pb-6 bg-background">
-          <ErpPageActions />
+          <ErpPageActions permissions={permissions} />
           <Suspense fallback={null}><TableCardViewController /></Suspense>
           <FitToScreenGuard />
           <FieldErrorGuard />

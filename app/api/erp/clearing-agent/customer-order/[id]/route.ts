@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireErpSession } from "@/lib/auth/session";
+import { shippingRecordsDenied } from "@/lib/api/tracking-access";
 import { flowFromBody } from "@/lib/clearing/order-flow";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { rethrowIfNextControlFlow, invalidIdErrorOf } from "@/lib/api/response";
@@ -34,6 +35,8 @@ async function resolveOrderId(req: NextRequest, params: Promise<{ id: string }> 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     authorizeApiScope(session, { resource: "shipping_records", action: "read" });
     const id = await resolveOrderId(req, params);
     if (!id) {
@@ -58,6 +61,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     authorizeApiScope(session, { resource: "shipping_records", action: "update" });
     const id = await resolveOrderId(req, params);
     if (!id) {
@@ -210,6 +215,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     authorizeApiScope(session, { resource: "shipping_records", action: "delete" });
     const id = await resolveOrderId(req, params);
     if (!id) {

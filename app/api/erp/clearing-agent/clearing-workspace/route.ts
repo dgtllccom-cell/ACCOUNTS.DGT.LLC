@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 import type { NextRequest } from "next/server";
 import { apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
+import { shippingRecordsDenied } from "@/lib/api/tracking-access";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { listClearingWorkspaceLegs } from "@/lib/services/clearing-order-workflow-service";
 import { getRequestLanguage } from "@/lib/i18n/server";
@@ -16,6 +17,8 @@ import { localizeJoinedNames } from "@/lib/i18n/localize-records";
 export async function GET(request: NextRequest) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     authorizeApiScope(session, { resource: "shipping_records", action: "read" });
 
     const { searchParams } = new URL(request.url);

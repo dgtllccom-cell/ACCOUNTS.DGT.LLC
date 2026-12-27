@@ -15,6 +15,7 @@ import { markStage } from "@/lib/services/clearing-order-flow-service";
 import { NextResponse, type NextRequest } from "next/server";
 import { handleApiError, rethrowIfNextControlFlow, ApiClientError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
+import { shippingRecordsDenied } from "@/lib/api/tracking-access";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { canAccessOrder } from "@/lib/services/clearing-customer-order-scope";
 import { getCustomerOrderById } from "@/lib/services/clearing-customer-order-service";
@@ -70,6 +71,8 @@ function generateGlobalRefId() {
 export async function GET(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     authorizeApiScope(session, { resource: "shipping_records", action: "read" });
     const { id } = await ctx.params;
     const lang = await getRequestLanguage(request.nextUrl.searchParams.get("lang"));
@@ -250,6 +253,8 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ id: str
 export async function POST(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     // Confirming a truck / completing goods / handing over / returning an order WRITES the order, so it
     // needs the same shipping_records:update permission the order PATCH route already requires.
     authorizeApiScope(session, { resource: "shipping_records", action: "update" });

@@ -23,6 +23,7 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { sidebarTree, type SidebarNode } from "@/lib/navigation/sidebar";
 import { DAMAN_SIDEBAR_ITEMS } from "@/components/layout/digital-dock-premium-sidebar";
 import { useErpPageMenuState } from "@/components/layout/erp-page-menu";
+import { CLEARING_MENU_HOME, clearingMenuAllowsPath, isClearingMenu } from "@/lib/permissions/clearing-menu";
 import { currentPageBand, onPageBandChange } from "@/components/layout/page-band";
 import { DEMO_THEME } from "@/components/design/demo-kit";
 import { demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit-classes";
@@ -106,13 +107,14 @@ function returnToFromUrl(): string | null {
   return v;
 }
 
-function parentPathFor(pathname: string) {
+export function parentPathFor(pathname: string) {
   const explicitParents: Record<string, string> = {
     "/dashboard/new-entry/branch-entry/country-branch": "/dashboard/branch-management/general-report",
     "/dashboard/new-entry/branch-entry/city-branch": "/dashboard/branch-management/general-report",
     "/dashboard/new-entry/branches/super-admin": "/dashboard/branch-management/general-report",
     "/dashboard/new-entry/users/registration": "/dashboard/new-entry/users/journal-report",
     "/dashboard/new-entry/users/journal-report": "/dashboard/new-entry/users/journal-report",
+    "/dashboard/shipping-line/agent-entry": "/dashboard/clearing-agent/list",
     "/dashboard/accounts/setup": "/dashboard/accounts",
     "/dashboard/accounts/view": "/dashboard/accounts",
     "/dashboard/purchase/new-purchase-booking-order": "/dashboard/purchase/purchase-order",
@@ -121,6 +123,8 @@ function parentPathFor(pathname: string) {
   };
 
   if (explicitParents[pathname]) return explicitParents[pathname];
+  // Shipping & Clearing: Back stays in the section. Its first page is the customer order; the agent's pages belong to the Clearing Journal.
+  if (/^\/dashboard\/clearing-agent\/./.test(pathname) && pathname !== CLEARING_HOME) return /-(expenses|bill)$/.test(pathname) ? "/dashboard/clearing-agent/general-expenses" === pathname ? CLEARING_HOME : "/dashboard/clearing-agent/general-expenses" : /(customs-entry|transit-entry|\/list|entry-master)$/.test(pathname) ? "/dashboard/clearing-agent/journal" : CLEARING_HOME;
 
   const parts = pathname.split("/").filter(Boolean);
   if (parts.length <= 1) return "/dashboard";
@@ -134,6 +138,7 @@ function parentPathFor(pathname: string) {
   return "/dashboard";
 }
 
+const CLEARING_HOME = "/dashboard/clearing-agent/customer-order";
 let KNOWN_HREFS: Set<string> | null = null;
 function knownMenuHrefs() {
   if (KNOWN_HREFS) return KNOWN_HREFS;
@@ -149,11 +154,15 @@ function knownMenuHrefs() {
 /** True once the user has moved inside the app: "Back" is then the real previous page. Kept by the bar, which stays mounted on every page. */
 let navigatedInAppFlag = false;
 
+/** A clearing agent's own login opens a few pages only: its Back must not lead to one it is refused. */
+let clearingLogin = false;
+export const allowedParent = (pathname: string, bound = clearingLogin) => { const to = parentPathFor(pathname); return bound && !clearingMenuAllowsPath(to) ? CLEARING_MENU_HOME : to; };
+
 /** Back / Close for a page that draws its own header (data-page-chrome): exactly what the global bar's own buttons do. */
 export function useErpPageNav() {
   const router = useRouter();
   const pathname = usePathname();
-  const parent = () => returnToFromUrl() || parentPathFor(pathname || "/dashboard");
+  const parent = () => returnToFromUrl() || allowedParent(pathname || "/dashboard");
   return {
     back: () => { if (!returnToFromUrl() && navigatedInAppFlag && window.history.length > 1) router.back(); else router.push(parent() as any); },
     close: () => router.push(parent() as any)
@@ -182,9 +191,12 @@ type ErpPageActionsProps = {
   backLink?: string;
   title?: string;
   subtitle?: string;
+  /** of the login, given by the dashboard frame */
+  permissions?: string[] | null;
 };
 
-export function ErpPageActions({ children, backLink, title: titleOverride, subtitle: subtitleOverride }: ErpPageActionsProps) {
+export function ErpPageActions({ children, backLink, title: titleOverride, subtitle: subtitleOverride, permissions }: ErpPageActionsProps) {
+  if (permissions) clearingLogin = isClearingMenu({ permissions });
   const router = useRouter();
   const pathname = usePathname();
   const lang = useActiveLanguage();
@@ -328,7 +340,7 @@ export function ErpPageActions({ children, backLink, title: titleOverride, subti
       router.back();
       return;
     }
-    router.push(parentPathFor(pathname || "/dashboard") as any);
+    router.push(allowedParent(pathname || "/dashboard") as any);
   }
 
   function editCurrentRecord() {

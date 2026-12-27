@@ -2,9 +2,8 @@ import { forbidden, redirect } from "next/navigation";
 import { requireErpSession } from "@/lib/auth/session";
 import { isBusinessTrackingLogin } from "@/lib/api/tracking-access";
 import { evaluateRouteAccess } from "@/lib/navigation/route-policy";
-import { CanonicalShipmentTrackingView } from "@/features/shipping/components/canonical-shipment-tracking-view";
-import { getRequestLanguage } from "@/lib/i18n/server";
-import { t } from "@/lib/i18n/ui";
+import { ShippingTrackingView } from "@/features/shipping/components/shipping-tracking-view";
+import { trackingFilters } from "@/lib/shipping/tracking-lines";
 
 export const metadata = { title: "Shipment & Container Auto-Tracking" };
 
@@ -41,15 +40,5 @@ export default async function TrackingPortalPage({
     if (businessLogin) forbidden();
   }
 
-  const lang = await getRequestLanguage();
-  return (
-    <div className="p-3 sm:p-5">
-      <CanonicalShipmentTrackingView
-        domain="shipping"
-        initialShipmentId={typeof params.id === "string" ? params.id : null}
-        title={t(lang, "cst.portal_title", "Container & Vessel Tracking")}
-        description={t(lang, "cst.portal_desc", "Track shipments, containers and vessels in real-time with complete journey details.")}
-      />
-    </div>
-  );
+  return <div className="p-3"><ShippingTrackingView {...trackingFilters(params)} /></div>;
 }

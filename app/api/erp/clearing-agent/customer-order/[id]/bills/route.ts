@@ -4,6 +4,7 @@ import { apiOk, handleApiError, ApiClientError } from "@/lib/api/response";
 import { auditApiAction } from "@/lib/api/audit";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { requireErpSession } from "@/lib/auth/session";
+import { shippingRecordsDenied } from "@/lib/api/tracking-access";
 import { mayPostOrderBills } from "@/lib/clearing/bill-roles";
 import { flowOf } from "@/lib/clearing/order-flow";
 import { canAccessCityBranch } from "@/lib/permissions/middleware";
@@ -31,6 +32,8 @@ const schema = z.object({
 export async function POST(req: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     authorizeApiScope(session, { resource: "shipping_records", action: "update" });
     const { id } = await context.params;
     const order = await getCustomerOrderById(id);
