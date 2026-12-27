@@ -69,7 +69,7 @@ export function warehouseLotMetrics(
     movements AS (
       SELECT lot.unit_name AS unit, lm.qty,
              lm.to_warehouse_id = ${warehouse}::uuid AND lm.from_warehouse_id IS DISTINCT FROM lm.to_warehouse_id AS received,
-             lm.from_warehouse_id = ${warehouse}::uuid AND lm.from_warehouse_id IS DISTINCT FROM lm.to_warehouse_id AS dispatched
+             lm.from_warehouse_id = ${warehouse}::uuid AND (lm.from_warehouse_id IS DISTINCT FROM lm.to_warehouse_id OR lm.movement_type = 'sale') AS dispatched
       FROM public.lot_movements lm
       JOIN public.purchase_lots lot ON lot.id = lm.lot_id
       WHERE (lm.to_warehouse_id = ${warehouse}::uuid OR lm.from_warehouse_id = ${warehouse}::uuid)
@@ -113,7 +113,8 @@ export function warehouseManagedLotDetails(sql: Sql, session: ErpSession, wareho
                  AND lm.from_warehouse_id IS DISTINCT FROM lm.to_warehouse_id), 0) AS received_qty,
              coalesce(sum(lm.qty) FILTER (
                WHERE lm.from_warehouse_id = ${warehouse}::uuid
-                 AND lm.from_warehouse_id IS DISTINCT FROM lm.to_warehouse_id), 0) AS dispatched_qty,
+                 -- a sale is recorded with the same warehouse on both ends; it still takes the goods out (owner 27-Dec-2026)
+                 AND (lm.from_warehouse_id IS DISTINCT FROM lm.to_warehouse_id OR lm.movement_type = 'sale')), 0) AS dispatched_qty,
              max(lm.created_at) FILTER (
                WHERE lm.to_warehouse_id = ${warehouse}::uuid
                  AND lm.from_warehouse_id IS DISTINCT FROM lm.to_warehouse_id) AS arrival_at,

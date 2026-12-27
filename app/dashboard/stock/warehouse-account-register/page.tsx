@@ -59,6 +59,7 @@ type WarehouseRow = {
   gross_weight_kg: number | null;
   net_weight_kg: number | null;
   last_movement_date: string | null;
+  first_movement_date?: string | null;
   charges_this_month?: number | null;
   due_all_months?: number | null;
   total_charges_all_months?: number | null;
@@ -151,6 +152,10 @@ export default function WarehouseAccountRegisterPage() {
   }, [load]);
 
   const rows = data?.rows ?? [];
+  // Owner 27-Dec-2026: the register shows the warehouses that hold or held goods; empty ones only on request.
+  const [showEmpty, setShowEmpty] = useState(false);
+  const hasGoods = (r: WarehouseRow) => (r.lot_totals_by_unit ?? []).some((u) => Number(u.received) > 0 || Number(u.remaining) > 0 || Number(u.dispatched) > 0 || Number(u.transit) > 0) || Boolean(r.last_movement_date);
+  const tableRows = showEmpty ? rows : rows.filter(hasGoods);
   const summary = data?.summary;
   const pagination = data?.pagination;
 
@@ -448,6 +453,10 @@ export default function WarehouseAccountRegisterPage() {
           <span className="text-[11px] font-bold text-indigo-100">
             {s.t("click_wh_open", "click a warehouse name to open it")}
           </span>
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-white/15 px-2 py-1 text-[11px] font-bold text-white">
+            <input type="checkbox" checked={showEmpty} onChange={(e) => setShowEmpty(e.target.checked)} data-testid="war-show-empty" />
+            {s.t("show_empty", "Show empty warehouses too")}
+          </label>
         </DemoListBar>
 
         <div className="overflow-x-auto">
@@ -465,7 +474,7 @@ export default function WarehouseAccountRegisterPage() {
                 <th className="px-3 py-2 text-end">{s.tGlobal("inv.total_on_hand", "Total on hand")}</th>
                 <th className="px-3 py-2 text-end">{s.t("col_gross_kg", "Gross (Kg)")}</th>
                 <th className="px-3 py-2 text-end">{s.t("col_net_kg", "Net (Kg)")}</th>
-                <th className="px-3 py-2 text-start">{s.t("col_last_movement", "LAST MOVEMENT")}</th>
+                <th className="px-3 py-2 text-start">{s.t("col_date_in_last", "DATE IN · LAST MOVEMENT")}</th>
                 <th className="px-3 py-2 text-end">{s.t("col_total_charges", "TOTAL CHARGES")}</th>
                 <th className="px-3 py-2 text-end">{s.t("col_total_paid", "TOTAL PAID")}</th>
                 <th className="px-3 py-2 text-end">{s.t("col_remaining_payment", "REMAINING PAYMENT")}</th>
@@ -479,14 +488,14 @@ export default function WarehouseAccountRegisterPage() {
                     <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                   </td>
                 </tr>
-              ) : rows.length === 0 ? (
+              ) : tableRows.length === 0 ? (
                 <tr>
                   <td colSpan={14} className="p-10 text-center font-medium text-slate-400">
                     {s.t("empty", "No warehouses found.")}
                   </td>
                 </tr>
               ) : (
-                rows.map((r) => {
+                tableRows.map((r) => {
                   const rowMenuOpen = openRowMenuId === r.warehouse_id;
                   return (
                     <tr
@@ -530,7 +539,8 @@ export default function WarehouseAccountRegisterPage() {
                       <td className="px-3 py-2 text-end font-mono" dir="ltr">{r.gross_weight_kg == null ? "—" : fmtNum(r.gross_weight_kg)}</td>
                       <td className="px-3 py-2 text-end font-mono" dir="ltr">{r.net_weight_kg == null ? "—" : fmtNum(r.net_weight_kg)}</td>
                       <td className="whitespace-nowrap px-3 py-2 font-mono text-[11px] text-slate-500" dir="ltr">
-                        {r.last_movement_date ? String(r.last_movement_date).slice(0, 10) : "—"}
+                        <div><span className="text-slate-400">{s.t("date_in_short", "In")}:</span> {r.first_movement_date ? String(r.first_movement_date).slice(0, 10) : "—"}</div>
+                        <div><span className="text-slate-400">{s.t("date_last_short", "Last")}:</span> {r.last_movement_date ? String(r.last_movement_date).slice(0, 10) : "—"}</div>
                       </td>
                       <td className="px-3 py-2 text-end font-mono font-bold text-blue-800 dark:text-blue-300" dir="ltr">
                         {r.total_charges_all_months == null ? "—" : [fmtNum(r.total_charges_all_months), r.currency].filter(Boolean).join(" ")}
@@ -651,6 +661,8 @@ export default function WarehouseAccountRegisterPage() {
           lang={s.lang}
           tr={(k, fb) => s.t(k, fb)}
           onClose={() => setActiveWarehouseModal(null)}
+          warehouseChoices={rows.filter(hasGoods).map((r) => ({ id: r.warehouse_id, name: r.warehouse_name, sub: [r.account_no, r.city_branch_name || r.main_branch_name].filter(Boolean).join(" · ") }))}
+          onSwitchWarehouse={(id) => setActiveWarehouseModal({ warehouseId: id })}
         />
       )}
 
