@@ -61,3 +61,42 @@ ${d.isOut ? `<h3>${e(tr("wl_taken_fifo", "Taken from goods-in receipt (first in,
 <div class="sign"><span>${e(tr("sig_prepared", "Prepared by"))}</span><span>${e(tr("sig_checked", "Checked by"))}</span><span>${e(tr("sig_keeper", "Warehouse keeper"))}</span></div>
 </div></body></html>`;
 }
+
+/* ------------------------------------------------------------------ lot IN / OUT entries (invoice / loading-sticker style) */
+
+export interface LotQtyPrintData {
+  companyName: string;
+  warehouseName: string;
+  warehouseAccountNo: string;
+  lotRef: string;
+  goods: string;
+  isOut: boolean;
+  cards: Array<[string, string]>;
+  entries: Array<{ no: number; fields: Array<[string, string]> }>;
+}
+
+/** A4 document: 3 lot cards, then every entry of the lot (1, 2, 3 …) as its own boxed sticker with all its fields. */
+export function renderWarehouseLotQtyHtml(d: LotQtyPrintData, tr: MovementDetailTr, lang: string, dir: "ltr" | "rtl"): string {
+  const title = d.isOut ? tr("wl_doc_lot_out", "GOODS OUT (SALES) — LOT") : tr("wl_doc_lot_in", "GOODS IN — LOT");
+  const cards = d.cards.map(([k, v]) => `<div><small>${e(k)}</small><b>${ltr(v)}</b></div>`).join("");
+  const entries = d.entries.length
+    ? d.entries.map((en) => `<section class="st"><h4>${e(tr("wl_entry", "Entry"))} ${en.no}</h4><div class="grid">${en.fields.map(([k, v]) => `<div><small>${e(k)}</small><b>${ltr(v || "—")}</b></div>`).join("")}</div></section>`).join("")
+    : `<p class="empty">—</p>`;
+  return `<!doctype html><html lang="${e(lang)}" dir="${dir}"><head><meta charset="utf-8"><title>${e(title)} ${e(d.lotRef)}</title><style>
+@page{size:A4 portrait;margin:10mm}
+*{box-sizing:border-box}html,body{width:100%;margin:0;padding:0}
+body{font-family:Inter,"Noto Naskh Arabic","Noto Nastaliq Urdu",Arial,sans-serif;color:#0f172a;font-size:13px;line-height:1.45;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.paper{display:grid;gap:12px;width:100%}
+.ph{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:3px solid #0f766e;padding-bottom:10px}
+.ph h1{margin:0;font-size:22px;color:#0f766e}.ph .sub{font-size:13px;color:#475569}.ph .r{text-align:end}.ph .tag{font-size:16px;font-weight:900;font-family:monospace}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #94a3b8}.cards div{padding:10px 12px;border:1px solid #cbd5e1}.cards small{display:block;font-size:11px;font-weight:800;color:#64748b}.cards b{font-size:18px}
+.st{border:2px solid #0f766e;border-radius:6px;page-break-inside:avoid}.st h4{margin:0;padding:6px 10px;background:#ccfbf1;color:#0f766e;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr)}.grid div{padding:7px 10px;border:1px solid #cbd5e1;min-width:0;overflow-wrap:anywhere}.grid small{display:block;color:#64748b;font-weight:800;font-size:11px}.grid b{font-size:13.5px}
+.empty{text-align:center;color:#64748b}
+</style></head><body><div class="paper">
+<div class="ph"><div><h1>${e(d.companyName)}</h1><div class="sub">${e(d.warehouseName)}${d.warehouseAccountNo ? ` · ${ltr(d.warehouseAccountNo)}` : ""} · ${e(d.goods)}</div></div>
+<div class="r"><h1>${e(title)}</h1><div class="tag">${ltr(d.lotRef)}</div></div></div>
+<div class="cards">${cards}</div>
+${entries}
+</div></body></html>`;
+}

@@ -20,7 +20,10 @@ import {
   loadWarehouseBillMovements,
   loadWarehouseBills,
   loadWarehouseOwnLedger,
+  ensureWarehouseBillSerials,
+  loadWarehouseBillRegister,
 } from "@/lib/services/warehouse-bill-server";
+import { allocateFormSerials } from "@/lib/services/form-serials";
 import {
   buildWarehouseBillRoznamchaPayload,
   calculateWarehouseBill,
@@ -43,7 +46,7 @@ const getSchema = z.object({
   dateFrom: isoDate.optional(),
   dateTo: isoDate.optional(),
   billId: z.string().uuid().optional(),
-  view: z.enum(["full", "bills"]).optional(),
+  view: z.enum(["full", "bills", "register"]).optional(),
 });
 
 const paySchema = z.object({
@@ -90,6 +93,11 @@ export async function GET(request: NextRequest) {
     const lang = await getRequestLanguage(request.nextUrl.searchParams.get("lang"));
     const q = getSchema.parse(Object.fromEntries(request.nextUrl.searchParams.entries()));
     const data = await withLocalPg(async (sql) => {
+      if (q.view === "register") {
+        // Bill register (main screen of the Warehouse Expenses Bill page): every bill in the user's scope
+        if (!session.isSuperAdmin && !session.canViewFinancials) return { bills: [], tableMissing: false };
+        return await loadWarehouseBillRegister(sql, session);
+      }
       if (!q.warehouseId) return { warehouses: await listWarehousesForBill(sql, session) };
       const warehouse = await loadScopedWarehouseHeader(sql, session, q.warehouseId);
       if (!warehouse) return null;
@@ -258,6 +266,8 @@ async function makeBill(session: Awaited<ReturnType<typeof requireErpSession>>, 
   if (!prepared) throw new ApiClientError("Database is not configured.", { status: 503, code: "NO_DATABASE" });
 
   const { warehouse, scope, creditLedger, debitLedger, bill, decision, currency } = prepared;
+  // the bill's 4 serials (global · country · branch · entry) from the shared allocator — written once, never blocks the bill
+  await withLocalPg((sql) => ensureWarehouseBillSerials(sql, bill.id, scope, allocateFormSerials));
   if (decision.action !== "post") {
     return { billId: bill.id, billNo: bill.bill_no, entryId: decision.entryId, alreadyPosted: true };
   }

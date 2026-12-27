@@ -64,16 +64,21 @@ describe("Warehouse window as a goods ledger", () => {
     expect(opening.textContent).toContain("2,500 CARTONS");
     const sale = within(popup).getByRole("button", { name: "SO-00000002" }).closest("tr")!;
     const cells = within(sale).getAllByRole("cell");
-    expect(cells[0].textContent).toBe("07/12/26LOT-9"); // date with the lot under it
-    expect(cells[5].textContent).toBe("Asad Ke Kha Warehouse Account");
-    expect(cells[9].textContent).toBe("500");
+    expect(cells[0].textContent).toBe("LOT-907/12/26"); // lot name first, the date under it
+    expect(within(popup).queryByRole("columnheader", { name: /PARTY/ })).toBeNull(); // no party column (one person's warehouse)
+    expect(cells[4].textContent).toBe("Walnut Kernel");
+    expect(cells[8].textContent).toBe("07/12/26"); // OUT date
+    expect(cells[9].textContent).toBe("500"); // OUT qty
     expect(cells[10].textContent).toContain("2,000");
+    expect(cells[11].textContent).toContain("Bill 2"); // the December bill covers this lot on 07-Dec
+    expect(cells[11].textContent).toContain("WHB-AE-0002");
     const closing = within(popup).getByText(/^Closing balance/).closest("tr")!;
     expect(closing.textContent).toContain("2,000 CARTONS");
     fireEvent.click(within(popup).getByRole("button", { name: "Print" }));
     const rows = print.mock.calls[0][0].rows;
     expect(rows[0]).toMatchObject({ date: "Opening balance", bal: "2,500 CARTONS" });
-    expect(rows[1]).toMatchObject({ date: "07/12/26 · LOT-9", outQty: "500", bal: "2,000 CARTONS" });
+    expect(rows[1]).toMatchObject({ date: "LOT-9 · 07/12/26", outQty: "500", bal: "2,000 CARTONS", bill: "Bill 2 · WHB-AE-0002" });
+    expect(rows[1]).not.toHaveProperty("party");
   });
 
   it("lot-wise view: came in, went out, balance and how much was billed per lot", async () => {
@@ -145,5 +150,32 @@ describe("Warehouse window as a goods ledger", () => {
     fireEvent.click(within(menu).getByRole("button", { name: "Print" }));
     await waitFor(() => expect(openPrint).toHaveBeenCalledOnce());
     expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it("the filter inside the account narrows by lot / goods / brand; the account search stays in the top bar", async () => {
+    render(<WarehouseDetailWindowModal warehouseId={warehouseId} open dir="ltr" lang="en" onClose={vi.fn()} />);
+    await screen.findByRole("button", { name: "SO-00000002" });
+    expect(screen.getByTestId("wh-switch")).toBeTruthy();
+    fireEvent.change(screen.getByTestId("wh-ledger-filter"), { target: { value: "other" } });
+    expect(screen.queryByRole("button", { name: "SO-00000002" })).toBeNull();
+    expect(screen.getByRole("button", { name: "LP-JRN-X" })).toBeTruthy();
+  });
+
+  it("clicking an IN quantity shows every goods-in entry of the lot with 3 cards; an OUT quantity shows the sale with customer", async () => {
+    render(<WarehouseDetailWindowModal warehouseId={warehouseId} open dir="ltr" lang="en" onClose={vi.fn()} />);
+    await screen.findByRole("button", { name: "SO-00000002" });
+    fireEvent.click(screen.getAllByTestId("wh-qty-in")[0]);
+    let panel = screen.getByTestId("wh-lot-qty-panel");
+    expect(panel.textContent).toContain("2,500 CARTONS"); // came in
+    expect(panel.textContent).toContain("500 CARTONS"); // went out
+    expect(within(panel).getAllByTestId("wh-lot-entry")).toHaveLength(1);
+    expect(panel.textContent).toContain("LP-JRN-48");
+    fireEvent.click(within(panel).getByRole("button", { name: /Close/ }));
+    fireEvent.click(screen.getAllByTestId("wh-qty-out").find((b) => b.textContent === "500")!);
+    panel = screen.getByTestId("wh-lot-qty-panel");
+    expect(panel.textContent).toContain("Asad Ke Kha Warehouse Account");
+    expect(panel.textContent).toContain("SO-00000002");
+    fireEvent.click(within(panel).getByRole("button", { name: /Print A4/ }));
+    expect(openPrint.mock.calls.at(-1)?.[0]).toContain("@page{size:A4 portrait");
   });
 });
