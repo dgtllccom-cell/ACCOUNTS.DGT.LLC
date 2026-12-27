@@ -7,7 +7,9 @@ export const CLEARING_MENU_PATHS = [
   "/dashboard/clearing-agent/agent-custom-entry", "/dashboard/clearing-agent/payment-bill-entry",
   "/dashboard/shipping-line/shipment-report", "/dashboard/tracking",
 ] as const;
-export const CLEARING_MENU_HOME = CLEARING_MENU_PATHS[0];
+export const CLEARING_MENU_HOME = "/dashboard/clearing-agent/list";
+/** pages this login may still open by a link; the menu no longer lists them (agents are entered with New, payments are not used for now) */
+export const CLEARING_MENU_UNLISTED: readonly string[] = ["/dashboard/shipping-line/agent-entry", "/dashboard/clearing-agent/payment-bill-entry"];
 export const CLEARING_MENU_PERMISSIONS = [
   CLEARING_MENU_MARKER, "finance_amounts:deny", "shipping_records:read", "shipping_records:create", "shipping_records:update",
   "clearing_agents:read", "clearing_agents:update", "shipping_reports:read", "reports:read", "reports:export",

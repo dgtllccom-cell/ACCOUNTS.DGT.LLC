@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireErpSession, sessionInDomain } from "@/lib/auth/session";
+import { shippingRecordsDenied } from "@/lib/api/tracking-access";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { rethrowIfNextControlFlow } from "@/lib/api/response";
 import { writeRecordChangeHistory } from "@/lib/api/record-change-history";
@@ -19,6 +20,8 @@ import { canAccessOrder } from "@/lib/services/clearing-customer-order-scope";
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     const { id } = await params;
     if (!id) {
       return NextResponse.json({ success: false, error: "Customer order id is required" }, { status: 400 });

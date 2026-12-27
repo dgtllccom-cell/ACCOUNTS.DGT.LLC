@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireErpSession } from "@/lib/auth/session";
 import { rethrowIfNextControlFlow, handleApiError } from "@/lib/api/response";
-import { authorizeTrackingRead } from "@/lib/api/tracking-access";
+import { authorizeTrackingRead, effectiveTrackingDomain } from "@/lib/api/tracking-access";
+import { trackingBoard } from "@/lib/services/shipping-tracking-service";
+import { ErpPermissionError } from "@/lib/permissions/middleware";
 import { shipmentTrackingService, TRACKING_SEARCH_FIELDS, type TrackingSearchField } from "@/lib/services/shipment-tracking-service";
 
 export async function GET(req: NextRequest) {
@@ -11,6 +13,11 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
 
     const q = searchParams.get("q") || "";
+    // the register of the Shipping side: customer orders together with the BL, truck, air and train entries
+    if (searchParams.get("view") === "board") {
+      if (effectiveTrackingDomain(session, "shipping") === "business") throw new ErpPermissionError("Shipping Line tracking is not available to a Business login.");
+      return NextResponse.json({ ok: true, data: await trackingBoard(session, { q, way: searchParams.get("mode") ?? "", tone: searchParams.get("tone") ?? "" }) });
+    }
     const domainParam = searchParams.get("domain") || "both";
     const domain = (["business", "shipping", "both"].includes(domainParam) ? domainParam : "both") as
       | "business"

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireErpSession } from "@/lib/auth/session";
+import { shippingRecordsDenied } from "@/lib/api/tracking-access";
 import { authorize } from "@/lib/permissions/middleware";
 import { handleApiError } from "@/lib/api/response";
 import { getCustomerOrderById } from "@/lib/services/clearing-customer-order-service";
@@ -15,6 +16,8 @@ import { getShippingOrderJobCost } from "@/lib/services/shipping-job-cost-servic
 export async function GET(req: NextRequest) {
   try {
     const session = await requireErpSession();
+    const denied = shippingRecordsDenied(session);
+    if (denied) return denied;
     authorize(session, { resource: "reports", action: "read" });
 
     const { searchParams } = new URL(req.url);

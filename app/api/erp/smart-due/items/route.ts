@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
 import { apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
+import { sessionRecordSides } from "@/lib/api/tracking-access";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeJoinedNames } from "@/lib/i18n/localize-records";
@@ -57,7 +58,9 @@ export async function GET(request: NextRequest) {
       scopeCityBranchIds = [...new Set(session.cityBranchIds)];
     }
 
-    const isShipping = session.isShippingScoped;
+    // Business bills and Shipping records stay apart: a one-side login gets only its own side's due items
+    const sides = sessionRecordSides(session);
+    const isShipping = session.isShippingScoped || !sides.business;
 
     const result = await withLocalPg(async (sql) => {
       // Scope WHERE fragment reused across count sub-queries (no JOINs, so bare column names are safe).
@@ -235,14 +238,19 @@ export async function GET(request: NextRequest) {
             END AS urgency_class,
             '' AS responsible_user,
             COALESCE(bl.vessel_name, '') AS remarks,
-            '/dashboard/shipping-line/bl-entry' AS source_href,
+            CASE bl.report_payload->>'shippingType'
+              WHEN 'By Road' THEN '/dashboard/shipping-line/truck-entry'
+              WHEN 'By Air' THEN '/dashboard/shipping-line/air-entry'
+              WHEN 'By Rail' THEN '/dashboard/shipping-line/train-entry'
+              ELSE '/dashboard/shipping-line/bl-entry'
+            END AS source_href,
             bl.country_id::text AS country_id,
             bl.country_branch_id::text AS country_branch_id,
             bl.city_branch_id::text AS city_branch_id
           FROM public.shipping_bl_records bl
           LEFT JOIN public.countries c ON c.id = bl.country_id
           LEFT JOIN public.country_branches cb ON cb.id = bl.country_branch_id
-          WHERE bl.deleted_at IS NULL
+          WHERE ${sides.shipping ? sql`TRUE` : sql`FALSE`} AND bl.deleted_at IS NULL
             AND bl.shipment_status NOT IN ('delivered','completed')
             AND (${mkScopeWhere('bl')})
             AND (${explicitWhere})
@@ -279,7 +287,7 @@ export async function GET(request: NextRequest) {
           FROM public.shipping_line_records sl
           LEFT JOIN public.countries c ON c.id = sl.country_id
           LEFT JOIN public.country_branches cb ON cb.id = sl.country_branch_id
-          WHERE sl.deleted_at IS NULL
+          WHERE ${sides.shipping ? sql`TRUE` : sql`FALSE`} AND sl.deleted_at IS NULL
             AND sl.shipment_status NOT IN ('delivered','completed')
             AND (${mkScopeWhere('sl')})
             AND (${explicitWhere})
@@ -429,11 +437,11 @@ export async function GET(request: NextRequest) {
         )
         , shipping_bl AS (
           SELECT 'shipping_bl' AS source_type, CASE WHEN shipment_status IN ('delivered','completed') THEN 'completed' WHEN eta IS NULL THEN 'pending' WHEN eta < CURRENT_DATE THEN 'overdue' WHEN eta = CURRENT_DATE THEN 'due_today' WHEN eta = CURRENT_DATE + 1 THEN 'due_tomorrow' ELSE 'upcoming' END AS urgency_class
-          FROM public.shipping_bl_records WHERE deleted_at IS NULL AND shipment_status NOT IN ('delivered','completed') AND (${scopeWhere}) AND (${explicitWhere})
+          FROM public.shipping_bl_records WHERE ${sides.shipping ? sql`TRUE` : sql`FALSE`} AND deleted_at IS NULL AND shipment_status NOT IN ('delivered','completed') AND (${scopeWhere}) AND (${explicitWhere})
         )
         , shipping_line AS (
           SELECT 'shipping_line' AS source_type, CASE WHEN shipment_status IN ('delivered','completed') THEN 'completed' WHEN eta IS NULL THEN 'pending' WHEN eta < CURRENT_DATE THEN 'overdue' WHEN eta = CURRENT_DATE THEN 'due_today' WHEN eta = CURRENT_DATE + 1 THEN 'due_tomorrow' ELSE 'upcoming' END AS urgency_class
-          FROM public.shipping_line_records WHERE deleted_at IS NULL AND shipment_status NOT IN ('delivered','completed') AND (${scopeWhere}) AND (${explicitWhere})
+          FROM public.shipping_line_records WHERE ${sides.shipping ? sql`TRUE` : sql`FALSE`} AND deleted_at IS NULL AND shipment_status NOT IN ('delivered','completed') AND (${scopeWhere}) AND (${explicitWhere})
         )
         , followups AS (
           SELECT 'followup' AS source_type, CASE WHEN status = 'closed' THEN 'completed' WHEN due_at IS NULL THEN 'pending' WHEN due_at::date < CURRENT_DATE THEN 'overdue' WHEN due_at::date = CURRENT_DATE THEN 'due_today' WHEN due_at::date = CURRENT_DATE + 1 THEN 'due_tomorrow' ELSE 'upcoming' END AS urgency_class

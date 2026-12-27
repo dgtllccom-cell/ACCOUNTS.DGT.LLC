@@ -1,3 +1,4 @@
+import { sessionRecordSides } from "@/lib/api/tracking-access";
 import { sqlInvestmentAccountVisible } from "@/lib/investment/access";
 import type { ErpSession } from "@/lib/auth/session";
 import { sessionSqlScope, sqlScopeCondition, sqlHierarchyScopeCondition } from "@/lib/api/scope-middleware";
@@ -403,7 +404,7 @@ async function searchRealErpRecords(
   //    in the ERP is never named, counted or quoted by the assistant. ──
   const canCustomers = hasRolePermission(session, "customers", "read");
   const canAccounts = hasRolePermission(session, "accounts", "read");
-  const canShipping = hasRolePermission(session, "shipping_records", "read");
+  const canShipping = sessionRecordSides(session).shipping && hasRolePermission(session, "shipping_records", "read");
   const showBalances = hasFinancePermission(session);
   const countryIdsAll = session.countryIds ?? [];
   const agentIds = session.clearingAgentIds ?? [];

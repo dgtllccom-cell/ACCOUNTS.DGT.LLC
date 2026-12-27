@@ -10,7 +10,9 @@ import { requireConfiguredTax, resolveBranchExpenseContext } from "@/lib/finance
 import { canAccessCityBranch, hasRolePermission } from "@/lib/permissions/middleware";
 import { mayPostOrderBills } from "@/lib/clearing/bill-roles";
 import { officeChoiceMark, officeChosen, officePlaces, ownOfficeWork, type OfficeTask } from "@/lib/clearing/office-work";
-import { billEditable, type BillAccount, type BillLine, type OrderBillKind, type OrderExpenseBill } from "@/lib/clearing/order-expense-bills";
+import { billEditable, withPlaces, type BillAccount, type BillLine, type OrderBillKind, type OrderExpenseBill } from "@/lib/clearing/order-expense-bills";
+import { fieldsOf, keepHidden } from "@/lib/clearing/entry-fields";
+import { readEntrySetup } from "@/lib/services/clearing-entry-fields-service";
 import { customsForm, customsLink, customsWorks, formOf, missingToClear, readEntry, usualForm, type CustomsEntry, type CustomsForm, type EntryStatus } from "@/lib/clearing/customs-entries";
 import { orderStages } from "@/lib/clearing/order-stages";
 import { flowOf, withFlow } from "@/lib/clearing/order-flow";
@@ -53,7 +55,7 @@ export async function numberNewBills(sql: any, order: Rec, bills: OrderExpenseBi
   const home = await branchInfo(sql, order.city_branch_id);
   const out: OrderExpenseBill[] = [];
   for (const b of bills) out.push(b.serials ? b : await numberBill(sql, b, (b.partyKind === "branch" ? await branchInfo(sql, b.partyId) : null) ?? home));
-  return out;
+  return withPlaces(out);
 }
 
 async function readOrder(orderId: string): Promise<Rec> {
@@ -149,7 +151,7 @@ const stampOf = (session: ErpSession) => ({ by: session.fullName || session.emai
 export async function saveOrderBill(session: ErpSession, orderId: string, key: string, input: BillInput, transfer: boolean): Promise<OrderExpenseBill[]> {
   const accounts = await listExpenseAccounts(), wide = mayCrossBranch(session);
   const done = await changeFlow(orderId, async (sql, order, flow) => {
-    const bills: OrderExpenseBill[] = (flow.expense_bills ?? []).slice();
+    const bills: OrderExpenseBill[] = withPlaces(flow.expense_bills ?? []);
     let bill = findBill(bills, key);
     if (!billEditable(bill)) stop("This bill is already with the admin.", "LOCKED", 409);
     const at = (await branchInfo(sql, input.branchId ?? bill.branchId)) ?? stop("Choose the branch of this bill.", "BRANCH_REQUIRED");
@@ -355,9 +357,9 @@ export async function saveCustomsEntry(session: ErpSession, orderId: string, key
     if (!admin && work.userId && work.userId !== session.userId) stop("Only the user who has this work can write it.", "NOT_YOURS", 403);
     const was = work.entry, cleared = was?.status === "cleared";
     if (cleared && !admin) stop("This entry is cleared. Only the admin can change it.", "LOCKED", 409);
-    const { values, wrong } = readEntry(work.form, input), next = cleared ? "cleared" : status;
+    const fields = fieldsOf(work.form, await readEntrySetup()), { values: written, wrong } = readEntry(work.form, input, fields), values = keepHidden(fields, was?.values, written), next = cleared ? "cleared" : status;
     if (wrong.length) stop(`Not a valid value: ${wrong.map((x) => x.name).join(", ")}.`, "WRONG_VALUE");
-    const missing = next === "cleared" ? missingToClear(work.form, values) : [];
+    const missing = next === "cleared" ? missingToClear(work.form, values, fields) : [];
     if (missing.length) stop(`Write first: ${missing.map((x) => x.name).join(", ")}.`, "MISSING");
     if (next === "cleared" && !work.done) await setProgress(session, orderId, `customs-${key}`, true, values.declarationNo);
     return changeFlow(orderId, async (sql, now, flow) => {
