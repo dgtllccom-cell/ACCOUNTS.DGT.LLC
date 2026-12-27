@@ -4,6 +4,10 @@ import {
   classifySaleCustomerStage,
   classifySaleSource,
   collectPurchaseArrivalLines,
+  localPurchaseLines,
+  purchasesForSale,
+  salesFromPurchase,
+  sameBillItems,
   summarizeLotQuantityFlow,
   type PsLoadingDetail,
   type PsSaleItem,
@@ -217,5 +221,86 @@ describe("Lot Stock Report — quantity flow and arrivals", () => {
     expect(onWay.expectedArrivalDate).toBe("2026-12-20");
     expect(lines[2].loadingNo).toBe("PLR-MY3HRVYA");
     expect(lines[3].qty).toBe(80);
+  });
+});
+
+describe("Lot Stock Report — local purchase panels (A21 shape)", () => {
+  const lpChunk = chunk({
+    chunkId: "lp:lp-1:lot:lot-1",
+    sourceKind: "local_purchase",
+    purchaseBillId: "lp-1",
+    purchaseBillNo: "LP-JRN-00000001",
+    entryRef: "LP-JRN-00000001",
+    entryTypeLabel: "Local Purchase",
+    lotKey: "LOT:LP-JRN-00000001:A21",
+    lotName: "A21",
+    blNo: "",
+    containerNo: "",
+    warehouseId: null,
+    warehouseName: "",
+    unit: "BOX",
+    purchasedQty: 2100,
+    purchasedGrossKg: 21525,
+    purchasedNetKg: 21000,
+    supplierAccountName: "Haji Abdullah Chaman",
+    localPurchase: {
+      billNo: "LP-JRN-00000001",
+      manualBillNo: "",
+      billDate: "2026-12-22",
+      sellerAccountNo: "AE-AEDU-C-001",
+      sellerAccountName: "Haji Abdullah Chaman",
+      purchaseAccountNo: "AE-AEDU-PS-001",
+      purchaseAccountName: "Dubai Purchase and Sales Account",
+      shipmentType: "Loading by Truck",
+      truckNo: "",
+      driverName: "",
+      loadingDate: "2026-12-22",
+      acceptedDate: "2026-12-22",
+      receivedDate: "2026-12-22",
+      status: "completed",
+      intoWarehouses: [
+        { transferNo: "GT-2026-000001", warehouseId: "wh-9", warehouseName: "DAMAAN Warehouse", qty: 2100, date: "2026-12-22", truckNo: "", status: "completed" },
+      ],
+    },
+    sales: [
+      sale({
+        id: "so:so-2:0",
+        salesOrderId: "so-2",
+        salesBillNo: "SO-00000002",
+        unit: "BOX",
+        qty: 2100,
+        grossKg: 21525,
+        netKg: 21000,
+        accountNo: "AE-AEDU-WH-002",
+        accountName: "Asad Ke Kha Warehouse Account",
+        sourceStage: "available",
+        customerStage: "not_dispatched",
+        deliveryType: "warehouse_transfer",
+        linkedPurchaseBillId: "lp-1",
+      }),
+    ],
+  });
+
+  it("local purchase lines come from the warehouse-in transfers, with weights", () => {
+    const detail = buildPsLotDetailView([lpChunk], "LOT:LP-JRN-00000001:A21")!;
+    const item = detail.purchasedItems[0];
+    expect(item.localPurchase?.sellerAccountName).toBe("Haji Abdullah Chaman");
+    const lines = localPurchaseLines(sameBillItems(detail.purchasedItems, item));
+    expect(lines).toHaveLength(1);
+    expect(lines[0].warehouseName).toBe("DAMAAN Warehouse");
+    expect(lines[0].transferNo).toBe("GT-2026-000001");
+    expect(lines[0].date).toBe("2026-12-22");
+    expect(lines[0].qty).toBe(2100);
+    expect(lines[0].netKg).toBe(21000);
+  });
+
+  it("links the sale to the purchase both ways", () => {
+    const detail = buildPsLotDetailView([lpChunk], "LOT:LP-JRN-00000001:A21")!;
+    const item = detail.purchasedItems[0];
+    const sales = salesFromPurchase(detail.soldItems, sameBillItems(detail.purchasedItems, item));
+    expect(sales.map((s) => s.salesBillNo)).toEqual(["SO-00000002"]);
+    expect(sales[0].deliveryType).toBe("warehouse_transfer");
+    const sources = purchasesForSale(detail.purchasedItems, detail.soldItems[0]);
+    expect(sources.map((p) => p.entryRef)).toEqual(["LP-JRN-00000001"]);
   });
 });

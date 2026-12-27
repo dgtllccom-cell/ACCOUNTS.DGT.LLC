@@ -55,6 +55,10 @@ import {
   PsLotQuantityFlowStrip,
   PsPurchaseEntryDetailModal,
   PsSalesEntryDetailModal,
+  SALE_CUSTOMER_TONE,
+  SALE_SOURCE_TONE,
+  saleCustomerLabel as saleCustomerLabelOf,
+  saleSourceLabel as saleSourceLabelOf,
   type LotDocActionKind,
 } from "@/features/stock/components/ps-lot-stock-report-modals";
 import {
@@ -137,40 +141,13 @@ const isZeroQtyMap = (qtyByUnit?: Record<string, number> | null) => {
   return vals.length === 0 || vals.every((v) => Math.abs(v) < 1e-6);
 };
 
-const SALE_SOURCE_TONE: Record<PsSaleSourceStage, string> = {
-  available: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
-  in_transit: "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
-  booking: "bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300",
-  unknown: "bg-slate-100 text-slate-600",
-};
-const SALE_CUSTOMER_TONE: Record<PsSaleCustomerStage, string> = {
-  delivered: "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300",
-  on_way_to_customer: "bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300",
-  not_dispatched: "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-  unknown: "bg-slate-100 text-slate-600",
-};
-
 export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }) {
   const s = useErpScreen("psj", langProp);
   const th = (label: string) => translateHeader(s.lang, label);
   // unit codes (BAG, BOX, CARTON …) in the selected language when the dictionary knows them
   const unitLabel = (unit: string) => translateHeader(s.lang, unit);
-  const saleSourceLabel = (stage: PsSaleSourceStage) =>
-    stage === "available"
-      ? s.t("lr_src_available", "Sold from available (warehouse / shop)")
-      : stage === "in_transit"
-        ? s.t("lr_src_in_transit", "Sold while on the way (in transit)")
-        : stage === "booking"
-          ? s.t("lr_src_booking", "Sold before loading (from booking)")
-          : "—";
-  const saleCustomerLabel = (stage: PsSaleCustomerStage) =>
-    stage === "delivered"
-      ? s.t("lr_st_delivered", "Delivered to customer")
-      : stage === "on_way_to_customer"
-        ? s.t("lr_st_on_way_customer", "Sold — on the way to customer")
-        : stage === "not_dispatched"
-          ? s.t("lr_st_not_dispatched", "Sold — not dispatched yet")
-          : "—";
+  const saleSourceLabel = (stage: PsSaleSourceStage) => saleSourceLabelOf(stage, (k, fb) => s.t(k, fb));
+  const saleCustomerLabel = (stage: PsSaleCustomerStage) => saleCustomerLabelOf(stage, (k, fb) => s.t(k, fb));
   const [data, setData] = useState<PsJournalListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -1821,6 +1798,8 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
         <PsPurchaseEntryDetailModal
           item={selectedPurchaseModal}
           purchasedItems={lotDetail?.purchasedItems ?? []}
+          soldItems={lotDetail?.soldItems ?? []}
+          onOpenSaleDocument={(sItem, action) => void openSaleEntryDocument(sItem, action)}
           lang={s.lang}
           tr={(k, fb) => s.t(k, fb)}
           onClose={() => setSelectedPurchaseModal(null)}
@@ -1840,6 +1819,7 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
         {/* Sales Entry Detail Modal */}
         <PsSalesEntryDetailModal
           item={selectedSaleModal}
+          purchasedItems={lotDetail?.purchasedItems ?? []}
           lang={s.lang}
           tr={(k, fb) => s.t(k, fb)}
           onClose={() => setSelectedSaleModal(null)}
