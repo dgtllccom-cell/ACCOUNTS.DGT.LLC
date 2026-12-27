@@ -263,7 +263,7 @@ export function localLoadingPanelEntries(records: Pick<LoadingRecord, "id" | "en
     const details = record.details as Record<string, unknown>;
     const gross = sum(record, "gross"), net = sum(record, "net");
     return {
-      id: record.id, truckNo: text(details.vehicle) || (String(record.container_number || "").startsWith(NO_TRUCK_PREFIX) ? "—" : record.container_number), truckName: text(details.truckName) || undefined, driverName: text(details.driver) || undefined,
+      id: record.id, truckId: text(details.truckId ?? details.truck_id) || undefined, truckNo: text(details.vehicle) || (String(record.container_number || "").startsWith(NO_TRUCK_PREFIX) ? "—" : record.container_number), truckName: text(details.truckName) || undefined, driverName: text(details.driver) || undefined,
       loadingDate: String(record.loading_date).slice(0, 10), quantity: sum(record, "quantity"), unit: record.goods[0]?.unit || fallbackUnit,
       gross: gross > 0 ? gross : undefined, net: net > 0 ? net : undefined, destination: parseDestination(details.destination),
       status: record.received_date ? "received" : undefined, createdAt: String(record.entry_no).padStart(12, "0"),

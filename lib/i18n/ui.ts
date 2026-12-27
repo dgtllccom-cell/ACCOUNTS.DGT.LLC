@@ -235,6 +235,13 @@ export type UiKey =
   | "fx.missing_today"
   | "fx.credit_rate"
   | "fx.debit_rate"
+  | "lent.truck_badge_registered"
+  | "lent.truck_badge_temp"
+  | "lent.truck_registered_note"
+  | "lent.truck_temp_note"
+  | "lent.pick_truck_choose"
+  | "lent.f_quantity_name"
+  | "lent.quantity_name_hint"
   | "lent.truck_mode_none"
   | "lent.truck_mode_none_sub"
   | "lent.truck_mode_temp"
@@ -20105,6 +20112,13 @@ const en: Dict = {
   "fx.missing_today": "Missing today",
   "fx.credit_rate": "Credit rate",
   "fx.debit_rate": "Debit rate",
+  "lent.truck_badge_registered": "Registered truck",
+  "lent.truck_badge_temp": "Temporary truck",
+  "lent.truck_registered_note": "from the Truck Master.",
+  "lent.truck_temp_note": "not in the Truck Master yet. Confirm it later in Truck Registration.",
+  "lent.pick_truck_choose": "Select a truck from the Truck Master",
+  "lent.f_quantity_name": "Quantity name",
+  "lent.quantity_name_hint": "from the bill / Quantity Name master",
   "lent.truck_mode_none": "No truck",
   "lent.truck_mode_none_sub": "Goods not on a truck",
   "lent.truck_mode_temp": "Temporary truck",
@@ -54463,6 +54477,13 @@ const ur: Dict = {
   "fx.missing_today": "آج کا ریٹ نہیں",
   "fx.credit_rate": "کریڈٹ ریٹ",
   "fx.debit_rate": "ڈیبٹ ریٹ",
+  "lent.truck_badge_registered": "رجسٹرڈ ٹرک",
+  "lent.truck_badge_temp": "عارضی ٹرک",
+  "lent.truck_registered_note": "ٹرک ماسٹر سے۔",
+  "lent.truck_temp_note": "ابھی ٹرک ماسٹر میں نہیں ہے۔ بعد میں ٹرک رجسٹریشن میں تصدیق کریں۔",
+  "lent.pick_truck_choose": "ٹرک ماسٹر سے ٹرک منتخب کریں",
+  "lent.f_quantity_name": "مقدار کا نام",
+  "lent.quantity_name_hint": "بل / مقدار نام ماسٹر سے",
   "lent.truck_mode_none": "ٹرک نہیں",
   "lent.truck_mode_none_sub": "مال ٹرک پر نہیں",
   "lent.truck_mode_temp": "عارضی ٹرک",
@@ -88712,6 +88733,13 @@ const ar: Dict = {
   "fx.missing_today": "غير متوفر اليوم",
   "fx.credit_rate": "سعر الدائن",
   "fx.debit_rate": "سعر المدين",
+  "lent.truck_badge_registered": "شاحنة مسجلة",
+  "lent.truck_badge_temp": "شاحنة مؤقتة",
+  "lent.truck_registered_note": "من سجل الشاحنات الرئيسي.",
+  "lent.truck_temp_note": "غير موجودة بعد في سجل الشاحنات الرئيسي. أكّدها لاحقًا في تسجيل الشاحنات.",
+  "lent.pick_truck_choose": "اختر شاحنة من سجل الشاحنات الرئيسي",
+  "lent.f_quantity_name": "اسم الكمية",
+  "lent.quantity_name_hint": "من الفاتورة / سجل أسماء الكميات",
   "lent.truck_mode_none": "بدون شاحنة",
   "lent.truck_mode_none_sub": "البضاعة ليست على شاحنة",
   "lent.truck_mode_temp": "شاحنة مؤقتة",
@@ -122962,6 +122990,13 @@ const fa: Dict = {
   "fx.missing_today": "امروز ثبت نشده",
   "fx.credit_rate": "نرخ بستانکار",
   "fx.debit_rate": "نرخ بدهکار",
+  "lent.truck_badge_registered": "کامیون ثبت‌شده",
+  "lent.truck_badge_temp": "کامیون موقت",
+  "lent.truck_registered_note": "از اطلاعات اصلی کامیون.",
+  "lent.truck_temp_note": "هنوز در اطلاعات اصلی کامیون نیست. بعداً در ثبت کامیون تأیید کنید.",
+  "lent.pick_truck_choose": "کامیون را از اطلاعات اصلی کامیون انتخاب کنید",
+  "lent.f_quantity_name": "نام مقدار",
+  "lent.quantity_name_hint": "از فاکتور / اطلاعات اصلی نام مقدار",
   "lent.truck_mode_none": "بدون کامیون",
   "lent.truck_mode_none_sub": "کالا روی کامیون نیست",
   "lent.truck_mode_temp": "کامیون موقت",
@@ -157211,6 +157246,13 @@ const ps: Dict = {
   "fx.missing_today": "نن نشته",
   "fx.credit_rate": "د کرېډټ نرخ",
   "fx.debit_rate": "د ډیبټ نرخ",
+  "lent.truck_badge_registered": "ثبت شوی ټرک",
+  "lent.truck_badge_temp": "لنډمهاله ټرک",
+  "lent.truck_registered_note": "د ټرک له ماسټر څخه.",
+  "lent.truck_temp_note": "تر اوسه د ټرک په ماسټر کې نشته. وروسته د ټرک په ثبت کې یې تایید کړئ.",
+  "lent.pick_truck_choose": "له ټرک ماسټر څخه ټرک وټاکئ",
+  "lent.f_quantity_name": "د مقدار نوم",
+  "lent.quantity_name_hint": "له بل / د مقدار نوم ماسټر څخه",
   "lent.truck_mode_none": "لارۍ نشته",
   "lent.truck_mode_none_sub": "توکي په لارۍ کې نه دي",
   "lent.truck_mode_temp": "لنډمهاله لارۍ",

@@ -414,3 +414,18 @@ describe("shiftTargetOf (the one 'goods moved onto another truck' rule)", () => 
     expect(shiftTargetOf(undefined, "TRK-A")).toBe("");
   });
 });
+
+describe("registered vs temporary trucks", () => {
+  it("treats a truck with a Truck Master id as registered and a typed-in number as temporary (older entries too)", async () => {
+    const { truckKindOf, truckBoard } = await import("@/lib/loading/entry-model");
+    expect(truckKindOf({ truckNo: "DXB 1", truckId: "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b" })).toBe("registered");
+    expect(truckKindOf({ truckNo: "DXB 1" })).toBe("temporary");
+    expect(truckKindOf({ truckNo: "—" })).toBe("none");
+    const board = truckBoard([
+      { id: "1", truckNo: "A 1", truckId: "x", loadingDate: "2026-12-01", quantity: 5 },
+      { id: "2", truckNo: "B 2", loadingDate: "2026-12-02", quantity: 3 },
+    ]);
+    expect(board.find((c) => c.truckNo.startsWith("A"))?.registered).toBe(true);
+    expect(board.find((c) => c.truckNo.startsWith("B"))?.registered).toBeUndefined();
+  });
+});
