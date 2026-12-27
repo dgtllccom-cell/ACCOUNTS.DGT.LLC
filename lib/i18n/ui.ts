@@ -18570,6 +18570,12 @@ export type UiKey =
   | "lsx.final_currency"
   | "lsx.g_amount"
   | "lsx.g_balance"
+  | "war.show_empty"
+  | "war.date_in_short"
+  | "war.date_last_short"
+  | "war.col_date_in_last"
+  | "war.wh_search_other"
+  | "war.wh_search_ph"
   | "slr.back"
   | "slr.print"
   | "slr.more"
@@ -52074,6 +52080,12 @@ const en: Dict = {
   "lsx.final_currency": "Final currency",
   "lsx.g_amount": "Amount",
   "lsx.g_balance": "Balance",
+  "war.show_empty": "Show empty warehouses too",
+  "war.date_in_short": "In",
+  "war.date_last_short": "Last",
+  "war.col_date_in_last": "DATE IN · LAST MOVEMENT",
+  "war.wh_search_other": "Warehouse",
+  "war.wh_search_ph": "Search warehouse…",
   "slr.back": "Back",
   "slr.print": "Print",
   "slr.more": "More",
@@ -85626,6 +85638,12 @@ const ur: Dict = {
   "lsx.final_currency": "فائنل کرنسی",
   "lsx.g_amount": "رقم",
   "lsx.g_balance": "بیلنس",
+  "war.show_empty": "خالی گودام بھی دکھائیں",
+  "war.date_in_short": "آمد",
+  "war.date_last_short": "آخری",
+  "war.col_date_in_last": "آمد کی تاریخ · آخری حرکت",
+  "war.wh_search_other": "گودام",
+  "war.wh_search_ph": "گودام تلاش کریں…",
   "slr.back": "واپس",
   "slr.print": "پرنٹ",
   "slr.more": "مزید",
@@ -119103,6 +119121,12 @@ const ar: Dict = {
   "lsx.final_currency": "العملة النهائية",
   "lsx.g_amount": "المبلغ",
   "lsx.g_balance": "الرصيد",
+  "war.show_empty": "إظهار المستودعات الفارغة أيضًا",
+  "war.date_in_short": "دخول",
+  "war.date_last_short": "الأخير",
+  "war.col_date_in_last": "تاريخ الدخول · آخر حركة",
+  "war.wh_search_other": "المستودع",
+  "war.wh_search_ph": "ابحث عن مستودع…",
   "slr.back": "رجوع",
   "slr.print": "طباعة",
   "slr.more": "المزيد",
@@ -152579,6 +152603,12 @@ const fa: Dict = {
   "lsx.final_currency": "ارز نهایی",
   "lsx.g_amount": "مبلغ",
   "lsx.g_balance": "مانده",
+  "war.show_empty": "انبارهای خالی را هم نشان بده",
+  "war.date_in_short": "ورود",
+  "war.date_last_short": "آخرین",
+  "war.col_date_in_last": "تاریخ ورود · آخرین حرکت",
+  "war.wh_search_other": "انبار",
+  "war.wh_search_ph": "جستجوی انبار…",
   "slr.back": "بازگشت",
   "slr.print": "چاپ",
   "slr.more": "بیشتر",
@@ -186062,6 +186092,12 @@ const ps: Dict = {
   "lsx.final_currency": "نهايي اسعار",
   "lsx.g_amount": "مبلغ",
   "lsx.g_balance": "بیلانس",
+  "war.show_empty": "تش ګودامونه هم وښایه",
+  "war.date_in_short": "راتګ",
+  "war.date_last_short": "وروستی",
+  "war.col_date_in_last": "د راتګ نېټه · وروستی خوځښت",
+  "war.wh_search_other": "ګودام",
+  "war.wh_search_ph": "ګودام ولټوئ…",
   "slr.back": "شاته",
   "slr.print": "چاپ",
   "slr.more": "نور",

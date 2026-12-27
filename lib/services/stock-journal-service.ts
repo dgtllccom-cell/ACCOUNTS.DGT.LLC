@@ -466,7 +466,7 @@ export async function loadStockJournal(session: ErpSession, f: JournalFilters) {
       left join public.countries c on c.id = lp.country_id
       left join public.country_branches cb on cb.id = lp.country_branch_id
       left join public.city_branches cib on cib.id = lp.city_branch_id
-      where lp.deleted_at is null and ${lpScope} and ${lpPlace} and ${range("lp.created_at")}
+      where lp.deleted_at is null and coalesce(lp.status::text, '') not in ('draft', 'cancelled', 'deleted') and ${lpScope} and ${lpPlace} and ${range("lp.created_at")}
       order by lp.created_at desc limit 3000`;
     const lpIds = lps.map((l: any) => l.id);
     const lots = lpIds.length

@@ -276,6 +276,8 @@ export async function loadCanonicalPsStockChunks(
               ? sql`false`
               : sql`c.id = ANY(${session.countryIds ?? []}::uuid[])`
         }
+          -- owner 27-Dec-2026: only countries where the company has a branch, not every country in the master
+          AND EXISTS (SELECT 1 FROM public.country_branches cbx WHERE cbx.country_id = c.id AND cbx.deleted_at IS NULL)
         ORDER BY c.name
       `,
       sql`
@@ -361,7 +363,8 @@ export async function loadCanonicalPsStockChunks(
         LEFT JOIN public.country_branches cb ON cb.id = lp.country_branch_id
         LEFT JOIN public.city_branches cib ON cib.id = lp.city_branch_id
         WHERE lp.deleted_at IS NULL
-          AND coalesce(lp.status::text, '') NOT IN ('cancelled', 'deleted')
+          -- owner 27-Dec-2026: only real (posted) local purchases; unsaved drafts have no stock and must not show as entries
+          AND coalesce(lp.status::text, '') NOT IN ('cancelled', 'deleted', 'draft')
           AND ${lpScope}
         ORDER BY lp.created_at DESC
         LIMIT 2500
