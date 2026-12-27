@@ -59,6 +59,7 @@ export async function GET(req: Request) {
                t.created_at, t.updated_at,
                owner.customer_name as owner_display_name,
                driver.customer_name as driver_display_name,
+               coalesce(nullif(driver.mobile, ''), driver.whatsapp) as driver_display_mobile,
                transporter.customer_name as transporter_display_name,
                company.name as company_display_name,
                coalesce(cb.name, crb.name) as branch_display_name,
