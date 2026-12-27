@@ -1,12 +1,13 @@
 /**
- * Posts ONE confirmed Local Purchase loading entry to Roznamcha / ledger (the "loading first" rule, see
- * lib/purchases/local-purchase-loading-first.ts). Runs inside the caller's transaction, with the bill row already locked
- * (`for update`), so two simultaneous confirmations can never post the same share twice.
+ * Transfer & Post of a loading-first Local Purchase that is only PARTLY loaded (see lib/purchases/local-purchase-loading-first.ts).
+ * Each loaded batch (= one loading entry not yet posted) becomes one SUB-BILL of the parent bill: serial <parent>-n, posted to
+ * Roznamcha as its own two-line DR purchase / CR supplier-payable entry for just that batch's value. Loading itself never posts.
  *
- * It posts exactly the same two-line DR purchase / CR supplier-payable entry as Transfer & Post, only for the entry's share, and
- * uses the Roznamcha entry only (the deprecated journal_entries tables are not written). When the entry completes the bill it also
- * flips the bill to "posted" with the same traceability columns Transfer & Post sets, and creates the lots exactly once.
- * It never touches an already-posted bill: callers check isLoadingFirstBill() first.
+ * Runs inside the caller's transaction with the parent row already locked (`for update`). Retry-safe: only entries without a
+ * posting are processed, and a Roznamcha entry already created for a sub-bill serial is reused, never duplicated.
+ * No table is added: sub-bills live in local_purchases.loading_details.subBills and on the entry (`posting`).
+ * When the last batch completes the bill, the parent becomes "posted" with the same traceability columns Transfer & Post sets,
+ * and its lots are created once. Callers check isLoadingFirstBill() first, so legacy posted bills are never reached.
  */
 import { ApiClientError } from "@/lib/api/response";
 import { assertLedgerMatchesPurchase, resolveLedger } from "@/lib/services/local-purchase-ledgers";
@@ -15,13 +16,14 @@ import {
   computeLoadingShare,
   LoadingShareError,
   loadedByLineOfEntries,
-  postedTotalOfEntries,
+  parseDetails,
+  subBillSerial,
   type LoadingEntryPosting,
 } from "@/lib/purchases/local-purchase-loading-first";
 
 type Tx = any;
 
-const SOURCE_TYPE = "local_purchase_loading";
+const SOURCE_TYPE = "local_purchase_sub_bill";
 
 function resolveRoznamchaType(row: any) {
   if (row.city_branch_id) return "branch";
@@ -30,32 +32,28 @@ function resolveRoznamchaType(row: any) {
   return "super_admin";
 }
 
-export type PostLoadingEntryInput = {
+export type PostSubBillInput = {
   purchase: any;
-  entryId: string;
-  entryNo: number;
-  entryQty: number;
-  entryLines?: Array<{ lineId: string; quantity: number }>;
-  /** the OTHER stored entries (this one excluded) */
+  entry: any;
+  subBillNo: number;
+  /** quantity loaded by all batches BEFORE this one (posted earlier or earlier in this same transfer) */
+  previouslyLoadedQty: number;
+  previouslyPostedAmount: number;
+  /** all other stored entries, for the per-line overload guard */
   otherEntries: any[];
   bookedQty: number;
-  userId: string;
 };
 
-export type PostLoadingEntryResult = {
-  posting: LoadingEntryPosting;
-  isFinal: boolean;
-  serials: Record<string, any>;
-};
+export type PostSubBillResult = { posting: LoadingEntryPosting; serial: string; isFinal: boolean; serials: Record<string, any> };
 
-export async function postLoadedShare(tx: Tx, input: PostLoadingEntryInput): Promise<PostLoadingEntryResult> {
+export async function postSubBill(tx: Tx, input: PostSubBillInput): Promise<PostSubBillResult> {
   const { purchase } = input;
   if (!purchase.purchase_account_no) {
-    throw new ApiClientError("This bill has no Purchase (DR) account set. Edit the bill and select a Purchase account before confirming loading.", { status: 409, code: "NO_DR_ACCOUNT" });
+    throw new ApiClientError("This bill has no Purchase (DR) account set. Edit the bill and select a Purchase account before transferring.", { status: 409, code: "NO_DR_ACCOUNT" });
   }
   const creditCode = purchase.sales_account_no || purchase.broker_account_no;
   if (!creditCode) {
-    throw new ApiClientError("This bill has no Sales/Payable (CR) account set. Edit the bill and select a Sales or Broker account before confirming loading.", { status: 409, code: "NO_CR_ACCOUNT" });
+    throw new ApiClientError("This bill has no Sales/Payable (CR) account set. Edit the bill and select a Sales or Broker account before transferring.", { status: 409, code: "NO_CR_ACCOUNT" });
   }
   const purchaseLedger = await resolveLedger(tx, purchase.purchase_account_no);
   const creditLedger = await resolveLedger(tx, creditCode);
@@ -76,11 +74,11 @@ export async function postLoadedShare(tx: Tx, input: PostLoadingEntryInput): Pro
     share = computeLoadingShare({
       finalCost: Number(purchase.final_cost ?? 0),
       bookedQty: input.bookedQty,
-      entryQty: input.entryQty,
-      previouslyLoadedQty: input.otherEntries.reduce((s, e) => s + (Number(e?.loadedQuantity ?? 0) || 0), 0),
-      previouslyPostedAmount: postedTotalOfEntries(input.otherEntries),
+      entryQty: Number(input.entry.loadedQuantity ?? 0),
+      previouslyLoadedQty: input.previouslyLoadedQty,
+      previouslyPostedAmount: input.previouslyPostedAmount,
       billLines: Array.isArray(purchase.line_items) ? purchase.line_items : [],
-      entryLines: input.entryLines,
+      entryLines: Array.isArray(input.entry.lines) && input.entry.lines.length ? input.entry.lines : undefined,
       previouslyLoadedByLine: loadedByLineOfEntries(input.otherEntries),
     });
   } catch (e) {
@@ -92,9 +90,9 @@ export async function postLoadedShare(tx: Tx, input: PostLoadingEntryInput): Pro
   const journalSerialNo = String(
     purchase.journal_serial_no || purchase.debit_journal_serial || purchase.credit_journal_serial || `LP-JRN-${String(purchase.id).slice(0, 8).toUpperCase()}`,
   );
-  const referenceNo = `${journalSerialNo}-L${String(input.entryNo).padStart(2, "0")}`;
+  const referenceNo = subBillSerial(journalSerialNo, input.subBillNo);
   const entryDate = new Date().toISOString().slice(0, 10);
-  const label = `Local Purchase loading ${referenceNo}: ${purchase.goods_name} - ${purchase.supplier_name || "Local Vendor"}`;
+  const label = `Local Purchase sub-bill ${referenceNo}: ${purchase.goods_name} - ${purchase.supplier_name || "Local Vendor"}`;
 
   // Idempotent: a retry of the same loading entry reuses the Roznamcha entry already posted for it.
   const [existing] = await tx`
@@ -142,11 +140,12 @@ export async function postLoadedShare(tx: Tx, input: PostLoadingEntryInput): Pro
            main_branch_transaction_serial, city_branch_transaction_serial, entry_serial_number
     from public.roznamcha_entries where id = ${rozId}::uuid`;
   if (!serials || String(serials.status) !== "posted" || !serials.posted_at) {
-    throw new ApiClientError("The loading posting is not fully posted in Roznamcha.", { status: 500, code: "ROZNAMCHA_NOT_POSTED" });
+    throw new ApiClientError("The sub-bill posting is not fully posted in Roznamcha.", { status: 500, code: "ROZNAMCHA_NOT_POSTED" });
   }
 
   return {
     posting: { amount: share.amount, roznamchaEntryId: rozId, referenceNo, postedAt: new Date().toISOString() },
+    serial: referenceNo,
     isFinal: share.isFinal,
     serials,
   };
@@ -182,4 +181,59 @@ export async function finalizeLoadingFirstBill(tx: Tx, o: { purchase: any; first
     console.error("LOCAL_PURCHASE_LOTS_CREATE_FAILED:", lotError);
   }
   return rows[0];
+}
+
+/**
+ * Posts every not-yet-posted loading entry of the parent as its own sub-bill, in loading order, and stores the result on the
+ * parent. Returns the updated parent and the sub-bills created by THIS call.
+ */
+export async function transferLoadedBatches(tx: Tx, o: { purchase: any; bookedQty: number; userId: string }) {
+  const { purchase } = o;
+  const details = parseDetails(purchase.loading_details);
+  const entries: any[] = Array.isArray(details.entries) ? details.entries.map((e: any) => ({ ...e })) : [];
+  const subBills: any[] = Array.isArray(details.subBills) ? [...details.subBills] : [];
+  let loadedBefore = 0;
+  let postedBefore = entries.reduce((s, e) => s + (Number(e?.posting?.amount ?? 0) || 0), 0);
+  const created: any[] = [];
+  let lastSerials: Record<string, any> = {};
+  let complete = false;
+  let firstRozId: string | null = subBills[0]?.roznamchaEntryId ?? null;
+
+  for (let idx = 0; idx < entries.length; idx++) {
+    const entry = entries[idx];
+    const qty = Number(entry?.loadedQuantity ?? 0) || 0;
+    if (!(qty > 0)) continue;
+    if (entry.posting?.roznamchaEntryId) { loadedBefore += qty; continue; }
+    const res = await postSubBill(tx, {
+      purchase, entry, subBillNo: subBills.length + 1, previouslyLoadedQty: loadedBefore, previouslyPostedAmount: postedBefore,
+      otherEntries: entries.slice(0, idx), bookedQty: o.bookedQty,
+    });
+    entry.posting = res.posting;
+    const sub = { serial: res.serial, entryId: entry.id, loadingNumber: entry.loadingNumber ?? null, quantity: qty, amount: res.posting.amount, roznamchaEntryId: res.posting.roznamchaEntryId, postedAt: res.posting.postedAt, lines: entry.lines ?? null };
+    subBills.push(sub); created.push(sub);
+    firstRozId = firstRozId ?? res.posting.roznamchaEntryId;
+    loadedBefore += qty; postedBefore += res.posting.amount; lastSerials = res.serials;
+    if (res.isFinal) complete = true;
+  }
+  if (created.length === 0) throw new ApiClientError("There is no loaded batch waiting to be transferred.", { status: 409, code: "NOT_LOADED" });
+
+  details.entries = entries;
+  details.subBills = subBills;
+  await tx`update public.local_purchases set loading_details = ${tx.json(details)}, updated_at = now() where id = ${purchase.id}::uuid`;
+  let updated;
+  if (complete) {
+    updated = await finalizeLoadingFirstBill(tx, { purchase, firstRoznamchaEntryId: String(firstRozId), serials: lastSerials, userId: o.userId });
+  } else {
+    [updated] = await tx`select * from public.local_purchases where id = ${purchase.id}::uuid`;
+  }
+  return { purchase: updated, subBills: created, complete, firstRoznamchaEntryId: firstRozId };
+}
+
+/** Full-bill path (loaded == booked, nothing posted before): record on the entries that the single DR/CR covers them. */
+export async function lockEntriesAfterFullPost(tx: Tx, o: { purchaseId: string; loadingDetails: unknown; roznamchaEntryId: string; amount: number; referenceNo: string }) {
+  const details = parseDetails(o.loadingDetails);
+  const entries: any[] = Array.isArray(details.entries) ? details.entries : [];
+  const postedAt = new Date().toISOString();
+  details.entries = entries.map((e) => (e?.posting?.roznamchaEntryId ? e : { ...e, posting: { amount: null, roznamchaEntryId: o.roznamchaEntryId, referenceNo: null, postedAt } }));
+  await tx`update public.local_purchases set loading_details = ${tx.json(details)} where id = ${o.purchaseId}::uuid`;
 }

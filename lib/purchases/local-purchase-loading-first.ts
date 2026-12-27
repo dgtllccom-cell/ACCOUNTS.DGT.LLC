@@ -1,16 +1,18 @@
 /**
- * Local Purchase "Loading first, ledger after" rule (owner decision).
+ * Local Purchase "Loading first, Transfer & Post after" rule (owner decision, corrected).
  *
- * Bill submit -> Loading (confirm what was really loaded) -> ONLY THEN the Credit/Debit posting to Roznamcha/ledger.
- * Until a loading entry is confirmed the bill is editable / cancellable and has NO ledger effect. Each confirmed loading entry
- * posts its own share of the bill; the entry that completes the bill posts the exact remainder, so the postings always add up
- * to the bill's final cost to the last cent.
+ *  1. Loading entries NEVER post. They only record what was really loaded (booked 10,000 cartons; entries 2,000, 1,000 ...).
+ *     Until Transfer & Post the bill is editable / cancellable with zero ledger effect.
+ *  2. Posting happens only at the explicit Transfer & Post action, and never before some loading exists.
+ *  3. At Transfer: loaded == booked (nothing posted before) -> ONE bill, ONE DR/CR for the full amount (the existing path).
+ *     loaded < booked -> one SUB-BILL per loaded batch (<parent>-1, <parent>-2 ...), each posted as its own DR/CR for just that
+ *     batch's value. The unloaded remainder stays open on the parent (not posted) and is transferred later as further sub-bills.
+ *  4. Idempotent: a batch that already has a sub-bill is locked and never posts again.
  *
  * Pure module: no database, no I/O. The server wiring lives in lib/services/local-purchase-loading-posting.ts.
  *
- * Safety gate: the whole behaviour is OFF unless NEXT_PUBLIC_LOCAL_PURCHASE_LOADING_FIRST is "true" (a build-time flag, so the
- * server and the Loading screen always agree). A bill that is already posted (status "posted" / has a Roznamcha entry) is never
- * affected, with the flag on or off.
+ * Safety gate: OFF unless NEXT_PUBLIC_LOCAL_PURCHASE_LOADING_FIRST is "true" (build-time, so server and Loading screen agree).
+ * A bill that is already posted (status "posted" / has a Roznamcha entry) is never affected, flag on or off.
  */
 
 const EPS = 0.00005;
@@ -45,12 +47,40 @@ export function isLoadingFirstBill(row: BillLike | null | undefined, enabled: bo
 }
 
 export type LoadingEntryPosting = {
-  /** amount posted for this entry, in the bill's posting currency */
+  /** amount posted for this batch, in the bill's posting currency */
   amount: number;
   roznamchaEntryId: string;
-  referenceNo: string;
+  /** sub-bill serial (<parent>-n); null when the whole bill posted as one */
+  referenceNo: string | null;
   postedAt: string;
 };
+
+/** Serial of the n-th sub-bill of a parent bill: LP-JRN-00000008 -> LP-JRN-00000008-1 */
+export function subBillSerial(parentSerial: string, n: number): string {
+  return `${String(parentSerial).trim()}-${n}`;
+}
+
+export type TransferPlan =
+  | { kind: "none" }
+  | { kind: "full"; batches: string[] }
+  | { kind: "batches"; batches: string[] };
+
+/**
+ * What Transfer & Post will do for a loading-first bill. `batches` are the ids of loading entries not yet posted.
+ *  - none:    nothing loaded and not yet posted -> Transfer is refused (never post before loading exists).
+ *  - full:    nothing posted yet and the loaded quantity reaches the booked quantity -> one bill, one DR/CR.
+ *  - batches: otherwise -> one sub-bill per unposted loading entry.
+ */
+export function planLoadingTransfer(bookedQty: number, entries: StoredEntry[]): TransferPlan {
+  const loaded = (e: StoredEntry) => Math.max(0, Number(e?.loadedQuantity ?? 0) || 0);
+  const open = entries.filter((e) => e?.id && loaded(e) > 0 && !e.posting?.roznamchaEntryId);
+  if (open.length === 0) return { kind: "none" };
+  const anyPosted = entries.some((e) => e?.posting?.roznamchaEntryId);
+  const total = q4(entries.reduce((s, e) => s + loaded(e), 0));
+  const ids = open.map((e) => String(e.id));
+  if (!anyPosted && total + EPS >= q4(bookedQty)) return { kind: "full", batches: ids };
+  return { kind: "batches", batches: ids };
+}
 
 type StoredEntry = {
   id?: string;
@@ -189,14 +219,31 @@ export function postedEntryEditBlocker(prev: StoredEntry | null | undefined, nex
   return null;
 }
 
-/** Why a loading-first bill must not be edited through the plain draft edit path (null = it may be edited). */
-export function loadingFirstEditBlocker(row: { loading_details?: unknown }): string | null {
-  let details: any = row.loading_details;
-  if (typeof details === "string") {
-    try { details = JSON.parse(details); } catch { details = null; }
+/** loading_details may be a JSON string on older rows. */
+export function parseDetails(raw: unknown): Record<string, any> {
+  let d: any = raw;
+  if (typeof d === "string") {
+    try { d = JSON.parse(d); } catch { d = null; }
   }
-  const entries: any[] = Array.isArray(details?.entries) ? details.entries : [];
-  return entries.length > 0
-    ? "Loading has started on this bill, so its amounts are locked. Corrections go through the posting correction workflow."
+  return d && typeof d === "object" && !Array.isArray(d) ? d : {};
+}
+
+/** Why a loading-first bill must not be edited through the plain draft edit path (null = it may be edited). Entries that only
+ * record loading (nothing posted) do not lock the bill: before Transfer it stays editable. */
+export function loadingFirstEditBlocker(row: { loading_details?: unknown }): string | null {
+  const entries: any[] = Array.isArray(parseDetails(row.loading_details).entries) ? parseDetails(row.loading_details).entries : [];
+  return entries.some((e) => e?.posting?.roznamchaEntryId)
+    ? "Part of this bill is already transferred and posted, so its amounts are locked. Corrections go through the posting correction workflow."
     : null;
 }
+
+/** An edit of the bill itself must never drop or rewrite the loading records: keep the stored entries and sub-bills. */
+export function keepLoadingRecords(existingRaw: unknown, incoming: unknown): Record<string, any> {
+  const existing = parseDetails(existingRaw);
+  const next = { ...parseDetails(incoming) };
+  for (const key of ["entries", "subBills", "cumulativeLoadedQuantity", "remainingQuantity"]) {
+    if (existing[key] !== undefined) next[key] = existing[key];
+  }
+  return next;
+}
+

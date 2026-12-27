@@ -3,7 +3,10 @@ import {
   computeLoadingShare,
   isLoadingFirstBill,
   isLocalPurchaseLoadingFirstEnabled,
+  keepLoadingRecords,
   loadedByLineOfEntries,
+  planLoadingTransfer,
+  subBillSerial,
   loadingFirstEditBlocker,
   postedEntryEditBlocker,
   postedTotalOfEntries,
@@ -88,10 +91,47 @@ describe("stored entries", () => {
     expect(postedEntryEditBlocker(entries[0] as any, { loadedQuantity: 5, lines: [{ lineId: "a", quantity: 5 }] })).toBeNull();
     expect(postedEntryEditBlocker({ id: "x", loadedQuantity: 1 }, { loadedQuantity: 9 })).toBeNull();
   });
-  it("locks a bill's edit once loading started (also when loading_details is a JSON string)", () => {
+  it("loading records alone do not lock the bill; only a posted batch does", () => {
     expect(loadingFirstEditBlocker({ loading_details: {} })).toBeNull();
-    expect(loadingFirstEditBlocker({ loading_details: { entries: [] } })).toBeNull();
-    expect(loadingFirstEditBlocker({ loading_details: JSON.stringify({ entries: [{ id: "e" }] }) })).toMatch(/Loading has started/);
+    expect(loadingFirstEditBlocker({ loading_details: JSON.stringify({ entries: [{ id: "e", loadedQuantity: 3 }] }) })).toBeNull();
+    expect(loadingFirstEditBlocker({ loading_details: { entries: [{ id: "e", posting: { roznamchaEntryId: "r" } }] } })).toMatch(/already transferred/);
+  });
+  it("an edit of the bill keeps the stored loading records", () => {
+    const kept = keepLoadingRecords(JSON.stringify({ entries: [{ id: "e" }], subBills: [{ serial: "P-1" }] }), { entries: [], note: "x" });
+    expect(kept.entries).toEqual([{ id: "e" }]);
+    expect(kept.subBills).toEqual([{ serial: "P-1" }]);
+    expect(kept.note).toBe("x");
+  });
+});
+
+describe("planLoadingTransfer / sub-bill serials", () => {
+  it("names sub-bills <parent>-n", () => {
+    expect(subBillSerial("LP-JRN-00000008", 1)).toBe("LP-JRN-00000008-1");
+    expect(subBillSerial("LP-JRN-00000008", 2)).toBe("LP-JRN-00000008-2");
+  });
+  it("refuses to post before anything is loaded", () => {
+    expect(planLoadingTransfer(10000, []).kind).toBe("none");
+    expect(planLoadingTransfer(10000, [{ id: "a", loadedQuantity: 0 }]).kind).toBe("none");
+  });
+  it("loaded == booked with nothing posted -> one bill, one DR/CR", () => {
+    expect(planLoadingTransfer(10000, [{ id: "a", loadedQuantity: 6000 }, { id: "b", loadedQuantity: 4000 }])).toEqual({ kind: "full", batches: ["a", "b"] });
+  });
+  it("loaded < booked -> one sub-bill per loaded batch (3,000 and 4,000 of 10,000)", () => {
+    expect(planLoadingTransfer(10000, [{ id: "a", loadedQuantity: 3000 }, { id: "b", loadedQuantity: 4000 }])).toEqual({ kind: "batches", batches: ["a", "b"] });
+  });
+  it("later batches after a posted one are sub-bills again, and posted batches are never re-planned (idempotent)", () => {
+    const posted = { id: "a", loadedQuantity: 3000, posting: { roznamchaEntryId: "r1" } };
+    expect(planLoadingTransfer(10000, [posted, { id: "b", loadedQuantity: 7000 }])).toEqual({ kind: "batches", batches: ["b"] });
+    expect(planLoadingTransfer(10000, [posted]).kind).toBe("none");
+  });
+  it("the batches of one bill add up to the bill exactly (3,000 / 4,000 / 3,000 of 10,000 at 1,000.01)", () => {
+    const final = 1000.01;
+    let posted = 0; let before = 0;
+    for (const q of [3000, 4000, 3000]) {
+      const s = computeLoadingShare({ finalCost: final, bookedQty: 10000, entryQty: q, previouslyLoadedQty: before, previouslyPostedAmount: posted });
+      posted = Math.round((posted + s.amount) * 100) / 100; before += q;
+    }
+    expect(posted).toBe(final);
   });
 });
 
@@ -103,7 +143,11 @@ describe("delete guard", () => {
   it("lets an unloaded, unposted accepted bill be removed when loading-first is on", () => {
     expect(localPurchaseDeleteBlockers(base, { loadingFirst: true })).toEqual([]);
   });
-  it("still blocks once loaded, paid or posted", () => {
+  it("loading records that never posted do not block the removal; a posted batch does", () => {
+    expect(localPurchaseDeleteBlockers({ ...base, loadingEntries: 2, postedLoadingEntries: 0 }, { loadingFirst: true })).toEqual([]);
+    expect(localPurchaseDeleteBlockers({ ...base, loadingEntries: 2, postedLoadingEntries: 1 }, { loadingFirst: true })).toEqual(["loading"]);
+  });
+  it("still blocks once loaded (old rule), paid or posted", () => {
     expect(localPurchaseDeleteBlockers({ ...base, loadingEntries: 1 }, { loadingFirst: true })).toEqual(["loading"]);
     expect(localPurchaseDeleteBlockers({ ...base, hasLedgerEntry: true }, { loadingFirst: true })).toContain("not_draft");
     expect(localPurchaseDeleteBlockers({ ...base, status: "posted" }, { loadingFirst: true })).toContain("not_draft");

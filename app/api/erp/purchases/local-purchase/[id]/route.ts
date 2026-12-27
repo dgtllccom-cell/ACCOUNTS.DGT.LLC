@@ -12,7 +12,7 @@ import { writeRecordChangeHistory } from "@/lib/api/record-change-history";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { localPurchaseUpdateSchema } from "@/lib/purchases/local-purchase-update-schema";
 import { correctPostedLocalPurchase } from "@/lib/services/local-purchase-correction";
-import { isLoadingFirstBill, isLocalPurchaseLoadingFirstEnabled, loadingFirstEditBlocker } from "@/lib/purchases/local-purchase-loading-first";
+import { isLoadingFirstBill, isLocalPurchaseLoadingFirstEnabled, keepLoadingRecords, loadingFirstEditBlocker } from "@/lib/purchases/local-purchase-loading-first";
 
 /**
  * Full-field update for a DRAFT local purchase, by its real id. The base
@@ -155,7 +155,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
           tax_percentage = ${payload.taxPercentage || 0}, tax_amount = ${payload.taxAmount || 0},
           final_cost = ${payload.finalCost},
           line_items = ${sql.json(payload.lineItems as any)}, extra_charges = ${sql.json(payload.extraCharges as any)},
-          loading_details = ${sql.json(payload.loadingDetails as any)},
+          loading_details = ${sql.json((loadingFirstBill ? keepLoadingRecords((existing as any).loading_details, payload.loadingDetails) : payload.loadingDetails) as any)},
           loading_date = ${payload.loadingDate || null}, remarks = ${payload.remarks || null},
           updated_at = now()
         where id = ${id}::uuid and deleted_at is null ${statusFilter}
@@ -190,7 +190,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
         apply_tax: payload.applyTax || "No", tax_type: payload.taxType || "VAT",
         tax_percentage: payload.taxPercentage || 0, tax_amount: payload.taxAmount || 0,
         final_cost: payload.finalCost,
-        line_items: payload.lineItems, extra_charges: payload.extraCharges, loading_details: payload.loadingDetails,
+        line_items: payload.lineItems, extra_charges: payload.extraCharges, loading_details: loadingFirstBill ? keepLoadingRecords((existing as any).loading_details, payload.loadingDetails) : payload.loadingDetails,
         loading_date: payload.loadingDate || null, remarks: payload.remarks || null,
         updated_at: new Date().toISOString(),
       }).eq("id", id).is("deleted_at", null);

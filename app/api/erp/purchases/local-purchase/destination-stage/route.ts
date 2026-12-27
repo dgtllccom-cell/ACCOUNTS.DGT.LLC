@@ -12,7 +12,6 @@ import { localPurchaseHasWarehouse, parseLoadingDetails, stageForShippingMode } 
 import { requiredAdvanceForBill, totalPayableForBill } from "@/lib/purchases/local-purchase-payment-routing";
 import { checkLocalPurchaseDestination, localPurchaseEntryDestinationFields } from "@/lib/purchases/local-purchase-loading-entry";
 import { isLoadingFirstBill, isLocalPurchaseLoadingFirstEnabled, postedEntryEditBlocker } from "@/lib/purchases/local-purchase-loading-first";
-import { finalizeLoadingFirstBill, postLoadedShare } from "@/lib/services/local-purchase-loading-posting";
 
 /**
  * POST /api/erp/purchases/local-purchase/destination-stage
@@ -23,8 +22,8 @@ import { finalizeLoadingFirstBill, postLoadedShare } from "@/lib/services/local-
  * 3. Export Shipment.
  *
  * Posted bills (Transfer & Post, the existing flow): never posts or duplicates financial transactions.
- * Loading-first bills (flag NEXT_PUBLIC_LOCAL_PURCHASE_LOADING_FIRST, status "accepted", nothing posted yet): each confirmed loading
- * entry posts its own share to Roznamcha in this same transaction, and the entry that completes the bill marks it posted.
+ * Loading-first bills (flag NEXT_PUBLIC_LOCAL_PURCHASE_LOADING_FIRST, status "accepted", nothing posted yet): loading entries are
+ * only RECORDED here (what was really loaded). They never post; posting happens at the explicit Transfer & Post action.
  */
 const STAGE_TO_SHIPPING_MODE: Record<string, string> = {
   warehouse_transfer: "Transfer Layout",
@@ -112,7 +111,7 @@ export async function POST(request: NextRequest) {
 
         const loadingFirst = isLoadingFirstBill(purchase, isLocalPurchaseLoadingFirstEnabled());
         if (loadingFirst && stage !== "loading") {
-          throw new ApiClientError("Confirm the loading first. The bill posts to the ledger when loading is confirmed.", { status: 409, code: "LOADING_FIRST" });
+          throw new ApiClientError("Record the loading first. Only loading is available for this bill until it is transferred.", { status: 409, code: "LOADING_FIRST" });
         }
 
         // Only a posted bill (Journal/Roznamcha/GL already booked) has anything
@@ -275,21 +274,6 @@ export async function POST(request: NextRequest) {
           const lockedMessage = postedEntryEditBlocker(prevEntry, { loadedQuantity: newQty, lines: loadingEntry?.lines });
           if (lockedMessage) throw new ApiClientError(lockedMessage, { status: 409, code: "ENTRY_POSTED" });
 
-          // Loading-first: this confirmed entry posts its share now, in this transaction. A refusal rolls the loading back too.
-          let entryPosting: any = prevEntry?.posting ?? null;
-          if (loadingFirst && !entryPosting) {
-            const others = existingEntries.filter((_, idx) => idx !== editIdx);
-            const res = await postLoadedShare(tx, {
-              purchase, entryId, entryNo: entrySeq, entryQty: newQty, entryLines: loadingEntry?.lines,
-              otherEntries: others, bookedQty, userId: session.userId,
-            });
-            entryPosting = res.posting;
-            if (res.isFinal) {
-              const firstId = others.map((e) => e?.posting?.roznamchaEntryId).find(Boolean) ?? res.posting.roznamchaEntryId;
-              await finalizeLoadingFirstBill(tx, { purchase, firstRoznamchaEntryId: String(firstId), serials: res.serials, userId: session.userId });
-            }
-          }
-
           const entryRecord = {
             id: entryId,
             entryNo: entrySeq,
@@ -316,7 +300,7 @@ export async function POST(request: NextRequest) {
             netWeight: entryNet,
             transferTo: loadingEntry?.transferTo || null,
             ...(loadingEntry?.lines ? { lines: loadingEntry.lines } : prevEntry?.lines ? { lines: prevEntry.lines } : {}),
-            ...(entryPosting ? { posting: entryPosting } : {}),
+            ...(prevEntry?.posting ? { posting: prevEntry.posting } : {}),
             remarks: loadingEntry?.remarks || "Local purchase loading entry",
             responsibleUser: session.fullName || "User",
             createdAt: prevEntry?.createdAt ?? nowIso,
