@@ -283,7 +283,7 @@ export function SalesBookingJournalReportView({ view = "journal" }: { view?: "jo
   const amountIn = (v: number | null | undefined, c?: string) => (v == null ? "—" : <><b>{money(v)}</b> <CurrencyName code={c || ""} /></>);
 
   return (
-    <div className="space-y-3 text-xs text-slate-900 dark:text-white" data-testid={`sales-register-${view}`}>
+    <div data-no-hover-title className="space-y-3 text-xs text-slate-900 dark:text-white" data-testid={`sales-register-${view}`}>
       <DemoTopBar testId="sales-register-top" title={title} icon={view === "final" ? <CheckCircle2 /> : <BookOpen />} search={query} onSearch={setQuery} searchPlaceholder={t(activeLang, "sales.sbjr_search_ph", "Search sales order #, customer, brand...")}>
         <button type="button" aria-expanded={filters} onClick={() => setFilters(!filters)} className={demoGhostBtn}><SlidersHorizontal className="h-3.5 w-3.5" />{tt("filters", "Filters")}</button>
         <ColumnsButton prefs={cols} testId="sales-columns" />

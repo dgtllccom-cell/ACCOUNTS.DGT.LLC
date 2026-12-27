@@ -7,9 +7,11 @@ import { withLocalPg } from "@/lib/db/local-postgres";
 import { withKeyedLock } from "@/lib/db/keyed-lock";
 import { calculateExpenseLine, ExpenseCalcError } from "@/lib/finance/expense-line-calculator";
 import { requireConfiguredTax, resolveBranchExpenseContext } from "@/lib/finance/expense-branch-context";
+import { hasRolePermission } from "@/lib/permissions/middleware";
 import { mayPostOrderBills } from "@/lib/clearing/bill-roles";
 import { officeChoiceMark, officeChosen, officePlaces, ownOfficeWork, type OfficeTask } from "@/lib/clearing/office-work";
 import { billEditable, type BillAccount, type BillLine, type OrderBillKind, type OrderExpenseBill } from "@/lib/clearing/order-expense-bills";
+import { customsForm, customsLink, customsWorks, formOf, missingToClear, readEntry, usualForm, type CustomsEntry, type CustomsForm, type EntryStatus } from "@/lib/clearing/customs-entries";
 import { orderStages } from "@/lib/clearing/order-stages";
 import { flowOf, withFlow } from "@/lib/clearing/order-flow";
 import { acceptHandover, completeHandover, createHandoverTransfer, rejectInterCountryTransfer, returnTransferForCorrection } from "@/lib/services/inter-country-transfer-service";
@@ -117,14 +119,17 @@ async function workedLines(sql: any, at: BranchInfo, lines: BillLine[]): Promise
   return out;
 }
 
-const NOT_OF_BRANCH = "This account does not belong to this branch, or it has no active ledger.";
-/** An account the ledger accepts for this branch: the branch's own, or its main branch's, with an active ledger. */
-async function accountOf(sql: any, a: BillAccount | null | undefined, at: BranchInfo): Promise<BillAccount | null> {
+const NOT_OF_BRANCH = "This account does not belong to this branch or its country, or it has no active ledger.";
+/** Who may use an account of another branch of the same country: the ledger's own rule (roznamcha/posting.ts). Another country is never possible. */
+const mayCrossBranch = (session: ErpSession) => Boolean(session.isSuperAdmin) || hasRolePermission(session, "cross_branch_payment", "post") || hasRolePermission(session, "roznamcha", "post_cross_branch");
+/** An account the ledger accepts for this branch: the branch's own, its main branch's, or any of the country for those who may post across branches. */
+async function accountOf(sql: any, a: BillAccount | null | undefined, at: BranchInfo, wholeCountry = false): Promise<BillAccount | null> {
   if (!isUuid(a?.id)) return null;
   const [r] = await sql`select ea.id, ea.name, coalesce(nullif(ea.account_number, ''), ea.code) as code from public.enterprise_accounts ea
     where ea.id = ${a!.id}::uuid and ea.deleted_at is null and exists (
       select 1 from public.ledgers l where l.enterprise_account_id = ea.id and l.deleted_at is null and coalesce(l.is_active, true) and l.scope::text in ('city_branch', 'main_branch', 'branch', 'country_branch')
-        and (l.city_branch_id is null or l.city_branch_id = ${at.branchId}::uuid) and (l.country_branch_id is null or l.country_branch_id = ${at.countryBranchId}::uuid))`;
+        and (case when ${wholeCountry} then l.country_id = ${at.countryId}::uuid
+          else (l.city_branch_id is null or l.city_branch_id = ${at.branchId}::uuid) and (l.country_branch_id is null or l.country_branch_id = ${at.countryBranchId}::uuid) end))`;
   return r ? { id: r.id, name: r.name, code: r.code ?? "" } : null;
 }
 
@@ -139,8 +144,8 @@ async function ledgerOf(sql: any, account: BillAccount, currency: string): Promi
 const findBill = (bills: OrderExpenseBill[], key: string): OrderExpenseBill => bills.find((b) => b.key === key) ?? stop("This bill was not found.", "BILL_NOT_FOUND", 404);
 const stampOf = (session: ErpSession) => ({ by: session.fullName || session.email || "", at: new Date().toISOString() });
 
-export async function saveOrderBill(session: ErpSession, orderId: string, key: string, input: BillInput, transfer: boolean): Promise<OrderExpenseBill[]> {
-  const accounts = await listExpenseAccounts();
+export async function saveOrderBill(session: ErpSession, orderId: string, key: string, input: BillInput, transfer: boolean, direct = false): Promise<OrderExpenseBill[]> {
+  const accounts = await listExpenseAccounts(), wide = mayCrossBranch(session);
   const done = await changeFlow(orderId, async (sql, order, flow) => {
     const bills: OrderExpenseBill[] = (flow.expense_bills ?? []).slice();
     let bill = findBill(bills, key);
@@ -151,7 +156,7 @@ export async function saveOrderBill(session: ErpSession, orderId: string, key: s
     const total = Math.round(lines.reduce((n, l) => n + l.total, 0) * 100) / 100;
     const next: OrderExpenseBill = {
       ...bill, lines, amount: total ? String(total) : "", baseCurrency: at.baseCurrency, date: /^\d{4}-\d{2}-\d{2}$/.test(input.date ?? "") ? input.date : bill.date || today(), remarks: String(input.remarks ?? "").slice(0, 1000),
-      debit: (await accountOf(sql, input.debit, at)) ?? accounts[at.branchId]?.[bill.type as OrderBillKind] ?? null, credit: await accountOf(sql, input.credit, at), status: bill.status === "returned" ? "returned" : "draft"
+      debit: (await accountOf(sql, input.debit, at, wide)) ?? accounts[at.branchId]?.[bill.type as OrderBillKind] ?? null, credit: await accountOf(sql, input.credit, at, wide), status: bill.status === "returned" ? "returned" : "draft"
     };
     if (transfer) {
       if (!(total > 0)) stop("Add at least one row with an amount.", "ZERO_TOTAL");
@@ -164,7 +169,7 @@ export async function saveOrderBill(session: ErpSession, orderId: string, key: s
     flow.expense_bills = bills.map((b) => (b.key === key ? next : b));
     return { bills: flow.expense_bills as OrderExpenseBill[], bill: next, at, order };
   });
-  if (!transfer) return done.bills;
+  if (!transfer || direct) return done.bills;
   // the admin of that country finds the bill in the Transfer & Handover Center
   try {
     const from = await senderScope(session, done.at);
@@ -185,6 +190,23 @@ const patchBill = (orderId: string, key: string, patch: Partial<OrderExpenseBill
   flow.expense_bills = (flow.expense_bills ?? []).map((b: OrderExpenseBill) => (b.key === key ? { ...b, ...patch } : b));
   return flow.expense_bills as OrderExpenseBill[];
 });
+
+/** The admin writes and posts in one go: the same checks and the same posting, without a task to himself. If the ledger refuses, the bill is open again. */
+export async function saveAndPostOrderBill(session: ErpSession, req: NextRequest, orderId: string, key: string, input: BillInput): Promise<OrderExpenseBill[]> {
+  adminOnly(session);
+  await saveOrderBill(session, orderId, key, input, true, true);
+  try {
+    return await postOrderBill(session, req, orderId, key);
+  } catch (e) {
+    await changeFlow(orderId, async (sql, _order, flow) => {
+      const bill = findBill(flow.expense_bills ?? [], key);
+      const [made] = isUuid(bill.expensesBillId) ? await sql`select transferred_to_roznamcha from public.expenses_bills where id = ${bill.expensesBillId}::uuid` : [];
+      if (bill.status === "with_admin" && !made?.transferred_to_roznamcha) flow.expense_bills = flow.expense_bills.map((b: OrderExpenseBill) => (b.key === key ? { ...b, status: "draft", sentBy: undefined, sentAt: undefined } : b));
+      return true;
+    }).catch(() => null);
+    throw e;
+  }
+}
 
 const adminOnly = (session: ErpSession) => { if (!mayPostOrderBills(session)) stop("Only the admin can do this.", "ADMIN_ONLY", 403); };
 
@@ -272,15 +294,15 @@ export async function sendOfficeWork(session: ErpSession, orderId: string, only?
         const sent = await createHandoverTransfer({
           session, transferType: "clearing_bill", sourceCountryId: from.countryId, sourceCountryBranchId: from.countryBranchId, sourceCityBranchId: from.cityBranchId,
           destCountryId: to.countryId, destCountryBranchId: to.countryBranchId, destCityBranchId: to.cityBranchId, receiverUserId: w.userId, sourceTable: "clearing_customer_orders", sourceId: orderId,
-          orderReference: order.order_no, customerPartyName: order.customer_name ?? null, narration: `Customer order ${order.order_no}: ${task}. Write the expense bill and complete the work.`,
-          metadata: { requestedTask: task, currentStage: w.branchName, workKey: w.key, targetUrl: `/dashboard/clearing-agent/customer-order?id=${orderId}&work=${encodeURIComponent(w.key)}` }
+          orderReference: order.order_no, customerPartyName: order.customer_name ?? null, narration: `Customer order ${order.order_no}: ${task}. Fill the ${customsForm(formOf(order, w.key)).name} and write its expense bill.`,
+          metadata: { requestedTask: task, currentStage: w.branchName, workKey: w.key, targetUrl: customsLink(formOf(order, w.key), orderId, w.key) }
         });
         tasks[w.key] = { id: sent.id, userId: w.userId, userName: w.userName, branchName: w.branchName, status: "sent" };
         names.push(w.userName);
       } catch (e: any) { failed = e?.message || "The work was not sent."; }
     }
     const s = stampOf(session);
-    for (const p of officePlaces(order)) if (p.needed && officeChosen(p) && (!only || p.key === only) && notes[p.key]?.mark !== officeChoiceMark(p) && (p.external || p.userId === session.userId || tasks[p.key])) notes[p.key] = { mark: officeChoiceMark(p), at: s.at, by: s.by };
+    for (const p of officePlaces(order)) if (p.needed && officeChosen(p) && (!only || p.key === only) && (notes[p.key]?.mark !== officeChoiceMark(p) || (notes[p.key]?.form ?? usualForm(order, p.key)) !== formOf(order, p.key)) && (p.external || p.userId === session.userId || tasks[p.key])) notes[p.key] = { mark: officeChoiceMark(p), form: formOf(order, p.key), at: s.at, by: s.by };
     await changeFlow(orderId, async (_s, _o, flow) => { flow.office_tasks = tasks; flow.office_notes = notes; return true; });
     return { office_tasks: tasks, office_notes: notes, names, failed };
   });
@@ -317,6 +339,47 @@ export async function setProgress(session: ErpSession, orderId: string, key: str
     return { progress: flow.progress };
   });
 }
+// ── the clearing agent's customs forms ────────────────────────────────────────────────────────────────────────────────
+
+/** Sends the customs work of one place to one of the four forms. */
+export async function sendToCustomsForm(session: ErpSession, orderId: string, key: string, form: CustomsForm) {
+  const customs_forms = await changeFlow(orderId, async (_s, order, flow) => {
+    const work = customsWorks(order).find((w) => w.key === key) ?? stop("Choose the office of this customs work first.", "NO_OFFICE");
+    if (work.done && work.form !== form) stop("This customs work is already cleared.", "LOCKED", 409);
+    flow.customs_forms = { ...flow.customs_forms, [key]: form };
+    return flow.customs_forms as Rec;
+  });
+  return { customs_forms, ...(await sendOfficeWork(session, orderId, key)) };
+}
+
+/** The agent's entry of one place. "Cleared" also finishes that customs step of the order and closes the user's task. */
+export async function saveCustomsEntry(session: ErpSession, orderId: string, key: string, input: Rec, status: EntryStatus) {
+  return withKeyedLock(`order-customs:${orderId}:${key}`, async () => {
+    const order = await readOrder(orderId), work = customsWorks(order).find((w) => w.key === key) ?? stop("This customs work was not found.", "NOT_FOUND", 404), admin = mayPostOrderBills(session);
+    if (!admin && work.userId && work.userId !== session.userId) stop("Only the user who has this work can write it.", "NOT_YOURS", 403);
+    const was = work.entry, cleared = was?.status === "cleared";
+    if (cleared && !admin) stop("This entry is cleared. Only the admin can change it.", "LOCKED", 409);
+    const { values, wrong } = readEntry(work.form, input), next = cleared ? "cleared" : status;
+    if (wrong.length) stop(`Not a valid value: ${wrong.map((x) => x.name).join(", ")}.`, "WRONG_VALUE");
+    const missing = next === "cleared" ? missingToClear(work.form, values) : [];
+    if (missing.length) stop(`Write first: ${missing.map((x) => x.name).join(", ")}.`, "MISSING");
+    if (next === "cleared" && !work.done) await setProgress(session, orderId, `customs-${key}`, true, values.declarationNo);
+    return changeFlow(orderId, async (sql, now, flow) => {
+      const s = stampOf(session);
+      let serials = was?.form === work.form ? was.serials : undefined;
+      if (!serials) {
+        const at = (await branchInfo(sql, work.branchId)) ?? (await branchInfo(sql, now.city_branch_id));
+        const [row] = await sql`select allocate_4level_serials(${`clearing_customs_${work.form}`}, ${at?.countryId ?? "GLOBAL"}, ${at?.branchId ?? "GLOBAL"}, ${customsForm(work.form).prefix}) as res`;
+        if (!row?.res?.entry_serial) throw new Error("The entry number could not be given.");
+        serials = { superAdmin: row.res.super_admin_serial, country: row.res.country_serial, branch: row.res.branch_serial, entry: row.res.entry_serial };
+      }
+      const entry: CustomsEntry = { form: work.form, status: next, serials, values, savedBy: s.by, savedAt: s.at, ...(next === "cleared" ? { clearedBy: was?.clearedBy ?? s.by, clearedAt: was?.clearedAt ?? s.at } : {}) };
+      flow.customs_entries = { ...flow.customs_entries, [key]: entry };
+      return { customs_entries: flow.customs_entries as Rec, progress: flow.progress as Rec, office_tasks: flow.office_tasks as Rec };
+    });
+  });
+}
+
 /** Remembers when the truck was confirmed and the goods completed; the step itself stays the order's own status. */
 export const markStage = (session: ErpSession, orderId: string, key: "truck" | "goods") => changeFlow(orderId, async (_s, _o, flow) => {
   flow.progress = { ...flow.progress, [key]: stampOf(session) };

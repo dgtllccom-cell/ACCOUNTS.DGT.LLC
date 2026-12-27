@@ -66,6 +66,7 @@ describe("Warehouse Account Register SQL (isolated PostgreSQL)", () => {
       create table public.product_inventory_balances(product_id uuid, warehouse_id uuid, country_id uuid, country_branch_id uuid, city_branch_id uuid,
         unit_id uuid, quantity_on_hand numeric, quantity_reserved numeric, quantity_available numeric);
       create table public.purchase_orders(id uuid primary key, purchase_order_no text);
+      create table public.sales_orders(id uuid primary key, sales_order_no text, customer_name text, customer_account_id uuid, created_at timestamptz default now(), deleted_at timestamptz);
       create table public.local_purchases(id uuid primary key, journal_serial_no text, manual_bill_no text, deleted_at timestamptz);
       create table public.purchase_lots(id uuid primary key, local_purchase_id uuid, lot_ref text, unit_name text, goods_name text,
         country_id uuid, country_branch_id uuid, city_branch_id uuid, qty_purchased numeric, gross_weight_kg numeric, net_weight_kg numeric);

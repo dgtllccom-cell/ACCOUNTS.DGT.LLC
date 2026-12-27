@@ -55,17 +55,22 @@ describe("stock lot reports", () => {
     stub();
     render(<StockLotWarehouseView lang="en" role="branch_admin" />);
     await waitFor(() => expect(screen.getAllByText(/Al Quoz/).length).toBeGreaterThan(0));
-    expect(screen.getAllByText(/Jebel Ali/).length).toBeGreaterThan(0);
-    // clicking the On the way number shows the loading behind it (B/L, container, not yet arrived) and adds up to it
-    const onWay = screen.getAllByRole("button").find((b) => b.textContent === "300")!;
-    fireEvent.click(onWay);
-    const detail = screen.getByTestId("lwh-cell-detail").textContent ?? "";
-    expect(detail).toContain("TGHU2");
-    expect(detail).toContain("Not yet arrived");
-    expect(detail).toContain("= 300");
-    // Sold is clickable too: the sale line with its customer
-    fireEvent.click(screen.getAllByRole("button").find((b) => b.textContent === "100")!);
-    expect(screen.getByTestId("lwh-cell-detail").textContent).toContain("Al Baraka");
+    // nothing is listed under the table any more: clicking the On the way number opens the lot panel focused on that place
+    expect(screen.queryByTestId("lwh-panel")).toBeNull();
+    fireEvent.click(screen.getAllByRole("button").find((b) => b.textContent === "300")!);
+    const panel = screen.getByTestId("lwh-panel");
+    expect(panel.textContent).toContain("TGHU2");
+    expect(panel.textContent).toContain("Not yet arrived");
+    expect(screen.getByTestId("lwh-panel-sum").textContent).toContain("= balance 300");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByTestId("lwh-panel")).toBeNull();
+    // clicking a lot row opens the whole lot: the sale with its customer
+    fireEvent.click(screen.getAllByTestId("lwh-row")[0]);
+    expect(screen.getByTestId("lwh-panel").textContent).toContain("Al Baraka");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    // status filter: Sold keeps only the sold row
+    fireEvent.change(screen.getByTestId("lwh-status"), { target: { value: "sold" } });
+    expect(screen.getAllByRole("button").some((b) => b.textContent === "300")).toBe(false);
     expect(screen.getByTestId("lwh-card-role").textContent).toContain("My warehouses");
   });
 });

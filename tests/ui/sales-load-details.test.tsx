@@ -51,6 +51,9 @@ it("Edit opens the left panel prefilled as EDIT LOADING LE-000002 and sends PATC
   const { fetchMock, onChanged } = mount([record("a", 1, 500, "MSKU1234567"), record("b", 2, 300, "CAAU8020851")]);
   const history = within(screen.getByTestId("sld-history"));
   // both containers share B/L + date + vessel → one loading entry: [0] = entry ⋮, [1] / [2] = each container's ⋮
+  // containers stay closed until the entry's + is pressed
+  expect(history.queryByText("CAAU8020851")).toBeNull();
+  fireEvent.click(history.getByTestId("pd-expand"));
   fireEvent.click(history.getAllByRole("button", { name: "Actions" })[2]);
   fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
   const panel = within(await screen.findByTestId("sld-panel"));
