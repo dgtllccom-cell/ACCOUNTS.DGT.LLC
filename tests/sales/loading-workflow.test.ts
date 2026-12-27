@@ -61,14 +61,14 @@ describe("Sales Loading", () => {
       ...source, paid_amount: 0, ...overrides,
       form_data: { ...source.form_data, form: { ...source.form_data.form, saleSource, paymentType } },
     });
-    for (const label of ["Cash", "Credit", "Account Transfer"]) {
+    for (const label of ["Cash", "Credit", "Final", "Final Payment", "Account Transfer"]) {
       expect(loadingReadiness(onFile(label))).toBe("ready");
       expect(loadingReadiness(onFile(label, { ledger_posting_status: "pending" }))).toBe("not_transferred");
       expect(loadingReadiness(onFile(label, { ledger_posting_status: "transferred" }))).toBe("ready");
     }
     expect(loadingReadiness(onFile("Invoice", { invoice_finalized: false }))).toBe("awaiting_invoice");
     expect(loadingReadiness(onFile("Invoice", { invoice_finalized: true }))).toBe("ready");
-    for (const label of ["Advance", "Advance Payment", "Final Payment", "", "Cash Advance"]) {
+    for (const label of ["Advance", "Advance Payment", "", "Cash Advance"]) {
       expect(loadingReadiness(onFile(label, { paid_amount: 999, invoice_finalized: true }))).toBe("payment_not_eligible");
     }
     const endorse = onFile("Cash");
