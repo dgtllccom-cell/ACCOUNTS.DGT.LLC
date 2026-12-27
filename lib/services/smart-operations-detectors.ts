@@ -210,7 +210,10 @@ const DETECTORS: Def[] = [
     run: (sql, scope) => sql`
       SELECT b.bl_number AS ref, b.created_at, c.name AS country
       FROM public.shipping_bl_records b LEFT JOIN public.countries c ON c.id = b.country_id
-      WHERE b.deleted_at IS NULL AND (coalesce(b.container_number,'') = '' OR coalesce(b.vessel_name,'') = '')
+      WHERE b.deleted_at IS NULL
+        -- a truck, air or train entry has no vessel: only a sea BL is asked for vessel and container
+        AND coalesce(b.report_payload->>'shippingType','') NOT IN ('By Road','by_road','By Air','by_air','By Rail','by_rail')
+        AND (coalesce(b.container_number,'') = '' OR coalesce(b.vessel_name,'') = '')
         AND ${sqlScopeCondition(sql, scope, "b")}
       ORDER BY b.created_at DESC LIMIT ${LIMIT}`,
     map: (r) => ({ reference: r.ref ?? "—", detail: null, date: iso(r.created_at), href: `/dashboard/shipping-line/bl-entry?q=${encodeURIComponent(r.ref ?? "")}`, country: r.country }),
