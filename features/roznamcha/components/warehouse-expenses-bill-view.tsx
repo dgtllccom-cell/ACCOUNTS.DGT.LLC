@@ -127,10 +127,13 @@ export function WarehouseExpensesBillView({ lang: langProp }: { lang?: string })
     try {
       setData(await apiGet<BillData>(`/api/erp/stock/warehouse-bill?warehouseId=${encodeURIComponent(warehouseId)}&dateTo=${encodeURIComponent(dateTo)}`));
     } catch {
+      // never fail silently: an empty screen ("Not linked", Lots 0) hid a server error before
       setData(null);
+      setMessage({ ok: false, text: s.t("err_load", "Could not load this warehouse's bill data. Refresh the page or try again.") });
     } finally {
       setLoading(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [warehouseId, dateTo]);
   useEffect(() => { void load(); }, [load]);
 

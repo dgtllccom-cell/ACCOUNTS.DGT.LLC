@@ -18895,6 +18895,7 @@ export type UiKey =
   | "lsx.final_currency"
   | "lsx.g_amount"
   | "lsx.g_balance"
+  | "whb.err_load"
   | "war.wl_view_lots"
   | "war.wl_ledger_title"
   | "war.wl_opening"
@@ -53179,6 +53180,7 @@ const en: Dict = {
   "lsx.final_currency": "Final currency",
   "lsx.g_amount": "Amount",
   "lsx.g_balance": "Balance",
+  "whb.err_load": "Could not load this warehouse's bill data. Refresh the page or try again.",
   "war.wl_view_lots": "Lot-wise",
   "war.wl_ledger_title": "Goods ledger",
   "war.wl_opening": "Opening balance",
@@ -87511,6 +87513,7 @@ const ur: Dict = {
   "lsx.final_currency": "فائنل کرنسی",
   "lsx.g_amount": "رقم",
   "lsx.g_balance": "بیلنس",
+  "whb.err_load": "اس گودام کے بل کا ڈیٹا لوڈ نہیں ہو سکا۔ صفحہ ریفریش کریں یا دوبارہ کوشش کریں۔",
   "war.wl_view_lots": "لاٹ وار",
   "war.wl_ledger_title": "مال کا لیجر",
   "war.wl_opening": "ابتدائی بیلنس",
@@ -121768,6 +121771,7 @@ const ar: Dict = {
   "lsx.final_currency": "العملة النهائية",
   "lsx.g_amount": "المبلغ",
   "lsx.g_balance": "الرصيد",
+  "whb.err_load": "تعذر تحميل بيانات فاتورة هذا المستودع. حدّث الصفحة أو حاول مرة أخرى.",
   "war.wl_view_lots": "حسب الدفعة",
   "war.wl_ledger_title": "دفتر البضائع",
   "war.wl_opening": "الرصيد الافتتاحي",
@@ -156024,6 +156028,7 @@ const fa: Dict = {
   "lsx.final_currency": "ارز نهایی",
   "lsx.g_amount": "مبلغ",
   "lsx.g_balance": "مانده",
+  "whb.err_load": "بارگیری اطلاعات صورتحساب این انبار ممکن نشد. صفحه را تازه کنید یا دوباره تلاش کنید.",
   "war.wl_view_lots": "به تفکیک لات",
   "war.wl_ledger_title": "دفتر کالا",
   "war.wl_opening": "ماندهٔ اول دوره",
@@ -190287,6 +190292,7 @@ const ps: Dict = {
   "lsx.final_currency": "نهايي اسعار",
   "lsx.g_amount": "مبلغ",
   "lsx.g_balance": "بیلانس",
+  "whb.err_load": "د دې ګودام د بل معلومات پورته نه شول. پاڼه تازه کړئ یا بیا هڅه وکړئ.",
   "war.wl_view_lots": "د لاټ له مخې",
   "war.wl_ledger_title": "د مال لیجر",
   "war.wl_opening": "لومړنی بیلانس",
