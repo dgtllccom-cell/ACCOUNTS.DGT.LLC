@@ -16,6 +16,7 @@ import { apiGet, apiPost } from "@/lib/api/client";
 import { CUSTOMS_FORMS, ENTRY_FIELDS, ENTRY_STATUSES, chargesOf, customsLink, customsWorks, missingToClear, readEntry, startValues, workState, type CustomsForm, type CustomsWork, type EntryField, type EntryStatus, type WorkState } from "@/lib/clearing/customs-entries";
 import { orderBills, type OrderExpenseBill } from "@/lib/clearing/order-expense-bills";
 import { partsWithTruck } from "@/lib/clearing/transport-plan";
+import { openCustomsPrint } from "@/lib/reports/order-bill-print";
 import { useBranchUserContext } from "@/lib/hooks/use-branch-user-context";
 import { t } from "@/lib/i18n/ui";
 
@@ -95,6 +96,7 @@ function Dots({ lang, r, onOpen, onSaved }: { lang: string; r: Row; onOpen: () =
   return <><Popover open={open} onOpenChange={setOpen}><PopoverTrigger asChild><button type="button" aria-label={`${tt("more", "More")}, ${r.o.order_no}`} className="grid h-8 w-8 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"><MoreVertical className="h-4 w-4" /></button></PopoverTrigger>
     <PopoverContent align="end" className="w-56 p-1.5 text-xs text-slate-900 dark:text-white">
       <button type="button" className={item} onClick={() => { setOpen(false); onOpen(); }}><Pencil className="h-4 w-4 text-slate-500" />{tt("ce_open_entry", "Open entry")}</button>
+      <button type="button" className={item} onClick={() => { setOpen(false); void openCustomsPrint({ lang: lang as never, order: r.o, work: r.w, values: startValues(r.o, r.w), at: b }); }}><Printer className="h-4 w-4 text-slate-500" />{tt("print_or_pdf", "Print / PDF")}</button>
       {b && <button type="button" className={item} onClick={() => { setOpen(false); setBill(b.key); }}><Receipt className="h-4 w-4 text-slate-500" />{tt("kind_custom_bill", "Custom Bill")}</button>}
     </PopoverContent></Popover>
     {bill && <OrderBillForm lang={lang} order={r.o} billKey={bill} onClose={() => setBill("")} onBills={onSaved} />}</>;
@@ -119,7 +121,7 @@ function CustomsEntryForm({ lang, row, admin, userId, onClose, onSaved }: { lang
       await onSaved(); setMessage(next === "cleared" ? tt("ce_saved_cleared", "Customs cleared. The order went on to its next step.") : tt("ce_saved", "Entry saved."));
     } catch (e: any) { setProblems([e?.message || tt("jr_not_saved", "This was not saved. Try again.")]); } finally { setBusy(false); }
   };
-  const print = async () => { const { printDomFragmentViaModal } = await import("@/lib/reports/print-dom-fragment"); if (!printDomFragmentViaModal("customs-entry-print", `${title}, ${o.order_no}`, { lang: lang as never })) window.print(); };
+  const print = () => openCustomsPrint({ lang: lang as never, order: o, work: w, values, at: bill });
   const btn = "inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold disabled:opacity-60", box = "h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800", cap = "mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-300";
   const facts = (l: Array<[string, ReactNode]>) => <dl className="m-0 space-y-1.5 text-xs">{l.filter(([, v]) => v).map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="shrink-0 text-slate-600 dark:text-slate-400">{k}</dt><dd className="m-0 min-w-0 break-words text-end font-semibold">{v}</dd></div>)}</dl>;
   const top = (n: number, name: string, icon: ReactNode, line: string, body: ReactNode) => <section className={`rounded-2xl border border-t-[3px] border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900 ${line}`}><h2 className="m-0 mb-2.5 flex items-center gap-1.5 border-b border-slate-100 pb-2 text-xs font-bold dark:border-slate-800">{icon}{n}. {name}</h2>{body}</section>;
@@ -129,7 +131,7 @@ function CustomsEntryForm({ lang, row, admin, userId, onClose, onSaved }: { lang
   const serials = w.entry?.form === w.form ? w.entry.serials : undefined, c = w.carrier, truck = partsWithTruck(o).map((p) => [p.carrier.truckNumber, p.carrier.driverName].filter(Boolean).join(", "));
 
   return createPortal(
-    <div role="dialog" data-full-page aria-modal="true" aria-label={title} data-testid="customs-form-page" dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"} className="fixed inset-0 z-[70] overflow-y-auto bg-slate-100 p-3 text-slate-900 sm:p-4 dark:bg-slate-950 dark:text-white">
+    <div role="dialog" data-full-page aria-modal="true" aria-label={title} data-testid="customs-form-page" dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"} className="fixed inset-0 z-[70] overflow-y-auto bg-slate-100 p-3 !pb-24 text-slate-900 sm:p-4 dark:bg-slate-950 dark:text-white">
       <div className="mx-auto max-w-[1700px] space-y-3">
         <header className="flex flex-wrap items-center gap-2 rounded-2xl bg-blue-900 px-4 py-3 text-white">
           <Landmark className="h-5 w-5" /><div className="me-auto min-w-0"><h1 className="m-0 text-base font-bold">{title}</h1><p className="m-0 text-xs text-blue-200">{w.place} · <span dir="ltr">{o.order_no}</span></p></div>
@@ -140,7 +142,7 @@ function CustomsEntryForm({ lang, row, admin, userId, onClose, onSaved }: { lang
         </header>
         {message && <p role="status" className="m-0 flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"><CheckCircle2 className="h-4 w-4" />{message}</p>}
         {problems.length > 0 && <ul role="alert" className="m-0 list-none space-y-1 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-900 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
-        <div id="customs-entry-print" className="space-y-3">
+        <div className="space-y-3">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {top(1, tt("ce_card_entry", "Entry"), <FileText className="h-3.5 w-3.5" />, "border-t-indigo-500", <>{serials ? <BillSerials lang={lang} serials={serials} /> : <p className="m-0 mb-2 text-xs text-slate-600 dark:text-slate-400">{tt("ce_number_later", "The number comes when the entry is saved.")}</p>}<div className="mt-2">{facts([[tt("ce_sent_by", "Sent By"), [w.sentBy, when(w.sentAt)].filter(Boolean).join(", ")], [tt("ce_with", "Work With"), [w.userName, w.officeName].filter(Boolean).join(", ")], [tt("ce_last_saved", "Last Saved"), w.entry ? [w.entry.savedBy, when(w.entry.savedAt)].filter(Boolean).join(", ") : ""], [tt("ce_cleared", "Cleared"), w.entry?.clearedAt ? [w.entry.clearedBy, when(w.entry.clearedAt)].filter(Boolean).join(", ") : w.done ? when(w.doneAt) : ""]])}</div></>)}
             {top(2, tt("customer", "Customer"), <User className="h-3.5 w-3.5" />, "border-t-sky-500", facts([[tt("customer", "Customer"), o.customer_name || "—"], [tt("phone", "Phone"), o.customer_phone && <span dir="ltr">{o.customer_phone}</span>], [tt("exporter", "Exporter"), o.exporter_name], [tt("importer", "Importer"), o.importer_name], [tt("order_no", "Order No."), <span key="n" dir="ltr">{o.order_no}</span>]]))}

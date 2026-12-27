@@ -61,6 +61,35 @@ export function getSharedPg(): ReturnType<typeof postgres> | null {
   return _sharedPg;
 }
 
+/** "relation / function does not exist" for something that does exist: the pooled backend lost its schema path. */
+export const isLostPath = (error: any): boolean => error?.code === "42P01" || error?.code === "42883";
+
+/**
+ * pg_dump (the backup before every deployment) empties `search_path` for its session. Behind the transaction pooler that session
+ * lives on and is handed to the ERP, which then cannot find anything named without its schema. This puts the path of the role back on
+ * the idle backends: a few short transactions at the same time, so that each takes another backend.
+ */
+let healing: Promise<void> | null = null;
+export function healSearchPath(): Promise<void> {
+  healing ??= (async () => {
+    const sql = getSharedPg();
+    if (!sql) return;
+    await Promise.allSettled(Array.from({ length: 8 }, () => sql.begin(async (tx) => { await tx`reset search_path`; await tx`select pg_sleep(0.15)`; })));
+    console.warn("[db] search_path was put back on pooled connections");
+  })().catch(() => undefined).finally(() => { healing = null; });
+  return healing;
+}
+
+/** Repeats work that a backend with a lost path refused. Only for work that is one statement or one transaction. */
+export async function retryLostPath<T>(work: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try { return await work(); } catch (error) {
+      if (!isLostPath(error) || attempt >= 4) throw error;
+      await healSearchPath();
+    }
+  }
+}
+
 /**
  * Read-only sibling of {@link withLocalPg} that borrows the process-lifetime
  * {@link getSharedPg} pool instead of opening + TLS-handshaking + closing a fresh
@@ -80,7 +109,8 @@ export async function withReadPg<T>(fn: (sql: ReturnType<typeof postgres>) => Pr
     try {
       return await fn(sql);
     } catch (error: any) {
-      if (error?.code !== "42P01" || attempt >= MAX_ATTEMPTS) throw error;
+      if (!isLostPath(error) || attempt >= MAX_ATTEMPTS) throw error;
+      await healSearchPath();
       console.warn(`[withReadPg] 42P01 undefined_table, retrying (${attempt}/${MAX_ATTEMPTS - 1}): ${error?.message}`);
       await new Promise((resolve) => setTimeout(resolve, 40 * attempt));
     }

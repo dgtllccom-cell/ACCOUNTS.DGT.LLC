@@ -28,7 +28,7 @@ export function BillLevelReport({ lang, level, items, onPick }: { lang: string; 
     <div className="overflow-x-auto"><table data-no-cards className="w-full border-collapse text-xs" data-testid={`report-${level}`}>
       <thead className="border-b border-blue-100 bg-blue-50 text-indigo-950 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-200"><tr>
         <th className={`${th} !text-start`}>{level === "super" ? tt("lv_country_branch", "Country and Branch") : `${tt("lv_branch_kind", "Branch and Kind of Bill")}${country ? `, ${country}` : ""}`}</th><th className={`${th} !text-end`}>{tt("lv_bills", "Bills")}</th>
-        {needs.map(([id, name]) => <th key={id} className={`${th} max-w-[110px] !text-end`}>{name}</th>)}<th className={`${th} !text-end`}>{tt("lv_open_sum", "Not Posted Amount")}</th><th className={`${th} !text-end`}>{tt("lv_done_sum", "Posted Amount")}</th><th className={`${th} !text-end`}>{tt("total", "Total")}</th></tr></thead>
+        {needs.map(([id, name]) => <th key={id} className={`${th} min-w-[84px] !whitespace-normal !text-end`}>{name}</th>)}<th className={`${th} !text-end`}>{tt("lv_open_sum", "Not Posted Amount")}</th><th className={`${th} !text-end`}>{tt("lv_done_sum", "Posted Amount")}</th><th className={`${th} !text-end`}>{tt("total", "Total")}</th></tr></thead>
       <tbody>{level === "super"
         ? group(items, (x) => x.country).map(([c, l]) => <Fragment key={c}>{row(c, link(c, () => onPick({ country: c }), "font-bold text-blue-800 dark:text-blue-300"), l, { country: c }, "bg-slate-50 font-bold dark:bg-slate-800/40")}
           {group(l, (x) => x.branch).map(([b, bl]) => row(`${c}|${b}`, link(b, () => onPick({ country: c, branch: b }), "ps-5 font-semibold"), bl, { country: c, branch: b }, ""))}</Fragment>)
