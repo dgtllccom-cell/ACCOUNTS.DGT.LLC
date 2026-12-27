@@ -72,6 +72,14 @@ interface CustomerOrderWarehouseModalProps {
   selectedAccount?: any;
 }
 
+/** Warehouse Management keeps the contacts as a JSON list; only numbers that were really written are shown. */
+const phoneOf = (raw: unknown): string => {
+  const text = String(raw ?? "").trim();
+  let values = [text];
+  if (text.startsWith("[")) { try { values = (JSON.parse(text) as Array<{ value?: string }>).map((c) => String(c?.value ?? "").trim()); } catch { values = []; } }
+  return values.filter((v) => v.replace(/\D/g, "").length > 4).join(", ");
+};
+
 export function CustomerOrderWarehouseModal({
   open,
   only,
@@ -290,7 +298,7 @@ export function CustomerOrderWarehouseModal({
         warehouseName: wh?.warehouse_name || wh?.name || tt("own_warehouse_title", "Own Warehouse"),
         warehouseAddressText: addr,
         contactPerson: wh?.owner_name || wh?.manager_name || "",
-        contactPhone: wh?.contact_number || "",
+        contactPhone: phoneOf(wh?.contact_number),
       });
     } else if (activeTab === "customer_warehouse") {
       onApply({
@@ -533,19 +541,19 @@ export function CustomerOrderWarehouseModal({
                       <div className="flex items-center justify-between text-[11px]">
                         <span className="text-slate-500 font-medium">{tt("facility_type", "Facility Type")}:</span>
                         <span className="font-bold text-slate-900 dark:text-white">
-                          {selectedCompanyRecord.warehouse_type || "General Cargo"}
+                          {selectedCompanyRecord.warehouse_type || "—"}
                         </span>
                       </div>
                       <div className="flex items-center justify-between text-[11px]">
                         <span className="text-slate-500 font-medium">{tt("responsible_person", "Facility In-Charge")}:</span>
                         <span className="font-bold text-slate-900 dark:text-white">
-                          {selectedCompanyRecord.owner_name || selectedCompanyRecord.manager_name || "DGT Terminal Superintendent"}
+                          {selectedCompanyRecord.owner_name || selectedCompanyRecord.manager_name || "—"}
                         </span>
                       </div>
                       <div className="flex items-center justify-between text-[11px]">
                         <span className="text-slate-500 font-medium">{tt("contact_line", "Contact Line")}:</span>
                         <span className="font-mono text-slate-900 dark:text-white">
-                          {selectedCompanyRecord.contact_number || "+971 (Dispatch Office)"}
+                          <bdi dir="ltr">{phoneOf(selectedCompanyRecord.contact_number) || "—"}</bdi>
                         </span>
                       </div>
                     </div>
