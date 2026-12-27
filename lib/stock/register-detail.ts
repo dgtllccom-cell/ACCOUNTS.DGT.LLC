@@ -53,6 +53,12 @@ export type GoodsLine = {
   net: number | null;
   totalAmount: number | null;
   currency: string;
+  /** As entered on the purchase booking / local purchase line (display only). */
+  brand?: string;
+  size?: string;
+  quality?: string;
+  /** Packing: kilograms in one package, as entered (e.g. 50 for 50 KG bags). */
+  packing?: number | null;
 };
 
 export type EntryLink = { kind: "loading" | "transfer" | "goods_transfer"; id: string; type?: "local"; billId?: string };
@@ -90,6 +96,14 @@ export type LaneSummary = {
   warehouse?: string;
   responsible?: string;
   remarks?: string;
+  /** Container / truck evidence for the bill view (display only). */
+  seal?: string;
+  /** The saved loading batch this container belongs to (purchase loading wizard), when recorded. */
+  batchKey?: string;
+  batchNo?: string;
+  recordNo?: string;
+  receivedAt?: string;
+  shipmentStatus?: string;
 };
 
 export type SaleSummary = {
@@ -107,6 +121,9 @@ export type SaleSummary = {
   paymentStatus: string;
   deliveryStatus: string;
   quantityLines?: { unit: string; qty: number | null }[];
+  entrySerial?: string;
+  invoiceType?: string;
+  gross?: number | null;
 };
 
 export type TransferSummary = {
@@ -156,6 +173,8 @@ export type BillDetail = {
   sales: SaleSummary[];
   quantities: Omit<QuantityGroup, "unit">;
   quantityGroups: QuantityGroup[];
+  /** The four audit serials of the bill (global, country, branch, entry), as stored. */
+  serials?: { superAdmin: string; country: string; branch: string; entry: string };
 };
 
 export type EntryHistory = { at: string; event: string; from: string; to: string; detail: string; actor: string };
@@ -241,6 +260,10 @@ export function goodsLinesOf(formData: unknown, currency: string): GoodsLine[] {
     net: num(g.netWeight),
     totalAmount: num(g.totalAmount),
     currency: txt(g.currencyType ?? g.purchaseCurrency ?? currency),
+    brand: txt(g.brand),
+    size: txt(g.size),
+    quality: txt(g.variety ?? g.quality ?? g.qualityReport),
+    packing: num(g.qtyKgs),
   }));
 }
 
@@ -291,6 +314,12 @@ export function laneSummaryOf(r: Row): LaneSummary {
     warehouse: txt(r.transfer_destination),
     responsible: txt(r.owner_user_name ?? r.owner_agent_name),
     remarks: txt(r.disposition_note),
+    seal: txt(r.seal_number ?? r.rec_seal),
+    batchKey: String(r.loading_batch_id ?? r.rec_batch_id ?? r.loading_batch_no ?? r.rec_batch_no ?? "").trim() || undefined,
+    batchNo: txt(r.loading_batch_no ?? r.rec_batch_no),
+    recordNo: txt(r.rec_no ?? r.loading_record_no),
+    receivedAt: day(r.received_at ?? r.actual_arrival_date ?? r.rec_received_at ?? r.rec_arrival),
+    shipmentStatus: txt(r.shipment_status ?? r.rec_shipment),
   };
 }
 
@@ -344,6 +373,8 @@ export function localLoadingEntriesOf(loadingDetails: unknown, fallbackGoods: st
         warehouse: txt(e.warehouseName ?? dest?.warehouse?.name ?? legacyDest),
         responsible: txt(e.responsibleUser),
         remarks: txt(e.remarks),
+        seal: txt(e.sealNo ?? e.sealNumber),
+        receivedAt: day(e.receivedAt ?? e.receivedDate),
       };
     });
 }
@@ -430,6 +461,9 @@ export function saleSummaryOf(r: Row, billId: string, lotRefs: string[]): SaleSu
     paymentStatus: txt(r.payment_status),
     deliveryStatus: txt(r.delivery_status),
     quantityLines,
+    entrySerial: txt(r.entry_serial),
+    invoiceType: txt(form.saleType ?? form.invoiceType ?? form.saleMode),
+    gross: pick.length ? sum(pick.map((l) => num(l.grossWeight))) : null,
   };
 }
 
@@ -462,11 +496,14 @@ function localGoodsLinesOf(bill: Row, currency: string): GoodsLine[] {
     goodsName: txt(g.goodsName ?? bill.goods_name), qty: num(g.numbers ?? g.quantityCount ?? g.qty),
     unit: unitOf(g.quantityName ?? bill.quantity_name), gross: num(g.totalGrossWeight), net: num(g.netWeight),
     totalAmount: num(g.totalAmount ?? g.purchaseCost), currency,
+    brand: txt(g.brand ?? bill.brand), size: txt(g.size ?? bill.size), quality: txt(g.qualityDetails ?? g.variety),
+    packing: num(g.weightPerPkg ?? g.oneQtyKg),
   }));
   return [{
     goodsName: txt(bill.goods_name), qty: (num(bill.numbers) ?? 0) > 0 ? num(bill.numbers) : num(bill.quantity_kgs),
     unit: unitOf(bill.quantity_name), gross: num(bill.total_gross_weight), net: num(bill.net_weight),
-    totalAmount: num(bill.purchase_cost), currency,
+    totalAmount: num(bill.purchase_cost), currency, brand: txt(bill.brand), size: txt(bill.size), quality: DASH,
+    packing: null,
   }];
 }
 
@@ -525,6 +562,12 @@ export function billDetailOf(
     sales: saleRows,
     quantities: quantityGroups.length === 1 ? quantityGroups[0] : empty,
     quantityGroups,
+    serials: {
+      superAdmin: txt(bill.super_admin_serial_number ?? bill.super_admin_serial),
+      country: txt(bill.country_transaction_serial_number ?? bill.country_serial_no ?? bill.country_serial),
+      branch: txt(bill.branch_transaction_serial_number ?? bill.city_branch_transaction_serial ?? bill.branch_serial_no ?? bill.branch_serial),
+      entry: txt(bill.entry_serial),
+    },
   };
 }
 
