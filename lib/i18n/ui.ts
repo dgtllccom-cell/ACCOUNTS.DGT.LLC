@@ -18809,6 +18809,26 @@ export type UiKey =
   | "lsx.final_currency"
   | "lsx.g_amount"
   | "lsx.g_balance"
+  | "slr.st_all"
+  | "slr.st_confirmed"
+  | "slr.st_loading"
+  | "slr.st_in_wh"
+  | "slr.col_purchase_date"
+  | "slr.col_purchase_type"
+  | "slr.lwh_click_hint"
+  | "slr.p_focus"
+  | "slr.p_all_places"
+  | "slr.p_came"
+  | "slr.p_came_sub"
+  | "slr.p_bal_sub"
+  | "slr.p_where"
+  | "slr.col_place"
+  | "slr.p_how_came"
+  | "slr.p_how_sold"
+  | "slr.p_how_out_place"
+  | "slr.col_entry_date"
+  | "slr.col_received_or_way"
+  | "slr.p_sum"
   | "sj.pgs_bl_no"
   | "sj.pgs_branch_wise"
   | "sj.pgs_brand"
@@ -52913,6 +52933,26 @@ const en: Dict = {
   "lsx.final_currency": "Final currency",
   "lsx.g_amount": "Amount",
   "lsx.g_balance": "Balance",
+  "slr.st_all": "All statuses",
+  "slr.st_confirmed": "Confirmed (received)",
+  "slr.st_loading": "Loading (not shipped)",
+  "slr.st_in_wh": "In warehouse",
+  "slr.col_purchase_date": "Purchase no. · date",
+  "slr.col_purchase_type": "Local purchase / Purchase booking",
+  "slr.lwh_click_hint": "click a lot or a number to open its full detail",
+  "slr.p_focus": "Place",
+  "slr.p_all_places": "Show the whole lot",
+  "slr.p_came": "Came in",
+  "slr.p_came_sub": "received {a} · on the way {b}",
+  "slr.p_bal_sub": "in hand {a} · not yet arrived {b}",
+  "slr.p_where": "Where is this lot now",
+  "slr.col_place": "Place",
+  "slr.p_how_came": "How it came",
+  "slr.p_how_sold": "How it was sold",
+  "slr.p_how_out_place": "How it went out (moved on / sold)",
+  "slr.col_entry_date": "Entry no. · date",
+  "slr.col_received_or_way": "Received date / on the way",
+  "slr.p_sum": "IN {a} − OUT {b} = balance {c}",
   "sj.pgs_bl_no": "B/L no.",
   "sj.pgs_branch_wise": "Branch-wise Stock",
   "sj.pgs_brand": "Brand",
@@ -87065,6 +87105,26 @@ const ur: Dict = {
   "lsx.final_currency": "فائنل کرنسی",
   "lsx.g_amount": "رقم",
   "lsx.g_balance": "بیلنس",
+  "slr.st_all": "تمام اسٹیٹس",
+  "slr.st_confirmed": "کنفرم (وصول شدہ)",
+  "slr.st_loading": "لوڈنگ (ابھی روانہ نہیں)",
+  "slr.st_in_wh": "گودام میں",
+  "slr.col_purchase_date": "پرچیز نمبر · تاریخ",
+  "slr.col_purchase_type": "لوکل پرچیز / پرچیز بکنگ",
+  "slr.lwh_click_hint": "پورا ڈیٹیل کھولنے کے لیے لاٹ یا نمبر پر کلک کریں",
+  "slr.p_focus": "جگہ",
+  "slr.p_all_places": "پورا لاٹ دکھائیں",
+  "slr.p_came": "آیا",
+  "slr.p_came_sub": "وصول {a} · راستے میں {b}",
+  "slr.p_bal_sub": "ہاتھ میں {a} · ابھی نہیں پہنچا {b}",
+  "slr.p_where": "یہ لاٹ اب کہاں ہے",
+  "slr.col_place": "جگہ",
+  "slr.p_how_came": "مال کیسے آیا",
+  "slr.p_how_sold": "کیسے بکا",
+  "slr.p_how_out_place": "کیسے نکلا (منتقل / فروخت)",
+  "slr.col_entry_date": "انٹری نمبر · تاریخ",
+  "slr.col_received_or_way": "وصولی تاریخ / راستے میں",
+  "slr.p_sum": "آمد {a} − خارج {b} = بیلنس {c}",
   "sj.pgs_bl_no": "بی/ایل نمبر",
   "sj.pgs_branch_wise": "برانچ وار اسٹاک",
   "sj.pgs_brand": "برانڈ",
@@ -121142,6 +121202,26 @@ const ar: Dict = {
   "lsx.final_currency": "العملة النهائية",
   "lsx.g_amount": "المبلغ",
   "lsx.g_balance": "الرصيد",
+  "slr.st_all": "كل الحالات",
+  "slr.st_confirmed": "مؤكد (مستلم)",
+  "slr.st_loading": "تحميل (لم يُشحن)",
+  "slr.st_in_wh": "في المستودع",
+  "slr.col_purchase_date": "رقم الشراء · التاريخ",
+  "slr.col_purchase_type": "شراء محلي / حجز شراء",
+  "slr.lwh_click_hint": "انقر على دفعة أو رقم لفتح التفاصيل الكاملة",
+  "slr.p_focus": "المكان",
+  "slr.p_all_places": "عرض الدفعة كاملة",
+  "slr.p_came": "وارد",
+  "slr.p_came_sub": "مستلم {a} · في الطريق {b}",
+  "slr.p_bal_sub": "في اليد {a} · لم يصل بعد {b}",
+  "slr.p_where": "أين هذه الدفعة الآن",
+  "slr.col_place": "المكان",
+  "slr.p_how_came": "كيف وصلت",
+  "slr.p_how_sold": "كيف بيعت",
+  "slr.p_how_out_place": "كيف خرجت (نُقلت / بيعت)",
+  "slr.col_entry_date": "رقم القيد · التاريخ",
+  "slr.col_received_or_way": "تاريخ الاستلام / في الطريق",
+  "slr.p_sum": "وارد {a} − صادر {b} = الرصيد {c}",
   "sj.pgs_bl_no": "رقم بوليصة الشحن",
   "sj.pgs_branch_wise": "المخزون حسب الفرع",
   "sj.pgs_brand": "العلامة التجارية",
@@ -155218,6 +155298,26 @@ const fa: Dict = {
   "lsx.final_currency": "ارز نهایی",
   "lsx.g_amount": "مبلغ",
   "lsx.g_balance": "مانده",
+  "slr.st_all": "همه وضعیت‌ها",
+  "slr.st_confirmed": "تأیید شده (دریافت شده)",
+  "slr.st_loading": "بارگیری (ارسال نشده)",
+  "slr.st_in_wh": "در انبار",
+  "slr.col_purchase_date": "شماره خرید · تاریخ",
+  "slr.col_purchase_type": "خرید محلی / رزرو خرید",
+  "slr.lwh_click_hint": "برای باز کردن جزئیات کامل روی لات یا عدد کلیک کنید",
+  "slr.p_focus": "محل",
+  "slr.p_all_places": "نمایش کل لات",
+  "slr.p_came": "وارد شده",
+  "slr.p_came_sub": "دریافت شده {a} · در راه {b}",
+  "slr.p_bal_sub": "در دست {a} · هنوز نرسیده {b}",
+  "slr.p_where": "این لات اکنون کجاست",
+  "slr.col_place": "محل",
+  "slr.p_how_came": "چگونه آمد",
+  "slr.p_how_sold": "چگونه فروخته شد",
+  "slr.p_how_out_place": "چگونه خارج شد (انتقال / فروش)",
+  "slr.col_entry_date": "شماره ثبت · تاریخ",
+  "slr.col_received_or_way": "تاریخ دریافت / در راه",
+  "slr.p_sum": "ورودی {a} − خروجی {b} = مانده {c}",
   "sj.pgs_bl_no": "شماره بارنامه",
   "sj.pgs_branch_wise": "موجودی به تفکیک شعبه",
   "sj.pgs_brand": "برند",
@@ -189301,6 +189401,26 @@ const ps: Dict = {
   "lsx.final_currency": "نهايي اسعار",
   "lsx.g_amount": "مبلغ",
   "lsx.g_balance": "بیلانس",
+  "slr.st_all": "ټول حالتونه",
+  "slr.st_confirmed": "تایید شوی (ترلاسه شوی)",
+  "slr.st_loading": "بارونه (نه دی لېږل شوی)",
+  "slr.st_in_wh": "په ګودام کې",
+  "slr.col_purchase_date": "د پېرود شمېره · نېټه",
+  "slr.col_purchase_type": "محلي پېرود / د پېرود بکینګ",
+  "slr.lwh_click_hint": "د بشپړ تفصیل لپاره پر لاټ یا شمېره کلیک وکړئ",
+  "slr.p_focus": "ځای",
+  "slr.p_all_places": "ټول لاټ وښایه",
+  "slr.p_came": "راغلی",
+  "slr.p_came_sub": "ترلاسه {a} · په لاره کې {b}",
+  "slr.p_bal_sub": "په لاس کې {a} · لا نه دی رسېدلی {b}",
+  "slr.p_where": "دا لاټ اوس چېرته دی",
+  "slr.col_place": "ځای",
+  "slr.p_how_came": "څنګه راغی",
+  "slr.p_how_sold": "څنګه وپلورل شو",
+  "slr.p_how_out_place": "څنګه ووت (لېږدول / پلورل)",
+  "slr.col_entry_date": "د ثبت شمېره · نېټه",
+  "slr.col_received_or_way": "د ترلاسه نېټه / په لاره کې",
+  "slr.p_sum": "راتګ {a} − وتل {b} = بیلانس {c}",
   "sj.pgs_bl_no": "د بارنامې شمېره",
   "sj.pgs_branch_wise": "د څانګې له مخې ذخیره",
   "sj.pgs_brand": "برانډ",

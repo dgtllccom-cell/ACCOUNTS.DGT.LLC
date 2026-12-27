@@ -40,6 +40,8 @@ export type CellLine = {
   status: LineStatus;
   /** quantity of this loading still on the way (status "part") */
   pending: number;
+  /** when the goods of this line arrived / were confirmed (null = not yet arrived) */
+  receivedDate: string | null;
 };
 
 export type CellDetail = {
@@ -92,10 +94,23 @@ function statusOf(e: LotEvent, pending: Map<string, number>): { status: LineStat
   return { status: "part", pending: left };
 }
 
-const toLine = (e: LotEvent, pending: Map<string, number>, inQty: number, outQty: number, balance: number): CellLine => ({
-  id: e.id, date: e.date, kind: e.kind, doc: e.doc, entryNo: e.entryNo, billNumber: e.billNumber, loadingNo: e.loadingNo,
-  blNumber: e.blNumber, containers: e.containers, from: e.from, to: e.to, party: e.party, inQty, outQty, balance, ...statusOf(e, pending),
-});
+/** Arrival date of each Purchase Booking loading (its receiving MOVE). */
+function arrivalByLoading(events: LotEvent[]): Map<string, string | null> {
+  const m = new Map<string, string | null>();
+  for (const e of events) if (e.doc === "receiving" && e.groupKey && !m.has(e.groupKey)) m.set(e.groupKey, e.date);
+  return m;
+}
+
+const toLine = (e: LotEvent, pending: Map<string, number>, arrived: Map<string, string | null>, inQty: number, outQty: number, balance: number): CellLine => {
+  const st = statusOf(e, pending);
+  const receivedDate = st.status === "on_the_way" ? null
+    : e.kind === "in" && e.to?.kind === "transit" ? (arrived.get(e.groupKey) ?? null)
+      : e.kind === "sale" ? null : e.date;
+  return {
+    id: e.id, date: e.date, kind: e.kind, doc: e.doc, entryNo: e.entryNo, billNumber: e.billNumber, loadingNo: e.loadingNo,
+    blNumber: e.blNumber, containers: e.containers, from: e.from, to: e.to, party: e.party, inQty, outQty, balance, ...st, receivedDate,
+  };
+};
 
 /** One line per row the place cell is made of (fallback when the event history does not reconcile). */
 function rowLines(lot: Lot, placeKey: string): CellLine[] {
@@ -131,6 +146,7 @@ function rowLines(lot: Lot, placeKey: string): CellLine[] {
       balance: bal,
       status: transit ? "on_the_way" : "received",
       pending: transit ? qty : 0,
+      receivedDate: transit ? null : day(r.confirmedAt || r.loadingDetail?.receivedAt || r.date),
     });
   }
   return out;
@@ -139,22 +155,23 @@ function rowLines(lot: Lot, placeKey: string): CellLine[] {
 /** The detail lines behind one clicked number (always adding up to it). */
 export function cellDetail(lot: Lot, column: CellColumn): CellDetail {
   const pending = pendingByLoading(lot.rows);
+  const arrived = arrivalByLoading(lot.events);
   const expected = cellValue(lot, column);
   let lines: CellLine[];
   let fromRows = false;
 
   if (column.kind === "place") {
-    lines = ledger(lot.events, column.placeKey).map((e) => toLine(e, pending, e.inQty, e.outQty, e.balance));
+    lines = ledger(lot.events, column.placeKey).map((e) => toLine(e, pending, arrived, e.inQty, e.outQty, e.balance));
     const last = lines.length ? lines[lines.length - 1].balance : 0;
     if (Math.abs(last - expected) > EPS) { lines = rowLines(lot, column.placeKey); fromRows = true; }
   } else if (column.kind === "balance") {
-    lines = ledger(lot.events).map((e) => toLine(e, pending, e.inQty, e.outQty, e.balance));
+    lines = ledger(lot.events).map((e) => toLine(e, pending, arrived, e.inQty, e.outQty, e.balance));
   } else {
     const want: LotEventKind = column.kind === "in" ? "in" : "sale";
     let run = 0;
     lines = lot.events.filter((e) => e.kind === want).map((e) => {
       run = q4(run + e.qty);
-      return toLine(e, pending, want === "in" ? e.qty : 0, want === "sale" ? e.qty : 0, run);
+      return toLine(e, pending, arrived, want === "in" ? e.qty : 0, want === "sale" ? e.qty : 0, run);
     });
   }
 
@@ -212,4 +229,54 @@ export function summarizeLots(lots: Lot[], opts: { groupOf?: (l: Lot) => string;
     groups: [...groups.entries()].map(([name, v]) => ({ name, balance: q4(v.balance), lots: v.lots.size, sub: v.sub.size }))
       .sort((a, b) => a.name.localeCompare(b.name)),
   };
+}
+
+/* ───────────────────────────── status filter + purchase cell ───────────────────────────── */
+
+/** Status filter of the page: Confirmed (received, incl. in warehouse) · Loading (loaded, not shipped) · On the way · In warehouse · Sold. */
+export type RowStatus = "loading" | "on_the_way" | "confirmed" | "warehouse" | "sold";
+export type StatusFilter = "all" | RowStatus;
+export const STATUS_FILTERS: StatusFilter[] = ["all", "confirmed", "loading", "on_the_way", "warehouse", "sold"];
+
+/** Where a stock row stands (null = booking, not stock). Read from the row's own stage / stock status, never invented. */
+export function rowStatus(r: LotRow): RowStatus | null {
+  switch (r.stage) {
+    case "booking": return null;
+    case "sold": return "sold";
+    case "transit": return r.stockStatus === "loaded" ? "loading" : "on_the_way";
+    case "receiving":
+    case "ready": return "confirmed";
+    case "available":
+    case "reserved": return "warehouse";
+    default: return null;
+  }
+}
+
+/** The rows a status filter keeps ("confirmed" = every received row, the ones in a warehouse / store included). */
+export function filterRowsByStatus<T extends LotRow>(rows: T[], f: StatusFilter): T[] {
+  if (f === "all") return rows;
+  return rows.filter((r) => {
+    const st = rowStatus(r);
+    return f === "confirmed" ? st === "confirmed" || st === "warehouse" : st === f;
+  });
+}
+
+export type LotBill = { billNumber: string; date: string | null; sourceType: LotRow["sourceType"] };
+
+/** The purchase bills of a lot (Purchase Booking and Local Purchase), oldest first. */
+export function lotBills(lot: Pick<Lot, "rows">): LotBill[] {
+  const m = new Map<string, LotBill>();
+  for (const r of lot.rows) {
+    const bill = clean(r.systemBillNumber) || clean(r.billNumber) || "—";
+    if (!m.has(r.sourceId)) m.set(r.sourceId, { billNumber: bill, date: day(r.date), sourceType: r.sourceType });
+  }
+  return [...m.values()].sort((a, b) => String(a.date || "9999").localeCompare(String(b.date || "9999")) || a.billNumber.localeCompare(b.billNumber));
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The lot's own reference: Local Purchase lot refs when it has any, else the lot number (its first bill). */
+export function lotRefs(lot: Pick<Lot, "rows" | "lotNo">): string[] {
+  const refs = [...new Set(lot.rows.filter((r) => r.sourceType === "local_purchase").map((r) => clean(r.lineKey)).filter((k) => k && !UUID.test(k)))];
+  return refs.length ? refs : [lot.lotNo];
 }
