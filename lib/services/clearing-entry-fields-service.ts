@@ -1,13 +1,17 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- app_settings is reached through the untyped admin client, as in the print designs route */
 import { ENTRY_FIELDS_SETTING, cleanSetup, type EntrySetup } from "@/lib/clearing/entry-fields";
+import { withReadPg } from "@/lib/db/local-postgres";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
+/** Read straight from the database, as the entries themselves are. Where the settings table does not exist there is no setting; any other failure is not hidden, or a save would drop own fields. */
 async function readRow(): Promise<{ id: string | null; setup: EntrySetup }> {
-  const { data, error } = await (createSupabaseAdminClient() as any).from("app_settings").select("id, setting_value").eq("setting_key", ENTRY_FIELDS_SETTING).maybeSingle();
-  if (error && error.code !== "PGRST116") throw new Error(error.message);
-  let value: unknown = data?.setting_value ?? null;
+  const rows = await withReadPg(async (sql) => {
+    const [at] = await sql`select to_regclass('public.app_settings') is not null as ok`;
+    return at?.ok ? await sql`select id, setting_value from public.app_settings where setting_key = ${ENTRY_FIELDS_SETTING} limit 1` : [];
+  }) as unknown as Array<{ id: string; setting_value: unknown }>;
+  let value: unknown = rows[0]?.setting_value ?? null;
   if (typeof value === "string") { try { value = JSON.parse(value); } catch { value = null; } }
-  return { id: data?.id ?? null, setup: cleanSetup(value) };
+  return { id: rows[0]?.id ?? null, setup: cleanSetup(value) };
 }
 export const readEntrySetup = async (): Promise<EntrySetup> => (await readRow()).setup;
 export async function saveEntrySetup(setup: EntrySetup): Promise<EntrySetup> {
