@@ -9,6 +9,7 @@ import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { assertRoznamchaCityBranch } from "@/lib/api/roznamcha-branch-guard";
 import { roznamchaPostingSchema } from "@/lib/api/erp-validation";
 import { withLocalPg } from "@/lib/db/local-postgres";
+import { getRequestLanguage } from "@/lib/i18n/server";
 import { withKeyedLock } from "@/lib/db/keyed-lock";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { postRoznamchaWithErpSession } from "@/app/api/erp/roznamcha/posting";
@@ -59,7 +60,7 @@ const postSchema = z.object({
   insuranceNote: z.string().trim().max(240).optional().default(""),
   cbmOverrides: z.record(z.string().uuid(), z.coerce.number().min(0).max(1000)).optional().default({}),
   debitLedgerId: z.string().uuid(),
-}).refine((b) => b.dateTo >= b.dateFrom, { message: "To date must be on or after From date", path: ["dateTo"] });
+}).refine((b) => b.dateTo >= b.dateFrom, { message: "whb.err_date_range", path: ["dateTo"] });
 
 function scopeOf(warehouse: any) {
   return { countryId: warehouse.country_id ?? null, countryBranchId: warehouse.country_branch_id ?? null, cityBranchId: warehouse.city_branch_id ?? null };
@@ -69,6 +70,8 @@ function scopeOf(warehouse: any) {
 export async function GET(request: NextRequest) {
   try {
     const session = await requireErpSession();
+    // Bill rows carry business data only (names, numbers, amounts); labels are translated on the client.
+    const lang = await getRequestLanguage(request.nextUrl.searchParams.get("lang"));
     const q = getSchema.parse(Object.fromEntries(request.nextUrl.searchParams.entries()));
     const data = await withLocalPg(async (sql) => {
       if (!q.warehouseId) return { warehouses: await listWarehousesForBill(sql, session) };
@@ -97,7 +100,7 @@ export async function GET(request: NextRequest) {
       };
     });
     if (!data) return apiError("NOT_FOUND", "Warehouse not found or access denied", 404);
-    return apiOk(data);
+    return apiOk({ ...data, lang });
   } catch (error) {
     return handleApiError(error);
   }
