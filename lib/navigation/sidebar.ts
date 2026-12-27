@@ -652,6 +652,24 @@ export const sidebarTree: SidebarNode[] = [
         roles: ["super_admin", "agent_user"]
       },
       {
+        key: "shipping-truck-entry",
+        labelKey: "nav.truck_entry",
+        href: "/dashboard/shipping-line/truck-entry" as Route,
+        roles: ["super_admin", "agent_user"]
+      },
+      {
+        key: "shipping-air-entry",
+        labelKey: "nav.air_entry",
+        href: "/dashboard/shipping-line/air-entry" as Route,
+        roles: ["super_admin", "agent_user"]
+      },
+      {
+        key: "shipping-train-entry",
+        labelKey: "nav.train_entry",
+        href: "/dashboard/shipping-line/train-entry" as Route,
+        roles: ["super_admin", "agent_user"]
+      },
+      {
         key: "shipping-shipment-report",
         labelKey: "nav.shipment_report",
         href: "/dashboard/shipping-line/shipment-report" as Route,

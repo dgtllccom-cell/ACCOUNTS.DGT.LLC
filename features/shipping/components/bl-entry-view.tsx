@@ -1,198 +1,33 @@
 "use client";
 
+/**
+ * The entry form of the four transport ways: BL Entry (sea), Truck Entry (road), Air Entry (air), Train Entry (rail).
+ * One form; words, fields and where they are kept come from lib/shipping/transport-entries.ts. `readOnly` opens the same page to look only.
+ */
 import { printStore } from "@/lib/store/print-store";
-import { DownloadActionIcon, PdfActionIcon } from "@/components/ui/download-action-icon";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import {
-  CheckCircle2,
-  ChevronDown,
-  Download,
-  Edit2,
-  Eye,
-  FileCheck,
-  Mail,
-  MoreVertical,
-  Plus,
-  Printer,
-  RefreshCcw,
-  Save,
-  Search,
-  Ship,
-  Sparkles,
-  SquareArrowOutUpRight,
-  Trash2,
-  X
-} from "lucide-react";
+import { DownloadActionIcon } from "@/components/ui/download-action-icon";
+import { useEffect, useMemo, useState } from "react";
+import { CheckCircle2, Edit2, Eye, FileCheck, MoreVertical, Plane, Printer, Save, Ship, TrainFront, Trash2, Truck, X, type LucideIcon } from "lucide-react";
+import { DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { SearchSelect, type SearchSelectOption } from "@/components/ui/search-select";
+import { SearchSelect } from "@/components/ui/search-select";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { Th } from "@/components/ui/translated-th";
-import { ClearingAgentPicker } from "@/features/shipping/components/clearing-agent-picker";
-import { ShippingLinePicker } from "@/features/shipping/components/shipping-line-picker";
 import { GoodsPicker, type GoodsPickerValue } from "@/features/goods-master/components/goods-picker";
 import { apiGet } from "@/lib/api/client";
 import { useIntakeDraft } from "@/lib/document-intelligence/use-intake-draft";
-import { VoiceDictateButton } from "@/components/voice-dictate-button";
+import { escapeHtml as esc } from "@/lib/reports/erp-report-template-builder";
+import { calculateBlGoodsItem, type BlGoodsItem } from "@/lib/shipping/entry-goods";
+import { ENTRY_STATUSES, MODES, bodyFromForm, emptyEntryForm, formFromOrder, formFromRecord, goodsFromOrder, orderParts, problemOf, statusWord, totalsOf, wayFields, type EntryField, type EntryMode, type FormKey, type Word } from "@/lib/shipping/transport-entries";
 
-export type BlGoodsItem = {
-  id: string;
-  goodsId?: string | null;
-  goodsVariationId?: string | null;
-  goodsName: string;
-  goodsSize: string;
-  goodsBrand: string;
-  goodsOrigin: string;
-  hsCode: string;
-  allotName: string;
-  warehouseId?: string | null;
-  warehouse: string;
-  wAccId?: string | null;
-  wAcc: string;
-  qtyName: string;
-  qtyNo: number;
-  qtyKgs: number;
-  totalGrossWeight: number;
-  emptyPerBag: number;
-  totalEmptyWeight: number;
-  netWeight: number;
-  priceType: string;
-  divideType: string;
-  currency1: string;
-  rate1: number;
-  op: string;
-  currency2: string;
-  rate2: number;
-  primaryAmount: number;
-  finalAmount: number;
-  qualityReportStatus: string;
-};
+export { calculateBlGoodsItem, type BlGoodsItem };
 
-type OptionRow = {
-  id: string;
-  name: string;
-  code?: string | null;
-  iso2?: string | null;
-  iso3?: string | null;
-  currency_code?: string | null;
-  local_currency?: string | null;
-  country_id?: string | null;
-  country_branch_id?: string | null;
-  city_branch_id?: string | null;
-  city_name?: string | null;
-  account_number?: string | null;
-  manual_reference_number?: string | null;
-  customer_number?: string | null;
-  country_serial_number?: string | null;
-  branch_serial_number?: string | null;
-  account_name?: string | null;
-  account_currency?: string | null;
-  account_balance?: number | string | null;
-  current_balance?: number | string | null;
-  currency?: string | null;
-};
-
-type ShippingRecord = {
-  id: string;
-  country_id: string | null;
-  country_branch_id: string | null;
-  city_branch_id: string | null;
-  shipping_line_name: string;
-  bl_number: string;
-  container_number: string | null;
-  vessel_name: string | null;
-  voyage_number: string | null;
-  loading_port: string | null;
-  discharge_port: string | null;
-  eta: string | null;
-  etd: string | null;
-  shipment_status: string;
-  account_number: string | null;
-  debit: number | string;
-  credit: number | string;
-  currency_code: string;
-  report_payload?: any;
-  created_at: string;
-  countries?: { name: string; iso2: string | null; currency_code: string } | null;
-  country_branches?: { name: string; code: string | null } | null;
-  city_branches?: { name: string; code: string | null; city_name: string | null } | null;
-  ledgers?: { code: string; name: string; currency: string } | null;
-  profiles?: { full_name: string | null } | null;
-};
-
-type ShippingData = {
-  records: ShippingRecord[];
-  filters: {
-    countries: OptionRow[];
-    countryBranches: OptionRow[];
-    cityBranches: OptionRow[];
-    ledgers: OptionRow[];
-  };
-  session: {
-    isSuperAdmin: boolean;
-    fullName: string | null;
-    roles: string[];
-  };
-};
-
-const BL_CACHE_MS = 1000 * 60 * 3;
-const blDataCache = new Map<string, { data: ShippingData; cachedAt: number }>();
-
-const emptyForm = {
-  id: "",
-  countryId: "",
-  countryBranchId: "",
-  cityBranchId: "",
-  ledgerId: "",
-  shippingLineId: "",
-  shippingLineName: "",
-  clearingAgentId: "",
-  blNumber: "",
-  containerNumber: "",
-  vesselName: "",
-  voyageNumber: "",
-  loadingPort: "",
-  dischargePort: "",
-  eta: todayIso(),
-  etd: todayIso(),
-  shipmentStatus: "draft",
-  purchaseConfirmationStatus: "Confirmed",
-  loadingStatus: "Completed",
-  accountNumber: "",
-  debit: "0",
-  credit: "0",
-  currencyCode: "USD",
-  supplierCustomer: "",
-  deliveryStatus: "Pending",
-  customerAccountNo: "",
-  shippingType: "By Sea",
-  shipmentType: "Import",
-  importer: "",
-  exporter: "",
-  notifyParty: "",
-  bookingNo: "",
-  bookingCompanyType: "Shipping Line",
-  bookingCompanyName: "",
-  bookingDate: todayIso(),
-  issueDate: todayIso(),
-  issueSerial: "",
-  blType: "New BL",
-  routeCountry: "PK / UAE",
-  loadingCountry: "",
-  receivingCountry: "",
-  loadDate: todayIso(),
-  receiveDate: todayIso(),
-  containerType: "Dry Container 20FT",
-  containerName: "",
-  sealNumber: "",
-  dischargeVessel: "",
-  dischargeDate: todayIso(),
-  carrierRemarks: ""
-};
+type LedgerOption = { id: string; name: string; code?: string | null };
+export const MODE_ICONS: Record<EntryMode, LucideIcon> = { sea: Ship, road: Truck, air: Plane, rail: TrainFront };
 
 const emptyDraftGoods = {
   goodsId: "",
@@ -210,227 +45,87 @@ const emptyDraftGoods = {
   wAccId: "",
   wAcc: "",
   qtyName: "BAGS",
-  qtyNo: "100",
-  qtyKgs: "50",
-  emptyPerBag: "0.10",
+  qtyNo: "",
+  qtyKgs: "",
+  emptyPerBag: "",
   priceType: "P/KGs",
   divideType: "D/KGs",
   currency1: "USD",
-  rate1: "12.50",
+  rate1: "",
   op: "*",
-  currency2: "PKR",
-  rate2: "280.00",
+  currency2: "USD",
+  rate2: "",
   qualityReportStatus: "" // no inspection input on this form: a line is "not inspected" until a real result is recorded
 };
 
-export function calculateBlGoodsItem(draft: {
-  qtyNo: number | string;
-  qtyKgs: number | string;
-  emptyPerBag: number | string;
-  priceType: string;
-  divideType: string;
-  currency1: string;
-  rate1: number | string;
-  op: string;
-  currency2: string;
-  rate2: number | string;
-}) {
-  const qtyNo = Math.max(0, Number(draft.qtyNo) || 0);
-  const qtyKgs = Math.max(0, Number(draft.qtyKgs) || 0);
-  const emptyKgs = Math.max(0, Number(draft.emptyPerBag) || 0);
-  const rate1 = Math.max(0, Number(draft.rate1) || 0);
-  const rate2 = Math.max(0, Number(draft.rate2) || 0);
-  const op = draft.op === "/" ? "/" : "*";
-
-  // Total Gross KGS
-  const totalGrossWeight = qtyNo > 0 ? qtyNo * qtyKgs : qtyKgs;
-
-  // Total Empty Packing Weight
-  const totalEmptyWeight = qtyNo > 0 ? qtyNo * emptyKgs : emptyKgs;
-
-  // Net Weight = Gross - Empty
-  const netWeight = Math.max(0, totalGrossWeight - totalEmptyWeight);
-
-  // Tons
-  const tons = netWeight / 1000;
-
-  // Primary Amount based on Price Type & Divide Type
-  let primaryAmount = 0;
-  if (draft.priceType === "P/TON") {
-    primaryAmount = tons * rate1;
-  } else if (draft.priceType === "P/BAG" || draft.priceType === "P/ITEM") {
-    primaryAmount = qtyNo * rate1;
-  } else {
-    // Default P/KGs
-    if (draft.divideType === "D/TON") {
-      primaryAmount = tons * rate1;
-    } else {
-      primaryAmount = netWeight * rate1;
-    }
-  }
-
-  // Currency conversion (historical rate, executed once)
-  let finalAmount = 0;
-  if (op === "/") {
-    finalAmount = rate2 > 0 ? primaryAmount / rate2 : 0;
-  } else {
-    finalAmount = rate2 > 0 ? primaryAmount * rate2 : primaryAmount;
-  }
-
-  return {
-    totalGrossWeight: roundPrecision(totalGrossWeight, 2),
-    totalEmptyWeight: roundPrecision(totalEmptyWeight, 2),
-    netWeight: roundPrecision(netWeight, 2),
-    tons: roundPrecision(tons, 3),
-    primaryAmount: roundPrecision(primaryAmount, 2),
-    finalAmount: roundPrecision(finalAmount, 2)
-  };
-}
-
-function roundPrecision(val: number, decimals = 2): number {
-  const factor = Math.pow(10, decimals);
-  return Math.round((val + Number.EPSILON) * factor) / factor;
-}
-
 function money(value: number | string | null | undefined, maxDec = 2) {
   const n = Number(value ?? 0);
-  return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: maxDec });
-}
-
-function toOption(row: OptionRow, extra = ""): SearchSelectOption {
-  const label = row.code ? `${row.name} (${row.code})` : row.name;
-  return {
-    value: row.id,
-    label,
-    keywords: [row.name, row.code, row.iso2, row.iso3, row.currency_code, row.local_currency, row.city_name, extra].filter(Boolean).join(" ")
-  };
-}
-
-function todayIso() {
-  return new Date().toISOString().slice(0, 10);
+  return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: maxDec });
 }
 
 export function BlEntryView({
-  context = "shipping",
+  mode = "sea",
   initialRecord = null,
+  readOnly = false,
+  onEdit,
+  onSaved,
   onBack
 }: {
-  context?: "shipping" | "purchase";
+  mode?: EntryMode;
+  /** the saved record, as the register read it */
   initialRecord?: any;
+  readOnly?: boolean;
+  onEdit?: () => void;
+  onSaved?: (message: string) => void;
   onBack?: () => void;
 }) {
   const lang = useActiveLanguage() || "en";
   const _ = (key: Parameters<typeof t>[1], fallback: string) => t(lang, key, fallback);
-  // a form label without its required-field mark, for summaries and print
+  // a form label without its required-field mark; the mark is added only where saving really needs the field
   const plain = (key: Parameters<typeof t>[1], fallback: string) => _(key, fallback).replace(/\s*\*\s*$/, "");
-  // the stored BL mode is a fixed value; show its label in the viewer's language
+  const word = (w: Word) => t(lang, w[0] as never, w[1]).replace(/\s*\*\s*$/, "");
+  const m = MODES[mode], Icon = MODE_ICONS[mode];
+  // the stored BL type is a fixed value; show its label in the viewer's language
   const blTypeLabel = (v: string) =>
     v === "New BL" ? _("ble.opt_new_bl", "New BL") : v === "Old BL" ? _("ble.opt_old_bl", "Old BL") : v === "Edit BL" ? _("ble.opt_edit_bl", "Edit BL") : v;
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
-  const moduleEyebrow = context === "shipping" ? _("ble.eyebrow_shipping", "Shipping Line / B/L Entry") : _("ble.eyebrow_purchase", "Purchase Workflow / B/L");
 
-  const [data, setData] = useState<ShippingData | null>(null);
+  const [ledgers, setLedgers] = useState<LedgerOption[]>([]);
   const [warehouses, setWarehouses] = useState<{ id: string; name: string; code?: string }[]>([]);
-  const [form, setForm] = useState(emptyForm);
-  const [goodsItems, setGoodsItems] = useState<BlGoodsItem[]>([]);
+  const [lines, setLines] = useState<{ id: string; name: string }[]>([]);
+  const [orders, setOrders] = useState<Record<string, any>[]>([]);
+  const [ordersState, setOrdersState] = useState<"loading" | "ready" | "failed">("loading");
+  const [form, setForm] = useState(() => (initialRecord ? formFromRecord(initialRecord) : emptyEntryForm(mode)));
+  const [goodsItems, setGoodsItems] = useState<BlGoodsItem[]>(() => (Array.isArray(initialRecord?.report_payload?.goodsItems) ? initialRecord.report_payload.goodsItems : []));
   const [draftGoods, setDraftGoods] = useState(emptyDraftGoods);
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const [activeRowMenuIdx, setActiveRowMenuIdx] = useState<number | null>(null);
   const [qualityModalItem, setQualityModalItem] = useState<BlGoodsItem | null>(null);
   const [viewDetailsItem, setViewDetailsItem] = useState<BlGoodsItem | null>(null);
-
-  const [query, setQuery] = useState("");
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
+  const [note, setNote] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [activeStep, setActiveStep] = useState(3); // default step 3 (Goods Entry) as in reference screenshot
-  const didRunInitialSearch = useRef(false);
-  const intake = useIntakeDraft("shipping_bl_records");
+  const [entryError, setEntryError] = useState("");
+  const [activeStep, setActiveStep] = useState(1);
+  // scanned documents are bills of lading: only the sea form takes one
+  const intake = useIntakeDraft(mode === "sea" ? "shipping_bl_records" : "");
 
-  // Load warehouses from database
+  // The lists of the form. A list that cannot be read leaves its field free to write.
   useEffect(() => {
-    async function fetchWarehouses() {
-      try {
-        const res = await apiGet<{ warehouses: any[] }>("/api/erp/warehouses?limit=500");
-        if (Array.isArray(res?.warehouses)) {
-          setWarehouses(
-            res.warehouses.map((w: any) => ({
-              id: w.id,
-              name: w.name || w.warehouse_name,
-              code: w.code || w.warehouse_code
-            }))
-          );
-        }
-      } catch {
-        // Fallback gracefully
-      }
+    if (readOnly) return;
+    let live = true;
+    void apiGet<{ warehouses: any[] }>("/api/erp/warehouses?limit=500")
+      .then((res) => { if (live && Array.isArray(res?.warehouses)) setWarehouses(res.warehouses.map((w: any) => ({ id: w.id, name: w.name || w.warehouse_name, code: w.code || w.warehouse_code }))); })
+      .catch(() => null);
+    void apiGet<any>(`/api/erp/shipping/bl-records?limit=1&mode=${mode}`).then((res) => { if (live) setLedgers(res?.filters?.ledgers ?? []); }).catch(() => null);
+    if (mode === "sea") void apiGet<any>("/api/erp/shipping-lines?limit=200&lang=en").then((res) => { if (live) setLines(res?.shippingLines ?? []); }).catch(() => null);
+    if (!initialRecord) {
+      void apiGet<any>("/api/erp/clearing-agent/customer-order")
+        .then((res) => { if (live) { setOrders(Array.isArray(res) ? res : res?.data ?? []); setOrdersState("ready"); } })
+        .catch(() => { if (live) setOrdersState("failed"); });
     }
-    void fetchWarehouses();
-  }, []);
-
-  // Hydrate initial record when editing an existing BL
-  useEffect(() => {
-    if (!initialRecord) return;
-    const r = initialRecord;
-    const payload = r.report_payload || {};
-    setForm({
-      id: r.id || "",
-      countryId: r.country_id || "",
-      countryBranchId: r.country_branch_id || "",
-      cityBranchId: r.city_branch_id || "",
-      ledgerId: r.ledger_id || "",
-      shippingLineId: r.shipping_line_id || "",
-      shippingLineName: r.shipping_line_name || "",
-      clearingAgentId: r.clearing_agent_id || "",
-      blNumber: r.bl_number || "",
-      containerNumber: r.container_number || "",
-      vesselName: r.vessel_name || "",
-      voyageNumber: r.voyage_number || "",
-      loadingPort: r.loading_port || "",
-      dischargePort: r.discharge_port || "",
-      eta: r.eta ? r.eta.slice(0, 10) : todayIso(),
-      etd: r.etd ? r.etd.slice(0, 10) : todayIso(),
-      shipmentStatus: r.shipment_status || "draft",
-      purchaseConfirmationStatus: payload.purchaseConfirmationStatus || "Confirmed",
-      loadingStatus: payload.loadingStatus || "Completed",
-      accountNumber: r.account_number || "",
-      debit: String(r.debit ?? 0),
-      credit: String(r.credit ?? 0),
-      currencyCode: r.currency_code || "USD",
-      supplierCustomer: payload.supplierCustomer || "",
-      deliveryStatus: payload.deliveryStatus || "Pending",
-      customerAccountNo: payload.customerAccountNo || "",
-      shippingType: payload.shippingType || "By Sea",
-      shipmentType: payload.shipmentType || "Import",
-      importer: payload.importer || r.importer || "",
-      exporter: payload.exporter || r.exporter || "",
-      notifyParty: payload.notifyParty || r.notifyParty || "",
-      bookingNo: payload.booking?.bookingNo || "",
-      bookingCompanyType: payload.booking?.bookingCompanyType || "Shipping Line",
-      bookingCompanyName: payload.booking?.bookingCompanyName || "",
-      bookingDate: payload.booking?.bookingDate ? payload.booking.bookingDate.slice(0, 10) : todayIso(),
-      issueDate: payload.booking?.issueDate ? payload.booking.issueDate.slice(0, 10) : todayIso(),
-      issueSerial: payload.booking?.issueSerial || "",
-      blType: payload.booking?.blType || "Edit BL",
-      routeCountry: payload.booking?.routeCountry || "",
-      loadingCountry: payload.booking?.loadingCountry || "",
-      receivingCountry: payload.booking?.receivingCountry || "",
-      loadDate: payload.booking?.loadDate ? payload.booking.loadDate.slice(0, 10) : todayIso(),
-      receiveDate: payload.booking?.receiveDate ? payload.booking.receiveDate.slice(0, 10) : todayIso(),
-      containerType: payload.containerLoading?.containerType || "Dry Container 20FT",
-      containerName: payload.containerLoading?.containerName || "",
-      sealNumber: payload.containerLoading?.sealNumber || "",
-      dischargeVessel: payload.containerLoading?.dischargeVessel || r.vessel_name || "",
-      dischargeDate: payload.containerLoading?.dischargeDate ? payload.containerLoading.dischargeDate.slice(0, 10) : todayIso(),
-      carrierRemarks: payload.carrierRemarks || ""
-    });
-
-    if (Array.isArray(payload.goodsItems) && payload.goodsItems.length > 0) {
-      setGoodsItems(payload.goodsItems);
-    }
-  }, [initialRecord]);
+    return () => { live = false; };
+  }, [mode, readOnly, initialRecord]);
 
   // Overlay AI-extracted values from Intake Draft
   useEffect(() => {
@@ -442,7 +137,6 @@ export function BlEntryView({
       if (p.bookingNumber) next.bookingNo = String(p.bookingNumber);
       if (p.vesselName) {
         next.vesselName = String(p.vesselName);
-        next.dischargeVessel = String(p.vesselName);
       }
       if (p.voyageNumber) next.voyageNumber = String(p.voyageNumber);
       if (p.portOfLoading) next.loadingPort = String(p.portOfLoading);
@@ -458,88 +152,26 @@ export function BlEntryView({
       return next;
     });
   }, [intake.draft]);
-
-  async function loadRecords(nextQuery = query, options: { force?: boolean } = {}) {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams({ limit: "100" });
-      if (nextQuery.trim()) params.set("q", nextQuery.trim());
-      if (form.countryId) params.set("countryId", form.countryId);
-      if (form.countryBranchId) params.set("countryBranchId", form.countryBranchId);
-      if (form.cityBranchId) params.set("cityBranchId", form.cityBranchId);
-      const cacheKey = params.toString();
-      const cached = blDataCache.get(cacheKey);
-      if (!options.force && cached && Date.now() - cached.cachedAt < BL_CACHE_MS) {
-        setData(cached.data);
-        setMessage("");
-        return;
-      }
-
-      const res = await fetch(`/api/erp/shipping/bl-records?${params.toString()}`, { cache: "no-store" });
-      const json = await res.json();
-      if (!res.ok || !json.ok) throw new Error(json?.error?.message ?? _("ble.err_load", "Unable to load B/L records"));
-      blDataCache.set(cacheKey, { data: json.data, cachedAt: Date.now() });
-      setData(json.data);
-      setMessage("");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : _("ble.err_load", "Unable to load B/L records"));
-    } finally {
-      setLoading(false);
-    }
+  const parts = useMemo(() => orderParts(orders, mode), [orders, mode]);
+  function fillFromOrder(value: string) {
+    const picked = parts.find((p) => p.value === value);
+    if (!picked) return;
+    setForm((f) => formFromOrder(mode, f, picked.order, picked.part));
+    const cargo = goodsFromOrder(picked.order);
+    if (cargo.length) setGoodsItems((items) => [...items.filter((i) => !String(i.id).startsWith("order-")), ...cargo]);
+    setEntryError("");
+    setNote(_("tent.order_filled", "Filled from order {no}. Check it and save.").replace("{no}", String(picked.order.order_no ?? "")));
   }
-
-  useEffect(() => {
-    void loadRecords("");
-  }, []);
-
-  useEffect(() => {
-    if (!didRunInitialSearch.current) {
-      didRunInitialSearch.current = true;
-      return;
-    }
-    const timeout = window.setTimeout(() => {
-      void loadRecords(query);
-    }, 350);
-    return () => window.clearTimeout(timeout);
-  }, [query]);
-
-  const countries = data?.filters.countries ?? [];
-  const countryBranches = data?.filters.countryBranches ?? [];
-  const cityBranches = data?.filters.cityBranches ?? [];
-  const ledgers = data?.filters.ledgers ?? [];
-
-  const selectedCountry = countries.find((row) => row.id === form.countryId) ?? null;
-  const selectedMainBranch = countryBranches.find((row) => row.id === form.countryBranchId) ?? null;
-  const selectedCityBranch = cityBranches.find((row) => row.id === form.cityBranchId) ?? null;
-  const selectedLedger = ledgers.find((row) => row.id === form.ledgerId) ?? null;
 
   // Live item draft calculations
   const liveDraftCalc = useMemo(() => calculateBlGoodsItem(draftGoods), [draftGoods]);
 
-  // Grand totals across all container items
-  const grandTotals = useMemo(() => {
-    const totalKgs = goodsItems.reduce((acc, it) => acc + (Number(it.totalGrossWeight) || 0), 0);
-    const netWeight = goodsItems.reduce((acc, it) => acc + (Number(it.netWeight) || 0), 0);
-    const finalAmount = goodsItems.reduce((acc, it) => acc + (Number(it.finalAmount) || 0), 0);
-    const currency = goodsItems[0]?.currency2 || draftGoods.currency2 || form.currencyCode || "PKR";
-    return {
-      totalKgs: roundPrecision(totalKgs, 2),
-      netWeight: roundPrecision(netWeight, 2),
-      finalAmount: roundPrecision(finalAmount, 2),
-      currency
-    };
-  }, [goodsItems, draftGoods.currency2, form.currencyCode]);
+  // Grand totals across all goods lines
+  const grandTotals = useMemo(() => ({ ...totalsOf(goodsItems), currency: goodsItems[0]?.currency2 || form.currencyCode || "USD" }), [goodsItems, form.currencyCode]);
 
-  function updateField(field: keyof typeof emptyForm, value: string) {
-    setForm((current) => {
-      const next = { ...current, [field]: value };
-      if (field === "vesselName") {
-        next.dischargeVessel = value;
-      } else if (field === "dischargeVessel") {
-        next.vesselName = value;
-      }
-      return next;
-    });
+  function updateField(field: FormKey, value: string) {
+    setForm((current) => ({ ...current, [field]: value, ...(field === "shippingLineName" ? { shippingLineId: lines.find((l) => l.name.trim().toLowerCase() === value.trim().toLowerCase())?.id ?? "" } : {}) }));
+    setEntryError("");
   }
 
   function updateDraftGoods(field: keyof typeof emptyDraftGoods, value: string) {
@@ -686,159 +318,86 @@ export function BlEntryView({
   }
 
   function handleClearAllGoods() {
-    if (!confirm(_("ble.clear_all_confirm", "Clear all entered B/L data on this form? This cannot be undone."))) return;
+    if (!confirm(_("tent.confirm_clear", "Clear everything written on this form?"))) return;
     setGoodsItems([]);
     setDraftGoods(emptyDraftGoods);
     setEditingIdx(null);
   }
 
-  function handleClearBl() {
-    if (!confirm(_("ble.clear_all_confirm", "Clear all entered B/L data on this form? This cannot be undone."))) return;
-    setForm((current) => ({
-      ...emptyForm,
-      countryId: current.countryId,
-      countryBranchId: current.countryBranchId,
-      cityBranchId: current.cityBranchId,
-      currencyCode: current.currencyCode
-    }));
+  function handleClearEntry() {
+    if (!confirm(_("tent.confirm_clear", "Clear everything written on this form?"))) return;
+    // the record itself, its branch and its order stay: only what was written is cleared
+    setForm((f) => ({ ...emptyEntryForm(mode), id: f.id, countryId: f.countryId, countryBranchId: f.countryBranchId, cityBranchId: f.cityBranchId, ledgerId: f.ledgerId, clearingAgentId: f.clearingAgentId, currencyCode: f.currencyCode, ...(f.id ? { orderId: f.orderId, orderNo: f.orderNo, orderPart: f.orderPart } : {}) }));
     setGoodsItems([]);
     setDraftGoods(emptyDraftGoods);
     setEditingIdx(null);
+    setNote("");
   }
 
   async function saveRecord() {
-    setErrorMessage("");
-    if (form.eta && form.etd && new Date(form.eta).getTime() < new Date(form.etd).getTime()) {
-      setErrorMessage(_("ble.err_eta_etd", "ETA (Arrival Date) must be on or after ETD (Departure Date)"));
+    setEntryError("");
+    const problem = problemOf(mode, form);
+    if (problem) {
+      setActiveStep(problem.step);
+      setEntryError(word(problem.word).replace("{name}", problem.name ? word(problem.name) : ""));
       return;
     }
-    if (!form.importer.trim()) {
-      setErrorMessage(_("ble.err_importer", "Please enter or select a valid Importer."));
-      return;
-    }
-    if (!form.exporter.trim()) {
-      setErrorMessage(_("ble.err_exporter", "Please enter or select a valid Exporter."));
-      return;
-    }
-
     setSaving(true);
-    setMessage("");
     try {
-      const isEdit = Boolean(form.id);
-      const url = "/api/erp/shipping/bl-records";
-      const method = isEdit ? "PATCH" : "POST";
-
-      const payloadBody: any = {
-        countryId: form.countryId || null,
-        countryBranchId: form.countryBranchId || null,
-        cityBranchId: form.cityBranchId || null,
-        ledgerId: form.ledgerId || null,
-        shippingLineId: form.shippingLineId || null,
-        shippingLineName: form.shippingLineName,
-        clearingAgentId: form.clearingAgentId || null,
-        blNumber: form.blNumber || `BL-${Date.now().toString().slice(-6)}`,
-        containerNumber: form.containerNumber || null,
-        vesselName: form.vesselName || null,
-        voyageNumber: form.voyageNumber || null,
-        loadingPort: form.loadingPort || null,
-        dischargePort: form.dischargePort || null,
-        eta: form.eta || null,
-        etd: form.etd || null,
-        shipmentStatus: form.shipmentStatus,
-        accountNumber: form.accountNumber || null,
-        debit: grandTotals.finalAmount || Number(form.debit || 0),
-        credit: Number(form.credit || 0),
-        currencyCode: grandTotals.currency || form.currencyCode || "USD",
-        importer: form.importer,
-        exporter: form.exporter,
-        notifyParty: form.notifyParty || null,
-        remarks: form.carrierRemarks || null,
-        reportPayload: {
-          supplierCustomer: form.supplierCustomer,
-          deliveryStatus: form.deliveryStatus,
-          customerAccountNo: form.customerAccountNo,
-          shippingType: form.shippingType,
-          shipmentType: form.shipmentType,
-          purchaseConfirmationStatus: form.purchaseConfirmationStatus,
-          loadingStatus: form.loadingStatus,
-          booking: {
-            bookingNo: form.bookingNo,
-            bookingCompanyType: form.bookingCompanyType,
-            bookingCompanyName: form.bookingCompanyName,
-            bookingDate: form.bookingDate,
-            issueDate: form.issueDate,
-            issueSerial: form.issueSerial,
-            blType: form.blType,
-            routeCountry: form.routeCountry,
-            loadingCountry: form.loadingCountry,
-            receivingCountry: form.receivingCountry,
-            loadDate: form.loadDate,
-            receiveDate: form.receiveDate
-          },
-          goodsItems,
-          totalGrossWeight: grandTotals.totalKgs,
-          netWeight: grandTotals.netWeight,
-          grandFinalAmount: grandTotals.finalAmount,
-          currency: grandTotals.currency,
-          containerLoading: {
-            containerType: form.containerType,
-            containerName: form.containerName,
-            sealNumber: form.sealNumber,
-            dischargeVessel: form.dischargeVessel,
-            dischargeDate: form.dischargeDate,
-            carrierRemarks: form.carrierRemarks
-          }
-        }
-      };
-
-      if (isEdit) {
-        payloadBody.id = form.id;
-      }
-
-      const res = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payloadBody)
-      });
+      const body = bodyFromForm(mode, form, goodsItems, initialRecord);
+      const res = await fetch("/api/erp/shipping/bl-records", { method: initialRecord ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json?.error?.message ?? _("ble.err_save", "Unable to save B/L record"));
-
       if (json.data?.recordId && intake.draft) await intake.consume(String(json.data.recordId));
-      setMessage(`${_("ble.generated_bl_msg", "Generated B/L:")} ${json.data?.blNumber || form.blNumber}`);
-      await loadRecords("", { force: true });
-      if (onBack) onBack();
+      const done = _("tent.saved", "Entry saved: {no}").replace("{no}", String(json.data?.blNumber ?? json.data?.record?.bl_number ?? body.blNumber));
+      setNote(done);
+      onSaved?.(done);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : _("ble.err_save", "Unable to save B/L record"));
+      setEntryError(error instanceof Error ? error.message : _("ble.err_save", "Unable to save B/L record"));
     } finally {
       setSaving(false);
     }
   }
 
-  // Print full live B/L Goods Container Report
-  async function handlePrintReport() {
-    setMenuOpen(false);
+  const fields = wayFields(m);
+  /** a field's value as it is read: a choice in the reader's language */
+  const shown = (f: EntryField) => { const v = form[f.key], o = f.options?.find((x) => x.value === v); return o ? word(o.word) : v; };
+  const facts: Array<{ title: string; tone: string; rows: Array<[string, string, boolean?]> }> = [
+    { title: _("tent.entry", "Entry"), tone: "text-cyan-400", rows: [
+      [word(m.doc.word), form.blNumber, true], [plain("ble.lbl_issue_date", "Issue Date"), form.issueDate, true], [plain("ble.lbl_issue_serial", "Issue Serial No"), form.issueSerial, true],
+      ...(mode === "sea" ? [[_("ble.lbl_bl_type", "BL Type"), blTypeLabel(form.blType)] as [string, string]] : []), [_("bler.col_status", "Status"), word(statusWord(form.shipmentStatus))], [_("tent.order_no", "Order No."), form.orderNo, true] ] },
+    { title: _("tent.transport", "Transport"), tone: "text-amber-400", rows: fields.filter((f) => f !== m.doc && ![m.from, m.to].includes(f) && f.type !== "date").map((f) => [word(f.word), shown(f), f.ltr]) },
+    { title: _("ble.ml_route", "Route"), tone: "text-emerald-400", rows: [...fields.filter((f) => [m.from, m.to].includes(f) || f.type === "date").map((f) => [word(f.word), shown(f), f.type === "date"] as [string, string, boolean]), [_("tent.route_countries", "Route Countries"), form.routeCountry]] },
+    { title: _("tent.parties", "Parties"), tone: "text-slate-300", rows: [[plain("ble.lbl_importer", "Importer"), form.importer], [plain("ble.lbl_exporter", "Exporter"), form.exporter], [plain("ble.lbl_notify_party", "Notify Party"), form.notifyParty], [plain("ble.lbl_customer_account", "Customer Account No"), form.customerAccountNo, true]] },
+    { title: _("ble.ms_booking", "Booking Details"), tone: "text-slate-300", rows: [[plain("ble.lbl_booking_no", "Booking No"), form.bookingNo, true], [plain("ble.lbl_booking_company_name", "Booking Company Name"), form.bookingCompanyName], [plain("ble.lbl_booking_date", "Booking Date"), form.bookingDate, true], [plain("ble.lbl_shipment_type", "Shipment Type"), word([`ble.opt_${form.shipmentType.toLowerCase()}`, form.shipmentType])]] },
+    { title: _("ble.lbl_remarks", "Remarks"), tone: "text-slate-300", rows: [["", form.carrierRemarks]] }
+  ];
+
+  // Print the entry with its goods
+  function handlePrintReport() {
+    const titleText = `${word(m.formTitle)}${form.blNumber ? ` ${form.blNumber}` : ""}`;
     const htmlContent = `
       <!DOCTYPE html>
-      <html dir="${isRtl ? "rtl" : "ltr"}" lang="${lang}" data-erp-paginate="true">
+      <html dir="${isRtl ? "rtl" : "ltr"}" lang="${lang}">
       <head>
         <meta charset="utf-8">
-        <title>${_("ble.lbl_goods_container_report", "Goods Container Report")} - ${form.blNumber || "BL"}</title>
+        <title>${esc(titleText)}</title>
         <style>
           @page { size: A4 landscape; margin: 12mm; }
           body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11px; color: #1e293b; margin: 0; padding: 10px; }
           .header { border-bottom: 2px solid #0284c7; padding-bottom: 8px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: flex-end; }
           .title { font-size: 18px; font-weight: 900; color: #0369a1; text-transform: uppercase; }
           .subtitle { font-size: 10px; color: #64748b; }
-          .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+          .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
           .card { border: 1px solid #cbd5e1; border-radius: 4px; padding: 6px 8px; background: #f8fafc; }
           .card-title { font-size: 9px; font-weight: 800; color: #0284c7; text-transform: uppercase; margin-bottom: 4px; border-bottom: 1px dotted #cbd5e1; }
           .line { display: flex; justify-content: space-between; font-size: 9.5px; margin-bottom: 2px; }
           .line span:first-child { color: #64748b; font-weight: bold; }
           table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 9.5px; }
-          th { background: #0f172a; color: #ffffff; padding: 5px 6px; text-align: left; font-weight: 800; border: 1px solid #334155; }
+          th { background: #0f172a; color: #ffffff; padding: 5px 6px; text-align: start; font-weight: 800; border: 1px solid #334155; }
           td { padding: 5px 6px; border: 1px solid #e2e8f0; }
           tr:nth-child(even) { background: #f8fafc; }
-          .num { text-align: right; font-variant-numeric: tabular-nums; }
+          .num, th.num { text-align: end; font-variant-numeric: tabular-nums; }
           .net { color: #d97706; font-weight: 800; }
           .empty { color: #e11d48; }
           .total-bar { display: flex; justify-content: flex-end; gap: 24px; margin-top: 12px; padding: 8px 12px; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 4px; font-size: 11px; }
@@ -853,43 +412,13 @@ export function BlEntryView({
       <body>
         <div class="header">
           <div>
-            <div class="title">${_("ble.lbl_live_bl_report", "Live BL Report")} | ${_("ble.lbl_goods_container_report", "Goods Container Report")}</div>
-            <div class="subtitle">${_("ble.lbl_tracking_doc", "Tracking & Documentation")} | Issue Date: ${form.issueDate} | B/L No: ${form.blNumber || "-"}</div>
+            <div class="title">${esc(titleText)}</div>
+            <div class="subtitle">${esc([form.issueDate, form.orderNo].filter(Boolean).join(" | "))}</div>
           </div>
-          <div style="text-align: right;">
-            <b>ACCOUNTS.DGT.LLC</b><br>
-            <span style="color: #64748b;">${form.routeCountry || "Corridor Route"}</span>
-          </div>
+          <div style="text-align: end;"><b>ACCOUNTS.DGT.LLC</b><br><span style="color: #64748b;">${esc(form.routeCountry)}</span></div>
         </div>
-
         <div class="cards">
-          <div class="card">
-            <div class="card-title">${_("ble.lbl_bl_details", "BL Details")}</div>
-            <div class="line"><span>${_("ble.ml_mode", "Mode")}:</span> <span>${form.blType ? blTypeLabel(form.blType) : "-"}</span></div>
-            <div class="line"><span>${_("ble.ml_bl_no", "BL No")}:</span> <span>${form.blNumber || "-"}</span></div>
-            <div class="line"><span>${_("plrf.issue_date", "Issue Date")}:</span> <span>${form.issueDate || "-"}</span></div>
-            <div class="line"><span>${_("ble.ml_issue_serial", "Issue Serial")}:</span> <span>${form.issueSerial || "-"}</span></div>
-          </div>
-          <div class="card">
-            <div class="card-title">${_("ble.section_route", "Transport / Route")}</div>
-            <div class="line"><span>${_("ble.ml_vessel", "Vessel")}:</span> <span>${form.vesselName || "-"}</span></div>
-            <div class="line"><span>${plain("ble.lbl_voyage_number", "Voyage Number")}:</span> <span>${form.voyageNumber || "-"}</span></div>
-            <div class="line"><span>${plain("ble.lbl_port_of_loading", "Port of Loading")}:</span> <span>${form.loadingPort || "-"}</span></div>
-            <div class="line"><span>${plain("ble.lbl_port_of_discharge", "Port of Discharge")}:</span> <span>${form.dischargePort || "-"}</span></div>
-          </div>
-          <div class="card">
-            <div class="card-title">${_("ble.lbl_truck_details", "Truck Details")}</div>
-            <div class="line"><span>${_("ble.gt_container_no", "Container No")}:</span> <span>${form.containerNumber || "-"}</span></div>
-            <div class="line"><span>${_("ble.gt_seal_no", "Seal No")}:</span> <span>${form.sealNumber || "-"}</span></div>
-            <div class="line"><span>${_("ble.lbl_container_type", "Container Type")}:</span> <span>${form.containerType || "-"}</span></div>
-            <div class="line"><span>${_("ble.ml_shipping_line", "Shipping Line")}:</span> <span>${form.shippingLineName || "-"}</span></div>
-          </div>
-          <div class="card">
-            <div class="card-title">${_("ble.lbl_parties", "Parties")}</div>
-            <div class="line"><span>${plain("ble.lbl_importer", "Importer")}:</span> <span>${form.importer || "-"}</span></div>
-            <div class="line"><span>${plain("ble.lbl_exporter", "Exporter")}:</span> <span>${form.exporter || "-"}</span></div>
-            <div class="line"><span>${plain("ble.lbl_notify_party", "Notify Party")}:</span> <span>${form.notifyParty || "-"}</span></div>
-          </div>
+          ${facts.map((c) => `<div class="card"><div class="card-title">${esc(c.title)}</div>${c.rows.map(([k, v, ltr]) => `<div class="line"><span>${k ? `${esc(k)}:` : ""}</span> <span${ltr ? ' dir="ltr"' : ""}>${esc(v || "-")}</span></div>`).join("")}</div>`).join("")}
         </div>
 
         <table>
@@ -906,7 +435,7 @@ export function BlEntryView({
               <th>${_("ble.lbl_qty_name", "Qty Name")}</th>
               <th class="num">${_("ble.gt_qty_no", "Qty No")}</th>
               <th class="num">${_("ble.gt_total_gross_kg", "Total Gross KG")}</th>
-              <th class="num">${_("ble.lbl_empty_per_bag", "Empty/Bag KG")}</th>
+              <th class="num">${_("ble.gt_total_empty_kg", "Total Empty KG")}</th>
               <th class="num">${_("ble.gt_net_weight_kg", "Net Weight KG")}</th>
               <th>${_("ble.lbl_price_type", "Price Type")}</th>
               <th>${_("ble.lbl_divide_type", "Divide Type")}</th>
@@ -919,29 +448,29 @@ export function BlEntryView({
           <tbody>
             ${
               goodsItems.length === 0
-                ? `<tr><td colspan="19" style="text-align: center; padding: 20px; color: #94a3b8;">No items in container report.</td></tr>`
+                ? `<tr><td colspan="19" style="text-align: center; padding: 20px; color: #94a3b8;">${esc(_("tent.no_goods", "No goods in this entry yet. Write them in step 3 and press Submit."))}</td></tr>`
                 : goodsItems
                     .map(
                       (item, i) => `
                 <tr>
                   <td>${String(i + 1).padStart(2, "0")}</td>
-                  <td><b>${item.goodsName}</b></td>
-                  <td>${item.goodsSize || "-"}</td>
-                  <td>${item.goodsBrand || "-"}</td>
-                  <td>${item.goodsOrigin || "-"}</td>
-                  <td>${item.hsCode || "-"}</td>
-                  <td>${item.allotName || "-"}</td>
-                  <td>${item.warehouse || "-"}</td>
-                  <td>${item.qtyName}</td>
+                  <td><b>${esc(item.goodsName)}</b></td>
+                  <td>${esc(item.goodsSize || "-")}</td>
+                  <td>${esc(item.goodsBrand || "-")}</td>
+                  <td>${esc(item.goodsOrigin || "-")}</td>
+                  <td>${esc(item.hsCode || "-")}</td>
+                  <td>${esc(item.allotName || "-")}</td>
+                  <td>${esc(item.warehouse || "-")}</td>
+                  <td>${esc(item.qtyName)}</td>
                   <td class="num">${item.qtyNo}</td>
                   <td class="num">${money(item.totalGrossWeight)}</td>
-                  <td class="num empty">${money(item.emptyPerBag)}</td>
+                  <td class="num empty">${money(item.totalEmptyWeight)}</td>
                   <td class="num net">${money(item.netWeight)}</td>
-                  <td>${item.priceType}</td>
-                  <td>${item.divideType}</td>
-                  <td>${item.currency1} - ${money(item.rate1)}</td>
-                  <td>${item.op}</td>
-                  <td>${item.currency2} - ${money(item.rate2)}</td>
+                  <td>${esc(item.priceType)}</td>
+                  <td>${esc(item.divideType)}</td>
+                  <td>${esc(item.currency1)} - ${money(item.rate1)}</td>
+                  <td>${esc(item.op)}</td>
+                  <td>${esc(item.currency2)} - ${money(item.rate2)}</td>
                   <td class="num"><b>${money(item.finalAmount)}</b></td>
                 </tr>
               `
@@ -967,15 +496,14 @@ export function BlEntryView({
         </div>
 
         <div class="signatures">
-          <div class="sig-line">${_("ble.lbl_parties", "Prepared By")}</div>
-          <div class="sig-line">${_("ble.btn_quality_report", "Inspected / Verified By")}</div>
-          <div class="sig-line">${_("ble.lbl_bl_details", "Authorized Signatory")}</div>
+          <div class="sig-line">${_("tent.prepared_by", "Prepared By")}</div>
+          <div class="sig-line">${_("tent.checked_by", "Checked By")}</div>
+          <div class="sig-line">${_("tent.approved_by", "Approved By")}</div>
         </div>
-
       </body>
       </html>
     `;
-    printStore.openPrint(htmlContent, `${_("ble.lbl_goods_container_report", "Goods Container Report")} - ${form.blNumber || ""}`, { lang, templateKey: "bl-goods-container-report" });
+    printStore.openPrint(htmlContent, titleText, { lang, templateKey: "bl-goods-container-report" });
   }
 
   // Export CSV
@@ -1029,100 +557,57 @@ export function BlEntryView({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `bl-goods-container-${form.blNumber || "report"}-${todayIso()}.csv`;
+    a.download = `${m.prefix.toLowerCase()}-goods-${form.blNumber || "entry"}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    setMenuOpen(false);
   }
 
+  const input = (f: EntryField) => {
+    const v = form[f.key], label = `${word(f.word)}${f.must ? " *" : ""}`;
+    if (f.type === "select") {
+      const known = (f.options ?? []).map((o) => ({ value: o.value, label: word(o.word) }));
+      return <Field key={f.key} name={f.key} label={label} value={v} onChange={(x) => updateField(f.key, x)} asSelect options={[{ value: "", label: "—" }, ...known, ...(v && !known.some((o) => o.value === v) ? [{ value: v, label: v }] : [])]} />;
+    }
+    return <Field key={f.key} name={f.key} label={label} type={f.type === "carrier" || !f.type ? "text" : f.type} value={v} onChange={(x) => updateField(f.key, x)} ltr={f.ltr || f.type === "date"}
+      placeholder={f.auto ? _("tent.number_later", "Made when you save") : undefined} list={f.type === "carrier" && lines.length ? lines.map((l) => l.name) : undefined} />;
+  };
+
   return (
-    <div
-      className="mx-auto max-w-[1780px] space-y-3 bg-[#080d19] p-3 text-slate-100 print:bg-white print:text-slate-950"
-      dir={isRtl ? "rtl" : "ltr"}
-    >
-      {/* Top Header Bar */}
-      <div className="flex flex-col gap-3 rounded-lg border border-slate-800 bg-[#0c1424] p-3 shadow-md lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-2">
-          <div className="h-6 w-1 rounded-full bg-cyan-500" />
-          <h1 className="text-xl font-black uppercase tracking-wider text-slate-100">
-            {_("ble.title", "Bill of Lading (B/L)")}
-          </h1>
-          <span className="rounded bg-cyan-950/80 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-cyan-400 border border-cyan-800/60 whitespace-nowrap">
-            {blTypeLabel(form.blType)}
-          </span>
-          {form.id ? (
-            <span className="rounded bg-amber-950/80 px-2 py-0.5 text-[11px] font-bold text-amber-400 border border-amber-800/60 whitespace-nowrap">
-              Editing: {form.blNumber}
-            </span>
-          ) : null}
-        </div>
+    <div className="mx-auto max-w-[1780px] space-y-3 print:bg-white print:text-slate-950" dir={isRtl ? "rtl" : "ltr"} data-testid={`entry-form-${mode}`}>
+      <DemoTopBar
+        icon={<Icon />}
+        title={word(m.formTitle)}
+        chips={[word(statusWord(form.shipmentStatus)), ...(form.id ? [readOnly ? <span key="n" dir="ltr">{form.blNumber}</span> : _("tent.editing", "Changing {no}").replace("{no}", form.blNumber)] : [])]}
+        onBack={onBack}
+        backLabel={_("common.back", "Back")}
+      >
+        <button type="button" className={demoGhostBtn} onClick={handlePrintReport}><Printer className="h-3.5 w-3.5" />{_("common.print", "Print")}</button>
+        <button type="button" className={demoGhostBtn} onClick={exportCsv}><DownloadActionIcon className="h-3.5 w-3.5" />{_("ble.menu_csv", "Export CSV")}</button>
+        {readOnly
+          ? onEdit && <button type="button" className={demoNewBtn} onClick={onEdit}><Edit2 className="h-3.5 w-3.5" />{_("common.edit", "Edit")}</button>
+          : <button type="button" data-testid="entry-save" className={demoNewBtn} onClick={() => void saveRecord()} disabled={saving}><Save className="h-3.5 w-3.5" />{saving ? _("tent.saving", "Saving...") : _("common.save", "Save")}</button>}
+      </DemoTopBar>
+      {entryError ? <p role="alert" className="m-0 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-900 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200">{entryError}</p> : null}
+      {note ? <p role="status" className="m-0 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">{note}</p> : null}
 
-        <div className="flex flex-wrap items-center gap-2">
-          {onBack ? (
-            <Button type="button" size="sm" variant="outline" className="h-8 border-slate-700 bg-slate-800 text-xs text-slate-200 hover:bg-slate-700" onClick={onBack}>
-              {_("cbr.btn_back", "Back")}
-            </Button>
-          ) : null}
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="h-8 border-slate-700 bg-slate-800/80 text-xs font-semibold text-slate-200 hover:bg-slate-700 hover:text-white"
-            onClick={handlePrintReport}
-          >
-            <Printer className="mr-1.5 h-3.5 w-3.5 text-cyan-400" />
-            {_("ble.menu_print", "Print")}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="h-8 border-slate-700 bg-slate-800/80 text-xs font-semibold text-slate-200 hover:bg-slate-700 hover:text-white"
-            onClick={handlePrintReport}
-          >
-            <PdfActionIcon className="mr-1.5 h-3.5 w-3.5 text-rose-400" />
-            {_("ble.act_view", "View")}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="h-8 border-slate-700 bg-slate-800/80 text-xs font-semibold text-slate-200 hover:bg-slate-700 hover:text-white"
-            onClick={exportCsv}
-          >
-            <DownloadActionIcon className="mr-1.5 h-3.5 w-3.5 text-emerald-400" />
-            {_("ble.menu_csv", "Export CSV")}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            className="h-8 bg-cyan-600 font-bold text-white hover:bg-cyan-500 shadow-sm shadow-cyan-900"
-            onClick={saveRecord}
-            disabled={saving}
-          >
-            <Save className="mr-1.5 h-3.5 w-3.5" />
-            {saving ? _("ble.btn_generating", "Generating...") : _("common.save", "Save B/L")}
-          </Button>
-        </div>
-      </div>
-
-      {/* Main Grid: Left Panel (320px) + Right Panels (minmax 1fr) */}
-      <div className="grid gap-3 xl:grid-cols-[330px_minmax(0,1fr)]">
+      <div className={cn("grid gap-3 rounded-lg bg-[#080d19] p-3 text-slate-100", !readOnly && "xl:grid-cols-[330px_minmax(0,1fr)]")}>
         {/* Left Panel */}
+        {readOnly ? null : (
         <div className="space-y-2 rounded-lg border border-slate-800 bg-[#0c1424] p-2.5">
           {/* Top 3 Step Buttons */}
           <div className="grid grid-cols-3 gap-1">
-            {[
+            {([
               [1, _("ble.step1_label", "1) Parties")],
-              [2, _("ble.step2_label", "2) BL Entry")],
+              [2, word(m.step)],
               [3, _("ble.step3_label", "3) Goods Entry")]
-            ].map(([step, label]) => (
+            ] as const).map(([step, label]) => (
               <button
                 key={step}
                 type="button"
-                onClick={() => setActiveStep(Number(step))}
+                aria-pressed={activeStep === step}
+                onClick={() => setActiveStep(step)}
                 className={cn(
-                  "h-8 rounded border text-[11px] font-bold transition",
+                  "min-h-8 rounded border px-1 text-[11px] font-bold transition",
                   activeStep === step
                     ? "border-blue-500 bg-blue-600 text-white shadow-sm"
                     : "border-slate-800 bg-slate-900/60 text-slate-400 hover:border-slate-700 hover:text-slate-200"
@@ -1133,212 +618,61 @@ export function BlEntryView({
             ))}
           </div>
 
-          {/* STEP 1: Parties & Booking */}
+          {/* STEP 1: order, parties & booking */}
           {activeStep === 1 ? (
             <div className="space-y-2.5 rounded-lg border border-slate-800 bg-slate-900/50 p-2.5">
-              <div className="text-[11px] font-black uppercase tracking-wider text-amber-400">
-                {_("ble.step1_heading", "SR#: 1 - Parties & Booking")}
-              </div>
-              <Field
-                label={_("ble.lbl_customer_account", "Customer Account No *")}
-                value={form.customerAccountNo}
-                onChange={(v) => updateField("customerAccountNo", v)}
-              />
+              {!form.id ? (
+                <div className="space-y-1" data-testid="entry-order-pick">
+                  <Label className="text-[11px] font-bold uppercase text-slate-400">{_("tent.order_pick", "Fill from a customer order")}</Label>
+                  {ordersState === "failed" ? <p className="m-0 text-[11px] text-amber-400">{_("tent.order_failed", "The customer orders could not be read. You can still write the entry by hand.")}</p>
+                    : ordersState === "ready" && !parts.length ? <p className="m-0 text-[11px] text-slate-400">{_("tent.order_none", "No customer order goes this way yet.")}</p>
+                    : <SearchSelect value={form.orderId ? `${form.orderId}|${form.orderPart}` : ""} loading={ordersState === "loading"} placeholder={_("tent.order_choose", "Choose an order...")} onValueChange={fillFromOrder}
+                        options={parts.map((p) => ({ value: p.value, label: [p.order.order_no, p.order.customer_name, [p.part.from, p.part.to].filter(Boolean).join(isRtl ? " ← " : " → ")].filter(Boolean).join(" · "), keywords: [p.order.order_no, p.order.customer_name, p.part.from, p.part.to, p.part.carrier.truckNumber, p.part.carrier.containerNo, p.part.carrier.blNo, p.part.carrier.waybillNo].filter(Boolean).join(" ") }))} />}
+                </div>
+              ) : form.orderNo ? <p className="m-0 text-[11px] text-slate-300">{_("tent.order_no", "Order No.")}: <b dir="ltr">{form.orderNo}</b></p> : null}
+              <Field label={`${plain("ble.lbl_importer", "Importer")} *`} name="importer" value={form.importer} onChange={(v) => updateField("importer", v)} placeholder={_("ble.ph_importer", "Select / enter importer...")} />
+              <Field label={`${plain("ble.lbl_exporter", "Exporter")} *`} name="exporter" value={form.exporter} onChange={(v) => updateField("exporter", v)} placeholder={_("ble.ph_exporter", "Select / enter exporter...")} />
+              <Field label={_("ble.lbl_notify_party", "Notify Party")} name="notifyParty" value={form.notifyParty} onChange={(v) => updateField("notifyParty", v)} placeholder={_("ble.ph_notify_party", "Enter notify party (optional)...")} />
               <div className="grid grid-cols-2 gap-2">
-                <Field
-                  label={_("ble.lbl_shipping_type", "Shipping Type *")}
-                  value={form.shippingType}
-                  onChange={(v) => updateField("shippingType", v)}
-                  asSelect
-                  options={[
-                    { value: "By Sea", label: _("ble.opt_by_sea", "By Sea") },
-                    { value: "By Road", label: _("ble.opt_by_road", "By Road") },
-                    { value: "By Air", label: _("ble.opt_by_air", "By Air") }
-                  ]}
-                />
-                <Field
-                  label={_("ble.lbl_shipment_type", "Shipment Type *")}
-                  value={form.shipmentType}
-                  onChange={(v) => updateField("shipmentType", v)}
-                  asSelect
-                  options={[
-                    { value: "Import", label: _("ble.opt_import", "Import") },
-                    { value: "Export", label: _("ble.opt_export", "Export") },
-                    { value: "Transit", label: _("ble.opt_transit", "Transit") }
-                  ]}
-                />
-              </div>
-              <Field
-                label={_("ble.lbl_importer", "Importer *")}
-                value={form.importer}
-                onChange={(v) => updateField("importer", v)}
-                placeholder={_("ble.ph_importer", "Select / enter importer...")}
-              />
-              <Field
-                label={_("ble.lbl_exporter", "Exporter *")}
-                value={form.exporter}
-                onChange={(v) => updateField("exporter", v)}
-                placeholder={_("ble.ph_exporter", "Select / enter exporter...")}
-              />
-              <Field
-                label={_("ble.lbl_notify_party", "Notify Party")}
-                value={form.notifyParty}
-                onChange={(v) => updateField("notifyParty", v)}
-                placeholder={_("ble.ph_notify_party", "Enter notify party (optional)...")}
-              />
-              <div className="grid grid-cols-2 gap-2">
-                <Field
-                  label={_("ble.lbl_booking_no", "Booking No *")}
-                  value={form.bookingNo}
-                  onChange={(v) => updateField("bookingNo", v)}
-                />
-                <Field
-                  label={_("ble.lbl_booking_company_type", "Booking Company Type *")}
-                  value={form.bookingCompanyType}
-                  onChange={(v) => updateField("bookingCompanyType", v)}
-                  asSelect
-                  options={[
-                    { value: "Shipping Line", label: _("ble.opt_shipping_line", "Shipping Line") },
-                    { value: "Transport Company", label: _("ble.opt_transport_company", "Transport Company") },
-                    { value: "Airline", label: _("ble.opt_airline", "Airline") }
-                  ]}
-                />
-                <Field
-                  label={_("ble.lbl_booking_company_name", "Booking Company Name *")}
-                  value={form.bookingCompanyName}
-                  onChange={(v) => updateField("bookingCompanyName", v)}
-                />
-                <Field
-                  label={_("ble.lbl_booking_date", "Booking Date *")}
-                  type="date"
-                  value={form.bookingDate}
-                  onChange={(v) => updateField("bookingDate", v)}
-                />
+                <Field label={plain("ble.lbl_customer_account", "Customer Account No")} name="customerAccountNo" value={form.customerAccountNo} onChange={(v) => updateField("customerAccountNo", v)} ltr />
+                <Field label={plain("ble.lbl_shipment_type", "Shipment Type")} name="shipmentType" value={form.shipmentType} onChange={(v) => updateField("shipmentType", v)} asSelect
+                  options={[{ value: "Import", label: _("ble.opt_import", "Import") }, { value: "Export", label: _("ble.opt_export", "Export") }, { value: "Transit", label: _("ble.opt_transit", "Transit") }]} />
+                <Field label={plain("ble.lbl_booking_no", "Booking No")} name="bookingNo" value={form.bookingNo} onChange={(v) => updateField("bookingNo", v)} ltr />
+                <Field label={plain("ble.lbl_booking_company_type", "Booking Company Type")} name="bookingCompanyType" value={form.bookingCompanyType} onChange={(v) => updateField("bookingCompanyType", v)} asSelect
+                  options={[{ value: "Shipping Line", label: _("ble.opt_shipping_line", "Shipping Line") }, { value: "Transport Company", label: _("ble.opt_transport_company", "Transport Company") }, { value: "Airline", label: _("ble.opt_airline", "Airline") }, { value: "Rail Operator", label: _("tent.carrier_rail", "Rail Operator") }]} />
+                <Field label={plain("ble.lbl_booking_company_name", "Booking Company Name")} name="bookingCompanyName" value={form.bookingCompanyName} onChange={(v) => updateField("bookingCompanyName", v)} />
+                <Field label={plain("ble.lbl_booking_date", "Booking Date")} name="bookingDate" type="date" value={form.bookingDate} onChange={(v) => updateField("bookingDate", v)} ltr />
               </div>
               <div className="pt-2">
                 <Button type="button" className="h-8 w-full bg-blue-600 text-xs font-bold text-white hover:bg-blue-500" onClick={() => setActiveStep(2)}>
-                  {_("ble.btn_next", "Next")} &rarr;
+                  {_("ble.btn_next", "Next")}
                 </Button>
               </div>
             </div>
           ) : null}
 
-          {/* STEP 2: BL Entry & Route Details */}
+          {/* STEP 2: the transport document and its way */}
           {activeStep === 2 ? (
             <div className="space-y-2.5 rounded-lg border border-slate-800 bg-slate-900/50 p-2.5">
-              <div className="grid grid-cols-2 gap-2">
-                <Field
-                  label={_("ble.lbl_issue_date", "Issue Date *")}
-                  type="date"
-                  value={form.issueDate}
-                  onChange={(v) => updateField("issueDate", v)}
-                />
-                <Field
-                  label={_("ble.lbl_issue_serial", "Issue Serial No *")}
-                  value={form.issueSerial}
-                  onChange={(v) => updateField("issueSerial", v)}
-                />
+              <div className="grid grid-cols-2 items-end gap-2">
+                {fields.map(input)}
+                <Field label={_("bler.col_status", "Status")} name="shipmentStatus" value={form.shipmentStatus} onChange={(v) => updateField("shipmentStatus", v)} asSelect
+                  options={[...ENTRY_STATUSES, ...((ENTRY_STATUSES as readonly string[]).includes(form.shipmentStatus) ? [] : [form.shipmentStatus])].map((s) => ({ value: s, label: word(statusWord(s)) }))} />
+                <Field label={_("tent.route_countries", "Route Countries")} name="routeCountry" value={form.routeCountry} onChange={(v) => updateField("routeCountry", v)} />
+                <Field label={plain("ble.lbl_issue_date", "Issue Date")} name="issueDate" type="date" value={form.issueDate} onChange={(v) => updateField("issueDate", v)} ltr />
+                <Field label={plain("ble.lbl_issue_serial", "Issue Serial No")} name="issueSerial" value={form.issueSerial} onChange={(v) => updateField("issueSerial", v)} ltr />
+                {mode === "sea" ? (
+                  <Field label={_("ble.lbl_bl_type", "BL Type")} name="blType" value={form.blType} onChange={(v) => updateField("blType", v)} asSelect
+                    options={["New BL", "Old BL", ...(form.blType === "Edit BL" ? ["Edit BL"] : [])].map((v) => ({ value: v, label: blTypeLabel(v) }))} />
+                ) : null}
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <Field
-                  label={_("ble.lbl_bl_type", "BL Type")}
-                  value={form.blType}
-                  onChange={(v) => updateField("blType", v)}
-                  asSelect
-                  options={[
-                    { value: "New BL", label: _("ble.opt_new_bl", "New BL") },
-                    { value: "Old BL", label: _("ble.opt_old_bl", "Old BL") }
-                  ]}
-                />
-                <Field
-                  label={_("ble.lbl_bl_no", "BL No")}
-                  value={form.blNumber}
-                  onChange={(v) => updateField("blNumber", v)}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <Field
-                  label={_("ble.lbl_vessel_name", "Vessel Name *")}
-                  value={form.vesselName}
-                  onChange={(v) => updateField("vesselName", v)}
-                />
-                <Field
-                  label={_("ble.lbl_voyage_number", "Voyage Number *")}
-                  value={form.voyageNumber}
-                  onChange={(v) => updateField("voyageNumber", v)}
-                />
-              </div>
-              <div className="text-[11px] font-black uppercase tracking-wider text-amber-400">
-                {_("ble.section_route", "Transport / Route Details")}
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <Field
-                  label={_("ble.lbl_route_type", "1) Route Type")}
-                  value={form.shippingType}
-                  onChange={(v) => updateField("shippingType", v)}
-                  asSelect
-                  options={[
-                    { value: "By Sea", label: _("ble.opt_by_sea", "By Sea") },
-                    { value: "By Road", label: _("ble.opt_by_road", "By Road") },
-                    { value: "By Air", label: _("ble.opt_by_air", "By Air") }
-                  ]}
-                />
-                <Field
-                  label={_("ble.lbl_route_country", "2) Route Country")}
-                  value={form.routeCountry}
-                  onChange={(v) => updateField("routeCountry", v)}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <Field
-                  label={_("ble.lbl_port_of_loading", "Port of Loading *")}
-                  value={form.loadingPort}
-                  onChange={(v) => updateField("loadingPort", v)}
-                />
-                <Field
-                  label={_("ble.lbl_port_of_discharge", "Port of Discharge *")}
-                  value={form.dischargePort}
-                  onChange={(v) => updateField("dischargePort", v)}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <Field
-                  label={_("ble.lbl_container_numbers", "Container / Truck No *")}
-                  value={form.containerNumber}
-                  onChange={(v) => updateField("containerNumber", v)}
-                />
-                <Field
-                  label={_("ble.lbl_seal_number", "Seal Number")}
-                  value={form.sealNumber}
-                  onChange={(v) => updateField("sealNumber", v)}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <Field
-                  label={_("ble.lbl_container_type", "Container Type")}
-                  value={form.containerType}
-                  onChange={(v) => updateField("containerType", v)}
-                  asSelect
-                  options={[
-                    { value: "Dry Container 20FT", label: _("ble.opt_dry_container_20ft", "Dry Container 20FT") },
-                    { value: "Dry Container 40FT", label: _("ble.opt_dry_container_40ft", "Dry Container 40FT") },
-                    { value: "Reefer Container 40FT", label: _("ble.opt_reefer_container_40ft", "Reefer Container 40FT") },
-                    { value: "22 Wheeler", label: "22 Wheeler" },
-                    { value: "10 Wheeler", label: "10 Wheeler" }
-                  ]}
-                />
-                <Field
-                  label={_("ble.lbl_shipping_line", "Shipping Line *")}
-                  value={form.shippingLineName}
-                  onChange={(v) => updateField("shippingLineName", v)}
-                />
-              </div>
+              <Field label={_("ble.lbl_remarks", "Remarks")} name="carrierRemarks" value={form.carrierRemarks} onChange={(v) => updateField("carrierRemarks", v)} />
               <div className="pt-2 flex gap-2">
                 <Button type="button" variant="outline" className="h-8 flex-1 border-slate-700 bg-slate-800 text-xs" onClick={() => setActiveStep(1)}>
-                  &larr; {_("cbr.btn_back", "Back")}
+                  {_("common.back", "Back")}
                 </Button>
                 <Button type="button" className="h-8 flex-1 bg-blue-600 text-xs font-bold text-white hover:bg-blue-500" onClick={() => setActiveStep(3)}>
-                  {_("ble.btn_next", "Next")} &rarr;
+                  {_("ble.btn_next", "Next")}
                 </Button>
               </div>
             </div>
@@ -1425,7 +759,7 @@ export function BlEntryView({
                     }}
                     className="h-7 w-full rounded border border-slate-700 bg-[#0d1627] px-2 text-[11px] text-slate-200 outline-none focus:border-cyan-500"
                   >
-                    <option value="">Select W.Acc</option>
+                    <option value="">{_("tent.choose", "Choose...")}</option>
                     {ledgers.map((led) => (
                       <option key={led.id} value={led.id}>
                         {led.code ? `${led.code} - ` : ""}{led.name}
@@ -1453,7 +787,7 @@ export function BlEntryView({
                   }}
                   className="h-7 w-full rounded border border-slate-700 bg-[#0d1627] px-2 text-[11px] text-slate-200 outline-none focus:border-cyan-500"
                 >
-                  <option value="">{_("ble.lbl_warehouse", "Select Warehouse")}</option>
+                  <option value="">{_("tent.choose", "Choose...")}</option>
                   {warehouses.map((w) => (
                     <option key={w.id} value={w.name}>
                       {w.name} {w.code ? `(${w.code})` : ""}
@@ -1491,7 +825,7 @@ export function BlEntryView({
               {/* Quantity KGS & Empty KGS */}
               <div className="grid grid-cols-2 gap-1.5">
                 <CompactField
-                  label={_("ble.gt_total_gross_kg", "Quantity KGS")}
+                  label={_("tent.kg_per_unit", "KG per Unit")}
                   type="number"
                   value={draftGoods.qtyKgs}
                   onChange={(v) => updateDraftGoods("qtyKgs", v)}
@@ -1606,15 +940,15 @@ export function BlEntryView({
               {/* Live Calculation Summary Box (Matching reference screenshot) */}
               <div className="rounded border border-slate-800 bg-[#070d18] p-2 text-[11px] space-y-1">
                 <div className="flex justify-between border-b border-slate-800/80 pb-0.5">
-                  <span className="text-slate-400">Total KGS: <b className="text-slate-200">{money(liveDraftCalc.totalGrossWeight)}</b></span>
-                  <span className="text-slate-400">Total Qty KGS: <b className="text-slate-200">{money(liveDraftCalc.totalGrossWeight)}</b></span>
+                  <span className="text-slate-400">{_("ble.total_kgs", "Total KGS")}: <b className="text-slate-200">{money(liveDraftCalc.totalGrossWeight)}</b></span>
+                  <span className="text-slate-400">{_("ble.gt_total_empty_kg", "Total Empty KG")}: <b className="text-slate-200">{money(liveDraftCalc.totalEmptyWeight)}</b></span>
                 </div>
                 <div className="flex justify-between border-b border-slate-800/80 pb-0.5">
-                  <span className="text-slate-400">NET KGS: <b className="text-amber-400 font-black">{money(liveDraftCalc.netWeight)}</b></span>
-                  <span className="text-slate-400">Tons: <b className="text-slate-200">{liveDraftCalc.tons}</b></span>
+                  <span className="text-slate-400">{_("ble.net_weight", "Net Weight")}: <b className="text-amber-400 font-black">{money(liveDraftCalc.netWeight)}</b></span>
+                  <span className="text-slate-400">{_("tent.tons", "Tons")}: <b className="text-slate-200">{liveDraftCalc.tons}</b></span>
                 </div>
-                <div className="pt-0.5 text-right">
-                  <span className="text-slate-400 font-bold mr-1">Final Amount:</span>
+                <div className="pt-0.5 text-end">
+                  <span className="text-slate-400 font-bold me-1">{_("ble.lbl_final_amount", "Final Amount")}:</span>
                   <b className="text-cyan-400 font-black text-xs">{money(liveDraftCalc.finalAmount)} {draftGoods.currency2}</b>
                 </div>
               </div>
@@ -1633,7 +967,7 @@ export function BlEntryView({
                   onClick={() => {
                     const tempItem: BlGoodsItem = {
                       id: "temp",
-                      goodsName: draftGoods.goodsName || "Pistachios Kernel",
+                      goodsName: draftGoods.goodsName || "—",
                       goodsSize: draftGoods.goodsSize,
                       goodsBrand: draftGoods.goodsBrand,
                       goodsOrigin: draftGoods.goodsOrigin,
@@ -1675,117 +1009,34 @@ export function BlEntryView({
             </div>
           ) : null}
         </div>
+        )}
 
-        {/* Right Section: Live BL Report + Goods Container Report */}
+        {/* Right Section: the entry as it stands + its goods */}
         <div className="space-y-3 min-w-0">
-          {/* Top Panel: LIVE BL REPORT */}
-          <div className="rounded-lg border border-slate-800 bg-[#0c1424] p-3 space-y-2.5 shadow-md">
+          <div className="rounded-lg border border-slate-800 bg-[#0c1424] p-3 space-y-2.5 shadow-md" data-testid="entry-report">
             <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
               <div className="flex items-center gap-2">
                 <div className="h-4 w-1 rounded bg-cyan-400" />
-                <span className="text-xs font-black uppercase tracking-wider text-slate-100">
-                  {_("ble.lbl_live_bl_report", "Live BL Report")}
-                </span>
-                <span className="text-[11px] text-slate-400 font-semibold tracking-wide">
-                  {_("ble.lbl_tracking_doc", "Tracking & Documentation")}
-                </span>
+                <span className="text-xs font-black uppercase tracking-wider text-slate-100">{word(m.formTitle)}</span>
               </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="h-7 border-blue-600/70 bg-blue-950/40 text-[11px] font-extrabold text-blue-400 hover:bg-blue-900/60 hover:text-white"
-                onClick={handleClearBl}
-              >
-                {_("ble.btn_clear_bl", "Clear BL")}
-              </Button>
+              {readOnly ? null : (
+                <Button type="button" size="sm" variant="outline" className="h-7 border-blue-600/70 bg-blue-950/40 text-[11px] font-extrabold text-blue-400 hover:bg-blue-900/60 hover:text-white" onClick={handleClearEntry}>
+                  {_("tent.clear_entry", "Clear Entry")}
+                </Button>
+              )}
             </div>
-
-            {/* 6 Summary Cards (2 Rows of 3) matching approved reference */}
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {/* Card 1: MODE & DATES */}
-              <div className="rounded border border-slate-800 bg-[#080e1a] p-2 space-y-1 text-[11px]">
-                <div className="flex justify-between border-b border-dotted border-slate-800 pb-0.5">
-                  <span className="text-[11px] font-bold uppercase text-slate-500">{_("ble.ml_mode", "Mode")}</span>
-                  <span className="font-extrabold text-blue-400">{form.blType ? blTypeLabel(form.blType) : "—"}</span>
+              {facts.map((c) => (
+                <div key={c.title} className="rounded border border-slate-800 bg-[#080e1a] p-2 space-y-1 text-[11px]">
+                  <div className={cn("border-b border-slate-800 pb-0.5 text-[11px] font-black uppercase tracking-wider", c.tone)}>{c.title}</div>
+                  {c.rows.map(([k, v, ltr], i) => (
+                    <div key={k || i} className="flex justify-between gap-3 border-b border-dotted border-slate-800 pb-0.5 last:border-0">
+                      {k ? <span className="shrink-0 font-bold text-slate-400">{k}</span> : null}
+                      <span dir={ltr ? "ltr" : undefined} className={cn("min-w-0 break-words font-bold text-slate-200", k && "text-end")}>{v || "—"}</span>
+                    </div>
+                  ))}
                 </div>
-                <div className="flex justify-between border-b border-dotted border-slate-800 pb-0.5">
-                  <span className="text-[11px] font-bold uppercase text-slate-500">{_("plrf.issue_date", "Issue Date")}</span>
-                  <span className="font-bold text-slate-200">{form.issueDate || "—"}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[11px] font-bold uppercase text-slate-500">{_("ble.ml_issue_serial", "Issue Serial")}</span>
-                  <span className="font-bold text-slate-300">{form.issueSerial || "—"}</span>
-                </div>
-              </div>
-
-              {/* Card 2: BL DETAILS */}
-              <div className="rounded border border-slate-800 bg-[#080e1a] p-2 space-y-1 text-[11px]">
-                <div className="text-[11px] font-black uppercase tracking-wider text-cyan-400 border-b border-slate-800 pb-0.5">
-                  {_("ble.lbl_bl_details", "BL Details")}
-                </div>
-                <div className="flex justify-between border-b border-dotted border-slate-800 pb-0.5">
-                  <span className="text-[11px] font-bold uppercase text-slate-500">{_("ble.ml_bl_no", "BL No")}</span>
-                  <span className="font-extrabold text-blue-400">{form.blNumber || "—"}</span>
-                </div>
-                <div className="flex justify-between border-b border-dotted border-slate-800 pb-0.5">
-                  <span className="text-[11px] font-bold uppercase text-slate-500">{_("ble.ml_vessel", "Vessel")}</span>
-                  <span className="font-bold text-slate-300">{form.vesselName || "—"}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[11px] font-bold uppercase text-slate-500">{_("ble.ml_route", "Route")}</span>
-                  <span className="font-bold text-slate-300">{form.routeCountry || "—"}</span>
-                </div>
-              </div>
-
-              {/* Card 3: TRUCK DETAILS */}
-              <div className="rounded border border-slate-800 bg-[#080e1a] p-2 space-y-1 text-[11px]">
-                <div className="text-[11px] font-black uppercase tracking-wider text-amber-400 border-b border-slate-800 pb-0.5">
-                  {_("ble.lbl_truck_details", "Truck Details")}
-                </div>
-                <div className="flex justify-between border-b border-dotted border-slate-800 pb-0.5">
-                  <span className="text-[11px] font-bold uppercase text-slate-500">{_("purchase.lgr_truck_no", "Truck No")}</span>
-                  <span className="font-bold text-slate-200">{form.containerNumber || "—"}</span>
-                </div>
-                <div className="flex justify-between border-b border-dotted border-slate-800 pb-0.5">
-                  <span className="text-[11px] font-bold uppercase text-slate-500">{_("ble.gt_seal_no", "Seal No")}</span>
-                  <span className="font-bold text-slate-300">{form.sealNumber || "—"}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[11px] font-bold uppercase text-slate-500">{_("ble.lbl_size", "Size")}</span>
-                  <span className="font-bold text-slate-300">{form.containerType || "—"}</span>
-                </div>
-              </div>
-
-              {/* Card 4: NOTIFY PARTY */}
-              <div className="rounded border border-slate-800 bg-[#080e1a] p-2 space-y-1 text-[11px]">
-                <div className="text-[11px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-800 pb-0.5">
-                  {plain("ble.lbl_notify_party", "Notify Party")}
-                </div>
-                <div className="pt-0.5 text-slate-300 font-semibold whitespace-normal break-words">
-                  {form.notifyParty || "—"}
-                </div>
-              </div>
-
-              {/* Card 5: IMPORTER */}
-              <div className="rounded border border-slate-800 bg-[#080e1a] p-2 space-y-1 text-[11px]">
-                <div className="text-[11px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-800 pb-0.5">
-                  {plain("ble.lbl_importer", "Importer")}
-                </div>
-                <div className="pt-0.5 text-slate-300 font-semibold whitespace-normal break-words">
-                  {form.importer || "—"}
-                </div>
-              </div>
-
-              {/* Card 6: EXPORTER */}
-              <div className="rounded border border-slate-800 bg-[#080e1a] p-2 space-y-1 text-[11px]">
-                <div className="text-[11px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-800 pb-0.5">
-                  {plain("ble.lbl_exporter", "Exporter")}
-                </div>
-                <div className="pt-0.5 text-slate-300 font-semibold whitespace-normal break-words">
-                  {form.exporter || "—"}
-                </div>
-              </div>
+              ))}
             </div>
           </div>
 
@@ -1795,12 +1046,10 @@ export function BlEntryView({
               <div className="flex items-center gap-2">
                 <div className="h-4 w-1 rounded bg-amber-400" />
                 <span className="text-xs font-black uppercase tracking-wider text-slate-100">
-                  {_("ble.lbl_goods_container_report", "Goods Container Report")}
-                </span>
-                <span className="rounded bg-cyan-950/80 px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-cyan-400 border border-cyan-800/60 whitespace-nowrap">
-                  {_("ble.live_inventory", "Live Inventory")}
+                  {_("tent.goods", "Goods")}
                 </span>
               </div>
+              {readOnly ? null : (
               <Button
                 type="button"
                 size="sm"
@@ -1810,6 +1059,7 @@ export function BlEntryView({
               >
                 {_("ble.btn_clear_all", "Clear All Data")}
               </Button>
+              )}
             </div>
 
             {/* 19 Columns Live Table */}
@@ -1843,7 +1093,7 @@ export function BlEntryView({
                   {goodsItems.length === 0 ? (
                     <tr>
                       <td colSpan={20} className="px-3 py-8 text-center text-xs text-slate-500">
-                        No goods items in container report. Fill in Step 3 and click Submit to add.
+                        {_("tent.no_goods", "No goods in this entry yet. Write them in step 3 and press Submit.")}
                       </td>
                     </tr>
                   ) : (
@@ -1864,7 +1114,7 @@ export function BlEntryView({
                         <td className="px-2.5 py-2 text-right font-mono font-black text-amber-400">{money(item.netWeight)}</td>
                         <td className="px-2.5 py-2 text-slate-300 text-[11px]">{item.priceType}</td>
                         <td className="px-2.5 py-2 text-slate-300 text-[11px]">{item.divideType}</td>
-                        <td className="px-2.5 py-2 text-slate-300 font-mono text-[11px]">{item.currency1} - ${money(item.rate1)}</td>
+                        <td className="px-2.5 py-2 text-slate-300 font-mono text-[11px]">{item.currency1} - {money(item.rate1)}</td>
                         <td className="px-2 py-2 text-center font-black text-cyan-400">{item.op}</td>
                         <td className="px-2.5 py-2 text-slate-300 font-mono text-[11px]">{item.currency2} - {money(item.rate2)}</td>
                         <td className="px-2.5 py-2 text-right font-mono font-black text-cyan-400">{money(item.finalAmount)}</td>
@@ -1877,7 +1127,7 @@ export function BlEntryView({
                             <MoreVertical className="h-4 w-4" />
                           </button>
                           {activeRowMenuIdx === idx ? (
-                            <div className="absolute right-2 top-8 z-30 w-32 rounded border border-slate-700 bg-[#0f172a] py-1 text-left text-xs shadow-2xl">
+                            <div className="absolute end-2 top-8 z-30 w-32 rounded border border-slate-700 bg-[#0f172a] py-1 text-start text-xs shadow-2xl">
                               <button
                                 type="button"
                                 className="flex w-full items-center gap-2 px-3 py-1.5 text-slate-200 hover:bg-slate-800"
@@ -1889,6 +1139,7 @@ export function BlEntryView({
                                 <Eye className="h-3.5 w-3.5 text-cyan-400" />
                                 {_("ble.act_view", "View")}
                               </button>
+                              {readOnly ? null : (<>
                               <button
                                 type="button"
                                 className="flex w-full items-center gap-2 px-3 py-1.5 text-slate-200 hover:bg-slate-800"
@@ -1905,6 +1156,7 @@ export function BlEntryView({
                                 <Trash2 className="h-3.5 w-3.5 text-rose-400" />
                                 {_("ble.act_delete", "Delete")}
                               </button>
+                              </>)}
                             </div>
                           ) : null}
                         </td>
@@ -2111,26 +1363,36 @@ function CompactField({
 
 function Field({
   label,
+  name,
   value,
   onChange,
   type = "text",
   placeholder,
   asSelect = false,
+  ltr = false,
+  list,
   options = []
 }: {
   label: string;
+  name: string;
   value: string;
   type?: string;
   placeholder?: string;
   asSelect?: boolean;
+  /** numbers and codes read left to right in every language */
+  ltr?: boolean;
+  /** names offered while writing; another name may still be written */
+  list?: string[];
   options?: { value: string; label: string }[];
   onChange: (value: string) => void;
 }) {
+  const id = `entry-${name}`;
   return (
-    <div className="space-y-0.5">
-      <Label className="text-[11px] font-bold uppercase text-slate-400">{label}</Label>
+    <div className="space-y-0.5 min-w-0">
+      <Label htmlFor={id} className="text-[11px] font-bold uppercase text-slate-400">{label}</Label>
       {asSelect ? (
         <select
+          id={id}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           className="h-7 w-full rounded border border-slate-700 bg-[#0d1627] px-2 text-[11px] text-slate-200 focus:border-cyan-500"
@@ -2143,13 +1405,19 @@ function Field({
         </select>
       ) : (
         <Input
+          id={id}
           type={type}
+          min={type === "number" ? 0 : undefined}
+          step={type === "number" ? "any" : undefined}
+          dir={ltr && value ? "ltr" : undefined}
+          list={list ? `${id}-names` : undefined}
           value={value}
           placeholder={placeholder}
           onChange={(event) => onChange(event.target.value)}
-          className="h-7 border-slate-700 bg-[#0d1627] px-2 text-[11px] text-slate-200 placeholder:text-slate-600 focus-visible:ring-1 focus-visible:ring-cyan-500"
+          className="h-7 border-slate-700 bg-[#0d1627] px-2 text-[11px] text-slate-200 placeholder:text-slate-500 focus-visible:ring-1 focus-visible:ring-cyan-500"
         />
       )}
+      {list ? <datalist id={`${id}-names`}>{list.map((n) => <option key={n} value={n} />)}</datalist> : null}
     </div>
   );
 }

@@ -15,7 +15,7 @@ const FINANCIAL_COLUMNS = [
 /** Keys that carry money anywhere inside report_payload / purchase_orders.form_data. */
 const FINANCIAL_KEY = /(price|amount|rate|total|balance|advance|currency|payable|payment|credit|debit|cost|charge|expense|invoice|paid|due|ledger|account|bank|grand|final|commission|margin|profit)/i;
 /** Operational keys that merely CONTAIN a financial word and must survive (e.g. quantity totals, container counts, weights). */
-const OPERATIONAL_KEEP = /^(totalQuantity|totalContainers|totalGrossWeight|totalNetWeight|loadedQuantity|remainingQuantity|totalWeight|containerCount|loadedContainers|remainingContainers|accountNumber)$/;
+const OPERATIONAL_KEEP = /^(totalQuantity|totalContainers|totalGrossWeight|totalNetWeight|loadedQuantity|remainingQuantity|totalWeight|containerCount|loadedContainers|remainingContainers|accountNumber|chargeableWeight|totalEmptyWeight)$/;
 
 function scrub(value: unknown, depth = 0): unknown {
   if (depth > 8) return value;
@@ -29,6 +29,23 @@ function scrub(value: unknown, depth = 0): unknown {
     return out;
   }
   return value;
+}
+
+/**
+ * The other way round, for a save: a login without financial field access received the payload without its money keys, so what it sends
+ * back must not wipe or change them. Every money key is taken from the stored value; list lines are matched by id.
+ */
+export function keepHiddenMoney<T>(stored: unknown, incoming: T, depth = 0): T {
+  if (depth > 8 || !incoming || typeof incoming !== "object") return incoming;
+  if (Array.isArray(incoming)) {
+    const old = Array.isArray(stored) ? (stored as Array<Record<string, unknown> | null>) : [];
+    return incoming.map((v) => { const own = v && typeof v === "object" && "id" in v ? old.find((o) => o?.id === (v as { id?: unknown }).id) : undefined; return own ? keepHiddenMoney(own, v, depth + 1) : v; }) as T;
+  }
+  const before = (stored && typeof stored === "object" ? stored : {}) as Record<string, unknown>, out: Record<string, unknown> = {};
+  const hidden = (k: string) => !OPERATIONAL_KEEP.test(k) && FINANCIAL_KEY.test(k);
+  for (const [k, v] of Object.entries(incoming)) if (!hidden(k)) out[k] = keepHiddenMoney(before[k], v, depth + 1);
+  for (const [k, v] of Object.entries(before)) if (hidden(k)) out[k] = v;
+  return out as T;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

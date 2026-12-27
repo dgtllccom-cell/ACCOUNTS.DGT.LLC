@@ -1,13 +1,18 @@
 import { filterInvestmentRows } from "@/lib/investment/access";
 import { isClearingMenu } from "@/lib/permissions/clearing-menu";
-import { isShippingDomainOnly } from "@/lib/permissions/shipping-explicit-gate";
+import { isShippingDomainOnly, shippingAccountingDenied } from "@/lib/permissions/shipping-explicit-gate";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { apiCreated, apiOk, handleApiError } from "@/lib/api/response";
-import { shippingBlRecordCreateSchema, uuidSchema } from "@/lib/api/erp-validation";
+import { shippingBlRecordCreateSchema, shippingBlRecordUpdateSchema, uuidSchema } from "@/lib/api/erp-validation";
 import { authorizeApiScope, enforceScopeFilter, postgrestHierarchyScope } from "@/lib/api/scope-middleware";
 import { isGlobalSession } from "@/lib/permissions/middleware";
-import { redactFinancialFields } from "@/lib/purchases/loading-redaction";
+import { keepHiddenMoney, redactFinancialFields } from "@/lib/purchases/loading-redaction";
+import { canAccessOrder } from "@/lib/services/clearing-customer-order-scope";
+import { getCustomerOrderById } from "@/lib/services/clearing-customer-order-service";
+import { canTouchEntry, ownersForWrite } from "@/lib/shipping/entry-access";
+import { calculateBlGoodsItem } from "@/lib/shipping/entry-goods";
+import { ENTRY_MODES, MODES, isBusinessLinked, modeFilter, modeOf, totalsOf } from "@/lib/shipping/transport-entries";
 import { requireSupabaseData, writeAuditLog } from "@/lib/api/supabase";
 import { requireErpSession } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -21,10 +26,21 @@ const querySchema = z.object({
   countryBranchId: uuidSchema.optional(),
   cityBranchId: uuidSchema.optional(),
   q: z.string().trim().max(200).optional(),
+  // one of the four registers (BL, Truck, Air, Train Entry); without it every way is returned, as before
+  mode: z.enum(ENTRY_MODES).optional(),
   limit: z.coerce.number().int().min(1).max(300).default(100)
 });
 
 type Session = Awaited<ReturnType<typeof requireErpSession>>;
+
+const refuse = (session: Session, status: number, key: string, english: string, fill = "") =>
+  NextResponse.json({ ok: false, error: { message: t(session.preferredLanguage, key as never, english).replace("{no}", fill) } }, { status });
+
+/** The customer order an entry is filled from, or null when this login may not open it. */
+async function orderForEntry(session: Session, orderId: string) {
+  const order = (await getCustomerOrderById(orderId)) as Record<string, any> | null;
+  return order && canAccessOrder(session, order) ? order : null;
+}
 
 type QueryResult<T> = {
   data: T[] | null;
@@ -235,9 +251,14 @@ export async function GET(request: NextRequest) {
       countryBranchId: request.nextUrl.searchParams.get("countryBranchId") ?? undefined,
       cityBranchId: request.nextUrl.searchParams.get("cityBranchId") ?? undefined,
       q: request.nextUrl.searchParams.get("q") ?? undefined,
+      mode: request.nextUrl.searchParams.get("mode") ?? undefined,
       limit: request.nextUrl.searchParams.get("limit") ?? undefined
     });
 
+    if (query.mode) {
+      const denied = shippingAccountingDenied(session);
+      if (denied) return denied;
+    }
     authorizeApiScope(session, {
       resource: "shipping_records",
       action: "read",
@@ -281,11 +302,21 @@ export async function GET(request: NextRequest) {
     if (!isGlobalSession(session) && session.shippingLineIds?.length) {
       recordsQuery = recordsQuery.in("shipping_line_id", session.shippingLineIds);
     }
-    if (query.q) {
-      const like = `%${query.q}%`;
-      recordsQuery = (recordsQuery as any).or(
-        `shipping_line_name.ilike.${like},bl_number.ilike.${like},container_number.ilike.${like},vessel_name.ilike.${like},account_number.ilike.${like}`
-      );
+    if (query.mode) {
+      recordsQuery = (recordsQuery as any).or(modeFilter(query.mode));
+      // a purchase, sale or loading of the Business side never stands in a Shipping register
+      for (const link of ["purchase_order_id", "sales_order_id", "loading_record_id"]) recordsQuery = recordsQuery.is(link, null);
+    }
+    // , ( ) " \ and the wildcards are part of the filter language: a search text must not change the filter
+    const words = (query.q ?? "").replace(/[,()"\\%*]/g, " ").trim();
+    if (words) {
+      const like = `"%${words}%"`;
+      const columns = [
+        "shipping_line_name", "bl_number", "container_number", "vessel_name", "voyage_number", "loading_port", "discharge_port", "account_number",
+        "report_payload->>orderNo", "report_payload->>importer", "report_payload->>exporter",
+        ...["driverName", "driverPhone", "trailerNo", "hawbNo", "carriedContainer"].map((k) => `report_payload->transport->>${k}`)
+      ];
+      recordsQuery = (recordsQuery as any).or(columns.map((c) => `${c}.ilike.${like}`).join(","));
     }
 
     const [recordsResult, filters] = await Promise.all([withTimeout<any>(recordsQuery.limit(query.limit), "shipping records"), loadFilterOptions(session)]);
@@ -316,7 +347,7 @@ export async function GET(request: NextRequest) {
     }
 
     const lang = await getRequestLanguage(request.nextUrl.searchParams.get("lang"));
-    let localizedRecords: any[] = recordsResult.data ?? [];
+    let localizedRecords: any[] = (recordsResult.data ?? []).filter((r: any) => !query.mode || (modeOf(r) === query.mode && !isBusinessLinked(r)));
     try {
       localizedRecords = await localizeRecordFields<any>(localizedRecords, "shipping_bl_records", ["shipping_line_name", "vessel_name"], lang);
       const flat = localizedRecords.map((r: any) => ({
@@ -364,8 +395,15 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const session = await requireErpSession();
+    const denied = shippingAccountingDenied(session);
+    if (denied) return denied;
     const body = shippingBlRecordCreateSchema.parse(await request.json());
-    const scope = await resolveEffectiveScope({
+    if (body.purchaseOrderId || body.salesOrderId || body.loadingRecordId) {
+      return refuse(session, 400, "tent.err_business", "Business purchase, sale and loading records do not belong in the Shipping registers.");
+    }
+    const order = body.orderId ? await orderForEntry(session, body.orderId) : null;
+    if (body.orderId && !order) return refuse(session, 403, "tent.err_order", "This customer order cannot be opened by your login.");
+    let scope = await resolveEffectiveScope({
       session,
       requested: {
         countryId: body.countryId ?? null,
@@ -373,6 +411,11 @@ export async function POST(request: NextRequest) {
         cityBranchId: body.cityBranchId ?? null
       }
     });
+    // a login without a branch of its own (Super Admin): the entry belongs to the branch of its order
+    if (order && !scope.countryId) scope = { countryId: order.country_id ?? null, countryBranchId: order.country_branch_id ?? null, cityBranchId: order.city_branch_id ?? null };
+    const mode = body.transportMode ?? modeOf({ report_payload: body.reportPayload });
+    const owners = ownersForWrite(session, { clearingAgentId: body.clearingAgentId, shippingLineId: body.shippingLineId });
+    if (order && !owners.clearingAgentId) owners.clearingAgentId = order.clearing_agent_id ?? null;
 
     authorizeApiScope(session, {
       resource: "shipping_records",
@@ -387,15 +430,14 @@ export async function POST(request: NextRequest) {
       country_id: scope.countryId,
       country_branch_id: scope.countryBranchId,
       city_branch_id: scope.cityBranchId,
-      purchase_order_id: body.purchaseOrderId ?? null,
-      sales_order_id: body.salesOrderId ?? null,
-      loading_record_id: body.loadingRecordId ?? null,
+      // only a sea BL is the order's BL in shipment tracking; the other ways keep the order in report_payload
+      order_id: mode === "sea" ? order?.id ?? null : null,
       roznamcha_entry_id: body.roznamchaEntryId ?? null,
       ledger_id: body.ledgerId ?? null,
-      clearing_agent_id: body.clearingAgentId ?? null,
+      clearing_agent_id: owners.clearingAgentId,
       created_by: session.userId,
       shipping_line_name: body.shippingLineName,
-      shipping_line_id: body.shippingLineId ?? null,
+      shipping_line_id: owners.shippingLineId,
       bl_number: body.blNumber,
       container_number: body.containerNumber ?? null,
       vessel_name: body.vesselName ?? null,
@@ -414,15 +456,19 @@ export async function POST(request: NextRequest) {
       // of leaving them silently discarded.
       report_payload: {
         ...(body.reportPayload ?? {}),
+        shippingType: MODES[mode].stored,
+        orderId: order?.id ?? null,
+        orderNo: order?.order_no ?? null,
+        carrierRemarks: body.remarks ?? body.reportPayload?.carrierRemarks ?? null,
         importer: body.importer,
         exporter: body.exporter,
         notifyParty: body.notifyParty ?? null
       }
     };
 
-    const inserted = await requireSupabaseData(
-      supabase.from("shipping_bl_records").insert(payload).select("id, bl_number").single()
-    );
+    const { data: inserted, error: insertError } = await supabase.from("shipping_bl_records").insert(payload).select("id, bl_number").single();
+    if (insertError?.code === "23505") return refuse(session, 409, "tent.err_number_used", "The number {no} is already used by another entry.", body.blNumber);
+    if (insertError) throw new Error(insertError.message);
 
     void saveVerifiedEnterpriseRecordTranslations({
       recordTable: "shipping_bl_records",
@@ -454,27 +500,11 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   try {
     const session = await requireErpSession();
-    const body = await request.json();
-    const {
-      id,
-      shippingLineName,
-      shippingLineId,
-      clearingAgentId,
-      blNumber,
-      containerNumber,
-      vesselName,
-      voyageNumber,
-      loadingPort,
-      dischargePort,
-      eta,
-      etd,
-      shipmentStatus,
-      remarks
-    } = body;
-
-    if (!id) {
-      return NextResponse.json({ ok: false, error: { message: t(session.preferredLanguage, "ble.err_record_id_required", "Record ID is required") } }, { status: 400 });
-    }
+    const denied = shippingAccountingDenied(session);
+    if (denied) return denied;
+    const raw = await request.json();
+    const id = uuidSchema.safeParse(raw?.id).data;
+    if (!id) return refuse(session, 400, "ble.err_record_id_required", "Record ID is required");
 
     const supabase = createSupabaseAdminClient() as any;
 
@@ -483,11 +513,10 @@ export async function PATCH(request: NextRequest) {
       .from("shipping_bl_records")
       .select("*")
       .eq("id", id)
+      .is("deleted_at", null)
       .single();
 
-    if (fetchError || !before) {
-      return NextResponse.json({ ok: false, error: { message: t(session.preferredLanguage, "ble.err_record_not_found", "Record not found") } }, { status: 404 });
-    }
+    if (fetchError || !before || !canTouchEntry(session, before)) return refuse(session, 404, "ble.err_record_not_found", "Record not found");
 
     authorizeApiScope(session, {
       resource: "shipping_records",
@@ -497,11 +526,43 @@ export async function PATCH(request: NextRequest) {
       cityBranchId: before.city_branch_id
     });
 
+    // a status of older days that is not in today's list may stay; only a changed one is checked
+    if (raw.shipmentStatus === before.shipment_status) delete raw.shipmentStatus;
+    const body = shippingBlRecordUpdateSchema.parse(raw);
+    const { shippingLineName, blNumber, containerNumber, vesselName, voyageNumber, loadingPort, dischargePort, eta, etd, shipmentStatus, remarks } = body;
+    const owners = ownersForWrite(session, {
+      clearingAgentId: body.clearingAgentId !== undefined ? body.clearingAgentId : before.clearing_agent_id,
+      shippingLineId: body.shippingLineId !== undefined ? body.shippingLineId : before.shipping_line_id
+    });
+    // the way of an entry never changes: it would move to another register
+    const mode = modeOf(before);
+    const newOrderId = body.orderId && body.orderId !== before.report_payload?.orderId ? body.orderId : null;
+    const order = newOrderId ? await orderForEntry(session, newOrderId) : null;
+    if (newOrderId && !order) return refuse(session, 403, "tent.err_order", "This customer order cannot be opened by your login.");
+
     const reportPayload = before.report_payload || {};
-    const incomingPayload = body.reportPayload || {};
+    let incomingPayload: Record<string, any> = body.reportPayload || {};
+    // a login that was not shown the money must not wipe or change it; the lines are worked out again from the kept prices
+    if (!session.canViewFinancials && body.reportPayload) {
+      incomingPayload = keepHiddenMoney(reportPayload, incomingPayload);
+      if (Array.isArray(incomingPayload.goodsItems)) {
+        incomingPayload.goodsItems = incomingPayload.goodsItems.map((g: any) => { const { tons: _tons, ...sums } = calculateBlGoodsItem(g); return { ...g, ...sums }; });
+        incomingPayload.grandFinalAmount = totalsOf(incomingPayload.goodsItems).finalAmount;
+      }
+    }
+    // the parts of the payload keep the fields this form does not know
+    for (const part of ["booking", "containerLoading", "transport"]) {
+      if (incomingPayload[part]) incomingPayload = { ...incomingPayload, [part]: { ...(reportPayload[part] ?? {}), ...incomingPayload[part] } };
+    }
     const updatedReportPayload = {
       ...reportPayload,
       ...incomingPayload,
+      shippingType: reportPayload.shippingType ?? MODES[mode].stored,
+      orderId: order?.id ?? reportPayload.orderId ?? null,
+      orderNo: order?.order_no ?? reportPayload.orderNo ?? null,
+      ...(body.importer !== undefined ? { importer: body.importer } : {}),
+      ...(body.exporter !== undefined ? { exporter: body.exporter } : {}),
+      ...(body.notifyParty !== undefined ? { notifyParty: body.notifyParty } : {}),
       carrierRemarks: remarks !== undefined ? remarks : (incomingPayload.carrierRemarks ?? reportPayload.carrierRemarks ?? null)
     };
 
@@ -509,13 +570,24 @@ export async function PATCH(request: NextRequest) {
     const effectiveEtd = etd !== undefined ? etd : before.etd;
 
     if (effectiveEta && effectiveEtd && new Date(effectiveEta).getTime() < new Date(effectiveEtd).getTime()) {
-      return NextResponse.json({ ok: false, error: { message: t(session.preferredLanguage, "ble.err_eta_etd", "ETA (Arrival Date) must be on or after ETD (Departure Date)") } }, { status: 400 });
+      return refuse(session, 400, "ble.err_eta_etd", "ETA (Arrival Date) must be on or after ETD (Departure Date)");
     }
 
+    const goodsAmount = !session.canViewFinancials && Array.isArray(body.reportPayload?.goodsItems) && incomingPayload.goodsItems.length ? incomingPayload.grandFinalAmount : undefined;
     const payload = {
+      ...(order && mode === "sea" ? { order_id: order.id } : {}),
+      ...(session.canViewFinancials
+        ? {
+            debit: body.debit ?? before.debit,
+            credit: body.credit ?? before.credit,
+            currency_code: body.currencyCode ?? before.currency_code,
+            account_number: body.accountNumber !== undefined ? body.accountNumber : before.account_number,
+            ledger_id: body.ledgerId !== undefined ? body.ledgerId : before.ledger_id
+          }
+        : goodsAmount !== undefined ? { debit: goodsAmount } : {}),
       shipping_line_name: shippingLineName !== undefined ? shippingLineName : before.shipping_line_name,
-      shipping_line_id: shippingLineId !== undefined ? shippingLineId : before.shipping_line_id,
-      clearing_agent_id: clearingAgentId !== undefined ? clearingAgentId : before.clearing_agent_id,
+      shipping_line_id: owners.shippingLineId,
+      clearing_agent_id: owners.clearingAgentId,
       bl_number: blNumber !== undefined ? blNumber : before.bl_number,
       container_number: containerNumber !== undefined ? containerNumber : before.container_number,
       vessel_name: vesselName !== undefined ? vesselName : before.vessel_name,
@@ -536,6 +608,7 @@ export async function PATCH(request: NextRequest) {
       .select()
       .single();
 
+    if (updateError?.code === "23505") return refuse(session, 409, "tent.err_number_used", "The number {no} is already used by another entry.", blNumber ?? "");
     if (updateError) {
       return NextResponse.json({ ok: false, error: { message: updateError.message } }, { status: 400 });
     }
@@ -569,26 +642,28 @@ export async function PATCH(request: NextRequest) {
       try {
         const { data: legs } = await supabase
           .from("clearing_customer_order_legs")
-          .select("id")
+          .select("id, transport_mode")
           .eq("order_id", orderId)
           .is("deleted_at", null)
-          .order("leg_no", { ascending: false })
-          .limit(1);
+          .order("leg_no", { ascending: false });
 
-        const targetLegId = legs?.[0]?.id || updated.leg_id;
+        // the BL belongs to the order's sea leg, not to a truck leg that comes after it; what the BL leaves empty is not wiped there
+        const targetLegId = updated.leg_id || (legs ?? []).find((l: any) => l.transport_mode === "by_sea")?.id || (legs?.length === 1 ? legs[0].id : null);
         if (targetLegId) {
-          await supabase
-            .from("clearing_customer_order_legs")
-            .update({
+          const known = Object.fromEntries(
+            Object.entries({
               vessel_name: payload.vessel_name,
               voyage_number: payload.voyage_number,
               container_number: payload.container_number,
               eta: payload.eta,
               etd: payload.etd,
               port_of_loading: payload.loading_port,
-              port_of_discharge: payload.discharge_port,
-              updated_at: new Date().toISOString()
-            })
+              port_of_discharge: payload.discharge_port
+            }).filter(([, v]) => v)
+          );
+          await supabase
+            .from("clearing_customer_order_legs")
+            .update({ ...known, updated_at: new Date().toISOString() })
             .eq("id", targetLegId);
         }
 
@@ -639,6 +714,8 @@ export async function PATCH(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     const session = await requireErpSession();
+    const denied = shippingAccountingDenied(session);
+    if (denied) return denied;
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
 
@@ -658,7 +735,7 @@ export async function DELETE(request: NextRequest) {
       .is("deleted_at", null)
       .single();
 
-    if (fetchError || !before) {
+    if (fetchError || !before || !canTouchEntry(session, before)) {
       return NextResponse.json(
         { ok: false, error: { message: t(session.preferredLanguage, "ble.err_record_not_found", "Record not found") } },
         { status: 404 }

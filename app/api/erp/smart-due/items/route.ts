@@ -235,7 +235,12 @@ export async function GET(request: NextRequest) {
             END AS urgency_class,
             '' AS responsible_user,
             COALESCE(bl.vessel_name, '') AS remarks,
-            '/dashboard/shipping-line/bl-entry' AS source_href,
+            CASE bl.report_payload->>'shippingType'
+              WHEN 'By Road' THEN '/dashboard/shipping-line/truck-entry'
+              WHEN 'By Air' THEN '/dashboard/shipping-line/air-entry'
+              WHEN 'By Rail' THEN '/dashboard/shipping-line/train-entry'
+              ELSE '/dashboard/shipping-line/bl-entry'
+            END AS source_href,
             bl.country_id::text AS country_id,
             bl.country_branch_id::text AS country_branch_id,
             bl.city_branch_id::text AS city_branch_id

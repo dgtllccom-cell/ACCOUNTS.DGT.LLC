@@ -192,12 +192,13 @@ export function ShippingLineStagePage({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: selectedRecord.id,
-          shippingLineName,
+          // names are shown in the reader's language: an untouched one is not sent, so the original spelling stays
+          shippingLineName: shippingLineName === selectedRecord.shipping_line_name ? undefined : shippingLineName,
           shippingLineId: shippingLineId || null,
           clearingAgentId: clearingAgentId || null,
           blNumber,
           containerNumber,
-          vesselName,
+          vesselName: vesselName === (selectedRecord.vessel_name || "") ? undefined : vesselName,
           voyageNumber,
           loadingPort,
           dischargePort,
