@@ -84,7 +84,7 @@ import type { TransferHistoryLine } from "@/features/purchases/components/lane-p
 import { LaneExpenseBillsPanel } from "./lane-expense-bills-panel";
 import { JournalCards, TxChip, TxCurtain, buildTxEntries, expenseDestinationOf, laneBillsOf, laneUnpaid, type TxEntry } from "./transfer-journal-parts";
 import { AddExpenseBillModal } from "./lane-add-expense-bill-modal";
-import { RegisterHero, RegisterListBar, regGhostBtn, registerLevelOf, registerViewLevel, soleOf, useRegisterScope } from "@/components/registers/register-chrome";
+import { RegisterHero, regGhostBtn, registerLevelOf, registerViewLevel, soleOf, useRegisterScope } from "@/components/registers/register-chrome";
 import { loadingJournalLinks } from "@/lib/purchases/loading-journal";
 import { WarehouseHistoryDialog, WarehouseHistoryMenu, type WarehouseHistoryAction, type WarehouseWrite } from "./warehouse-transfer-workflow";
 
@@ -563,6 +563,10 @@ export function PurchaseTransitLaneView({
             </select>
           </> : undefined}
         >
+          <span className="flex flex-wrap items-center gap-2 text-[11.5px] font-bold text-white/90" data-testid="lane-stock-wrap">
+            <span data-testid="lane-count">{T("lane_title", "Transfer Lane — Loads")}{scopeLabel ? ` · ${scopeLabel}` : ""}: <b>{viewRows.length}</b></span>
+            <span data-testid="lane-stock">{T("lane_stock", "Quantity in lane")}: <b>{laneStock.toLocaleString()}</b></span>
+          </span>
           <button type="button" onClick={() => void load()} className={regGhostBtn} data-testid="lane-refresh">
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             {T("refresh", "Refresh")}
@@ -634,19 +638,6 @@ export function PurchaseTransitLaneView({
             setNotice(message);
             await load();
           }} />}
-        {/* List title in the coloured bar right above the table */}
-        <RegisterListBar lang={s.lang} view={viewLevel} title={T("lane_title", "Transfer Lane — Loads")} suffix={scopeLabel} count={viewRows.length} testId="lane-list-bar">
-          <span className="flex flex-wrap items-center gap-2" data-testid="lane-stock-wrap">
-            <span
-              className="text-[11.5px] font-bold text-white/85"
-              data-testid="lane-stock"
-            >
-              {T("lane_stock", "Quantity in lane")}: <b>{laneStock.toLocaleString()}</b>
-            </span>
-
-          </span>
-        </RegisterListBar>
-
         {/* Content Body */}
         {loading ? (
           <div className="flex justify-center rounded-2xl border border-slate-200 bg-white p-12 shadow-sm dark:border-slate-800 dark:bg-slate-900">
