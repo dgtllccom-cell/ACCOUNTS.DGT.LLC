@@ -10,6 +10,7 @@ import { accountRowText, roleRecipientRows, type AccountDirectoryRow, type RoleW
 import { BroadcastDialog } from "./broadcast-dialog";
 import { WhatsAppRoleCards } from "./whatsapp-role-cards";
 import { DemoTopBar, demoWhiteBtn } from "@/components/design/demo-kit";
+import { PagePrintMenu } from "@/components/layout/page-print-menu";
 type LinkKind = "whatsapp" | "call" | "email" | "text";
 
 /** The address a click opens: WhatsApp chat, phone call or a new e-mail to that address. */
@@ -143,6 +144,7 @@ export function WhatsAppDirectory() {
           <Download className="h-3.5 w-3.5" />
           {tt("wa.dir_download", "Download Excel")}
         </button>
+        <PagePrintMenu title={tt("nav.whatsapp_contacts", "WhatsApp Contacts")} />
       </DemoTopBar>
 
       {failed && <p className="text-sm text-destructive">{tt("wa.dir_failed", "The list could not be loaded.")}</p>}

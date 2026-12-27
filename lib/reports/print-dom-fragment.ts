@@ -1,6 +1,7 @@
 "use client";
 
 import { printStore } from "@/lib/store/print-store";
+import { SLIM_PAGE_MARGIN_MM, SLIM_PRINT_FONT, SLIM_PRINT_RTL_FONT, slimCellFontPt } from "@/lib/reports/slim-print-css";
 
 /**
  * Safe replacement for the `document.body.innerHTML = fragment; window.print();
@@ -130,6 +131,9 @@ export function printDomFragmentViaModal(
   // so columns are not clipped (the modal still lets the user flip it back).
   const widestTableCols = Math.max(0, ...Array.from(clone.querySelectorAll("table")).map((t) => logicalColumnCount(t as HTMLTableElement)));
   const orientation = opts.orientation || (widestTableCols >= 7 ? "landscape" : "portrait");
+  // Slim A4 standard (lib/reports/slim-print-css.ts): narrow face, compact cells, thin full grid.
+  const cellPt = slimCellFontPt(widestTableCols);
+  const m = SLIM_PAGE_MARGIN_MM;
 
   // Pull the page's stylesheets so Tailwind utility classes still resolve, but
   // override them below to guarantee a light, ink-friendly document.
@@ -145,10 +149,11 @@ export function printDomFragmentViaModal(
 <title>${title.replace(/[<>&"]/g, "")}</title>
 ${styleLinks}
 <style>
-  @page { size: A4 ${orientation}; margin: 12mm; }
+  @page { size: A4 ${orientation}; margin: ${m.top}mm ${m.side}mm ${m.bottom}mm ${m.side}mm; }
   :root { color-scheme: light; }
   html, body { margin: 0; padding: 0; background: #fff !important; color: #111 !important; }
-  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; font-size: 12px; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; font-size: 9pt; }
+  #__frag, #__frag * { font-family: ${isRtl ? SLIM_PRINT_RTL_FONT : SLIM_PRINT_FONT} !important; }
   /* Force a light document regardless of the app's active (often dark) theme */
   #__frag, #__frag * {
     background-image: none !important;
@@ -161,7 +166,7 @@ ${styleLinks}
   #__frag [class*="bg-zinc-9"], #__frag [class*="bg-black"], #__frag [class*="from-slate"],
   #__frag [class*="to-indigo"], #__frag [class*="via-slate"] { background: #f8fafc !important; }
   #__frag table { width: 100%; border-collapse: collapse; table-layout: auto; }
-  #__frag th, #__frag td { border: 1px solid #94a3b8 !important; padding: 3px 5px !important; text-align: ${isRtl ? "right" : "left"}; font-size: ${widestTableCols >= 9 ? "9px" : "10px"}; }
+  #__frag th, #__frag td { border: 0.5pt solid #7c8a9c !important; padding: 1.5pt 3pt !important; line-height: 1.2; text-align: ${isRtl ? "right" : "left"}; font-size: ${cellPt}pt !important; }
   /* headers keep whole words — never fragment "COUNTRY" into "COU / NTR / Y" */
   #__frag th { white-space: ${widestTableCols >= 12 ? "normal" : "nowrap"}; overflow-wrap: normal; word-break: keep-all; }
   /* (12+ columns cannot fit A4 landscape on one heading line each: they wrap BETWEEN words, never inside one) */
@@ -192,7 +197,7 @@ ${styleLinks}
   #__frag h1, #__frag h2, #__frag h3 { text-wrap: balance; overflow-wrap: break-word; }
   #__frag button, #__frag input, #__frag select, #__frag textarea { display: none !important; }
   /* a printed document shows whole values: no on-screen ellipsis ("United Arab Emira…") */
-  #__frag .truncate { overflow: visible !important; white-space: normal !important; text-overflow: clip !important; max-width: none !important; }
+  #__frag .truncate, #__frag [class*="line-clamp"], #__frag [class*="text-ellipsis"] { -webkit-line-clamp: unset !important; overflow: visible !important; white-space: normal !important; text-overflow: clip !important; max-width: none !important; }
   /* Multi-page document pagination: allow voucher root and large document containers to paginate cleanly */
   #__frag, #__frag > div, #sales-booking-voucher-root, [data-printable-document] {
     page-break-inside: auto !important;

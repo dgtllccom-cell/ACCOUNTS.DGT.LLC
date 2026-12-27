@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { PagePrintMenu } from "@/components/layout/page-print-menu";
 import { Th } from "@/components/ui/translated-th";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
@@ -197,7 +198,9 @@ export function CommunicationCenterDashboard({ session }: Props) {
               title={tt("cc.title", "Communication Center")}
               chips={[tt("cc.new_module", "Multi-Channel Hub")]}
               below={<p className="m-0 max-w-3xl text-xs font-medium text-indigo-100">{tt("cc.description", "Central email, WhatsApp, CRM, follow-ups, campaigns and communication reports for multi-country ERP operations.")}</p>}
-            />
+            >
+              <PagePrintMenu title={tt("cc.title", "Communication Center")} />
+            </DemoTopBar>
 
             <DemoCards>
               <DemoCard title={tt("cc.active_sender", "Active sender")} icon={<MessageCircle />} color={DEMO_CARD_COLORS[0]}>

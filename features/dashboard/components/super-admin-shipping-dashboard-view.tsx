@@ -1,5 +1,6 @@
 "use client";
 import { DemoListBar, DemoTablePanel, DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
+import { PagePrintMenu } from "@/components/layout/page-print-menu";
 import { DemoKpiCards } from "@/features/settings/components/demo-list-helpers";
 
 import React, { useMemo, useState, useEffect } from "react";
@@ -186,6 +187,7 @@ export function SuperAdminShippingDashboardView({ data }: { data: SuperAdminShip
           <Compass className="h-3.5 w-3.5" />
           <span>{tr("Shipping Tracking")}</span>
         </Link>
+        <PagePrintMenu />
       </DemoTopBar>
 
       {/* 3. Four Core Metric Cards */}
