@@ -1007,9 +1007,14 @@ export function WarehouseDetailWindowModal({
   dir,
   lang,
   onClose,
+  warehouseChoices,
+  onSwitchWarehouse,
 }: {
   open: boolean;
   warehouseId: string;
+  /** Owner 27-Dec-2026: search box to jump to any other warehouse that holds goods, like an account search */
+  warehouseChoices?: { id: string; name: string; sub?: string }[];
+  onSwitchWarehouse?: (warehouseId: string) => void;
   lotKey?: string;
   dateFrom?: string;
   dateTo?: string;
@@ -1164,6 +1169,24 @@ export function WarehouseDetailWindowModal({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {warehouseChoices && warehouseChoices.length > 1 && onSwitchWarehouse ? (
+              <label className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border bg-white px-2 text-xs font-bold dark:bg-slate-900">
+                <span className="text-slate-500">{tr("wh_search_other", "Warehouse")}</span>
+                <input
+                  list="wh-switch-list"
+                  data-testid="wh-switch"
+                  placeholder={tr("wh_search_ph", "Search warehouse…")}
+                  className="w-44 bg-transparent text-xs font-semibold outline-none"
+                  onChange={(e) => {
+                    const hit = warehouseChoices.find((c) => c.name === e.target.value);
+                    if (hit && hit.id !== warehouseId) { onSwitchWarehouse(hit.id); e.target.value = ""; }
+                  }}
+                />
+                <datalist id="wh-switch-list">
+                  {warehouseChoices.map((c) => <option key={c.id} value={c.name}>{c.sub ?? ""}</option>)}
+                </datalist>
+              </label>
+            ) : null}
             {w ? (
               <Link
                 href={`/dashboard/stock/warehouse-account-register/${encodeURIComponent(w.warehouse_id)}`}
