@@ -117,6 +117,8 @@ import type { Office, OfficeChoice, OfficeLists } from "@/features/clearing-agen
 import { CustomerOrderOfficeMessages, type OfficeNote } from "@/features/clearing-agent/components/customer-order-office-messages";
 import { CustomerOrderTransportPlan, partName } from "@/features/clearing-agent/components/customer-order-transport-plan";
 import { mainPartKey, partsWithoutTruck, transportPlan, type Carrier } from "@/lib/clearing/transport-plan";
+import { formOf, usualForm, type CustomsForm } from "@/lib/clearing/customs-entries";
+import { CustomsFormSelect } from "@/features/clearing-agent/components/customs-form-select";
 import { missingOffices, officeChoiceMark, officeChosen, officePlaces, ownOfficeWork, type OfficeTask } from "@/lib/clearing/office-work";
 import { CustomerOrderGoodsMaster } from "@/features/clearing-agent/components/customer-order-goods-master";
 import { apiPost } from "@/lib/api/client";
@@ -937,6 +939,7 @@ const EMPTY_FORM = {
   sent_to: {} as Partial<Record<SendStage, SentRecord>>,
   expense_bills: [] as OrderExpenseBill[],
   bill_choices: {} as Record<string, boolean>,
+  customs_forms: {} as Record<string, CustomsForm>,
   office_notes: {} as Record<string, OfficeNote>,
   carriers: {} as Record<string, Carrier>,
   other_bills: [] as Array<{ id: string; title: string }>,
@@ -2627,6 +2630,7 @@ export function CustomerOrderManagementView() {
       cargo_insurance: Boolean(o.cargo_insurance),
       sent_to: o.sent_to && typeof o.sent_to === "object" ? o.sent_to : {},
       expense_bills: parseJsonArray<OrderExpenseBill>(o.expense_bills),
+      customs_forms: o.customs_forms && typeof o.customs_forms === "object" ? o.customs_forms : {},
       bill_choices: o.bill_choices && typeof o.bill_choices === "object" ? o.bill_choices : {},
       office_notes: o.office_notes && typeof o.office_notes === "object" ? o.office_notes : {},
       carriers: o.carriers && typeof o.carriers === "object" ? o.carriers : {},
@@ -5984,9 +5988,13 @@ function Step1BookingCustomer({
   const billChoice = (slot: string, name?: string, className?: string) => (
     <CustomerOrderBillChoice lang={lang} slot={slot} name={name} form={formData} className={className} onChange={(key, on) => setFormData((c) => ({ ...c, bill_choices: { ...c.bill_choices, [key]: on } }))} />
   );
+  /** the form of the Clearing Agent this customs work goes to */
+  const customsFormOf = (key: string) => (
+    <CustomsFormSelect lang={lang} value={formOf(formData, key)} onChange={(form) => setFormData((c) => ({ ...c, customs_forms: { ...c.customs_forms, [key]: form } }))} />
+  );
   const officeSave = (key: string) => {
     const place = officePlaces(formData).find((p) => p.key === key);
-    return { saved: Boolean(place && officeChosen(place) && formData.office_notes?.[key]?.mark === officeChoiceMark(place)), busy: Boolean(saving), onSave: () => onSaveOffice?.(key) };
+    return { saved: Boolean(place && officeChosen(place) && formData.office_notes?.[key]?.mark === officeChoiceMark(place) && (formData.office_notes[key].form ?? usualForm(formData, key)) === formOf(formData, key)), busy: Boolean(saving), onSave: () => onSaveOffice?.(key) };
   };
   const officeLists: OfficeLists = { countries, countryBranches: countryBranches || [], cityBranches: cityBranches || [], users: assignableUsers || [], accounts: accounts as OfficeLists["accounts"] };
   const customsOffice = (side: "loading" | "receiving"): Office => ({
@@ -6735,6 +6743,7 @@ function Step1BookingCustomer({
                   onOffice={(w) => setCustomsOffice("loading", w)}
                   testId="customs-loading"
                   save={officeSave("loading")}
+                  customsForm={customsFormOf("loading")}
                 >{billChoice("loading")}</CustomerOrderCustomsRow>
               </div>
 
@@ -6748,6 +6757,7 @@ function Step1BookingCustomer({
                 lists={officeLists}
                 billChoice={(st) => billChoice(`stage-${st.id}`)}
                 saveOf={(st) => officeSave(`stage-${st.id}`)}
+                customsForm={(st) => customsFormOf(`stage-${st.id}`)}
                 locked={flowRule.transit === "always"}
                 onToggle={(on) => { if (on !== intermediateStages.length > 0) { applyStages(on ? [blankStage()] : []); clearEntryPoint(); } }}
                 onAdd={() => { handleAddIntermediateCountry(); clearEntryPoint(); }}
@@ -6892,6 +6902,7 @@ function Step1BookingCustomer({
                   onOffice={(w) => setCustomsOffice("receiving", w)}
                   testId="customs-receiving"
                   save={officeSave("receiving")}
+                  customsForm={customsFormOf("receiving")}
                 >{billChoice("receiving")}</CustomerOrderCustomsRow>
               </div>
 

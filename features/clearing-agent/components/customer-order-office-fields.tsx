@@ -17,7 +17,7 @@ export type Office = { external: boolean; branchId: string; userId: string; acco
 export type OfficeChoice = Office & { branchName: string; userName: string; accountName: string; accountCode: string };
 
 /** Who does the customs work at one place: our own office (country, branch, user) or another office (its ERP account). Fills cells of a two-column grid. */
-export function CustomerOrderOfficeFields({ lang, office, routeCountryId, lists, onChange, save, children }: { lang: string; office: Office; routeCountryId: string; lists: OfficeLists; onChange: (next: OfficeChoice) => void; /** saves this choice: the bill is made and our user gets the work */ save?: { saved: boolean; busy: boolean; onSave: () => void }; /** last cell: the bill question */ children?: ReactNode }) {
+export function CustomerOrderOfficeFields({ lang, office, routeCountryId, lists, onChange, save, customsForm, children }: { lang: string; office: Office; routeCountryId: string; lists: OfficeLists; onChange: (next: OfficeChoice) => void; /** saves this choice: the bill is made and our user gets the work */ save?: { saved: boolean; busy: boolean; onSave: () => void }; /** the form of the Clearing Agent this work goes to */ customsForm?: ReactNode; /** last cell: the bill question */ children?: ReactNode }) {
   const tt = (key: string, fallback: string) => t(lang as never, `com.${key}`, fallback);
   const mainOf = (id: string) => lists.countryBranches.find((b) => b.id === id);
   const branches = [
@@ -64,6 +64,7 @@ export function CustomerOrderOfficeFields({ lang, office, routeCountryId, lists,
             options={users.map((u) => ({ value: u.id, label: u.name, description: u.login || undefined }))} onValueChange={(userId) => give({ userId })} />
         </>
       )}
+      {customsForm}
       {children}
       {save && (() => { const ready = office.external ? Boolean(office.accountId) : Boolean(office.branchId && office.userId); return (
         <button type="button" disabled={!ready || save.busy || save.saved} onClick={save.onSave} data-testid="save-office" className={`inline-flex h-10 items-center justify-center gap-1.5 self-end rounded-xl px-4 text-xs font-bold ${save.saved ? "border border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300" : "bg-blue-700 text-white hover:bg-blue-800 disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800"}`}>

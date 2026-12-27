@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildQualityLots, type LotRow } from "@/lib/stock-journal/lot-reports";
-import { cellDetail, cellValue, summarizeLots, type CellColumn } from "@/lib/stock-journal/lot-cell-detail";
+import { cellDetail, cellValue, filterRowsByStatus, lotBills, lotRefs, rowStatus, summarizeLots, type CellColumn } from "@/lib/stock-journal/lot-cell-detail";
 
 /** Lot × Warehouse: the lines behind a clicked number always add up to it (READ-ONLY). */
 const ld = (over: Record<string, unknown> = {}) => ({ loadingPlace: "Mundra", receivingPlace: "Jebel Ali", loadedAt: "2026-12-14", arrivalDate: "2027-01-05", receivedAt: "2026-12-19", ...over }) as LotRow["loadingDetail"];
@@ -76,5 +76,50 @@ describe("summarizeLots", () => {
     expect(sum.groups).toEqual([{ name: "UAE", balance: lot.balance, lots: 1, sub: 1 }]);
     const byPlace = summarizeLots([lot], { byPlace: (p) => p.kind });
     expect(byPlace.groups.reduce((a, g) => a + g.balance, 0)).toBe(lot.balance);
+  });
+});
+
+describe("status filter", () => {
+  const extra: LotRow[] = [
+    ...rows,
+    row({ id: "LD4", stage: "transit", quantity: 700, loadingRecordId: "L4", loadingRecordNo: "PLR-32", stockStatus: "loaded" }),
+    row({ id: "BK", stage: "booking", quantity: 900 }),
+    row({ id: "LP1", sourceType: "local_purchase", sourceId: "lp1", lineKey: "LOT-AE-0013", billNumber: "LP-21", systemBillNumber: "LP-21", date: "2026-12-24", stage: "available", quantity: 600, warehouseName: "Al Quoz" }),
+  ];
+  const ids = (f: Parameters<typeof filterRowsByStatus>[1]) => filterRowsByStatus(extra, f).map((r) => r.id).sort();
+
+  it("reads each row's status from its own stage / stock status (booking is not stock)", () => {
+    expect(extra.map(rowStatus)).toEqual(["confirmed", "warehouse", "sold", "on_the_way", "on_the_way", "confirmed", "loading", null, "warehouse"]);
+  });
+
+  it("Confirmed = every received row (in a warehouse too); the others are exact", () => {
+    expect(ids("all")).toHaveLength(extra.length);
+    expect(ids("confirmed")).toEqual(["CF1", "LP1", "RV1", "RV3"]);
+    expect(ids("warehouse")).toEqual(["CF1", "LP1"]);
+    expect(ids("loading")).toEqual(["LD4"]);
+    expect(ids("on_the_way")).toEqual(["TR2", "TR3"]);
+    expect(ids("sold")).toEqual(["CF2"]);
+  });
+
+  it("filtered lots carry only the filtered quantity", () => {
+    const onWay = buildQualityLots(filterRowsByStatus(extra, "on_the_way"))[0];
+    expect(onWay.inQty).toBe(2900);
+    expect(onWay.places.get("transit")?.qty).toBe(2900);
+  });
+
+  it("purchase cell: bills of both kinds, oldest first; the lot ref is the local purchase lot when there is one", () => {
+    const l = buildQualityLots(extra)[0];
+    expect(lotBills(l)).toEqual([
+      { billNumber: "AE-001-0015", date: "2026-12-10", sourceType: "purchase_booking" },
+      { billNumber: "LP-21", date: "2026-12-24", sourceType: "local_purchase" },
+    ]);
+    expect(lotRefs(l)).toEqual(["LOT-AE-0013"]);
+    expect(lotRefs(lot)).toEqual([lot.lotNo]);
+  });
+
+  it("received date: an arrived loading carries its arrival date, goods on the way none", () => {
+    const d = cellDetail(lot, { kind: "in" });
+    expect(d.lines.find((x) => x.entryNo === "PLR-29")!.receivedDate).toBe("2026-12-19");
+    expect(d.lines.find((x) => x.entryNo === "PLR-30")!.receivedDate).toBeNull();
   });
 });

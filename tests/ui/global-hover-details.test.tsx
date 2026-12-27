@@ -89,3 +89,11 @@ describe("ERP-wide hover details (root layout)", () => {
     expect(hoverDetailsTarget(screen.getByText("1. Branch & User Details"))).toBeNull();
   });
 });
+
+describe("an opened row with its own table", () => {
+  it("shows no box over the whole section, only over its own cells", () => {
+    render(<table><tbody><tr><td data-testid="outer"><table><tbody><tr><td data-testid="inner">Truck Expenses Bill</td></tr></tbody></table></td></tr></tbody></table>);
+    expect(hoverDetailsTarget(screen.getByTestId("outer"))).toBeNull();
+    expect(hoverDetailsTarget(screen.getByTestId("inner"))?.text).toBe("Truck Expenses Bill");
+  });
+});

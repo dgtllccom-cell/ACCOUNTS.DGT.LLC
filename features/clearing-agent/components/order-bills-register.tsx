@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useState, type ReactNode } from "reac
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ClipboardList, Coins, FolderOpen, Landmark, MoreVertical, Pencil, Phone, Printer, Receipt, Settings2, Truck, User, Warehouse, X } from "lucide-react";
-import { demoNewBtn, demoTabClass } from "@/components/design/demo-kit";
+import { demoTabClass } from "@/components/design/demo-kit";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SearchSelect } from "@/components/ui/search-select";
 import { BillLevelCards } from "@/features/clearing-agent/components/bill-level-cards";
@@ -105,6 +105,7 @@ export function OrderBillsRegister({ lang, book = "general", openBill, entriesHr
   // the bill the customer pays has its own form and posting
   const openForm = (o: Order, b: OrderExpenseBill) => (b.billId ? router.push(`/dashboard/clearing-agent/customer-bill?id=${b.billId}&mode=edit` as never) : setOpen({ order: o.id, key: b.key }));
   const account = (a?: BillAccount | null) => (a ? <><b>{a.name}</b><span className={`${soft} font-mono`} dir="ltr">{a.code}</span></> : <b className={RED}>{tt("not_chosen", "Not chosen")}</b>);
+  const side = (name: "DR" | "CR", a?: BillAccount | null) => <span className="flex gap-2 py-0.5"><b className={`w-5 shrink-0 ${name === "DR" ? "text-blue-700 dark:text-blue-300" : GREEN}`}>{name}</b>{a ? <span className="min-w-0 font-semibold">{a.name}</span> : <b className={RED}>{tt("not_chosen", "Not chosen")}</b>}</span>;
   const sum = (b: OrderExpenseBill) => (written(b) ? <b>{billMoney(b)}</b> : <b className={RED}>{tt("not_written", "Not written")}</b>);
   const customer = (o: Order) => <><b>{o.customer_name || "—"}</b>{o.customer_phone && <a href={`tel:${o.customer_phone}`} dir="ltr" onClick={(e) => e.stopPropagation()} className="mt-0.5 flex w-fit items-center gap-1 text-slate-600 hover:text-blue-700 dark:text-slate-400"><Phone className="h-3 w-3" />{o.customer_phone}</a>}</>;
   const orderCell = (o: Order) => <><b className="whitespace-nowrap font-mono" dir="ltr">{o.order_no}</b><span className={soft}>{routeOf(o)}</span></>;
@@ -117,10 +118,9 @@ export function OrderBillsRegister({ lang, book = "general", openBill, entriesHr
   const strip = (b: OrderExpenseBill) => { const s = billSteps(b), n = s.filter((x) => x.done).length; return <><span className="block whitespace-nowrap">{stepNow(b)}</span><span className="mt-1.5 flex items-center gap-2"><span className="flex w-20 gap-0.5" aria-hidden="true">{s.map((x) => <i key={x.key} className={`h-1.5 flex-1 rounded-full ${x.done ? "bg-emerald-600" : "bg-rose-500"}`} />)}</span><span className="whitespace-nowrap text-slate-600 dark:text-slate-400">{ofM(n, s.length)}</span></span></>; };
   const menu = (o: Order, b?: OrderExpenseBill) => { const id = o.id + (b?.key ?? ""); return (
     <Drop label={`${tt("more", "More")}, ${b?.serials?.entry ?? o.order_no}`} className={dots} trigger={<MoreVertical className="h-4 w-4" />}>{(close) => <>
-      <button type="button" className={item} onClick={() => { close(); setMore(more === id ? "" : id); }}><ClipboardList className="h-4 w-4 text-slate-500" />{tt("full_details", "Full details")}</button>
-      {b && <button type="button" data-testid="open-bill" className={item} onClick={() => { close(); openForm(o, b); }}>{billEditable(b) ? <><Pencil className="h-4 w-4 text-slate-500" />{tt("edit_bill", "Edit bill")}</> : <><FolderOpen className="h-4 w-4 text-slate-500" />{tt("open_bill", "Open bill")}</>}</button>}
+      {b && <button type="button" data-testid="open-bill" className={item} onClick={() => { close(); openForm(o, b); }}>{billEditable(b) ? <><Pencil className="h-4 w-4 text-slate-500" />{written(b) ? tt("edit_bill", "Edit bill") : tt("enter_bill", "Enter the bill")}</> : <><FolderOpen className="h-4 w-4 text-slate-500" />{tt("open_bill", "Open bill")}</>}</button>}
+      {(!b || !general) && <button type="button" className={item} onClick={() => { close(); setMore(more === id ? "" : id); }}><ClipboardList className="h-4 w-4 text-slate-500" />{b ? tt("full_details", "Full details") : tt("show_bills_of", "Bills of this order")}</button>}
       <button type="button" className={item} onClick={() => { close(); void (b ? openOrderBillPrint({ lang: lang as never, order: o, bill: b }) : openGeneralBillPrint({ lang: lang as never, order: o })); }}><Printer className="h-4 w-4 text-slate-500" />{tt("print_or_pdf", "Print / PDF")}</button>
-      <Link href={`/dashboard/clearing-agent/customer-order?id=${o.id}` as never} className={item}><Receipt className="h-4 w-4 text-slate-500" />{tt("jr_open_order", "Open order")}</Link>
     </>}</Drop>); };
   const heads = general ? [tt("order_no", "Order No."), tt("customer", "Customer"), tt("customer_exp", "Customer Exp."), tt("custom_exp", "Custom"), tt("truck", "Truck"), tt("freight_exp", "Freight / Rent"), tt("bill_warehouse", "Warehouse"), tt("other_exp", "Other"), tt("total", "Total"), tt("bill_steps", "Bills posted")]
     : [tt("bill_no", "Bill No."), tt("order_no", "Order No."), tt("customer", "Customer"), ...(book === "invoice" || book === "customer" ? [] : [book === "truck" || book === "freight" ? tt("truck", "Truck") : tt("bill_for", "Bill For")]), tt("dr_account", "DR Account"), tt("cr_account", "CR Account"), tt("amount", "Amount"), ...(book === "invoice" ? [tt("order_cost", "Order Expenses")] : []), tt("step", "Step")];
@@ -131,12 +131,10 @@ export function OrderBillsRegister({ lang, book = "general", openBill, entriesHr
   const rowClass = (on: boolean) => `cursor-pointer border-b border-slate-100 dark:border-slate-800 ${on ? "bg-blue-50/60 dark:bg-blue-950/30" : "hover:bg-slate-50 dark:hover:bg-slate-800/50"}`;
 
   return (
-    <div className="space-y-3 text-slate-900 dark:text-white" data-testid="bills-register" data-book={book}>
+    <div data-no-hover-title className="space-y-3 text-slate-900 dark:text-white" data-testid="bills-register" data-book={book}>
       <ClearingBand lang={lang} title={tt(here.key, here.name)} icon={<HereIcon />} search={find} onSearch={setFind} searchPlaceholder={tt("find_bills_all", "Search customer, phone, order, truck, account or serial")} onRefresh={() => void load()} printId="clearing-bills-table"
         menu={[...(entriesHref ? [{ key: "entries", label: tt("hand_entries", "Bills entered by hand"), icon: <Pencil className="h-4 w-4" />, onSelect: () => router.push(entriesHref as never) }] : []), ...(admin ? [{ key: "expense-accounts", label: tt("expense_accounts", "Expense Accounts"), icon: <Settings2 className="h-4 w-4" />, onSelect: () => setSetup(!setup) }] : [])]}
-        below={<nav aria-label={tt("bill_pages", "Bill pages")} className="flex w-full gap-0.5 overflow-x-auto [scrollbar-width:none]" data-testid="bill-books">{BILL_BOOKS.map((b) => { const l = b.id === "general" ? orders.filter((o) => billsOf(o, "general").length).length : itemsOf(b.id).length; return <Link key={b.id} href={b.href as never} aria-current={b.id === book ? "page" : undefined} className={`${demoTabClass(b.id === book)} shrink-0 whitespace-nowrap !px-2.5`}>{tt(b.key, b.name)}<span className={b.id === book ? "text-slate-600" : "text-blue-100"}>{l}</span></Link>; })}</nav>}>
-        <Link href="/dashboard/clearing-agent/customer-order" className={demoNewBtn}>{tt("jr_new", "+ New Order")}</Link>
-      </ClearingBand>
+        below={<nav aria-label={tt("bill_pages", "Bill pages")} className="flex w-full gap-0.5 overflow-x-auto [scrollbar-width:none]" data-testid="bill-books">{BILL_BOOKS.map((b) => { const l = b.id === "general" ? orders.filter((o) => billsOf(o, "general").length).length : itemsOf(b.id).length; return <Link key={b.id} href={b.href as never} aria-current={b.id === book ? "page" : undefined} className={`${demoTabClass(b.id === book)} shrink-0 whitespace-nowrap !px-2.5`}>{tt(b.key, b.name)}<span className={b.id === book ? "text-slate-600" : "text-blue-100"}>{l}</span></Link>; })}</nav>} />
       {setup && admin && <ExpenseAccountSetup lang={lang} />}
       {state === "ready" && all.length > 0 && <BillLevelCards lang={lang} sums={sumsOf(all)} share={shareOf(all)} countText={count} step={only.need} onStep={(id) => flip("need", id as Need)()}
         steps={needs.map(([id, name]) => ({ id, name, count: all.filter((x) => needOf(x.bill) === id).length, tone: id === "done" ? "posted" : id === "with_admin" ? "waiting" : "open" }))}
@@ -158,9 +156,14 @@ export function OrderBillsRegister({ lang, book = "general", openBill, entriesHr
                 <Cell className={`${td} text-end`} data-print-exclude onClick={(e) => e.stopPropagation()}>{menu(o)}</Cell>
               </tr>
               {on && <tr data-print-exclude className="border-b border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/40"><td colSpan={heads.length + 1} className="p-4" data-testid="bill-details">
-                <div className="overflow-x-auto rounded-xl text-start border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"><table data-no-cards className="w-full border-collapse text-xs">
-                  <thead className="border-b border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-300"><tr>{[tt("bill_no", "Bill No."), tt("bill_for", "Bill For"), tt("dr_account", "DR Account"), tt("cr_account", "CR Account"), tt("amount", "Amount"), tt("step", "Step")].map((h) => <th key={h} className={th}>{h}</th>)}<th className={th}><span className="sr-only">{tt("open_bill", "Open bill")}</span></th></tr></thead>
-                  <tbody>{bills.map((b) => <tr key={b.key} className="border-b border-slate-100 last:border-0 dark:border-slate-800"><td className={td}><b className="whitespace-nowrap font-mono" dir="ltr">{b.serials!.entry}</b><span className={soft}>{billKindName(lang, b.type, b.hired)}</span></td><td className={`${td} min-w-[160px]`}>{forWhom(o, b)}</td><td className={td}>{account(b.debit)}</td><td className={td}>{account(b.credit)}</td><td className={`${td} whitespace-nowrap`}>{sum(b)}</td><td className={td}>{strip(b)}</td><td className={`${td} text-end`}><button type="button" data-testid="open-bill" onClick={() => openForm(o, b)} className={`${btn} border border-slate-300 hover:bg-slate-50 dark:border-slate-700`}>{billEditable(b) ? <><Pencil className="h-3.5 w-3.5" />{tt("edit", "Edit")}</> : <><FolderOpen className="h-3.5 w-3.5" />{tt("open", "Open")}</>}</button></td></tr>)}</tbody>
+                <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white text-start dark:border-slate-800 dark:bg-slate-900"><table data-no-cards className="w-full border-collapse text-xs" data-testid="order-bills">
+                  <thead className="border-b border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-300"><tr>{[tt("bill", "Bill"), tt("bill_for", "Bill For"), tt("dr_cr", "DR / CR"), tt("amount", "Amount"), tt("step", "Step")].map((h) => <th key={h} className={th}>{h}</th>)}<th className={th}><span className="sr-only">{tt("more", "More")}</span></th></tr></thead>
+                  <tbody>{bills.map((b) => { const I = BILL_BOOKS.find((x) => x.id === bookOf(b))!.icon; return <tr key={b.key} data-testid="order-bill" onClick={() => openForm(o, b)} className="cursor-pointer border-b border-slate-100 last:border-0 hover:bg-blue-50/50 dark:border-slate-800 dark:hover:bg-slate-800/50">
+                    <td className={`${td} w-px whitespace-nowrap`}><span className="flex items-start gap-2.5"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"><I className="h-4 w-4" /></span><span><b>{billKindName(lang, b.type, b.hired)}</b><span className={`${soft} font-mono`} dir="ltr">{b.serials!.entry}</span></span></span></td>
+                    <td className={`${td} min-w-[180px]`}>{forWhom(o, b)}</td>
+                    <td className={`${td} min-w-[200px]`}>{side("DR", b.debit)}{side("CR", b.credit)}</td>
+                    <td className={`${td} w-px whitespace-nowrap`}>{sum(b)}</td><td className={`${td} w-px`}>{strip(b)}</td>
+                    <td className={`${td} w-px`} onClick={(e) => e.stopPropagation()}>{menu(o, b)}</td></tr>; })}</tbody>
                 </table></div></td></tr>}
             </Fragment>); }) : rows.map(({ order: o, bill: b }) => { const id = o.id + b.key, on = more === id; return (
             <Fragment key={id}>
@@ -203,7 +206,6 @@ function BillDetails({ lang, order: o, bill: b, onOpen }: { lang: string; order:
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={onOpen} className={`${btn} bg-blue-700 text-white hover:bg-blue-800`}>{billEditable(b) ? <><Pencil className="h-4 w-4" />{tt("edit_bill", "Edit bill")}</> : <><FolderOpen className="h-4 w-4" />{tt("open_bill", "Open bill")}</>}</button>
         <button type="button" onClick={() => void openOrderBillPrint({ lang: lang as never, order: o, bill: b })} className={`${btn} border border-slate-300 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900`}><Printer className="h-4 w-4" />{tt("print_or_pdf", "Print / PDF")}</button>
-        <Link href={`/dashboard/clearing-agent/customer-order?id=${o.id}` as never} className={`${btn} border border-slate-300 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900`}><Receipt className="h-4 w-4" />{tt("jr_open_order", "Open order")}</Link>
       </div>
     </div>
   );
