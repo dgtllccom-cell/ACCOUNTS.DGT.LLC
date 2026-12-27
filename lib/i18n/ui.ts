@@ -17366,6 +17366,12 @@ export type UiKey =
   | "plane.col_serials"
   | "plane.col_serials_sub"
   | "plane.entry_details"
+  | "plane.entry_block"
+  | "plane.sent_to"
+  | "plane.sent_none"
+  | "plane.lbl_bl"
+  | "plane.lbl_amount"
+  | "plane.lbl_container"
   | "plane.inside_entry"
   | "plane.side_all"
   | "plane.side_purchase"
@@ -48393,6 +48399,12 @@ const en: Dict = {
   "plane.col_serials": "4 Serials",
   "plane.col_serials_sub": "Super Admin · Country · Branch · Entry",
   "plane.entry_details": "Loading details",
+  "plane.entry_block": "Loading entry {n} of {total}",
+  "plane.sent_to": "Sent to",
+  "plane.sent_none": "Not transferred yet",
+  "plane.lbl_bl": "B/L No.",
+  "plane.lbl_amount": "Amount",
+  "plane.lbl_container": "Container",
   "plane.inside_entry": "inside this entry · no TX",
   "plane.side_all": "All transfers",
   "plane.side_purchase": "Purchase Transfer",
@@ -82479,6 +82491,12 @@ const ur: Dict = {
   "plane.col_serials": "4 سیریل",
   "plane.col_serials_sub": "سپر ایڈمن · ملک · برانچ · اندراج",
   "plane.entry_details": "لوڈنگ کی تفصیل",
+  "plane.entry_block": "لوڈنگ انٹری {n} از {total}",
+  "plane.sent_to": "بھیجا گیا",
+  "plane.sent_none": "ابھی ٹرانسفر نہیں ہوا",
+  "plane.lbl_bl": "بی/ایل نمبر",
+  "plane.lbl_amount": "رقم",
+  "plane.lbl_container": "کنٹینر",
   "plane.inside_entry": "اسی اندراج کے اندر · کوئی TX نہیں",
   "plane.side_all": "تمام ٹرانسفر",
   "plane.side_purchase": "پرچیز ٹرانسفر",
@@ -116723,6 +116741,12 @@ const ar: Dict = {
   "plane.col_serials": "4 أرقام تسلسلية",
   "plane.col_serials_sub": "المسؤول الأعلى · الدولة · الفرع · القيد",
   "plane.entry_details": "تفاصيل التحميل",
+  "plane.entry_block": "تحميل رقم {n} من {total}",
+  "plane.sent_to": "أُرسل إلى",
+  "plane.sent_none": "لم يُحوَّل بعد",
+  "plane.lbl_bl": "رقم بوليصة الشحن",
+  "plane.lbl_amount": "المبلغ",
+  "plane.lbl_container": "حاوية",
   "plane.inside_entry": "داخل هذا القيد · بدون TX",
   "plane.side_all": "كل التحويلات",
   "plane.side_purchase": "تحويل المشتريات",
@@ -150966,6 +150990,12 @@ const fa: Dict = {
   "plane.col_serials": "۴ سریال",
   "plane.col_serials_sub": "مدیر ارشد · کشور · شعبه · ثبت",
   "plane.entry_details": "جزئیات بارگیری",
+  "plane.entry_block": "بارگیری {n} از {total}",
+  "plane.sent_to": "ارسال شده به",
+  "plane.sent_none": "هنوز انتقال نشده",
+  "plane.lbl_bl": "شماره بارنامه",
+  "plane.lbl_amount": "مبلغ",
+  "plane.lbl_container": "کانتینر",
   "plane.inside_entry": "داخل این ثبت · بدون TX",
   "plane.side_all": "همه انتقال‌ها",
   "plane.side_purchase": "انتقال خرید",
@@ -185214,6 +185244,12 @@ const ps: Dict = {
   "plane.col_serials": "۴ سریالونه",
   "plane.col_serials_sub": "سوپر اډمین · هېواد · څانګه · ثبت",
   "plane.entry_details": "د بارولو جزئیات",
+  "plane.entry_block": "بارول {n} له {total}",
+  "plane.sent_to": "لیږل شوی",
+  "plane.sent_none": "لا نه دی لېږدول شوی",
+  "plane.lbl_bl": "د بی/ایل شمېره",
+  "plane.lbl_amount": "اندازه",
+  "plane.lbl_container": "کانټینر",
   "plane.inside_entry": "د دې ثبت دننه · TX نشته",
   "plane.side_all": "ټول لېږدونه",
   "plane.side_purchase": "د پېرود لېږد",
