@@ -1,5 +1,6 @@
 "use client";
 
+import { VoiceDictateButton } from "@/components/voice-dictate-button";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Banknote, BookOpen, Briefcase, ChevronDown, Coins, Download, Landmark, Layers, Loader2, Lock, Paperclip, Pencil, Plus, RotateCcw, Save, Search, Users, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -361,7 +362,10 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
           </Part>
 
           <Part number={5} icon={<Pencil className="h-5 w-5" />} title={s.t("s_remarks", "Remarks")}>
-            <textarea data-testid="bpe-remarks" aria-label={s.t("s_remarks", "Remarks")} rows={2} maxLength={600} value={draft.remarks ?? ""} onChange={(event) => set({ remarks: event.target.value })} placeholder={s.t("remarks_ph", "Write remarks or details (optional)")} className={cn(INPUT, "h-auto min-h-[68px] py-2")} dir="auto" />
+            <div className="relative">
+            <textarea data-testid="bpe-remarks" aria-label={s.t("s_remarks", "Remarks")} rows={2} maxLength={600} value={draft.remarks ?? ""} onChange={(event) => set({ remarks: event.target.value })} placeholder={s.t("remarks_ph", "Write remarks or details (optional)")} className={cn(INPUT, "h-auto min-h-[68px] py-2 pe-10")} dir="auto" />
+              <span className="absolute top-1.5 end-1.5"><VoiceDictateButton context="accounts" value={draft.remarks ?? ""} onChange={(v) => set({ remarks: v.slice(0, 600) })} /></span>
+            </div>
           </Part>
         </div>
 

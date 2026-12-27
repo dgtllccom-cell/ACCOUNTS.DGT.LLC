@@ -18576,6 +18576,11 @@ export type UiKey =
   | "war.col_date_in_last"
   | "war.wh_search_other"
   | "war.wh_search_ph"
+  | "voice.write_in"
+  | "voice.translate_now"
+  | "voice.already_in_language"
+  | "voice.translate_not_configured"
+  | "voice.translate_failed"
   | "slr.back"
   | "slr.print"
   | "slr.more"
@@ -52086,6 +52091,11 @@ const en: Dict = {
   "war.col_date_in_last": "DATE IN · LAST MOVEMENT",
   "war.wh_search_other": "Warehouse",
   "war.wh_search_ph": "Search warehouse…",
+  "voice.write_in": "Write the field in",
+  "voice.translate_now": "Translate",
+  "voice.already_in_language": "Already in this language",
+  "voice.translate_not_configured": "Translation is not switched on for this ERP yet (the translation key is not set on the server). The spoken text is kept as it is.",
+  "voice.translate_failed": "Translation did not work this time. The spoken text is kept as it is; you can try again or edit it.",
   "slr.back": "Back",
   "slr.print": "Print",
   "slr.more": "More",
@@ -85644,6 +85654,11 @@ const ur: Dict = {
   "war.col_date_in_last": "آمد کی تاریخ · آخری حرکت",
   "war.wh_search_other": "گودام",
   "war.wh_search_ph": "گودام تلاش کریں…",
+  "voice.write_in": "فیلڈ اس زبان میں لکھیں",
+  "voice.translate_now": "ترجمہ کریں",
+  "voice.already_in_language": "پہلے سے اسی زبان میں ہے",
+  "voice.translate_not_configured": "اس ERP میں ترجمہ ابھی چالو نہیں (سرور پر ترجمے کی چابی نہیں لگی)۔ بولا ہوا متن جیسا ہے ویسا رکھا گیا ہے۔",
+  "voice.translate_failed": "اس بار ترجمہ نہیں ہو سکا۔ بولا ہوا متن جیسا ہے رکھا گیا ہے؛ دوبارہ کوشش کریں یا خود درست کریں۔",
   "slr.back": "واپس",
   "slr.print": "پرنٹ",
   "slr.more": "مزید",
@@ -119127,6 +119142,11 @@ const ar: Dict = {
   "war.col_date_in_last": "تاريخ الدخول · آخر حركة",
   "war.wh_search_other": "المستودع",
   "war.wh_search_ph": "ابحث عن مستودع…",
+  "voice.write_in": "اكتب الحقل بلغة",
+  "voice.translate_now": "ترجمة",
+  "voice.already_in_language": "بهذه اللغة بالفعل",
+  "voice.translate_not_configured": "الترجمة غير مفعّلة بعد في هذا النظام (مفتاح الترجمة غير مضبوط على الخادم). تم الإبقاء على النص المنطوق كما هو.",
+  "voice.translate_failed": "لم تنجح الترجمة هذه المرة. تم الإبقاء على النص المنطوق؛ يمكنك المحاولة مرة أخرى أو تعديله.",
   "slr.back": "رجوع",
   "slr.print": "طباعة",
   "slr.more": "المزيد",
@@ -152609,6 +152629,11 @@ const fa: Dict = {
   "war.col_date_in_last": "تاریخ ورود · آخرین حرکت",
   "war.wh_search_other": "انبار",
   "war.wh_search_ph": "جستجوی انبار…",
+  "voice.write_in": "فیلد را به این زبان بنویس",
+  "voice.translate_now": "ترجمه کن",
+  "voice.already_in_language": "از قبل به همین زبان است",
+  "voice.translate_not_configured": "ترجمه هنوز در این ERP فعال نیست (کلید ترجمه روی سرور تنظیم نشده). متن گفته‌شده همان‌طور نگه داشته شد.",
+  "voice.translate_failed": "این بار ترجمه انجام نشد. متن گفته‌شده نگه داشته شد؛ دوباره تلاش کنید یا آن را ویرایش کنید.",
   "slr.back": "بازگشت",
   "slr.print": "چاپ",
   "slr.more": "بیشتر",
@@ -186098,6 +186123,11 @@ const ps: Dict = {
   "war.col_date_in_last": "د راتګ نېټه · وروستی خوځښت",
   "war.wh_search_other": "ګودام",
   "war.wh_search_ph": "ګودام ولټوئ…",
+  "voice.write_in": "ډګر په دې ژبه ولیکئ",
+  "voice.translate_now": "ژباړه",
+  "voice.already_in_language": "دمخه په همدې ژبه ده",
+  "voice.translate_not_configured": "په دې ERP کې ژباړه لا فعاله نه ده (په سرور کې د ژباړې کیلي نه ده ایښودل شوې). ویل شوی متن همداسې پاتې شو.",
+  "voice.translate_failed": "دا ځل ژباړه ونه شوه. ویل شوی متن پاتې شو؛ بیا هڅه وکړئ یا یې سم کړئ.",
   "slr.back": "شاته",
   "slr.print": "چاپ",
   "slr.more": "نور",
