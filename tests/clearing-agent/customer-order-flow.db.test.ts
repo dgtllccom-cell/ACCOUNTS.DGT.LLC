@@ -48,18 +48,18 @@ const form = (over: any = {}) => ({
 describe.skipIf(!local)("customer order flow (local database)", () => {
   const sql = local ? postgres(URL_, { max: 1, onnotice: () => undefined }) : (null as any);
   const post = async (route: any, body: any, orderId?: string) => { const { NextRequest } = await import("next/server"); const res = await route(new NextRequest("http://localhost/api", { method: "POST", body: JSON.stringify(body) }), { params: Promise.resolve({ id: orderId ?? "" }) }); return { status: res.status, body: await res.json() }; };
-  beforeAll(async () => {
+  const put = async (table: string, rows: any[]) => {
+    for (const r of rows) {
+      // the columns this schema insists on and the test does not care about
+      const need = await sql`select column_name, data_type, udt_name from information_schema.columns where table_schema = 'public' and table_name = ${table} and is_nullable = 'NO' and column_default is null`;
+      const known = new Set((await sql`select column_name from information_schema.columns where table_schema = 'public' and table_name = ${table}`).map((c: any) => c.column_name));
+      const full: any = Object.fromEntries(Object.entries(r).filter(([k]) => known.has(k)));
+      for (const c of need as any[]) if (!(c.column_name in full)) full[c.column_name] = /char|text/.test(c.data_type) ? `T${Math.random().toString(36).slice(2, 8)}` : c.data_type === "uuid" ? ADMIN : c.data_type === "boolean" ? false : 0;
+      await sql`insert into ${sql(table)} ${sql(full)} on conflict do nothing`;
+    }
+  };  beforeAll(async () => {
     process.env.DATABASE_URL = URL_; holder.sql = sql; holder.session = session();
-    const put = async (table: string, rows: any[]) => {
-      for (const r of rows) {
-        // the columns this schema insists on and the test does not care about
-        const need = await sql`select column_name, data_type, udt_name from information_schema.columns where table_schema = 'public' and table_name = ${table} and is_nullable = 'NO' and column_default is null`;
-        const known = new Set((await sql`select column_name from information_schema.columns where table_schema = 'public' and table_name = ${table}`).map((c: any) => c.column_name));
-        const full: any = Object.fromEntries(Object.entries(r).filter(([k]) => known.has(k)));
-        for (const c of need as any[]) if (!(c.column_name in full)) full[c.column_name] = /char|text/.test(c.data_type) ? `T${Math.random().toString(36).slice(2, 8)}` : c.data_type === "uuid" ? ADMIN : c.data_type === "boolean" ? false : 0;
-        await sql`insert into ${sql(table)} ${sql(full)} on conflict do nothing`;
-      }
-    };
+
     await sql`insert into auth.users (id, email) values (${ADMIN}, 'a@test'), (${QUSER}, 'q@test') on conflict do nothing`;
     await sql`set session_replication_role = replica`;
     await put("countries", [{ id: AE, name: "United Arab Emirates", iso2: "AE", currency_code: "AED" }, { id: PK, name: "Pakistan", iso2: "PK", currency_code: "PKR" }]);
@@ -100,8 +100,8 @@ describe.skipIf(!local)("customer order flow (local database)", () => {
 
     // the DR account of Pakistan, by the admin
     const { NextRequest } = await import("next/server");
-    const put = await accounts.PUT(new NextRequest("http://localhost/api", { method: "PUT", body: JSON.stringify({ branchId: QTA, kind: "customs", accountId: EXP }) }));
-    expect(put.status, await put.clone().text()).toBe(200);
+    const saved_ = await accounts.PUT(new NextRequest("http://localhost/api", { method: "PUT", body: JSON.stringify({ branchId: QTA, kind: "customs", accountId: EXP }) }));
+    expect(saved_.status, await saved_.clone().text()).toBe(200);
 
     // the Quetta user writes and transfers; the browser's own totals are ignored
     holder.session = quetta();
@@ -137,6 +137,47 @@ describe.skipIf(!local)("customer order flow (local database)", () => {
     expect((await sql`select count(*)::int as n from expenses_bills where reference_no = ${order.order_no}`)[0].n).toBe(1);
     const del = await one.DELETE(new NextRequest("http://localhost/api", { method: "DELETE" }), { params: Promise.resolve({ id: order.id }) });
     expect(del.status).not.toBe(200);
+  }, 120_000);
+
+  it("an order picked from the masters is saved through every step to the end", async () => {
+    holder.session = session();
+    const { NextRequest } = await import("next/server");
+    const orders = await import("@/app/api/erp/clearing-agent/customer-order/route"), one = await import("@/app/api/erp/clearing-agent/customer-order/[id]/route"), flow = await import("@/app/api/erp/clearing-agent/customer-order/[id]/workflow/route");
+    // two places of the Location master: a border that is no port, and a harbour that is also in Ports
+    const BORDER = id(51), HARBOUR = id(52), PORT = id(53), WH = id(54), TRUCK = id(55), GOODS = id(56), CU = id(57);
+    await sql`set session_replication_role = replica`;
+    await sql`insert into ports (id, country_id, port_name) values (${PORT}, ${AE}, 'Test Harbour') on conflict do nothing`;
+    await sql`insert into erp_locations (id, location_type, name, country_id, status, legacy_port_id) values (${BORDER}, 'land_border', 'Test Border', ${PK}, 'active', null), (${HARBOUR}, 'seaport', 'Test Harbour', ${AE}, 'active', ${PORT}) on conflict do nothing`;
+    await put("customers", [{ id: CU, customer_name: "Real Customer", name: "Real Customer" }]); await put("warehouses", [{ id: WH, name: "Test Warehouse", warehouse_name: "Test Warehouse", country_id: AE }]);
+    await put("goods", [{ id: GOODS, goods_name: "Raisins", name: "Raisins" }]); await put("trucks", [{ id: TRUCK, truck_number: "TRK-55", truck_name: "Test", country_id: AE }]);
+    // the live database has this link; no migration in the repository creates it
+    await sql`alter table enterprise_accounts add column if not exists customer_id uuid`;
+    await sql`update enterprise_accounts set customer_id = ${CU} where id = ${EXP}`;
+    await sql`set session_replication_role = origin`;
+    const goods = [{ goodsId: GOODS, goodsName: "Raisins", goodsChsCode: "080620", unit: "Cartons", quantity: "200", kgPerQty: "50.25", totalKg: "10050", grossWeight: "10050", emptyKgPerUnit: "0.25", emptyWeight: "50", netWeight: "10000", warehouseSourceType: "company_warehouse", warehouseId: WH, warehouseName: "Test Warehouse" }];
+    const full = form({
+      customer_id: EXP, loading_port_id: BORDER, exit_border_port_id: BORDER, exit_border_port_name: "Test Border", destination_port_id: HARBOUR, entry_border_port_id: HARBOUR, entry_border_port_name: "Test Harbour",
+      legs: [{ legNo: 1, fromCountryId: PK, fromCountryName: "Pakistan", toCountryId: AE, toCountryName: "United Arab Emirates", transportMode: "by_road", handlerType: "external_partner", partnerType: "clearing_agent", partnerAccountId: CASH, partnerName: "Test Cash", customsOfficeId: BORDER, truckId: TRUCK, truckRegistrationType: "registered", truckNumber: "TRK-55" }]
+    });
+    const made = await post(orders.POST, full);
+    expect(made.body, JSON.stringify(made.body)).toMatchObject({ success: true });
+    const order = made.body.data;
+    expect(order).toMatchObject({ customer_id: CU, loading_port_id: null, exit_border_port_id: BORDER, exit_border_port_name: "Test Border", destination_port_id: PORT, entry_border_port_id: HARBOUR });
+    const [leg] = await sql`select * from clearing_customer_order_legs where order_id = ${order.id}`;
+    expect(leg).toMatchObject({ partner_account_id: CASHL, partner_name: "Test Cash", customs_office_id: null });
+
+    const truck = { truckNumber: "TRK-55", truckDriverName: "Driver", truckDriverMobile: "+971500000001", truckRegistrationType: "registered" };
+    const patch = async (more: any) => (await (await one.PATCH(new NextRequest("http://localhost/api", { method: "PATCH", body: JSON.stringify({ ...full, ...more }) }), { params: Promise.resolve({ id: order.id }) })).json());
+    const more = { truck_id: TRUCK, truck_number: "TRK-55", truck_driver_name: "Driver", truck_driver_mobile: "+971500000001", truck_registration_type: "registered", truck_assignment_mode: "permanent" };
+    expect(await patch(more)).toMatchObject({ success: true });
+    const confirmed = await post(flow.POST, { action: "confirm_truck", ...truck, continueMyself: true }, order.id);
+    expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
+    const kept = await patch({ ...more, goods_items: goods, goods_id: GOODS, goods_quantity: 200, goods_gross_weight: 10050, goods_empty_weight: 50, goods_net_weight: 10000, loadingAllocations: [{ rowSerial: 1, warehouseId: WH, quantity: 200, unit: "Cartons" }] });
+    expect(kept, JSON.stringify(kept)).toMatchObject({ success: true });
+    const done = await post(flow.POST, { action: "complete_goods", goodsItems: goods }, order.id);
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+    const [row] = await sql`select status, goods_gross_weight::float as gross, goods_empty_weight::float as empty, goods_net_weight::float as net, goods_items from clearing_customer_orders where id = ${order.id}`;
+    expect(row).toMatchObject({ status: "completed", gross: 10050, empty: 50, net: 10000 });
   }, 120_000);
 
   it("an order without a branch gets its bill numbers again when the branch is chosen", async () => {

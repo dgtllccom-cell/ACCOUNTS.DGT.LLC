@@ -706,6 +706,32 @@ async function fetchCustomerOrderById(sql: any, id: string): Promise<ClearingCus
   })();
 }
 
+/**
+ * The form picks borders and ports from the Location master, offices from the accounts and customers from customers and accounts, while the
+ * order row points to ports, ledgers and customers. Each id is turned into the one its column expects; without a match the column stays
+ * empty (the name is kept beside it, and exit_/entry_border_port_id keep the location itself).
+ */
+async function columnIds(tx: any, input: ClearingCustomerOrderInput) {
+  const uuid = (v: unknown) => { const s = String(v ?? "").trim(); return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(s) ? s : null; };
+  const one = async (query: Promise<any[]>) => (await query)[0]?.id ?? null;
+  const port = async (v: unknown) => { const id = uuid(v); return id ? one(tx`
+    select id from (select id, 1 as n from public.ports where id = ${id}::uuid
+      union all select p.id, 2 from public.erp_locations l join public.ports p on p.id = l.legacy_port_id where l.id = ${id}::uuid) x order by n limit 1`) : null; };
+  const customer = async (v: unknown) => { const id = uuid(v); return id ? one(tx`
+    select id from (select id, 1 as n from public.customers where id = ${id}::uuid
+      union all select c.id, 2 from public.enterprise_accounts a join public.customers c on c.id::text = to_jsonb(a)->>'customer_id' where a.id = ${id}::uuid) x order by n limit 1`) : null; };
+  const ledger = async (v: unknown) => { const id = uuid(v); return id ? one(tx`
+    select id from (select id, 1 as n from public.ledgers where id = ${id}::uuid
+      union all select id, 2 from public.ledgers where enterprise_account_id = ${id}::uuid) x order by n limit 1`) : null; };
+  const treatment = async (v: unknown) => { const id = uuid(v); return id ? one(tx`select id from public.erp_customs_treatments where id = ${id}::uuid`) : null; };
+  return {
+    customerId: await customer(input.customerId),
+    loadingPortId: await port(trimOrNull(input.loadingPortId) ?? input.exitBorderPortId),
+    destinationPortId: await port(trimOrNull(input.destinationPortId) ?? input.entryBorderPortId),
+    ledger, treatment, customer
+  };
+}
+
 export async function saveCustomerOrder(input: ClearingCustomerOrderInput) {
   return await withOrderDb(async (sql) => {
     return await sql.begin(async (tx: any) => {
@@ -754,9 +780,10 @@ export async function saveCustomerOrder(input: ClearingCustomerOrderInput) {
         }
       }
 
+      const ids = await columnIds(tx, input);
       const orderPayload = {
         order_no: orderNo,
-        customer_id: trimOrNull(input.customerId),
+        customer_id: ids.customerId,
         customer_name: trimOrNull(input.customerName) ?? "Shipping Party",
         goods_id: trimOrNull(input.goodsId),
         goods_variation_id: trimOrNull(input.goodsVariationId),
@@ -786,9 +813,9 @@ export async function saveCustomerOrder(input: ClearingCustomerOrderInput) {
         loading_country_name: trimOrNull(input.loadingCountryName),
         receiving_country_id: trimOrNull(input.receivingCountryId),
         receiving_country_name: trimOrNull(input.receivingCountryName),
-        loading_port_id: trimOrNull(input.loadingPortId) ?? trimOrNull(input.exitBorderPortId),
+        loading_port_id: ids.loadingPortId,
         loading_port_name: trimOrNull(input.loadingPortName) ?? trimOrNull(input.exitBorderPortName),
-        destination_port_id: trimOrNull(input.destinationPortId) ?? trimOrNull(input.entryBorderPortId),
+        destination_port_id: ids.destinationPortId,
         destination_port_name: trimOrNull(input.destinationPortName) ?? trimOrNull(input.entryBorderPortName),
         exit_border_port_name: trimOrNull(input.exitBorderPortName) ?? trimOrNull(input.loadingPortName),
         exit_border_port_id: trimOrNull(input.exitBorderPortId) ?? trimOrNull(input.loadingPortId),
@@ -1221,7 +1248,7 @@ export async function saveCustomerOrder(input: ClearingCustomerOrderInput) {
             to_location_id: leg.toLocationId,
             from_gate_id: leg.fromGateId,
             to_gate_id: leg.toGateId,
-            customs_office_id: leg.customsOfficeId,
+            customs_office_id: await ids.treatment(leg.customsOfficeId),
             customs_treatment: leg.customsTreatment,
             transport_mode: leg.transportMode,
             responsible_country_branch_id: leg.responsibleCountryBranchId,
@@ -1278,7 +1305,7 @@ export async function saveCustomerOrder(input: ClearingCustomerOrderInput) {
             handler_type: leg.handlerType ?? leg.handler_type ?? "our_branch",
             partner_type: leg.partnerType ?? leg.partner_type ?? null,
             partner_name: leg.partnerName ?? leg.partner_name ?? null,
-            partner_account_id: leg.partnerAccountId ?? leg.partner_account_id ?? null,
+            partner_account_id: await ids.ledger(leg.partnerAccountId ?? leg.partner_account_id),
             partner_account_number: leg.partnerAccountNumber ?? leg.partner_account_number ?? null,
             partner_country_name: leg.partnerCountryName ?? leg.partner_country_name ?? null,
             insurance_required: Boolean(leg.insuranceRequired ?? leg.insurance_required ?? false),

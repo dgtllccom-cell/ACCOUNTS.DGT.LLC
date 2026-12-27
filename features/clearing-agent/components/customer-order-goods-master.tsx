@@ -31,7 +31,10 @@ export function CustomerOrderGoodsMaster({ lang, goods, countries, item, onField
   const [error, setError] = useState("");
   const current = goods.find((g) => g.id === item.goodsId);
   const variations: Row[] = useMemo(() => current?.variations ?? [], [current]);
-  const list = (key: Detail) => { const out = new Map<string, string>(); for (const v of variations) if (kept(v, key)) out.set(kept(v, key), String(v[key] || kept(v, key))); return out; };
+  const list = (key: Detail) => { const out = new Map<string, string>(); for (const v of variations) if (kept(v, key)) out.set(kept(v, key), String(v[key] || kept(v, key)));
+    // Goods Management also keeps sizes, brands and varieties that are not combined into a variation yet
+    for (const x of (current?.[`master_${key === "variety" ? "varietie" : key}s`] ?? []) as unknown[]) { const s = String(x ?? "").trim(); if (s && !out.has(s)) out.set(s, s); }
+    return out; };
   const open = (what: typeof adding, text = "") => { setAdding(what); setName(text); setCode(""); setOrigin(""); setError(""); };
 
   const pickGoods = (id: string, from: Row[] = goods) => {

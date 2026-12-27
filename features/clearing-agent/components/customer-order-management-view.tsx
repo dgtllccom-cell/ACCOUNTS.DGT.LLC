@@ -542,6 +542,11 @@ function goodsWeights(g: Partial<CustomerOrderGoodsItem>) {
   const tare = Number(g.emptyWeight) || (Number(g.emptyKgPerUnit) || 0) * qty;
   return { qty, gross, tare, net: Math.max(0, gross - tare) };
 }
+/** Truck Registration links the driver and transporter as persons; the order needs their name and mobile written. */
+const truckWithPeople = (k: any) => ({
+  ...k, driver_name: k.driver_name || k.driver_display_name || "", driver_mobile: k.driver_mobile || k.driver_display_mobile || "",
+  transport_company: k.transport_company || k.transporter_display_name || k.company_display_name || "", owner_name: k.owner_name || k.owner_display_name || ""
+});
 const roundKg = (n: number, digits = 3) => Number(n.toFixed(digits));
 
 function roundPrecision(val: number, decimals = 2): number {
@@ -1782,7 +1787,7 @@ export function CustomerOrderManagementView() {
       setPorts(extractArray(portJson, ["ports", "data"]));
       setClearingAgents(extractArray(agentJson, ["clearingAgents", "data"]));
       setShippingLines(extractArray(lineJson, ["shippingLines", "data"]));
-      setTrucksList(extractArray(truckJson, ["trucks", "data"]));
+      setTrucksList(extractArray(truckJson, ["trucks", "data"]).map(truckWithPeople));
       setWarehousesList(extractArray(warehouseJson, ["warehouses", "data"]));
       setGoodsMasterList(extractArray(goodsJson, ["goods", "data"]));
       setCountryBranches(
@@ -2403,7 +2408,7 @@ export function CustomerOrderManagementView() {
         ? order.loading_allocations.map((row: Record<string, any>, idx: number) => {
             const parsedKgMatch = row.remarks?.match(/\(([\d.]+)\s*kg\//i)?.[1];
             const q = row.quantity != null ? String(row.quantity) : "";
-            const k = parsedKgMatch || (idx === 0 && order.goods_quantity && order.goods_gross_weight ? String(Math.round(Number(order.goods_gross_weight) / Math.max(1, Number(order.goods_quantity)))) : "");
+            const k = parsedKgMatch || (idx === 0 && order.goods_quantity && order.goods_gross_weight ? String(roundKg(Number(order.goods_gross_weight) / Math.max(1, Number(order.goods_quantity)))) : "");
             const tot = String((Number(q) || 0) * (Number(k) || 0));
             return {
               id: row.id,
@@ -2447,7 +2452,7 @@ export function CustomerOrderManagementView() {
               goodsVariationLabel: order.goods_variation_label || "",
               unit: order.goods_unit || "Bags",
               quantity: order.goods_quantity != null ? String(order.goods_quantity) : "",
-              kgPerQty: order.goods_quantity && order.goods_gross_weight ? String(Math.round(Number(order.goods_gross_weight) / Math.max(1, Number(order.goods_quantity)))) : "",
+              kgPerQty: order.goods_quantity && order.goods_gross_weight ? String(roundKg(Number(order.goods_gross_weight) / Math.max(1, Number(order.goods_quantity)))) : "",
               totalKg: order.goods_gross_weight != null ? String(order.goods_gross_weight) : "",
               warehouseSourceType: order.loading_source === "customer_warehouse" ? "customer_warehouse" : "company_warehouse",
               warehouseId: o.loading_source_warehouse_id || "",
@@ -2508,9 +2513,10 @@ export function CustomerOrderManagementView() {
       receiving_district_id: o.receiving_district_id || "",
       receiving_city_id: o.receiving_city_id || "",
       receiving_area_id: o.receiving_area_id || "",
-      loading_port_id: order.loading_port_id || "",
+      // the picker works with the location; loading_port_id is only its port
+      loading_port_id: o.exit_border_port_id || order.loading_port_id || "",
       loading_port_name: order.loading_port_name || "",
-      destination_port_id: order.destination_port_id || "",
+      destination_port_id: o.entry_border_port_id || order.destination_port_id || "",
       destination_port_name: order.destination_port_name || "",
       cargo_details: order.cargo_details || "",
       expected_loading_date: order.expected_loading_date ? order.expected_loading_date.split("T")[0] : new Date().toISOString().split("T")[0],
@@ -4291,7 +4297,7 @@ export function CustomerOrderManagementView() {
                       })();
 
                       const goodsWeightDisplay = order.goods_gross_weight && Number(order.goods_gross_weight) > 0
-                        ? `${Number(order.goods_gross_weight) >= 1000 ? (Number(order.goods_gross_weight) / 1000).toFixed(0) + " MT" : order.goods_gross_weight + " kg"}`
+                        ? `${Number(order.goods_gross_weight) >= 1000 ? roundKg(Number(order.goods_gross_weight) / 1000) + " MT" : order.goods_gross_weight + " kg"}`
                         : order.goods_quantity
                         ? `${order.goods_quantity} ${order.goods_unit || "MT"}`
                         : "—";
@@ -6383,9 +6389,9 @@ function Step1BookingCustomer({
         goods_name: updatedItems.map((g) => g.goodsName).filter(Boolean).join(", "),
         goods_unit: first?.unit || "Bags",
         goods_quantity: String(totalQty),
-        goods_gross_weight: String(totalGrossKg),
-        goods_empty_weight: String(totalEmptyKg),
-        goods_net_weight: String(totalNetKg)
+        goods_gross_weight: String(roundKg(totalGrossKg)),
+        goods_empty_weight: String(roundKg(totalEmptyKg)),
+        goods_net_weight: String(roundKg(totalNetKg))
       };
     });
 
@@ -6428,9 +6434,9 @@ function Step1BookingCustomer({
         goods_name: items.map((g) => g.goodsName).filter(Boolean).join(", "),
         goods_unit: first?.unit || "Bags",
         goods_quantity: String(totalQty),
-        goods_gross_weight: String(totalGrossKg),
-        goods_empty_weight: String(totalEmptyKg),
-        goods_net_weight: String(totalNetKg)
+        goods_gross_weight: String(roundKg(totalGrossKg)),
+        goods_empty_weight: String(roundKg(totalEmptyKg)),
+        goods_net_weight: String(roundKg(totalNetKg))
       };
     });
     if (editingGoodsIdx === idx) {
@@ -7800,7 +7806,7 @@ function Step1BookingCustomer({
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-0.5">{tt("kg_per_unit", "KG / Unit")}</label>
-                  <input type="number" min="0" value={draftGoodsItem.kgPerQty} onChange={(e) => handleDraftGoodsChange("kgPerQty", e.target.value)} className={inputClass} placeholder="0" />
+                  <input type="number" min="0" step="any" value={draftGoodsItem.kgPerQty} onChange={(e) => handleDraftGoodsChange("kgPerQty", e.target.value)} className={inputClass} placeholder="0" />
                 </div>
               </div>
               </div>
@@ -7809,7 +7815,7 @@ function Step1BookingCustomer({
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-0.5">{tt("gross_wt_kg", "Gross Wt (KG)")} *</label>
-                  <input type="number" min="0" value={draftGoodsItem.grossWeight || draftGoodsItem.totalKg} onChange={(e) => handleDraftGoodsChange("grossWeight", e.target.value)} className={inputClass} placeholder="0" />
+                  <input type="number" min="0" step="any" value={draftGoodsItem.grossWeight || draftGoodsItem.totalKg} onChange={(e) => handleDraftGoodsChange("grossWeight", e.target.value)} className={inputClass} placeholder="0" />
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-0.5">{tt("empty_kg_per_unit", "Empty KG per unit")}</label>
