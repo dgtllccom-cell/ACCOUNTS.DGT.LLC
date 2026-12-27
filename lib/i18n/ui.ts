@@ -235,6 +235,13 @@ export type UiKey =
   | "fx.missing_today"
   | "fx.credit_rate"
   | "fx.debit_rate"
+  | "lent.truck_badge_registered"
+  | "lent.truck_badge_temp"
+  | "lent.truck_registered_note"
+  | "lent.truck_temp_note"
+  | "lent.pick_truck_choose"
+  | "lent.f_quantity_name"
+  | "lent.quantity_name_hint"
   | "lent.truck_mode_none"
   | "lent.truck_mode_none_sub"
   | "lent.truck_mode_temp"
@@ -4744,6 +4751,59 @@ export type UiKey =
   | "ebl.credit_hint"
   | "ebl.no_account"
   | "ebl.title"
+  | "bar.title"
+  | "bar.subtitle"
+  | "bar.col_agent"
+  | "bar.col_agent_type"
+  | "bar.col_bill"
+  | "bar.col_source"
+  | "bar.col_container"
+  | "bar.col_truck"
+  | "bar.col_bl"
+  | "bar.col_work"
+  | "bar.col_amount"
+  | "bar.col_status"
+  | "bar.col_where"
+  | "bar.col_date"
+  | "bar.type_office"
+  | "bar.type_other"
+  | "bar.type_direct"
+  | "bar.f_agent"
+  | "bar.f_bill"
+  | "bar.f_source"
+  | "bar.f_type"
+  | "bar.f_status"
+  | "bar.f_work"
+  | "bar.all"
+  | "bar.kind_agents"
+  | "bar.kind_all"
+  | "bar.src_purchase_booking"
+  | "bar.src_local_purchase"
+  | "bar.src_sales_booking"
+  | "bar.src_local_sales"
+  | "bar.st_pending"
+  | "bar.st_completed"
+  | "bar.st_cancelled"
+  | "bar.posted"
+  | "bar.unposted"
+  | "bar.empty"
+  | "bar.loading"
+  | "bar.error"
+  | "bar.not_ready"
+  | "bar.rows"
+  | "bar.refresh"
+  | "bar.no_goods_info"
+  | "bar.with_holder"
+  | "bar.ls_loaded"
+  | "bar.ls_in_transit"
+  | "bar.ls_arrived"
+  | "bar.ls_transfer_pending"
+  | "bar.ls_assigned"
+  | "bar.ls_customs_pending"
+  | "bar.ls_under_clearance"
+  | "bar.ls_customs_cleared"
+  | "bar.ls_final_disposition_pending"
+  | "bar.ls_completed"
   | "ebl.kind"
   | "ebl.kind_customs"
   | "ebl.kind_clearing_agent"
@@ -17313,6 +17373,12 @@ export type UiKey =
   | "plane.col_serials"
   | "plane.col_serials_sub"
   | "plane.entry_details"
+  | "plane.entry_block"
+  | "plane.sent_to"
+  | "plane.sent_none"
+  | "plane.lbl_bl"
+  | "plane.lbl_amount"
+  | "plane.lbl_container"
   | "plane.inside_entry"
   | "plane.side_all"
   | "plane.side_purchase"
@@ -18829,6 +18895,7 @@ export type UiKey =
   | "lsx.final_currency"
   | "lsx.g_amount"
   | "lsx.g_balance"
+  | "whb.err_load"
   | "war.wl_view_lots"
   | "war.wl_ledger_title"
   | "war.wl_opening"
@@ -20046,6 +20113,13 @@ const en: Dict = {
   "fx.missing_today": "Missing today",
   "fx.credit_rate": "Credit rate",
   "fx.debit_rate": "Debit rate",
+  "lent.truck_badge_registered": "Registered truck",
+  "lent.truck_badge_temp": "Temporary truck",
+  "lent.truck_registered_note": "from the Truck Master.",
+  "lent.truck_temp_note": "not in the Truck Master yet. Confirm it later in Truck Registration.",
+  "lent.pick_truck_choose": "Select a truck from the Truck Master",
+  "lent.f_quantity_name": "Quantity name",
+  "lent.quantity_name_hint": "from the bill / Quantity Name master",
   "lent.truck_mode_none": "No truck",
   "lent.truck_mode_none_sub": "Goods not on a truck",
   "lent.truck_mode_temp": "Temporary truck",
@@ -39669,6 +39743,59 @@ const en: Dict = {
   "ebl.credit_hint": "Credit: the cash / bank account the expense is paid from.",
   "ebl.no_account": "This bill has no account to debit yet — set the bill's account first.",
   "ebl.title": "Expenses Bill",
+  "bar.title": "Business Agent Register",
+  "bar.subtitle": "Every Clearing Agent transfer from the P/S Global Journal, by agent: our ERP office agent or another agent (account). Read only.",
+  "bar.col_agent": "Agent",
+  "bar.col_agent_type": "Agent type",
+  "bar.col_bill": "Bill no.",
+  "bar.col_source": "Source",
+  "bar.col_container": "Container",
+  "bar.col_truck": "Truck",
+  "bar.col_bl": "B/L",
+  "bar.col_work": "Work / expense type",
+  "bar.col_amount": "Amount",
+  "bar.col_status": "Status",
+  "bar.col_where": "Goods now",
+  "bar.col_date": "Saved on",
+  "bar.type_office": "Our ERP office agent",
+  "bar.type_other": "Other agent (account)",
+  "bar.type_direct": "Direct",
+  "bar.f_agent": "Agent",
+  "bar.f_bill": "Bill no. / container / truck / B/L",
+  "bar.f_source": "Bill source",
+  "bar.f_type": "Agent type",
+  "bar.f_status": "Status",
+  "bar.f_work": "Work type",
+  "bar.all": "All",
+  "bar.kind_agents": "Clearing Agent only",
+  "bar.kind_all": "All work types",
+  "bar.src_purchase_booking": "Purchase Booking",
+  "bar.src_local_purchase": "Local Purchase",
+  "bar.src_sales_booking": "Sales Booking",
+  "bar.src_local_sales": "Local Sales",
+  "bar.st_pending": "Waiting for amount",
+  "bar.st_completed": "Completed",
+  "bar.st_cancelled": "Cancelled",
+  "bar.posted": "Posted to Roznamcha",
+  "bar.unposted": "Not posted",
+  "bar.empty": "No agent transfers found.",
+  "bar.loading": "Loading agent register...",
+  "bar.error": "The agent register could not be loaded.",
+  "bar.not_ready": "Agent transfers are not available yet (database update 20261290 pending).",
+  "bar.rows": "rows",
+  "bar.refresh": "Refresh",
+  "bar.no_goods_info": "No load record linked",
+  "bar.with_holder": "With",
+  "bar.ls_loaded": "Loaded",
+  "bar.ls_in_transit": "In transit",
+  "bar.ls_arrived": "Arrived",
+  "bar.ls_transfer_pending": "Transfer pending",
+  "bar.ls_assigned": "Assigned",
+  "bar.ls_customs_pending": "Customs pending",
+  "bar.ls_under_clearance": "Under clearance",
+  "bar.ls_customs_cleared": "Customs cleared",
+  "bar.ls_final_disposition_pending": "Final disposition pending",
+  "bar.ls_completed": "Completed",
   "ebl.kind": "Expense for",
   "ebl.kind_customs": "Customs",
   "ebl.kind_clearing_agent": "Clearing Agent",
@@ -48287,6 +48414,12 @@ const en: Dict = {
   "plane.col_serials": "4 Serials",
   "plane.col_serials_sub": "Super Admin · Country · Branch · Entry",
   "plane.entry_details": "Loading details",
+  "plane.entry_block": "Loading entry {n} of {total}",
+  "plane.sent_to": "Sent to",
+  "plane.sent_none": "Not transferred yet",
+  "plane.lbl_bl": "B/L No.",
+  "plane.lbl_amount": "Amount",
+  "plane.lbl_container": "Container",
   "plane.inside_entry": "inside this entry · no TX",
   "plane.side_all": "All transfers",
   "plane.side_purchase": "Purchase Transfer",
@@ -53047,6 +53180,7 @@ const en: Dict = {
   "lsx.final_currency": "Final currency",
   "lsx.g_amount": "Amount",
   "lsx.g_balance": "Balance",
+  "whb.err_load": "Could not load this warehouse's bill data. Refresh the page or try again.",
   "war.wl_view_lots": "Lot-wise",
   "war.wl_ledger_title": "Goods ledger",
   "war.wl_opening": "Opening balance",
@@ -54345,6 +54479,13 @@ const ur: Dict = {
   "fx.missing_today": "آج کا ریٹ نہیں",
   "fx.credit_rate": "کریڈٹ ریٹ",
   "fx.debit_rate": "ڈیبٹ ریٹ",
+  "lent.truck_badge_registered": "رجسٹرڈ ٹرک",
+  "lent.truck_badge_temp": "عارضی ٹرک",
+  "lent.truck_registered_note": "ٹرک ماسٹر سے۔",
+  "lent.truck_temp_note": "ابھی ٹرک ماسٹر میں نہیں ہے۔ بعد میں ٹرک رجسٹریشن میں تصدیق کریں۔",
+  "lent.pick_truck_choose": "ٹرک ماسٹر سے ٹرک منتخب کریں",
+  "lent.f_quantity_name": "مقدار کا نام",
+  "lent.quantity_name_hint": "بل / مقدار نام ماسٹر سے",
   "lent.truck_mode_none": "ٹرک نہیں",
   "lent.truck_mode_none_sub": "مال ٹرک پر نہیں",
   "lent.truck_mode_temp": "عارضی ٹرک",
@@ -73474,6 +73615,59 @@ const ur: Dict = {
   "ebl.credit_hint": "کریڈٹ: وہ کیش / بینک اکاؤنٹ جس سے خرچہ ادا ہوگا۔",
   "ebl.no_account": "اس بل کا ڈیبٹ اکاؤنٹ ابھی طے نہیں — پہلے بل کا اکاؤنٹ طے کریں۔",
   "ebl.title": "ایکسپنسز بل",
+  "bar.title": "رجسٹر کاروباری ایجنٹ",
+  "bar.subtitle": "پی/ایس گلوبل جرنل سے ہر کلیئرنگ ایجنٹ ٹرانسفر، ایجنٹ کے لحاظ سے: ہمارا ERP دفتری ایجنٹ یا دوسرا ایجنٹ (اکاؤنٹ)۔ صرف مطالعہ۔",
+  "bar.col_agent": "ایجنٹ",
+  "bar.col_agent_type": "ایجنٹ کی قسم",
+  "bar.col_bill": "بل نمبر",
+  "bar.col_source": "ماخذ",
+  "bar.col_container": "کنٹینر",
+  "bar.col_truck": "ٹرک",
+  "bar.col_bl": "بی/ایل",
+  "bar.col_work": "کام / اخراجات کی قسم",
+  "bar.col_amount": "رقم",
+  "bar.col_status": "حالت",
+  "bar.col_where": "مال اب کہاں",
+  "bar.col_date": "محفوظ کرنے کی تاریخ",
+  "bar.type_office": "ہمارا ERP دفتری ایجنٹ",
+  "bar.type_other": "دوسرا ایجنٹ (اکاؤنٹ)",
+  "bar.type_direct": "براہ راست",
+  "bar.f_agent": "ایجنٹ",
+  "bar.f_bill": "بل نمبر / کنٹینر / ٹرک / بی/ایل",
+  "bar.f_source": "بل کا ماخذ",
+  "bar.f_type": "ایجنٹ کی قسم",
+  "bar.f_status": "حالت",
+  "bar.f_work": "کام کی قسم",
+  "bar.all": "سب",
+  "bar.kind_agents": "صرف کلیئرنگ ایجنٹ",
+  "bar.kind_all": "کام کی تمام اقسام",
+  "bar.src_purchase_booking": "پرچیز بکنگ",
+  "bar.src_local_purchase": "مقامی خریداری",
+  "bar.src_sales_booking": "سیلز بکنگ",
+  "bar.src_local_sales": "مقامی فروخت",
+  "bar.st_pending": "رقم کا انتظار",
+  "bar.st_completed": "مکمل",
+  "bar.st_cancelled": "منسوخ",
+  "bar.posted": "روزنامچہ میں پوسٹ",
+  "bar.unposted": "پوسٹ نہیں",
+  "bar.empty": "کوئی ایجنٹ ٹرانسفر نہیں ملا۔",
+  "bar.loading": "ایجنٹ رجسٹر لوڈ ہو رہا ہے...",
+  "bar.error": "ایجنٹ رجسٹر لوڈ نہیں ہو سکا۔",
+  "bar.not_ready": "ایجنٹ ٹرانسفر ابھی دستیاب نہیں (ڈیٹا بیس اپڈیٹ 20261290 باقی ہے)۔",
+  "bar.rows": "قطاریں",
+  "bar.refresh": "ریفریش",
+  "bar.no_goods_info": "کوئی لوڈ ریکارڈ منسلک نہیں",
+  "bar.with_holder": "پاس",
+  "bar.ls_loaded": "لوڈ ہو گیا",
+  "bar.ls_in_transit": "راستے میں",
+  "bar.ls_arrived": "پہنچ گیا",
+  "bar.ls_transfer_pending": "ٹرانسفر زیر التوا",
+  "bar.ls_assigned": "تفویض شدہ",
+  "bar.ls_customs_pending": "کسٹم زیر التوا",
+  "bar.ls_under_clearance": "کلیئرنس جاری",
+  "bar.ls_customs_cleared": "کسٹم کلیئر",
+  "bar.ls_final_disposition_pending": "حتمی تصرف زیر التوا",
+  "bar.ls_completed": "مکمل",
   "ebl.kind": "خرچہ کس کا",
   "ebl.kind_customs": "کسٹم",
   "ebl.kind_clearing_agent": "کلیئرنگ ایجنٹ",
@@ -82320,6 +82514,12 @@ const ur: Dict = {
   "plane.col_serials": "4 سیریل",
   "plane.col_serials_sub": "سپر ایڈمن · ملک · برانچ · اندراج",
   "plane.entry_details": "لوڈنگ کی تفصیل",
+  "plane.entry_block": "لوڈنگ انٹری {n} از {total}",
+  "plane.sent_to": "بھیجا گیا",
+  "plane.sent_none": "ابھی ٹرانسفر نہیں ہوا",
+  "plane.lbl_bl": "بی/ایل نمبر",
+  "plane.lbl_amount": "رقم",
+  "plane.lbl_container": "کنٹینر",
   "plane.inside_entry": "اسی اندراج کے اندر · کوئی TX نہیں",
   "plane.side_all": "تمام ٹرانسفر",
   "plane.side_purchase": "پرچیز ٹرانسفر",
@@ -87313,6 +87513,7 @@ const ur: Dict = {
   "lsx.final_currency": "فائنل کرنسی",
   "lsx.g_amount": "رقم",
   "lsx.g_balance": "بیلنس",
+  "whb.err_load": "اس گودام کے بل کا ڈیٹا لوڈ نہیں ہو سکا۔ صفحہ ریفریش کریں یا دوبارہ کوشش کریں۔",
   "war.wl_view_lots": "لاٹ وار",
   "war.wl_ledger_title": "مال کا لیجر",
   "war.wl_opening": "ابتدائی بیلنس",
@@ -88535,6 +88736,13 @@ const ar: Dict = {
   "fx.missing_today": "غير متوفر اليوم",
   "fx.credit_rate": "سعر الدائن",
   "fx.debit_rate": "سعر المدين",
+  "lent.truck_badge_registered": "شاحنة مسجلة",
+  "lent.truck_badge_temp": "شاحنة مؤقتة",
+  "lent.truck_registered_note": "من سجل الشاحنات الرئيسي.",
+  "lent.truck_temp_note": "غير موجودة بعد في سجل الشاحنات الرئيسي. أكّدها لاحقًا في تسجيل الشاحنات.",
+  "lent.pick_truck_choose": "اختر شاحنة من سجل الشاحنات الرئيسي",
+  "lent.f_quantity_name": "اسم الكمية",
+  "lent.quantity_name_hint": "من الفاتورة / سجل أسماء الكميات",
   "lent.truck_mode_none": "بدون شاحنة",
   "lent.truck_mode_none_sub": "البضاعة ليست على شاحنة",
   "lent.truck_mode_temp": "شاحنة مؤقتة",
@@ -107614,6 +107822,59 @@ const ar: Dict = {
   "ebl.credit_hint": "دائن: حساب النقد / البنك الذي يُدفع منه المصروف.",
   "ebl.no_account": "لا يوجد حساب مدين لهذه الفاتورة بعد — حدّد حساب الفاتورة أولاً.",
   "ebl.title": "فاتورة المصروفات",
+  "bar.title": "سجل الوكلاء التجاريين",
+  "bar.subtitle": "كل تحويل إلى المخلّص الجمركي من دفتر اليومية العام للمشتريات/المبيعات حسب الوكيل: وكيل مكتبنا في النظام أو وكيل آخر (حساب). للقراءة فقط.",
+  "bar.col_agent": "الوكيل",
+  "bar.col_agent_type": "نوع الوكيل",
+  "bar.col_bill": "رقم الفاتورة",
+  "bar.col_source": "المصدر",
+  "bar.col_container": "الحاوية",
+  "bar.col_truck": "الشاحنة",
+  "bar.col_bl": "بوليصة الشحن",
+  "bar.col_work": "نوع العمل / المصروف",
+  "bar.col_amount": "المبلغ",
+  "bar.col_status": "الحالة",
+  "bar.col_where": "البضاعة الآن",
+  "bar.col_date": "تاريخ الحفظ",
+  "bar.type_office": "وكيل مكتبنا في النظام",
+  "bar.type_other": "وكيل آخر (حساب)",
+  "bar.type_direct": "مباشر",
+  "bar.f_agent": "الوكيل",
+  "bar.f_bill": "رقم الفاتورة / الحاوية / الشاحنة / بوليصة الشحن",
+  "bar.f_source": "مصدر الفاتورة",
+  "bar.f_type": "نوع الوكيل",
+  "bar.f_status": "الحالة",
+  "bar.f_work": "نوع العمل",
+  "bar.all": "الكل",
+  "bar.kind_agents": "المخلّص الجمركي فقط",
+  "bar.kind_all": "كل أنواع العمل",
+  "bar.src_purchase_booking": "حجز شراء",
+  "bar.src_local_purchase": "شراء محلي",
+  "bar.src_sales_booking": "حجز مبيعات",
+  "bar.src_local_sales": "مبيعات محلية",
+  "bar.st_pending": "بانتظار المبلغ",
+  "bar.st_completed": "مكتمل",
+  "bar.st_cancelled": "ملغى",
+  "bar.posted": "مرحّل إلى اليومية",
+  "bar.unposted": "غير مرحّل",
+  "bar.empty": "لا توجد تحويلات للوكلاء.",
+  "bar.loading": "جارٍ تحميل سجل الوكلاء...",
+  "bar.error": "تعذّر تحميل سجل الوكلاء.",
+  "bar.not_ready": "تحويلات الوكلاء غير متاحة بعد (تحديث قاعدة البيانات 20261290 قيد الانتظار).",
+  "bar.rows": "صفوف",
+  "bar.refresh": "تحديث",
+  "bar.no_goods_info": "لا يوجد سجل تحميل مرتبط",
+  "bar.with_holder": "لدى",
+  "bar.ls_loaded": "تم التحميل",
+  "bar.ls_in_transit": "في الطريق",
+  "bar.ls_arrived": "وصل",
+  "bar.ls_transfer_pending": "التحويل معلّق",
+  "bar.ls_assigned": "مُسنَد",
+  "bar.ls_customs_pending": "الجمارك معلّقة",
+  "bar.ls_under_clearance": "قيد التخليص",
+  "bar.ls_customs_cleared": "تم التخليص الجمركي",
+  "bar.ls_final_disposition_pending": "التصرف النهائي معلّق",
+  "bar.ls_completed": "مكتمل",
   "ebl.kind": "المصروف لـ",
   "ebl.kind_customs": "الجمارك",
   "ebl.kind_clearing_agent": "المخلّص الجمركي",
@@ -116511,6 +116772,12 @@ const ar: Dict = {
   "plane.col_serials": "4 أرقام تسلسلية",
   "plane.col_serials_sub": "المسؤول الأعلى · الدولة · الفرع · القيد",
   "plane.entry_details": "تفاصيل التحميل",
+  "plane.entry_block": "تحميل رقم {n} من {total}",
+  "plane.sent_to": "أُرسل إلى",
+  "plane.sent_none": "لم يُحوَّل بعد",
+  "plane.lbl_bl": "رقم بوليصة الشحن",
+  "plane.lbl_amount": "المبلغ",
+  "plane.lbl_container": "حاوية",
   "plane.inside_entry": "داخل هذا القيد · بدون TX",
   "plane.side_all": "كل التحويلات",
   "plane.side_purchase": "تحويل المشتريات",
@@ -121504,6 +121771,7 @@ const ar: Dict = {
   "lsx.final_currency": "العملة النهائية",
   "lsx.g_amount": "المبلغ",
   "lsx.g_balance": "الرصيد",
+  "whb.err_load": "تعذر تحميل بيانات فاتورة هذا المستودع. حدّث الصفحة أو حاول مرة أخرى.",
   "war.wl_view_lots": "حسب الدفعة",
   "war.wl_ledger_title": "دفتر البضائع",
   "war.wl_opening": "الرصيد الافتتاحي",
@@ -122726,6 +122994,13 @@ const fa: Dict = {
   "fx.missing_today": "امروز ثبت نشده",
   "fx.credit_rate": "نرخ بستانکار",
   "fx.debit_rate": "نرخ بدهکار",
+  "lent.truck_badge_registered": "کامیون ثبت‌شده",
+  "lent.truck_badge_temp": "کامیون موقت",
+  "lent.truck_registered_note": "از اطلاعات اصلی کامیون.",
+  "lent.truck_temp_note": "هنوز در اطلاعات اصلی کامیون نیست. بعداً در ثبت کامیون تأیید کنید.",
+  "lent.pick_truck_choose": "کامیون را از اطلاعات اصلی کامیون انتخاب کنید",
+  "lent.f_quantity_name": "نام مقدار",
+  "lent.quantity_name_hint": "از فاکتور / اطلاعات اصلی نام مقدار",
   "lent.truck_mode_none": "بدون کامیون",
   "lent.truck_mode_none_sub": "کالا روی کامیون نیست",
   "lent.truck_mode_temp": "کامیون موقت",
@@ -141804,6 +142079,59 @@ const fa: Dict = {
   "ebl.credit_hint": "بستانکار: حساب نقد / بانکی که هزینه از آن پرداخت می‌شود.",
   "ebl.no_account": "این صورتحساب هنوز حساب بدهکار ندارد — ابتدا حساب صورتحساب را تعیین کنید.",
   "ebl.title": "صورتحساب هزینه‌ها",
+  "bar.title": "ثبت نمایندگان تجاری",
+  "bar.subtitle": "هر انتقال به ترخیص‌کار از دفتر روزنامه عمومی خرید/فروش، به تفکیک نماینده: نماینده دفتر ما در سیستم یا نماینده دیگر (حساب). فقط خواندنی.",
+  "bar.col_agent": "نماینده",
+  "bar.col_agent_type": "نوع نماینده",
+  "bar.col_bill": "شماره صورتحساب",
+  "bar.col_source": "منبع",
+  "bar.col_container": "کانتینر",
+  "bar.col_truck": "کامیون",
+  "bar.col_bl": "بارنامه",
+  "bar.col_work": "نوع کار / هزینه",
+  "bar.col_amount": "مبلغ",
+  "bar.col_status": "وضعیت",
+  "bar.col_where": "کالا اکنون",
+  "bar.col_date": "تاریخ ثبت",
+  "bar.type_office": "نماینده دفتر ما در سیستم",
+  "bar.type_other": "نماینده دیگر (حساب)",
+  "bar.type_direct": "مستقیم",
+  "bar.f_agent": "نماینده",
+  "bar.f_bill": "شماره صورتحساب / کانتینر / کامیون / بارنامه",
+  "bar.f_source": "منبع صورتحساب",
+  "bar.f_type": "نوع نماینده",
+  "bar.f_status": "وضعیت",
+  "bar.f_work": "نوع کار",
+  "bar.all": "همه",
+  "bar.kind_agents": "فقط ترخیص‌کار",
+  "bar.kind_all": "همه انواع کار",
+  "bar.src_purchase_booking": "رزرو خرید",
+  "bar.src_local_purchase": "خرید محلی",
+  "bar.src_sales_booking": "رزرو فروش",
+  "bar.src_local_sales": "فروش محلی",
+  "bar.st_pending": "در انتظار مبلغ",
+  "bar.st_completed": "تکمیل‌شده",
+  "bar.st_cancelled": "لغوشده",
+  "bar.posted": "ثبت‌شده در روزنامچه",
+  "bar.unposted": "ثبت‌نشده",
+  "bar.empty": "هیچ انتقالی به نماینده یافت نشد.",
+  "bar.loading": "در حال بارگذاری ثبت نمایندگان...",
+  "bar.error": "ثبت نمایندگان بارگذاری نشد.",
+  "bar.not_ready": "انتقال‌های نماینده هنوز در دسترس نیست (به‌روزرسانی پایگاه داده 20261290 در انتظار است).",
+  "bar.rows": "ردیف",
+  "bar.refresh": "بازآوری",
+  "bar.no_goods_info": "رکورد بارگیری مرتبط نیست",
+  "bar.with_holder": "نزد",
+  "bar.ls_loaded": "بارگیری‌شده",
+  "bar.ls_in_transit": "در مسیر",
+  "bar.ls_arrived": "رسیده",
+  "bar.ls_transfer_pending": "انتقال در انتظار",
+  "bar.ls_assigned": "واگذارشده",
+  "bar.ls_customs_pending": "گمرک در انتظار",
+  "bar.ls_under_clearance": "در حال ترخیص",
+  "bar.ls_customs_cleared": "ترخیص گمرکی شد",
+  "bar.ls_final_disposition_pending": "تعیین تکلیف نهایی در انتظار",
+  "bar.ls_completed": "تکمیل‌شده",
   "ebl.kind": "هزینه برای",
   "ebl.kind_customs": "گمرک",
   "ebl.kind_clearing_agent": "ترخیص‌کار",
@@ -150701,6 +151029,12 @@ const fa: Dict = {
   "plane.col_serials": "۴ سریال",
   "plane.col_serials_sub": "مدیر ارشد · کشور · شعبه · ثبت",
   "plane.entry_details": "جزئیات بارگیری",
+  "plane.entry_block": "بارگیری {n} از {total}",
+  "plane.sent_to": "ارسال شده به",
+  "plane.sent_none": "هنوز انتقال نشده",
+  "plane.lbl_bl": "شماره بارنامه",
+  "plane.lbl_amount": "مبلغ",
+  "plane.lbl_container": "کانتینر",
   "plane.inside_entry": "داخل این ثبت · بدون TX",
   "plane.side_all": "همه انتقال‌ها",
   "plane.side_purchase": "انتقال خرید",
@@ -155694,6 +156028,7 @@ const fa: Dict = {
   "lsx.final_currency": "ارز نهایی",
   "lsx.g_amount": "مبلغ",
   "lsx.g_balance": "مانده",
+  "whb.err_load": "بارگیری اطلاعات صورتحساب این انبار ممکن نشد. صفحه را تازه کنید یا دوباره تلاش کنید.",
   "war.wl_view_lots": "به تفکیک لات",
   "war.wl_ledger_title": "دفتر کالا",
   "war.wl_opening": "ماندهٔ اول دوره",
@@ -156916,6 +157251,13 @@ const ps: Dict = {
   "fx.missing_today": "نن نشته",
   "fx.credit_rate": "د کرېډټ نرخ",
   "fx.debit_rate": "د ډیبټ نرخ",
+  "lent.truck_badge_registered": "ثبت شوی ټرک",
+  "lent.truck_badge_temp": "لنډمهاله ټرک",
+  "lent.truck_registered_note": "د ټرک له ماسټر څخه.",
+  "lent.truck_temp_note": "تر اوسه د ټرک په ماسټر کې نشته. وروسته د ټرک په ثبت کې یې تایید کړئ.",
+  "lent.pick_truck_choose": "له ټرک ماسټر څخه ټرک وټاکئ",
+  "lent.f_quantity_name": "د مقدار نوم",
+  "lent.quantity_name_hint": "له بل / د مقدار نوم ماسټر څخه",
   "lent.truck_mode_none": "لارۍ نشته",
   "lent.truck_mode_none_sub": "توکي په لارۍ کې نه دي",
   "lent.truck_mode_temp": "لنډمهاله لارۍ",
@@ -175990,6 +176332,59 @@ const ps: Dict = {
   "ebl.credit_hint": "کریډیټ: هغه نغد / بانک حساب چې لګښت ترې ورکول کېږي.",
   "ebl.no_account": "دې بل ته لا د ډیبیټ حساب نشته — لومړی د بل حساب وټاکئ.",
   "ebl.title": "د لګښتونو بل",
+  "bar.title": "د سوداګرۍ اجنټانو ثبت",
+  "bar.subtitle": "د پی/ایس عمومي ژورنال څخه هر کلیرنګ اجنټ لیږد، د اجنټ له مخې: زموږ د ERP دفتر اجنټ یا بل اجنټ (حساب). یوازې لوستل.",
+  "bar.col_agent": "اجنټ",
+  "bar.col_agent_type": "د اجنټ ډول",
+  "bar.col_bill": "د بل شمېره",
+  "bar.col_source": "سرچینه",
+  "bar.col_container": "کانټینر",
+  "bar.col_truck": "ټرک",
+  "bar.col_bl": "بي/ایل",
+  "bar.col_work": "د کار / لګښت ډول",
+  "bar.col_amount": "اندازه",
+  "bar.col_status": "حالت",
+  "bar.col_where": "اوس توکي",
+  "bar.col_date": "د خوندي کولو نېټه",
+  "bar.type_office": "زموږ د ERP دفتر اجنټ",
+  "bar.type_other": "بل اجنټ (حساب)",
+  "bar.type_direct": "مستقیم",
+  "bar.f_agent": "اجنټ",
+  "bar.f_bill": "د بل شمېره / کانټینر / ټرک / بي/ایل",
+  "bar.f_source": "د بل سرچینه",
+  "bar.f_type": "د اجنټ ډول",
+  "bar.f_status": "حالت",
+  "bar.f_work": "د کار ډول",
+  "bar.all": "ټول",
+  "bar.kind_agents": "یوازې کلیرنګ اجنټ",
+  "bar.kind_all": "د کار ټول ډولونه",
+  "bar.src_purchase_booking": "د پیرود بکنګ",
+  "bar.src_local_purchase": "سیمهییز پیرود",
+  "bar.src_sales_booking": "د پلور بکنګ",
+  "bar.src_local_sales": "سیمهییز پلور",
+  "bar.st_pending": "د اندازې په تمه",
+  "bar.st_completed": "بشپړ شو",
+  "bar.st_cancelled": "لغوه شو",
+  "bar.posted": "روزنامچه ته پوسټ شو",
+  "bar.unposted": "نه دی پوسټ شوی",
+  "bar.empty": "هیڅ د اجنټ لیږد ونه موندل شو.",
+  "bar.loading": "د اجنټانو ثبت لوډیږي...",
+  "bar.error": "د اجنټانو ثبت لوډ نشو.",
+  "bar.not_ready": "د اجنټ لیږدونه لا نشته (د ډیټابیس تازه کول 20261290 پاتې دي).",
+  "bar.rows": "قطارونه",
+  "bar.refresh": "تازه کول",
+  "bar.no_goods_info": "هیڅ د بارولو ریکارډ نه دی تړل شوی",
+  "bar.with_holder": "ورسره",
+  "bar.ls_loaded": "بار شو",
+  "bar.ls_in_transit": "په لاره کې",
+  "bar.ls_arrived": "رسیدلی",
+  "bar.ls_transfer_pending": "لیږد په تمه",
+  "bar.ls_assigned": "سپارل شوی",
+  "bar.ls_customs_pending": "ګمرک په تمه",
+  "bar.ls_under_clearance": "په پاکولو کې",
+  "bar.ls_customs_cleared": "ګمرک پاک شو",
+  "bar.ls_final_disposition_pending": "وروستی تصمیم په تمه",
+  "bar.ls_completed": "بشپړ شو",
   "ebl.kind": "لګښت د",
   "ebl.kind_customs": "کسټم",
   "ebl.kind_clearing_agent": "کلیرنګ اجنټ",
@@ -184896,6 +185291,12 @@ const ps: Dict = {
   "plane.col_serials": "۴ سریالونه",
   "plane.col_serials_sub": "سوپر اډمین · هېواد · څانګه · ثبت",
   "plane.entry_details": "د بارولو جزئیات",
+  "plane.entry_block": "بارول {n} له {total}",
+  "plane.sent_to": "لیږل شوی",
+  "plane.sent_none": "لا نه دی لېږدول شوی",
+  "plane.lbl_bl": "د بی/ایل شمېره",
+  "plane.lbl_amount": "اندازه",
+  "plane.lbl_container": "کانټینر",
   "plane.inside_entry": "د دې ثبت دننه · TX نشته",
   "plane.side_all": "ټول لېږدونه",
   "plane.side_purchase": "د پېرود لېږد",
@@ -189891,6 +190292,7 @@ const ps: Dict = {
   "lsx.final_currency": "نهايي اسعار",
   "lsx.g_amount": "مبلغ",
   "lsx.g_balance": "بیلانس",
+  "whb.err_load": "د دې ګودام د بل معلومات پورته نه شول. پاڼه تازه کړئ یا بیا هڅه وکړئ.",
   "war.wl_view_lots": "د لاټ له مخې",
   "war.wl_ledger_title": "د مال لیجر",
   "war.wl_opening": "لومړنی بیلانس",

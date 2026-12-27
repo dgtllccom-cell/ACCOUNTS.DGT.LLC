@@ -193,3 +193,14 @@ it("records a loading with no truck: a unique row key, no truck on the board", a
   expect(c.vehicle).toBe("");
   expect(c.truckRegistrationType).toBe("");
 });
+
+it("labels a master truck as Registered and a typed-in truck as Temporary, and shows the quantity name from the master", async () => {
+  await openPanel(server());
+  expect((screen.getByTestId("lent-qty-name") as HTMLSelectElement).value).toBe("Cartons");
+  pickTruckMode("permanent"); fireEvent.change(await screen.findByTestId("lent-pick-truck"), { target: { value: registered.id } });
+  expect(screen.getByTestId("lent-truck-kind-note").textContent).toMatch(/Registered truck/);
+  expect(field("lent-truck-no").readOnly).toBe(true);
+  pickTruckMode("temporary"); type("lent-truck-no", "sharjah 777");
+  expect(screen.getByTestId("lent-truck-kind-note").textContent).toMatch(/Temporary truck/);
+  expect(field("lent-truck-no").readOnly).toBe(false);
+});

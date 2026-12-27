@@ -36,7 +36,7 @@ export async function allocateFormSerials(
   // Try direct Postgres connection first (withLocalPg)
   const viaPg = await withLocalPg(async (sql) => {
     const [row] = await sql`
-      SELECT allocate_4level_serials(
+      SELECT public.allocate_4level_serials(
         ${entityType},
         ${countryId},
         ${branchKey},

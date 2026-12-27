@@ -761,7 +761,7 @@ export async function saveCustomerOrder(input: ClearingCustomerOrderInput) {
           // A separate connection would block on that row until this transaction commits,
           // while this transaction is itself awaiting that same call: a guaranteed deadlock.
           const [serialRow] = await tx`
-            select allocate_4level_serials(
+            select public.allocate_4level_serials(
               'clearing_customer_orders',
               ${input.countryId ?? "GLOBAL"},
               ${input.cityBranchId ?? input.countryBranchId ?? "GLOBAL"},

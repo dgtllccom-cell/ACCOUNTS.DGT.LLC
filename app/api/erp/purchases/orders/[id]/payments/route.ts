@@ -1005,7 +1005,7 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
       // Optional serial metadata must not poison the transaction if unavailable.
       await sql.savepoint(async (savepoint) => {
         const [serial] = await savepoint`
-          select allocate_4level_serials('payment_purchase', ${orderRow.country_id || "GLOBAL"},
+          select public.allocate_4level_serials('payment_purchase', ${orderRow.country_id || "GLOBAL"},
             ${orderRow.country_branch_id || orderRow.city_branch_id || "GLOBAL"}, 'PAYM') as res
         `;
         const s = serial?.res;

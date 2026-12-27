@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import { NextRequest as Request_ } from "next/server";
 import { ApiClientError } from "@/lib/api/response";
 import type { ErpSession } from "@/lib/auth/session";
-import { withLocalPg } from "@/lib/db/local-postgres";
+import { retryLostPath, withLocalPg } from "@/lib/db/local-postgres";
 import { withKeyedLock } from "@/lib/db/keyed-lock";
 import { calculateExpenseLine, ExpenseCalcError } from "@/lib/finance/expense-line-calculator";
 import { requireConfiguredTax, resolveBranchExpenseContext } from "@/lib/finance/expense-branch-context";
@@ -24,7 +24,8 @@ const stop = (message: string, code: string, status = 422): never => { throw new
 const today = () => new Date().toISOString().slice(0, 10);
 
 async function db<T>(run: (sql: any) => Promise<T>): Promise<T> {
-  const out = await withLocalPg(run as any);
+  // each call is one statement or one transaction, so a backend with the wrong schema path did nothing and the call is safe to repeat
+  const out = await retryLostPath(() => withLocalPg(run as any));
   if (out === null || out === undefined) throw new ApiClientError("The database could not be reached. Try again.", { status: 503, code: "NO_DB" });
   return out as T;
 }
@@ -41,7 +42,7 @@ async function branchInfo(sql: any, id: unknown): Promise<BranchInfo | null> {
 
 /** The four ERP serials. A bill with no branch yet is numbered under the company, and again under its branch when that is chosen. */
 async function numberBill(sql: any, bill: OrderExpenseBill, at: BranchInfo | null): Promise<OrderExpenseBill> {
-  const [row] = await sql`select allocate_4level_serials('clearing_order_bills', ${at?.countryId ?? "GLOBAL"}, ${at?.branchId ?? "GLOBAL"}, 'EXP') as res`;
+  const [row] = await sql`select public.allocate_4level_serials('clearing_order_bills', ${at?.countryId ?? "GLOBAL"}, ${at?.branchId ?? "GLOBAL"}, 'EXP') as res`;
   const s = row?.res;
   if (!s?.entry_serial) throw new Error("The bill number could not be given.");
   return { ...bill, serials: { superAdmin: s.super_admin_serial, country: s.country_serial, branch: s.branch_serial, entry: s.entry_serial }, date: bill.date || today(), baseCurrency: at?.baseCurrency || bill.baseCurrency || "", ...(at ? { branchId: at.branchId, branchName: at.branchName, countryId: at.countryId, countryName: at.countryName } : {}) };
@@ -76,7 +77,7 @@ async function changeFlow<T>(orderId: string, change: (sql: any, order: Rec, flo
 export type ExpenseAccountMap = Record<string, Partial<Record<OrderBillKind, BillAccount>>>;
 export async function listExpenseAccounts(): Promise<ExpenseAccountMap> {
   const rows = await db((sql) => sql`
-    select e.city_branch_id, e.kind, a.id, a.name, coalesce(nullif(a.account_number, ''), a.code) as code
+    select e.city_branch_id, e.kind, a.id, a.name, coalesce(nullif(a.code, ''), a.account_number) as code
     from public.clearing_expense_accounts e join public.enterprise_accounts a on a.id = e.account_id and a.deleted_at is null`);
   const out: ExpenseAccountMap = {};
   for (const r of rows as Rec[]) (out[r.city_branch_id] ??= {})[r.kind as OrderBillKind] = { id: r.id, name: r.name, code: r.code ?? "" };
@@ -126,7 +127,7 @@ const mayCrossBranch = (session: ErpSession) => Boolean(session.isSuperAdmin) ||
 /** An account the ledger accepts for this branch: the branch's own, its main branch's, or any of the country for those who may post across branches. */
 async function accountOf(sql: any, a: BillAccount | null | undefined, at: BranchInfo, wholeCountry = false): Promise<BillAccount | null> {
   if (!isUuid(a?.id)) return null;
-  const [r] = await sql`select ea.id, ea.name, coalesce(nullif(ea.account_number, ''), ea.code) as code from public.enterprise_accounts ea
+  const [r] = await sql`select ea.id, ea.name, coalesce(nullif(ea.code, ''), ea.account_number) as code from public.enterprise_accounts ea
     where ea.id = ${a!.id}::uuid and ea.deleted_at is null and exists (
       select 1 from public.ledgers l where l.enterprise_account_id = ea.id and l.deleted_at is null and coalesce(l.is_active, true) and l.scope::text in ('city_branch', 'main_branch', 'branch', 'country_branch')
         and (case when ${wholeCountry} then l.country_id = ${at.countryId}::uuid
@@ -364,7 +365,7 @@ export async function saveCustomsEntry(session: ErpSession, orderId: string, key
       let serials = was?.form === work.form ? was.serials : undefined;
       if (!serials) {
         const at = (await branchInfo(sql, work.branchId)) ?? (await branchInfo(sql, now.city_branch_id));
-        const [row] = await sql`select allocate_4level_serials(${`clearing_customs_${work.form}`}, ${at?.countryId ?? "GLOBAL"}, ${at?.branchId ?? "GLOBAL"}, ${customsForm(work.form).prefix}) as res`;
+        const [row] = await sql`select public.allocate_4level_serials(${`clearing_customs_${work.form}`}, ${at?.countryId ?? "GLOBAL"}, ${at?.branchId ?? "GLOBAL"}, ${customsForm(work.form).prefix}) as res`;
         if (!row?.res?.entry_serial) throw new Error("The entry number could not be given.");
         serials = { superAdmin: row.res.super_admin_serial, country: row.res.country_serial, branch: row.res.branch_serial, entry: row.res.entry_serial };
       }

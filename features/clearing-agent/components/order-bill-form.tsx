@@ -111,7 +111,7 @@ export function OrderBillForm({ lang, order, billKey, startView, onClose, onBill
   // every account the user may see (the server gives the Super Admin all, a country its own, a branch its own); the ledger never books two
   // countries in one bill, so once the other side or a row is there the list keeps to that country. Investment and customer AR accounts of the whole company cannot be booked by a branch.
   const choices = (other?: BillAccount | null) => accounts.filter((a) => a.id !== other?.id && a.is_active !== false && a.scope !== "country" && a.scope !== "super_admin" && (!(lines.length || other) || !billCountry || !countryOfAccount(a) || countryOfAccount(a) === billCountry))
-    .map((a) => ({ value: a.id, label: [a.name, homeOf(a)?.name, a.currency].filter(Boolean).join(", "), code: (a as any).account_number || a.code || undefined }));
+    .map((a) => ({ value: a.id, label: [a.name, homeOf(a)?.name, a.currency].filter(Boolean).join(", "), code: a.code || (a as any).account_number || undefined, keywords: (a as any).account_number || undefined }));
   /** choosing an account also books the bill in its branch, unless it already has one of the same country */
   const choose = (side: "debit" | "credit", id: string) => {
     const a = accounts.find((x) => x.id === id), home = a && (a.city_branch_id ? homeOf(a) : branches.filter((b) => b.countryBranchId === a.country_branch_id).length === 1 ? homeOf(a) : undefined);
@@ -168,7 +168,7 @@ export function OrderBillForm({ lang, order, billKey, startView, onClose, onBill
   const party: [string, string] = [bill.partyKind === "branch" ? tt("branch", "Branch") : bill.partyKind === "truck" ? tt("transport_company", "Transport Company") : bill.partyKind === "warehouse" ? tt("bill_warehouse", "Warehouse") : bill.partyKind === "customer" ? tt("customer", "Customer") : bill.partyKind === "other" ? tt("bill_for", "Bill For") : tt("other_office_account", "Other Office Account"), [bill.partyName, bill.accountNo].filter(Boolean).join(", ")];
 
   return createPortal(
-    <div role="dialog" data-full-page aria-modal="true" aria-label={billKindName(lang, bill.type, bill.hired)} data-testid="bill-form" dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"} className="fixed inset-0 z-[80] overflow-y-auto bg-slate-100 p-3 text-slate-900 sm:p-4 dark:bg-slate-950 dark:text-white">
+    <div role="dialog" data-full-page aria-modal="true" aria-label={billKindName(lang, bill.type, bill.hired)} data-testid="bill-form" dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"} className="fixed inset-0 z-[80] overflow-y-auto bg-slate-100 p-3 !pb-24 text-slate-900 sm:p-4 dark:bg-slate-950 dark:text-white">
       <div className="mx-auto max-w-[1700px] space-y-3">
         <header className="flex flex-wrap items-center gap-2 rounded-2xl bg-blue-900 px-4 py-3 text-white">
           <FileText className="h-5 w-5" />

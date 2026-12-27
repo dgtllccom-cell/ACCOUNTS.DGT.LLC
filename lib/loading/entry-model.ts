@@ -70,6 +70,8 @@ export type LoadingEntryValues = {
 export type PanelEntry = {
   id: string;
   truckNo: string;
+  /** Truck Master id when the truck was picked from the master; absent = free-text / temporary truck (older entries too). */
+  truckId?: string;
   truckName?: string;
   driverName?: string;
   loadingDate: string;
@@ -82,7 +84,14 @@ export type PanelEntry = {
   createdAt?: string;
 };
 
-export type TruckCard = { truckNo: string; truckName?: string; onBoard: number; empty: boolean };
+export type TruckCard = { truckNo: string; truckName?: string; onBoard: number; empty: boolean; /** true when the truck came from the Truck Master */ registered?: boolean };
+
+/** Registered (picked from the Truck Master) vs temporary (typed in, not yet confirmed). Pure; older entries without a truckId are temporary. */
+export function truckKindOf(entry: { truckNo?: unknown; truckId?: unknown }): "registered" | "temporary" | "none" {
+  const no = normalizeTruckNo(entry.truckNo);
+  if (!no || no === "—" || no === "-") return "none";
+  return clean(entry.truckId) ? "registered" : "temporary";
+}
 
 export type StockStatus = "loaded" | "in_transit" | "at_port" | "in_warehouse";
 
@@ -501,14 +510,15 @@ export function shiftTargetOf(dest: LoadingDestination | null | undefined, ownTr
  * quantity is still counted a single time toward "loaded" by the caller.
  */
 export function truckBoard(entries: readonly PanelEntry[]): TruckCard[] {
-  type Acc = { truckNo: string; truckName?: string; onBoard: number; shiftedAway: boolean; touched: number };
+  type Acc = { truckNo: string; truckName?: string; onBoard: number; shiftedAway: boolean; touched: number; registered?: boolean };
   const trucks = new Map<string, Acc>();
   let step = 0;
-  const touch = (no: string, name?: string): Acc | null => {
+  const touch = (no: string, name?: string, truckId?: string): Acc | null => {
     const key = normalizeTruckNo(no);
     if (!key) return null;
     const acc = trucks.get(key) ?? { truckNo: key, onBoard: 0, shiftedAway: false, touched: 0 };
     if (clean(name)) acc.truckName = clean(name);
+    if (clean(truckId)) acc.registered = true;
     acc.touched = step++;
     trucks.set(key, acc);
     return acc;
@@ -517,7 +527,7 @@ export function truckBoard(entries: readonly PanelEntry[]): TruckCard[] {
   for (const e of sortNewestFirst(entries).reverse()) {
     const qty = Number(e.quantity);
     if (!(qty > 0)) continue;
-    const from = touch(e.truckNo, e.truckName);
+    const from = touch(e.truckNo, e.truckName, e.truckId);
     if (!from) continue;
     from.onBoard = round(from.onBoard + qty, 4);
     const toNo = shiftTargetOf(e.destination, from.truckNo);
@@ -531,7 +541,7 @@ export function truckBoard(entries: readonly PanelEntry[]): TruckCard[] {
 
   return [...trucks.values()]
     .sort((a, b) => b.touched - a.touched)
-    .map((a) => compact({ truckNo: a.truckNo, truckName: a.truckName, onBoard: a.onBoard, empty: a.shiftedAway && a.onBoard <= 0 }) as TruckCard);
+    .map((a) => compact({ truckNo: a.truckNo, truckName: a.truckName, onBoard: a.onBoard, empty: a.shiftedAway && a.onBoard <= 0, registered: a.registered }) as TruckCard);
 }
 
 /**

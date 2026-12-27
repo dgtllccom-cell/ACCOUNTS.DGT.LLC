@@ -662,7 +662,7 @@ export function PdfPreviewModal() {
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className="fixed inset-0 z-[10050] flex flex-col bg-[#1e293b] text-slate-100 font-sans">
       {/* Top Navigation Bar — wraps on narrow screens so the Download action is never clipped */}
-      <div className="min-h-14 shrink-0 bg-[#0f172a] border-b border-slate-700 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3 py-1.5 sm:px-4 overflow-x-auto">
+      <div className="min-h-14 shrink-0 bg-[#0f172a] border-b border-slate-700 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3 py-1.5 sm:px-4">
 
         {/* Left: Brand & Menu */}
         <div className="flex items-center gap-2 shrink-0">
@@ -676,7 +676,7 @@ export function PdfPreviewModal() {
         </div>
 
         {/* Center: Controls */}
-        <div className="flex items-center gap-2 sm:gap-4 bg-[#1e293b] p-1.5 rounded-lg border border-slate-700 shrink-0">
+        <div className="flex max-w-full items-center gap-2 overflow-x-auto [&>*]:shrink-0 sm:gap-4 bg-[#1e293b] p-1.5 rounded-lg border border-slate-700">
           {!fixedVoucherPortrait && <button
             onClick={() => chooseOrientation(orientation === "portrait" ? "landscape" : "portrait")}
             className="flex items-center gap-1.5 px-3 py-1 text-xs font-medium bg-slate-800 hover:bg-slate-700 rounded text-slate-200 transition-colors"
@@ -735,7 +735,7 @@ export function PdfPreviewModal() {
         </div>
 
         {/* Right: Actions */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="relative z-10 flex items-center gap-1.5 shrink-0">
           <Button variant="ghost" size="sm" className="hidden text-slate-300 hover:text-green-400 hover:bg-slate-800 gap-1 text-xs sm:inline-flex" onClick={handleShareWhatsApp} title={tt("pdfprev.share_whatsapp", "Share via WhatsApp")}>
             <Share2 className="w-3.5 h-3.5" />
             <span className="hidden md:inline">WhatsApp</span>
@@ -760,7 +760,7 @@ export function PdfPreviewModal() {
             </Button>
             {downloadMenuOpen && (
               <div
-                className="absolute right-0 top-full z-50 mt-1.5 w-60 overflow-hidden rounded-xl border border-slate-700 bg-[#0f172a] p-1.5 shadow-2xl animate-in fade-in zoom-in-95"
+                className="absolute right-0 top-full z-50 mt-1.5 w-60 max-sm:left-0 max-sm:right-auto overflow-hidden rounded-xl border border-slate-700 bg-[#0f172a] p-1.5 shadow-2xl animate-in fade-in zoom-in-95"
                 onMouseLeave={() => setDownloadMenuOpen(false)}
               >
                 <button

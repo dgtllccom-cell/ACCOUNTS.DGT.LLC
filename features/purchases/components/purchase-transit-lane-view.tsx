@@ -82,9 +82,10 @@ import { LanePaymentPreview } from "./lane-payment-preview";
 import { TransferMasterSelect, isCustomValue, customName } from "@/features/purchases/components/transfer-master-select";
 import type { TransferHistoryLine } from "@/features/purchases/components/lane-payment-preview";
 import { LaneExpenseBillsPanel } from "./lane-expense-bills-panel";
+import { BillEntryBlocks, SentToSummary, billEntryGroups, expenseBreakdown } from "./transfer-journal-entries";
 import { JournalCards, TxChip, TxCurtain, buildTxEntries, expenseDestinationOf, laneBillsOf, laneUnpaid, type TxEntry } from "./transfer-journal-parts";
 import { AddExpenseBillModal } from "./lane-add-expense-bill-modal";
-import { RegisterHero, RegisterListBar, regGhostBtn, registerLevelOf, registerViewLevel, soleOf, useRegisterScope } from "@/components/registers/register-chrome";
+import { RegisterHero, regGhostBtn, registerLevelOf, registerViewLevel, soleOf, useRegisterScope } from "@/components/registers/register-chrome";
 import { loadingJournalLinks } from "@/lib/purchases/loading-journal";
 import { WarehouseHistoryDialog, WarehouseHistoryMenu, type WarehouseHistoryAction, type WarehouseWrite } from "./warehouse-transfer-workflow";
 
@@ -309,6 +310,22 @@ export function PurchaseTransitLaneView({
     for (const e of txEntries) m.set(String(e.row.id), [...(m.get(String(e.row.id)) ?? []), e].sort((a, b) => a.rowNo - b.rowNo));
     return m;
   }, [txEntries]);
+  const kindLabel = useCallback((k: string) => s.tGlobal(`ebl.kind_${k}`, k.replace(/_/g, " ")), [s]);
+  /** Where a load went: the expense module (Purchase and Sales stay separate) or its transfer destination. */
+  const sentDestOf = (r: Row): string | undefined => {
+    const sales = r.source_type === "sales_booking" || r.source_type === "local_sales";
+    const exp = expenseDestinationOf(r);
+    if (exp === "bill_expenses") return `${sales ? T("dest_sales_expenses", "Sales Expenses") : T("dest_purchase_expenses", "Purchase Expenses")} · ${billExpensesLabel}`;
+    if (exp === "general_expenses") return generalExpensesLabel;
+    if (r.transfer_destination) return ownerLabel(r, T);
+    return undefined;
+  };
+  /** Every loading entry of one bill (all its loadings, not only the filtered ones), as blocks for the "+". */
+  const billGroupsOf = (r: Row): Row[][] => {
+    const key = (x: Row) => (x.purchase_ref_no ? `${x.source_type}:${x.purchase_ref_no}` : `id:${x.id}`);
+    const k = key(r);
+    return billEntryGroups(rows.filter((x) => key(x) === k), entryKeyOf);
+  };
   const openTx = useCallback((no: number) => { setTxOpen(true); setTxPick(no); if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" }); }, []);
   // Entry 1, Entry 2 … = the bill's loadings in date order (a bill loaded twice shows twice, same bill no.).
   const entryNoByLane = useMemo(() => {
@@ -563,6 +580,10 @@ export function PurchaseTransitLaneView({
             </select>
           </> : undefined}
         >
+          <span className="flex flex-wrap items-center gap-2 text-[11.5px] font-bold text-white/90" data-testid="lane-stock-wrap">
+            <span data-testid="lane-count">{T("lane_title", "Transfer Lane — Loads")}{scopeLabel ? ` · ${scopeLabel}` : ""}: <b>{viewRows.length}</b></span>
+            <span data-testid="lane-stock">{T("lane_stock", "Quantity in lane")}: <b>{laneStock.toLocaleString()}</b></span>
+          </span>
           <button type="button" onClick={() => void load()} className={regGhostBtn} data-testid="lane-refresh">
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             {T("refresh", "Refresh")}
@@ -634,19 +655,6 @@ export function PurchaseTransitLaneView({
             setNotice(message);
             await load();
           }} />}
-        {/* List title in the coloured bar right above the table */}
-        <RegisterListBar lang={s.lang} view={viewLevel} title={T("lane_title", "Transfer Lane — Loads")} suffix={scopeLabel} count={viewRows.length} testId="lane-list-bar">
-          <span className="flex flex-wrap items-center gap-2" data-testid="lane-stock-wrap">
-            <span
-              className="text-[11.5px] font-bold text-white/85"
-              data-testid="lane-stock"
-            >
-              {T("lane_stock", "Quantity in lane")}: <b>{laneStock.toLocaleString()}</b>
-            </span>
-
-          </span>
-        </RegisterListBar>
-
         {/* Content Body */}
         {loading ? (
           <div className="flex justify-center rounded-2xl border border-slate-200 bg-white p-12 shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -662,9 +670,9 @@ export function PurchaseTransitLaneView({
         ) : (
           <>
             {/* Main Table */}
-            <div className="hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:block dark:border-slate-800 dark:bg-slate-900">
+            <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm md:block dark:border-slate-800 dark:bg-slate-900">
               <table className="w-full text-start text-xs" data-testid="lane-table" data-lane-table>
-                <thead className="border-b border-slate-200/80 bg-slate-50 text-[11px] font-black uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-300">
+                <thead className="sticky top-0 z-10 border-b border-slate-200/80 bg-slate-100/95 text-[10.5px] font-black uppercase tracking-wider text-slate-600 backdrop-blur dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-300">
                   <tr>
                     <Th className="p-2.5 w-8" />
                     <Th className="p-2.5 w-8" />
@@ -715,7 +723,7 @@ export function PurchaseTransitLaneView({
                       return [
                       <tr
                         key={r.id}
-                        className="transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                        className={`align-top transition-colors hover:bg-blue-50/50 dark:hover:bg-slate-800/50 ${open ? "bg-blue-50/30 dark:bg-slate-800/30" : ""}`}
                         data-testid={`lane-row-${r.container_number || r.id}`}
                       >
                         <td className="p-2.5" data-label={HL("select", "Select")}>
@@ -767,7 +775,12 @@ export function PurchaseTransitLaneView({
                           <div className="font-semibold text-slate-800 dark:text-slate-200">{n(r.gross_weight).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                           <div className="text-[10px] text-slate-500">{n(r.net_weight).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                         </td>
-                        <td data-label={HL("col_tx", "Transferred (TX)")} className="p-2.5">{txChips(r)}</td>
+                        <td data-label={HL("col_tx", "Transferred (TX)")} className="p-2.5 align-top">
+                          <div className="space-y-1.5">
+                            {txChips(r)}
+                            <SentToSummary T={T} row={r} destLabel={sentDestOf(r)} kindLabel={kindLabel} breakdown={expenseBreakdown(r.mates ?? [r], kindLabel)} />
+                          </div>
+                        </td>
                         {/* Actions */}
                           <td data-label={HL("col_action", "Action")} className="p-2.5 text-end">
                             <div className="flex flex-col items-end gap-1">
@@ -802,17 +815,11 @@ export function PurchaseTransitLaneView({
                       </tr>,
                       ...(open ? [
                         <tr key={`${r.id}-detail`} className="bg-blue-50/40 dark:bg-slate-800/30" data-testid="lane-entry-detail">
-                          <td />
-                          <td className="border-s-4 border-blue-300 p-2.5 text-center text-[11px] font-bold text-slate-500">1</td>
-                          <td colSpan={4} className="p-2.5 text-xs">
-                            {(r.mates ?? [r]).map((x: Row) => <div key={x.id}><span aria-hidden="true">🚛 </span><b><bdi>{x.truck_number || x.container_number || x.vehicle_no || "—"}</bdi></b> · <bdi dir="ltr">{Number(x.loaded_quantity || 0).toLocaleString()}</bdi></div>)}
-                            {!r.mates && <><span aria-hidden="true">🚛 </span>
-                            <b><bdi>{r.truck_number || r.container_number || r.vehicle_no || "—"}</bdi></b></>}
-                            {r.driver_name && <> · <bdi>{r.driver_name}</bdi></>}{r.driver_phone && <> · <bdi dir="ltr">{r.driver_phone}</bdi></>}
-                            {r.bl_number && <> · BL <bdi dir="ltr">{r.bl_number}</bdi></>}
-                            <div className="text-[10.5px] text-slate-500"><bdi>{r.origin_text || "—"}</bdi> → <bdi>{r.destination_text || "—"}</bdi></div>
+                          <td colSpan={11} className="border-s-4 border-blue-300 p-3">
+                            <BillEntryBlocks T={T} groups={billGroupsOf(r)} statusLabel={stLabel} destName={sentDestOf} kindLabel={kindLabel}
+                              currency={rowPay(r, payInfo[payKey(r)])?.currency ?? ""}
+                              amountOf={(x) => payInfo[payKey(x)]?.loadingValues?.[String(x.source_id)]} />
                           </td>
-                          <td colSpan={5} className="p-2.5 text-[10.5px] text-slate-400">{T("inside_entry2", "truck details only · quantities are in the row above")}</td>
                         </tr>,
                       ] : []),
                       ];
@@ -899,6 +906,17 @@ export function PurchaseTransitLaneView({
                       </span>
                     </div>
 
+                    <div className="mt-2 border-t border-slate-100 pt-2 dark:border-slate-800" data-testid="lane-card-sent">
+                      <SentToSummary T={T} row={r} destLabel={sentDestOf(r)} kindLabel={kindLabel} />
+                    </div>
+                    <details className="mt-2 rounded-lg border border-slate-200 dark:border-slate-700" data-testid="lane-card-entries">
+                      <summary className="min-h-11 cursor-pointer px-3 py-2.5 text-xs font-bold">{T("entry_details", "Loading details")} ({billGroupsOf(r).length})</summary>
+                      <div className="p-2">
+                        <BillEntryBlocks T={T} groups={billGroupsOf(r)} statusLabel={stLabel} destName={sentDestOf} kindLabel={kindLabel}
+                          currency={rowPay(r, payInfo[payKey(r)])?.currency ?? ""}
+                          amountOf={(x) => payInfo[payKey(x)]?.loadingValues?.[String(x.source_id)]} />
+                      </div>
+                    </details>
                     <div className="mt-3 border-t pt-3">{actionMenu(r, na)}</div>
                   </div>
                 );
