@@ -503,11 +503,7 @@ export function VoiceRemarksMic({
                   aria-label={s.t("write_in", "Write the field in")}
                   className="h-7 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                 >
-                  <option value="en">English</option>
-                  <option value="ur">اردو</option>
-                  <option value="ps">پښتو</option>
-                  <option value="fa">فارسی</option>
-                  <option value="ar">العربية</option>
+                  {supportedLanguages.map((l) => <option key={l.code} value={l.code}>{l.nativeName}</option>)}
                 </select>
                 <Button
                   type="button"
