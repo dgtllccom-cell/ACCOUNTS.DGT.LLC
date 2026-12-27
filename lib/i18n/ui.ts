@@ -9230,6 +9230,7 @@ export type UiKey =
   | "trk.driver_details_card" | "trk.owner_code_label" | "trk.company_code_label" | "trk.transporter_code_label"
   | "trk.list_title" | "trk.col_serials" | "trk.col_owner" | "trk.col_truck_no" | "trk.col_truck_name"
   | "trk.col_model" | "trk.col_company" | "trk.col_transporter" | "trk.col_driver" | "trk.col_reg_date"
+  | "trk.registration_kind" | "trk.kind_permanent" | "trk.kind_temporary"
   | "trk.col_branch" | "trk.search_trucks_ph" | "trk.no_trucks_found" | "trk.serial_global"
   | "trk.serial_country" | "trk.serial_branch" | "trk.serial_city" | "trk.duplicate_error"
   | "trk.required_fields_error" | "trk.updated_success_msg"
@@ -29894,6 +29895,9 @@ const en: Dict = {
   "trk.col_transporter": "Transporter",
   "trk.col_driver": "Driver",
   "trk.col_reg_date": "Reg. Date",
+  "trk.registration_kind": "Registration kind",
+  "trk.kind_permanent": "Permanent",
+  "trk.kind_temporary": "Temporary",
   "trk.col_branch": "Branch",
   "trk.search_trucks_ph": "Search trucks...",
   "trk.no_trucks_found": "No registered trucks found.",
@@ -64115,6 +64119,9 @@ const ur: Dict = {
   "trk.col_transporter": "ٹرانسپورٹر",
   "trk.col_driver": "ڈرائیور",
   "trk.col_reg_date": "اندراج کی تاریخ",
+  "trk.registration_kind": "رجسٹریشن کی قسم",
+  "trk.kind_permanent": "مستقل",
+  "trk.kind_temporary": "عارضی",
   "trk.col_branch": "برانچ",
   "trk.search_trucks_ph": "ٹرک تلاش کریں...",
   "trk.no_trucks_found": "کوئی رجسٹرڈ ٹرک نہیں ملا۔",
@@ -98340,6 +98347,9 @@ const ar: Dict = {
   "trk.col_transporter": "الناقل",
   "trk.col_driver": "السائق",
   "trk.col_reg_date": "تاريخ التسجيل",
+  "trk.registration_kind": "نوع التسجيل",
+  "trk.kind_permanent": "دائمة",
+  "trk.kind_temporary": "مؤقتة",
   "trk.col_branch": "الفرع",
   "trk.search_trucks_ph": "البحث عن الشاحنات...",
   "trk.no_trucks_found": "لم يتم العثور على شاحنات مسجلة.",
@@ -132603,6 +132613,9 @@ const fa: Dict = {
   "trk.col_transporter": "حمل‌کننده",
   "trk.col_driver": "راننده",
   "trk.col_reg_date": "تاریخ ثبت",
+  "trk.registration_kind": "نوع ثبت",
+  "trk.kind_permanent": "دائمی",
+  "trk.kind_temporary": "موقت",
   "trk.col_branch": "شعبه",
   "trk.search_trucks_ph": "جستجوی کامیون‌ها...",
   "trk.no_trucks_found": "هیچ کامیون ثبت‌شده‌ای یافت نشد.",
@@ -166873,6 +166886,9 @@ const ps: Dict = {
   "trk.col_transporter": "لېږدوونکی",
   "trk.col_driver": "چلوونکی",
   "trk.col_reg_date": "د ثبت نېټه",
+  "trk.registration_kind": "د ثبت ډول",
+  "trk.kind_permanent": "دايمي",
+  "trk.kind_temporary": "لنډمهاله",
   "trk.col_branch": "څانګه",
   "trk.search_trucks_ph": "موټرونه ولټوئ...",
   "trk.no_trucks_found": "هیڅ ثبت شوی موټر ونه موندل شو.",
