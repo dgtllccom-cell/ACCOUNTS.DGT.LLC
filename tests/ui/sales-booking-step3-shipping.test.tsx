@@ -58,7 +58,8 @@ it("lists exactly what a booking still owes and lets a complete one through", ()
   // loaded by sea, received by road (landlocked): the transit country/port in between is required
   const viaRoad = { ...complete, loadingMode: "By Sea", receivingMode: "By Road", receivedCountry: "Afghanistan", receivedPort: "Torkham" };
   expect(salesBookingStep3Missing(viaRoad)).toEqual(["sbk.transit_stage"]);
-  expect(salesBookingStep3Missing({ ...viaRoad, transitStops: [{ mode: "By Sea", countryName: "Pakistan" }] })).toEqual([]);
+  expect(salesBookingStep3Missing({ ...viaRoad, transitStops: [{ mode: "By Sea", countryName: "Pakistan" }] })).toEqual(["sbk.transit_stage"]);
+  expect(salesBookingStep3Missing({ ...viaRoad, transitStops: [{ mode: "By Sea", exitMode: "By Road", countryName: "Pakistan" }] })).toEqual([]);
   // Local Sales keep their simple form: no route required
   expect(salesBookingStep3Missing({ ...complete, loadingCountry: "" }, true)).toEqual([]);
 });
@@ -109,7 +110,8 @@ it("adds a transit leg (e.g. By Road to the port, then By Sea) between loading a
   const complete = { shippingMode: "By Road", loadingDate: "2026-12-01", receivedDate: "2026-12-20", loadingCountry: "Afghanistan", loadingBorder: "Torkham",
     receivedCountry: "United Arab Emirates", receivedPort: "Jebel Ali Port", paymentCondition: "Credit Terms" };
   expect(salesBookingStep3Missing({ ...complete, transitStops: [{ mode: "By Sea", countryName: "" }] })).toEqual(["sbk.transit_stage"]);
-  expect(salesBookingStep3Missing({ ...complete, transitStops: [{ mode: "By Sea", countryName: "Pakistan" }] })).toEqual([]);
+  expect(salesBookingStep3Missing({ ...complete, transitStops: [{ mode: "By Sea", countryName: "Pakistan" }] })).toEqual(["sbk.transit_stage"]);
+  expect(salesBookingStep3Missing({ ...viaRoad, transitStops: [{ mode: "By Sea", exitMode: "By Road", countryName: "Pakistan" }] })).toEqual([]);
   fireEvent.click(screen.getByTestId("sbk-transit-remove-0"));
   expect(latest.transitStops).toHaveLength(0);
   expect(latest.hasTransit).toBe(false);

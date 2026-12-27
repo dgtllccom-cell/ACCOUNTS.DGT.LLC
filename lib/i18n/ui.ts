@@ -16149,6 +16149,7 @@ export type UiKey =
   | "sbk.transit_stop"
   | "sbk.transit_remove"
   | "sbk.transit_mode"
+  | "sbk.transit_exit_mode"
   | "sbk.transit_date"
   | "sbk.transit_country"
   | "sbk.transit_port"
@@ -19880,6 +19881,7 @@ const en: Dict = {
   "sbk.transit_stop": "Transit stop",
   "sbk.transit_remove": "Remove transit stop",
   "sbk.transit_mode": "Transit by",
+  "sbk.transit_exit_mode": "Exit transit by",
   "sbk.transit_date": "Transit date",
   "sbk.transit_country": "Transit country",
   "sbk.transit_port": "Transit port / border",
@@ -53465,6 +53467,7 @@ const ur: Dict = {
   "sbk.transit_stop": "ٹرانزٹ اسٹاپ",
   "sbk.transit_remove": "ٹرانزٹ اسٹاپ ہٹائیں",
   "sbk.transit_mode": "ٹرانزٹ ذریعہ",
+  "sbk.transit_exit_mode": "ٹرانزٹ سے نکلے بذریعہ",
   "sbk.transit_date": "ٹرانزٹ تاریخ",
   "sbk.transit_country": "ٹرانزٹ ملک",
   "sbk.transit_port": "ٹرانزٹ پورٹ / بارڈر",
@@ -86941,6 +86944,7 @@ const ar: Dict = {
   "sbk.transit_stop": "محطة العبور",
   "sbk.transit_remove": "إزالة محطة العبور",
   "sbk.transit_mode": "العبور عن طريق",
+  "sbk.transit_exit_mode": "الخروج من العبور عن طريق",
   "sbk.transit_date": "تاريخ العبور",
   "sbk.transit_country": "دولة العبور",
   "sbk.transit_port": "ميناء / منفذ العبور",
@@ -120418,6 +120422,7 @@ const fa: Dict = {
   "sbk.transit_stop": "توقف ترانزیت",
   "sbk.transit_remove": "حذف توقف ترانزیت",
   "sbk.transit_mode": "ترانزیت از طریق",
+  "sbk.transit_exit_mode": "خروج از ترانزیت از طریق",
   "sbk.transit_date": "تاریخ ترانزیت",
   "sbk.transit_country": "کشور ترانزیت",
   "sbk.transit_port": "بندر / مرز ترانزیت",
@@ -153894,6 +153899,7 @@ const ps: Dict = {
   "sbk.transit_stop": "د ترانزیټ تمځای",
   "sbk.transit_remove": "د ترانزیټ تمځای لرې کړئ",
   "sbk.transit_mode": "ترانزیټ د لارې",
+  "sbk.transit_exit_mode": "له ترانزیټ څخه وتل د لارې",
   "sbk.transit_date": "د ترانزیټ نېټه",
   "sbk.transit_country": "د ترانزیټ هېواد",
   "sbk.transit_port": "د ترانزیټ بندر / پوله",

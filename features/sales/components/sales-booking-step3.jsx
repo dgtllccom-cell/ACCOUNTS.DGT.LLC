@@ -29,7 +29,7 @@ export function salesBookingStep3Missing(form, isLocalSale = false) {
     if (!(form.receivedCountry || form.receivingCountry)) missing.push("sbk.receiving_country");
     if (!(form.receivedPort || form.receivingPort)) missing.push("sbk.receiving_port");
     const stops = salesTransitStops(form);
-    if (stops.some((stop) => !stop.mode || !stop.countryName)) missing.push("sbk.transit_stage");
+    if (stops.some((stop) => !stop.mode || !stop.exitMode || !stop.countryName)) missing.push("sbk.transit_stage");
     // Goods loaded by sea and received by road (e.g. India → Karachi → Torkham) must name the transit country/port in between.
     else if (stops.length === 0 && legMode(form, "loading") === "By Sea" && legMode(form, "receiving") === "By Road") missing.push("sbk.transit_stage");
   }
@@ -60,11 +60,11 @@ export function SalesBookingStep3({
     ...p, transitStops: list, hasTransit: list.length > 0,
     // flat keys kept for older readers (first stop)
     transitCountry: list[0]?.countryName || "", transitCountryId: list[0]?.countryId || "",
-    transitPort: list[0]?.locationName || "", transitLocationId: list[0]?.locationId || "", transitMode: list[0]?.mode || "",
+    transitPort: list[0]?.locationName || "", transitLocationId: list[0]?.locationId || "", transitMode: list[0]?.mode || "", transitExitMode: list[0]?.exitMode || "",
     transitEntryPort: list[0]?.locationName || "",
     transitExitPort: list[0]?.exitLocationName || "", transitExitLocationId: list[0]?.exitLocationId || "",
   }));
-  const addStop = () => writeStops([...stops, { mode: mode === "By Road" ? "By Sea" : "By Road", countryId: "", countryName: "", locationId: "", locationName: "", exitLocationId: "", exitLocationName: "", date: "" }]);
+  const addStop = () => writeStops([...stops, { mode: mode === "By Road" ? "By Sea" : "By Road", exitMode: "", countryId: "", countryName: "", locationId: "", locationName: "", exitLocationId: "", exitLocationName: "", date: "" }]);
   const removeStop = (i) => writeStops(stops.filter((_, j) => j !== i));
   const setStop = (i, patch) => writeStops(stops.map((stop, j) => (j === i ? { ...stop, ...patch } : stop)));
 
@@ -141,6 +141,9 @@ export function SalesBookingStep3({
                   <SbkField label={s("sbk.transit_mode")} required htmlFor={`sbk-transit-mode-${i}`}>
                     <SbkSelect lang={lang} list="leg" id={`sbk-transit-mode-${i}`} testId={`sbk-transit-mode-${i}`} value={stop.mode} onChange={(v) => setStop(i, { mode: v, locationId: "", locationName: "" })} />
                   </SbkField>
+                  <SbkField label={s("sbk.transit_exit_mode")} required htmlFor={`sbk-transit-exit-mode-${i}`}>
+                    <SbkSelect lang={lang} list="leg" id={`sbk-transit-exit-mode-${i}`} testId={`sbk-transit-exit-mode-${i}`} value={stop.exitMode || ""} onChange={(v) => setStop(i, { exitMode: v, exitLocationId: "", exitLocationName: "" })} />
+                  </SbkField>
                   <SbkField label={s("sbk.transit_date")} htmlFor={`sbk-transit-date-${i}`}>
                     <input id={`sbk-transit-date-${i}`} type="date" value={stop.date || ""} onChange={(e) => setStop(i, { date: e.target.value })} className={sbkInput} />
                   </SbkField>
@@ -157,7 +160,7 @@ export function SalesBookingStep3({
                     });
                   }} />
                 <BookingRouteFields side="receiving" testId={`sbk-transit-exit-route-${i}`} className="grid grid-cols-1 gap-2"
-                    shippingMode={stop.mode || "By Sea"} hideCountry locationLabel={s("pbk.transit_exit_port")}
+                    shippingMode={stop.exitMode || stop.mode || "By Sea"} hideCountry locationLabel={s("pbk.transit_exit_port")}
                     value={{ countryId: stop.countryId || "", countryName: stop.countryName || "", locationId: stop.exitLocationId || "", locationName: stop.exitLocationName || "" }}
                     onChange={(leg) => setStop(i, { exitLocationId: leg.locationId, exitLocationName: leg.locationName })} />
               </div>
