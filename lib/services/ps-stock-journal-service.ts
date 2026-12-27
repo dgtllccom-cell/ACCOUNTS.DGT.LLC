@@ -46,6 +46,7 @@ import {
   type PsAdvancedFilters,
   type PsContainerItem,
   type PsLoadingDetail,
+  type PsBillInfo,
   type PsManagedPosition,
   type PsSaleItem,
   type PsStockChunk,
@@ -187,6 +188,10 @@ function extractSaleHeader(so: Row, slrs: Row[] = [], invoiceTypes: Array<{ code
       unit: cUnit,
       grossKg: q4(cGross),
       netKg: q4(cNet),
+      loadingNo: formatSalesLoadingNo(r.entry_no),
+      loadingDate: dateOnly(r.loading_date),
+      receivedDate: dateOnly(r.received_date),
+      blNo: cleanDash(det.bl ?? det.blNo ?? det.blNumber),
     };
   });
 
@@ -226,23 +231,64 @@ function extractSaleHeader(so: Row, slrs: Row[] = [], invoiceTypes: Array<{ code
 }
 
 /** purchase_loading_records row → the lot report's loading line (display only). */
+/** First non-empty value (blank strings and "—" skipped). */
+const firstFilled = (...vals: unknown[]): string => {
+  for (const v of vals) {
+    const c = cleanDash(v);
+    if (c) return c;
+  }
+  return "";
+};
+
+/**
+ * purchase_loading_records row → the lot report's loading line (display only).
+ * The Loading wizard keeps the ports / dates / seal on the record's report_payload (top level), and a loading created from a
+ * booking transfer (still pending, nothing loaded) keeps the planned facts on report_payload.form — both are read so the
+ * lot report shows what the loading screen shows instead of empty cells.
+ */
 function loadingDetailOf(plr: Row | null | undefined, whName: string): PsLoadingDetail | undefined {
   if (!plr) return undefined;
   const payload = parseJsonish(plr.report_payload) || {};
+  const form: Row = payload?.form && typeof payload.form === "object" ? payload.form : {};
+  const count = num(form.containerCount ?? form.truckCount);
   return {
     loadingId: str(plr.id),
     loadingNo: cleanDash(plr.loading_record_no),
     loadingStatus: str(plr.loading_status),
-    loadingDate: dateOnly(plr.loaded_at ?? plr.created_at),
-    loadingPlace: cleanDash(plr.loading_location ?? plr.origin_text ?? payload?.loadingPlace ?? payload?.loadingLocation),
+    loadingDate: dateOnly(plr.loaded_at ?? payload?.loadingDate ?? form.loadingDate ?? plr.created_at),
+    loadingPlace: firstFilled(
+      plr.loading_location, plr.origin_text, payload?.loadingPlace, payload?.loadingLocation, payload?.loadingPort,
+      form.loadingPort, form.loadingLocation, form.loadingBorder,
+    ),
     receivingPlace:
-      cleanDash(plr.receiving_location ?? plr.destination_text ?? payload?.receivingPlace ?? payload?.receivingLocation) || whName,
+      firstFilled(
+        plr.receiving_location, plr.destination_text, payload?.receivingPlace, payload?.receivingLocation, payload?.receivingPort,
+        payload?.receivedPort, form.receivingPort, form.receivedPort, form.destinationPort, form.receivedBorder,
+      ) || whName,
     departureDate: dateOnly(plr.departure_date),
-    expectedArrivalDate: dateOnly(plr.expected_arrival_date ?? payload?.expectedArrivalDate ?? payload?.eta),
-    receivedDate: dateOnly(plr.received_at ?? plr.actual_arrival_date),
-    blNo: cleanDash(plr.bl_number),
-    vesselName: cleanDash(plr.vessel_name),
-    containerNo: cleanDash(plr.container_number),
+    expectedArrivalDate: dateOnly(
+      plr.expected_arrival_date ?? payload?.expectedArrivalDate ?? payload?.eta ?? form.expectedArrivalDate ?? form.receivedDate,
+    ),
+    receivedDate: dateOnly(plr.received_at ?? plr.actual_arrival_date ?? (cleanDash(payload?.receivingDate) || null)),
+    blNo: firstFilled(plr.bl_number, payload?.blNumber, payload?.blNo, form.blNumber, form.blNo),
+    vesselName: firstFilled(plr.vessel_name, payload?.vesselName, form.vesselName),
+    containerNo: firstFilled(plr.container_number, payload?.containerNumber, form.containerNumbers, form.containerNo),
+    truckNo: firstFilled(plr.vehicle_no, payload?.truckNo, form.truckNo, form.truckName),
+    sealNo: firstFilled(plr.seal_number, payload?.sealNumber, form.sealNumber),
+    containerSize: firstFilled(plr.container_type, payload?.containerType, form.containerSize),
+    containerCount: count > 0 ? count : undefined,
+    containerName: firstFilled(form.containerName),
+  };
+}
+
+/** The four canonical serials of a bill row; null when the database has not assigned one (never invented). */
+function billSerialsOf(row: Row, billNo: string): PsBillInfo["serials"] {
+  const s = (v: unknown) => cleanDash(v) || null;
+  return {
+    global: s(row?.super_admin_serial),
+    country: s(row?.country_serial),
+    branch: s(row?.branch_serial),
+    bill: s(billNo),
   };
 }
 
@@ -362,6 +408,10 @@ export async function loadCanonicalPsStockChunks(
         SELECT po.id::text AS id, po.purchase_order_no, po.purchase_contract_no,
                po.country_id::text AS country_id, po.country_branch_id::text AS country_branch_id, po.city_branch_id::text AS city_branch_id,
                po.status, po.ledger_posting_status, po.form_data, po.created_at,
+               to_jsonb(po)->>'super_admin_serial' AS super_admin_serial,
+               to_jsonb(po)->>'country_serial' AS country_serial,
+               to_jsonb(po)->>'branch_serial' AS branch_serial,
+               to_jsonb(po)->>'purchase_currency' AS purchase_currency,
                c.name AS country_name, coalesce(c.iso2, '') AS country_code,
                cb.name AS country_branch_name, coalesce(cb.code, '') AS country_branch_code,
                coalesce(cib.name, cib.city_name) AS city_branch_name, coalesce(cib.code, '') AS city_branch_code
@@ -393,6 +443,12 @@ export async function loadCanonicalPsStockChunks(
                to_jsonb(lp)->>'warehouse_transfer_status' AS warehouse_transfer_status,
                to_jsonb(lp)->>'warehouse_transferred_at' AS warehouse_transferred_at,
                to_jsonb(lp)->>'warehouse_id' AS lp_warehouse_id,
+               to_jsonb(lp)->>'super_admin_serial' AS super_admin_serial,
+               to_jsonb(lp)->>'country_serial' AS country_serial,
+               to_jsonb(lp)->>'branch_serial' AS branch_serial,
+               to_jsonb(lp)->>'purchase_currency' AS purchase_currency,
+               to_jsonb(lp)->>'local_currency' AS local_currency,
+               to_jsonb(lp)->>'final_cost' AS final_cost,
                lp.country_id::text AS country_id, lp.country_branch_id::text AS country_branch_id, lp.city_branch_id::text AS city_branch_id,
                lp.created_at,
                c.name AS country_name, coalesce(c.iso2, '') AS country_code,
@@ -706,6 +762,22 @@ export async function loadCanonicalPsStockChunks(
     const branchName = cleanDash(po.city_branch_name || po.country_branch_name || form.branchName) || "—";
     const countryName = cleanDash(po.country_name || form.branchCountry || form.countryName) || "—";
 
+    const poGoodsRows: Row[] = rawGoods.length > 0 ? rawGoods : [form];
+    const sumOf = (key: string) => {
+      const vals = poGoodsRows.map((g) => g?.[key]).filter((v) => v !== undefined && v !== null && v !== "");
+      return vals.length > 0 ? q4(vals.reduce((acc: number, v) => acc + num(v), 0)) : null;
+    };
+    const poBill: PsBillInfo = {
+      billNo: poBillNo,
+      manualBillNo: manualNo !== poBillNo ? manualNo : "",
+      date: poDate,
+      serials: billSerialsOf(po, poBillNo),
+      currency: firstFilled(poGoodsRows[0]?.currencyType, poGoodsRows[0]?.purchaseCurrency, form.purchaseCurrency, form.currencyType, po.purchase_currency),
+      amount: sumOf("totalAmount"),
+      finalCurrency: firstFilled(poGoodsRows[0]?.secondaryCurrency, form.secondaryCurrency, form.paymentCurrency),
+      finalAmount: sumOf("finalAmount"),
+    };
+
     const plrList = plrByPo.get(po.id) ?? [];
     // loading records with no loaded quantity yet (planned / pending): shown on the not-loaded remainder, never counted
     let plannedLoadings: PsLoadingDetail[] | undefined = plrList
@@ -963,6 +1035,7 @@ export async function loadCanonicalPsStockChunks(
           notLoaded: false,
           sales,
           loading: loadingDetailOf(plr, whName),
+          bill: poBill,
         };
 
         chunks.push(chunk);
@@ -1032,6 +1105,7 @@ export async function loadCanonicalPsStockChunks(
           notLoaded: true,
           sales: [],
           plannedLoadings: plannedLoadings && plannedLoadings.length > 0 ? plannedLoadings : undefined,
+          bill: poBill,
         };
         plannedLoadings = undefined; // attach once per booking
         chunks.push(chunk);
@@ -1289,6 +1363,16 @@ export async function loadCanonicalPsStockChunks(
             dateOnly(lp.warehouse_transferred_at ?? lp.transfer_date),
           status: cleanDash(lp.warehouse_transfer_status || lp.status),
           intoWarehouses,
+        },
+        bill: {
+          billNo: lpBillNo,
+          manualBillNo: manualNo !== lpBillNo ? manualNo : "",
+          date: lpDate,
+          serials: billSerialsOf(lp, lpBillNo),
+          currency: firstFilled(lp.purchase_currency),
+          amount: null,
+          finalCurrency: firstFilled(lp.local_currency, lp.purchase_currency),
+          finalAmount: cleanDash(lp.final_cost) ? q4(num(lp.final_cost)) : null,
         },
       };
 
@@ -1613,6 +1697,12 @@ export async function loadPsStockJournalEndpoint(
     const invoiceTypes = await loadSaleInvoiceTypes({ includeInactive: false, lang: params.lang }).catch(() => []);
     const canEditInvoiceType = Boolean(session.isSuperAdmin || hasRolePermission(session, "sales", "update"));
     const canViewFinancials = canViewSalesFx(session);
+    // bill amounts only for users allowed to see financials (serials / currency stay — they are references, not money)
+    if (!canViewFinancials) {
+      for (const p of detail.purchasedItems) {
+        if (p.bill) p.bill = { ...p.bill, amount: null, finalAmount: null };
+      }
+    }
     return {
       mode: "lot_detail" as const,
       role: filterOptions.role,

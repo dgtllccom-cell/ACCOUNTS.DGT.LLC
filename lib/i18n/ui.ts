@@ -18903,6 +18903,20 @@ export type UiKey =
   | "lsx.final_currency"
   | "lsx.g_amount"
   | "lsx.g_balance"
+  | "psj.l4_card_total"
+  | "psj.l4_eq_total"
+  | "psj.l4_card_sold_balance"
+  | "psj.l4_currency"
+  | "psj.l4_serials"
+  | "psj.l4_from_to"
+  | "psj.l4_loading_entries"
+  | "psj.l4_sale_booked"
+  | "psj.l4_sale_loaded"
+  | "psj.l4_sale_loading_entries"
+  | "psj.l4_eq_balance"
+  | "psj.l4_menu_print"
+  | "psj.l4_menu_pdf"
+  | "psj.l4_menu_invoice_template"
   | "war.wl_in_qty"
   | "war.wl_out_qty"
   | "war.wl_bill_col"
@@ -53340,6 +53354,20 @@ const en: Dict = {
   "lsx.final_currency": "Final currency",
   "lsx.g_amount": "Amount",
   "lsx.g_balance": "Balance",
+  "psj.l4_card_total": "Total purchased",
+  "psj.l4_eq_total": "= Received + On the way + Not loaded",
+  "psj.l4_card_sold_balance": "Sold / remaining balance",
+  "psj.l4_currency": "Currency",
+  "psj.l4_serials": "Serials (global / country / branch)",
+  "psj.l4_from_to": "From → To",
+  "psj.l4_loading_entries": "Loading entries",
+  "psj.l4_sale_booked": "Booked — not loaded yet",
+  "psj.l4_sale_loaded": "Loaded / dispatched",
+  "psj.l4_sale_loading_entries": "Sales loading entries",
+  "psj.l4_eq_balance": "Total purchased − Sold − Loss / transfer",
+  "psj.l4_menu_print": "Print",
+  "psj.l4_menu_pdf": "PDF",
+  "psj.l4_menu_invoice_template": "Invoice template",
   "war.wl_in_qty": "IN qty",
   "war.wl_out_qty": "OUT qty",
   "war.wl_bill_col": "Bill",
@@ -87825,6 +87853,20 @@ const ur: Dict = {
   "lsx.final_currency": "فائنل کرنسی",
   "lsx.g_amount": "رقم",
   "lsx.g_balance": "بیلنس",
+  "psj.l4_card_total": "کل خریداری",
+  "psj.l4_eq_total": "= وصول شدہ + راستے میں + ابھی لوڈ نہیں",
+  "psj.l4_card_sold_balance": "فروخت / باقی بیلنس",
+  "psj.l4_currency": "کرنسی",
+  "psj.l4_serials": "سیریل (عالمی / ملک / برانچ)",
+  "psj.l4_from_to": "سے → تک",
+  "psj.l4_loading_entries": "لوڈنگ اندراجات",
+  "psj.l4_sale_booked": "بک شدہ — ابھی لوڈ نہیں ہوا",
+  "psj.l4_sale_loaded": "لوڈ / روانہ ہو گیا",
+  "psj.l4_sale_loading_entries": "فروخت لوڈنگ اندراجات",
+  "psj.l4_eq_balance": "کل خریداری − فروخت − نقصان / منتقلی",
+  "psj.l4_menu_print": "پرنٹ",
+  "psj.l4_menu_pdf": "پی ڈی ایف",
+  "psj.l4_menu_invoice_template": "انوائس ٹیمپلیٹ",
   "war.wl_in_qty": "آمد مقدار",
   "war.wl_out_qty": "روانگی مقدار",
   "war.wl_bill_col": "بل",
@@ -122235,6 +122277,20 @@ const ar: Dict = {
   "lsx.final_currency": "العملة النهائية",
   "lsx.g_amount": "المبلغ",
   "lsx.g_balance": "الرصيد",
+  "psj.l4_card_total": "إجمالي المشتريات",
+  "psj.l4_eq_total": "= المستلم + في الطريق + غير المحمّل",
+  "psj.l4_card_sold_balance": "المباع / الرصيد المتبقي",
+  "psj.l4_currency": "العملة",
+  "psj.l4_serials": "الأرقام التسلسلية (عام / دولة / فرع)",
+  "psj.l4_from_to": "من → إلى",
+  "psj.l4_loading_entries": "قيود التحميل",
+  "psj.l4_sale_booked": "محجوز — لم يُحمَّل بعد",
+  "psj.l4_sale_loaded": "محمّل / مُرسَل",
+  "psj.l4_sale_loading_entries": "قيود تحميل المبيعات",
+  "psj.l4_eq_balance": "إجمالي المشتريات − المباع − الفاقد / التحويل",
+  "psj.l4_menu_print": "طباعة",
+  "psj.l4_menu_pdf": "ملف PDF",
+  "psj.l4_menu_invoice_template": "قالب الفاتورة",
   "war.wl_in_qty": "كمية الوارد",
   "war.wl_out_qty": "كمية الصادر",
   "war.wl_bill_col": "الفاتورة",
@@ -156644,6 +156700,20 @@ const fa: Dict = {
   "lsx.final_currency": "ارز نهایی",
   "lsx.g_amount": "مبلغ",
   "lsx.g_balance": "مانده",
+  "psj.l4_card_total": "کل خرید",
+  "psj.l4_eq_total": "= دریافت‌شده + در راه + بارگیری‌نشده",
+  "psj.l4_card_sold_balance": "فروخته‌شده / مانده باقی",
+  "psj.l4_currency": "ارز",
+  "psj.l4_serials": "سریال‌ها (سراسری / کشور / شعبه)",
+  "psj.l4_from_to": "از → به",
+  "psj.l4_loading_entries": "ثبت‌های بارگیری",
+  "psj.l4_sale_booked": "رزرو شده — هنوز بارگیری نشده",
+  "psj.l4_sale_loaded": "بارگیری / ارسال شده",
+  "psj.l4_sale_loading_entries": "ثبت‌های بارگیری فروش",
+  "psj.l4_eq_balance": "کل خرید − فروش − ضایعات / انتقال",
+  "psj.l4_menu_print": "چاپ",
+  "psj.l4_menu_pdf": "فایل PDF",
+  "psj.l4_menu_invoice_template": "قالب فاکتور",
   "war.wl_in_qty": "مقدار ورود",
   "war.wl_out_qty": "مقدار خروج",
   "war.wl_bill_col": "صورتحساب",
@@ -191060,6 +191130,20 @@ const ps: Dict = {
   "lsx.final_currency": "نهايي اسعار",
   "lsx.g_amount": "مبلغ",
   "lsx.g_balance": "بیلانس",
+  "psj.l4_card_total": "ټول پېرل شوي",
+  "psj.l4_eq_total": "= ترلاسه شوي + په لاره کې + نه بار شوي",
+  "psj.l4_card_sold_balance": "پلورل شوي / پاتې بیلانس",
+  "psj.l4_currency": "اسعار",
+  "psj.l4_serials": "سریالونه (نړیوال / هېواد / څانګه)",
+  "psj.l4_from_to": "له → تر",
+  "psj.l4_loading_entries": "د بار ثبتونه",
+  "psj.l4_sale_booked": "بک شوی — لا نه دی بار شوی",
+  "psj.l4_sale_loaded": "بار / لېږل شوی",
+  "psj.l4_sale_loading_entries": "د پلور د بار ثبتونه",
+  "psj.l4_eq_balance": "ټول پېرل شوي − پلورل شوي − زیان / لېږد",
+  "psj.l4_menu_print": "چاپ کړئ",
+  "psj.l4_menu_pdf": "پي ډي ایف",
+  "psj.l4_menu_invoice_template": "د بل ټمپلېټ",
   "war.wl_in_qty": "د راتګ مقدار",
   "war.wl_out_qty": "د وتلو مقدار",
   "war.wl_bill_col": "بل",
