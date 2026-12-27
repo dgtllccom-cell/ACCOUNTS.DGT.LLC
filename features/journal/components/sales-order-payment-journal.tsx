@@ -305,6 +305,7 @@ function rowBranchName(row: PurchaseOrderRow) {
 function rowCurrency(row: PurchaseOrderRow) {
   const form = rowForm(row);
   const explicit = normalizeCurrency(
+    form.salesCurrency ||
     form.currencyType || 
     form.purchaseCurrency || 
     (row as any).currency || 
