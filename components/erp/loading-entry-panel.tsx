@@ -12,6 +12,7 @@
  */
 
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import { fetchOptionMasters } from "@/lib/master-data/option-masters-client";
 import { Check, Globe, Plane, Repeat, Ship, Train, Truck, Warehouse, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -32,6 +33,7 @@ import {
   sortNewestFirst,
   stockStatusOf,
   truckBoard,
+  truckKindOf,
   validateLoadingEntry,
   type ExportMode,
   type LoadingDestinationKind,
@@ -96,6 +98,15 @@ function SectionTitle({ n, title, tone, optional }: { n?: string; title: string;
       <span>{title}</span>
       {optional && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-bold normal-case tracking-normal text-slate-500 dark:bg-slate-700 dark:text-slate-300">{optional}</span>}
     </h3>
+  );
+}
+/** Registered (Truck Master) vs Temporary (typed in, to be confirmed) — shown beside every truck number. */
+function TruckKindBadge({ registered, s }: { registered: boolean; s: { t: (k: string, f: string) => string } }) {
+  return (
+    <span data-testid={registered ? "lent-truck-badge-registered" : "lent-truck-badge-temporary"}
+      className={cn("rounded-full px-1.5 py-0.5 text-[9px] font-bold", registered ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200" : "bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200")}>
+      {registered ? s.t("truck_badge_registered", "Registered truck") : s.t("truck_badge_temp", "Temporary truck")}
+    </span>
   );
 }
 const labelCls = "mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300";
@@ -212,6 +223,14 @@ function PanelBody(props: LoadingEntryPanelProps) {
   const [serverError, setServerError] = useState<string | null>(null);
   const [warehouses, setWarehouses] = useState<WarehouseRecord[]>([]);
   const [trucks, setTrucks] = useState<RegisteredTruck[]>([]);
+  // Quantity Name master (the list Purchase / Sales Booking use). The bill's own unit is always listed so an older free-text unit still shows.
+  const [masterNames, setMasterNames] = useState<string[]>([]);
+  useEffect(() => {
+    let alive = true;
+    void fetchOptionMasters("quantity_name").then((rows) => { if (alive) setMasterNames(rows.map((r) => r.name).filter(Boolean)); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
+  const quantityNames = useMemo(() => (header.unit && !masterNames.includes(header.unit) ? [header.unit, ...masterNames] : masterNames.length ? masterNames : header.unit ? [header.unit] : []), [masterNames, header.unit]);
 
   // Until the user types a quantity, keep it at "everything that is left" (and its proportional weights) as the bill refreshes.
   useEffect(() => {
@@ -282,7 +301,7 @@ function PanelBody(props: LoadingEntryPanelProps) {
   };
 
   // Purchase loading: first choose — no truck · temporary (Arzi) truck typed by hand · permanent truck from Truck Registration.
-  const [truckMode, setTruckModeState] = useState<"none" | "temporary" | "permanent">(() => (values.truckNo ? "temporary" : "none"));
+  const [truckMode, setTruckModeState] = useState<"none" | "temporary" | "permanent">(() => (values.truckId ? "permanent" : values.truckNo ? "temporary" : "none"));
   const setTruckMode = (m: "none" | "temporary" | "permanent") => {
     setTruckModeState(m);
     if (m !== "temporary") setValues((v) => ({ ...v, truckId: undefined, truckNo: "", truckName: "", driverName: "", driverMobile: "" }));
@@ -521,15 +540,25 @@ function PanelBody(props: LoadingEntryPanelProps) {
               {(!purchaseLoading || truckMode === "permanent") && trucks.length > 0 && (
                 <Field htmlFor={id("pick")} label={s.t("pick_truck", "Registered truck")} className="mb-3">
                   <select id={id("pick")} data-testid="lent-pick-truck" className={selectCls} value={values.truckId ?? ""} onChange={(e) => pickTruck(e.target.value)}>
-                    <option value="">{s.t("pick_truck_manual", "Enter manually")}</option>
+                    <option value="">{purchaseLoading ? s.t("pick_truck_choose", "Select a truck from the Truck Master") : s.t("pick_truck_manual", "Enter manually")}</option>
                     {trucks.map((t) => <option key={t.id} value={t.id}>{t.truck_number}{t.truck_name ? ` · ${t.truck_name}` : ""}</option>)}
                   </select>
                 </Field>
+              )}
+              {purchaseLoading && truckMode !== "none" && (
+                <p data-testid="lent-truck-kind-note" className={cn("mb-3 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold",
+                  values.truckId ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
+                    : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200")}>
+                  {values.truckId
+                    ? `${s.t("truck_badge_registered", "Registered truck")} — ${s.t("truck_registered_note", "from the Truck Master.")}`
+                    : `${s.t("truck_badge_temp", "Temporary truck")} — ${s.t("truck_temp_note", "not in the Truck Master yet. Confirm it later in Truck Registration.")}`}
+                </p>
               )}
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field htmlFor={id("truckNo")} label={s.t("f_truck_no", "Truck number")} required={!purchaseLoading} error={errorOf("truckNo")} errorId="lent-err-truckNo">
                   <Input id={id("truckNo")} ref={truckRef} data-testid="lent-truck-no" dir="ltr" className={fieldCls} aria-invalid={invalid("truckNo")}
                     placeholder={s.t("ph_truck_no", "e.g. DXB 12345")} value={values.truckNo}
+                    readOnly={purchaseLoading && truckMode === "permanent" && Boolean(values.truckId)}
                     onChange={(e) => setValues((v) => ({ ...v, truckNo: e.target.value, truckId: undefined }))} />
                 </Field>
                 <Field htmlFor={id("truckName")} label={s.t("f_truck_name", "Truck name")}>
@@ -570,6 +599,13 @@ function PanelBody(props: LoadingEntryPanelProps) {
                   <Input id={id("qty")} data-testid="lent-qty" type="number" step="any" min="0" inputMode="decimal" dir="ltr" className={fieldCls}
                     aria-invalid={invalid("quantity", qtyDirty)} value={values.quantity} onChange={(e) => onQuantity(e.target.value)} />
                 </Field>
+                {unit && (
+                  <Field htmlFor={id("qtyName")} label={s.t("f_quantity_name", "Quantity name")} hint={`(${s.t("quantity_name_hint", "from the bill / Quantity Name master")})`}>
+                    <select id={id("qtyName")} data-testid="lent-qty-name" className={selectCls} value={unit} disabled onChange={() => undefined}>
+                      {quantityNames.map((n) => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                  </Field>
+                )}
                 <Field htmlFor={id("gross")} label={s.t("f_gross", "Gross weight (kg)")} error={errorOf("grossWeight")} errorId="lent-err-grossWeight">
                   <Input id={id("gross")} data-testid="lent-gross" type="number" step="any" min="0" inputMode="decimal" dir="ltr" className={fieldCls}
                     aria-invalid={invalid("grossWeight")} value={values.grossWeight} onChange={(e) => set("grossWeight", e.target.value)} />
@@ -749,6 +785,7 @@ function PanelBody(props: LoadingEntryPanelProps) {
                       <p className="flex items-baseline gap-1.5">
                         <span className="font-mono text-[11px] font-bold">{c.truckNo}</span>
                         {c.truckName ? <span className="text-[10px] text-slate-500">{c.truckName}</span> : null}
+                        <TruckKindBadge registered={Boolean(c.registered)} s={s} />
                       </p>
                       {c.empty
                         ? <p className="text-xs font-bold text-red-600">{s.t("empty_moved", "EMPTY — goods moved on")}</p>
@@ -790,6 +827,7 @@ function PanelBody(props: LoadingEntryPanelProps) {
                           <p className="flex flex-wrap items-baseline gap-x-1.5 text-[11px]">
                             <span className="font-mono font-bold">{fromNo && fromNo !== "—" && fromNo !== "-" ? fromNo : s.t("no_truck", "No truck")}</span>
                             {e.truckName ? <span className="text-slate-500">{e.truckName}</span> : null}
+                            {truckKindOf(e) !== "none" && <TruckKindBadge registered={truckKindOf(e) === "registered"} s={s} />}
                             <span className="text-slate-400">· {e.loadingDate}</span>
                           </p>
                           <p className="shrink-0 text-sm font-bold">{withUnit(e.quantity)}</p>

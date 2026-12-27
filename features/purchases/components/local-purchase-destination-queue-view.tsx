@@ -1720,6 +1720,7 @@ export function LocalPurchaseDestinationQueueView({
           return {
             id: String(e.id || idx),
             truckNo: String(e.truckNo || ""),
+            truckId: e.truckId ? String(e.truckId) : undefined,
             truckName: e.truckName ? String(e.truckName) : undefined,
             driverName: e.driverName ? String(e.driverName) : undefined,
             loadingDate: String(e.loadingDate || ""),
