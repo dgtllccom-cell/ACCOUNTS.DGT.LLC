@@ -1546,6 +1546,30 @@ export const sidebarTree: SidebarNode[] = [
             roles: ["super_admin"]
           },
           {
+            key: "settings-dashboard-super-admin",
+            labelKey: "nav.dashboard_super_admin_setting",
+            href: "/dashboard/settings/dashboard-super-admin" as Route,
+            roles: ["super_admin"]
+          },
+          {
+            key: "settings-dashboard-country-admin",
+            labelKey: "nav.dashboard_country_admin_setting",
+            href: "/dashboard/settings/dashboard-country-admin" as Route,
+            roles: ["super_admin"]
+          },
+          {
+            key: "settings-dashboard-branch",
+            labelKey: "nav.dashboard_branch_setting",
+            href: "/dashboard/settings/dashboard-branch" as Route,
+            roles: ["super_admin"]
+          },
+          {
+            key: "settings-dashboard-shipping-line",
+            labelKey: "nav.dashboard_shipping_line_setting",
+            href: "/dashboard/settings/dashboard-shipping-line" as Route,
+            roles: ["super_admin"]
+          },
+          {
             key: "settings-translations-management",
             labelKey: "nav.translations_management",
             href: "/dashboard/settings/translations" as Route,
