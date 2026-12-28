@@ -14628,6 +14628,7 @@ export type UiKey =
   | "cef.credit_cr"
   | "cef.save_entry"
   | "cef.opt_cash"
+  | "cef.advice_short"
   | "cef.side_entry_branch"
   | "cef.side_account"
   | "cef.side_this_entry"
@@ -22854,6 +22855,7 @@ const en: Dict = {
   "cef.credit_cr": "Credit (CR)",
   "cef.save_entry": "Save Entry",
   "cef.opt_cash": "Cash",
+  "cef.advice_short": "Advice",
   "cef.side_entry_branch": "Entry & Branch",
   "cef.side_account": "Account",
   "cef.side_this_entry": "This Entry",
@@ -58806,6 +58808,7 @@ const ur: Dict = {
   "cef.credit_cr": "کریڈٹ (CR)",
   "cef.save_entry": "اندراج محفوظ کریں",
   "cef.opt_cash": "نقد",
+  "cef.advice_short": "ایڈوائس",
   "cef.side_entry_branch": "انٹری اور برانچ",
   "cef.side_account": "اکاؤنٹ",
   "cef.side_this_entry": "یہ انٹری",
@@ -94649,6 +94652,7 @@ const ar: Dict = {
   "cef.credit_cr": "دائن (CR)",
   "cef.save_entry": "حفظ القيد",
   "cef.opt_cash": "نقداً",
+  "cef.advice_short": "الإشعار",
   "cef.side_entry_branch": "القيد والفرع",
   "cef.side_account": "الحساب",
   "cef.side_this_entry": "هذا القيد",
@@ -130493,6 +130497,7 @@ const fa: Dict = {
   "cef.credit_cr": "بستانکار (CR)",
   "cef.save_entry": "ذخیره ثبت",
   "cef.opt_cash": "نقد",
+  "cef.advice_short": "رسید",
   "cef.side_entry_branch": "ثبت و شعبه",
   "cef.side_account": "حساب",
   "cef.side_this_entry": "این ثبت",
@@ -166336,6 +166341,7 @@ const ps: Dict = {
   "cef.credit_cr": "کریډټ (CR)",
   "cef.save_entry": "اندراج خوندي کړئ",
   "cef.opt_cash": "نغد",
+  "cef.advice_short": "رسید",
   "cef.side_entry_branch": "ثبت او څانګه",
   "cef.side_account": "حساب",
   "cef.side_this_entry": "دا ثبت",
