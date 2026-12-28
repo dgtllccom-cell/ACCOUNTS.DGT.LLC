@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { apiGet } from "@/lib/api/client";
 import type { LedgerStatementLine } from "@/features/reports/ledger-report/ledger-report-api";
-import { ContactCell, entryMessage } from "@/components/ledger/contact-cell";
+import { ContactCell, contactTd, contactTh, entryMessage } from "@/components/ledger/contact-cell";
 import type { AccountReach } from "@/lib/accounts/account-contact";
 import { Th } from "@/components/ui/translated-th";
 import { cn } from "@/lib/utils";
@@ -865,7 +865,7 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                 <Th className="px-2.5 py-2.5 text-right text-[11px] tracking-wider">{tr("DAYS")}</Th>
                 <Th className="px-2.5 py-2.5 text-center text-[11px] tracking-wider">{tr("DR / CR")}</Th>
                 <Th className="px-2.5 py-2.5 text-right text-[11px] tracking-wider text-blue-600">{tr("FINAL BALANCE")} (<CurrencyName code={ccy} />)</Th>
-                <Th className="px-2.5 py-2.5 text-center text-[11px] tracking-wider">{tr("CONTACT")}</Th>
+                <Th className={cn("px-2.5 py-2.5 text-[11px] tracking-wider", contactTh)}>{tr("CONTACT")}</Th>
                 <Th className="px-2.5 py-2.5 text-center text-[11px] tracking-wider">{tr("ACTIONS")}</Th>
               </tr>
             </thead>
@@ -956,7 +956,7 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                       <td className="px-2.5 py-2 text-right font-mono text-xs font-black">
                         <button type="button" data-testid="open-ledger" title={t(lang, "ltab.open_ledger", "Open the ledger")} onClick={() => openLedger(x.id)} className="cursor-pointer text-blue-600 underline-offset-2 hover:underline dark:text-blue-400">{fmt(x.finalBalance)}</button>
                       </td>
-                      <td className="px-2.5 py-2">
+                      <td className={contactTd}>
                         <ContactCell lang={lang} reach={x.reach} subject={x.code} message={entryMessage(lang, { name: x.name, code: x.code, date: formatDateSlash(x.lastMovementDate), amount: `${tr("FINAL BALANCE")}: ${fmt(x.finalBalance)} ${x.balanceDirection === "—" ? "" : x.balanceDirection} ${x.currency || ccy}` })} />
                       </td>
                       <td className="px-2.5 py-2 text-center">
