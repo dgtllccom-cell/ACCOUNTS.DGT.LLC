@@ -94,7 +94,8 @@
     "app/api/erp/settings/bill-report-library/route.ts": "user-written bill report texts (Settings → Bill Report Details) returned as written — user-entered business data, not translatable UI text",
     "app/api/erp/settings/print-designs/route.ts": "print design settings only: design ids, paper ids, colours, sizes and an optional watermark kept as typed - no translatable text; the screen labels use ostudio.* keys",
     "app/api/erp/master-data/option-masters/route.ts": "user-entered quantity / divide / price unit names (identifiers typed once and reused, like codes) - not translatable text",
-    "app/api/erp/stock/warehouse-bill/template/route.ts": "returns the editable HTML print template (markup with placeholders) for the warehouse bill - layout source, not record text; labels inside are filled per language at render time"
+    "app/api/erp/stock/warehouse-bill/template/route.ts": "returns the editable HTML print template (markup with placeholders) for the warehouse bill - layout source, not record text; labels inside are filled per language at render time",
+    "app/api/erp/master-data/bank-names/route.ts": "Bank names are proper nouns typed by users (like account names); the screen labels are in the five-language dictionary."
   },
   "unlocalizedRoutes": [],
   "dynamicLocalizeTables": []
