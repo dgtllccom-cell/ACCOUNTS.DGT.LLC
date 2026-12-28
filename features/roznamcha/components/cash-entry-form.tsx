@@ -4218,7 +4218,7 @@ export function CashEntryForm({
           </div>
 
           {/* ── TWO-COLUMN MAIN BODY ── */}
-          <div className="mt-2.5 grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+          <div className="mt-2 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-start">
             {/* ══ LEFT COLUMN: STEPS 1 TO 6 (8 cols) ══ */}
             <div className="lg:col-span-8 space-y-2">
               {/* ── 1. CATEGORY & ENTRY SETUP ── */}
@@ -4228,9 +4228,9 @@ export function CashEntryForm({
                   <Layers className="h-4 w-4 text-blue-600 dark:text-blue-400 stroke-[2.2]" />
                   <span>{tr("cef.step1_entry_setup", "Entry Setup")}</span>
                 </div>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-4">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1.35fr_1.25fr_0.8fr]">
                   {/* Book (Roznamcha / Cash / Bank) + its reference number — one field */}
-                  <div className="sm:col-span-2">
+                  <div>
                     <label className="mb-0.5 block text-[10px] font-semibold text-slate-500 dark:text-slate-400">
                       {tr("cef.book_reference", "Book & Reference No.")}
                     </label>
@@ -4256,7 +4256,7 @@ export function CashEntryForm({
                         onChange={(e) => setReferenceNo(e.target.value)}
                         placeholder={tr("cef.book_no_ph", "e.g. 125")}
                         aria-label={tr("cef.reference_voucher", "Reference / Voucher No.")}
-                        className="h-8 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 text-center text-[11px] font-bold text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                        className="h-8 w-[4.5rem] shrink-0 rounded-lg border border-slate-200 bg-white px-2 text-center text-[11px] font-bold text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                       />
                     </div>
                   </div>
@@ -4288,7 +4288,7 @@ export function CashEntryForm({
                       </button>
 
                       {entryTypeDropdownOpen && (
-                        <div className="absolute left-0 right-0 top-full z-50 mt-1 min-w-[150px] rounded-xl border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-900 animate-in fade-in duration-100">
+                        <div className="absolute left-0 top-full z-50 mt-1 min-w-full w-max rounded-xl border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-900 animate-in fade-in duration-100">
                           {/* Cash */}
                           <button
                             type="button"
@@ -4298,7 +4298,7 @@ export function CashEntryForm({
                               setEntryTypeDropdownOpen(false);
                             }}
                             className={cn(
-                              "flex w-full items-center justify-between px-3 py-1.5 text-[11px] font-semibold transition-colors",
+                              "flex w-full items-center justify-between gap-3 whitespace-nowrap px-3 py-1.5 text-[11px] font-semibold transition-colors",
                               paymentType === "cash"
                                 ? "bg-blue-600 text-white"
                                 : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
@@ -4322,7 +4322,7 @@ export function CashEntryForm({
                               setEntryTypeDropdownOpen(false);
                             }}
                             className={cn(
-                              "flex w-full items-center justify-between px-3 py-1.5 text-[11px] font-semibold transition-colors",
+                              "flex w-full items-center justify-between gap-3 whitespace-nowrap px-3 py-1.5 text-[11px] font-semibold transition-colors",
                               paymentType === "bank"
                                 ? "bg-blue-600 text-white"
                                 : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
@@ -4346,7 +4346,7 @@ export function CashEntryForm({
                               setEntryTypeDropdownOpen(false);
                             }}
                             className={cn(
-                              "flex w-full items-center justify-between px-3 py-1.5 text-[11px] font-semibold transition-colors",
+                              "flex w-full items-center justify-between gap-3 whitespace-nowrap px-3 py-1.5 text-[11px] font-semibold transition-colors",
                               (paymentType === "business" || paymentType === "invoice")
                                 ? "bg-blue-600 text-white"
                                 : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
@@ -4370,7 +4370,7 @@ export function CashEntryForm({
                               setEntryTypeDropdownOpen(false);
                             }}
                             className={cn(
-                              "flex w-full items-center justify-between px-3 py-1.5 text-[11px] font-semibold transition-colors",
+                              "flex w-full items-center justify-between gap-3 whitespace-nowrap px-3 py-1.5 text-[11px] font-semibold transition-colors",
                               paymentType === "transfer"
                                 ? "bg-blue-600 text-white"
                                 : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
@@ -4479,7 +4479,6 @@ export function CashEntryForm({
 
                 {paymentType === "bank" ? (
                   /* Bank Details */
-                  <>
                   <TransferDetailsSection
                     bankName={typeDetails.bankName || ""}
                     onBankNameChange={(bankName) => setTypeDetails((p) => ({ ...p, bankName }))}
@@ -4493,21 +4492,21 @@ export function CashEntryForm({
                     countryId={countryId || selectedCountry?.id || session?.scopes?.countryIds?.[0] || undefined}
                     countryIso={activeCountryIso}
                     showAttachment={true}
+                    compact
+                    trailing={
+                      <div className="w-full sm:w-[8.5rem] shrink-0">
+                        <label className="mb-1 block text-[11px] font-bold text-slate-800 dark:text-slate-200">{tr("cef.transfer_date", "Transfer Date")}</label>
+                        <input
+                          type="date"
+                          data-testid="roz-bank-date"
+                          value={typeDetails.payDate || entryDate}
+                          onChange={(e) => setTypeDetails((p) => ({ ...p, payDate: e.target.value }))}
+                          className="h-8.5 w-full rounded-xl border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-blue-300 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                        />
+                      </div>
+                    }
                     lang={lang as SupportedLanguage}
                   />
-                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    <div>
-                      <label className="mb-0.5 block text-[10px] font-semibold text-slate-500 dark:text-slate-400">{tr("cef.transfer_date", "Transfer Date")}</label>
-                      <input
-                        type="date"
-                        data-testid="roz-bank-date"
-                        value={typeDetails.payDate || entryDate}
-                        onChange={(e) => setTypeDetails((p) => ({ ...p, payDate: e.target.value }))}
-                        className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                      />
-                    </div>
-                  </div>
-                  </>
                 ) : paymentType === "business" || paymentType === "invoice" ? (
                   /* Business Roznamcha */
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -4980,7 +4979,7 @@ export function CashEntryForm({
           </div>
 
           {/* ── BOTTOM ACTION BAR ── */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-5 border-t border-slate-100 dark:border-slate-800 mt-6">
+          <div className="sticky bottom-0 z-20 -mx-4 -mb-4 sm:-mx-5 sm:-mb-5 mt-3 flex flex-col sm:flex-row items-center justify-between gap-3 rounded-b-2xl border-t border-slate-200 bg-white/95 px-4 py-2.5 sm:px-5 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
             <div className="flex items-center gap-2.5 w-full sm:w-auto">
               <button
                 type="button"
@@ -5618,59 +5617,61 @@ export function CashEntryForm({
               {t(lang, "roz.selected_account", "Selected Account")}
             </h4>
           </div>
-          <div className="flex flex-wrap items-center gap-x-8 gap-y-2 px-4 py-3">
-            <div className="flex flex-col">
-              <span className="text-[9.5px] font-black uppercase tracking-wider text-slate-400">{t(lang, "rozrep.account_no", "Account No")}</span>
-              <span className="font-extrabold text-slate-850 dark:text-slate-150 font-mono text-xs">
-                {selectedCounterLedger.accountCode || selectedCounterLedger.ledgerCode || "-"}
-              </span>
-            </div>
-            <div className="flex flex-col">
-              <span className="text-[9.5px] font-black uppercase tracking-wider text-slate-400">{t(lang, "roz.account_name", "Account Name")}</span>
-              <span className="font-extrabold text-slate-850 dark:text-slate-150 text-xs truncate max-w-[180px]" title={selectedCounterLedger.accountName || selectedCounterLedger.ledgerName || "-"}>
-                {selectedCounterLedger.accountName || selectedCounterLedger.ledgerName || "-"}
-              </span>
-            </div>
-            {selectedCounterLedger.accountKind && (
-              <div className="flex flex-col">
-                <span className="text-[9.5px] font-black uppercase tracking-wider text-slate-400">{t(lang, "common.category", "Category")}</span>
-                <span className="mt-0.5 inline-flex w-fit items-center rounded-full bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 px-2 py-0.5 text-[10px] font-bold text-purple-700 dark:text-purple-300">
-                  {localizeTerm(selectedCounterLedger.accountKind, lang)}
-                </span>
-              </div>
-            )}
-            <div className="h-8 w-px bg-slate-150 dark:bg-slate-800" />
-            <div className="flex flex-col">
-              <span className="text-[9.5px] font-black uppercase tracking-wider text-slate-400">{t(lang, "roz.owner_customer", "Owner / Customer")}</span>
-              <span className="inline-flex items-center gap-1.5 font-extrabold text-slate-850 dark:text-slate-150 text-xs">
-                <User className="h-3 w-3 text-slate-400" />
-                <span className="truncate max-w-[160px]" title={selectedCounterLedger.accountName || selectedCounterLedger.ledgerName || "-"}>
-                  {selectedCounterLedger.accountName || selectedCounterLedger.ledgerName || "-"}
-                </span>
-                {selectedCounterLedger.customerNumber && (
-                  <span className="font-mono text-[10px] text-slate-400">({selectedCounterLedger.customerNumber})</span>
-                )}
-              </span>
-            </div>
-            {selectedCounterLedger.companyName && (
-              <div className="flex flex-col">
-                <span className="text-[9.5px] font-black uppercase tracking-wider text-slate-400">{t(lang, "hr.pp_company", "Company")}</span>
-                <span className="inline-flex items-center gap-1.5 font-extrabold text-slate-850 dark:text-slate-150 text-xs">
-                  <Building2 className="h-3 w-3 text-slate-400" />
-                  <span className="truncate max-w-[160px]" title={selectedCounterLedger.companyName}>{selectedCounterLedger.companyName}</span>
-                </span>
-              </div>
-            )}
-            <div className="flex flex-col">
-              <span className="text-[9.5px] font-black uppercase tracking-wider text-slate-400">{t(lang, "hr.f_currency", "Currency")}</span>
-              <span className="inline-flex items-center gap-1.5 font-extrabold text-slate-850 dark:text-slate-150 text-xs">
-                <CircleDollarSign className="h-3 w-3 text-slate-400" />
-                <CurrencyName code={selectedCounterLedger.ledgerCurrency || "-"} />
-                {selectedCounterLedger.ledgerCurrency && CURRENCY_FULL_NAMES[selectedCounterLedger.ledgerCurrency] && (
-                  <span className="font-medium text-slate-400">— {CURRENCY_FULL_NAMES[selectedCounterLedger.ledgerCurrency]}</span>
-                )}
-              </span>
-            </div>
+          <div data-testid="roz-selected-account-bar" className="grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-2.5 sm:grid-cols-3 lg:grid-cols-6">
+            {(() => {
+              const acctName = selectedCounterLedger.accountName || selectedCounterLedger.ledgerName || "-";
+              const ownerCode = selectedCounterLedger.customerNumber || "";
+              const label = "block truncate text-[9.5px] font-black uppercase tracking-wider text-slate-400";
+              const value = "block min-w-0 truncate text-xs font-extrabold text-slate-800 dark:text-slate-100";
+              return (
+                <>
+                  <div className="min-w-0">
+                    <span className={label}>{t(lang, "rozrep.account_no", "Account No")}</span>
+                    <span className={`${value} font-mono`} title={selectedCounterLedger.accountCode || selectedCounterLedger.ledgerCode || "-"}>
+                      {selectedCounterLedger.accountCode || selectedCounterLedger.ledgerCode || "-"}
+                    </span>
+                  </div>
+                  <div className="min-w-0 sm:col-span-2 lg:col-span-2">
+                    <span className={label}>{t(lang, "roz.account_name", "Account Name")}</span>
+                    <span className={value} title={acctName}>{acctName}</span>
+                  </div>
+                  <div className="min-w-0">
+                    <span className={label}>{t(lang, "common.category", "Category")}</span>
+                    {selectedCounterLedger.accountKind ? (
+                      <span className="mt-0.5 inline-flex max-w-full items-center truncate rounded-full border border-purple-200 bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-purple-700 dark:border-purple-800 dark:bg-purple-950/40 dark:text-purple-300">
+                        {localizeTerm(selectedCounterLedger.accountKind, lang)}
+                      </span>
+                    ) : (
+                      <span className={value}>-</span>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <span className={label}>{t(lang, "roz.owner_customer", "Owner / Customer")}</span>
+                    <span className="flex min-w-0 items-center gap-1 text-xs font-extrabold text-slate-800 dark:text-slate-100" title={ownerCode ? `${acctName} (${ownerCode})` : acctName}>
+                      <User className="h-3 w-3 shrink-0 text-slate-400" />
+                      {ownerCode ? (
+                        <span className="truncate font-mono text-[10.5px]">{ownerCode}</span>
+                      ) : (
+                        <span className="truncate">{acctName}</span>
+                      )}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <span className={label}>{t(lang, "hr.f_currency", "Currency")}</span>
+                    <span className="flex min-w-0 items-center gap-1 text-xs font-extrabold text-slate-800 dark:text-slate-100" title={selectedCounterLedger.ledgerCurrency ? CURRENCY_FULL_NAMES[selectedCounterLedger.ledgerCurrency] || selectedCounterLedger.ledgerCurrency : "-"}>
+                      <CircleDollarSign className="h-3 w-3 shrink-0 text-slate-400" />
+                      <span className="truncate"><CurrencyName code={selectedCounterLedger.ledgerCurrency || "-"} /></span>
+                    </span>
+                  </div>
+                  {selectedCounterLedger.companyName && (
+                    <div className="min-w-0 col-span-2 sm:col-span-3 lg:col-span-6">
+                      <span className={label}>{t(lang, "hr.pp_company", "Company")}</span>
+                      <span className={value} title={selectedCounterLedger.companyName}>{selectedCounterLedger.companyName}</span>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </div>
         </div>
       )}
