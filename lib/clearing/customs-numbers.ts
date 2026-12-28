@@ -10,7 +10,7 @@ type Rec = Record<string, any>;
 export const NUMBER_WAYS = ["by_road", "by_sea", "by_air", "by_rail"] as const;
 export type NumberWay = (typeof NUMBER_WAYS)[number];
 const FORMS: CustomsForm[] = ["import", "export", "down_transit", "up_transit"];
-/** `forms` and `ways` empty: all of them. `country` empty: every country that has no names of its own. */
+/** `forms` and `ways` empty: all of them. `country` is the ISO code (PK, AE …), never the name, which changes with the language; empty: every country that has no names of its own. */
 export type NumberName = { key: string; name: string; country: string; forms: CustomsForm[]; ways: NumberWay[]; /** the main declaration number of this country */ main?: boolean; fills?: string };
 export type CustomsNumber = { key: string; name: string; no: string; date: string };
 
@@ -20,13 +20,12 @@ const TRANSIT: CustomsForm[] = ["down_transit", "up_transit"], main = { main: tr
 /** What the ERP starts with. The Super Admin changes, adds and removes them in the master form. */
 export const STARTING_NAMES: NumberName[] = [
   n("", "any_gd", "Declaration No. (GD)", [], [], main), n("", "any_manifest", "Manifest No.", [], [], { fills: "manifestNo" }),
-  n("Pakistan", "pk_gd", "GD No.", [], [], main), n("Pakistan", "pk_barnama", "Barnama No.", [], ["by_road"]), n("Pakistan", "pk_kanta", "Kanta Parchi No."), n("Pakistan", "pk_igm", "IGM No.", ["import", "up_transit"], [], { fills: "manifestNo" }), n("Pakistan", "pk_egm", "EGM No.", ["export", "down_transit"]), n("Pakistan", "pk_gate", "Gate Pass No.", [], [], { fills: "gatePassNo" }), n("Pakistan", "pk_tp", "Transit Permit No.", TRANSIT, [], { fills: "permitNo" }),
-  n("Afghanistan", "af_decl", "Customs Declaration No.", [], [], main), n("Afghanistan", "af_barnama", "Barnama No.", [], ["by_road"]), n("Afghanistan", "af_kanta", "Kanta Parchi No."), n("Afghanistan", "af_t1", "T1 Transit No.", TRANSIT, [], { fills: "permitNo" }),
-  n("United Arab Emirates", "ae_boe", "Bill of Entry No.", [], [], main), n("United Arab Emirates", "ae_do", "Delivery Order No.", ["import"]), n("United Arab Emirates", "ae_manifest", "Manifest No.", [], [], { fills: "manifestNo" }), n("United Arab Emirates", "ae_exit", "Exit / Entry Certificate No.", ["export", ...TRANSIT]),
-  n("India", "in_boe", "Bill of Entry No.", ["import", ...TRANSIT], [], main), n("India", "in_sb", "Shipping Bill No.", ["export"], [], main), n("India", "in_igm", "IGM No.", ["import", "up_transit"], [], { fills: "manifestNo" }), n("India", "in_egm", "EGM No.", ["export", "down_transit"])
+  n("PK", "pk_gd", "GD No.", [], [], main), n("PK", "pk_barnama", "Barnama No.", [], ["by_road"]), n("PK", "pk_kanta", "Kanta Parchi No."), n("PK", "pk_igm", "IGM No.", ["import", "up_transit"], [], { fills: "manifestNo" }), n("PK", "pk_egm", "EGM No.", ["export", "down_transit"]), n("PK", "pk_gate", "Gate Pass No.", [], [], { fills: "gatePassNo" }), n("PK", "pk_tp", "Transit Permit No.", TRANSIT, [], { fills: "permitNo" }),
+  n("AF", "af_decl", "Customs Declaration No.", [], [], main), n("AF", "af_barnama", "Barnama No.", [], ["by_road"]), n("AF", "af_kanta", "Kanta Parchi No."), n("AF", "af_t1", "T1 Transit No.", TRANSIT, [], { fills: "permitNo" }),
+  n("AE", "ae_boe", "Bill of Entry No.", [], [], main), n("AE", "ae_do", "Delivery Order No.", ["import"]), n("AE", "ae_manifest", "Manifest No.", [], [], { fills: "manifestNo" }), n("AE", "ae_exit", "Exit / Entry Certificate No.", ["export", ...TRANSIT]),
+  n("IN", "in_boe", "Bill of Entry No.", ["import", ...TRANSIT], [], main), n("IN", "in_sb", "Shipping Bill No.", ["export"], [], main), n("IN", "in_igm", "IGM No.", ["import", "up_transit"], [], { fills: "manifestNo" }), n("IN", "in_egm", "EGM No.", ["export", "down_transit"])
 ];
 
-const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 export const NUMBER_KEY = /^n_[a-z0-9_]{2,40}$/;
 export const newNumberKey = () => `n_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const line = (v: unknown, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -35,8 +34,8 @@ export function cleanNames(input: unknown): NumberName[] | undefined {
   if (!Array.isArray(input)) return undefined;
   const out: NumberName[] = [];
   for (const x of input.slice(0, 2000)) {
-    const name = line(x?.name, 60), country = line(x?.country, 100);
-    if (!name || !NUMBER_KEY.test(String(x?.key)) || out.some((y) => y.key === x.key)) continue;
+    const name = line(x?.name, 60), country = String(x?.country ?? "").trim().toUpperCase();
+    if (!name || !/^([A-Z]{2})?$/.test(country) || !NUMBER_KEY.test(String(x?.key)) || out.some((y) => y.key === x.key)) continue;
     const forms = FORMS.filter((f) => Array.isArray(x.forms) && x.forms.includes(f)), ways = NUMBER_WAYS.filter((w) => Array.isArray(x.ways) && x.ways.includes(w));
     out.push({ key: x.key, name, country, forms: forms.length === FORMS.length ? [] : forms, ways: ways.length === NUMBER_WAYS.length ? [] : ways, ...(x.main === true ? { main: true } : FILLS.includes(x.fills) ? { fills: x.fills } : {}) });
   }
@@ -45,8 +44,21 @@ export function cleanNames(input: unknown): NumberName[] | undefined {
 
 /** The names an entry can choose from: those of its country, for its form and the way the goods come. */
 export function namesFor(names: NumberName[] | undefined, country: string, form: CustomsForm, way?: NumberWay): NumberName[] {
-  const all = names ?? STARTING_NAMES, own = all.filter((x) => x.country && same(x.country, country));
+  const all = names ?? STARTING_NAMES, own = all.filter((x) => x.country && x.country === country);
   return (own.length ? own : all.filter((x) => !x.country)).filter((x) => (!x.forms.length || x.forms.includes(form)) && (!way || !x.ways.length || x.ways.includes(way))).sort((a, b) => Number(Boolean(b.main)) - Number(Boolean(a.main)));
+}
+/** One more name for a country. A name that stands there already is only opened for the form it was missing in. A country's first own name takes the general ones along, or they would be gone from its entries. */
+export function withName(names: NumberName[] | undefined, name: string, country: string, form?: CustomsForm): { names: NumberName[]; made: NumberName } {
+  const all = names ?? STARTING_NAMES, was = all.find((x) => x.country === country && x.name.toLowerCase() === name.toLowerCase());
+  const first = country && !all.some((x) => x.country === country) ? all.filter((x) => !x.country && x.name.toLowerCase() !== name.toLowerCase()).map((x, i) => ({ ...x, key: `${newNumberKey()}${i}`, country })) : [];
+  const made: NumberName = was ? { ...was, forms: !was.forms.length || !form || was.forms.includes(form) ? was.forms : [...was.forms, form], ways: [] } : { key: newNumberKey(), name, country, forms: form ? [form] : [], ways: [] };
+  return { names: was ? all.map((x) => (x.key === was.key ? made : x)) : [...all, ...first, made], made };
+}
+export type CountryCode = { id: string; name: string; iso2: string; currency: string };
+/** The country of a customs place as its code: by the record the order points to, else by the name it carries. */
+export function codeOfPlace(o: Rec, key: string, countries: readonly CountryCode[]): string {
+  const stage = ((o.intermediate_stages ?? []) as Rec[]).find((x) => `stage-${x.id}` === key), id = stage ? stage.countryId : o[`${key}_country_id`], name = String((stage ? stage.countryName : o[`${key}_country_name`]) ?? "").trim().toLowerCase();
+  return ((id && countries.find((c) => c.id === id)) || countries.find((c) => name && c.name.trim().toLowerCase() === name))?.iso2 ?? "";
 }
 /** How the goods reach a customs place of the order; at the loading place, how they leave it. */
 export function wayOfPlace(o: Rec, key: string): NumberWay {

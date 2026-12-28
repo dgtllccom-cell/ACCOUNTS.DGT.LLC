@@ -27,7 +27,7 @@ export async function PUT(request: NextRequest) {
   } catch (error) { return handleApiError(error); }
 }
 
-const newName = z.object({ name: z.string().trim().min(2).max(60), country: z.string().trim().min(2).max(100), form: z.enum(["import", "export", "down_transit", "up_transit"]) });
+const newName = z.object({ name: z.string().trim().min(2).max(60), /* ISO code; empty for a country that is not known */ country: z.string().regex(/^([A-Z]{2})?$/), form: z.enum(["import", "export", "down_transit", "up_transit"]) });
 /** POST { name, country, form }: "+ New" in a customs entry. Whoever may write clearing entries may add a name; changing and removing stay with the Super Admin. */
 export async function POST(request: NextRequest) {
   try {
