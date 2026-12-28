@@ -5,6 +5,8 @@ import { z } from "zod";
 import { apiOk, apiCreated, handleApiError } from "@/lib/api/response";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { requireOfficeSession, officeScopeWhere } from "@/lib/api/office-hr";
+import { employeeDutyContext } from "@/lib/hr-attendance/server";
+import { dutyHours, earlyLeaveMinutes, expectedDuty, lateMinutes, statusFromTimes, workHours } from "@/lib/hr-attendance/rules";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +15,7 @@ const createSchema = z.object({
   attendanceDate: z.string().min(8),
   checkIn: z.string().nullable().optional(),
   checkOut: z.string().nullable().optional(),
-  status: z.string().default("Present"),
+  status: z.string().optional(),
   workHours: z.number().nullable().optional(),
   notes: z.string().max(1000).nullable().optional(),
   countryId: z.string().uuid().nullable().optional(),
@@ -59,18 +61,36 @@ export async function POST(request: NextRequest) {
       const emp = ((await sql`select country_id, city_branch_id from employees where id = ${body.employeeId}::uuid`) as any[])[0];
       body.countryId = emp?.country_id ?? null;
       body.cityBranchId = emp?.city_branch_id ?? null;
+      // Expected duty = the employee's own duty time (his form), else his country's rule; late / early / hours follow from it.
+      const ctx = await employeeDutyContext(sql, body.employeeId, [Number(body.attendanceDate.slice(0, 4))]);
+      const duty = ctx ? expectedDuty(ctx.emp, ctx.rules) : null;
+      const late = duty ? lateMinutes(body.checkIn, duty.from) : null;
+      const early = duty ? earlyLeaveMinutes(body.checkOut, duty.to) : null;
+      const status = body.status || (duty ? statusFromTimes(body.checkIn, duty.from) : "Present");
       const row = {
         employee_id: body.employeeId,
         attendance_date: body.attendanceDate,
         check_in: body.checkIn || null,
         check_out: body.checkOut || null,
-        status: body.status,
-        work_hours: body.workHours ?? null,
+        status,
+        work_hours: body.workHours ?? workHours(body.checkIn, body.checkOut),
+        late_minutes: /absent|leave/i.test(status) ? null : late,
+        early_leave_minutes: /absent|leave/i.test(status) ? null : early,
+        expected_hours: duty ? dutyHours(duty.from, duty.to) : null,
+        source: "manual",
         notes: body.notes ?? null,
         country_id: body.countryId ?? null,
         city_branch_id: body.cityBranchId ?? null,
         created_by: session.userId
       };
+      // One record per employee per day: a second manual entry for the same day updates it instead of duplicating.
+      const existing = ((await sql`select id from office_attendance where employee_id = ${body.employeeId}::uuid and attendance_date = ${body.attendanceDate} and deleted_at is null limit 1`) as any[])[0];
+      if (existing) {
+        const { created_by: _c, employee_id: _e, attendance_date: _d, ...patch } = row;
+        void _c; void _e; void _d;
+        await sql`update office_attendance set ${sql({ ...patch, updated_at: new Date().toISOString() })} where id = ${existing.id}`;
+        return existing.id as string;
+      }
       const [r] = await sql`insert into office_attendance ${sql(row)} returning id`;
       return r.id as string;
     });

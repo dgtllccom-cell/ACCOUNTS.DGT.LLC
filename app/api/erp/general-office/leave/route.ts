@@ -1,9 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { apiOk, apiCreated, handleApiError } from "@/lib/api/response";
+import { apiOk, apiCreated, handleApiError, ApiClientError } from "@/lib/api/response";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { requireOfficeSession, officeScopeWhere } from "@/lib/api/office-hr";
+import { assertEmployeeAccess } from "@/lib/services/hr-api";
+import { employeeDutyContext } from "@/lib/hr-attendance/server";
+import { leaveDaysCharged, workWeek } from "@/lib/hr-attendance/rules";
 
 export const dynamic = "force-dynamic";
 
@@ -56,13 +59,23 @@ export async function POST(request: NextRequest) {
   try {
     const session = await requireOfficeSession(true);
     const body = createSchema.parse(await request.json());
+    if (body.toDate < body.fromDate) throw new ApiClientError("The leave end date is before its start date.", { status: 400, code: "VALIDATION" });
+    // The employee must be inside the caller's scope; country / branch come from the employee record, never from the body.
+    await assertEmployeeAccess(session, body.employeeId);
     const id = await withLocalPg(async (sql) => {
+      const years = [...new Set([Number(body.fromDate.slice(0, 4)), Number(body.toDate.slice(0, 4))])];
+      const ctx = await employeeDutyContext(sql, body.employeeId, years);
+      body.countryId = ctx?.emp.country_id ?? null;
+      body.cityBranchId = ctx?.emp.city_branch_id ?? null;
+      // Days charged = the working days in the range by the employee's own working week (else his country's), holidays excluded.
+      const charged = ctx ? leaveDaysCharged(body.fromDate, body.toDate, workWeek(ctx.emp, ctx.rules), ctx.holidays) : dayCount(body.fromDate, body.toDate);
+      if (charged <= 0) throw new ApiClientError("The selected dates have no working days for this employee.", { status: 400, code: "NO_WORKING_DAYS" });
       const row = {
         employee_id: body.employeeId,
         leave_type: body.leaveType,
         from_date: body.fromDate,
         to_date: body.toDate,
-        days: dayCount(body.fromDate, body.toDate),
+        days: charged,
         reason: body.reason ?? null,
         status: body.status,
         country_id: body.countryId ?? null,
