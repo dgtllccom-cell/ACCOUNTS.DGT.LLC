@@ -12,6 +12,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireErpSession } from "@/lib/auth/session";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { rethrowIfNextControlFlow } from "@/lib/api/response";
+import { hasHrRole, hrScopeFromSession } from "@/lib/services/hr-api";
 
 export const dynamic = "force-dynamic";
 
@@ -27,26 +28,32 @@ function err(message: string, status = 400) {
 
 // ─── GET ──────────────────────────────────────────────────────────────────────
 
-export async function GET(request: NextRequest) {
+export async function GET(_request: NextRequest) {
   try {
     const session = await requireErpSession();
-    const params = request.nextUrl.searchParams;
-    const allLinks = session.isSuperAdmin || params.get("all") === "true";
+    // Role-scoped list (the old ?all=true let any login list every link and its submitted data):
+    //   Super Admin → every link · country roles → links of their countries · branch roles → their branch · others → their own links.
+    const scope = hrScopeFromSession(session);
+    const hrReader = hasHrRole(session, "read");
 
     const links = await withLocalPg(async (sql) => {
-      if (allLinks) {
-        return sql<any[]>`
-          select * from external_form_links
-          order by created_at desc
-          limit 200
-        `;
-      }
+      const where = scope.countryIds === null
+        ? sql`TRUE`
+        : !hrReader
+          ? sql`l.created_by = ${session.userId}`
+          : scope.branchCityIds
+            ? sql`(l.created_by = ${session.userId} OR l.city_branch_id = ANY(${scope.branchCityIds}))`
+            : sql`(l.created_by = ${session.userId} OR l.country_id = ANY(${scope.countryIds}))`;
       return sql<any[]>`
-        select * from external_form_links
-        where created_by = ${session.userId}
-        order by created_at desc
-        limit 200
-      `;
+        select l.*, co.name as country_name, coalesce(cb.name, mb.name) as branch_name
+        from external_form_links l
+        left join public.countries co on co.id = l.country_id
+        left join public.city_branches cb on cb.id = l.city_branch_id
+        left join public.country_branches mb on mb.id = l.country_branch_id
+        where ${where}
+        order by l.created_at desc
+        limit 500
+      `.catch((e: any) => { if (/external_form_links/.test(String(e?.message)) && /does not exist/.test(String(e?.message))) return []; throw e; });
     });
 
     // Auto-expire stale links without a separate job
@@ -202,20 +209,20 @@ export async function DELETE(request: NextRequest) {
     if (!id) return err("Missing id", 400);
 
     await withLocalPg(async (sql) => {
-      // Only the creator or super admin can revoke
+      // Creator, Super Admin, or an HR maintainer for a link inside their own country / branch can revoke.
       if (session.isSuperAdmin) {
-        await sql`
-          update external_form_links
-          set status = 'revoked', updated_at = now()
-          where id = ${id}
-        `;
-      } else {
-        await sql`
-          update external_form_links
-          set status = 'revoked', updated_at = now()
-          where id = ${id} and created_by = ${session.userId}
-        `;
+        await sql`update external_form_links set status = 'revoked', updated_at = now() where id = ${id}`;
+        return;
       }
+      const scope = hrScopeFromSession(session);
+      const inScope = hasHrRole(session, "write") && scope.countryIds !== null
+        ? (scope.branchCityIds ? sql`city_branch_id = ANY(${scope.branchCityIds})` : sql`country_id = ANY(${scope.countryIds})`)
+        : sql`FALSE`;
+      await sql`
+        update external_form_links
+        set status = 'revoked', updated_at = now()
+        where id = ${id} and (created_by = ${session.userId} or ${inScope})
+      `;
     });
 
     return ok({ revoked: true });

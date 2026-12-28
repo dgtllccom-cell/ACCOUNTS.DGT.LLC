@@ -48,7 +48,11 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
-import { Th } from "@/components/ui/translated-th";
+import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import type { ErpScope } from "@/lib/hooks/use-erp-scope";
+import { DemoListBar, DemoTablePanel } from "@/components/design/demo-kit";
+import { HrCards, HrTopBar, downloadCsv, hrTable, rgTd, rgTh, useHrPrintMenu } from "@/features/hrm/components/hr-d-page-kit";
+import { cn } from "@/lib/utils";
 
 // ─── Dictionary ───────────────────────────────────────────────────────────────
 
@@ -149,6 +153,9 @@ function FormTypeIcon({ type }: { type: string }) {
 
 interface ShareFormsTabProps {
   lang: Lang;
+  /** static preview only */
+  initialLinks?: LinkRecord[];
+  scopeOverride?: ErpScope;
 }
 
 interface LinkRecord {
@@ -163,9 +170,12 @@ interface LinkRecord {
   submitted_record_id: string | null;
   submission_data?: any;
   notes: string | null;
+  country_name?: string | null;
+  branch_name?: string | null;
 }
 
-export function ShareFormsTab({ lang }: ShareFormsTabProps) {
+export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsTabProps) {
+  const d = useErpScreen("hrd", lang);
   const [formType, setFormType] = useState("");
   const [expiryHours, setExpiryHours] = useState(168);
   const [notes, setNotes] = useState("");
@@ -173,8 +183,11 @@ export function ShareFormsTab({ lang }: ShareFormsTabProps) {
   const [generatedUrl, setGeneratedUrl] = useState<string | null>(null);
   const [generatedFormType, setGeneratedFormType] = useState("");
   const [copied, setCopied] = useState(false);
-  const [links, setLinks] = useState<LinkRecord[]>([]);
-  const [loadingLinks, setLoadingLinks] = useState(true);
+  const [links, setLinks] = useState<LinkRecord[]>(initialLinks ?? []);
+  const [loadingLinks, setLoadingLinks] = useState(!initialLinks);
+  const [search, setSearch] = useState("");
+  const [scopedLinks, setScopedLinks] = useState<LinkRecord[]>(initialLinks ?? []);
+  const [statusFilter, setStatusFilter] = useState<"" | "active" | "used" | "closed">("");
   const [revoking, setRevoking] = useState<string | null>(null);
   const [generateError, setGenerateError] = useState<string | null>(null);
   const [copiedRowId, setCopiedRowId] = useState<string | null>(null);
@@ -191,7 +204,7 @@ export function ShareFormsTab({ lang }: ShareFormsTabProps) {
     }
   }, []);
 
-  useEffect(() => { loadLinks(); }, [loadLinks]);
+  useEffect(() => { if (!initialLinks) loadLinks(); }, [initialLinks, loadLinks]);
 
   const handleGenerate = useCallback(async () => {
     if (!formType) {
@@ -219,14 +232,14 @@ export function ShareFormsTab({ lang }: ShareFormsTabProps) {
         setNotes("");
         await loadLinks();
       } else {
-        setGenerateError(json.error ?? "Failed to generate link");
+        setGenerateError(json.error ?? d.t("sf_generate_failed", "Failed to generate link"));
       }
     } catch {
-      setGenerateError("Network error");
+      setGenerateError(d.t("sf_network_error", "Network error"));
     } finally {
       setGenerating(false);
     }
-  }, [formType, expiryHours, notes, lang, loadLinks]);
+  }, [formType, expiryHours, notes, lang, loadLinks, d]);
 
   const handleCopy = useCallback(async (url: string, rowId?: string) => {
     await navigator.clipboard.writeText(url).catch(() => {
@@ -282,7 +295,7 @@ export function ShareFormsTab({ lang }: ShareFormsTabProps) {
   }, [loadLinks, handleWhatsapp]);
 
   const handleRevoke = useCallback(async (id: string) => {
-    if (!confirm("Revoke this link? The recipient will no longer be able to open it.")) return;
+    if (!confirm(d.t("sf_revoke_confirm", "Revoke this link? The recipient will no longer be able to open it."))) return;
     setRevoking(id);
     try {
       await fetch("/api/erp/general-office/share-links", {
@@ -295,7 +308,7 @@ export function ShareFormsTab({ lang }: ShareFormsTabProps) {
     } catch { /* silent */ } finally {
       setRevoking(null);
     }
-  }, [loadLinks]);
+  }, [loadLinks, d]);
 
   const getPublicUrl = (token: string) =>
     `${window.location.origin}/ext/form/${token}`;
@@ -324,8 +337,78 @@ export function ShareFormsTab({ lang }: ShareFormsTabProps) {
     { value: 0,    label: tx("expiryNever", lang) },
   ];
 
+  const isClosed = (l: LinkRecord) => l.status === "expired" || l.status === "revoked";
+  const isUsed = (l: LinkRecord) => l.status === "used" || Boolean(l.submitted_at);
+  const counts = {
+    active: scopedLinks.filter((l) => l.status === "active" && !l.submitted_at).length,
+    used: scopedLinks.filter(isUsed).length,
+    expired: scopedLinks.filter((l) => l.status === "expired").length,
+    revoked: scopedLinks.filter((l) => l.status === "revoked").length,
+  };
+  const shownLinks = scopedLinks.filter((l) => {
+    const q = search.trim().toLowerCase();
+    if (q && !`${tx(l.form_type, lang)} ${l.form_type} ${l.notes ?? ""} ${l.created_by_name ?? ""} ${l.country_name ?? ""} ${l.branch_name ?? ""}`.toLowerCase().includes(q)) return false;
+    if (statusFilter === "active") return l.status === "active" && !l.submitted_at;
+    if (statusFilter === "used") return isUsed(l);
+    if (statusFilter === "closed") return isClosed(l);
+    return true;
+  });
+  const statusText = (st: string) => tx(({ active: "statusActive", used: "statusUsed", expired: "statusExpired", revoked: "statusRevoked" } as Record<string, string>)[st] ?? "statusExpired", lang);
+
+  const printConfig = () => ({
+    moduleType: "register" as const,
+    reportType: "register" as const,
+    title: tx("linksRegistry", lang),
+    subtitle: tx("title", lang),
+    lang,
+    orientation: "landscape" as const,
+    kpis: [
+      { label: tx("statusActive", lang), value: String(counts.active), color: "emerald" as const },
+      { label: tx("statusUsed", lang), value: String(counts.used), color: "blue" as const },
+      { label: d.t("sf_card_closed", "Expired / Revoked"), value: String(counts.expired + counts.revoked), color: "amber" as const },
+    ],
+    columns: [
+      { key: "n", label: "#" },
+      { key: "type", label: tx("colFormType", lang) },
+      { key: "place", label: d.t("col_country_branch", "Country / Branch") },
+      { key: "status", label: tx("colStatus", lang) },
+      { key: "by", label: tx("colCreatedBy", lang) },
+      { key: "created", label: tx("colCreatedAt", lang) },
+      { key: "expires", label: tx("colExpiry", lang) },
+      { key: "submitted", label: tx("colSubmission", lang) },
+      { key: "notes", label: tx("notesLabel", lang) },
+    ],
+    rows: shownLinks.map((l, i) => ({
+      n: i + 1, type: tx(l.form_type, lang), place: [l.country_name, l.branch_name].filter(Boolean).join(" / ") || "—", status: statusText(l.status),
+      by: l.created_by_name ?? "—", created: formatDate(l.created_at), expires: l.expires_at ? formatDate(l.expires_at) : tx("never", lang),
+      submitted: isUsed(l) ? formatDate(l.submitted_at) : tx("pending", lang), notes: l.notes ?? "",
+    })),
+  });
+  useHrPrintMenu(lang, {
+    config: printConfig,
+    onExport: () => { const c = printConfig(); downloadCsv("shared-form-links.csv", c.columns.map((x) => x.label), c.rows.map((r) => c.columns.map((x) => (r as Record<string, unknown>)[x.key]))); },
+  });
+
   return (
-    <div className="space-y-6">
+    <div dir={d.dir} className="space-y-3" data-testid="share-forms">
+      <HrTopBar title={tx("title", lang)} icon={<Link2 />} lang={lang} rows={links}
+        getCountry={(l) => l.country_name} getBranch={(l) => l.branch_name} scopeOverride={scopeOverride}
+        search={search} onSearch={setSearch} searchPlaceholder={d.t("sf_search", "Search form type, notes, created by…")} onScopeRows={setScopedLinks} testId="sf-top">
+        <button type="button" onClick={loadLinks} className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[9px] border border-white/30 bg-white/10 px-3 text-xs font-bold text-white hover:bg-white/20">
+          <RefreshCcw size={13} className={loadingLinks ? "animate-spin" : ""} /> {tx("refreshBtn", lang)}
+        </button>
+      </HrTopBar>
+
+      <HrCards cards={[
+        { title: d.t("sf_card_active", "Active links"), sub: d.t("sf_card_active_sub", "Open and waiting for the recipient"), icon: <CheckCircle2 />, value: counts.active,
+          onClick: () => setStatusFilter(statusFilter === "active" ? "" : "active"), active: statusFilter === "active", testId: "sf-card-active" },
+        { title: d.t("sf_card_used", "Submitted forms"), sub: d.t("sf_card_used_sub", "Recipient filled and sent the form"), icon: <Eye />, value: counts.used,
+          onClick: () => setStatusFilter(statusFilter === "used" ? "" : "used"), active: statusFilter === "used", testId: "sf-card-used" },
+        { title: d.t("sf_card_closed", "Expired / Revoked"), sub: d.t("sf_card_closed_sub", "Can no longer be opened"), icon: <XCircle />, value: counts.expired + counts.revoked,
+          note: `${counts.expired} ${tx("statusExpired", lang)} · ${counts.revoked} ${tx("statusRevoked", lang)}`,
+          onClick: () => setStatusFilter(statusFilter === "closed" ? "" : "closed"), active: statusFilter === "closed", testId: "sf-card-closed" },
+      ]} />
+
       {/* ── Generate Section (Clean White ERP Theme) ─────────────────────────── */}
       <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
         <div className="flex flex-wrap items-center justify-between border-b border-slate-100 pb-3.5 gap-x-2">
@@ -419,7 +502,7 @@ export function ShareFormsTab({ lang }: ShareFormsTabProps) {
             className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-2.5 rounded-xl shadow-xs flex items-center gap-2 cursor-pointer"
           >
             <Plus size={16} />
-            {generating ? "Generating..." : tx("generateBtn", lang)}
+            {generating ? d.t("sf_generating", "Generating…") : tx("generateBtn", lang)}
           </Button>
         </div>
       </div>
@@ -474,59 +557,37 @@ export function ShareFormsTab({ lang }: ShareFormsTabProps) {
         </div>
       )}
 
-      {/* ── Links Registry (Clean White Table) ────────────────────────────────── */}
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between flex-wrap gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="h-7 w-7 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
-              <Link2 size={14} />
-            </div>
-            <h4 className="font-bold text-slate-900 text-sm sm:text-base">
-              {tx("linksRegistry", lang)}
-            </h4>
-            <span className="bg-blue-50 text-blue-700 border border-blue-200 rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap">
-              {links.length}
-            </span>
-          </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={loadLinks}
-            className="text-xs font-semibold gap-1.5 text-slate-600 border-slate-200 hover:bg-slate-50 cursor-pointer"
-          >
-            <RefreshCcw size={12} /> {tx("refreshBtn", lang)}
-          </Button>
-        </div>
-
+      {/* ── Links Registry: list bar + full-grid table ───────────────────────── */}
+      <DemoTablePanel>
+        <DemoListBar title={tx("linksRegistry", lang)} count={shownLinks.length} testId="sf-list-bar" />
         {loadingLinks ? (
           <div className="text-center py-12 text-slate-400">
             <RefreshCcw size={20} className="animate-spin mx-auto mb-2 text-blue-600" />
             <span className="text-xs">{tx("loadingRegistry", lang)}</span>
           </div>
-        ) : links.length === 0 ? (
+        ) : shownLinks.length === 0 ? (
           <div className="text-center py-14 px-4 text-slate-400">
             <Link2 size={36} className="mx-auto mb-2 opacity-30 text-slate-500" />
             <div className="text-sm font-medium text-slate-600">{tx("noLinks", lang)}</div>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-start border-collapse">
+            <table className={hrTable}>
               <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
-                  <Th className="py-3 px-4">{tx("colSerial", lang)}</Th>
-                  <Th className="py-3 px-4">{tx("colFormType", lang)}</Th>
-                  <Th className="py-3 px-4">{tx("colStatus", lang)}</Th>
-                  <Th className="py-3 px-4">{tx("colCreatedBy", lang)}</Th>
-                  <Th className="py-3 px-4">{tx("colCreatedAt", lang)}</Th>
-                  <Th className="py-3 px-4">{tx("colExpiry", lang)}</Th>
-                  <Th className="py-3 px-4">{tx("colSubmission", lang)}</Th>
-                  <Th className="py-3 px-4 text-end">{tx("colActions", lang)}</Th>
+                <tr>
+                  <th className={cn(rgTh, "w-10 text-center")}>{tx("colSerial", lang)}</th>
+                  <th className={rgTh}>{tx("colFormType", lang)}</th>
+                  <th className={rgTh}>{d.t("col_country_branch", "Country / Branch")}</th>
+                  <th className={rgTh}>{tx("colStatus", lang)}</th>
+                  <th className={rgTh}>{tx("colCreatedBy", lang)}</th>
+                  <th className={rgTh}>{tx("colCreatedAt", lang)}</th>
+                  <th className={rgTh}>{tx("colExpiry", lang)}</th>
+                  <th className={rgTh}>{tx("colSubmission", lang)}</th>
+                  <th className={cn(rgTh, "text-end")}>{tx("colActions", lang)}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
-                {links.map((link, idx) => {
+              <tbody className="text-xs [&_td]:border [&_td]:border-slate-300 [&_td]:!px-2 [&_td]:!py-1.5 dark:[&_td]:border-slate-700">
+                {shownLinks.map((link, idx) => {
                   const url = typeof window !== "undefined" ? getPublicUrl(link.token) : "";
                   const isSubmitted = link.status === "used" || Boolean(link.submitted_at);
 
@@ -545,6 +606,10 @@ export function ShareFormsTab({ lang }: ShareFormsTabProps) {
                             {link.notes}
                           </div>
                         )}
+                      </td>
+                      <td className={rgTd}>
+                        {link.country_name ?? "—"}
+                        {link.branch_name ? <small className="block text-[10.5px] text-slate-500">{link.branch_name}</small> : null}
                       </td>
                       <td className="py-3 px-4">
                         <StatusBadge status={link.status} lang={lang} />
@@ -655,7 +720,7 @@ export function ShareFormsTab({ lang }: ShareFormsTabProps) {
             </table>
           </div>
         )}
-      </div>
+      </DemoTablePanel>
 
       {/* ── View Submitted Data Modal (Clean White Theme) ─────────────────────── */}
       {viewSubmissionModal && (
