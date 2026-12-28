@@ -160,6 +160,8 @@ jobs:
           cache: gradle
 
       - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"   # the action's default also asks for the retired "tools" package, which fails
 
       - name: Android SDK 36 (compileSdk / targetSdk from android/variables.gradle)
         run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "platform-tools" > /dev/null
