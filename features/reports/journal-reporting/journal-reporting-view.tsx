@@ -1,6 +1,12 @@
 "use client";
 
-import { ListBar } from "@/components/ui/list-bar";
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
+import { GmailPagination } from "@/components/ui/gmail-pagination";
+import { HoverCellsArea } from "@/components/ui/hover-cells-area";
+import { NarrationCell, Stacked, ledgerTd, ledgerTh, narrationHover } from "@/components/ledger/ledger-cells";
+import { ContactCell, contactTd, contactTh, entryMessage } from "@/components/ledger/contact-cell";
+import type { AccountReach } from "@/lib/accounts/account-contact";
+import { narrationLine } from "@/lib/reports/narration";
 import { BranchCodeCard } from "@/features/roznamcha/components/branch-code-card";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -84,7 +90,7 @@ type JournalRegisterRow = {
   branchName: string | null;
   accountBranchName: string | null;
   transactionBranchName: string | null;
-  contactInfo: string | null;
+  reach?: AccountReach | null;
   createdByName: string | null;
   approvedByName: string | null;
   approvalStatus: "approved" | "pending";
@@ -138,6 +144,8 @@ type SavedView = {
 };
 
 const USD_COLUMNS: JournalColumnKey[] = ["usdRate", "creditUsd", "debitUsd"];
+/** printed as money: the print gets the number itself, a written "489,510" came out as NaN */
+const MONEY: JournalColumnKey[] = ["debit", "credit", "finalBalance", "creditUsd", "debitUsd"];
 const NUMERIC_COLUMNS: JournalColumnKey[] = ["debit", "credit", "finalBalance", ...USD_COLUMNS];
 
 /** The row in the shape the bill chip reads. */
@@ -154,12 +162,21 @@ const billRow = (row: JournalRegisterRow) => ({
   roznamcha_lines: [{ debit: row.entryAmount, currency: row.currency }]
 });
 
+/** Columns that share one cell: the second stands under the first when both are on. */
+const PAIRED: Partial<Record<JournalColumnKey, JournalColumnKey>> = { voucherNo: "journalNo", accountCode: "accountName", currency: "usdRate" };
+
 const OPTIONAL_COLUMNS: Partial<Record<JournalColumnKey, (row: JournalRegisterRow) => unknown>> = {
   customerName: (r) => r.customerName || r.customerNumber,
   companyName: (r) => r.companyName,
   referenceNo: (r) => r.referenceNo,
   approvedByName: (r) => r.approvedByName
 };
+
+/** The goods of a local purchase, which its posting text does not name. */
+function goodsOf(row: JournalRegisterRow): string {
+  const goods = row.local_purchase as { goods_name?: string; numbers?: number | string; quantity_name?: string } | null | undefined;
+  return goods ? [goods.goods_name, [goods.numbers ? Number(goods.numbers).toLocaleString("en-US") : "", goods.quantity_name].filter(Boolean).join(" ")].filter(Boolean).join(" · ") : "";
+}
 
 const PAGE_SIZE = 50;
 const DATE_PRESETS: Array<[string, string, string]> = [
@@ -244,7 +261,8 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
       ["approvalStatus", "approvalStatus"],
       ["status", "status"],
       ["drCr", "drCr"],
-      ["referenceNo", "referenceNo"]
+      ["referenceNo", "referenceNo"],
+      ["search", "search"]
     ];
     for (const [k, qp] of map) {
       const v = f[k];
@@ -282,6 +300,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
     const d = defaultJournalFilters();
     setFilters(d);
     setAppliedFilters(d);
+    setSearch("");
     setPage(1);
   }
   function applyPreset(preset: string) {
@@ -296,11 +315,23 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
   }
 
   const fetchAllRows = useCallback(async (): Promise<JournalRegisterRow[]> => {
-    const totalCount = data?.table.totalCount ?? 0;
-    const size = Math.max(1, Math.min(totalCount || PAGE_SIZE, 5000));
-    const res = await apiGet<JournalApiResponse>(`/api/erp/reports/journal?${buildQuery(appliedFilters, 1, size)}`);
-    return res.table.rows;
+    // the server gives at most 500 rows at a time
+    const total = Math.min(data?.table.totalCount ?? 0, 5000), all: JournalRegisterRow[] = [];
+    for (let p = 1; p === 1 || all.length < total; p += 1) {
+      const { table } = await apiGet<JournalApiResponse>(`/api/erp/reports/journal?${buildQuery(appliedFilters, p, 500)}`);
+      all.push(...table.rows);
+      if (!table.rows.length) break;
+    }
+    return all;
   }, [appliedFilters, buildQuery, data]);
+
+  // the search box asks the server a moment after the last letter
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    if (search.trim() === (appliedFilters.search ?? "")) return;
+    const wait = setTimeout(() => { setFilters((f) => ({ ...f, search: search.trim() })); setAppliedFilters((f) => ({ ...f, search: search.trim() })); setPage(1); }, 350);
+    return () => clearTimeout(wait);
+  }, [search, appliedFilters.search]);
 
   const visibleColumns = useMemo(
     () => {
@@ -320,6 +351,16 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
     },
     [config, data]
   );
+
+  // what the table draws: a column whose partner is on moves into the partner's cell
+  const tableColumns = useMemo(() => {
+    const on = new Set(visibleColumns.map((c) => c.key)), inside = new Set(Object.entries(PAIRED).filter(([a, b]) => on.has(a as JournalColumnKey) && on.has(b)).map(([, b]) => b));
+    return visibleColumns.filter((c) => !inside.has(c.key));
+  }, [visibleColumns]);
+  const pairOf = (key: JournalColumnKey) => (PAIRED[key] && !tableColumns.some((c) => c.key === PAIRED[key]) && visibleColumns.some((c) => c.key === PAIRED[key]) ? PAIRED[key] : undefined);
+  const SHORT: Partial<Record<JournalColumnKey, [string, string]>> = { voucherNo: ["no", "No."], accountCode: ["account", "Account"], currency: ["cur", "Cur."], usdRate: ["rate", "Rate"], credit: ["cr", "CR"], debit: ["dr", "DR"], creditUsd: ["cr_usd", "CR USD"], debitUsd: ["dr_usd", "DR USD"], description: ["details", "Details"], entryType: ["type", "Type"], createdByName: ["user", "User"] };
+  const headOf = (key: JournalColumnKey) => (SHORT[key] ? s.tGlobal(`ltab.${SHORT[key]![0]}`, SHORT[key]![1]) : columnLabel(s, key));
+  const isWide = (key: JournalColumnKey) => key === "description";
 
   function columnValue(row: JournalRegisterRow, key: JournalColumnKey): string {
     switch (key) {
@@ -344,11 +385,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
       case "customerName":
         return [row.customerName, row.customerNumber].filter(Boolean).join(" · ") || "—";
       case "description":
-{
-        const goods = row.local_purchase as { goods_name?: string; numbers?: number | string; quantity_name?: string } | null | undefined;
-        const bill = goods ? [goods.goods_name, [goods.numbers ? Number(goods.numbers).toLocaleString("en-US") : "", goods.quantity_name].filter(Boolean).join(" ")].filter(Boolean).join(" · ") : "";
-        return [bill, row.description].filter(Boolean).join(" — ") || "—";
-      }
+        return [goodsOf(row), row.description].filter(Boolean).join(" — ") || "—";
       case "debit":
         return row.debit ? numberFmt(row.debit) : "—";
       case "credit":
@@ -454,15 +491,15 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
           columnValue(row, key)
         );
       case "description":
-        return (
-          <span className="min-w-[180px] max-w-[320px] whitespace-normal break-words" title={columnValue(row, key)}>
-            {columnValue(row, key)}
-          </span>
-        );
+        return <NarrationCell text={row.description} before={goodsOf(row)} />;
       case "usdRate":
         return <bdi dir="ltr">{columnValue(row, key)}</bdi>;
+      case "currency":
+        return <Stacked mono top={columnValue(row, key)} below={pairOf(key) ? columnValue(row, "usdRate") : undefined} />;
       case "accountCode":
-        return (
+        return pairOf(key) ? (
+          <span className="block min-w-[150px] max-w-[260px] whitespace-normal leading-[1.35]"><bdi dir="ltr" className="block font-mono font-bold text-blue-600 dark:text-blue-400">{row.accountCode || "—"}</bdi><span className="block font-semibold text-slate-800 dark:text-slate-200">{row.accountName || ""}</span></span>
+        ) : (
           <span className="font-mono font-semibold text-blue-600 dark:text-blue-400">
             {row.accountCode || "—"}
           </span>
@@ -474,7 +511,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
           </span>
         );
       case "voucherNo":
-        return (
+        return pairOf(key) ? <Stacked mono top={row.voucherNo} below={row.journalNo} /> : (
           <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
             {row.voucherNo || "—"}
           </span>
@@ -543,7 +580,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
   }
 
   function buildPrintInput(rows: JournalRegisterRow[], autoPrint: boolean): UniversalPrintInput {
-    const visible = visibleColumns;
+    const visible = tableColumns;
     return {
       title: s.t("title", "Journal Reporting"),
       subtitle: s.t("register_title", "Journal Register"),
@@ -558,18 +595,24 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
         branch: context.branchName,
         userName: context.userName
       },
-      kpis: [],
+      kpis: data ? [
+        { label: s.t("entries_label", "entries"), value: rows.length.toLocaleString("en-US") },
+        { label: s.tGlobal("ltab.total_dr", "Total Debit"), value: `${data.currency ?? ""} ${numberFmt(data.totals.debit)}`.trim() },
+        { label: s.tGlobal("ltab.total_cr", "Total Credit"), value: `${data.currency ?? ""} ${numberFmt(data.totals.credit)}`.trim() }
+      ] : [],
       filters: [
         { label: s.t("from_date", "From Date"), value: appliedFilters.fromDate },
         { label: s.t("to_date", "To Date"), value: appliedFilters.toDate }
       ],
       columns: visible.map((c) => ({
         key: c.key,
-        label: columnLabel(s, c.key),
-        format: c.key === "debit" || c.key === "credit" || c.key === "finalBalance" || c.key === "creditUsd" || c.key === "debitUsd" ? ("currency" as const) : c.key === "date" ? ("date" as const) : ("text" as const)
+        label: headOf(c.key),
+        align: NUMERIC_COLUMNS.includes(c.key) ? ("right" as const) : ("left" as const),
+        width: isWide(c.key) ? "34%" : undefined,
+        format: MONEY.includes(c.key) ? ("currency" as const) : c.key === "date" ? ("date" as const) : ("text" as const)
       })),
-      rows: rows.map((r) => Object.fromEntries(visible.map((c) => [c.key, columnValue(r, c.key)]))),
-      totals: data ? { debit: numberFmt(data.totals.debit), credit: numberFmt(data.totals.credit), balance: numberFmt(data.totals.balance) } : undefined,
+      rows: rows.map((r) => Object.fromEntries(visible.map((c) => [c.key, MONEY.includes(c.key) ? Number(r[c.key as "debit"] ?? 0) : c.key === "date" ? r.date : isWide(c.key) ? [goodsOf(r), narrationLine(r.description)].filter(Boolean).join(" · ") : [columnValue(r, c.key), pairOf(c.key) ? columnValue(r, pairOf(c.key)!) : ""].filter(Boolean).join("\n")]))),
+      totals: data ? { debit: numberFmt(data.totals.debit), credit: numberFmt(data.totals.credit), balance: numberFmt(data.totals.balance), creditUsd: numberFmt(data.totals.creditUsd ?? 0), debitUsd: numberFmt(data.totals.debitUsd ?? 0) } : undefined,
       showSignatures: true,
       autoPrint
     };
@@ -688,47 +731,102 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
         </div>
       ) : null}
 
-      {/* Filters (Collapsible) */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setFiltersOpen((v) => !v)}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors",
-                filtersOpen
-                  ? "border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300"
-                  : "border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-              )}
-            >
-              <Filter className="h-3.5 w-3.5" />
-              <span>{filtersOpen ? s.t("hide_filters", "Hide Filters") : s.t("filters", "Filters")}</span>
-              <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", filtersOpen && "rotate-180")} />
-            </button>
-            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              📅 {filters.fromDate || "All"} → {filters.toDate || "All"}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1">
+      {/* One bar: search, filters, columns, saved views, refresh, export; dates and pages on its second line */}
+      <DemoTopBar
+        testId="jrpt-top"
+        title={s.t("register_title", "Journal Register")}
+        chips={[<>{(data?.table.totalCount ?? 0).toLocaleString("en-US")} {s.t("entries_label", "entries")}</>]}
+        search={search}
+        onSearch={setSearch}
+        searchPlaceholder={s.tGlobal("ltab.search_journal", "Search number, account, details…")}
+        below={
+          <>
             {DATE_PRESETS.map(([value, key, fallback]) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => applyPreset(value)}
-                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
-                  filters.datePreset === value
-                    ? "border-blue-600 bg-blue-600 text-white font-bold"
-                    : "border-slate-300 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                }`}
-              >
+              <button key={value} type="button" aria-pressed={filters.datePreset === value} onClick={() => applyPreset(value)}
+                className={cn("h-7 rounded-full border px-3 text-[11px] font-bold transition-colors", filters.datePreset === value ? "border-white bg-white text-indigo-950" : "border-white/30 bg-white/[0.08] text-white hover:bg-white/20")}>
                 {s.t(key, fallback)}
               </button>
             ))}
+            <bdi dir="ltr" className="px-1 font-mono text-[11px] font-semibold text-indigo-100">{appliedFilters.fromDate} → {appliedFilters.toDate}</bdi>
+            <div className="ms-auto rounded-full bg-white px-1.5 text-slate-900"><GmailPagination total={data?.table.totalCount ?? 0} page={page - 1} pageSize={pageSizeSel} onPageChange={(p) => setPage(p + 1)} onPageSizeChange={(n) => { setPageSizeSel(n); setPage(1); }} /></div>
+          </>
+        }
+      >
+        <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} className={demoGhostBtn}><Filter className="h-3.5 w-3.5" />{filtersOpen ? s.t("hide_filters", "Hide Filters") : s.t("filters", "Filters")}<ChevronDown className={cn("h-3 w-3 transition-transform", filtersOpen && "rotate-180")} /></button>
+        <button type="button" onClick={() => setShowCustomize(true)} className={demoGhostBtn}><SlidersHorizontal className="h-3.5 w-3.5" />{s.tGlobal("ltab.columns", "Columns")}</button>
+        <button type="button" aria-expanded={showSavedList} onClick={() => setShowSavedList((v) => !v)} className={demoGhostBtn}>{s.t("saved_views", "Saved Views")} ({savedViews.length})</button>
+        <button type="button" disabled={loading} onClick={() => load(appliedFilters, page)} className={demoGhostBtn}><RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />{s.t("action_refresh", "Refresh")}</button>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setActionsMenuOpen((v) => !v)}
+              className={demoGhostBtn}
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>{s.t("actions_export", "Actions / Export")}</span>
+              <ChevronDown className="h-3 w-3" />
+            </button>
+            {actionsMenuOpen && (
+              <div
+                className="absolute end-0 top-full mt-1.5 z-30 w-48 text-slate-900 dark:text-slate-100 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl py-1 text-xs"
+                onClick={() => setActionsMenuOpen(false)}
+              >
+                <button
+                  type="button"
+                  onClick={handlePreview}
+                  className="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
+                >
+                  <Eye className="h-3.5 w-3.5 text-blue-600" />
+                  <span>{s.t("action_preview", "Preview Report")}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePrint}
+                  className="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
+                >
+                  <Printer className="h-3.5 w-3.5 text-slate-600" />
+                  <span>{s.t("action_print", "Print Report")}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePdf}
+                  className="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
+                >
+                  <Download className="h-3.5 w-3.5 text-red-600" />
+                  <span>{s.t("action_pdf", "Export to PDF")}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExcel}
+                  className="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
+                >
+                  <Download className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>{s.t("action_excel", "Export to Excel")}</span>
+                </button>
+                <div className="border-t border-slate-100 dark:border-slate-800 my-1" />
+                <button
+                  type="button"
+                  onClick={() => setShowEmail(true)}
+                  className="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
+                >
+                  <span>📧</span>
+                  <span>{s.t("action_email", "Email Report")}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowSaveView(true)}
+                  className="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
+                >
+                  <span>💾</span>
+                  <span>{s.t("action_save_view", "Save View")}</span>
+                </button>
+              </div>
+            )}
           </div>
-        </div>
+      </DemoTopBar>
 
+      {/* Filters, opened by the button above */}
+      <div className={cn("rounded-xl border border-slate-200 bg-white px-4 pb-4 shadow-sm dark:border-slate-700 dark:bg-slate-900", !filtersOpen && "hidden")}>
         {filtersOpen && (
           <div className="mt-3 border-t border-slate-100 dark:border-slate-800 pt-3">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
@@ -810,95 +908,6 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
         )}
       </div>
 
-      {/* Actions toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Actions / Export Dropdown */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setActionsMenuOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-1.5 text-xs font-bold shadow-sm"
-            >
-              <Download className="h-3.5 w-3.5" />
-              <span>{s.t("actions_export", "Actions / Export")}</span>
-              <ChevronDown className="h-3 w-3" />
-            </button>
-            {actionsMenuOpen && (
-              <div
-                className="absolute start-0 top-full mt-1.5 z-30 w-48 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl py-1 text-xs"
-                onClick={() => setActionsMenuOpen(false)}
-              >
-                <button
-                  type="button"
-                  onClick={handlePreview}
-                  className="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
-                >
-                  <Eye className="h-3.5 w-3.5 text-blue-600" />
-                  <span>{s.t("action_preview", "Preview Report")}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handlePrint}
-                  className="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
-                >
-                  <Printer className="h-3.5 w-3.5 text-slate-600" />
-                  <span>{s.t("action_print", "Print Report")}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handlePdf}
-                  className="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
-                >
-                  <Download className="h-3.5 w-3.5 text-red-600" />
-                  <span>{s.t("action_pdf", "Export to PDF")}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExcel}
-                  className="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
-                >
-                  <Download className="h-3.5 w-3.5 text-emerald-600" />
-                  <span>{s.t("action_excel", "Export to Excel")}</span>
-                </button>
-                <div className="border-t border-slate-100 dark:border-slate-800 my-1" />
-                <button
-                  type="button"
-                  onClick={() => setShowEmail(true)}
-                  className="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
-                >
-                  <span>📧</span>
-                  <span>{s.t("action_email", "Email Report")}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowSaveView(true)}
-                  className="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
-                >
-                  <span>💾</span>
-                  <span>{s.t("action_save_view", "Save View")}</span>
-                </button>
-              </div>
-            )}
-          </div>
-
-          <ToolbarButton onClick={() => setShowCustomize(true)}>
-            <SlidersHorizontal className="h-3.5 w-3.5 me-1 inline" />
-            {s.t("action_customize", "Customize Columns")}
-          </ToolbarButton>
-          <ToolbarButton onClick={() => setShowSavedList((v) => !v)}>
-            {s.t("saved_views", "Saved Views")} ({savedViews.length})
-          </ToolbarButton>
-        </div>
-
-        <div>
-          <ToolbarButton onClick={() => load(appliedFilters, page)} busy={loading}>
-            <RefreshCw className={cn("h-3.5 w-3.5 me-1 inline", loading && "animate-spin")} />
-            {s.t("action_refresh", "Refresh")}
-          </ToolbarButton>
-        </div>
-      </div>
-
       {showSavedList && (
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
           {savedViews.length === 0 ? (
@@ -925,35 +934,30 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
 
       {/* Register table */}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
-        <ListBar
-          title={<>{s.t("register_title", "Journal Register")}{loading && <span className="ms-2 text-xs font-medium normal-case text-slate-400">{s.t("loading", "Loading journal register…")}</span>}</>}
-          count={data?.table.totalCount ?? 0}
-          countLabel={s.t("entries_label", "entries")}
-          pager={{ page: page - 1, pageSize: pageSizeSel, onPageChange: (p) => setPage(p + 1), onPageSizeChange: (n) => { setPageSizeSel(n); setPage(1); } }}
-        />
-        <div className="overflow-x-auto">
-        <table className="w-full min-w-[1100px] text-xs">
+        <HoverCellsArea className="overflow-x-auto" data-testid="jrpt-table">
+        <table className="w-full min-w-[1000px] text-xs">
           <thead className="bg-slate-50 dark:bg-slate-800">
             <tr>
-              {visibleColumns.map((c) => (
+              {tableColumns.map((c) => (
                 <Th
                   key={c.key}
-                  style={{ width: c.width }}
+                  style={{ width: isWide(c.key) ? "40%" : undefined }}
                   className={cn(
-                    "px-2.5 py-2 font-semibold text-slate-700 dark:text-slate-200 uppercase tracking-wider text-[11px]",
+                    ledgerTh,
                     NUMERIC_COLUMNS.includes(c.key) ? "text-end" : ["drCr", "date", "currency", "status"].includes(c.key) ? "text-center" : s.textStart
                   )}
                 >
-                  {columnLabel(s, c.key)}
+                  {headOf(c.key)}
                 </Th>
               ))}
+              <Th className={cn(ledgerTh, contactTh)}>{s.tGlobal("ltab.contact", "Contact")}</Th>
               <Th className={`px-2.5 py-2 font-semibold text-slate-700 dark:text-slate-200 text-center uppercase tracking-wider text-[11px]`}>{s.tGlobal("common.actions", "Actions")}</Th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {(data?.table.rows.length ?? 0) === 0 ? (
               <tr>
-                <td colSpan={visibleColumns.length + 1} className="px-3 py-8 text-center text-slate-400">
+                <td colSpan={tableColumns.length + 2} className="px-3 py-8 text-center text-slate-400">
                   {s.t("no_records", "No journal entries found for the selected filters.")}
                 </td>
               </tr>
@@ -964,18 +968,22 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                   onClick={() => setSelectedDetailRow(row)}
                   className="hover:bg-blue-50/50 dark:hover:bg-slate-800/60 cursor-pointer transition-colors"
                 >
-                  {visibleColumns.map((c) => (
+                  {tableColumns.map((c) => (
                     <td
                       key={c.key}
-                      style={{ width: c.width }}
+                      data-hover-full={isWide(c.key) ? [goodsOf(row), narrationHover(row.description)].filter(Boolean).join("\n") : undefined}
                       className={cn(
-                        "px-2.5 py-1.5 text-slate-700 dark:text-slate-300 whitespace-nowrap",
+                        ledgerTd,
+                        "whitespace-nowrap",
                         NUMERIC_COLUMNS.includes(c.key) ? "text-end font-mono" : ["drCr", "date", "currency", "status"].includes(c.key) ? "text-center" : "text-start"
                       )}
                     >
                       {renderCell(row, c.key)}
                     </td>
                   ))}
+                  <td className={contactTd} onClick={(e) => e.stopPropagation()}>
+                    <ContactCell lang={s.lang} reach={row.reach} subject={[row.accountCode, row.voucherNo].filter(Boolean).join(" ")} message={entryMessage(s.lang, { name: row.accountName ?? "", code: row.accountCode ?? "", date: columnValue(row, "date"), no: row.voucherNo || row.journalNo || "—", amount: `${row.debit ? "DR" : "CR"} ${numberFmt(row.debit || row.credit)} ${row.currency}` })} />
+                  </td>
                   <td className="px-2.5 py-1.5 whitespace-nowrap text-center" onClick={(e) => e.stopPropagation()}>
                     <RowActionMenu
                       label={s.tGlobal("common.actions", "Actions")}
@@ -995,7 +1003,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
           {config.showTotalsRow && data && data.table.rows.length > 0 && (
             <tfoot>
               <tr className="border-t-2 border-slate-200 bg-slate-50 font-bold text-xs dark:border-slate-700 dark:bg-slate-800">
-                {visibleColumns.map((c, idx) => (
+                {tableColumns.map((c, idx) => (
                   <td
                     key={c.key}
                     className={cn(
@@ -1029,11 +1037,12 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                   </td>
                 ))}
                 <td />
+                <td />
               </tr>
             </tfoot>
           )}
         </table>
-        </div>
+        </HoverCellsArea>
       </div>
 
       {showCustomize && (
@@ -1175,19 +1184,6 @@ function SelectStringFilter({
         ))}
       </select>
     </label>
-  );
-}
-
-function ToolbarButton({ children, onClick, busy }: { children: React.ReactNode; onClick: () => void; busy?: boolean }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={busy}
-      className="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-    >
-      {children}
-    </button>
   );
 }
 

@@ -9,7 +9,7 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { getLanguageDirection } from "@/lib/i18n/languages";
 import type { OptionKind, OptionMaster } from "@/lib/master-data/option-masters-client";
 
-const TABS: { kind: OptionKind; key: "om.tab_quantity" | "om.tab_divide" | "om.tab_price" | "om.tab_quality"
+const TABS: { kind: OptionKind; key: "om.tab_quantity" | "om.tab_divide" | "om.tab_price" | "om.tab_quality" | "om.tab_booking_company_type" | "om.tab_booking_company" | "om.tab_vessel_name" | "om.tab_transport_company" | "om.tab_airline" | "om.tab_rail_operator" | "om.tab_truck_type"
   | "om.tab_pay_type" | "om.tab_pay_method" | "om.tab_pay_condition" | "om.tab_container_type" | "om.tab_container_size" | "om.tab_sales_unit"
   | "om.tab_transfer_destination" | "om.tab_expense_bill_type" | "om.tab_next_action"
   | "om.tab_booking_pay_condition" | "om.tab_booking_pay_method" | "om.tab_send_receive_term" | "om.tab_container_name" | `om.tab_order_type_${string}`; fallback: string }[] = [
@@ -27,6 +27,13 @@ const TABS: { kind: OptionKind; key: "om.tab_quantity" | "om.tab_divide" | "om.t
   { kind: "container_size", key: "om.tab_container_size", fallback: "Container Sizes" },
   { kind: "sales_unit", key: "om.tab_sales_unit", fallback: "Units with Weight" },
   // P/S Journal → Transfer form (owner 23-Dec-2026): "+ New" in each dropdown saves here
+  { kind: "booking_company_type", key: "om.tab_booking_company_type", fallback: "Booking Company Types" },
+  { kind: "booking_company", key: "om.tab_booking_company", fallback: "Booking Companies" },
+  { kind: "vessel_name", key: "om.tab_vessel_name", fallback: "Vessels" },
+  { kind: "transport_company", key: "om.tab_transport_company", fallback: "Transport Companies" },
+  { kind: "airline", key: "om.tab_airline", fallback: "Airlines" },
+  { kind: "rail_operator", key: "om.tab_rail_operator", fallback: "Rail Operators" },
+  { kind: "truck_type", key: "om.tab_truck_type", fallback: "Truck Types" },
   { kind: "order_type_import", key: "om.tab_order_type_import", fallback: "Import Types" },
   { kind: "order_type_export", key: "om.tab_order_type_export", fallback: "Export Types" },
   { kind: "order_type_transit", key: "om.tab_order_type_transit", fallback: "Transit Types" },

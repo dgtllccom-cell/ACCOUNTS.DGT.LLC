@@ -651,9 +651,11 @@ export const shippingBlRecordCreateSchema = scopeSchema.extend({
   // Shipping Line Master this BL belongs to (Person Master Phase 2) — shippingLineName
   // stays as the display/snapshot field, this is the real FK.
   shippingLineId: optionalUuidSchema,
-  shippingLineName: z.string().trim().min(2).max(200),
+  // a draft may be saved before its carrier is known (checked below)
+  shippingLineName: z.string().trim().max(200).default(""),
   blNumber: z.string().trim().min(2).max(120),
-  containerNumber: z.string().trim().max(120).nullable().optional(),
+  // one BL may name ten containers and more
+  containerNumber: z.string().trim().max(600).nullable().optional(),
   vesselName: z.string().trim().max(200).nullable().optional(),
   voyageNumber: z.string().trim().max(120).nullable().optional(),
   loadingPort: z.string().trim().max(200).nullable().optional(),
@@ -678,7 +680,7 @@ export const shippingBlRecordCreateSchema = scopeSchema.extend({
   // way of the entry (BL / Truck / Air / Train Entry) and the customer order it was filled from
   transportMode: z.enum(["sea", "road", "air", "rail"]).optional(),
   orderId: optionalUuidSchema,
-}).refine(
+}).refine((data) => data.shipmentStatus === "draft" || data.shippingLineName.length >= 2, { message: "Write the carrier before the entry leaves the draft.", path: ["shippingLineName"] }).refine(
   (data) => {
     if (data.eta && data.etd) {
       return new Date(data.eta).getTime() >= new Date(data.etd).getTime();
@@ -702,9 +704,9 @@ export const shippingBlRecordUpdateSchema = scopeSchema.extend({
   ledgerId: optionalUuidSchema,
   clearingAgentId: optionalUuidSchema,
   shippingLineId: optionalUuidSchema,
-  shippingLineName: z.string().trim().min(2).max(200).optional(),
+  shippingLineName: z.string().trim().max(200).optional(),
   blNumber: z.string().trim().min(2).max(120).optional(),
-  containerNumber: z.string().trim().max(120).nullable().optional(),
+  containerNumber: z.string().trim().max(600).nullable().optional(),
   vesselName: z.string().trim().max(200).nullable().optional(),
   voyageNumber: z.string().trim().max(120).nullable().optional(),
   loadingPort: z.string().trim().max(200).nullable().optional(),

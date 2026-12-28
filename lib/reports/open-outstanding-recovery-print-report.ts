@@ -7,11 +7,13 @@ export type OutstandingRecoveryPrintRow = {
   accountName: string;
   accountCode?: string;
   accountType?: string;
-  branchAndCountry: string;
+  branch: string;
   currency?: string;
   debit?: number;
   credit?: number;
   outstandingAmount: number;
+  /** which side the amount is on */
+  side?: "DR" | "CR" | string;
   agingStatus: string;
   daysOutstanding?: number;
   lastTransactionDate: string;
@@ -91,7 +93,10 @@ export function openOutstandingRecoveryPrintReport(input: OutstandingRecoveryPri
   const activeFilterName = scope.filterType || "All Outstanding Records";
   const dateRange = scope.dateRange || "All Available Dates (2026)";
 
-  const totalOutstandingSum = rows.reduce((sum, r) => sum + Number(r.outstandingAmount || 0), 0);
+  // what is owed to us and what we owe are never added up: the total is the difference, with its side
+  const net = rows.reduce((sum, r) => sum + (r.side === "CR" ? -1 : 1) * Number(r.outstandingAmount || 0), 0);
+  const zero = (n: number) => (Math.abs(n) < 0.005 ? 0 : n);
+  const netSide = zero(net) === 0 ? "" : net > 0 ? " DR" : " CR";
   const totalDebitSum = rows.reduce((sum, r) => sum + Number(r.debit || 0), 0);
   const totalCreditSum = rows.reduce((sum, r) => sum + Number(r.credit || 0), 0);
 
@@ -367,6 +372,9 @@ export function openOutstandingRecoveryPrintReport(input: OutstandingRecoveryPri
 <body>
 
   <!-- Screen Toolbar -->
+  <!-- the ERP's own print window has these buttons already -->
+  <script>try{if(window.self!==window.top){document.documentElement.classList.add('in-modal');}}catch(e){document.documentElement.classList.add('in-modal');}</script>
+  <style>.in-modal .toolbar{display:none !important;}</style>
   <div class="toolbar no-print">
     <div style="font-weight: 800; font-size: 12px; display: flex; align-items: center; gap: 6px;">
       <span>🖨️</span> ${tr("Outstanding & Recovery Ledger - A4 Print Preview")} [<span id="orient-label">LANDSCAPE</span>]
@@ -453,7 +461,7 @@ export function openOutstandingRecoveryPrintReport(input: OutstandingRecoveryPri
         </div>
         <div class="summary-row">
           <span class="summary-label" style="font-weight: 800; color: #1e3a8a;">${tr("Net Outstanding")}:</span>
-          <span class="summary-val" style="color: #1e3a8a;">${formatMoney(summary.netOutstanding)}</span>
+          <span class="summary-val" style="color: #1e3a8a;">${formatMoney(zero(summary.netOutstanding))}</span>
         </div>
       </div>
 
@@ -504,7 +512,7 @@ export function openOutstandingRecoveryPrintReport(input: OutstandingRecoveryPri
           <th style="width: 4%;" class="text-center">#</th>
           <th style="width: 20%;">${tr("Account / Customer Name")}</th>
           <th style="width: 10%;">${tr("Account Type")}</th>
-          <th style="width: 14%;">${tr("Branch & Country")}</th>
+          <th style="width: 14%;">${tr("Branch")}</th>
           <th style="width: 7%;" class="text-center">${tr("Currency")}</th>
           <th style="width: 9%;" class="text-right">${tr("Debit (DR)")}</th>
           <th style="width: 9%;" class="text-right">${tr("Credit (CR)")}</th>
@@ -527,11 +535,11 @@ export function openOutstandingRecoveryPrintReport(input: OutstandingRecoveryPri
               ${r.accountCode ? `<div class="font-mono" style="font-size: 6pt; color: #64748b;">${escapeHtml(r.accountCode)}</div>` : ""}
             </td>
             <td>${escapeHtml(r.accountType || "Customer")}</td>
-            <td>${escapeHtml(r.branchAndCountry)}</td>
+            <td>${escapeHtml(r.branch)}</td>
             <td class="text-center font-mono font-bold">${escapeHtml(r.currency || baseCurrency)}</td>
             <td class="text-right font-mono font-bold dr-text">${formatMoney(r.debit || 0)}</td>
             <td class="text-right font-mono font-bold cr-text">${formatMoney(r.credit || 0)}</td>
-            <td class="text-right font-mono font-bold" style="color: #1e3a8a;">${formatMoney(r.outstandingAmount)} ${baseCurrency}</td>
+            <td class="text-right font-mono font-bold" style="color: #1e3a8a;">${formatMoney(r.outstandingAmount)}${r.side === "DR" || r.side === "CR" ? ` ${r.side}` : ""}</td>
             <td class="text-center">
               <span class="status-badge ${isOverdue ? 'badge-overdue' : 'badge-normal'}">
                 ${escapeHtml(r.agingStatus)}
@@ -561,7 +569,7 @@ export function openOutstandingRecoveryPrintReport(input: OutstandingRecoveryPri
           </td>
           <td class="text-right font-mono font-bold dr-text">${formatMoney(totalDebitSum)}</td>
           <td class="text-right font-mono font-bold cr-text">${formatMoney(totalCreditSum)}</td>
-          <td class="text-right font-mono font-bold" style="color: #1e3a8a;">${formatMoney(totalOutstandingSum)} ${baseCurrency}</td>
+          <td class="text-right font-mono font-bold" style="color: #1e3a8a;">${formatMoney(Math.abs(zero(net)))}${netSide}</td>
           <td colspan="3" class="text-center" style="font-size: 6.5pt; color: #475569;">
             ${tr("Calculated from all active outstanding ledger records")}
           </td>

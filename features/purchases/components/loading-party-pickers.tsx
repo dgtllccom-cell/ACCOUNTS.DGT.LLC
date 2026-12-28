@@ -28,8 +28,9 @@ export const PARTY_LABELS: Record<PartyRole, [string, string]> = {
   exporter: ["plrf.exporter_party", "Exporter"],
 };
 
-export function AccountCompanyPartyPicker({ role, lang, value, onChange, disabled, bookingAccounts = [] }: {
+export function AccountCompanyPartyPicker({ role, lang, value, onChange, disabled, bookingAccounts = [], allowText, required }: {
   role: PartyRole; lang: string; /** the bill's own purchase and sales accounts, offered before any search */ bookingAccounts?: BookingSide[]; value: PartyLink | null; onChange: (next: PartyLink | null) => void; disabled?: boolean;
+  /** a party without an account in the ERP may be written by its name */ allowText?: boolean; required?: boolean;
 }) {
   const tt = (k: string, fb: string) => t(lang as never, k as never, fb);
   const [query, setQuery] = useState("");
@@ -67,7 +68,7 @@ export function AccountCompanyPartyPicker({ role, lang, value, onChange, disable
   return (
     <div className="space-y-1.5 rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-950" data-testid={`party-${role}`}>
       <div className="flex items-center justify-between gap-2">
-        <span className={lbl}>{tt(labelKey, labelFb)}</span>
+        <span className={lbl}>{tt(labelKey, labelFb)}{required ? " *" : ""}</span>
         {value && !disabled ? (
           <button type="button" onClick={() => { onChange(null); setAccount(null); }} className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 hover:underline" data-testid={`party-${role}-clear`}>
             <X className="h-3 w-3" aria-hidden="true" /> {tt("plrf.party_clear", "Remove")}
@@ -78,7 +79,7 @@ export function AccountCompanyPartyPicker({ role, lang, value, onChange, disable
       {value ? (
         <div className="rounded-md bg-emerald-50 px-2.5 py-1.5 text-xs dark:bg-emerald-950/30" data-testid={`party-${role}-value`}>
           <div className="flex items-center gap-1.5 font-bold text-emerald-900 dark:text-emerald-200"><Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{value.companyName}</span></div>
-          <div className="mt-0.5 break-words text-[11px] text-slate-600 dark:text-slate-400"><bdi dir="ltr" className="font-mono">{value.accountNo}</bdi> · {value.accountName}</div>
+          {value.accountNo || value.accountName ? <div className="mt-0.5 break-words text-[11px] text-slate-600 dark:text-slate-400"><bdi dir="ltr" className="font-mono">{value.accountNo}</bdi> · {value.accountName}</div> : null}
         </div>
       ) : account ? (
         <div className="space-y-1.5">
@@ -95,6 +96,9 @@ export function AccountCompanyPartyPicker({ role, lang, value, onChange, disable
               <option value="">{tt("plrf.party_pick_company", "— Select the company of this account —")}</option>
               {account.companies.map((c) => <option key={c.id} value={c.id}>{companyText(c)}</option>)}
             </select>
+          ) : allowText ? (
+            <button type="button" data-testid={`party-${role}-account-name`} onClick={() => onChange({ accountId: account.id, accountNo: account.no, accountName: account.name, companyId: "", companyName: account.name })}
+              className="w-full rounded-md border border-dashed border-slate-300 px-2.5 py-1.5 text-start text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-900">{tt("tent.party_account_name", "This account has no company yet. Use the account name:")} <b>{account.name}</b></button>
           ) : (
             <p className="rounded-md bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-950/30 dark:text-amber-300" data-testid={`party-${role}-no-company`}>
               {tt("plrf.party_no_company", "This account has no linked company. Link one on Account Setup first.")}
@@ -114,6 +118,10 @@ export function AccountCompanyPartyPicker({ role, lang, value, onChange, disable
                 </button>
               ))}
             </div>
+          ) : null}
+          {allowText && query.trim().length >= 2 && !busy && !hits.length ? (
+            <button type="button" data-testid={`party-${role}-as-written`} onClick={() => { onChange({ accountId: "", accountNo: "", accountName: "", companyId: "", companyName: query.trim() }); setQuery(""); }}
+              className="mt-1.5 w-full rounded-md border border-dashed border-slate-300 px-2.5 py-1.5 text-start text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-900">{tt("tent.party_as_written", "No account found. Use this name as written:")} <b>{query.trim()}</b></button>
           ) : null}
           {busy ? <Loader2 className="absolute end-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-slate-400" aria-hidden="true" /> : null}
           {hits.length ? (
