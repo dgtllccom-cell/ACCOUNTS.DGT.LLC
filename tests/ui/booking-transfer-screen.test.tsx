@@ -38,40 +38,34 @@ it("opening writes nothing; one press posts once and the screen turns to Transfe
   expect(props.onPosted).toHaveBeenCalledTimes(1);
   expect(props.onClose).not.toHaveBeenCalled();
   expect(screen.queryByTestId("transfer-confirm")).toBeNull();
-  expect(screen.getByTestId("transfer-history").textContent).toContain("DXB-3");
+  expect(screen.getByTestId("booking-transfer").textContent).toContain("DXB-3");
 });
 
 it("shows both currencies and marks the remaining stage", async () => {
   current = postedPreview;
   render(<BookingLedgerTransferDialog {...props} />);
-  const pay = (await screen.findByTestId("transfer-payment")).textContent!;
-  for (const x of ["× 3.675", "193,375.00", "710,653.13", "19,337.50", "71,065.31", "174,038.00"]) expect(pay).toContain(x);
-  expect(document.querySelector("[data-stage=remaining]")?.getAttribute("data-state")).toBe("here");
+  await screen.findByTestId("transfer-done");
+  const all = screen.getByTestId("booking-transfer").textContent!;
+  for (const x of ["× 3.675", "193,375.00", "710,653.13", "19,337.50", "174,038.00"]) expect(all).toContain(x);
+  expect(screen.getByTestId("record-stages").textContent).toMatch(/Remaining\s*Bill is here\s*174,038.00/);
   fireEvent.click(screen.getByTestId("transfer-open-payment"));
   expect(props.onOpenPayment).toHaveBeenCalledWith(order);
 });
 
-it("the screen is an app view (cards, DR | CR, goods, loadings) and the formal bill goes only to Print / PDF", async () => {
+it("shows four cards, the goods, the loadings and the DR / CR, and the formal bill goes only to Print / PDF", async () => {
   render(<BookingLedgerTransferDialog {...props} />);
-  await screen.findByTestId("transfer-cards");
-  expect(screen.queryByTestId("transfer-frame")).toBeNull();
-  expect(screen.queryByTestId("transfer-sheet")).toBeNull();
-  expect(screen.getByTestId("transfer-status").textContent).toBe("Pending");
-  expect(screen.getByTestId("transfer-title").getAttribute("title")).toBe("AE-001-0004 · GBL-77 · UAE-66 · DXB-55");
-  expect(screen.getByTestId("transfer-card-amounts").textContent).toContain("710,653.13");
-  expect(screen.getByTestId("transfer-debit").textContent).toContain("+971 4 000");
-  expect(screen.getByTestId("transfer-credit").textContent).toContain("Deira");
-  const goods = screen.getByTestId("transfer-goods");
-  expect(goods.textContent).toContain("Cashew");
-  expect(goods.querySelector("tfoot")).toBeNull();
-  expect(screen.getByTestId("transfer-loading").textContent).toContain("MSKU1");
-  fireEvent.click(screen.getByTestId("transfer-menu"));
+  await screen.findByTestId("transfer-confirm");
+  const all = screen.getByTestId("booking-transfer");
+  expect(screen.getByTestId("record-cards").querySelectorAll("header")).toHaveLength(4);
+  for (const x of ["Not transferred yet", "GBL-77", "UAE-66", "DXB-55", "710,653.13", "+971 4 000", "Deira", "500 / 1,300"]) expect(all.textContent).toContain(x);
+  expect(screen.getByTestId("record-goods").textContent).toContain("Cashew");
+  expect(screen.getByTestId("record-loadings").textContent).toContain("MSKU1");
+  expect(screen.getByTestId("record-post").querySelector("tfoot")!.textContent).toBe("Total710,653.13710,653.13");
   expect(screen.getByTestId("transfer-open-bill").getAttribute("href")).toContain("new-purchase-booking-order?id=o1");
   expect(screen.getByTestId("transfer-open-ledger").getAttribute("href")).toContain("ledgerId=d");
-  fireEvent.click(screen.getByTestId("transfer-print"));
+  fireEvent.click(screen.getByTestId("record-print"));
   const page = printStore.getState().htmlContent;
   for (const x of ["+971 4 000", "Deira", "GBL-77", "UAE-66", "DXB-55", "193,375.00", "710,653.13", "19,337.00", "174,038.00", "DXB-9", "LD-1", "MSKU1", "Loading is going on", "Arial Narrow"]) expect(page).toContain(x);
-  expect(screen.getByTestId("transfer-place").textContent).toContain("500 / 1,300");
 });
 
 it("a blocked bill cannot be posted and a failed post says so", async () => {

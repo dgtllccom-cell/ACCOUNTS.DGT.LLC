@@ -13,7 +13,7 @@ import { PARTY_ROLES, readPartyLinks, type PartyRole } from "@/lib/purchases/loa
 import type { DocumentGroup } from "./document-names";
 import type { TradeDocType, TradeDocumentInput, TradeLineItem, TradeParty } from "./types";
 
-export type LoadingDocType = "commercial_invoice" | "packing_list" | "bl_receipt" | "air_waybill" | "truck_receipt" | "bilty" | "loading_slip";
+export type LoadingDocType = "commercial_invoice" | "packing_list" | "bl_receipt" | "air_waybill" | "truck_receipt" | "bilty" | "freight_bilty" | "loading_slip";
 
 /** Menu order and labels (all keys exist in lib/i18n/ui.ts in five languages). */
 export const LOADING_DOCUMENTS: ReadonlyArray<{ docType: LoadingDocType; labelKey: string; /** how the goods travel with this paper */ group: DocumentGroup }> = [
@@ -22,11 +22,12 @@ export const LOADING_DOCUMENTS: ReadonlyArray<{ docType: LoadingDocType; labelKe
   { docType: "bl_receipt", labelKey: "tdoc.t_bl_receipt", group: "sea" },
   { docType: "air_waybill", labelKey: "tdoc.t_air_waybill", group: "air" },
   { docType: "truck_receipt", labelKey: "tdoc.t_truck_receipt", group: "road" },
-  { docType: "bilty", labelKey: "tdoc.t_bilty", group: "road" },
+  { docType: "bilty", labelKey: "bilty.route", group: "road" },
+  { docType: "freight_bilty", labelKey: "bilty.freight", group: "road" },
   { docType: "loading_slip", labelKey: "tdoc.t_loading_slip", group: "other" },
 ];
 
-const SHIPPING_DOCS: ReadonlySet<TradeDocType> = new Set<TradeDocType>(["packing_list", "bl_receipt", "air_waybill", "truck_receipt", "bilty", "loading_slip"]);
+const SHIPPING_DOCS: ReadonlySet<TradeDocType> = new Set<TradeDocType>(["packing_list", "bl_receipt", "air_waybill", "truck_receipt", "bilty", "freight_bilty", "loading_slip"]);
 
 /** A shipping paper: printed without prices (packing-list layout). */
 export function isShippingDocType(docType: TradeDocType | null | undefined): boolean {
@@ -45,6 +46,8 @@ export type LoadingDocOverride = {
   vessel?: string | null;
   vehicleNo?: string | null;
   driver?: string | null;
+  driverPhone?: string | null;
+  transportCompany?: string | null;
   containers?: string[] | null;
   containerSize?: string | null;
   portOfLoading?: string | null;
@@ -189,6 +192,7 @@ export function applyLoadingOverride(input: TradeDocumentInput, o: LoadingDocOve
     ...(p.exporter ? { seller: party(p.exporter) } : {}),
     ...(p.importer ? { buyer: party(p.importer) } : {}),
     ...(p.notifyParty ? { notifyParty: party(p.notifyParty) } : {}),
+    ...(vehicle || driver ? { truck: { number: vehicle, driver, phone: text(o.driverPhone), company: text(o.transportCompany) } } : {}),
     notes: extraNotes ? [input.notes, extraNotes].filter(Boolean).join(" · ") : input.notes,
   };
 }
@@ -223,7 +227,7 @@ export function salesLoadingOverride(rec: {
 /** A Local Purchase loading entry (truck dispatch saved on the bill) as a loading override. */
 export function localPurchaseEntryOverride(e: {
   loadedQuantity?: number | string | null; grossWeight?: number | string | null; netWeight?: number | string | null;
-  truckNo?: string | null; driverName?: string | null; loadingDate?: string | null;
+  truckNo?: string | null; driverName?: string | null; driverPhone?: string | null; transportCompany?: string | null; loadingDate?: string | null;
 }, index?: number): LoadingDocOverride {
   return {
     loadingNo: index == null ? null : `L${index + 1}`,
@@ -233,6 +237,8 @@ export function localPurchaseEntryOverride(e: {
     grossWeight: Number(e.grossWeight) || null,
     vehicleNo: e.truckNo || null,
     driver: e.driverName || null,
+    driverPhone: e.driverPhone || null,
+    transportCompany: e.transportCompany || null,
   };
 }
 

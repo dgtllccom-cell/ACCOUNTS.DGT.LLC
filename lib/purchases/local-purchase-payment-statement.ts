@@ -8,6 +8,7 @@
  *    reduces the balance — exactly what the payment API counts when it checks the outstanding amount.
  *  - The bill is SETTLED only when the balance is zero.
  */
+import type { LocalLoadingLine } from "@/lib/purchases/local-purchase-loading-entry";
 import { effectiveFxRate } from "@/lib/purchases/fx-operator";
 import { allowedPaymentKindsForCondition, classifyLocalPurchaseCondition, requiredAdvanceForBill } from "@/lib/purchases/local-purchase-payment-routing";
 
@@ -220,4 +221,8 @@ export type LocalPurchasePaymentStatementData = {
   paymentEntryLimit: number | null;
   payments: StatementPaymentInput[];
   nextKind: "advance" | "remaining" | "credit";
+  /** every loading of the bill, the unfinished ones included (they carry `draft`) */
+  loadings?: LocalLoadingLine[];
+  booked?: number;
+  transferredAt?: string | null;
 };

@@ -78,4 +78,21 @@ describe("Sidebar clean neutral menu (no green/red badges or vertical indicator 
     fireEvent.click(screen.getByRole("button", { name: "Daily Payment Entry" }));
     expect(screen.getByRole("link", { name: "Daily Cash Entry (Roznamcha)" })).toBeTruthy();
   });
+
+  it("groups the payments: Sales Payment, Purchase Payment and Daily Expenses, each page still there", () => {
+    location.path = "/dashboard";
+    render(<DigitalDockPremiumSidebar {...superAdminCtx} />);
+    fireEvent.click(screen.getByRole("button", { name: "Daily Payment Entry" }));
+    expect(screen.getByRole("link", { name: "Warehouse Expenses Bill" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Office Expenses Bill" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Daily Expenses" }));
+    for (const n of ["Office Expenses Bill", "Other Expenses Bill", "Daily Exchange Rate"]) expect(screen.getByRole("link", { name: n })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Sales Payment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Local Sales Payment" }));
+    expect(screen.getByRole("link", { name: "Credit Payment / Receipt" }).getAttribute("href")).toBe("/dashboard/journal/sales-order-payment/credit?source=local");
+    fireEvent.click(screen.getByRole("button", { name: "Sales Booking Payment" }));
+    expect(screen.getByRole("link", { name: "Credit Payment / Receipt" }).getAttribute("href")).toBe("/dashboard/journal/sales-order-payment/credit?source=booking");
+    fireEvent.click(screen.getByRole("button", { name: /^Purchase Payment/ }));
+    expect(screen.getByRole("button", { name: /^Local Purchase Payment/ })).toBeTruthy();
+  });
 });

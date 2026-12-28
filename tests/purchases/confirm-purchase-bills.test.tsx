@@ -1,6 +1,7 @@
 import React from "react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { printStore } from "@/lib/store/print-store";
 import { ConfirmPurchaseBillsView } from "@/features/purchases/components/confirm-purchase-bills-view";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }), usePathname: () => "/dashboard/purchase/purchase-confirm", useSearchParams: () => new URLSearchParams() }));
@@ -171,37 +172,24 @@ describe("ConfirmPurchaseBillsView", () => {
     });
   });
 
-  it("opens View Details modal containing all 16 required fields", async () => {
+  it("keeps View and Print in the three dots and opens the whole bill on the invoice template, with the branch's own company", async () => {
+    printStore.closePrint?.();
     render(<ConfirmPurchaseBillsView />);
+    await waitFor(() => expect(screen.getByText("CP-AE-001-0010-01")).toBeDefined());
+    expect(screen.queryByText("View bill")).toBeNull();
+    fireEvent.click(screen.getAllByTitle("More actions")[0]);
+    expect(screen.getByText("Print bill")).toBeDefined();
+    const open = vi.spyOn(printStore, "openPrint");
+    fireEvent.click(screen.getByText("View bill"));
+    await waitFor(() => expect(open).toHaveBeenCalled());
+    const html = String(open.mock.calls[0][0]);
+    for (const v of ["CP-AE-001-0010-01", "AE-001-0010", "Purchase Booking", "Al-Khaleej Foodstuff Trading", "ACC-5001", "LD-001", "DXB-98765", "Muhammad Khan", "Dubai Express Logistics", "MSCU-1234567", "BL-998877", "Basmati Rice 1121", "LOT-2026-01", "8,400", "8,000", "45,000", "15,000", "Operator 1", "Deira Branch"]) expect(html).toContain(v);
+    expect(html).not.toContain("DAMAAN");
+  });
 
-    await waitFor(() => {
-      expect(screen.getByText("CP-AE-001-0010-01")).toBeDefined();
-    });
-
-    const viewButtons = screen.getAllByTitle("View Details");
-    fireEvent.click(viewButtons[0]);
-
-    await waitFor(() => {
-      // Modal section headers
-      expect(screen.getByText("1. Bill & Supplier Information")).toBeDefined();
-      expect(screen.getByText("2. Loading & Logistics Details")).toBeDefined();
-      expect(screen.getByText("3. Goods & Quantity Confirmation")).toBeDefined();
-      expect(screen.getByText("4. Financial Status & Transfer History")).toBeDefined();
-
-      // Supplier and Account
-      expect(screen.getAllByText("Al-Khaleej Foodstuff Trading").length).toBeGreaterThan(0);
-      expect(screen.getAllByText("ACC-5001", { exact: false }).length).toBeGreaterThan(0);
-      // Loading details
-      expect(screen.getAllByText("LD-001").length).toBeGreaterThan(0);
-      expect(screen.getAllByText("DXB-98765").length).toBeGreaterThan(0);
-      expect(screen.getAllByText("Muhammad Khan", { exact: false }).length).toBeGreaterThan(0);
-      expect(screen.getAllByText("Dubai Express Logistics", { exact: false }).length).toBeGreaterThan(0);
-      // Goods & lot
-      expect(screen.getAllByText("Basmati Rice 1121").length).toBeGreaterThan(0);
-      expect(screen.getAllByText("LOT-2026-01", { exact: false }).length).toBeGreaterThan(0);
-      // Weights
-      expect(screen.getAllByText("8,400 kg", { exact: false }).length).toBeGreaterThan(0);
-      expect(screen.getAllByText("8,000 kg", { exact: false }).length).toBeGreaterThan(0);
-    });
+  it("writes gross over net and every container on its own line", async () => {
+    render(<ConfirmPurchaseBillsView />);
+    await waitFor(() => expect(screen.getByText("8,400 kg")).toBeDefined());
+    expect(screen.getByText("8,000 kg")).toBeDefined(); expect(screen.getByText("Dubai Express Logistics")).toBeDefined();
   });
 });

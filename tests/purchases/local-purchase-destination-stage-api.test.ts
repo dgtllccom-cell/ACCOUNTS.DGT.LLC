@@ -16,6 +16,7 @@ vi.mock("@/lib/api/response", async () => {
 
 import { POST } from "@/app/api/erp/purchases/local-purchase/destination-stage/route";
 import { ApiClientError } from "@/lib/api/response";
+import { localLoadingLines, localPurchaseLoadingStats } from "@/lib/purchases/local-purchase-loading-entry";
 
 const PURCHASE_ID = "5af5944f-3f9f-4308-b632-770c6238920e";
 // A fresh row per test: the route appends to the parsed loading_details object, like it would on a freshly read row.
@@ -125,6 +126,37 @@ describe("POST local-purchase destination-stage (loading) with the New Loading E
 
     install(makePurchase({ payment_mode: "Cash" }), { verifiedPayments: 1 });
     expect((await send({ ...entry, destination: warehouse })).error).toBeUndefined();
+  });
+
+  it("save, finish later: kept beside the entries, counted for nothing, and taken away when it is completed", async () => {
+    await send({ loadedQuantity: 300, draft: true, loadingKind: "export", truckNo: "TRK-A" });
+    const update = mocks.calls.find((c) => /update public\.local_purchases/i.test(c.text))!;
+    expect(update.text).not.toMatch(/loading_status|loading_completed_at|truck_no/);
+    const kept = update.values.find((v: any) => v?.drafts) as any;
+    expect(kept.entries).toBeUndefined();
+    expect(kept.drafts).toHaveLength(1);
+    expect(kept.drafts[0]).toMatchObject({ status: "draft", loadedQuantity: 300, loadingKind: "export", truckNo: "TRK-A" });
+    expect(localPurchaseLoadingStats({ numbers: 1000, loading_details: kept })).toMatchObject({ loaded: 0, remaining: 1000 });
+    expect(localLoadingLines({ numbers: 1000, loading_details: kept }).map((l) => [l.draft, l.quantity])).toEqual([[true, 300]]);
+
+    install(makePurchase({ loading_details: { drafts: [...kept.drafts, { id: "other", loadedQuantity: 5 }] } }));
+    await send({ ...entry, draftId: kept.drafts[0].id, loadingKind: "truck", transportCompany: "Carrier", destination: warehouse });
+    const saved = savedDetails();
+    expect(saved.drafts.map((d: any) => d.id)).toEqual(["other"]);
+    expect(saved.entries[0]).toMatchObject({ loadingKind: "truck", transportCompany: "Carrier", loadedQuantity: 300, status: "loaded" });
+  });
+
+  it("an unfinished loading is held to the same quantity and payment rules", async () => {
+    expect((await send({ loadedQuantity: 1001, draft: true })).error).toMatchObject({ code: "OVERLOADING" });
+    install(makePurchase({ payment_mode: "Cash" }), { verifiedPayments: 0 });
+    expect((await send({ loadedQuantity: 10, draft: true })).error).toMatchObject({ code: "PAYMENT_NOT_ELIGIBLE" });
+  });
+
+  it("from one warehouse to another needs no truck and never writes the bill's truck on the entry", async () => {
+    install(makePurchase({ truck_no: "OLD-1", driver_name: "Old" }));
+    await send({ loadedQuantity: 100, loadingKind: "warehouse", fromWarehouse: "Deira Store", destination: warehouse });
+    expect(savedDetails().entries[0]).toMatchObject({ truckNo: "—", driverName: "—", fromWarehouse: "Deira Store" });
+    expect(mocks.calls.find((c) => /update public\.local_purchases/i.test(c.text))!.values).toContain("OLD-1");
   });
 
   it("a legacy caller with no destination keeps the old entry shape (nothing new stored)", async () => {

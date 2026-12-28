@@ -9,7 +9,6 @@ import {
   RefreshCcw,
   Search,
   Receipt,
-  ArrowLeft,
   ArrowRight,
   FileText,
   Truck,
@@ -140,23 +139,14 @@ export function CustomerBillRegister({ lang: langProp }: { lang?: SupportedLangu
   // If in edit / charges management mode
   if (openBillManagementId) {
     return (
-      <div dir={dir} className="space-y-3 p-3">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="h-8"
-          onClick={() => {
-            setOpenBillManagementId(null);
-            router.replace(activeOrderId ? `/dashboard/clearing-agent/customer-bill?id=${activeOrderId}` : "/dashboard/clearing-agent/customer-bill");
-            void loadRows();
-          }}
-        >
-          <ArrowLeft className="me-1.5 h-3.5 w-3.5 rtl:rotate-180" />
-          {s.t("reg_back", "Back to Customer Order & Bill")}
-        </Button>
-        <CustomerBillManagementView initialBillId={openBillManagementId} />
-      </div>
+      <CustomerBillManagementView
+        initialBillId={openBillManagementId}
+        onBack={() => {
+          setOpenBillManagementId(null);
+          router.replace(activeOrderId ? `/dashboard/clearing-agent/customer-bill?id=${activeOrderId}` : "/dashboard/clearing-agent/customer-bill");
+          void loadRows();
+        }}
+      />
     );
   }
 

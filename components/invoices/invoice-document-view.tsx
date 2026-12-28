@@ -230,7 +230,7 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
   const withQr = built?.flags.showQr === true;
   const parts = useMemo(() => { const p = readParts(html); return p && withQr && !p.parts.some((x) => x.id === "qr") ? { ...p, parts: [...p.parts, { id: "qr" }] } : p; }, [html, withQr]);
 
-  const orientation = design.orientation ?? "portrait";
+  const orientation = design.orientation ?? (type === "bilty" ? "landscape" : "portrait");
   const sheet = formSheetMm(design, orientation);
   const sheetW = Math.round((sheet.w * 96) / 25.4), sheetH = Math.round((sheet.h * 96) / 25.4);
   // the sheet fills the space beside the panel

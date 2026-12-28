@@ -1,5 +1,6 @@
 "use client";
 
+import { FixedRows } from "@/components/design/fixed-rows";
 import { ColumnsButton, useColumnPrefs, type ColumnDef } from "@/components/design/table-tools";
 import { ViewModeToggle } from "@/components/layout/view-mode-toggle";
 import { loadingRouteOf, dmy } from "@/lib/purchases/loading-route";
@@ -275,7 +276,8 @@ export function PurchaseLoadingPaymentStatement({
           ? "Next Container Loading"
           : "Loading Gate Entry";
 
-      const billDate = String(form.orderDate || poRow.order_date || poRow.created_at || "—").slice(0, 10);
+      // the day of the booking, as the booking itself shows it
+      const billDate = String(form.purchaseDate || form.bookingDate || form.orderDate || poRow.order_date || poRow.created_at || "—").slice(0, 10);
       const gate = primaryRecord.loading_location || form.loadingPort || payload.loadingPort || payload.loadingLocation || "Main Port Gate";
 
       const countryName = normalizeCanonicalCountryName(primaryRecord.countries?.name || form.branchCountry, "—");
@@ -752,7 +754,7 @@ export function PurchaseLoadingPaymentStatement({
           chips={Object.entries(summaryFigures.currencyTotals).map(([ccy, val]) => (
             <LsChip key={ccy}><CurrencyName code={ccy} /> {tt("plr.balance_short", "Bal")}: <b className="font-mono" dir="ltr">{fmt(val.remaining, 0)}</b></LsChip>
           ))} />
-        <div className="overflow-x-auto">
+        <FixedRows>
           <table ref={tableRef} className={lsTableSticky}>
             <thead>
               <tr data-ls-group>
@@ -902,7 +904,7 @@ export function PurchaseLoadingPaymentStatement({
               )}
             </tbody>
           </table>
-        </div>
+        </FixedRows>
       </LsPanel>
 
       {/* ── Loading Record Details (owner demo 26-Dec): 5 cards · bill goods total/loaded/balance · container statement · ⚙ columns · print ── */}

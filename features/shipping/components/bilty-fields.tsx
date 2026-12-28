@@ -3,7 +3,7 @@
 /** Step 4 of the Truck Entry: what the route bilty and the freight bilty need beyond the entry itself. Empty fields show what will be printed. */
 import { Plus, Printer, X } from "lucide-react";
 import { t } from "@/lib/i18n/ui";
-import { openBiltyPrint } from "@/lib/reports/bilty-print";
+import { openBiltyPrint } from "@/lib/reports/bilty-print-window";
 import { biltyFacts, type Bilty, type BiltyHead, type BiltyKind } from "@/lib/shipping/bilty";
 import type { BlGoodsItem } from "@/lib/shipping/entry-goods";
 import type { EntryForm } from "@/lib/shipping/transport-entries";

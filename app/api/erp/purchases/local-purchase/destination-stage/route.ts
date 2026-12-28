@@ -10,7 +10,8 @@ import { z } from "zod";
 import { checkLocalPurchaseLoadingEligibility, isCreditApprovedForLoading, remainingLocalPurchaseQuantity } from "@/lib/purchases/local-purchase-loading-rules";
 import { localPurchaseHasWarehouse, parseLoadingDetails, stageForShippingMode } from "@/lib/purchases/local-purchase-destination";
 import { requiredAdvanceForBill, totalPayableForBill } from "@/lib/purchases/local-purchase-payment-routing";
-import { checkLocalPurchaseDestination, localPurchaseEntryDestinationFields } from "@/lib/purchases/local-purchase-loading-entry";
+import { checkLocalPurchaseDestination, LOADING_KINDS, loadingExtras, localPurchaseEntryDestinationFields } from "@/lib/purchases/local-purchase-loading-entry";
+import { parseDestination } from "@/lib/loading/entry-model";
 
 /**
  * POST /api/erp/purchases/local-purchase/destination-stage
@@ -35,6 +36,13 @@ const destinationStageSchema = z.object({
   loadingEntry: z
     .object({
       entryId: z.string().trim().max(120).optional(),
+      /** save, finish later: kept beside the entries, never counted as loaded, moves nothing */
+      draft: z.boolean().optional(),
+      /** the unfinished loading that this entry completes (or saves again) */
+      draftId: z.string().trim().max(120).optional(),
+      loadingKind: z.enum(LOADING_KINDS).optional(),
+      fromWarehouse: z.string().trim().max(200).optional(),
+      transportCompany: z.string().trim().max(200).optional(),
       loadingDate: z.string().trim().max(40).optional(),
       loadingNumber: z.string().trim().max(80).optional(),
       truckId: z.union([z.string().uuid(), z.literal("")]).optional(),
@@ -228,13 +236,33 @@ export async function POST(request: NextRequest) {
             );
           }
 
+          const drafts: any[] = Array.isArray(loadingDetails.drafts) ? loadingDetails.drafts : [];
+          const draftId = String(loadingEntry?.draftId ?? "").trim();
+          const extras = loadingExtras(loadingEntry);
+          if (loadingEntry?.draft) {
+            const before = drafts.find((d) => String(d?.id ?? "") === draftId);
+            const destination = parseDestination(loadingEntry.destination);
+            const record = {
+              id: before ? String(before.id) : crypto.randomUUID(), status: "draft", loadingDate: loadingEntry.loadingDate || nowIso.slice(0, 10),
+              truckId: loadingEntry.truckId || undefined, truckNo: loadingEntry.truckNo || "", truckName: loadingEntry.truckName || "", driverName: loadingEntry.driverName || "", driverMobile: loadingEntry.driverMobile || "", ...extras,
+              ...(destination ? { destination } : {}), loadedQuantity: newQty, grossWeight: loadingEntry.grossWeight ?? null, netWeight: loadingEntry.netWeight ?? null, quantityName: purchase.quantity_name || "Bags", remarks: loadingEntry.remarks || "",
+              responsibleUser: session.fullName || "User", createdAt: before?.createdAt ?? nowIso, createdBy: before?.createdBy ?? session.userId, updatedAt: nowIso,
+            };
+            loadingDetails.drafts = before ? drafts.map((d) => (d === before ? record : d)) : [...drafts, record];
+            const [saved] = await tx`update public.local_purchases set loading_details = ${tx.json(loadingDetails)}, updated_at = ${nowIso} where id = ${purchaseId}::uuid returning *`;
+            return saved;
+          }
+          if (draftId) loadingDetails.drafts = drafts.filter((d) => String(d?.id ?? "") !== draftId);
+
           const entrySeq = prevEntry ? Number(prevEntry.entryNo || editIdx + 1) : existingEntries.length + 1;
           const voucherSerial = purchase.journal_serial_no || purchase.manual_bill_no || `LP-${purchaseId.slice(0, 5).toUpperCase()}`;
           const entryId = prevEntry ? String(prevEntry.id) : crypto.randomUUID();
           const loadingNo = loadingEntry?.loadingNumber || prevEntry?.loadingNumber || `LD-${voucherSerial}-${String(entrySeq).padStart(2, "0")}`;
           const entryDate = loadingEntry?.loadingDate || prevEntry?.loadingDate || new Date().toISOString().slice(0, 10);
-          const truck = loadingEntry?.truckNo || purchase.truck_no || "—";
-          const driver = loadingEntry?.driverName || purchase.driver_name || "—";
+          // from one warehouse to another needs no truck: the truck of the bill is then not written on the entry
+          const noTruck = loadingEntry?.loadingKind === "warehouse" && !loadingEntry.truckNo;
+          const truck = loadingEntry?.truckNo || (noTruck ? "" : purchase.truck_no) || "—";
+          const driver = loadingEntry?.driverName || (noTruck ? "" : purchase.driver_name) || "—";
 
           const newCumulative = previouslyLoaded + newQty;
           const newRemaining = remainingLocalPurchaseQuantity(bookedQty, newCumulative);
@@ -271,6 +299,7 @@ export async function POST(request: NextRequest) {
             ...(loadingEntry?.truckName ? { truckName: String(loadingEntry.truckName).trim() } : {}),
             driverName: driver,
             ...(driverMobile ? { driverMobile, driverPhone: driverMobile } : {}),
+            ...extras,
             blOrContainerNo: loadingEntry?.blOrContainerNo || blOrContainerNo,
             transportDetails: loadingEntry?.transportDetails || transportDetails,
             route: loadingEntry?.route || route,
@@ -307,8 +336,8 @@ export async function POST(request: NextRequest) {
                 loading_completed_at = ${newStatus === "completed" ? nowIso : null},
                 loading_completed_by = ${newStatus === "completed" ? session.userId : null}::uuid,
                 loading_details = ${tx.json(loadingDetails)},
-                truck_no = ${truck},
-                driver_name = ${driver},
+                truck_no = ${noTruck ? purchase.truck_no : truck},
+                driver_name = ${noTruck ? purchase.driver_name : driver},
                 loading_date = ${entryDate},
                 updated_at = ${nowIso}
             where id = ${purchaseId}::uuid

@@ -654,6 +654,8 @@ export const shippingBlRecordCreateSchema = scopeSchema.extend({
   // a draft may be saved before its carrier is known (checked below)
   shippingLineName: z.string().trim().max(200).default(""),
   blNumber: z.string().trim().min(2).max(120),
+  /** nobody wrote a number: the server gives the next serial of the branch */
+  autoNumber: z.boolean().optional(),
   // one BL may name ten containers and more
   containerNumber: z.string().trim().max(600).nullable().optional(),
   vesselName: z.string().trim().max(200).nullable().optional(),
