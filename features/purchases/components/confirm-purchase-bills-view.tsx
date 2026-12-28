@@ -1,5 +1,6 @@
 "use client";
 
+import { FixedRows } from "@/components/design/fixed-rows";
 import { PageStripActions } from "@/components/layout/page-strip-actions";
 import { printStore } from "@/lib/store/print-store";
 import { CONFIRM_BILL_FORM_KEY, renderConfirmBill } from "@/lib/reports/purchase-bill/confirm-bill-document";
@@ -207,7 +208,7 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
             </DemoChip>
           ))}
         </DemoListBar>
-        <div className="overflow-x-auto">
+        <FixedRows>
           <table className="w-full min-w-[1200px] text-start text-[12.5px] border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-[11.5px] font-bold text-slate-600 dark:text-slate-300">
@@ -421,7 +422,7 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
               )}
             </tbody>
           </table>
-        </div>
+        </FixedRows>
         {shownBills.length > 0 ? (
           <div className="flex justify-end border-t border-slate-100 px-3 py-2 dark:border-slate-800">
             <GmailPagination total={shownBills.length} {...gp.pager} />

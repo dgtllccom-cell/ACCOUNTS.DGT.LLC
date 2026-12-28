@@ -1,5 +1,6 @@
 "use client";
 
+import { FixedRows } from "@/components/design/fixed-rows";
 import { ColumnsButton, useColumnPrefs, type ColumnDef } from "@/components/design/table-tools";
 import { ViewModeToggle } from "@/components/layout/view-mode-toggle";
 import { loadingRouteOf, dmy } from "@/lib/purchases/loading-route";
@@ -753,7 +754,7 @@ export function PurchaseLoadingPaymentStatement({
           chips={Object.entries(summaryFigures.currencyTotals).map(([ccy, val]) => (
             <LsChip key={ccy}><CurrencyName code={ccy} /> {tt("plr.balance_short", "Bal")}: <b className="font-mono" dir="ltr">{fmt(val.remaining, 0)}</b></LsChip>
           ))} />
-        <div className="overflow-x-auto">
+        <FixedRows>
           <table ref={tableRef} className={lsTableSticky}>
             <thead>
               <tr data-ls-group>
@@ -903,7 +904,7 @@ export function PurchaseLoadingPaymentStatement({
               )}
             </tbody>
           </table>
-        </div>
+        </FixedRows>
       </LsPanel>
 
       {/* ── Loading Record Details (owner demo 26-Dec): 5 cards · bill goods total/loaded/balance · container statement · ⚙ columns · print ── */}

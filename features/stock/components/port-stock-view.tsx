@@ -9,10 +9,11 @@
  *   to warehouse     = Confirm Stock rows sent to a warehouse (they now belong to the Warehouse Account)
  *   balance at port  = purchased − sold from port − to warehouse
  */
+import { FixedRows } from "@/components/design/fixed-rows";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Anchor, Boxes, ShoppingCart, Warehouse, ArrowRight, RefreshCw } from "lucide-react";
-import { DemoCard, DemoCards, DemoBigFigure, DemoRows, DemoTopBar, DemoListBar, DemoTablePanel, DEMO_CARD_COLORS, demoSelect } from "@/components/design/demo-kit";
+import { DemoCard, DemoCards, DemoBigFigure, DemoRows, DemoTopBar, DemoChip, DemoListBar, DemoTablePanel, DEMO_CARD_COLORS, demoSelect } from "@/components/design/demo-kit";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { localizeGoods } from "@/lib/i18n/transliteration";
 import { translateValue } from "@/lib/i18n/table-values";
@@ -189,7 +190,6 @@ export function PortStockView({ lang: langProp, role }: { lang?: string; role?: 
     direct_sale: t("direct_sale", "Direct sale"),
   };
   const roleChip = role ? translateValue(s.lang, role.replace(/_/g, " ").toUpperCase()) : null;
-  const chip = (on: boolean) => `inline-flex h-[30px] items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition ${on ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`;
   const th = "px-3 py-2 text-start align-bottom text-[11px] font-extrabold uppercase tracking-wide text-slate-600";
   const sub = "block text-[10px] font-semibold normal-case tracking-normal text-slate-400";
 
@@ -215,17 +215,6 @@ export function PortStockView({ lang: langProp, role }: { lang?: string; role?: 
         </select>
       </DemoTopBar>
 
-      <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-slate-600">
-        <span className="rounded-md bg-slate-100 px-2 py-1">{t("flow_purchase", "Purchase Booking / Import")}</span>
-        <ArrowRight className="h-3.5 w-3.5 text-slate-400 rtl:rotate-180" aria-hidden="true" />
-        <span className="rounded-md bg-violet-100 px-2 py-1 text-violet-800">{t("flow_port", "At port — sell from here on Sales Booking / Export")}</span>
-        <ArrowRight className="h-3.5 w-3.5 text-slate-400 rtl:rotate-180" aria-hidden="true" />
-        <span className="rounded-md bg-slate-100 px-2 py-1">{t("flow_transfer", "Transfer")}</span>
-        <ArrowRight className="h-3.5 w-3.5 text-slate-400 rtl:rotate-180" aria-hidden="true" />
-        <span className="rounded-md bg-slate-100 px-2 py-1">{t("flow_warehouse", "Warehouse Account")}</span>
-        <p className="w-full text-[11.5px] font-medium text-slate-500">{t("flow_note", "Goods enter the Warehouse Account only when they are transferred. Until then they are counted here.")}</p>
-      </div>
-
       <DemoCards>
         <DemoCard title={t("purchased", "Purchased")} sub={t("purchased_sub", "Booking & import")} icon={<ShoppingCart />} color={DEMO_CARD_COLORS[0]} testId="pst-card-purchased">
           <DemoBigFigure value={qtyText(tot.purchased)} />
@@ -245,6 +234,13 @@ export function PortStockView({ lang: langProp, role }: { lang?: string; role?: 
             [saleLabel.export, qtyText(tot.saleKind.export)],
             [saleLabel.direct_sale, qtyText(tot.saleKind.direct_sale)],
           ]} />
+          {/* the way of the goods, in the card that has room for it */}
+          <p className="m-0 mt-2 text-[11.5px] font-bold leading-5 text-slate-600">
+            {[t("flow_purchase", "Purchase Booking / Import"), t("flow_port", "At port — sell from here on Sales Booking / Export"), t("flow_transfer", "Transfer"), t("flow_warehouse", "Warehouse Account")].map((x, i) => (
+              <React.Fragment key={x}>{i > 0 ? <ArrowRight className="mx-1 inline h-3 w-3 text-slate-400 rtl:rotate-180" aria-hidden="true" /> : null}<span className={i === 1 ? "text-violet-800" : ""}>{x}</span></React.Fragment>
+            ))}
+          </p>
+          <p className="m-0 text-[11.5px] leading-4 text-slate-500">{t("flow_note", "Goods enter the Warehouse Account only when they are transferred. Until then they are counted here.")}</p>
         </DemoCard>
         <DemoCard title={`${t("balance_port", "Balance at port")} · ${tot.byCountry ? t("country_wise", "Country-wise") : t("branch_wise", "Branch-wise")}`}
           sub={roleChip ?? undefined} icon={<Warehouse />} color={DEMO_CARD_COLORS[1]} testId="pst-card-balance">
@@ -253,22 +249,12 @@ export function PortStockView({ lang: langProp, role }: { lang?: string; role?: 
         </DemoCard>
       </DemoCards>
 
-      <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100/80 p-1.5" role="group">
-        <button type="button" className={chip(status === "")} aria-pressed={status === ""} onClick={() => setStatus("")}>
-          {t("all", "All")} <i className="not-italic opacity-70">{scoped.length}</i>
-        </button>
-        {STATUS_ORDER.map((st) => (
-          <button key={st} type="button" className={chip(status === st)} aria-pressed={status === st} onClick={() => setStatus(st)}>
-            {statusLabel[st]} <i className="not-italic opacity-70">{counts[st]}</i>
-          </button>
-        ))}
-      </div>
-
       <DemoTablePanel>
         <DemoListBar title={t("table_title", "Lot-wise port stock")} count={shown.length} countLabel={t("records", "records")}>
-          <span className="text-[11px] font-semibold text-indigo-100">{t("read_only", "Read-only view of the Stock Journal")}</span>
+          <DemoChip on={status === ""} onClick={() => setStatus("")}>{t("all", "All")} <span className="opacity-70">{scoped.length}</span></DemoChip>
+          {STATUS_ORDER.map((st) => <DemoChip key={st} on={status === st} onClick={() => setStatus(st)}>{statusLabel[st]} <span className="opacity-70">{counts[st]}</span></DemoChip>)}
         </DemoListBar>
-        <div className="relative overflow-x-auto">
+        <FixedRows>
           <table className="w-full min-w-[1080px] border-collapse text-xs">
             <thead className="border-b border-slate-200 bg-slate-50">
               <tr>
@@ -333,7 +319,7 @@ export function PortStockView({ lang: langProp, role }: { lang?: string; role?: 
               ))}
             </tbody>
           </table>
-        </div>
+        </FixedRows>
       </DemoTablePanel>
     </div>
   );

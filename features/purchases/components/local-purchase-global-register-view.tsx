@@ -1,5 +1,6 @@
 "use client";
 
+import { FixedRows } from "@/components/design/fixed-rows";
 import { localizeGoods } from "@/lib/i18n/transliteration";
 import { LocalPurchaseTransferStatus } from "./local-purchase-transfer-status";
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
@@ -1016,15 +1017,15 @@ export function LocalPurchaseGlobalRegisterView({
           ))}
         </RegisterListBar>
         </div>
-        <div className="overflow-x-auto min-h-[460px] pb-16">
+        <FixedRows className="min-h-[300px]">
           <table data-lp-bill-table className="w-full text-xs text-start border-collapse whitespace-nowrap print:whitespace-normal">
             {/* Approved Light Amber Header (#ffd257) with dark bold text & full grid lines */}
             <thead className="bg-[#ffd257] text-slate-900 border-b border-amber-300 text-[11px] font-black uppercase tracking-tight">
               <tr className="divide-x divide-amber-400/60">
                 <th className="py-2.5 px-2 text-center w-8">#</th>
-                <th className="py-2.5 px-3 text-start">{tr("BILL NO. / DATE")}</th>
-                <th className="py-2.5 px-3 text-start">{tr("Country / Branch")}</th>
-                <th className="py-2.5 px-3 text-start">{tr("Purchase / Sales Accounts")}</th>
+                <th className="py-2.5 px-2 text-start">{tr("BILL NO. / DATE")}</th>
+                <th className="py-2.5 px-2 text-start">{tr("Country / Branch")}</th>
+                <th className="whitespace-normal px-2 py-2 text-start leading-tight">{tr("Purchase / Sales Accounts")}</th>
                 <th className="w-[150px] whitespace-normal px-2 py-2 text-start leading-tight">{tr("GOODS NAME (BRAND / SIZE)")}</th>
                 <th className="whitespace-normal px-1.5 py-2 text-center leading-tight">{tr("Qty (Unit)")}</th>
                 <th className="w-[72px] whitespace-normal px-1.5 py-2 text-end leading-tight">{tr("GROSS / NET (KG)")}</th>
@@ -1035,7 +1036,7 @@ export function LocalPurchaseGlobalRegisterView({
                 <th className="whitespace-normal px-2 py-2 text-end leading-tight">{tr("Final Amount")}</th>
                 <th className="whitespace-normal px-2 py-2 text-end leading-tight">{tr("Paid Amount")}</th>
                 <th className="py-2.5 px-2 text-end">{tr("Balance")}</th>
-                <th className="py-2.5 px-3 text-center">{tr("Status")}</th>
+                <th className="py-2.5 px-1.5 text-center">{tr("Status")}</th>
                 <th className="py-2.5 px-2 text-center w-10">{tr("Actions")}</th>
               </tr>
             </thead>
@@ -1133,7 +1134,7 @@ export function LocalPurchaseGlobalRegisterView({
                       </td>
 
                       {/* Col 2: Bill No. / Date */}
-                      <td className="py-2 px-3 text-start">
+                      <td className="py-2 px-2 text-start">
                         <button
                           type="button"
                           data-print-text
@@ -1158,22 +1159,22 @@ export function LocalPurchaseGlobalRegisterView({
                       </td>
 
                       {/* Col 3: Country / Branch */}
-                      <td className="py-2 px-3 text-start">
+                      <td className="py-2 px-2 text-start">
                         <div className="flex items-center gap-1.5 leading-tight">
                           <span className="inline-block px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-200 font-mono font-black text-[10px]">
                             {countryCode}
                           </span>
-                          <span className="font-bold text-slate-800 dark:text-slate-100 text-xs truncate max-w-[130px]" title={mainBranch}>
+                          <span className="font-bold text-slate-800 dark:text-slate-100 text-xs truncate max-w-[115px]" title={mainBranch}>
                             {mainBranch}
                           </span>
                         </div>
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate max-w-[130px] ps-6 mt-0.5" title={cityBranch}>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate max-w-[115px] ps-6 mt-0.5" title={cityBranch}>
                           {cityBranch}
                         </div>
                       </td>
 
                       {/* Col 4: Purchase / Sales Accounts with interactive hover popup */}
-                      <td className="py-2 px-3 text-start relative group" data-account-popup="true">
+                      <td className="py-2 px-2 text-start relative group" data-account-popup="true">
                         <button
                           type="button"
                           onClick={(e) => {
@@ -1182,10 +1183,10 @@ export function LocalPurchaseGlobalRegisterView({
                           }}
                           className="text-start w-full cursor-pointer focus:outline-none block"
                         >
-                          <div className="font-bold text-slate-900 dark:text-slate-100 leading-tight truncate max-w-[150px]" title={purchAcc.name}>
+                          <div className="font-bold text-slate-900 dark:text-slate-100 leading-tight truncate max-w-[130px]" title={purchAcc.name}>
                             {purchAcc.name}
                           </div>
-                          <div className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 mt-0.5 leading-tight truncate max-w-[150px]" title={salesAcc.name}>
+                          <div className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 mt-0.5 leading-tight truncate max-w-[130px]" title={salesAcc.name}>
                             {salesAcc.name}
                           </div>
                         </button>
@@ -1318,7 +1319,7 @@ export function LocalPurchaseGlobalRegisterView({
                       </td>
 
                       {/* Col 15: Status */}
-                      <td className="py-2.5 px-3 text-center">
+                      <td className="py-2.5 px-1.5 text-center">
                         {renderStatusBadge(r)}
                       </td>
 
@@ -1479,7 +1480,7 @@ export function LocalPurchaseGlobalRegisterView({
               )}
             </tbody>
           </table>
-        </div>
+        </FixedRows>
       </div>
 
       {transferShown && (() => {

@@ -8,7 +8,7 @@ import {
 describe("Daily Payment Entry — four Payment Options on the existing journal pages", () => {
   it("defines exactly the four options, by area and source", () => {
     expect(PAYMENT_OPTIONS.map(o => o.label)).toEqual([
-      "Sales Booking Payment Option", "Local Sales Payment Option", "Purchase Booking Payment Option", "Local Purchase Payment Option",
+      "Sales Booking Payment", "Local Sales Payment", "Purchase Booking Payment", "Local Purchase Payment",
     ]);
     expect(PAYMENT_TYPES.sales.map(t => t.type)).toEqual(["advance", "credit", "remaining", "history", "final"]);
     expect(PAYMENT_TYPES.purchase.map(t => t.type)).toEqual(["advance", "endorsement", "credit", "remaining", "history", "final"]);
