@@ -13,7 +13,7 @@ const cap = "grid min-w-0 gap-0.5 text-xs font-semibold text-slate-600 dark:text
 
 export function BiltyButtons({ lang, bilty, form, goods, className }: { lang: string; bilty: Bilty; form: EntryForm; goods: readonly BlGoodsItem[]; className: string }) {
   return <>{([["route", "Route Bilty"], ["freight", "Freight Bilty"]] as Array<[BiltyKind, string]>).map(([k, en]) => (
-    <button key={k} type="button" data-testid={`bilty-${k}`} className={className} onClick={() => openBiltyPrint(k, lang as never, bilty, form, goods)}><Printer className="h-3.5 w-3.5" />{t(lang, `bilty.${k}` as never, en)}</button>
+    <button key={k} type="button" data-testid={`bilty-${k}`} className={className} onClick={() => void openBiltyPrint(k, lang as never, bilty, form, goods)}><Printer className="h-3.5 w-3.5" />{t(lang, `bilty.${k}` as never, en)}</button>
   ))}</>;
 }
 
@@ -62,11 +62,14 @@ export function BiltyFields({ lang, value: b, onChange, form, goods }: { lang: s
       {field("remarks", w("remarks", "Remarks"))}
       <details className="rounded-lg border border-slate-200 p-2 dark:border-slate-800">
         <summary className="cursor-pointer text-xs font-bold text-slate-800 dark:text-slate-200">{w("letterhead", "Top of the paper (company, offices, phones)")}</summary>
+        <p className="m-0 mt-1 text-xs font-semibold text-slate-600 dark:text-slate-400">{w("head_hint", "Leave it empty to print the company of the branch.")}</p>
         <div className="mt-1.5 grid gap-1.5">
           <label className={cap}>{w("company_en", "Company name (English)")}<input dir="ltr" value={b.head.name} onChange={(e) => head({ name: e.target.value })} className={box} /></label>
           <label className={cap}>{w("company_ur", "Company name (Urdu)")}<input dir="rtl" value={b.head.nameLocal} onChange={(e) => head({ nameLocal: e.target.value })} className={box} /></label>
           <label className={cap}>{w("offices", "Offices, one on each line")}<textarea dir="rtl" rows={2} value={b.head.offices} onChange={(e) => head({ offices: e.target.value })} className={`${box} h-auto py-1.5`} /></label>
           <label className={cap}>{w("head_phones", "Phone numbers, one on each line")}<textarea data-testid="bilty-phones" dir="ltr" rows={4} value={b.head.phones} onChange={(e) => head({ phones: e.target.value })} className={`${box} h-auto py-1.5`} /></label>
+          <label className={cap}>{w("line", "Line under the name")}<input value={b.head.line} onChange={(e) => head({ line: e.target.value })} className={box} /></label>
+          <label className={cap}>{w("mark", "Trade mark behind the table")}<input value={b.head.mark} onChange={(e) => head({ mark: e.target.value })} className={box} /></label>
         </div>
       </details>
       <div className="grid grid-cols-2 gap-1.5"><BiltyButtons lang={lang} bilty={b} form={form} goods={goods} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-slate-800 px-2 text-xs font-bold text-white hover:bg-slate-900" /></div>

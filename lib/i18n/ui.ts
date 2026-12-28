@@ -11173,6 +11173,10 @@ export type UiKey =
   | "bilty.sign_owner"
   | "bilty.sign_clerk"
   | "bilty.mark"
+  | "bilty.terms"
+  | "bilty.sign_receiver"
+  | "bilty.head_hint"
+  | "bilty.line"
   | "bilty.sr"
   | "bilty.kind"
   | "bilty.unit"
@@ -44938,7 +44942,11 @@ const en: Dict = {
   "bilty.route_note2": "If goods other than those of this bilty are found, the truck driver is responsible, not the company.",
   "bilty.sign_owner": "Signature of the owner or driver",
   "bilty.sign_clerk": "Signature of the booking clerk",
-  "bilty.mark": "Trade 666 Mark",
+  "bilty.mark": "Trade mark behind the table",
+  "bilty.terms": "Terms",
+  "bilty.sign_receiver": "Signature of the receiver",
+  "bilty.head_hint": "Leave it empty to print the company of the branch.",
+  "bilty.line": "Line under the name",
   "bilty.sr": "Serial",
   "bilty.kind": "Goods",
   "bilty.unit": "Unit",
@@ -80633,7 +80641,11 @@ const ur: Dict = {
   "bilty.route_note2": "اگر بلٹی کے علاوہ کوئی مال ملا تو اس کی ذمہ داری کمپنی کی نہ ہوگی، وہ ذمہ داری ٹرک ڈرائیور پر ہوگی۔",
   "bilty.sign_owner": "دستخط مالک یا ٹرک ڈرائیور",
   "bilty.sign_clerk": "دستخط بکنگ کلرک",
-  "bilty.mark": "ٹریڈ 666 مارک",
+  "bilty.mark": "ٹیبل کے پیچھے ٹریڈ مارک",
+  "bilty.terms": "شرائط",
+  "bilty.sign_receiver": "دستخط وصول کنندہ",
+  "bilty.head_hint": "خالی چھوڑیں تو برانچ کی اپنی کمپنی چھپے گی۔",
+  "bilty.line": "نام کے نیچے کی لائن",
   "bilty.sr": "سیریل نمبر",
   "bilty.kind": "جنس",
   "bilty.unit": "نام",
@@ -116448,7 +116460,11 @@ const ar: Dict = {
   "bilty.route_note2": "إذا وُجدت بضاعة غير المذكورة في البوليصة فالمسؤولية على السائق وليست على الشركة.",
   "bilty.sign_owner": "توقيع المالك أو السائق",
   "bilty.sign_clerk": "توقيع كاتب الحجز",
-  "bilty.mark": "علامة 666 التجارية",
+  "bilty.mark": "العلامة التجارية خلف الجدول",
+  "bilty.terms": "الشروط",
+  "bilty.sign_receiver": "توقيع المستلم",
+  "bilty.head_hint": "اتركه فارغاً لطباعة شركة الفرع.",
+  "bilty.line": "السطر تحت الاسم",
   "bilty.sr": "التسلسل",
   "bilty.kind": "الصنف",
   "bilty.unit": "الوحدة",
@@ -152262,7 +152278,11 @@ const fa: Dict = {
   "bilty.route_note2": "اگر باری غیر از بار این بارنامه پیدا شود، مسئولیت با راننده است نه شرکت.",
   "bilty.sign_owner": "امضای مالک یا راننده",
   "bilty.sign_clerk": "امضای کارمند ثبت",
-  "bilty.mark": "نشان تجاری 666",
+  "bilty.mark": "نشان تجاری پشت جدول",
+  "bilty.terms": "شرایط",
+  "bilty.sign_receiver": "امضای گیرنده",
+  "bilty.head_hint": "خالی بگذارید تا شرکت شعبه چاپ شود.",
+  "bilty.line": "خط زیر نام",
   "bilty.sr": "ردیف",
   "bilty.kind": "جنس",
   "bilty.unit": "واحد",
@@ -188081,7 +188101,11 @@ const ps: Dict = {
   "bilty.route_note2": "که له دې بارنامې پرته بل مال وموندل شو، مسوولیت یې پر چلوونکي دی، نه پر شرکت.",
   "bilty.sign_owner": "د خاوند یا چلوونکي لاسلیک",
   "bilty.sign_clerk": "د بکینګ کارکوونکي لاسلیک",
-  "bilty.mark": "د 666 سوداګریزه نښه",
+  "bilty.mark": "د جدول شاته سوداګریزه نښه",
+  "bilty.terms": "شرطونه",
+  "bilty.sign_receiver": "د اخیستونکي لاسلیک",
+  "bilty.head_hint": "تش یې پرېږدئ چې د څانګې شرکت چاپ شي.",
+  "bilty.line": "د نوم لاندې کرښه",
   "bilty.sr": "لړ شمېره",
   "bilty.kind": "جنس",
   "bilty.unit": "واحد",

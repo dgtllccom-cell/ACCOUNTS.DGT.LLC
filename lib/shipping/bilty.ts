@@ -10,7 +10,7 @@ import type { EntryForm } from "@/lib/shipping/transport-entries";
 type Rec = Record<string, any>;
 export type BiltyKind = "route" | "freight";
 export type BiltyExpense = { name: string; amount: string };
-export type BiltyHead = { name: string; nameLocal: string; line: string; offices: string; phones: string };
+export type BiltyHead = { name: string; nameLocal: string; line: string; offices: string; phones: string; /** faint mark behind the freight table */ mark: string };
 export type Bilty = {
   routeNo: string; freightNo: string; date: string; sender: string; receiver: string; warehouse: string; phone: string; truckName: string; remarks: string;
   currency: string; advance: string; expenses: BiltyExpense[];
@@ -18,11 +18,8 @@ export type Bilty = {
   fares: Record<string, string>; owners: Record<string, string>; head: BiltyHead;
 };
 
-/** The letterhead of the owner's printed books. Phone numbers are typed once on the form and then come back on every new entry. */
-export const BILTY_HEAD: BiltyHead = {
-  name: "Asmatullah, Najeebullah International Trading Company", nameLocal: "عصمت اللہ، نجیب اللہ انٹرنیشنل ٹریڈنگ کمپنی", line: "(امپورٹر، ایکسپورٹر اینڈ کسٹم کلیئرنگ ایجنٹس) آل پاکستان سپلائرز",
-  offices: "چمن آفس: مال روڈ چمن\nکوئٹہ آفس: فلیٹ نمبر 7 نوید پلازہ منصفی روڈ کوئٹہ", phones: "",
-};
+/** Every branch has a company of its own: empty lines are filled from the branch's letterhead when the paper is printed, else they stay blank. */
+export const BILTY_HEAD: BiltyHead = { name: "", nameLocal: "", line: "", offices: "", phones: "", mark: "" };
 export const emptyBilty = (head: BiltyHead = BILTY_HEAD): Bilty => ({ routeNo: "", freightNo: "", date: "", sender: "", receiver: "", warehouse: "", phone: "", truckName: "", remarks: "", currency: "PKR", advance: "", expenses: [], fares: {}, owners: {}, head: { ...head } });
 
 const s = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : ""), words = (v: unknown): Record<string, string> => (v && typeof v === "object" ? Object.fromEntries(Object.entries(v as Rec).map(([k, x]) => [k, s(x)]).filter(([, x]) => x)) : {});
@@ -31,8 +28,8 @@ export function biltyOf(saved: unknown, head?: BiltyHead): Bilty {
   for (const k of ["routeNo", "freightNo", "date", "sender", "receiver", "warehouse", "phone", "truckName", "remarks", "currency", "advance"] as const) if (s(b[k])) base[k] = s(b[k]);
   return { ...base, fares: words(b.fares), owners: words(b.owners), expenses: (Array.isArray(b.expenses) ? b.expenses : []).map((e: Rec) => ({ name: s(e?.name), amount: s(e?.amount) })).filter((e: BiltyExpense) => e.name || e.amount), head: { ...base.head, ...words(b.head) } };
 }
-/** The letterhead of the newest entry that has one, so it is written only once. */
-export const lastHead = (records: readonly Rec[]): BiltyHead | undefined => { const h = records.map((r) => r?.report_payload?.bilty?.head).find((x) => x && s(x.phones)); return h ? biltyOf({ head: h }).head : undefined; };
+/** The letterhead that the same branch wrote last, so it is written only once and never crosses to another branch's company. */
+export const lastHead = (records: readonly Rec[], branchId?: string | null): BiltyHead | undefined => { const h = records.filter((r) => s(r?.city_branch_id) === s(branchId)).map((r) => r?.report_payload?.bilty?.head).find((x) => x && Object.values(words(x)).length); return h ? biltyOf({ head: h }).head : undefined; };
 
 const n = (v: unknown) => { const x = Number(String(v ?? "").replace(/,/g, "")); return Number.isFinite(x) ? x : 0; }, cents = (v: number) => Math.round(v * 100) / 100;
 export type BiltyFacts = Bilty & {

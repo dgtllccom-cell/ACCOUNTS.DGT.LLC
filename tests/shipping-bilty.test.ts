@@ -14,14 +14,16 @@ it("adds up the freight and takes what is not written from the entry", () => {
 });
 it("prints both papers in all five languages, with no missing word and nothing that can run", () => {
   const x = biltyFacts({ ...bilty, remarks: "<img src=x onerror=1>" }, form, goods);
-  for (const lang of ["en", "ur", "ar", "fa", "ps"] as const) for (const kind of ["route", "freight"] as const) { const h = biltyHtml(kind, lang, x); expect(h).not.toMatch(/bilty\.[a-z]|undefined|NaN|<img/); expect(h).toContain("TLK-901"); }
+  for (const lang of ["en", "ur", "ar", "fa", "ps"] as const) for (const kind of ["route", "freight"] as const) { const h = biltyHtml(kind, lang, x); expect(h).not.toMatch(/bilty\.[a-z]|undefined|NaN|<img/); expect(h).toContain("TLK-901"); expect(h).toContain("Truck No."); expect(h).toContain(lang === "en" ? "ٹرک نمبر" : "Terms"); }
+  // no company of our own is written: each branch has its own
+  expect(biltyHtml("route", "ur", x)).not.toMatch(/Asmatullah|عصمت/);
   expect(biltyHtml("route", "ur", x)).toContain("راستہ بلٹی"); expect(biltyHtml("freight", "ur", x)).toContain("49,050 PKR"); expect(biltyHtml("route", "ur", x)).toContain("A4 landscape");
 });
 it("is kept with a truck entry only, and its letterhead comes back on the next one", () => {
   const body = bodyFromForm("road", form, goods, null, { bilty });
   expect(biltyOf(body.reportPayload.bilty)).toEqual(bilty);
   expect(bodyFromForm("sea", form, goods, null, { bilty }).reportPayload.bilty).toBeUndefined();
-  expect(lastHead([{ report_payload: {} }, { report_payload: { bilty: { head: { ...bilty.head, phones: "081-0000000" } } } }])?.phones).toBe("081-0000000");
+  expect(lastHead([{ city_branch_id: "other", report_payload: { bilty: { head: { name: "Another company" } } } }, { city_branch_id: "b1", report_payload: {} }, { city_branch_id: "b1", report_payload: { bilty: { head: { ...bilty.head, phones: "081-0000000" } } } }], "b1")?.phones).toBe("081-0000000");
   expect(lastHead([{ report_payload: { bilty } }])).toBeUndefined();
   void formFromRecord;
 });

@@ -119,6 +119,8 @@ export function BlEntryView({
   const [goodsItems, setGoodsItems] = useState<BlGoodsItem[]>(() => (Array.isArray(openedRecord?.report_payload?.goodsItems) ? goodsWithContainers(mode, formFromRecord(openedRecord), openedRecord.report_payload.goodsItems) : []));
   const [route, setRouteState] = useState<EntryRoute>(() => (openedRecord ? routeFromRecord(openedRecord) : emptyRoute()));
   const [partyLinks, setPartyLinks] = useState<EntryParties>(() => openedRecord?.report_payload?.partyLinks ?? {});
+  /** truck entries read with the form: the top of the bilty comes back from the last one of the same branch */
+  const [heads, setHeads] = useState<any[]>([]);
   /** a truck entry also carries its route bilty and freight bilty */
   const [bilty, setBilty] = useState<Bilty>(() => biltyOf(openedRecord?.report_payload?.bilty));
   const setRoute = useCallback((next: EntryRoute) => { setRouteState(next); setForm((f) => ({ ...f, ...fieldsOfRoute(next) })); setEntryError(""); }, []);
@@ -146,8 +148,7 @@ export function BlEntryView({
     void apiGet<any>(`/api/erp/shipping/bl-records?limit=300&mode=${mode}`).then((res) => {
       if (!live) return;
       setLedgers(res?.filters?.ledgers ?? []);
-      // the top of the paper is written once and comes back on the next entry
-      if (mode === "road") { const head = lastHead(res?.records ?? []); if (head) setBilty((b) => (b.head.phones ? b : { ...b, head })); }
+      if (mode === "road") setHeads(res?.records ?? []);
       setMade(Object.fromEntries((res?.records ?? []).filter((x: any) => x.report_payload?.orderId).map((x: any) => [`${x.report_payload.orderId}|${x.report_payload.orderPart ?? ""}`, String(x.bl_number ?? "")])));
     }).catch(() => null);
     if (!openedRecord) {
@@ -187,6 +188,8 @@ export function BlEntryView({
       return next;
     });
   }, [intake.draft]);
+  const headBranch = form.cityBranchId;
+  useEffect(() => { const head = lastHead(heads, headBranch); if (head) setBilty((b) => (Object.values(b.head).some(Boolean) ? b : { ...b, head })); }, [heads, headBranch]);
   const parts = useMemo(() => orderParts(orders, mode), [orders, mode]);
   function fillFromOrder(value: string) {
     const picked = parts.find((p) => p.value === value);
