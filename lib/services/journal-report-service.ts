@@ -1,3 +1,4 @@
+import { accountReach, type AccountReach } from "@/lib/accounts/account-contact";
 import { sqlInvestmentEntryVisible, sqlInvestmentAccountVisible } from "@/lib/investment/access";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { applyDailyRatesToLines } from "@/lib/roznamcha/daily-usd-rate";
@@ -71,7 +72,8 @@ export type JournalRegisterRow = {
   branchName: string | null;
   accountBranchName: string | null;
   transactionBranchName: string | null;
-  contactInfo: string | null;
+  /** WhatsApp, phone and e-mail of the account holder */
+  reach: AccountReach | null;
   createdById: string | null;
   createdByName: string | null;
   createdByCode: string | null;
@@ -322,7 +324,7 @@ export class JournalReportService {
 
     const [eaRows, ledgerRows, countryRows, cbRows, cityBRows, userRows] = await Promise.all([
       accountIds.length
-        ? sql`select id, name, code, company_id, customer_id, account_number, customer_number, kind, status, contacts, city_branch_id, country_branch_id from enterprise_accounts where id = any(${accountIds}::uuid[])`
+        ? sql`select id, name, code, company_id, customer_id, account_number, customer_number, kind, status, contacts, country_id, city_branch_id, country_branch_id from enterprise_accounts where id = any(${accountIds}::uuid[])`
         : Promise.resolve([]),
       ledgerIds.length ? sql`select id, name, code, city_branch_id, country_branch_id from ledgers where id = any(${ledgerIds}::uuid[])` : Promise.resolve([]),
       countryIds.length ? sql`select id, name from countries where id = any(${countryIds}::uuid[])` : Promise.resolve([]),
@@ -335,11 +337,14 @@ export class JournalReportService {
 
     const companyIds = unique((eaRows as any[]).map((r) => r.company_id));
     const customerIds = unique((eaRows as any[]).map((r) => r.customer_id));
-    const [companyRows, customerRows] = await Promise.all([
+    // a number saved without its country code belongs to the country of the account, not of the entry
+    const holderCountryIds = unique((eaRows as any[]).map((r) => r.country_id));
+    const [companyRows, customerRows, holderCountries] = await Promise.all([
       companyIds.length ? sql`select id, name from companies where id = any(${companyIds}::uuid[])` : Promise.resolve([]),
       customerIds.length
-        ? sql`select id, customer_name from customers where id = any(${customerIds}::uuid[])`
-        : Promise.resolve([])
+        ? sql`select id, customer_name, mobile, whatsapp, email from customers where id = any(${customerIds}::uuid[])`
+        : Promise.resolve([]),
+      holderCountryIds.length ? sql`select id, iso2, phone_code from countries where id = any(${holderCountryIds}::uuid[])` : Promise.resolve([])
     ]);
 
     // Resolve every human-readable name into the viewer's language through the same central
@@ -372,6 +377,7 @@ export class JournalReportService {
 
     const eaById = new Map(localizedEa.map((r) => [r.id, r]));
     const ledgerById = new Map(localizedLedger.map((r) => [r.id, r]));
+    const holderCountryById = new Map((holderCountries as any[]).map((r) => [r.id, r]));
     const countryById = new Map(localizedCountry.map((r) => [r.id, r]));
     const cbById = new Map(localizedCb.map((r) => [r.id, r]));
     const cityBById = new Map(localizedCityB.map((r) => [r.id, r]));
@@ -393,16 +399,7 @@ export class JournalReportService {
       const companyId = ea?.company_id ?? null;
       const customerId = ea?.customer_id ?? null;
 
-      // Contact info
-      let contactInfo: string | null = null;
-      if (ea?.contacts) {
-        if (typeof ea.contacts === "object") {
-          const c = ea.contacts as any;
-          contactInfo = [c.phone, c.mobile, c.email].filter(Boolean).join(" · ") || null;
-        } else if (typeof ea.contacts === "string") {
-          contactInfo = ea.contacts;
-        }
-      }
+      const reach = accountReach(ea?.contacts, customerId ? customerById.get(customerId) : null, holderCountryById.get(ea?.country_id));
 
       // Branches: Account branch vs Transaction branch
       const txBranchName = row.city_branch_id ? (cityBById.get(row.city_branch_id)?.name ?? null) : (row.country_branch_id ? (cbById.get(row.country_branch_id)?.name ?? null) : null);
@@ -468,7 +465,7 @@ export class JournalReportService {
         branchName,
         accountBranchName: acctBranchName,
         transactionBranchName: txBranchName,
-        contactInfo,
+        reach,
         createdById: row.created_by,
         createdByCode: row.created_by ? (userById.get(row.created_by)?.user_code ?? null) : null,
         branchCode: (row.city_branch_id ? cityBById.get(row.city_branch_id)?.code : cbById.get(row.country_branch_id)?.code) ?? null,

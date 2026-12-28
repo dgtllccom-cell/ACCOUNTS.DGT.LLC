@@ -4,6 +4,8 @@ import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 import { GmailPagination } from "@/components/ui/gmail-pagination";
 import { HoverCellsArea } from "@/components/ui/hover-cells-area";
 import { NarrationCell, Stacked, ledgerTd, ledgerTh, narrationHover } from "@/components/ledger/ledger-cells";
+import { ContactCell, entryMessage } from "@/components/ledger/contact-cell";
+import type { AccountReach } from "@/lib/accounts/account-contact";
 import { narrationLine } from "@/lib/reports/narration";
 import { BranchCodeCard } from "@/features/roznamcha/components/branch-code-card";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -88,7 +90,7 @@ type JournalRegisterRow = {
   branchName: string | null;
   accountBranchName: string | null;
   transactionBranchName: string | null;
-  contactInfo: string | null;
+  reach?: AccountReach | null;
   createdByName: string | null;
   approvedByName: string | null;
   approvalStatus: "approved" | "pending";
@@ -948,13 +950,14 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                   {headOf(c.key)}
                 </Th>
               ))}
+              <Th className={cn(ledgerTh, "text-center")}>{s.tGlobal("ltab.contact", "Contact")}</Th>
               <Th className={`px-2.5 py-2 font-semibold text-slate-700 dark:text-slate-200 text-center uppercase tracking-wider text-[11px]`}>{s.tGlobal("common.actions", "Actions")}</Th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {(data?.table.rows.length ?? 0) === 0 ? (
               <tr>
-                <td colSpan={tableColumns.length + 1} className="px-3 py-8 text-center text-slate-400">
+                <td colSpan={tableColumns.length + 2} className="px-3 py-8 text-center text-slate-400">
                   {s.t("no_records", "No journal entries found for the selected filters.")}
                 </td>
               </tr>
@@ -978,6 +981,9 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                       {renderCell(row, c.key)}
                     </td>
                   ))}
+                  <td className={ledgerTd} onClick={(e) => e.stopPropagation()}>
+                    <ContactCell lang={s.lang} reach={row.reach} subject={[row.accountCode, row.voucherNo].filter(Boolean).join(" ")} message={entryMessage(s.lang, { name: row.accountName ?? "", code: row.accountCode ?? "", date: columnValue(row, "date"), no: row.voucherNo || row.journalNo || "—", amount: `${row.debit ? "DR" : "CR"} ${numberFmt(row.debit || row.credit)} ${row.currency}` })} />
+                  </td>
                   <td className="px-2.5 py-1.5 whitespace-nowrap text-center" onClick={(e) => e.stopPropagation()}>
                     <RowActionMenu
                       label={s.tGlobal("common.actions", "Actions")}
@@ -1030,6 +1036,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                     )}
                   </td>
                 ))}
+                <td />
                 <td />
               </tr>
             </tfoot>
