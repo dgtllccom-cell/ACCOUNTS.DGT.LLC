@@ -4,7 +4,7 @@ import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 import { GmailPagination } from "@/components/ui/gmail-pagination";
 import { HoverCellsArea } from "@/components/ui/hover-cells-area";
 import { NarrationCell, Stacked, ledgerTd, ledgerTh, narrationHover } from "@/components/ledger/ledger-cells";
-import { ContactCell, entryMessage } from "@/components/ledger/contact-cell";
+import { ContactCell, contactTd, contactTh, entryMessage } from "@/components/ledger/contact-cell";
 import type { AccountReach } from "@/lib/accounts/account-contact";
 import { narrationLine } from "@/lib/reports/narration";
 import { BranchCodeCard } from "@/features/roznamcha/components/branch-code-card";
@@ -950,7 +950,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                   {headOf(c.key)}
                 </Th>
               ))}
-              <Th className={cn(ledgerTh, "text-center")}>{s.tGlobal("ltab.contact", "Contact")}</Th>
+              <Th className={cn(ledgerTh, contactTh)}>{s.tGlobal("ltab.contact", "Contact")}</Th>
               <Th className={`px-2.5 py-2 font-semibold text-slate-700 dark:text-slate-200 text-center uppercase tracking-wider text-[11px]`}>{s.tGlobal("common.actions", "Actions")}</Th>
             </tr>
           </thead>
@@ -981,7 +981,7 @@ export function JournalReportingView({ context, langProp }: { context: ReportCon
                       {renderCell(row, c.key)}
                     </td>
                   ))}
-                  <td className={ledgerTd} onClick={(e) => e.stopPropagation()}>
+                  <td className={contactTd} onClick={(e) => e.stopPropagation()}>
                     <ContactCell lang={s.lang} reach={row.reach} subject={[row.accountCode, row.voucherNo].filter(Boolean).join(" ")} message={entryMessage(s.lang, { name: row.accountName ?? "", code: row.accountCode ?? "", date: columnValue(row, "date"), no: row.voucherNo || row.journalNo || "—", amount: `${row.debit ? "DR" : "CR"} ${numberFmt(row.debit || row.credit)} ${row.currency}` })} />
                   </td>
                   <td className="px-2.5 py-1.5 whitespace-nowrap text-center" onClick={(e) => e.stopPropagation()}>

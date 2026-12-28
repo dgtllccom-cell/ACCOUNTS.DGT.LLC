@@ -33,6 +33,10 @@ export function ContactCell({ lang, reach, message, subject }: { lang: string; r
   );
 }
 
+/** The contact column stays in sight at the end of a wide table while the rest scrolls. */
+export const contactTd = "sticky end-0 z-[1] border-s border-slate-200 bg-white px-2 py-2 align-middle dark:border-slate-700 dark:bg-slate-900";
+export const contactTh = "sticky end-0 z-[2] border-s border-slate-200 bg-slate-50 text-center dark:border-slate-700 dark:bg-slate-800";
+
 /** The message that stands ready for one entry of an account. */
 export const entryMessage = (lang: string, x: { name: string; code: string; date: string; no?: string; amount: string; balance?: string }) => [
   `${x.name} (${x.code})`, `${t(lang as never, "ltab.date" as never, "Date")}: ${x.date}`, ...(x.no ? [`${t(lang as never, "ltab.no" as never, "No.")}: ${x.no}`] : []), x.amount,

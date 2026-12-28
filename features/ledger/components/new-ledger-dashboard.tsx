@@ -1,7 +1,7 @@
 "use client";
 
 import { DemoCard, DemoTopBar, DEMO_CARD_COLORS, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
-import { ContactCell, entryMessage } from "@/components/ledger/contact-cell";
+import { ContactCell, contactTd, contactTh, entryMessage } from "@/components/ledger/contact-cell";
 import { DrCrMark, EntryNoCell, NarrationCell, entryKind, ledgerTd, ledgerTh, narrationHover, serialOf } from "@/components/ledger/ledger-cells";
 import { dayOf, localDay, narrationLine } from "@/lib/reports/narration";
 import { DemoCardsGrid } from "@/components/design/sl-demo-extras";
@@ -672,7 +672,7 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
                     ["date", "Date"], ["serial", "Serial"], ["branch", "Branch"], ["user", "User"], ["no", "No."], ["details", "Details"], ["dr", "DR"], ["cr", "CR"], ["balance", "Balance"],
                     ...(isSuperAdmin ? [["rate", "Rate"], ["dr_usd", "DR USD"], ["cr_usd", "CR USD"], ["bal_usd", "Balance USD"]] : []), ["contact", "Contact"]
                   ] as [string, string][]).map(([k, head]) => (
-                    <Th key={k} style={k === "details" ? { width: "38%" } : undefined} className={cn(ledgerTh, ["dr", "cr", "balance", "rate", "dr_usd", "cr_usd", "bal_usd"].includes(k) ? "text-end" : k === "contact" ? "text-center" : "text-start")}>
+                    <Th key={k} style={k === "details" ? { width: "38%" } : undefined} className={cn(ledgerTh, ["dr", "cr", "balance", "rate", "dr_usd", "cr_usd", "bal_usd"].includes(k) ? "text-end" : k === "contact" ? contactTh : "text-start")}>
                       {t(activeLang, `ltab.${k}` as never, head)}
                     </Th>
                   ))}
@@ -713,7 +713,7 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
                             <td className={cn(num, "font-bold")}>{usdBal.text}</td>
                           </>
                         )}
-                        <td className={ledgerTd}><ContactCell lang={activeLang} reach={account?.accountReach} subject={[account?.accountCode || account?.ledgerCode, line.referenceNo].filter(Boolean).join(" ")} message={entryMessage(activeLang, { name: account?.accountName || account?.ledgerName || "", code: account?.accountCode || account?.ledgerCode || "", date: fmtDate(line.entryDate), no: line.referenceNo || "—", amount: `${line.debit > 0 ? "DR" : "CR"} ${fmtNumber(line.debit || line.credit)} ${account?.ledgerCurrency ?? ""}`.trim(), balance: `${lineBal.text} ${account?.ledgerCurrency ?? ""}`.trim() })} /></td>
+                        <td className={contactTd}><ContactCell lang={activeLang} reach={account?.accountReach} subject={[account?.accountCode || account?.ledgerCode, line.referenceNo].filter(Boolean).join(" ")} message={entryMessage(activeLang, { name: account?.accountName || account?.ledgerName || "", code: account?.accountCode || account?.ledgerCode || "", date: fmtDate(line.entryDate), no: line.referenceNo || "—", amount: `${line.debit > 0 ? "DR" : "CR"} ${fmtNumber(line.debit || line.credit)} ${account?.ledgerCurrency ?? ""}`.trim(), balance: `${lineBal.text} ${account?.ledgerCurrency ?? ""}`.trim() })} /></td>
                       </tr>
                     );
                   })
