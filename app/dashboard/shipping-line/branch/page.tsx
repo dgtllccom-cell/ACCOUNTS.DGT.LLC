@@ -1,1 +1,1 @@
-export { default, metadata, dynamic } from "../../city/shipping-line/page";
+export { default, generateMetadata, dynamic } from "../../city/shipping-line/page";
