@@ -9,13 +9,21 @@
 import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Award, CheckCircle2, Loader2, Plus, RefreshCw, Target, Trash2, X } from "lucide-react";
+import { Award, BarChart3, CheckCircle2, ClipboardList, Globe, Loader2, Plus, Printer, RefreshCw, Target, Trash2, User, X } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { apiGet, apiPatch, apiPost } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
 import { UniversalPrintActionButton } from "@/components/reports/universal-print-action-button";
-
-import { DemoTopBar, demoNewBtn, demoTabClass } from "@/components/design/demo-kit";
+import { t as tGlobal } from "@/lib/i18n/ui";
+import { printStore } from "@/lib/store/print-store";
+import { useErpPageMenu } from "@/components/layout/erp-page-menu";
+import { ScopeFilter, useScopeFilter, roleBreakdown, roleLabel } from "@/components/layout/top-bar-tools";
+import { rgTd, rgTh, rgNum } from "@/components/design/register-cells";
+import { buildAppraisalPrint, buildAppraisalRegisterPrint } from "@/lib/hr-attendance/print";
+import {
+  DEMO_CARD_COLORS, DemoBigFigure, DemoCard, DemoCards, DemoChip, DemoListBar, DemoRows, DemoTablePanel, DemoTile, DemoTileRow, DemoTopBar,
+  demoInput, demoListBtn, demoNewBtn,
+} from "@/components/design/demo-kit";
 type Row = Record<string, any>;
 type Tab = "list" | "mine" | "report";
 const INP = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 dark:border-slate-700 dark:bg-slate-800";
@@ -71,72 +79,132 @@ export function PerformanceAppraisalView({ lang }: { lang?: string }) {
   useEffect(() => { void load(); }, [load]);
 
   const periods = useMemo(() => [...new Set(rows.map((r) => r.period_label))].sort().reverse(), [rows]);
+  const [search, setSearch] = useState("");
+
+  // one role + country (Super Admin) / branch (Country Admin) dropdown over the rows the API returned (the API enforces scope)
+  const sf = useScopeFilter<Row>(rows, (r) => r.country_name, (r) => r.city_branch_name);
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return sf.filtered.filter((r) => !q || [r.employee_name, r.employee_code, r.appraisal_no, r.department, r.reviewer_name].some((x) => String(x ?? "").toLowerCase().includes(q)));
+  }, [sf.filtered, search]);
+  const scopeText = `${roleLabel(s.lang, sf.scope)} · ${sf.value || (sf.level === "super_admin" ? tGlobal(s.lang, "tb.scope_all_countries", "All Countries (Global)") : sf.scope.branchDisplayName || sf.scope.countryName || "")}`;
+
+  const cards = useMemo(() => {
+    const by = (st: string) => shown.filter((r) => r.status === st).length;
+    const rated = shown.filter((r) => r.overall_rating != null);
+    const avg = rated.length ? rated.reduce((x, r) => x + Number(r.overall_rating), 0) / rated.length : null;
+    const bands: Record<string, number> = {};
+    for (const r of rated) bands[r.rating_band] = (bands[r.rating_band] ?? 0) + 1;
+    return { total: shown.length, draft: by("draft"), submitted: by("submitted"), acknowledged: by("acknowledged"), closed: by("closed"), avg, rated: rated.length, bands };
+  }, [shown]);
+  const rb = roleBreakdown(s.lang, sf.scope, shown, { country: (r) => r.country_name, branch: (r) => r.city_branch_name, user: (r) => r.reviewer_name });
+
+  const printRegister = () => printStore.openPrint(
+    buildAppraisalRegisterPrint({ lang: s.lang, scopeLabel: `${scopeText}${period ? ` · ${period}` : ""}`, rows: shown as any, statusLabel: (x) => tGlobal(s.lang, `perf.st_${x}`, x), bandLabel: (b) => (b ? tGlobal(s.lang, `perf.band_${b}`, b) : "—") }),
+    s.t("register_title", "Performance Appraisal Register"),
+    { lang: s.lang, templateKey: "hr-appraisal-register", rebuild: ({ lang: l }) => buildAppraisalRegisterPrint({ lang: l, scopeLabel: `${scopeText}${period ? ` · ${period}` : ""}`, rows: shown as any, statusLabel: (x) => tGlobal(l, `perf.st_${x}`, x), bandLabel: (b) => (b ? tGlobal(l, `perf.band_${b}`, b) : "—") }) },
+  );
+  useErpPageMenu([
+    { key: "print", label: s.t("print_register", "Print register (A4)"), icon: <Printer className="h-3.5 w-3.5" />, onSelect: printRegister, hidden: tab === "report" || !!openId },
+    { key: "report", label: s.t("tab_report", "Quarterly / annual report"), icon: <BarChart3 className="h-3.5 w-3.5" />, onSelect: () => { setTab("report"); setOpenId(null); } },
+    { key: "mine", label: s.t("tab_mine", "My appraisals"), icon: <User className="h-3.5 w-3.5" />, onSelect: () => { setTab("mine"); setOpenId(null); } },
+    { key: "refresh", label: s.t("refresh", "Refresh"), icon: <RefreshCw className="h-3.5 w-3.5" />, onSelect: () => void load() },
+  ], { hideDefaults: ["print", "pdf"] });
+
+  const sel = `${demoListBtn} bg-white/10 [&>option]:text-slate-900`;
 
   return (
-    <div dir={s.dir} className="space-y-4" data-testid="perf-view">
-      <DemoTopBar
-        icon={<Award />}
-        title={s.t("title", "Employee Performance & Appraisal")}
-        below={
-          <>
-            <p className="m-0 w-full max-w-3xl text-xs font-medium text-indigo-100">{s.t("subtitle", "Goals and KPIs per review period, manager review, employee acknowledgement and improvement plans. Task and attendance KPIs come from the real User Tasks and attendance records.")}</p>
-            {([["list", s.t("tab_list", "Appraisals")], ["mine", s.t("tab_mine", "My appraisals")], ["report", s.t("tab_report", "Quarterly / annual report")]] as Array<[Tab, string]>).map(([id, label]) => (
-              <button key={id} type="button" data-testid={`perf-tab-${id}`} onClick={() => { setTab(id); setOpenId(null); }} className={demoTabClass(tab === id)}>{label}</button>
-            ))}
-          </>
-        }
-      >
+    <div dir={s.dir} className="space-y-3 text-xs" data-testid="perf-view">
+      <DemoTopBar testId="perf-top" icon={<Award />} title={s.t("title", "Employee Performance & Appraisal")}>
+        <ScopeFilter scope={sf.scope} choices={sf.choices} value={sf.value} onChange={sf.setValue} />
+        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={s.t("search", "Search employee, appraisal no…")} aria-label={s.t("search", "Search employee, appraisal no…")} data-testid="perf-search" className={`${demoInput} w-full sm:w-56`} />
         <button type="button" data-testid="perf-new" onClick={() => setShowNew(true)} className={demoNewBtn}>
           <Plus className="h-4 w-4" /> {s.t("new", "New appraisal")}
         </button>
       </DemoTopBar>
 
+      {tab !== "report" && !openId && (
+        <DemoCards>
+          <DemoCard testId="perf-card-total" title={s.t("kpi_total", "Appraisals")} sub={period || s.t("all_periods", "All periods")} icon={<ClipboardList />} color={DEMO_CARD_COLORS[0]}>
+            <DemoTileRow cols={4}>
+              <DemoTile color="#64748b" label={s.t("st_draft", "Draft")} value={cards.draft} onClick={() => setStatus(status === "draft" ? "" : "draft")} on={status === "draft"} />
+              <DemoTile color="#d97706" label={s.t("st_submitted", "Submitted")} value={cards.submitted} onClick={() => setStatus(status === "submitted" ? "" : "submitted")} on={status === "submitted"} />
+              <DemoTile color="#2563eb" label={s.t("st_acknowledged", "Acknowledged")} value={cards.acknowledged} onClick={() => setStatus(status === "acknowledged" ? "" : "acknowledged")} on={status === "acknowledged"} />
+              <DemoTile color="#059669" label={s.t("st_closed", "Closed")} value={cards.closed} onClick={() => setStatus(status === "closed" ? "" : "closed")} on={status === "closed"} />
+            </DemoTileRow>
+          </DemoCard>
+          <DemoCard testId="perf-card-avg" title={s.t("avg_rating", "Average rating")} sub={`${s.t("rated", "Rated")}: ${cards.rated}`} icon={<Target />} color={DEMO_CARD_COLORS[1]}>
+            <DemoBigFigure testId="perf-avg" value={cards.avg == null ? "—" : cards.avg.toFixed(2)} badge="/ 5" />
+            <DemoRows rows={(["outstanding", "exceeds", "meets", "needs_improvement", "unsatisfactory"] as const).filter((b) => cards.bands[b]).map((b) => [<span key={b} className={BAND_TONE[b]}>{bandLabel(b)}</span>, cards.bands[b]] as [React.ReactNode, React.ReactNode])} />
+          </DemoCard>
+          <DemoCard testId="perf-card-role" title={rb.title} sub={rb.sub} icon={<Globe />} color={DEMO_CARD_COLORS[2]}>
+            <DemoRows rows={rb.rows.length ? rb.rows.slice(0, 6) : [["—", s.t("empty", "No appraisals yet.")]]} />
+          </DemoCard>
+        </DemoCards>
+      )}
+
       {error && <p data-testid="perf-error" className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p>}
       {notice && <p data-testid="perf-notice" className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{notice}</p>}
 
       {tab === "report" ? (
-        <ReportTab s={s} bandLabel={bandLabel} statusLabel={statusLabel} setError={setError} />
+        <>
+          <div className="flex flex-wrap gap-1.5">
+            {(["list", "mine", "report"] as Tab[]).map((id) => <button key={id} type="button" data-testid={`perf-tab-${id}`} onClick={() => { setTab(id); setOpenId(null); }} className={`rounded-full border px-3 py-1 text-xs font-bold ${tab === id ? "border-indigo-700 bg-indigo-700 text-white" : "border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"}`}>{s.t(`tab_${id}`, id)}</button>)}
+          </div>
+          <ReportTab s={s} bandLabel={bandLabel} statusLabel={statusLabel} setError={setError} />
+        </>
       ) : openId ? (
         <AppraisalDetail s={s} id={openId} onClose={() => { setOpenId(null); void load(); }} statusLabel={statusLabel} bandLabel={bandLabel} setError={setError} setNotice={setNotice} />
       ) : (
-        <section className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3 dark:border-slate-800">
-            <select value={period} onChange={(e) => setPeriod(e.target.value)} className={`${INP} w-40`}>
+        <DemoTablePanel>
+          <DemoListBar testId="perf-list-bar" title={tab === "mine" ? s.t("tab_mine", "My appraisals") : s.t("register_title", "Performance Appraisal Register")} count={shown.length}>
+            {(["list", "mine", "report"] as Tab[]).map((id) => <DemoChip key={id} testId={`perf-tab-${id}`} on={tab === id} onClick={() => { setTab(id); setOpenId(null); }}>{s.t(`tab_${id}`, id)}</DemoChip>)}
+            <select value={period} onChange={(e) => setPeriod(e.target.value)} aria-label={s.t("period", "Period")} className={sel}>
               <option value="">{s.t("all_periods", "All periods")}</option>
               {periods.map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
-            <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${INP} w-40`}>
+            <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label={s.t("status", "Status")} className={sel}>
               <option value="">{s.t("all_status", "All statuses")}</option>
               {["draft", "submitted", "acknowledged", "closed", "cancelled"].map((k) => <option key={k} value={k}>{statusLabel(k)}</option>)}
             </select>
-            <button type="button" onClick={() => void load()} className="ms-auto inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold dark:border-slate-700"><RefreshCw className="h-3.5 w-3.5" />{s.t("refresh", "Refresh")}</button>
-          </div>
+          </DemoListBar>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-xs" data-testid="perf-list">
-              <thead className="bg-slate-50 dark:bg-slate-800/60">
-                <tr>{[s.t("no", "Appraisal No."), s.t("employee", "Employee"), s.t("department", "Department"), s.t("period", "Period"), s.t("reviewer", "Reviewer"), s.t("goals", "Goals"), s.t("rating", "Rating"), s.t("status", "Status")].map((h) => <Th key={h} className={`px-3 py-2.5 font-bold ${s.textStart}`}>{h}</Th>)}</tr>
-              </thead>
+            <table className="w-full min-w-[960px] border-collapse" data-testid="perf-list">
+              <thead><tr>
+                <th className={rgTh}>{s.t("no", "Appraisal No.")}</th>
+                <th className={rgTh}>{s.t("employee", "Employee")}</th>
+                {sf.level !== "branch" && <th className={rgTh}>{s.t("branch", "Branch")}</th>}
+                <th className={rgTh}>{s.t("department", "Department")}</th>
+                <th className={rgTh}>{s.t("period", "Period")}</th>
+                <th className={rgTh}>{s.t("reviewer", "Reviewer")}</th>
+                <th className={`${rgTh} ${rgNum}`}>{s.t("goals", "Goals")}</th>
+                <th className={`${rgTh} ${rgNum}`}>{s.t("score_short", "Score")}</th>
+                <th className={rgTh}>{s.t("band", "Band")}</th>
+                <th className={rgTh}>{s.t("status", "Status")}</th>
+              </tr></thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={8} className="px-3 py-8 text-center"><Loader2 className="mx-auto h-4 w-4 animate-spin text-indigo-700" /></td></tr>
-                ) : rows.length === 0 ? (
-                  <tr><td colSpan={8} className="px-3 py-8 text-center text-slate-400">{s.t("empty", "No appraisals yet.")}</td></tr>
-                ) : rows.map((r) => (
-                  <tr key={r.id} data-testid="perf-row" data-status={r.status} onClick={() => setOpenId(r.id)} className="cursor-pointer border-t border-slate-100 hover:bg-indigo-50/40 dark:border-slate-800 dark:hover:bg-indigo-950/20">
-                    <td className="px-3 py-2 font-mono font-semibold">{r.appraisal_no}</td>
-                    <td className="px-3 py-2">{r.employee_name}<div className="font-mono text-[11px] text-slate-400">{r.employee_code}</div></td>
-                    <td className="px-3 py-2">{r.department ?? "—"}</td>
-                    <td className="px-3 py-2 font-mono">{r.period_label}</td>
-                    <td className="px-3 py-2">{r.reviewer_name ?? "—"}</td>
-                    <td className="px-3 py-2 tabular-nums">{r.goal_count}</td>
-                    <td className="px-3 py-2">{r.overall_rating != null ? <span className={`font-bold ${BAND_TONE[r.rating_band] ?? ""}`}><span className="tabular-nums">{Number(r.overall_rating).toFixed(2)}</span> · {bandLabel(r.rating_band)}</span> : "—"}</td>
-                    <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_TONE[r.status]}`}>{statusLabel(r.status)}</span></td>
+                  <tr><td colSpan={10} className={`${rgTd} py-8 text-center`}><Loader2 className="mx-auto h-4 w-4 animate-spin text-indigo-700" /></td></tr>
+                ) : shown.length === 0 ? (
+                  <tr><td colSpan={10} className={`${rgTd} py-8 text-center text-slate-400`}>{s.t("empty", "No appraisals yet.")}</td></tr>
+                ) : shown.map((r) => (
+                  <tr key={r.id} data-testid="perf-row" data-status={r.status} onClick={() => setOpenId(r.id)} className="cursor-pointer hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20">
+                    <td className={rgTd}><span className="font-mono font-semibold" dir="ltr">{r.appraisal_no}</span>{r.submitted_at && <div className="text-[10.5px] text-slate-500" dir="ltr">{String(r.submitted_at).slice(0, 10)}</div>}</td>
+                    <td className={rgTd}><b>{r.employee_name}</b><div className="font-mono text-[10.5px] text-slate-500" dir="ltr">{r.employee_code}</div></td>
+                    {sf.level !== "branch" && <td className={rgTd}>{r.city_branch_name ?? "—"}{sf.level === "super_admin" && <div className="text-[10.5px] text-slate-500">{r.country_name ?? ""}</div>}</td>}
+                    <td className={rgTd}>{r.department ?? "—"}</td>
+                    <td className={rgTd}><span className="font-mono" dir="ltr">{r.period_label}</span></td>
+                    <td className={rgTd}>{r.reviewer_name ?? "—"}</td>
+                    <td className={`${rgTd} ${rgNum}`}>{r.goal_count}</td>
+                    <td className={`${rgTd} ${rgNum} font-bold`}>{r.overall_rating != null ? Number(r.overall_rating).toFixed(2) : "—"}</td>
+                    <td className={`${rgTd} font-bold ${BAND_TONE[r.rating_band] ?? ""}`}>{bandLabel(r.rating_band)}</td>
+                    <td className={rgTd}><span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_TONE[r.status]}`}>{statusLabel(r.status)}</span></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </section>
+        </DemoTablePanel>
       )}
       {showNew && <NewAppraisalModal s={s} onClose={() => setShowNew(false)} onCreated={(id) => { setShowNew(false); setTab("list"); setOpenId(id); }} />}
     </div>
@@ -184,21 +252,14 @@ function AppraisalDetail({ s, id, onClose, statusLabel, bandLabel, setError, set
   const save = () => run(() => apiPatch(`/api/erp/hr/appraisals/${id}`, { goals: payloadGoals(), managerComments: form.managerComments || null, strengths: form.strengths || null, improvementPlan: form.improvementPlan || null, improvementDue: form.improvementDue || null }), s.t("saved", "Saved."));
   const action = (x: string, extra: Row = {}) => run(() => apiPost(`/api/erp/hr/appraisals/${id}/action`, { action: x, ...extra }), s.t(`done_${x}`, "Done."));
 
-  const printConfig = () => ({
-    moduleType: "register" as const, reportType: "register" as const, lang: s.lang, orientation: "landscape" as const,
-    title: `${s.t("title", "Employee Performance & Appraisal")} — ${a.appraisal_no}`,
-    subtitle: `${d.employee?.name ?? ""} (${d.employee?.employee_code ?? ""}) · ${a.period_label} · ${statusLabel(a.status)} · ${s.t("rating", "Rating")}: ${a.overall_rating != null ? Number(a.overall_rating).toFixed(2) + " " + bandLabel(a.rating_band) : "—"}`,
-    columns: [
-      { key: "title", label: s.t("goal", "Goal / KPI") },
-      { key: "kpi_type", label: s.t("kpi_type", "Measure"), render: (r: any) => kpiLabel(r.kpi_type) },
-      { key: "target", label: s.t("target", "Target") },
-      { key: "actual", label: s.t("actual", "Actual") },
-      { key: "weight", label: s.t("weight", "Weight %") },
-      { key: "score", label: s.t("score", "Score (1–5)") },
-      { key: "comments", label: s.t("comments", "Comments") },
-    ],
-    rows: d.goals,
-  });
+  const printAppraisal = () => {
+    const build = (l: string) => buildAppraisalPrint({
+      lang: l, appraisal: a, employee: d.employee ?? {}, goals: d.goals ?? [],
+      statusLabel: tGlobal(l, `perf.st_${a.status}`, a.status), bandLabel: a.rating_band ? tGlobal(l, `perf.band_${a.rating_band}`, a.rating_band) : "—",
+      kpiLabel: (k) => tGlobal(l, `perf.kpi_${k}`, k),
+    });
+    printStore.openPrint(build(s.lang), `${s.t("print_title", "Employee Performance Appraisal")} — ${a.appraisal_no}`, { lang: s.lang, templateKey: "hr-appraisal", rebuild: ({ lang: l }) => build(l) });
+  };
 
   const ta = (key: string, label: string, testid: string) => (
     <div>
@@ -218,7 +279,7 @@ function AppraisalDetail({ s, id, onClose, statusLabel, bandLabel, setError, set
         <div className="flex flex-wrap items-center gap-2">
           <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${STATUS_TONE[a.status]}`} data-testid="perf-status">{statusLabel(a.status)}</span>
           <span className={`text-sm font-bold ${BAND_TONE[a.rating_band] ?? ""}`} data-testid="perf-rating">{a.overall_rating != null ? `${Number(a.overall_rating).toFixed(2)} · ${bandLabel(a.rating_band)}` : "—"}</span>
-          <UniversalPrintActionButton reportConfig={printConfig as any} />
+          <button type="button" data-testid="perf-print" onClick={printAppraisal} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"><Printer className="h-3.5 w-3.5" />{s.t("print_a4", "Print (A4)")}</button>
           <button type="button" aria-label={s.t("close", "Close")} onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-4 w-4" /></button>
         </div>
       </section>
