@@ -1,41 +1,19 @@
 "use client";
 
-import { FixedRows } from "@/components/design/fixed-rows";
+import { LocalPurchaseFlowTable, flowStage, type FlowBill } from "./local-purchase-flow-table";
+import { LocalBillWindow } from "./local-bill-window";
+import { LocalLoadingWindow, saveLocalLoading } from "@/components/erp/local-loading-window";
+import { localLoadingLines, localPurchaseLoadingStats, type LocalLoadingLine } from "@/lib/purchases/local-purchase-loading-entry";
+import { resolveLocalPurchaseDestination } from "@/lib/purchases/local-purchase-destination";
+import type { LocalBillKind } from "@/lib/purchases/local-bill-view";
+import { openLocalLoadingPrint } from "@/lib/reports/local-loading-print";
+import { translateValue } from "@/lib/i18n/table-values";
+
 import { localizeGoods } from "@/lib/i18n/transliteration";
-import { LocalPurchaseTransferStatus } from "./local-purchase-transfer-status";
+
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import {
-  ShoppingCart,
-  Crown,
-  ChevronDown,
-  Filter,
-  Check,
-  CheckCircle2,
-  Lock,
-  MoreVertical,
-  Maximize2,
-  Printer,
-  FileSpreadsheet,
-  FileText,
-  Download,
-  RotateCcw,
-  Eye,
-  Calendar,
-  Building2,
-  Search,
-  Sparkles,
-  RefreshCw,
-  BookOpen,
-  Truck,
-  CreditCard,
-  Grid,
-  X,
-  Edit3,
-  Trash2,
-  ArrowRight,
-  Send,
-} from "lucide-react";
+import { ShoppingCart, Filter, MoreVertical, Maximize2, Printer, FileSpreadsheet, FileText, Download, RotateCcw, Sparkles, RefreshCw, BookOpen, Truck, CreditCard, Grid, X } from "lucide-react";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
@@ -43,11 +21,7 @@ import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { t as tUi } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
-import {
-  RegisterBreakdownCard, RegisterCards, RegisterChip, RegisterHero, RegisterListBar, RegisterStatusCard, RegisterSummaryCard,
-  registerBreakdown, registerLevelOf, registerMoney, registerStatus, registerViewLevel, soleOf, regGhostBtn, regNewBtn, useRegisterScope,
-  usdSummary, useUsdRates, type RegLine,
-} from "@/components/registers/register-chrome";
+import { RegisterHero, registerBreakdown, registerLevelOf, registerMoney, registerStatus, registerViewLevel, soleOf, regGhostBtn, regNewBtn, useRegisterScope, usdSummary, useUsdRates, type RegLine } from "@/components/registers/register-chrome";
 import { printDomFragmentViaModal, printScreen } from "@/lib/reports/print-dom-fragment";
 import { localPurchasePaymentState } from "@/lib/purchases/local-purchase-payment-state";
 import { classifyLocalPurchaseCondition, localPurchasePaymentRoute } from "@/lib/purchases/local-purchase-payment-routing";
@@ -55,7 +29,7 @@ import { printLocalPurchasePaymentStatementById } from "@/lib/reports/local-purc
 
 const PRINT_ROOT_ID = "lp-global-register-print";
 import { InvoiceDocumentView } from "@/components/invoices/invoice-document-view";
-import { OpenFullBillModal } from "@/components/invoices/open-full-bill-modal";
+
 
 /** Country of a Local Purchase bill as the register groups it (UAE for the Emirates). */
 function lpCountryOf(r: any): string {
@@ -121,7 +95,8 @@ export function LocalPurchaseGlobalRegisterView({
 
   // Transfer to ledger state (accept + post Roznamcha DR/CR)
   const [transferringId, setTransferringId] = useState<string | null>(null);
-  const [transferShown, setTransferShown] = useState<any | null>(null);
+  const [transferError, setTransferError] = useState("");
+  const [billReload, setBillReload] = useState(0);
   const selectedInvoiceScope = useMemo(() => {
     const r: any = selectedRow;
     return {
@@ -595,7 +570,8 @@ export function LocalPurchaseGlobalRegisterView({
   // Accept (draft→accepted) + Transfer (post Roznamcha DR/CR) in one action.
   // On success refreshes the list and navigates to Transfer Payment view.
   const handleTransferToLedger = useCallback(async (bill: any) => {
-    if (transferringId) return;
+    if (transferringId || !bill) return;
+    setTransferError("");
     setTransferringId(bill.id);
     try {
       if (String(bill.status || "").toLowerCase() === "draft") {
@@ -619,13 +595,36 @@ export function LocalPurchaseGlobalRegisterView({
         throw new Error(transferData.error?.message || t(lang, "lp_register.transfer_failed", "Transfer to ledger failed."));
       }
       onRefresh?.();
-      setTransferShown({ ...bill, ...(transferData.data?.purchase || {}), transferred_at: new Date().toISOString(), journal_serial_no: transferData.data?.posting?.journalSerialNo || bill.journal_serial_no, roznamchaLines: transferData.data?.posting?.roznamchaLines, journalLines: transferData.data?.posting?.journalLines });
+      setBillReload((x) => x + 1);
     } catch (err: any) {
-      alert(err?.message || t(lang, "lp_register.transfer_error", "Transfer failed. Please try again."));
+      setTransferError(err?.message || t(lang, "lp_register.transfer_error", "Transfer failed. Please try again."));
     } finally {
       setTransferringId(null);
     }
   }, [transferringId, tr, router, onRefresh]);
+
+  const w = useCallback((k: string, en: string) => t(lang as any, `rv.${k}` as any, en), [lang]);
+  const [shownBill, setShownBill] = useState<{ kind: LocalBillKind; id: string } | null>(null);
+  const [loadingOf, setLoadingOf] = useState<{ id: string; line: LocalLoadingLine | null } | null>(null);
+  const [flowMessage, setFlowMessage] = useState("");
+  const openWindow = (kind: LocalBillKind, id: string) => { setTransferError(""); setFlowMessage(""); setShownBill({ kind, id }); };
+  const rowOf = (id: string) => purchases.find((r) => r.id === id);
+  const sumText = (list: FlowBill[], of: (b: FlowBill) => [string, number]) => { const by: Record<string, number> = {}; for (const b of list) { const [c, v] = of(b); by[c] = (by[c] || 0) + v; } return Object.entries(by).map(([c, v]) => `${c} ${fmt(v)}`).join(" · ") || "0.00"; };
+  // one line for each bill; what the bill does not hold stays empty
+  const flowBills = useMemo<FlowBill[]>(() => filteredRows.map((r) => {
+    const rate = Number(r.exchange_rate) || 1, cost = Number(r.purchase_cost || (r.final_cost ? Number(r.final_cost) / rate : 0)), final = Number(r.final_cost || cost * rate);
+    const transferred = !!(r.transferred_at || r.journal_entry_id || r.roznamcha_entry_id || String(r.status || "").toLowerCase() === "posted");
+    // an advance counts as paid only on a bill that is in the ledger
+    const paid = Number(r.posted_paid_amount || r.paid_amount || (transferred ? r.advance_amount : 0) || 0), left = Math.max(0, cost - paid), stats = localPurchaseLoadingStats(r), quantity = stats.booked || Number(r.quantity_kgs || 0), sales = getSalesAccount(r), mode = String(r.payment_mode || "").trim();
+    return {
+      id: String(r.id), no: getBillNumber(r), date: formatDashDate(r.created_at || r.purchase_date), place: viewLevel === "branch" ? "" : [getCountryCode(r), getCleanBranchName(r)].filter(Boolean).join(", "), edits: Number(r.correction_count) || 0,
+      supplier: sales.name, supplierNo: sales.code, goods: localizeGoods(String(r.goods_name || r.goodsName || ""), lang) || "—", detail: [r.brand, r.size].filter((v) => v && v !== "—").join(", "), quantity, unit: r.quantity_name ? translateValue(lang as any, String(r.quantity_name)) : "", loaded: stats.loaded, lines: localLoadingLines(r),
+      final, finalCurrency: getFinalCurrency(r), left: left <= 0.05 ? 0 : left, leftCurrency: getPurchaseCurrency(r), condition: mode ? tr(/advance/i.test(mode) ? "Advance" : /credit/i.test(mode) ? "Credit" : /final/i.test(mode) ? "Final Payment" : mode.replace(/\s*\(.*$/, "")) : "",
+      transferred, paid: cost > 0 && left <= 0.05, payFirst: classifyLocalPurchaseCondition(mode) !== "credit" && paid <= 0.05,
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [filteredRows, lang, viewLevel, tr]);
+  const printLoadings = (kind: "slip" | "report" | "bill", id: string, line?: LocalLoadingLine) => { void openLocalLoadingPrint(kind, id, lang, line?.id).catch((e: unknown) => alert(e instanceof Error ? e.message : String(e))); };
 
   const handleExportCsv = () => {
     const headers = [
@@ -829,547 +828,54 @@ export function LocalPurchaseGlobalRegisterView({
           </div>
       </RegisterHero>
 
-      {/* ── 2. Summary · Booking status (bills) · Country / Branch / Payment-type wise ── */}
-      <RegisterCards>
-        <RegisterSummaryCard
-          lang={lang}
-          view={viewLevel}
-          title={tr("Local Purchase Summary")}
-          amountLabel={tr("Total Purchase")}
-          lines={summaryLines.lines}
-          missing={summaryLines.missing}
-          testId="lp-reg-summary"
-        />
-        <RegisterStatusCard lang={lang} view={viewLevel} title={t(lang as any, "reg.lp_status_title", "Local Purchase Status")} {...billStatus} extra={{ pending: statusMetrics.pending, partial: statusMetrics.partial, completed: statusMetrics.paid }} onPick={(k) => setFilterStatus(k === "all" ? "all" : k === "pending" ? "Pending" : k === "partial" ? "Partial" : "Paid")} testId="lp-reg-status" />
-        <RegisterBreakdownCard
-          lang={lang}
-          view={viewLevel}
-          title={breakdownTitle}
-          rows={breakdownRows}
-          labelOf={(k) => (viewLevel === "branch" ? tr(k) : k)}
-          onPick={viewLevel === "super" ? (k) => setFilterCountry(k) : viewLevel === "country" ? (k) => setFilterBranch(k) : undefined}
-          onBack={drillBack?.run}
-          backLabel={drillBack?.label}
-          testId="lp-reg-breakdown"
-        />
-      </RegisterCards>
+      {/* ── 2. The bills, by their step: transfer → loading → payment (owner's approved demo, 28-Dec-2026) ── */}
+      <LocalPurchaseFlowTable
+        lang={lang} bills={flowBills} message={flowMessage}
+        totals={[[tr("Total"), sumText(flowBills, (b) => [b.finalCurrency, b.final])], [tr("Balance"), sumText(flowBills, (b) => [b.leftCurrency, b.left])]]}
+        state={loading && purchases.length === 0 ? tr("Loading data...") : loadFailed ? (
+          <div role="alert"><span>{t(lang, "purchase.pmw_err_load_failed", "Purchase records could not be loaded.")}</span> {onRefresh && <button type="button" className="lnk" onClick={onRefresh}>{t(lang, "common.refresh", "Refresh")}</button>}</div>
+        ) : filteredRows.length === 0 ? tr("No records found") : undefined}
+        onOpen={(b) => openWindow("bill", b.id)} onFinish={(b, line) => setLoadingOf({ id: b.id, line })}
+        onPrintSlip={(b, line) => printLoadings("slip", b.id, line)}
+        itemsOf={(b) => {
+          const r = rowOf(b.id), stage = flowStage(b), draft = b.lines.find((l) => l.draft), byLoading = resolveLocalPurchaseDestination(r) === "loading", goTransfer = () => router.push(`/dashboard/purchase/local-purchase/${b.id}/goods-transfer`), pay = () => router.push(`/dashboard/purchase/local-purchase-transfer-payment?billId=${b.id}`);
+          const newLoading = byLoading ? () => setLoadingOf({ id: b.id, line: null }) : goTransfer, full = b.quantity > 0 && b.loaded >= b.quantity - 1e-6, held = b.lines.reduce((x, l) => x + l.quantity, 0) >= b.quantity - 1e-6;
+          return [
+            ...(stage === 0 ? [{ key: "move", label: w("transfer_to_loading", "Transfer to Loading"), next: "red" as const, run: () => openWindow("move", b.id), testId: "lp-menu-transfer" }] : []),
+            ...(stage === 1 && b.payFirst ? [{ key: "payfirst", label: w("payment", "Payment"), next: "green" as const, run: pay }] : []),
+            ...(draft ? [{ key: "finish", label: w("finish_yellow", "Finish the yellow loading"), next: "amber" as const, run: () => setLoadingOf({ id: b.id, line: draft }) }] : []),
+            { key: "load", label: w("new_loading", "New loading"), testId: "lp-menu-loading", ...(stage === 0 ? { why: t(lang as any, "loadready.transfer_first" as any, "Transfer this bill first") } : full || (byLoading && held) ? {} : { run: newLoading, ...(b.payFirst || draft ? {} : { next: "blue" as const }) }) },
+            ...(stage === 2 ? [{ key: "pay", label: w("payment", "Payment"), next: "green" as const, run: pay }] : []),
+            ...(b.transferred ? [{ key: "goods", label: tr("Loading & Goods Transfer"), run: goTransfer }] : []),
+            { key: "bill", label: w("view_full_bill", "View full bill"), run: () => openWindow("bill", b.id) },
+            ...(b.transferred ? [{ key: "statement", label: w("view_statement", "View payment statement"), run: () => openWindow("pay", b.id), testId: "lp-menu-pay-view" },
+              { key: "statementprint", label: tr("A4 payment statement"), testId: "lp-menu-pay-print", run: () => void printLocalPurchasePaymentStatementById(b.id, { lang }).catch((e: unknown) => alert(e instanceof Error ? e.message : String(e))) }] : []),
+            ...(b.lines.some((l) => !l.draft) ? [{ key: "report", label: w("print_loading_report", "Print loading report"), run: () => printLoadings("report", b.id) }, { key: "billprint", label: w("print_bill_loadings", "Print bill with loadings"), run: () => printLoadings("bill", b.id) }] : []),
+            { key: "invoice", label: t(lang as any, "invtpl.menu_item" as any, "Invoice Template"), run: () => { setSelectedRow(r); setDrawerOpen(true); } }, { key: "templates", label: tUi(lang, "invtpl.invoice_templates", "Invoice Templates"), run: () => onInvoiceTemplates(r) },
+            { key: "voucher", label: tr("View Voucher"), run: () => onViewVoucher(r) }, { key: "edit", label: tr("Edit Purchase"), run: () => onEditPurchase(r) },
+            { key: "delete", label: tr("Delete"), danger: true, run: () => { if (confirm(tr("Are you sure you want to delete this purchase entry?"))) void onDeletePurchase(b.id); } },
+          ];
+        }}
+      />
 
-      {/* ── 5. Bill Register ── */}
-      <div className="rounded-2xl border border-slate-200 shadow-xs overflow-visible dark:border-slate-800 bg-white dark:bg-slate-900">
-        {/* List title in the coloured bar right above the table */}
-        <div data-testid="lp-register-tabs" className="overflow-hidden rounded-t-2xl">
-        <RegisterListBar lang={lang} view={viewLevel} title={`${tr("Local Purchase")} ${t(lang as any, "reg.list", "List")}`} suffix={scopeLabel} count={filteredRows.length} testId="lp-reg-list-bar">
-          {(["all", "Pending", "Partial", "Paid"] as const).map((st) => (
-            <RegisterChip key={st} on={filterStatus === st} onClick={() => setFilterStatus(st)} testId={`lp-tab-${st.toLowerCase()}`}>
-              {tr(st === "all" ? "All" : st === "Pending" ? "Open" : st === "Paid" ? "Settled" : "Partial")}
-              <span className="ms-1 opacity-80">
-                {st === "all" ? statusMetrics.total : st === "Paid" ? statusMetrics.paid : st === "Partial" ? statusMetrics.partial : statusMetrics.pending}
-              </span>
-            </RegisterChip>
-          ))}
-        </RegisterListBar>
-        </div>
-        <FixedRows className="min-h-[300px]">
-          <table data-lp-bill-table className="w-full text-xs text-start border-collapse whitespace-nowrap print:whitespace-normal">
-            {/* Approved Light Amber Header (#ffd257) with dark bold text & full grid lines */}
-            <thead className="bg-[#ffd257] text-slate-900 border-b border-amber-300 text-[11px] font-black uppercase tracking-tight">
-              <tr className="divide-x divide-amber-400/60">
-                <th className="py-2.5 px-2 text-center w-8">#</th>
-                <th className="py-2.5 px-2 text-start">{tr("BILL NO. / DATE")}</th>
-                <th className="py-2.5 px-2 text-start">{tr("Country / Branch")}</th>
-                <th className="whitespace-normal px-2 py-2 text-start leading-tight">{tr("Purchase / Sales Accounts")}</th>
-                <th className="w-[150px] whitespace-normal px-2 py-2 text-start leading-tight">{tr("GOODS NAME (BRAND / SIZE)")}</th>
-                <th className="whitespace-normal px-1.5 py-2 text-center leading-tight">{tr("Qty (Unit)")}</th>
-                <th className="w-[72px] whitespace-normal px-1.5 py-2 text-end leading-tight">{tr("GROSS / NET (KG)")}</th>
-                <th className="py-2.5 px-2.5 text-start">{tr("Origin")}</th>
-                <th className="py-2.5 px-2.5 text-start">{tr("Loading")}</th>
-                <th className="py-2.5 px-2.5 text-start">{tr("Receiving")}</th>
-                <th className="w-[72px] whitespace-normal px-1 py-2 text-center leading-tight">{tr("Payment Condition")}</th>
-                <th className="whitespace-normal px-2 py-2 text-end leading-tight">{tr("Final Amount")}</th>
-                <th className="whitespace-normal px-2 py-2 text-end leading-tight">{tr("Paid Amount")}</th>
-                <th className="py-2.5 px-2 text-end">{tr("Balance")}</th>
-                <th className="py-2.5 px-1.5 text-center">{tr("Status")}</th>
-                <th className="py-2.5 px-2 text-center w-10">{tr("Actions")}</th>
-              </tr>
-            </thead>
+      {shownBill && <LocalBillWindow key={shownBill.id + shownBill.kind} id={shownBill.id} no={flowBills.find((b) => b.id === shownBill.id)?.no} kind={shownBill.kind} lang={lang} reload={billReload} busy={transferringId === shownBill.id} onClose={() => { setShownBill(null); setTransferError(""); }}
+        notice={transferError ? <div className="sc"><p role="alert" className="wrong">{transferError}</p></div> : null}
+        action={(d) => {
+          const bill = flowBills.find((b) => b.id === shownBill.id);
+          if (!d.posted) return <button type="button" className="fk go" data-testid="lp-transfer" disabled={Boolean(transferringId) || !bill} onClick={() => void handleTransferToLedger(rowOf(shownBill.id))}>{transferringId ? w("saving", "Saving…") : w("transfer_to_loading", "Transfer to Loading")}</button>;
+          if (bill && flowStage(bill) === 1 && resolveLocalPurchaseDestination(rowOf(bill.id)) === "loading") return <button type="button" className="fk pr" onClick={() => { setShownBill(null); setLoadingOf({ id: bill.id, line: bill.lines.find((l) => l.draft) ?? null }); }}>{w("loading", "Loading")}</button>;
+          return bill && flowStage(bill) === 2 ? <button type="button" className="fk dn" onClick={() => router.push(`/dashboard/purchase/local-purchase-transfer-payment?billId=${bill.id}`)}>{w("payment", "Payment")}</button> : <span className="fk dn" style={{ display: "inline-flex", alignItems: "center" }}>{w("transferred", "Transferred")} ✓</span>;
+        }} />}
 
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-semibold text-slate-800 dark:text-slate-200">
-              {loading && purchases.length === 0 ? (
-                <tr>
-                  <td colSpan={16} className="py-8 text-center text-slate-400">
-                    <div className="flex items-center justify-center gap-2">
-                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
-                      <span>{tr("Loading data...")}</span>
-                    </div>
-                  </td>
-                </tr>
-              ) : loadFailed ? (
-                <tr>
-                  <td colSpan={16} className="py-8 text-center text-slate-700 dark:text-slate-200">
-                    <div role="alert" className="flex flex-wrap items-center justify-center gap-2">
-                      <span>{t(lang, "purchase.pmw_err_load_failed", "Purchase records could not be loaded.")}</span>
-                      {onRefresh && (
-                        <button
-                          type="button"
-                          onClick={onRefresh}
-                          className="rounded-md border border-slate-300 px-3 py-1.5 font-bold text-blue-700 hover:bg-blue-50 dark:border-slate-700 dark:text-blue-300 dark:hover:bg-slate-800"
-                        >
-                          {t(lang, "common.refresh", "Refresh")}
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ) : filteredRows.length === 0 ? (
-                <tr>
-                  <td colSpan={16} className="py-8 text-center text-slate-400">
-                    {tr("No records found")}
-                  </td>
-                </tr>
-              ) : (
-                filteredRows.map((r, idx) => {
-                  const billNo = getBillNumber(r);
-                  const billDate = formatDashDate(r.created_at || r.purchase_date);
-                  const countryCode = getCountryCode(r);
-                  const mainBranch = getMainBranchName(r);
-                  const cityBranch = getCityBranchName(r);
-                  const purchAcc = getPurchaseAccount(r);
-                  const salesAcc = getSalesAccount(r);
-
-                  const mixDry = isMixDry(r);
-                  // what the bill does not hold stays empty: never a made-up name, port or weight
-                  const goodsName = r.goods_name || r.goodsName || "—";
-                  const brandSize = [r.brand, r.size].filter((v) => v && v !== "—").join(" · ");
-                  const qty = Number(r.quantity_kgs || r.numbers || 0);
-                  const unit = r.quantity_name || "MT";
-                  const grossWt = Number(r.total_gross_weight || 0);
-                  const netWt = Number(r.net_weight || qty);
-                  const origin = r.origin_country_name || r.originCountryName || "Local";
-                  const loadingOrigin = [r.origin_country_name, r.loading_port].filter(Boolean).join(" / ") || "—";
-                  const loadingDate = formatDashDate(r.loading_date || r.transfer_date || r.created_at);
-                  const receivingDest = [r.country_name, r.warehouse_name].filter(Boolean).join(" / ") || "—";
-                  const receivingDate = formatDashDate(r.created_at);
-
-                  const purchCur = getPurchaseCurrency(r);
-                  const finalCur = getFinalCurrency(r);
-                  const cur = purchCur;
-                  const purchAmt = Number(r.purchase_cost || (r.final_cost ? Number(r.final_cost) / (Number(r.exchange_rate) || 1) : 0));
-                  const finalAmt = Number(r.final_cost || (purchAmt * (Number(r.exchange_rate) || 1)));
-                  // isRowTransferred: check all ledger-posting signals
-                  const isRowTransferred = !!(r.transferred_at || r.journal_entry_id || r.roznamcha_entry_id || String(r.status || "").toLowerCase() === "posted");
-                  // Only count advance_amount toward paid if the bill is already transferred to ledger;
-                  // before transfer, only genuinely posted amounts count so the balance stays accurate.
-                  const paidAmt = isRowTransferred
-                    ? Number(r.posted_paid_amount || r.paid_amount || r.advance_amount || 0)
-                    : Number(r.posted_paid_amount || r.paid_amount || 0);
-                  const balanceAmt = Math.max(0, purchAmt - paidAmt);
-                  const isFullyPaid = finalAmt > 0 && balanceAmt <= 0.05;
-                  // Payment condition as booked (payment_mode reads e.g. "Final Payment (Cash on …)" or "Credit (Due: …)")
-                  const rawCondition = String(r.payment_mode || r.payment_condition || r.paymentCondition || "").trim();
-                  const paymentConditionLabel = /advance/i.test(rawCondition)
-                    ? "Advance"
-                    : /credit/i.test(rawCondition)
-                      ? "Credit"
-                      : /final/i.test(rawCondition)
-                        ? "Final Payment"
-                        : rawCondition.replace(/\s*\(.*$/, "");
-                  const rowKey = r.id || `row-${idx}`;
-
-                  return (
-                    <tr
-                      key={rowKey}
-                      className={cn("divide-x divide-slate-200/80 dark:divide-slate-800 hover:bg-blue-50/40 dark:hover:bg-slate-800/50 transition-colors", !isRowTransferred && "text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/30 shadow-[inset_4px_0_0_0_#e11d48]")}
-                    >
-                      {/* Col 1: # */}
-                      <td className="py-2.5 px-2 text-center font-mono text-slate-400 text-[11px]">
-                        {idx + 1}
-                      </td>
-
-                      {/* Col 2: Bill No. / Date */}
-                      <td className="py-2 px-2 text-start">
-                        <button
-                          type="button"
-                          data-print-text
-                          onClick={() => {
-                            setFullBillRow(r);
-                            setSelectedRow(r);
-                          }}
-                          className="font-bold text-blue-600 hover:text-blue-800 hover:underline cursor-pointer block leading-tight text-xs"
-                        >
-                          {billNo}
-                        </button>
-                        {Number(r.correction_count) > 0 ? (
-                          <span data-testid="lp-edit-count" title={t(lang, "lpw.s5_edited", "Bill edited")}
-                            className="mt-0.5 inline-flex items-center rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-black text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
-                            ✎ +<bdi dir="ltr">{Number(r.correction_count)}</bdi>
-                          </span>
-                        ) : null}
-                        <div className="flex items-center gap-1 text-[10px] text-slate-500 font-medium mt-0.5">
-                          <Calendar className="h-3 w-3 opacity-60" />
-                          <span>{billDate}</span>
-                        </div>
-                      </td>
-
-                      {/* Col 3: Country / Branch */}
-                      <td className="py-2 px-2 text-start">
-                        <div className="flex items-center gap-1.5 leading-tight">
-                          <span className="inline-block px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-200 font-mono font-black text-[10px]">
-                            {countryCode}
-                          </span>
-                          <span className="font-bold text-slate-800 dark:text-slate-100 text-xs truncate max-w-[115px]" title={mainBranch}>
-                            {mainBranch}
-                          </span>
-                        </div>
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate max-w-[115px] ps-6 mt-0.5" title={cityBranch}>
-                          {cityBranch}
-                        </div>
-                      </td>
-
-                      {/* Col 4: Purchase / Sales Accounts with interactive hover popup */}
-                      <td className="py-2 px-2 text-start relative group" data-account-popup="true">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setActiveAccountPopupId((curr) => (curr === rowKey ? null : rowKey));
-                          }}
-                          className="text-start w-full cursor-pointer focus:outline-none block"
-                        >
-                          <div className="font-bold text-slate-900 dark:text-slate-100 leading-tight truncate max-w-[130px]" title={purchAcc.name}>
-                            {purchAcc.name}
-                          </div>
-                          <div className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 mt-0.5 leading-tight truncate max-w-[130px]" title={salesAcc.name}>
-                            {salesAcc.name}
-                          </div>
-                        </button>
-
-                        {/* Speech Bubble Popup on Hover / Tap */}
-                        <div
-                          className={cn(
-                            "absolute start-1/2 -translate-x-1/2 bottom-full mb-2 z-40 w-72 rounded-xl border border-slate-200 bg-white p-3 shadow-2xl dark:border-slate-700 dark:bg-slate-900 text-start text-xs transition-all duration-150 pointer-events-none",
-                            activeAccountPopupId === rowKey ? "opacity-100 pointer-events-auto block" : "opacity-0 group-hover:opacity-100 group-hover:pointer-events-auto hidden sm:block"
-                          )}
-                        >
-                          <div className="absolute -bottom-1.5 start-1/2 -translate-x-1/2 w-3 h-3 bg-white dark:bg-slate-900 border-b border-r border-slate-200 dark:border-slate-700 rotate-45" />
-
-                          {/* Purchase Account Section */}
-                          <div className="space-y-1 pb-2 border-b border-slate-100 dark:border-slate-800">
-                            <div className="flex items-center justify-between">
-                              <span className="inline-flex items-center gap-1 rounded bg-blue-50 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-                                🏢 {tr("Purchase Account")}
-                              </span>
-                              <span className="text-[10px] font-mono text-slate-400">
-                                {purchAcc.code}
-                              </span>
-                            </div>
-                            <div className="font-bold text-slate-900 dark:text-slate-100 text-xs">
-                              {purchAcc.name}
-                            </div>
-                            <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                              {tr("Branch")}: {mainBranch}
-                            </div>
-                          </div>
-
-                          {/* Sales / Supplier Account Section */}
-                          <div className="space-y-1 pt-2">
-                            <div className="flex items-center justify-between">
-                              <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                                👥 {tr("Sales Account")}
-                              </span>
-                              <span className="text-[10px] font-mono text-slate-400">
-                                {salesAcc.code}
-                              </span>
-                            </div>
-                            <div className="font-bold text-slate-900 dark:text-slate-100 text-xs">
-                              {salesAcc.name}
-                            </div>
-                            <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                              {tr("Supplier")} / {tr("Customer")}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* Col 5: Goods Name (Brand / Size) or MIX DRY */}
-                      <td className="w-[150px] min-w-[130px] max-w-[150px] whitespace-normal px-2 py-2 text-start">
-                        {mixDry ? (
-                          <div>
-                            <div className="flex items-center gap-1.5">
-                              <span className="inline-flex items-center rounded-md bg-amber-500 px-2 py-0.5 text-[10px] font-black uppercase text-white shadow-2xs">
-                                MIX DRY
-                              </span>
-                              <span className="font-bold text-slate-900 dark:text-slate-100 text-xs truncate max-w-[130px]" title={localizeGoods(goodsName, lang)}>
-                                {localizeGoods(goodsName, lang)}
-                              </span>
-                            </div>
-                            <div className="text-[10px] text-slate-500 font-medium mt-0.5">
-                              {tr("Multiple Goods recorded")}
-                            </div>
-                          </div>
-                        ) : (
-                          <div>
-                            <div className="font-bold leading-tight text-slate-900 dark:text-slate-100 text-xs">{localizeGoods(goodsName, lang)}</div>
-                            {brandSize ? <div className="mt-0.5 text-[10.5px] font-medium leading-tight text-slate-500">{brandSize}</div> : null}
-                          </div>
-                        )}
-                      </td>
-
-                      {/* Col 6: Qty (Unit) */}
-                      <td className="py-2.5 px-2 text-center font-bold text-slate-800 dark:text-slate-200">
-                        {fmtInt(qty)}<div className="text-[10px] font-semibold text-slate-500">{unit}</div>
-                      </td>
-
-                      {/* Col 7: Weight (G.W. / N.W. in KG) */}
-                      <td className="px-1.5 py-2 text-end font-mono">
-                        <div className="text-xs font-bold text-slate-800 dark:text-slate-200">{grossWt > 0 ? grossWt.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "—"}</div>
-                        <div className="mt-0.5 text-[10.5px] font-semibold text-slate-500">{netWt > 0 ? netWt.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "—"}</div>
-                      </td>
-
-                      {/* Col 8: Origin */}
-                      <td className="py-2.5 px-2.5 text-start font-medium text-slate-700 dark:text-slate-300 text-xs">
-                        {origin}
-                      </td>
-
-                      {/* Col 9: Loading */}
-                      <td className="min-w-[84px] max-w-[120px] whitespace-normal px-2 py-2 text-start text-xs">
-                        <div className="font-semibold text-slate-800 dark:text-slate-200 leading-tight">{loadingOrigin}</div>
-                        <div className="mt-0.5 whitespace-nowrap text-[10px] font-medium text-slate-500">{loadingDate}</div>
-                      </td>
-
-                      {/* Col 10: Receiving */}
-                      <td className="min-w-[84px] max-w-[120px] whitespace-normal px-2 py-2 text-start text-xs">
-                        <div className="font-semibold text-slate-800 dark:text-slate-200 leading-tight">{receivingDest}</div>
-                        <div className="mt-0.5 whitespace-nowrap text-[10px] font-medium text-slate-500">{receivingDate}</div>
-                      </td>
-
-                      {/* Col 11: Payment Condition (Credit / Final Payment / Advance) */}
-                      <td className="w-[72px] max-w-[72px] whitespace-normal px-1 py-2 text-center text-[11px] font-bold leading-tight text-slate-800 dark:text-slate-200" data-testid="lp-payment-condition">
-                        {paymentConditionLabel ? tr(paymentConditionLabel) : "—"}
-                      </td>
-
-                      {/* Col 12: Final Amount */}
-                      <td className="py-2.5 px-2 text-end font-mono font-bold text-slate-800 dark:text-slate-200">
-                        {fmt(finalAmt)}<div className="text-[10px] font-semibold text-slate-500">{finalCur}</div>
-                      </td>
-
-                      {/* Col 13: Paid Amount */}
-                      <td className="py-2.5 px-2 text-end font-mono font-bold text-slate-800 dark:text-slate-200">
-                        {isFullyPaid ? (
-                          <span className="text-emerald-600" data-testid="lp-paid-ok">{tr("Paid")}</span>
-                        ) : (
-                          <>{fmt(paidAmt)}<span className="block text-[10px] font-semibold text-slate-500">{purchCur}</span></>
-                        )}
-                      </td>
-
-                      {/* Col 14: Balance (Green if 0, bold red if > 0) */}
-                      <td className="py-2.5 px-2 text-end font-mono font-black">
-                        {balanceAmt <= 0.05 ? (
-                          <span className="text-emerald-600">0.00<span className="block text-[10px] font-semibold">{purchCur}</span></span>
-                        ) : (
-                          <span className="text-rose-600">{fmt(balanceAmt)}<span className="block text-[10px] font-semibold">{purchCur}</span></span>
-                        )}
-                      </td>
-
-                      {/* Col 15: Status */}
-                      <td className="py-2.5 px-1.5 text-center">
-                        {renderStatusBadge(r)}
-                      </td>
-
-                      {/* Col 16: Actions (⋮ Menu) */}
-                      <td className="py-2.5 px-2 text-center relative" data-row-menu>
-                        <button
-                          type="button"
-                          onClick={() => setActiveRowMenuId(activeRowMenuId === r.id ? null : r.id)}
-                          className="inline-flex items-center justify-center h-7 w-7 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition cursor-pointer"
-                        >
-                          <MoreVertical className="h-4 w-4" />
-                        </button>
-
-                        {activeRowMenuId === r.id && (
-                          <div className="absolute end-2 top-8 z-40 w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 text-start animate-in fade-in-50 zoom-in-95" data-testid="lp-row-menu">
-                            {isRowTransferred && r.id ? (
-                              <>
-                                {/* Read-only payment statement: View · Print */}
-                                <button
-                                  type="button"
-                                  data-testid="lp-menu-pay-view"
-                                  onClick={() => { setActiveRowMenuId(null); router.push(`/dashboard/purchase/local-purchase/${r.id}/payment`); }}
-                                  className="w-full flex items-start gap-2 rounded-lg px-2.5 py-1.5 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                                >
-                                  <Eye className="h-3.5 w-3.5 mt-0.5 text-blue-600 shrink-0" />
-                                  <span className="flex flex-col"><b className="font-bold">{tr("View")}</b><span className="text-[10.5px] text-slate-500 whitespace-normal">{tr("Payment Statement")}</span></span>
-                                </button>
-                                <button
-                                  type="button"
-                                  data-testid="lp-menu-pay-print"
-                                  onClick={() => {
-                                    setActiveRowMenuId(null);
-                                    void printLocalPurchasePaymentStatementById(r.id, { lang }).catch((e: unknown) => alert(e instanceof Error ? e.message : String(e)));
-                                  }}
-                                  className="w-full flex items-start gap-2 rounded-lg px-2.5 py-1.5 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                                >
-                                  <Printer className="h-3.5 w-3.5 mt-0.5 text-slate-700 dark:text-slate-300 shrink-0" />
-                                  <span className="flex flex-col"><b className="font-bold">{tr("Print")}</b><span className="text-[10.5px] text-slate-500 whitespace-normal">{tr("A4 payment statement")}</span></span>
-                                </button>
-                                <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
-                              </>
-                            ) : null}
-                            {/* 1. View Full Bill */}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setActiveRowMenuId(null);
-                                setFullBillRow(r);
-                                setSelectedRow(r);
-                              }}
-                              className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                            >
-                              <Eye className="h-3.5 w-3.5 text-blue-600" />
-                              <span>{tr("View Full Bill")}</span>
-                            </button>
-                            <button type="button" onClick={() => { setActiveRowMenuId(null); setSelectedRow(r); setDrawerOpen(true); }} className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
-                              <FileText className="h-3.5 w-3.5 text-emerald-600" />
-                              <span>{t(lang as any, "invtpl.menu_item" as any, "Invoice Template")}</span>
-                            </button>
-
-                            {/* 2. Transfer Payment — immediately after View Full Bill.
-                                RED when not yet transferred to ledger; GREEN ✓ when already transferred. */}
-                            <button
-                              type="button"
-                              disabled={transferringId === r.id}
-                              onClick={() => {
-                                setActiveRowMenuId(null);
-                                if (isRowTransferred) {
-                                  setTransferShown(r);
-                                } else {
-                                  handleTransferToLedger(r);
-                                }
-                              }}
-                              className={`w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60 disabled:cursor-wait ${
-                                isRowTransferred
-                                  ? "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
-                                  : "hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-300"
-                              }`}
-                            >
-                              {isRowTransferred ? (
-                                <svg className="h-3.5 w-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" /></svg>
-                              ) : (
-                                <Send className="h-3.5 w-3.5 text-rose-600" />
-                              )}
-                              <span>{tr("Transfer Payment")}</span>
-                              {isRowTransferred && (
-                                <span className="ms-auto text-[9px] font-black text-emerald-600 dark:text-emerald-400">✓</span>
-                              )}
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setActiveRowMenuId(null);
-                                onViewVoucher(r);
-                              }}
-                              className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                            >
-                              <FileText className="h-3.5 w-3.5 text-indigo-600" />
-                              <span>{tr("View Voucher")}</span>
-                            </button>
-                            <button type="button"
-                              onClick={() => { setActiveRowMenuId(null); onInvoiceTemplates(r); }}
-                              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
-                              <FileText className="h-3.5 w-3.5 text-blue-600" />
-                              {tUi(lang, "invtpl.invoice_templates", "Invoice Templates")}
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setActiveRowMenuId(null);
-                                onEditPurchase(r);
-                              }}
-                              className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                            >
-                              <Edit3 className="h-3.5 w-3.5 text-amber-600" />
-                              <span>{tr("Edit Purchase")}</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              data-testid="lp-menu-loading"
-                              disabled={!isRowTransferred}
-                              title={isRowTransferred ? undefined : t(lang as any, "loadready.transfer_first" as any, "Transfer this bill first")}
-                              onClick={() => {
-                                setActiveRowMenuId(null);
-                                router.push(`/dashboard/purchase/local-purchase/${r.id}/goods-transfer`);
-                              }}
-                              className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent"
-                            >
-                              <Truck className="h-3.5 w-3.5 text-emerald-600" />
-                              <span>{tr("Loading & Goods Transfer")}</span>
-                              {!isRowTransferred && <Lock className="ms-auto h-3 w-3 shrink-0" aria-hidden />}
-                            </button>
-
-                            <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
-
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                setActiveRowMenuId(null);
-                                if (confirm(tr("Are you sure you want to delete this purchase entry?"))) {
-                                  await onDeletePurchase(r.id);
-                                }
-                              }}
-                              className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
-                            >
-                              <Trash2 className="h-3.5 w-3.5 text-rose-600" />
-                              <span>{tr("Delete")}</span>
-                            </button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </FixedRows>
-      </div>
-
-      {transferShown && (() => {
-        const money = (value: unknown) => `${transferShown.purchase_currency || transferShown.currency_code || ""} ${fmt(Number(value || 0))}`.trim();
-        const dr = getPurchaseAccount(transferShown);
-        const cr = getSalesAccount(transferShown);
-        const total = Number(transferShown.final_cost ?? transferShown.purchase_cost ?? 0);
-        return (
-          <LocalPurchaseTransferStatus
-            lang={lang}
-            bill={{
-              billNo: getBillNumber(transferShown),
-              transferredAt: formatDashDate(transferShown.transferred_at),
-              journalNo: String(transferShown.journal_serial_no || ""),
-              debit: [dr.name, transferShown.purchase_account_code].filter(Boolean).join(" · "),
-              credit: [cr.name, transferShown.sales_account_code].filter(Boolean).join(" · "),
-              total: money(total),
-              paid: money(transferShown.paid_amount ?? 0),
-              balance: money(transferShown.balance_amount ?? total),
-              warehouseDone: Boolean(transferShown.warehouse_transferred_at),
-              goods: String(transferShown.goods_name || transferShown.goodsName || ""),
-              supplier: String(transferShown.supplier_name || transferShown.supplierName || ""),
-              quantity: [transferShown.quantity, transferShown.unit_name || transferShown.unit].filter(Boolean).join(" "),
-              status: String(transferShown.status || "posted"),
-              globalSerial: String(transferShown.super_admin_serial || transferShown.journal_serial_no || ""),
-              countrySerial: String(transferShown.country_serial_no || transferShown.country_serial || ""),
-              branchSerial: String(transferShown.branch_serial_no || transferShown.branch_serial || ""),
-              billSerial: String(transferShown.entry_serial || transferShown.journal_serial_no || ""),
-              rozLines: toStatusLines(transferShown.roznamchaLines, money),
-              journalLines: toStatusLines(transferShown.journalLines, money),
-            }}
-            onClose={() => setTransferShown(null)}
-            onPayment={() => router.push(`/dashboard/purchase/local-purchase-transfer-payment?billId=${transferShown.id}`)}
-            onLoading={() => router.push(`/dashboard/purchase/local-purchase/${transferShown.id}/goods-transfer`)}
-            onVoucher={() => { onViewVoucher(transferShown); setTransferShown(null); }}
-          />
-        );
+      {loadingOf && (() => {
+        const b = flowBills.find((x) => x.id === loadingOf.id), r = rowOf(loadingOf.id);
+        return b && r ? <LocalLoadingWindow key={loadingOf.line?.id ?? "new"} lang={lang} booked={b.quantity} loaded={b.loaded} saved={loadingOf.line} onClose={() => setLoadingOf(null)}
+          bill={{ no: b.no, goods: [b.goods, b.detail].filter(Boolean).join(", "), supplier: b.supplier, unit: String(r.quantity_name || r.quantityName || ""), gross: Number(r.total_gross_weight || 0), net: Number(r.net_weight || 0) }}
+          onSave={async (entry) => {
+            const problem = await saveLocalLoading(b.id, entry, w("not_saved", "It was not saved. Try again."));
+            if (!problem) { setLoadingOf(null); setFlowMessage(entry.draft ? `${b.no}: ${w("draft_saved", "Saved, not complete. It stays yellow until you finish it.")}` : `${b.no}: ${w("loading_saved", "The loading is saved.")}`); onRefresh?.(); }
+            return problem;
+          }} /> : null;
       })()}
 
       {/* ── 7. Filter Modal ── */}
@@ -1483,18 +989,8 @@ export function LocalPurchaseGlobalRegisterView({
         </div>
       )}
 
-      {/* ── 8. Open Full Bill Modal ── */}
-      {fullBillRow && (
-        <OpenFullBillModal
-          isOpen={Boolean(fullBillRow)}
-          onClose={() => setFullBillRow(null)}
-          order={fullBillRow}
-          payments={fullBillRow.payment_entries || []}
-        />
-      )}
-
       {/* ── 9. View: the complete Local Purchase invoice, full screen as one A4 page ── */}
-      {selectedRow && !fullBillRow && drawerOpen && (
+      {selectedRow && drawerOpen && (
         <InvoiceDocumentView
           isOpen={drawerOpen}
           onClose={() => {

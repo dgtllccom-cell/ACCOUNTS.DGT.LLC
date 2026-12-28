@@ -461,3 +461,6 @@
 .rv .nts:empty{display:none}
 .rv .nts{display:grid;gap:8px;padding-block:12px}
 .rv .hd h2{font-weight:800}
+.rv .fk.yl{background:#facc15;border-color:#facc15;color:#3f2d00}
+.rv .un td{background:#fff6f6}
+.rv .mn{max-height:min(420px,70vh);overflow:auto}

@@ -42,14 +42,15 @@ export function recordDocument(v: RecordView, sections: readonly RecordSection[]
 }
 
 export type RecordScope = { countryId?: string | null; countryBranchId?: string | null; cityBranchId?: string | null };
-export async function printRecord(o: { view: RecordView; sections: readonly RecordSection[]; lang: string; formKey: string; scope?: RecordScope | null }) {
+export async function printRecord(o: { view: RecordView; sections: readonly RecordSection[]; lang: string; formKey: string; scope?: RecordScope | null; /** the same record in another language, for the print window's language list */ inLanguage?: (lang: string) => RecordView }) {
   const lang = o.lang as PrintLang, { view: v, sections } = o;
   const [design, br] = await Promise.all([currentFormDesign(o.formKey), o.scope?.countryId ? resolveDocumentBranding(o.scope, lang as never).catch(() => null) : null]);
   const wide = sections.some((s) => "table" in s && s.table.cols.length > 9);
-  const make = (p: { orientation?: "portrait" | "landscape"; design?: FormDesign } = {}) => {
+  const make = (p: { lang?: string; orientation?: "portrait" | "landscape"; design?: FormDesign } = {}) => {
+    const other = p.lang && p.lang !== lang && o.inLanguage ? o.inLanguage(p.lang) : null, to = (other ? p.lang : lang) as PrintLang;
     const chosen = cleanFormDesign(p.design ?? design) ?? DEFAULT_FORM_DESIGN, d = { ...chosen, design: chosen.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : chosen.design };
-    return withGroupSeal(renderFlowDocument(leaveOutParts(recordDocument(v, sections, lang, br) as never, chosen), {
-      ...defaultOptions("commercial-invoice", lang), textSize: d.textSize ?? 90, design: d.design, accent: d.accent ?? "", pageColour: d.pageColour, paper: d.paper, orientation: p.orientation ?? d.orientation ?? (wide ? "landscape" : "portrait"),
+    return withGroupSeal(renderFlowDocument(leaveOutParts(recordDocument(other ?? v, other?.sections ?? sections, to, br) as never, chosen), {
+      ...defaultOptions("commercial-invoice", to), textSize: d.textSize ?? 90, design: d.design, accent: d.accent ?? "", pageColour: d.pageColour, paper: d.paper, orientation: p.orientation ?? d.orientation ?? (wide ? "landscape" : "portrait"),
       customWidthMm: d.customWidthMm, customHeightMm: d.customHeightMm, marginMm: designMargin(d), showQr: false,
     } as never, frameCss(d)));
   };
