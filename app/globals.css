@@ -363,47 +363,55 @@ body {
 }
 
 
-/* ── Enterprise SaaS Typography & Font Engine (Zoho / Stripe Quality) ── */
-/* ONE place for the per-language font: every RTL rule below reads var(--font-arabic).
-   Urdu: Jameel Noori Nastaleeq when installed on the device (the usual Urdu font in Pakistan), else the open-licence
-   Noto Nastaliq Urdu web font. Arabic: Cairo. Farsi: Vazirmatn. Pashto: Noto Sans Arabic (complete Pashto letters
-   ټ ډ ړ ږ ښ ګ ڼ ې ۍ). All web fonts are requested once in app/layout.tsx; a browser downloads only the face it uses. */
-:root {
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-arabic: "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
+/* ── Per-language fonts + fluid, screen-aware text size ─────────────────────────────────────────────────────────────
+   ONE place for the UI font. The faces are self-hosted by next/font (app/fonts/erp-fonts.ts), which defines
+   --font-inter / --font-inter-ext / --font-naskh / --font-vazir on <body>. They are composed here per language:
+     EN       Inter                                   (Arabic-script data inside an English page → Noto Naskh Arabic)
+     UR, AR   Noto Naskh Arabic → Inter for Latin letters and digits (compact Naskh: fits dense tables; Nastaliq is too tall)
+     FA, PS   Vazirmatn (all Persian + Pashto letters ټ ډ ړ ږ ښ ګ ڼ ې ۍ) → Inter for Latin letters and digits
+   Each Arabic-script face only covers the Arabic unicode-range, so Latin text and the Latin digits the app shows stay in
+   Inter in every language (tabular figures in tables / numeric inputs) — number formatting itself is unchanged.
+   --font-ui is the active UI font (Tailwind `font-sans` reads it too); --font-rtl is the active Arabic-script stack;
+   --font-sans / --font-arabic are kept as aliases for older rules. Print reads the same variables (fixed pt sizes stay). */
+body {
+  --font-latin: var(--font-inter-ext, "Inter"), var(--font-inter, "Inter"), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-rtl: var(--font-naskh, "Noto Naskh Arabic"), var(--font-latin);
+  /* the Arabic-script face goes first even in English: its unicode-range covers Arabic letters only, so Latin text
+     falls through to Inter, while Urdu/Arabic names in the data never get caught by a system font listed later */
+  --font-ui: var(--font-naskh, "Noto Naskh Arabic"), var(--font-latin);
+  --font-sans: var(--font-ui);
+  --font-arabic: var(--font-rtl);
 }
-html:lang(ur) { --font-arabic: "Jameel Noori Nastaleeq", "Jameel Noori Nastaleeq Kasheeda", "Noto Nastaliq Urdu", "Noto Sans Arabic", "Segoe UI", Tahoma, serif; }
-html:lang(ar) { --font-arabic: "Cairo", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
-html:lang(fa) { --font-arabic: "Vazirmatn", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
-html:lang(ps) { --font-arabic: "Noto Sans Arabic", "Noto Naskh Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
-/* Nastaleeq is a tall, sloping script: give its lines room so stacked letters do not touch the next line. */
-html:lang(ur) body { line-height: 1.8; }
+html:lang(ur) body,
+html:lang(ar) body { --font-rtl: var(--font-naskh, "Noto Naskh Arabic"), var(--font-latin); --font-ui: var(--font-rtl); }
+html:lang(fa) body,
+html:lang(ps) body { --font-rtl: var(--font-vazir, "Vazirmatn"), var(--font-naskh, "Noto Naskh Arabic"), var(--font-latin); --font-ui: var(--font-rtl); }
 
 html {
-  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
-
 body {
-  font-family: var(--font-sans);
+  font-family: var(--font-ui);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
+/* form controls do not inherit the font by default */
+input, textarea, select, button { font-family: inherit; }
+/* figures line up in columns: tables and numeric inputs use tabular digits (Inter tnum) */
+table, input[type="number"], input[inputmode="decimal"], input[inputmode="numeric"], .tabular-nums { font-variant-numeric: tabular-nums; }
 
-/* RTL & Multi-language Typography: Urdu, Pashto, Arabic, Persian */
-html[lang="ur"],
-html[lang="ps"],
-html[lang="fa"],
-html[lang="ar"],
-html[dir="rtl"],
-[dir="rtl"] {
-  font-family: var(--font-arabic) !important;
+/* RTL & Multi-language Typography: Urdu, Pashto, Arabic, Persian — the whole tree follows the active language font */
+html:lang(ur) body, html:lang(ps) body, html:lang(fa) body, html:lang(ar) body,
+html[dir="rtl"] body {
   letter-spacing: 0;
+  /* Arabic-script diacritics need taller lines than Latin; never clipped (no fixed heights on text) */
+  line-height: 1.65;
 }
-
 html[dir="rtl"] body,
 html[dir="rtl"] input,
 html[dir="rtl"] textarea,
@@ -414,48 +422,46 @@ html[dir="rtl"] th,
 html[dir="rtl"] td,
 html[dir="rtl"] span,
 html[dir="rtl"] p,
-html[dir="rtl"] div {
-  font-family: var(--font-arabic);
+html[dir="rtl"] div,
+body [dir="rtl"] {
+  font-family: var(--font-rtl);
 }
+/* Arabic-script letters sit high on the line; keep them off the box edges in tight table rows and badges */
+html[dir="rtl"] :is(th, td) { line-height: 1.55; }
+html[dir="rtl"] .text-xs { line-height: max(1rem, 1.45em); }
 
-/* ── Optimized SaaS Display Scaling for 13-inch and Compact Laptops (1024px – 1440px) ── */
-@media screen and (min-width: 1024px) and (max-width: 1440px) {
-  html {
-    font-size: 13.5px; /* Proportionally scales fonts, rem padding & heights to fit comfortably on 13-inch screens */
-  }
+/* ── Fluid root size: every rem in the Tailwind scale (text, padding, heights, gaps) follows the screen ──────────────
+   phones 360–767px     14 → 15px        clamp(14px, 13.1px + 0.25vw, 15px)
+   tablets 768–1023px   15px
+   laptops 1024–1599px  14 → 15px        clamp(14px, 11.5px + 0.22vw, 15px)   (1366px ≈ 14.5px; leaves room for the sidebar)
+   desktops 1600–2199   16 → 17px        clamp(16px, 12.8px + 0.2vw, 17px)    (1920px ≈ 16.6px)
+   large 2200–3199      18 → 22px        clamp(18px, 9.2px + 0.4vw, 22px)     (2560px ≈ 19.4px)
+   ≥ 3200 (4K / TV)     22px
+   Arabic-script languages draw ~5% smaller at the same px than Latin (small x-height), so --erp-script-scale lifts them.
+   Screen only — print keeps its fixed pt sizes (see @media print). Root stays in px math, so browser zoom still works. */
+html {
+  --erp-script-scale: 1;
+  --erp-fluid-size: clamp(14px, calc(13.1px + 0.25vw), 15px);
 }
-
-/* High-res large desktop displays (> 1440px) */
-@media screen and (min-width: 1441px) {
-  html {
-    font-size: 15px;
-  }
-}
-
-/* Mobile & Tablet (< 1024px) */
-@media screen and (max-width: 1023px) {
-  html {
-    font-size: 15px;
-  }
-}
-
-/* Urdu (Nastaleeq) has a small x-height: the same px size reads about 2px smaller than Latin, so Urdu gets ~7% more at every breakpoint. */
-@media screen and (min-width: 1024px) and (max-width: 1440px) { html:lang(ur) { font-size: 14.5px; } }
-@media screen and (min-width: 1441px) { html:lang(ur) { font-size: 16px; } }
-@media screen and (max-width: 1023px) { html:lang(ur) { font-size: 16px; } }
+html:lang(ur) { --erp-script-scale: 1.06; }
+html:lang(ar), html:lang(fa), html:lang(ps) { --erp-script-scale: 1.04; }
+@media screen and (min-width: 768px) { html { --erp-fluid-size: 15px; } }
+@media screen and (min-width: 1024px) { html { --erp-fluid-size: clamp(14px, calc(11.5px + 0.22vw), 15px); } }
+@media screen and (min-width: 1600px) { html { --erp-fluid-size: clamp(16px, calc(12.8px + 0.2vw), 17px); } }
+@media screen and (min-width: 2200px) { html { --erp-fluid-size: clamp(18px, calc(9.2px + 0.4vw), 22px); } }
+@media screen and (min-width: 3200px) { html { --erp-fluid-size: 22px; } }
+@media screen { html { font-size: calc(var(--erp-fluid-size) * var(--erp-script-scale)); } }
+@media print { html { font-size: 16px; } }
 
 /* ───────────────────────────────────────────────────────────────────────────
-   Big screens (≥ 1900px: 24–32" monitors, 4K, 50"+ TVs). Everything sized in rem grows with the root font size below,
+   Big screens (≥ 1600px: 24–32" monitors, 4K, 50"+ TVs). Everything sized in rem grows with the root font size above,
    so a 3840px TV shows the same page as a ~2600px monitor, just larger and readable from a distance. The fixed-pixel text
    sizes used across the app (text-[11px] …) and the fixed-pixel page caps are re-expressed in rem here so they grow too;
-   phones, tablets and laptops (< 1900px) are not touched by anything in this block.
+   phones, tablets and laptops (< 1600px) keep their designed px text sizes.
    ─────────────────────────────────────────────────────────────────────────── */
-@media screen and (min-width: 1900px) { html { font-size: 16px; } html:lang(ur) { font-size: 17px; } }
-@media screen and (min-width: 2400px) { html { font-size: 18px; } html:lang(ur) { font-size: 19px; } }
-@media screen and (min-width: 3200px) { html { font-size: 22px; } html:lang(ur) { font-size: 23.5px; } }
 /* in the utilities layer, so a responsive class on the same element (text-[11px] lg:text-sm) still wins as it does today */
 @layer utilities {
-@media screen and (min-width: 1900px) {
+@media screen and (min-width: 1600px) {
   .text-\[9px\] { font-size: 0.6rem; }
   .text-\[9\.5px\] { font-size: 0.6334rem; }
   .text-\[10px\] { font-size: 0.6667rem; }
@@ -1079,8 +1085,13 @@ button, a {
     color: #000000 !important;
     box-shadow: none !important;
     font-size: 9pt !important;
-    /* Slim A4 standard (lib/reports/slim-print-css.ts): narrow Latin face, Arabic-script glyphs fall back per glyph */
-    font-family: "Arial Narrow", "Roboto Condensed", "Liberation Sans Narrow", Arial, "Noto Naskh Arabic", Tahoma, sans-serif !important;
+    /* Slim A4 standard (lib/reports/slim-print-css.ts): narrow Latin face; Arabic-script glyphs use the active
+       language's face (Naskh for UR/AR/EN, Vazirmatn for FA/PS) — see the print --font-latin override below */
+    font-family: var(--font-ui) !important;
+  }
+  /* in print the Latin part of every language stack is the slim narrow face (fixed pt sizes stay as they are) */
+  body {
+    --font-latin: "Arial Narrow", "Roboto Condensed", "Liberation Sans Narrow", Arial, sans-serif;
   }
 
   /* 3. Table Print Formatting — thin full grid, compact cells, wrap instead of cut-off */

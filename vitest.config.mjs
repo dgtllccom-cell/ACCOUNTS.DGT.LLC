@@ -22,6 +22,8 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": fileURLToPath(new URL(".", import.meta.url)),
+      // next/font is compiled away by Next.js; tests import app/layout.tsx directly
+      "next/font/local": fileURLToPath(new URL("./tests/__stubs__/next-font-local.ts", import.meta.url)),
     },
   },
 });

@@ -18,28 +18,15 @@ const config: Config = {
       }
     },
     extend: {
-      // Laptop screens (1024–1440px) use a 13.5px root, which made text-xs 10.1px. Never below 11px; unchanged where 0.75rem is larger.
+      // The fluid root is 14px on phones and small laptops (app/globals.css), which would make text-xs 10.5px. Never below 11px; unchanged where 0.75rem is larger.
       fontSize: {
         xs: ["max(11px, 0.75rem)", { lineHeight: "1rem" }]
       },
+      // The active language's UI font (app/globals.css composes --font-ui / --font-rtl from the next/font faces in
+      // app/fonts/erp-fonts.ts), so `font-sans` follows EN/UR/AR/FA/PS instead of forcing Inter on RTL screens.
       fontFamily: {
-        sans: [
-          "Inter",
-          "-apple-system",
-          "BlinkMacSystemFont",
-          '"Segoe UI"',
-          "Roboto",
-          '"Helvetica Neue"',
-          "Arial",
-          "sans-serif"
-        ],
-        arabic: [
-          '"Noto Sans Arabic"',
-          '"Segoe UI"',
-          "Tahoma",
-          "Arial",
-          "sans-serif"
-        ]
+        sans: ["var(--font-ui)"],
+        arabic: ["var(--font-rtl)"]
       },
       colors: {
         border: "hsl(var(--border))",
