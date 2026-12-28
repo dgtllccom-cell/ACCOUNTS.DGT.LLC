@@ -15,7 +15,7 @@ import { Building2, Settings2, Ship, X } from "lucide-react";
 import { DemoTopBar, demoGhostBtn, demoSelect, demoWhiteBtn } from "@/components/design/demo-kit";
 import { PagePrintMenu } from "@/components/layout/page-print-menu";
 import {
-  DashboardGrid, DashboardRoot, DashCard, DashRow, FinCards, Legend, MonthBars, QuickLinks, StatusPill,
+  DashboardGrid, DashboardRoot, DashCard, DashError, DashRow, FinCards, Legend, MonthBars, QuickLinks, StatusPill,
   n0, shortMoney, type WidgetRenderers
 } from "@/components/dashboard/dashboard-kit";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -59,7 +59,7 @@ export function BranchDashboardView({
 
   const dateText = now ? `${pad(now.getDate())} ${months[now.getMonth()]} ${now.getFullYear()}` : "";
   const timeText = now ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : "";
-  const money = (v: number) => (financialsHidden ? "—" : shortMoney(v, cur));
+  const money = (v: number) => (financialsHidden ? "—" : shortMoney(v, cur, s.lang));
   const time = (iso: string) => {
     const d = new Date(iso);
     return Number.isNaN(d.getTime()) ? "—" : `${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -79,7 +79,7 @@ export function BranchDashboardView({
     if (action === "reverse") return g("sadash.appr_reverse", "Reverse request");
     if (action === "lock") return g("sadash.appr_lock", "Lock request");
     if (action === "unlock") return g("sadash.appr_unlock", "Unlock request");
-    return action || "—";
+    return g("sadash.appr_other", "Approval request");
   };
   const rozType = (cat: string | null) => {
     const v = (cat || "").toLowerCase();
@@ -336,7 +336,7 @@ export function BranchDashboardView({
           <X className="h-3.5 w-3.5" aria-hidden />
         </button>
       </DemoTopBar>
-      {data.error ? <div className="dk-err" role="alert">{g("cpage.branch_load_error", "Branch data could not load:")} {data.error}</div> : null}
+      <DashError detail={data.error} />
       <DashboardGrid role="branch" config={config} renderers={R} />
     </DashboardRoot>
   );

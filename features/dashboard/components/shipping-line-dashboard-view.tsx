@@ -16,7 +16,7 @@ import { Building2, Settings2, Ship, X } from "lucide-react";
 import { DemoTopBar, demoGhostBtn, demoSelect, demoWhiteBtn } from "@/components/design/demo-kit";
 import { PagePrintMenu } from "@/components/layout/page-print-menu";
 import {
-  DashboardGrid, DashboardRoot, DashCard, DashRow, Donut, KpiCards, Pipeline, QuickLinks, StatusPill, n0, type WidgetRenderers
+  DashboardGrid, DashboardRoot, DashCard, DashError, DashRow, Donut, KpiCards, Pipeline, QuickLinks, StatusPill, n0, type WidgetRenderers
 } from "@/components/dashboard/dashboard-kit";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
@@ -348,7 +348,7 @@ export function ShippingLineDashboardView({
           <X className="h-3.5 w-3.5" aria-hidden />
         </button>
       </DemoTopBar>
-      {data.error ? <div className="dk-err" role="alert">{data.error}</div> : null}
+      <DashError detail={data.error} />
       <DashboardGrid role="shipping_line" config={config} renderers={R} />
     </DashboardRoot>
   );

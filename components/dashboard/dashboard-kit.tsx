@@ -16,6 +16,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import "./dashboard-kit.css";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import { t } from "@/lib/i18n/ui";
 import { DASHBOARD_ROLE_META, visibleWidgets, type DashboardLayoutConfig, type DashboardRole, type WidgetSize } from "@/lib/dashboard/layout";
 
 export function DashboardRoot({ role, children, className, testId }: { role: DashboardRole; children: React.ReactNode; className?: string; testId?: string }) {
@@ -25,6 +26,13 @@ export function DashboardRoot({ role, children, className, testId }: { role: Das
       {children}
     </div>
   );
+}
+
+/** Live-data error banner: the reader sees a message in their language; the technical reason stays out of sight (data-detail). */
+export function DashError({ detail }: { detail: string | null | undefined }) {
+  const s = useErpScreen("dashk");
+  if (!detail) return null;
+  return <div className="dk-err" role="alert" data-detail={detail}>{s.t("load_error", "Live figures could not be loaded right now — the blocks show 0 until the next refresh.")}</div>;
 }
 
 export type WidgetRenderers = Partial<Record<string, (size: WidgetSize) => React.ReactNode>>;
@@ -208,10 +216,18 @@ export function QuickLinks({ items }: { items: Array<{ label: React.ReactNode; h
   );
 }
 
-/** Short money: 1.81M / 247.9K / 950 with an optional currency in front. */
-export function shortMoney(v: number, cur?: string | null): string {
+/**
+ * Short money in the reader's language: "USD 1.81M" (en) · "USD 1.81 ملین" (ur) · "USD 247.9 هزار" (fa) …
+ * Unit words come from lib/i18n/ui.ts (dashk.unit_thousand / _million / _billion); the currency code stays as entered.
+ */
+export function shortMoney(v: number, cur?: string | null, lang: string = "en"): string {
   const a = Math.abs(v);
-  const s = a >= 1e6 ? `${(a / 1e6).toFixed(2)}M` : a >= 1e3 ? `${(a / 1e3).toFixed(1)}K` : Math.round(a).toLocaleString("en-US");
+  const unit = (key: string, en: string, n: string) => (lang === "en" ? `${n}${en}` : `${n} ${t(lang, key, en)}`);
+  const s =
+    a >= 1e9 ? unit("dashk.unit_billion", "B", (a / 1e9).toFixed(2))
+    : a >= 1e6 ? unit("dashk.unit_million", "M", (a / 1e6).toFixed(2))
+    : a >= 1e3 ? unit("dashk.unit_thousand", "K", (a / 1e3).toFixed(1))
+    : Math.round(a).toLocaleString("en-US");
   return `${cur ? `${cur} ` : ""}${v < 0 ? "-" : ""}${s}`;
 }
 export const n0 = (v: number) => Math.round(v).toLocaleString("en-US");

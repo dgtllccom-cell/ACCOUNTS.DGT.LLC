@@ -7,7 +7,10 @@ import { BranchDashboardView } from "@/features/dashboard/components/branch-dash
 import { allowedBranches, hideBranchFinancials, loadBranchDashboard, loadBranchOptions } from "@/lib/dashboard/branch-data";
 import { readDashboardLayout } from "@/lib/dashboard/layout-store";
 
-export const metadata = { title: "City Branch Dashboard" };
+export async function generateMetadata() {
+  const lang = await getRequestLanguage();
+  return { title: t(lang, "brdash.title", "Branch Dashboard") };
+}
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;

@@ -4,8 +4,13 @@ import { getCurrentErpSession } from "@/lib/auth/session";
 import { ShippingLineDashboardView } from "@/features/dashboard/components/shipping-line-dashboard-view";
 import { loadShippingLineDashboard } from "@/lib/dashboard/shipping-line-data";
 import { readDashboardLayout } from "@/lib/dashboard/layout-store";
+import { getRequestLanguage } from "@/lib/i18n/server";
+import { t } from "@/lib/i18n/ui";
 
-export const metadata = { title: "Super Management Shipping Line Dashboard" };
+export async function generateMetadata() {
+  const lang = await getRequestLanguage();
+  return { title: t(lang, "sldash.title", "Shipping Line Dashboard") };
+}
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 

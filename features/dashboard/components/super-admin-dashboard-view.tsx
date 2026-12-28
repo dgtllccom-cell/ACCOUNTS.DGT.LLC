@@ -14,7 +14,7 @@ import { Globe, Settings2, X } from "lucide-react";
 import { DemoTopBar, demoGhostBtn, demoSelect, demoWhiteBtn } from "@/components/design/demo-kit";
 import { PagePrintMenu } from "@/components/layout/page-print-menu";
 import {
-  DashboardGrid, DashboardRoot, DashCard, DashRow, Donut, FinCards, KpiCards, Legend, MonthBars, Pipeline, QuickLinks, StatusPill,
+  DashboardGrid, DashboardRoot, DashCard, DashError, DashRow, Donut, FinCards, KpiCards, Legend, MonthBars, Pipeline, QuickLinks, StatusPill,
   n0, shortMoney, type WidgetRenderers
 } from "@/components/dashboard/dashboard-kit";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -47,7 +47,7 @@ export function SuperAdminDashboardView({ data, layout }: { data: SuperAdminDash
 
   const dateText = now ? `${pad(now.getDate())} ${months[now.getMonth()]} ${now.getFullYear()}` : "";
   const timeText = now ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : "";
-  const money = (v: number) => shortMoney(v, USD);
+  const money = (v: number) => shortMoney(v, USD, s.lang);
   const pct = (cur: number, prev: number) => {
     if (!prev) return s.t("this_month_value", "This month {v}").replace("{v}", money(cur));
     const p = ((cur - prev) / Math.abs(prev)) * 100;
@@ -71,7 +71,7 @@ export function SuperAdminDashboardView({ data, layout }: { data: SuperAdminDash
     if (action === "reverse") return s.t("appr_reverse", "Reverse request");
     if (action === "lock") return s.t("appr_lock", "Lock request");
     if (action === "unlock") return s.t("appr_unlock", "Unlock request");
-    return action || "—";
+    return s.t("appr_other", "Approval request");
   };
   const rozType = (cat: string | null) => {
     const v = (cat || "").toLowerCase();
@@ -333,7 +333,7 @@ export function SuperAdminDashboardView({ data, layout }: { data: SuperAdminDash
           <X className="h-3.5 w-3.5" aria-hidden />
         </button>
       </DemoTopBar>
-      {data.error ? <div className="dk-err" role="alert">{data.error}</div> : null}
+      <DashError detail={data.error} />
       <DashboardGrid role="super_admin" config={config} renderers={R} />
     </DashboardRoot>
   );

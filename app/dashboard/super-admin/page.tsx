@@ -6,8 +6,13 @@ import { SuperAdminDashboardLiveRefresh } from "@/features/dashboard/components/
 import { SuperAdminDashboardView } from "@/features/dashboard/components/super-admin-dashboard-view";
 import { loadSuperAdminDashboard } from "@/lib/dashboard/super-admin-data";
 import { readDashboardLayout } from "@/lib/dashboard/layout-store";
+import { getRequestLanguage } from "@/lib/i18n/server";
+import { t } from "@/lib/i18n/ui";
 
-export const metadata = { title: "Super Admin Dashboard" };
+export async function generateMetadata() {
+  const lang = await getRequestLanguage();
+  return { title: t(lang, "sadash.title", "Super Admin Dashboard") };
+}
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
