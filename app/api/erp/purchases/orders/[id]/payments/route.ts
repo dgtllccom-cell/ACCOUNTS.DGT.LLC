@@ -362,6 +362,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           to_jsonb(p)->>'applied_purchase_amount' as applied_purchase_amount, p.created_at,
           to_jsonb(p)->>'entry_serial' as entry_serial,
           p.loading_record_id, dl.name as debit_ledger_name, cl.name as credit_ledger_name,
+          coalesce(nullif(btrim(da.account_number), ''), dl.code) as debit_ledger_code, coalesce(nullif(btrim(ca.account_number), ''), cl.code) as credit_ledger_code,
           case when re.id is not null then jsonb_build_object(
             'id', re.id,
             'super_admin_serial_number', re.super_admin_serial_number,
@@ -374,6 +375,8 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         left join profiles pr on pr.id = re.created_by
         left join ledgers dl on dl.id = p.debit_ledger_id
         left join ledgers cl on cl.id = p.credit_ledger_id
+        left join enterprise_accounts da on da.id = dl.enterprise_account_id
+        left join enterprise_accounts ca on ca.id = cl.enterprise_account_id
         where (p.purchase_order_id = ${params.id}::uuid or p.local_purchase_id = ${params.id}::uuid)
           and p.deleted_at is null
         order by p.created_at desc

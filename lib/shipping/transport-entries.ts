@@ -192,7 +192,7 @@ export function problemOf(mode: EntryMode, f: EntryForm): { step: 1 | 2; word: W
  * What the form sends. `before` is the record that is being changed: the carrier and vessel names come from the server in the reader's
  * language, so a name the user did not touch is not sent back (it would replace the original spelling), nor is an untouched status.
  */
-export function bodyFromForm(mode: EntryMode, f: EntryForm, goodsItems: readonly BlGoodsItem[], before?: Rec | null, extra?: { route?: EntryRoute; partyLinks?: EntryParties }): Rec {
+export function bodyFromForm(mode: EntryMode, f: EntryForm, goodsItems: readonly BlGoodsItem[], before?: Rec | null, extra?: { route?: EntryRoute; partyLinks?: EntryParties; bilty?: Record<string, unknown> }): Rec {
   const m = MODES[mode], own = new Set(wayFields(m).map((x) => x.key)), only = (k: FormKey) => (own.has(k) && f[k].trim() ? f[k].trim() : null), totals = totalsOf(goodsItems), hadGoods = Boolean(before?.report_payload?.goodsItems?.length);
   const currency = goodsItems[0]?.currency2 || f.currencyCode || "USD", untouched = (k: FormKey, column: string) => Boolean(before) && f[k] === str(before?.[column]);
   return {
@@ -209,7 +209,7 @@ export function bodyFromForm(mode: EntryMode, f: EntryForm, goodsItems: readonly
       booking: { bookingNo: f.bookingNo, bookingCompanyType: f.bookingCompanyType, bookingCompanyName: f.bookingCompanyName, bookingDate: f.bookingDate, issueDate: f.issueDate, issueSerial: f.issueSerial, ...(mode === "sea" ? { blType: f.blType } : {}), routeCountry: f.routeCountry },
       goodsItems, totalGrossWeight: totals.totalKgs, netWeight: totals.netWeight, grandFinalAmount: totals.finalAmount, currency,
       containerLoading: { containerType: only("containerType") ?? "", sealNumber: only("sealNumber") ?? "" },
-      ...(extra?.route ? { route: extra.route } : {}), ...(extra?.partyLinks ? { partyLinks: extra.partyLinks } : {}),
+      ...(extra?.route ? { route: extra.route } : {}), ...(extra?.partyLinks ? { partyLinks: extra.partyLinks } : {}), ...(extra?.bilty && mode === "road" ? { bilty: extra.bilty } : {}),
       transport: Object.fromEntries(EXTRA_KEYS.filter((k) => own.has(k)).map((k) => [k, f[k].trim()])),
     },
   };

@@ -1,3 +1,4 @@
+import { printStore } from "@/lib/store/print-store";
 import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { t } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
@@ -639,23 +640,7 @@ export function openUserA4ReportWindow(input: {
 </html>
 `;
 
-  const reportWindow = window.open("", "_blank");
-  if (!reportWindow) {
-    alert("Please allow popups to open the printable A4 report.");
-    return;
-  }
-
-  reportWindow.document.open();
-  reportWindow.document.write(withGroupSeal(htmlContent));
-  reportWindow.document.close();
-
-  if (input.autoPrint) {
-    reportWindow.onload = () => {
-      setTimeout(() => {
-        reportWindow.print();
-      }, 400);
-    };
-  }
+  printStore.openPrint(htmlContent, input.title || `${u.fullName} — ${u.userCode}`, { lang });
 }
 
 /**
@@ -1042,21 +1027,18 @@ export function openUserHandoverSlipWindow(input: {
 </html>
 `;
 
-  const reportWindow = window.open("", "_blank");
-  if (!reportWindow) {
-    alert("Please allow popups to open the printable handover slip.");
+  if (format === "slip") {
+    // the 80 mm roll has a paper of its own: straight to its printer
+    const roll = window.open("", "_blank");
+    if (!roll) {
+      alert("Please allow popups to open the printable handover slip.");
+      return;
+    }
+    roll.document.open();
+    roll.document.write(withGroupSeal(htmlContent));
+    roll.document.close();
+    if (input.autoPrint) roll.onload = () => { setTimeout(() => roll.print(), 400); };
     return;
   }
-
-  reportWindow.document.open();
-  reportWindow.document.write(withGroupSeal(htmlContent));
-  reportWindow.document.close();
-
-  if (input.autoPrint) {
-    reportWindow.onload = () => {
-      setTimeout(() => {
-        reportWindow.print();
-      }, 400);
-    };
-  }
+  printStore.openPrint(htmlContent, `${loc.handoverTitle} — ${u.fullName}`, { lang });
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { printElement, printScreen } from "@/lib/reports/print-dom-fragment";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import Link from "next/link";
 import { 
@@ -1668,7 +1669,8 @@ export default function SuperAdminAllUsersDirectoryPage() {
   };
 
   const handlePrintA4 = () => {
-    window.print();
+    const slip = document.getElementById("a4-handover-printable");
+    if (slip) printElement(slip, th("USER HANDOVER"), { lang }); else printScreen();
   };
 
   // Avatar helper

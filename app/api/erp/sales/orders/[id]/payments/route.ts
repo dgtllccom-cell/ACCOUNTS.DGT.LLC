@@ -4,6 +4,7 @@ import { assertBankRecordNotDemo, assertPayableBankId } from "@/lib/services/pay
 import { issuedSalesPaymentReceipt } from "@/lib/sales/payment-receipt";
 import { convertReviewedSalesReceipt, linkedSalesAdvanceReceipt, linkedSalesBalanceReceipt, matchesSalesReceiptQueue, planSalesWorkflowReceipt, reviewedSalesSettlement, salesReceiptPaymentKind, SALES_RECEIPT_INVOICE_TYPES, withEffectiveSalesSettlement, withoutDerivedSettlement } from "@/lib/sales/payment-workflow";
 import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
+import { isSalesTransferEntry, purchaseNoOf, salesBillFacts } from "@/lib/sales/bill-facts";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { ApiClientError, apiCreated, apiOk, apiError, handleApiError } from "@/lib/api/response";
@@ -181,14 +182,17 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     const canViewFinancials = session.isSuperAdmin || session.canViewFinancials;
 
     // withLocalPg, not the RLS-gated Supabase client — see the POST handler for why.
-    const { order, rows } = (await withLocalPg(async (sql) => {
+    const { order, rows, boughtRows } = (await withLocalPg(async (sql) => {
       const orderRows = await sql`
         select id, sales_order_no, sales_contract_no, customer_name, country_id, country_branch_id, city_branch_id,
                currency_code, exchange_rate, order_total, paid_amount, remaining_amount, form_data,
-               ledger_posting_status, payment_status
+               ledger_posting_status, payment_status, to_jsonb(sales_orders) as whole
         from sales_orders where id = ${params.id}::uuid and deleted_at is null
         limit 1
       `;
+      // goods sold while still on the way were once saved under their purchase number ("PO AE-001-0015"): read the real name for the bill
+      const bought = [...new Set((Array.isArray(orderRows[0]?.form_data?.goodsEntries) ? orderRows[0].form_data.goodsEntries : []).map((g: any) => purchaseNoOf(g?.goodsName)).filter(Boolean))] as string[];
+      const boughtRows = bought.length ? await sql`select purchase_order_no, form_data from purchase_orders where purchase_order_no = any(${bought}) and deleted_at is null` : [];
       const paymentRows = await sql`
         with recent_payments as materialized (
           select * from sales_order_payments
@@ -220,6 +224,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
             'id', re.id,
             'status', re.status,
             'voucher_no', re.voucher_no,
+            'posted_at', re.posted_at,
             'source_reference_no', re.source_reference_no,
             'entry_category', re.entry_category,
             'deleted_at', re.deleted_at,
@@ -235,7 +240,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         left join voucher_lines on voucher_lines.roznamcha_entry_id = re.id
         order by p.created_at desc
       `;
-      return { order: orderRows[0] ?? null, rows: paymentRows };
+      return { order: orderRows[0] ?? null, rows: paymentRows, boughtRows };
     }))!;
 
     authorizeApiScope(session, {
@@ -260,17 +265,20 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     };
     const mapped = localizedRows.map(({ voucher_lines, ...row }: any) => ({
       ...row,
+      debit_ledger_name: side(voucher_lines, "debit")?.name ?? null, debit_ledger_code: side(voucher_lines, "debit")?.code ?? null,
+      credit_ledger_name: side(voucher_lines, "credit")?.name ?? null, credit_ledger_code: side(voucher_lines, "credit")?.code ?? null,
       entry: entries[row.id] ?? null,
       debit_account: side(voucher_lines, "debit"),
       credit_account: side(voucher_lines, "credit"),
       receipt: order ? issuedSalesPaymentReceipt(order, row, row.roznamcha_entries, canViewFinancials, voucher_lines) : null,
-      kind: row.payment_kind,
+      // the entry that moved the bill to the ledger was saved as an advance by the older transfer: it is no money received
+      kind: isSalesTransferEntry(order, { ...row, voucher_lines }) ? "booking" : row.payment_kind,
       entry_date: row.payment_date,
       reference_no: row.remarks,
       narration: row.remarks
     }));
 
-    return apiOk({ payments: mapped, limit: 200 });
+    return apiOk({ payments: mapped, bill: salesBillFacts(order, rows, boughtRows), limit: 200 });
   } catch (error) {
     return handleApiError(error);
   }

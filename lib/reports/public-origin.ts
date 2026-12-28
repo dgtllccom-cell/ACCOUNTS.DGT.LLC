@@ -13,5 +13,7 @@ export function publicOriginFor(request: NextRequest): string {
     .trim();
   const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host);
   if (local) return `${request.nextUrl.protocol.replace(":", "") || "http"}://${host}`;
+  // a bare IP address has no certificate: over https nothing would open
+  if (/^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(host)) return `${(request.headers.get("x-forwarded-proto") || "http").split(",")[0].trim()}://${host}`;
   return `https://${host}`;
 }

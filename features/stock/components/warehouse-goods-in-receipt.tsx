@@ -1,5 +1,6 @@
 "use client";
 
+import { printElement } from "@/lib/reports/print-dom-fragment";
 import React, { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, Printer, X } from "lucide-react";
 import type { ReceiptTraceability } from "@/lib/stock/warehouse-charges";
@@ -102,6 +103,8 @@ html,body{margin:0;padding:0}.wr-receipt{gap:10px;margin:0;font-size:10px;print-
 
 /** Render only the receipt in its own print context. Stored record values enter via cloned React text nodes. */
 export function openGoodsInReceiptPrint(source: HTMLElement, format: PrintFormat, dir: "ltr" | "rtl", title: string): boolean {
+  // A4 opens in the shared window (print, PDF, Excel, Word); A5 and the 80 mm roll have a paper of their own
+  if (format === "A4") return printElement(source, title, { dir, css: RECEIPT_CSS + PRINT_CSS });
   const popup = window.open("", "_blank", "width=850,height=760");
   if (!popup) return false;
   const doc = popup.document;
@@ -116,7 +119,7 @@ export function openGoodsInReceiptPrint(source: HTMLElement, format: PrintFormat
   const setPageSize = (size: string, margin: number) => {
     page.textContent = `@page { size: ${size}; margin: ${margin}mm; }`;
   };
-  setPageSize(format === "80mm" ? "80mm 297mm" : `${format} portrait`, format === "A4" ? 10 : format === "A5" ? 7 : 3);
+  setPageSize(format === "80mm" ? "80mm 297mm" : `${format} portrait`, format === "A5" ? 7 : 3);
   doc.head.append(stylesheet, page);
   const copy = doc.importNode(source, true);
   // Printed tables don't contain clickable controls or autocomplete, just the same saved document text.

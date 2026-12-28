@@ -1,4 +1,5 @@
 "use client";
+import { printElement } from "@/lib/reports/print-dom-fragment";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useState } from "react";
 import { Download, Printer, X } from "lucide-react";
@@ -87,15 +88,10 @@ type LoadingSlipViewerProps = {
 
 export function LoadingSlipViewer({ data, onClose, initialCustomerUpdate = false }: LoadingSlipViewerProps) {
   const lang = useActiveLanguage();
-  const [isPrinting, setIsPrinting] = useState(false);
   const [customerUpdate, setCustomerUpdate] = useState(initialCustomerUpdate);
 
   const handlePrint = () => {
-    setIsPrinting(true);
-    setTimeout(() => {
-      window.print();
-      setIsPrinting(false);
-    }, 100);
+    printElement(".print-area", t(lang, "pdfui.lsv_print_loading_slip", "Print Loading Slip"), { lang });
   };
 
   return (
@@ -148,7 +144,7 @@ export function LoadingSlipViewer({ data, onClose, initialCustomerUpdate = false
             <Printer className="h-4 w-4 mr-2" />
             {t(lang, "report.builder_print", "Print")}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => window.print()}>
+          <Button variant="outline" size="sm" onClick={handlePrint}>
             <Download className="h-4 w-4 mr-2" />
             {t(lang, "pdfui.crv_save_as_pdf", "Save as PDF")}
           </Button>

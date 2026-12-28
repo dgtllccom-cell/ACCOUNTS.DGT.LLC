@@ -18,6 +18,8 @@ import { WarehousePicker } from "@/features/warehouses/components/warehouse-pick
 import { AccountCompanyPartyPicker } from "@/features/purchases/components/loading-party-pickers";
 import { TaskHandoverModal } from "@/features/transfer-center/components/task-handover-modal";
 import { EntryRouteFields, EntryRouteStrip, ShippingLineSelect, TruckSelect } from "@/features/shipping/components/entry-parts";
+import { BiltyButtons, BiltyFields } from "@/features/shipping/components/bilty-fields";
+import { biltyOf, lastHead, type Bilty } from "@/lib/shipping/bilty";
 import type { PartyRole } from "@/lib/purchases/loading-party-links";
 import { CONTAINER_FIELDS, datesInOrder, emptyRoute, fieldsOfRoute, goodsWithContainers, routeFromOrder, routeFromRecord, withContainers, type EntryParties, type EntryRoute } from "@/lib/shipping/entry-route";
 import { cn } from "@/lib/utils";
@@ -117,6 +119,10 @@ export function BlEntryView({
   const [goodsItems, setGoodsItems] = useState<BlGoodsItem[]>(() => (Array.isArray(openedRecord?.report_payload?.goodsItems) ? goodsWithContainers(mode, formFromRecord(openedRecord), openedRecord.report_payload.goodsItems) : []));
   const [route, setRouteState] = useState<EntryRoute>(() => (openedRecord ? routeFromRecord(openedRecord) : emptyRoute()));
   const [partyLinks, setPartyLinks] = useState<EntryParties>(() => openedRecord?.report_payload?.partyLinks ?? {});
+  /** truck entries read with the form: the top of the bilty comes back from the last one of the same branch */
+  const [heads, setHeads] = useState<any[]>([]);
+  /** a truck entry also carries its route bilty and freight bilty */
+  const [bilty, setBilty] = useState<Bilty>(() => biltyOf(openedRecord?.report_payload?.bilty));
   const setRoute = useCallback((next: EntryRoute) => { setRouteState(next); setForm((f) => ({ ...f, ...fieldsOfRoute(next) })); setEntryError(""); }, []);
   const setParty = (role: PartyRole, next: EntryParties[PartyRole]) => { setPartyLinks((x) => ({ ...x, [role]: next })); setForm((f) => ({ ...f, [role]: next?.companyName ?? "" })); setEntryError(""); };
   const [draftGoods, setDraftGoods] = useState(emptyDraftGoods);
@@ -142,6 +148,7 @@ export function BlEntryView({
     void apiGet<any>(`/api/erp/shipping/bl-records?limit=300&mode=${mode}`).then((res) => {
       if (!live) return;
       setLedgers(res?.filters?.ledgers ?? []);
+      if (mode === "road") setHeads(res?.records ?? []);
       setMade(Object.fromEntries((res?.records ?? []).filter((x: any) => x.report_payload?.orderId).map((x: any) => [`${x.report_payload.orderId}|${x.report_payload.orderPart ?? ""}`, String(x.bl_number ?? "")])));
     }).catch(() => null);
     if (!openedRecord) {
@@ -181,6 +188,8 @@ export function BlEntryView({
       return next;
     });
   }, [intake.draft]);
+  const headBranch = form.cityBranchId;
+  useEffect(() => { const head = lastHead(heads, headBranch); if (head) setBilty((b) => (Object.values(b.head).some(Boolean) ? b : { ...b, head })); }, [heads, headBranch]);
   const parts = useMemo(() => orderParts(orders, mode), [orders, mode]);
   function fillFromOrder(value: string) {
     const picked = parts.find((p) => p.value === value);
@@ -372,6 +381,7 @@ export function BlEntryView({
     setGoodsItems([]);
     setRouteState(emptyRoute());
     setPartyLinks({});
+    setBilty((b) => biltyOf(null, b.head));
     setDraftGoods(emptyDraftGoods);
     setEditingIdx(null);
     setNote("");
@@ -398,7 +408,7 @@ export function BlEntryView({
     }
     setSaving(true);
     try {
-      const body = bodyFromForm(mode, entry, goods, record, { route: way, partyLinks });
+      const body = bodyFromForm(mode, entry, goods, record, { route: way, partyLinks, bilty });
       const res = await fetch("/api/erp/shipping/bl-records", { method: record ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json?.error?.message ?? _("ble.err_save", "Unable to save B/L record"));
@@ -534,6 +544,7 @@ export function BlEntryView({
         backLabel={_("common.back", "Back")}
       >
         <button type="button" className={demoGhostBtn} onClick={handlePrintReport}><Printer className="h-3.5 w-3.5" />{_("common.print", "Print")}</button>
+        {mode === "road" ? <BiltyButtons lang={lang} bilty={bilty} form={paper} goods={goodsItems} className={demoGhostBtn} /> : null}
         <button type="button" className={demoGhostBtn} onClick={exportCsv}><DownloadActionIcon className="h-3.5 w-3.5" />{_("ble.menu_csv", "Export CSV")}</button>
         {readOnly
           ? onEdit && <button type="button" className={demoNewBtn} onClick={onEdit}><Edit2 className="h-3.5 w-3.5" />{_("common.edit", "Edit")}</button>
@@ -547,12 +558,13 @@ export function BlEntryView({
         {readOnly ? null : (
         <div className="space-y-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1424] p-2.5">
           {/* Top 3 Step Buttons */}
-          <div className="grid grid-cols-3 gap-1">
+          <div className={cn("grid gap-1", mode === "road" ? "grid-cols-4" : "grid-cols-3")}>
             {([
               [1, _("ble.step1_label", "1) Parties")],
               [2, word(m.step)],
-              [3, _("ble.step3_label", "3) Goods Entry")]
-            ] as const).map(([step, label]) => (
+              [3, _("ble.step3_label", "3) Goods Entry")],
+              ...(mode === "road" ? [[4, _("bilty.step", "4) Bilty")] as const] : [])
+            ] as ReadonlyArray<readonly [number, string]>).map(([step, label]) => (
               <button
                 key={step}
                 type="button"
@@ -897,9 +909,10 @@ export function BlEntryView({
                 </button>
               </div>
               {editingIdx !== null ? <button type="button" data-testid="goods-cancel" className="w-full text-center text-[11px] font-bold text-slate-600 underline dark:text-slate-400" onClick={() => { setEditingIdx(null); setDraftGoods(emptyDraftGoods); setErrorMessage(""); }}>{_("tent.leave_line", "Leave this line as it was")}</button> : null}
-              {stepButtons(null)}
+              {stepButtons(mode === "road" ? 4 : null)}
             </div>
           ) : null}
+          {activeStep === 4 && mode === "road" ? <div className="space-y-2.5"><BiltyFields lang={lang} value={bilty} onChange={setBilty} form={paper} goods={goodsItems} />{stepButtons(null)}</div> : null}
         </div>
         )}
 
