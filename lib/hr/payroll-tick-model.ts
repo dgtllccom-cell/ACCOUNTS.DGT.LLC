@@ -66,8 +66,18 @@ export interface PostingLine {
   description: string;
 }
 
+export type PayrollErrorReason =
+  | "already_posted"
+  | "already_reversed"
+  | "posted_elsewhere"
+  | "invalid_period"
+  | "not_allowed"
+  | "not_in_scope"
+  | "not_ready"
+  | "reason_required";
+
 export class PayrollPostingBlocked extends Error {
-  constructor(public readonly reason: PayrollBlockReason | "already_posted" | "posted_elsewhere" | "invalid_period" | "not_allowed", message: string) {
+  constructor(public readonly reason: PayrollBlockReason | PayrollErrorReason, message: string) {
     super(message);
     this.name = "PayrollPostingBlocked";
   }

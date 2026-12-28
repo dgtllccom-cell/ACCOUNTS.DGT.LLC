@@ -77,35 +77,106 @@ export function getPayrollCountryRules(countryCode: string, currency?: string | 
 }
 
 export function complianceItemsOf(rules: Pick<HrCountryRules, "payrollCompliance">): PayrollComplianceItem[] {
-  return (rules.payrollCompliance ?? []).map((key) => ({ key, fileFormat: COMPLIANCE_FILE_FORMATS[key] ?? null }));
+  const seen = new Set<string>();
+  const out: PayrollComplianceItem[] = [];
+  for (const raw of rules.payrollCompliance ?? []) {
+    const key = normalizeComplianceKey(raw);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ key, fileFormat: COMPLIANCE_FILE_FORMATS[key] ?? null });
+  }
+  return out;
 }
 
-/** Reads a `hr_country_rules` row of unknown shape (developer D's table) into the interface; unknown keys are ignored. */
-export function rulesFromTableRow(row: Record<string, unknown> | null | undefined): Partial<HrCountryRules> | null {
-  if (!row) return null;
-  const num = (v: unknown) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? undefined : Number(v));
-  const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
-  let compliance: string[] | undefined;
-  const raw = row.payroll_compliance ?? row.payrollCompliance;
-  if (Array.isArray(raw)) compliance = raw.map(String).filter(Boolean);
-  else if (typeof raw === "string" && raw.trim()) {
-    try {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) compliance = parsed.map(String);
-    } catch {
-      compliance = raw.split(/[,;\n]/).map((s) => s.trim()).filter(Boolean);
+/** Developer D's `hr_country_rules` row (migration 20261302), as read by `to_jsonb(r)` — one live row per country. */
+export interface HrCountryRulesRow {
+  country_id?: string | null;
+  work_week_days?: number | string | null;
+  daily_hours?: number | string | null;
+  /** Postgres `time` → "09:00:00" */
+  duty_from?: string | null;
+  duty_to?: string | null;
+  annual_leave_days?: number | string | null;
+  sick_leave_days?: number | string | null;
+  probation_months?: number | string | null;
+  /** jsonb */
+  gratuity_rule?: unknown;
+  /** text[] */
+  payroll_compliance?: string[] | null;
+  currency?: string | null;
+  /** text[] — KYC, not used by payroll */
+  kyc_document_types?: string[] | null;
+  deleted_at?: string | null;
+}
+
+/**
+ * jsonb gratuity_rule → a short label. A string as is; an object's rule/type/code/name; D's band shape
+ * ({ bands: [{ from_years, to_years, days_per_year }], basis }) as "0–5y: 21d/yr; 5+y: 30d/yr · basic"; else compact JSON.
+ */
+export function gratuityRuleLabel(v: unknown): string | undefined {
+  if (v === null || v === undefined || v === "") return undefined;
+  if (typeof v === "string") return v.trim() || undefined;
+  if (typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    for (const k of ["rule", "type", "code", "name", "label"]) {
+      if (typeof o[k] === "string" && (o[k] as string).trim()) return (o[k] as string).trim();
     }
+    if (Array.isArray(o.bands) && o.bands.length) {
+      const bands = (o.bands as Array<Record<string, unknown>>).map((b) => {
+        const from = Number(b.from_years ?? 0);
+        const to = b.to_years === null || b.to_years === undefined ? null : Number(b.to_years);
+        return `${from}${to === null ? "+" : `–${to}`}y: ${Number(b.days_per_year ?? 0)}d/yr`;
+      });
+      return bands.join("; ") + (typeof o.basis === "string" && o.basis ? ` · ${o.basis}` : "");
+    }
+    const json = JSON.stringify(v);
+    return json === "{}" || json === "[]" ? undefined : json;
   }
+  return String(v);
+}
+
+/** D's table stores short codes ("WPS", "GPSSA", "EOBI", "PESSI", "FBR"); the payroll pages use these canonical keys. */
+const COMPLIANCE_ALIASES: Record<string, string> = {
+  wps: "wps_sif",
+  wps_sif: "wps_sif",
+  sif: "wps_sif",
+  gpssa: "gpssa_pension",
+  gpssa_pension: "gpssa_pension",
+  eosb: "end_of_service",
+  end_of_service: "end_of_service",
+  gratuity: "end_of_service",
+  eobi: "eobi",
+  pessi: "pessi",
+  sessi: "sessi",
+  provincial_social_security: "provincial_social_security",
+  fbr: "fbr_income_tax",
+  income_tax: "income_tax_withholding",
+  income_tax_withholding: "income_tax_withholding",
+};
+
+export function normalizeComplianceKey(code: string): string {
+  const k = String(code || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return COMPLIANCE_ALIASES[k] ?? k;
+}
+
+/** Maps a `hr_country_rules` row into the interface. A deleted row (deleted_at set) or no row → null (built-in values apply). */
+export function rulesFromTableRow(row: HrCountryRulesRow | Record<string, unknown> | null | undefined): Partial<HrCountryRules> | null {
+  if (!row) return null;
+  const r = row as HrCountryRulesRow;
+  if (r.deleted_at) return null;
+  const num = (v: unknown) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? undefined : Number(v));
+  const time = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 5) : undefined);
+  const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
   return {
-    workWeekDays: num(row.work_week_days ?? row.workWeekDays),
-    dailyHours: num(row.daily_hours ?? row.dailyHours),
-    dutyFrom: str(row.duty_from ?? row.dutyFrom),
-    dutyTo: str(row.duty_to ?? row.dutyTo),
-    annualLeaveDays: num(row.annual_leave_days ?? row.annualLeaveDays),
-    sickLeaveDays: num(row.sick_leave_days ?? row.sickLeaveDays),
-    probationMonths: num(row.probation_months ?? row.probationMonths),
-    gratuityRule: str(row.gratuity_rule ?? row.gratuityRule),
-    payrollCompliance: compliance,
-    currency: str(row.currency ?? row.currency_code),
+    workWeekDays: num(r.work_week_days),
+    dailyHours: num(r.daily_hours),
+    dutyFrom: time(r.duty_from),
+    dutyTo: time(r.duty_to),
+    annualLeaveDays: num(r.annual_leave_days),
+    sickLeaveDays: num(r.sick_leave_days),
+    probationMonths: num(r.probation_months),
+    gratuityRule: gratuityRuleLabel(r.gratuity_rule),
+    payrollCompliance: Array.isArray(r.payroll_compliance) ? r.payroll_compliance.map(String).map((x) => x.trim()).filter(Boolean) : undefined,
+    currency: str(r.currency)?.toUpperCase(),
   };
 }

@@ -36,10 +36,15 @@ const ITEM_FALLBACK: Record<string, string> = {
   eobi: "EOBI contribution",
   provincial_social_security: "Provincial social security",
   income_tax_withholding: "Income tax withholding on salary",
+  pessi: "PESSI — Punjab employees' social security",
+  sessi: "SESSI — Sindh employees' social security",
+  fbr_income_tax: "FBR — income tax withholding on salary",
 };
 
 export function complianceItemLabel(tt: TT, key: string): string {
-  return tt(`item_${key}`, ITEM_FALLBACK[key] ?? key.replace(/_/g, " "));
+  // a code the country admin added that has no label yet is shown as its own code (data, not translated)
+  if (!ITEM_FALLBACK[key]) return key.replace(/_/g, " ").toUpperCase();
+  return tt(`item_${key}`, ITEM_FALLBACK[key]);
 }
 
 export function ComplianceBody({ countries, tt, selected, onSelect }: { countries: ComplianceCountry[]; tt: TT; selected: string; onSelect: (id: string) => void }) {
@@ -156,20 +161,23 @@ export function PayrollComplianceView({ lang }: { lang?: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState("");
+  const [notReady, setNotReady] = useState<string | null>(null);
 
   useEffect(() => {
     let off = false;
     setLoading(true);
-    apiGet<{ countries: ComplianceCountry[] }>(`/api/erp/hr/payroll/compliance?lang=${encodeURIComponent(s.lang)}`)
+    apiGet<{ countries: ComplianceCountry[]; rulesTableReady?: boolean; notReadyMessage?: string | null }>(`/api/erp/hr/payroll/compliance?lang=${encodeURIComponent(s.lang)}`)
       .then((r) => {
         if (off) return;
         const list = r.countries ?? [];
         setCountries(list);
+        setNotReady(r.rulesTableReady === false ? r.notReadyMessage || tt("rules_not_ready", "Country rules are not installed on this database yet — built-in starting values are shown.") : null);
         setSelected((cur) => cur || list[0]?.countryId || "");
       })
       .catch((e) => !off && setError(e instanceof Error ? e.message : String(e)))
       .finally(() => !off && setLoading(false));
     return () => { off = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.lang]);
 
   const current = useMemo(() => countries.find((c) => c.countryId === selected) ?? null, [countries, selected]);
@@ -186,6 +194,7 @@ export function PayrollComplianceView({ lang }: { lang?: string }) {
       <p className="m-0 flex items-start gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-600" />{tt("disclaimer", "These entries are a configurable checklist set by each country admin, not legal advice. Confirm them against the law of each country.")}
       </p>
+      {notReady ? <p className="m-0 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200" data-testid="pcomp-not-ready">{notReady}</p> : null}
       {error ? <p role="alert" className="m-0 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p> : null}
       {loading ? <Loader2 className="mx-auto h-5 w-5 animate-spin text-indigo-600" /> : (
         <>

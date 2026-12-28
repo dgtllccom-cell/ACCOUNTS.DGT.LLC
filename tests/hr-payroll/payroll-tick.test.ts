@@ -189,6 +189,19 @@ describe("payroll tick service — posting through post_roznamcha_entry", () => 
   });
 });
 
+describe("payroll tick service — database without migration 20261300", () => {
+  it("post and reverse refuse with not_ready (no crash, nothing written); the list still loads", async () => {
+    handler = (text) => (text.includes("to_regclass") ? [{ ok: false }] : []);
+    await expect(hrPayrollTickService.post(EMP.id, "2026-12", "u", ALL)).rejects.toMatchObject({ reason: "not_ready" });
+    await expect(hrPayrollTickService.reverse("22222222-2222-2222-2222-222222222222", "wrong month", "u", ALL)).rejects.toMatchObject({ reason: "not_ready" });
+    expect(await hrPayrollTickService.isReady()).toBe(false);
+    expect(log.some((l) => l.text.includes("hr_payroll_postings p") || l.text.includes("INSERT"))).toBe(false);
+    const res = await hrPayrollTickService.list(ALL, "2026-12");
+    expect(res.postingsReady).toBe(false);
+    expect(log.find((l) => l.text.includes("FROM public.employees e"))!.text).not.toContain("FROM public.hr_payroll_postings");
+  });
+});
+
 describe("payroll tick service — role-scoped list", () => {
   const row = (over: any = {}) => ({ emp: { ...EMP, ...over.emp }, employee_name: "Ali", country_name: "UAE", country_code: "AE", branch_name: "Dubai", branch_code: "DXB", resolved_currency: "AED", run_posted: false, transfer_posted: false, ...over });
   it("Super Admin: no geographic filter; statuses derived per row", async () => {

@@ -157,12 +157,18 @@ export class HrPayrollTickService {
     return { rows: (out?.rows ?? []).map((r: any) => mapRow(r, period)), postingsReady: Boolean(out?.ready) };
   }
 
+  /** false while migration 20261300 (hr_payroll_postings) is not installed on this database. */
+  async isReady(): Promise<boolean> {
+    const r = await withLocalPg(async (sql) => hasPostingsTable(sql));
+    return Boolean(r);
+  }
+
   /** Tick one employee for one month. Idempotent: a second tick returns alreadyPosted and writes nothing. */
   async post(employeeId: string, period: string, actorId: string, scope: HrScope) {
     if (!isValidPeriod(period)) throw new PayrollPostingBlocked("invalid_period", "The month is not valid (use YYYY-MM).");
     const res = await withLocalPg(async (sql) => {
       if (!(await hasPostingsTable(sql))) {
-        throw new PayrollPostingBlocked("not_allowed", "Salary posting is not set up on this database yet (migration 20261300 pending).");
+        throw new PayrollPostingBlocked("not_ready", "Salary posting is not set up on this database yet (migration 20261300 pending).");
       }
       await sql`BEGIN`;
       try {
@@ -176,7 +182,7 @@ export class HrPayrollTickService {
           LEFT JOIN public.country_branches cb ON cb.id = e.country_branch_id
           LEFT JOIN public.city_branches cb2 ON cb2.id = e.city_branch_id
           WHERE e.id = ${employeeId} AND e.deleted_at IS NULL AND ${empScope(sql, scope)}`)?.[0];
-        if (!emp) throw new PayrollPostingBlocked("not_allowed", "Employee not found in your scope.");
+        if (!emp) throw new PayrollPostingBlocked("not_in_scope", "Employee not found in your scope.");
 
         const existing = (await sql`SELECT id, roznamcha_entry_id, voucher_no FROM public.hr_payroll_postings
           WHERE employee_id = ${employeeId} AND period = ${period} AND status = 'posted' LIMIT 1`)?.[0];
@@ -245,8 +251,11 @@ export class HrPayrollTickService {
 
   /** Un-tick: controlled contra entry (DR employee / CR expense). The posting row becomes 'reversed'; nothing is deleted. */
   async reverse(postingId: string, reason: string, actorId: string, scope: HrScope) {
-    if (!reason || reason.trim().length < 3) throw new PayrollPostingBlocked("not_allowed", "A reason is required to reverse a salary posting.");
+    if (!reason || reason.trim().length < 3) throw new PayrollPostingBlocked("reason_required", "A reason is required to reverse a salary posting.");
     const res = await withLocalPg(async (sql) => {
+      if (!(await hasPostingsTable(sql))) {
+        throw new PayrollPostingBlocked("not_ready", "Salary posting is not set up on this database yet (migration 20261300 pending).");
+      }
       await sql`BEGIN`;
       try {
         const p = (await sql`
@@ -256,7 +265,7 @@ export class HrPayrollTickService {
           LEFT JOIN public.customers cu ON cu.id = e.person_master_id
           WHERE p.id = ${postingId} AND ${empScope(sql, scope)}
           FOR UPDATE OF p`)?.[0];
-        if (!p) throw new PayrollPostingBlocked("not_allowed", "Salary posting not found in your scope.");
+        if (!p) throw new PayrollPostingBlocked("not_in_scope", "Salary posting not found in your scope.");
         if (p.status !== "posted") {
           await sql`ROLLBACK`;
           return { alreadyReversed: true };

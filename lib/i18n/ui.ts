@@ -19303,6 +19303,18 @@ export type UiKey =
   | "lsx.final_currency"
   | "lsx.g_amount"
   | "lsx.g_balance"
+  | "pcomp.item_pessi"
+  | "pcomp.item_sessi"
+  | "pcomp.item_fbr_income_tax"
+  | "prl.err_already_posted"
+  | "prl.err_already_reversed"
+  | "prl.err_posted_elsewhere"
+  | "prl.err_invalid_period"
+  | "prl.err_not_allowed"
+  | "prl.err_not_in_scope"
+  | "prl.err_not_ready"
+  | "prl.err_reason_required"
+  | "pcomp.rules_not_ready"
   | "prl.done_posted"
   | "prl.done_already"
   | "prl.done_failed"
@@ -54483,6 +54495,18 @@ const en: Dict = {
   "lsx.final_currency": "Final currency",
   "lsx.g_amount": "Amount",
   "lsx.g_balance": "Balance",
+  "pcomp.item_pessi": "PESSI — Punjab employees' social security",
+  "pcomp.item_sessi": "SESSI — Sindh employees' social security",
+  "pcomp.item_fbr_income_tax": "FBR — income tax withholding on salary",
+  "prl.err_already_posted": "This month's salary is already posted for this employee.",
+  "prl.err_already_reversed": "This salary posting is already reversed.",
+  "prl.err_posted_elsewhere": "This month's salary is already posted for this employee (Payroll Run or salary transfer).",
+  "prl.err_invalid_period": "The month is not valid.",
+  "prl.err_not_allowed": "You are not allowed to post salaries to the Business Roznamcha.",
+  "prl.err_not_in_scope": "This employee is outside your country / branch.",
+  "prl.err_not_ready": "Salary posting is not installed on this database yet. Ask the administrator to run the pending update.",
+  "prl.err_reason_required": "A reason is required to reverse a salary posting.",
+  "pcomp.rules_not_ready": "Country rules are not installed on this database yet — built-in starting values are shown.",
   "prl.done_posted": "Posted",
   "prl.done_already": "Already posted",
   "prl.done_failed": "Not posted",
@@ -89711,6 +89735,18 @@ const ur: Dict = {
   "lsx.final_currency": "فائنل کرنسی",
   "lsx.g_amount": "رقم",
   "lsx.g_balance": "بیلنس",
+  "pcomp.item_pessi": "PESSI — پنجاب ملازمین سوشل سیکیورٹی",
+  "pcomp.item_sessi": "SESSI — سندھ ملازمین سوشل سیکیورٹی",
+  "pcomp.item_fbr_income_tax": "FBR — تنخواہ پر انکم ٹیکس کٹوتی",
+  "prl.err_already_posted": "اس ملازم کی اس مہینے کی تنخواہ پہلے سے پوسٹ ہو چکی ہے۔",
+  "prl.err_already_reversed": "یہ تنخواہ پوسٹنگ پہلے سے ریورس ہو چکی ہے۔",
+  "prl.err_posted_elsewhere": "اس ملازم کی اس مہینے کی تنخواہ پہلے سے پوسٹ ہے (پے رول رن یا تنخواہ ٹرانسفر)۔",
+  "prl.err_invalid_period": "مہینہ درست نہیں ہے۔",
+  "prl.err_not_allowed": "آپ کو بزنس روزنامچہ میں تنخواہیں پوسٹ کرنے کی اجازت نہیں۔",
+  "prl.err_not_in_scope": "یہ ملازم آپ کے ملک / برانچ سے باہر ہے۔",
+  "prl.err_not_ready": "اس ڈیٹا بیس پر تنخواہ پوسٹنگ ابھی انسٹال نہیں ہوئی۔ ایڈمنسٹریٹر سے زیر التوا اپ ڈیٹ چلانے کو کہیں۔",
+  "prl.err_reason_required": "تنخواہ پوسٹنگ ریورس کرنے کے لیے وجہ ضروری ہے۔",
+  "pcomp.rules_not_ready": "اس ڈیٹا بیس پر ملکی قواعد ابھی انسٹال نہیں ہوئے — ابتدائی اقدار دکھائی جا رہی ہیں۔",
   "prl.done_posted": "پوسٹ ہوئے",
   "prl.done_already": "پہلے سے پوسٹ شدہ",
   "prl.done_failed": "پوسٹ نہیں ہوئے",
@@ -124864,6 +124900,18 @@ const ar: Dict = {
   "lsx.final_currency": "العملة النهائية",
   "lsx.g_amount": "المبلغ",
   "lsx.g_balance": "الرصيد",
+  "pcomp.item_pessi": "PESSI — الضمان الاجتماعي لموظفي البنجاب",
+  "pcomp.item_sessi": "SESSI — الضمان الاجتماعي لموظفي السند",
+  "pcomp.item_fbr_income_tax": "FBR — استقطاع ضريبة الدخل من الراتب",
+  "prl.err_already_posted": "راتب هذا الشهر مرحّل مسبقًا لهذا الموظف.",
+  "prl.err_already_reversed": "تم عكس ترحيل هذا الراتب مسبقًا.",
+  "prl.err_posted_elsewhere": "راتب هذا الشهر مرحّل مسبقًا لهذا الموظف (دورة رواتب أو تحويل راتب).",
+  "prl.err_invalid_period": "الشهر غير صالح.",
+  "prl.err_not_allowed": "غير مسموح لك بترحيل الرواتب إلى روزنامچة الأعمال.",
+  "prl.err_not_in_scope": "هذا الموظف خارج دولتك / فرعك.",
+  "prl.err_not_ready": "لم يتم تثبيت ترحيل الرواتب على قاعدة البيانات هذه بعد. اطلب من المسؤول تشغيل التحديث المعلّق.",
+  "prl.err_reason_required": "يلزم ذكر سبب لعكس ترحيل الراتب.",
+  "pcomp.rules_not_ready": "لم يتم تثبيت قواعد الدول على قاعدة البيانات هذه بعد — تُعرض القيم الأولية.",
   "prl.done_posted": "تم الترحيل",
   "prl.done_already": "مرحّل مسبقًا",
   "prl.done_failed": "لم يُرحَّل",
@@ -160016,6 +160064,18 @@ const fa: Dict = {
   "lsx.final_currency": "ارز نهایی",
   "lsx.g_amount": "مبلغ",
   "lsx.g_balance": "مانده",
+  "pcomp.item_pessi": "PESSI — تأمین اجتماعی کارکنان پنجاب",
+  "pcomp.item_sessi": "SESSI — تأمین اجتماعی کارکنان سند",
+  "pcomp.item_fbr_income_tax": "FBR — کسر مالیات بر درآمد از حقوق",
+  "prl.err_already_posted": "حقوق این ماه برای این کارمند قبلاً ثبت شده است.",
+  "prl.err_already_reversed": "ثبت این حقوق قبلاً برگشت داده شده است.",
+  "prl.err_posted_elsewhere": "حقوق این ماه برای این کارمند قبلاً ثبت شده است (اجرای حقوق یا انتقال حقوق).",
+  "prl.err_invalid_period": "ماه معتبر نیست.",
+  "prl.err_not_allowed": "شما اجازه ثبت حقوق در روزنامچه تجاری را ندارید.",
+  "prl.err_not_in_scope": "این کارمند خارج از کشور / شعبه شماست.",
+  "prl.err_not_ready": "ثبت حقوق هنوز روی این پایگاه داده نصب نشده است. از مدیر سیستم بخواهید به‌روزرسانی معوق را اجرا کند.",
+  "prl.err_reason_required": "برای برگشت ثبت حقوق، ذکر دلیل الزامی است.",
+  "pcomp.rules_not_ready": "قوانین کشور هنوز روی این پایگاه داده نصب نشده است — مقادیر اولیه نمایش داده می‌شود.",
   "prl.done_posted": "ثبت شد",
   "prl.done_already": "قبلاً ثبت شده",
   "prl.done_failed": "ثبت نشد",
@@ -195175,6 +195235,18 @@ const ps: Dict = {
   "lsx.final_currency": "نهايي اسعار",
   "lsx.g_amount": "مبلغ",
   "lsx.g_balance": "بیلانس",
+  "pcomp.item_pessi": "PESSI — د پنجاب د کارکوونکو ټولنیز امنیت",
+  "pcomp.item_sessi": "SESSI — د سند د کارکوونکو ټولنیز امنیت",
+  "pcomp.item_fbr_income_tax": "FBR — په معاش د عاید مالیې کټ",
+  "prl.err_already_posted": "د دې کارکوونکي د دې میاشتې معاش مخکې ثبت شوی دی.",
+  "prl.err_already_reversed": "د دې معاش ثبت مخکې بېرته اړول شوی دی.",
+  "prl.err_posted_elsewhere": "د دې کارکوونکي د دې میاشتې معاش مخکې ثبت شوی (د معاش دوره یا د معاش لېږد).",
+  "prl.err_invalid_period": "میاشت سمه نه ده.",
+  "prl.err_not_allowed": "تاسو ته د سوداګرۍ روزنامچې ته د معاشونو د ثبت اجازه نشته.",
+  "prl.err_not_in_scope": "دا کارکوونکی ستاسو له هېواد / څانګې بهر دی.",
+  "prl.err_not_ready": "د معاش ثبت لا په دې ډیټابیس کې نه دی نصب شوی. له مدیر څخه وغواړئ چې پاتې تازه کول وچلوي.",
+  "prl.err_reason_required": "د معاش د ثبت د بېرته اړولو لپاره لامل اړین دی.",
+  "pcomp.rules_not_ready": "د هېواد قواعد لا په دې ډیټابیس کې نه دي نصب شوي — لومړني ارزښتونه ښودل کېږي.",
   "prl.done_posted": "ثبت شول",
   "prl.done_already": "مخکې ثبت شوي",
   "prl.done_failed": "ثبت نه شول",

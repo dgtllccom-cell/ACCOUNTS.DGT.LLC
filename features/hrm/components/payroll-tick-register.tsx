@@ -82,7 +82,7 @@ export function PayrollTickRegister({ lang }: { lang?: string }) {
     setNotice(null);
     setFailures([]);
     try {
-      const res = await apiPost<{ posted: number; alreadyPosted: number; failed: number; results: PostResult[] }>("/api/erp/hr/payroll/salary-ticks", { period, employeeIds: ids });
+      const res = await apiPost<{ posted: number; alreadyPosted: number; failed: number; results: PostResult[] }>(`/api/erp/hr/payroll/salary-ticks?lang=${encodeURIComponent(s.lang)}`, { period, employeeIds: ids });
       setNotice(`${tt("done_posted", "Posted")}: ${res.posted} · ${tt("done_already", "Already posted")}: ${res.alreadyPosted} · ${tt("done_failed", "Not posted")}: ${res.failed}`);
       setFailures(res.results.filter((r) => r.blocked || r.error).map((r) => ({ name: nameOf(r.employeeId), message: r.message ?? "" })));
     } catch (e) {
@@ -91,14 +91,14 @@ export function PayrollTickRegister({ lang }: { lang?: string }) {
       setBusy((b) => { const n = new Set(b); ids.forEach((i) => n.delete(i)); return n; });
       await load();
     }
-  }, [load, nameOf, period, tt]);
+  }, [load, nameOf, period, s.lang, tt]);
 
   const reverse = useCallback(async (row: PayrollTickRow, reason: string) => {
     if (!row.postingId) return;
     setBusy((b) => new Set([...b, row.employeeId]));
     setError(null);
     try {
-      await apiPost("/api/erp/hr/payroll/salary-ticks/reverse", { postingId: row.postingId, reason });
+      await apiPost(`/api/erp/hr/payroll/salary-ticks/reverse?lang=${encodeURIComponent(s.lang)}`, { postingId: row.postingId, reason });
       setNotice(tt("done_reversed", "Reversal posted. The row can be ticked again."));
       setReverseRow(null);
     } catch (e) {
@@ -107,7 +107,7 @@ export function PayrollTickRegister({ lang }: { lang?: string }) {
       setBusy((b) => { const n = new Set(b); n.delete(row.employeeId); return n; });
       await load();
     }
-  }, [load, tt]);
+  }, [load, s.lang, tt]);
 
   const scopeLabel = scopeF.value || scopeF.scope.branchDisplayName || scopeF.scope.countryName || "";
   const printedBy = scopeF.scope.userName ?? undefined;

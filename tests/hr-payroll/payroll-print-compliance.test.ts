@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { renderPayrollRegisterHtml, renderSalarySlipsHtml, payrollRegisterCsv } from "@/lib/hr/payroll-print";
-import { complianceItemsOf, getPayrollCountryRules, rulesFromTableRow } from "@/lib/hr/payroll-country-rules";
+import { complianceItemsOf, getPayrollCountryRules, gratuityRuleLabel, rulesFromTableRow } from "@/lib/hr/payroll-country-rules";
+import { isMissingRelation, payrollErrorResponse, payrollResultError } from "@/lib/hr/payroll-api-errors";
+import { PayrollPostingBlocked } from "@/lib/hr/payroll-tick-model";
 import type { PayrollTickRow } from "@/lib/hr/payroll-tick-model";
 
 const row = (o: Partial<PayrollTickRow> = {}): PayrollTickRow => ({
@@ -47,8 +49,45 @@ describe("country-neutral compliance rules", () => {
     const de = getPayrollCountryRules("DE", "EUR");
     expect(de.currency).toBe("EUR");
     expect(de.payrollCompliance).toEqual([]);
-    const fromTable = getPayrollCountryRules("PK", "PKR", rulesFromTableRow({ payroll_compliance: "eobi, pessi", annual_leave_days: 20 }));
+    const fromTable = getPayrollCountryRules("PK", "PKR", rulesFromTableRow({ payroll_compliance: ["eobi", "pessi"], annual_leave_days: 20 }));
     expect(fromTable.payrollCompliance).toEqual(["eobi", "pessi"]);
     expect(fromTable.annualLeaveDays).toBe(20);
+  });
+  it("maps developer D's hr_country_rules row (migration 20261302) exactly", () => {
+    const r = rulesFromTableRow({
+      country_id: "c-pk", work_week_days: 6, daily_hours: "8.0", duty_from: "09:00:00", duty_to: "17:30:00",
+      annual_leave_days: 14, sick_leave_days: 8, probation_months: 3, gratuity_rule: { type: "pk_gratuity", days_per_year: 30 },
+      payroll_compliance: ["eobi", " pessi "], currency: "pkr", kyc_document_types: ["cnic"], deleted_at: null,
+    });
+    expect(r).toEqual({ workWeekDays: 6, dailyHours: 8, dutyFrom: "09:00", dutyTo: "17:30", annualLeaveDays: 14, sickLeaveDays: 8, probationMonths: 3, gratuityRule: "pk_gratuity", payrollCompliance: ["eobi", "pessi"], currency: "PKR" });
+    expect(rulesFromTableRow({ country_id: "x", deleted_at: "2026-12-01" })).toBeNull();
+    expect(getPayrollCountryRules("AE", "AED", rulesFromTableRow({ payroll_compliance: [] })).payrollCompliance).toEqual([]);
+    expect(gratuityRuleLabel({ days: 21 })).toBe('{"days":21}');
+    expect(gratuityRuleLabel({ bands: [{ from_years: 0, to_years: 5, days_per_year: 21 }, { from_years: 5, to_years: null, days_per_year: 30 }], basis: "basic" })).toBe("0–5y: 21d/yr; 5+y: 30d/yr · basic");
+  });
+  it("D's short codes (WPS, GPSSA, EOBI, PESSI, FBR) map to the payroll keys; UAE WPS keeps the SIF file format", () => {
+    const ae = complianceItemsOf(getPayrollCountryRules("AE", "AED", rulesFromTableRow({ payroll_compliance: ["WPS", "GPSSA"] })));
+    expect(ae).toEqual([{ key: "wps_sif", fileFormat: "wps_sif" }, { key: "gpssa_pension", fileFormat: null }]);
+    const pk = complianceItemsOf(getPayrollCountryRules("PK", "PKR", rulesFromTableRow({ payroll_compliance: ["EOBI", "PESSI", "FBR", "eobi"] })));
+    expect(pk.map((i) => i.key)).toEqual(["eobi", "pessi", "fbr_income_tax"]);
+    expect(gratuityRuleLabel(null)).toBeUndefined();
+  });
+});
+
+describe("payroll API errors degrade gracefully, translated", () => {
+  it("missing migration → 503, conflicts → 409, blocked → 400, translated", async () => {
+    const missing = Object.assign(new Error('relation "public.hr_payroll_postings" does not exist'), { code: "42P01" });
+    expect(isMissingRelation(missing)).toBe(true);
+    const r503 = payrollErrorResponse(missing, "ur")!;
+    expect(r503.status).toBe(503);
+    expect((await r503.json()).error.message).toContain("ڈیٹا بیس");
+    expect(payrollErrorResponse(new PayrollPostingBlocked("posted_elsewhere", "x"), "en")!.status).toBe(409);
+    expect(payrollErrorResponse(new PayrollPostingBlocked("already_reversed", "x"), "en")!.status).toBe(409);
+    expect(payrollErrorResponse(new PayrollPostingBlocked("not_ready", "x"), "ar")!.status).toBe(503);
+    const blocked = payrollErrorResponse(new PayrollPostingBlocked("missing_expense", "x"), "fa")!;
+    expect(blocked.status).toBe(400);
+    expect((await blocked.json()).error.message).not.toBe("x");
+    expect(payrollErrorResponse(new Error("other"), "en")).toBeNull();
+    expect(payrollResultError(missing, "en").status).toBe(503);
   });
 });
