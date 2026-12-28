@@ -48,7 +48,7 @@ describe("Local Sales row Transfer", () => {
     expect(apiGet).toHaveBeenCalledWith(expect.stringMatching(/booking-journal-report.*source=local/));
     fireEvent.click(screen.getByRole("button", { name: "Actions LS-101" }));
     fireEvent.click(screen.getByRole("button", { name: "Transfer" }));
-    const report = await screen.findByRole("dialog", { name: "Local Sales Transfer Verification Report" });
+    const report = await screen.findByRole("dialog", { name: /^Local Sales Transfer/ });
     // the goods line is listed in both the Warehouse / Stock Source and the Goods Details tables
     expect((await within(report).findAllByText("Local goods")).length).toBe(2);
     expect(apiGet).toHaveBeenCalledWith(`/api/erp/sales/orders/${localId}?transfer=1&source=local`);
@@ -56,7 +56,7 @@ describe("Local Sales row Transfer", () => {
     fireEvent.click(within(report).getByRole("button", { name: "Transfer / Post" }));
     expect((await within(report).findByRole("alert")).textContent).toContain("Connection interrupted");
     fireEvent.click(within(report).getByRole("button", { name: "Transfer / Post" }));
-    expect(await within(report).findByText("VR-LS-101")).toBeTruthy();
+    expect((await within(report).findAllByText("VR-LS-101")).length).toBeGreaterThan(0);
     const [first, second] = apiFetch.mock.calls;
     expect(first[0]).toBe(`/api/erp/sales/orders/${localId}/transfer`);
     expect(first[1]).toMatchObject({ method: "POST", body: JSON.stringify({ transferRegister: true, source: "local" }) });

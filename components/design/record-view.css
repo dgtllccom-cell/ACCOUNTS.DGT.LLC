@@ -471,3 +471,6 @@
 .rv .mk{display:grid;gap:7px;margin-top:9px}
 .rv .mk input{min-height:40px;border:1px solid #b9c7d6;border-radius:9px;padding:0 10px;font:inherit;background:#fff;color:#0b1f3a}
 .rv .mk button{min-height:42px;border:0;border-radius:9px;background:#1d4ed8;color:#fff;font-weight:700!important}
+.rv .lnk{text-align:start}
+.rv .rt li button{padding-block:6px;line-height:1.35}
+.rv .rt li small{white-space:nowrap}

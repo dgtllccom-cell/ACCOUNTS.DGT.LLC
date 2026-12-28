@@ -11205,7 +11205,8 @@ export type UiKey =
   | "rv.left_to_pay"
   | "rv.status"
   | "rv.actions"
-  | "rv.of"
+  | "rv.on_credit"
+  | "rv.in_cash"
   | "rv.entry"
   | "rv.entries"
   | "rv.loading"
@@ -45373,7 +45374,8 @@ const en: Dict = {
   "rv.left_to_pay": "Left to pay",
   "rv.status": "Status",
   "rv.actions": "Actions",
-  "rv.of": "of",
+  "rv.on_credit": "Credit",
+  "rv.in_cash": "Cash",
   "rv.entry": "entry",
   "rv.entries": "entries",
   "rv.loading": "Loading",
@@ -81444,7 +81446,8 @@ const ur: Dict = {
   "rv.left_to_pay": "دینا باقی",
   "rv.status": "حالت",
   "rv.actions": "کام",
-  "rv.of": "میں سے",
+  "rv.on_credit": "ادھار",
+  "rv.in_cash": "نقد",
   "rv.entry": "اندراج",
   "rv.entries": "اندراج",
   "rv.loading": "لوڈنگ",
@@ -117635,7 +117638,8 @@ const ar: Dict = {
   "rv.left_to_pay": "المتبقي للدفع",
   "rv.status": "الحالة",
   "rv.actions": "الإجراءات",
-  "rv.of": "من",
+  "rv.on_credit": "آجل",
+  "rv.in_cash": "نقد",
   "rv.entry": "قيد",
   "rv.entries": "قيود",
   "rv.loading": "التحميل",
@@ -153825,7 +153829,8 @@ const fa: Dict = {
   "rv.left_to_pay": "مانده پرداخت",
   "rv.status": "وضعیت",
   "rv.actions": "عملیات",
-  "rv.of": "از",
+  "rv.on_credit": "نسیه",
+  "rv.in_cash": "نقد",
   "rv.entry": "ثبت",
   "rv.entries": "ثبت",
   "rv.loading": "بارگیری",
@@ -190020,7 +190025,8 @@ const ps: Dict = {
   "rv.left_to_pay": "د ورکړې پاتې",
   "rv.status": "حالت",
   "rv.actions": "کړنې",
-  "rv.of": "له",
+  "rv.on_credit": "په پور",
+  "rv.in_cash": "نغد",
   "rv.entry": "ثبت",
   "rv.entries": "ثبتونه",
   "rv.loading": "بارول",
