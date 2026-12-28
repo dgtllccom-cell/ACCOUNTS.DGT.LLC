@@ -1,4 +1,5 @@
 import type { SupportedLanguage } from "@/lib/i18n/languages";
+import { TRADE_GLOSSARY } from "@/lib/i18n/erp-glossary-trade";
 
 /**
  * Curated ERP terminology — the five languages the ERP actually needs
@@ -22,7 +23,7 @@ export type GlossaryEntry = {
   variants?: string[];
 };
 
-export const ERP_GLOSSARY: GlossaryEntry[] = [
+const BASE_GLOSSARY: GlossaryEntry[] = [
   // ── Core transaction types ────────────────────────────────────────────────
   { en: "Purchase", ur: "خریداری", ar: "شراء", fa: "خرید", ps: "پیرودنه", domain: "purchase", variants: ["purchases", "purchasing"] },
   { en: "Purchase Order", ur: "خریداری آرڈر", ar: "أمر شراء", fa: "سفارش خرید", ps: "د پیرودنې امر", domain: "purchase", variants: ["PO", "purchase booking", "purchase booking order"] },
@@ -183,6 +184,8 @@ export const ERP_GLOSSARY: GlossaryEntry[] = [
   { en: "today", ur: "آج", ar: "اليوم", fa: "امروز", ps: "نن", domain: "general" },
   { en: "morning", ur: "صبح", ar: "الصباح", fa: "صبح", ps: "سهار", domain: "general" },
 ];
+
+export const ERP_GLOSSARY: GlossaryEntry[] = [...BASE_GLOSSARY, ...TRADE_GLOSSARY];
 
 /** Fast lookup: normalized source term (any language) -> entry. */
 export function buildGlossaryIndex(normalize: (s: string) => string) {

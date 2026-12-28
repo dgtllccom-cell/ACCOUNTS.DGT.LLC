@@ -6,6 +6,7 @@ import { GoogleTranslateScript } from "@/components/layout/google-translate-scri
 import { PdfPreviewModal } from "@/components/ui/pdf-preview-modal";
 import { GlobalHoverDetails } from "@/components/ui/global-hover-details";
 import { NumericInputLocaleGuard } from "@/components/i18n/numeric-input-locale-guard";
+import { EnglishOnlyFieldsGuard } from "@/components/i18n/english-only-fields-guard";
 import { legacyThemeMode, themeModes } from "@/lib/ui/theme-modes";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { getHtmlLanguage, getLanguageDirection } from "@/lib/i18n/languages";
@@ -200,6 +201,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <PdfPreviewModal />
           <GlobalHoverDetails />
           <NumericInputLocaleGuard />
+          <EnglishOnlyFieldsGuard />
         </ServerLanguageProvider>
       </body>
     </html>
