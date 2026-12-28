@@ -3,6 +3,7 @@
  * then the place itself says which one it is. What the agent writes stays with the order (`customs_entries`), one entry for each place.
  */
 import { officeChoiceMark, officeChosen, officePlaces, type OfficeTask } from "@/lib/clearing/office-work";
+import { cleanNumbers } from "@/lib/clearing/customs-numbers";
 import { orderStages } from "@/lib/clearing/order-stages";
 import { transportPlan, type Carrier } from "@/lib/clearing/transport-plan";
 
@@ -71,6 +72,8 @@ export function readEntry(form: CustomsForm, input: Rec, fields: EntryField[] = 
     if (x.type === "number" ? !(Number(v) >= 0 && Number(v) < 1e13) : x.type === "date" && (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v)))) wrong.push(x); else values[x.key] = v;
   }
   for (const k of EXTRA) if (String(input[k] ?? "").trim()) values[k] = String(input[k]).trim().slice(0, k === "currency" ? 3 : 1000);
+  const numbers = cleanNumbers(input.numbers);
+  if (numbers.length) values.numbers = JSON.stringify(numbers);
   return { values, wrong };
 }
 
