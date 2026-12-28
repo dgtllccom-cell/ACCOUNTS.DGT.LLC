@@ -180,6 +180,7 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
   const missing = new Set<string>(missingEntryFields({ ...draft, category }));
   if (mobileRequired && category === "cash" && String(draft.receiverMobile ?? "").replace(/\D/g, "").length < 5) missing.add("receiverMobile");
   if (masterBankOnly && category === "bank" && !draft.bankId) missing.add("bankName");
+  if (category === "bank" && !String(draft.paymentDate ?? "").trim()) missing.add("paymentDate");
   const red = (key: string) => (tried && missing.has(key) ? RED : "");
   const purchase = bill.side === "purchase";
   const mine = purchase ? "CR" : "DR"; const theirs = purchase ? "DR" : "CR";

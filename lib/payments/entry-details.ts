@@ -49,7 +49,7 @@ const fields = {
 /** What must be written before a payment of this kind can be saved. */
 export function missingEntryFields(entry: Partial<Record<keyof typeof fields, unknown>>): Array<keyof typeof fields> {
   const need: Record<PaymentCategory, Array<keyof typeof fields>> = {
-    bank: ["bankName", "transferType", "number", "paymentDate"],
+    bank: ["bankName", "transferType", "number"],
     cash: ["receiverName"],
     exchange: ["senderName", "receiverName"],
     business: ["customerName"],
