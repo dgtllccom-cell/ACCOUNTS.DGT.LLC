@@ -16,8 +16,8 @@ import { JournalTable, LevelTabs, Tip, mono, soft, useLevel, type Head } from "@
 import { amountCell, customerCell, goodsCell, holderFacts, orderNoCell, orderRow, shortCountry, statusCell } from "@/features/clearing-agent/components/order-cells";
 import { BackCloses, Facts, PaperView, afterClosing, useDialogFocus, SideCard, StepList, type PaperStep } from "@/features/clearing-agent/components/paper-view";
 import { CustomsNumbersEditor, CustomsNumbersTable, NO_DRAFT } from "@/features/clearing-agent/components/customs-numbers";
-import { besideNumbers, namesFor, numbersOf, wayOfPlace, withNumbers, type NumberName } from "@/lib/clearing/customs-numbers";
-import { useEntrySetup } from "@/features/clearing-agent/components/use-entry-fields";
+import { besideNumbers, codeOfPlace, namesFor, numbersOf, wayOfPlace, withNumbers, type CountryCode, type NumberName } from "@/lib/clearing/customs-numbers";
+import { useCountryCodes, useEntrySetup } from "@/features/clearing-agent/components/use-entry-fields";
 import { fieldsOf, type EntrySetup } from "@/lib/clearing/entry-fields";
 import { OrderBillForm, canPostBills, when } from "@/features/clearing-agent/components/order-bill-form";
 import { apiGet, apiPost } from "@/lib/api/client";
@@ -44,7 +44,7 @@ const card = "overflow-hidden rounded-2xl border border-slate-200 bg-white dark:
 export function CustomsEntryRegister({ lang, form, openWork }: { lang: string; form: CustomsForm; /** "orderId|place" of a task's link */ openWork?: string | null }) {
   const tt = (k: string, f: string) => t(lang as never, `com.${k}` as never, f), router = useRouter(), me = useBranchUserContext().context;
   const [orders, setOrders] = useState<Order[]>([]), [state, setState] = useState<"loading" | "ready" | "failed">("loading"), [find, setFind] = useState("");
-  const [only, setOnly] = useState<{ state?: WorkState; country?: string; office?: string; mine?: boolean }>({}), [open, setOpen] = useState(openWork ?? ""), [newOpen, setNewOpen] = useState(false), setup = useEntrySetup();
+  const [only, setOnly] = useState<{ state?: WorkState; country?: string; office?: string; mine?: boolean }>({}), [open, setOpen] = useState(openWork ?? ""), [newOpen, setNewOpen] = useState(false), setup = useEntrySetup(), countries = useCountryCodes();
   const load = useCallback(async () => {
     try { const res = await apiGet<any>("/api/erp/clearing-agent/customer-order"); setOrders(Array.isArray(res) ? res : res?.data ?? []); setState("ready"); } catch { setState((s) => (s === "ready" ? s : "failed")); }
   }, []);
@@ -91,7 +91,7 @@ export function CustomsEntryRegister({ lang, form, openWork }: { lang: string; f
               <span key="p"><Tip className="whitespace-nowrap font-bold" title={w.place} rows={[[tt("route", "Route"), [...new Set([w.from, w.to].filter(Boolean))].join(" → ")], [tt("truck", "Truck"), truck], [tt("ce_container", "Container No."), w.carrier.containerNo]]}>{shortCountry(w.place)}</Tip><span className={`${soft} whitespace-nowrap`} dir="ltr">{truck.split(", ")[0] || w.carrier.containerNo || ""}{truck.includes(", ") ? ` +${truck.split(", ").length - 1}` : ""}</span></span>,
               <span key="d" dir="ltr" className={`${mono} whitespace-nowrap`}>{w.entry?.values.declarationNo || "—"}<span className="block font-sans">{chargesIn(r)}</span></span>, <span key="s"><Chip lang={lang} s={s} /></span>]; }} />)}
       {newOpen && <NewEntry lang={lang} form={form} orders={orders} onClose={() => setNewOpen(false)} onSaved={load} onMade={(id) => { setNewOpen(false); setOpen(id); }} />}
-      {setup && current && current.w.form === form && <CustomsEntryForm key={open} lang={lang} setup={setup} row={current} admin={canPostBills(me)} userId={me?.userId ?? ""} onClose={() => { setOpen(""); if (openWork) afterClosing(() => router.replace(CUSTOMS_FORMS.find((f) => f.id === form)!.href as never)); }} onSaved={load} />}
+      {setup && countries && current && current.w.form === form && <CustomsEntryForm key={open} lang={lang} setup={setup} countries={countries} row={current} admin={canPostBills(me)} userId={me?.userId ?? ""} onClose={() => { setOpen(""); if (openWork) afterClosing(() => router.replace(CUSTOMS_FORMS.find((f) => f.id === form)!.href as never)); }} onSaved={load} />}
     </div>
   );
 }
@@ -131,14 +131,14 @@ function NewEntry({ lang, form, orders, onClose, onSaved, onMade }: { lang: stri
 }
 
 /** The entry of one customs place in the ERP's bill layout: what the order already knows on top, what the agent writes below. */
-function CustomsEntryForm({ lang, row, setup, admin, userId, onClose, onSaved }: { lang: string; row: Row; setup: EntrySetup; admin: boolean; userId: string; onClose: () => void; onSaved: () => Promise<void> }) {
+function CustomsEntryForm({ lang, row, setup, countries, admin, userId, onClose, onSaved }: { lang: string; row: Row; setup: EntrySetup; countries: CountryCode[]; admin: boolean; userId: string; onClose: () => void; onSaved: () => Promise<void> }) {
   const tt = (k: string, f: string) => t(lang as never, `com.${k}` as never, f), { o, w } = row, bill = billOf(o, w.key), cleared = w.entry?.status === "cleared";
   const edit = admin || (!cleared && (!w.userId || w.userId === userId));
   const [values, setValues] = useState<Record<string, string>>(() => ({ currency: bill?.baseCurrency || "USD", ...startValues(o, w) }));
   const [status, setStatus] = useState<EntryStatus>(w.entry?.status && w.entry.status !== "cleared" ? w.entry.status : "submitted");
-  const [currencies, setCurrencies] = useState<string[]>(["USD"]), [problems, setProblems] = useState<string[]>([]), [message, setMessage] = useState(""), [busy, setBusy] = useState(false), [billOpen, setBillOpen] = useState(false), [view, setView] = useState(Boolean(w.entry));
-  useEffect(() => { let live = true; apiGet<any>("/api/erp/locations/countries?all=true").then((d) => { if (live) setCurrencies([...new Set<string>(["USD", ...((d.countries ?? []) as any[]).map((c) => String(c.currency_code || "").toUpperCase()).filter((c) => /^[A-Z]{3}$/.test(c)).sort()])]); }).catch(() => null); return () => { live = false; }; }, []);
-  const [added, setAdded] = useState<NumberName[]>([]), names = useMemo(() => [...namesFor(setup.names, w.place, w.form, wayOfPlace(o, w.key)), ...added], [setup.names, w.place, w.form, w.key, o, added]);
+  const [problems, setProblems] = useState<string[]>([]), [message, setMessage] = useState(""), [busy, setBusy] = useState(false), [billOpen, setBillOpen] = useState(false), [view, setView] = useState(Boolean(w.entry));
+  const currencies = useMemo(() => [...new Set<string>(["USD", ...countries.map((c) => c.currency).filter((c) => /^[A-Z]{3}$/.test(c)).sort()])], [countries]), code = codeOfPlace(o, w.key, countries);
+  const [added, setAdded] = useState<NumberName[]>([]), names = useMemo(() => [...namesFor(setup.names, code, w.form, wayOfPlace(o, w.key)), ...added.filter((x) => !(setup.names ?? []).some((y) => y.key === x.key))], [setup.names, code, w.form, w.key, o, added]);
   const [numbers, setNumbers] = useState(() => numbersOf(startValues(o, w), names)), [draft, setDraft] = useState(NO_DRAFT);
   const fields = fieldsOf(w.form, setup), written = besideNumbers(fields, names), total = chargesOf(w.form, values, fields), word = (x: EntryField) => (x.word ? tt(x.word, x.name) : x.name), title = customsFormName(lang, w.form);
   const save = async (next: EntryStatus) => {
@@ -155,7 +155,7 @@ function CustomsEntryForm({ lang, row, setup, admin, userId, onClose, onSaved }:
       await onSaved(); setMessage(next === "cleared" ? tt("ce_saved_cleared", "Customs cleared. The order went on to its next step.") : tt("ce_saved", "Entry saved.")); setView(true);
     } catch (e: any) { setProblems([e?.message || tt("jr_not_saved", "This was not saved. Try again.")]); } finally { setBusy(false); }
   };
-  const newName = async (name: string) => { const x = (await apiPost<{ name: NumberName }>("/api/erp/clearing-agent/entry-fields", { name, country: w.place, form: w.form })).name; setAdded((l) => [...l, x]); return x; };
+  const newName = async (name: string) => { const x = (await apiPost<{ name: NumberName }>("/api/erp/clearing-agent/entry-fields", { name, country: code, form: w.form })).name; setAdded((l) => [...l, x]); return x; };
   const paper = withNumbers(values, numbers, names);
   const print = () => void openCustomsPrint({ lang: lang as never, order: o, work: w, values: paper, at: bill, fields });
   const steps: PaperStep[] = [
