@@ -9,6 +9,8 @@
  * Fields only one way has are kept in `report_payload.transport`.
  */
 import { calculateBlGoodsItem, roundPrecision, type BlGoodsItem } from "@/lib/shipping/entry-goods";
+import type { OptionKind } from "@/lib/master-data/option-masters-client";
+import { type EntryParties, type EntryRoute } from "@/lib/shipping/entry-route";
 import { containerOf, transportPlan, type TransportPart, type Way } from "@/lib/clearing/transport-plan";
 
 type Rec = Record<string, any>;
@@ -22,7 +24,8 @@ export const statusWord = (s: string): Word => [`slstage.status_${s}`, s.replace
 
 export type EntryForm = ReturnType<typeof emptyEntryForm>;
 export type FormKey = keyof EntryForm;
-export type EntryField = { key: FormKey; word: Word; type?: "text" | "date" | "number" | "tel" | "select" | "carrier"; options?: ReadonlyArray<{ value: string; word: Word }>; ltr?: boolean; must?: boolean; auto?: boolean };
+export type EntryField = { key: FormKey; word: Word; type?: "text" | "date" | "number" | "tel" | "select" | "carrier"; options?: ReadonlyArray<{ value: string; word: Word }>; ltr?: boolean; must?: boolean; auto?: boolean;
+  /** chosen from this list of Settings, where "+ New" adds a name */ master?: OptionKind };
 
 /** Kept in report_payload.transport */
 export const EXTRA_KEYS = ["trailerNo", "driverName", "driverPhone", "borderPoint", "carriedContainer", "hawbNo", "pieces", "chargeableWeight"] as const satisfies readonly FormKey[];
@@ -58,7 +61,7 @@ export const MODES: Record<EntryMode, ModeConfig> = {
     carrier: { key: "shippingLineName", word: ["bler.col_shipping_line", "Shipping Line"], type: "carrier", must: true },
     doc: { key: "blNumber", word: ["ble.lbl_bl_no", "BL No"], ltr: true, auto: true },
     fields: [
-      { key: "vesselName", word: ["ble.lbl_vessel_name", "Vessel Name"] }, { key: "voyageNumber", word: ["ble.lbl_voyage_number", "Voyage Number"], ltr: true },
+      { key: "vesselName", word: ["ble.lbl_vessel_name", "Vessel Name"], master: "vessel_name" }, { key: "voyageNumber", word: ["ble.lbl_voyage_number", "Voyage Number"], ltr: true },
       { key: "containerNumber", word: ["ble.lbl_container_numbers", "Container Numbers"], ltr: true }, seal, { key: "containerType", word: ["ble.lbl_container_type", "Container Type"], type: "select", options: CONTAINER_TYPES },
     ],
     from: { key: "loadingPort", word: ["ble.lbl_port_of_loading", "Port of Loading"] }, to: { key: "dischargePort", word: ["ble.lbl_port_of_discharge", "Port of Discharge"] },
@@ -67,12 +70,12 @@ export const MODES: Record<EntryMode, ModeConfig> = {
     mode: "road", way: "by_road", href: "/dashboard/shipping-line/truck-entry", stored: "By Road", aliases: ["By Road", "by_road"], prefix: "TRK", bookingType: "Transport Company",
     title: ["tent.title_road", "Truck Entry Register"], formTitle: ["tent.form_road", "Truck Waybill"], newEntry: ["tent.new_road", "New Truck Entry"], search: ["tent.search_road", "Search waybill, truck, driver..."],
     empty: ["tent.empty_road", "No truck entry yet. Press New Truck Entry to write the first one."], step: ["tent.step_road", "2) Truck Entry"], vehicle: ["tent.vehicle_road", "Truck / Driver"],
-    carrier: { key: "shippingLineName", word: ["tent.carrier_road", "Transport Company"], must: true },
+    carrier: { key: "shippingLineName", word: ["tent.carrier_road", "Transport Company"], must: true, master: "transport_company" },
     doc: { key: "blNumber", word: ["tent.doc_road", "Truck Waybill / CMR No."], ltr: true, auto: true },
     fields: [
       { key: "containerNumber", word: ["tent.truck_no", "Truck No."], ltr: true, must: true }, { key: "trailerNo", word: ["tent.trailer_no", "Trailer No."], ltr: true },
       { key: "driverName", word: ["tent.driver_name", "Driver Name"] }, { key: "driverPhone", word: ["tent.driver_phone", "Driver Phone"], type: "tel", ltr: true },
-      { key: "containerType", word: ["tent.truck_type", "Truck Type"], type: "select", options: TRUCK_TYPES }, { key: "borderPoint", word: ["tent.border_point", "Border Crossing"] },
+      { key: "containerType", word: ["tent.truck_type", "Truck Type"], type: "select", options: TRUCK_TYPES, master: "truck_type" }, { key: "borderPoint", word: ["tent.border_point", "Border Crossing"] },
       { key: "carriedContainer", word: ["ble.gt_container_no", "Container No"], ltr: true }, seal,
     ],
     from: { key: "loadingPort", word: ["tent.from_road", "From (Place / Border)"] }, to: { key: "dischargePort", word: ["tent.to_road", "To (Place / Border)"] },
@@ -81,7 +84,7 @@ export const MODES: Record<EntryMode, ModeConfig> = {
     mode: "air", way: "by_air", href: "/dashboard/shipping-line/air-entry", stored: "By Air", aliases: ["By Air", "by_air"], prefix: "AWB", bookingType: "Airline",
     title: ["tent.title_air", "Air Entry Register"], formTitle: ["tent.form_air", "Airway Bill"], newEntry: ["tent.new_air", "New Air Entry"], search: ["tent.search_air", "Search airway bill, airline, flight..."],
     empty: ["tent.empty_air", "No air entry yet. Press New Air Entry to write the first one."], step: ["tent.step_air", "2) Air Entry"], vehicle: ["tent.vehicle_air", "Flight / Pieces"],
-    carrier: { key: "shippingLineName", word: ["tent.carrier_air", "Airline"], must: true },
+    carrier: { key: "shippingLineName", word: ["tent.carrier_air", "Airline"], must: true, master: "airline" },
     doc: { key: "blNumber", word: ["tent.doc_air", "Master Airway Bill No. (MAWB)"], ltr: true, auto: true },
     fields: [
       { key: "hawbNo", word: ["tent.hawb_no", "House Airway Bill No. (HAWB)"], ltr: true }, { key: "voyageNumber", word: ["tent.flight_no", "Flight No."], ltr: true, must: true },
@@ -93,7 +96,7 @@ export const MODES: Record<EntryMode, ModeConfig> = {
     mode: "rail", way: "by_rail", href: "/dashboard/shipping-line/train-entry", stored: "By Rail", aliases: ["By Rail", "by_rail"], prefix: "RWB", bookingType: "Rail Operator",
     title: ["tent.title_rail", "Train Entry Register"], formTitle: ["tent.form_rail", "Rail Waybill"], newEntry: ["tent.new_rail", "New Train Entry"], search: ["tent.search_rail", "Search rail waybill, train, wagon..."],
     empty: ["tent.empty_rail", "No train entry yet. Press New Train Entry to write the first one."], step: ["tent.step_rail", "2) Train Entry"], vehicle: ["tent.vehicle_rail", "Train / Wagon"],
-    carrier: { key: "shippingLineName", word: ["tent.carrier_rail", "Rail Operator"], must: true },
+    carrier: { key: "shippingLineName", word: ["tent.carrier_rail", "Rail Operator"], must: true, master: "rail_operator" },
     doc: { key: "blNumber", word: ["tent.doc_rail", "Rail Waybill No."], ltr: true, auto: true },
     fields: [
       { key: "voyageNumber", word: ["tent.train_no", "Train No."], ltr: true }, { key: "containerNumber", word: ["tent.wagon_no", "Wagon No."], ltr: true, must: true },
@@ -142,7 +145,7 @@ export function emptyEntryForm(mode: EntryMode = "sea") {
     id: "", countryId: "", countryBranchId: "", cityBranchId: "", ledgerId: "", orderId: "", orderNo: "", orderPart: "",
     shippingLineId: "", shippingLineName: "", clearingAgentId: "", blNumber: "", containerNumber: "", vesselName: "", voyageNumber: "", loadingPort: "", dischargePort: "",
     // dates are written by the user: a date nobody chose must not stand in the register
-    eta: "", etd: "", shipmentStatus: "draft", accountNumber: "", debit: "0", credit: "0", currencyCode: "USD", customerAccountNo: "", shipmentType: "Import",
+    eta: "", etd: "", shipmentStatus: "draft", accountNumber: "", debit: "0", credit: "0", currencyCode: "USD", customerName: "", customerAccountNo: "", shipmentType: "Import",
     importer: "", exporter: "", notifyParty: "", bookingNo: "", bookingCompanyType, bookingCompanyName: "", bookingDate: "", issueDate: today(), issueSerial: "", blType: "New BL",
     routeCountry: "", containerType: "", sealNumber: "", carrierRemarks: "",
     trailerNo: "", driverName: "", driverPhone: "", borderPoint: "", carriedContainer: "", hawbNo: "", pieces: "", chargeableWeight: "",
@@ -161,7 +164,7 @@ export function formFromRecord(r: Rec): EntryForm {
     shippingLineId: str(r.shipping_line_id), shippingLineName: str(r.shipping_line_name), clearingAgentId: str(r.clearing_agent_id), blNumber: str(r.bl_number), containerNumber: str(r.container_number),
     vesselName: str(r.vessel_name), voyageNumber: str(r.voyage_number), loadingPort: str(r.loading_port), dischargePort: str(r.discharge_port), eta: day(r.eta), etd: day(r.etd),
     shipmentStatus: r.shipment_status || "draft", accountNumber: str(r.account_number), debit: String(r.debit ?? 0), credit: String(r.credit ?? 0), currencyCode: r.currency_code || "USD",
-    customerAccountNo: str(p.customerAccountNo), shipmentType: p.shipmentType || "Import", importer: str(p.importer), exporter: str(p.exporter), notifyParty: str(p.notifyParty),
+    customerName: str(p.customerName), customerAccountNo: str(p.customerAccountNo), shipmentType: p.shipmentType || "Import", importer: str(p.importer), exporter: str(p.exporter), notifyParty: str(p.notifyParty),
     bookingNo: str(b.bookingNo), bookingCompanyType: b.bookingCompanyType || blank.bookingCompanyType, bookingCompanyName: str(b.bookingCompanyName), bookingDate: day(b.bookingDate),
     issueDate: day(b.issueDate), issueSerial: str(b.issueSerial), blType: b.blType || "New BL", routeCountry: str(b.routeCountry),
     containerType: str(c.containerType), sealNumber: str(c.sealNumber), carrierRemarks: str(p.carrierRemarks ?? c.carrierRemarks),
@@ -175,11 +178,11 @@ export function totalsOf(items: readonly BlGoodsItem[]) {
 }
 
 /** The first thing that keeps the entry from being saved, with the step it is written in. */
-export function problemOf(mode: EntryMode, f: EntryForm): { step: 1 | 2; word: Word; name?: Word } | null {
+export function problemOf(mode: EntryMode, f: EntryForm): { step: 1 | 2; word: Word; name?: Word; /** a draft may be saved with this still open */ later?: true } | null {
   if (!f.importer.trim()) return { step: 1, word: ["ble.err_importer", "Please enter or select a valid Importer."] };
   if (!f.exporter.trim()) return { step: 1, word: ["ble.err_exporter", "Please enter or select a valid Exporter."] };
   const open = wayFields(MODES[mode]).find((x) => x.must && f[x.key].trim().length < (x.key === "shippingLineName" ? 2 : 1));
-  if (open) return { step: 2, word: ["tent.err_must", "Write this field before saving: {name}"], name: open.word };
+  if (open) return { step: 2, word: ["tent.err_must", "Write this field before saving: {name}"], name: open.word, later: true };
   if (f.blNumber.trim().length === 1) return { step: 2, word: ["tent.err_must", "Write this field before saving: {name}"], name: MODES[mode].doc.word };
   if (f.eta && f.etd && f.eta < f.etd) return { step: 2, word: ["ble.err_eta_etd", "ETA (Arrival Date) must be on or after ETD (Departure Date)"] };
   return null;
@@ -189,7 +192,7 @@ export function problemOf(mode: EntryMode, f: EntryForm): { step: 1 | 2; word: W
  * What the form sends. `before` is the record that is being changed: the carrier and vessel names come from the server in the reader's
  * language, so a name the user did not touch is not sent back (it would replace the original spelling), nor is an untouched status.
  */
-export function bodyFromForm(mode: EntryMode, f: EntryForm, goodsItems: readonly BlGoodsItem[], before?: Rec | null): Rec {
+export function bodyFromForm(mode: EntryMode, f: EntryForm, goodsItems: readonly BlGoodsItem[], before?: Rec | null, extra?: { route?: EntryRoute; partyLinks?: EntryParties }): Rec {
   const m = MODES[mode], own = new Set(wayFields(m).map((x) => x.key)), only = (k: FormKey) => (own.has(k) && f[k].trim() ? f[k].trim() : null), totals = totalsOf(goodsItems), hadGoods = Boolean(before?.report_payload?.goodsItems?.length);
   const currency = goodsItems[0]?.currency2 || f.currencyCode || "USD", untouched = (k: FormKey, column: string) => Boolean(before) && f[k] === str(before?.[column]);
   return {
@@ -202,10 +205,11 @@ export function bodyFromForm(mode: EntryMode, f: EntryForm, goodsItems: readonly
     debit: goodsItems.length || hadGoods ? totals.finalAmount : Number(f.debit || 0), credit: Number(f.credit || 0), currencyCode: currency,
     importer: f.importer.trim(), exporter: f.exporter.trim(), notifyParty: f.notifyParty.trim() || null, remarks: f.carrierRemarks.trim() || null,
     reportPayload: {
-      shippingType: m.stored, shipmentType: f.shipmentType, customerAccountNo: f.customerAccountNo, orderId: f.orderId || null, orderNo: f.orderNo || null, orderPart: f.orderPart || null,
+      shippingType: m.stored, shipmentType: f.shipmentType, customerName: f.customerName, customerAccountNo: f.customerAccountNo, orderId: f.orderId || null, orderNo: f.orderNo || null, orderPart: f.orderPart || null,
       booking: { bookingNo: f.bookingNo, bookingCompanyType: f.bookingCompanyType, bookingCompanyName: f.bookingCompanyName, bookingDate: f.bookingDate, issueDate: f.issueDate, issueSerial: f.issueSerial, ...(mode === "sea" ? { blType: f.blType } : {}), routeCountry: f.routeCountry },
       goodsItems, totalGrossWeight: totals.totalKgs, netWeight: totals.netWeight, grandFinalAmount: totals.finalAmount, currency,
       containerLoading: { containerType: only("containerType") ?? "", sealNumber: only("sealNumber") ?? "" },
+      ...(extra?.route ? { route: extra.route } : {}), ...(extra?.partyLinks ? { partyLinks: extra.partyLinks } : {}),
       transport: Object.fromEntries(EXTRA_KEYS.filter((k) => own.has(k)).map((k) => [k, f[k].trim()])),
     },
   };
@@ -236,7 +240,7 @@ export function goodsFromOrder(o: Rec): BlGoodsItem[] {
 export function formFromOrder(mode: EntryMode, f: EntryForm, o: Rec, part: TransportPart): EntryForm {
   const c = part.carrier ?? {}, plan = transportPlan(o), move = str(o.movement_type), carried = mode === "road" ? containerOf(o, part) : null;
   const known: Partial<Record<FormKey, unknown>> = {
-    orderId: o.id, orderNo: o.order_no, orderPart: part.key,
+    orderId: o.id, orderNo: o.order_no, orderPart: part.key, customerName: o.customer_name,
     importer: o.importer_name || o.consignee_name, exporter: o.exporter_name, notifyParty: o.notify_party_name,
     shipmentType: move.includes("transit") ? "Transit" : move === "export" ? "Export" : move === "import" ? "Import" : "",
     loadingPort: part.from, dischargePort: part.to, routeCountry: [o.loading_country_name, o.receiving_country_name].filter(Boolean).join(" / "),

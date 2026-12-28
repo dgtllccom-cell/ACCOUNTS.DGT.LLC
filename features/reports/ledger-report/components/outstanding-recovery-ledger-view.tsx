@@ -15,9 +15,6 @@ import {
   Globe,
   Calendar,
   Eye,
-  MessageSquare,
-  Phone,
-  Mail,
   Printer,
   FileText,
   Download,
@@ -26,8 +23,13 @@ import {
   X,
 } from "lucide-react";
 import { apiGet } from "@/lib/api/client";
+import type { LedgerStatementLine } from "@/features/reports/ledger-report/ledger-report-api";
+import { ContactCell, contactTd, contactTh, entryMessage } from "@/components/ledger/contact-cell";
+import type { AccountReach } from "@/lib/accounts/account-contact";
 import { Th } from "@/components/ui/translated-th";
 import { cn } from "@/lib/utils";
+import { dayOf } from "@/lib/reports/narration";
+import { DrCrMark, NarrationCell, Stacked, entryKind, ledgerTd, ledgerTh, narrationHover, serialOf } from "@/components/ledger/ledger-cells";
 import { openGenericErpReport, formatCellValue, getRowValue, type GenericReportColumn } from "@/lib/reports/open-generic-erp-report";
 import { openJournalReportWindow } from "@/lib/reports/open-journal-report-window";
 import { openOutstandingRecoveryPrintReport } from "@/lib/reports/open-outstanding-recovery-print-report";
@@ -51,9 +53,7 @@ type Row = {
   accountNumber: string | null;
   accountType: string;
   accountStatus: string;
-  contactPhone: string | null;
-  contactEmail: string | null;
-  contactPerson: string | null;
+  reach?: AccountReach | null;
   scope: string;
   openingBalance: number;
   outstanding: number;
@@ -87,18 +87,10 @@ type Resp = {
 
 type Tab = "all" | "receivable" | "payable" | "overdue";
 
-const fmt = (n: number) => new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+// a rest smaller than half a cent is zero, never "-0.00"
+const fmt = (n: number) => new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(n) < 0.005 ? 0 : n);
 
-function formatDateSlash(dateStr?: string | null) {
-  if (!dateStr) return "—";
-  try {
-    const parts = dateStr.split("-");
-    if (parts.length === 3) {
-      return `${parts[1]}/${parts[2]}/${parts[0]}`;
-    }
-  } catch {}
-  return dateStr;
-}
+const formatDateSlash = (value?: string | null) => dayOf(value) || "—";
 
 function exportCsv(filename: string, rows: string[][]) {
   const csv = rows
@@ -123,6 +115,7 @@ function exportCsv(filename: string, rows: string[][]) {
 
 export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle }: { lang?: string; pageTitle: string }) {
   const router = useRouter();
+  const openLedger = (id: string) => router.push(`/dashboard/ledger/new?account=${encodeURIComponent(id)}` as never);
   const activeLang = useActiveLanguage();
   const lang = activeLang || langProp;
   const tr = (label: string) => translateHeader(lang, label);
@@ -142,8 +135,7 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
   const [sessionInfo, setSessionInfo] = useState<any>(null);
   const [showAllCountries, setShowAllCountries] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [pageSize, setPageSize] = useState(25);
   const [headerBrand, setHeaderBrand] = useState<{ name: string; address: string; taxNo: string; contact: string; currency: string }>({ name: "", address: "", taxNo: "", contact: "", currency: "" });
 
   // Account Ledger Statement Drilldown Modal State
@@ -179,7 +171,7 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
     let cancelled = false;
     setStatementLoading(true);
     setStatementError(null);
-    apiGet<any>(`/api/erp/accounting/reports/ledger/statement?ledgerId=${encodeURIComponent(selectedLedgerAccount.id)}`)
+    apiGet<any>(`/api/erp/accounting/reports/ledger/statement?includeBillDetails=1&ledgerId=${encodeURIComponent(selectedLedgerAccount.id)}`)
       .then((res) => {
         if (!cancelled) setStatementData(res);
       })
@@ -373,27 +365,28 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
     const printRows = filtered.map((r, idx) => {
       const isOverdue = (r.daysOutstanding ?? 0) > overdueDays;
       const recStatus = r.finalBalance === 0 ? "Cleared" : isOverdue ? "In Recovery" : "Pending";
-      const branchAndCountry = `${r.branchName || scopeBranch} (${r.countryName || scopeCountry})`;
+      const branch = r.branchCode || r.branchName || scopeBranch;
 
       return {
         srNo: idx + 1,
         accountName: r.name,
         accountCode: r.code,
         accountType: r.accountType || (r as any).accountKind || "—",
-        branchAndCountry,
+        branch,
         currency: r.currency || ccy,
         debit: r.debitTotal,
         credit: r.creditTotal,
         outstandingAmount: r.finalBalance,
+        side: r.balanceDirection,
         agingStatus: isOverdue ? `Overdue (>${overdueDays}D)` : `0–${overdueDays}D (${r.daysOutstanding != null ? r.daysOutstanding : "—"}D)`,
         daysOutstanding: r.daysOutstanding ?? undefined,
-        lastTransactionDate: r.lastMovementDate || "—",
+        lastTransactionDate: formatDateSlash(r.lastMovementDate),
         recoveryStatus: recStatus
       };
     });
 
     const netOutstanding = summary?.netOutstanding ?? ((summary?.totalReceivable ?? 0) - (summary?.totalPayable ?? 0));
-    const sessionActiveText = sessionInfo?.authenticated ? "Session Active" : "SESSION UNKNOWN";
+    const sessionActiveText = sessionInfo?.user ? "Session Active" : "SESSION UNKNOWN";
 
     const sc = sessionInfo?.scopes;
     const brand = await resolveDocumentBranding(
@@ -418,8 +411,8 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
         totalEntries: (summary?.clearedEntries ?? 0) + (summary?.remainingEntries ?? 0) || filtered.length,
         clearedEntries: summary?.clearedEntries ?? 0,
         remainingEntries: summary?.remainingEntries ?? filtered.length,
-        activeCountriesCount: scopeSummary?.countryName ? 1 : 0,
-        totalBranchesCount: scopeSummary?.branchDisplayName || scopeSummary?.branchName ? 1 : 0,
+        activeCountriesCount: countryDashboardData.length,
+        totalBranchesCount: new Set(countryDashboardData.flatMap((c) => [...c.branches])).size,
         statusText: sessionActiveText,
         coverageText: scopeSummary?.countryName || ""
       },
@@ -451,9 +444,7 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
         "SR#",
         "START DATE",
         "CODE",
-        "ACCOUNT NO",
         "ACCOUNT NAME",
-        "COUNTRY",
         "BRANCH",
         "ACCOUNT TYPE",
         "STATUS",
@@ -473,9 +464,7 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
           String(srNo),
           "—",
           x.code,
-          x.accountNumber || x.code.replace(/^[^\d]+/, '') || "—",
           x.name,
-          x.countryName || scopeCountry,
           x.branchName || scopeBranch,
           x.accountType || (x.outstanding > 0 ? "Receivable" : x.outstanding < 0 ? "Payable" : "General"),
           isOverdue ? "Overdue" : x.accountStatus || "Active",
@@ -561,7 +550,20 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
         title={translateHeader(lang, pageTitle)}
         onBack={() => router.back()}
         backLabel={tr("Back")}
-        below={<span className="text-[11px] font-semibold text-indigo-100">{tr("Account-wise remaining balances, aging & recovery. Overdue = 10+ days since last transaction.")}</span>}
+        search={q}
+        onSearch={(v) => { setQ(v); setCurrentPage(1); }}
+        searchPlaceholder={tr("Search account…")}
+        below={
+          <>
+            {tabs.map((tb) => (
+              <button key={tb.key} type="button" aria-pressed={tab === tb.key} onClick={() => { setTab(tb.key); setCurrentPage(1); }}
+                className={cn("h-7 rounded-full border px-3 text-[11px] font-bold transition-colors", tab === tb.key ? "border-white bg-white text-indigo-950" : "border-white/30 bg-white/[0.08] text-white hover:bg-white/20")}>{tb.label}</button>
+            ))}
+            {tab === "overdue" ? <label className="flex items-center gap-1 text-[11px] font-semibold text-indigo-100">{tr("Days")} ≥<input type="number" min={0} value={overdueDays} onChange={(e) => { setOverdueDays(Number(e.target.value) || 0); setCurrentPage(1); }} className="h-7 w-16 rounded-md border-0 bg-white px-2 text-xs text-slate-900" /></label> : null}
+            <span className="text-[11px] font-semibold text-indigo-100">{tr("Showing {total} total account balances").replace("{total}", String(filtered.length))}</span>
+            <div className="ms-auto rounded-full bg-white px-1.5 text-slate-900"><GmailPagination total={filtered.length} page={currentPage - 1} pageSize={pageSize} onPageChange={(p) => setCurrentPage(p + 1)} onPageSizeChange={(n) => { setPageSize(n); setCurrentPage(1); }} /></div>
+          </>
+        }
       >
         <div className="action-buttons-bar flex flex-wrap items-center gap-1.5">
           <button
@@ -843,109 +845,16 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
         </div>
       )}
 
-      {/* Filter Tabs & Search Controls */}
-      <div className="filter-search-bar flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 shadow-xs">
-        <div className="flex flex-wrap gap-1.5">
-          {tabs.map((tb) => (
-            <button
-              key={tb.key}
-              onClick={() => { setTab(tb.key); setCurrentPage(1); }}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
-                tab === tb.key
-                  ? "bg-blue-600 text-white shadow-xs"
-                  : "border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-              }`}
-            >
-              {tb.label}
-            </button>
-          ))}
-        </div>
-        <div className="flex items-center gap-2">
-          {tab === "overdue" && (
-            <label className="flex items-center gap-1 text-xs text-slate-500 font-semibold">
-              {tr("Days")} ≥
-              <input
-                type="number"
-                min={0}
-                value={overdueDays}
-                onChange={(e) => { setOverdueDays(Number(e.target.value) || 0); setCurrentPage(1); }}
-                className="w-16 rounded-md border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
-              />
-            </label>
-          )}
-          <div className="relative w-full sm:w-auto">
-            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <input
-              value={q}
-              onChange={(e) => { setQ(e.target.value); setCurrentPage(1); }}
-              placeholder={tr("Search account…")}
-              className="w-full sm:w-56 rounded-lg border border-slate-200 py-1.5 pl-8 pr-3 text-xs dark:border-slate-700 dark:bg-slate-900"
-            />
-          </div>
-        </div>
-      </div>
-
       {/* Ledger Table Container */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400">
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
-            </div>
-            <div>
-              <h3 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-slate-100">
-                {t(lang, "ledger.orlv_ledger_entries_word", "LEDGER ENTRIES")}
-              </h3>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {tr("Showing {total} total account balances").replace("{total}", String(filtered.length))}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setExportMenuOpen(!exportMenuOpen)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-              >
-                <Printer className="h-3.5 w-3.5" /> {t(lang, "ledger.orlv_print_export", "Print / Export")}<ChevronDown className="h-3.5 w-3.5" />
-              </button>
-              {exportMenuOpen && (
-                <div className="absolute right-0 top-full z-30 mt-1 w-44 rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-800 dark:bg-slate-900">
-                  <button
-                    onClick={() => { setExportMenuOpen(false); void openReportPreview(false); }}
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
-                  >
-                    <Printer className="h-3.5 w-3.5 text-blue-600" /> {t(lang, "acct.print_preview", "Print Preview")}
-                  </button>
-                  <button
-                    onClick={() => { setExportMenuOpen(false); void openReportPreview(true); }}
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
-                  >
-                    <FileText className="h-3.5 w-3.5 text-rose-600" /> {t(lang, "ledger.lgrv_pdf_export", "PDF Export")}
-                  </button>
-                  <button
-                    onClick={() => { setExportMenuOpen(false); exportReportCsv(); }}
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
-                  >
-                    <Download className="h-3.5 w-3.5 text-emerald-600" /> {t(lang, "bankroz.excel_export", "Excel Export")}
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         {/* Table Container */}
-        <HoverCellsArea className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800" data-testid="outstanding-entries-area">
-          <table className="ledger-table w-full min-w-[1450px] text-xs">
+        <HoverCellsArea className="overflow-x-auto" data-testid="outstanding-entries-area">
+          <table className="ledger-table w-full min-w-[1120px] text-xs">
             <thead className="bg-slate-50/80 text-left font-bold uppercase text-slate-600 dark:bg-slate-800/80 dark:text-slate-300">
               <tr className="border-b border-slate-200 dark:border-slate-700">
                 <Th className="px-2.5 py-2.5 text-center text-[11px] tracking-wider">{tr("SR#")}</Th>
                 <Th className="px-2.5 py-2.5 text-[11px] tracking-wider">{tr("ACCOUNT CODE")}</Th>
-                <Th className="px-2.5 py-2.5 text-[11px] tracking-wider">{tr("ACCOUNT NO")}</Th>
                 <Th className="px-2.5 py-2.5 text-[11px] tracking-wider">{tr("ACCOUNT NAME")}</Th>
-                <Th className="px-2.5 py-2.5 text-[11px] tracking-wider">{tr("COUNTRY")}</Th>
                 <Th className="px-2.5 py-2.5 text-[11px] tracking-wider">{tr("BRANCH")}</Th>
                 <Th className="px-2.5 py-2.5 text-[11px] tracking-wider">{tr("TYPE")}</Th>
                 <Th className="px-2.5 py-2.5 text-center text-[11px] tracking-wider">{tr("STATUS")}</Th>
@@ -956,26 +865,26 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                 <Th className="px-2.5 py-2.5 text-right text-[11px] tracking-wider">{tr("DAYS")}</Th>
                 <Th className="px-2.5 py-2.5 text-center text-[11px] tracking-wider">{tr("DR / CR")}</Th>
                 <Th className="px-2.5 py-2.5 text-right text-[11px] tracking-wider text-blue-600">{tr("FINAL BALANCE")} (<CurrencyName code={ccy} />)</Th>
-                <Th className="px-2.5 py-2.5 text-center text-[11px] tracking-wider">{tr("CONTACT")}</Th>
+                <Th className={cn("px-2.5 py-2.5 text-[11px] tracking-wider", contactTh)}>{tr("CONTACT")}</Th>
                 <Th className="px-2.5 py-2.5 text-center text-[11px] tracking-wider">{tr("ACTIONS")}</Th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
-                  <td colSpan={17} className="px-3 py-12 text-center text-slate-400">
+                  <td colSpan={15} className="px-3 py-12 text-center text-slate-400">
                     <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                   </td>
                 </tr>
               ) : err ? (
                 <tr>
-                  <td colSpan={17} className="px-3 py-12 text-center text-red-500">
+                  <td colSpan={15} className="px-3 py-12 text-center text-red-500">
                     {err}
                   </td>
                 </tr>
               ) : pagedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={17} className="px-3 py-12 text-center text-slate-400">
+                  <td colSpan={15} className="px-3 py-12 text-center text-slate-400">
                     {tr("No ledger entries found.")}
                   </td>
                 </tr>
@@ -983,8 +892,6 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                 pagedRows.map((x, idx) => {
                   const isOverdue = (x.daysOutstanding ?? 0) > overdueDays;
                   const srNo = (currentPage - 1) * pageSize + idx + 1;
-                  const accNo = x.accountNumber || x.code.replace(/^[^\d]+/, '') || "—";
-                  const phoneContact = x.contactPhone ? x.contactPhone.replace(/[^\d+]/g, '') : "";
 
                   return (
                     <tr
@@ -997,25 +904,16 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                       <td className="px-2.5 py-2 text-center font-bold text-slate-600 dark:text-slate-400">{srNo}</td>
                       <td
                         onClick={() => setSelectedLedgerAccount(x)}
-                        className="px-2.5 py-2 font-mono text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                        className="whitespace-nowrap px-2.5 py-2 font-mono text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
                         title={tr("Click to view complete ledger statement")}
                       >
                         {x.code}
                       </td>
-                      <td className="px-2.5 py-2 font-mono text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        {accNo}
-                      </td>
-                      <td className="px-2.5 py-2 font-black uppercase text-slate-900 dark:text-slate-100">
+                      <td className="min-w-[170px] px-2.5 py-2 font-black uppercase text-slate-900 dark:text-slate-100">
                         <SavedText value={x.name} lang={lang} kind="name" />
                       </td>
-                      <td className="px-2.5 py-2 text-xs font-medium text-slate-600 dark:text-slate-300">
-                        <span>{x.countryName && x.countryName !== "—" ? x.countryName : scopeCountry}</span>
-                      </td>
-                      <td className="px-2.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300 whitespace-nowrap">
-                          {x.branchName || scopeBranch}
-                          {x.branchCode ? ` (${x.branchCode})` : ""}
-                        </span>
+                      <td className="whitespace-nowrap px-2.5 py-2 font-mono text-[11px] font-bold text-slate-700 dark:text-slate-300" data-hover-full={[x.branchName || scopeBranch, x.countryName].filter((v) => v && v !== "—").join("\n")}>
+                        <bdi dir="ltr">{x.branchCode || x.branchName || scopeBranch}</bdi>
                       </td>
                       <td className="px-2.5 py-2 text-xs font-medium text-slate-600 dark:text-slate-400">
                         {tv(x.accountType || (x.outstanding > 0 ? "Receivable" : x.outstanding < 0 ? "Payable" : "General"))}
@@ -1040,7 +938,7 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                       <td className="px-2.5 py-2 text-center font-mono text-xs text-slate-600 dark:text-slate-400">
                         <CurrencyName code={x.currency || ccy} />
                       </td>
-                      <td className="px-2.5 py-2 text-center font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                      <td className="whitespace-nowrap px-2.5 py-2 text-center font-mono text-[11px] text-slate-600 dark:text-slate-400">
                         {formatDateSlash(x.lastMovementDate)}
                       </td>
                       <td className={cn("px-2.5 py-2 text-right font-mono text-xs font-bold", isOverdue ? "text-rose-600 dark:text-rose-400" : "text-slate-700 dark:text-slate-300")}>
@@ -1055,29 +953,11 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                           <span className="text-slate-400">—</span>
                         )}
                       </td>
-                      <td className="px-2.5 py-2 text-right font-mono text-xs font-black text-blue-600 dark:text-blue-400">
-                        {fmt(x.finalBalance)}
+                      <td className="px-2.5 py-2 text-right font-mono text-xs font-black">
+                        <button type="button" data-testid="open-ledger" title={t(lang, "ltab.open_ledger", "Open the ledger")} onClick={() => openLedger(x.id)} className="cursor-pointer text-blue-600 underline-offset-2 hover:underline dark:text-blue-400">{fmt(x.finalBalance)}</button>
                       </td>
-                      <td className="px-2.5 py-2 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          {phoneContact ? (
-                            <>
-                              <a href={`https://wa.me/${phoneContact.replace(/^\+/, '')}`} target="_blank" rel="noreferrer" className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 hover:bg-emerald-200 dark:bg-emerald-950 dark:text-emerald-400" title={`WhatsApp: ${phoneContact}`}>
-                                <MessageSquare className="h-3 w-3" />
-                              </a>
-                              <a href={`tel:${phoneContact}`} className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-100 text-blue-600 hover:bg-blue-200 dark:bg-blue-950 dark:text-blue-400" title={`Call: ${phoneContact}`}>
-                                <Phone className="h-3 w-3" />
-                              </a>
-                            </>
-                          ) : (
-                            <a href="https://wa.me/" target="_blank" rel="noreferrer" className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-slate-400 hover:bg-slate-200 dark:bg-slate-800" title={t(lang, "cbs.whatsapp_word", "WhatsApp")}>
-                              <MessageSquare className="h-3 w-3" />
-                            </a>
-                          )}
-                          <a href={x.contactEmail ? `mailto:${x.contactEmail}` : "mailto:info@dgt.llc"} className="flex h-6 w-6 items-center justify-center rounded-full bg-sky-100 text-sky-600 hover:bg-sky-200 dark:bg-sky-950 dark:text-sky-400" title={x.contactEmail ? `${t(lang, "common.email", "Email")}: ${x.contactEmail}` : t(lang, "common.email", "Email")}>
-                            <Mail className="h-3 w-3" />
-                          </a>
-                        </div>
+                      <td className={contactTd}>
+                        <ContactCell lang={lang} reach={x.reach} subject={x.code} message={entryMessage(lang, { name: x.name, code: x.code, date: formatDateSlash(x.lastMovementDate), amount: `${tr("FINAL BALANCE")}: ${fmt(x.finalBalance)} ${x.balanceDirection === "—" ? "" : x.balanceDirection} ${x.currency || ccy}` })} />
                       </td>
                       <td className="px-2.5 py-2 text-center">
                         <button
@@ -1096,16 +976,12 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
           </table>
         </HoverCellsArea>
 
-        {/* Pagination: the ERP's Gmail-style pager */}
-        <div className="flex flex-wrap items-center justify-end gap-3 pt-2 text-xs text-slate-500 dark:text-slate-400">
-          <GmailPagination total={filtered.length} page={currentPage - 1} pageSize={pageSize} onPageChange={(p) => setCurrentPage(p + 1)} onPageSizeChange={(n) => { setPageSize(n); setCurrentPage(1); }} />
-        </div>
       </div>
 
       {/* Account Ledger Statement Drilldown Modal */}
       {selectedLedgerAccount && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
-          <div className="flex max-h-[92vh] w-full max-w-5xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
+          <div className="flex max-h-[92vh] w-full max-w-7xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-6 py-4 dark:border-slate-800 dark:bg-slate-800/60">
               <div>
@@ -1124,10 +1000,10 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => router.push(`/dashboard/ledger/new?account=${encodeURIComponent(selectedLedgerAccount.code)}`)}
+                  onClick={() => openLedger(selectedLedgerAccount.id)}
                   className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                 >
-                  Open in Full Ledger
+                  {t(lang, "ltab.open_ledger", "Open the ledger")}
                 </button>
                 <button
                   type="button"
@@ -1144,7 +1020,7 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
               {statementLoading ? (
                 <div className="flex flex-col items-center justify-center py-16 text-slate-400">
                   <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-                  <p className="mt-3 text-xs font-semibold">Loading account statement...</p>
+                  <p className="mt-3 text-xs font-semibold">{t(lang, "ltab.loading", "Loading the ledger…")}</p>
                 </div>
               ) : statementError ? (
                 <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-bold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
@@ -1155,27 +1031,27 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                   {/* Account Summary Cards */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                     <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/40">
-                      <div className="text-[11px] font-bold uppercase text-slate-500">Opening Balance</div>
+                      <div className="text-[11px] font-bold uppercase text-slate-500">{t(lang, "ltab.opening", "Opening Balance")}</div>
                       <div className="mt-1 font-mono text-sm font-black text-slate-800 dark:text-slate-200">
                         <CurrencyName code={selectedLedgerAccount.currency || ccy} /> {fmt(Number(statementData?.totals?.openingBalance ?? statementData?.openingBalance ?? 0))}
                       </div>
                     </div>
                     <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-3 dark:border-rose-900/40 dark:bg-rose-950/20">
-                      <div className="text-[11px] font-bold uppercase text-rose-700 dark:text-rose-400">Total Debit</div>
+                      <div className="text-[11px] font-bold uppercase text-rose-700 dark:text-rose-400">{t(lang, "ltab.total_dr", "Total Debit")}</div>
                       <div className="mt-1 font-mono text-sm font-black text-rose-600 dark:text-rose-400">
                         <CurrencyName code={selectedLedgerAccount.currency || ccy} /> {fmt(Number(statementData?.totals?.debit ?? selectedLedgerAccount.debitTotal ?? 0))}
                       </div>
                     </div>
                     <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 dark:border-emerald-900/40 dark:bg-emerald-950/20">
-                      <div className="text-[11px] font-bold uppercase text-emerald-700 dark:text-emerald-400">Total Credit</div>
+                      <div className="text-[11px] font-bold uppercase text-emerald-700 dark:text-emerald-400">{t(lang, "ltab.total_cr", "Total Credit")}</div>
                       <div className="mt-1 font-mono text-sm font-black text-emerald-600 dark:text-emerald-400">
                         <CurrencyName code={selectedLedgerAccount.currency || ccy} /> {fmt(Number(statementData?.totals?.credit ?? selectedLedgerAccount.creditTotal ?? 0))}
                       </div>
                     </div>
                     <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3 dark:border-blue-900/40 dark:bg-blue-950/20">
-                      <div className="text-[11px] font-bold uppercase text-blue-700 dark:text-blue-400">Final Balance</div>
+                      <div className="text-[11px] font-bold uppercase text-blue-700 dark:text-blue-400">{t(lang, "ltab.final", "Final Balance")}</div>
                       <div className="mt-1 flex items-baseline gap-1 font-mono text-sm font-black text-blue-600 dark:text-blue-400">
-                        <span><CurrencyName code={selectedLedgerAccount.currency || ccy} /> {fmt(Number(statementData?.totals?.balance ?? selectedLedgerAccount.finalBalance ?? 0))}</span>
+                        <span><CurrencyName code={selectedLedgerAccount.currency || ccy} /> {fmt(Math.abs(Number(statementData?.totals?.balance ?? selectedLedgerAccount.finalBalance ?? 0)))}</span>
                         <span className="text-[11px] font-extrabold">{selectedLedgerAccount.balanceDirection}</span>
                       </div>
                     </div>
@@ -1183,59 +1059,36 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
 
                   {/* Statement Lines Table */}
                   <HoverCellsArea className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800" data-testid="outstanding-statement-area">
-                    <table className="w-full min-w-[800px] text-xs">
-                      <thead className="bg-slate-100/80 text-left font-bold uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                    <table className="w-full min-w-[860px] text-xs">
+                      <thead className="bg-slate-100/80 text-start dark:bg-slate-800">
                         <tr>
-                          <th className="px-3 py-2 text-center text-[11px]">Date</th>
-                          <th className="px-3 py-2 text-[11px]">Voucher No</th>
-                          <th className="px-3 py-2 text-[11px]">Journal No</th>
-                          <th className="px-3 py-2 text-[11px]">Type</th>
-                          <th className="px-3 py-2 text-[11px]">Narration</th>
-                          <th className="px-3 py-2 text-[11px]">Branch</th>
-                          <th className="px-3 py-2 text-right text-[11px] text-rose-600">Debit</th>
-                          <th className="px-3 py-2 text-right text-[11px] text-emerald-600">Credit</th>
-                          <th className="px-3 py-2 text-right text-[11px] text-blue-600">Balance</th>
+                          <th className={cn(ledgerTh, "text-start")}>{t(lang, "ltab.date", "Date")}</th>
+                          <th className={cn(ledgerTh, "text-start")}>{t(lang, "ltab.no", "No.")}</th>
+                          <th className={cn(ledgerTh, "text-start")}>{t(lang, "ltab.serial", "Serial")}</th>
+                          <th className={cn(ledgerTh, "w-[45%] text-start")}>{t(lang, "ltab.details", "Details")}</th>
+                          <th className={cn(ledgerTh, "text-end")}>{t(lang, "ltab.dr", "DR")}</th>
+                          <th className={cn(ledgerTh, "text-end")}>{t(lang, "ltab.cr", "CR")}</th>
+                          <th className={cn(ledgerTh, "text-end")}>{t(lang, "ltab.balance", "Balance")}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {statementData?.lines && statementData.lines.length > 0 ? (
-                          statementData.lines.map((line: any, idx: number) => (
+                        {(statementData?.lines ?? []).length > 0 ? (
+                          (statementData.lines as LedgerStatementLine[]).map((line, idx) => {
+                            const serial = serialOf(line), bal = statementData?.header?.normalBalance === "credit" ? line.runningBalance : -line.runningBalance;
+                            return (
                             <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                              <td className="px-3 py-2 text-center font-mono text-[11px] text-slate-600 dark:text-slate-400">
-                                {formatDateSlash(line.date)}
-                              </td>
-                              <td className="px-3 py-2 font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                                {line.voucherNo || "—"}
-                              </td>
-                              <td className="px-3 py-2 font-mono text-[11px] text-slate-600 dark:text-slate-400">
-                                {line.journalNo || "—"}
-                              </td>
-                              <td className="px-3 py-2 text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                                {line.entryType || line.type || "—"}
-                              </td>
-                              <td className="px-3 py-2 text-[11px] text-slate-700 dark:text-slate-300 max-w-xs break-words" title={line.narration}>
-                                {line.narration || "—"}
-                              </td>
-                              <td className="px-3 py-2 text-[11px] text-slate-600 dark:text-slate-400">
-                                {line.branch || selectedLedgerAccount.branchName || scopeBranch}
-                              </td>
-                              <td className="px-3 py-2 text-right font-mono text-xs font-bold text-rose-600">
-                                {line.debit ? fmt(line.debit) : "—"}
-                              </td>
-                              <td className="px-3 py-2 text-right font-mono text-xs font-bold text-emerald-600">
-                                {line.credit ? fmt(line.credit) : "—"}
-                              </td>
-                              <td className="px-3 py-2 text-right font-mono text-xs font-black text-blue-600">
-                                {fmt(line.runningBalance ?? 0)}
-                              </td>
+                              <td className={cn(ledgerTd, "whitespace-nowrap font-mono")}>{formatDateSlash(line.entryDate)}</td>
+                              <td className={cn(ledgerTd, "whitespace-nowrap")}><Stacked mono top={line.referenceNo} below={entryKind(line, lang)} /></td>
+                              <td className={cn(ledgerTd, "whitespace-nowrap font-mono")} data-hover-full={serial.all || undefined}>{serial.shown}</td>
+                              <td className={ledgerTd} data-hover-full={narrationHover(line.description) || undefined}><NarrationCell text={line.description} /></td>
+                              <td className={cn(ledgerTd, "text-end font-mono font-bold text-rose-600")}>{line.debit ? fmt(line.debit) : "—"}</td>
+                              <td className={cn(ledgerTd, "text-end font-mono font-bold text-emerald-600")}>{line.credit ? fmt(line.credit) : "—"}</td>
+                              <td className={cn(ledgerTd, "whitespace-nowrap text-end font-mono font-black text-blue-600")}>{fmt(Math.abs(bal))} <DrCrMark side={Math.abs(bal) < 0.005 ? "" : bal > 0 ? "CR" : "DR"} /></td>
                             </tr>
-                          ))
+                            );
+                          })
                         ) : (
-                          <tr>
-                            <td colSpan={9} className="px-3 py-8 text-center text-xs text-slate-400">
-                              No statement entries found for this ledger.
-                            </td>
-                          </tr>
+                          <tr><td colSpan={7} className="px-3 py-8 text-center text-xs text-slate-400">{t(lang, "ledger.nld_no_entries", "No ledger entries available for this account.")}</td></tr>
                         )}
                       </tbody>
                     </table>
@@ -1247,14 +1100,14 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
             {/* Modal Footer */}
             <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-6 py-3 dark:border-slate-800 dark:bg-slate-800/60">
               <span className="text-[11px] text-slate-500">
-                Total statement entries: {statementData?.lines?.length ?? 0}
+                {t(lang, "ltab.entries", "Entries")}: {statementData?.lines?.length ?? 0}
               </span>
               <button
                 type="button"
                 onClick={() => setSelectedLedgerAccount(null)}
                 className="rounded-lg bg-slate-900 px-4 py-1.5 text-xs font-bold text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900"
               >
-                Close
+                {t(lang, "ltab.close", "Close")}
               </button>
             </div>
           </div>

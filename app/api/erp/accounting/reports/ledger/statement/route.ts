@@ -26,8 +26,9 @@ export async function GET(request: NextRequest) {
 
     const query = querySchema.parse({
       ledgerId: rawLedgerId,
-      fromDate: request.nextUrl.searchParams.get("fromDate"),
-      toDate: request.nextUrl.searchParams.get("toDate"),
+      // no dates asked for: the whole account
+      fromDate: request.nextUrl.searchParams.get("fromDate") || "2000-01-01",
+      toDate: request.nextUrl.searchParams.get("toDate") || "2099-12-31",
       limit: request.nextUrl.searchParams.get("limit") ?? undefined
     });
 
