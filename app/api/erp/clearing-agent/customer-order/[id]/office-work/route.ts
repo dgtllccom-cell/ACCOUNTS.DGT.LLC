@@ -16,7 +16,7 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("complete"), key: z.string().min(1).max(100) }),
   z.object({ action: z.literal("progress"), key: z.string().min(1).max(100), done: z.boolean(), note: z.string().trim().max(200).optional() }),
   z.object({ action: z.literal("customs_form"), key: z.string().min(1).max(100), form: z.enum(["import", "export", "down_transit", "up_transit"]) }),
-  z.object({ action: z.literal("customs_entry"), key: z.string().min(1).max(100), status: z.enum(["submitted", "under_inspection", "rejected", "cleared"]), values: z.record(z.string(), z.string().max(1000)) }),
+  z.object({ action: z.literal("customs_entry"), key: z.string().min(1).max(100), status: z.enum(["submitted", "under_inspection", "rejected", "cleared"]), /* `numbers` holds the list of customs numbers */ values: z.record(z.string(), z.string().max(12000)) }),
   z.object({ action: z.literal("sent_to"), stage: z.enum(["truck", "goods", "review"]), target: z.record(z.string(), z.unknown()) })
 ]);
 

@@ -1,5 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- app_settings is reached through the untyped admin client, as in the print designs route */
 import { ENTRY_FIELDS_SETTING, cleanSetup, type EntrySetup } from "@/lib/clearing/entry-fields";
+import type { CustomsForm } from "@/lib/clearing/customs-entries";
+import { withName, type NumberName } from "@/lib/clearing/customs-numbers";
+import { withKeyedLock } from "@/lib/db/keyed-lock";
 import { withReadPg } from "@/lib/db/local-postgres";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -20,3 +23,10 @@ export async function saveEntrySetup(setup: EntrySetup): Promise<EntrySetup> {
   if (res.error) throw new Error(res.error.message);
   return setup;
 }
+
+/** "+ New" in an entry: one more name for its country, in the form it was missing in. A name that stands there already is given back; a name of another form is opened for this one. */
+export const addNumberName = (name: string, country: string, form: CustomsForm): Promise<NumberName> => withKeyedLock(`setting:${ENTRY_FIELDS_SETTING}`, async () => {
+  const setup = await readEntrySetup(), { names, made } = withName(setup.names, name, country, form);
+  await saveEntrySetup(cleanSetup({ ...setup, names }));
+  return made;
+});

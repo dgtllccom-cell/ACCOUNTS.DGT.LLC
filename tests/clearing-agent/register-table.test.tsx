@@ -62,7 +62,8 @@ describe("register table of Shipping & Clearing", () => {
   it("the master form keeps its fields when Refresh fails, and its list prints what is chosen", async () => {
     let fail = false; const setup = { import: { rules: { hsCode: { off: true } }, own: [{ key: "x_ticket1", name: "Ticket No.", type: "text", group: "declaration" }] } };
     vi.stubGlobal("fetch", async () => new Response(JSON.stringify(fail ? { ok: false, error: { message: "no" } } : { ok: true, data: { setup, canChange: true } }), { status: fail ? 500 : 200 }));
-    render(<><EntryMasterForm lang="en" /><Menu /></>); await screen.findByText("Ticket No.");
+    render(<><EntryMasterForm lang="en" /><Menu /></>); expect(await screen.findByTestId("names-master")).toBeTruthy(); // the numbers by country stand first
+    fireEvent.click(screen.getByText("Fields: Import Customs Entry")); await screen.findByText("Ticket No.");
     expect(printDomFragmentViaModal("entry-master-table", "T")).toBe(true);
     expect(printStore.getState().htmlContent).toContain("✓"); printStore.setState({ isOpen: false });
     fail = true; fireEvent.click(screen.getByText("Refresh")); await waitFor(() => screen.getByRole("alert"));
