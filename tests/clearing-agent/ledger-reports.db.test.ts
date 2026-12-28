@@ -19,6 +19,8 @@ describe.skipIf(!local)("ledger reports on a real database", () => {
     holder.session = { userId: id(7), isSuperAdmin: true, isGlobalScope: true, roles: ["super_admin"], permissions: ["*:*"], countryIds: [], countryBranchIds: [], cityBranchIds: [], operationalDomains: ["both"] };
     await sql`set session_replication_role = replica`;
     await sql`delete from roznamcha_lines where roznamcha_entry_id in (${E}, ${E2})`; await sql`delete from roznamcha_entries where id in (${E}, ${E2})`; await sql`delete from ledgers where id = ${L}`;
+    // both stand in every ERP database, but no migration of this repository makes them
+    await sql`alter table enterprise_accounts add column if not exists company_id uuid, add column if not exists linked_companies jsonb`;
     await sql`delete from enterprise_accounts where id = ${A}`; await sql`delete from countries where id = ${CO}`;
     await sql`insert into countries ${sql({ id: CO, name: "Sample Country", iso2: "ZZ", phone_code: "+92", currency_code: "PKR", iso3: "ZZZ", official_email: "sample@example.com", admin_email: "sample@example.com" })}`;
     await sql`insert into enterprise_accounts ${sql({ id: A, code: "TST-LED-9", account_number: "TST-LED-9", name: "Sample 100% Account", kind: "asset", country_id: CO, scope: "country", currency: "AED", contacts: sql.json([{ type: "Mobile", value: "0333 7764088" }]), customer_number: "1", account_serial_number: 1, creation_date: new Date(), branch_code: "T", branch_account_sequence: 1, country_serial_number: "1", branch_serial_number: "1" })}`;
