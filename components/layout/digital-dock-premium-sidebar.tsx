@@ -757,6 +757,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
       { label: nt("Bill Report Details"), href: "/dashboard/settings/bill-report-details", icon: FileText },
       // payment options used on every Bank payment (Payment entry dialog and Roznamcha): their lists are kept here
       { label: nt("Transfer Modes"), href: "/dashboard/settings/transfer-modes", icon: Sliders },
+      { label: nt("Bank Names"), href: "/dashboard/settings/bank-names", icon: Landmark },
       { label: nt("Banks & Bank Accounts"), href: "/dashboard/settings/bank", icon: Landmark },
       { label: nt("Loading Types"), href: "/dashboard/settings/loading-types", icon: Truck },
       { label: nt("Reusable Route Templates"), href: "/dashboard/settings/route-templates", icon: Route },
