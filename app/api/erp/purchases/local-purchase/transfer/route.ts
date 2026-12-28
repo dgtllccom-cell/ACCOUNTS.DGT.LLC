@@ -10,6 +10,8 @@ import { acquireIdempotencyLock, buildReplayedResponse, commitIdempotencySuccess
 import { deriveLocalPurchasePostingState } from "@/lib/services/local-purchase-posting-state";
 import { ensureLotsForPurchase } from "@/lib/services/goods-transfer-service";
 import { assertLedgerMatchesPurchase, resolveLedger } from "@/lib/services/local-purchase-ledgers";
+import { isLoadingFirstBill, isLocalPurchaseLoadingFirstEnabled, parseDetails, planLoadingTransfer } from "@/lib/purchases/local-purchase-loading-first";
+import { lockEntriesAfterFullPost, transferLoadedBatches } from "@/lib/services/local-purchase-loading-posting";
 
 const transferSchema = z.object({
   purchaseId: z.string().uuid(),
@@ -125,6 +127,39 @@ export async function POST(request: NextRequest) {
         // POST of a new draft must not bypass Transfer Payment verification.
         if (purchase.status !== "accepted") {
           throw new ApiClientError("Transfer this bill for review before posting it from Transfer Payment.", { status: 409, code: "REVIEW_REQUIRED" });
+        }
+
+        // Loading-first rule: loading only records what was loaded; THIS action posts. Nothing posts before loading exists.
+        // Fully loaded and nothing posted before -> the normal single DR/CR below. Partly loaded (or later batches) -> one
+        // sub-bill per loaded batch. Bills that are already posted never reach this block.
+        let loadingFirstFull = false;
+        if (isLoadingFirstBill(purchase, isLocalPurchaseLoadingFirstEnabled())) {
+          const [lotSum] = await tx`select coalesce(sum(qty_purchased), 0)::float8 as qty from public.purchase_lots where local_purchase_id = ${purchase.id}::uuid`;
+          const lineSum = (Array.isArray(purchase.line_items) ? purchase.line_items : []).reduce((s: number, l: any) => s + (Number(l?.numbers ?? l?.quantityCount ?? l?.qty ?? 0) || 0), 0);
+          const bookedQty = Number(purchase.numbers ?? 0) || Number(lotSum?.qty ?? 0) || lineSum || Number(purchase.quantity_kgs ?? 0);
+          const entries = Array.isArray(parseDetails(purchase.loading_details).entries) ? parseDetails(purchase.loading_details).entries : [];
+          const plan = planLoadingTransfer(bookedQty, entries);
+          if (plan.kind === "none") {
+            throw new ApiClientError("Record the loading of this bill first. A bill can be transferred and posted only after goods are loaded.", { status: 409, code: "NOT_LOADED" });
+          }
+          if (plan.kind === "batches") {
+            const out = await transferLoadedBatches(tx, { purchase, bookedQty, userId: session.userId });
+            const proofState = deriveLocalPurchasePostingState(out.purchase);
+            return {
+              purchase: out.purchase,
+              journalEntryId: null,
+              journalEntryNo: out.subBills[0]?.serial ?? "",
+              roznamchaEntryId: out.firstRoznamchaEntryId,
+              proofState,
+              transferKind: toTransferKind(purchase.payment_mode),
+              paymentMode: purchase.payment_mode || null,
+              journalLines: 0,
+              roznamchaLines: out.subBills.length * 2,
+              subBills: out.subBills,
+              complete: out.complete,
+            };
+          }
+          loadingFirstFull = true;
         }
 
         // A destination-country purchase created by an Inter-Country Trade is posted only by an authorized
@@ -465,6 +500,11 @@ export async function POST(request: NextRequest) {
           throw new Error("Failed to update the local purchase after posting.");
         }
 
+        if (loadingFirstFull) {
+          // One bill, one DR/CR: the loaded batches are now covered by that posting and are locked.
+          await lockEntriesAfterFullPost(tx, { purchaseId: purchase.id, loadingDetails: updated.loading_details, roznamchaEntryId, amount: finalAmount, referenceNo: journalSerialNo });
+        }
+
         // The permanent lot identity is created with the posting so the Goods Transfer Journal starts from
         // the real posted quantities. Savepoint: a lot problem must never roll back the financial posting
         // (the Journal retries lazily when opened).
@@ -487,6 +527,8 @@ export async function POST(request: NextRequest) {
           paymentMode: purchase.payment_mode || null,
           journalLines: 2,
           roznamchaLines: 2,
+          subBills: [] as any[],
+          complete: true,
         };
       });
     });
@@ -509,6 +551,8 @@ export async function POST(request: NextRequest) {
           accountingStatusReason: result.proofState.reason,
           journalLines: result.journalLines,
           roznamchaLines: result.roznamchaLines,
+          subBills: result.subBills,
+          complete: result.complete,
         }
       }
     };

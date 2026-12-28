@@ -7,6 +7,7 @@ import { authorizeApiScope, recordInSessionScope } from "@/lib/api/scope-middlew
 import { assertBusinessCityBranch } from "@/lib/api/branch-scope-guard";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { withLocalPg } from "@/lib/db/local-postgres";
+import { isLocalPurchaseLoadingFirstEnabled } from "@/lib/purchases/local-purchase-loading-first";
 import { readLocalPurchaseWarehouseStages } from "@/lib/purchases/local-purchase-warehouse-status";
 import { deriveLocalPurchasePostingState } from "@/lib/services/local-purchase-posting-state";
 import { z } from "zod";
@@ -599,13 +600,14 @@ export async function DELETE(request: NextRequest) {
     if (!row) throw new ApiClientError("Local purchase record not found", { status: 404, code: "NOT_FOUND" });
     authorizeApiScope(session, { resource: "purchases", action: "delete", countryId: row.country_id ?? null, countryBranchId: row.country_branch_id ?? null, cityBranchId: row.city_branch_id ?? null });
     const impact = await withLocalPg((sql) => loadLocalPurchaseDeleteImpact(sql, id));
-    const blockers = impact ? localPurchaseDeleteBlockers(impact) : ["not_draft"];
+    const loadingFirst = isLocalPurchaseLoadingFirstEnabled();
+    const blockers = impact ? localPurchaseDeleteBlockers(impact, { loadingFirst }) : ["not_draft"];
     if (blockers.length) {
       throw new ApiClientError(t(session.preferredLanguage, "lp.delete_blocked_linked", "This Local Purchase is posted or has linked payments, lots, loading or transfers and cannot be deleted. Cancel it with a reversal instead."),
         { status: 409, code: "LOCAL_PURCHASE_CANCELLATION_REQUIRED", details: { blockers, impact } });
     }
     const now = new Date().toISOString();
-    await withLocalPg(async (sql) => { await sql`update local_purchases set deleted_at = ${now}, updated_at = ${now} where id = ${id}::uuid and deleted_at is null and status = 'draft'`; });
+    await withLocalPg(async (sql) => { await sql`update local_purchases set deleted_at = ${now}, updated_at = ${now} where id = ${id}::uuid and deleted_at is null and (status = 'draft' or (${loadingFirst}::boolean and status = 'accepted' and roznamcha_entry_id is null and journal_entry_id is null))`; });
     await writeAuditLog({ action: "delete", entityTable: "local_purchases", entityId: id, before: row, after: { deleted_at: now }, ipAddress: request.headers.get("x-forwarded-for") ?? null });
     return NextResponse.json({ ok: true, data: { success: true, deletedId: id } });
   } catch (err: any) {

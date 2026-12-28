@@ -11,6 +11,7 @@ import { checkLocalPurchaseLoadingEligibility, isCreditApprovedForLoading, remai
 import { localPurchaseHasWarehouse, parseLoadingDetails, stageForShippingMode } from "@/lib/purchases/local-purchase-destination";
 import { requiredAdvanceForBill, totalPayableForBill } from "@/lib/purchases/local-purchase-payment-routing";
 import { checkLocalPurchaseDestination, localPurchaseEntryDestinationFields } from "@/lib/purchases/local-purchase-loading-entry";
+import { isLoadingFirstBill, isLocalPurchaseLoadingFirstEnabled, postedEntryEditBlocker } from "@/lib/purchases/local-purchase-loading-first";
 
 /**
  * POST /api/erp/purchases/local-purchase/destination-stage
@@ -20,8 +21,9 @@ import { checkLocalPurchaseDestination, localPurchaseEntryDestinationFields } fr
  * 2. Warehouse Transfer requests are directed to the journal (no status-only stock confirmation).
  * 3. Export Shipment.
  *
- * Never posts or duplicates financial transactions; all financial postings are handled
- * exclusively by Transfer & Post.
+ * Posted bills (Transfer & Post, the existing flow): never posts or duplicates financial transactions.
+ * Loading-first bills (flag NEXT_PUBLIC_LOCAL_PURCHASE_LOADING_FIRST, status "accepted", nothing posted yet): loading entries are
+ * only RECORDED here (what was really loaded). They never post; posting happens at the explicit Transfer & Post action.
  */
 const STAGE_TO_SHIPPING_MODE: Record<string, string> = {
   warehouse_transfer: "Transfer Layout",
@@ -49,6 +51,8 @@ const destinationStageSchema = z.object({
       destination: z.unknown().optional(),
       transferTo: z.string().trim().max(200).optional(),
       loadedQuantity: z.coerce.number().positive().max(1e12),
+      // Mixed bills: which goods lines this entry loaded, so each posts at its own price. Optional (quantity share otherwise).
+      lines: z.array(z.object({ lineId: z.string().trim().min(1).max(120), quantity: z.coerce.number().positive().max(1e12) })).max(200).optional(),
       grossWeight: z.coerce.number().nonnegative().max(1e12).optional(),
       netWeight: z.coerce.number().nonnegative().max(1e12).optional(),
     })
@@ -105,9 +109,14 @@ export async function POST(request: NextRequest) {
           cityBranchId: purchase.city_branch_id ?? null,
         });
 
+        const loadingFirst = isLoadingFirstBill(purchase, isLocalPurchaseLoadingFirstEnabled());
+        if (loadingFirst && stage !== "loading") {
+          throw new ApiClientError("Record the loading first. Only loading is available for this bill until it is transferred.", { status: 409, code: "LOADING_FIRST" });
+        }
+
         // Only a posted bill (Journal/Roznamcha/GL already booked) has anything
-        // to route into an operational queue.
-        if (purchase.status !== "posted") {
+        // to route into an operational queue. A loading-first bill is loaded BEFORE it posts.
+        if (purchase.status !== "posted" && !loadingFirst) {
           throw new ApiClientError(
             `Cannot advance a bill with status '${purchase.status}'. Transfer & Post it first.`,
             { status: 409, code: "NOT_POSTED" }
@@ -152,7 +161,8 @@ export async function POST(request: NextRequest) {
           const alreadyLoading = Boolean(purchase.loading_completed_at) || ["partial", "completed"].includes(String(purchase.loading_status || "")) ||
             parseLoadingDetails(purchase.loading_details).entries?.some?.((e: any) => Number(e?.loadedQuantity ?? 0) > 0) === true;
           const elig = checkLocalPurchaseLoadingEligibility({
-            purchaseStatus: purchase.status,
+            // A loading-first bill is "accepted" until loading posts it; every payment condition below still applies unchanged.
+            purchaseStatus: loadingFirst ? "posted" : purchase.status,
             mode: purchase.payment_mode,
             requiredAdvance: requiredAdvanceForBill(purchase),
             postedAdvance: verifiedAdvance,
@@ -161,7 +171,7 @@ export async function POST(request: NextRequest) {
               purchaseStatus: purchase.status,
               bookingPosted: String(bookingRows[0]?.status || "") === "posted",
               alreadyLoading,
-            }),
+            }) || loadingFirst,
             totalPayable: totalPayableForBill(purchase),
             verifiedPaidTotal: verifiedAdvance + verifiedOther,
           });
@@ -261,6 +271,9 @@ export async function POST(request: NextRequest) {
           });
           const driverMobile = String(loadingEntry?.driverMobile ?? "").trim();
 
+          const lockedMessage = postedEntryEditBlocker(prevEntry, { loadedQuantity: newQty, lines: loadingEntry?.lines });
+          if (lockedMessage) throw new ApiClientError(lockedMessage, { status: 409, code: "ENTRY_POSTED" });
+
           const entryRecord = {
             id: entryId,
             entryNo: entrySeq,
@@ -286,6 +299,8 @@ export async function POST(request: NextRequest) {
             grossWeight: entryGross,
             netWeight: entryNet,
             transferTo: loadingEntry?.transferTo || null,
+            ...(loadingEntry?.lines ? { lines: loadingEntry.lines } : prevEntry?.lines ? { lines: prevEntry.lines } : {}),
+            ...(prevEntry?.posting ? { posting: prevEntry.posting } : {}),
             remarks: loadingEntry?.remarks || "Local purchase loading entry",
             responsibleUser: session.fullName || "User",
             createdAt: prevEntry?.createdAt ?? nowIso,

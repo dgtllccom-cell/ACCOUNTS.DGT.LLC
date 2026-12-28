@@ -12,6 +12,7 @@ import { writeRecordChangeHistory } from "@/lib/api/record-change-history";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { localPurchaseUpdateSchema } from "@/lib/purchases/local-purchase-update-schema";
 import { correctPostedLocalPurchase } from "@/lib/services/local-purchase-correction";
+import { isLoadingFirstBill, isLocalPurchaseLoadingFirstEnabled, keepLoadingRecords, loadingFirstEditBlocker } from "@/lib/purchases/local-purchase-loading-first";
 
 /**
  * Full-field update for a DRAFT local purchase, by its real id. The base
@@ -99,7 +100,14 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       return NextResponse.json({ ok: true, data: { purchase: corrected, id } });
     }
 
-    const isDraft = String((existing as any).status || "").toLowerCase() === "draft";
+    // Loading-first: a submitted (accepted) bill has no ledger effect yet, so it stays as editable as a draft until the first
+    // loading entry is confirmed. After that its amounts are locked (it has started posting).
+    const loadingFirstBill = isLoadingFirstBill(existing as any, isLocalPurchaseLoadingFirstEnabled());
+    if (loadingFirstBill) {
+      const locked = loadingFirstEditBlocker(existing as any);
+      if (locked) throw new ApiClientError(locked, { status: 409, code: "LOADING_STARTED" });
+    }
+    const isDraft = String((existing as any).status || "").toLowerCase() === "draft" || loadingFirstBill;
     if ((!isDraft || payload.fromTransferRegister) && !canEditPosted) {
       throw new ApiClientError(
         "Edit Bill is available only to Super Admin and authorized Country Admin within their permitted scope.",
@@ -120,7 +128,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     await assertBusinessCityBranch(cityBranchId ?? null);
 
     const updatedViaPg = await withLocalPg(async (sql) => {
-      const statusFilter = canEditPosted ? sql`` : sql`and status = 'draft'`;
+      const statusFilter = canEditPosted ? sql`` : loadingFirstBill ? sql`and status in ('draft', 'accepted') and roznamcha_entry_id is null` : sql`and status = 'draft'`;
       const rows = await sql`
         update public.local_purchases set
           country_branch_id = ${countryBranchId}, city_branch_id = ${cityBranchId || null},
@@ -147,7 +155,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
           tax_percentage = ${payload.taxPercentage || 0}, tax_amount = ${payload.taxAmount || 0},
           final_cost = ${payload.finalCost},
           line_items = ${sql.json(payload.lineItems as any)}, extra_charges = ${sql.json(payload.extraCharges as any)},
-          loading_details = ${sql.json(payload.loadingDetails as any)},
+          loading_details = ${sql.json((loadingFirstBill ? keepLoadingRecords((existing as any).loading_details, payload.loadingDetails) : payload.loadingDetails) as any)},
           loading_date = ${payload.loadingDate || null}, remarks = ${payload.remarks || null},
           updated_at = now()
         where id = ${id}::uuid and deleted_at is null ${statusFilter}
@@ -182,13 +190,13 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
         apply_tax: payload.applyTax || "No", tax_type: payload.taxType || "VAT",
         tax_percentage: payload.taxPercentage || 0, tax_amount: payload.taxAmount || 0,
         final_cost: payload.finalCost,
-        line_items: payload.lineItems, extra_charges: payload.extraCharges, loading_details: payload.loadingDetails,
+        line_items: payload.lineItems, extra_charges: payload.extraCharges, loading_details: loadingFirstBill ? keepLoadingRecords((existing as any).loading_details, payload.loadingDetails) : payload.loadingDetails,
         loading_date: payload.loadingDate || null, remarks: payload.remarks || null,
         updated_at: new Date().toISOString(),
       }).eq("id", id).is("deleted_at", null);
 
       if (!canEditPosted) {
-        query = query.eq("status", "draft");
+        query = loadingFirstBill ? query.in("status", ["draft", "accepted"]) : query.eq("status", "draft");
       }
 
       const { data, error } = await query.select().single();
