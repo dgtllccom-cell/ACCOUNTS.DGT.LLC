@@ -1611,13 +1611,17 @@ function DigitalDockPremiumSidebarContent({
                             aria-current={isSubDirectActive ? "page" : undefined}
                             onClick={onNavigate}
                             className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] transition-colors duration-150 ${
-                              isSubDirectActive
+                              item.key === "settings-menu"
+                                ? `text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/40 ${isSubDirectActive ? "bg-red-50 font-bold dark:bg-red-950/40" : "font-semibold"}`
+                                : isSubDirectActive
                                 ? "bg-slate-100/90 text-slate-950 font-semibold dark:bg-slate-800/80 dark:text-white"
                                 : "text-slate-600 font-medium hover:bg-slate-50 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white"
                             }`}
                           >
                             <SubIcon className={`h-4 w-4 shrink-0 transition-colors ${
-                              isSubDirectActive
+                              item.key === "settings-menu"
+                                ? "text-red-500 dark:text-red-400"
+                                : isSubDirectActive
                                 ? "text-slate-900 dark:text-white"
                                 : "text-slate-400 dark:text-slate-500"
                             }`} />
