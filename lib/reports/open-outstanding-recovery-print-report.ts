@@ -7,7 +7,7 @@ export type OutstandingRecoveryPrintRow = {
   accountName: string;
   accountCode?: string;
   accountType?: string;
-  branchAndCountry: string;
+  branch: string;
   currency?: string;
   debit?: number;
   credit?: number;
@@ -512,7 +512,7 @@ export function openOutstandingRecoveryPrintReport(input: OutstandingRecoveryPri
           <th style="width: 4%;" class="text-center">#</th>
           <th style="width: 20%;">${tr("Account / Customer Name")}</th>
           <th style="width: 10%;">${tr("Account Type")}</th>
-          <th style="width: 14%;">${tr("Branch & Country")}</th>
+          <th style="width: 14%;">${tr("Branch")}</th>
           <th style="width: 7%;" class="text-center">${tr("Currency")}</th>
           <th style="width: 9%;" class="text-right">${tr("Debit (DR)")}</th>
           <th style="width: 9%;" class="text-right">${tr("Credit (CR)")}</th>
@@ -535,7 +535,7 @@ export function openOutstandingRecoveryPrintReport(input: OutstandingRecoveryPri
               ${r.accountCode ? `<div class="font-mono" style="font-size: 6pt; color: #64748b;">${escapeHtml(r.accountCode)}</div>` : ""}
             </td>
             <td>${escapeHtml(r.accountType || "Customer")}</td>
-            <td>${escapeHtml(r.branchAndCountry)}</td>
+            <td>${escapeHtml(r.branch)}</td>
             <td class="text-center font-mono font-bold">${escapeHtml(r.currency || baseCurrency)}</td>
             <td class="text-right font-mono font-bold dr-text">${formatMoney(r.debit || 0)}</td>
             <td class="text-right font-mono font-bold cr-text">${formatMoney(r.credit || 0)}</td>
