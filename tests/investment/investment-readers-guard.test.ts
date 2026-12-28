@@ -11,7 +11,7 @@ const GUARDED = [
   "app/api/erp/roznamcha/summary-overview/route.ts", "app/api/erp/roznamcha/posting.ts", "app/api/erp/reports/general/route.ts", "app/api/erp/reports/scoped/route.ts",
   "app/api/erp/reports/super-admin/route.ts", "app/api/erp/data/table/route.ts", "app/api/erp/goods-transfers/ledger-options/route.ts", "app/api/erp/sales/account-profile/route.ts",
   "app/api/erp/purchases/local-purchase/account-profile/route.ts", "app/api/erp/purchases/local-purchase/[id]/payment-accounts/route.ts", "app/api/erp/shipping/bl-records/route.ts",
-  "app/api/branch-management/network-view/route.ts", "app/dashboard/city/page.tsx", "app/dashboard/country/page.tsx",
+  "app/api/branch-management/network-view/route.ts", "lib/dashboard/branch-data.ts", "app/dashboard/country/page.tsx",
   "app/dashboard/reports/branch-reports/page.tsx", "lib/services/ledger-report-service.ts", "lib/services/journal-report-service.ts", "lib/services/customer-statement-service.ts",
   "lib/services/shipping-account-access-service.ts", "lib/search/global-search-service.ts", "lib/ai/erp-assistant.ts", "lib/reports/center-register.ts", "lib/reports/center-record.ts"
 ];
