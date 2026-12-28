@@ -105,6 +105,7 @@ export type UiKey =
   | "bpe.new_transfer_type"
   | "bpe.new_name_needed"
   | "bpe.new_failed"
+  | "bpe.bank_not_allowed"
   | "bpe.new_bank_name"
   | "bpe.new_transfer_name"
   | "bpe.new_bank_branch"
@@ -20739,6 +20740,7 @@ const en: Dict = {
   "bpe.new_transfer_type": "New transfer type",
   "bpe.new_name_needed": "Write the name first.",
   "bpe.new_failed": "Could not add it. Try again.",
+  "bpe.bank_not_allowed": "You are not allowed to add banks. Ask an admin to add this bank in Settings → Bank.",
   "bpe.new_bank_name": "New bank name",
   "bpe.new_transfer_name": "New transfer type name",
   "bpe.new_bank_branch": "Branch name",
@@ -55871,6 +55873,7 @@ const ur: Dict = {
   "bpe.new_transfer_type": "نئی ٹرانسفر قسم",
   "bpe.new_name_needed": "پہلے نام لکھیں۔",
   "bpe.new_failed": "شامل نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
+  "bpe.bank_not_allowed": "آپ کو بینک شامل کرنے کی اجازت نہیں۔ ایڈمن سے کہیں کہ Settings → Bank میں یہ بینک شامل کرے۔",
   "bpe.new_bank_name": "نئے بینک کا نام",
   "bpe.new_transfer_name": "نئی ٹرانسفر قسم کا نام",
   "bpe.new_bank_branch": "برانچ کا نام",
@@ -90894,6 +90897,7 @@ const ar: Dict = {
   "bpe.new_transfer_type": "نوع تحويل جديد",
   "bpe.new_name_needed": "اكتب الاسم أولًا.",
   "bpe.new_failed": "تعذرت الإضافة. حاول مرة أخرى.",
+  "bpe.bank_not_allowed": "ليست لديك صلاحية إضافة البنوك. اطلب من المسؤول إضافة هذا البنك من الإعدادات ← البنك.",
   "bpe.new_bank_name": "اسم البنك الجديد",
   "bpe.new_transfer_name": "اسم نوع التحويل الجديد",
   "bpe.new_bank_branch": "اسم الفرع",
@@ -125918,6 +125922,7 @@ const fa: Dict = {
   "bpe.new_transfer_type": "نوع انتقال جدید",
   "bpe.new_name_needed": "اول نام را بنویسید.",
   "bpe.new_failed": "افزوده نشد. دوباره تلاش کنید.",
+  "bpe.bank_not_allowed": "اجازهٔ افزودن بانک را ندارید. از مدیر بخواهید این بانک را در تنظیمات ← بانک اضافه کند.",
   "bpe.new_bank_name": "نام بانک جدید",
   "bpe.new_transfer_name": "نام نوع انتقال جدید",
   "bpe.new_bank_branch": "نام شعبه",
@@ -160941,6 +160946,7 @@ const ps: Dict = {
   "bpe.new_transfer_type": "د لېږد نوی ډول",
   "bpe.new_name_needed": "لومړی نوم ولیکئ.",
   "bpe.new_failed": "اضافه نه شو. بیا هڅه وکړئ.",
+  "bpe.bank_not_allowed": "تاسو ته د بانک د زیاتولو اجازه نشته. له اډمین وغواړئ چې دا بانک په Settings → Bank کې زیات کړي.",
   "bpe.new_bank_name": "د نوي بانک نوم",
   "bpe.new_transfer_name": "د لېږد د نوي ډول نوم",
   "bpe.new_bank_branch": "د څانګې نوم",

@@ -152,6 +152,8 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
         const saved = res.ok && body?.success !== false && body?.ok !== false;
         const bank = saved ? (body?.data?.bank ?? body?.data ?? body?.bank) : null;
         if (bank?.id) { setBanks((now) => [...now.filter((b) => b.id !== bank.id), bank]); set({ bankId: bank.id, bankName: bank.bank_name || name }); setOtherBank(false); }
+        else if (res.status === 401 || res.status === 403) { setNewError(s.t("bank_not_allowed", "You are not allowed to add banks. Ask an admin to add this bank in Settings → Bank.")); return; }
+        else if (masterBankOnly) { setNewError((body && (body.error?.message || body.error || body.message)) || s.t("new_failed", "Could not add it. Try again.")); return; }
         else set({ bankId: undefined, bankName: name });
       }
       setNewWhat(null); setNewName("");
