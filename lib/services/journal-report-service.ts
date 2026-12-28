@@ -114,6 +114,7 @@ export type JournalRegisterFilters = {
   status?: string | null;
   drCr?: "debit" | "credit" | null;
   referenceNo?: string | null;
+  search?: string | null;
   limit?: number;
   /** When set, human-readable names (account/company/customer/country/branch) are resolved
    *  through the central per-language master-data translator (record_translations + approved
@@ -233,6 +234,16 @@ export class JournalReportService {
     const refCondRoz = refLike
       ? sql`(re.voucher_no ilike ${refLike} OR re.reference_no ilike ${refLike} OR re.journal_no ilike ${refLike})`
       : sql`true`;
+    // the search box: the typed text is taken as it is, "%" and "_" included
+    const like = input.search ? `%${input.search.replace(/[\\%_]/g, "\\$&")}%` : null;
+    const searchCondRoz = like
+      ? sql`(re.voucher_no ilike ${like} OR re.reference_no ilike ${like} OR re.journal_no ilike ${like} OR re.source_reference_no ilike ${like} OR rl.description ilike ${like} OR ea.name ilike ${like} OR ea.code ilike ${like}
+          OR exists (select 1 from ledgers sl where sl.id = rl.ledger_id and (sl.name ilike ${like} OR sl.code ilike ${like})))`
+      : sql`true`;
+    const searchCondLpb = like
+      ? sql`(lpb.reference_no ilike ${like} OR lpl.description ilike ${like} OR ea2.name ilike ${like} OR ea2.code ilike ${like}
+          OR exists (select 1 from ledgers sl where sl.id = lpl.ledger_id and (sl.name ilike ${like} OR sl.code ilike ${like})))`
+      : sql`true`;
     const refCondLpb = refLike ? sql`lpb.reference_no ilike ${refLike}` : sql`true`;
 
     const journalTypeCondRoz = input.journalType ? sql`rl.payment_entry_type = ${input.journalType}` : sql`true`;
@@ -266,7 +277,7 @@ export class JournalReportService {
             and ${countryCondRoz} and ${countryBranchCondRoz} and ${cityBranchCondRoz}
             and ${ledgerCondRoz} and ${companyCondRoz} and ${customerCondRoz}
             and ${currencyCondRoz} and ${createdByCondRoz} and ${approvedByCondRoz}
-            and ${statusCondRoz} and ${drCrCondRoz} and ${refCondRoz} and ${journalTypeCondRoz}
+            and ${statusCondRoz} and ${drCrCondRoz} and ${refCondRoz} and ${searchCondRoz} and ${journalTypeCondRoz}
           order by re.entry_date asc
           limit ${limit}
         `;
@@ -292,7 +303,7 @@ export class JournalReportService {
             and ${countryCondLpb} and ${countryBranchCondLpb} and ${cityBranchCondLpb}
             and ${ledgerCondLpb} and ${companyCondLpb} and ${customerCondLpb}
             and ${currencyCondLpb} and ${createdByCondLpb} and ${approvedByCondLpb}
-            and ${statusCondLpb} and ${drCrCondLpb} and ${refCondLpb} and ${voucherTypeCondLpb}
+            and ${statusCondLpb} and ${drCrCondLpb} and ${refCondLpb} and ${searchCondLpb} and ${voucherTypeCondLpb}
           order by lpb.entry_date asc
           limit ${limit}
         `;

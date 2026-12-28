@@ -91,16 +91,23 @@ export async function GET(request: NextRequest) {
           v.current_balance,
           v.debit_total,
           v.credit_total,
-          v.last_movement_date,
-          v.days_since_movement
+          -- the day of the last entry itself: the balance snapshots the view reads are missing for some accounts and late for others
+          to_char(greatest(v.last_movement_date, mv.day), 'YYYY-MM-DD') as last_movement_date,
+          (current_date - greatest(v.last_movement_date, mv.day)) as days_since_movement
         from public.ledger_outstanding_v v
+        left join lateral (
+          select greatest(
+            (select max(re.entry_date::date) from public.roznamcha_lines rl join public.roznamcha_entries re on re.id = rl.roznamcha_entry_id where rl.ledger_id = v.id and re.deleted_at is null),
+            (select max(lpb.entry_date::date) from public.ledger_posting_lines lpl join public.ledger_posting_batches lpb on lpb.id = lpl.batch_id where lpl.ledger_id = v.id and lpb.deleted_at is null)
+          ) as day
+        ) mv on true
         left join public.countries c on c.id = v.country_id
         left join public.country_branches cb on cb.id = v.country_branch_id
         left join public.city_branches cib on cib.id = v.city_branch_id
         left join public.enterprise_accounts ea on ea.id = v.account_id
         where ${scopeCond} and ${countryCond} and ${branchCond} and ${domainCond}
           and ${sqlInvestmentAccountVisible(sql, session, "v.account_id")}
-        order by v.days_since_movement desc nulls last, v.current_balance desc
+        order by days_since_movement desc nulls last, v.current_balance desc
       `;
     });
 

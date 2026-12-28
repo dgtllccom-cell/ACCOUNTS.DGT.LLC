@@ -2,6 +2,8 @@
 // saved_reports table (module = "journal_reporting", config jsonb) through the already-built
 // app/api/erp/reports/saved routes — no new saved-views table.
 
+import { localDay } from "@/lib/reports/narration";
+
 export type JournalColumnKey =
   | "date"
   | "voucherNo"
@@ -186,14 +188,16 @@ export type JournalFilters = {
   status: string;
   drCr: string;
   referenceNo: string;
+  /** the search box: voucher, journal and reference number, account code and name, details */
+  search?: string;
 };
 
 export function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return localDay(new Date());
 }
 
 function fmt(d: Date): string {
-  return d.toISOString().slice(0, 10);
+  return localDay(d);
 }
 
 export function computeDatePreset(preset: string): { fromDate: string; toDate: string } {
