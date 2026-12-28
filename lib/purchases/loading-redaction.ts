@@ -57,6 +57,7 @@ export function redactLoadingRecord<T extends Record<string, any>>(record: T): T
     const po = out.purchase_orders as Record<string, unknown>;
     out.purchase_orders = {
       form_data: scrub(po.form_data),
+      created_at: po.created_at,
       // the booking's money state is not operational
       advance_paid: undefined, remaining_due: undefined, order_total: undefined, purchase_order_payments: undefined,
     };

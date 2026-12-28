@@ -6,7 +6,8 @@
  * a coloured table heading, and a full-grid table with grouped headers. Presentation only: every figure comes from the page.
  */
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, MoreVertical, Search, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, MoreVertical, Search, X } from "lucide-react";
+import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 
@@ -359,19 +360,26 @@ export function LsMoney3Head({ lang, sub, className }: { lang: string; sub: Reac
   </>;
 }
 
-/** Loading numbers of one bill: each loading's number (its branch serial) with the date below; hover shows its four serials. */
+/** Loading entries of one bill: only how many there are (a bill can have dozens); a click opens them, each with its number, date and four serials on hover. */
 export function LsLoadingNos({ entries, emptyText, className }: { entries: Array<{ key: string; no: string; date: string; serials: string[] }>; emptyText: ReactNode; className?: string }) {
+  const lang = useActiveLanguage();
+  const [open, setOpen] = useState(false);
+  const entry = t(lang, "lsx.entry" as never, "Entry");
+  if (!entries.length) return <td data-ls-sticky className={cn(lsTd, lsStickyTd, "whitespace-nowrap", className)}><span className="font-bold text-slate-400">{emptyText}</span></td>;
   return (
     <td data-ls-sticky className={cn(lsTd, lsStickyTd, "whitespace-nowrap", className)}>
-      {entries.length === 0 ? <span className="font-bold text-slate-400">{emptyText}</span> : entries.map((e) => (
-        <div key={e.key} className="mb-1 last:mb-0">
-          <b tabIndex={0} title={e.serials.join("\n")} className="group relative cursor-help border-b border-dotted border-[#7c3aed] font-mono text-[#7c3aed]" dir="ltr">
-            {e.no || "—"}
-            <span role="tooltip" className="pointer-events-none absolute start-0 top-[calc(100%+6px)] z-30 hidden whitespace-pre rounded-md bg-slate-900 px-2.5 py-1.5 font-sans text-xs font-semibold leading-relaxed text-white group-hover:block group-focus:block">{e.serials.join("\n")}</span>
-          </b>
+      <button type="button" data-testid="ls-entries" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}
+        className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-violet-200 bg-violet-50 px-2 py-0.5 text-[12px] font-bold text-[#7c3aed] hover:bg-violet-100 dark:border-violet-800 dark:bg-violet-950/50 dark:text-violet-300">
+        <span dir="ltr">{entries.length}</span> {entries.length === 1 ? entry : t(lang, "lsx.entries" as never, "Entries")}
+        <ChevronDown aria-hidden className={cn("h-3 w-3 transition-transform", open && "rotate-180")} />
+      </button>
+      {open ? <div className="mt-1.5 space-y-1.5">{entries.map((e, i) => (
+        <div key={e.key}>
+          <span className="block text-[11px] font-bold text-slate-500 dark:text-slate-400">{entry} <span dir="ltr">{i + 1}</span></span>
+          <b title={e.serials.join("\n")} className="cursor-help border-b border-dotted border-[#7c3aed] font-mono text-[#7c3aed]" dir="ltr">{e.no || "—"}</b>
           <LsSub><span dir="ltr">{e.date || "—"}</span></LsSub>
         </div>
-      ))}
+      ))}</div> : null}
     </td>
   );
 }

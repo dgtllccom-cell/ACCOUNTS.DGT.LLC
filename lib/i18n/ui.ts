@@ -11139,6 +11139,27 @@ export type UiKey =
   | "tent.doc_air"
   | "tent.doc_rail"
   | "tent.hawb_no"
+  | "cfb.paper_title"
+  | "cfb.confirm_no"
+  | "cfb.original_no"
+  | "cfb.recorded_by"
+  | "cfb.lot_no"
+  | "cfb.confirmed_qty"
+  | "cfb.container"
+  | "cfb.bl_no"
+  | "cfb.booked_qty"
+  | "cfb.loaded_qty"
+  | "cfb.advance_paid"
+  | "cfb.remaining_paid"
+  | "cfb.history"
+  | "cfb.stage"
+  | "cfb.st_booked"
+  | "cfb.st_loaded"
+  | "cfb.st_ready"
+  | "cfb.view"
+  | "cfb.print"
+  | "cfb.gross"
+  | "cfb.net"
   | "bilty.route"
   | "bilty.freight"
   | "bilty.step"
@@ -21297,6 +21318,8 @@ export type UiKey =
   | "lsx.g_total"
   | "lsx.last"
   | "lsx.ld_title"
+  | "lsx.entry"
+  | "lsx.entries"
   | "lsx.loadings"
   | "lsx.loadings_month"
   | "lsx.pct_loaded"
@@ -44909,6 +44932,27 @@ const en: Dict = {
   "tent.doc_air": "Master Airway Bill No. (MAWB)",
   "tent.doc_rail": "Rail Waybill No.",
   "tent.hawb_no": "House Airway Bill No. (HAWB)",
+  "cfb.paper_title": "Confirmed Purchase Bill",
+  "cfb.confirm_no": "Confirm Bill No",
+  "cfb.original_no": "Original Bill No",
+  "cfb.recorded_by": "Recorded By",
+  "cfb.lot_no": "Lot No",
+  "cfb.confirmed_qty": "Confirmed Qty",
+  "cfb.container": "Container No",
+  "cfb.bl_no": "B/L No",
+  "cfb.booked_qty": "Total Booked Quantity",
+  "cfb.loaded_qty": "Total Loaded Quantity",
+  "cfb.advance_paid": "Advance Paid",
+  "cfb.remaining_paid": "Remaining Paid",
+  "cfb.history": "Bill History",
+  "cfb.stage": "Stage",
+  "cfb.st_booked": "Booking registered",
+  "cfb.st_loaded": "Loading completed",
+  "cfb.st_ready": "Stock confirmed",
+  "cfb.view": "View bill",
+  "cfb.print": "Print bill",
+  "cfb.gross": "Gross",
+  "cfb.net": "Net",
   "bilty.route": "Route Bilty",
   "bilty.freight": "Freight Bilty",
   "bilty.step": "4) Bilty",
@@ -57149,6 +57193,8 @@ const en: Dict = {
   "lsx.g_total": "Total",
   "lsx.last": "Last",
   "lsx.ld_title": "Loading & Dispatch",
+  "lsx.entry": "Entry",
+  "lsx.entries": "Entries",
   "lsx.loadings": "loadings",
   "lsx.loadings_month": "Loadings this month",
   "lsx.pct_loaded": "loaded",
@@ -80608,6 +80654,27 @@ const ur: Dict = {
   "tent.doc_air": "ماسٹر ایئر وے بل نمبر (MAWB)",
   "tent.doc_rail": "ریلوے بلٹی نمبر",
   "tent.hawb_no": "ہاؤس ایئر وے بل نمبر (HAWB)",
+  "cfb.paper_title": "تصدیق شدہ خریداری بل",
+  "cfb.confirm_no": "تصدیقی بل نمبر",
+  "cfb.original_no": "اصل بل نمبر",
+  "cfb.recorded_by": "اندراج کنندہ",
+  "cfb.lot_no": "لاٹ نمبر",
+  "cfb.confirmed_qty": "تصدیق شدہ تعداد",
+  "cfb.container": "کنٹینر نمبر",
+  "cfb.bl_no": "بی ایل نمبر",
+  "cfb.booked_qty": "کل بک شدہ تعداد",
+  "cfb.loaded_qty": "کل لوڈ شدہ تعداد",
+  "cfb.advance_paid": "ادا شدہ ایڈوانس",
+  "cfb.remaining_paid": "ادا شدہ بقایا",
+  "cfb.history": "بل کی ہسٹری",
+  "cfb.stage": "مرحلہ",
+  "cfb.st_booked": "بکنگ درج ہوئی",
+  "cfb.st_loaded": "لوڈنگ مکمل ہوئی",
+  "cfb.st_ready": "اسٹاک کی تصدیق ہوئی",
+  "cfb.view": "بل دیکھیں",
+  "cfb.print": "بل پرنٹ کریں",
+  "cfb.gross": "مجموعی",
+  "cfb.net": "خالص",
   "bilty.route": "راستہ بلٹی",
   "bilty.freight": "کرایہ بلٹی",
   "bilty.step": "4) بلٹی",
@@ -93043,6 +93110,8 @@ const ur: Dict = {
   "lsx.g_total": "کل",
   "lsx.last": "آخری",
   "lsx.ld_title": "لوڈنگ اور ڈسپیچ",
+  "lsx.entry": "انٹری",
+  "lsx.entries": "انٹریز",
   "lsx.loadings": "لوڈنگز",
   "lsx.loadings_month": "اس مہینے کی لوڈنگز",
   "lsx.pct_loaded": "لوڈ شدہ",
@@ -116427,6 +116496,27 @@ const ar: Dict = {
   "tent.doc_air": "رقم البوليصة الجوية الرئيسية (MAWB)",
   "tent.doc_rail": "رقم بوليصة السكك الحديدية",
   "tent.hawb_no": "رقم البوليصة الجوية الفرعية (HAWB)",
+  "cfb.paper_title": "فاتورة شراء مؤكدة",
+  "cfb.confirm_no": "رقم الفاتورة المؤكدة",
+  "cfb.original_no": "رقم الفاتورة الأصلية",
+  "cfb.recorded_by": "سجّله",
+  "cfb.lot_no": "رقم اللوط",
+  "cfb.confirmed_qty": "الكمية المؤكدة",
+  "cfb.container": "رقم الحاوية",
+  "cfb.bl_no": "رقم بوليصة الشحن",
+  "cfb.booked_qty": "إجمالي الكمية المحجوزة",
+  "cfb.loaded_qty": "إجمالي الكمية المحمّلة",
+  "cfb.advance_paid": "السلفة المدفوعة",
+  "cfb.remaining_paid": "المتبقي المدفوع",
+  "cfb.history": "سجل الفاتورة",
+  "cfb.stage": "المرحلة",
+  "cfb.st_booked": "تم تسجيل الحجز",
+  "cfb.st_loaded": "اكتمل التحميل",
+  "cfb.st_ready": "تم تأكيد المخزون",
+  "cfb.view": "عرض الفاتورة",
+  "cfb.print": "طباعة الفاتورة",
+  "cfb.gross": "القائم",
+  "cfb.net": "الصافي",
   "bilty.route": "بوليصة الطريق",
   "bilty.freight": "بوليصة أجرة النقل",
   "bilty.step": "4) البوليصة",
@@ -128862,6 +128952,8 @@ const ar: Dict = {
   "lsx.g_total": "الإجمالي",
   "lsx.last": "آخر",
   "lsx.ld_title": "التحميل والإرسال",
+  "lsx.entry": "إدخال",
+  "lsx.entries": "إدخالات",
   "lsx.loadings": "عمليات تحميل",
   "lsx.loadings_month": "عمليات التحميل هذا الشهر",
   "lsx.pct_loaded": "محمّل",
@@ -152245,6 +152337,27 @@ const fa: Dict = {
   "tent.doc_air": "شماره بارنامه هوایی اصلی (MAWB)",
   "tent.doc_rail": "شماره بارنامه راه‌آهن",
   "tent.hawb_no": "شماره بارنامه هوایی فرعی (HAWB)",
+  "cfb.paper_title": "فاکتور خرید تأییدشده",
+  "cfb.confirm_no": "شماره فاکتور تأییدشده",
+  "cfb.original_no": "شماره فاکتور اصلی",
+  "cfb.recorded_by": "ثبت‌کننده",
+  "cfb.lot_no": "شماره لات",
+  "cfb.confirmed_qty": "تعداد تأییدشده",
+  "cfb.container": "شماره کانتینر",
+  "cfb.bl_no": "شماره بارنامه",
+  "cfb.booked_qty": "کل تعداد رزروشده",
+  "cfb.loaded_qty": "کل تعداد بارگیری‌شده",
+  "cfb.advance_paid": "پیش‌پرداخت انجام‌شده",
+  "cfb.remaining_paid": "باقی‌مانده پرداخت‌شده",
+  "cfb.history": "تاریخچه فاکتور",
+  "cfb.stage": "مرحله",
+  "cfb.st_booked": "رزرو ثبت شد",
+  "cfb.st_loaded": "بارگیری کامل شد",
+  "cfb.st_ready": "موجودی تأیید شد",
+  "cfb.view": "مشاهده فاکتور",
+  "cfb.print": "چاپ فاکتور",
+  "cfb.gross": "ناخالص",
+  "cfb.net": "خالص",
   "bilty.route": "بارنامه راه",
   "bilty.freight": "بارنامه کرایه",
   "bilty.step": "4) بارنامه",
@@ -164680,6 +164793,8 @@ const fa: Dict = {
   "lsx.g_total": "مجموع",
   "lsx.last": "آخرین",
   "lsx.ld_title": "بارگیری و ارسال",
+  "lsx.entry": "ثبت",
+  "lsx.entries": "ثبت",
   "lsx.loadings": "بارگیری",
   "lsx.loadings_month": "بارگیری‌های این ماه",
   "lsx.pct_loaded": "بارگیری شده",
@@ -188068,6 +188183,27 @@ const ps: Dict = {
   "tent.doc_air": "د اصلي هوايي بارنامې شمېره (MAWB)",
   "tent.doc_rail": "د رېل د بارنامې شمېره",
   "tent.hawb_no": "د فرعي هوايي بارنامې شمېره (HAWB)",
+  "cfb.paper_title": "تایید شوی د پیرود بل",
+  "cfb.confirm_no": "د تایید شوي بل شمېره",
+  "cfb.original_no": "د اصلي بل شمېره",
+  "cfb.recorded_by": "ثبتوونکی",
+  "cfb.lot_no": "د لاټ شمېره",
+  "cfb.confirmed_qty": "تایید شوی مقدار",
+  "cfb.container": "د کانټینر شمېره",
+  "cfb.bl_no": "د بارنامې شمېره",
+  "cfb.booked_qty": "ټول بک شوی مقدار",
+  "cfb.loaded_qty": "ټول بار شوی مقدار",
+  "cfb.advance_paid": "ورکړل شوې پیشګي",
+  "cfb.remaining_paid": "ورکړل شوې پاتې",
+  "cfb.history": "د بل تاریخچه",
+  "cfb.stage": "پړاو",
+  "cfb.st_booked": "بکنګ ثبت شو",
+  "cfb.st_loaded": "بارول بشپړ شول",
+  "cfb.st_ready": "سټاک تایید شو",
+  "cfb.view": "بل وګورئ",
+  "cfb.print": "بل چاپ کړئ",
+  "cfb.gross": "ناخالص",
+  "cfb.net": "خالص",
   "bilty.route": "د لارې بارنامه",
   "bilty.freight": "د کرایې بارنامه",
   "bilty.step": "4) بارنامه",
@@ -200505,6 +200641,8 @@ const ps: Dict = {
   "lsx.g_total": "ټول",
   "lsx.last": "وروستی",
   "lsx.ld_title": "بار وړل او لېږل",
+  "lsx.entry": "ثبت",
+  "lsx.entries": "ثبتونه",
   "lsx.loadings": "بارونه",
   "lsx.loadings_month": "د دې میاشتې بارونه",
   "lsx.pct_loaded": "بار شوی",

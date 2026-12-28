@@ -1,7 +1,10 @@
 "use client";
 
 import { PageStripActions } from "@/components/layout/page-strip-actions";
-import { printScreen } from "@/lib/reports/print-dom-fragment";
+import { printStore } from "@/lib/store/print-store";
+import { CONFIRM_BILL_FORM_KEY, renderConfirmBill } from "@/lib/reports/purchase-bill/confirm-bill-document";
+import { resolveDocumentBranding } from "@/lib/reports/resolve-document-branding";
+import { currentFormDesign } from "@/features/office-studio/use-form-design";
 import React, { useState, useEffect, useMemo } from "react";
 import {
   CheckCircle2, Search, Printer, Eye, Ship, Package, RefreshCw,
@@ -9,16 +12,14 @@ import {
   ChevronDown, ExternalLink, Calendar, MapPin, User, DollarSign,
   Layers, ShieldCheck, X
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { SimpleModal } from "@/components/ui/simple-modal";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { cn } from "@/lib/utils";
 import type { ConfirmPurchaseBillItem } from "@/app/api/erp/purchases/confirm-purchase/route";
 import "@/components/purchase-ui/purchase-table-skin.css";
 import { ScopeFilter, useScopeFilter, roleBreakdown, RowMoreMenu, scopeLevel } from "@/components/layout/top-bar-tools";
-import { ColumnsButton, GoodsLine, useColumnPrefs, type ColumnDef } from "@/components/design/table-tools";
+import { ColumnsButton, useColumnPrefs, type ColumnDef } from "@/components/design/table-tools";
 import { SearchFilters, inDateRange, optionsOf } from "@/components/filters/search-filters-modal";
 import { DEMO_CARD_COLORS, DemoBigFigure, DemoCard, DemoCards, DemoChip, DemoListBar, DemoRows, DemoTablePanel, DemoTile, DemoTileRow, DemoTopBar, demoGhostBtn, demoInput, demoListBtn } from "@/components/design/demo-kit";
 import { GmailPagination } from "@/components/ui/gmail-pagination";
@@ -38,6 +39,7 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
   const lang = useActiveLanguage();
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
   const tr = (text: string) => translateHeader(lang, text) || text;
+  const c = (key: string) => t(lang, `cfb.${key}` as never);
 
   const [bills, setBills] = useState<ConfirmPurchaseBillItem[]>([]);
   const [summary, setSummary] = useState({
@@ -57,9 +59,6 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
   const [dateTo, setDateTo] = useState("");
   const [fCountry, setFCountry] = useState("");
   const [fBranch, setFBranch] = useState("");
-  const [selectedBill, setSelectedBill] = useState<ConfirmPurchaseBillItem | null>(null);
-  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
-  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
 
   async function fetchBills() {
     setLoading(true);
@@ -108,8 +107,8 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
   const filterLevel = lvl === "super_admin" ? "super" as const : lvl;
   const colDefs: ColumnDef[] = [
     { key: "idx", label: "#" },
-    { key: "confirm", label: tr("Confirm Bill No") },
-    { key: "original", label: tr("Original Bill No") },
+    { key: "confirm", label: c("confirm_no") },
+    { key: "original", label: c("original_no") },
     { key: "ptype", label: tr("Purchase Type") },
     { key: "paytype", label: tr("Payment Type") },
     { key: "supplier", label: tr("Supplier") },
@@ -125,18 +124,14 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
   const payModes = ["all", "advance", "cash", "credit"] as const;
   const payCount = (mode: string) => mode === "all" ? scopedBills.length : scopedBills.filter((b) => paymentMatches(b, mode)).length;
 
-  function handleOpenDetails(bill: ConfirmPurchaseBillItem) {
-    setSelectedBill(bill);
-    setIsDetailModalOpen(true);
-  }
-
-  function handleOpenPrint(bill: ConfirmPurchaseBillItem) {
-    setSelectedBill(bill);
-    setIsPrintModalOpen(true);
-  }
-
-  function handlePrintDirect() {
-    printScreen();
+  /** the bill on the invoice template, in the ERP's one print window (Print, PDF, Excel, Word, language, design) */
+  async function openBill(bill: ConfirmPurchaseBillItem) {
+    const [design, branding] = await Promise.all([
+      currentFormDesign(CONFIRM_BILL_FORM_KEY),
+      resolveDocumentBranding({ countryId: bill.countryId, countryBranchId: bill.countryBranchId, cityBranchId: bill.cityBranchId }, lang).catch(() => null),
+    ]);
+    const make = (o: { lang?: string; orientation?: "portrait" | "landscape"; design?: typeof design }) => renderConfirmBill({ lang: (o.lang || lang) as never, bill, branding, orientation: o.orientation, design: o.design ?? design });
+    printStore.openPrint(make({}), `${c("paper_title")} — ${bill.confirmBillNo}`, { lang, formKey: CONFIRM_BILL_FORM_KEY, drawsDesign: true, rebuild: (o) => make(o as never) });
   }
 
   return (
@@ -217,8 +212,8 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-[11.5px] font-bold text-slate-600 dark:text-slate-300">
                 {cols.isOn("idx") && <th className="py-2.5 px-3">#</th>}
-                {cols.isOn("confirm") && <th className="py-2.5 px-3">{tr("Confirm Bill No")}</th>}
-                {cols.isOn("original") && <th className="py-2.5 px-3">{tr("Original Bill No")}</th>}
+                {cols.isOn("confirm") && <th className="py-2.5 px-3">{c("confirm_no")}</th>}
+                {cols.isOn("original") && <th className="py-2.5 px-3">{c("original_no")}</th>}
                 {cols.isOn("ptype") && <th className="py-2.5 px-3">{tr("Purchase Type")}</th>}
                 {cols.isOn("paytype") && <th className="py-2.5 px-3">{tr("Payment Type")}</th>}
                 {cols.isOn("supplier") && <th className="py-2.5 px-3">{tr("Supplier")}</th>}
@@ -363,17 +358,20 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
 
                       {/* Weights */}
                       {cols.isOn("weights") && <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                        <GoodsLine qty={null} gross={bill.grossWeightKg} net={bill.netWeightKg} className="whitespace-nowrap" />
+                        <div className="grid grid-cols-[auto_auto] justify-end gap-x-2 leading-5">
+                          <span className="text-[11px] font-bold text-slate-400">{c("gross")}</span>
+                          <span className="font-mono font-semibold tabular-nums text-slate-800 dark:text-slate-200" dir="ltr">{bill.grossWeightKg.toLocaleString()} kg</span>
+                          <span className="text-[11px] font-bold text-slate-400">{c("net")}</span>
+                          <span className="font-mono font-semibold tabular-nums text-slate-800 dark:text-slate-200" dir="ltr">{bill.netWeightKg.toLocaleString()} kg</span>
+                        </div>
                       </td>}
 
                       {/* Loading Details (Truck, Driver, Agency) */}
                       {cols.isOn("loading") && <td className="py-2.5 px-3 min-w-[130px]">
-                        <div className="font-mono text-xs font-semibold text-slate-800 dark:text-slate-200">
-                          {bill.truckNo}
+                        <div className="font-mono text-xs font-semibold leading-5 text-slate-800 dark:text-slate-200" dir="ltr">
+                          {bill.truckNo.split(/,\s*/).map((n) => <div key={n} className="whitespace-nowrap text-start">{n}</div>)}
                         </div>
-                        <div className="text-[11px] text-slate-400">
-                          {bill.driverName} · {bill.loadingAgency}
-                        </div>
+                        {[bill.driverName, bill.loadingAgency].filter((v) => v && v !== "—").map((v, k) => <div key={k} className="text-[11px] leading-4 text-slate-500 dark:text-slate-400">{v}</div>)}
                       </td>}
 
                       {/* Payment Status */}
@@ -392,26 +390,15 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
 
                       {/* Actions */}
                       {cols.isOn("actions") && <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleOpenDetails(bill)}
-                            className="h-7 w-7 p-0 text-slate-600 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800"
-                            title={tr("View Details")}
-                          >
-                            <Eye className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleOpenPrint(bill)}
-                            className="h-7 w-7 p-0 text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800"
-                            title={tr("Print Bill")}
-                          >
-                            <Printer className="h-3.5 w-3.5" />
-                          </Button>
                           <RowMoreMenu>
+                            <button type="button" role="menuitem" onClick={() => void openBill(bill)}>
+                              <Eye className="h-3.5 w-3.5" />
+                              {c("view")}
+                            </button>
+                            <button type="button" role="menuitem" onClick={() => void openBill(bill)}>
+                              <Printer className="h-3.5 w-3.5" />
+                              {c("print")}
+                            </button>
                             <button
                               type="button"
                               role="menuitem"
@@ -427,7 +414,6 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
                               {tr("Transfer")}
                             </button>
                           </RowMoreMenu>
-                        </div>
                       </td>}
                     </tr>
                   );
@@ -442,310 +428,6 @@ export function ConfirmPurchaseBillsView({ sessionInfo }: { sessionInfo?: { user
           </div>
         ) : null}
       </DemoTablePanel>
-
-      {/* VIEW DETAILS MODAL (16 FIELDS) */}
-      {selectedBill && (
-        <SimpleModal
-          isOpen={isDetailModalOpen}
-          onClose={() => setIsDetailModalOpen(false)}
-          title={`${tr("Confirm Bill No")}: ${selectedBill.confirmBillNo}`}
-          maxWidth="max-w-4xl"
-        >
-          <div className="space-y-4 text-xs">
-            {/* Top Badge Strip */}
-            <div className="flex flex-wrap items-center justify-between gap-2 p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
-              <div>
-                <span className="text-[10px] font-bold uppercase text-slate-400">
-                  {tr("Confirm Bill No")}
-                </span>
-                <p className="font-mono text-base font-black text-blue-700 dark:text-blue-400">
-                  {selectedBill.confirmBillNo}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className={cn(
-                  "px-2.5 py-1 rounded-full text-xs font-black uppercase",
-                  selectedBill.purchaseType === "booking"
-                    ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300"
-                    : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300"
-                )}>
-                  {selectedBill.purchaseTypeLabel}
-                </span>
-                <span className="px-2.5 py-1 rounded-full text-xs font-black uppercase bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300">
-                  {selectedBill.paymentType}
-                </span>
-              </div>
-            </div>
-
-            {/* 4 Information Blocks */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {/* Block 1: Bill Identification & Origin */}
-              <div className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg space-y-2">
-                <h4 className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 border-b pb-1.5">
-                  <FileText className="h-3.5 w-3.5 text-blue-600" />
-                  <span>{tr("1. Bill & Supplier Information")}</span>
-                </h4>
-                <div className="grid grid-cols-2 gap-2 text-[11px]">
-                  <div>
-                    <span className="text-slate-400">{tr("Original Purchase Bill:")}</span>
-                    <p className="font-mono font-bold text-slate-800 dark:text-slate-200">{selectedBill.originalBillNo}</p>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">{tr("Purchase Type:")}</span>
-                    <p className="font-semibold text-slate-800 dark:text-slate-200">{selectedBill.purchaseTypeLabel}</p>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">{tr("Supplier Name:")}</span>
-                    <p className="font-bold text-slate-900 dark:text-slate-100">{selectedBill.supplierName}</p>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">{tr("Supplier Account ID:")}</span>
-                    <p className="font-mono font-semibold text-slate-700 dark:text-slate-300">{selectedBill.supplierAccountNo || "—"}</p>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">{tr("Country & Branch:")}</span>
-                    <p className="font-semibold text-slate-800 dark:text-slate-200">{selectedBill.countryName} · {selectedBill.branchName}</p>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">{tr("Recorded By / Date:")}</span>
-                    <p className="font-semibold text-slate-800 dark:text-slate-200">{selectedBill.userName} · {selectedBill.createdAt?.slice(0, 10)}</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Block 2: Loading & Logistics Details */}
-              <div className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg space-y-2">
-                <h4 className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 border-b pb-1.5">
-                  <Truck className="h-3.5 w-3.5 text-emerald-600" />
-                  <span>{tr("2. Loading & Logistics Details")}</span>
-                </h4>
-                <div className="grid grid-cols-2 gap-2 text-[11px]">
-                  <div>
-                    <span className="text-slate-400">{tr("Loading Entry No:")}</span>
-                    <p className="font-mono font-bold text-slate-800 dark:text-slate-200">{selectedBill.loadingEntryNo}</p>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">{tr("Loading Date:")}</span>
-                    <p className="font-semibold text-slate-800 dark:text-slate-200">{selectedBill.loadingDate}</p>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">{tr("Truck Number:")}</span>
-                    <p className="font-mono font-bold text-slate-800 dark:text-slate-200">{selectedBill.truckNo}</p>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">{tr("Driver Name:")}</span>
-                    <p className="font-semibold text-slate-800 dark:text-slate-200">{selectedBill.driverName}</p>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">{tr("Clearing Agent / Agency:")}</span>
-                    <p className="font-semibold text-slate-800 dark:text-slate-200">{selectedBill.loadingAgency}</p>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">{tr("Container / BL No:")}</span>
-                    <p className="font-mono font-semibold text-slate-800 dark:text-slate-200">{selectedBill.containerNo || selectedBill.blNo || "—"}</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Block 3: Goods & Quantities Breakdown */}
-              <div className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg space-y-2">
-                <h4 className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 border-b pb-1.5">
-                  <Package className="h-3.5 w-3.5 text-amber-600" />
-                  <span>{tr("3. Goods & Quantity Confirmation")}</span>
-                </h4>
-                <div className="grid grid-cols-2 gap-2 text-[11px]">
-                  <div>
-                    <span className="text-slate-400">{tr("Goods Name:")}</span>
-                    <p className="font-bold text-slate-900 dark:text-slate-100">{selectedBill.goodsName}</p>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">{tr("Lot Number:")}</span>
-                    <p className="font-mono font-semibold text-slate-800 dark:text-slate-200">{selectedBill.lotNo}</p>
-                  </div>
-                  <div className="p-2 bg-blue-50 dark:bg-blue-950/40 rounded border border-blue-200 dark:border-blue-900">
-                    <span className="text-blue-600 dark:text-blue-400 font-bold">{tr("This Loading Qty:")}</span>
-                    <p className="text-base font-black text-blue-700 dark:text-blue-300">
-                      {selectedBill.loadedQuantity.toLocaleString()} {selectedBill.quantityUnit}
-                    </p>
-                  </div>
-                  <div className="p-2 bg-slate-50 dark:bg-slate-800/60 rounded border border-slate-200 dark:border-slate-700">
-                    <span className="text-slate-500 font-bold">{tr("Total Booked / Remaining:")}</span>
-                    <p className="text-xs font-black text-slate-700 dark:text-slate-300">
-                      Booked: {selectedBill.totalPurchaseQuantity.toLocaleString()} | Rem: {selectedBill.remainingLoadingQuantity.toLocaleString()}
-                    </p>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">{tr("Gross Weight:")}</span>
-                    <p className="font-bold text-slate-800 dark:text-slate-200">{selectedBill.grossWeightKg.toLocaleString()} kg</p>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">{tr("Net Weight:")}</span>
-                    <p className="font-bold text-slate-800 dark:text-slate-200">{selectedBill.netWeightKg.toLocaleString()} kg</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Block 4: Financial Status & Transfer History */}
-              <div className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg space-y-2">
-                <h4 className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 border-b pb-1.5">
-                  <DollarSign className="h-3.5 w-3.5 text-purple-600" />
-                  <span>{tr("4. Financial Status & Transfer History")}</span>
-                </h4>
-                <div className="grid grid-cols-2 gap-2 text-[11px] mb-2">
-                  <div>
-                    <span className="text-slate-400">{tr("Bill Total")}: ({selectedBill.currency})</span>
-                    <p className="font-mono font-bold text-slate-800 dark:text-slate-200">{selectedBill.billTotal.toLocaleString()}</p>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">{tr("Payment Status:")}</span>
-                    <p className="font-black text-emerald-700 dark:text-emerald-400">{selectedBill.paymentStatus}</p>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">{tr("Advance Paid:")}</span>
-                    <p className="font-mono font-semibold text-slate-700 dark:text-slate-300">{selectedBill.advancePaid.toLocaleString()}</p>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">{tr("Remaining Paid:")}</span>
-                    <p className="font-mono font-semibold text-slate-700 dark:text-slate-300">{selectedBill.remainingPaid.toLocaleString()}</p>
-                  </div>
-                </div>
-
-                <div className="border-t pt-2 space-y-1">
-                  <span className="text-[10px] font-bold uppercase text-slate-400">{tr("Transfer & Lifecycle History")}</span>
-                  <div className="space-y-1">
-                    {selectedBill.transferHistory.map((th, i) => (
-                      <div key={i} className="flex items-center justify-between text-[10.5px] bg-slate-50 dark:bg-slate-800/40 p-1.5 rounded">
-                        <span className="font-semibold text-slate-800 dark:text-slate-200">✓ {th.stage}</span>
-                        <span className="text-slate-400 font-mono">{th.date}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Modal Actions */}
-            <div className="flex items-center justify-end gap-2 pt-2 border-t">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setIsDetailModalOpen(false)}
-              >
-                {tr("Close")}
-              </Button>
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => {
-                  setIsDetailModalOpen(false);
-                  setIsPrintModalOpen(true);
-                }}
-                className="bg-blue-600 hover:bg-blue-700 text-white font-bold gap-1.5"
-              >
-                <Printer className="h-3.5 w-3.5" />
-                <span>{tr("Print Bill")}</span>
-              </Button>
-            </div>
-          </div>
-        </SimpleModal>
-      )}
-
-      {/* PRINTABLE VOUCHER MODAL */}
-      {selectedBill && (
-        <SimpleModal
-          isOpen={isPrintModalOpen}
-          onClose={() => setIsPrintModalOpen(false)}
-          title={`${tr("Print Bill")}: ${selectedBill.confirmBillNo}`}
-          maxWidth="max-w-4xl"
-        >
-          <div className="space-y-4">
-            <div className="flex justify-end gap-2 no-print">
-              <Button
-                onClick={handlePrintDirect}
-                className="bg-blue-600 hover:bg-blue-700 text-white font-bold gap-1.5"
-                size="sm"
-              >
-                <Printer className="h-4 w-4" />
-                <span>{tr("Print A4 Voucher")}</span>
-              </Button>
-            </div>
-
-            {/* A4 Printable Sheet */}
-            <div className="p-6 bg-white border border-slate-300 rounded text-slate-900 font-sans print:border-none print:p-0">
-              {/* Header */}
-              <div className="border-b-2 border-slate-900 pb-3 mb-4 text-center">
-                <h2 className="text-xl font-black uppercase tracking-wider">{tr("DAMAAN GENERAL TRADING L.L.C")}</h2>
-                <p className="text-[11px] text-slate-600">{tr("Enterprise Resource Planning · Trade, Purchase & Logistics Management")}</p>
-                <div className="mt-2 inline-block px-4 py-1 bg-slate-900 text-white text-xs font-black uppercase tracking-widest rounded">
-                  {tr("CONFIRMED PURCHASE BILL / RECEIPT")}
-                </div>
-              </div>
-
-              {/* Bill Metadata Grid */}
-              <div className="grid grid-cols-2 gap-4 text-xs mb-4 p-3 bg-slate-50 border border-slate-200 rounded">
-                <div className="space-y-1">
-                  <div><span className="font-bold">{tr("Confirm Bill No")}:</span> <span className="font-mono font-black text-blue-700">{selectedBill.confirmBillNo}</span></div>
-                  <div><span className="font-bold">{tr("Original Purchase Bill")}:</span> <span className="font-mono font-bold">{selectedBill.originalBillNo}</span></div>
-                  <div><span className="font-bold">{tr("Purchase Type")}:</span> {selectedBill.purchaseTypeLabel}</div>
-                  <div><span className="font-bold">{tr("Payment Condition")}:</span> {selectedBill.paymentType}</div>
-                  <div><span className="font-bold">{tr("Supplier")}:</span> {selectedBill.supplierName} ({selectedBill.supplierAccountNo || "—"})</div>
-                </div>
-                <div className="space-y-1">
-                  <div><span className="font-bold">{tr("Loading Entry No")}:</span> <span className="font-mono">{selectedBill.loadingEntryNo}</span></div>
-                  <div><span className="font-bold">{tr("Loading Date")}:</span> {selectedBill.loadingDate}</div>
-                  <div><span className="font-bold">{tr("Truck / Driver")}:</span> {selectedBill.truckNo} / {selectedBill.driverName}</div>
-                  <div><span className="font-bold">{tr("Clearing Agent")}:</span> {selectedBill.loadingAgency}</div>
-                  <div><span className="font-bold">{tr("Country / Branch")}:</span> {selectedBill.countryName} · {selectedBill.branchName}</div>
-                </div>
-              </div>
-
-              {/* Table of Goods */}
-              <table className="w-full text-xs border border-slate-300 mb-6 border-collapse">
-                <thead>
-                  <tr className="bg-slate-100 border-b border-slate-300 text-left font-bold">
-                    <th className="p-2 border-r border-slate-300">{tr("Goods Description")}</th>
-                    <th className="p-2 border-r border-slate-300">{tr("Lot No")}</th>
-                    <th className="p-2 border-r border-slate-300 text-right">{tr("Confirmed Qty")}</th>
-                    <th className="p-2 border-r border-slate-300 text-right">{tr("Gross Wt (kg)")}</th>
-                    <th className="p-2 border-r border-slate-300 text-right">{tr("Net Wt (kg)")}</th>
-                    <th className="p-2 text-right">{tr("Remaining to Load")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr className="border-b border-slate-200">
-                    <td className="p-2 border-r border-slate-200 font-bold">{selectedBill.goodsName}</td>
-                    <td className="p-2 border-r border-slate-200 font-mono">{selectedBill.lotNo}</td>
-                    <td className="p-2 border-r border-slate-200 text-right font-black text-blue-700">
-                      {selectedBill.loadedQuantity.toLocaleString()} {selectedBill.quantityUnit}
-                    </td>
-                    <td className="p-2 border-r border-slate-200 text-right font-semibold">{selectedBill.grossWeightKg.toLocaleString()}</td>
-                    <td className="p-2 border-r border-slate-200 text-right font-semibold">{selectedBill.netWeightKg.toLocaleString()}</td>
-                    <td className="p-2 text-right text-slate-500 font-semibold">
-                      {selectedBill.remainingLoadingQuantity.toLocaleString()} {selectedBill.quantityUnit}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-
-              {/* 3 Signature Blocks */}
-              <div className="pt-12 grid grid-cols-3 gap-6 text-center text-xs">
-                <div className="border-t-2 border-slate-400 pt-2">
-                  <p className="font-bold text-slate-800">{tr("Prepared By")}</p>
-                  <p className="text-[10px] text-slate-500 mt-1">{selectedBill.userName || "Operator"}</p>
-                </div>
-                <div className="border-t-2 border-slate-400 pt-2">
-                  <p className="font-bold text-slate-800">{tr("Checked By")}</p>
-                  <p className="text-[10px] text-slate-500 mt-1">{tr("Accounts Department")}</p>
-                </div>
-                <div className="border-t-2 border-slate-400 pt-2">
-                  <p className="font-bold text-slate-800">{tr("Authorized By")}</p>
-                  <p className="text-[10px] text-slate-500 mt-1">{tr("Director / Country Admin")}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </SimpleModal>
-      )}
     </div>
   );
 }

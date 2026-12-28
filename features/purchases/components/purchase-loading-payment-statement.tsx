@@ -275,7 +275,8 @@ export function PurchaseLoadingPaymentStatement({
           ? "Next Container Loading"
           : "Loading Gate Entry";
 
-      const billDate = String(form.orderDate || poRow.order_date || poRow.created_at || "—").slice(0, 10);
+      // the day of the booking, as the booking itself shows it
+      const billDate = String(form.purchaseDate || form.bookingDate || form.orderDate || poRow.order_date || poRow.created_at || "—").slice(0, 10);
       const gate = primaryRecord.loading_location || form.loadingPort || payload.loadingPort || payload.loadingLocation || "Main Port Gate";
 
       const countryName = normalizeCanonicalCountryName(primaryRecord.countries?.name || form.branchCountry, "—");
