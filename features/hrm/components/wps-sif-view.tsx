@@ -12,7 +12,7 @@ import { AlertTriangle, Banknote, CheckCircle2, Download, FileCheck2, History, L
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { apiGet, apiPatch, apiPost } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
-import { HrAlert, HrState, HrStateRow, hrBtnPrimary, hrBtnSecondary, hrChipCls, hrInput, hrLabel, hrNum, hrRowBtn, hrSection, hrSectionTitle, hrSub, hrTab, hrTd, hrTh, type HrTone } from "./hr-ui-kit";
+import { HrAlert, HrState, HrStateRow, hrChipCls, hrInput, hrLabel, hrNum, hrSection, hrSectionTitle, hrSub, hrTab, hrTd, hrTh, type HrTone } from "./hr-ui-kit";
 import { Th } from "@/components/ui/translated-th";
 
 import { DemoTopBar, demoTabClass } from "@/components/design/demo-kit";

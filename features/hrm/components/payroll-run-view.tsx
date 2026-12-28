@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Plus, RefreshCw, X, Calculator, ClipboardCheck, ShieldCheck, Banknote, Undo2, ChevronLeft, Wallet } from "lucide-react";
+import { Loader2, Plus, RefreshCw, Calculator, ClipboardCheck, ShieldCheck, Banknote, Undo2, ChevronLeft, Wallet } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { apiGet, apiPost, apiPatch } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
 import { UniversalPrintActionButton } from "@/components/reports/universal-print-action-button";
 
 import { DemoTopBar, demoGhostBtn, demoNewBtn } from "@/components/design/demo-kit";
-import { HrAlert, HrModal, HrState, HrStateRow, hrBtnPrimary, hrBtnSecondary, hrBtnSuccess, hrChipCls, hrInput, hrLabel, hrNum, hrSection, hrSectionTitle, hrSelect, hrSub, hrTableWrap, hrTd, hrTh, hrTrClick, type HrTone } from "./hr-ui-kit";
+import { HrAlert, HrModal, HrState, HrStateRow, hrBtnSecondary, hrBtnSuccess, hrChipCls, hrInput, hrLabel, hrNum, hrSection, hrSectionTitle, hrSelect, hrSub, hrTableWrap, hrTd, hrTh, hrTrClick, type HrTone } from "./hr-ui-kit";
 import { cn } from "@/lib/utils";
 type Row = Record<string, any>;
 const INP = hrInput;
