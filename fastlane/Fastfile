@@ -48,3 +48,33 @@ platform :ios do
     )
   end
 end
+
+# Google Play upload for DGT.llc B / BS (fastlane supply). Run by .github/workflows/android-play-release.yml:
+#   PLAY_APP (b|bs), PLAY_PACKAGE, PLAY_TRACK (internal|alpha|production), PLAY_AAB, PLAY_RELEASE_STATUS (draft|completed),
+#   PLAY_LISTING (true|false), DGTLLC_VERSION_NAME, PLAY_SERVICE_ACCOUNT_JSON (secret; never printed).
+# Listing texts: fastlane/android/<app>/<locale>/ (en-US, ar, ur, fa — Google Play has no Pashto listing language).
+# Graphics are generated into <locale>/images by scripts/store/play-listing-images.py. Kept outside fastlane/metadata so the
+# iOS `deliver` lane does not see unknown folders there.
+platform :android do
+  lane :play do
+    here = File.expand_path(__dir__)
+    app = ENV.fetch("PLAY_APP")
+    UI.user_error!("PLAY_APP must be b or bs") unless %w[b bs].include?(app)
+    listing = ENV.fetch("PLAY_LISTING", "true") == "true"
+    upload_to_play_store(
+      package_name: ENV.fetch("PLAY_PACKAGE"),
+      json_key_data: ENV.fetch("PLAY_SERVICE_ACCOUNT_JSON"),
+      track: ENV.fetch("PLAY_TRACK", "internal"),
+      release_status: ENV.fetch("PLAY_RELEASE_STATUS", "draft"),
+      aab: ENV.fetch("PLAY_AAB"),
+      version_name: ENV["DGTLLC_VERSION_NAME"],
+      metadata_path: File.join(here, "android", app),
+      skip_upload_apk: true,
+      skip_upload_metadata: !listing,
+      skip_upload_images: !listing,
+      skip_upload_screenshots: !listing,
+      skip_upload_changelogs: false,
+      sync_image_upload: true
+    )
+  end
+end

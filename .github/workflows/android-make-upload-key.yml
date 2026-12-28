@@ -1,0 +1,160 @@
+# Makes the Android UPLOAD key for Google Play without any computer, on a GitHub-hosted runner.
+# Manual only: Actions → "Android make upload key" → Run workflow. Owner guide: docs/store/google-play.md (step 6).
+#
+# How Google Play signing works (why this is safe): with Play App Signing (always on for new apps) GOOGLE creates and keeps the
+# real app-signing key. Our key is only the "upload key" that proves a bundle comes from us. If it is ever lost, the account
+# owner asks for an upload-key reset in Play Console (App integrity) — the app itself is never lost.
+#
+# What this workflow does
+#   1. creates a new PKCS12 keystore (RSA 4096, valid 30 years, alias "upload") with a strong random password — never printed;
+#   2. store_in_secrets = true  → writes the 4 secrets ANDROID_UPLOAD_KEYSTORE_B64 / _KEYSTORE_PASSWORD / _KEY_ALIAS / _KEY_PASSWORD
+#      straight into this repository's Actions secrets (needs the temporary secret GH_SECRETS_TOKEN, see below). Nothing to copy.
+#   3. always → an ENCRYPTED backup (.7z, AES-256, file names hidden) as a run artifact for the company vault, locked with the
+#      backup_password you type. Without store_in_secrets, open it with 7-Zip and paste its values into the 4 secrets by hand.
+#
+# GH_SECRETS_TOKEN (only for store_in_secrets = true): a fine-grained personal access token, Repository access = only this repository,
+#   Permissions → Secrets: Read and write (nothing else), expiry 7 days. Add it as a repository secret, run this workflow, then
+#   DELETE the token (github.com → Settings → Developer settings) and the GH_SECRETS_TOKEN secret.
+#
+# Safety: refuses to replace an existing upload key unless replace_existing is ticked (a new key after the first Play upload
+# would need a Google upload-key reset). The backup password is masked in logs; delete this run afterwards for extra safety.
+name: Android make upload key
+
+on:
+  workflow_dispatch:
+    inputs:
+      backup_password:
+        description: "Password for the encrypted backup file (at least 12 characters; keep it in the company vault — not shown in logs)"
+        type: string
+        required: true
+      store_in_secrets:
+        description: "Write the 4 ANDROID_UPLOAD_* secrets automatically (needs the temporary secret GH_SECRETS_TOKEN)"
+        type: boolean
+        default: true
+      replace_existing:
+        description: "Replace an EXISTING upload key (only if no bundle was uploaded to Play with it, or Google approved a key reset)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-make-upload-key
+  cancel-in-progress: false
+
+jobs:
+  make-key:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Hide the backup password and check the settings
+        env:
+          HAS_EXISTING_KEY: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 != '' }}
+          HAS_TOKEN: ${{ secrets.GH_SECRETS_TOKEN != '' }}
+          STORE_IN_SECRETS: ${{ inputs.store_in_secrets }}
+          REPLACE_EXISTING: ${{ inputs.replace_existing }}
+        run: |
+          set -euo pipefail
+          # Read the typed password from the event file (not through env or an expression: those are echoed in the step log header).
+          BACKUP_PASSWORD=$(jq -r '.inputs.backup_password // ""' "$GITHUB_EVENT_PATH")
+          echo "::add-mask::$BACKUP_PASSWORD"
+          if [ ${#BACKUP_PASSWORD} -lt 12 ]; then
+            echo "::error title=Backup password::backup_password must be at least 12 characters."
+            exit 1
+          fi
+          if [ "$HAS_EXISTING_KEY" = "true" ] && [ "$REPLACE_EXISTING" != "true" ]; then
+            echo "::error title=Upload key already exists::ANDROID_UPLOAD_KEYSTORE_B64 is already set. Nothing was changed. Tick replace_existing only if no bundle was uploaded to Google Play with the current key (otherwise ask Google for an upload-key reset first)."
+            exit 1
+          fi
+          if [ "$STORE_IN_SECRETS" = "true" ] && [ "$HAS_TOKEN" != "true" ]; then
+            echo "::error title=Missing secret::store_in_secrets needs the repository secret GH_SECRETS_TOKEN (fine-grained token, this repository only, Secrets: Read and write, 7 days). Or run again with store_in_secrets off and copy the values from the encrypted backup."
+            exit 1
+          fi
+          command -v 7z > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq p7zip-full > /dev/null; }
+          echo "Settings OK."
+
+      - name: Create the upload keystore (values never printed)
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/upload-key"
+          mkdir -p "$work"
+          pw=$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-32)
+          [ ${#pw} -eq 32 ] || { echo "::error::password generation failed"; exit 1; }
+          echo "::add-mask::$pw"
+          export KS_PW="$pw"
+          keytool -genkeypair -noprompt -storetype PKCS12 -keystore "$work/upload-keystore.jks" -alias upload \
+            -keyalg RSA -keysize 4096 -validity 10950 \
+            -dname "CN=DGT.llc upload key, O=DAMAAN GENERAL TRADING L.L.C, L=Dubai, C=AE" \
+            -storepass:env KS_PW -keypass:env KS_PW > /dev/null 2>&1
+          keytool -exportcert -rfc -alias upload -keystore "$work/upload-keystore.jks" -storepass:env KS_PW > "$work/upload_certificate.pem" 2> /dev/null
+          base64 -w0 "$work/upload-keystore.jks" > "$work/upload-keystore.base64.txt"
+          printf '%s' "$pw" > "$work/.pw"
+          {
+            echo "DGT.llc Google Play UPLOAD key — created $(date -u +%Y-%m-%dT%H:%MZ) by GitHub run ${GITHUB_RUN_ID}"
+            echo
+            echo "GitHub secret                      value"
+            echo "ANDROID_UPLOAD_KEYSTORE_B64        = the whole content of upload-keystore.base64.txt (one line)"
+            echo "ANDROID_UPLOAD_KEYSTORE_PASSWORD   = $pw"
+            echo "ANDROID_UPLOAD_KEY_ALIAS           = upload"
+            echo "ANDROID_UPLOAD_KEY_PASSWORD        = $pw   (PKCS12: same as the store password)"
+            echo
+            echo "upload_certificate.pem is public: Google may ask for it in an upload-key reset (Play Console → App integrity)."
+            echo "Keep this file in the company password vault. Never e-mail it or paste it into chat."
+          } > "$work/README-PASSWORDS.txt"
+          keytool -list -v -keystore "$work/upload-keystore.jks" -storepass:env KS_PW 2> /dev/null \
+            | awk -F': ' '/SHA256:/{print $2; exit}' > "$work/sha256.txt"
+
+      - name: Write the 4 secrets into this repository
+        if: ${{ inputs.store_in_secrets }}
+        env:
+          GH_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/upload-key"
+          repo="$GITHUB_REPOSITORY"
+          gh secret set ANDROID_UPLOAD_KEYSTORE_B64 --repo "$repo" < "$work/upload-keystore.base64.txt"
+          gh secret set ANDROID_UPLOAD_KEYSTORE_PASSWORD --repo "$repo" < "$work/.pw"
+          printf 'upload' | gh secret set ANDROID_UPLOAD_KEY_ALIAS --repo "$repo"
+          gh secret set ANDROID_UPLOAD_KEY_PASSWORD --repo "$repo" < "$work/.pw"
+          echo "The 4 ANDROID_UPLOAD_* secrets were written."
+
+      - name: Encrypt the backup
+        run: |
+          set -euo pipefail
+          BACKUP_PASSWORD=$(jq -r '.inputs.backup_password // ""' "$GITHUB_EVENT_PATH")
+          echo "::add-mask::$BACKUP_PASSWORD"
+          work="$RUNNER_TEMP/upload-key"
+          mkdir -p "$RUNNER_TEMP/out"
+          (cd "$work" && 7z a -t7z -mhe=on -mx=9 -p"$BACKUP_PASSWORD" "$RUNNER_TEMP/out/DGTllc-upload-key-backup.7z" \
+            upload-keystore.jks upload-keystore.base64.txt upload_certificate.pem README-PASSWORDS.txt > /dev/null)
+          ls -l "$RUNNER_TEMP/out"
+
+      - name: Keep the encrypted backup (7 days — download it to the company vault)
+        uses: actions/upload-artifact@v4
+        with:
+          name: DGTllc-upload-key-backup-encrypted
+          path: ${{ runner.temp }}/out/DGTllc-upload-key-backup.7z
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Summary (public certificate fingerprint only)
+        env:
+          STORE_IN_SECRETS: ${{ inputs.store_in_secrets }}
+        run: |
+          fp=$(cat "$RUNNER_TEMP/upload-key/sha256.txt")
+          {
+            echo "### Google Play upload key created"
+            echo "* Upload-key certificate SHA-256: \`$fp\` (public — Play Console shows the same value under App integrity after the first upload)."
+            if [ "$STORE_IN_SECRETS" = "true" ]; then
+              echo "* The 4 ANDROID_UPLOAD_* secrets are set. Now delete the GH_SECRETS_TOKEN secret and the token itself."
+            else
+              echo "* Download **DGTllc-upload-key-backup-encrypted**, open it with 7-Zip and your backup password, and create the 4 secrets from README-PASSWORDS.txt."
+            fi
+            echo "* Download the encrypted backup (Artifacts, below) into the company password vault within 7 days."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Wipe the key from the runner
+        if: ${{ always() }}
+        run: rm -rf "$RUNNER_TEMP/upload-key" "$RUNNER_TEMP/out"

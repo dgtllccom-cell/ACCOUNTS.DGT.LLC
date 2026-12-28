@@ -1,0 +1,1 @@
+First Google Play release of the DGT ERP mobile app: sign in with your company ERP account, five languages with right-to-left layout, camera for documents, offline page.
