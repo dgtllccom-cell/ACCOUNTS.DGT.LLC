@@ -258,7 +258,7 @@ export async function translateErp(
   const localIsClean = localText != null && localResidual === 0;
 
   // 5) external MT — only when the local engine left English behind or produced nothing
-  if ((!localText || !localIsClean) && (opts.allowExternal ?? true)) {
+  if ((!localText || !localIsClean) && process.env.ERP_ALLOW_EXTERNAL_MT === "1" && (opts.allowExternal ?? false)) {
     const mt = await translateViaMachineTranslation(trimmed, sourceLang, targetLang);
     if (mt && mt.trim() && normalizeForMatch(mt) !== norm) {
       if (opts.learn ?? true) {
