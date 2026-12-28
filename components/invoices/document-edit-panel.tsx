@@ -13,7 +13,7 @@ import type { TradeDocumentInput } from "@/lib/reports/trade-documents/types";
 const LABEL: Record<string, string> = { name: "dname.name", address: "common.address", phone: "tdoc.phone", email: "tdoc.email", taxId: "tdoc.tax_id", blNumber: "tdoc.bl_no", vessel: "tdoc.vessel", voyage: "dname.voyage", portOfLoading: "tdoc.port_loading", portOfDischarge: "tdoc.port_discharge", finalDestination: "tdoc.final_destination", marks: "dname.marks" };
 const ROAD = { blNumber: "tdoc.bilty_no", vessel: "tdoc.truck_no" };
 /** the truck's and the plane's own words for the same two boxes */
-const OWN_LABEL: Record<string, Record<string, string>> = { air_waybill: { blNumber: "tdoc.awb_no", vessel: "tdoc.flight" }, bilty: ROAD, truck_receipt: ROAD };
+const OWN_LABEL: Record<string, Record<string, string>> = { air_waybill: { blNumber: "tdoc.awb_no", vessel: "tdoc.flight" }, bilty: ROAD, freight_bilty: ROAD, truck_receipt: ROAD };
 const inputClass = "min-h-10 w-full rounded border border-slate-600 bg-slate-900 px-2.5 text-sm text-slate-100 outline-none focus:border-blue-400";
 
 export function DocumentEditPanel({ base, heading, edits, onEdits, onOpenCopy, flags, templateId, lang }: {

@@ -30,7 +30,7 @@ table{width:100%;border-collapse:collapse;margin-top:6pt}th,td{border:.8pt solid
 .blank{min-height:20pt;border-bottom:.8pt dotted #9a3412}
 .k tbody tr.sp td{height:25pt}.wm{position:relative}.wm::after{content:attr(data-mark);position:absolute;inset:auto 0 24pt;text-align:center;font-size:34pt;font-weight:700;color:#d97706;opacity:.13;pointer-events:none}`;
 
-export function biltyHtml(kind: BiltyKind, lang: SupportedLanguage, x: BiltyFacts): string {
+export function biltyHtml(kind: BiltyKind, lang: SupportedLanguage, x: BiltyFacts, heading = ""): string {
   // one language: the one chosen in the ERP, or in the print window's language list
   const rtl = RTL.includes(lang), w = (k: string, en: string) => t(lang, `bilty.${k}` as never, en), word = (k: string, en: string) => e(w(k, en));
   const ltr = (v: string) => (v ? `<bdi dir="ltr">${e(v)}</bdi>` : ""), amount = (v: number) => (v ? `<bdi dir="ltr">${money(v)}</bdi>` : "");
@@ -38,8 +38,8 @@ export function biltyHtml(kind: BiltyKind, lang: SupportedLanguage, x: BiltyFact
   // the code stands over the number of the entry; scanning it opens this paper
   const code = (label: string, no: string) => `<div class="qr">${documentQrSlot(76)}<span>${label}</span><b>${ltr(no)}</b></div>`;
   const head = `<div class="hd">${kind === "route" ? code(word("bilty_no", "Bilty No."), x.routeNo) : code(word("summary_no", "Summary No."), x.freightNo)}<div class="mid">${h.name ? `<div class="en">${e(h.name)}</div>` : ""}${h.nameLocal ? `<div class="nm">${e(h.nameLocal)}</div>` : ""}${h.name || h.nameLocal ? "" : '<div class="blank"></div>'}${h.line ? `<div class="ln">${e(h.line)}</div>` : ""}</div><div class="ph" dir="ltr">${e(h.phones)}</div></div><div class="of">${offices.map((o) => `<span>${e(o)}</span>`).join("") || "&nbsp;"}</div>`;
-  const title = kind === "route" ? w("route", "Route Bilty") : w("freight", "Freight Bilty");
-  const top = `<div class="ti">${kind === "route" ? word("route", "Route Bilty") : word("freight", "Freight Bilty")}</div>`;
+  const title = heading || (kind === "route" ? w("route", "Route Bilty") : w("freight", "Freight Bilty"));
+  const top = `<h1 class="ti">${e(title)}</h1>`;
   const notes = (list: Array<[string, string]>) => `<div class="nt"><h3>${word("terms", "Terms")}</h3><ol>${list.map(([k, en]) => `<li>${word(k, en)}</li>`).join("")}</ol></div>`;
   const signs = (list: Array<[string, string]>) => `<div class="sg">${list.map(([k, en]) => `<div><span>${word(k, en)}</span></div>`).join("")}</div>`;
   let body: string;

@@ -355,7 +355,10 @@ it.each([
   const bill = await screen.findByRole("button", { name: `S#${source}-LEGACY` });
   fireEvent.click(within(bill.closest("tr")!).getByRole("button", { name: "Row actions" }));
   fireEvent.click(await screen.findByRole("button", { name: /^Payment Entry$/ }));
-  await screen.findByRole("heading", { name: /Payment Entry - SO/ });
+  // the bill opens in the one payment window; New payment entry opens its form under the payments
+  await screen.findByTestId("bill-payment-screen");
+  fireEvent.click(screen.getByTestId("bpe-new"));
+  await screen.findByTestId("payment-entry-inline");
   const form = within(screen.getByLabelText("Roznamcha Type").closest("form")!);
   const condition = form.getByLabelText("Payment Condition") as HTMLInputElement;
   const type = form.getByLabelText("Roznamcha Type") as HTMLSelectElement;
@@ -398,7 +401,11 @@ describe.each(["SB", "LS"] as const)("existing %s payment routes", source => {
     fireEvent.click(await screen.findByRole("button", { name: /^Payment Entry$/ }));
     // Local Sales bills have no booking settlement: Payment Entry opens the payment form directly.
     if (source === "SB") fireEvent.click(await screen.findByRole("button", { name: "Open Existing Payment Form" }));
-    else expect(screen.queryByRole("button", { name: "Open Existing Payment Form" })).toBeNull();
+    else {
+      await screen.findByTestId("bill-payment-screen");
+      expect(screen.queryByRole("button", { name: "Open Existing Payment Form" })).toBeNull();
+      fireEvent.click(screen.getByTestId("bpe-new"));
+    }
     if (stage === "Remaining Payment") fireEvent.click(await screen.findByRole("button", { name: /Container #QA-01/ }));
     const channel = await screen.findByLabelText("Payment Type / Channel") as HTMLSelectElement;
     fireEvent.change(channel, { target: { value: "bank_transfer" } });

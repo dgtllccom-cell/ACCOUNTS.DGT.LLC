@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, cleanup } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, cleanup } from "@testing-library/react";
 import { buildLots, PortStockView } from "@/features/stock/components/port-stock-view";
 import type { StockJournalRow } from "@/lib/services/stock-journal-service";
 
@@ -53,6 +53,12 @@ describe("PortStockView", () => {
     expect(url).toContain("/api/erp/inventory/journal-stock?");
     expect(url).toContain("sourceType=purchase_booking");
     expect(init?.method ?? "GET").toBe("GET");
-    expect(screen.getByText("SO-1")).toBeTruthy();
+    // the four places add up from the same rows; a click on a bill opens the whole bill
+    expect(screen.getByTestId("pst-place-sold").textContent).toContain("400");
+    expect(screen.queryByText("SO-1")).toBeNull();
+    fireEvent.click(screen.getByText("PB-AE-1"));
+    const bill = screen.getByTestId("port-bill");
+    for (const text of ["SO-1", "Haji", "Dubai WH", "Jebel Ali"]) expect(bill.textContent).toContain(text);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

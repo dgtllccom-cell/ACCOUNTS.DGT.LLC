@@ -3,6 +3,7 @@
 import { DemoCard, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
 import { DemoCardsGrid } from "@/components/design/sl-demo-extras";
 import { BillPaymentScreen } from "@/features/journal/components/bill-payment/bill-payment-screen";
+import { PaymentWindow } from "./bill-payment/payment-window";
 import { PaymentEntryDialog, type PaymentEntryValues, type PickAccount } from "@/features/journal/components/bill-payment/payment-entry-dialog";
 import { billGoodsLine, categoryOfSaved, localToday, withBalances, type BillAccount, type BillPaymentBill, type BillPaymentRow } from "@/lib/payments/bill-payment-model";
 import { findPartyLedger, savedPartyLedger } from "@/lib/payments/bill-party-ledger";
@@ -3876,16 +3877,19 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
     );
   }
   const reviewedSettlement = selected?.form_data?.transferTrace?.settlement;
-  const useSharedReceiptFor = (row: PurchaseOrderRow) => sharedReceiptPage ||
-    (activeMode === "advance" && Boolean(row.form_data?.transferTrace?.settlement));
+  const useSharedReceiptFor = (_row: PurchaseOrderRow) => sharedReceiptPage ||
+    // every advance opens in the one payment window; a bill without a verified settlement says so there and keeps its earlier form one press away
+    activeMode === "advance";
   const hasClassicReceipt = Boolean(selected && !selected.form_data?.transferTrace?.settlement && !receiptQueue &&
     !invoiceReceipt && [null, "credit"].includes(salesReceiptPaymentKind(selected)) &&
     // The classic path was already available in the Credit, Remaining and Final journals.
-    (activeMode === "credit" || activeMode === "remaining" || activeMode === "final"));
-  // Local Sales bills never get a booking settlement, so the settlement-based receipt screen is always paused for
-  // them. For those bills "Payment Entry" opens the original payment form directly, as it always did.
-  const localSalesClassicDefault = Boolean(selected && hasClassicReceipt && isLocalSalesFormData(selected.form_data));
-  const useReviewedReceiptForm = Boolean(selected && useSharedReceiptFor(selected) && classicPaymentId !== selected.id && !localSalesClassicDefault);
+    (activeMode === "credit" || activeMode === "remaining" || activeMode === "final" || (activeMode === "advance" && !receiptQueue)));
+  // Local Sales bills never get a booking settlement, so the settlement-based receipt is always paused for them. For those bills
+  // (and an advance without a settlement) "New payment entry" opens the original payment form, under the bill, as it always posted.
+  const classicDirect = Boolean(selected && hasClassicReceipt && (activeMode === "advance" || isLocalSalesFormData(selected.form_data)));
+  // a Remaining receipt without a settlement first asks which loading it pays: that step lives in the earlier window
+  const classicWindow = Boolean(selected && classicPaymentId === selected.id && activeMode === "remaining");
+  const useReviewedReceiptForm = Boolean(selected && useSharedReceiptFor(selected) && !classicWindow);
   const advanceReceipt = Boolean(selected && !receiptQueue && activeMode === "advance" && !salesReceiptPaymentKind(selected));
   const selectedAdvanceStage = advanceReceipt && selected ? linkedSalesAdvanceReceipt(selected) : null;
   const selectedLinkedStage = selected ? (advanceReceipt ? selectedAdvanceStage : linkedSalesBalanceReceipt(selected)) : null;
@@ -3970,6 +3974,45 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
     }
   }
 
+  /** The earlier entry form, for a bill that has no verified settlement yet (every Local Sale). It posts as it always did. */
+  const existingPaymentForm = (order: PurchaseOrderRow) => (
+    <StandardizedDailyPaymentForm
+      scope="sales"
+      orderType={(order as any)?.order_type === "local_sales" ? "local_sales" : "sales_booking"}
+      order={order}
+      condition={
+        activeMode === "advance"
+          ? "advance"
+          : activeMode === "credit"
+          ? "credit"
+          : activeMode === "final"
+          ? "final"
+          : "remaining"
+      }
+      ledgers={ledgers}
+      countryId={order.country_id || (erpScope as any)?.countryId || (erpScope as any)?.lockedCountryId || null}
+      countryName={rowCountryName(order) || erpScope.countryName}
+      branchId={(order as any)?.branch_id || order.city_branch_id || order.country_branch_id || (erpScope as any)?.branchId || (erpScope as any)?.lockedCityBranchId || null}
+      branchName={rowBranchName(order) || erpScope.branchDisplayName}
+      baseCurrency={baseCurrency}
+      onSuccess={(result) => {
+        setPostedReceipt(null);
+        if (typeof result?.paymentId === "string") {
+          const paymentId = result.paymentId;
+          void fetch(`/api/erp/sales/orders/${encodeURIComponent(order.id)}/payments`, { cache: "no-store", credentials: "include" })
+            .then(res => res.ok ? res.json() : null)
+            .then(body => {
+              const receipt = body?.data?.payments?.find((payment: any) => payment.id === paymentId)?.receipt;
+              if (receipt) setPostedReceipt(receipt);
+            }).catch(() => undefined);
+        }
+        window.dispatchEvent(new CustomEvent("refresh-payments"));
+        setPaymentsTick((n) => n + 1);
+        router.refresh();
+      }}
+    />
+  );
+
   /** Sales Booking and Local Sales: the same screen as Purchase, with the customer as the locked CR account. */
   function renderBillPayment(order: PurchaseOrderRow) {
     const row = order as any;
@@ -4022,13 +4065,13 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
     // an advance is collected only up to the agreed advance
     const stageLimit = selectedAdvanceStage && !edited ? selectedAdvanceStage.limit / factor : undefined;
     const open = (id: string) => { setPaymentError(""); setPaymentSuccess(""); setEntryWindow(id); };
-    const close = () => { setEntryWindow(null); setPaymentSuccess(""); setLoadingAmount(null); setOpenedBillId(""); setSelectedId(""); };
+    const close = () => { setEntryWindow(null); setPaymentSuccess(""); setLoadingAmount(null); setOpenedBillId(""); setSelectedId(""); setClassicPaymentId(""); };
     const queueCategories: readonly PaymentCategory[] | undefined = edited ? undefined : paymentQueue === "cash" ? ["cash"] : paymentQueue === "account-transfer" ? ["bank", "exchange"] : undefined;
     const note = "rounded-lg border p-3 text-sm font-semibold";
     return (
       <>
-        <BillPaymentScreen lang={currentLanguage} bill={bill} rows={rows} loading={loadingPayments} canAdd={Boolean(party && acceptedSettlement && selectedLinkedStage)}
-          onBack={close} onPrintBill={() => void handleOpenA4PDF(order, true)} onNew={() => open("new")} onEdit={(item) => open(item.id)}
+        <BillPaymentScreen lang={currentLanguage} bill={bill} rows={rows} loading={loadingPayments} canAdd={Boolean(party && acceptedSettlement && selectedLinkedStage) || classicDirect}
+          onBack={close} onPrintBill={() => void handleOpenA4PDF(order, true)} onNew={() => (classicDirect ? setClassicPaymentId(order.id) : open("new"))} onEdit={(item) => open(item.id)}
           onPrintEntry={(item) => {
             const receipt = payments.find((p: any) => String(p.id) === item.id)?.receipt;
             if (receipt) printSalesReceiptCopies(receipt, currentLanguage);
@@ -4039,15 +4082,16 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
             {paymentSuccess && !entryWindow && <p role="status" className={cn(note, "border-emerald-300 bg-emerald-50 text-emerald-900")}>{paymentSuccess}</p>}
             {paymentError && !entryWindow && <p role="alert" className={cn(note, "border-red-300 bg-red-50 text-red-800")}>{paymentError}</p>}
             {acceptedSettlement && !party && ledgers.length > 0 && <p role="alert" className={cn(note, "border-amber-300 bg-amber-50 text-amber-900")}>{tGlobal(currentLanguage, "bpe.no_party", "The party account of this bill was not found, so no payment can be entered. Correct the account on the bill first.")}</p>}
-            {acceptedSettlement && !selectedLinkedStage && <p role="status" className={cn(note, "border-slate-300 bg-white text-slate-800")}>
+            {acceptedSettlement && !selectedLinkedStage && !classicDirect && <p role="status" className={cn(note, "border-slate-300 bg-white text-slate-800")}>
               {translateHeader(currentLanguage, Number(order.remaining_amount) <= 0 ? "No outstanding balance" : "Receipt is not available for this sales bill and payment stage.")}</p>}
-            {!acceptedSettlement && <section role="alert" className={cn(note, "space-y-2 border-amber-300 bg-amber-50 text-amber-900")}>
+            {!acceptedSettlement && !classicDirect && <section role="alert" className={cn(note, "space-y-2 border-amber-300 bg-amber-50 text-amber-900")}>
               <p>{translateHeader(currentLanguage, "Receipt paused: ask Accounts to verify the original bill and its posted settlement before recording payment.")}</p>
               <button type="button" className="min-h-10 underline" onClick={() => router.push(`/dashboard/sales/sales-order/view?id=${encodeURIComponent(order.id)}&transfer=1${isLocalSalesFormData(order.form_data) ? "&source=local" : ""}`)}>{translateHeader(currentLanguage, "View Original Sales Bill")}</button>
               {hasClassicReceipt && <button type="button" className="ms-4 min-h-10 underline" onClick={() => setClassicPaymentId(order.id)}>{translateHeader(currentLanguage, "Open Existing Payment Form")}</button>}
             </section>}
           </>}
         />
+        {classicPaymentId === order.id && hasClassicReceipt && !classicWindow && <PaymentWindow dir={["ur", "ar", "fa", "ps"].includes(currentLanguage) ? "rtl" : "ltr"} title={tGlobal(currentLanguage, "bpe.new_entry", "New payment entry")} subtitle={order.sales_order_no || ""} closeLabel={tGlobal(currentLanguage, "common.close", "Close")} onClose={() => setClassicPaymentId("")}>{existingPaymentForm(order)}{postedReceipt?.orderId === order.id && <Button type="button" size="sm" className="mt-3" onClick={() => printSalesReceiptCopies(postedReceipt, currentLanguage)}><Printer className="me-1 h-4 w-4" />{tGlobal(currentLanguage, "pay.print_receipt", "Print Receipt")}</Button>}</PaymentWindow>}
         {entryWindow && party && acceptedSettlement && (entryWindow === "new" || edited) && (
           <PaymentEntryDialog key={entryWindow} lang={currentLanguage} bill={edited ? { ...bill, kind: edited.kind === "advance" || edited.kind === "credit" ? edited.kind : "remaining" } : bill} fixedAccount={customer} countryId={order.country_id ?? undefined}
             accounts={(category) => receivingAccounts(category, ledgerId(party))} categories={queueCategories} masterBankOnly mobileRequired rateLocked limit={stageLimit} startAmount={entryWindow === "new" ? loadingAmount : null}
@@ -6096,40 +6140,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                   );
                 })()}
 
-                <StandardizedDailyPaymentForm
-                  scope="sales"
-                  orderType={(selected as any)?.order_type === "local_sales" ? "local_sales" : "sales_booking"}
-                  order={selected}
-                  condition={
-                    activeMode === "advance"
-                      ? "advance"
-                      : activeMode === "credit"
-                      ? "credit"
-                      : activeMode === "final"
-                      ? "final"
-                      : "remaining"
-                  }
-                  ledgers={ledgers}
-                  countryId={selected.country_id || (erpScope as any)?.countryId || (erpScope as any)?.lockedCountryId || null}
-                  countryName={rowCountryName(selected) || erpScope.countryName}
-                  branchId={(selected as any)?.branch_id || selected.city_branch_id || selected.country_branch_id || (erpScope as any)?.branchId || (erpScope as any)?.lockedCityBranchId || null}
-                  branchName={rowBranchName(selected) || erpScope.branchDisplayName}
-                  baseCurrency={baseCurrency}
-                  onSuccess={(result) => {
-                    setPostedReceipt(null);
-                    if (typeof result?.paymentId === "string") {
-                      const paymentId = result.paymentId;
-                      void fetch(`/api/erp/sales/orders/${encodeURIComponent(selected.id)}/payments`, { cache: "no-store", credentials: "include" })
-                        .then(res => res.ok ? res.json() : null)
-                        .then(body => {
-                          const receipt = body?.data?.payments?.find((payment: any) => payment.id === paymentId)?.receipt;
-                          if (receipt) setPostedReceipt(receipt);
-                        }).catch(() => undefined);
-                    }
-                    window.dispatchEvent(new CustomEvent("refresh-payments"));
-                    router.refresh();
-                  }}
-                />
+                {existingPaymentForm(selected)}
                 {postedReceipt?.orderId === selected.id && <Button type="button" size="sm" className="mt-2"
                   onClick={() => printSalesReceiptCopies(postedReceipt, currentLanguage)}>
                   <Printer className="me-1 h-4 w-4" />{tGlobal(currentLanguage, "pay.print_receipt", "Print Receipt")}
