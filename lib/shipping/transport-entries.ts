@@ -196,7 +196,7 @@ export function bodyFromForm(mode: EntryMode, f: EntryForm, goodsItems: readonly
   const m = MODES[mode], own = new Set(wayFields(m).map((x) => x.key)), only = (k: FormKey) => (own.has(k) && f[k].trim() ? f[k].trim() : null), totals = totalsOf(goodsItems), hadGoods = Boolean(before?.report_payload?.goodsItems?.length);
   const currency = goodsItems[0]?.currency2 || f.currencyCode || "USD", untouched = (k: FormKey, column: string) => Boolean(before) && f[k] === str(before?.[column]);
   return {
-    ...(before ? { id: f.id } : {}), transportMode: mode,
+    ...(before ? { id: f.id } : f.blNumber.trim() ? {} : { autoNumber: true }), transportMode: mode,
     countryId: f.countryId || null, countryBranchId: f.countryBranchId || null, cityBranchId: f.cityBranchId || null, ledgerId: f.ledgerId || null, orderId: f.orderId || null,
     shippingLineId: mode === "sea" ? f.shippingLineId || null : null, shippingLineName: untouched("shippingLineName", "shipping_line_name") ? undefined : f.shippingLineName.trim(), clearingAgentId: f.clearingAgentId || null,
     blNumber: f.blNumber.trim() || `${m.prefix}-${Date.now().toString().slice(-9)}`,

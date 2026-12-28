@@ -42,6 +42,10 @@ export type ConfirmPurchaseBillItem = {
   paymentStatus: string;
   countryName: string;
   branchName: string;
+  /** whose company stands on the paper */
+  countryId?: string | null;
+  countryBranchId?: string | null;
+  cityBranchId?: string | null;
   userName: string;
   containerNo?: string | null;
   blNo?: string | null;
@@ -124,6 +128,7 @@ export async function GET(request: NextRequest) {
             po.created_at::text as created_at,
             po.country_id::text as country_id,
             po.city_branch_id::text as city_branch_id,
+            po.country_branch_id::text as country_branch_id,
             c.name as country_name,
             cib.city_name as branch_name
           from public.purchase_orders po
@@ -243,6 +248,9 @@ export async function GET(request: NextRequest) {
                 paymentStatus: po.payment_status || "Pending",
                 countryName: po.country_name || form.countryName || "—",
                 branchName: po.branch_name || form.branchName || "—",
+                countryId: po.country_id,
+                countryBranchId: po.country_branch_id,
+                cityBranchId: po.city_branch_id,
                 userName: form.userName || "Admin",
                 containerNo: container,
                 blNo: bl,

@@ -67,7 +67,7 @@ it("opens the booking Remaining entry from the actual Journal button", async () 
   const row = billCell.closest("tr")!;
   openNewEntry(within(row));
   expect(await screen.findByTestId("payment-entry-shell")).toBeTruthy();
-  expect(await screen.findByRole("heading", { name: /Remaining payment: bill AE-001-0007/ })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: /Remaining payment · AE-001-0007/ })).toBeTruthy();
   const panel = screen.getByTestId("payment-entry-shell");
   await waitFor(() => expect(document.activeElement).toBe(panel));
   expect(panel.id).toBe("ledger-cash-entry-section");
@@ -119,7 +119,7 @@ it("opens the New Roznamcha entry window for a payable loading: bill currency lo
   fireEvent.change(within(dialog).getByTestId("bpe-category"), { target: { value: "business" } });
   for (const field of ["customerName", "number"]) expect(within(dialog).getByTestId(`bpe-${field}`)).toBeTruthy();
   fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
-  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByRole("dialog", { name: "New Roznamcha entry" })).toBeNull();
   expect(screen.getByTestId("ppe-selected-loading-summary")).toBeTruthy();
   expect(vi.mocked(fetch).mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
 });

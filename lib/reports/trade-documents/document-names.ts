@@ -7,7 +7,7 @@ import type { TradeDocType, TradeTxnKind } from "./types";
 export type DocumentGroup = "bill" | "road" | "sea" | "air" | "other";
 export type DocumentName = { id: string; docType: TradeDocType; titleKey: string };
 
-const GROUP_OF: Partial<Record<TradeDocType, DocumentGroup>> = { bl_receipt: "sea", air_waybill: "air", truck_receipt: "road", bilty: "road", loading_slip: "other" };
+const GROUP_OF: Partial<Record<TradeDocType, DocumentGroup>> = { bl_receipt: "sea", air_waybill: "air", truck_receipt: "road", bilty: "road", freight_bilty: "road", loading_slip: "other" };
 /** which file a document belongs to: the bill, or the paper of the truck, the ship or the plane */
 export const groupOf = (docType: TradeDocType): DocumentGroup => GROUP_OF[docType] ?? "bill";
 /** how a loading travels, from the words saved on the bill ("By Sea", "Truck", "By Road and By Sea") */
@@ -36,14 +36,17 @@ const TAX = n("tax_invoice", "tax_invoice");
 const INVOICE_PACKING = n("invoice_packing_list", "commercial_invoice");
 // the order the owner gave (17-Dec-2026): these six first, the others after them
 
-export const PURCHASE_NAMES: readonly DocumentName[] = [COMMERCIAL, PACKING, TAX, IMPORT, INVOICE_PACKING, n("purchase_contract", "contract"), PROFORMA, PURCHASE, EXPORT, n("purchase_order", "purchase_order")];
-export const SALES_NAMES: readonly DocumentName[] = [COMMERCIAL, PACKING, TAX, IMPORT, INVOICE_PACKING, n("sales_contract", "contract"), PROFORMA, SALES, EXPORT];
+/** the truck papers: the owner's route bilty and freight bilty */
+const BILTIES = [n("bilty", "bilty", "bilty.route"), n("freight_bilty", "freight_bilty", "bilty.freight")] as const;
+
+export const PURCHASE_NAMES: readonly DocumentName[] = [COMMERCIAL, PACKING, TAX, IMPORT, INVOICE_PACKING, n("purchase_contract", "contract"), PROFORMA, PURCHASE, EXPORT, n("purchase_order", "purchase_order"), ...BILTIES];
+export const SALES_NAMES: readonly DocumentName[] = [COMMERCIAL, PACKING, TAX, IMPORT, INVOICE_PACKING, n("sales_contract", "contract"), PROFORMA, SALES, EXPORT, ...BILTIES];
 /** printed for one loading; BL and bilty come as the first copy and the copies that go with the goods */
 export const LOADING_NAMES: readonly DocumentName[] = [
   COMMERCIAL, PACKING, TAX, IMPORT, INVOICE_PACKING, PROFORMA, EXPORT,
   n("bl_receipt", "bl_receipt"), n("bl_draft", "bl_receipt"), n("bl_instruction", "bl_receipt"), n("bl_office", "bl_receipt"),
   n("air_waybill", "air_waybill"), n("air_office", "air_waybill"),
-  n("bilty", "bilty"), n("bilty_driver", "bilty"), n("bilty_receiver", "bilty"), n("bilty_office", "bilty"),
+  ...BILTIES, n("bilty_driver", "bilty"), n("bilty_receiver", "bilty"), n("bilty_office", "bilty"),
   n("truck_receipt", "truck_receipt"), n("loading_slip", "loading_slip"),
 ];
 

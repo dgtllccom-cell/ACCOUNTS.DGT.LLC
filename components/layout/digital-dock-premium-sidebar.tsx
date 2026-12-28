@@ -101,7 +101,10 @@ import { fetchBranding, brandingName } from "@/lib/branding/client";
 /* ---------------- Types ---------------- */
 export type SidebarDeepChild = {
   label: string;
-  href: string;
+  /** a group of its own (fourth level) has a key and children instead of an address */
+  key?: string;
+  children?: SidebarDeepChild[];
+  href?: string;
   icon?: ComponentType<{ className?: string }>;
   /** RBAC: when set, the item shows only to a user holding one of these enterprise roles.
    *  Omit to keep the current behaviour (visible to everyone; the page still enforces access). */
@@ -238,60 +241,81 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
       { label: nt("Posting Spreadsheet"), href: "/dashboard/journal/posted-payment-spreadsheet", icon: FileSpreadsheet },
       // Daily Payment Entry — the four Payment Options (lib/journal/payment-options.ts). Same journal pages; `source` fixes the option.
       {
-        key: "sub-sales-booking-payments",
-        label: nt("Sales Booking Payment Option"),
+        key: "sub-sales-payments",
+        label: nt("Sales Payment"),
         icon: CircleDollarSign,
         children: [
-          { label: nt("Advance Payment / Receipt"), href: "/dashboard/journal/sales-order-payment/advance?source=booking", icon: CircleDollarSign },
-          { label: nt("Credit Payment / Receipt"), href: "/dashboard/journal/sales-order-payment/credit?source=booking", icon: CircleDollarSign },
-          { label: nt("Remaining Payment / Recovery"), href: "/dashboard/journal/sales-order-payment/remaining?source=booking", icon: CircleDollarSign },
-          { label: nt("Sales Payment History"), href: "/dashboard/journal/sales-order-payment/history?source=booking", icon: Clock },
-          { label: nt("Final Payment"), href: "/dashboard/journal/sales-order-payment/final?source=booking", icon: CheckCircle2 },
+          {
+            key: "sub-sales-booking-payments",
+            label: nt("Sales Booking Payment"),
+            icon: CircleDollarSign,
+            children: [
+              { label: nt("Advance Payment / Receipt"), href: "/dashboard/journal/sales-order-payment/advance?source=booking", icon: CircleDollarSign },
+              { label: nt("Credit Payment / Receipt"), href: "/dashboard/journal/sales-order-payment/credit?source=booking", icon: CircleDollarSign },
+              { label: nt("Remaining Payment / Recovery"), href: "/dashboard/journal/sales-order-payment/remaining?source=booking", icon: CircleDollarSign },
+              { label: nt("Sales Payment History"), href: "/dashboard/journal/sales-order-payment/history?source=booking", icon: Clock },
+              { label: nt("Final Payment"), href: "/dashboard/journal/sales-order-payment/final?source=booking", icon: CheckCircle2 },
+            ],
+          },
+          {
+            key: "sub-local-sales-payments",
+            label: nt("Local Sales Payment"),
+            icon: CircleDollarSign,
+            children: [
+              { label: nt("Advance Payment / Receipt"), href: "/dashboard/journal/sales-order-payment/advance?source=local", icon: CircleDollarSign },
+              { label: nt("Credit Payment / Receipt"), href: "/dashboard/journal/sales-order-payment/credit?source=local", icon: CircleDollarSign },
+              { label: nt("Remaining Payment / Recovery"), href: "/dashboard/journal/sales-order-payment/remaining?source=local", icon: CircleDollarSign },
+              { label: nt("Sales Payment History"), href: "/dashboard/journal/sales-order-payment/history?source=local", icon: Clock },
+              { label: nt("Final Payment"), href: "/dashboard/journal/sales-order-payment/final?source=local", icon: CheckCircle2 },
+            ],
+          },
         ],
       },
       {
-        key: "sub-local-sales-payments",
-        label: nt("Local Sales Payment Option"),
-        icon: CircleDollarSign,
-        children: [
-          { label: nt("Advance Payment / Receipt"), href: "/dashboard/journal/sales-order-payment/advance?source=local", icon: CircleDollarSign },
-          { label: nt("Credit Payment / Receipt"), href: "/dashboard/journal/sales-order-payment/credit?source=local", icon: CircleDollarSign },
-          { label: nt("Remaining Payment / Recovery"), href: "/dashboard/journal/sales-order-payment/remaining?source=local", icon: CircleDollarSign },
-          { label: nt("Sales Payment History"), href: "/dashboard/journal/sales-order-payment/history?source=local", icon: Clock },
-          { label: nt("Final Payment"), href: "/dashboard/journal/sales-order-payment/final?source=local", icon: CheckCircle2 },
-        ],
-      },
-      {
-        key: "sub-purchase-booking-payments",
-        label: nt("Purchase Booking Payment Option"),
+        key: "sub-purchase-payments",
+        label: nt("Purchase Payment"),
         icon: Receipt,
         children: [
-          { label: nt("Advance Payment"), href: "/dashboard/journal/purchase-order-payment/advance?source=booking", icon: Receipt, upgraded: true },
-          { label: nt("Endorsement Payment"), href: "/dashboard/journal/purchase-order-payment/endorsement?source=booking", icon: FileCheck2 },
-          { label: nt("Credit Payment"), href: "/dashboard/journal/purchase-order-payment/credit?source=booking", icon: CreditCard },
-          { label: nt("Remaining Payment"), href: "/dashboard/journal/purchase-order-payment/remaining?source=booking", icon: CreditCard, upgraded: true },
-          { label: nt("Purchase Payment History"), href: "/dashboard/journal/purchase-order-payment/history?source=booking", icon: Clock },
-          { label: nt("Final Payment"), href: "/dashboard/journal/purchase-order-payment/final?source=booking", icon: CheckCircle2 },
+          {
+            key: "sub-purchase-booking-payments",
+            label: nt("Purchase Booking Payment"),
+            icon: Receipt,
+            children: [
+              { label: nt("Advance Payment"), href: "/dashboard/journal/purchase-order-payment/advance?source=booking", icon: Receipt, upgraded: true },
+              { label: nt("Endorsement Payment"), href: "/dashboard/journal/purchase-order-payment/endorsement?source=booking", icon: FileCheck2 },
+              { label: nt("Credit Payment"), href: "/dashboard/journal/purchase-order-payment/credit?source=booking", icon: CreditCard },
+              { label: nt("Remaining Payment"), href: "/dashboard/journal/purchase-order-payment/remaining?source=booking", icon: CreditCard, upgraded: true },
+              { label: nt("Purchase Payment History"), href: "/dashboard/journal/purchase-order-payment/history?source=booking", icon: Clock },
+              { label: nt("Final Payment"), href: "/dashboard/journal/purchase-order-payment/final?source=booking", icon: CheckCircle2 },
+            ],
+          },
+          {
+            key: "sub-local-purchase-payments",
+            label: nt("Local Purchase Payment"),
+            icon: Receipt,
+            children: [
+              { label: nt("Advance Payment"), href: "/dashboard/journal/purchase-order-payment/advance?source=local", icon: Receipt, upgraded: true },
+              { label: nt("Endorsement Payment"), href: "/dashboard/journal/purchase-order-payment/endorsement?source=local", icon: FileCheck2 },
+              { label: nt("Credit Payment"), href: "/dashboard/journal/purchase-order-payment/credit?source=local", icon: CreditCard },
+              { label: nt("Remaining Payment"), href: "/dashboard/journal/purchase-order-payment/remaining?source=local", icon: CreditCard, upgraded: true },
+              { label: nt("Purchase Payment History"), href: "/dashboard/journal/purchase-order-payment/history?source=local", icon: Clock },
+              { label: nt("Final Payment"), href: "/dashboard/journal/purchase-order-payment/final?source=local", icon: CheckCircle2 },
+            ],
+          },
         ],
       },
       {
-        key: "sub-local-purchase-payments",
-        label: nt("Local Purchase Payment Option"),
-        icon: Receipt,
+        key: "sub-daily-expenses",
+        label: nt("Daily Expenses"),
+        icon: FileSpreadsheet,
         children: [
-          { label: nt("Advance Payment"), href: "/dashboard/journal/purchase-order-payment/advance?source=local", icon: Receipt, upgraded: true },
-          { label: nt("Endorsement Payment"), href: "/dashboard/journal/purchase-order-payment/endorsement?source=local", icon: FileCheck2 },
-          { label: nt("Credit Payment"), href: "/dashboard/journal/purchase-order-payment/credit?source=local", icon: CreditCard },
-          { label: nt("Remaining Payment"), href: "/dashboard/journal/purchase-order-payment/remaining?source=local", icon: CreditCard, upgraded: true },
-          { label: nt("Purchase Payment History"), href: "/dashboard/journal/purchase-order-payment/history?source=local", icon: Clock },
-          { label: nt("Final Payment"), href: "/dashboard/journal/purchase-order-payment/final?source=local", icon: CheckCircle2 },
+          { label: nt("Office Expenses Bill"), href: "/dashboard/roznamcha/expenses-bill", icon: FileSpreadsheet },
+          { label: nt("Other Expenses Bill"), href: "/dashboard/clearing-agent/other-expenses", icon: Receipt },
+          { label: nt("Daily Exchange Rate"), href: "/dashboard/reports/exchange-rate", icon: RefreshCw, upgraded: true },
+          { label: nt("Money Changer (Currency Exchange)"), href: "/dashboard/roznamcha/money-exchange", icon: ArrowRightLeft },
         ],
       },
-      { label: nt("Office Expenses Bill"), href: "/dashboard/roznamcha/expenses-bill", icon: FileSpreadsheet },
       { label: nt("Warehouse Expenses Bill"), href: "/dashboard/roznamcha/warehouse-expenses-bill", icon: Warehouse },
-      { label: nt("Other Expenses Bill"), href: "/dashboard/clearing-agent/other-expenses", icon: Receipt },
-      { label: nt("Daily Exchange Rate"), href: "/dashboard/reports/exchange-rate", icon: RefreshCw, upgraded: true },
-      { label: nt("Money Changer (Currency Exchange)"), href: "/dashboard/roznamcha/money-exchange", icon: ArrowRightLeft },
     ],
   },
   {
@@ -1309,6 +1333,7 @@ function DigitalDockPremiumSidebarContent({
             if (sub.key && hasActiveDescendant(sub, menuPath)) {
               initial.add(sub.key);
             }
+            for (const deep of sub.children ?? []) if (deep.key && hasActiveDescendant(deep, menuPath)) initial.add(deep.key);
           }
         }
       }
@@ -1330,6 +1355,7 @@ function DigitalDockPremiumSidebarContent({
               if (sub.key && hasActiveDescendant(sub, menuPath)) {
                 next.add(sub.key);
               }
+              for (const deep of sub.children ?? []) if (deep.key && hasActiveDescendant(deep, menuPath)) next.add(deep.key);
             }
           }
         }
@@ -1443,6 +1469,49 @@ function DigitalDockPremiumSidebarContent({
       else next.delete(key);
       return next;
     });
+  };
+
+  // a fourth-level group closes only its own sisters
+  const toggleDeep = (key: string, sisters: SidebarDeepChild[]) => setOpenKeys((prev) => {
+    const next = new Set(prev), open = !next.has(key);
+    for (const x of sisters) next.delete(x.key || x.label);
+    if (open) next.add(key);
+    return next;
+  });
+  /** one page link of the deep levels */
+  const deepLink = (leaf: SidebarDeepChild) => {
+    const LeafIcon = leaf.icon;
+    const isLeafActive = isPathActive(leaf.href, menuPath);
+      return (
+        <Link
+          key={leaf.label + leaf.href}
+          href={leaf.href || "/dashboard"}
+          aria-current={isLeafActive ? "page" : undefined}
+          onClick={onNavigate}
+          className={`flex items-center gap-2 px-2.5 py-1.5 rounded-md text-[12.5px] transition-colors duration-150 ${
+            isLeafActive
+              ? "bg-slate-100 text-slate-950 font-semibold dark:bg-slate-800 dark:text-white"
+              : "text-slate-600 font-normal hover:bg-slate-50 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-white"
+          }`}
+        >
+          {LeafIcon ? (
+            <LeafIcon className={`h-3.5 w-3.5 shrink-0 ${
+              isLeafActive
+                ? "text-slate-900 dark:text-white"
+                : "text-slate-400 dark:text-slate-500"
+            }`} />
+          ) : (
+            <span className={`h-1.5 w-1.5 rounded-full ${
+              isLeafActive
+                ? "bg-slate-900 dark:bg-white"
+                : "bg-slate-300 dark:bg-slate-600"
+            }`} />
+          )}
+          <span className="truncate tracking-tight">
+            {tr(leaf.label)}
+          </span>
+        </Link>
+      );
   };
 
   const displayBrand = (brandTitle || companyName || "Damaan Business Group").replace(/Daman Business Group/gi, "Damaan Business Group");
@@ -1564,37 +1633,20 @@ function DigitalDockPremiumSidebarContent({
                               {isSubOpen && sub.children && (
                                 <div className="mt-0.5 ms-3 ps-2.5 pe-0.5 py-0.5 space-y-0.5 border-s border-slate-200/70 dark:border-slate-800 animate-in fade-in-50 duration-150">
                                   {sub.children.map((leaf) => {
-                                    const LeafIcon = leaf.icon;
-                                    const isLeafActive = isPathActive(leaf.href, menuPath);
+                                    if (!leaf.children?.length) return deepLink(leaf);
+                                    // Level 4 group (Daily Payment Entry -> Sales Payment -> Sales Booking Payment -> its pages)
+                                    const deepKey = leaf.key || leaf.label, deepOpen = openKeys.has(deepKey), DeepIcon = leaf.icon;
+                                    const lit = deepOpen || hasActiveDescendant(leaf, menuPath);
                                     return (
-                                      <Link
-                                        key={leaf.label + leaf.href}
-                                        href={leaf.href}
-                                        aria-current={isLeafActive ? "page" : undefined}
-                                        onClick={onNavigate}
-                                        className={`flex items-center gap-2 px-2.5 py-1.5 rounded-md text-[12.5px] transition-colors duration-150 ${
-                                          isLeafActive
-                                            ? "bg-slate-100 text-slate-950 font-semibold dark:bg-slate-800 dark:text-white"
-                                            : "text-slate-600 font-normal hover:bg-slate-50 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-white"
-                                        }`}
-                                      >
-                                        {LeafIcon ? (
-                                          <LeafIcon className={`h-3.5 w-3.5 shrink-0 ${
-                                            isLeafActive
-                                              ? "text-slate-900 dark:text-white"
-                                              : "text-slate-400 dark:text-slate-500"
-                                          }`} />
-                                        ) : (
-                                          <span className={`h-1.5 w-1.5 rounded-full ${
-                                            isLeafActive
-                                              ? "bg-slate-900 dark:bg-white"
-                                              : "bg-slate-300 dark:bg-slate-600"
-                                          }`} />
-                                        )}
-                                        <span className="truncate tracking-tight">
-                                          {tr(leaf.label)}
-                                        </span>
-                                      </Link>
+                                      <div key={deepKey} className="space-y-0.5">
+                                        <button type="button" aria-expanded={deepOpen} onClick={() => toggleDeep(deepKey, sub.children ?? [])}
+                                          className={`flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-start text-[12.5px] transition-colors duration-150 ${lit ? "bg-slate-100 font-semibold text-slate-950 dark:bg-slate-800 dark:text-white" : "font-normal text-slate-600 hover:bg-slate-50 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-white"}`}>
+                                          {DeepIcon ? <DeepIcon className="h-3.5 w-3.5 shrink-0" /> : null}
+                                          <span className="min-w-0 flex-1 tracking-tight">{tr(leaf.label)}</span>
+                                          {deepOpen ? <ChevronDown className="h-3 w-3 shrink-0" /> : <ChevronRight className="h-3 w-3 shrink-0 rtl:rotate-180" />}
+                                        </button>
+                                        {deepOpen ? <div className="ms-2.5 space-y-0.5 border-s border-slate-200/70 ps-2 dark:border-slate-800">{leaf.children.map(deepLink)}</div> : null}
+                                      </div>
                                     );
                                   })}
                                 </div>

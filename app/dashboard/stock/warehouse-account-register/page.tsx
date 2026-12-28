@@ -1,5 +1,6 @@
 "use client";
 
+import { FixedRows } from "@/components/design/fixed-rows";
 import { DemoListBar, DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 import { localizeGoods } from "@/lib/i18n/transliteration";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -463,7 +464,7 @@ export default function WarehouseAccountRegisterPage() {
           </label>
         </DemoListBar>
 
-        <div className="overflow-x-auto">
+        <FixedRows>
           <table className="w-full min-w-[1040px] border-collapse text-[11.5px]" data-testid="war-table">
             <thead>
               <tr className="divide-x divide-slate-200 border-b border-slate-200 bg-slate-100/90 text-[10.5px] font-black uppercase text-slate-700 dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
@@ -624,7 +625,7 @@ export default function WarehouseAccountRegisterPage() {
               )}
             </tbody>
           </table>
-        </div>
+        </FixedRows>
 
         {/* Pagination Footer */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-4 py-2.5 text-xs text-slate-500 dark:border-slate-800">

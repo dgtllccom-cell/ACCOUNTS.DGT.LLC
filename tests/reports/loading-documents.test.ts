@@ -15,9 +15,9 @@ const rec = {
 const input = (docType: TradeDocType) => purchaseOrderToTradeInput(rec, { docType, lang: "en", branding: { entityName: "Damaan Business Group" } as any });
 
 describe("loading documents", () => {
-  it("lists the seven documents, each file together, in the owner's order", () => {
-    expect(LOADING_DOCUMENTS.map((d) => d.docType)).toEqual(["commercial_invoice", "packing_list", "bl_receipt", "air_waybill", "truck_receipt", "bilty", "loading_slip"]);
-    expect(LOADING_DOCUMENTS.map((d) => d.group)).toEqual(["bill", "bill", "sea", "air", "road", "road", "other"]);
+  it("lists the eight documents, each file together, in the owner's order", () => {
+    expect(LOADING_DOCUMENTS.map((d) => d.docType)).toEqual(["commercial_invoice", "packing_list", "bl_receipt", "air_waybill", "truck_receipt", "bilty", "freight_bilty", "loading_slip"]);
+    expect(LOADING_DOCUMENTS.map((d) => d.group)).toEqual(["bill", "bill", "sea", "air", "road", "road", "road", "other"]);
     expect(isShippingDocType("bilty")).toBe(true);
     expect(isShippingDocType("commercial_invoice")).toBe(false);
   });

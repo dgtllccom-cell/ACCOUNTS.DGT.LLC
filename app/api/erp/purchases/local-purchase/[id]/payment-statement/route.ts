@@ -10,6 +10,7 @@ import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeRecordNames } from "@/lib/i18n/localize-records";
 import { localPurchaseBillNo, localPurchaseContractRef } from "@/lib/purchases/local-purchase-number";
 import { classifyLocalPurchaseCondition } from "@/lib/purchases/local-purchase-payment-routing";
+import { localLoadingLines, localPurchaseLoadingStats } from "@/lib/purchases/local-purchase-loading-entry";
 import { buildPaymentStatement, countsForCurrency, localPaymentEntryLimit, localPaymentStatementMoney, nextPaymentKind } from "@/lib/purchases/local-purchase-payment-statement";
 
 /**
@@ -208,6 +209,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         paymentEntryLimit: localPaymentEntryLimit(p, payments, p.has_payment_rows === true, statement),
         payments,
         nextKind: nextPaymentKind(p, verifiedAdvance),
+        loadings: localLoadingLines(p),
+        booked: localPurchaseLoadingStats({ ...p, numbers: num(p.numbers) || goods.reduce((s: number, g: any) => s + g.qty, 0) }).booked,
+        transferredAt: p.transferred_at ? new Date(p.transferred_at).toISOString() : null,
       };
     });
     return apiOk(out);

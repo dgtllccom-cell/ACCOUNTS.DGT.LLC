@@ -6,6 +6,7 @@
  * panel title strip, and the role-wise branch / user cell. Display only — no writes.
  * Print goes through the shared preview (printScreen → slim A4, full grid lines, selected language / RTL), never window.print().
  */
+import { FixedRows } from "@/components/design/fixed-rows";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -123,7 +124,7 @@ export function LotPanel({ title, count, hint, children, testId, right }: { titl
         {hint ? <span data-print-hide className="rounded-full border border-violet-200 bg-violet-50 px-2.5 py-0.5 text-[11.5px] font-extrabold text-violet-700">{hint}</span> : null}
         {right ? <span className="ms-auto">{right}</span> : null}
       </div>
-      <div className="overflow-x-auto">{children}</div>
+      <FixedRows>{children}</FixedRows>
     </section>
   );
 }

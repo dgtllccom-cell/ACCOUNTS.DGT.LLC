@@ -14,6 +14,7 @@ import { t } from "@/lib/i18n/ui";
 import { printStore } from "@/lib/store/print-store";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { docTitleKeyFor } from "@/lib/reports/trade-documents/build-trade-document";
+import { biltyKindOf } from "@/lib/reports/trade-documents/bilty-document";
 import type { TradeDocumentInput } from "@/lib/reports/trade-documents/types";
 import { DEFAULT_TEMPLATE_FLAGS, type InvoiceTemplateFlags, type InvoiceTemplateId } from "./types";
 import { renderInvoiceHtml } from "./render-invoice-html";
@@ -51,18 +52,20 @@ export async function openInvoiceDocument(
   chosenFlags: InvoiceTemplateFlags = DEFAULT_TEMPLATE_FLAGS,
 ): Promise<void> {
   if (typeof window === "undefined") return;
-  const office = templateId === OFFICE_TEMPLATE_ID;
+  // a bilty is a paper of its own: the print window makes its code, and no invoice design is laid over it
+  const bilty = biltyKindOf(input.docType) !== null;
+  const office = templateId === OFFICE_TEMPLATE_ID && !bilty;
   const formKey = invoiceFormKey(input.docType, input.nameId);
   // the public page behind the QR code shows the design this document type has now
   const flags = office ? { ...chosenFlags, design: await currentFormDesign(formKey) } : chosenFlags;
   const colorId = normalizeTemplateColor(window.localStorage.getItem("erp_color"));
   const [titleKey, titleFb] = docTitleKeyFor(input);
   const title = t((input.lang || "en") as SupportedLanguage, titleKey as never, titleFb);
-  const publicUrl = await createPublicInvoiceLink(input, String(templateId), flags, colorId);
+  const publicUrl = bilty ? null : await createPublicInvoiceLink(input, String(templateId), flags, colorId);
   const linked: TradeDocumentInput = { ...input, publicUrl };
   printStore.openPrint(renderInvoiceHtml(linked, String(templateId), flags, colorId), `${title} — ${input.docNo}`, {
     lang: input.lang || "en",
-    documentKind: "invoice",
+    ...(bilty ? {} : { documentKind: "invoice" as const }),
     // in-preview language / orientation switch rebuilds from the same source input + template
     formKey: office ? formKey : undefined,
     drawsDesign: office,

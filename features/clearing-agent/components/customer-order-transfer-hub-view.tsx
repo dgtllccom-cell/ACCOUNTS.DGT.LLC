@@ -7,9 +7,7 @@ import { useRouter } from "next/navigation";
 import {
   FileText,
   Printer,
-  Download,
   Edit,
-  ArrowLeft,
   ArrowRight,
   Inbox,
   Building2,
@@ -28,6 +26,7 @@ import {
   Sparkles,
   Share2
 } from "lucide-react";
+import { DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import {
@@ -501,6 +500,11 @@ export function CustomerOrderTransferHubView({
 
       {/* Main 2-Column Container */}
       <div className="max-w-[1720px] mx-auto p-3 sm:p-5">
+        {/* the one blue bar: back, order and every button */}
+        <DemoTopBar className="mb-4" icon={<FileText />} title={tg("cod.title", "Customer Order")} chips={[<span key="no" dir="ltr">{data.orderNo}</span>]} onBack={onBack} backLabel={tg("common.back", "Back")}>
+          <button type="button" onClick={() => printScreen()} className={demoGhostBtn}><Printer className="h-3.5 w-3.5" />{tg("common.print", "Print")}</button>
+          <button type="button" onClick={() => router.push(`/dashboard/clearing-agent/customer-order?editId=${encodeURIComponent(data.id)}`)} className={demoWhiteBtn}><Edit className="h-3.5 w-3.5" />{tg("common.edit", "Edit")}</button>
+        </DemoTopBar>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* ============================================================== */}
           {/* LEFT SIDEBAR: Customer Order Transfer (3 cols)                  */}
@@ -522,18 +526,6 @@ export function CustomerOrderTransferHubView({
                 </div>
               </div>
             </div>
-
-            {/* Back Button */}
-            {onBack && (
-              <button
-                type="button"
-                onClick={onBack}
-                className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 text-xs font-bold shadow-2xs transition cursor-pointer"
-              >
-                <ArrowLeft className="h-4 w-4 text-slate-500 rtl:rotate-180" />
-                <span>{tg("cod.back_to_orders", "Back to Customer Orders")}</span>
-              </button>
-            )}
 
             {/* 6 Colored Transfer Cards */}
             <div className="space-y-2.5">
@@ -573,53 +565,6 @@ export function CustomerOrderTransferHubView({
           {/* RIGHT MAIN PANEL: Customer Order Document (9 cols)             */}
           {/* ============================================================== */}
           <div className="lg:col-span-9 space-y-4">
-            {/* Top Document Header Bar */}
-            <div className="rounded-2xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900 p-4 sm:p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex items-center gap-3.5">
-                <div className="p-3 rounded-2xl bg-blue-600 text-white shadow-md shadow-blue-600/20 shrink-0">
-                  <FileText className="h-6 w-6" />
-                </div>
-                <div>
-                  <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-                    {tg("cod.title", "Customer Order")}
-                  </h1>
-                  <p className="text-xs font-semibold text-slate-400 dark:text-slate-400 mt-0.5">
-                    {tg("cod.subtitle", "Import, Export and Transit Order Details")}
-                  </p>
-                </div>
-              </div>
-
-              {/* Action Buttons: Print, Download PDF, Edit */}
-              <div className="flex items-center gap-2 shrink-0 print:hidden">
-                <button
-                  type="button"
-                  onClick={() => printScreen()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 text-xs font-bold shadow-2xs transition cursor-pointer"
-                >
-                  <Printer className="h-4 w-4 text-slate-500" />
-                  <span>{tg("common.print", "Print")}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => printScreen()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 text-xs font-bold shadow-2xs transition cursor-pointer"
-                >
-                  <Download className="h-4 w-4 text-slate-500" />
-                  <span>{s.t("download_pdf", "Download PDF")}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => router.push(`/dashboard/clearing-agent/customer-order?editId=${encodeURIComponent(data.id)}`)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-600/20 transition cursor-pointer"
-                >
-                  <Edit className="h-4 w-4" />
-                  <span>{tg("common.edit", "Edit")}</span>
-                </button>
-              </div>
-            </div>
-
             {/* ============================================================ */}
             {/* ROW 1: 3-Col Top Info Boxes (1, 2, 3)                         */}
             {/* ============================================================ */}

@@ -59,7 +59,8 @@ const DOC_TITLE_KEY: Record<Exclude<TradeDocumentInput["docType"], "contract">, 
   bl_receipt: ["tdoc.t_bl_receipt", "BL Receipt"],
   air_waybill: ["tdoc.t_air_waybill", "Air Waybill Receipt"],
   truck_receipt: ["tdoc.t_truck_receipt", "Truck Receipt"],
-  bilty: ["tdoc.t_bilty", "Bilty"],
+  bilty: ["bilty.route", "Route Bilty"],
+  freight_bilty: ["bilty.freight", "Freight Bilty"],
   loading_slip: ["tdoc.t_loading_slip", "Loading Slip"],
 };
 

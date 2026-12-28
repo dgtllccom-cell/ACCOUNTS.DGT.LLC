@@ -10,7 +10,7 @@ import type { EntryForm } from "@/lib/shipping/transport-entries";
 type Rec = Record<string, any>;
 export type BiltyKind = "route" | "freight";
 export type BiltyExpense = { name: string; amount: string };
-export type BiltyHead = { name: string; nameLocal: string; line: string; offices: string; phones: string; /** faint mark behind the freight table */ mark: string };
+export type BiltyHead = { name: string; nameLocal: string; line: string; offices: string; phones: string; /** faint mark behind the freight table */ mark: string; /** the branch's own logo; read when the paper is printed, never typed */ logo: string };
 export type Bilty = {
   routeNo: string; freightNo: string; date: string; sender: string; receiver: string; warehouse: string; phone: string; truckName: string; remarks: string;
   currency: string; advance: string; expenses: BiltyExpense[];
@@ -19,7 +19,7 @@ export type Bilty = {
 };
 
 /** Every branch has a company of its own: empty lines are filled from the branch's letterhead when the paper is printed, else they stay blank. */
-export const BILTY_HEAD: BiltyHead = { name: "", nameLocal: "", line: "", offices: "", phones: "", mark: "" };
+export const BILTY_HEAD: BiltyHead = { name: "", nameLocal: "", line: "", offices: "", phones: "", mark: "", logo: "" };
 export const emptyBilty = (head: BiltyHead = BILTY_HEAD): Bilty => ({ routeNo: "", freightNo: "", date: "", sender: "", receiver: "", warehouse: "", phone: "", truckName: "", remarks: "", currency: "PKR", advance: "", expenses: [], fares: {}, owners: {}, head: { ...head } });
 
 const s = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : ""), words = (v: unknown): Record<string, string> => (v && typeof v === "object" ? Object.fromEntries(Object.entries(v as Rec).map(([k, x]) => [k, s(x)]).filter(([, x]) => x)) : {});

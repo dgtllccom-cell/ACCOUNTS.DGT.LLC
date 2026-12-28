@@ -27,7 +27,7 @@ import {
   Pencil,
   X,
 } from "lucide-react";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+
 import { Button } from "@/components/ui/button";
 import { Th } from "@/components/ui/translated-th";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
@@ -41,18 +41,10 @@ import {
   resolveLocalPurchaseDestination,
   type LocalPurchaseDestinationStage,
 } from "@/lib/purchases/local-purchase-destination";
-import { LoadingEntryPanel } from "@/components/erp/loading-entry-panel";
-import {
-  destinationReference,
-  parseDestination,
-  parseNumber,
-  shiftTargetOf,
-  storedEntryFields,
-  valuesFromDestination,
-  type LoadingEntryValues,
-  type PanelEntry,
-} from "@/lib/loading/entry-model";
-import { localPurchaseLoadingStats } from "@/lib/purchases/local-purchase-loading-entry";
+
+import { destinationReference, parseDestination, shiftTargetOf } from "@/lib/loading/entry-model";
+import { localLoadingLines, localPurchaseLoadingStats } from "@/lib/purchases/local-purchase-loading-entry";
+import { LocalLoadingWindow, saveLocalLoading } from "@/components/erp/local-loading-window";
 import { LoadingDocumentsDialog, LoadingDocumentsMenuItems, type LoadingDocRequest } from "@/components/invoices/loading-documents";
 import { combineLoadingOverrides, localPurchaseEntryOverride } from "@/lib/reports/trade-documents/loading-documents";
 import { laneReportHref, sendLoadedToJournal } from "@/lib/purchases/lane-client";
@@ -365,48 +357,6 @@ export function LocalPurchaseDestinationQueueView({
 
   // The panel already validated the form (validateLoadingEntry); the API re-validates quantity, destination and payment on its own.
   // A refusal comes back as { ok: false, error } and the panel shows it in its red box with the typed values kept.
-  async function submitLoadingPanelEntry(values: LoadingEntryValues): Promise<{ ok: true } | { ok: false; error: string }> {
-    const generic = tt("lent.err_generic", "The loading could not be recorded. Please try again.");
-    const numQty = parseNumber(values.quantity);
-    if (!loadingModalBill || !(numQty > 0)) return { ok: false, error: generic };
-    const stored = storedEntryFields(values);
-
-    setLoadingSubmitting(true);
-    try {
-      const res = await fetch("/api/erp/purchases/local-purchase/destination-stage", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          purchaseId: loadingModalBill.id,
-          stage: "loading",
-          loadingEntry: {
-            ...(editingEntry?.id ? { entryId: String(editingEntry.id) } : {}),
-            loadingDate: values.loadingDate,
-            truckId: stored.truckId,
-            truckNo: values.truckNo,
-            truckName: stored.truckName,
-            driverName: values.driverName,
-            driverMobile: stored.driverMobile,
-            destination: stored.destination,
-            remarks: values.remarks || undefined,
-            loadedQuantity: numQty,
-            grossWeight: values.grossWeight ? parseNumber(values.grossWeight) : undefined,
-            netWeight: values.netWeight ? parseNumber(values.netWeight) : undefined,
-          },
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) return { ok: false, error: data?.error?.message || generic };
-      void loadPurchases();
-      setEditingEntry(null);
-      return { ok: true };
-    } catch {
-      return { ok: false, error: generic };
-    } finally {
-      setLoadingSubmitting(false);
-    }
-  }
-
   const config = STAGE_CONFIG[stage];
 
   const countries = useMemo(
@@ -1712,67 +1662,28 @@ export function LocalPurchaseDestinationQueueView({
       {/* Shared New Loading Entry Side Panel */}
       {loadingModalBill && (() => {
         const lb = loadingModalBill as any;
-        const { booked, loaded, entries } = getLoadingStats(loadingModalBill);
+        const { booked, loaded } = getLoadingStats(loadingModalBill);
         const unit = String(lb.quantity_name || lb.quantityName || "Bags");
-        const received = Boolean(lb.goods_received_at ?? lb.goodsReceivedAt);
-        const mappedEntries: PanelEntry[] = entries.map((e: any, idx: number) => {
-          const dest = parseDestination(e.destination);
-          return {
-            id: String(e.id || idx),
-            truckNo: String(e.truckNo || ""),
-            truckId: e.truckId ? String(e.truckId) : undefined,
-            truckName: e.truckName ? String(e.truckName) : undefined,
-            driverName: e.driverName ? String(e.driverName) : undefined,
-            loadingDate: String(e.loadingDate || ""),
-            quantity: Number(e.loadedQuantity || 0),
-            unit: String(e.quantityName || unit),
-            gross: e.grossWeight != null ? Number(e.grossWeight) : undefined,
-            net: e.netWeight != null ? Number(e.netWeight) : undefined,
-            destination: dest,
-            // Stored status stays "loaded"; the panel maps it to In transit / At port / In warehouse (display only, stockStatusOf).
-            status: dest?.kind === "warehouse" && received ? "in_warehouse" : String(e.status || "loaded"),
-            createdAt: e.createdAt ? String(e.createdAt) : undefined,
-          };
-        });
+        const lines = localLoadingLines(lb), draft = lines.find((l) => l.draft) ?? null;
         return (
-          <LoadingEntryPanel
-            stepped
-            key={editingEntry?.id ? `edit-${editingEntry.id}` : "new"}
-            exportDetailsOptional
-            titleText={editingEntry ? tt("lent.title_edit", "Edit Loading Entry") : undefined}
-            open={true}
-            onClose={() => { setLoadingModalBill(null); setEditingEntry(null); }}
+          <LocalLoadingWindow
+            key={editingEntry?.id ? `edit-${editingEntry.id}` : draft ? `draft-${draft.id}` : "new"}
             lang={activeLang}
-            header={{
-              billNo: String(lb.serialNo || lb.journal_serial_no || `LP-${String(lb.id ?? "").slice(0, 5).toUpperCase()}`),
-              goodsName: String(lb.goodsName || lb.goods_name || ""),
-              unit,
+            bill={{
+              no: String(lb.serialNo || lb.journal_serial_no || `LP-${String(lb.id ?? "").slice(0, 5).toUpperCase()}`),
+              goods: String(lb.goodsName || lb.goods_name || ""), supplier: String(lb.supplierName || lb.supplier_name || ""), unit,
+              gross: billGrossWeight(loadingModalBill), net: billNetWeight(loadingModalBill),
             }}
             booked={booked}
             // Editing: this entry's own quantity is free again (the server re-checks the same rule).
             loaded={editingEntry ? Math.max(0, loaded - Number(editingEntry.loadedQuantity || 0)) : loaded}
-            entries={mappedEntries}
-            billWeights={{ gross: billGrossWeight(loadingModalBill), net: billNetWeight(loadingModalBill) }}
-            defaults={editingEntry ? {
-              truckId: editingEntry.truckId ? String(editingEntry.truckId) : undefined,
-              truckNo: String(editingEntry.truckNo || ""),
-              truckName: String(editingEntry.truckName || ""),
-              driverName: String(editingEntry.driverName || ""),
-              driverMobile: String(editingEntry.driverMobile || editingEntry.driverPhone || ""),
-              loadingDate: String(editingEntry.loadingDate || ""),
-              quantity: String(editingEntry.loadedQuantity ?? ""),
-              grossWeight: editingEntry.grossWeight != null ? String(editingEntry.grossWeight) : "",
-              netWeight: editingEntry.netWeight != null ? String(editingEntry.netWeight) : "",
-              remarks: String(editingEntry.remarks || ""),
-              ...valuesFromDestination(parseDestination(editingEntry.destination)),
-            } : {
-              // The truck / driver on the bill are the booked ones until the first entry; after that the header only repeats the last entry.
-              ...(entries.length === 0 ? { truckNo: String(lb.truckNo || lb.truck_no || ""), driverName: String(lb.driverName || lb.driver_name || "") } : {}),
-              warehouseId: String(lb.warehouse_id || lb.warehouseId || ""),
-              warehouseName: String(lb.warehouseName || lb.warehouse_name || ""),
+            saved={editingEntry ? lines.find((l) => l.id === String(editingEntry.id)) ?? null : draft}
+            onClose={() => { setLoadingModalBill(null); setEditingEntry(null); }}
+            onSave={async (entry) => {
+              const problem = await saveLocalLoading(String(lb.id), entry, tt("lent.err_generic", "The loading could not be recorded. Please try again."));
+              if (!problem) { setLoadingModalBill(null); setEditingEntry(null); void loadPurchases(); }
+              return problem;
             }}
-            submitting={loadingSubmitting}
-            onSubmit={submitLoadingPanelEntry}
           />
         );
       })()}

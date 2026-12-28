@@ -78,7 +78,7 @@ describe("Local Sales transfer verification report", () => {
     const text = view({ onPost: () => {}, order: half });
     expect(text).toContain("Posted — status incomplete");
     expect(text).toContain("Do not post it again");
-    expect(document.querySelector("footer")?.textContent).not.toContain("Transfer / Post");
+    expect(document.querySelector("[data-testid=sales-transfer] header")!.textContent).not.toContain("Transfer / Post");
   });
 
   it("follows the selected language (Urdu)", () => {
@@ -103,6 +103,16 @@ describe("Local Sales transfer report: tax", () => {
     expect(text).toContain("VAT Amount (5%)");
     expect(text).toContain("AED 4,500");
     expect(text).toContain("AED 94,500");
+  });
+  it("writes the same amount to DR and CR, asks once more only by its red button, and keeps Print to this bill", () => {
+    let posted = 0;
+    view({ onPost: () => { posted += 1; } });
+    const written = document.querySelector("[data-testid=record-post]")!;
+    expect(written.querySelectorAll("tbody tr")).toHaveLength(2);
+    expect(written.querySelector("tfoot")!.textContent).toBe("Total22,725.0022,725.00");
+    expect(posted).toBe(0);
+    act(() => (document.querySelector("[data-testid=sbtr-post]") as HTMLButtonElement).click());
+    expect(posted).toBe(1);
   });
   it("shows no tax lines for a bill without tax", () => {
     expect(view({})).not.toContain("VAT Amount");

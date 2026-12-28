@@ -90,6 +90,7 @@ export function StockPipelineView({ lang: langProp, role }: { lang?: string; rol
   // ── click a bill → the full A4 detail (same rows as the bill's line) ──
   const [openBill, setOpenBill] = useState<string | null>(null);
   const detail = useMemo(() => (openBill ? buildBillDetail(scoped, openBill, lotNo) : null), [openBill, scoped, lotNo]);
+  const billOf = openBill ? scoped.find((r) => r.sourceId === openBill) : undefined;
 
   // ── ⋮ menu: export, refresh, the other stock reports (Print stays the bar's own default item) ──
   const exportCsv = () => {
@@ -312,7 +313,8 @@ export function StockPipelineView({ lang: langProp, role }: { lang?: string; rol
         </LotPanel>
       )}
 
-      {detail ? <StockPipelineBillDetail s={s} detail={detail} onClose={() => setOpenBill(null)} /> : null}
+      {detail ? <StockPipelineBillDetail s={s} detail={detail} parties={billOf && { ownName: billOf.purchaseAccountName, ownNo: billOf.purchaseAccountNo, sellerName: billOf.salesAccountName || billOf.supplierName, sellerNo: billOf.salesAccountNo }}
+        scope={billOf && { countryId: billOf.countryId, countryBranchId: billOf.countryBranchId, cityBranchId: billOf.cityBranchId }} onClose={() => setOpenBill(null)} /> : null}
     </div>
   );
 }
