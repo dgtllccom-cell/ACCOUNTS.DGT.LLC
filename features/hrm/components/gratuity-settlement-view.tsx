@@ -21,7 +21,7 @@ const TONE: Record<string, string> = {
   cancelled: "bg-slate-100 text-slate-500 dark:bg-slate-800",
 };
 
-export function GratuitySettlementView({ lang }: { lang?: string }) {
+export function GratuitySettlementView({ lang, embedded = false }: { lang?: string; /** inside the Gratuity & End-of-Service page (its top bar is the page's) */ embedded?: boolean }) {
   const s = useErpScreen("hrm", lang);
   const [rows, setRows] = useState<Row[]>([]);
   const [employees, setEmployees] = useState<Row[]>([]);
@@ -49,11 +49,21 @@ export function GratuitySettlementView({ lang }: { lang?: string }) {
 
   useEffect(() => { void load(); }, [load]);
 
-  if (openId) return <SettlementDetail s={s} id={openId} onBack={() => { setOpenId(null); void load(); }} />;
+  if (openId) return <SettlementDetail s={s} id={openId} embedded={embedded} onBack={() => { setOpenId(null); void load(); }} />;
 
   return (
-    <section dir={s.dir} className="min-h-screen bg-slate-50/50 dark:bg-slate-950/50 p-4 sm:p-6 lg:p-8">
-      <div className="mx-auto max-w-screen-xl space-y-5">
+    <section dir={s.dir} className={embedded ? "space-y-3" : "min-h-screen bg-slate-50/50 dark:bg-slate-950/50 p-4 sm:p-6 lg:p-8"}>
+      <div className={embedded ? "space-y-3" : "mx-auto max-w-screen-xl space-y-5"}>
+        {embedded ? (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button type="button" onClick={() => void load()} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-xs font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200">
+              <RefreshCw className="h-3.5 w-3.5" />{s.t("refresh", "Refresh")}
+            </button>
+            <button type="button" onClick={() => setShowCalc(true)} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white hover:bg-emerald-700">
+              <Calculator className="h-3.5 w-3.5" />{s.t("grat_calc", "Calculate Settlement")}
+            </button>
+          </div>
+        ) : (
         <DemoTopBar
           icon={<Banknote />}
           title={s.t("grat_title", "Gratuity & Final Settlement")}
@@ -66,11 +76,12 @@ export function GratuitySettlementView({ lang }: { lang?: string }) {
             <Calculator className="h-3.5 w-3.5" />{s.t("grat_calc", "Calculate Settlement")}
           </button>
         </DemoTopBar>
+        )}
 
         {error ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p> : null}
 
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <table className="w-full text-xs">
+          <table className="w-full border-collapse text-xs [&_td]:border [&_td]:border-slate-300 [&_th]:border [&_th]:border-slate-300 dark:[&_td]:border-slate-700 dark:[&_th]:border-slate-700">
             <thead className="bg-slate-50 dark:bg-slate-800/60">
               <tr className="text-start">
                 <Th className="px-3 py-2.5">{s.t("grat_no", "Settlement No")}</Th>
@@ -164,7 +175,7 @@ function CalcForm({ s, employees, onClose, onDone }: { s: ReturnType<typeof useE
   );
 }
 
-function SettlementDetail({ s, id, onBack }: { s: ReturnType<typeof useErpScreen>; id: string; onBack: () => void }) {
+function SettlementDetail({ s, id, onBack, embedded = false }: { s: ReturnType<typeof useErpScreen>; id: string; onBack: () => void; embedded?: boolean }) {
   const [row, setRow] = useState<Row | null>(null);
   const [ledgers, setLedgers] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
@@ -239,6 +250,19 @@ function SettlementDetail({ s, id, onBack }: { s: ReturnType<typeof useErpScreen
           </>
         ) : (
           <>
+            {embedded ? (
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+                <button type="button" onClick={onBack} className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-700"><ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" />{s.t("grat_back", "All Settlements")}</button>
+                <b className="font-mono text-sm text-slate-900 dark:text-slate-100">{row.settlement_no}</b>
+                <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${TONE[row.status] || TONE.draft}`}>{s.t(`grat_st_${row.status}`, row.status)}</span>
+                <span className="text-xs text-slate-500">{row.employee_name} · {row.employee_code}</span>
+                <div className="ms-auto flex flex-wrap items-center gap-1.5">
+                  <UniversalPrintActionButton reportConfig={printConfig} />
+                  {row.status === "calculated" ? <button type="button" disabled={busy} onClick={() => void act("approve")} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-bold"><ShieldCheck className="h-3.5 w-3.5" />{s.t("payroll_approve", "Approve")}</button> : null}
+                  {["calculated", "approved"].includes(row.status) ? <button type="button" disabled={busy} onClick={() => { if (window.confirm(s.t("grat_cancel_confirm", "Cancel this settlement?"))) void act("cancel"); }} className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-bold">{s.t("cancel", "Cancel")}</button> : null}
+                </div>
+              </div>
+            ) : (
             <DemoTopBar
               icon={<Banknote />}
               title={row.settlement_no}
@@ -255,6 +279,7 @@ function SettlementDetail({ s, id, onBack }: { s: ReturnType<typeof useErpScreen
                 <button type="button" disabled={busy} onClick={() => { if (window.confirm(s.t("grat_cancel_confirm", "Cancel this settlement?"))) void act("cancel"); }} className={demoGhostBtn}>{s.t("cancel", "Cancel")}</button>
               ) : null}
             </DemoTopBar>
+            )}
 
             {error ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p> : null}
 

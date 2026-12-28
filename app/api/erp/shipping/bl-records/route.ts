@@ -30,6 +30,8 @@ const querySchema = z.object({
   countryBranchId: uuidSchema.optional(),
   cityBranchId: uuidSchema.optional(),
   q: z.string().trim().max(200).optional(),
+  // one entry, opened from a handover
+  id: uuidSchema.optional(),
   // one of the four registers (BL, Truck, Air, Train Entry); without it every way is returned, as before
   mode: z.enum(ENTRY_MODES).optional(),
   limit: z.coerce.number().int().min(1).max(300).default(100)
@@ -255,6 +257,7 @@ export async function GET(request: NextRequest) {
       countryBranchId: request.nextUrl.searchParams.get("countryBranchId") ?? undefined,
       cityBranchId: request.nextUrl.searchParams.get("cityBranchId") ?? undefined,
       q: request.nextUrl.searchParams.get("q") ?? undefined,
+      id: request.nextUrl.searchParams.get("id") ?? undefined,
       mode: request.nextUrl.searchParams.get("mode") ?? undefined,
       limit: request.nextUrl.searchParams.get("limit") ?? undefined
     });
@@ -318,6 +321,7 @@ export async function GET(request: NextRequest) {
       if (!sides.shipping) recordsQuery = (recordsQuery as any).or(BUSINESS_LINKS.map((c) => `${c}.not.is.null`).join(","));
       else if (!sides.business) recordsQuery = (recordsQuery as any).or(`and(${BUSINESS_LINKS.map((c) => `${c}.is.null`).join(",")}),clearing_agent_id.not.is.null`);
     }
+    if (query.id) recordsQuery = recordsQuery.eq("id", query.id);
     // , ( ) " \ and the wildcards are part of the filter language: a search text must not change the filter
     const words = (query.q ?? "").replace(/[,()"\\%*]/g, " ").trim();
     if (words) {
@@ -549,6 +553,7 @@ export async function PATCH(request: NextRequest) {
     });
     // the way of an entry never changes: it would move to another register
     const mode = modeOf(before);
+    if (shippingLineName !== undefined && shippingLineName.length < 2 && (shipmentStatus ?? before.shipment_status) !== "draft") return refuse(session, 400, "tent.err_carrier", "Write the carrier before the entry leaves the draft.");
     const newOrderId = body.orderId && body.orderId !== before.report_payload?.orderId ? body.orderId : null;
     const order = newOrderId ? await orderForEntry(session, newOrderId) : null;
     if (newOrderId && !order) return refuse(session, 403, "tent.err_order", "This customer order cannot be opened by your login.");

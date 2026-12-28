@@ -40,6 +40,8 @@ export type TaskHandoverModalProps = {
   customerPartyName?: string | null;
   onSuccess?: () => void;
   lang?: string | null;
+  /** offer only the users of this city branch (Super Admin and its country's admins are left out) */
+  onlyCityBranchId?: string | null;
 };
 
 type AssigneeUser = {
@@ -73,6 +75,7 @@ export function TaskHandoverModal({
   customerPartyName,
   onSuccess,
   lang,
+  onlyCityBranchId,
 }: TaskHandoverModalProps) {
   const s = useErpScreen("thm", lang);
 
@@ -98,7 +101,7 @@ export function TaskHandoverModal({
         const res = await apiGet<{ users: AssigneeUser[] }>(`/api/erp/users/eligible-assignees?${q.toString()}`);
         // A record is handed over only inside its own country: users of another country (e.g. a Pakistan branch
         // admin on a UAE bill) are not offered. Global users (no country, e.g. Super Admin) stay available.
-        const users = (res.users || []).filter((u) => !sourceCountryId || !u.countryId || u.countryId === sourceCountryId);
+        const users = (res.users || []).filter((u) => !sourceCountryId || !u.countryId || u.countryId === sourceCountryId).filter((u) => !onlyCityBranchId || u.cityBranchId === onlyCityBranchId);
         setAssignees(users);
         if (users.length && !users.some((u) => u.id === selectedUserId)) {
           setSelectedUserId(users[0].id);
@@ -111,7 +114,7 @@ export function TaskHandoverModal({
     }
 
     void loadEligibleUsers();
-  }, [open, domain, defaultTask, sourceCountryId]);
+  }, [open, domain, defaultTask, sourceCountryId, onlyCityBranchId]);
 
   const selectedAssignee = assignees.find((u) => u.id === selectedUserId);
 

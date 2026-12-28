@@ -3,6 +3,9 @@ import { z } from "zod";
 import { requireErpSession } from "@/lib/auth/session";
 import { apiOk, ApiClientError, handleApiError } from "@/lib/api/response";
 import { authorizeApiScope, sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
+import { hasRolePermission } from "@/lib/permissions/middleware";
+import { isShippingDomainOnly } from "@/lib/permissions/shipping-explicit-gate";
+import { allowedRowDomains } from "@/lib/permissions/domain-scope";
 import { withReadPg } from "@/lib/db/local-postgres";
 import { bookingAccountNumbers } from "@/lib/purchases/loading-party-links";
 import { accountByNumber, accountCompanies, type CompanyLite, type LinkedAccount } from "@/lib/accounts/account-companies";
@@ -16,15 +19,21 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
  *   GET ?purchaseOrderId=…  → the booking's DR (purchase) and CR (sales) accounts with their linked companies
  *   GET ?accountQuery=…     → accounts in the user's scope matching a name or code, each with its linked companies
  *                             (Notify Party / Importer / Exporter)
+ *   GET ?customerId=…       → the account number of a customer (transport entries of the Shipping side)
  */
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
     const session = await requireErpSession();
-    authorizeApiScope(session, { resource: "purchases", action: "read" });
     const params = req.nextUrl.searchParams;
     const accountQuery = (params.get("accountQuery") ?? "").trim().slice(0, 80);
+    const customerId = params.get("customerId");
+    // the account search serves the transport entries of the Shipping side too; a purchase order stays with Purchase
+    const own = accountQuery || customerId ? hasRolePermission(session, "purchases", "read") : true;
+    authorizeApiScope(session, { resource: own ? "purchases" : "shipping_records", action: "read" });
+    // a Shipping login finds the accounts of its own side only, as in the account list
+    const domains = own && !isShippingDomainOnly(session) ? null : allowedRowDomains(session);
     const purchaseOrderId = params.get("purchaseOrderId");
     const lang = (await getRequestLanguage(z.enum(["en", "ur", "ar", "fa", "ps"]).optional().catch(undefined).parse(params.get("lang") ?? undefined))) as SupportedLanguage;
     const locCompanies = (list: CompanyLite[]) => localizeRecordNames(list, "companies", "name", lang);
@@ -32,17 +41,27 @@ export async function GET(req: NextRequest) {
     const scope = sessionSqlScope(session);
 
     const result = await withReadPg(async (sql) => {
+      const ownSide = domains ? sql`and ea.operational_domain in ${sql(domains)}` : sql``;
       if (accountQuery) {
         const like = `%${accountQuery.replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
         const accounts = await sql`
           select ea.id::text as id, coalesce(ea.account_number, ea.code, '') as no, ea.name
           from public.enterprise_accounts ea
           where ea.deleted_at is null and (${sqlScopeCondition(sql, scope, "ea")})
-            and (ea.account_number ilike ${like} or ea.code ilike ${like} or ea.name ilike ${like})
+            and (ea.account_number ilike ${like} or ea.code ilike ${like} or ea.name ilike ${like}) ${ownSide}
           order by ea.name limit 12`;
         const companies = await accountCompanies(sql, accounts.map((a: any) => a.id));
         const named = await locAccounts(accounts.map((a: any) => ({ id: String(a.id), no: String(a.no), name: String(a.name ?? "") })));
         return { accounts: await Promise.all(named.map(async (a) => ({ ...a, companies: await locCompanies(companies[a.id] ?? []) }))) };
+      }
+      if (customerId) {
+        const id = z.string().uuid().parse(customerId);
+        const accounts = await sql`
+          select ea.id::text as id, coalesce(ea.account_number, ea.code, '') as no, ea.name
+          from public.enterprise_accounts ea
+          where ea.deleted_at is null and (${sqlScopeCondition(sql, scope, "ea")}) and (ea.id = ${id}::uuid or ea.customer_id = ${id}::uuid) ${ownSide}
+          order by ea.created_at limit 5`;
+        return { accounts: (await locAccounts(accounts.map((a: any) => ({ id: String(a.id), no: String(a.no), name: String(a.name ?? "") })))).map((a) => ({ ...a, companies: [] })) };
       }
       const orderId = z.string().uuid().parse(purchaseOrderId);
       const [order] = await sql`

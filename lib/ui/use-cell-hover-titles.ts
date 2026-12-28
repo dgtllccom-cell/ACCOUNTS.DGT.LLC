@@ -21,6 +21,9 @@ export function isEditableCell(cell: Element): boolean {
 }
 
 export function cellHoverText(cell: HTMLElement): string {
+  // a cell that shows a short form carries its full text itself
+  const full = cell.getAttribute("data-hover-full");
+  if (full) return full;
   let source: HTMLElement = cell;
   if (cell.querySelector(HIDDEN_PARTS)) {
     source = cell.cloneNode(true) as HTMLElement;

@@ -1,20 +1,19 @@
 "use client";
 
-import { DemoCard, DemoTopBar, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
+import { DemoCard, DemoTopBar, DEMO_CARD_COLORS, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
+import { ContactCell, contactTd, contactTh, entryMessage } from "@/components/ledger/contact-cell";
+import { DrCrMark, EntryNoCell, NarrationCell, entryKind, ledgerTd, ledgerTh, narrationHover, serialOf } from "@/components/ledger/ledger-cells";
+import { dayOf, localDay, narrationLine } from "@/lib/reports/narration";
 import { DemoCardsGrid } from "@/components/design/sl-demo-extras";
 import { SavedText } from "@/components/i18n/saved-text";
 import { localizeName } from "@/lib/i18n/transliteration";
-import { DownloadActionIcon } from "@/components/ui/download-action-icon";
 import { useEffect, useMemo, useState } from "react";
 import {
-  Calendar,
   Download,
   FileText,
   Loader2,
-  MoreVertical,
   Printer,
   Search,
-  X,
   BookOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -55,21 +54,10 @@ type SessionInfo = {
   scopes?: any;
 };
 
-function todayIso() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function monthStartIso() {
-  const d = new Date();
-  d.setDate(1);
-  return d.toISOString().slice(0, 10);
-}
-
-function yearStartIso() {
-  const d = new Date();
-  d.setMonth(0, 1);
-  return d.toISOString().slice(0, 10);
-}
+// the user's own calendar day (toISOString() is a day behind in the first hours of a Dubai day)
+const todayIso = () => localDay(new Date());
+const monthStartIso = () => { const d = new Date(); return localDay(new Date(d.getFullYear(), d.getMonth(), 1)); };
+const yearStartIso = () => localDay(new Date(new Date().getFullYear(), 0, 1));
 
 function fmtNumber(value: number | null | undefined) {
   const n = Number(value ?? 0);
@@ -79,8 +67,8 @@ function fmtNumber(value: number | null | undefined) {
 }
 
 function fmtBalance(balance: number, normalBalance?: "debit" | "credit") {
-  if (!balance) return { text: "0.00", isDr: false, isCr: false, color: "text-slate-500" };
-  const isCredit = normalBalance === "debit" ? balance < 0 : balance > 0;
+  if (Math.abs(balance) < 0.005) return { text: "0.00", isDr: false, isCr: false, color: "text-slate-500" };
+  const isCredit = normalBalance === "credit" ? balance > 0 : balance < 0;
   const absBal = Math.abs(balance);
   return {
     text: `${fmtNumber(absBal)} ${isCredit ? "CR" : "DR"}`,
@@ -90,11 +78,7 @@ function fmtBalance(balance: number, normalBalance?: "debit" | "credit") {
   };
 }
 
-function fmtDate(value: string | null | undefined) {
-  if (!value) return "-";
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString();
-}
+const fmtDate = (value: string | null | undefined) => dayOf(value) || "-";
 
 function safeText(value: string | null | undefined) {
   const v = (value ?? "").trim();
@@ -104,46 +88,6 @@ function safeText(value: string | null | undefined) {
 function branchLabel(row: LedgerLookupRow | null) {
   if (!row) return "-";
   return row.cityBranchName || row.countryBranchName || row.countryName || "-";
-}
-
-function getCountryCode(countryName: string | null | undefined): string {
-  if (!countryName) return "CO";
-  const name = countryName.toLowerCase().trim();
-  if (name.includes("pakistan")) return "PK";
-  if (name.includes("india")) return "IN";
-  if (name.includes("iran")) return "IR";
-  if (name.includes("afghanistan")) return "AF";
-  if (name.includes("uae") || name.includes("dubai") || name.includes("emirates")) return "AE";
-  
-  const clean = name.replace(/[^a-z]/g, "");
-  return clean.slice(0, 2).toUpperCase() || "CO";
-}
-
-function getBranchCode(branchName: string | null | undefined): string {
-  if (!branchName) return "-";
-  
-  let cleanName = branchName;
-  if (branchName.includes(" - ")) {
-    const parts = branchName.split(" - ");
-    cleanName = parts[1] || parts[0] || branchName;
-  }
-  
-  const name = cleanName.toLowerCase().trim();
-  
-  if (name.includes("quetta")) return "QT";
-  if (name.includes("dubai") || name.includes("uae") || name.includes("emirates")) return "DXB";
-  if (name.includes("kabul")) return "KBL";
-  if (name.includes("chaman")) return "CHM";
-  if (name.includes("peshawar")) return "PEW";
-  if (name.includes("tehran") || name.includes("iran")) return "THR";
-  if (name.includes("delhi") || name.includes("india")) return "DEL";
-  
-  const clean = name.replace("main branch", "").replace("branch", "").trim();
-  if (clean.length >= 2) {
-    const code = clean.replace(/[^a-z]/g, "").slice(0, 3).toUpperCase();
-    return code || "BR";
-  }
-  return cleanName.slice(0, 3).toUpperCase();
 }
 
 function exportCsv(filename: string, rows: string[][]) {
@@ -222,7 +166,6 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
   const [selectedBranch, setSelectedBranch] = useState("");
   const [selectedUser, setSelectedUser] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [actionsOpen, setActionsOpen] = useState(false);
 
   const isSuperAdmin = useMemo(() => session ? (session.scopes?.isSuperAdmin || session.roles?.includes("super_admin")) : true, [session]);
 
@@ -311,7 +254,8 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
         ledgerId: id,
         fromDate: nextFromDate,
         toDate: nextToDate,
-        limit: 5000
+        limit: 5000,
+        includeBillDetails: true
       });
       if (statement.header) {
         setAccount(statement.header);
@@ -324,7 +268,7 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
         debit: statement.totals.debit,
         credit: statement.totals.credit,
         openingBalance: (statement.totals as any).openingBalance ?? 0,
-        balance: statement.totals.balance || statement.header?.currentBalance || 0
+        balance: statement.totals.balance ?? 0
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load ledger statement.");
@@ -359,7 +303,7 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
     setError(null);
   }
 
-  async function printLedger() {
+  async function printLedger(asPdf = false) {
     const tr = (label: string) => translateHeader(activeLang, label);
 
     // No account selected yet — still produce a proper (empty) statement so the
@@ -433,14 +377,14 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
         countryName: brand.countryName || account.countryName || selectedCountry || "Global Scope",
         mainBranch: account.countryBranchName || "Main Branch",
         cityBranch: account.cityBranchName || selectedBranch || "City Branch",
-        branchCode: account.cityBranchId || account.countryBranchId || "-",
+        branchCode: lines.find((l) => l.branchCode)?.branchCode || "-",
         address: account.address || `${account.cityBranchName || ""}, ${account.countryName || ""}`.replace(/^[\s,]+|[\s,]+$/g, "") || undefined,
-        openingBalance: openBal,
-        openingDcType: openBal >= 0 ? "Dr" : "Cr",
+        openingBalance: Math.abs(openBal),
+        openingDcType: fmtBalance(openBal, account.normalBalance).isCr ? "Cr" : "Dr",
         totalDebit: totDr,
         totalCredit: totCr,
-        closingBalance: closeBal,
-        closingDcType: closeBal >= 0 ? "Dr" : "Cr",
+        closingBalance: Math.abs(closeBal),
+        closingDcType: fmtBalance(closeBal, account.normalBalance).isCr ? "Cr" : "Dr",
         datePeriod: `${fromDate || "Start"} → ${toDate || "Today"}`,
       },
       partyDetails: {
@@ -451,36 +395,32 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
         departmentOrBranch: account.cityBranchName || account.countryBranchName || account.countryName || undefined,
       },
       columns: [
-        { key: "entryDate", label: tr("Date"), format: "date", width: "8%" },
-        { key: "entrySerial", label: tr("Entry Serial"), align: "center", width: "10%" },
-        { key: "branchCode", label: tr("Branch Code"), align: "center", width: "8%" },
-        { key: "branchName", label: tr("Branch Name"), width: "10%" },
-        { key: "referenceNo", label: tr("Roznamcha No."), width: "10%" },
-        { key: "createdByName", label: tr("User Name"), width: "10%" },
-        { key: "createdById", label: tr("User Code"), align: "center", width: "8%" },
-        { key: "description", label: tr("Details / Narration"), width: "18%" },
-        { key: "debit", label: tr("Debit"), format: "currency", align: "right", width: "9%" },
-        { key: "credit", label: tr("Credit"), format: "currency", align: "right", width: "9%" },
-        { key: "runningBalance", label: tr("Balance"), format: "currency", align: "right", width: "10%" },
+        { key: "entryDate", label: t(activeLang, "ltab.date", "Date") },
+        { key: "entrySerial", label: t(activeLang, "ltab.serial", "Serial") },
+        { key: "branchCode", label: t(activeLang, "ltab.branch", "Branch") },
+        { key: "createdById", label: t(activeLang, "ltab.user", "User") },
+        { key: "referenceNo", label: t(activeLang, "ltab.no", "No.") },
+        { key: "description", label: t(activeLang, "ltab.details", "Details"), width: "38%" },
+        { key: "debit", label: tr("Debit"), format: "currency", align: "right" },
+        { key: "credit", label: tr("Credit"), format: "currency", align: "right" },
+        { key: "runningBalance", label: tr("Balance"), format: "currency", align: "right" },
       ],
       rows: displayedLines.map((line) => ({
-        entryDate: line.entryDate,
-        entrySerial: line.branchSerialNo || line.countrySerialNo || line.superAdminSerialNo || "-",
-        branchCode: account.cityBranchId || account.countryBranchId || "-",
-        branchName: line.branchName || account.cityBranchName || account.countryBranchName || "-",
-        referenceNo: line.referenceNo || "-",
-        createdByName: line.createdByName || "-",
-        createdById: line.createdById ? `USR-${line.createdById.slice(0, 4).toUpperCase()}` : "-",
-        description: line.description || "-",
+        entryDate: fmtDate(line.entryDate),
+        entrySerial: serialOf(line).shown,
+        branchCode: line.branchCode || line.branchName || "-",
+        createdById: line.createdByCode || line.createdByName || "-",
+        referenceNo: [line.referenceNo || "-", entryKind(line, activeLang)].filter(Boolean).join("\n"),
+        description: narrationLine(line.description) || "-",
         debit: line.debit || 0,
         credit: line.credit || 0,
-        runningBalance: line.runningBalance || 0,
-        dcType: (line.runningBalance || 0) >= 0 ? "Dr" : "Cr",
+        runningBalance: Math.abs(line.runningBalance || 0),
+        dcType: fmtBalance(line.runningBalance, account.normalBalance).isCr ? "Cr" : fmtBalance(line.runningBalance, account.normalBalance).isDr ? "Dr" : "",
       })),
       totals: {
         debit: totDr,
         credit: totCr,
-        runningBalance: closeBal,
+        runningBalance: Math.abs(closeBal),
       },
       showSignatures: true,
       signatureBlocks: [
@@ -488,20 +428,18 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
         { title: tr("Verified & Audited"), subtitle: "Internal Audit" },
         { title: tr("Authorized Signature"), subtitle: "Finance Director" },
       ],
-      autoPrint: false,
+      autoPrint: asPdf,
     });
   };
 
   function downloadCsv() {
     let runningUsd = 0;
     const creditNormal = account?.normalBalance === "credit";
-    const countryColHeader = `${account ? getCountryCode(account.countryName) : "CO"}/Serial`;
-    
     const headers = [
       "Date",
-      "SA/Serial",
-      countryColHeader,
-      "BR/Serial",
+      "Super Admin Serial",
+      "Country Serial",
+      "Branch Serial",
       "Branch Code",
       "User Name",
       "No.",
@@ -517,7 +455,7 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
 
     exportCsv("new-ledger-statement.csv", [
       headers,
-      ...lines.map((line, index) => {
+      ...lines.map((line) => {
         const usdDebit = line.debit > 0 ? line.usdAmount : 0;
         const usdCredit = line.credit > 0 ? line.usdAmount : 0;
         runningUsd += creditNormal ? usdCredit - usdDebit : usdDebit - usdCredit;
@@ -526,8 +464,8 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
           line.superAdminSerialNo || "-",
           line.countrySerialNo || "-",
           line.branchSerialNo || "-",
-          getBranchCode(line.branchName),
-          line.createdByName || "-",
+          line.branchCode || line.branchName || "-",
+          line.createdByCode || line.createdByName || "-",
           line.referenceNo || "-",
           line.description || "-",
           fmtNumber(line.debit),
@@ -545,7 +483,8 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
   useEffect(() => {
     fetch("/api/erp/auth/session", { credentials: "include" })
       .then((r) => r.json())
-      .then((data) => setSession(data))
+      // the endpoint answers { ok, data }
+      .then((data) => setSession(data?.data ?? data))
       .catch(() => null);
   }, []);
 
@@ -567,6 +506,9 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
             if (found) {
               setLedgerId(found.ledgerId);
               void loadAccountById(found.ledgerId);
+            } else if (/^[0-9a-f-]{36}$/i.test(initialAccount)) {
+              // an account past the first 500 of the list
+              void loadAccountById(initialAccount);
             }
           }
         }
@@ -581,101 +523,89 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
 
   return (
     <div className="w-full space-y-4 p-4 md:p-6 print:p-0">
-      <div className="rounded-lg border bg-card p-3 shadow-sm print:hidden">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="w-full md:w-[320px]">
-            <SearchSelect
-              label=""
-              value={ledgerId}
-              placeholder={t(activeLang, "ledger.nld_search_account_ph", "Search or select account...")}
-              options={ledgerOptions}
-              optionHoverDetails
-              onValueChange={(value) => {
-                setLedgerId(value);
-                void loadAccountById(value);
-              }}
-            />
-          </div>
-          <div className="w-full md:w-[150px]">
-            <SearchSelect
-              label=""
-              value={selectedCountry}
-              placeholder={t(activeLang, "common.all_countries", "All Countries")}
-              options={countryOptions}
-              onValueChange={(value) => {
-                setSelectedCountry(value);
-                setLedgerId("");
-              }}
-            />
-          </div>
-          <div className="w-full md:w-[160px]">
-            <SearchSelect
-              label=""
-              value={selectedBranch}
-              placeholder={t(activeLang, "common.all_branches", "All Branches")}
-              options={branchOptions}
-              onValueChange={(value) => {
-                setSelectedBranch(value);
-                setLedgerId("");
-              }}
-            />
-          </div>
-          <div className="w-full md:w-[150px]">
-            <SearchSelect
-              label=""
-              value={selectedUser}
-              placeholder={t(activeLang, "report.filter_all_users", "All Users")}
-              options={userOptions}
-              onValueChange={(value) => {
-                setSelectedUser(value);
-              }}
-            />
-          </div>
-          <div className="w-full md:w-[17rem]">
-            <ErpDatePicker
-              mode="range"
-              lang={activeLang}
-              size="sm"
-              applyLabel="update"
-              value={{ from: fromDate || null, to: toDate || null }}
-              onApply={(v) => {
-                setFromDate(v.from ?? monthStartIso());
-                setToDate(v.to ?? todayIso());
-                if (ledgerId) void loadAccountById(ledgerId);
-              }}
-            />
-          </div>
-          <Button 
-            type="button" 
-            onClick={() => void loadAccountById(ledgerId)} 
-            disabled={loading || !ledgerId} 
-            className="h-10 gap-2 px-4 font-bold bg-[#0F172A] hover:bg-slate-800 text-white dark:bg-sky-600 dark:hover:bg-sky-700 disabled:opacity-50 shadow-sm"
-          >
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-            {th("Search")}
-          </Button>
-
-          <div className="relative ml-auto">
-            <Button type="button" variant="outline" className="h-10 gap-2" onClick={() => setActionsOpen((value) => !value)}>
-              <MoreVertical className="h-4 w-4" />
-              {t(activeLang, "form.actions", "Actions")}
-            </Button>
-            {actionsOpen ? (
-              <div className="absolute right-0 top-full z-30 mt-2 w-48 overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-xl">
-                <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-sm hover:bg-muted" onClick={() => { void printLedger(); }}>
-                  <Printer className="h-4 w-4" /> {t(activeLang, "report.builder_print", "Print")}
-                </button>
-                <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-sm hover:bg-muted" onClick={downloadCsv}>
-                  <DownloadActionIcon className="h-4 w-4" /> {t(activeLang, "report.builder_export_csv", "Export CSV")}
-                </button>
-                <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-sm hover:bg-muted" onClick={() => { void printLedger(); }}>
-                  <FileText className="h-4 w-4" /> PDF
-                </button>
+      {/* One bar: the account, its search and its actions */}
+      <DemoTopBar
+        testId="ledger-top"
+        icon={<BookOpen />}
+        title={t(activeLang, "ledger.nld_ledger_statement", "Ledger Statement")}
+        chips={account ? [
+          <bdi key="a" dir="ltr">{safeText(account.accountCode)}</bdi>,
+          <>{th("Created")}: {fmtDate(account.createdAt || lines[0]?.createdAt)}</>,
+        ] : []}
+        below={
+          <div className="flex w-full flex-wrap items-center gap-2 text-slate-900 dark:text-slate-100 print:hidden">
+              <div className="w-full md:w-[260px]">
+                <SearchSelect
+                  label=""
+                  value={ledgerId}
+                  placeholder={t(activeLang, "ledger.nld_search_account_ph", "Search or select account...")}
+                  options={ledgerOptions}
+                  optionHoverDetails
+                  onValueChange={(value) => {
+                    setLedgerId(value);
+                    void loadAccountById(value);
+                  }}
+                />
               </div>
-            ) : null}
+              <div className="w-full md:w-[150px]">
+                <SearchSelect
+                  label=""
+                  value={selectedCountry}
+                  placeholder={t(activeLang, "common.all_countries", "All Countries")}
+                  options={countryOptions}
+                  onValueChange={(value) => {
+                    setSelectedCountry(value);
+                    setLedgerId("");
+                  }}
+                />
+              </div>
+              <div className="w-full md:w-[150px]">
+                <SearchSelect
+                  label=""
+                  value={selectedBranch}
+                  placeholder={t(activeLang, "common.all_branches", "All Branches")}
+                  options={branchOptions}
+                  onValueChange={(value) => {
+                    setSelectedBranch(value);
+                    setLedgerId("");
+                  }}
+                />
+              </div>
+              <div className="w-full md:w-[150px]">
+                <SearchSelect
+                  label=""
+                  value={selectedUser}
+                  placeholder={t(activeLang, "report.filter_all_users", "All Users")}
+                  options={userOptions}
+                  onValueChange={(value) => {
+                    setSelectedUser(value);
+                  }}
+                />
+              </div>
+              <div className="w-full md:w-[15rem]">
+                <ErpDatePicker
+                  mode="range"
+                  lang={activeLang}
+                  size="sm"
+                  applyLabel="update"
+                  value={{ from: fromDate || null, to: toDate || null }}
+                  onApply={(v) => {
+                    setFromDate(v.from ?? monthStartIso());
+                    setToDate(v.to ?? todayIso());
+                    if (ledgerId) void loadAccountById(ledgerId, v.from ?? monthStartIso(), v.to ?? todayIso());
+                  }}
+                />
+              </div>
+            <button type="button" onClick={() => void loadAccountById(ledgerId)} disabled={loading || !ledgerId} className={cn(demoWhiteBtn, "disabled:opacity-60")}>
+              {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}{th("Search")}
+            </button>
           </div>
-        </div>
-      </div>
+        }
+      >
+        <button type="button" onClick={() => { void printLedger(); }} className={demoGhostBtn}><Printer className="h-3.5 w-3.5" />{t(activeLang, "report.builder_print", "Print")}</button>
+        <button type="button" onClick={() => { void printLedger(true); }} className={demoGhostBtn}><FileText className="h-3.5 w-3.5" />PDF</button>
+        <button type="button" onClick={downloadCsv} className={demoGhostBtn}><Download className="h-3.5 w-3.5" />{t(activeLang, "report.builder_export_csv", "Export CSV")}</button>
+      </DemoTopBar>
 
       {error ? (
         <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
@@ -683,14 +613,6 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
         </div>
       ) : null}
 
-      <DemoTopBar
-        icon={<BookOpen />}
-        title={t(activeLang, "ledger.nld_ledger_statement", "Ledger Statement")}
-        chips={[
-          <>{th("Account")}: {safeText(account?.accountCode)}</>,
-          <>{th("Status")}: {th("Active")} | {th("Created")}: {account ? fmtDate(account.createdAt || (account as any)?.createdDate || lines[0]?.createdAt || new Date().toISOString()) : "-"}</>,
-        ]}
-      />
 
           <DemoCardsGrid cols={4}>
             <InfoPanel title={t(activeLang, "roz.col_account_details", "Account Details")} accent="cyan">
@@ -714,17 +636,16 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
 
             <InfoPanel title={t(activeLang, "ledger.summary", "Ledger Summary")} accent="indigo">
               <InfoRow label={t(activeLang, "bankroz.entries", "Entries")} value={String(totals.entries)} />
-              <InfoRow label="Dr" value={fmtNumber(totals.debit || account?.debitTotal)} danger />
-              <InfoRow label="Cr" value={fmtNumber(totals.credit || account?.creditTotal)} success />
+              <InfoRow label="Dr" value={fmtNumber(totals.debit)} danger />
+              <InfoRow label="Cr" value={fmtNumber(totals.credit)} success />
               <InfoRow label={t(activeLang, "report.col_opening", "Opening")} value={fmtBalance(openingBalance, account?.normalBalance).text} />
               <InfoRow 
                 label={t(activeLang, "cdash.col_balance", "Balance")} 
-                value={fmtBalance(totals.balance || account?.currentBalance || 0, account?.normalBalance).text} 
-                success={fmtBalance(totals.balance || account?.currentBalance || 0, account?.normalBalance).isCr}
-                danger={fmtBalance(totals.balance || account?.currentBalance || 0, account?.normalBalance).isDr}
-                strong={!fmtBalance(totals.balance || account?.currentBalance || 0, account?.normalBalance).isCr && !fmtBalance(totals.balance || account?.currentBalance || 0, account?.normalBalance).isDr} 
+                value={fmtBalance(totals.balance, account?.normalBalance).text} 
+                success={fmtBalance(totals.balance, account?.normalBalance).isCr}
+                danger={fmtBalance(totals.balance, account?.normalBalance).isDr}
+                strong={!fmtBalance(totals.balance, account?.normalBalance).isCr && !fmtBalance(totals.balance, account?.normalBalance).isDr} 
               />
-              {isSuperAdmin && <InfoRow label="1 USD" value="Rate stored per posting" />}
               {account && totals.entries === 0 && (
                 <div className="mt-2 text-center text-[11px] font-medium text-amber-700 dark:text-amber-300">
                   {t(activeLang, "ledger.nld_no_entries", "No ledger entries available for this account.")}
@@ -737,8 +658,7 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
               <InfoRow label={t(activeLang, "ledger.nld_login_date", "Login Date")} value={<span suppressHydrationWarning>{new Date().toLocaleDateString()}</span>} />
               <InfoRow label={t(activeLang, "ledger.nld_login_time", "Login Time")} value={<span suppressHydrationWarning>{new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>} />
               <InfoRow label={t(activeLang, "purchase.user_name_label", "User Name")} value={safeText(session?.user?.fullName || (session as any)?.fullName || "—")} strong />
-              <InfoRow label={t(activeLang, "purchase.f_user_id", "User ID")} value={safeText(session?.user?.id || (session as any)?.userId || (session?.user as any)?.user_id || "USR-SA-001")} />
-              <InfoRow label={t(activeLang, "common.system", "System")} value="ERP / FMS" />
+              <InfoRow label={t(activeLang, "purchase.f_user_id", "User ID")} value={safeText(session?.user?.id || (session as any)?.userId || (session?.user as any)?.user_id)} />
             </InfoPanel>
           </DemoCardsGrid>
 
@@ -746,66 +666,60 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
         <CardContent className="p-0">
           <HoverCellsArea className="overflow-x-auto" data-testid="ledger-entries-area">
             <table className="w-full min-w-[1120px] text-xs">
-              <thead className="bg-slate-900 text-white dark:bg-slate-800">
-                <tr>
-                  {[
-                    "Date", "SA/Serial", `${account ? getCountryCode(account.countryName) : "CO"}/Serial`, "BR/Serial", 
-                    "Branch Code", "User Name", "No.", "Details", "Dr.", "Cr.", "Total",
-                    ...(isSuperAdmin ? ["Ex. Rate", "Dr. (USD)", "Cr. (USD)", "Total (USD)"] : [])
-                  ].map((head) => (
-                    <Th key={head} className="border-b border-slate-700 px-4 py-3 text-left font-semibold uppercase tracking-wide">
-                      {head}
+              <thead className="bg-slate-50 dark:bg-slate-800">
+                <tr className="border-b border-slate-200 dark:border-slate-700">
+                  {([
+                    ["date", "Date"], ["serial", "Serial"], ["branch", "Branch"], ["user", "User"], ["no", "No."], ["details", "Details"], ["dr", "DR"], ["cr", "CR"], ["balance", "Balance"],
+                    ...(isSuperAdmin ? [["rate", "Rate"], ["dr_usd", "DR USD"], ["cr_usd", "CR USD"], ["bal_usd", "Balance USD"]] : []), ["contact", "Contact"]
+                  ] as [string, string][]).map(([k, head]) => (
+                    <Th key={k} style={k === "details" ? { width: "38%" } : undefined} className={cn(ledgerTh, ["dr", "cr", "balance", "rate", "dr_usd", "cr_usd", "bal_usd"].includes(k) ? "text-end" : k === "contact" ? contactTh : "text-start")}>
+                      {t(activeLang, `ltab.${k}` as never, head)}
                     </Th>
                   ))}
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {loading ? (
                   <tr>
-                    <td colSpan={isSuperAdmin ? 15 : 11} className="px-4 py-10 text-center text-muted-foreground">
+                    <td colSpan={isSuperAdmin ? 14 : 10} className="px-4 py-10 text-center text-muted-foreground">
                       {th("Loading ledger data...")}
                     </td>
                   </tr>
                 ) : displayedLines.length ? (
                   displayedLines.map((line, index) => {
-                    const superAdminSerial = line.superAdminSerialNo || "-";
-                    const countrySerial = line.countrySerialNo || "-";
-                    const branchSerial = line.branchSerialNo || "-";
-                    const branchNameVal = getBranchCode(line.branchName);
-                    const userNameVal = line.createdByName || "-";
+                    const serial = serialOf(line);
                     const usdDebit = line.debit > 0 ? line.usdAmount : 0;
                     const usdCredit = line.credit > 0 ? line.usdAmount : 0;
-                    
                     const lineBal = fmtBalance(line.runningBalance, account?.normalBalance);
                     const usdBal = fmtBalance(line.runningBalanceUsd, account?.normalBalance);
- 
+                    const money = (n: number) => (n ? fmtNumber(n) : "—");
+                    const num = cn(ledgerTd, "whitespace-nowrap text-end font-mono");
                     return (
-                      <tr key={`${line.sourceId}-${index}`} className={cn("border-b", index % 2 ? "bg-muted/20" : "bg-background", lineBal.color)}>
-                        <td className="px-4 py-3">{fmtDate(line.entryDate)}</td>
-                        <td className="px-4 py-3 font-mono">{superAdminSerial}</td>
-                        <td className="px-4 py-3 font-mono">{countrySerial}</td>
-                        <td className="px-4 py-3 font-mono">{branchSerial}</td>
-                        <td className="px-4 py-3" title={line.branchName || undefined}>{branchNameVal}</td>
-                        <td className="px-4 py-3 font-medium">{userNameVal}</td>
-                        <td className="px-4 py-3">{line.referenceNo || "-"}</td>
-                        <td className="max-w-[360px] px-4 py-3">{line.description || "-"}</td>
-                        <td className="px-4 py-3 text-right font-semibold">{fmtNumber(line.debit)}</td>
-                        <td className="px-4 py-3 text-right font-semibold">{fmtNumber(line.credit)}</td>
-                        <td className="px-4 py-3 text-right font-semibold">{lineBal.text}</td>
+                      <tr key={`${line.sourceId}-${index}`} data-testid="ledger-line" className="hover:bg-blue-50/50 dark:hover:bg-slate-800/60">
+                        <td className={cn(ledgerTd, "whitespace-nowrap font-mono")}>{fmtDate(line.entryDate)}</td>
+                        <td className={cn(ledgerTd, "whitespace-nowrap font-mono font-semibold")} data-hover-full={serial.all || undefined}><bdi dir="ltr">{serial.shown}</bdi></td>
+                        <td className={cn(ledgerTd, "whitespace-nowrap font-mono font-semibold")} data-hover-full={[line.branchName, account?.countryName].filter(Boolean).join("\n") || undefined}><bdi dir="ltr">{line.branchCode || line.branchName || "—"}</bdi></td>
+                        <td className={cn(ledgerTd, "whitespace-nowrap font-mono")} data-hover-full={[line.createdByName, line.createdByCode].filter(Boolean).join("\n") || undefined}><bdi dir="ltr">{line.createdByCode || line.createdByName || "—"}</bdi></td>
+                        <td className={cn(ledgerTd, "whitespace-nowrap px-1.5")} data-hover-full={[line.referenceNo, entryKind(line, activeLang)].filter(Boolean).join("\n") || undefined}><EntryNoCell no={line.referenceNo} kind={entryKind(line, activeLang)} /></td>
+                        <td className={ledgerTd} data-hover-full={narrationHover(line.description) || undefined}><NarrationCell text={line.description} /></td>
+                        <td className={cn(num, "font-bold text-rose-600 dark:text-rose-400")}>{money(line.debit)}</td>
+                        <td className={cn(num, "font-bold text-emerald-600 dark:text-emerald-400")}>{money(line.credit)}</td>
+                        <td className={cn(num, "font-bold text-slate-900 dark:text-slate-100")}>{lineBal.text.replace(/ (CR|DR)$/, "")} <DrCrMark side={lineBal.isCr ? "CR" : lineBal.isDr ? "DR" : ""} /></td>
                         {isSuperAdmin && (
                           <>
-                            <td className="px-4 py-3 text-right">{fmtNumber(line.usdRate)}</td>
-                            <td className="px-4 py-3 text-right">{fmtNumber(usdDebit)}</td>
-                            <td className="px-4 py-3 text-right">{fmtNumber(usdCredit)}</td>
-                            <td className="px-4 py-3 text-right font-semibold">{usdBal.text}</td>
+                            <td className={num}>{Number(line.usdRate || 0).toFixed(4)}</td>
+                            <td className={num}>{money(usdDebit)}</td>
+                            <td className={num}>{money(usdCredit)}</td>
+                            <td className={cn(num, "font-bold")}>{usdBal.text}</td>
                           </>
                         )}
+                        <td className={contactTd}><ContactCell lang={activeLang} reach={account?.accountReach} subject={[account?.accountCode || account?.ledgerCode, line.referenceNo].filter(Boolean).join(" ")} message={entryMessage(activeLang, { name: account?.accountName || account?.ledgerName || "", code: account?.accountCode || account?.ledgerCode || "", date: fmtDate(line.entryDate), no: line.referenceNo || "—", amount: `${line.debit > 0 ? "DR" : "CR"} ${fmtNumber(line.debit || line.credit)} ${account?.ledgerCurrency ?? ""}`.trim(), balance: `${lineBal.text} ${account?.ledgerCurrency ?? ""}`.trim() })} /></td>
                       </tr>
                     );
                   })
                 ) : (
                   <tr>
-                    <td colSpan={isSuperAdmin ? 15 : 11} className="px-4 py-12 text-center text-slate-500 bg-slate-50/50 dark:bg-slate-900/30">
+                    <td colSpan={isSuperAdmin ? 14 : 10} className="px-4 py-12 text-center text-slate-500 bg-slate-50/50 dark:bg-slate-900/30">
                       <div className="flex flex-col items-center justify-center gap-1">
                         <span className="font-semibold text-slate-700 dark:text-slate-300 text-sm">{t(activeLang, "ledger.nld_no_entries", "No ledger entries available for this account.")}</span>
                         <span className="text-xs text-slate-400">{t(activeLang, "ledger.nld_no_entries_sub", "There are currently no posted transactions recorded for this account.")}</span>

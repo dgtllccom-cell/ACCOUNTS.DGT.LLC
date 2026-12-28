@@ -7,6 +7,8 @@ import { apiFetch, apiGet } from "@/lib/api/client";
 export type LedgerReportScope = "super_admin" | "country" | "branch";
 
 export type LedgerLookupRow = {
+  /** WhatsApp, phone and e-mail of the holder */
+  accountReach?: import("@/lib/accounts/account-contact").AccountReach | null;
   ledgerId: string;
   ledgerCode: string;
   ledgerName: string;

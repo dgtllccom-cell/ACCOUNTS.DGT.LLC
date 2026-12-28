@@ -1,3 +1,4 @@
+import { accountReach, savedContacts, type AccountReach } from "@/lib/accounts/account-contact";
 import { sqlInvestmentAccountVisible, sqlInvestmentAccountReadable, filterInvestmentRows } from "@/lib/investment/access";
 import { LEDGER_BILL_TABLES, ledgerBillMatches, ledgerBillSource, ledgerSerialVisibility, projectLedgerBill, restrictLedgerBillCurrency } from "@/lib/reports/detailed-ledger-source";
 import { ledgerBillNo, ledgerEntryCategory, type LedgerEntryCategory } from "@/lib/reports/ledger-line-details";
@@ -61,6 +62,8 @@ export type LedgerLookupRow = {
   accountEmail?: string | null;
   accountAddress?: string | null;
   accountStatus?: string | null;
+  /** WhatsApp, phone and e-mail of the holder, ready to open */
+  accountReach?: AccountReach | null;
   createdAt?: string | null;
 };
 
@@ -115,25 +118,11 @@ type TranslationRow = {
 
 type CardCustomer = { id: string; mobile: string | null; whatsapp: string | null; email: string | null; address: string | null };
 
-/** The account's saved contacts ([{ type, value }] — jsonb, or the same as a JSON string). */
-function savedContacts(contacts: unknown): Array<{ type?: string; value?: string }> {
-  if (Array.isArray(contacts)) return contacts as Array<{ type?: string; value?: string }>;
-  if (typeof contacts === "string") {
-    try {
-      const parsed = JSON.parse(contacts);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  }
-  return [];
-}
-
 /**
  * Phone, e-mail, address and status for the shared account card: what the account itself saved (its contacts, its full
  * address), otherwise what its linked customer saved. Nothing is derived or invented — an empty field stays empty.
  */
-function accountCardDetails(enterpriseAccount: any, customer: CardCustomer | null | undefined) {
+function accountCardDetails(enterpriseAccount: any, customer: CardCustomer | null | undefined, country?: { phone_code?: string | null; iso2?: string | null } | null) {
   const contacts = savedContacts(enterpriseAccount?.contacts);
   const pick = (types: string[]) =>
     contacts.find((c) => types.includes(String(c?.type || "").toLowerCase()) && String(c?.value || "").trim())?.value?.trim() || null;
@@ -142,7 +131,8 @@ function accountCardDetails(enterpriseAccount: any, customer: CardCustomer | nul
     accountPhone: pick(["mobile", "phone", "whatsapp", "landline", "office"]) || clean(customer?.mobile) || clean(customer?.whatsapp),
     accountEmail: pick(["email"]) || clean(customer?.email),
     accountAddress: clean(enterpriseAccount?.full_address) || clean(customer?.address),
-    accountStatus: clean(enterpriseAccount?.status)
+    accountStatus: clean(enterpriseAccount?.status),
+    accountReach: accountReach(enterpriseAccount?.contacts, customer, country)
   };
 }
 
@@ -399,7 +389,7 @@ export class LedgerReportService {
         ? sql`SELECT id, code, account_number, manual_reference_number, customer_number, country_serial_number, branch_serial_number, name, kind, currency, contacts, company_id, created_at, full_address, status::text AS status, customer_id, category_id, category FROM public.enterprise_accounts WHERE id = ANY(${enterpriseAccountIds}::uuid[]) AND deleted_at IS NULL`
         : Promise.resolve([]),
       countryIds.length
-        ? sql`SELECT id, name FROM public.countries WHERE id = ANY(${countryIds}::uuid[]) AND deleted_at IS NULL`
+        ? sql`SELECT id, name, iso2, phone_code FROM public.countries WHERE id = ANY(${countryIds}::uuid[]) AND deleted_at IS NULL`
         : Promise.resolve([]),
       countryBranchIds.length
         ? sql`SELECT id, name, code, state_province_id, city_id, address FROM public.country_branches WHERE id = ANY(${countryBranchIds}::uuid[]) AND deleted_at IS NULL`
@@ -552,7 +542,7 @@ export class LedgerReportService {
         cityName,
         address,
         contacts: enterpriseAccount?.contacts ?? null,
-        ...accountCardDetails(enterpriseAccount, (enterpriseAccount as any)?.customer_id ? cardCustomerById.get((enterpriseAccount as any).customer_id) : null),
+        ...accountCardDetails(enterpriseAccount, (enterpriseAccount as any)?.customer_id ? cardCustomerById.get((enterpriseAccount as any).customer_id) : null, country as any),
         createdAt: (enterpriseAccount as any)?.created_at ?? (legacyAccount as any)?.created_at ?? row.created_at ?? null
       } as LedgerLookupRow;
     });
@@ -715,7 +705,7 @@ export class LedgerReportService {
         ? fetchInChunks("enterprise_accounts", "id, code, account_number, manual_reference_number, customer_number, country_serial_number, branch_serial_number, name, kind, currency, contacts, company_id, created_at, full_address, status, customer_id, category_id, category", enterpriseAccountIds)
         : Promise.resolve({ data: [], error: null }),
       countryIds.length
-        ? fetchInChunks("countries", "id, name", countryIds)
+        ? fetchInChunks("countries", "id, name, iso2, phone_code", countryIds)
         : Promise.resolve({ data: [], error: null }),
       countryBranchIds.length
         ? fetchInChunks("country_branches", "id, name, code, state_province_id, city_id, address", countryBranchIds)
@@ -868,7 +858,7 @@ export class LedgerReportService {
         cityName,
         address,
         contacts: enterpriseAccount?.contacts ?? null,
-        ...accountCardDetails(enterpriseAccount, (enterpriseAccount as any)?.customer_id ? fallbackCustomerById.get((enterpriseAccount as any).customer_id) : null),
+        ...accountCardDetails(enterpriseAccount, (enterpriseAccount as any)?.customer_id ? fallbackCustomerById.get((enterpriseAccount as any).customer_id) : null, country as any),
         createdAt: row.created_at ?? null
       };
     });

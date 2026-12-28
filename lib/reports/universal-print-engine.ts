@@ -151,6 +151,10 @@ export function openUniversalPrintReport(input: UniversalPrintInput) {
 }
 
 /** Pure HTML builder — safe to call server-side / in tests (no window access). */
+/** A cell of two values, one under the other: a number such as DRV-00000058 stays in one piece. */
+const stackedLines = (text: string) => !text.includes("\n") ? escapeHtml(text)
+  : text.split("\n").map((line) => (/\s/.test(line) ? escapeHtml(line) : `<span style="white-space: nowrap;">${escapeHtml(line)}</span>`)).join("<br />");
+
 export function buildUniversalPrintHtml(input: UniversalPrintInput): string {
   const {
     moduleType = "custom",
@@ -188,6 +192,8 @@ export function buildUniversalPrintHtml(input: UniversalPrintInput): string {
   const isFinancial =
     ["ledger", "journal", "roznamcha", "sales_invoice", "purchase_procurement"].includes(moduleType) ||
     Boolean(ledgerSummary && (ledgerSummary.accountCode || ledgerSummary.openingBalance != null || ledgerSummary.closingBalance != null));
+  // a journal register lists many accounts: it has no single account to describe and no opening balance of its own
+  const ofOneAccount = isFinancial && Boolean(ledgerSummary || partyDetails || input.moduleType !== "journal");
 
   // Auto-detect orientation
   const effectiveOrientation: "portrait" | "landscape" = autoOrientation(columns.length, input.orientation);
@@ -759,7 +765,7 @@ export function buildUniversalPrintHtml(input: UniversalPrintInput): string {
     </div>` : ""}
 
     <!-- ── 2. FULL SELECTED LEDGER REAL METADATA BAR (accounting reports only) -->
-    ${isFinancial ? `
+    ${ofOneAccount ? `
     <div class="account-meta-box">
       <div class="account-meta-grid">
         <div class="meta-item"><strong>${tr("Account Code")}:</strong> <span>${escapeHtml(ledgerSummary?.accountCode || partyDetails?.code || "-")}</span></div>
@@ -778,7 +784,7 @@ export function buildUniversalPrintHtml(input: UniversalPrintInput): string {
     </div>` : ""}
 
     <!-- ── 3. FINANCIAL SUMMARY STRIP (4-COLUMN BOX, accounting reports only) -->
-    ${isFinancial ? `
+    ${ofOneAccount ? `
     <div class="financial-summary-strip">
       <div class="summary-box">
         <div class="summary-box-label">${tr("Opening Balance")}</div>
@@ -845,7 +851,7 @@ export function buildUniversalPrintHtml(input: UniversalPrintInput): string {
 
               return `
                 <td class="${c.align === 'center' ? 'text-center' : c.align === 'right' ? 'text-right' : 'text-left'} ${c.format === 'currency' || c.format === 'number' || isBalanceCol ? 'font-mono font-bold' : ''} ${colorClass}">
-                  ${escapeHtml(String(displayVal))}
+                  ${stackedLines(String(displayVal))}
                   ${isBalanceCol && r.dcType ? ` <span class="${r.dcType === 'Dr' ? 'dr-text' : 'cr-text'}" style="font-size:6.2pt;">${r.dcType}</span>` : ""}
                 </td>
               `;
@@ -865,7 +871,7 @@ export function buildUniversalPrintHtml(input: UniversalPrintInput): string {
           ${columns.map((c, i) => {
             const totVal = totals[c.key];
             if (i === 0 && !totVal) {
-              return `<td class="text-left font-bold" style="text-transform: uppercase;">${tr("Grand Totals & Net Closing Balance")}</td>`;
+              return `<td class="text-left font-bold" style="text-transform: uppercase; white-space: normal;">${tr("Grand Totals & Net Closing Balance")}</td>`;
             }
 
             const isDebitCol = c.key.toLowerCase().includes("debit") || c.key === "dr";
