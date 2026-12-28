@@ -79,7 +79,7 @@ export function EmployeeProfilePanel({ row, onClose, onEdit }: { row: DirectoryR
   const print = () => openEmployeePrint(buildProfilePrintInput(s.t, s.lang, row, accounts));
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-slate-900/50 p-2 backdrop-blur-[2px] sm:p-6" onClick={onClose}>
+    <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-slate-950/55 p-2 backdrop-blur-[2px] sm:p-6" onClick={onClose}>
       <article dir={s.dir} data-testid="hra-profile-panel" onClick={(e) => e.stopPropagation()}
         className="my-2 w-full max-w-[210mm] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
         <header className="flex flex-wrap items-center gap-2 bg-gradient-to-r from-[#1e1b4b] to-[#2563eb] px-3 py-2 text-white">

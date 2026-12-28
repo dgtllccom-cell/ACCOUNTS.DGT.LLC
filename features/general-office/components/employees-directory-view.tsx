@@ -9,15 +9,16 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronLeft, ChevronRight, Download, Eye, FileText, Globe2, LayoutTemplate, Loader2, Pencil, Printer, UserPlus, Users, Wallet } from "lucide-react";
+import { Download, Eye, FileText, Globe2, LayoutTemplate, Pencil, Printer, Search, UserPlus, Users, Wallet } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { apiGet } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
-import { TopBarTools, TopBarSearch, ScopeFilter, useScopeFilter, roleLabel, RowMoreMenu } from "@/components/layout/top-bar-tools";
+import { ScopeFilter, useScopeFilter, roleLabel, RowMoreMenu } from "@/components/layout/top-bar-tools";
 import { useErpPageMenu } from "@/components/layout/erp-page-menu";
 import { SearchFiltersButton, SearchFiltersModal, SearchFilterField, optionsOf, inDateRange, sfControl, type QuickStatus } from "@/components/filters/search-filters-modal";
-import { DemoCards, DemoCard, DemoBigFigure, DemoRows, DemoBar, DEMO_CARD_COLORS, demoNewBtn } from "@/components/design/demo-kit";
-import { rgTh, rgTd, rgNum, RgSerial, RgBranchOrUser, RgMoney, RgSub } from "@/components/design/register-cells";
+import { DemoCards, DemoCard, DemoBigFigure, DemoRows, DemoBar, DEMO_CARD_COLORS, DemoTopBar, demoNewBtn, demoInput } from "@/components/design/demo-kit";
+import { HrAlert, HrListBar, HrPage, HrPager, HrPanel, HrStateRow, HrStatus, hrIconBtn, hrNum, hrTableWrap, hrTd, hrTh, hrTrClick } from "@/features/hrm/components/hr-ui-kit";
+import { RgSerial, RgBranchOrUser, RgMoney, RgSub } from "@/components/design/register-cells";
 import { mapEmployeeRow, summarizeEmployees, formFromRow, type DirectoryRow, type EmployeeFormValues } from "@/lib/hr/employee-form-model";
 import { HrEmployeeForm } from "./hr-employee-form";
 import { EmployeeProfilePanel } from "./employee-profile-panel";
@@ -134,13 +135,17 @@ export function EmployeesDirectoryView() {
   const activePct = summary.total ? (summary.active / summary.total) * 100 : 0;
 
   return (
-    <div dir={s.dir} className="space-y-3" data-testid="hra-directory">
-      <TopBarTools title={s.t("dir_title", "Employees Directory")}>
+    <HrPage dir={s.dir} testId="hra-directory">
+      <DemoTopBar testId="hra-top" icon={<Users />} title={s.t("dir_title", "Employees Directory")} level={level}>
         <ScopeFilter scope={sf.scope} choices={sf.choices} value={sf.value} onChange={sf.setValue} />
-        <TopBarSearch value={search} onChange={setSearch} placeholder={s.t("search_ph", "Search name, code, mobile…")} testId="hra-search" />
+        <label className="relative block w-full sm:w-60">
+          <span className="sr-only">{s.t("search_ph", "Search name, code, mobile…")}</span>
+          <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" aria-hidden />
+          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={s.t("search_ph", "Search name, code, mobile…")} data-testid="hra-search" className={cn(demoInput, "w-full ps-8")} />
+        </label>
         <SearchFiltersButton activeCount={activeFilters} onOpen={() => setFiltersOpen(true)} testId="hra-filters" />
         <button type="button" onClick={openNew} className={demoNewBtn} data-testid="hra-new"><UserPlus className="h-3.5 w-3.5" />{s.t("register", "Register Employee")}</button>
-      </TopBarTools>
+      </DemoTopBar>
 
       <DemoCards cols={3}>
         <DemoCard title={groupTitle} sub={scopeText} icon={<Globe2 />} color={DEMO_CARD_COLORS[0]} testId="hra-card-groups">
@@ -164,49 +169,49 @@ export function EmployeesDirectoryView() {
         </DemoCard>
       </DemoCards>
 
-      {error ? <p className="m-0 rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p> : null}
+      {error ? <HrAlert testId="hra-error" onClose={() => setError(null)}>{error}</HrAlert> : null}
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[980px] border-collapse" data-testid="hra-table">
+      <HrPanel>
+        <HrListBar testId="hra-list-bar" level={level} title={s.t("dir_title", "Employees Directory")} count={filtered.length} />
+        <div className={hrTableWrap}>
+          <table className="w-full min-w-[980px] border-collapse text-xs" data-testid="hra-table">
             <thead>
               <tr>
-                <th className={cn(rgTh, "w-8 text-center")}>#</th>
-                <th className={rgTh}>{s.t("col_code", "Code")}<RgSub>{s.t("start_date", "Working start date")}</RgSub></th>
-                <th className={rgTh}>{s.t("col_name", "Employee")}<RgSub>{s.t("designation", "Designation")}</RgSub></th>
-                {level === "super" ? <th className={rgTh}>{s.t("country", "Country")}</th> : null}
-                <th className={rgTh}>{level === "branch" ? s.t("col_user", "User") : s.t("col_branch", "Branch")}</th>
-                <th className={rgTh}>{s.t("department", "Department")}</th>
-                <th className={cn(rgTh, "text-end")}>{s.t("monthly_salary", "Monthly salary")}</th>
-                <th className={cn(rgTh, "text-center")}>{s.t("col_leave", "Leave (A / S)")}</th>
-                <th className={rgTh}>{s.t("col_duty", "Duty")}<RgSub>{s.t("working_days", "Working days")}</RgSub></th>
-                <th className={cn(rgTh, "text-center")}>{s.t("status", "Status")}</th>
-                <th className={cn(rgTh, "w-20 text-center")}>{s.t("col_actions", "Actions")}</th>
+                <th className={cn(hrTh, "w-8 text-center")}>#</th>
+                <th className={hrTh}>{s.t("col_code", "Code")}<RgSub>{s.t("start_date", "Working start date")}</RgSub></th>
+                <th className={hrTh}>{s.t("col_name", "Employee")}<RgSub>{s.t("designation", "Designation")}</RgSub></th>
+                {level === "super" ? <th className={hrTh}>{s.t("country", "Country")}</th> : null}
+                <th className={hrTh}>{level === "branch" ? s.t("col_user", "User") : s.t("col_branch", "Branch")}</th>
+                <th className={hrTh}>{s.t("department", "Department")}</th>
+                <th className={cn(hrTh, "text-end")}>{s.t("monthly_salary", "Monthly salary")}</th>
+                <th className={cn(hrTh, "text-center")}>{s.t("col_leave", "Leave (A / S)")}</th>
+                <th className={hrTh}>{s.t("col_duty", "Duty")}<RgSub>{s.t("working_days", "Working days")}</RgSub></th>
+                <th className={cn(hrTh, "text-center")}>{s.t("status", "Status")}</th>
+                <th className={cn(hrTh, "w-20 text-center")}>{s.t("col_actions", "Actions")}</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={11} className={cn(rgTd, "py-10 text-center text-slate-400")}><Loader2 className="mx-auto h-5 w-5 animate-spin text-blue-600" /><span className="mt-1 block text-xs">{s.t("loading", "Loading employees…")}</span></td></tr>
+                <HrStateRow colSpan={11} state="loading" text={s.t("loading", "Loading employees…")} />
               ) : pageRows.length === 0 ? (
-                <tr><td colSpan={11} className={cn(rgTd, "py-10 text-center text-slate-400")}>{s.t("empty", "No employees found.")}</td></tr>
+                <HrStateRow colSpan={11} state="empty" text={s.t("empty", "No employees found.")} />
               ) : pageRows.map((r, i) => (
-                <tr key={r.id} onClick={() => setView(r)} className="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-800/50" data-testid="hra-row">
-                  <td className={cn(rgTd, "text-center tabular-nums text-slate-500")}>{(page - 1) * pageSize + i + 1}</td>
-                  <td className={rgTd}><RgSerial no={r.code} date={r.joiningDate || "—"} serials={r.serials.length ? r.serials : [r.code]} /></td>
-                  <td className={rgTd}><b className="break-words">{r.name || "—"}</b><RgSub>{r.designation || "—"}</RgSub></td>
-                  {level === "super" ? <td className={rgTd}><b>{r.countryName || "—"}</b></td> : null}
-                  <td className={rgTd}><RgBranchOrUser level={level} code={r.branchCode} name={r.branchName} path={r.branchPath} userCode={r.createdByCode} userName={r.createdByName} /></td>
-                  <td className={rgTd}>{r.department || "—"}</td>
-                  <td className={cn(rgTd, rgNum)}><RgMoney value={money(r.salary)} cur={r.currency || undefined} tone="blue" /></td>
-                  <td className={cn(rgTd, "text-center tabular-nums")} dir="ltr">{r.annualLeaveDays ?? "—"} / {r.sickLeaveDays ?? "—"}</td>
-                  <td className={rgTd}><span dir="ltr" className="whitespace-nowrap font-semibold">{r.dutyFrom && r.dutyTo ? `${r.dutyFrom}–${r.dutyTo}` : "—"}</span><RgSub>{daysText(s.t, r.workingDays)}</RgSub></td>
-                  <td className={cn(rgTd, "text-center")}>
-                    <span className={cn("inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[10.5px] font-extrabold",
-                      r.status === "Active" ? "bg-emerald-50 text-emerald-700" : r.status === "On Leave" ? "bg-amber-50 text-amber-700" : "bg-rose-50 text-rose-700")}>{statusText(s.t, r.status)}</span>
+                <tr key={r.id} onClick={() => setView(r)} className={hrTrClick} data-testid="hra-row">
+                  <td className={cn(hrTd, "text-center font-mono text-[11px] tabular-nums text-slate-400")}>{(page - 1) * pageSize + i + 1}</td>
+                  <td className={hrTd}><RgSerial no={r.code} date={r.joiningDate || "—"} serials={r.serials.length ? r.serials : [r.code]} /></td>
+                  <td className={hrTd}><b className="break-words">{r.name || "—"}</b><RgSub>{r.designation || "—"}</RgSub></td>
+                  {level === "super" ? <td className={hrTd}><b>{r.countryName || "—"}</b></td> : null}
+                  <td className={hrTd}><RgBranchOrUser level={level} code={r.branchCode} name={r.branchName} path={r.branchPath} userCode={r.createdByCode} userName={r.createdByName} /></td>
+                  <td className={hrTd}>{r.department || "—"}</td>
+                  <td className={cn(hrTd, hrNum)}><RgMoney value={money(r.salary)} cur={r.currency || undefined} tone="blue" /></td>
+                  <td className={cn(hrTd, "text-center tabular-nums")} dir="ltr">{r.annualLeaveDays ?? "—"} / {r.sickLeaveDays ?? "—"}</td>
+                  <td className={hrTd}><span dir="ltr" className="whitespace-nowrap font-semibold">{r.dutyFrom && r.dutyTo ? `${r.dutyFrom}–${r.dutyTo}` : "—"}</span><RgSub>{daysText(s.t, r.workingDays)}</RgSub></td>
+                  <td className={cn(hrTd, "text-center")}>
+                    <HrStatus status={r.status} tone={r.status === "Active" ? "green" : r.status === "On Leave" ? "amber" : "red"} label={statusText(s.t, r.status)} />
                   </td>
-                  <td className={cn(rgTd, "text-center")} onClick={(e) => e.stopPropagation()}>
+                  <td className={cn(hrTd, "text-center")} onClick={(e) => e.stopPropagation()}>
                     <div className="inline-flex items-center gap-1">
-                      <button type="button" onClick={() => setView(r)} title={s.t("view", "View")} aria-label={s.t("view", "View")} className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"><Eye className="h-3.5 w-3.5" /></button>
+                      <button type="button" onClick={() => setView(r)} title={s.t("view", "View")} aria-label={s.t("view", "View")} className={hrIconBtn}><Eye className="h-3.5 w-3.5" /></button>
                       <RowMoreMenu>
                         <button type="button" onClick={() => openEdit(r)}><Pencil className="h-3.5 w-3.5" />{s.t("edit", "Edit")}</button>
                         <button type="button" onClick={() => openEmployeePrint(buildProfilePrintInput(s.t, s.lang, r, {
@@ -222,20 +227,8 @@ export function EmployeesDirectoryView() {
           </table>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-3 py-2 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-300" data-testid="hra-pager">
-          <span>
-            {s.t("showing", "Showing")} <b dir="ltr">{filtered.length ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, filtered.length)}</b> {s.t("of", "of")} <b>{filtered.length}</b>
-          </span>
-          <div className="flex items-center gap-1.5">
-            <select value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))} aria-label={s.t("per_page", "Rows per page")} className="h-7 rounded-lg border border-slate-200 bg-white px-1.5 text-xs font-bold dark:border-slate-700 dark:bg-slate-800">
-              {[10, 25, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
-            <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} aria-label={s.t("prev", "Previous")} className="grid h-7 w-7 place-items-center rounded-lg border border-slate-200 disabled:opacity-40 dark:border-slate-700"><ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" /></button>
-            <span className="rounded-lg bg-blue-600 px-2.5 py-1 font-bold text-white" dir="ltr">{page} / {totalPages}</span>
-            <button type="button" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} aria-label={s.t("next", "Next")} className="grid h-7 w-7 place-items-center rounded-lg border border-slate-200 disabled:opacity-40 dark:border-slate-700"><ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" /></button>
-          </div>
-        </div>
-      </div>
+        <HrPager testId="hra-pager" pager={{ page, pages: totalPages, size: pageSize, total: filtered.length, setPage, setSize: setPageSize }} />
+      </HrPanel>
 
       <SearchFiltersModal
         isOpen={filtersOpen}
@@ -261,6 +254,6 @@ export function EmployeesDirectoryView() {
 
       <EmployeeProfilePanel row={view} onClose={() => setView(null)} onEdit={openEdit} />
       <HrEmployeeForm open={formOpen} editId={editRow?.id ?? null} initial={editInitial} onClose={closeForm} onSaved={() => { closeForm(); void load(); }} />
-    </div>
+    </HrPage>
   );
 }

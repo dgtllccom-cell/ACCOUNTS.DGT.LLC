@@ -8,9 +8,10 @@
  * every other country shows "no file format configured" with its list of rules. Role-scoped by the server.
  */
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, FileCheck2, Globe2, Info, Loader2, ShieldCheck } from "lucide-react";
+import { CheckCircle2, FileCheck2, Globe2, ShieldCheck } from "lucide-react";
 import { DEMO_CARD_COLORS, DemoCard, DemoCards, DemoListBar, DemoTablePanel, DemoTile, DemoTileRow, DemoTopBar } from "@/components/design/demo-kit";
-import { rgTd, rgTh, rgNum } from "@/components/design/register-cells";
+import { rgTd, rgTh } from "@/components/design/register-cells";
+import { HrAlert, HrPage, HrState, HrStateRow, demoSelect, hrNum, hrSection, hrSectionTitle, hrTableWrap, hrTd, hrTh, hrTrClick } from "./hr-ui-kit";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { apiGet } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
@@ -76,39 +77,39 @@ export function ComplianceBody({ countries, tt, selected, onSelect }: { countrie
 
       <DemoTablePanel>
         <DemoListBar title={tt("list_title", "Payroll compliance by country")} count={countries.length} />
-        <div className="overflow-x-auto">
+        <div className={hrTableWrap}>
           <table className="w-full border-collapse text-xs" data-testid="pcomp-table">
             <thead>
               <tr>
-                <th className={rgTh}>{tt("col_country", "Country")}</th>
-                <th className={cn(rgTh, rgNum)}>{tt("card_employees", "Employees")}</th>
-                <th className={rgTh}>{tt("col_currency", "Currency")}</th>
-                <th className={rgTh}>{tt("col_items", "Compliance items")}</th>
-                <th className={rgTh}>{tt("col_file", "File format")}</th>
-                <th className={rgTh}>{tt("col_source", "Rules")}</th>
+                <th className={hrTh}>{tt("col_country", "Country")}</th>
+                <th className={cn(hrTh, hrNum)}>{tt("card_employees", "Employees")}</th>
+                <th className={hrTh}>{tt("col_currency", "Currency")}</th>
+                <th className={hrTh}>{tt("col_items", "Compliance items")}</th>
+                <th className={hrTh}>{tt("col_file", "File format")}</th>
+                <th className={hrTh}>{tt("col_source", "Rules")}</th>
               </tr>
             </thead>
             <tbody>
               {countries.length === 0 ? (
-                <tr><td colSpan={6} className={cn(rgTd, "py-8 text-center text-slate-500")}>{tt("empty", "No employees in your scope yet.")}</td></tr>
+                <HrStateRow colSpan={6} state="empty" text={tt("empty", "No employees in your scope yet.")} />
               ) : countries.map((c) => {
                 const file = c.items.find((i) => i.fileFormat);
                 return (
                   <tr key={c.countryId} onClick={() => onSelect(c.countryId)} data-testid={`pcomp-row-${c.countryCode}`}
-                    className={cn("cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40", selected === c.countryId && "bg-indigo-50/70 dark:bg-indigo-950/30")}>
-                    <td className={rgTd}><b>{c.countryName}</b> <span dir="ltr" className="font-mono text-[11px] text-slate-500">{c.countryCode}</span></td>
-                    <td className={cn(rgTd, rgNum)}>{c.employees}</td>
-                    <td className={rgTd}><b dir="ltr">{c.rules.currency}</b></td>
-                    <td className={rgTd}>
+                    className={cn(hrTrClick, selected === c.countryId && "bg-blue-50/80 shadow-[inset_3px_0_0_#2563eb] rtl:shadow-[inset_-3px_0_0_#2563eb] dark:bg-blue-950/30")}>
+                    <td className={hrTd}><b>{c.countryName}</b> <span dir="ltr" className="font-mono text-[11px] text-slate-500">{c.countryCode}</span></td>
+                    <td className={cn(hrTd, hrNum)}>{c.employees}</td>
+                    <td className={hrTd}><b dir="ltr">{c.rules.currency}</b></td>
+                    <td className={hrTd}>
                       {c.items.length === 0 ? <span className="text-slate-500">{tt("no_items", "No compliance items configured")}</span> : (
                         <ul className="m-0 list-disc space-y-0.5 ps-4">{c.items.map((i) => <li key={i.key}>{complianceItemLabel(tt, i.key)}</li>)}</ul>
                       )}
                     </td>
-                    <td className={rgTd}>
+                    <td className={hrTd}>
                       {file ? <span className="inline-flex items-center gap-1 font-bold text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" />{complianceItemLabel(tt, file.key)}</span>
                         : <span className="font-semibold text-amber-700">{tt("no_file", "No file format configured")}</span>}
                     </td>
-                    <td className={rgTd}>{c.configured ? tt("src_configured", "Configured") : tt("src_default", "Starting values")}</td>
+                    <td className={hrTd}>{c.configured ? tt("src_configured", "Configured") : tt("src_default", "Starting values")}</td>
                   </tr>
                 );
               })}
@@ -133,9 +134,9 @@ export function CountryRulesPanel({ c, tt }: { c: ComplianceCountry; tt: TT }) {
     [tt("col_currency", "Currency"), r.currency],
   ];
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900" data-testid="pcomp-rules">
-      <h2 className="m-0 mb-2 text-sm font-extrabold">{c.countryName} — {tt("rules_title", "payroll rules")}</h2>
-      <p className="m-0 mb-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200" data-testid="pcomp-no-file">
+    <section className={hrSection} data-testid="pcomp-rules">
+      <h2 className={cn(hrSectionTitle, "mb-2")}>{c.countryName} — {tt("rules_title", "payroll rules")}</h2>
+      <p className="m-0 mb-2 flex items-start gap-1.5 border-s-2 border-amber-500 ps-2 text-xs font-semibold text-amber-800 dark:text-amber-200" data-testid="pcomp-no-file">
         {tt("no_file_body", "No payroll file format is configured for this country yet. Pay salaries through the Payroll register; the checklist below is for the payroll team.")}
       </p>
       <div className="grid items-start gap-3 md:grid-cols-2">
@@ -143,7 +144,7 @@ export function CountryRulesPanel({ c, tt }: { c: ComplianceCountry; tt: TT }) {
           {rows.map(([k, v]) => <tr key={k}><th className={cn(rgTh, "w-1/2")}>{k}</th><td className={rgTd}><span dir="ltr">{v}</span></td></tr>)}
         </tbody></table>
         <table className="w-full border-collapse text-xs">
-          <thead><tr><th className={rgTh}>{tt("col_items", "Compliance items")}</th></tr></thead>
+          <thead><tr><th className={hrTh}>{tt("col_items", "Compliance items")}</th></tr></thead>
           <tbody>
             {c.items.length === 0 ? <tr><td className={cn(rgTd, "text-slate-500")}>{tt("no_items", "No compliance items configured")}</td></tr>
               : c.items.map((i) => <tr key={i.key}><td className={rgTd}>{complianceItemLabel(tt, i.key)}</td></tr>)}
@@ -184,24 +185,22 @@ export function PayrollComplianceView({ lang }: { lang?: string }) {
   const hasWps = Boolean(current?.items.some((i) => i.fileFormat === "wps_sif"));
 
   return (
-    <section dir={s.dir} className="space-y-3 text-xs" data-testid="pcomp-view">
+    <HrPage dir={s.dir} testId="pcomp-view">
       <DemoTopBar testId="pcomp-top" icon={<ShieldCheck />} title={tt("title", "Payroll Compliance")}>
         <select value={selected} onChange={(e) => setSelected(e.target.value)} aria-label={tt("col_country", "Country")} data-testid="pcomp-country"
-          className="h-8 rounded-[9px] border-0 bg-white px-2 text-xs font-bold text-slate-900 focus:outline-none">
+          className={demoSelect}>
           {countries.map((c) => <option key={c.countryId} value={c.countryId}>{c.countryName} ({c.employees})</option>)}
         </select>
       </DemoTopBar>
-      <p className="m-0 flex items-start gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-600" />{tt("disclaimer", "These entries are a configurable checklist set by each country admin, not legal advice. Confirm them against the law of each country.")}
-      </p>
-      {notReady ? <p className="m-0 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200" data-testid="pcomp-not-ready">{notReady}</p> : null}
-      {error ? <p role="alert" className="m-0 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p> : null}
-      {loading ? <Loader2 className="mx-auto h-5 w-5 animate-spin text-indigo-600" /> : (
+      <HrAlert tone="info">{tt("disclaimer", "These entries are a configurable checklist set by each country admin, not legal advice. Confirm them against the law of each country.")}</HrAlert>
+      {notReady ? <HrAlert tone="warning" testId="pcomp-not-ready">{notReady}</HrAlert> : null}
+      {error ? <HrAlert onClose={() => setError(null)}>{error}</HrAlert> : null}
+      {loading ? <HrState state="loading" /> : (
         <>
           <ComplianceBody countries={countries} tt={tt} selected={selected} onSelect={setSelected} />
           {current ? (hasWps ? <WpsSifView lang={lang} embedded /> : <CountryRulesPanel c={current} tt={tt} />) : null}
         </>
       )}
-    </section>
+    </HrPage>
   );
 }

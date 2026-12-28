@@ -7,18 +7,19 @@
  * Saved in hr_country_rules (migration 20261302). Nothing here posts to a ledger.
  */
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Globe2, Loader2, Pencil, Plus, Scale, ShieldAlert, Trash2, X, Landmark } from "lucide-react";
+import { Globe2, Loader2, Pencil, Plus, Scale, ShieldAlert, Trash2, Landmark } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { apiGet, apiPut } from "@/lib/api/client";
 import type { ErpScope } from "@/lib/hooks/use-erp-scope";
 import { KYC_DOC_CODES, kycDocLabelKey, type GratuityBand, type GratuityRule, type HrCountryRuleRecord } from "@/lib/hr/country-rule-defaults";
-import { HrCards, HrChip, HrTopBar, downloadCsv, hrTable, rgNum, rgTd, rgTh, useHrPrintMenu } from "./hr-d-page-kit";
+import { HrCards, HrChip, HrTopBar, downloadCsv, hrTable, useHrPrintMenu } from "./hr-d-page-kit";
+import { HrPager, useHrPager, HrAlert, HrModal, HrPage, HrStateRow, hrBtnPrimary, hrBtnSecondary, hrInput, hrLabel, hrNum, hrRowBtn, hrSub, hrTableWrap, hrTd, hrTh, hrTr } from "./hr-ui-kit";
 import { DemoListBar, DemoTablePanel } from "@/components/design/demo-kit";
 import { cn } from "@/lib/utils";
 
 export type CountryRuleRow = HrCountryRuleRecord & { country_name: string; country_currency: string | null; updated_at: string | null };
 
-const INP = "w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800";
+const INP = hrInput;
 
 export function bandText(b: GratuityBand, d: ReturnType<typeof useErpScreen>) {
   const range = b.to_years == null ? `${b.from_years}+ ${d.t("yrs", "yrs")}` : `${b.from_years}–${b.to_years} ${d.t("yrs", "yrs")}`;
@@ -63,6 +64,8 @@ export function HrCountryRulesView({ lang, initial, scopeOverride }: {
     return scoped.filter((r) => (!q || `${r.country_name} ${r.country_code ?? ""} ${r.currency ?? ""}`.toLowerCase().includes(q))
       && (!sourceFilter || (sourceFilter === "saved" ? r.source === "saved" : r.source !== "saved")));
   }, [scoped, search, sourceFilter]);
+
+  const pager = useHrPager(visible, 50);
 
   const stats = useMemo(() => ({
     total: scoped.length,
@@ -124,7 +127,7 @@ export function HrCountryRulesView({ lang, initial, scopeOverride }: {
   });
 
   return (
-    <section dir={d.dir} className="space-y-3" data-testid="hr-country-rules">
+    <HrPage dir={d.dir} testId="hr-country-rules">
       <HrTopBar title={d.t("rules_title", "HR Country Rules")} icon={<Globe2 />} lang={d.lang} rows={rows}
         getCountry={(r) => r.country_name} getBranch={(r) => r.country_name} scopeOverride={scopeOverride}
         search={search} onSearch={setSearch} searchPlaceholder={d.t("rules_search", "Search country, code or currency…")}
@@ -139,57 +142,57 @@ export function HrCountryRulesView({ lang, initial, scopeOverride }: {
           note: d.t("rules_disclaimer_short", "Verify against current local law"), onClick: () => setSourceFilter(sourceFilter === "default" ? "" : "default"), active: sourceFilter === "default", testId: "hcr-card-verify" },
       ]} />
 
-      {tableMissing ? <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">{d.t("table_missing", "The HR Country Rules table is not installed yet — showing defaults. Saving needs the owner-approved migration.")}</p> : null}
-      {error ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{error}</p> : null}
+      {tableMissing ? <HrAlert tone="warning">{d.t("table_missing", "The HR Country Rules table is not installed yet — showing defaults. Saving needs the owner-approved migration.")}</HrAlert> : null}
+      {error ? <HrAlert onClose={() => setError(null)}>{error}</HrAlert> : null}
 
       <DemoTablePanel>
         <DemoListBar title={d.t("rules_list", "Country rules")} count={visible.length} testId="hcr-list-bar" />
-        <div className="overflow-x-auto">
-          <table className={hrTable}>
+        <div className={hrTableWrap}>
+          <table className={hrTable} data-testid="hcr-table">
             <thead>
               <tr>
-                <th className={cn(rgTh, "w-10 text-center")}>#</th>
-                <th className={rgTh}>{d.t("col_country", "Country")}</th>
-                <th className={rgTh}>{d.t("col_currency", "Currency")}</th>
-                <th className={rgTh}>{d.t("col_work_week", "Work week")}</th>
-                <th className={rgTh}>{d.t("col_duty_time", "Duty time")}</th>
-                <th className={cn(rgTh, "text-end")}>{d.t("col_annual_leave", "Annual leave")}</th>
-                <th className={cn(rgTh, "text-end")}>{d.t("col_sick_leave", "Sick leave")}</th>
-                <th className={cn(rgTh, "text-end")}>{d.t("col_probation", "Probation")}</th>
-                <th className={rgTh}>{d.t("col_gratuity_rule", "Gratuity rule")}</th>
-                <th className={rgTh}>{d.t("col_payroll_compliance", "Payroll compliance")}</th>
-                <th className={rgTh}>{d.t("col_kyc_docs", "KYC documents")}</th>
-                <th className={rgTh}>{d.t("col_source", "Source")}</th>
-                {canEdit ? <th className={cn(rgTh, "text-center")}>{d.t("col_actions", "Actions")}</th> : null}
+                <th className={cn(hrTh, "w-10 text-center")}>#</th>
+                <th className={hrTh}>{d.t("col_country", "Country")}</th>
+                <th className={hrTh}>{d.t("col_currency", "Currency")}</th>
+                <th className={hrTh}>{d.t("col_work_week", "Work week")}</th>
+                <th className={hrTh}>{d.t("col_duty_time", "Duty time")}</th>
+                <th className={cn(hrTh, "text-end")}>{d.t("col_annual_leave", "Annual leave")}</th>
+                <th className={cn(hrTh, "text-end")}>{d.t("col_sick_leave", "Sick leave")}</th>
+                <th className={cn(hrTh, "text-end")}>{d.t("col_probation", "Probation")}</th>
+                <th className={hrTh}>{d.t("col_gratuity_rule", "Gratuity rule")}</th>
+                <th className={hrTh}>{d.t("col_payroll_compliance", "Payroll compliance")}</th>
+                <th className={hrTh}>{d.t("col_kyc_docs", "KYC documents")}</th>
+                <th className={hrTh}>{d.t("col_source", "Source")}</th>
+                {canEdit ? <th className={cn(hrTh, "text-center")}>{d.t("col_actions", "Actions")}</th> : null}
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={13} className={cn(rgTd, "py-10 text-center")}><Loader2 className="mx-auto h-4 w-4 animate-spin text-slate-400" /></td></tr>
+                <HrStateRow colSpan={13} state="loading" />
               ) : visible.length === 0 ? (
-                <tr><td colSpan={13} className={cn(rgTd, "py-10 text-center text-slate-400")}>{d.t("rules_empty", "No countries in your scope.")}</td></tr>
-              ) : visible.map((r, i) => (
-                <tr key={r.country_id ?? i} className="hover:bg-blue-50/40 dark:hover:bg-slate-800/40" data-testid="hcr-row">
-                  <td className={cn(rgTd, "text-center font-mono text-slate-400")}>{i + 1}</td>
-                  <td className={rgTd}><b>{r.country_name}</b> <span className="font-mono text-[11px] text-slate-500" dir="ltr">{r.country_code ?? ""}</span></td>
-                  <td className={cn(rgTd, "font-mono")} dir="ltr">{r.currency ?? "—"}</td>
-                  <td className={rgTd}><span dir="ltr">{r.work_week_days} × {r.daily_hours} h</span><small className="block text-[10.5px] text-slate-500">{d.t("days_x_hours", "days × hours")}</small></td>
-                  <td className={cn(rgTd, "whitespace-nowrap font-mono")} dir="ltr">{r.duty_from ?? "—"} – {r.duty_to ?? "—"}</td>
-                  <td className={cn(rgTd, rgNum)}>{r.annual_leave_days} <small className="text-slate-500">{d.t("days", "days")}</small></td>
-                  <td className={cn(rgTd, rgNum)}>{r.sick_leave_days} <small className="text-slate-500">{d.t("days", "days")}</small></td>
-                  <td className={cn(rgTd, rgNum)}>{r.probation_months} <small className="text-slate-500">{d.t("months_short", "months")}</small></td>
-                  <td className={rgTd}>
+                <HrStateRow colSpan={13} state="empty" text={d.t("rules_empty", "No countries in your scope.")} />
+              ) : pager.rows.map((r, i) => (
+                <tr key={r.country_id ?? i} className={hrTr} data-testid="hcr-row">
+                  <td className={cn(hrTd, "text-center font-mono text-[11px] text-slate-400")}>{pager.offset + i + 1}</td>
+                  <td className={hrTd}><b>{r.country_name}</b> <span className="font-mono text-[11px] text-slate-500" dir="ltr">{r.country_code ?? ""}</span></td>
+                  <td className={cn(hrTd, "font-mono")} dir="ltr">{r.currency ?? "—"}</td>
+                  <td className={hrTd}><span dir="ltr">{r.work_week_days} × {r.daily_hours} h</span><small className={hrSub}>{d.t("days_x_hours", "days × hours")}</small></td>
+                  <td className={cn(hrTd, "whitespace-nowrap font-mono")} dir="ltr">{r.duty_from ?? "—"} – {r.duty_to ?? "—"}</td>
+                  <td className={cn(hrTd, hrNum)}>{r.annual_leave_days} <small className="text-slate-500">{d.t("days", "days")}</small></td>
+                  <td className={cn(hrTd, hrNum)}>{r.sick_leave_days} <small className="text-slate-500">{d.t("days", "days")}</small></td>
+                  <td className={cn(hrTd, hrNum)}>{r.probation_months} <small className="text-slate-500">{d.t("months_short", "months")}</small></td>
+                  <td className={hrTd}>
                     {r.gratuity_rule.bands.length ? r.gratuity_rule.bands.map((b, k) => <span key={k} className="block whitespace-nowrap">{bandText(b, d)}</span>) : <span className="text-slate-400">{d.t("no_gratuity_rule", "No gratuity rule")}</span>}
-                    {r.gratuity_rule.cap_months ? <small className="block text-[10.5px] text-slate-500">{d.t("cap", "Cap")} {r.gratuity_rule.cap_months} {d.t("months_short", "months")}</small> : null}
+                    {r.gratuity_rule.cap_months ? <small className={hrSub}>{d.t("cap", "Cap")} {r.gratuity_rule.cap_months} {d.t("months_short", "months")}</small> : null}
                   </td>
-                  <td className={rgTd}>{r.payroll_compliance.length ? r.payroll_compliance.map((c) => <span key={c} className="me-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10.5px] font-bold dark:bg-slate-800" dir="ltr">{c}</span>) : "—"}</td>
-                  <td className={rgTd}>{docsText(r)}</td>
-                  <td className={rgTd}><HrChip tone={r.source === "saved" ? "green" : r.source === "default" ? "amber" : "slate"}>{sourceLabel(r)}</HrChip></td>
+                  <td className={hrTd}>{r.payroll_compliance.length ? r.payroll_compliance.map((c) => <span key={c} className="me-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10.5px] font-bold dark:bg-slate-800" dir="ltr">{c}</span>) : "—"}</td>
+                  <td className={hrTd}>{docsText(r)}</td>
+                  <td className={hrTd}><HrChip tone={r.source === "saved" ? "green" : r.source === "default" ? "amber" : "slate"}>{sourceLabel(r)}</HrChip></td>
                   {canEdit ? (
-                    <td className={cn(rgTd, "text-center")}>
+                    <td className={cn(hrTd, "text-center")}>
                       <button type="button" onClick={() => setEditing(r)} disabled={tableMissing} data-testid="hcr-edit"
-                        className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-bold text-slate-700 hover:bg-blue-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                        <Pencil className="h-3 w-3" />{d.t("edit", "Edit")}
+                        className={hrRowBtn}>
+                        <Pencil />{d.t("edit", "Edit")}
                       </button>
                     </td>
                   ) : null}
@@ -198,11 +201,12 @@ export function HrCountryRulesView({ lang, initial, scopeOverride }: {
             </tbody>
           </table>
         </div>
+        {!loading ? <HrPager pager={pager} testId="hcr-pager" /> : null}
       </DemoTablePanel>
-      <p className="text-[11px] font-medium text-slate-500">{d.t("rules_disclaimer", "Starting values are company defaults — verify against current local law. Not legal advice.")}</p>
+      <p className="px-1 text-[11px] font-medium text-slate-500">{d.t("rules_disclaimer", "Starting values are company defaults — verify against current local law. Not legal advice.")}</p>
 
       {editing ? <RuleEditModal d={d} row={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} /> : null}
-    </section>
+    </HrPage>
   );
 }
 
@@ -248,17 +252,17 @@ function RuleEditModal({ d, row, onClose, onSaved }: { d: ReturnType<typeof useE
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-3 sm:p-6" onClick={onClose}>
-      <div dir={d.dir} role="dialog" aria-modal="true" className="w-full max-w-[794px] rounded-2xl bg-white p-4 shadow-2xl dark:bg-slate-900 sm:p-5" onClick={(e) => e.stopPropagation()} data-testid="hcr-modal">
-        <div className="flex items-center gap-2 border-b border-slate-200 pb-2.5 dark:border-slate-800">
-          <Landmark className="h-4 w-4 text-blue-600" />
-          <h3 className="m-0 flex-1 text-sm font-black text-slate-900 dark:text-slate-100">{d.t("edit_rules_for", "Edit HR rules")} — {row.country_name}</h3>
-          <button type="button" onClick={onClose} aria-label={d.t("close", "Close")} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"><X className="h-4 w-4" /></button>
-        </div>
-        <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800">{d.t("rules_disclaimer", "Starting values are company defaults — verify against current local law. Not legal advice.")}</p>
-        {err ? <p className="mt-2 rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700">{err}</p> : null}
+    <HrModal size="lg" dir={d.dir} testId="hcr-modal" icon={<Landmark />} title={<>{d.t("edit_rules_for", "Edit HR rules")} — {row.country_name}</>} onClose={onClose} closeLabel={d.t("close", "Close")}
+      footer={<>
+        <button type="button" onClick={onClose} className={hrBtnSecondary}>{d.t("cancel", "Cancel")}</button>
+        <button type="button" onClick={() => void save()} disabled={saving} data-testid="hcr-save" className={hrBtnPrimary}>
+          {saving ? <Loader2 className="animate-spin" /> : null}{d.t("save", "Save")}
+        </button>
+      </>}>
+        <HrAlert tone="warning">{d.t("rules_disclaimer", "Starting values are company defaults — verify against current local law. Not legal advice.")}</HrAlert>
+        {err ? <HrAlert className="mt-2">{err}</HrAlert> : null}
 
-        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <div className="mt-3 grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-4">
           <Field label={d.t("f_work_week_days", "Work days / week")}><input type="number" step="0.5" value={f.work_week_days} onChange={(e) => set("work_week_days", e.target.value)} className={INP} /></Field>
           <Field label={d.t("f_daily_hours", "Hours / day")}><input type="number" step="0.5" value={f.daily_hours} onChange={(e) => set("daily_hours", e.target.value)} className={INP} /></Field>
           <Field label={d.t("f_duty_from", "Duty from")}><input type="time" value={f.duty_from} onChange={(e) => set("duty_from", e.target.value)} className={INP} /></Field>
@@ -269,8 +273,8 @@ function RuleEditModal({ d, row, onClose, onSaved }: { d: ReturnType<typeof useE
           <Field label={d.t("col_currency", "Currency")}><input value={f.currency} onChange={(e) => set("currency", e.target.value.toUpperCase())} className={INP} dir="ltr" /></Field>
         </div>
 
-        <h4 className="mb-1.5 mt-4 text-xs font-black text-slate-800 dark:text-slate-100">{d.t("col_gratuity_rule", "Gratuity rule")}</h4>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+        <h4 className="mb-1.5 mt-4 border-t border-slate-200 pt-3 text-xs font-extrabold text-slate-900 dark:border-slate-800 dark:text-slate-100">{d.t("col_gratuity_rule", "Gratuity rule")}</h4>
+        <div className="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-5">
           <Field label={d.t("f_basis", "Salary basis")}>
             <select value={rule.basis ?? "basic"} onChange={(e) => setRule((p) => ({ ...p, basis: e.target.value as "basic" | "gross" }))} className={INP}>
               <option value="basic">{d.t("basis_basic", "Basic salary")}</option>
@@ -289,54 +293,47 @@ function RuleEditModal({ d, row, onClose, onSaved }: { d: ReturnType<typeof useE
         </div>
         <table className={cn(hrTable, "mt-2.5")}>
           <thead><tr>
-            <th className={rgTh}>{d.t("band_from", "From (years)")}</th>
-            <th className={rgTh}>{d.t("band_to", "To (years, empty = no limit)")}</th>
-            <th className={rgTh}>{d.t("band_days", "Days per year")}</th>
-            <th className={cn(rgTh, "w-10")} />
+            <th className={hrTh}>{d.t("band_from", "From (years)")}</th>
+            <th className={hrTh}>{d.t("band_to", "To (years, empty = no limit)")}</th>
+            <th className={hrTh}>{d.t("band_days", "Days per year")}</th>
+            <th className={cn(hrTh, "w-10")} />
           </tr></thead>
           <tbody>
             {rule.bands.map((b, i) => (
               <tr key={i}>
-                <td className={rgTd}><input type="number" step="0.5" value={b.from_years} onChange={(e) => setBand(i, "from_years", e.target.value)} className={INP} /></td>
-                <td className={rgTd}><input type="number" step="0.5" value={b.to_years ?? ""} onChange={(e) => setBand(i, "to_years", e.target.value)} className={INP} /></td>
-                <td className={rgTd}><input type="number" step="0.5" value={b.days_per_year} onChange={(e) => setBand(i, "days_per_year", e.target.value)} className={INP} /></td>
-                <td className={cn(rgTd, "text-center")}><button type="button" aria-label={d.t("remove_band", "Remove band")} onClick={() => setRule((p) => ({ ...p, bands: p.bands.filter((_, j) => j !== i) }))} className="text-rose-600"><Trash2 className="h-3.5 w-3.5" /></button></td>
+                <td className={hrTd}><input type="number" step="0.5" value={b.from_years} onChange={(e) => setBand(i, "from_years", e.target.value)} className={INP} /></td>
+                <td className={hrTd}><input type="number" step="0.5" value={b.to_years ?? ""} onChange={(e) => setBand(i, "to_years", e.target.value)} className={INP} /></td>
+                <td className={hrTd}><input type="number" step="0.5" value={b.days_per_year} onChange={(e) => setBand(i, "days_per_year", e.target.value)} className={INP} /></td>
+                <td className={cn(hrTd, "text-center")}><button type="button" aria-label={d.t("remove_band", "Remove band")} onClick={() => setRule((p) => ({ ...p, bands: p.bands.filter((_, j) => j !== i) }))} className="text-rose-600"><Trash2 className="h-3.5 w-3.5" /></button></td>
               </tr>
             ))}
           </tbody>
         </table>
         <button type="button" onClick={() => setRule((p) => { const last = p.bands[p.bands.length - 1]; return { ...p, bands: [...p.bands, { from_years: last?.to_years ?? 0, to_years: null, days_per_year: 30 }] }; })}
-          className="mt-1.5 inline-flex items-center gap-1 rounded-md border border-dashed border-slate-300 px-2 py-1 text-[11px] font-bold text-slate-600"><Plus className="h-3 w-3" />{d.t("add_band", "Add band")}</button>
+          className={cn(hrRowBtn, "mt-1.5 border-dashed")}><Plus />{d.t("add_band", "Add band")}</button>
 
-        <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
           <Field label={d.t("f_compliance", "Payroll compliance (comma separated)")}><input value={f.compliance} onChange={(e) => set("compliance", e.target.value)} className={INP} dir="ltr" /></Field>
           <Field label={d.t("f_notes", "Notes")}><input value={f.notes} onChange={(e) => set("notes", e.target.value)} className={INP} /></Field>
         </div>
-        <h4 className="mb-1.5 mt-4 text-xs font-black text-slate-800 dark:text-slate-100">{d.t("col_kyc_docs", "KYC documents")}</h4>
+        <h4 className="mb-1.5 mt-4 border-t border-slate-200 pt-3 text-xs font-extrabold text-slate-900 dark:border-slate-800 dark:text-slate-100">{d.t("col_kyc_docs", "KYC documents")}</h4>
         <div className="flex flex-wrap gap-1.5">
           {KYC_DOC_CODES.map((c) => {
             const on = f.docs.includes(c);
             const k = kycDocLabelKey(row.country_code, c);
             return (
               <button key={c} type="button" aria-pressed={on} onClick={() => set("docs", on ? f.docs.filter((x) => x !== c) : [...f.docs, c])}
-                className={cn("rounded-full border px-2.5 py-1 text-[11px] font-bold", on ? "border-blue-600 bg-blue-50 text-blue-700" : "border-slate-300 text-slate-600")}>
+                className={cn("rounded-full border px-2.5 py-1 text-[11px] font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40", on ? "border-blue-600 bg-blue-50 text-blue-800 dark:bg-blue-950/40 dark:text-blue-200" : "border-slate-300 text-slate-600 hover:border-blue-300 dark:border-slate-700 dark:text-slate-300")}>
                 {d.t(k.key, k.fallback)}
               </button>
             );
           })}
         </div>
 
-        <div className="mt-5 flex justify-end gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
-          <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-600">{d.t("cancel", "Cancel")}</button>
-          <button type="button" onClick={() => void save()} disabled={saving} data-testid="hcr-save" className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50">
-            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}{d.t("save", "Save")}
-          </button>
-        </div>
-      </div>
-    </div>
+    </HrModal>
   );
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <label className="block"><span className="mb-1 block text-[11px] font-bold text-slate-500">{label}</span>{children}</label>;
+  return <label className="block"><span className={hrLabel}>{label}</span>{children}</label>;
 }
