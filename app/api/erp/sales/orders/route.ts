@@ -582,7 +582,10 @@ export async function POST(request: NextRequest) {
     assertConfiguredSalesSettlement(body.formData, recordCurrencyCode);
 
     const serialModule = isLocalSalesFormData(body.formData) ? "local_sales" : "sales_booking";
-    const superAdminSerialNumber = await nextModuleSerial(admin, `${serialModule}_global`, "global", "global", "SA");
+    // Bill no. (SO-), super-admin, country and branch serials sit behind unique indexes shared by Sales Booking and
+    // Local Sales, so both MUST draw from ONE counter set; separate counters collided (409 "record already exists").
+    const sharedSerialModule = "sales_booking";
+    const superAdminSerialNumber = await nextModuleSerial(admin, `${sharedSerialModule}_global`, "global", "global", "SA");
 
     let countryPrefix = "CNT";
     if (effective.countryId) {
@@ -605,18 +608,18 @@ export async function POST(request: NextRequest) {
     }
 
     const countryTransactionSerialNumber = effective.countryId
-      ? await nextModuleSerial(admin, `${serialModule}_country`, "country", effective.countryId, countryPrefix)
+      ? await nextModuleSerial(admin, `${sharedSerialModule}_country`, "country", effective.countryId, countryPrefix)
       : null;
     const branchTransactionSerialNumber = effective.cityBranchId || effective.countryBranchId
       ? await nextModuleSerial(
           admin,
-          `${serialModule}_branch`,
+          `${sharedSerialModule}_branch`,
           "branch",
           effective.cityBranchId || effective.countryBranchId || "",
           effective.cityBranchId ? cityBranchPrefix : mainBranchPrefix
         )
       : null;
-    const generatedSalesOrderNo = body.salesOrderNo?.trim() || await nextModuleSerial(admin, `${serialModule}_bill`, "module_sales", "global", "SO");
+    const generatedSalesOrderNo = body.salesOrderNo?.trim() || await nextModuleSerial(admin, `${sharedSerialModule}_bill`, "module_sales", "global", "SO");
     // orderTotal is already converted to the local/base currency by the booking wizard
     // (see the currency double-conversion fix in app/api/erp/purchases/orders/[id]/transfer
     // and app/api/erp/sales/orders/[id]/transfer) — multiplying it by exchangeRate again
