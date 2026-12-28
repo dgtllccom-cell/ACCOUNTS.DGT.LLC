@@ -45,7 +45,7 @@ import { t as tUi } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import {
   RegisterBreakdownCard, RegisterCards, RegisterChip, RegisterHero, RegisterListBar, RegisterStatusCard, RegisterSummaryCard,
-  registerBreakdown, registerLevelOf, registerMoney, registerStatus, registerViewLevel, soleOf, regGhostBtn, regNewBtn, regTabClass, useRegisterScope,
+  registerBreakdown, registerLevelOf, registerMoney, registerStatus, registerViewLevel, soleOf, regGhostBtn, regNewBtn, useRegisterScope,
   usdSummary, useUsdRates, type RegLine,
 } from "@/components/registers/register-chrome";
 import { printDomFragmentViaModal, printScreen } from "@/lib/reports/print-dom-fragment";
@@ -134,9 +134,7 @@ export function LocalPurchaseGlobalRegisterView({
   }, [selectedRow]);
 
   // Menus & Popovers
-  const [reportsOpen, setReportsOpen] = useState<boolean>(false);
   const [actionsOpen, setActionsOpen] = useState<boolean>(false);
-  const [exportOpen, setExportOpen] = useState<boolean>(false);
   const [filterModalOpen, setFilterModalOpen] = useState<boolean>(false);
   const [isFullScreen, setIsFullScreen] = useState<boolean>(false);
   const [activeRowMenuId, setActiveRowMenuId] = useState<string | null>(null);
@@ -154,21 +152,13 @@ export function LocalPurchaseGlobalRegisterView({
   // Payment type quick filter (Cash / Credit / Advance …) — the bill's saved payment condition
   const [filterCondition, setFilterCondition] = useState<string>("all");
 
-  const reportsRef = useRef<HTMLDivElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
-  const exportRef = useRef<HTMLDivElement>(null);
 
   // Close menus on outside click
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
-      if (reportsRef.current && !reportsRef.current.contains(e.target as Node)) {
-        setReportsOpen(false);
-      }
       if (actionsRef.current && !actionsRef.current.contains(e.target as Node)) {
         setActionsOpen(false);
-      }
-      if (exportRef.current && !exportRef.current.contains(e.target as Node)) {
-        setExportOpen(false);
       }
       const target = e.target as HTMLElement | null;
       if (!target?.closest("[data-row-menu]")) {
@@ -732,158 +722,7 @@ export function LocalPurchaseGlobalRegisterView({
         onFilter={() => setFilterModalOpen((v) => !v)}
         onBack={() => router.back()}
         testId="lp-reg-hero"
-        below={<>
-      <button
-        type="button"
-        className={regTabClass(true)} aria-current="page"
       >
-        <ShoppingCart className="h-3.5 w-3.5" />
-        <span>{tr("Local Purchase")}</span>
-      </button>
-
-      <a
-        href="/dashboard/purchase/local-purchase-journal-report"
-        className={regTabClass(false)}
-      >
-        <BookOpen className="h-3.5 w-3.5" />
-        <span>{tr("LP Journal")}</span>
-      </a>
-
-      <a
-        href="/dashboard/purchase/local-purchase-loading"
-        className={regTabClass(false)}
-      >
-        <Truck className="h-3.5 w-3.5" />
-        <span>{tr("Loading")}</span>
-      </a>
-
-      <a
-        href="/dashboard/journal/purchase-order-payment/advance?source=local"
-        className={regTabClass(false)}
-      >
-        <CreditCard className="h-3.5 w-3.5" />
-        <span>{tr("Payment")}</span>
-      </a>
-
-      <a
-        href="/dashboard/purchase/local-purchase-export"
-        className={regTabClass(false)}
-      >
-        <Grid className="h-3.5 w-3.5" />
-        <span>{tr("More Reports")}</span>
-      </a>
-        </>}
-      >
-          {/* Reports Dropdown Button */}
-          <div className="relative" ref={reportsRef}>
-            <button
-              type="button"
-              onClick={() => setReportsOpen((v) => !v)}
-              className={regGhostBtn}
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5" />
-              <span>{tr("Reports")}</span>
-              <ChevronDown className="h-3.5 w-3.5 opacity-80" />
-            </button>
-
-            {reportsOpen && (
-              <div className="absolute end-0 top-full mt-1.5 z-40 w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-800 dark:bg-slate-900 animate-in fade-in-50 zoom-in-95">
-                <button
-                  type="button"
-                  onClick={() => setReportsOpen(false)}
-                  className="w-full flex items-center gap-2.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 px-3 py-2 text-xs font-bold text-blue-700 dark:text-blue-300"
-                >
-                  <ShoppingCart className="h-4 w-4" />
-                  <span>{tr("Local Purchase")}</span>
-                  <Check className="ms-auto h-3.5 w-3.5 text-blue-600" />
-                </button>
-                <a
-                  href="/dashboard/purchase/local-purchase-journal-report"
-                  className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/60"
-                >
-                  <BookOpen className="h-4 w-4 text-slate-400" />
-                  <span>{tr("Local Purchase Journal")}</span>
-                </a>
-                <a
-                  href="/dashboard/purchase/local-purchase-loading"
-                  className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/60"
-                >
-                  <Truck className="h-4 w-4 text-slate-400" />
-                  <span>{tr("Loading Report")}</span>
-                </a>
-                <a
-                  href="/dashboard/journal/purchase-order-payment/advance?source=local"
-                  className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/60"
-                >
-                  <CreditCard className="h-4 w-4 text-slate-400" />
-                  <span>{tr("Payment Report")}</span>
-                </a>
-                <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
-                <a
-                  href="/dashboard/purchase/local-purchase-export"
-                  className="w-full flex items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/60"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Grid className="h-4 w-4 text-slate-400" />
-                    <span>{tr("More Reports")}</span>
-                  </span>
-                  <ChevronDown className="-rotate-90 h-3 w-3 text-slate-400" />
-                </a>
-              </div>
-            )}
-          </div>
-
-            {/* Export Dropdown */}
-            <div className="relative" ref={exportRef}>
-              <button
-                type="button"
-                onClick={() => setExportOpen((v) => !v)}
-                className={regGhostBtn}
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>{tr("Export")}</span>
-                <ChevronDown className="h-3 w-3 opacity-80" />
-              </button>
-
-              {exportOpen && (
-                <div className="absolute end-0 top-full mt-1.5 z-40 w-44 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 animate-in fade-in-50 zoom-in-95">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleExportCsv();
-                      setExportOpen(false);
-                    }}
-                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-                    <span>{tr("Export Excel")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      printRegister();
-                      setExportOpen(false);
-                    }}
-                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    <FileText className="h-3.5 w-3.5 text-rose-500" />
-                    <span>{tr("Export PDF")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleExportCsv();
-                      setExportOpen(false);
-                    }}
-                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    <Download className="h-3.5 w-3.5 text-slate-500" />
-                    <span>{tr("Export CSV")}</span>
-                  </button>
-                </div>
-              )}
-            </div>
-
           <button type="button" onClick={() => onRefresh?.()} className={regGhostBtn}>
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{tr("Apply")}</span>
@@ -903,7 +742,20 @@ export function LocalPurchaseGlobalRegisterView({
             </button>
 
             {actionsOpen && (
-              <div className="absolute end-0 top-full mt-1.5 z-40 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-800 dark:bg-slate-900 animate-in fade-in-50 zoom-in-95">
+              <div data-testid="lp-more-menu" className="absolute end-0 top-full mt-1.5 z-40 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-800 dark:bg-slate-900 animate-in fade-in-50 zoom-in-95">
+                {/* the other pages of Local Purchase (owner 28-Dec: one place, in the three dots) */}
+                {([
+                  ["/dashboard/purchase/local-purchase-journal-report", BookOpen, "LP Journal"],
+                  ["/dashboard/purchase/local-purchase-loading", Truck, "Loading"],
+                  ["/dashboard/journal/purchase-order-payment/advance?source=local", CreditCard, "Payment"],
+                  ["/dashboard/purchase/local-purchase-export", Grid, "More Reports"],
+                ] as const).map(([href, Icon, label]) => (
+                  <a key={href} href={href} className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/60">
+                    <Icon className="h-4 w-4 text-slate-400" />
+                    <span>{tr(label)}</span>
+                  </a>
+                ))}
+                <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
                 <button
                   type="button"
                   onClick={() => {
