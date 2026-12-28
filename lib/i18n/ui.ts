@@ -19498,9 +19498,6 @@ export type UiKey =
   | "hra.menu_departments"
   | "hra.menu_gratuity"
   | "hra.menu_share_forms"
-  | "hrd.menu_print"
-  | "hrd.menu_pdf"
-  | "hrd.menu_export"
   | "hrd.yrs"
   | "hrd.days_per_year"
   | "hrd.src_saved"
@@ -19538,9 +19535,7 @@ export type UiKey =
   | "hrd.rules_empty"
   | "hrd.days_x_hours"
   | "hrd.days"
-  | "hrd.edit"
   | "hrd.edit_rules_for"
-  | "hrd.close"
   | "hrd.f_work_week_days"
   | "hrd.f_daily_hours"
   | "hrd.f_duty_from"
@@ -19564,8 +19559,6 @@ export type UiKey =
   | "hrd.add_band"
   | "hrd.f_compliance"
   | "hrd.f_notes"
-  | "hrd.cancel"
-  | "hrd.save"
   | "hrd.st_no_join_date"
   | "hrd.st_no_rule"
   | "hrd.st_eligible"
@@ -19573,7 +19566,6 @@ export type UiKey =
   | "hrd.grat_register_title"
   | "hrd.as_of"
   | "hrd.display_only"
-  | "hrd.card_employees"
   | "hrd.card_accrued"
   | "hrd.col_employee"
   | "hrd.col_country_branch"
@@ -55019,9 +55011,6 @@ const en: Dict = {
   "hra.menu_departments": "Departments & Designations",
   "hra.menu_gratuity": "Gratuity & End-of-Service",
   "hra.menu_share_forms": "Share External Forms",
-  "hrd.menu_print": "Print",
-  "hrd.menu_pdf": "PDF preview",
-  "hrd.menu_export": "Export CSV",
   "hrd.yrs": "yrs",
   "hrd.days_per_year": "days/yr",
   "hrd.src_saved": "Saved",
@@ -55059,9 +55048,7 @@ const en: Dict = {
   "hrd.rules_empty": "No countries in your scope.",
   "hrd.days_x_hours": "days × hours",
   "hrd.days": "days",
-  "hrd.edit": "Edit",
   "hrd.edit_rules_for": "Edit HR rules",
-  "hrd.close": "Close",
   "hrd.f_work_week_days": "Work days / week",
   "hrd.f_daily_hours": "Hours / day",
   "hrd.f_duty_from": "Duty from",
@@ -55085,8 +55072,6 @@ const en: Dict = {
   "hrd.add_band": "Add band",
   "hrd.f_compliance": "Payroll compliance (comma separated)",
   "hrd.f_notes": "Notes",
-  "hrd.cancel": "Cancel",
-  "hrd.save": "Save",
   "hrd.st_no_join_date": "No joining date",
   "hrd.st_no_rule": "No rule for country",
   "hrd.st_eligible": "Eligible",
@@ -55094,7 +55079,6 @@ const en: Dict = {
   "hrd.grat_register_title": "Gratuity & End-of-Service Register",
   "hrd.as_of": "As of",
   "hrd.display_only": "Display only — not posted to any ledger",
-  "hrd.card_employees": "Employees",
   "hrd.card_accrued": "Accrued gratuity",
   "hrd.col_employee": "Employee",
   "hrd.col_country_branch": "Country / Branch",
@@ -90588,9 +90572,6 @@ const ur: Dict = {
   "hra.menu_departments": "شعبہ جات اور عہدے",
   "hra.menu_gratuity": "گریجویٹی اور اختتامِ خدمت",
   "hra.menu_share_forms": "بیرونی فارم شیئر کریں",
-  "hrd.menu_print": "پرنٹ",
-  "hrd.menu_pdf": "پی ڈی ایف پیش منظر",
-  "hrd.menu_export": "سی ایس وی ایکسپورٹ",
   "hrd.yrs": "سال",
   "hrd.days_per_year": "دن/سال",
   "hrd.src_saved": "محفوظ شدہ",
@@ -90628,9 +90609,7 @@ const ur: Dict = {
   "hrd.rules_empty": "آپ کے دائرے میں کوئی ملک نہیں۔",
   "hrd.days_x_hours": "دن × گھنٹے",
   "hrd.days": "دن",
-  "hrd.edit": "ترمیم",
   "hrd.edit_rules_for": "ایچ آر قوانین میں ترمیم",
-  "hrd.close": "بند کریں",
   "hrd.f_work_week_days": "کام کے دن / ہفتہ",
   "hrd.f_daily_hours": "گھنٹے / دن",
   "hrd.f_duty_from": "ڈیوٹی سے",
@@ -90654,8 +90633,6 @@ const ur: Dict = {
   "hrd.add_band": "بینڈ شامل کریں",
   "hrd.f_compliance": "پے رول تعمیل (کاما سے الگ)",
   "hrd.f_notes": "نوٹس",
-  "hrd.cancel": "منسوخ",
-  "hrd.save": "محفوظ کریں",
   "hrd.st_no_join_date": "شمولیت کی تاریخ نہیں",
   "hrd.st_no_rule": "ملک کا کوئی اصول نہیں",
   "hrd.st_eligible": "اہل",
@@ -90663,7 +90640,6 @@ const ur: Dict = {
   "hrd.grat_register_title": "گریجویٹی و اختتامِ ملازمت رجسٹر",
   "hrd.as_of": "بتاریخ",
   "hrd.display_only": "صرف دکھانے کے لیے — کسی لیجر میں پوسٹ نہیں",
-  "hrd.card_employees": "ملازمین",
   "hrd.card_accrued": "جمع شدہ گریجویٹی",
   "hrd.col_employee": "ملازم",
   "hrd.col_country_branch": "ملک / برانچ",
@@ -126082,9 +126058,6 @@ const ar: Dict = {
   "hra.menu_departments": "الأقسام والمسميات الوظيفية",
   "hra.menu_gratuity": "مكافأة نهاية الخدمة",
   "hra.menu_share_forms": "مشاركة النماذج الخارجية",
-  "hrd.menu_print": "طباعة",
-  "hrd.menu_pdf": "معاينة PDF",
-  "hrd.menu_export": "تصدير CSV",
   "hrd.yrs": "سنة",
   "hrd.days_per_year": "يوم/سنة",
   "hrd.src_saved": "محفوظ",
@@ -126122,9 +126095,7 @@ const ar: Dict = {
   "hrd.rules_empty": "لا توجد دول ضمن نطاقك.",
   "hrd.days_x_hours": "أيام × ساعات",
   "hrd.days": "يوم",
-  "hrd.edit": "تعديل",
   "hrd.edit_rules_for": "تعديل قواعد الموارد البشرية",
-  "hrd.close": "إغلاق",
   "hrd.f_work_week_days": "أيام العمل / أسبوع",
   "hrd.f_daily_hours": "ساعات / يوم",
   "hrd.f_duty_from": "الدوام من",
@@ -126148,8 +126119,6 @@ const ar: Dict = {
   "hrd.add_band": "إضافة شريحة",
   "hrd.f_compliance": "امتثال الرواتب (مفصولة بفواصل)",
   "hrd.f_notes": "ملاحظات",
-  "hrd.cancel": "إلغاء",
-  "hrd.save": "حفظ",
   "hrd.st_no_join_date": "لا يوجد تاريخ التحاق",
   "hrd.st_no_rule": "لا توجد قاعدة للدولة",
   "hrd.st_eligible": "مستحق",
@@ -126157,7 +126126,6 @@ const ar: Dict = {
   "hrd.grat_register_title": "سجل المكافأة ونهاية الخدمة",
   "hrd.as_of": "حتى تاريخ",
   "hrd.display_only": "للعرض فقط — لا يُرحّل إلى أي دفتر",
-  "hrd.card_employees": "الموظفون",
   "hrd.card_accrued": "المكافأة المستحقة",
   "hrd.col_employee": "الموظف",
   "hrd.col_country_branch": "الدولة / الفرع",
@@ -161575,9 +161543,6 @@ const fa: Dict = {
   "hra.menu_departments": "بخش‌ها و سمت‌ها",
   "hra.menu_gratuity": "پاداش پایان خدمت",
   "hra.menu_share_forms": "اشتراک‌گذاری فرم‌های بیرونی",
-  "hrd.menu_print": "چاپ",
-  "hrd.menu_pdf": "پیش‌نمایش PDF",
-  "hrd.menu_export": "خروجی CSV",
   "hrd.yrs": "سال",
   "hrd.days_per_year": "روز/سال",
   "hrd.src_saved": "ذخیره‌شده",
@@ -161615,9 +161580,7 @@ const fa: Dict = {
   "hrd.rules_empty": "هیچ کشوری در حوزه شما نیست.",
   "hrd.days_x_hours": "روز × ساعت",
   "hrd.days": "روز",
-  "hrd.edit": "ویرایش",
   "hrd.edit_rules_for": "ویرایش قوانین منابع انسانی",
-  "hrd.close": "بستن",
   "hrd.f_work_week_days": "روز کاری / هفته",
   "hrd.f_daily_hours": "ساعت / روز",
   "hrd.f_duty_from": "شروع کار",
@@ -161641,8 +161604,6 @@ const fa: Dict = {
   "hrd.add_band": "افزودن بازه",
   "hrd.f_compliance": "انطباق حقوق (با کاما جدا)",
   "hrd.f_notes": "یادداشت‌ها",
-  "hrd.cancel": "لغو",
-  "hrd.save": "ذخیره",
   "hrd.st_no_join_date": "تاریخ استخدام ندارد",
   "hrd.st_no_rule": "قاعده‌ای برای کشور نیست",
   "hrd.st_eligible": "واجد شرایط",
@@ -161650,7 +161611,6 @@ const fa: Dict = {
   "hrd.grat_register_title": "دفتر پاداش و پایان خدمت",
   "hrd.as_of": "تا تاریخ",
   "hrd.display_only": "فقط نمایش — در هیچ دفتری ثبت نمی‌شود",
-  "hrd.card_employees": "کارمندان",
   "hrd.card_accrued": "پاداش انباشته",
   "hrd.col_employee": "کارمند",
   "hrd.col_country_branch": "کشور / شعبه",
@@ -197075,9 +197035,6 @@ const ps: Dict = {
   "hra.menu_departments": "څانګې او دندې",
   "hra.menu_gratuity": "د خدمت د پای ګټه",
   "hra.menu_share_forms": "بهرني فورمونه شریکول",
-  "hrd.menu_print": "چاپ",
-  "hrd.menu_pdf": "د PDF مخکتنه",
-  "hrd.menu_export": "CSV صادرول",
   "hrd.yrs": "کاله",
   "hrd.days_per_year": "ورځې/کال",
   "hrd.src_saved": "خوندي شوی",
@@ -197115,9 +197072,7 @@ const ps: Dict = {
   "hrd.rules_empty": "ستاسو په ساحه کې هېڅ هېواد نشته.",
   "hrd.days_x_hours": "ورځې × ساعتونه",
   "hrd.days": "ورځې",
-  "hrd.edit": "سمون",
   "hrd.edit_rules_for": "د بشري سرچینو قواعد سمول",
-  "hrd.close": "بندول",
   "hrd.f_work_week_days": "کاري ورځې / اونۍ",
   "hrd.f_daily_hours": "ساعتونه / ورځ",
   "hrd.f_duty_from": "دنده له",
@@ -197141,8 +197096,6 @@ const ps: Dict = {
   "hrd.add_band": "سلسله زیاته کړئ",
   "hrd.f_compliance": "د معاش اطاعت (په کامې جلا)",
   "hrd.f_notes": "یادښتونه",
-  "hrd.cancel": "لغوه",
-  "hrd.save": "خوندي کول",
   "hrd.st_no_join_date": "د شمولیت نېټه نشته",
   "hrd.st_no_rule": "د هېواد قاعده نشته",
   "hrd.st_eligible": "وړ",
@@ -197150,7 +197103,6 @@ const ps: Dict = {
   "hrd.grat_register_title": "د ګریجویټي او د خدمت پای ثبت",
   "hrd.as_of": "تر نېټې",
   "hrd.display_only": "یوازې ښودنه — په هېڅ لیجر کې نه ثبتېږي",
-  "hrd.card_employees": "کارکوونکي",
   "hrd.card_accrued": "ټولې شوې ګریجویټي",
   "hrd.col_employee": "کارکوونکی",
   "hrd.col_country_branch": "هېواد / څانګه",
