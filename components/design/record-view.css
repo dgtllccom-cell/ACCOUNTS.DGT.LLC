@@ -464,3 +464,10 @@
 .rv .fk.yl{background:#facc15;border-color:#facc15;color:#3f2d00}
 .rv .un td{background:#fff6f6}
 .rv .mn{max-height:min(420px,70vh);overflow:auto}
+.rv.od{display:block;overflow:auto;background:#f3f6fa}
+.rv .ods{padding:12px;max-width:1700px;margin:0 auto}
+.rv .ods .pbar{position:sticky;top:0;z-index:5;flex-wrap:wrap}
+.rv .ods .pbar select{max-width:190px}
+.rv .mk{display:grid;gap:7px;margin-top:9px}
+.rv .mk input{min-height:40px;border:1px solid #b9c7d6;border-radius:9px;padding:0 10px;font:inherit;background:#fff;color:#0b1f3a}
+.rv .mk button{min-height:42px;border:0;border-radius:9px;background:#1d4ed8;color:#fff;font-weight:700!important}
