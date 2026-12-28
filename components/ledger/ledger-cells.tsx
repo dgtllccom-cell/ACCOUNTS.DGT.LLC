@@ -30,6 +30,16 @@ const Dot = () => <span className="px-1.5 text-slate-300 dark:text-slate-600">·
 /** The text of the hover card: one line for each part. */
 export const narrationHover = (text: string | null | undefined) => narrationParts(text).map((p) => (p.label ? `${p.label}: ${p.value}` : p.value)).join("\n");
 
+/** The number and, under it, how it was paid and that number: a narrow cell. The full number and text open on hover. */
+export function EntryNoCell({ no, kind }: { no: string | null | undefined; kind: string }) {
+  return (
+    <span className="block max-w-[104px] leading-[1.3]" dir="ltr">
+      <span className="block truncate font-mono text-[11px] font-bold text-slate-900 dark:text-slate-100">{shortSerial(no) || "—"}</span>
+      {kind ? <span className="block truncate text-[10.5px] text-slate-600 dark:text-slate-400">{kind}</span> : null}
+    </span>
+  );
+}
+
 /** One serial is shown, the country's; all three open on hover. */
 export function serialOf(line: { superAdminSerialNo?: string | null; countrySerialNo?: string | null; branchSerialNo?: string | null }) {
   const all = [line.superAdminSerialNo, line.countrySerialNo, line.branchSerialNo].filter(Boolean) as string[];

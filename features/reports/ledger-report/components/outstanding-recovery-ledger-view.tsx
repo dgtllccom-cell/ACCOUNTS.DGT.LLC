@@ -368,14 +368,14 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
     const printRows = filtered.map((r, idx) => {
       const isOverdue = (r.daysOutstanding ?? 0) > overdueDays;
       const recStatus = r.finalBalance === 0 ? "Cleared" : isOverdue ? "In Recovery" : "Pending";
-      const branchAndCountry = `${r.branchCode || r.branchName || scopeBranch} · ${r.countryName && r.countryName !== "—" ? r.countryName : scopeCountry}`;
+      const branch = r.branchCode || r.branchName || scopeBranch;
 
       return {
         srNo: idx + 1,
         accountName: r.name,
         accountCode: r.code,
         accountType: r.accountType || (r as any).accountKind || "—",
-        branchAndCountry,
+        branch,
         currency: r.currency || ccy,
         debit: r.debitTotal,
         credit: r.creditTotal,
@@ -448,7 +448,6 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
         "START DATE",
         "CODE",
         "ACCOUNT NAME",
-        "COUNTRY",
         "BRANCH",
         "ACCOUNT TYPE",
         "STATUS",
@@ -469,7 +468,6 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
           "—",
           x.code,
           x.name,
-          x.countryName || scopeCountry,
           x.branchName || scopeBranch,
           x.accountType || (x.outstanding > 0 ? "Receivable" : x.outstanding < 0 ? "Payable" : "General"),
           isOverdue ? "Overdue" : x.accountStatus || "Active",
@@ -860,7 +858,6 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                 <Th className="px-2.5 py-2.5 text-center text-[11px] tracking-wider">{tr("SR#")}</Th>
                 <Th className="px-2.5 py-2.5 text-[11px] tracking-wider">{tr("ACCOUNT CODE")}</Th>
                 <Th className="px-2.5 py-2.5 text-[11px] tracking-wider">{tr("ACCOUNT NAME")}</Th>
-                <Th className="px-2.5 py-2.5 text-[11px] tracking-wider">{tr("COUNTRY")}</Th>
                 <Th className="px-2.5 py-2.5 text-[11px] tracking-wider">{tr("BRANCH")}</Th>
                 <Th className="px-2.5 py-2.5 text-[11px] tracking-wider">{tr("TYPE")}</Th>
                 <Th className="px-2.5 py-2.5 text-center text-[11px] tracking-wider">{tr("STATUS")}</Th>
@@ -878,19 +875,19 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
-                  <td colSpan={16} className="px-3 py-12 text-center text-slate-400">
+                  <td colSpan={15} className="px-3 py-12 text-center text-slate-400">
                     <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                   </td>
                 </tr>
               ) : err ? (
                 <tr>
-                  <td colSpan={16} className="px-3 py-12 text-center text-red-500">
+                  <td colSpan={15} className="px-3 py-12 text-center text-red-500">
                     {err}
                   </td>
                 </tr>
               ) : pagedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={16} className="px-3 py-12 text-center text-slate-400">
+                  <td colSpan={15} className="px-3 py-12 text-center text-slate-400">
                     {tr("No ledger entries found.")}
                   </td>
                 </tr>
@@ -916,11 +913,8 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                       >
                         {x.code}
                       </td>
-                      <td className="px-2.5 py-2 font-black uppercase text-slate-900 dark:text-slate-100">
+                      <td className="min-w-[170px] px-2.5 py-2 font-black uppercase text-slate-900 dark:text-slate-100">
                         <SavedText value={x.name} lang={lang} kind="name" />
-                      </td>
-                      <td className="px-2.5 py-2 text-xs font-medium text-slate-600 dark:text-slate-300">
-                        <span>{x.countryName && x.countryName !== "—" ? x.countryName : scopeCountry}</span>
                       </td>
                       <td className="whitespace-nowrap px-2.5 py-2 font-mono text-[11px] font-bold text-slate-700 dark:text-slate-300" data-hover-full={[x.branchName || scopeBranch, x.countryName].filter((v) => v && v !== "—").join("\n")}>
                         <bdi dir="ltr">{x.branchCode || x.branchName || scopeBranch}</bdi>

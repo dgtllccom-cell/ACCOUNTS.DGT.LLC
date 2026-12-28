@@ -1,7 +1,7 @@
 "use client";
 
 import { DemoCard, DemoTopBar, DEMO_CARD_COLORS, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
-import { DrCrMark, NarrationCell, Stacked, entryKind, ledgerTd, ledgerTh, narrationHover, serialOf } from "@/components/ledger/ledger-cells";
+import { DrCrMark, EntryNoCell, NarrationCell, entryKind, ledgerTd, ledgerTh, narrationHover, serialOf } from "@/components/ledger/ledger-cells";
 import { dayOf, localDay, narrationLine } from "@/lib/reports/narration";
 import { DemoCardsGrid } from "@/components/design/sl-demo-extras";
 import { SavedText } from "@/components/i18n/saved-text";
@@ -699,7 +699,7 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
                         <td className={cn(ledgerTd, "whitespace-nowrap font-mono font-semibold")} data-hover-full={serial.all || undefined}><bdi dir="ltr">{serial.shown}</bdi></td>
                         <td className={cn(ledgerTd, "whitespace-nowrap font-mono font-semibold")} data-hover-full={[line.branchName, account?.countryName].filter(Boolean).join("\n") || undefined}><bdi dir="ltr">{line.branchCode || line.branchName || "—"}</bdi></td>
                         <td className={cn(ledgerTd, "whitespace-nowrap font-mono")} data-hover-full={[line.createdByName, line.createdByCode].filter(Boolean).join("\n") || undefined}><bdi dir="ltr">{line.createdByCode || line.createdByName || "—"}</bdi></td>
-                        <td className={cn(ledgerTd, "whitespace-nowrap")}><Stacked mono top={line.referenceNo} below={entryKind(line, activeLang)} /></td>
+                        <td className={cn(ledgerTd, "whitespace-nowrap px-1.5")} data-hover-full={[line.referenceNo, entryKind(line, activeLang)].filter(Boolean).join("\n") || undefined}><EntryNoCell no={line.referenceNo} kind={entryKind(line, activeLang)} /></td>
                         <td className={ledgerTd} data-hover-full={narrationHover(line.description) || undefined}><NarrationCell text={line.description} /></td>
                         <td className={cn(num, "font-bold text-rose-600 dark:text-rose-400")}>{money(line.debit)}</td>
                         <td className={cn(num, "font-bold text-emerald-600 dark:text-emerald-400")}>{money(line.credit)}</td>
