@@ -141,12 +141,14 @@ export async function listAppraisals(s: ErpSession, opts: { periodLabel?: string
     SELECT a.id, a.appraisal_no, a.employee_id, a.period_type, a.period_label, a.period_start, a.period_end, a.status, a.overall_rating, a.rating_band,
            a.reviewer_id, a.submitted_at, a.acknowledged_at, a.improvement_due, e.employee_code, e.department,
            COALESCE(c.customer_name, c.company_name, e.employee_code) AS employee_name, p.full_name AS reviewer_name, cb.name AS city_branch_name,
+           co.name AS country_name, co.iso2 AS country_code,
            (SELECT count(*) FROM public.hr_appraisal_goals g WHERE g.appraisal_id = a.id)::int AS goal_count
     FROM public.hr_appraisals a
     JOIN public.employees e ON e.id = a.employee_id
     LEFT JOIN public.customers c ON c.id = e.person_master_id
     LEFT JOIN public.profiles p ON p.id = a.reviewer_id
     LEFT JOIN public.city_branches cb ON cb.id = a.city_branch_id
+    LEFT JOIN public.countries co ON co.id = a.country_id
     WHERE a.deleted_at IS NULL
       AND (${opts.periodLabel ?? null}::text IS NULL OR a.period_label = ${opts.periodLabel ?? null})
       AND (${opts.status ?? null}::text IS NULL OR a.status = ${opts.status ?? null})
