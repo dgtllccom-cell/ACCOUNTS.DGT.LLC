@@ -13,7 +13,7 @@ import { POST } from "@/app/api/erp/payment-entries/files/route";
 
 describe("payment entry details", () => {
   it("asks for what each kind needs", () => {
-    expect(missingEntryFields({ category: "bank" })).toEqual(["bankName", "transferType", "number"]);
+    expect(missingEntryFields({ category: "bank" })).toEqual(["bankName", "transferType", "number", "paymentDate"]);
     expect(missingEntryFields({ category: "cash", receiverName: " " })).toEqual(["receiverName"]);
     expect(missingEntryFields({ category: "exchange", senderName: "A" })).toEqual(["receiverName"]);
     expect(missingEntryFields({ category: "business", customerName: "A" })).toEqual([]);
