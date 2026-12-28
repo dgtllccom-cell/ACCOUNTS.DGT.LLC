@@ -6,7 +6,7 @@
  * All three actions render the SAME A4 document: `buildTruckProfileConfig` → `buildMasterProfileReportHtml`
  * (the one canonical master-profile engine), so the preview, the printed page and the PDF are identical.
  *   - viewTruckReport     → opens the ERP A4 preview (printStore → PdfPreviewModal, which also offers Print / Download).
- *   - printTruckReport    → prints ONLY the report from a hidden iframe (no sidebar / ERP screen).
+ *   - printTruckReport    → the same window (Print, PDF, Excel and Word are there).
  *   - downloadTruckPdf    → A4 PDF rasterised from the same report HTML (html2pdf; section cards never split, "n / N" per page).
  */
 
@@ -21,8 +21,6 @@ function stripAutoPrint(html: string): string {
   return html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, (block) => (/window\.print\s*\(|__ERP_A4_AUTOPRINT__/.test(block) ? "" : block));
 }
 
-const A4_PAGE_CSS = "<style>@page{size:A4 portrait;margin:6mm 6mm 11mm 6mm}@media print{html,body{margin:0!important;padding:0!important;background:#fff!important}.no-print-toolbar,.screen-only{display:none!important}}</style>";
-
 export async function buildTruckReport(record: TruckProfileRecord, lang: Lang, scope: BrandingScope = {}) {
   const branding = await resolveDocumentBranding(scope, lang);
   const config = buildTruckProfileConfig(record, branding, lang);
@@ -35,28 +33,8 @@ export async function viewTruckReport(record: TruckProfileRecord, lang: Lang, sc
   printStore.openPrint(html, title, { lang });
 }
 
-export async function printTruckReport(record: TruckProfileRecord, lang: Lang, scope?: BrandingScope): Promise<void> {
-  const { html, title } = await buildTruckReport(record, lang, scope);
-  await new Promise<void>((resolve) => {
-    const iframe = document.createElement("iframe");
-    iframe.setAttribute("aria-hidden", "true");
-    iframe.setAttribute("title", title);
-    iframe.style.cssText = "position:fixed;inset-inline-end:0;bottom:0;width:794px;height:1123px;border:0;visibility:hidden";
-    iframe.srcdoc = html.includes("</head>") ? html.replace("</head>", `${A4_PAGE_CSS}</head>`) : A4_PAGE_CSS + html;
-    iframe.onload = () => {
-      // let fonts / the logo settle before the print dialog opens
-      setTimeout(() => {
-        try {
-          iframe.contentWindow?.focus();
-          iframe.contentWindow?.print();
-        } finally {
-          setTimeout(() => { iframe.remove(); resolve(); }, 1500);
-        }
-      }, 500);
-    };
-    document.body.appendChild(iframe);
-  });
-}
+/** Print opens the same window as View: from there it is printed or downloaded as PDF, Excel or Word. */
+export const printTruckReport = viewTruckReport;
 
 /**
  * PDF of the SAME document. `renderPaginatedPdf` only knows table reports (it throws "no data table to paginate" for a

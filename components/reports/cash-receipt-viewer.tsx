@@ -1,5 +1,6 @@
 "use client";
 
+import { printElement } from "@/lib/reports/print-dom-fragment";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import React, { useRef, useState } from "react";
 import { Download, Printer, Scissors, Mail, MessageCircle, X } from "lucide-react";
@@ -214,7 +215,7 @@ export function CashReceiptViewer({ data, onClose }: CashReceiptViewerProps) {
             <Printer className="h-4 w-4 mr-2" />
             {t(lang, "report.builder_print", "Print")}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => window.print()}>
+          <Button variant="outline" size="sm" onClick={() => printElement(".print-area", t(lang, "pdfui.crv_print_cash_receipt", "Print Cash Receipt"), { lang })}>
             <Download className="h-4 w-4 mr-2" />
             {t(lang, "pdfui.crv_save_as_pdf", "Save as PDF")}
           </Button>

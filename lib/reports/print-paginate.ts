@@ -38,6 +38,8 @@ export type PaginateOptions = {
   sheet?: SheetSizeMm | null;
   /** wanted text size, 1 = as the report has it; a table too wide for the sheet still shrinks to fit */
   textScale?: number;
+  /** nobody chose a text size: take the largest at which the page still holds everything (a short report grows, a crowded one shrinks before it is cut) */
+  autoText?: boolean;
   /** a document made for one fixed sheet is laid out on others: its page-high boxes may shrink to their content */
   releaseHeights?: boolean;
   /** element whose children are paginated (default: `#__frag`, else `<body>`) */
@@ -129,6 +131,31 @@ function contentReach(el: HTMLElement): number {
   return Math.ceil(reach);
 }
 
+/** Sizes tried for a report whose text size nobody chose. */
+export const AUTO_TEXT_SIZES = [1.35, 1.25, 1.15, 1.08, 1, 0.92, 0.85, 0.78, 0.7] as const;
+
+/** Is a word cut in the middle, or does a figure stick out of its cell? Only in the cells of tables, where columns get narrow. */
+function cellsTooNarrow(root: HTMLElement): boolean {
+  const view = root.ownerDocument.defaultView, pen = root.ownerDocument.createElement("canvas").getContext?.("2d");
+  if (!view || !pen) return false;
+  const cells = Array.from(root.querySelectorAll<HTMLElement>("th, td")).filter((c) => !c.querySelector("table"));
+  const step = Math.max(1, Math.floor(cells.length / 900));
+  for (let i = 0; i < cells.length; i += step) {
+    const cell = cells[i], cs = view.getComputedStyle(cell), room = cell.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    if (room <= 0) continue;
+    if (cell.scrollWidth > cell.clientWidth + 2) return true;
+    const walker = root.ownerDocument.createTreeWalker(cell, 4);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const words = (n.nodeValue || "").split(/[\s\u200b]+|(?<=[-/])/).filter((w) => w.length > 3 && w.length < 26);
+      if (!words.length) continue;
+      const own = view.getComputedStyle(n.parentElement!);
+      pen.font = `${own.fontWeight} ${own.fontSize} ${own.fontFamily}`;
+      if (words.some((w) => pen.measureText(own.textTransform === "uppercase" ? w.toUpperCase() : w).width > room - 0.5)) return true;
+    }
+  }
+  return false;
+}
+
 export function paginateDocument(doc: Document, opts: PaginateOptions): PaginateResult {
   const root = opts.root ?? doc.getElementById("__frag") ?? doc.body;
   const marginMm = opts.marginMm ?? 7;
@@ -139,7 +166,7 @@ export function paginateDocument(doc: Document, opts: PaginateOptions): Paginate
   const stacksVertically = opts.stacksVertically ?? defaultStacksVertically;
   const mm = paperSizeMm(opts.orientation, opts.sheet);
   const px = paperSizePx(opts.orientation, opts.sheet);
-  const textScale = opts.textScale && opts.textScale > 0 ? opts.textScale : 1;
+  let textScale = opts.textScale && opts.textScale > 0 ? opts.textScale : 1;
   const contentWidthPx = (mm.w - marginMm * 2) * MM_TO_PX;
   const contentHeightPx = (mm.h - marginMm * 2 - footerMm) * MM_TO_PX;
 
@@ -162,10 +189,23 @@ export function paginateDocument(doc: Document, opts: PaginateOptions): Paginate
   // ── 1) Fit to width ─────────────────────────────────────────────────────────────
   const probe = doc.createElement("div");
   probe.className = "erp-page-body erp-page-probe";
-  const wantedWidthPx = contentWidthPx / textScale;
-  probe.style.width = `${wantedWidthPx}px`;
   pagesEl.appendChild(probe);
   sourceNodes.forEach((n) => probe.appendChild(n.cloneNode(true)));
+  if (opts.autoText && textScale === 1) {
+    const at = (size: number) => { probe.style.width = `${contentWidthPx / size}px`; };
+    at(1);
+    const onePage = measureHeight(probe) <= contentHeightPx;
+    // a page that only just runs over is brought back to one sheet instead of leaving a few lines on a second
+    const back = onePage ? undefined : AUTO_TEXT_SIZES.find((size) => { if (size > 1 || size < 0.78) return false; at(size); return measureHeight(probe) <= (contentHeightPx * 0.985) / size && measureWidth(probe) <= contentWidthPx / size + 1; });
+    const fits = back ?? AUTO_TEXT_SIZES.find((size) => {
+      if (size > 1.15 && !onePage) return false; // a long list grows a little, a single page grows as far as it stays single
+      at(size);
+      return measureWidth(probe) <= contentWidthPx / size + 1 && (size <= 1 || !onePage || measureHeight(probe) <= contentHeightPx / size) && !cellsTooNarrow(probe);
+    });
+    if (fits) textScale = fits;
+  }
+  const wantedWidthPx = contentWidthPx / textScale;
+  probe.style.width = `${wantedWidthPx}px`;
   const naturalWidth = Math.max(wantedWidthPx, measureWidth(probe));
   let scale = Math.min(textScale, contentWidthPx / naturalWidth);
   scale = Math.max(minScale, Math.round(scale * 1000) / 1000);

@@ -9,6 +9,8 @@
 
 import { NextRequest } from "next/server";
 import { withLocalPg } from "@/lib/db/local-postgres";
+import { PAPER_POLICY, PAPER_TEMPLATE, publicPaper } from "@/lib/reports/document-link";
+import { publicOriginFor } from "@/lib/reports/public-origin";
 import { renderInvoiceHtml } from "@/lib/reports/invoice-templates/render-invoice-html";
 import { DEFAULT_TEMPLATE_FLAGS } from "@/lib/reports/invoice-templates/types";
 
@@ -39,12 +41,20 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   });
   if (!row) return notFound();
 
+  const url = `${publicOriginFor(request)}/i/${token}`;
+  const paper = typeof row.snapshot === "string" ? JSON.parse(row.snapshot) : row.snapshot;
+  if (row.template_id === PAPER_TEMPLATE) {
+    if (typeof paper?.html !== "string") return notFound();
+    return new Response(publicPaper(paper.html, url), {
+      status: 200,
+      headers: { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": PAPER_POLICY, "X-Robots-Tag": NOINDEX, "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" },
+    });
+  }
+
   const snapshot = typeof row.snapshot === "string" ? JSON.parse(row.snapshot) : row.snapshot;
   const storedFlags = typeof row.flags === "string" ? JSON.parse(row.flags) : row.flags;
   const flags = { ...DEFAULT_TEMPLATE_FLAGS, ...(storedFlags || {}), finalColumns: true };
-  const proto = request.headers.get("x-forwarded-proto") || "https";
-  const host = request.headers.get("x-forwarded-host") || request.headers.get("host") || request.nextUrl.host;
-  const input = { ...snapshot, publicUrl: `${proto}://${host}/i/${token}` };
+  const input = { ...snapshot, publicUrl: url };
 
   const html = renderInvoiceHtml(input, row.template_id || "classic", flags, row.color_id);
   return new Response(html, {

@@ -1,3 +1,4 @@
+import { printStore } from "@/lib/store/print-store";
 import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { getLanguageDirection, getHtmlLanguage, type SupportedLanguage } from "@/lib/i18n/languages";
 
@@ -175,15 +176,9 @@ export function buildLedgerStatementHtml(input: LedgerStatementHtmlInput) {
   });
 }
 
-export function openProfessionalReportWindow(html: string, autoPrint = true) {
+/** Opens the report in the shared window: print, or download as PDF, Excel or Word. */
+export function openProfessionalReportWindow(html: string, title = "Report", lang?: string) {
   if (typeof window === "undefined") return;
-  const popup = window.open("", "_blank", "noopener,noreferrer,width=1100,height=900");
-  if (!popup) return;
-  popup.document.open();
-  popup.document.write(withGroupSeal(html));
-  popup.document.close();
-  if (autoPrint) {
-    popup.onload = () => popup.print();
-  }
+  printStore.openPrint(html, title, { lang });
 }
 

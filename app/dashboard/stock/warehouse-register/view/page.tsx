@@ -1,5 +1,6 @@
 "use client";
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import Link from "next/link";
 import { Fragment, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -474,7 +475,7 @@ function ViewInner() {
     if (printed.current === key) return;
     const timer = window.setTimeout(() => {
       printed.current = key;
-      window.print();
+      printScreen();
     }, 200);
     return () => window.clearTimeout(timer);
   }, [autoPrint, detail, id, loading, sale, saleId]);
@@ -498,8 +499,8 @@ function ViewInner() {
     { label: tr("open_bill", "Open bill"), href: links.bill },
     { label: tr("open_loading", "Open loading"), href: links.loading },
   ] : sale ? [
-    { label: tr("print", "Print"), onSelect: () => window.print() },
-    { label: tr("pdf", "PDF"), onSelect: () => window.print() },
+    { label: tr("print", "Print"), onSelect: () => printScreen() },
+    { label: tr("pdf", "PDF"), onSelect: () => printScreen() },
   ] : [{ label: tr("refresh", "Refresh"), onSelect: () => setRefresh((n) => n + 1) }];
 
   return (

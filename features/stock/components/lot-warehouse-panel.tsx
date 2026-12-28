@@ -14,7 +14,7 @@ import { printStore } from "@/lib/store/print-store";
 import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import type { Lot, Place } from "@/lib/stock-journal/lot-reports";
 import { lotRefs } from "@/lib/stock-journal/lot-cell-detail";
-import { buildLotDocumentHtml, type LotDocFocus } from "@/lib/stock-journal/lot-print";
+import { buildLotDocumentHtml, LOT_SCREEN_ZOOM, type LotDocFocus } from "@/lib/stock-journal/lot-print";
 
 const focusValue = (f: LotDocFocus) => (f.kind === "place" ? `place:${f.placeKey}` : f.kind);
 const parseFocus = (v: string): LotDocFocus => (v.startsWith("place:") ? { kind: "place", placeKey: v.slice(6) } : v === "sales" ? { kind: "sales" } : { kind: "lot" });
@@ -76,7 +76,7 @@ export function LotWarehousePanel({ s, lot, focus, pname, unit, scope, onFocus, 
           <X className="h-4 w-4" aria-hidden="true" />{s.t("close", "Close")}
         </button>
       </div>
-      <iframe ref={frameRef} title={title} srcDoc={withGroupSeal(html)} onLoad={onFrameLoad} data-testid="lwh-doc-frame" className="w-full flex-1 border-0 bg-slate-300" />
+      <iframe ref={frameRef} title={title} srcDoc={withGroupSeal(html.replace("</head>", `${LOT_SCREEN_ZOOM}</head>`))} onLoad={onFrameLoad} data-testid="lwh-doc-frame" className="w-full flex-1 border-0 bg-slate-300" />
     </div>
   );
   return typeof document === "undefined" ? body : createPortal(body, document.body);

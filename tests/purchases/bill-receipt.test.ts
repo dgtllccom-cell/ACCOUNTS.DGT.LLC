@@ -10,6 +10,8 @@ it("the four papers carry what their name says and the same figures", () => {
   for (const k of ["receipt", "summary", "with_bill"]) { expect(html[k]).toContain("2,747,500.00 PKR = 35,000.00 AED"); expect(html[k]).toContain("Cash Dubai"); expect(html[k]).not.toContain("<script>x"); }
   expect(html.receipt).not.toContain("7,850,000.00"); expect(html.summary).toContain("7,850,000.00 PKR"); expect(html.summary).not.toContain("Black Matpe");
   for (const k of ["with_bill", "statement"]) { expect(html[k]).toContain("Black Matpe"); expect(html[k]).toContain("C-9"); expect(html[k]).toContain("100,000.00 AED"); }
-  expect(html.statement).not.toContain("Cash Dubai");
+  // every payment on the statement names the account it came from; no single payment stands out
+  expect(html.statement).toContain("Cash Dubai"); expect(html.statement).not.toContain("2,747,500.00 PKR = 35,000.00 AED");
+  expect(html.receipt).toMatch(/DR[\s\S]*Supplier[\s\S]*CR[\s\S]*Cash Dubai/);
   for (const lang of ["ur", "ar", "fa", "ps"] as const) for (const kind of RECEIPT_KINDS) expect(renderBillReceipt({ ...base, lang, kind })).not.toMatch(/fbill\.|btr\.|undefined/);
 });

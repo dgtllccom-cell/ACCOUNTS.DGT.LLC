@@ -4,6 +4,7 @@
  * No external libraries. QR uses a public image endpoint (renders in the print
  * window); if it fails to load the box simply stays empty.
  */
+import { documentQrSlot } from "@/lib/reports/document-link";
 export type EmployeeCertificate = {
   employeeId?: string | null;
   name?: string | null;
@@ -40,8 +41,6 @@ const esc = (v: any) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&l
 export function printEmployeeCertificate(emp: EmployeeCertificate, company: Company = {}) {
   const now = new Date();
   const companyName = company.name || company.country || "Company";
-  const qrData = encodeURIComponent(`EMP:${emp.employeeId ?? ""}|${emp.name ?? ""}|${emp.cnicPassport ?? ""}`);
-  const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${qrData}`;
   const photo = emp.photoUrl
     ? `<img src="${esc(emp.photoUrl)}" alt="photo" style="width:100%;height:100%;object-fit:cover;" />`
     : `<div class="nophoto">PHOTO</div>`;
@@ -113,7 +112,7 @@ export function printEmployeeCertificate(emp: EmployeeCertificate, company: Comp
               ${emp.serials?.entry ? `<span>Entry: ${esc(emp.serials.entry)}</span>` : ""}
             </div>
           </div>
-          <div class="qr"><img src="${qrSrc}" alt="QR" /><div class="cap">Scan to verify</div></div>
+          <div class="qr">${documentQrSlot(110)}<div class="cap">Scan to verify</div></div>
         </div>
 
         <table class="kv"><tbody>

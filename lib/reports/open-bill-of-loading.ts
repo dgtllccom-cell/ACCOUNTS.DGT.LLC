@@ -1,6 +1,6 @@
 import { printStore } from "@/lib/store/print-store";
 import { t } from "@/lib/i18n/ui";
-import { qrCodeSvgMarkup } from "@/lib/qr/qr-core";
+import { documentQrSlot } from "@/lib/reports/document-link";
 
 /**
  * Sales Loading — BILL OF LOADING (owner brief §8): one A4 page from REAL saved data only; a missing value prints "—".
@@ -32,8 +32,7 @@ export function buildBillOfLoadingHtml(d: BillOfLoadingData, lang = "en") {
   const dir = RTL.has(lang) ? "rtl" : "ltr";
   const start = dir === "rtl" ? "right" : "left";
   const end = dir === "rtl" ? "left" : "right";
-  // Short ASCII payload: the built-in QR encoder supports small versions only (a long multi-line text returns no code).
-  const qr = qrCodeSvgMarkup(["BOL " + d.billNo, d.bookingNo, d.blNo ? "B/L " + d.blNo : ""].filter(Boolean).join(" | ").slice(0, 60), { size: 74, quietZone: 2 });
+  const qr = documentQrSlot(84);
   const party = (label: string, p: BillOfLoadingParty | null) => `<div class="pbox"><div class="lbl">${esc(label)}</div><div class="pv">${p ? `${dash(p.name)}${p.location ? `<div class="loc">${esc(p.location)}</div>` : ""}` : "—"}</div></div>`;
   const ref = (label: string, value: string) => `<tr><td class="k">${esc(label)}</td><td class="v">${dash(value)}</td></tr>`;
   const totals = d.rows.reduce((t, r) => ({ qty: t.qty + r.qtyNo, gross: t.gross + r.gross, net: t.net + r.net }), { qty: 0, gross: 0, net: 0 });

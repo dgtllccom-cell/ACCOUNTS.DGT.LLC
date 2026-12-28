@@ -17,6 +17,7 @@ import { requireErpSession } from "@/lib/auth/session";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { rethrowIfNextControlFlow } from "@/lib/api/response";
 import { listDocumentCopies } from "@/lib/reports/trade-documents/document-copies";
+import { PAPER_TEMPLATE } from "@/lib/reports/document-link";
 import { publicOriginFor } from "@/lib/reports/public-origin";
 
 export const dynamic = "force-dynamic";
@@ -50,6 +51,24 @@ export async function POST(request: NextRequest) {
       body = JSON.parse(raw);
     } catch {
       return NextResponse.json({ ok: false, error: "Invalid request body" }, { status: 400 });
+    }
+
+    // a whole paper (report, statement, slip) whose code is its own link
+    if (body?.paper && typeof body.paper === "object") {
+      const html = body.paper.html, title = String(body.paper.title || "").slice(0, 200), again = typeof body.paper.token === "string" && /^[A-Za-z0-9_-]{32}$/.test(body.paper.token) ? body.paper.token : null;
+      if (typeof html !== "string" || html.length < 200) return NextResponse.json({ ok: false, error: "Missing document" }, { status: 400 });
+      const flags = JSON.stringify({ draft: body.paper.used !== true }), paper = JSON.stringify({ html, title });
+      const saved = await withLocalPg(async (sql) => {
+        // looking again at a paper that was not printed or sent yet uses its row again; once used, a paper is never changed
+        const kept = again ? await sql`update public.public_document_links set snapshot = ${paper}::text::jsonb, flags = ${flags}::text::jsonb where token = ${again} and template_id = ${PAPER_TEMPLATE} and created_by = ${session.userId ?? null} and flags->>'draft' = 'true' and revoked_at is null returning token` : [];
+        if (kept[0]) return String(kept[0].token);
+        const token = randomBytes(24).toString("base64url");
+        await sql`insert into public.public_document_links (token, document_type, doc_no, template_id, flags, snapshot, created_by)
+          values (${token}, 'paper', ${title.slice(0, 120)}, ${PAPER_TEMPLATE}, ${flags}::text::jsonb, ${paper}::text::jsonb, ${session.userId ?? null})`;
+        return token;
+      });
+      if (!saved) return NextResponse.json({ ok: false, error: "Database unavailable" }, { status: 503 });
+      return NextResponse.json({ ok: true, data: { token: saved, url: `${publicOriginFor(request)}/i/${saved}` } }, { status: 201 });
     }
 
     const snapshot = body?.snapshot;

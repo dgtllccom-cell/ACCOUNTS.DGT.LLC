@@ -341,19 +341,8 @@ export function openRoznamchaVoucherPrintReport(input: {
 }) {
   if (typeof window === "undefined") return;
   const html = buildRoznamchaVoucherHtml(input);
-  if (!input.autoPrint) {
-    printStore.openPrint(html, input.data.receiptNo || input.data.voucherNo || "Roznamcha", {
-      lang: input.lang,
-      templateKey: "roznamcha-voucher",
-    });
-    return;
-  }
-  const autoPrintScript = `<script>window.addEventListener("load", function () { setTimeout(function () { window.print(); }, 250); });</script>`;
-  const finalHtml = input.autoPrint ? html.replace("</body>", `${autoPrintScript}</body>`) : html;
-  const printWindow = window.open("", "_blank");
-  if (printWindow) {
-    printWindow.document.open();
-    printWindow.document.write(withGroupSeal(finalHtml));
-    printWindow.document.close();
-  }
+  printStore.openPrint(html, input.data.receiptNo || input.data.voucherNo || "Roznamcha", {
+    lang: input.lang,
+    templateKey: "roznamcha-voucher",
+  });
 }

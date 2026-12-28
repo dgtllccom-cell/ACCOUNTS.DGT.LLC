@@ -71,7 +71,7 @@ const n2 = (n: number) => Number(n || 0).toLocaleString("en-US", { minimumFracti
 const today = () => new Date().toISOString().slice(0, 10);
 
 const inputCls = "h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-semibold text-slate-900 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
-const labelCls = "grid gap-1 text-xs font-extrabold text-slate-600 dark:text-slate-300";
+const labelCls = "grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-xs font-extrabold text-slate-600 dark:text-slate-300";
 const th = "border border-slate-300 bg-indigo-50 px-2 py-1.5 text-start text-[11.5px] font-extrabold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200";
 const thN = `${th} text-end`;
 const td = "border border-slate-300 px-2 py-1.5 align-top text-[12.5px] dark:border-slate-700";
@@ -499,9 +499,9 @@ export function WarehouseExpensesBillView({ lang: langProp, role }: { lang?: str
 
 
       {newOpen ? (
-        <div className="grid items-start gap-3 lg:grid-cols-[minmax(300px,360px)_minmax(0,1fr)]" data-testid="whb-entry">
+        <div className="grid items-start gap-3 lg:grid-cols-[minmax(340px,400px)_minmax(0,1fr)]" data-testid="whb-entry">
           {/* LEFT: narrow entry form (like the Daily Payment entry) */}
-          <aside className="grid gap-2.5 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900" aria-label={s.t("new_title", "New warehouse expenses bill")}>
+          <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2.5 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900" aria-label={s.t("new_title", "New warehouse expenses bill")}>
             <div className="flex items-center gap-2">
               <Warehouse className="h-4 w-4 text-indigo-700" aria-hidden />
               <h2 className="m-0 text-sm font-extrabold text-indigo-900 dark:text-indigo-200">{s.t("new_title", "New warehouse expenses bill")}</h2>
@@ -532,7 +532,7 @@ export function WarehouseExpensesBillView({ lang: langProp, role }: { lang?: str
             </div>
 
             {/* one charge line at a time */}
-            <fieldset className="grid gap-2 rounded-lg border border-indigo-200 bg-indigo-50/40 p-2.5 dark:border-indigo-900 dark:bg-indigo-950/20" data-testid="whb-line-form">
+            <fieldset className="grid min-w-0 gap-2 rounded-lg border border-indigo-200 bg-indigo-50/40 p-2.5 dark:border-indigo-900 dark:bg-indigo-950/20" data-testid="whb-line-form">
               <legend className="px-1 text-xs font-extrabold text-indigo-900 dark:text-indigo-200">{s.t("line_title", "Charge line")} <bdi dir="ltr">{editing ? lines.findIndex((l) => l.id === line.id) + 1 : lines.length + 1}</bdi></legend>
               <div className="grid grid-cols-2 gap-2">
                 <label className={labelCls}>{s.t("line_kind", "Charge")}
