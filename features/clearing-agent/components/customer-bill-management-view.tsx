@@ -53,7 +53,6 @@ import {
   type CustomerOrderOption
 } from "@/features/clearing-agent/components/customer-order-multi-select";
 import { Th } from "@/components/ui/translated-th";
-import { resolveDocumentBranding, type DocumentBranding } from "@/lib/reports/resolve-document-branding";
 
 const CHARGE_CATEGORIES = [
   { value: "freight", labelKey: "cbill.charge_freight", defaultLabel: "Freight Charges" },

@@ -118,3 +118,22 @@ describe("Local Purchase register entry", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });
+
+describe("loading waits for the transfer; nothing is invented", () => {
+  const openMenu = async (row: Record<string, unknown>) => {
+    const before = { ...bill }; Object.assign(bill, row);
+    openPurchase();
+    await screen.findAllByText("Walnut Kernels");
+    const cell = document.querySelector("[data-row-menu] button") as HTMLElement;
+    fireEvent.click(cell);
+    const b = screen.getByTestId("lp-menu-loading") as HTMLButtonElement;
+    Object.assign(bill, before);
+    return b;
+  };
+  it("is open on a transferred bill", async () => { expect((await openMenu({})).disabled).toBe(false); });
+  it("is closed on a bill that is not transferred, and shows no made-up port, brand or weight", async () => {
+    expect((await openMenu({ status: "draft" })).disabled).toBe(true);
+    const table = document.querySelector("[data-lp-bill-table]")!.textContent || "";
+    for (const v of ["New York", "Jebel Ali", "32/34", "DGT"]) expect(table).not.toContain(v);
+  });
+});

@@ -11,6 +11,7 @@ import {
   Filter,
   Check,
   CheckCircle2,
+  Lock,
   MoreVertical,
   Maximize2,
   Printer,
@@ -675,15 +676,15 @@ export function LocalPurchaseGlobalRegisterView({
         `"${getCleanBranchName(r)}"`,
         `"${(r.supplier_name || r.supplierName || "").replace(/"/g, '""')}"`,
         `"${(r.goods_name || r.goodsName || "").replace(/"/g, '""')}"`,
-        `"${(r.brand || "DGT").replace(/"/g, '""')}"`,
+        `"${(r.brand || "").replace(/"/g, '""')}"`,
         `"${(r.size || "STANDARD").replace(/"/g, '""')}"`,
         Number(r.quantity_kgs || r.numbers || 0),
         `"${r.quantity_name || "MT"}"`,
         Number(r.total_gross_weight || 0),
         Number(r.net_weight || 0),
-        `"${(r.origin_country_name || "USA") + " / " + (r.loading_port || "New York")}"`,
+        `"${[r.origin_country_name, r.loading_port].filter(Boolean).join(" / ")}"`,
         `"${formatDashDate(r.loading_date || r.transfer_date)}"`,
-        `"${(r.country_name || "UAE") + " / " + (r.warehouse_name || "Jebel Ali")}"`,
+        `"${[r.country_name, r.warehouse_name].filter(Boolean).join(" / ")}"`,
         `"${formatDashDate(r.created_at)}"`,
         `"${cur}"`,
         purchCost.toFixed(2),
@@ -1024,15 +1025,15 @@ export function LocalPurchaseGlobalRegisterView({
                 <th className="py-2.5 px-3 text-start">{tr("BILL NO. / DATE")}</th>
                 <th className="py-2.5 px-3 text-start">{tr("Country / Branch")}</th>
                 <th className="py-2.5 px-3 text-start">{tr("Purchase / Sales Accounts")}</th>
-                <th className="py-2.5 px-3 text-start">{tr("GOODS NAME (BRAND / SIZE)")}</th>
-                <th className="py-2.5 px-2 text-center">{tr("Qty (Unit)")}</th>
-                <th className="py-2.5 px-2 text-end">{tr("GROSS / NET (KG)")}</th>
+                <th className="w-[150px] whitespace-normal px-2 py-2 text-start leading-tight">{tr("GOODS NAME (BRAND / SIZE)")}</th>
+                <th className="whitespace-normal px-1.5 py-2 text-center leading-tight">{tr("Qty (Unit)")}</th>
+                <th className="w-[72px] whitespace-normal px-1.5 py-2 text-end leading-tight">{tr("GROSS / NET (KG)")}</th>
                 <th className="py-2.5 px-2.5 text-start">{tr("Origin")}</th>
                 <th className="py-2.5 px-2.5 text-start">{tr("Loading")}</th>
                 <th className="py-2.5 px-2.5 text-start">{tr("Receiving")}</th>
-                <th className="py-2.5 px-2 text-center">{tr("Payment Condition")}</th>
-                <th className="py-2.5 px-2 text-end">{tr("Final Amount")}</th>
-                <th className="py-2.5 px-2 text-end">{tr("Paid Amount")}</th>
+                <th className="w-[72px] whitespace-normal px-1 py-2 text-center leading-tight">{tr("Payment Condition")}</th>
+                <th className="whitespace-normal px-2 py-2 text-end leading-tight">{tr("Final Amount")}</th>
+                <th className="whitespace-normal px-2 py-2 text-end leading-tight">{tr("Paid Amount")}</th>
                 <th className="py-2.5 px-2 text-end">{tr("Balance")}</th>
                 <th className="py-2.5 px-3 text-center">{tr("Status")}</th>
                 <th className="py-2.5 px-2 text-center w-10">{tr("Actions")}</th>
@@ -1083,17 +1084,17 @@ export function LocalPurchaseGlobalRegisterView({
                   const salesAcc = getSalesAccount(r);
 
                   const mixDry = isMixDry(r);
-                  const goodsName = r.goods_name || r.goodsName || "Walnut Kernel";
-                  const brand = r.brand || "DGT";
-                  const size = r.size || "32/34";
+                  // what the bill does not hold stays empty: never a made-up name, port or weight
+                  const goodsName = r.goods_name || r.goodsName || "—";
+                  const brandSize = [r.brand, r.size].filter((v) => v && v !== "—").join(" · ");
                   const qty = Number(r.quantity_kgs || r.numbers || 0);
                   const unit = r.quantity_name || "MT";
-                  const grossWt = Number(r.total_gross_weight || (qty > 0 ? qty * 1.02 : 0));
+                  const grossWt = Number(r.total_gross_weight || 0);
                   const netWt = Number(r.net_weight || qty);
                   const origin = r.origin_country_name || r.originCountryName || "Local";
-                  const loadingOrigin = `${r.origin_country_name || "USA"} / ${r.loading_port || "New York"}`;
+                  const loadingOrigin = [r.origin_country_name, r.loading_port].filter(Boolean).join(" / ") || "—";
                   const loadingDate = formatDashDate(r.loading_date || r.transfer_date || r.created_at);
-                  const receivingDest = `${r.country_name || "UAE"} / ${r.warehouse_name || "Jebel Ali"}`;
+                  const receivingDest = [r.country_name, r.warehouse_name].filter(Boolean).join(" / ") || "—";
                   const receivingDate = formatDashDate(r.created_at);
 
                   const purchCur = getPurchaseCurrency(r);
@@ -1237,7 +1238,7 @@ export function LocalPurchaseGlobalRegisterView({
                       </td>
 
                       {/* Col 5: Goods Name (Brand / Size) or MIX DRY */}
-                      <td className="py-2 px-3 text-start">
+                      <td className="w-[150px] min-w-[130px] max-w-[150px] whitespace-normal px-2 py-2 text-start">
                         {mixDry ? (
                           <div>
                             <div className="flex items-center gap-1.5">
@@ -1254,30 +1255,21 @@ export function LocalPurchaseGlobalRegisterView({
                           </div>
                         ) : (
                           <div>
-                            <div className="flex items-center gap-1.5">
-                              <span>{getGoodsEmoji(goodsName)}</span>
-                              <span className="font-bold text-slate-900 dark:text-slate-100 text-xs">{localizeGoods(goodsName, lang)}</span>
-                            </div>
-                            <div className="text-[10px] text-slate-500 font-medium ps-5 mt-0.5">
-                              Brand: {brand} | Size: {size}
-                            </div>
+                            <div className="font-bold leading-tight text-slate-900 dark:text-slate-100 text-xs">{localizeGoods(goodsName, lang)}</div>
+                            {brandSize ? <div className="mt-0.5 text-[10.5px] font-medium leading-tight text-slate-500">{brandSize}</div> : null}
                           </div>
                         )}
                       </td>
 
                       {/* Col 6: Qty (Unit) */}
                       <td className="py-2.5 px-2 text-center font-bold text-slate-800 dark:text-slate-200">
-                        {fmtInt(qty)} {unit}
+                        {fmtInt(qty)}<div className="text-[10px] font-semibold text-slate-500">{unit}</div>
                       </td>
 
                       {/* Col 7: Weight (G.W. / N.W. in KG) */}
-                      <td className="py-2 px-2 text-end font-mono">
-                        <div className="font-bold text-slate-800 dark:text-slate-200 text-xs">
-                          G.W. {fmt(grossWt)} KG
-                        </div>
-                        <div className="text-[10px] text-slate-500 font-semibold mt-0.5">
-                          N.W. {fmt(netWt)} KG
-                        </div>
+                      <td className="px-1.5 py-2 text-end font-mono">
+                        <div className="text-xs font-bold text-slate-800 dark:text-slate-200">{grossWt > 0 ? grossWt.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "—"}</div>
+                        <div className="mt-0.5 text-[10.5px] font-semibold text-slate-500">{netWt > 0 ? netWt.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "—"}</div>
                       </td>
 
                       {/* Col 8: Origin */}
@@ -1286,25 +1278,25 @@ export function LocalPurchaseGlobalRegisterView({
                       </td>
 
                       {/* Col 9: Loading */}
-                      <td className="py-2 px-2.5 text-start text-xs">
+                      <td className="min-w-[84px] max-w-[120px] whitespace-normal px-2 py-2 text-start text-xs">
                         <div className="font-semibold text-slate-800 dark:text-slate-200 leading-tight">{loadingOrigin}</div>
-                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">{loadingDate}</div>
+                        <div className="mt-0.5 whitespace-nowrap text-[10px] font-medium text-slate-500">{loadingDate}</div>
                       </td>
 
                       {/* Col 10: Receiving */}
-                      <td className="py-2 px-2.5 text-start text-xs">
+                      <td className="min-w-[84px] max-w-[120px] whitespace-normal px-2 py-2 text-start text-xs">
                         <div className="font-semibold text-slate-800 dark:text-slate-200 leading-tight">{receivingDest}</div>
-                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">{receivingDate}</div>
+                        <div className="mt-0.5 whitespace-nowrap text-[10px] font-medium text-slate-500">{receivingDate}</div>
                       </td>
 
                       {/* Col 11: Payment Condition (Credit / Final Payment / Advance) */}
-                      <td className="py-2.5 px-2 text-center text-xs font-bold text-slate-800 dark:text-slate-200" data-testid="lp-payment-condition">
+                      <td className="w-[72px] max-w-[72px] whitespace-normal px-1 py-2 text-center text-[11px] font-bold leading-tight text-slate-800 dark:text-slate-200" data-testid="lp-payment-condition">
                         {paymentConditionLabel ? tr(paymentConditionLabel) : "—"}
                       </td>
 
                       {/* Col 12: Final Amount */}
                       <td className="py-2.5 px-2 text-end font-mono font-bold text-slate-800 dark:text-slate-200">
-                        {finalCur} {fmt(finalAmt)}
+                        {fmt(finalAmt)}<div className="text-[10px] font-semibold text-slate-500">{finalCur}</div>
                       </td>
 
                       {/* Col 13: Paid Amount */}
@@ -1312,16 +1304,16 @@ export function LocalPurchaseGlobalRegisterView({
                         {isFullyPaid ? (
                           <span className="text-emerald-600" data-testid="lp-paid-ok">{tr("Paid")}</span>
                         ) : (
-                          <>{purchCur} {fmt(paidAmt)}</>
+                          <>{fmt(paidAmt)}<span className="block text-[10px] font-semibold text-slate-500">{purchCur}</span></>
                         )}
                       </td>
 
                       {/* Col 14: Balance (Green if 0, bold red if > 0) */}
                       <td className="py-2.5 px-2 text-end font-mono font-black">
                         {balanceAmt <= 0.05 ? (
-                          <span className="text-emerald-600">{purchCur} 0.00</span>
+                          <span className="text-emerald-600">0.00<span className="block text-[10px] font-semibold">{purchCur}</span></span>
                         ) : (
-                          <span className="text-rose-600">{purchCur} {fmt(balanceAmt)}</span>
+                          <span className="text-rose-600">{fmt(balanceAmt)}<span className="block text-[10px] font-semibold">{purchCur}</span></span>
                         )}
                       </td>
 
@@ -1449,14 +1441,18 @@ export function LocalPurchaseGlobalRegisterView({
 
                             <button
                               type="button"
+                              data-testid="lp-menu-loading"
+                              disabled={!isRowTransferred}
+                              title={isRowTransferred ? undefined : t(lang as any, "loadready.transfer_first" as any, "Transfer this bill first")}
                               onClick={() => {
                                 setActiveRowMenuId(null);
                                 router.push(`/dashboard/purchase/local-purchase/${r.id}/goods-transfer`);
                               }}
-                              className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                              className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent"
                             >
                               <Truck className="h-3.5 w-3.5 text-emerald-600" />
                               <span>{tr("Loading & Goods Transfer")}</span>
+                              {!isRowTransferred && <Lock className="ms-auto h-3 w-3 shrink-0" aria-hidden />}
                             </button>
 
                             <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
