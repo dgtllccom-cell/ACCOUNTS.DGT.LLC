@@ -6,6 +6,7 @@
 
 import type { TradeDocumentInput } from "@/lib/reports/trade-documents/types";
 import { buildUaeTaxInvoiceHtml } from "@/lib/reports/trade-documents/uae-tax-invoice";
+import { renderBiltyDocument } from "@/lib/reports/trade-documents/bilty-document";
 import { getInvoiceTemplate } from "./registry";
 import { OFFICE_TEMPLATE_ID, renderOfficeInvoice } from "./office";
 import { withGroupSeal } from "@/lib/print-templates/group-seal";
@@ -42,6 +43,9 @@ export function renderInvoiceHtml(
   flags: InvoiceTemplateFlags = DEFAULT_TEMPLATE_FLAGS,
   colorId?: string | null,
 ): string {
+  // a bilty is always printed on the owner's bilty, whatever invoice layout is chosen
+  const bilty = renderBiltyDocument(input);
+  if (bilty) return bilty;
   if (templateId === OFFICE_TEMPLATE_ID) return withGroupSeal(renderOfficeInvoice(input, flags));
   // DGT layout of a contract: the two-sheet Purchase / Sales Contract (owner 25-Dec-2026)
   if (templateId === "tax_invoice" && input.docType === "contract") return withGroupSeal(renderDgtContract(input, flags));

@@ -1,3 +1,4 @@
+import { allocateFormSerials } from "@/lib/services/form-serials";
 import { filterInvestmentRows } from "@/lib/investment/access";
 import { isClearingMenu } from "@/lib/permissions/clearing-menu";
 import { isShippingDomainOnly, shippingAccountingDenied } from "@/lib/permissions/shipping-explicit-gate";
@@ -441,6 +442,8 @@ export async function POST(request: NextRequest) {
     });
 
     const supabase = createSupabaseAdminClient() as any;
+    // an entry without a number of its own gets the next running serial of its branch, like every other bill
+    const serials = body.autoNumber ? await allocateFormSerials(`transport_${mode}`, { prefix: MODES[mode].prefix, countryId: scope.countryId, branchKey: scope.cityBranchId ?? scope.countryBranchId }).catch(() => null) : null;
     const payload = {
       country_id: scope.countryId,
       country_branch_id: scope.countryBranchId,
@@ -453,7 +456,7 @@ export async function POST(request: NextRequest) {
       created_by: session.userId,
       shipping_line_name: body.shippingLineName,
       shipping_line_id: owners.shippingLineId,
-      bl_number: body.blNumber,
+      bl_number: serials?.branchSerial || body.blNumber,
       container_number: body.containerNumber ?? null,
       vessel_name: body.vesselName ?? null,
       voyage_number: body.voyageNumber ?? null,
@@ -476,6 +479,7 @@ export async function POST(request: NextRequest) {
         shippingType: MODES[mode].stored,
         orderId: order?.id ?? null,
         orderNo: order?.order_no ?? null,
+        ...(serials?.branchSerial ? { serials: { superAdmin: serials.superAdminSerial, country: serials.countrySerial, branch: serials.branchSerial, entry: serials.entrySerial } } : {}),
         carrierRemarks: body.remarks ?? body.reportPayload?.carrierRemarks ?? null,
         importer: body.importer,
         exporter: body.exporter,

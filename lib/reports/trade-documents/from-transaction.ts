@@ -59,7 +59,8 @@ function docNoPrefix(docType: TradeDocType): string {
     case "bl_receipt": return "BLR";
     case "air_waybill": return "AWB";
     case "truck_receipt": return "TR";
-    case "bilty": return "BT";
+    case "bilty":
+    case "freight_bilty": return "BT";
     case "loading_slip": return "LS";
     default: return "DOC";
   }

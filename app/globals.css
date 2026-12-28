@@ -1393,3 +1393,9 @@ button, a {
 /* Customer order: the live report and the submit panel stay in view while the long form scrolls. `overflow-x: hidden` on body
    makes it a scroll box of its own, which switches sticky off; `clip` cuts the same way without that. */
 body:has([data-stay-in-view]) { overflow-x: clip !important; overflow-y: visible !important; }
+
+/* FixedRows (components/design/fixed-rows.tsx): only the rows scroll; the table's heading stays. No weight, so a table's own colours win. */
+:where([data-fixed-rows]) { max-height: var(--rows-h, none); overflow-y: auto; }
+:where([data-fixed-rows] > table > thead) { position: sticky; top: 0; z-index: 20; background-color: #f8fafc; box-shadow: 0 1px 0 #cbd5e1; }
+:where(.dark [data-fixed-rows] > table > thead) { background-color: #1e293b; box-shadow: 0 1px 0 #334155; }
+@media print { [data-fixed-rows] { max-height: none !important; overflow: visible !important; } [data-fixed-rows] > table > thead { position: static !important; } }

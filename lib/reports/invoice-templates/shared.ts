@@ -191,7 +191,7 @@ export function prepareInvoiceData(input: TradeDocumentInput, flags: InvoiceTemp
   ] : [];
 
   const tr = input.transport;
-  const byRoad = input.docType === "bilty" || input.docType === "truck_receipt";
+  const byRoad = input.docType === "bilty" || input.docType === "freight_bilty" || input.docType === "truck_receipt";
   // shipping papers (bilty, truck / BL receipt, loading slip, packing list) always show the transport, local trade too
   const showTransport = (input.tradeScope === "international" || isPacking) && !!tr && Object.values(tr).some((v) => Array.isArray(v) ? v.length : isReal(v));
   const transportRows: Row[] = showTransport && tr ? [

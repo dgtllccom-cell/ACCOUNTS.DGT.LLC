@@ -1,10 +1,10 @@
 /**
  * Daily Payment Entry — the ONE place the four Payment Options are defined (owner request 2026-12-06).
  *
- *   Sales Booking Payment Option    → sales journal,    source "booking" (sales_booking)
- *   Local Sales Payment Option      → sales journal,    source "local"   (local_sales)
- *   Purchase Booking Payment Option → purchase journal, source "booking" (purchase_booking)
- *   Local Purchase Payment Option   → purchase journal, source "local"   (local_purchase)
+ *   Sales Booking Payment           → sales journal,    source "booking" (sales_booking)
+ *   Local Sales Payment             → sales journal,    source "local"   (local_sales)
+ *   Purchase Booking Payment        → purchase journal, source "booking" (purchase_booking)
+ *   Local Purchase Payment          → purchase journal, source "local"   (local_purchase)
  *
  * No new module, page, table or API: the existing journal pages under /dashboard/journal/{sales,purchase}-order-payment/<type>
  * render every option. The option is the `source` query parameter, which fixes the journal's existing source filter.
@@ -20,10 +20,10 @@ export const PAYMENT_AREA_BASE: Record<PaymentArea, string> = {
 };
 
 export const PAYMENT_OPTIONS: ReadonlyArray<{ key: string; area: PaymentArea; source: PaymentSource; label: string }> = [
-  { key: "sales-booking", area: "sales", source: "booking", label: "Sales Booking Payment Option" },
-  { key: "sales-local", area: "sales", source: "local", label: "Local Sales Payment Option" },
-  { key: "purchase-booking", area: "purchase", source: "booking", label: "Purchase Booking Payment Option" },
-  { key: "purchase-local", area: "purchase", source: "local", label: "Local Purchase Payment Option" },
+  { key: "sales-booking", area: "sales", source: "booking", label: "Sales Booking Payment" },
+  { key: "sales-local", area: "sales", source: "local", label: "Local Sales Payment" },
+  { key: "purchase-booking", area: "purchase", source: "booking", label: "Purchase Booking Payment" },
+  { key: "purchase-local", area: "purchase", source: "local", label: "Local Purchase Payment" },
 ];
 
 export const PAYMENT_TYPES: Record<PaymentArea, ReadonlyArray<{ type: PaymentType; title: string }>> = {

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const h = vi.hoisted(() => ({ session: {} as any, calls: [] as any[], results: {} as Record<string, any>, order: null as any }));
+const h = vi.hoisted(() => ({ session: {} as any, calls: [] as any[], results: {} as Record<string, any>, order: null as any, serials: [] as any[], serial: null as any }));
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/services/form-serials", () => ({ allocateFormSerials: async (...a: any[]) => { h.serials.push(a); return h.serial; } }));
 vi.mock("@/lib/auth/session", () => ({ requireErpSession: async () => h.session }));
 vi.mock("@/lib/api/supabase", async (real) => ({ ...(await real<any>()), writeAuditLog: async () => undefined }));
 vi.mock("@/lib/services/enterprise-multilingual-service", () => ({ saveVerifiedEnterpriseRecordTranslations: async () => undefined }));
@@ -29,7 +30,7 @@ const opsOf = (table: string, op: string) => h.calls.filter((c) => c.table === t
 const row = (x = {}) => ({ id: ID, bl_number: "BL-1", shipping_line_name: "MSC", shipment_status: "draft", debit: 100, credit: 0, currency_code: "USD", report_payload: { shippingType: "By Sea", importer: "Old", exporter: "Old", booking: { bookingNo: "B1", loadDate: "2026-01-01" } }, ...x });
 const entry = { transportMode: "road", shippingLineName: "Fast Trucks", blNumber: "CMR-1", containerNumber: "TKR-1", importer: "Buyer", exporter: "Seller", reportPayload: { shippingType: "By Road", transport: { driverName: "Ali" } } };
 beforeEach(() => {
-  h.calls = []; h.results = { "shipping_bl_records.insert": { data: { id: ID, bl_number: "CMR-1" }, error: null } }; h.order = null;
+  h.calls = []; h.results = { "shipping_bl_records.insert": { data: { id: ID, bl_number: "CMR-1" }, error: null } }; h.order = null; h.serials = []; h.serial = null;
   h.session = { isSuperAdmin: true, userId: "u", fullName: "U", roles: ["super_admin"], permissions: ["*:*"], countryIds: [], countryBranchIds: [], cityBranchIds: [], clearingAgentIds: [], shippingLineIds: [], canViewFinancials: true, preferredLanguage: "en", operationalDomains: ["both"], assignments: [] };
 });
 
@@ -60,6 +61,16 @@ describe("saving", () => {
     expect(opsOf("shipping_bl_records", "insert")[0][1]).toMatchObject({ bl_number: "CMR-1", container_number: "TKR-1", order_id: null, report_payload: { shippingType: "By Road", importer: "Buyer", transport: { driverName: "Ali" } } });
     for (const key of ["purchaseOrderId", "salesOrderId", "loadingRecordId"]) expect((await POST(req("/api", { ...entry, [key]: LINK }))).status).toBe(400);
     expect(opsOf("shipping_bl_records", "insert")).toHaveLength(1);
+  });
+  it("gives the next serial of the branch only when no number was written", async () => {
+    h.serial = { branchSerial: "CHM-TRK-00000007", superAdminSerial: "S", countrySerial: "C", entrySerial: "E" };
+    expect((await POST(req("/api", entry))).status).toBe(201); expect(h.serials).toEqual([]);
+    expect((await POST(req("/api", { ...entry, blNumber: "TRK-123456789", autoNumber: true }))).status).toBe(201);
+    expect(h.serials[0][0]).toBe("transport_road");
+    const saved = opsOf("shipping_bl_records", "insert");
+    expect(saved[0][1].bl_number).toBe("CMR-1"); expect(saved[1][1]).toMatchObject({ bl_number: "CHM-TRK-00000007", report_payload: { serials: { branch: "CHM-TRK-00000007" } } });
+    h.serial = null; await POST(req("/api", { ...entry, blNumber: "TRK-123456789", autoNumber: true }));
+    expect(opsOf("shipping_bl_records", "insert")[2][1].bl_number).toBe("TRK-123456789");
   });
   it("a number that is already used is said in words, not as a database error", async () => {
     h.results["shipping_bl_records.insert"] = { data: null, error: { code: "23505", message: "duplicate key" } };

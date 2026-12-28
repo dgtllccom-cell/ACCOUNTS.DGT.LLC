@@ -11,6 +11,7 @@
  *   - Enforces role-based permissions server-side on both register and lot detail views
  */
 
+import { FixedRows } from "@/components/design/fixed-rows";
 import { DemoListBar, DemoTopBar, demoWhiteBtn } from "@/components/design/demo-kit";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import {
@@ -1592,7 +1593,7 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
           countLabel={s.t("lbl_lots", "Lots")}
         />
 
-        <div className="overflow-x-auto">
+        <FixedRows>
           <table className="w-full min-w-[1380px] border-collapse text-[11px]" data-testid="psj-lot-table">
             <thead>
               <tr className="border-b border-slate-300 bg-slate-100 text-[10.5px] font-black uppercase tracking-tight text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
@@ -1780,7 +1781,7 @@ export function PsJournalPurchaseSalesView({ lang: langProp }: { lang?: string }
               )}
             </tbody>
           </table>
-        </div>
+        </FixedRows>
 
         {/* Pagination Footer */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-2.5 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-300">

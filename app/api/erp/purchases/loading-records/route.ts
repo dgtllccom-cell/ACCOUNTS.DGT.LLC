@@ -322,7 +322,7 @@ export async function GET(request: NextRequest) {
             'branding_address', cib.branding_address, 'branding_phone', cib.branding_phone, 'branding_email', cib.branding_email
           ) else null end as city_branches,
           case when po.id is not null then jsonb_build_object(
-            'form_data', po.form_data, 'advance_paid', po.advance_paid, 'remaining_due', po.remaining_due,
+            'created_at', po.created_at, 'form_data', po.form_data, 'advance_paid', po.advance_paid, 'remaining_due', po.remaining_due,
             'order_total', po.order_total, 'dest_country_id', po.dest_country_id,
             'dest_country_branch_id', po.dest_country_branch_id, 'dest_city_branch_id', po.dest_city_branch_id,
             'purchase_order_payments', coalesce(

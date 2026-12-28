@@ -36,6 +36,37 @@ export function localPurchaseLoadingStats(row: Record<string, any> | null | unde
   return { booked, loaded, remaining: remainingLocalPurchaseQuantity(booked, loaded), entries };
 }
 
+/** What the loading is for (owner, 28-Dec-2026): the first question of a local loading. An attribute of the entry, never a second quantity. */
+export const LOADING_KINDS = ["warehouse", "truck", "export", "transit"] as const;
+export type LoadingKind = (typeof LOADING_KINDS)[number];
+/** The words kept with an entry or an unfinished loading, only when they are written. */
+export function loadingExtras(e: { loadingKind?: LoadingKind; fromWarehouse?: string; transportCompany?: string } | null | undefined): Record<string, string> {
+  return Object.fromEntries((["loadingKind", "fromWarehouse", "transportCompany"] as const).map((k) => [k, String(e?.[k] ?? "").trim()]).filter(([, v]) => v));
+}
+/** Loadings that were saved to finish later (yellow). They are never part of `entries`, so nothing counts them as loaded. */
+export function localPurchaseDrafts(row: Record<string, any> | null | undefined): any[] {
+  const list = parseLoadingDetails(row?.loading_details ?? row?.loadingDetails).drafts;
+  return Array.isArray(list) ? list : [];
+}
+
+/** One line of a bill's loadings as every window shows it: what, which truck, whose, to where, how much, and whether it is finished. */
+export type LocalLoadingLine = {
+  id: string; no: string; date: string; kind: LoadingKind | ""; truckNo: string; truckName: string; registered: boolean; company: string; driver: string; mobile: string;
+  from: string; destination: LoadingDestination | null; quantity: number; gross: number | null; net: number | null; draft: boolean; by: string;
+};
+export function localLoadingLines(row: Record<string, any> | null | undefined): LocalLoadingLine[] {
+  const { entries } = localPurchaseLoadingStats(row), word = (v: unknown) => { const x = String(v ?? "").trim(); return x === "—" || x === "-" ? "" : x; };
+  const line = (e: any, i: number, draft: boolean): LocalLoadingLine => {
+    const destination = parseDestination(e?.destination), kg = (v: unknown) => (v == null || v === "" ? null : finite(v));
+    return {
+      id: String(e?.id ?? `${draft ? "d" : "e"}${i}`), no: word(e?.loadingNumber) || (draft ? "" : `L${i + 1}`), date: word(e?.loadingDate).slice(0, 10), kind: LOADING_KINDS.includes(e?.loadingKind) ? e.loadingKind : destination?.kind === "export" ? "export" : word(e?.truckNo) ? "truck" : "",
+      truckNo: word(e?.truckNo), truckName: word(e?.truckName), registered: Boolean(word(e?.truckId)), company: word(e?.transportCompany), driver: word(e?.driverName), mobile: word(e?.driverMobile ?? e?.driverPhone), from: word(e?.fromWarehouse), destination,
+      quantity: finite(e?.loadedQuantity ?? 0), gross: kg(e?.grossWeight), net: kg(e?.netWeight), draft, by: word(e?.responsibleUser),
+    };
+  };
+  return [...entries.map((e, i) => line(e, i, false)), ...localPurchaseDrafts(row).map((e, i) => line(e, i, true))];
+}
+
 const REASON: Record<string, string> = {
   "lent.err_required": "is required",
   "lent.err_mobile": "must be a valid mobile number",

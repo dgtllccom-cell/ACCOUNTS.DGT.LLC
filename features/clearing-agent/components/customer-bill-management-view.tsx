@@ -4,7 +4,7 @@ import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { useIntakeDraft } from "@/lib/document-intelligence/use-intake-draft";
 import { useEffect, useState, useMemo, useRef } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import Link from "next/link";
+import { DemoTopBar, demoGhostBtn, demoNewBtn, demoSelect, demoWhiteBtn } from "@/components/design/demo-kit";
 import {
   Receipt,
   FileText,
@@ -13,7 +13,6 @@ import {
   Send,
   CheckCircle2,
   Clock,
-  ArrowLeft,
   ArrowRight,
   Plus,
   Trash2,
@@ -77,7 +76,7 @@ const EXPENSE_TYPES = [
   { id: "other_expenses", labelKey: "cbill.charge_other", defaultLabel: "Other Expenses" }
 ];
 
-export function CustomerBillManagementView({ initialBillId }: { initialBillId?: string | null } = {}) {
+export function CustomerBillManagementView({ initialBillId, onBack }: { initialBillId?: string | null; onBack?: () => void } = {}) {
   const activeLang = useActiveLanguage();
   const lang = (activeLang || "en") as SupportedLanguage;
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
@@ -616,66 +615,31 @@ export function CustomerBillManagementView({ initialBillId }: { initialBillId?: 
       dir={isRtl ? "rtl" : "ltr"}
       className="min-h-screen bg-slate-50/50 dark:bg-slate-950 p-4 md:p-6 space-y-6"
     >
-      {/* 1. Header & Global Toolbar */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
-        <div>
-          {/* Breadcrumbs */}
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">
-            <Link href="/dashboard" className="hover:text-blue-600 transition">
-              {tt("nav.dashboard", "Dashboard")}
-            </Link>
-            <span>/</span>
-            <Link href="/dashboard/clearing-agent/customer-order" className="hover:text-blue-600 transition">
-              {tt("nav.shipping_clearing", "Shipping & Clearing")}
-            </Link>
-            <span>/</span>
-            <span className="text-slate-800 dark:text-slate-200 font-bold">
-              {tt("cbill.title", "Customer Bill")}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
-              <Receipt className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
-                <span>{tt("cbill.title", "Customer Bill")}</span>
-              </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {tt("cbill.subtitle", "Create, review and post shipping customer bills linked to customer orders and accounting ledgers.")}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Global Action Toolbar */}
-        <div className="flex flex-wrap items-center gap-2">
+      {/* 1. The one blue bar: back, bill, currency and every button */}
+      <DemoTopBar
+        icon={<Receipt />}
+        title={tt("cbill.title", "Customer Bill")}
+        chips={[bill?.bill_no ? <span key="no" dir="ltr">{bill.bill_no}</span> : null, bill?.customer_name || null].filter(Boolean)}
+        onBack={onBack}
+        backLabel={tt("common.back", "Back")}
+      >
           {/* Currency Selector */}
-          <div className="relative inline-flex items-center">
-            <span className="absolute start-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-              🇵🇰
-            </span>
-            <select
-              value={selectedCurrency}
-              onChange={(e) => setSelectedCurrency(e.target.value)}
-              className="appearance-none ps-8 pe-7 py-2 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 shadow-2xs outline-none cursor-pointer hover:border-slate-300"
-            >
-              <option value="PKR">{tt("common.currency", "Currency")}: PKR</option>
-              <option value="AED">{tt("common.currency", "Currency")}: AED</option>
-              <option value="USD">{tt("common.currency", "Currency")}: USD</option>
-              <option value="EUR">{tt("common.currency", "Currency")}: EUR</option>
-            </select>
-            <ChevronDown className="pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-          </div>
+          <select
+            value={selectedCurrency}
+            onChange={(e) => setSelectedCurrency(e.target.value)}
+            aria-label={tt("common.currency", "Currency")}
+            className={demoSelect}
+          >
+            {["PKR", "AED", "USD", "EUR"].map((c) => <option key={c} value={c}>{tt("common.currency", "Currency")}: {c}</option>)}
+          </select>
 
           {/* Print Bill */}
           <button
             type="button"
             onClick={handlePrint}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 transition shadow-2xs"
+            className={demoGhostBtn}
           >
-            <Printer className="h-3.5 w-3.5 text-slate-600 dark:text-slate-400" />
+            <Printer className="h-3.5 w-3.5" />
             <span>{tt("cbill.print_bill", "Print Bill")}</span>
           </button>
 
@@ -683,9 +647,9 @@ export function CustomerBillManagementView({ initialBillId }: { initialBillId?: 
           <button
             type="button"
             onClick={handleShareWhatsApp}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 transition shadow-2xs"
+            className={demoGhostBtn}
           >
-            <Share2 className="h-3.5 w-3.5 text-emerald-600" />
+            <Share2 className="h-3.5 w-3.5" />
             <span>{tt("cbill.share_whatsapp", "Share WhatsApp")}</span>
           </button>
 
@@ -695,7 +659,7 @@ export function CustomerBillManagementView({ initialBillId }: { initialBillId?: 
               type="button"
               onClick={handleSaveDraft}
               disabled={saving}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-blue-600 text-white hover:bg-blue-700 transition shadow-sm shadow-blue-600/20 disabled:opacity-50"
+              className={demoWhiteBtn}
             >
               {saving ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               <span>{tt("cbill.save_draft", "Save Draft")}</span>
@@ -708,7 +672,7 @@ export function CustomerBillManagementView({ initialBillId }: { initialBillId?: 
               type="button"
               onClick={handleSubmit}
               disabled={saving}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-amber-600 text-white hover:bg-amber-700 transition shadow-2xs shadow-amber-600/20"
+              className={`${demoGhostBtn} border-amber-300 bg-amber-500 hover:bg-amber-600`}
             >
               <Send className="h-3.5 w-3.5" />
               <span>{tt("cbill.submit_approval", "Submit for Review")}</span>
@@ -720,7 +684,7 @@ export function CustomerBillManagementView({ initialBillId }: { initialBillId?: 
               type="button"
               onClick={handleApprove}
               disabled={saving}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-2xs shadow-emerald-600/20"
+              className={demoNewBtn}
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
               <span>{tt("cbill.approve_bill", "Approve Bill")}</span>
@@ -732,7 +696,7 @@ export function CustomerBillManagementView({ initialBillId }: { initialBillId?: 
               type="button"
               onClick={() => setConfirmPostOpen(true)}
               disabled={posting || grandTotal <= 0}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white hover:from-purple-700 hover:to-indigo-700 transition shadow-sm shadow-purple-600/25"
+              className={demoNewBtn}
             >
               <ShieldCheck className="h-4 w-4" />
               <span>{tt("cbill.post_to_ledger", "Post to General Ledger")}</span>
@@ -740,13 +704,12 @@ export function CustomerBillManagementView({ initialBillId }: { initialBillId?: 
           )}
 
           {isLocked && (
-            <span className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+            <span className={`${demoGhostBtn} cursor-default`}>
               <CheckCircle2 className="h-3.5 w-3.5" />
               <span>{tt("cbill.posted_to_ledger", "Posted to Ledger")}</span>
             </span>
           )}
-        </div>
-      </div>
+      </DemoTopBar>
 
       {/* Notifications */}
       {error && (

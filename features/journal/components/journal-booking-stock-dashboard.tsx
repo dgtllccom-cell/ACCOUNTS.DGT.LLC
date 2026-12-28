@@ -1,4 +1,5 @@
 "use client";
+import { FixedRows } from "@/components/design/fixed-rows";
 import { TopBarTools, scopeLevel } from "@/components/layout/top-bar-tools";
 import { useErpPageMenu } from "@/components/layout/erp-page-menu";
 import { useErpScope } from "@/lib/hooks/use-erp-scope";
@@ -1588,7 +1589,7 @@ export function JournalBookingStockDashboard({
           </div>
 
           {/* ── Desktop Table with 16 Exact Columns ── */}
-          <div
+          <FixedRows
             aria-busy={loading}
             className={`hidden overflow-x-auto rounded-b-[18px] rounded-t-none border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] transition-opacity dark:border-slate-700 dark:bg-slate-800 md:block ${
               loading ? "opacity-60" : ""
@@ -1894,7 +1895,7 @@ export function JournalBookingStockDashboard({
                 })}
               </tbody>
             </table>
-          </div>
+          </FixedRows>
 
           {/* ── Mobile View Cards ── */}
           <div aria-busy={loading} className={`space-y-3 transition-opacity md:hidden ${loading ? "opacity-60" : ""}`} data-testid="sj-cards">

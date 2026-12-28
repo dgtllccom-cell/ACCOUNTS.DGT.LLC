@@ -1,35 +1,17 @@
 "use client";
 
-import React, { useId } from "react";
-import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, Banknote, FileText, Printer } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import React from "react";
+import { RecordWindow } from "@/components/design/record-view";
+import { t } from "@/lib/i18n/ui";
+import { localizeUom } from "@/lib/i18n/uom";
+import { transferView } from "@/lib/reports/transfer-view";
 import { translateHeader } from "@/lib/i18n/table-headers";
-import { printDomFragmentViaModal } from "@/lib/reports/print-dom-fragment";
-import { bookingScopeSerials, groupExactSerials } from "@/lib/sales/sales-transfer-serials";
+import { bookingScopeSerials, groupExactSerials, transferSerialLevels } from "@/lib/sales/sales-transfer-serials";
 import { salesPaymentTransferReport } from "@/lib/sales/payment-transfer-report";
-import { SalesTransferScopeSerials } from "./sales-transfer-scope-serials";
 import { salesWorkflowDestination } from "@/lib/sales/payment-workflow";
 import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
 import { getBookingCurrencies } from "@/lib/sales/booking-currencies";
 import { localTransferReadiness } from "@/lib/sales/local-transfer-readiness";
-
-function ReportSection({ title, entries, children, className = "", green = false }) {
-  return (
-    <section className={`min-w-0 overflow-hidden rounded-lg border border-slate-300 bg-white ${className}`}>
-      <h3 className={`px-3 py-1.5 text-xs font-black uppercase ${green ? "bg-emerald-700 text-white" : "bg-gradient-to-r from-blue-200 to-blue-50 text-blue-950"}`}>{title}</h3>
-      {entries && <dl className="divide-y divide-slate-200 px-3 py-1">
-        {entries.map(([label, value, printOnly]) => (
-          <div key={label} hidden={printOnly || undefined} style={printOnly ? { display: "none" } : undefined} data-print-only={printOnly ? "" : undefined} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2 py-1">
-            <dt className="font-semibold text-slate-600">{label}</dt>
-            <dd className="break-words font-bold"><bdi>{value ?? "—"}</bdi></dd>
-          </div>
-        ))}
-      </dl>}
-      {children}
-    </section>
-  );
-}
 
 const SOURCE_LABELS = { lot: "Managed Lot", managed: "Managed Lot", warehouse: "Warehouse", local: "Local Stock", in_transit: "In Transit", export: "Warehouse" };
 
@@ -63,7 +45,6 @@ export function SalesBookingTransferReport({
   open, onClose, form = {}, goods = [], order = {}, confirmation, busy = false, error, onPost, onDocument, lang = "en", localSale = false,
   postBlockedReason = "", onEdit,
 }) {
-  const printId = useId();
   const tr = label => translateHeader(lang, label);
   const title = tr(localSale ? "Local Sales Transfer Verification Report" : "Sales Booking Transfer Verification Report");
   const data = order.form_data || {};
@@ -94,12 +75,7 @@ export function SalesBookingTransferReport({
   const sum = key => goods.reduce((total, item) => total + (Number(item[key]) || 0), 0);
   const finalAmount = order.order_total ?? (goods.length ? sum("finalAmount") : null);
   const postingReferences = groupExactSerials([["VR", trace.voucherNo], ["DR", trace.debitSerial], ["CR", trace.creditSerial]])
-    .map(({ kinds, serial }) => {
-      const label = kinds.length > 1 ? `${kinds.join(" / ")} ${tr("Serial No.")}`
-        : tr({ VR: "VR (Voucher) Serial No.", DR: "DR Serial No.", CR: "CR Serial No." }[kinds[0]]);
-      const code = <code className="break-all font-mono text-[10px] font-semibold">{serial}</code>;
-      return [label, journalUrl ? <a href={journalUrl} className="text-blue-700 underline decoration-blue-200" target="_blank" rel="noreferrer">{code}</a> : code];
-    });
+    .map(({ kinds, serial }) => [kinds.length > 1 ? `${kinds.join(" / ")} ${tr("Serial No.")}` : tr({ VR: "VR (Voucher) Serial No.", DR: "DR Serial No.", CR: "CR Serial No." }[kinds[0]]), serial]);
   const transferredAt = (trace.postedAt || audit.transferDate) ? new Date(trace.postedAt || audit.transferDate) : null;
   const booking = confirmation?.salesOrderNo || order.sales_order_no || form.salesOrderNo;
   const destination = posted ? salesWorkflowDestination(form.paymentType || form.paymentCondition, {
@@ -111,8 +87,6 @@ export function SalesBookingTransferReport({
   const credit = form.salesAccountName;
   const debitCode = form.customerAccountNo;
   const creditCode = form.salesAccountNo;
-  const section = (name, entries, props = {}) => <ReportSection title={tr(name)} entries={entries.map(([label, value, printOnly]) => [tr(label), value || value === 0 ? value : null, printOnly])} {...props} />;
-  const cell = "border-b border-slate-200 px-2 py-1.5 text-start";
   const localSettlement = localSale ? salesPaymentTransferReport(order) : null;
   const debitAmount = posted && trace.debitCurrency ? money(trace.debitAmount, trace.debitCurrency) : null;
   const creditAmount = posted && trace.creditCurrency ? money(trace.creditAmount, trace.creditCurrency) : null;
@@ -128,159 +102,86 @@ export function SalesBookingTransferReport({
     [taxRates.length ? `${tr("VAT Amount")} (${taxRates.map(rate => `${number(rate, 2)}%`).join(", ")})` : "VAT Amount", money(taxAmount, final)],
   ] : [];
   const billReport = String(data.reports?.bill ?? form.billReport ?? "").trim();
-  const previewSummary = [
-    [ArrowDownLeft, "Customer Account (DR)", [debitCode, debit].filter(Boolean).join(" · "), debitAmount, "text-blue-700 dark:text-blue-300"],
-    [ArrowUpRight, "Sales Account (CR)", [creditCode, credit].filter(Boolean).join(" · "), creditAmount, "text-violet-700 dark:text-violet-300"],
-    [Banknote, "Final Amount", money(finalAmount, final), rate.ok ? `${sales} ${rate.operator === "/" ? "÷" : "×"} ${number(rate.rate, 6)} → ${final}` : null, "text-emerald-700 dark:text-emerald-300"],
-  ];
+  const scopeSerials = trace.scopeSerials || {}, bookingSerials = bookingScopeSerials(order, form);
+  const serialRows = transferSerialLevels.map(([key, name]) => [[tr(name)], bookingSerials[key] || "—", scopeSerials.voucher?.[key] || "—", scopeSerials.debit?.[key] || "—", scopeSerials.credit?.[key] || "—"]).filter((row) => row.slice(1).some((v) => v !== "—"));
+
+  if (!open) return null;
+  const w = (key, english) => t(lang, `rv.${key}`, english);
+  const has = (v) => v != null && v !== "" && v !== "—";
+  const where = (...v) => v.filter(has).join(", ");
+  const unitOf = (u) => localizeUom(lang, String(u || ""));
+  const total = goods.length ? sum("totalAmount") : Number(finalAmount) || 0, finalTotal = finalAmount == null ? total : Number(finalAmount);
+  const back = total > 0 && finalTotal > 0 ? total / finalTotal : 1; // the bill's own rate, for figures that are saved in the final currency
+  const paidFinal = Number(localSale ? localSettlement?.received : confirmation?.paidAmount ?? order.paid_amount) || 0;
+  const leftFinal = Number(localSale ? localSettlement?.remaining : confirmation?.remainingAmount ?? order.remaining_amount ?? finalTotal - paidFinal) || 0;
+  const percent = Number(form.advancePercent) || 0;
+  const day = (value) => { const v = shortDate(value); return v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v.split("-").reverse().join("-") : v || ""; };
+  const place = goods.map((item) => goodsWarehouse(item, form, warehouseNames)).find(Boolean);
+  const postedAt = transferredAt ? `${transferredAt.toLocaleDateString("en-GB", { timeZone: "Asia/Dubai" }).replace(/\//g, "-")}, ${transferredAt.toLocaleTimeString("en-GB", { timeZone: "Asia/Dubai", hour: "2-digit", minute: "2-digit" })}` : "";
+  const by = trace.userName || audit.userName || "";
+  const country = order.country_name || form.countryName || form.country, branch = order.branch_name || form.branchName;
+  const account = (role, name, code, prefix) => ({ role, name, code, rows: [[w("branch", "Branch"), where(form[`${prefix}AccountBranch`], form[`${prefix}AccountCountry`])], [w("contact", "Contact"), where(form[`${prefix}ContactPerson`], form[`${prefix}Phone`])], [w("amount", "Amount"), money(finalAmount, final)]] });
+  const view = transferView(w, {
+    title, no: booking || "—", date: day(form.salesDate || order.order_date), currency: sales || final, finalCurrency: final || sales, rate: rate.ok ? `${rate.operator === "/" ? "÷" : "×"} ${rate.rate}` : "",
+    billRows: [[w("bill_type", "Bill type"), tr(localSale ? "Local Sales" : "Sales Booking")], [w("bill_no", "Bill no."), form.billNo !== booking ? form.billNo : ""], [w("contract_no", "Contract no."), form.salesContractNo], [w("country", "Country"), country], [w("branch", "Branch"), branch], ],
+    debit: account(tr("Customer Account (DR)").replace(/\s*\(DR\)/i, ""), debit, debitCode, "customer"), credit: account(tr("Sales Account (CR)").replace(/\s*\(CR\)/i, ""), credit, creditCode, "sales"),
+    total, totalFinal: finalTotal, debitFinal: posted && trace.debitCurrency === final ? Number(trace.debitAmount) : null, creditFinal: posted && trace.creditCurrency === final ? Number(trace.creditAmount) : null,
+    condition: [form.paymentType, form.paymentCondition || form.paymentTerms].filter((v, i, list) => has(v) && list.indexOf(v) === i).map((v) => tr(String(v))).join(", ") || "—", taxRows: taxLines.map(([label, value]) => [tr(label), value]),
+    advance: percent > 0 && !/credit/i.test(String(form.paymentType || "")) ? { percent, amount: (total * percent) / 100, due: day(form.advanceDueDate || form.advancePaymentDate) } : null, paid: paidFinal * back, remaining: leftFinal * back, restDue: day(form.remainingDueDate || form.creditDueDate || form.paymentDueDate || form.dueDate), method: form.paymentAccountName,
+    goods: goods.map((item) => ({ name: item.goodsName || item.productName || "", detail: [item.brand, item.packType, item.size, item.grade].filter(has).join(", "), hs: item.hsCode, origin: item.origin, quantity: Number(item.qtyNo ?? item.quantity) || 0, unit: unitOf(item.qtyName || item.unit), gross: Number(item.grossWeight) || 0, net: Number(item.netWeight) || 0, price: has(item.unitPrice ?? item.coursePrice) ? number(item.unitPrice ?? item.coursePrice, 4) : "", amount: Number(item.totalAmount) || 0, final: Number(item.finalAmount) || 0 })),
+    from: { place: where(form.loadingPort || form.loadingBorder, form.loadingCountry) || place, date: day(form.loadingDate || loadingRecords[0]?.loadingDate) }, to: { place: where(form.receivedPort || form.receivingPort || form.receivedPortName, form.receivedCountry || form.receivingCountry || form.destinationCountry), date: day(form.receivedDate || form.receivingDate) },
+    loadings: loadingRecords.map((r, i) => ({ no: String(r.entryNo || r.loadingNo || i + 1), container: where(r.containerNumber, r.containerType), truck: r.truck ? `${r.truck}${r.truckRegistrationType ? ` (${tr(r.truckRegistrationType === "registered" ? "Registered" : "Temporary")})` : ""}${r.driver ? `, ${r.driver}` : ""}` : r.driver, date: day(r.loadingDate), quantity: Number(r.quantity) || 0, net: Number(r.netWeight) || null, received: day(r.receivedDate) || w("waiting", "Waiting") })),
+    loadedQty: loadingRecords.reduce((total, r) => total + (Number(r.quantity) || 0), 0), where: loadingRecords.length ? "" : tr("No loading recorded yet."),
+    payments: [], reports: { loading: form.loadingReport, quantity: form.quantityReport, payment: form.paymentReport, final: [localSale ? billReport : "", form.salesReportRemarks || form.orderReportRemarks || form.remarks].filter(has).join("\n") },
+    extra: [{ key: "source", title: tr("Warehouse / Stock Source"), table: { cols: [["#"], [tr("Goods Name")], [tr("Lot No.")], [tr("Stock Source")], [tr("Warehouse / Location")], [tr("Available Before"), 1], [tr("This Sale"), 1], [tr("Remaining After"), 1], [tr("Stock Status")]],
+      rows: goods.map((item, i) => {
+        const sold = Number(item.qtyNo ?? item.quantity), available = item.lotAvailableQty == null || item.lotAvailableQty === "" ? null : Number(item.lotAvailableQty), unit = unitOf(item.qtyName || item.unit), deducted = Boolean(stockAudit?.deducted || data.stockDeducted);
+        return [String(i + 1), [item.goodsName || item.productName], goodsLotNo(item) || "—", (goodsStockSource(item) && tr(goodsStockSource(item))) || "—", goodsWarehouse(item, form, warehouseNames) || "—", available == null ? "—" : [number(available, 3), unit], [number(sold, 3), unit],
+          available == null || !Number.isFinite(sold) ? "—" : [number(Math.max(0, available - sold), 3), unit], deducted ? { tag: `${tr("Stock deducted")} ✓`, c: "g" } : transferred ? "—" : { tag: tr("Deducted on Transfer"), c: "y" }];
+      }) } },
+      ...(serialRows.length ? [{ key: "serials", title: tr("Serial Numbers by Scope"), extra: true, table: { cols: [[w("level", "Level")], [tr("Booking")], ["VR"], ["DR"], ["CR"]], rows: serialRows } }] : [])],
+    posted: transferred ? { mark: status, unsure: !posted, at: postedAt, by, drNo: trace.debitSerial || trace.voucherNo, crNo: trace.creditSerial || trace.voucherNo } : null,
+  });
+  const wait = w("after_transfer", "After transfer");
+  const side = { title: tr("Business Roznamcha"), say: posted ? w("side_done", "Transferred. The entry is in Business Roznamcha.") : transferred ? status : w("side_wait", "Check the bill, then press Transfer."),
+    rows: [...(postingReferences.length ? postingReferences : [["DR", wait], ["CR", wait]]), [w("transferred_on", "Transferred on"), postedAt || wait], [w("transferred_by", "Transferred by"), by || wait], [w("branch", "Branch"), where(branch, country)]] };
+  const scope = { countryId: order.country_id || form.countryId || null, countryBranchId: order.country_branch_id || form.countryBranchId || null, cityBranchId: order.city_branch_id || form.cityBranchId || null };
+  const line = (item) => ({ qty: `${number(item.qtyNo ?? item.quantity, 3)} ${item.qtyName || item.unit || ""}`.trim(), goods: item.goodsName || item.productName || "", warehouse: goodsWarehouse(item, form, warehouseNames) || "—", lot: goodsLotNo(item) || "—" });
 
   return (
-    <Dialog open={open} onOpenChange={next => { if (!next && !busy) onClose(); }}>
-      <DialogContent aria-describedby={undefined} dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"}
-        className="flex h-[96dvh] max-w-[min(98vw,90rem)] flex-col gap-0 overflow-hidden p-0 [&>button]:text-white"
-      >
-        <div className="flex items-center gap-3 bg-gradient-to-r from-blue-950 to-blue-700 px-4 py-3 pe-12 text-white">
-          <FileText className="size-6 shrink-0" aria-hidden="true" />
-          <div className="min-w-0 flex-1">
-            <DialogTitle className="text-sm font-extrabold sm:text-lg">{title}</DialogTitle>
-            <bdi className="mt-1 inline-flex max-w-full break-all rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-blue-100">{booking || "—"}</bdi>
-          </div>
-          <span className={`rounded-full px-2 py-1 text-center text-xs font-bold ${posted ? "bg-emerald-100 text-emerald-950" : "bg-amber-100 text-amber-950"}`}>{status}</span>
-        </div>
-        {error && <p role="alert" className="bg-red-50 px-4 py-2 text-sm text-red-800">{tr(error)}</p>}
-        {loadingOrder && <p role="status" data-testid="sbtr-loading" className="bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-900">{tr("Loading the bill…")}</p>}
-        {confirmation && <div role="status" className="space-y-0.5 bg-emerald-50 px-4 py-2 text-sm text-emerald-900">
-          <p className="font-bold">{fill("Transferred successfully. Roznamcha voucher {voucher}.", { voucher: trace.voucherNo || "—" })}</p>
-          {goods.map((item, i) => <p key={i}><bdi>{fill("Stock left {warehouse} (Lot {lot}): {qty} {goods}.", {
-            warehouse: goodsWarehouse(item, form, warehouseNames) || "—", lot: goodsLotNo(item) || "—",
-            qty: `${number(item.qtyNo ?? item.quantity, 3)} ${item.qtyName || item.unit || ""}`.trim(), goods: item.goodsName || item.productName || "",
-          })}</bdi></p>)}
-          {!stockAudit?.deducted && goods.some(item => goodsLotNo(item)) && <p>{tr("No stock deduction was recorded for this posting.")}</p>}
+    <RecordWindow lang={lang} view={view} side={side} scope={scope} busy={busy} onClose={onClose} formKey={localSale ? "record|local-sales-transfer" : "record|sales-transfer"} testId="sales-transfer"
+      action={<>
+        {destination && <a className="fk pr" style={{ display: "inline-flex", alignItems: "center" }} href={destination.href}>{tr(destination.label)}</a>}
+        {posted && <span className="fk dn" role="status" data-testid="sbtr-done" style={{ display: "inline-flex", alignItems: "center" }}>{tr("Transferred")} ✓</span>}
+        {/* A booking that cannot be posted yet still shows its Transfer button (closed) with the reason and a way to finish it. */}
+        {!onPost && !transferred && !confirmation && postBlockedReason && <>
+          {onEdit && <button type="button" className="fk" data-testid="sbtr-edit" onClick={onEdit}>{tr("Open / Edit")}</button>}
+          <button type="button" className="fk go" disabled>{tr("Transfer / Post")}</button>
+        </>}
+        {onPost && !transferred && <button type="button" className="fk go" data-testid="sbtr-post" disabled={busy} onClick={onPost}>{busy ? tr("Processing...") : tr("Transfer / Post")}</button>}
+      </>}
+      notice={<>
+        {error && <div className="sc"><p role="alert" className="wrong">{tr(error)}</p></div>}
+        {loadingOrder && <p role="status" data-testid="sbtr-loading" className="nte">{tr("Loading the bill…")}</p>}
+        {!onPost && !transferred && !confirmation && postBlockedReason && <p role="status" data-testid="sbtr-post-blocked" className="nte y">{postBlockedReason}</p>}
+        {confirmation && <div role="status" className="nte g">
+          <b>{fill("Transferred successfully. Roznamcha voucher {voucher}.", { voucher: trace.voucherNo || "—" })}</b>
+          {goods.map((item, i) => <span key={i}><bdi>{fill("Stock left {warehouse} (Lot {lot}): {qty} {goods}.", line(item))}</bdi></span>)}
+          {!stockAudit?.deducted && goods.some(item => goodsLotNo(item)) && <span>{tr("No stock deduction was recorded for this posting.")}</span>}
         </div>}
-        {!confirmation && halfPosted && <p role="status" className="bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900">
-          {tr("This booking was already posted to the Roznamcha; its status was not completed. Do not post it again; ask Accounts to review it.")}
-        </p>}
-        {readiness && <div role="status" data-testid="sbtr-readiness" className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-sm ${readiness.ready ? "bg-emerald-50 text-emerald-950" : "bg-amber-50 text-amber-950"}`}>
-          <strong>{readiness.ready ? tr("Ready to transfer") : tr("Complete the checklist first.")}</strong>
-          {[["Customer Account (DR)", readiness.accounts], ["Sales Account (CR)", readiness.accounts], ["Goods selected", readiness.goods], ["Final Amount", readiness.amount], ["Bill report written", readiness.bill], ["Stock available", readiness.stock]]
-            .map(([label, ok]) => <span key={label} className={`inline-flex items-center gap-1 font-semibold ${ok ? "text-emerald-800" : "text-red-700"}`}><span aria-hidden="true">{ok ? "✓" : "✗"}</span>{tr(label)}</span>)}
+        {!confirmation && halfPosted && <p role="status" className="nte y">{tr("This booking was already posted to the Roznamcha; its status was not completed. Do not post it again; ask Accounts to review it.")}</p>}
+        {readiness && <div role="status" data-testid="sbtr-readiness" className={`nte ${readiness.ready ? "g" : "y"}`}>
+          <b>{readiness.ready ? tr("Ready to transfer") : tr("Complete the checklist first.")}</b>
+          <span className="cks">{[["Customer Account (DR)", readiness.accounts], ["Sales Account (CR)", readiness.accounts], ["Goods selected", readiness.goods], ["Final Amount", readiness.amount], ["Bill report written", readiness.bill], ["Stock available", readiness.stock]]
+            .map(([label, ok]) => <i key={label} className={ok ? "" : "no"}>{ok ? "✓" : "✗"} {tr(label)}</i>)}</span>
         </div>}
-        {!confirmation && !transferred && onPost && goods.length > 0 && <div className="space-y-0.5 bg-amber-50 px-4 py-2 text-sm text-amber-950">
-          <p className="font-bold">{tr("On Transfer / Post:")}</p>
-          {goods.map((item, i) => <p key={i}><bdi>{fill("{qty} {goods} will leave {warehouse} (Lot {lot}).", {
-            qty: `${number(item.qtyNo ?? item.quantity, 3)} ${item.qtyName || item.unit || ""}`.trim(), goods: item.goodsName || item.productName || "",
-            warehouse: goodsWarehouse(item, form, warehouseNames) || "—", lot: goodsLotNo(item) || "—",
-          })}</bdi></p>)}
-          <p><bdi>{fill("{customer} will be debited {amount}; {sales} will be credited.", { customer: debit || "—", amount: money(finalAmount, final), sales: credit || "—" })}</bdi></p>
+        {!confirmation && !transferred && onPost && goods.length > 0 && <div className="nte y">
+          <b>{tr("On Transfer / Post:")}</b>
+          {goods.map((item, i) => <span key={i}><bdi>{fill("{qty} {goods} will leave {warehouse} (Lot {lot}).", line(item))}</bdi></span>)}
+          <span><bdi>{fill("{customer} will be debited {amount}; {sales} will be credited.", { customer: debit || "—", amount: money(finalAmount, final), sales: credit || "—" })}</bdi></span>
         </div>}
-        <div className="min-h-0 flex-1 overflow-auto bg-slate-100 p-2.5 sm:p-4 dark:bg-slate-950">
-          <dl className="mx-auto mb-3 grid max-w-[88rem] grid-cols-2 gap-2 lg:grid-cols-3">
-            {previewSummary.map(([Icon, label, value, detail, tint]) => (
-              <div key={label} className="min-w-0 rounded-lg border bg-card px-3 py-2 last:col-span-2 lg:last:col-span-1">
-                <dt className={`flex items-center gap-1.5 text-xs font-bold ${tint}`}><Icon className="size-4 shrink-0" aria-hidden="true" />{tr(label)}</dt>
-                <dd className="mt-1 break-words text-sm font-extrabold"><bdi>{value || "—"}</bdi></dd>
-                {detail && <dd className="mt-0.5 text-xs text-muted-foreground"><bdi>{detail}</bdi></dd>}
-              </div>
-            ))}
-          </dl>
-          <div id={printId} className="mx-auto max-w-[88rem] space-y-3 text-xs text-slate-900" dir={["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr"}>
-            <header className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white p-3">
-              <strong className="text-lg text-blue-950">{form.branchCompanyName || form.salesCompanyName || order.branch_name || form.branchName || "—"}</strong>
-              <div className="text-end"><div>{order.branch_name || form.branchName || "—"}</div><div>{order.country_name || form.countryName || form.country || "—"}</div></div>
-            </header>
-            <div hidden style={{ display: "none" }} data-print-only="" className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-blue-950 px-3 py-2 text-white">
-              <h2 className="text-sm font-bold">{title}</h2>
-              <bdi>{booking || "—"} · {form.salesDate || order.order_date || "—"}</bdi>
-              <strong className={posted ? "rounded bg-emerald-700 px-2 py-1" : "rounded bg-slate-700 px-2 py-1"}>{status}</strong>
-            </div>
-            <div className="grid items-start gap-3 lg:grid-cols-[minmax(18rem,22rem)_minmax(0,1fr)]">
-              {/* Left side, as on Step 5: verify the booking and see its transfer to the Business Roznamcha */}
-              <aside data-testid="sbtr-left" className="grid gap-3 lg:sticky lg:top-0">
-                {section("Booking Details", [["Booking No.", booking], ["Bill No.", form.billNo || booking], ["Customer (DR)", debit], ["Sales Account (CR)", credit], ["Payment Type", form.paymentType], ["Final Amount", money(finalAmount, final)], ["Status", status]])}
-                {section("Transfer & Posting Details", [
-                  ["Roznamcha", tr("Business Roznamcha")],
-                  ["Business Ledger", posted ? tr("Posted") : "—"], ["Business Roznamcha", posted ? tr("Posted") : "—"],
-                  ...postingReferences,
-                  ["Transfer Date", transferredAt ? transferredAt.toLocaleDateString(lang, { timeZone: "Asia/Dubai" }) : null],
-                  ["Transfer Time", transferredAt ? transferredAt.toLocaleTimeString(lang, { timeZone: "Asia/Dubai", hour: "2-digit", minute: "2-digit" }) : null],
-                  ["Transferred By", trace.userName || audit.userName], ["Final Status", status, true],
-                ], { green: true })}
-                {!posted && <p className="px-1 text-[11px] text-slate-600">{tr("Serial numbers, date, time and user fill in automatically after Transfer.")}</p>}
-                <SalesTransferScopeSerials serials={trace.scopeSerials} booking={bookingScopeSerials(order, form)} lang={lang} />
-                {section("Posting Summary", [["Debit Account", debitCode], ["Debit Amount", debitAmount], ["Credit Account", creditCode], ["Credit Amount", creditAmount], ["Final Currency", final], ...taxLines, ["Final Amount", money(finalAmount, final)]])}
-              </aside>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {section("Booking Information", [["Sales Booking No.", booking, true], ["Booking Date", shortDate(form.salesDate || order.order_date)], ["Booking Type", tr(localSale ? "Local Sales" : "Sales Booking")], ["Sales Order Ref", form.salesContractNo || form.billNo]])}
-                {section("Accounts (DR / CR)", [["Customer Account (DR)", debit], ["Account No. (DR)", debitCode], ["Sales Account (CR)", credit], ["Account No. (CR)", creditCode]])}
-                {section("Customer / Sender (DR)", [["Account Name", debit], ["Country / Branch", [form.customerAccountCountry, form.customerAccountBranch].filter(Boolean).join(" / ")], ["Contact Person", form.customerContactPerson], ["Contact No.", form.customerPhone]])}
-                {section("Receiver / Sales (CR)", [["Account Name", credit], ["Country / Branch", [form.salesAccountCountry, form.salesAccountBranch].filter(Boolean).join(" / ")], ["Contact Person", form.salesContactPerson], ["Contact No.", form.salesPhone]])}
-                <ReportSection title={tr("Warehouse / Stock Source")} className="sm:col-span-2">
-                  <div className="overflow-x-auto">
-                    <table className="w-full border-collapse text-[11px]">
-                      <thead className="bg-blue-50"><tr>{["#", "Goods Name", "Lot No.", "Stock Source", "Warehouse / Location", "Available Before", "This Sale", "Remaining After", "Stock Status"].map(label => <th className={cell} key={label} scope="col">{tr(label)}</th>)}</tr></thead>
-                      <tbody>{goods.map((item, i) => {
-                        const sold = Number(item.qtyNo ?? item.quantity);
-                        const available = item.lotAvailableQty == null || item.lotAvailableQty === "" ? null : Number(item.lotAvailableQty);
-                        const unit = item.qtyName || item.unit || "";
-                        const deducted = Boolean(stockAudit?.deducted || data.stockDeducted);
-                        return <tr key={i}>{[i + 1, item.goodsName || item.productName, goodsLotNo(item), goodsStockSource(item) && tr(goodsStockSource(item)),
-                          goodsWarehouse(item, form, warehouseNames), available == null ? null : `${number(available, 3)} ${unit}`, `${number(sold, 3)} ${unit}`,
-                          available == null || !Number.isFinite(sold) ? null : `${number(Math.max(0, available - sold), 3)} ${unit}`,
-                          deducted ? `${tr("Stock deducted")} ✓` : transferred ? "—" : tr("Deducted on Transfer"),
-                        ].map((value, col) => <td className={cell} key={col}><bdi>{value || "—"}</bdi></td>)}</tr>;
-                      })}</tbody>
-                    </table>
-                  </div>
-                </ReportSection>
-                <ReportSection title={tr("Goods Details")} className="sm:col-span-2">
-                  <div className="overflow-x-auto">
-                    <table className="w-full border-collapse text-[11px]">
-                      <thead className="bg-blue-50"><tr>{["#", "Goods Name", "Lot Name", "Brand", "Origin", "HS Code", "Packing", "Size / Grade", "Qty (Unit)", "Gross Weight (KG)", "Net Weight (KG)", "Unit Price", "Exchange Rate", "Sales Amount", "Final Amount"].map(label => <th className={cell} key={label} scope="col">{tr(label)}</th>)}</tr></thead>
-                      <tbody>{goods.map((item, i) => (
-                        <tr key={i}>{[i + 1, item.goodsName || item.productName, goodsLotNo(item), item.brand, item.origin, item.hsCode, item.packType, [item.size, item.grade].filter(Boolean).join(" / "), `${number(item.qtyNo ?? item.quantity, 3)} ${item.qtyName || item.unit || ""}`, number(item.grossWeight, 3), number(item.netWeight, 3), item.unitPrice ?? item.coursePrice ?? null, item.exchangeRate ? `${(item.op || item.operator) === "/" ? "÷" : "×"} ${item.exchangeRate}` : "—", money(item.totalAmount, item.salesCurrency || sales), money(item.finalAmount, item.secondaryCurrency || final)].map((value, col) => <td className={cell} key={col}><bdi>{value || value === 0 ? (col === 11 ? number(value, 4) : value) : "—"}</bdi></td>)}</tr>
-                      ))}</tbody>
-                      
-                    </table>
-                  </div>
-                </ReportSection>
-                {section("Loading & Route Information", [["Loading Country", form.loadingCountry], ["Loading Port", form.loadingPort || form.loadingBorder], ["Loading Date", form.loadingDate || loadingRecords[0]?.loadingDate], ["Received Country", form.receivedCountry || form.receivingCountry || form.destinationCountry], ["Received Port", form.receivedPort || form.receivingPort || form.receivedPortName], ["Receiving Date", form.receivedDate || form.receivingDate], ["Ship Type", form.shippingMode || form.shipmentType], ["Container Size", form.containerSize || form.containerType], ["Container Count", loadingRecords.length || form.containerCount], ["Container No.", loadingRecords.map(r => r.containerNumber).join(", ") || form.containerNumbers || form.containerNo]])}
-                {section("Payment Information", [["Payment Type", form.paymentType], ["Payment Condition", form.paymentCondition || form.paymentTerms], ["Sales Currency", sales], ["Exchange Rate", rate.ok ? `${sales} ${rate.operator === "/" ? "÷" : "×"} ${rate.rate} → ${final}` : null], ...taxLines, ["Final Amount", money(finalAmount, final)], ["Paid Amount", money(localSale ? localSettlement?.received : confirmation?.paidAmount ?? order.paid_amount, final)], ["Remaining Amount", money(localSale ? localSettlement?.remaining : confirmation?.remainingAmount ?? order.remaining_amount, final)], ["Payment Account", form.paymentAccountName]])}
-                <ReportSection title={tr("Loading Records")} className="sm:col-span-2">
-                  {loadingRecords.length === 0 ? <p className="p-3 text-slate-600">{tr("No loading recorded yet.")}</p> : <div className="overflow-x-auto">
-                    <table className="w-full border-collapse text-[11px]">
-                      <thead className="bg-blue-50"><tr>{["#", "Container No.", "Container Type", "Truck No.", "Driver", "Loading Date", "Received Date", "Qty", "Net Wt (KG)"].map(label => <th className={cell} key={label} scope="col">{tr(label)}</th>)}</tr></thead>
-                      <tbody>{loadingRecords.map((record, i) => <tr key={record.containerNumber + i}>{[i + 1, record.containerNumber, record.containerType, record.truck && `${record.truck}${record.truckRegistrationType ? ` (${tr(record.truckRegistrationType === "registered" ? "Registered" : "Temporary")})` : ""}`, record.driver, record.loadingDate, record.receivedDate, number(record.quantity, 3), number(record.netWeight, 3)].map((value, col) => <td className={cell} key={col}><bdi>{value || value === 0 ? value : "—"}</bdi></td>)}</tr>)}</tbody>
-                      <tfoot className="bg-amber-50 font-bold"><tr><th colSpan={7} className={cell} scope="row">{tr("Total")}</th>
-                        <td className={cell}>{number(loadingRecords.reduce((s, r) => s + (Number(r.quantity) || 0), 0), 3)}</td>
-                        <td className={cell}>{number(loadingRecords.reduce((s, r) => s + (Number(r.netWeight) || 0), 0), 3)}</td></tr></tfoot>
-                    </table>
-                  </div>}
-                </ReportSection>
-                {localSale && billReport && <ReportSection title={tr("Bill Report")} className="sm:col-span-2"><p className="whitespace-pre-wrap break-words p-3 text-sm font-semibold leading-relaxed">{billReport}</p></ReportSection>}
-                {section("Accounting Posting (Transfer Result)", [["Debit", debitAmount], ["Credit", creditAmount]])}
-                <ReportSection title={tr("Remarks")}><p className="whitespace-pre-wrap break-words p-3">{form.salesReportRemarks || form.remarks || "—"}</p></ReportSection>
-              </div>
-            </div>
-          </div>
-        </div>
-        <footer className="flex flex-wrap items-center justify-end gap-2 border-t bg-card px-3 py-2.5">
-            <Button type="button" size="sm" variant="outline" onClick={() => printDomFragmentViaModal(printId, title, { lang, orientation: "portrait" })}>
-              <Printer aria-hidden="true" />{tr("Print / PDF")}
-            </Button>
-            {/* A booking that cannot be posted yet still shows its Transfer button (disabled) with the reason and a way to finish it. */}
-            {!onPost && !transferred && !confirmation && postBlockedReason && <>
-              <span role="status" data-testid="sbtr-post-blocked" className="me-auto text-xs font-semibold text-amber-800 dark:text-amber-300">{postBlockedReason}</span>
-              {onEdit && <Button type="button" size="sm" variant="outline" data-testid="sbtr-edit" onClick={onEdit}>{tr("Open / Edit")}</Button>}
-              <Button type="button" size="sm" className="bg-emerald-700 text-white" disabled><ArrowRightLeft aria-hidden="true" />{tr("Transfer / Post")}</Button>
-            </>}
-            {onPost && !transferred && <Button type="button" size="sm" className="bg-emerald-700 text-white hover:bg-emerald-800" disabled={busy} onClick={onPost}>
-              <ArrowRightLeft aria-hidden="true" />{busy ? tr("Processing...") : tr("Transfer / Post")}
-            </Button>}
-            {posted && onDocument && <Button type="button" size="sm" className="bg-emerald-700 text-white hover:bg-emerald-800" onClick={onDocument}>{tr("Sales Booking")}</Button>}
-            {destination && <Button asChild size="sm" variant="outline"><a href={destination.href}>{tr(destination.label)}</a></Button>}
-            {journalUrl && <Button asChild size="sm"><a href={journalUrl} target="_blank" rel="noreferrer">{tr("View Journal")}</a></Button>}
-        </footer>
-      </DialogContent>
-    </Dialog>
+      </>}>
+      {(journalUrl || (posted && onDocument)) && <div className="sc links">{posted && onDocument && <button type="button" className="lnk" onClick={onDocument}>{tr("Sales Booking")}</button>}{journalUrl && <a className="lnk" href={journalUrl} target="_blank" rel="noreferrer">{tr("View Journal")}</a>}</div>}
+    </RecordWindow>
   );
 }

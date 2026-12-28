@@ -17,6 +17,7 @@ export type TradeDocType =
   | "air_waybill"
   | "truck_receipt"
   | "bilty"
+  | "freight_bilty"
   | "loading_slip";
 export type TradeTxnKind = "purchase" | "sales";
 export type TradeScope = "international" | "local";
@@ -161,6 +162,8 @@ export type TradeDocumentInput = {
 
   validity?: string | null;
   notes?: string | null;
+  /** the truck of this loading, printed on the bilties */
+  truck?: { number?: string | null; driver?: string | null; phone?: string | null; company?: string | null } | null;
   /** lines the user added to the details box for this print */
   extraLines?: Array<{ label: string; value: string }>;
   signatureName?: string | null;

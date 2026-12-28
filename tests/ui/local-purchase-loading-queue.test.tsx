@@ -9,9 +9,8 @@ vi.mock("next/navigation", () => ({
 }));
 import { LocalPurchaseDestinationQueueView } from "@/features/purchases/components/local-purchase-destination-queue-view";
 
-/** Purchase loading asks first: no truck / temporary / permanent (Truck Registration). */
-const pickTruckMode = (m: "temporary" | "permanent") => { if (m === "temporary") { const b = screen.queryByTestId("lent-truck-temp-entry"); if (b) fireEvent.click(b); } };
-
+const TRUCK = { id: "11111111-1111-4111-8111-111111111111", truck_number: "TRK-A", truck_name: "Hino", registration_kind: "permanent", driver_name: "Rahim", driver_mobile: "+971500000001", transport_company: "Carrier" };
+const HOUSE = { id: "22222222-2222-4222-8222-222222222222", warehouse_name: "Al Ras Warehouse", city_name: "Dubai", contact_number: "+971501234567", full_address: "Al Ras 5", is_active: true };
 
 // LP-JRN-00000009 as saved in Production (read only): transferred & posted 21 Nov, booked for Loading by Truck, not loaded yet
 const lp9 = {
@@ -39,7 +38,8 @@ beforeEach(() => {
         ? { ok: false, status: 422, json: async () => ({ ok: false, error: { message: refusal } }) }
         : { ok: true, status: 200, json: async () => ({ ok: true, data: { purchase: lp9 } }) };
     }
-    if (u.includes("/master-data/trucks")) return { ok: true, status: 200, json: async () => ({ trucks: [] }) };
+    if (u.includes("/master-data/trucks")) return { ok: true, status: 200, json: async () => ({ trucks: [TRUCK] }) };
+    if (u.includes("/master-data/warehouses")) return { ok: true, status: 200, json: async () => ({ warehouses: [HOUSE] }) };
     return { ok: true, status: 200, json: async () => ({ ok: true, data: { purchases: bills } }) };
   }));
 });
@@ -54,46 +54,74 @@ describe("Local Purchase Loading queue", { timeout: 20000 }, () => {
     expect(text).toMatch(/AED\s*412,500/);
   });
 
-  async function openPanel() {
-    render(<LocalPurchaseDestinationQueueView stage="loading" session={{ isSuperAdmin: true, roles: ["super_admin"] }} />);
-    await screen.findAllByText(/LP-JRN-00000009/, {}, WAIT);
+  async function openWindow() {
     fireEvent.click(document.querySelector("[data-row-menu] button") as HTMLElement);
     fireEvent.click((await screen.findByText("ADD LOADING")).closest("button") as HTMLElement);
-    return screen.findByTestId("lent-panel", {}, WAIT);
+    return screen.findByTestId("local-loading", {}, WAIT);
   }
-  const fillWarehouseEntry = () => {
-    pickTruckMode("temporary"); fireEvent.change(screen.getByTestId("lent-truck-no"), { target: { value: "trk-a" } });
-    fireEvent.change(screen.getByTestId("lent-wh-select"), { target: { value: "__other__" } });
-    fireEvent.change(screen.getByTestId("lent-wh-other-name"), { target: { value: "Al Ras Warehouse" } });
-    fireEvent.change(screen.getByTestId("lent-wh-mobile"), { target: { value: "+971501234567" } });
+  async function start() {
+    render(<LocalPurchaseDestinationQueueView stage="loading" session={{ isSuperAdmin: true, roles: ["super_admin"] }} />);
+    await screen.findAllByText(/LP-JRN-00000009/, {}, WAIT);
+    return openWindow();
+  }
+  const verdict = () => screen.getByTestId("loading-verdict").textContent!;
+  const complete = () => screen.getByTestId("loading-complete") as HTMLButtonElement;
+  const byTruck = async () => {
+    fireEvent.click(screen.getByTestId("loading-kind-truck"));
+    fireEvent.click((await screen.findByText("TRK-A")).closest("button")!);
+    await screen.findByRole("option", { name: "Al Ras Warehouse" });
+    fireEvent.change(screen.getByRole("option", { name: "Al Ras Warehouse" }).closest("select")!, { target: { value: HOUSE.id } });
   };
 
-  it("ADD LOADING opens the shared New Loading Entry side panel with the bill's booked quantity (no centred modal)", async () => {
-    await openPanel();
-    expect(screen.getByTestId("lent-remaining").textContent).toBe("2,500 Boxes");
-    expect((screen.getByTestId("lent-qty") as HTMLInputElement).value).toBe("2500");
-    expect(screen.getByTestId("lent-panel").textContent).toContain("LP-JRN-00000009");
-    expect(document.body.textContent).not.toContain("Transfer to Loading");
-    fireEvent.click(screen.getByTestId("lent-cancel"));
-    expect(screen.queryByTestId("lent-panel")).toBeNull();
+  it("asks first which loading it is, and the live report says what is still missing", async () => {
+    const box = await start();
+    expect(box.textContent).toContain("LP-JRN-00000009");
+    expect(verdict()).toContain("Choose which loading it is.");
+    expect(complete().disabled).toBe(true);
+    fireEvent.click(screen.getByTestId("loading-kind-truck"));
+    expect((screen.getByTestId("loading-qty") as HTMLInputElement).value).toBe("2500");
+    expect(verdict()).toContain("Still missing");
+    expect(complete().disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByTestId("local-loading")).toBeNull();
+    expect(postBodies).toHaveLength(0);
   });
 
-  it("records one warehouse entry through the module's own endpoint, with the destination and no free-text BL / route fields", async () => {
-    await openPanel();
-    fillWarehouseEntry();
-    fireEvent.click(screen.getByTestId("lent-submit"));
+  it("shows the registered truck and the warehouse in the live report and saves one complete entry", async () => {
+    const box = await start();
+    await byTruck();
+    for (const text of ["TRK-A", "Hino", "Rahim", "Carrier", "Permanent", "Al Ras 5", "Everything is written"]) expect(box.textContent).toContain(text);
+    fireEvent.change(screen.getByTestId("loading-qty"), { target: { value: "2501" } });
+    expect(complete().disabled).toBe(true); // more than the bill has
+    fireEvent.change(screen.getByTestId("loading-qty"), { target: { value: "1000" } });
+    fireEvent.click(complete());
     await waitFor(() => expect(postBodies).toHaveLength(1), WAIT);
-    expect(postBodies[0]).toMatchObject({
-      purchaseId: lp9.id, stage: "loading",
-      loadingEntry: { truckNo: "TRK-A", loadedQuantity: 2500, destination: { kind: "warehouse", warehouse: { name: "Al Ras Warehouse", mobile: "+971501234567", other: true } } },
-    });
-    expect(postBodies[0].loadingEntry).not.toHaveProperty("route");
-    expect(postBodies[0].loadingEntry).not.toHaveProperty("blOrContainerNo");
-    await waitFor(() => expect(screen.queryByTestId("lent-panel")).toBeNull(), WAIT);
+    expect(postBodies[0]).toMatchObject({ purchaseId: lp9.id, stage: "loading", loadingEntry: {
+      draft: false, loadingKind: "truck", truckId: TRUCK.id, truckNo: "TRK-A", driverMobile: "+971500000001", transportCompany: "Carrier", loadedQuantity: 1000, grossWeight: 10250, netWeight: 10000,
+      destination: { kind: "warehouse", warehouse: { id: HOUSE.id, name: "Al Ras Warehouse", mobile: "+971501234567" } } } });
+    await waitFor(() => expect(screen.queryByTestId("local-loading")).toBeNull(), WAIT);
   });
 
-  it("reads string-encoded loading_details: the shifted entry shows its destination in red, and the panel counts both trucks", async () => {
-    // Rows written by older code hold loading_details as a JSON string; the panel must still count them like the API does.
+  it("saves an unfinished loading as a draft and opens it again to finish it", async () => {
+    await start();
+    fireEvent.click(screen.getByTestId("loading-kind-export"));
+    fireEvent.click(screen.getByTestId("loading-draft"));
+    await waitFor(() => expect(postBodies).toHaveLength(1), WAIT);
+    expect(postBodies[0].loadingEntry).toMatchObject({ draft: true, loadingKind: "export", loadedQuantity: 2500 });
+    cleanup();
+    bills = [{ ...lp9, loading_details: { ...lp9.loading_details, drafts: [{ id: "d1", loadingKind: "truck", truckNo: "TRK-A", loadedQuantity: 700, loadingDate: "2026-12-28" }] } }];
+    await start();
+    expect((screen.getByTestId("loading-qty") as HTMLInputElement).value).toBe("700");
+    await screen.findAllByText("Hino", { exact: false });
+    await screen.findByRole("option", { name: "Al Ras Warehouse" });
+    fireEvent.change(screen.getByRole("option", { name: "Al Ras Warehouse" }).closest("select")!, { target: { value: HOUSE.id } });
+    fireEvent.click(complete());
+    await waitFor(() => expect(postBodies).toHaveLength(2), WAIT);
+    expect(postBodies[1].loadingEntry).toMatchObject({ draft: false, draftId: "d1", loadedQuantity: 700 });
+  });
+
+  it("reads string-encoded loading_details: the shifted entry shows its destination in red, and only what is left can be loaded", async () => {
+    // Rows written by older code hold loading_details as a JSON string; the window must still count them like the API does.
     bills = [{
       ...lp9,
       loading_status: "partial",
@@ -108,30 +136,18 @@ describe("Local Purchase Loading queue", { timeout: 20000 }, () => {
     const shifted = (await screen.findByText(/Shifted to TRK-C/, {}, WAIT)).closest("tr") as HTMLElement;
     expect(shifted.className).toContain("bg-red-50");
     expect(screen.getByText(/To warehouse: Al Ras Warehouse/).closest("tr")!.className).not.toContain("bg-red-50");
-
-    fireEvent.click(document.querySelector("[data-row-menu] button") as HTMLElement);
-    fireEvent.click((await screen.findByText("ADD LOADING")).closest("button") as HTMLElement);
-    await screen.findByTestId("lent-panel", {}, WAIT);
-    expect(screen.getByTestId("lent-remaining").textContent).toBe("1,000 Boxes");
-    const cards = Object.fromEntries(screen.getAllByTestId("lent-truck-card").map((c) => [c.getAttribute("data-truck-no"), c.getAttribute("data-empty")]));
-    expect(cards).toEqual({ "TRK-A": "false", "TRK-B": "true", "TRK-C": "false" });
+    await openWindow();
+    fireEvent.click(screen.getByTestId("loading-kind-truck"));
+    expect((screen.getByTestId("loading-qty") as HTMLInputElement).value).toBe("1000");
   });
 
-  it("does not post an incomplete destination: the panel shows the field error instead", async () => {
-    await openPanel();
-    pickTruckMode("temporary"); fireEvent.change(screen.getByTestId("lent-truck-no"), { target: { value: "TRK-A" } });
-    fireEvent.click(screen.getByTestId("lent-submit"));
-    expect(await screen.findByTestId("lent-err-warehouse-name", {}, WAIT)).toBeTruthy();
-    expect(postBodies).toHaveLength(0);
-  });
-
-  it("shows a server refusal (the payment gate stays in force) in the panel and keeps what was typed", async () => {
+  it("shows a server refusal (the payment gate stays in force) in the window and keeps what was typed", async () => {
     refusal = "Cannot load bill: payment condition is not satisfied (CASH_PENDING). Outstanding: 0";
-    await openPanel();
-    fillWarehouseEntry();
-    fireEvent.click(screen.getByTestId("lent-submit"));
-    expect((await screen.findByTestId("lent-error", {}, WAIT)).textContent).toContain("payment condition is not satisfied");
-    expect((screen.getByTestId("lent-truck-no") as HTMLInputElement).value).toBe("trk-a");
-    expect(screen.getByTestId("lent-panel")).toBeTruthy();
+    await start();
+    await byTruck();
+    fireEvent.click(complete());
+    expect((await screen.findByRole("alert", {}, WAIT)).textContent).toContain("payment condition is not satisfied");
+    expect(screen.getByTestId("loading-truck").textContent).toContain("TRK-A");
+    expect(screen.getByTestId("local-loading")).toBeTruthy();
   });
 });
