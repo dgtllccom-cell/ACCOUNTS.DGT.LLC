@@ -11,7 +11,7 @@ import { pl } from "@/lib/reports/print-label";
 import { DownloadActionIcon } from "@/components/ui/download-action-icon";
 /* eslint-disable @typescript-eslint/no-unused-vars, @typescript-eslint/no-explicit-any */
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { RoznamchaEntryDialog } from "./roznamcha-entry-dialog";
 import {
@@ -1060,7 +1060,9 @@ export function CashEntryForm({
   const [registerNumber, setRegisterNumber] = useState("000134");
   const [entryTypeSelection, setEntryTypeSelection] = useState("Cash");
   const [entryTypeDropdownOpen, setEntryTypeDropdownOpen] = useState(false);
-  const [categoryType, setCategoryType] = useState("Cash Roznamcha");
+  // Paper book the reference number belongs to (Roznamcha / Cash / Bank book): written into the remarks only.
+  const [categoryType, setCategoryType] = useState("Roznamcha Book");
+  const [entryClock, setEntryClock] = useState("");
   const [partyDialCode, setPartyDialCode] = useState("+971");
   const [accountDropdownOpen, setAccountDropdownOpen] = useState(false);
   const [accountSearchQuery, setAccountSearchQuery] = useState("");
@@ -1961,6 +1963,44 @@ export function CashEntryForm({
     return Number(finalPayment || 0);
   }, [calcFinal, calcAmount, finalPayment, isLocalCurrency]);
 
+  // New-entry card: the clock in the info strip, and the "Manual Book:" / "Amount Details:" lines that keep the
+  // remarks self-explanatory (currency, amount, rate and total). Only text in the remarks; posting is unchanged.
+  useEffect(() => {
+    if (!showNewRoznamchaEntryCard) return;
+    const tick = () => setEntryClock(new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false }));
+    tick();
+    const id = window.setInterval(tick, 30000);
+    return () => window.clearInterval(id);
+  }, [showNewRoznamchaEntryCard]);
+
+  const manualBookLine = useMemo(() => {
+    const no = referenceNo.trim();
+    return no ? `Book: ${categoryType} No. ${no}` : "";
+  }, [categoryType, referenceNo]);
+
+  const amountDetailsLine = useMemo(() => {
+    const qty = Number(String(calcAmount || "").replace(/,/g, "").trim());
+    if (!Number.isFinite(qty) || qty <= 0 || !(amount > 0)) return "";
+    const fmt = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const local = (targetAccountCurrency || branchCurrency || "").toUpperCase();
+    if (isLocalCurrency) return `Amount Details: Amount: ${fmt(amount)} ${local}`;
+    const rate = String(exchangeRate || "").replace(/,/g, "").trim();
+    return `Amount Details: Amount: ${fmt(qty)} ${normalizedCurrency} | Rate: ${calcOp === "mul" ? "×" : "÷"} ${rate} | Total: ${fmt(amount)} ${local}`;
+  }, [calcAmount, amount, exchangeRate, calcOp, isLocalCurrency, normalizedCurrency, targetAccountCurrency, branchCurrency]);
+
+  useEffect(() => {
+    if (!showNewRoznamchaEntryCard) return;
+    setRemarks((prev) => {
+      const kept = prev.split("\n").filter((l) => !l.trim().startsWith("Book:") && !l.trim().startsWith("Amount Details:"));
+      const auto = [manualBookLine, amountDetailsLine].filter(Boolean);
+      // Auto lines sit right after the details line (if any), before the user's own words.
+      const detailsIdx = kept.findIndex((l) => /^(Bank|Cash|Transfer|Invoice\/Business|Invoice) Details:/.test(l.trim()));
+      const out = detailsIdx >= 0 ? [...kept.slice(0, detailsIdx + 1), ...auto, ...kept.slice(detailsIdx + 1)] : [...auto, ...kept];
+      const next = out.filter((l, i) => l.trim() || i === out.length - 1).join("\n");
+      return next === prev ? prev : next;
+    });
+  }, [manualBookLine, amountDetailsLine, showNewRoznamchaEntryCard]);
+
   const txAmount = useMemo(() => {
     if (calcAmount) {
       const cleanAmt = String(calcAmount).replace(/,/g, "").trim();
@@ -2140,9 +2180,10 @@ export function CashEntryForm({
       const docType = typeDetails.idDocumentType || "";
       const docFile = attachmentFile?.name || typeDetails.idCardCopyName || "";
       
+      const dial = selectedCountry?.iso2 === "PK" ? "+92" : "+971";
       const parts = [
         receiver && `Party: ${receiver}`,
-        mobile && `Mobile: ${mobile}`,
+        mobile && `Mobile: ${mobile.trim().startsWith("+") ? mobile.trim() : `${dial} ${mobile.trim()}`}`,
         whatsapp && `WhatsApp: ${whatsapp}`,
         docType && `ID: ${docType}`,
         docFile && `Document: ${docFile}`
@@ -2177,7 +2218,7 @@ export function CashEntryForm({
       return parts.length ? `Invoice/Business Details: ${parts.join(" | ")}` : "";
     }
     return "";
-  }, [paymentType, typeDetails, entryDate, attachmentFile, referenceNo]);
+  }, [paymentType, typeDetails, entryDate, attachmentFile, referenceNo, selectedCountry?.iso2]);
 
   // Sync category details directly to remarks textarea dynamically
   useEffect(() => {
@@ -2753,7 +2794,9 @@ export function CashEntryForm({
       !l.trim().startsWith("Cash Details:") &&
       !l.trim().startsWith("Transfer Details:") &&
       !l.trim().startsWith("Invoice/Business Details:") &&
-      !l.trim().startsWith("Invoice Details:")
+      !l.trim().startsWith("Invoice Details:") &&
+      !l.trim().startsWith("Amount Details:") &&
+      !l.trim().startsWith("Book:")
     );
     if (lines.length === 0) return "";
     
@@ -4065,7 +4108,7 @@ export function CashEntryForm({
           )}
 
           {/* ── TOP SECTION: ENTRY SCOPE & BRANCH ── */}
-          <div className="mt-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-800/40">
+          <div className="mt-2.5 rounded-xl border border-slate-200 p-3 dark:border-slate-800 bg-gradient-to-b from-white to-slate-50 dark:from-slate-900 dark:to-slate-900 shadow-[inset_0_1px_0_#fff,0_12px_28px_-14px_rgba(15,23,42,0.30),0_2px_5px_rgba(15,23,42,0.06)] dark:shadow-none">
             <div className="flex items-center gap-2 mb-3">
               <Target className="h-4 w-4 text-blue-600 dark:text-blue-400 stroke-[2.5]" />
               <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
@@ -4082,7 +4125,7 @@ export function CashEntryForm({
                   <select
                     value={countryId}
                     onChange={(e) => setCountryId(e.target.value)}
-                    disabled={!isSuperAdmin && !isCountryAdmin}
+                    disabled={!isSuperAdmin}
                     className="w-full appearance-none rounded-lg border border-slate-200 bg-white px-2 h-8 text-[11px] font-semibold text-slate-800 shadow-xs focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 disabled:opacity-80 pr-8"
                   >
                     {countries.map((c) => (
@@ -4141,7 +4184,8 @@ export function CashEntryForm({
                   <select
                     value={cityBranchId || ""}
                     onChange={(e) => setCityBranchId(e.target.value)}
-                    className="w-full appearance-none rounded-lg border border-slate-200 bg-white px-2 h-8 text-[11px] font-semibold text-slate-800 shadow-xs focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 pr-8"
+                    disabled={!isSuperAdmin && !isCountryAdmin}
+                    className="disabled:opacity-80 w-full appearance-none rounded-lg border border-slate-200 bg-white px-2 h-8 text-[11px] font-semibold text-slate-800 shadow-xs focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 pr-8"
                   >
                     {cityBranches.map((b) => (
                       <option key={b.id} value={b.id}>
@@ -4178,46 +4222,41 @@ export function CashEntryForm({
             {/* ══ LEFT COLUMN: STEPS 1 TO 6 (8 cols) ══ */}
             <div className="lg:col-span-8 space-y-2">
               {/* ── 1. CATEGORY & ENTRY SETUP ── */}
-              <section className="rounded-xl border border-slate-200/80 p-2.5 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
+              <section className="rounded-xl border border-slate-200 p-3 dark:border-slate-800 bg-gradient-to-b from-white to-slate-50 dark:from-slate-900 dark:to-slate-900 shadow-[inset_0_1px_0_#fff,0_12px_28px_-14px_rgba(15,23,42,0.30),0_2px_5px_rgba(15,23,42,0.06)] dark:shadow-none">
                 <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-[10px] font-bold text-white shadow-xs">1</span>
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-b from-blue-500 to-blue-900 text-[11px] font-bold text-white shadow-[0_4px_8px_rgba(30,58,138,0.35),inset_0_1px_0_rgba(255,255,255,0.4)]">1</span>
                   <Layers className="h-4 w-4 text-blue-600 dark:text-blue-400 stroke-[2.2]" />
-                  <span>{tr("cef.step1_setup", "Category & Entry Setup")}</span>
+                  <span>{tr("cef.step1_entry_setup", "Entry Setup")}</span>
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-4">
-                  {/* Category */}
-                  <div>
+                  {/* Book (Roznamcha / Cash / Bank) + its reference number — one field */}
+                  <div className="sm:col-span-2">
                     <label className="mb-0.5 block text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                      {tr("cef.category_label", "Category")} <span className="text-rose-500">*</span>
+                      {tr("cef.book_reference", "Book & Reference No.")}
                     </label>
-                    <div className="relative">
-                      <Layers className="pointer-events-none absolute left-2 top-2 h-3.5 w-3.5 text-slate-400" />
-                      <select
-                        value={categoryType}
-                        onChange={(e) => setCategoryType(e.target.value)}
-                        className="h-8 w-full appearance-none rounded-lg border border-slate-200 bg-white pl-7 pr-6 text-[11px] font-semibold text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                      >
-                        <option value="Cash Roznamcha">{tr("cef.opt_cash_roznamcha", "Cash Roznamcha")}</option>
-                        <option value="General Journal">{tr("roz.entry_type_journal", "General Journal")}</option>
-                        <option value="Bank Roznamcha">{tr("cef.opt_bank_roznamcha", "Bank Roznamcha")}</option>
-                        <option value="Daily Payment">{tr("cj.mDailyDate", "Daily Payment")}</option>
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-2 top-2 h-3.5 w-3.5 text-slate-400" />
-                    </div>
-                  </div>
-
-                  {/* Reference / Voucher No. */}
-                  <div>
-                    <label className="mb-0.5 block text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                      {tr("cef.reference_voucher", "Reference / Voucher No.")}
-                    </label>
-                    <div className="relative">
-                      <FileText className="pointer-events-none absolute left-2 top-2 h-3.5 w-3.5 text-slate-400" />
+                    <div className="flex gap-1">
+                      <div className="relative min-w-0 flex-1">
+                        <Layers className="pointer-events-none absolute left-2 top-2 h-3.5 w-3.5 text-slate-400" />
+                        <select
+                          data-testid="roz-book"
+                          value={categoryType}
+                          onChange={(e) => setCategoryType(e.target.value)}
+                          className="h-8 w-full appearance-none rounded-lg border border-slate-200 bg-white pl-7 pr-6 text-[11px] font-semibold text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                        >
+                          <option value="Roznamcha Book">{tr("cef.book_roznamcha", "Roznamcha Book")}</option>
+                          <option value="Cash Book">{tr("cef.book_cash", "Cash Book")}</option>
+                          <option value="Bank Book">{tr("cef.book_bank", "Bank Book")}</option>
+                        </select>
+                        <ChevronDown className="pointer-events-none absolute right-2 top-2 h-3.5 w-3.5 text-slate-400" />
+                      </div>
                       <input
+                        data-testid="roz-reference"
+                        dir="ltr"
                         value={referenceNo}
                         onChange={(e) => setReferenceNo(e.target.value)}
-                        placeholder="e.g. INV-001 / PAY-001"
-                        className="h-8 w-full rounded-lg border border-slate-200 bg-white pl-7 pr-2 text-[11px] font-semibold text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                        placeholder={tr("cef.book_no_ph", "e.g. 125")}
+                        aria-label={tr("cef.reference_voucher", "Reference / Voucher No.")}
+                        className="h-8 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 text-center text-[11px] font-bold text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                       />
                     </div>
                   </div>
@@ -4239,10 +4278,10 @@ export function CashEntryForm({
                           {(paymentType === "business" || paymentType === "invoice") && <FileText className="h-3.5 w-3.5 text-blue-600 shrink-0" />}
                           {paymentType === "transfer" && <ArrowLeftRight className="h-3.5 w-3.5 text-blue-600 shrink-0" />}
                           <span className="truncate">
-                            {paymentType === "cash" ? tr("cef.opt_cash", "Cash")
-                              : paymentType === "bank" ? `${tr("td.bank_name", "Bank")} / ${tr("cef.opt_cheque", "Cheque")}`
-                              : paymentType === "transfer" ? tr("cef.opt_transfer", "Transfer")
-                              : tr("cef.opt_invoice", "Invoice")}
+                            {paymentType === "cash" ? tr("cef.et_cash_roz", "Cash Roznamcha")
+                              : paymentType === "bank" ? tr("cef.et_bank_roz", "Bank Roznamcha")
+                              : paymentType === "transfer" ? tr("cef.et_transfer_roz", "Transfer Roznamcha")
+                              : tr("cef.et_invoice_business", "Invoice / Business")}
                           </span>
                         </div>
                         <ChevronDown className="h-3.5 w-3.5 text-slate-400 shrink-0" />
@@ -4269,7 +4308,7 @@ export function CashEntryForm({
                               <span className={cn("grid h-5 w-5 place-items-center rounded-md", paymentType === "cash" ? "bg-white/20 text-white" : "bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400")}>
                                 <Banknote className="h-3.5 w-3.5" />
                               </span>
-                              <span>{tr("cef.opt_cash", "Cash")}</span>
+                              <span>{tr("cef.et_cash_roz", "Cash Roznamcha")}</span>
                             </div>
                             {paymentType === "cash" && <Check className="h-3.5 w-3.5 text-white" />}
                           </button>
@@ -4293,7 +4332,7 @@ export function CashEntryForm({
                               <span className={cn("grid h-5 w-5 place-items-center rounded-md", paymentType === "bank" ? "bg-white/20 text-white" : "bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400")}>
                                 <CreditCard className="h-3.5 w-3.5" />
                               </span>
-                              <span>{tr("td.bank_name", "Bank")} / {tr("cef.opt_cheque", "Cheque")}</span>
+                              <span>{tr("cef.et_bank_roz", "Bank Roznamcha")}</span>
                             </div>
                             {paymentType === "bank" && <Check className="h-3.5 w-3.5 text-white" />}
                           </button>
@@ -4317,13 +4356,13 @@ export function CashEntryForm({
                               <span className={cn("grid h-5 w-5 place-items-center rounded-md", (paymentType === "business" || paymentType === "invoice") ? "bg-white/20 text-white" : "bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400")}>
                                 <FileText className="h-3.5 w-3.5" />
                               </span>
-                              <span>{tr("cef.opt_invoice", "Invoice")}</span>
+                              <span>{tr("cef.et_invoice_business", "Invoice / Business")}</span>
                             </div>
                             {(paymentType === "business" || paymentType === "invoice") && <Check className="h-3.5 w-3.5 text-white" />}
                           </button>
 
-                          {/* Transfer — removed from new entries (owner, 24 Dec); still shown when an old Transfer entry is being edited */}
-                          {paymentType === "transfer" && <button
+                          {/* Transfer — back for new entries (owner, 28 Dec); posts one line like the others, destination in the remarks */}
+                          <button
                             type="button"
                             onClick={() => {
                               setPaymentType("transfer");
@@ -4341,10 +4380,10 @@ export function CashEntryForm({
                               <span className={cn("grid h-5 w-5 place-items-center rounded-md", paymentType === "transfer" ? "bg-white/20 text-white" : "bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400")}>
                                 <ArrowLeftRight className="h-3.5 w-3.5" />
                               </span>
-                              <span>{tr("cef.opt_transfer", "Transfer")}</span>
+                              <span>{tr("cef.et_transfer_roz", "Transfer Roznamcha")}</span>
                             </div>
                             {paymentType === "transfer" && <Check className="h-3.5 w-3.5 text-white" />}
-                          </button>}
+                          </button>
                         </div>
                       )}
 
@@ -4393,9 +4432,9 @@ export function CashEntryForm({
               </section>
 
               {/* ── 2. ACCOUNT SELECTION ── */}
-              <section className="rounded-xl border border-slate-200/80 p-2.5 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
+              <section className="rounded-xl border border-slate-200 p-3 dark:border-slate-800 bg-gradient-to-b from-white to-slate-50 dark:from-slate-900 dark:to-slate-900 shadow-[inset_0_1px_0_#fff,0_12px_28px_-14px_rgba(15,23,42,0.30),0_2px_5px_rgba(15,23,42,0.06)] dark:shadow-none">
                 <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-[10px] font-bold text-white shadow-xs">2</span>
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-b from-blue-500 to-blue-900 text-[11px] font-bold text-white shadow-[0_4px_8px_rgba(30,58,138,0.35),inset_0_1px_0_rgba(255,255,255,0.4)]">2</span>
                   <Users className="h-4 w-4 text-blue-600 dark:text-blue-400 stroke-[2.2]" />
                   <span>{tr("cef.account_selection", "Account Selection")}</span>
                 </div>
@@ -4416,10 +4455,10 @@ export function CashEntryForm({
               </section>
 
               {/* ── 3. PARTY DETAILS / DYNAMIC DETAILS ── */}
-              <section className="rounded-xl border border-slate-200/80 p-2.5 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
+              <section className="rounded-xl border border-slate-200 p-3 dark:border-slate-800 bg-gradient-to-b from-white to-slate-50 dark:from-slate-900 dark:to-slate-900 shadow-[inset_0_1px_0_#fff,0_12px_28px_-14px_rgba(15,23,42,0.30),0_2px_5px_rgba(15,23,42,0.06)] dark:shadow-none">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-[10px] font-bold text-white shadow-xs">3</span>
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-b from-blue-500 to-blue-900 text-[11px] font-bold text-white shadow-[0_4px_8px_rgba(30,58,138,0.35),inset_0_1px_0_rgba(255,255,255,0.4)]">3</span>
                     <Users className="h-4 w-4 text-blue-600 dark:text-blue-400 stroke-[2.2]" />
                     <span>
                       {paymentType === "bank"
@@ -4440,6 +4479,7 @@ export function CashEntryForm({
 
                 {paymentType === "bank" ? (
                   /* Bank Details */
+                  <>
                   <TransferDetailsSection
                     bankName={typeDetails.bankName || ""}
                     onBankNameChange={(bankName) => setTypeDetails((p) => ({ ...p, bankName }))}
@@ -4455,6 +4495,19 @@ export function CashEntryForm({
                     showAttachment={true}
                     lang={lang as SupportedLanguage}
                   />
+                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <div>
+                      <label className="mb-0.5 block text-[10px] font-semibold text-slate-500 dark:text-slate-400">{tr("cef.transfer_date", "Transfer Date")}</label>
+                      <input
+                        type="date"
+                        data-testid="roz-bank-date"
+                        value={typeDetails.payDate || entryDate}
+                        onChange={(e) => setTypeDetails((p) => ({ ...p, payDate: e.target.value }))}
+                        className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                      />
+                    </div>
+                  </div>
+                  </>
                 ) : paymentType === "business" || paymentType === "invoice" ? (
                   /* Business Roznamcha */
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -4658,7 +4711,7 @@ export function CashEntryForm({
                     </div>
                     <div>
                       <label className="mb-0.5 block text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                        {tr("cef.download_id", "Download ID")}
+                        {tr("cef.id_no", "ID No.")}
                       </label>
                       <div className="relative">
                         <CreditCard className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
@@ -4666,8 +4719,23 @@ export function CashEntryForm({
                           value={typeDetails.idDocumentType || ""}
                           onChange={(e) => setTypeDetails((p) => ({ ...p, idDocumentType: e.target.value }))}
                           placeholder={tr("cef.enter_id_ph", "Enter ID (Optional)")}
-                          className="h-8 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-2 text-[11px] font-semibold text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                          className="h-8 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-8 text-[11px] font-semibold text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                         />
+                      
+                        <label
+                          title={tr("cef.attach_id", "Attach ID copy (PDF or photo)")}
+                          aria-label={tr("cef.attach_id", "Attach ID copy (PDF or photo)")}
+                          className="absolute end-1 top-1 grid h-6 w-6 cursor-pointer place-items-center rounded-md border border-slate-200 bg-gradient-to-b from-white to-slate-100 text-slate-600 shadow-xs hover:text-blue-700 dark:border-slate-700 dark:from-slate-800 dark:to-slate-900"
+                        >
+                          <Paperclip className="h-3.5 w-3.5" />
+                          <input
+                            type="file"
+                            accept=".pdf,image/*"
+                            className="sr-only"
+                            data-testid="roz-id-attach"
+                            onChange={(e) => setAttachmentFile(e.target.files?.[0] || null)}
+                          />
+                        </label>
                       </div>
                     </div>
                   </div>
@@ -4675,10 +4743,10 @@ export function CashEntryForm({
               </section>
 
               {/* ── 4. AMOUNT & POSTING ── */}
-              <section className="rounded-xl border border-slate-200/80 p-2.5 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
+              <section className="rounded-xl border border-slate-200 p-3 dark:border-slate-800 bg-gradient-to-b from-white to-slate-50 dark:from-slate-900 dark:to-slate-900 shadow-[inset_0_1px_0_#fff,0_12px_28px_-14px_rgba(15,23,42,0.30),0_2px_5px_rgba(15,23,42,0.06)] dark:shadow-none">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-[10px] font-bold text-white shadow-xs">4</span>
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-b from-blue-500 to-blue-900 text-[11px] font-bold text-white shadow-[0_4px_8px_rgba(30,58,138,0.35),inset_0_1px_0_rgba(255,255,255,0.4)]">4</span>
                     <Coins className="h-4 w-4 text-blue-600 dark:text-blue-400 stroke-[2.2]" />
                     <span>{tr("cef.amount_posting", "Amount & Posting")}</span>
                   </div>
@@ -4713,8 +4781,29 @@ export function CashEntryForm({
                       {!isLocalCurrency && (
                         <div className="sm:col-span-6">
                           <label className="mb-0.5 block text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                            {calcOp === "mul" ? "×" : "÷"} {tr("cj.mRate", "Transaction Rate")} <span className="text-rose-500">*</span>
+                            {tr("cj.mRate", "Transaction Rate")} <span className="text-rose-500">*</span>
                           </label>
+                          <div className="flex gap-1">
+                          <div className="flex shrink-0 gap-1" role="group" aria-label={tr("cef.rate_op", "Divide or multiply")}>
+                            {(["div", "mul"] as const).map((op) => (
+                              <button
+                                key={op}
+                                type="button"
+                                data-testid={`roz-op-${op}`}
+                                aria-pressed={calcOp === op}
+                                title={op === "div" ? tr("cef.op_divide", "Divide") : tr("cef.op_multiply", "Multiply")}
+                                onClick={() => setCalcOpOverride(op)}
+                                className={cn(
+                                  "h-9 w-9 rounded-lg border text-base font-black transition-colors",
+                                  calcOp === op
+                                    ? "border-blue-900 bg-gradient-to-b from-blue-500 to-blue-900 text-white shadow-[0_4px_10px_-4px_rgba(30,58,138,0.6)]"
+                                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                                )}
+                              >
+                                {op === "div" ? "÷" : "×"}
+                              </button>
+                            ))}
+                          </div>
                           <input
                             inputMode="decimal"
                             value={exchangeRate}
@@ -4726,6 +4815,7 @@ export function CashEntryForm({
                               approvedRateForEntry ? "border-emerald-200 bg-emerald-50/60 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/30" : "border-slate-200 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-950"
                             )}
                           />
+                          </div>
                         </div>
                       )}
 
@@ -4805,136 +4895,87 @@ export function CashEntryForm({
               </section>
 
               {/* ── 5. REMARKS ── */}
-              <section className="rounded-xl border border-slate-200/80 p-2.5 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
+              <section className="rounded-xl border border-slate-200 p-3 dark:border-slate-800 bg-gradient-to-b from-white to-slate-50 dark:from-slate-900 dark:to-slate-900 shadow-[inset_0_1px_0_#fff,0_12px_28px_-14px_rgba(15,23,42,0.30),0_2px_5px_rgba(15,23,42,0.06)] dark:shadow-none">
                 <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-[10px] font-bold text-white shadow-xs">5</span>
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-b from-blue-500 to-blue-900 text-[11px] font-bold text-white shadow-[0_4px_8px_rgba(30,58,138,0.35),inset_0_1px_0_rgba(255,255,255,0.4)]">5</span>
                   <Pencil className="h-4 w-4 text-blue-600 dark:text-blue-400 stroke-[2.2]" />
                   <span>{tr("rvp.remarks", "Remarks")}</span>
                 </div>
+                <p className="mb-1 text-[10px] font-medium text-emerald-700 dark:text-emerald-400">{tr("cef.remarks_auto_hint", "Details, amount, rate and total are written here automatically; add your own words after them.")}</p>
                 <div className="relative">
                   <textarea
-                    rows={2}
-                    maxLength={500}
+                    rows={3}
+                    maxLength={1000}
                     value={remarks}
                     onChange={(e) => setRemarks(e.target.value)}
                     placeholder={tr("cef.remarks_optional_ph", "Enter remarks / details (optional)")}
                     className="w-full resize-none rounded-lg border border-slate-200 bg-white p-2 pr-14 text-[11px] font-medium text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                   />
-                  <span className="absolute bottom-1.5 right-2 text-[9px] font-medium text-slate-400">{remarks.length} / 500</span>
-                  <span className="absolute top-1.5 end-2"><VoiceDictateButton context="roznamcha" value={remarks} onChange={(v) => setRemarks(v.slice(0, 500))} /></span>
+                  <span className="absolute bottom-1.5 right-2 text-[9px] font-medium text-slate-400">{remarks.length} / 1000</span>
+                  <span className="absolute top-1.5 end-2"><VoiceDictateButton context="roznamcha" value={remarks} onChange={(v) => setRemarks(v.slice(0, 1000))} /></span>
                 </div>
               </section>
             </div>
 
-            {/* ══ RIGHT COLUMN: 3 SUMMARY CARDS (4 cols) ══ */}
-            <div className="lg:col-span-4 space-y-2">
-              {/* Card 1: Selected Account Details */}
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                <div className="flex items-center gap-2 mb-3">
-                  <BookOpen className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                  <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                    {tr("cj.mAcctDetails", "Selected Account Details")}
-                  </span>
+            {/* ══ RIGHT COLUMN: 3 SMALL REPORT CARDS (4 cols) ══ */}
+            <div className="lg:col-span-4 space-y-2" data-testid="roz-entry-side">
+              {([
+                {
+                  key: "entry",
+                  head: "from-indigo-700 to-violet-600",
+                  title: tr("cef.side_entry_branch", "Entry & Branch"),
+                  badge: null as null | { text: string; tone: string },
+                  rows: [
+                    [tr("cef.info_serial", "Serial No."), tr("cef.info_serial_new", "Given on save"), ""],
+                    [tr("cef.info_date", "Date"), entryDate ? entryDate.split("-").reverse().join("/") : "—", ""],
+                    [tr("cef.info_time", "Time"), entryClock || "—", ""],
+                    [tr("cef.info_user", "User"), session?.user?.fullName || "—", ""],
+                    [tr("common.country", "Country"), selectedCountry?.name || "—", ""],
+                    [tr("crm.main_branch", "Main Branch"), (selectedMainBranch as any)?.name || "—", ""],
+                    [tr("crm.city_branch", "City Branch"), (selectedCityBranch as any)?.branch_name || (selectedCityBranch as any)?.name || "—", ""],
+                  ],
+                },
+                {
+                  key: "account",
+                  head: "from-blue-800 to-blue-600",
+                  title: tr("cef.side_account", "Account"),
+                  badge: counterLedgerId ? { text: paymentMode === "CREDIT" ? "CR" : "DR", tone: "bg-white/20" } : null,
+                  rows: [
+                    [tr("cj.mAccountName", "Account Name"), selectedCounterLedger?.accountName || "—", ""],
+                    [tr("cj.mAccountNoDot", "Account No."), selectedCounterLedger?.accountCode || selectedCounterLedger?.rawAccountCode || "—", "font-mono"],
+                    [tr("asr.col_parent_account", "Parent Account"), (selectedCounterLedger as any)?.parentAccountName || "—", ""],
+                    [tr("bank.account_type", "Account Type"), selectedCounterLedger?.accountKind || "—", "capitalize"],
+                    [tr("cef.side_this_entry", "This Entry"), amount > 0 ? `${paymentMode === "CREDIT" ? "CR" : "DR"} ${(targetAccountCurrency || branchCurrency || "").toUpperCase()} ${fmtAmount(amount)}` : "—", paymentMode === "CREDIT" ? "font-mono text-emerald-700 dark:text-emerald-400" : "font-mono text-rose-700 dark:text-rose-400"],
+                  ],
+                },
+                {
+                  key: "balance",
+                  head: "from-emerald-700 to-emerald-500",
+                  title: tr("cj.mSnapshot", "Financial Snapshot"),
+                  badge: null,
+                  rows: [
+                    [tr("bankroz.opening_balance", "Opening Balance"), `${(branchCurrency || "AED").toUpperCase()} ${fmtAmount(accountSnapshot.oldBalance)}`, "font-mono"],
+                    [tr("bankroz.total_debit", "Total Debit"), `${(branchCurrency || "AED").toUpperCase()} ${fmtAmount(accountSnapshot.totalDebit)}`, "font-mono text-rose-700 dark:text-rose-400"],
+                    [tr("bankroz.total_credit", "Total Credit"), `${(branchCurrency || "AED").toUpperCase()} ${fmtAmount(accountSnapshot.totalCredit)}`, "font-mono text-emerald-700 dark:text-emerald-400"],
+                    [tr("roz.current_balance", "Current Balance"), `${(branchCurrency || "AED").toUpperCase()} ${fmtAmount(accountSnapshot.currentBalance)}`, "font-mono font-black"],
+                  ],
+                },
+              ]).map((card) => (
+                <div key={card.key} className="overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-b from-white to-slate-50 shadow-[inset_0_1px_0_#fff,0_12px_28px_-14px_rgba(15,23,42,0.30),0_2px_5px_rgba(15,23,42,0.06)] dark:border-slate-800 dark:from-slate-900 dark:to-slate-900 dark:shadow-none">
+                  <div className={cn("flex items-center justify-between bg-gradient-to-r px-3 py-1.5 text-[12px] font-bold text-white", card.head)}>
+                    <span>{card.title}</span>
+                    {card.badge && <span className={cn("rounded-md px-2 text-[11px]", card.badge.tone)}>{card.badge.text}</span>}
+                  </div>
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 px-3 py-2 text-[11.5px]">
+                    {card.rows.map(([label, value, cls]) => (
+                      <Fragment key={label}>
+                        <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
+                        <dd className={cn("truncate text-end font-bold text-slate-800 dark:text-slate-200", cls)}><bdi dir="auto">{value}</bdi></dd>
+                      </Fragment>
+                    ))}
+                  </dl>
                 </div>
-                <div className="space-y-2 text-xs">
-                  <div className="flex justify-between items-center py-1 border-b border-slate-100 dark:border-slate-800">
-                    <span className="text-slate-500 font-medium">{tr("cj.mAccountName", "Account Name")}</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200 text-right truncate max-w-[170px]">
-                      {selectedCounterLedger?.accountName || "—"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-1 border-b border-slate-100 dark:border-slate-800">
-                    <span className="text-slate-500 font-medium">{tr("cj.mAccountNoDot", "Account No.")}</span>
-                    <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">
-                      {selectedCounterLedger?.accountCode || selectedCounterLedger?.rawAccountCode || "—"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-1 border-b border-slate-100 dark:border-slate-800">
-                    <span className="text-slate-500 font-medium">{tr("asr.col_parent_account", "Parent Account")}</span>
-                    <span className="font-medium text-slate-700 dark:text-slate-300">
-                      {(selectedCounterLedger as any)?.parentAccountName || "—"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-1">
-                    <span className="text-slate-500 font-medium">{tr("bank.account_type", "Account Type")}</span>
-                    <span className="font-medium text-slate-700 dark:text-slate-300 capitalize">
-                      {selectedCounterLedger?.accountKind || "—"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Card 2: Location Details */}
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                <div className="flex items-center gap-2 mb-3">
-                  <MapPin className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                  <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                    {tr("locedit.details", "Location Details")}
-                  </span>
-                </div>
-                <div className="space-y-2 text-xs">
-                  <div className="flex justify-between items-center py-1 border-b border-slate-100 dark:border-slate-800">
-                    <span className="text-slate-500 font-medium">{tr("common.country", "Country")}</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200 text-right">
-                      {selectedCountry?.name || "—"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-1 border-b border-slate-100 dark:border-slate-800">
-                    <span className="text-slate-500 font-medium">{tr("common.branch", "Branch")}</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200 text-right">
-                      {(selectedCityBranch as any)?.branch_name || (selectedCityBranch as any)?.name || (selectedMainBranch as any)?.name || "—"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-1 border-b border-slate-100 dark:border-slate-800">
-                    <span className="text-slate-500 font-medium">{tr("common.city", "City")}</span>
-                    <span className="font-medium text-slate-700 dark:text-slate-300">
-                      {(selectedCityBranch as any)?.city_name || (selectedCityBranch as any)?.name || "—"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-1">
-                    <span className="text-slate-500 font-medium">{tr("common.address", "Address")}</span>
-                    <span className="font-medium text-slate-700 dark:text-slate-300">
-                      {(selectedCityBranch as any)?.address || "—"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Card 3: Financial Snapshot */}
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                <div className="flex items-center gap-2 mb-3">
-                  <BarChart3 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                  <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                    {tr("cj.mSnapshot", "Financial Snapshot")}
-                  </span>
-                </div>
-                <div className="space-y-2 text-xs">
-                  <div className="flex justify-between items-center py-1 border-b border-slate-100 dark:border-slate-800">
-                    <span className="text-slate-500 font-medium">{tr("bankroz.opening_balance", "Opening Balance")}</span>
-                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200" dir="ltr">
-                      <CurrencyName code={branchCurrency || "AED"} /> {fmtAmount(accountSnapshot.oldBalance)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-1 border-b border-slate-100 dark:border-slate-800">
-                    <span className="text-slate-500 font-medium">{tr("bankroz.total_debit", "Total Debit")}</span>
-                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200" dir="ltr">
-                      <CurrencyName code={branchCurrency || "AED"} /> {fmtAmount(accountSnapshot.totalDebit)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-1 border-b border-slate-100 dark:border-slate-800">
-                    <span className="text-slate-500 font-medium">{tr("bankroz.total_credit", "Total Credit")}</span>
-                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200" dir="ltr">
-                      <CurrencyName code={branchCurrency || "AED"} /> {fmtAmount(accountSnapshot.totalCredit)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-1">
-                    <span className="text-slate-900 dark:text-white font-extrabold">{tr("roz.current_balance", "Current Balance")}</span>
-                    <span className="font-mono font-black text-emerald-600 dark:text-emerald-400 text-sm" dir="ltr">
-                      <CurrencyName code={branchCurrency || "AED"} /> {fmtAmount(accountSnapshot.currentBalance)}
-                    </span>
-                  </div>
-                </div>
-              </div>
+              ))}
             </div>
           </div>
 
