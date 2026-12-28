@@ -3,11 +3,7 @@ import { t } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { escapeHtml as e } from "@/lib/reports/erp-report-template-builder";
 import { documentQrSlot } from "@/lib/reports/document-link";
-import { resolveDocumentBranding, type DocumentBranding } from "@/lib/reports/resolve-document-branding";
-import { printStore } from "@/lib/store/print-store";
-import type { BlGoodsItem } from "@/lib/shipping/entry-goods";
-import type { EntryForm } from "@/lib/shipping/transport-entries";
-import { biltyFacts, type Bilty, type BiltyFacts, type BiltyKind } from "@/lib/shipping/bilty";
+import type { BiltyFacts, BiltyKind } from "@/lib/shipping/bilty";
 
 const RTL = ["ur", "ar", "fa", "ps"], num = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: 3 }), money = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 /** The company's logo as it may stand on a paper: a web address, a path of this site or a picture kept as data. */
@@ -66,15 +62,4 @@ ${notes([["freight_note1", "If unlawful goods are found, the truck owner is resp
 ${signs([["sign_trucker", "Signature of the truck owner"], ["sign_receiver", "Signature of the receiver"], ["sign_manager", "Signature of the manager"]])}`;
   }
   return `<!doctype html><html lang="${lang}" dir="${rtl ? "rtl" : "ltr"}" data-erp-paginate="true"><head><meta charset="utf-8"><title>${e(title)}</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap"><style>@page{size:A4 ${kind === "route" ? "landscape" : "portrait"};margin:8mm}${CSS}</style></head><body><div>${head}${body}</div></body></html>`;
-}
-
-/** What the user wrote on the paper's top, else the branch's own company, address and phone. */
-function withLetterhead(b: Bilty, br: DocumentBranding | null): Bilty {
-  const h = b.head;
-  return { ...b, head: { ...h, name: h.name || (h.nameLocal ? "" : br?.legalName || br?.entityName || ""), offices: h.offices || br?.address || "", phones: h.phones || br?.phone || "", logo: br?.logoUrl || "" } };
-}
-export async function openBiltyPrint(kind: BiltyKind, lang: SupportedLanguage, bilty: Bilty, form: EntryForm, goods: readonly BlGoodsItem[]) {
-  const branding = form.countryId ? await resolveDocumentBranding({ countryId: form.countryId, countryBranchId: form.countryBranchId || null, cityBranchId: form.cityBranchId || null }, lang).catch(() => null) : null;
-  const facts = biltyFacts(withLetterhead(bilty, branding), form, goods), title = `${t(lang, `bilty.${kind}` as never, kind === "route" ? "Route Bilty" : "Freight Bilty")} ${kind === "route" ? facts.routeNo : facts.freightNo}`.trim();
-  printStore.openPrint(biltyHtml(kind, lang, facts), title, { lang, templateKey: `bilty-${kind}`, formKey: `shipping|bilty-${kind}`, rebuild: (o) => biltyHtml(kind, o.lang as SupportedLanguage, facts) });
 }
