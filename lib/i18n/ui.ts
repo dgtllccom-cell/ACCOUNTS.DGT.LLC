@@ -19397,6 +19397,9 @@ export type UiKey =
   | "lsx.final_currency"
   | "lsx.g_amount"
   | "lsx.g_balance"
+  | "hrui.retry"
+  | "hrui.rows"
+  | "hrui.range"
   | "pcomp.item_pessi"
   | "pcomp.item_sessi"
   | "pcomp.item_fbr_income_tax"
@@ -55145,6 +55148,9 @@ const en: Dict = {
   "lsx.final_currency": "Final currency",
   "lsx.g_amount": "Amount",
   "lsx.g_balance": "Balance",
+  "hrui.retry": "Try again",
+  "hrui.rows": "Rows",
+  "hrui.range": "{from}–{to} of {total}",
   "pcomp.item_pessi": "PESSI — Punjab employees' social security",
   "pcomp.item_sessi": "SESSI — Sindh employees' social security",
   "pcomp.item_fbr_income_tax": "FBR — income tax withholding on salary",
@@ -90941,6 +90947,9 @@ const ur: Dict = {
   "lsx.final_currency": "فائنل کرنسی",
   "lsx.g_amount": "رقم",
   "lsx.g_balance": "بیلنس",
+  "hrui.retry": "دوبارہ کوشش کریں",
+  "hrui.rows": "قطاریں",
+  "hrui.range": "{total} میں سے {from}–{to}",
   "pcomp.item_pessi": "PESSI — پنجاب ملازمین سوشل سیکیورٹی",
   "pcomp.item_sessi": "SESSI — سندھ ملازمین سوشل سیکیورٹی",
   "pcomp.item_fbr_income_tax": "FBR — تنخواہ پر انکم ٹیکس کٹوتی",
@@ -126662,6 +126671,9 @@ const ar: Dict = {
   "lsx.final_currency": "العملة النهائية",
   "lsx.g_amount": "المبلغ",
   "lsx.g_balance": "الرصيد",
+  "hrui.retry": "حاول مرة أخرى",
+  "hrui.rows": "الصفوف",
+  "hrui.range": "{from}–{to} من {total}",
   "pcomp.item_pessi": "PESSI — الضمان الاجتماعي لموظفي البنجاب",
   "pcomp.item_sessi": "SESSI — الضمان الاجتماعي لموظفي السند",
   "pcomp.item_fbr_income_tax": "FBR — استقطاع ضريبة الدخل من الراتب",
@@ -162382,6 +162394,9 @@ const fa: Dict = {
   "lsx.final_currency": "ارز نهایی",
   "lsx.g_amount": "مبلغ",
   "lsx.g_balance": "مانده",
+  "hrui.retry": "دوباره تلاش کنید",
+  "hrui.rows": "ردیف‌ها",
+  "hrui.range": "{from}–{to} از {total}",
   "pcomp.item_pessi": "PESSI — تأمین اجتماعی کارکنان پنجاب",
   "pcomp.item_sessi": "SESSI — تأمین اجتماعی کارکنان سند",
   "pcomp.item_fbr_income_tax": "FBR — کسر مالیات بر درآمد از حقوق",
@@ -198109,6 +198124,9 @@ const ps: Dict = {
   "lsx.final_currency": "نهايي اسعار",
   "lsx.g_amount": "مبلغ",
   "lsx.g_balance": "بیلانس",
+  "hrui.retry": "بیا هڅه وکړئ",
+  "hrui.rows": "کرښې",
+  "hrui.range": "له {total} څخه {from}–{to}",
   "pcomp.item_pessi": "PESSI — د پنجاب د کارکوونکو ټولنیز امنیت",
   "pcomp.item_sessi": "SESSI — د سند د کارکوونکو ټولنیز امنیت",
   "pcomp.item_fbr_income_tax": "FBR — په معاش د عاید مالیې کټ",

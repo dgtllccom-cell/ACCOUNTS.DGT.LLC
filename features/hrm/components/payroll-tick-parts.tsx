@@ -6,9 +6,10 @@
  * One level only (no boxes inside cards), full grid lines, no "…" truncation, logical classes for RTL.
  */
 import React from "react";
-import { AlertTriangle, CheckCircle2, Clock3, Loader2, Printer, Users, Wallet, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock3, Loader2, Printer, Users, Wallet } from "lucide-react";
 import { DEMO_CARD_COLORS, DemoBar, DemoCard, DemoCards, DemoListBar, DemoTablePanel, DemoTile, DemoTileRow, type DemoLevel } from "@/components/design/demo-kit";
 import { rgTd, rgTh, rgNum } from "@/components/design/register-cells";
+import { HrModal, HrStateRow, hrBtnSecondary, hrBtnSuccess, hrChipCls, hrIconBtn, hrInput, hrLabel, hrNum, hrSub, hrTableWrap, hrTd, hrTh } from "./hr-ui-kit";
 import { cn } from "@/lib/utils";
 import { isPostedStatus, payrollSummary, type PayrollTickRow } from "@/lib/hr/payroll-tick-model";
 import { money, payrollBlockLabel, payrollStatusLabel, periodLabel } from "@/lib/hr/payroll-print";
@@ -55,12 +56,10 @@ export function PayrollCards({ rows, tt, lang }: { rows: PayrollTickRow[]; tt: T
 }
 
 function StatusCell({ r, tt, lang }: { r: PayrollTickRow; tt: TT; lang: string }) {
-  const tone = r.status === "blocked" ? "bg-rose-50 text-rose-800 dark:bg-rose-950/50 dark:text-rose-200"
-    : r.status === "pending" ? "bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
-    : "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200";
+  const tone = r.status === "blocked" ? "red" : r.status === "pending" ? "amber" : "green";
   return (
     <>
-      <span className={cn("inline-block rounded-full px-2 py-0.5 text-[11px] font-bold", tone)}>{payrollStatusLabel(lang, r.status)}</span>
+      <span className={hrChipCls(tone)}>{payrollStatusLabel(lang, r.status)}</span>
       {r.blockReason ? <span className="mt-0.5 block text-[11px] font-semibold text-rose-700 dark:text-rose-300">{payrollBlockLabel(lang, r.blockReason)}</span> : null}
       {r.voucherNo ? <span dir="ltr" className="mt-0.5 block font-mono text-[11px] text-slate-600 dark:text-slate-300">{r.voucherNo}</span> : null}
       {r.roznamchaSerial ? <span dir="ltr" className="block font-mono text-[11px] text-slate-500">{r.roznamchaSerial}</span> : null}
@@ -97,26 +96,26 @@ export function PayrollTable({
           <span className="rounded-full border border-white/30 bg-white/10 px-3 py-1 text-[11px] font-bold">{tt("view_only", "View only — no Roznamcha post right")}</span>
         )}
       </DemoListBar>
-      <div className="overflow-x-auto">
+      <div className={hrTableWrap}>
         <table className="w-full border-collapse text-xs" data-testid="prl-table">
           <thead>
             <tr>
-              <th className={cn(rgTh, "w-10 text-center")}>{tt("col_tick", "Tick")}</th>
-              <th className={cn(rgTh, "w-8", rgNum)}>#</th>
-              <th className={rgTh}>{tt("col_employee", "Employee")}</th>
-              {showCountry ? <th className={rgTh}>{tt("col_country", "Country")}</th> : null}
-              {level === "branch" ? <th className={rgTh}>{tt("col_posted_by", "Posted by")}</th> : <th className={rgTh}>{tt("col_branch", "Branch")}</th>}
-              <th className={rgTh}>{tt("col_month", "Month")}</th>
-              <th className={cn(rgTh, rgNum)}>{tt("col_salary", "Salary")}</th>
-              <th className={rgTh}>{tt("col_currency", "Currency")}</th>
-              <th className={rgTh}>{tt("col_accounts", "DR expense / CR employee")}</th>
-              <th className={rgTh}>{tt("col_status", "Status")}</th>
-              <th className={cn(rgTh, "w-12 text-center")} data-print-hide>{tt("col_slip", "Slip")}</th>
+              <th className={cn(hrTh, "w-10 text-center")}>{tt("col_tick", "Tick")}</th>
+              <th className={cn(hrTh, "w-8", hrNum)}>#</th>
+              <th className={hrTh}>{tt("col_employee", "Employee")}</th>
+              {showCountry ? <th className={hrTh}>{tt("col_country", "Country")}</th> : null}
+              {level === "branch" ? <th className={hrTh}>{tt("col_posted_by", "Posted by")}</th> : <th className={hrTh}>{tt("col_branch", "Branch")}</th>}
+              <th className={hrTh}>{tt("col_month", "Month")}</th>
+              <th className={cn(hrTh, hrNum)}>{tt("col_salary", "Salary")}</th>
+              <th className={hrTh}>{tt("col_currency", "Currency")}</th>
+              <th className={hrTh}>{tt("col_accounts", "DR expense / CR employee")}</th>
+              <th className={hrTh}>{tt("col_status", "Status")}</th>
+              <th className={cn(hrTh, "w-12 text-center")} data-print-hide>{tt("col_slip", "Slip")}</th>
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 ? (
-              <tr><td colSpan={showCountry ? 11 : 10} className={cn(rgTd, "py-8 text-center text-slate-500")}>{tt("empty", "No employees for this month.")}</td></tr>
+              <HrStateRow colSpan={showCountry ? 11 : 10} state="empty" text={tt("empty", "No employees for this month.")} />
             ) : rows.map((r, i) => {
               const posted = isPostedStatus(r.status);
               const isBusy = busy.has(r.employeeId);
@@ -127,41 +126,41 @@ export function PayrollTable({
                 : tt("note_posted_elsewhere", "Already in the Roznamcha — cannot be ticked again.");
               return (
                 <tr key={r.employeeId} data-testid={`prl-row-${r.employeeCode}`} className={cn(posted ? "bg-emerald-50/40 dark:bg-emerald-950/20" : r.status === "blocked" ? "bg-rose-50/40 dark:bg-rose-950/20" : "")}>
-                  <td className={cn(rgTd, "text-center align-middle")}>
-                    {isBusy ? <Loader2 className="mx-auto h-4 w-4 animate-spin text-indigo-600" /> : (
+                  <td className={cn(hrTd, "text-center align-middle")}>
+                    {isBusy ? <Loader2 className="mx-auto h-4 w-4 animate-spin text-blue-700" /> : (
                       <input type="checkbox" aria-label={title} title={title} data-testid={`prl-tick-${r.employeeCode}`}
                         checked={posted} disabled={!canToggle}
                         onChange={() => (r.status === "posted" ? onUntick(r) : onTick(r))}
                         className="h-4 w-4 cursor-pointer accent-emerald-600 disabled:cursor-not-allowed" />
                     )}
                   </td>
-                  <td className={cn(rgTd, rgNum)}>{i + 1}</td>
-                  <td className={rgTd}>
+                  <td className={cn(hrTd, hrNum, "font-mono text-[11px] font-normal text-slate-400")}>{i + 1}</td>
+                  <td className={hrTd}>
                     <b dir="ltr" className="font-mono text-[11px]">{r.employeeCode}</b>
                     <span className="block font-bold">{r.employeeName}</span>
-                    {r.designation ? <span className="block text-[11px] text-slate-500">{r.designation}</span> : null}
+                    {r.designation ? <span className={hrSub}>{r.designation}</span> : null}
                   </td>
-                  {showCountry ? <td className={rgTd}>{r.countryName || "—"}</td> : null}
+                  {showCountry ? <td className={hrTd}>{r.countryName || "—"}</td> : null}
                   {level === "branch" ? (
-                    <td className={rgTd}>{r.postedByName || "—"}</td>
+                    <td className={hrTd}>{r.postedByName || "—"}</td>
                   ) : level === "super" ? (
-                    <td className={rgTd}><b tabIndex={0} title={[r.countryName, r.branchName].filter(Boolean).join(" › ")} dir="ltr" className="cursor-help whitespace-nowrap border-b border-dotted border-slate-400 font-mono">{r.branchCode || r.branchName || "—"}</b></td>
+                    <td className={hrTd}><b tabIndex={0} title={[r.countryName, r.branchName].filter(Boolean).join(" › ")} dir="ltr" className="cursor-help whitespace-nowrap border-b border-dotted border-slate-400 font-mono">{r.branchCode || r.branchName || "—"}</b></td>
                   ) : (
-                    <td className={rgTd}><b>{r.branchName || "—"}</b></td>
+                    <td className={hrTd}><b>{r.branchName || "—"}</b></td>
                   )}
-                  <td className={rgTd}><span dir="ltr" className="whitespace-nowrap">{r.period}</span></td>
-                  <td className={cn(rgTd, rgNum, "font-mono font-extrabold")}>{money(r.amount)}</td>
-                  <td className={rgTd}><b dir="ltr">{r.currency}</b></td>
-                  <td className={rgTd}>
+                  <td className={hrTd}><span dir="ltr" className="whitespace-nowrap">{r.period}</span></td>
+                  <td className={cn(hrTd, hrNum, "font-mono font-extrabold")}>{money(r.amount)}</td>
+                  <td className={hrTd}><b dir="ltr">{r.currency}</b></td>
+                  <td className={hrTd}>
                     <div className="whitespace-nowrap"><b className="text-[11px] text-[#b45309]">{tt("dr", "DR")}</b> <b dir="ltr" className="font-mono">{r.expenseLedgerCode || "—"}</b></div>
                     {r.expenseLedgerName ? <span className="block text-[11px] text-slate-500">{r.expenseLedgerName}</span> : null}
                     <div className="mt-0.5 whitespace-nowrap"><b className="text-[11px] text-[#047857]">{tt("cr", "CR")}</b> <b dir="ltr" className="font-mono">{r.employeeLedgerCode || "—"}</b></div>
                     {r.employeeLedgerName ? <span className="block text-[11px] text-slate-500">{r.employeeLedgerName}</span> : null}
                   </td>
-                  <td className={rgTd}><StatusCell r={r} tt={tt} lang={lang} /></td>
-                  <td className={cn(rgTd, "text-center align-middle")} data-print-hide>
+                  <td className={hrTd}><StatusCell r={r} tt={tt} lang={lang} /></td>
+                  <td className={cn(hrTd, "text-center align-middle")} data-print-hide>
                     <button type="button" onClick={() => onSlip(r)} title={tt("print_slip", "Print salary slip")} aria-label={tt("print_slip", "Print salary slip")}
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                      className={hrIconBtn}>
                       <Printer className="h-3.5 w-3.5" />
                     </button>
                   </td>
@@ -175,24 +174,24 @@ export function PayrollTable({
   );
 }
 
-function Modal({ title, children, onClose, testId }: { title: string; children: React.ReactNode; onClose: () => void; testId?: string }) {
+function Modal({ title, children, onClose, testId, footer }: { title: string; children: React.ReactNode; onClose: () => void; testId?: string; footer?: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-900/50 p-3" role="dialog" aria-modal="true" data-testid={testId}>
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-        <div className="mb-3 flex items-center gap-2">
-          <h2 className="m-0 flex-1 text-sm font-extrabold">{title}</h2>
-          <button type="button" onClick={onClose} className="inline-flex h-7 w-7 items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-4 w-4" /></button>
-        </div>
-        {children}
-      </div>
-    </div>
+    <HrModal size="sm" zClass="z-[90]" testId={testId} title={title} onClose={onClose} footer={footer}>
+      {children}
+    </HrModal>
   );
 }
 
 export function TickAllDialog({ rows, tt, busy, onCancel, onConfirm }: { rows: PayrollTickRow[]; tt: TT; busy: boolean; onCancel: () => void; onConfirm: () => void }) {
   const sum = payrollSummary(rows);
   return (
-    <Modal title={tt("confirm_title", "Post these salaries to the Business Roznamcha?")} onClose={onCancel} testId="prl-confirm">
+    <Modal title={tt("confirm_title", "Post these salaries to the Business Roznamcha?")} onClose={onCancel} testId="prl-confirm"
+      footer={<>
+        <button type="button" onClick={onCancel} className={hrBtnSecondary}>{tt("cancel", "Cancel")}</button>
+        <button type="button" data-testid="prl-confirm-post" disabled={busy || rows.length === 0} onClick={onConfirm} className={hrBtnSuccess}>
+          {busy ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}{tt("post_now", "Post now")}
+        </button>
+      </>}>
       <p className="m-0 text-xs text-slate-600 dark:text-slate-300">{tt("confirm_body", "Each salary is posted once: DR the company salary-expense account, CR the employee's account.")}</p>
       <table className="mt-3 w-full border-collapse text-xs">
         <tbody>
@@ -202,13 +201,6 @@ export function TickAllDialog({ rows, tt, busy, onCancel, onConfirm }: { rows: P
           ))}
         </tbody>
       </table>
-      <div className="mt-4 flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className="rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-bold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">{tt("cancel", "Cancel")}</button>
-        <button type="button" data-testid="prl-confirm-post" disabled={busy || rows.length === 0} onClick={onConfirm}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-emerald-700 disabled:opacity-50">
-          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}{tt("post_now", "Post now")}
-        </button>
-      </div>
     </Modal>
   );
 }
@@ -216,19 +208,19 @@ export function TickAllDialog({ rows, tt, busy, onCancel, onConfirm }: { rows: P
 export function ReverseDialog({ row, tt, busy, onCancel, onConfirm }: { row: PayrollTickRow; tt: TT; busy: boolean; onCancel: () => void; onConfirm: (reason: string) => void }) {
   const [reason, setReason] = React.useState("");
   return (
-    <Modal title={tt("reverse_title", "Un-tick: reverse this salary posting?")} onClose={onCancel} testId="prl-reverse">
+    <Modal title={tt("reverse_title", "Un-tick: reverse this salary posting?")} onClose={onCancel} testId="prl-reverse"
+      footer={<>
+        <button type="button" onClick={onCancel} className={hrBtnSecondary}>{tt("cancel", "Cancel")}</button>
+        <button type="button" data-testid="prl-reverse-post" disabled={busy || reason.trim().length < 3} onClick={() => onConfirm(reason.trim())}
+          className={cn(hrBtnSuccess, "bg-rose-600 shadow-[0_6px_16px_-8px_rgba(225,29,72,0.8)] hover:bg-rose-700")}>
+          {busy ? <Loader2 className="animate-spin" /> : null}{tt("reverse_post", "Post reversal")}
+        </button>
+      </>}>
       <p className="m-0 flex gap-1.5 text-xs text-slate-600 dark:text-slate-300"><AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />{tt("reverse_body", "A reversal entry is posted (DR employee account, CR salary expense). The original entry stays in the Roznamcha.")}</p>
       <p className="mb-1 mt-3 text-xs font-bold"><span dir="ltr">{row.employeeCode}</span> · {row.employeeName} · <span dir="ltr">{money(row.amount)} {row.currency}</span></p>
-      <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-500">{tt("reason", "Reason")}</label>
+      <label className={hrLabel}>{tt("reason", "Reason")}</label>
       <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} data-testid="prl-reverse-reason"
-        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800" />
-      <div className="mt-4 flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className="rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-bold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">{tt("cancel", "Cancel")}</button>
-        <button type="button" data-testid="prl-reverse-post" disabled={busy || reason.trim().length < 3} onClick={() => onConfirm(reason.trim())}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-rose-700 disabled:opacity-50">
-          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}{tt("reverse_post", "Post reversal")}
-        </button>
-      </div>
+        className={hrInput} />
     </Modal>
   );
 }

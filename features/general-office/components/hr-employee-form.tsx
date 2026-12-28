@@ -18,6 +18,7 @@ import { apiGet, apiPatch, apiPost } from "@/lib/api/client";
 import { PersonPicker } from "@/components/erp/person-picker";
 import { cn } from "@/lib/utils";
 import { WEEK_DAYS, dutyHours, type HrCountryRules, type WeekDay } from "@/lib/hr/country-rules-defaults";
+import { hrBtnPrimary, hrBtnSecondary, hrInput, hrLabel } from "@/features/hrm/components/hr-ui-kit";
 import {
   EMPTY_EMPLOYEE_FORM,
   placementLock,
@@ -33,8 +34,8 @@ type LedgerOpt = { id: string; code: string; name: string; currency?: string | n
 const CATEGORIES = ["Manager", "Accountant", "Branch Administrator", "Cashier", "Driver", "Cook", "Cleaner", "Security", "Worker", "Normal Staff", "Employee", "Others"] as const;
 const STATUSES = ["Active", "On Leave", "Inactive"] as const;
 
-const INP = "h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-[12px] font-semibold text-slate-900 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:disabled:bg-slate-800";
-const LBL = "mb-0.5 block text-[11px] font-bold text-slate-600 dark:text-slate-300";
+const INP = hrInput;
+const LBL = hrLabel;
 
 const looksExpense = (l: LedgerOpt) => /exp|sal|payroll|wage/i.test(l.code) || /expense|salar|wage|payroll|خرچ|اخراجات|تنخواہ|هزینه|مصروف|راتب|معاش/i.test(l.name);
 const looksEmployee = (l: LedgerOpt) => /emp|staff|payable|^s-/i.test(l.code) || /employee|staff|payable|ملازم|کارمند|موظف|کارکوونکی/i.test(l.name);
@@ -271,7 +272,7 @@ export function HrEmployeeForm({ open, editId, initial, onClose, onSaved }: {
   };
 
   const node = (
-    <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-slate-900/50 p-2 backdrop-blur-[2px] sm:p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-slate-950/55 p-2 backdrop-blur-[2px] sm:p-6" onClick={onClose}>
       <div dir={s.dir} data-testid="hra-employee-form" onClick={(e) => e.stopPropagation()}
         className="my-2 w-full max-w-5xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
         <header className="flex items-center gap-2 bg-gradient-to-r from-[#1e1b4b] to-[#2563eb] px-3 py-2 text-white">
@@ -411,10 +412,10 @@ export function HrEmployeeForm({ open, editId, initial, onClose, onSaved }: {
           </>)}
         </div>
 
-        <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
-          <button type="button" onClick={onClose} className="h-8 rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">{s.t("cancel", "Cancel")}</button>
+        <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-slate-50/80 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-800/40">
+          <button type="button" onClick={onClose} className={hrBtnSecondary}>{s.t("cancel", "Cancel")}</button>
           <button type="button" onClick={() => void save()} disabled={saving} data-testid="hra-save"
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 px-4 text-xs font-extrabold text-white hover:bg-blue-700 disabled:opacity-60">
+            className={hrBtnPrimary}>
             {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}{s.t("save", "Save Employee")}
           </button>
         </footer>

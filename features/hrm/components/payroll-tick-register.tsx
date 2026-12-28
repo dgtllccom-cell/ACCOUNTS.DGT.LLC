@@ -10,8 +10,8 @@
  * The batch Payroll Runs screen stays available from the ⋮ menu.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Download, FileText, LayoutTemplate, ListChecks, Printer, RefreshCw, Wallet } from "lucide-react";
-import { DemoTopBar, type DemoLevel } from "@/components/design/demo-kit";
+import { Download, FileText, LayoutTemplate, ListChecks, Printer, RefreshCw, Search, Wallet } from "lucide-react";
+import { DemoTopBar, demoInput, demoSelect, type DemoLevel } from "@/components/design/demo-kit";
 import { ScopeFilter, scopeLevel, useScopeFilter } from "@/components/layout/top-bar-tools";
 import { useErpPageMenu } from "@/components/layout/erp-page-menu";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -20,6 +20,7 @@ import { printStore } from "@/lib/store/print-store";
 import { currentPeriod, tickableRows, type PayrollTickRow } from "@/lib/hr/payroll-tick-model";
 import { payrollRegisterCsv, renderPayrollRegisterHtml, renderSalarySlipsHtml } from "@/lib/hr/payroll-print";
 import { PayrollCards, PayrollTable, ReverseDialog, TickAllDialog } from "./payroll-tick-parts";
+import { HrAlert, HrPage, HrState } from "./hr-ui-kit";
 import { PayrollRunView } from "./payroll-run-view";
 
 type ListResponse = { period: string; rows: PayrollTickRow[]; canPost: boolean; postingsReady: boolean };
@@ -163,35 +164,39 @@ export function PayrollTickRegister({ lang }: { lang?: string }) {
   if (view === "runs") return <PayrollRunView lang={lang} />;
 
   return (
-    <section dir={s.dir} className="space-y-3 text-xs" data-testid="prl-register">
+    <HrPage dir={s.dir} testId="prl-register">
       <DemoTopBar
         testId="prl-top"
         level={level}
         icon={<Wallet />}
         title={tt("title", "Payroll & Salary Slips")}
-        search={search}
-        onSearch={setSearch}
-        searchPlaceholder={tt("search_ph", "Employee, code, branch")}
       >
         <ScopeFilter scope={scopeF.scope} choices={scopeF.choices} value={scopeF.value} onChange={scopeF.setValue} />
+        <label className="relative block w-full sm:w-52">
+          <span className="sr-only">{tt("search_ph", "Employee, code, branch")}</span>
+          <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" aria-hidden />
+          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tt("search_ph", "Employee, code, branch")} data-testid="prl-top-search" className={`${demoInput} w-full ps-8`} />
+        </label>
         <label className="inline-flex items-center gap-1.5">
           <span className="sr-only">{tt("col_month", "Month")}</span>
           <input type="month" value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)} data-testid="prl-month"
-            className="h-8 rounded-[9px] border-0 bg-white px-2 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-white/60" />
+            className={demoSelect} />
         </label>
       </DemoTopBar>
 
-      {!ready ? <p role="alert" className="m-0 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">{tt("not_ready", "Salary posting is not set up on this database yet. The list is shown; ticking is disabled until the update is installed.")}</p> : null}
-      {error ? <p role="alert" className="m-0 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p> : null}
-      {notice ? <p className="m-0 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200" data-testid="prl-notice">{notice}</p> : null}
+      {!ready ? <HrAlert tone="warning">{tt("not_ready", "Salary posting is not set up on this database yet. The list is shown; ticking is disabled until the update is installed.")}</HrAlert> : null}
+      {error ? <HrAlert onClose={() => setError(null)}>{error}</HrAlert> : null}
+      {notice ? <HrAlert tone="success" testId="prl-notice" onClose={() => setNotice(null)}>{notice}</HrAlert> : null}
       {failures.length ? (
-        <ul className="m-0 list-none space-y-0.5 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
-          {failures.map((f, i) => <li key={i}><b>{f.name}</b>: {f.message}</li>)}
-        </ul>
+        <HrAlert>
+          <ul className="m-0 list-none space-y-0.5 p-0">
+            {failures.map((f, i) => <li key={i}><b>{f.name}</b>: {f.message}</li>)}
+          </ul>
+        </HrAlert>
       ) : null}
 
       {loading ? (
-        <p className="m-0 rounded-2xl border border-slate-200 bg-white p-10 text-center text-slate-500 dark:border-slate-800 dark:bg-slate-900">{tt("loading", "Loading salaries…")}</p>
+        <HrState state="loading" text={tt("loading", "Loading salaries…")} />
       ) : (
         <>
           <PayrollCards rows={visible} tt={tt} lang={s.lang} />
@@ -219,6 +224,6 @@ export function PayrollTickRegister({ lang }: { lang?: string }) {
       {reverseRow ? (
         <ReverseDialog row={reverseRow} tt={tt} busy={busy.has(reverseRow.employeeId)} onCancel={() => setReverseRow(null)} onConfirm={(reason) => void reverse(reverseRow, reason)} />
       ) : null}
-    </section>
+    </HrPage>
   );
 }

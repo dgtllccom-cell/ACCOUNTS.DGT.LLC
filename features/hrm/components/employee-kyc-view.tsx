@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, ShieldCheck, ShieldAlert, X, Check, Ban, RefreshCw, Eye, Download, ChevronLeft, ChevronRight, FileWarning, BadgeCheck, Printer } from "lucide-react";
+import { ShieldCheck, ShieldAlert, X, Check, Ban, RefreshCw, Eye, Download, FileWarning, BadgeCheck, Printer } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { apiGet, apiPost, apiPatch } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
 
 import { demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
-import { HrCards, HrChip, HrTopBar, downloadCsv, hrTable, rgTd, rgTh, useHrPrintMenu } from "./hr-d-page-kit";
+import { HrCards, HrChip, HrTopBar, downloadCsv, hrTable, useHrPrintMenu } from "./hr-d-page-kit";
+import { HrAlert, HrListBar, HrModal, HrPage, HrPager, HrPanel, HrStateRow, HrStatus, demoListBtn, hrBtnPrimary, hrBtnSecondary, hrInput, hrLabel, hrMono, hrNum, hrRowBtn, hrTableWrap, hrTd, hrTh, hrTr } from "./hr-ui-kit";
 import { daysToExpiry, expiryState } from "@/lib/hr/document-expiry";
 import { kycDocLabelKey } from "@/lib/hr/country-rule-defaults";
 import { openUniversalPrintReport } from "@/lib/reports/universal-print-engine";
@@ -24,17 +25,7 @@ type SessionInfo = {
 type BranchOpt = { id: string; name: string; country_id?: string | null; code?: string | null };
 type CountryOpt = { id: string; name: string };
 type ReqOpt = { code: string; label: string };
-const INP = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 dark:border-slate-700 dark:bg-slate-800";
-
-const STATUS_TONE: Record<string, string> = {
-  verified: "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300",
-  pending_verification: "bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-300",
-  submitted: "bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/40 dark:border-blue-800 dark:text-blue-300",
-  pending: "bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-300",
-  incomplete: "bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:border-rose-800 dark:text-rose-300",
-  rejected: "bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:border-rose-800 dark:text-rose-300",
-  expired: "bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:border-rose-800 dark:text-rose-300",
-};
+const INP = hrInput;
 
 type Caps = { ownOnly: boolean; upload: boolean; verify: boolean; identifiers: boolean };
 
@@ -224,6 +215,8 @@ export function EmployeeKycView({ lang, initial, scopeOverride }: {
     rows: kycList.map((r) => ({ ...r, compliance_pct: `${r.compliance_rate}%`, kyc_status: s.t(`kyc_status_${r.kyc_status}`, r.kyc_status) })),
   });
 
+  const kycSel = `${demoListBtn} bg-white/10 disabled:opacity-50 [&>option]:text-slate-900`;
+
   useHrPrintMenu(s.lang, {
     config: printConfig,
     onExport: () => {
@@ -233,8 +226,7 @@ export function EmployeeKycView({ lang, initial, scopeOverride }: {
   });
 
   return (
-    <div dir={s.dir} className="min-h-screen bg-[#f8fafc] dark:bg-[#0b1120] text-slate-800 dark:text-slate-100 pb-16 font-sans">
-      <div className="mx-auto max-w-[1700px] p-4 sm:p-6 lg:p-7 space-y-6">
+    <HrPage dir={s.dir} testId="kyc-view">
 
         {/* ONE thin top bar: title · role + country · search · page buttons (Back / ⋮ / ✕ come from the ERP bar) */}
         <HrTopBar title={s.t("kyc_title", "Employee KYC / QVC Register")} icon={<ShieldCheck />} lang={s.lang} rows={normalizedList}
@@ -287,14 +279,16 @@ export function EmployeeKycView({ lang, initial, scopeOverride }: {
           ]} />
         </div>
 
-        {/* 4. FILTER TOOLBAR */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-wrap items-center gap-2.5">
+        {error ? <HrAlert testId="kyc-error" onClose={() => setError(null)}>{error}</HrAlert> : null}
+
+        {/* register: list bar (title · count · filters) → full-grid table → pager */}
+        <HrPanel>
+          <HrListBar testId="kyc-list-bar" title={s.t("kyc_register_title", "Employee Document Compliance Register")} count={kycList.length}>
             {/* Country Dropdown */}
             <select
               value={countryFilter}
               onChange={(e) => setCountryFilter(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-purple-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className={kycSel}
             >
               <option value="all">{s.tGlobal("common.all_countries", "All Countries")}</option>
               {countryOptions.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -305,7 +299,7 @@ export function EmployeeKycView({ lang, initial, scopeOverride }: {
               value={branchFilter}
               onChange={(e) => setBranchFilter(e.target.value)}
               disabled={countryFilter === "all"}
-              className="rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-purple-500 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className={kycSel}
             >
               <option value="all">{s.tGlobal("common.all_branches", "All Branches")}</option>
               {branchOptions.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -315,7 +309,7 @@ export function EmployeeKycView({ lang, initial, scopeOverride }: {
             <select
               value={departmentFilter}
               onChange={(e) => setDepartmentFilter(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-purple-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className={kycSel}
             >
               <option value="all">{s.t("kyc_all_departments", "All Departments")}</option>
               {departmentOptions.map((d) => <option key={d} value={d}>{d}</option>)}
@@ -325,7 +319,7 @@ export function EmployeeKycView({ lang, initial, scopeOverride }: {
             <select
               value={docTypeFilter}
               onChange={(e) => setDocTypeFilter(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-purple-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className={kycSel}
             >
               <option value="all">{s.t("kyc_all_doc_types", "All Document Types")}</option>
               {requirementOptions.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
@@ -335,7 +329,7 @@ export function EmployeeKycView({ lang, initial, scopeOverride }: {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-purple-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className={kycSel}
             >
               <option value="all">{s.tGlobal("common.all_statuses", "All Statuses")}</option>
               <option value="verified">{s.t("kyc_status_verified", "Verified")}</option>
@@ -348,7 +342,7 @@ export function EmployeeKycView({ lang, initial, scopeOverride }: {
             <select
               value={expiryFilter}
               onChange={(e) => setExpiryFilter(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-purple-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className={kycSel}
             >
               <option value="all">{s.t("kyc_all_expiry_statuses", "All Expiry Statuses")}</option>
               <option value="valid">{s.t("kyc_valid_30d", "Valid (>30 days)")}</option>
@@ -356,212 +350,71 @@ export function EmployeeKycView({ lang, initial, scopeOverride }: {
               <option value="expired">{s.t("kyc_status_expired", "Expired")}</option>
             </select>
 
-          </div>
-        </div>
-
-        {error ? (
-          <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
-            {error}
+          </HrListBar>
+          <p className="border-b border-slate-200 px-3 py-1.5 text-[11px] font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400">
+            {s.t("kyc_register_subtitle", "Track compliance rates, missing required files, verification progress and expiry timelines per employee.")}
           </p>
-        ) : null}
 
-        {/* 5. MAIN TABLE REGISTER CARD (Screenshot 5 layout) */}
-        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-          {/* Card Header */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 px-5 py-3.5 bg-slate-50/50 dark:bg-slate-800/40">
-            <div>
-              <h2 className="text-sm font-black text-slate-900 dark:text-slate-100">
-                {s.t("kyc_register_title", "Employee Document Compliance Register")}
-              </h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {s.t("kyc_register_subtitle", "Track compliance rates, missing required files, verification progress and expiry timelines per employee.")}
-              </p>
-            </div>
-
-          </div>
-
-          {/* Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-start text-xs border-collapse [&_td]:border [&_td]:border-slate-300 [&_th]:border [&_th]:border-slate-300 dark:[&_td]:border-slate-700 dark:[&_th]:border-slate-700">
+          <div className={hrTableWrap}>
+            <table className="w-full border-collapse text-xs" data-testid="kyc-table">
               <thead>
-                <tr className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-black uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
-                  <Th className="w-12 px-3 py-3 text-center">#</Th>
-                  <Th className="px-3 py-3 font-black text-slate-700 dark:text-slate-200">{s.t("kyc_col_employee_id", "Employee ID")}</Th>
-                  <Th className="px-3 py-3 font-black text-slate-700 dark:text-slate-200">{s.t("kyc_col_employee_name", "Employee Name")}</Th>
-                  <Th className="px-3 py-3 font-black text-slate-700 dark:text-slate-200">{s.t("country", "Country")}</Th>
-                  <Th className="px-3 py-3 font-black text-slate-700 dark:text-slate-200">{s.tGlobal("common.branch", "Branch")}</Th>
-                  <Th className="px-3 py-3 text-center font-black text-slate-700 dark:text-slate-200">{s.t("kyc_col_required_docs", "Required Docs")}</Th>
-                  <Th className="px-3 py-3 text-center font-black text-slate-700 dark:text-slate-200">{s.t("kyc_k_verified", "Verified")}</Th>
-                  <Th className="px-3 py-3 text-center font-black text-slate-700 dark:text-slate-200">{s.t("kyc_missing", "Missing")}</Th>
-                  <Th className="px-3 py-3 text-center font-black text-slate-700 dark:text-slate-200">{s.t("kyc_col_expired", "Expired")}</Th>
-                  <Th className="px-3 py-3 text-center font-black text-slate-700 dark:text-slate-200">{s.t("kyc_k_expiring_soon", "Expiring Soon")}</Th>
-                  <Th className="px-4 py-3 font-black text-slate-700 dark:text-slate-200 min-w-[140px]">{s.t("kyc_col_compliance", "Compliance %")}</Th>
-                  <Th className="px-3 py-3 font-black text-slate-700 dark:text-slate-200">{s.tGlobal("common.status", "Status")}</Th>
-                  <Th className="w-28 px-3 py-3 text-end font-black text-slate-700 dark:text-slate-200">{s.t("actions", "Actions")}</Th>
+                <tr>
+                  <Th className={cn(hrTh, "w-10 text-center")}>#</Th>
+                  <Th className={hrTh}>{s.t("kyc_col_employee_id", "Employee ID")}</Th>
+                  <Th className={hrTh}>{s.t("kyc_col_employee_name", "Employee Name")}</Th>
+                  <Th className={hrTh}>{s.t("country", "Country")}</Th>
+                  <Th className={hrTh}>{s.tGlobal("common.branch", "Branch")}</Th>
+                  <Th className={cn(hrTh, "text-end")}>{s.t("kyc_col_required_docs", "Required Docs")}</Th>
+                  <Th className={cn(hrTh, "text-end")}>{s.t("kyc_k_verified", "Verified")}</Th>
+                  <Th className={cn(hrTh, "text-end")}>{s.t("kyc_missing", "Missing")}</Th>
+                  <Th className={cn(hrTh, "text-end")}>{s.t("kyc_col_expired", "Expired")}</Th>
+                  <Th className={cn(hrTh, "text-end")}>{s.t("kyc_k_expiring_soon", "Expiring Soon")}</Th>
+                  <Th className={cn(hrTh, "min-w-[140px]")}>{s.t("kyc_col_compliance", "Compliance %")}</Th>
+                  <Th className={hrTh}>{s.tGlobal("common.status", "Status")}</Th>
+                  <Th className={cn(hrTh, "text-center")}>{s.t("actions", "Actions")}</Th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody>
                 {loading ? (
-                  <tr>
-                    <td colSpan={13} className="py-12 text-center text-slate-400">
-                      <Loader2 className="mx-auto h-5 w-5 animate-spin text-purple-600" />
-                      <span className="mt-2 block text-xs">{s.t("kyc_loading", "Loading KYC compliance records...")}</span>
-                    </td>
-                  </tr>
+                  <HrStateRow colSpan={13} state="loading" text={s.t("kyc_loading", "Loading KYC compliance records...")} />
                 ) : kycList.length === 0 ? (
-                  <tr>
-                    <td colSpan={13} className="py-12 text-center text-slate-400">
-                      {s.t("kyc_no_records", "No employee KYC records match your criteria.")}
-                    </td>
-                  </tr>
+                  <HrStateRow colSpan={13} state="empty" text={s.t("kyc_no_records", "No employee KYC records match your criteria.")} />
                 ) : (
-                  pageRows.map((row, idx) => {
-                    return (
-                      <tr
-                        key={row.id}
-                        data-testid="kyc-row"
-                        className="transition-colors hover:bg-purple-50/20 dark:hover:bg-purple-950/10"
-                      >
-                        <td className="px-3 py-2.5 text-center font-mono text-[11px] text-slate-400">
-                          {(currentPage - 1) * pageSize + idx + 1}
-                        </td>
-                        <td className="px-3 py-2 font-mono text-xs font-bold text-slate-800 dark:text-slate-200">
-                          {row.employee_code}
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <span className="font-semibold text-slate-900 dark:text-slate-100">{row.employee_name}</span>
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <span className="font-medium text-slate-700 dark:text-slate-300">{row.country}</span>
-                        </td>
-                        <td className="px-3 py-2.5 text-slate-600 dark:text-slate-400">
-                          {row.branch}
-                        </td>
-                        <td className="px-3 py-2.5 text-center font-bold text-slate-700 dark:text-slate-300">
-                          {row.required_count}
-                        </td>
-                        <td className="px-3 py-2.5 text-center font-bold text-emerald-600 dark:text-emerald-400">
-                          {row.verified_count}
-                        </td>
-                        <td className="px-3 py-2.5 text-center font-bold text-rose-600 dark:text-rose-400">
-                          {row.missing_count}
-                        </td>
-                        <td className="px-3 py-2.5 text-center font-semibold text-slate-600 dark:text-slate-400">
-                          {row.expired_count}
-                        </td>
-                        <td className="px-3 py-2.5 text-center font-semibold text-amber-600 dark:text-amber-400">
-                          {row.expiring_soon_count}
-                        </td>
-                        <td className="px-4 py-2.5">
-                          <div className="flex items-center gap-2">
-                            <div className="h-2 flex-1 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                              <div
-                                className={`h-full rounded-full transition-all ${
-                                  row.compliance_rate === 100
-                                    ? "bg-emerald-500"
-                                    : row.compliance_rate >= 70
-                                    ? "bg-amber-500"
-                                    : "bg-rose-500"
-                                }`}
-                                style={{ width: `${row.compliance_rate}%` }}
-                              />
-                            </div>
-                            <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300 w-10 text-end">
-                              {row.compliance_rate}%
-                            </span>
+                  pageRows.map((row, idx) => (
+                    <tr key={row.id} data-testid="kyc-row" className={hrTr}>
+                      <td className={cn(hrTd, "text-center font-mono text-[11px] text-slate-400")}>{(currentPage - 1) * pageSize + idx + 1}</td>
+                      <td className={cn(hrTd, hrMono, "whitespace-nowrap")} dir="ltr">{row.employee_code}</td>
+                      <td className={hrTd}><b>{row.employee_name}</b></td>
+                      <td className={hrTd}>{row.country}</td>
+                      <td className={hrTd}>{row.branch}</td>
+                      <td className={cn(hrTd, hrNum)}>{row.required_count}</td>
+                      <td className={cn(hrTd, hrNum, "text-emerald-700 dark:text-emerald-400")}>{row.verified_count}</td>
+                      <td className={cn(hrTd, hrNum, row.missing_count ? "text-rose-700 dark:text-rose-400" : "")}>{row.missing_count}</td>
+                      <td className={cn(hrTd, hrNum, row.expired_count ? "text-rose-700 dark:text-rose-400" : "")}>{row.expired_count}</td>
+                      <td className={cn(hrTd, hrNum, row.expiring_soon_count ? "text-amber-700 dark:text-amber-400" : "")}>{row.expiring_soon_count}</td>
+                      <td className={hrTd}>
+                        <div className="flex items-center gap-2">
+                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                            <div className={cn("h-full rounded-full", row.compliance_rate === 100 ? "bg-emerald-500" : row.compliance_rate >= 70 ? "bg-amber-500" : "bg-rose-500")} style={{ width: `${row.compliance_rate}%` }} />
                           </div>
-                        </td>
-                        <td className="px-3 py-2.5">
-                          {row.kyc_status === "verified" ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300">
-                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-                              {s.t("kyc_status_verified", "Verified")}
-                            </span>
-                          ) : row.kyc_status === "pending_verification" ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-300">
-                              <span className="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
-                              {s.t("kyc_status_pending_verification", "Pending Verification")}
-                            </span>
-                          ) : row.kyc_status === "expired" ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:border-rose-800 dark:text-rose-300">
-                              <span className="h-1.5 w-1.5 rounded-full bg-rose-500"></span>
-                              {s.t("kyc_status_expired", "Expired")}
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:border-rose-800 dark:text-rose-300">
-                              <span className="h-1.5 w-1.5 rounded-full bg-rose-500"></span>
-                              {s.t("kyc_status_incomplete", "Incomplete")}
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-3 py-2.5 text-end">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setOpenEmp(row)}
-                              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 shadow-sm hover:bg-purple-50 hover:text-purple-700 hover:border-purple-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 transition"
-                            >
-                              {s.t("kyc_open", "Open Checklist")}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
+                          <span className="w-10 text-end font-mono text-[11px] font-bold tabular-nums">{row.compliance_rate}%</span>
+                        </div>
+                      </td>
+                      <td className={hrTd}>
+                        <HrStatus status={row.kyc_status} tone={row.kyc_status === "verified" ? "green" : row.kyc_status === "pending_verification" ? "amber" : "red"}
+                          label={row.kyc_status === "verified" ? s.t("kyc_status_verified", "Verified") : row.kyc_status === "pending_verification" ? s.t("kyc_status_pending_verification", "Pending Verification") : row.kyc_status === "expired" ? s.t("kyc_status_expired", "Expired") : s.t("kyc_status_incomplete", "Incomplete")} />
+                      </td>
+                      <td className={cn(hrTd, "text-center")}>
+                        <button type="button" onClick={() => setOpenEmp(row)} className={hrRowBtn}>{s.t("kyc_open", "Open Checklist")}</button>
+                      </td>
+                    </tr>
+                  ))
                 )}
               </tbody>
             </table>
           </div>
-
-          {/* Table Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 dark:border-slate-800 px-5 py-3 text-xs text-slate-500 bg-slate-50/30 dark:bg-slate-800/30">
-            <div className="flex items-center gap-2">
-              <span>{s.t("show", "Show")}</span>
-              <select
-                value={pageSize}
-                onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
-                className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800"
-              >
-                <option value={10}>10</option>
-                <option value={25}>25</option>
-                <option value={50}>50</option>
-              </select>
-              <span>
-                {s.t("kyc_showing", "Showing")} <span className="font-bold text-slate-800 dark:text-slate-200">{kycList.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}</span> {s.t("kyc_to", "to")}{" "}
-                <span className="font-bold text-slate-800 dark:text-slate-200">{Math.min(currentPage * pageSize, kycList.length)}</span> {s.t("kyc_of", "of")}{" "}
-                <span className="font-bold text-slate-800 dark:text-slate-200">{kycList.length}</span> {s.t("kyc_records", "records")}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={currentPage <= 1}
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 font-semibold text-slate-500 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-slate-50 dark:border-slate-700"
-              >
-                {s.isRtl ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
-                {s.t("kyc_previous", "Previous")}
-              </button>
-              <button
-                type="button"
-                className="rounded-lg bg-purple-600 px-2.5 py-1 font-bold text-white shadow-sm"
-              >
-                {currentPage}
-              </button>
-              <button
-                type="button"
-                disabled={currentPage >= totalPages}
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 font-semibold text-slate-500 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-slate-50 dark:border-slate-700"
-              >
-                {s.t("kyc_next", "Next")}
-                {s.isRtl ? <ChevronLeft className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-              </button>
-            </div>
-          </div>
-        </div>
-
-      </div>
+          <HrPager testId="kyc-pager" sizes={[10, 25, 50]} pager={{ page: currentPage, pages: totalPages, size: pageSize, total: kycList.length, setPage: setCurrentPage, setSize: (n) => { setPageSize(n); setCurrentPage(1); } }} />
+        </HrPanel>
 
       {/* KYC Checklist Drawer Modal */}
       {openEmp ? (
@@ -574,7 +427,7 @@ export function EmployeeKycView({ lang, initial, scopeOverride }: {
           onChanged={() => void load()}
         />
       ) : null}
-    </div>
+    </HrPage>
   );
 }
 
@@ -755,76 +608,71 @@ function KycChecklistDrawer({
   const sorted = [...items].sort((a, b) => Number(inCountry(b)) - Number(inCountry(a)));
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-3 sm:p-6" onClick={onClose}>
-      <div dir={s.dir} role="dialog" aria-modal="true" data-testid="kyc-checklist" className="w-full max-w-[1000px] rounded-2xl bg-white p-4 shadow-2xl dark:bg-slate-900 sm:p-5" onClick={(e) => e.stopPropagation()}>
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2.5 dark:border-slate-800">
-          <ShieldCheck className="h-4 w-4 text-blue-600" />
-          <h3 className="m-0 flex-1 text-sm font-black text-slate-900 dark:text-slate-100">
-            {s.t("kyc_checklist", "Employee KYC / QVC Checklist")}
-            {data?.employee ? <span className="ms-2 font-mono text-xs font-semibold text-slate-500">{data.employee.employee_code} · {data.employee.name} · {data.employee.country_name ?? "—"}</span> : null}
-          </h3>
-          <button type="button" onClick={printChecklist} disabled={!data?.employee} data-testid="kyc-print-checklist" className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-bold text-slate-700 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200">
-            <Printer className="h-3.5 w-3.5" />{d.t("print_checklist", "Print A4 checklist")}
-          </button>
-          <button type="button" onClick={onClose} aria-label={s.tGlobal("common.close", "Close")} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-4 w-4" /></button>
-        </div>
-
-        <p className="mt-2 text-[11px] font-semibold text-slate-500">
+    <>
+    <HrModal size="xl" dir={s.dir} testId="kyc-checklist" icon={<ShieldCheck />} onClose={onClose} closeLabel={s.tGlobal("common.close", "Close")}
+      title={s.t("kyc_checklist", "Employee KYC / QVC Checklist")}
+      sub={data?.employee ? <span className="font-mono" dir="ltr">{data.employee.employee_code} · {data.employee.name} · {data.employee.country_name ?? "—"}</span> : undefined}
+      actions={
+        <button type="button" onClick={printChecklist} disabled={!data?.employee} data-testid="kyc-print-checklist" className={hrBtnSecondary}>
+          <Printer />{d.t("print_checklist", "Print A4 checklist")}
+        </button>
+      }>
+        <p className="text-[11px] font-semibold text-slate-500">
           {d.t("kyc_country_docs", "Documents required in this country")}: {countryDocs.map((c) => { const k = kycDocLabelKey(cc, c); return d.t(k.key, k.fallback); }).join(" · ")}
           {data?.rulesSource && data.rulesSource !== "saved" ? <span className="ms-1 text-amber-700">({d.t("src_default", "Default — verify against current local law")})</span> : null}
         </p>
-        {err ? <p className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{err}</p> : null}
+        {err ? <HrAlert className="mt-2">{err}</HrAlert> : null}
         {!caps.identifiers ? (
-          <p data-testid="kyc-masked-note" className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+          <HrAlert tone="warning" testId="kyc-masked-note" className="mt-2">
             {s.t("kyc_masked_note", "Document numbers are masked and scans are hidden for your role.")}
-          </p>
+          </HrAlert>
         ) : null}
 
         {loading ? (
-          <div className="py-16 text-center"><Loader2 className="mx-auto h-5 w-5 animate-spin text-blue-600" /></div>
+          <table className="mt-3 w-full border-collapse text-xs"><tbody><HrStateRow colSpan={1} state="loading" /></tbody></table>
         ) : (
           <div className="mt-3 overflow-x-auto">
             <table className={hrTable}>
               <thead><tr>
-                <th className={rgTh}>{d.t("col_document", "Document")}</th>
-                <th className={rgTh}>{d.t("col_required_here", "Required in country")}</th>
-                <th className={rgTh}>{s.t("kyc_number", "Document No")}</th>
-                <th className={rgTh}>{s.t("kyc_expiry_date", "Expiry Date")}</th>
-                <th className={rgTh}>{d.t("col_expiry_state", "Expiry")}</th>
-                <th className={rgTh}>{d.t("col_status", "Status")}</th>
-                <th className={cn(rgTh, "text-center")}>{d.t("col_actions", "Actions")}</th>
+                <th className={hrTh}>{d.t("col_document", "Document")}</th>
+                <th className={hrTh}>{d.t("col_required_here", "Required in country")}</th>
+                <th className={hrTh}>{s.t("kyc_number", "Document No")}</th>
+                <th className={hrTh}>{s.t("kyc_expiry_date", "Expiry Date")}</th>
+                <th className={hrTh}>{d.t("col_expiry_state", "Expiry")}</th>
+                <th className={hrTh}>{d.t("col_status", "Status")}</th>
+                <th className={cn(hrTh, "text-center")}>{d.t("col_actions", "Actions")}</th>
               </tr></thead>
               <tbody>
                 {sorted.map((it) => (
                   <React.Fragment key={it.code}>
                     <tr className={inCountry(it) ? "" : "bg-slate-50/70 text-slate-500 dark:bg-slate-800/30"}>
-                      <td className={rgTd}><b>{docLabel(it)}</b>{it.rejection_reason ? <small className="block text-[10.5px] font-semibold text-rose-600">{s.t("reason", "Reason")}: {it.rejection_reason}</small> : null}</td>
-                      <td className={rgTd}>{inCountry(it) ? (it.is_mandatory ? <span className="font-bold text-rose-600">{d.t("req_mandatory", "Mandatory")}</span> : d.t("req_optional", "Optional")) : <span className="text-slate-400">{d.t("req_not_here", "Not required in this country")}</span>}</td>
-                      <td className={cn(rgTd, "font-mono")} dir="ltr">{it.document_number ?? "—"}</td>
-                      <td className={cn(rgTd, "whitespace-nowrap font-mono")} dir="ltr">{it.expiry_date ? String(it.expiry_date).slice(0, 10) : "—"}</td>
-                      <td className={rgTd}>{chip(it)}</td>
-                      <td className={rgTd}>{it.document_id ? <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_TONE[it.status || "pending"] || STATUS_TONE.pending}`}>{statusText(it)}</span> : "—"}</td>
-                      <td className={cn(rgTd, "text-center")}>
+                      <td className={hrTd}><b>{docLabel(it)}</b>{it.rejection_reason ? <small className="block text-[10.5px] font-semibold text-rose-600">{s.t("reason", "Reason")}: {it.rejection_reason}</small> : null}</td>
+                      <td className={hrTd}>{inCountry(it) ? (it.is_mandatory ? <span className="font-bold text-rose-600">{d.t("req_mandatory", "Mandatory")}</span> : d.t("req_optional", "Optional")) : <span className="text-slate-400">{d.t("req_not_here", "Not required in this country")}</span>}</td>
+                      <td className={cn(hrTd, "font-mono")} dir="ltr">{it.document_number ?? "—"}</td>
+                      <td className={cn(hrTd, "whitespace-nowrap font-mono")} dir="ltr">{it.expiry_date ? String(it.expiry_date).slice(0, 10) : "—"}</td>
+                      <td className={hrTd}>{chip(it)}</td>
+                      <td className={hrTd}>{it.document_id ? <HrStatus status={it.status || "pending"} tone={it.status === "verified" ? "green" : it.status === "rejected" ? "red" : "amber"} label={statusText(it)} /> : "—"}</td>
+                      <td className={cn(hrTd, "text-center")}>
                         <div className="flex flex-wrap items-center justify-center gap-1">
                           {it.document_id && it.office_document_id && caps.identifiers ? (
                             <button type="button" data-testid="kyc-preview" onClick={() => setPreview({ docId: it.document_id, label: docLabel(it) })}
-                              className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                              <Eye className="h-3 w-3" /> {s.t("kyc_preview", "Preview")}
+                              className={hrRowBtn}>
+                              <Eye /> {s.t("kyc_preview", "Preview")}
                             </button>
                           ) : it.file_hidden ? <span className="text-[11px] italic text-slate-400">{s.t("kyc_file_hidden", "Scan hidden for your role")}</span> : null}
                           {caps.upload ? (
-                            <button type="button" onClick={() => startEdit(it)} className="rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            <button type="button" onClick={() => startEdit(it)} className={hrRowBtn}>
                               {it.document_id ? s.t("kyc_update_edit", "Update / Edit") : s.t("kyc_add_doc", "Add Document")}
                             </button>
                           ) : null}
                           {caps.verify && it.document_id && it.status !== "verified" ? (
-                            <button type="button" disabled={busy} onClick={() => void verify(it.document_id, "verified")} className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-emerald-700 disabled:opacity-50">
-                              <Check className="h-3 w-3" /> {s.t("kyc_verify", "Verify")}
+                            <button type="button" disabled={busy} onClick={() => void verify(it.document_id, "verified")} className={cn(hrRowBtn, "border-emerald-600 bg-emerald-600 text-white hover:border-emerald-700 hover:bg-emerald-700 hover:text-white")}>
+                              <Check /> {s.t("kyc_verify", "Verify")}
                             </button>
                           ) : null}
                           {caps.verify && it.document_id && it.status !== "rejected" ? (
-                            <button type="button" disabled={busy} onClick={() => void verify(it.document_id, "rejected")} className="inline-flex items-center gap-1 rounded-md border border-rose-200 px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900">
-                              <Ban className="h-3 w-3" /> {s.t("kyc_reject", "Reject")}
+                            <button type="button" disabled={busy} onClick={() => void verify(it.document_id, "rejected")} className={cn(hrRowBtn, "border-rose-200 text-rose-700 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-800 dark:border-rose-900 dark:text-rose-300")}>
+                              <Ban /> {s.t("kyc_reject", "Reject")}
                             </button>
                           ) : null}
                         </div>
@@ -832,8 +680,8 @@ function KycChecklistDrawer({
                     </tr>
                     {caps.upload && editCode === it.code ? (
                       <tr>
-                        <td colSpan={7} className={cn(rgTd, "bg-blue-50/40 dark:bg-slate-800/40")}>
-                          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                        <td colSpan={7} className={cn(hrTd, "bg-blue-50/40 dark:bg-slate-800/40")}>
+                          <div className="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3">
                             <L label={s.t("kyc_number", "Document No")}><input value={form.documentNumber ?? ""} onChange={(e) => setForm((p) => ({ ...p, documentNumber: e.target.value }))} className={INP} /></L>
                             <L label={s.t("kyc_authority", "Issuing Authority")}><input value={form.issuingAuthority ?? ""} onChange={(e) => setForm((p) => ({ ...p, issuingAuthority: e.target.value }))} className={INP} /></L>
                             <L label={s.t("kyc_issue_date", "Issue Date")}><input type="date" value={form.issueDate ?? ""} onChange={(e) => setForm((p) => ({ ...p, issueDate: e.target.value }))} className={INP} /></L>
@@ -846,8 +694,8 @@ function KycChecklistDrawer({
                             <L label={s.t("kyc_notes", "Notes")}><input value={form.notes ?? ""} onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))} className={INP} /></L>
                           </div>
                           <div className="mt-2 flex gap-2">
-                            <button type="button" disabled={busy || uploading} onClick={() => void saveDoc()} className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50">{s.t("save", "Save")}</button>
-                            <button type="button" onClick={() => setEditCode(null)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300">{s.t("cancel", "Cancel")}</button>
+                            <button type="button" disabled={busy || uploading} onClick={() => void saveDoc()} className={hrBtnPrimary}>{s.t("save", "Save")}</button>
+                            <button type="button" onClick={() => setEditCode(null)} className={hrBtnSecondary}>{s.t("cancel", "Cancel")}</button>
                           </div>
                         </td>
                       </tr>
@@ -858,9 +706,9 @@ function KycChecklistDrawer({
             </table>
           </div>
         )}
-      </div>
+    </HrModal>
       {preview ? (
-        <div data-testid="kyc-preview-modal" className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 p-3 backdrop-blur-sm" onClick={(e) => { e.stopPropagation(); setPreview(null); }}>
+        <div data-testid="kyc-preview-modal" className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-2 backdrop-blur-[2px] sm:p-6" onClick={(e) => { e.stopPropagation(); setPreview(null); }}>
           <div dir={s.dir} className="flex h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 dark:border-slate-800">
               <div className="min-w-0">
@@ -873,7 +721,7 @@ function KycChecklistDrawer({
               <div className="flex shrink-0 items-center gap-1.5">
                 <a
                   href={`/api/erp/hr/kyc/documents/${preview.docId}/file?disposition=attachment`}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                  className={hrRowBtn}
                 >
                   <Download className="h-3.5 w-3.5" /> {s.t("kyc_download", "Download")}
                 </a>
@@ -886,14 +734,14 @@ function KycChecklistDrawer({
           </div>
         </div>
       ) : null}
-    </div>
+    </>
   );
 }
 
 function L({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">{label}</label>
+      <label className={hrLabel}>{label}</label>
       {children}
     </div>
   );

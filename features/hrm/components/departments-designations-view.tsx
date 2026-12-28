@@ -9,15 +9,16 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Building2, ChevronLeft, ChevronRight, Download, FileText, Layers, Loader2, Pencil, Plus, Printer, Trash2, Users, X } from "lucide-react";
+import { Building2, Download, Search, FileText, Layers, Loader2, Pencil, Plus, Printer, Trash2, Users, X } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { useErpScope } from "@/lib/hooks/use-erp-scope";
 import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
-import { TopBarTools, TopBarSearch, ScopeFilter, useScopeFilter, roleLabel, RowMoreMenu } from "@/components/layout/top-bar-tools";
+import { ScopeFilter, useScopeFilter, roleLabel, RowMoreMenu } from "@/components/layout/top-bar-tools";
 import { useErpPageMenu } from "@/components/layout/erp-page-menu";
-import { DemoCards, DemoCard, DemoBigFigure, DemoRows, DEMO_CARD_COLORS, demoNewBtn, demoTabClass } from "@/components/design/demo-kit";
-import { rgTh, rgTd, rgNum, RgSub } from "@/components/design/register-cells";
+import { DemoCards, DemoCard, DemoBigFigure, DemoRows, DEMO_CARD_COLORS, DemoTopBar, demoNewBtn, demoTabClass, demoInput } from "@/components/design/demo-kit";
+import { HrAlert, HrListBar, HrPage, HrPager, HrPanel, HrStateRow, HrStatus, hrBtnPrimary, hrBtnSecondary, hrInput, hrLabel, hrNum, hrTableWrap, hrTd, hrTh, hrTr } from "./hr-ui-kit";
+import { RgSub } from "@/components/design/register-cells";
 import { openUniversalPrintReport } from "@/lib/reports/universal-print-engine";
 import { placementLock } from "@/lib/hr/employee-form-model";
 
@@ -26,8 +27,8 @@ type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-exp
 type Opt = { id: string; name: string; currency_code?: string | null };
 
 const NUM = (v: unknown) => new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(Number(v) || 0);
-const INP = "h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-[12px] font-semibold text-slate-900 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 disabled:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
-const LBL = "mb-0.5 block text-[11px] font-bold text-slate-600 dark:text-slate-300";
+const INP = hrInput;
+const LBL = hrLabel;
 
 type Norm = { id: string; code: string; name: string; countryName: string; branchName: string; parent: string; amount: string; employees: number; active: boolean; raw: Row };
 
@@ -163,16 +164,20 @@ export function DepartmentsDesignationsView({ initialKind = "department" }: { in
   };
 
   return (
-    <div dir={s.dir} className="space-y-3 px-2 py-3 sm:px-4 lg:px-6" data-testid="hrd-page">
-      <TopBarTools title={s.t("page_title", "Departments & Designations")}>
+    <HrPage dir={s.dir} testId="hrd-page" className="px-2 py-3 sm:px-4 lg:px-6">
+      <DemoTopBar testId="hrd-top" icon={isDept ? <Building2 /> : <Layers />} title={s.t("page_title", "Departments & Designations")} level={level}>
         <ScopeFilter scope={sf.scope} choices={sf.choices} value={sf.value} onChange={sf.setValue} />
-        <TopBarSearch value={search} onChange={setSearch} placeholder={s.t("search_ph", "Search code, name…")} testId="hrd-search" />
-        <div className="inline-flex gap-1">
+        <label className="relative block w-full sm:w-56">
+          <span className="sr-only">{s.t("search_ph", "Search code, name…")}</span>
+          <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" aria-hidden />
+          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={s.t("search_ph", "Search code, name…")} data-testid="hrd-search" className={cn(demoInput, "w-full ps-8")} />
+        </label>
+        <div className="inline-flex gap-1 rounded-[10px] bg-white/10 p-0.5">
           <button type="button" className={demoTabClass(isDept)} onClick={() => setKind("department")} data-testid="hrd-tab-dept"><Building2 className="h-3.5 w-3.5" />{s.t("departments", "Departments")}</button>
           <button type="button" className={demoTabClass(!isDept)} onClick={() => setKind("designation")} data-testid="hrd-tab-desig"><Layers className="h-3.5 w-3.5" />{s.t("designations", "Designations")}</button>
         </div>
         <button type="button" className={demoNewBtn} onClick={() => { setEditing(null); setFormOpen(true); }} data-testid="hrd-new"><Plus className="h-3.5 w-3.5" />{isDept ? s.t("new_department", "New Department") : s.t("new_designation", "New Designation")}</button>
-      </TopBarTools>
+      </DemoTopBar>
 
       <DemoCards cols={3}>
         <DemoCard title={title} sub={scopeText} icon={isDept ? <Building2 /> : <Layers />} color={DEMO_CARD_COLORS[0]}>
@@ -191,42 +196,43 @@ export function DepartmentsDesignationsView({ initialKind = "department" }: { in
         </DemoCard>
       </DemoCards>
 
-      {error ? <p className="m-0 rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{error}</p> : null}
+      {error ? <HrAlert testId="hrd-error" onClose={() => setError(null)}>{error}</HrAlert> : null}
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] border-collapse" data-testid="hrd-table">
+      <HrPanel>
+        <HrListBar testId="hrd-list-bar" level={level} title={title} count={filtered.length} />
+        <div className={hrTableWrap}>
+          <table className="w-full min-w-[820px] border-collapse text-xs" data-testid="hrd-table">
             <thead>
               <tr>
-                <th className={cn(rgTh, "w-8 text-center")}>#</th>
-                <th className={rgTh}>{s.t("code", "Code")}</th>
-                <th className={rgTh}>{isDept ? s.t("name", "Name") : s.t("title_col", "Title")}</th>
-                {level === "super" ? <th className={rgTh}>{s.t("country", "Country")}</th> : null}
-                <th className={rgTh}>{isDept ? s.t("branch", "Branch") : s.t("department", "Department")}</th>
-                <th className={rgTh}>{isDept ? s.t("head", "Head") : s.t("pay_grade", "Pay grade")}</th>
-                <th className={cn(rgTh, "text-end")}>{isDept ? s.t("budget", "Monthly budget") : s.t("salary_range", "Basic salary range")}</th>
-                <th className={cn(rgTh, "text-end")}>{s.t("employees", "Employees")}</th>
-                <th className={cn(rgTh, "text-center")}>{s.t("status", "Status")}</th>
-                <th className={cn(rgTh, "w-12 text-center")}>{s.t("actions", "Actions")}</th>
+                <th className={cn(hrTh, "w-8 text-center")}>#</th>
+                <th className={hrTh}>{s.t("code", "Code")}</th>
+                <th className={hrTh}>{isDept ? s.t("name", "Name") : s.t("title_col", "Title")}</th>
+                {level === "super" ? <th className={hrTh}>{s.t("country", "Country")}</th> : null}
+                <th className={hrTh}>{isDept ? s.t("branch", "Branch") : s.t("department", "Department")}</th>
+                <th className={hrTh}>{isDept ? s.t("head", "Head") : s.t("pay_grade", "Pay grade")}</th>
+                <th className={cn(hrTh, "text-end")}>{isDept ? s.t("budget", "Monthly budget") : s.t("salary_range", "Basic salary range")}</th>
+                <th className={cn(hrTh, "text-end")}>{s.t("employees", "Employees")}</th>
+                <th className={cn(hrTh, "text-center")}>{s.t("status", "Status")}</th>
+                <th className={cn(hrTh, "w-12 text-center")}>{s.t("actions", "Actions")}</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={10} className={cn(rgTd, "py-10 text-center")}><Loader2 className="mx-auto h-5 w-5 animate-spin text-blue-600" /></td></tr>
+                <HrStateRow colSpan={10} state="loading" />
               ) : pageRows.length === 0 ? (
-                <tr><td colSpan={10} className={cn(rgTd, "py-10 text-center text-slate-400")}>{s.t("empty", "No records found.")}</td></tr>
+                <HrStateRow colSpan={10} state="empty" text={s.t("empty", "No records found.")} />
               ) : pageRows.map((r, i) => (
-                <tr key={r.id} className="hover:bg-blue-50/50 dark:hover:bg-slate-800/50">
-                  <td className={cn(rgTd, "text-center tabular-nums text-slate-500")}>{(page - 1) * pageSize + i + 1}</td>
-                  <td className={cn(rgTd, "font-mono font-bold")} dir="ltr">{r.code}</td>
-                  <td className={rgTd}><b>{r.name}</b>{r.raw.description ? <RgSub>{String(r.raw.description)}</RgSub> : null}</td>
-                  {level === "super" ? <td className={rgTd}>{r.countryName || "—"}</td> : null}
-                  <td className={rgTd}>{(isDept ? r.branchName : r.parent) || "—"}</td>
-                  <td className={rgTd}>{(isDept ? r.parent : String(r.raw.pay_grade ?? "")) || "—"}</td>
-                  <td className={cn(rgTd, rgNum)} dir="ltr">{r.amount}</td>
-                  <td className={cn(rgTd, rgNum)}>{r.employees}</td>
-                  <td className={cn(rgTd, "text-center")}><span className={cn("rounded-full px-2 py-0.5 text-[10.5px] font-extrabold", r.active ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700")}>{statusText(r.active)}</span></td>
-                  <td className={cn(rgTd, "text-center")}>
+                <tr key={r.id} className={hrTr}>
+                  <td className={cn(hrTd, "text-center font-mono text-[11px] tabular-nums text-slate-400")}>{(page - 1) * pageSize + i + 1}</td>
+                  <td className={cn(hrTd, "font-mono font-bold")} dir="ltr">{r.code}</td>
+                  <td className={hrTd}><b>{r.name}</b>{r.raw.description ? <RgSub>{String(r.raw.description)}</RgSub> : null}</td>
+                  {level === "super" ? <td className={hrTd}>{r.countryName || "—"}</td> : null}
+                  <td className={hrTd}>{(isDept ? r.branchName : r.parent) || "—"}</td>
+                  <td className={hrTd}>{(isDept ? r.parent : String(r.raw.pay_grade ?? "")) || "—"}</td>
+                  <td className={cn(hrTd, hrNum)} dir="ltr">{r.amount}</td>
+                  <td className={cn(hrTd, hrNum)}>{r.employees}</td>
+                  <td className={cn(hrTd, "text-center")}><HrStatus status={r.active ? "active" : "inactive"} tone={r.active ? "green" : "red"} label={statusText(r.active)} /></td>
+                  <td className={cn(hrTd, "text-center")}>
                     <RowMoreMenu>
                       <button type="button" onClick={() => { setEditing(r.raw); setFormOpen(true); }}><Pencil className="h-3.5 w-3.5" />{s.t("edit", "Edit")}</button>
                       <button type="button" onClick={() => void remove(r)}><Trash2 className="h-3.5 w-3.5 text-rose-600" />{s.t("delete", "Delete")}</button>
@@ -237,18 +243,8 @@ export function DepartmentsDesignationsView({ initialKind = "department" }: { in
             </tbody>
           </table>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-3 py-2 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-300">
-          <span>{s.t("showing", "Showing")} <b dir="ltr">{filtered.length ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, filtered.length)}</b> {s.t("of", "of")} <b>{filtered.length}</b></span>
-          <div className="flex items-center gap-1.5">
-            <select value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))} aria-label={s.t("per_page", "Rows per page")} className="h-7 rounded-lg border border-slate-200 bg-white px-1.5 text-xs font-bold dark:border-slate-700 dark:bg-slate-800">
-              {[10, 25, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
-            <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} aria-label={s.t("prev", "Previous")} className="grid h-7 w-7 place-items-center rounded-lg border border-slate-200 disabled:opacity-40"><ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" /></button>
-            <span className="rounded-lg bg-blue-600 px-2.5 py-1 font-bold text-white" dir="ltr">{page} / {totalPages}</span>
-            <button type="button" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} aria-label={s.t("next", "Next")} className="grid h-7 w-7 place-items-center rounded-lg border border-slate-200 disabled:opacity-40"><ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" /></button>
-          </div>
-        </div>
-      </div>
+        <HrPager testId="hrd-pager" pager={{ page, pages: totalPages, size: pageSize, total: filtered.length, setPage, setSize: setPageSize }} />
+      </HrPanel>
 
       {formOpen ? (
         <MasterModal kind={kind} initial={editing} departments={departments}
@@ -261,7 +257,7 @@ export function DepartmentsDesignationsView({ initialKind = "department" }: { in
             await load();
           }} />
       ) : null}
-    </div>
+    </HrPage>
   );
 }
 
@@ -322,15 +318,15 @@ function MasterModal({ kind, initial, departments, onClose, onSave }: {
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-slate-900/50 p-2 sm:p-6" onClick={onClose}>
+    <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-slate-950/55 p-2 backdrop-blur-[2px] sm:p-6" onClick={onClose}>
       <div dir={s.dir} onClick={(e) => e.stopPropagation()} data-testid="hrd-modal" className="my-2 w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
         <header className="flex items-center gap-2 bg-gradient-to-r from-[#1e1b4b] to-[#2563eb] px-3 py-2 text-white">
           {isDept ? <Building2 className="h-4 w-4" /> : <Layers className="h-4 w-4" />}
           <h2 className="m-0 flex-1 text-sm font-extrabold">{initial ? s.t("edit", "Edit") : s.t("new", "New")} — {isDept ? s.t("department", "Department") : s.t("designation", "Designation")}</h2>
           <button type="button" onClick={onClose} aria-label={s.t("close", "Close")} className="grid h-7 w-7 place-items-center rounded-lg bg-white/15"><X className="h-4 w-4" /></button>
         </header>
-        <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2 sm:p-4">
-          {err ? <p className="m-0 rounded-lg bg-rose-50 px-3 py-1.5 text-[11.5px] font-semibold text-rose-700 sm:col-span-2">{err}</p> : null}
+        <div className="grid grid-cols-1 gap-x-3 gap-y-2.5 p-3.5 sm:grid-cols-2 sm:p-4">
+          {err ? <HrAlert className="sm:col-span-2">{err}</HrAlert> : null}
           <div><label className={LBL}>{s.t("code", "Code")}</label><input value={f.code} onChange={(e) => set("code", e.target.value)} placeholder={s.t("code_auto", "auto")} className={INP} dir="ltr" /></div>
           <div><label className={LBL}>{isDept ? s.t("name", "Name") : s.t("title_col", "Title")} *</label><input value={f.name} onChange={(e) => set("name", e.target.value)} className={INP} /></div>
           <div>
@@ -363,12 +359,12 @@ function MasterModal({ kind, initial, departments, onClose, onSave }: {
             {!isDept ? <div><label className={LBL}>{s.t("max_salary", "Max basic")}</label><input type="number" min={0} value={f.amountB} onChange={(e) => set("amountB", e.target.value)} className={cn(INP, "text-end")} dir="ltr" /></div> : null}
             <div><label className={LBL}>{s.t("currency", "Currency")}</label><input value={f.currency} maxLength={3} onChange={(e) => set("currency", e.target.value.toUpperCase())} className={cn(INP, "font-mono")} dir="ltr" /></div>
           </div>
-          <div className="sm:col-span-2"><label className={LBL}>{s.t("description", "Description / notes")}</label><textarea value={f.description} onChange={(e) => set("description", e.target.value)} rows={2} className={cn(INP, "h-auto py-1")} /></div>
+          <div className="sm:col-span-2"><label className={LBL}>{s.t("description", "Description / notes")}</label><textarea value={f.description} onChange={(e) => set("description", e.target.value)} rows={2} className={INP} /></div>
           <label className="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300"><input type="checkbox" checked={!!f.isActive} onChange={(e) => set("isActive", e.target.checked)} />{s.t("active", "Active")}</label>
         </div>
-        <footer className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
-          <button type="button" onClick={onClose} className="h-8 rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">{s.t("cancel", "Cancel")}</button>
-          <button type="button" onClick={() => void submit()} disabled={saving} data-testid="hrd-save" className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 px-4 text-xs font-extrabold text-white disabled:opacity-60">{saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}{s.t("save", "Save")}</button>
+        <footer className="flex flex-wrap justify-end gap-2 border-t border-slate-200 bg-slate-50/80 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-800/40">
+          <button type="button" onClick={onClose} className={hrBtnSecondary}>{s.t("cancel", "Cancel")}</button>
+          <button type="button" onClick={() => void submit()} disabled={saving} data-testid="hrd-save" className={hrBtnPrimary}>{saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}{s.t("save", "Save")}</button>
         </footer>
       </div>
     </div>,

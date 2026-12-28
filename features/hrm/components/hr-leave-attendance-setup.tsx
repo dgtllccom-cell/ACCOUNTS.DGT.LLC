@@ -6,20 +6,16 @@
  * add / edit drawer. Moved unchanged out of hr-leave-attendance-view.tsx so the register page stays readable.
  */
 import { useState } from "react";
-import { Loader2, X } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { HrAlert, HrModal, hrBtnPrimary, hrBtnSecondary, hrChipCls, hrInput, hrLabel, type HrTone } from "./hr-ui-kit";
 import type { useErpScreen } from "@/lib/i18n/use-erp-screen";
 
 type Row = Record<string, any>;
 export type SetupTab = "leave_types" | "shifts" | "holidays" | "corrections";
 
-const INP = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 dark:border-slate-700 dark:bg-slate-800";
+const INP = hrInput;
 const NUM = (v: any) => new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(Number(v) || 0);
-const CORR_TONE: Record<string, string> = {
-  pending: "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300",
-  approved: "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300",
-  applied: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
-  rejected: "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300",
-};
+const CORR_TONE: Record<string, HrTone> = { pending: "amber", approved: "blue", applied: "green", rejected: "red" };
 
 export function setupEndpoint(tab: SetupTab) {
   return tab === "leave_types" ? "/api/erp/hr/leave-types" : tab === "shifts" ? "/api/erp/hr/shifts" : tab === "holidays" ? "/api/erp/hr/holidays" : "/api/erp/hr/attendance-corrections";
@@ -62,7 +58,7 @@ export function columnsFor(tab: SetupTab, s: ReturnType<typeof useErpScreen>): {
     } },
     { key: "reason", label: s.t("reason", "Reason") },
     { key: "status", label: s.t("status_label", "Status"), render: (r) => (
-      <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${CORR_TONE[r.status] || CORR_TONE.pending}`}>{s.t(`lc_status_${r.status}`, r.status)}</span>
+      <span className={hrChipCls(CORR_TONE[r.status] || "amber")}>{s.t(`lc_status_${r.status}`, r.status)}</span>
     ) },
   ];
 }
@@ -124,20 +120,20 @@ export function PhaseForm({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-sm" onClick={onClose}>
-      <div dir={s.dir} className="h-full w-full max-w-md overflow-y-auto bg-white p-5 shadow-2xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
-        <div className="flex flex-wrap items-center justify-between border-b pb-3 dark:border-slate-800 gap-x-2">
-          <h3 className="text-sm font-black text-slate-800 dark:text-slate-100">{initial ? s.t("edit", "Edit") : s.t("add", "Add")} — {s.t(`tab_${tab}`, tab)}</h3>
-          <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-4 w-4" /></button>
-        </div>
-        {err ? <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{err}</p> : null}
-
-        <div className="mt-4 space-y-3">
+    <HrModal size="sm" dir={s.dir} title={<>{initial ? s.t("edit", "Edit") : s.t("add", "Add")} — {s.t(`tab_${tab}`, tab)}</>} onClose={onClose}
+      footer={<>
+        <button type="button" onClick={onClose} className={hrBtnSecondary}>{s.t("cancel", "Cancel")}</button>
+        <button type="button" onClick={() => void submit()} disabled={saving} className={hrBtnPrimary}>
+          {saving ? <Loader2 className="animate-spin" /> : null}{s.t("save", "Save")}
+        </button>
+      </>}>
+        {err ? <HrAlert className="mb-3">{err}</HrAlert> : null}
+        <div className="space-y-2.5">
           {tab === "leave_types" && (
             <>
               <F label={s.t("code", "Code")}><input value={f.code ?? ""} onChange={(e) => set("code", e.target.value)} className={INP} /></F>
               <F label={s.t("name", "Name")}><input value={f.name ?? ""} onChange={(e) => set("name", e.target.value)} className={INP} /></F>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
                 <F label={s.t("lt_entitlement", "Annual Days")}><input type="number" value={f.annual_entitlement_days ?? f.annualEntitlementDays ?? 0} onChange={(e) => set("annualEntitlementDays", e.target.value)} className={INP} /></F>
                 <F label={s.t("lt_carry", "Carry Fwd")}><input type="number" value={f.max_carry_forward_days ?? f.maxCarryForwardDays ?? 0} onChange={(e) => set("maxCarryForwardDays", e.target.value)} className={INP} /></F>
                 <F label={s.t("lt_notice", "Notice Days")}><input type="number" value={f.min_notice_days ?? f.minNoticeDays ?? 0} onChange={(e) => set("minNoticeDays", e.target.value)} className={INP} /></F>
@@ -154,7 +150,7 @@ export function PhaseForm({
             <>
               <F label={s.t("code", "Code")}><input value={f.code ?? ""} onChange={(e) => set("code", e.target.value)} className={INP} /></F>
               <F label={s.t("name", "Name")}><input value={f.name ?? ""} onChange={(e) => set("name", e.target.value)} className={INP} /></F>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
                 <F label={s.t("sh_start", "Start")}><input type="time" value={f.start_time ?? f.startTime ?? "09:00"} onChange={(e) => set("startTime", e.target.value)} className={INP} /></F>
                 <F label={s.t("sh_end", "End")}><input type="time" value={f.end_time ?? f.endTime ?? "18:00"} onChange={(e) => set("endTime", e.target.value)} className={INP} /></F>
                 <F label={s.t("sh_break", "Break (min)")}><input type="number" value={f.break_minutes ?? f.breakMinutes ?? 60} onChange={(e) => set("breakMinutes", e.target.value)} className={INP} /></F>
@@ -185,7 +181,7 @@ export function PhaseForm({
                 </select>
               </F>
               <F label={s.t("date", "Attendance Date")}><input type="date" value={f.attendanceDate ?? today} onChange={(e) => set("attendanceDate", e.target.value)} className={INP} /></F>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
                 <F label={s.t("corr_new_in", "New Check-In")}><input type="time" value={f.newCheckIn ?? ""} onChange={(e) => set("newCheckIn", e.target.value)} className={INP} /></F>
                 <F label={s.t("corr_new_out", "New Check-Out")}><input type="time" value={f.newCheckOut ?? ""} onChange={(e) => set("newCheckOut", e.target.value)} className={INP} /></F>
               </div>
@@ -195,14 +191,7 @@ export function PhaseForm({
           )}
         </div>
 
-        <div className="mt-5 flex gap-2">
-          <button type="button" onClick={() => void submit()} disabled={saving} className="flex-1 rounded-lg bg-purple-600 px-3 py-2 text-xs font-bold text-white hover:bg-purple-700 disabled:opacity-50">
-            {saving ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : s.t("save", "Save")}
-          </button>
-          <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300">{s.t("cancel", "Cancel")}</button>
-        </div>
-      </div>
-    </div>
+    </HrModal>
   );
 }
 
@@ -211,7 +200,7 @@ function camel(s: string) { return s.replace(/_([a-z])/g, (_, c) => c.toUpperCas
 function F({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">{label}</label>
+      <label className={hrLabel}>{label}</label>
       {children}
     </div>
   );

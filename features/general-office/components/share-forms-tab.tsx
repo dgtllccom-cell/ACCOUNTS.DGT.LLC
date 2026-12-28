@@ -16,6 +16,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { t as centralT } from "@/lib/i18n/ui";
+import { HrPager, useHrPager, HrAlert, HrModal, HrPage, HrState, HrStatus, demoGhostBtn, hrBtnPrimary, hrBtnSecondary, hrBtnSuccess, hrInput, hrLabel, hrRowBtn, hrSection, hrSectionTitle, hrSelect, hrSub, hrTableWrap, hrTd, hrTh, hrTr, hrIconBtn } from "@/features/hrm/components/hr-ui-kit";
 import {
   Link2,
   Copy,
@@ -38,7 +39,6 @@ import {
   Image as ImageIcon,
   ExternalLink,
   Download,
-  X,
   Calendar,
   Phone,
   Mail,
@@ -51,7 +51,7 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import type { ErpScope } from "@/lib/hooks/use-erp-scope";
 import { DemoListBar, DemoTablePanel } from "@/components/design/demo-kit";
-import { HrCards, HrTopBar, downloadCsv, hrTable, rgTd, rgTh, useHrPrintMenu } from "@/features/hrm/components/hr-d-page-kit";
+import { HrCards, HrTopBar, downloadCsv, hrTable, useHrPrintMenu } from "@/features/hrm/components/hr-d-page-kit";
 import { cn } from "@/lib/utils";
 
 // ─── Dictionary ───────────────────────────────────────────────────────────────
@@ -127,14 +127,7 @@ function StatusBadge({ status, lang }: { status: string; lang: Lang }) {
     revoked: { bg: "#fef2f2", color: "#dc2626", border: "#fecaca", icon: <XCircle size={12} />,      key: "statusRevoked" },
   };
   const c = cfg[status] ?? cfg.expired;
-  return (
-    <span
-      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border shadow-2xs"
-      style={{ background: c.bg, color: c.color, borderColor: c.border }}
-    >
-      {c.icon} {tx(c.key, lang)}
-    </span>
-  );
+  return <HrStatus status={status} tone={status === "active" ? "green" : status === "used" ? "blue" : status === "revoked" ? "red" : "amber"} label={<>{c.icon} {tx(c.key, lang)}</>} />;
 }
 
 // ─── Form type icon ───────────────────────────────────────────────────────────
@@ -353,6 +346,7 @@ export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsT
     if (statusFilter === "closed") return isClosed(l);
     return true;
   });
+  const pager = useHrPager(shownLinks, 50);
   const statusText = (st: string) => tx(({ active: "statusActive", used: "statusUsed", expired: "statusExpired", revoked: "statusRevoked" } as Record<string, string>)[st] ?? "statusExpired", lang);
 
   const printConfig = () => ({
@@ -390,11 +384,11 @@ export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsT
   });
 
   return (
-    <div dir={d.dir} className="space-y-3" data-testid="share-forms">
+    <HrPage dir={d.dir} testId="share-forms">
       <HrTopBar title={tx("title", lang)} icon={<Link2 />} lang={lang} rows={links}
         getCountry={(l) => l.country_name} getBranch={(l) => l.branch_name} scopeOverride={scopeOverride}
         search={search} onSearch={setSearch} searchPlaceholder={d.t("sf_search", "Search form type, notes, created by…")} onScopeRows={setScopedLinks} testId="sf-top">
-        <button type="button" onClick={loadLinks} className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[9px] border border-white/30 bg-white/10 px-3 text-xs font-bold text-white hover:bg-white/20">
+        <button type="button" onClick={loadLinks} className={demoGhostBtn}>
           <RefreshCcw size={13} className={loadingLinks ? "animate-spin" : ""} /> {tx("refreshBtn", lang)}
         </button>
       </HrTopBar>
@@ -410,17 +404,17 @@ export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsT
       ]} />
 
       {/* ── Generate Section (Clean White ERP Theme) ─────────────────────────── */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
-        <div className="flex flex-wrap items-center justify-between border-b border-slate-100 pb-3.5 gap-x-2">
+      <div className={cn(hrSection, "space-y-3.5")} data-testid="sf-generate">
+        <div className="flex flex-wrap items-center justify-between border-b border-slate-200 pb-2.5 gap-x-2 dark:border-slate-800">
           <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
+            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
               <Shield className="h-4 w-4" />
             </div>
             <div>
-              <h3 className="font-bold text-slate-900 text-base">
+              <h3 className={hrSectionTitle}>
                 {tx("generateTitle", lang)}
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-[11px] font-medium text-slate-500">
                 {tx("subtitle", lang)}
               </p>
             </div>
@@ -429,10 +423,10 @@ export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsT
 
         {/* Form type selector */}
         <div>
-          <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2.5">
+          <label className={hrLabel}>
             {tx("selectFormType", lang)}
           </label>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {formTypes.map((ft) => {
               const active = formType === ft.value;
               return (
@@ -440,10 +434,11 @@ export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsT
                   key={ft.value}
                   type="button"
                   onClick={() => { setFormType(ft.value); setGenerateError(null); }}
-                  className={`flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border text-sm font-semibold transition-all cursor-pointer ${
+                  aria-pressed={active}
+                  className={`flex h-9 items-center justify-center gap-2 rounded-lg border px-3 text-xs font-bold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40 ${
                     active
-                      ? "bg-blue-50 border-blue-600 text-blue-700 shadow-2xs"
-                      : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                      ? "border-blue-600 bg-blue-50 text-blue-800 ring-1 ring-blue-600 dark:bg-blue-950/40 dark:text-blue-200"
+                      : "border-slate-300 bg-white text-slate-700 hover:border-blue-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                   }`}
                 >
                   {ft.icon} {ft.label}
@@ -454,16 +449,16 @@ export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsT
         </div>
 
         {/* Expiry + notes row */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-3">
           <div>
-            <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+            <label className={hrLabel}>
               {tx("expiryLabel", lang)}
             </label>
             <div className="relative">
               <select
                 value={expiryHours}
                 onChange={(e) => setExpiryHours(Number(e.target.value))}
-                className="w-full h-10 px-3 pe-8 rounded-lg bg-slate-50 border border-slate-200 text-slate-900 text-sm font-medium focus:bg-white focus:border-blue-500 focus:outline-none appearance-none cursor-pointer"
+                className={cn(hrSelect, "appearance-none")}
               >
                 {expiryOptions.map((o) => (
                   <option key={o.value} value={o.value}>
@@ -476,7 +471,7 @@ export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsT
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+            <label className={hrLabel}>
               {tx("notesLabel", lang)}
             </label>
             <input
@@ -484,54 +479,52 @@ export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsT
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder={tx("linkPurposePlaceholder", lang)}
-              className="w-full h-10 px-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-900 text-sm placeholder:text-slate-400 focus:bg-white focus:border-blue-500 focus:outline-none"
+              className={hrInput}
             />
           </div>
         </div>
 
         {generateError && (
-          <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs font-medium rounded-lg flex items-center gap-2">
-            <span>⚠️</span> {generateError}
-          </div>
+          <HrAlert>{generateError}</HrAlert>
         )}
 
-        <div className="pt-2 flex justify-end">
-          <Button
+        <div className="flex justify-end">
+          <button
+            type="button"
             onClick={handleGenerate}
             disabled={generating}
-            className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-2.5 rounded-xl shadow-xs flex items-center gap-2 cursor-pointer"
+            className={hrBtnPrimary}
           >
-            <Plus size={16} />
+            <Plus />
             {generating ? d.t("sf_generating", "Generating…") : tx("generateBtn", lang)}
-          </Button>
+          </button>
         </div>
       </div>
 
       {/* ── Generated URL display (Clean White Theme) ────────────────────────── */}
       {generatedUrl && (
-        <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-5 shadow-xs space-y-3 animate-in fade-in duration-300">
+        <div className="space-y-2.5 rounded-[18px] border border-emerald-200 bg-emerald-50/70 p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-emerald-900 dark:bg-emerald-950/30 sm:p-4" data-testid="sf-generated">
           <div className="flex items-center gap-2 text-emerald-800 font-bold text-sm">
             <CheckCircle2 size={18} className="text-emerald-600" />
             <span>{tx("generatedLink", lang)} — {tx(generatedFormType, lang)}</span>
           </div>
 
-          <div className="flex items-center gap-2 bg-white border border-emerald-200 rounded-xl p-2.5">
-            <Link2 size={16} className="text-blue-600 shrink-0 ms-1" />
+          <label className="relative block">
+            <Link2 size={14} className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-blue-600" />
             <input
               readOnly
               value={generatedUrl}
-              className="w-full bg-transparent text-xs sm:text-sm font-mono text-slate-800 focus:outline-none select-all"
+              dir="ltr"
+              className={cn(hrInput, "ps-8 font-mono select-all")}
             />
-          </div>
+          </label>
 
           <div className="flex items-center gap-2.5 flex-wrap">
             <Button
               type="button"
               onClick={() => handleCopy(generatedUrl)}
               variant="outline"
-              className={`text-xs font-semibold px-4 py-2 rounded-lg gap-1.5 transition-all cursor-pointer ${
-                copied ? "bg-emerald-100 text-emerald-800 border-emerald-300" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-              }`}
+              className={`${hrBtnSecondary} ${copied ? "border-emerald-300 bg-emerald-100 text-emerald-800" : ""}`}
             >
               {copied ? <CheckCircle2 size={13} className="text-emerald-600" /> : <Copy size={13} />}
               {copied ? tx("copied", lang) : tx("copyLink", lang)}
@@ -539,7 +532,7 @@ export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsT
             <Button
               type="button"
               onClick={() => handleWhatsapp(generatedUrl)}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-lg gap-1.5 shadow-2xs cursor-pointer"
+              className={hrBtnSuccess}
             >
               <MessageCircle size={14} />
               {tx("whatsappShare", lang)}
@@ -548,7 +541,7 @@ export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsT
               href={generatedUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-4 py-2 rounded-lg gap-1.5 shadow-2xs inline-flex items-center cursor-pointer transition-all"
+              className={hrBtnPrimary}
             >
               <ExternalLink size={13} />
               <span>{tx("openLink", lang)}</span>
@@ -561,71 +554,65 @@ export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsT
       <DemoTablePanel>
         <DemoListBar title={tx("linksRegistry", lang)} count={shownLinks.length} testId="sf-list-bar" />
         {loadingLinks ? (
-          <div className="text-center py-12 text-slate-400">
-            <RefreshCcw size={20} className="animate-spin mx-auto mb-2 text-blue-600" />
-            <span className="text-xs">{tx("loadingRegistry", lang)}</span>
-          </div>
+          <HrState state="loading" text={tx("loadingRegistry", lang)} className="rounded-none border-0" />
         ) : shownLinks.length === 0 ? (
-          <div className="text-center py-14 px-4 text-slate-400">
-            <Link2 size={36} className="mx-auto mb-2 opacity-30 text-slate-500" />
-            <div className="text-sm font-medium text-slate-600">{tx("noLinks", lang)}</div>
-          </div>
+          <HrState state="empty" text={tx("noLinks", lang)} className="rounded-none border-0" />
         ) : (
-          <div className="overflow-x-auto">
-            <table className={hrTable}>
+          <div className={hrTableWrap}>
+            <table className={hrTable} data-testid="sf-table">
               <thead>
                 <tr>
-                  <th className={cn(rgTh, "w-10 text-center")}>{tx("colSerial", lang)}</th>
-                  <th className={rgTh}>{tx("colFormType", lang)}</th>
-                  <th className={rgTh}>{d.t("col_country_branch", "Country / Branch")}</th>
-                  <th className={rgTh}>{tx("colStatus", lang)}</th>
-                  <th className={rgTh}>{tx("colCreatedBy", lang)}</th>
-                  <th className={rgTh}>{tx("colCreatedAt", lang)}</th>
-                  <th className={rgTh}>{tx("colExpiry", lang)}</th>
-                  <th className={rgTh}>{tx("colSubmission", lang)}</th>
-                  <th className={cn(rgTh, "text-end")}>{tx("colActions", lang)}</th>
+                  <th className={cn(hrTh, "w-10 text-center")}>{tx("colSerial", lang)}</th>
+                  <th className={hrTh}>{tx("colFormType", lang)}</th>
+                  <th className={hrTh}>{d.t("col_country_branch", "Country / Branch")}</th>
+                  <th className={hrTh}>{tx("colStatus", lang)}</th>
+                  <th className={hrTh}>{tx("colCreatedBy", lang)}</th>
+                  <th className={hrTh}>{tx("colCreatedAt", lang)}</th>
+                  <th className={hrTh}>{tx("colExpiry", lang)}</th>
+                  <th className={hrTh}>{tx("colSubmission", lang)}</th>
+                  <th className={cn(hrTh, "text-end")}>{tx("colActions", lang)}</th>
                 </tr>
               </thead>
-              <tbody className="text-xs [&_td]:border [&_td]:border-slate-300 [&_td]:!px-2 [&_td]:!py-1.5 dark:[&_td]:border-slate-700">
-                {shownLinks.map((link, idx) => {
+              <tbody>
+                {pager.rows.map((link, idx) => {
                   const url = typeof window !== "undefined" ? getPublicUrl(link.token) : "";
                   const isSubmitted = link.status === "used" || Boolean(link.submitted_at);
 
                   return (
-                    <tr key={link.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3 px-4 text-slate-400 font-mono font-medium">
-                        {idx + 1}
+                    <tr key={link.id} className={hrTr}>
+                      <td className={cn(hrTd, "text-center font-mono text-[11px] text-slate-400")}>
+                        {pager.offset + idx + 1}
                       </td>
-                      <td className="py-3 px-4">
-                        <span className="inline-flex items-center gap-1.5 font-bold text-slate-800">
+                      <td className={hrTd}>
+                        <span className="inline-flex items-center gap-1.5 font-bold text-slate-900 dark:text-slate-100">
                           <FormTypeIcon type={link.form_type} />
                           {tx(link.form_type, lang)}
                         </span>
                         {link.notes && (
-                          <div className="text-[11px] text-slate-500 break-words max-w-[160px]">
+                          <div className={cn(hrSub, "max-w-[200px] break-words")}>
                             {link.notes}
                           </div>
                         )}
                       </td>
-                      <td className={rgTd}>
+                      <td className={hrTd}>
                         {link.country_name ?? "—"}
-                        {link.branch_name ? <small className="block text-[10.5px] text-slate-500">{link.branch_name}</small> : null}
+                        {link.branch_name ? <small className={hrSub}>{link.branch_name}</small> : null}
                       </td>
-                      <td className="py-3 px-4">
+                      <td className={hrTd}>
                         <StatusBadge status={link.status} lang={lang} />
                       </td>
-                      <td className="py-3 px-4 text-slate-600 font-medium">
+                      <td className={hrTd}>
                         {link.created_by_name ?? "—"}
                       </td>
-                      <td className="py-3 px-4 text-slate-500">
+                      <td className={cn(hrTd, "whitespace-nowrap")} dir="ltr">
                         {formatDate(link.created_at)}
                       </td>
-                      <td className="py-3 px-4 text-slate-500">
+                      <td className={cn(hrTd, "whitespace-nowrap")} dir="ltr">
                         {link.expires_at ? formatDate(link.expires_at) : tx("never", lang)}
                       </td>
-                      <td className="py-3 px-4 font-medium">
+                      <td className={hrTd}>
                         {isSubmitted ? (
-                          <div className="flex items-center gap-1.5 text-emerald-600 font-semibold">
+                          <div className="flex items-center gap-1.5 whitespace-nowrap font-semibold text-emerald-700 dark:text-emerald-400">
                             <CheckCircle2 size={14} className="text-emerald-500" />
                             <span>{formatDate(link.submitted_at)}</span>
                           </div>
@@ -633,14 +620,14 @@ export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsT
                           <span className="text-slate-400">{tx("pending", lang)}</span>
                         )}
                       </td>
-                      <td className="py-3 px-4 text-end">
-                        <div className="flex items-center justify-end gap-1.5">
+                      <td className={hrTd}>
+                        <div className="flex flex-wrap items-center justify-end gap-1">
                           {/* Re-send Fresh 48-Hour Link (WhatsApp & Copy) */}
                           <button
                             type="button"
                             onClick={() => handleResend(link)}
                             disabled={resendingId === link.id}
-                            className="px-2 py-1 rounded-md border bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100 flex items-center gap-1 text-[11px] font-bold cursor-pointer transition-colors shadow-2xs"
+                            className={cn(hrRowBtn, "border-amber-200 bg-amber-50 text-amber-800 hover:border-amber-300 hover:bg-amber-100 hover:text-amber-900")}
                             title={tx("resendLink", lang)}
                           >
                             <RefreshCcw size={11} className={resendingId === link.id ? "animate-spin text-amber-600" : "text-amber-600"} />
@@ -652,7 +639,7 @@ export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsT
                             href={url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="p-1.5 rounded-md border bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100 flex items-center gap-1 text-[11px] font-bold cursor-pointer transition-colors shadow-2xs"
+                            className={hrIconBtn}
                             title={tx("openLink", lang)}
                           >
                             <ExternalLink size={12} />
@@ -663,7 +650,7 @@ export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsT
                             <button
                               type="button"
                               onClick={() => setViewSubmissionModal(link)}
-                              className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 flex items-center gap-1 shadow-2xs cursor-pointer transition-colors"
+                              className={cn(hrRowBtn, "border-blue-200 bg-blue-50 text-blue-800")}
                               title={tx("viewForm", lang)}
                             >
                               <Eye size={12} />
@@ -676,11 +663,7 @@ export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsT
                             <button
                               type="button"
                               onClick={() => handleCopy(url, link.id)}
-                              className={`p-1.5 rounded-md border text-[11px] font-medium flex items-center gap-1 cursor-pointer transition-colors ${
-                                copiedRowId === link.id
-                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                  : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
-                              }`}
+                              className={`${hrIconBtn} ${copiedRowId === link.id ? "border-emerald-200 bg-emerald-50 text-emerald-700" : ""}`}
                               title={tx("copyLink", lang)}
                             >
                               {copiedRowId === link.id ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
@@ -692,7 +675,7 @@ export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsT
                             <button
                               type="button"
                               onClick={() => handleWhatsapp(url)}
-                              className="p-1.5 rounded-md border bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 flex items-center cursor-pointer transition-colors"
+                              className={cn(hrIconBtn, "border-emerald-200 text-emerald-700 hover:bg-emerald-50")}
                               title={tx("whatsappShare", lang)}
                             >
                               <MessageCircle size={12} />
@@ -705,7 +688,7 @@ export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsT
                               type="button"
                               onClick={() => handleRevoke(link.id)}
                               disabled={revoking === link.id}
-                              className="p-1.5 rounded-md border bg-red-50 text-red-700 border-red-200 hover:bg-red-100 flex items-center cursor-pointer transition-colors"
+                              className={cn(hrIconBtn, "border-rose-200 text-rose-700 hover:bg-rose-50")}
                               title={tx("revokeBtn", lang)}
                             >
                               <Trash2 size={12} />
@@ -720,47 +703,20 @@ export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsT
             </table>
           </div>
         )}
+        {!loadingLinks && shownLinks.length > 0 ? <HrPager pager={pager} testId="sf-pager" /> : null}
       </DemoTablePanel>
 
       {/* ── View Submitted Data Modal (Clean White Theme) ─────────────────────── */}
       {viewSubmissionModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 shadow-2xl p-6 space-y-6 animate-in fade-in zoom-in-95 duration-200">
-            
-            {/* Modal Header */}
-            <div className="flex flex-wrap items-center justify-between border-b border-slate-100 pb-4 gap-x-2">
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
-                  <FormTypeIcon type={viewSubmissionModal.form_type} />
-                </div>
-                <div>
-                  <h3 className="text-lg font-black text-slate-900">
-                    {tx("submissionDetails", lang)}
-                  </h3>
-                  <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
-                    <span className="font-bold text-blue-700 uppercase">
-                      {tx(viewSubmissionModal.form_type, lang)}
-                    </span>
-                    <span>•</span>
-                    <span>{formatDate(viewSubmissionModal.submitted_at)}</span>
-                  </div>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setViewSubmissionModal(null)}
-                className="h-8 w-8 rounded-full border border-slate-200 bg-slate-50 flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
+        <HrModal size="md" dir={d.dir} testId="sf-submission" icon={<FormTypeIcon type={viewSubmissionModal.form_type} />} onClose={() => setViewSubmissionModal(null)}
+          title={tx("submissionDetails", lang)}
+          sub={<>{tx(viewSubmissionModal.form_type, lang)} · <span dir="ltr">{formatDate(viewSubmissionModal.submitted_at)}</span></>}
+          footer={<button type="button" onClick={() => setViewSubmissionModal(null)} className={hrBtnSecondary}>{tx("closeModal", lang)}</button>}>
             {/* Submission Content */}
             {viewSubmissionModal.submission_data ? (
-              <div className="space-y-6">
+              <div className="space-y-3.5">
                 {/* 1. Candidate Photo & Basic Header */}
-                <div className="flex items-center gap-4 bg-slate-50 border border-slate-200 p-4 rounded-2xl">
+                <div className="flex items-center gap-3 border-b border-slate-200 pb-3 dark:border-slate-800">
                   {viewSubmissionModal.submission_data.photo ? (
                     <img
                       src={viewSubmissionModal.submission_data.photo}
@@ -789,78 +745,78 @@ export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsT
 
                 {/* 2. Personal Information Grid */}
                 <div>
-                  <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
+                  <h4 className="mb-2 flex items-center gap-1.5 text-xs font-extrabold text-slate-900 dark:text-slate-100">
                     <User size={13} className="text-blue-600" />
                     {tx("personalInfo", lang)}
                   </h4>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-white border border-slate-200 p-4 rounded-2xl text-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 border-b border-slate-200 pb-3 text-xs dark:border-slate-800">
                     <div>
-                      <span className="text-slate-400 block text-[11px]">{tx("firstName", lang)}</span>
-                      <span className="font-semibold text-slate-800">{viewSubmissionModal.submission_data.firstName || "—"}</span>
+                      <span className="block text-[11px] font-bold text-slate-500">{tx("firstName", lang)}</span>
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">{viewSubmissionModal.submission_data.firstName || "—"}</span>
                     </div>
                     <div>
-                      <span className="text-slate-400 block text-[11px]">{tx("lastName", lang)}</span>
-                      <span className="font-semibold text-slate-800">{viewSubmissionModal.submission_data.lastName || "—"}</span>
+                      <span className="block text-[11px] font-bold text-slate-500">{tx("lastName", lang)}</span>
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">{viewSubmissionModal.submission_data.lastName || "—"}</span>
                     </div>
                     <div>
-                      <span className="text-slate-400 block text-[11px]">{tx("fatherGuardian", lang)}</span>
-                      <span className="font-semibold text-slate-800">{viewSubmissionModal.submission_data.fatherName || "—"}</span>
+                      <span className="block text-[11px] font-bold text-slate-500">{tx("fatherGuardian", lang)}</span>
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">{viewSubmissionModal.submission_data.fatherName || "—"}</span>
                     </div>
                     <div>
-                      <span className="text-slate-400 block text-[11px]">{tx("mobilePhone", lang)}</span>
-                      <span className="font-semibold text-slate-800">{viewSubmissionModal.submission_data.mobile || "—"}</span>
+                      <span className="block text-[11px] font-bold text-slate-500">{tx("mobilePhone", lang)}</span>
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">{viewSubmissionModal.submission_data.mobile || "—"}</span>
                     </div>
                     <div>
-                      <span className="text-slate-400 block text-[11px]">{tx("whatsapp", lang)}</span>
-                      <span className="font-semibold text-slate-800">{viewSubmissionModal.submission_data.whatsapp || "—"}</span>
+                      <span className="block text-[11px] font-bold text-slate-500">{tx("whatsapp", lang)}</span>
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">{viewSubmissionModal.submission_data.whatsapp || "—"}</span>
                     </div>
                     <div>
-                      <span className="text-slate-400 block text-[11px]">{tx("gender", lang)}</span>
-                      <span className="font-semibold text-slate-800 capitalize">{viewSubmissionModal.submission_data.gender || "—"}</span>
+                      <span className="block text-[11px] font-bold text-slate-500">{tx("gender", lang)}</span>
+                      <span className="font-semibold capitalize text-slate-900 dark:text-slate-100">{viewSubmissionModal.submission_data.gender || "—"}</span>
                     </div>
                   </div>
                 </div>
 
                 {/* 3. Address Information Grid */}
                 <div>
-                  <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
+                  <h4 className="mb-2 flex items-center gap-1.5 text-xs font-extrabold text-slate-900 dark:text-slate-100">
                     <MapPin size={13} className="text-emerald-600" />
                     {tx("addressInfo", lang)}
                   </h4>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white border border-slate-200 p-4 rounded-2xl text-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-b border-slate-200 pb-3 text-xs dark:border-slate-800">
                     <div>
-                      <span className="text-slate-400 block text-[11px]">{tx("country", lang)}</span>
-                      <span className="font-semibold text-slate-800">{viewSubmissionModal.submission_data.country || "—"}</span>
+                      <span className="block text-[11px] font-bold text-slate-500">{tx("country", lang)}</span>
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">{viewSubmissionModal.submission_data.country || "—"}</span>
                     </div>
                     <div>
-                      <span className="text-slate-400 block text-[11px]">{tx("stateProvince", lang)}</span>
-                      <span className="font-semibold text-slate-800">{viewSubmissionModal.submission_data.stateProvince || "—"}</span>
+                      <span className="block text-[11px] font-bold text-slate-500">{tx("stateProvince", lang)}</span>
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">{viewSubmissionModal.submission_data.stateProvince || "—"}</span>
                     </div>
                     <div>
-                      <span className="text-slate-400 block text-[11px]">{tx("city", lang)}</span>
-                      <span className="font-semibold text-slate-800">{viewSubmissionModal.submission_data.city || "—"}</span>
+                      <span className="block text-[11px] font-bold text-slate-500">{tx("city", lang)}</span>
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">{viewSubmissionModal.submission_data.city || "—"}</span>
                     </div>
                     <div>
-                      <span className="text-slate-400 block text-[11px]">{tx("postalCode", lang)}</span>
-                      <span className="font-semibold text-slate-800">{viewSubmissionModal.submission_data.postalCode || "—"}</span>
+                      <span className="block text-[11px] font-bold text-slate-500">{tx("postalCode", lang)}</span>
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">{viewSubmissionModal.submission_data.postalCode || "—"}</span>
                     </div>
                     <div className="col-span-2 sm:col-span-4 border-t border-slate-100 pt-2.5 mt-1">
-                      <span className="text-slate-400 block text-[11px]">{tx("fullStreetAddress", lang)}</span>
-                      <span className="font-semibold text-slate-800">{viewSubmissionModal.submission_data.address || "—"}</span>
+                      <span className="block text-[11px] font-bold text-slate-500">{tx("fullStreetAddress", lang)}</span>
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">{viewSubmissionModal.submission_data.address || "—"}</span>
                     </div>
                   </div>
                 </div>
 
                 {/* 4. Uploaded Documents (CNIC Front & Back / Passport Pages) */}
                 <div>
-                  <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
+                  <h4 className="mb-2 flex items-center gap-1.5 text-xs font-extrabold text-slate-900 dark:text-slate-100">
                     <CreditCard size={13} className="text-purple-600" />
                     {tx("documentsInfo", lang)}
                   </h4>
                   <div className="space-y-3">
                     {Array.isArray(viewSubmissionModal.submission_data.documents) && viewSubmissionModal.submission_data.documents.length > 0 ? (
                       viewSubmissionModal.submission_data.documents.map((doc: any, i: number) => (
-                        <div key={i} className="bg-white border border-slate-200 p-3.5 rounded-2xl space-y-2.5">
+                        <div key={i} className="space-y-2 border-b border-slate-200 pb-3 dark:border-slate-800">
                           <div className="flex flex-wrap items-center justify-between text-xs font-bold text-slate-800 gap-x-2">
                             <span className="flex items-center gap-1.5 text-blue-700">
                               <FileText size={14} /> {doc.type || "Document"}
@@ -873,7 +829,7 @@ export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsT
                           {/* Front & Back Previews */}
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                             {doc.frontImage && (
-                              <div className="border border-slate-200 rounded-xl p-2 bg-slate-50">
+                              <div>
                                 <span className="text-[11px] font-bold text-slate-500 uppercase block mb-1">
                                   {tx("frontSide", lang)}
                                 </span>
@@ -885,7 +841,7 @@ export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsT
                               </div>
                             )}
                             {doc.backImage && (
-                              <div className="border border-slate-200 rounded-xl p-2 bg-slate-50">
+                              <div>
                                 <span className="text-[11px] font-bold text-slate-500 uppercase block mb-1">
                                   {tx("backSide", lang)}
                                 </span>
@@ -905,7 +861,7 @@ export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsT
                         </div>
                       ))
                     ) : (
-                      <div className="text-xs text-slate-400 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                      <div className="text-xs font-semibold text-slate-400">
                         {tx("noDocuments", lang)}
                       </div>
                     )}
@@ -915,13 +871,13 @@ export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsT
                 {/* 5. Uploaded Contracts */}
                 {Array.isArray(viewSubmissionModal.submission_data.contracts) && viewSubmissionModal.submission_data.contracts.length > 0 && (
                   <div>
-                    <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
+                    <h4 className="mb-2 flex items-center gap-1.5 text-xs font-extrabold text-slate-900 dark:text-slate-100">
                       <Briefcase size={13} className="text-amber-600" />
                       {tx("contractsInfo", lang)}
                     </h4>
                     <div className="space-y-2">
                       {viewSubmissionModal.submission_data.contracts.map((cnt: any, i: number) => (
-                        <div key={i} className="flex flex-wrap items-center justify-between bg-slate-50 border border-slate-200 p-3 rounded-xl text-xs gap-x-2">
+                        <div key={i} className="flex flex-wrap items-center justify-between gap-x-2 border-b border-slate-200 py-2 text-xs last:border-0 dark:border-slate-800">
                           <span className="font-bold text-slate-800">{cnt.type || "Contract"}</span>
                           <span className="font-mono text-slate-500">{cnt.contractNo || cnt.fileName || "CNT-ATTACHMENT"}</span>
                         </div>
@@ -936,21 +892,8 @@ export function ShareFormsTab({ lang, initialLinks, scopeOverride }: ShareFormsT
               </div>
             )}
 
-            {/* Modal Footer */}
-            <div className="border-t border-slate-100 pt-4 flex justify-end">
-              <Button
-                type="button"
-                onClick={() => setViewSubmissionModal(null)}
-                variant="outline"
-                className="text-xs font-semibold px-5 py-2 rounded-xl cursor-pointer"
-              >
-                {tx("closeModal", lang)}
-              </Button>
-            </div>
-
-          </div>
-        </div>
+        </HrModal>
       )}
-    </div>
+    </HrPage>
   );
 }
