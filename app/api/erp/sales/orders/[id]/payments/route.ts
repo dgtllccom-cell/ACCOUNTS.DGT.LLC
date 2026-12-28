@@ -389,11 +389,12 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
         (receiptDetails.mode ? ` | Transfer Type: ${cleanDetail(receiptDetails.mode)}` : "") +
         (body.entry?.number ? ` | No: ${cleanDetail(body.entry.number)}` : "");
     } else if (receiptDetails?.channel === "bank") {
-      if (!receiptDetails.bankId) throw new ApiClientError("Select a bank from the Bank Names list.", { status: 422, code: "SALES_RECEIPT_DETAILS_REQUIRED" });
+      const realBankId = receiptDetails.bankId;
+      if (!realBankId) throw new ApiClientError("Select a bank from the Bank Names list.", { status: 422, code: "SALES_RECEIPT_DETAILS_REQUIRED" });
       // Take bank identity from the existing master, never from a client-supplied name or account number.
       const bank = orderRow.country_id ? await withLocalPg(async sql => {
         const rows = await sql`select id, bank_name, account_number, iban_number from public.banks
-          where id = ${receiptDetails.bankId}::uuid and country_id = ${orderRow.country_id}::uuid
+          where id = ${realBankId}::uuid and country_id = ${orderRow.country_id}::uuid
             and is_active = true and deleted_at is null limit 1`;
         return rows[0] ?? null;
       }) : null;

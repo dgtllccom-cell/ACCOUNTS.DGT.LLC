@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
         where country_id = ${countryId}::uuid and lower(name) = lower(${name}) and deleted_at is null limit 1`;
       return { row: existing[0], created: false };
     });
-    if (!result.row) throw new Error("Bank name could not be saved.");
+    if (!result?.row) throw new Error("Bank name could not be saved.");
     return apiOk({ bank: mapRow(result.row), created: result.created }, { status: result.created ? 201 : 200 });
   } catch (error) {
     return handleApiError(error);
@@ -73,7 +73,7 @@ export async function PATCH(request: NextRequest) {
         updated_at = now()
       where id = ${body.id}::uuid and deleted_at is null
       returning id, country_id, name, is_active`);
-    if (!rows[0]) return bad("Not found", 404);
+    if (!rows?.[0]) return bad("Not found", 404);
     return apiOk({ bank: mapRow(rows[0]) });
   } catch (error) {
     return handleApiError(error);
