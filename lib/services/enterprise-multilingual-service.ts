@@ -311,7 +311,12 @@ export async function saveVerifiedEnterpriseRecordTranslations(
         for (const lng of LANG_KEYS) {
           if (lng === "en") continue;
           const term = await lookupApprovedDictionary("goods", originalText, lng, { reviewedGoodsOnly: true });
-          if (term) translations[lng] = term;
+          if (term) { translations[lng] = term; continue; }
+          try {
+            const { translateErp } = await import("@/lib/i18n/erp-translator");
+            const r = await translateErp(originalText, "en", { targetLang: lng, allowExternal: false, allowAI: false, learn: true, domain: "inventory" });
+            translations[lng] = (await finishInTargetScript(r.engine === "identity" ? originalText : r.text, "en", lng)).trim() || originalText;
+          } catch { translations[lng] = (await finishInTargetScript(originalText, "en", lng)).trim() || originalText; }
         }
       }
       const missingLanguages = LANG_KEYS.filter((lng) => !translations[lng]);
@@ -422,7 +427,10 @@ export async function saveVerifiedEnterpriseRecordTranslations(
         if (personEntry) { verified.translations[lng] = originalText; continue; }
         const guess = auto5[lng]?.trim();
         const mixed = lng !== "en" && !!guess && /\p{Lu}?[a-z]{2,}/u.test(guess);
-        verified.translations[lng] = guess && !mixed ? guess : originalText;
+        // OWN transliteration (no Google): a name / unknown word is written in the target
+        // script instead of being copied as English. Flagged needs_review for a human pass.
+        const own = lng === "en" ? "" : (await finishInTargetScript(guess || originalText, originalLanguage, lng)).trim();
+        verified.translations[lng] = guess && !mixed ? guess : own || originalText;
         usedUnverifiedFallback = true;
       }
     }
@@ -534,3 +542,14 @@ export async function recordEnterpriseMultilingualEvent(
   return data;
 }
 
+
+
+/** Convert any leftover Latin words in `text` into the target script with the in-house
+ *  transliteration engine, so non-English columns never hold English copies. */
+async function finishInTargetScript(text: string, sourceLang: SupportedLanguage, lng: SupportedLanguage): Promise<string> {
+  if (sourceLang !== "en" || lng === "en") return text;
+  const { transliterateProperNoun } = await import("@/lib/i18n/transliteration");
+  return text.replace(/[A-Za-z][A-Za-z'’.\-]*/g, (w) => {
+    try { return transliterateProperNoun(w, lng) || w; } catch { return w; }
+  });
+}
