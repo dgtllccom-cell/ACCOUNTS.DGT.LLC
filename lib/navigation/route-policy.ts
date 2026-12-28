@@ -137,6 +137,7 @@ const BASE_ROUTE_PERMISSION_MAP: Record<string, string[]> = {
   "/dashboard/clearing-agent/truck-freight-bill": ["expenses:read", "expenses:create", "route:/dashboard/clearing-agent/truck-freight-bill"],
   "/dashboard/settings/bank": ["banks:read", "route:/dashboard/settings/bank"],
   "/dashboard/settings/transfer-modes": ["settings:read", "route:/dashboard/settings/transfer-modes"],
+  "/dashboard/settings/bank-names": ["settings:read", "route:/dashboard/settings/bank-names"],
   "/dashboard/settings/bill-report-details": ["settings:read", "route:/dashboard/settings/bill-report-details"],
   "/dashboard/settings/loading-types": ["settings:read", "route:/dashboard/settings/loading-types"],
   "/dashboard/roznamcha/reports/bank": ["banks:read", "roznamcha:read", "route:/dashboard/roznamcha/reports/bank"],

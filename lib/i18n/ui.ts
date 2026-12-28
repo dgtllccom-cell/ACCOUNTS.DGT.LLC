@@ -105,6 +105,28 @@ export type UiKey =
   | "bpe.new_transfer_type"
   | "bpe.new_name_needed"
   | "bpe.new_failed"
+  | "bpe.bank_not_allowed"
+  | "setmenu.t_bank_names"
+  | "setmenu.d_bank_names"
+  | "bn.title"
+  | "bn.hint"
+  | "bn.country"
+  | "bn.bank_name"
+  | "bn.add"
+  | "bn.empty"
+  | "bn.name_needed"
+  | "bn.failed"
+  | "bn.saved"
+  | "bn.switch_off"
+  | "bn.switch_on"
+  | "bn.demo"
+  | "bn.new_bank_prompt"
+  | "bn.choose"
+  | "bn.new_bank"
+  | "bn.transfer_type"
+  | "bn.number"
+  | "bn.date"
+  | "bn.slip"
   | "bpe.new_bank_name"
   | "bpe.new_transfer_name"
   | "bpe.new_bank_branch"
@@ -20811,6 +20833,28 @@ const en: Dict = {
   "bpe.new_transfer_type": "New transfer type",
   "bpe.new_name_needed": "Write the name first.",
   "bpe.new_failed": "Could not add it. Try again.",
+  "bpe.bank_not_allowed": "You are not allowed to add banks. Ask an admin to add this bank in Settings → Bank.",
+  "setmenu.t_bank_names": "Bank Names (by country)",
+  "setmenu.d_bank_names": "Country-wise list of bank names for payment forms. Not the company's own bank accounts.",
+  "bn.title": "Country-wise Bank Name Master",
+  "bn.hint": "Bank names only (no account numbers). Payment forms list the banks of their own country and can add a new name from the dropdown.",
+  "bn.country": "Country",
+  "bn.bank_name": "Bank name",
+  "bn.add": "Add",
+  "bn.empty": "No bank names for this country yet.",
+  "bn.name_needed": "Write the bank name first.",
+  "bn.failed": "Could not save the bank name.",
+  "bn.saved": "Saved.",
+  "bn.switch_off": "Switch off",
+  "bn.switch_on": "Switch on",
+  "bn.demo": "Preview: payment entry (Bank)",
+  "bn.new_bank_prompt": "New bank name",
+  "bn.choose": "Choose",
+  "bn.new_bank": "New bank name",
+  "bn.transfer_type": "Transfer type",
+  "bn.number": "Number",
+  "bn.date": "Payment date",
+  "bn.slip": "Slip",
   "bpe.new_bank_name": "New bank name",
   "bpe.new_transfer_name": "New transfer type name",
   "bpe.new_bank_branch": "Branch name",
@@ -56015,6 +56059,28 @@ const ur: Dict = {
   "bpe.new_transfer_type": "نئی ٹرانسفر قسم",
   "bpe.new_name_needed": "پہلے نام لکھیں۔",
   "bpe.new_failed": "شامل نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
+  "bpe.bank_not_allowed": "آپ کو بینک شامل کرنے کی اجازت نہیں۔ ایڈمن سے کہیں کہ Settings → Bank میں یہ بینک شامل کرے۔",
+  "setmenu.t_bank_names": "بینک کے نام (ملک کے مطابق)",
+  "setmenu.d_bank_names": "پیمنٹ فارم کے لیے ملک وار بینکوں کے ناموں کی فہرست۔ یہ کمپنی کے اپنے بینک اکاؤنٹ نہیں۔",
+  "bn.title": "ملک وار بینک نام ماسٹر",
+  "bn.hint": "صرف بینک کے نام (اکاؤنٹ نمبر کے بغیر)۔ پیمنٹ فارم اپنے ملک کے بینک دکھاتے ہیں اور ڈراپ ڈاؤن سے نیا نام ڈال سکتے ہیں۔",
+  "bn.country": "ملک",
+  "bn.bank_name": "بینک کا نام",
+  "bn.add": "شامل کریں",
+  "bn.empty": "اس ملک کے لیے ابھی کوئی بینک نام نہیں۔",
+  "bn.name_needed": "پہلے بینک کا نام لکھیں۔",
+  "bn.failed": "بینک کا نام محفوظ نہیں ہو سکا۔",
+  "bn.saved": "محفوظ ہو گیا۔",
+  "bn.switch_off": "بند کریں",
+  "bn.switch_on": "چالو کریں",
+  "bn.demo": "پیش منظر: پیمنٹ انٹری (بینک)",
+  "bn.new_bank_prompt": "نئے بینک کا نام",
+  "bn.choose": "منتخب کریں",
+  "bn.new_bank": "نیا بینک نام",
+  "bn.transfer_type": "ٹرانسفر ٹائپ",
+  "bn.number": "نمبر",
+  "bn.date": "ادائیگی کی تاریخ",
+  "bn.slip": "سلپ",
   "bpe.new_bank_name": "نئے بینک کا نام",
   "bpe.new_transfer_name": "نئی ٹرانسفر قسم کا نام",
   "bpe.new_bank_branch": "برانچ کا نام",
@@ -91110,6 +91176,28 @@ const ar: Dict = {
   "bpe.new_transfer_type": "نوع تحويل جديد",
   "bpe.new_name_needed": "اكتب الاسم أولًا.",
   "bpe.new_failed": "تعذرت الإضافة. حاول مرة أخرى.",
+  "bpe.bank_not_allowed": "ليست لديك صلاحية إضافة البنوك. اطلب من المسؤول إضافة هذا البنك من الإعدادات ← البنك.",
+  "setmenu.t_bank_names": "أسماء البنوك (حسب الدولة)",
+  "setmenu.d_bank_names": "قائمة أسماء البنوك لكل دولة لنماذج الدفع. ليست حسابات الشركة البنكية.",
+  "bn.title": "سجل أسماء البنوك حسب الدولة",
+  "bn.hint": "أسماء البنوك فقط (بدون أرقام حسابات). تعرض نماذج الدفع بنوك دولتها ويمكن إضافة اسم جديد من القائمة.",
+  "bn.country": "الدولة",
+  "bn.bank_name": "اسم البنك",
+  "bn.add": "إضافة",
+  "bn.empty": "لا توجد أسماء بنوك لهذه الدولة بعد.",
+  "bn.name_needed": "اكتب اسم البنك أولًا.",
+  "bn.failed": "تعذر حفظ اسم البنك.",
+  "bn.saved": "تم الحفظ.",
+  "bn.switch_off": "إيقاف",
+  "bn.switch_on": "تشغيل",
+  "bn.demo": "معاينة: إدخال الدفع (بنك)",
+  "bn.new_bank_prompt": "اسم البنك الجديد",
+  "bn.choose": "اختر",
+  "bn.new_bank": "اسم بنك جديد",
+  "bn.transfer_type": "نوع التحويل",
+  "bn.number": "الرقم",
+  "bn.date": "تاريخ الدفع",
+  "bn.slip": "الإيصال",
   "bpe.new_bank_name": "اسم البنك الجديد",
   "bpe.new_transfer_name": "اسم نوع التحويل الجديد",
   "bpe.new_bank_branch": "اسم الفرع",
@@ -126206,6 +126294,28 @@ const fa: Dict = {
   "bpe.new_transfer_type": "نوع انتقال جدید",
   "bpe.new_name_needed": "اول نام را بنویسید.",
   "bpe.new_failed": "افزوده نشد. دوباره تلاش کنید.",
+  "bpe.bank_not_allowed": "اجازهٔ افزودن بانک را ندارید. از مدیر بخواهید این بانک را در تنظیمات ← بانک اضافه کند.",
+  "setmenu.t_bank_names": "نام بانک‌ها (بر اساس کشور)",
+  "setmenu.d_bank_names": "فهرست نام بانک‌ها به تفکیک کشور برای فرم‌های پرداخت. حساب‌های بانکی خود شرکت نیست.",
+  "bn.title": "مستر نام بانک به تفکیک کشور",
+  "bn.hint": "فقط نام بانک (بدون شماره حساب). فرم‌های پرداخت بانک‌های کشور خود را نشان می‌دهند و می‌توان از فهرست نام جدید افزود.",
+  "bn.country": "کشور",
+  "bn.bank_name": "نام بانک",
+  "bn.add": "افزودن",
+  "bn.empty": "هنوز نام بانکی برای این کشور نیست.",
+  "bn.name_needed": "اول نام بانک را بنویسید.",
+  "bn.failed": "نام بانک ذخیره نشد.",
+  "bn.saved": "ذخیره شد.",
+  "bn.switch_off": "غیرفعال",
+  "bn.switch_on": "فعال",
+  "bn.demo": "پیش‌نمایش: ثبت پرداخت (بانک)",
+  "bn.new_bank_prompt": "نام بانک جدید",
+  "bn.choose": "انتخاب",
+  "bn.new_bank": "نام بانک جدید",
+  "bn.transfer_type": "نوع انتقال",
+  "bn.number": "شماره",
+  "bn.date": "تاریخ پرداخت",
+  "bn.slip": "رسید",
   "bpe.new_bank_name": "نام بانک جدید",
   "bpe.new_transfer_name": "نام نوع انتقال جدید",
   "bpe.new_bank_branch": "نام شعبه",
@@ -161301,6 +161411,28 @@ const ps: Dict = {
   "bpe.new_transfer_type": "د لېږد نوی ډول",
   "bpe.new_name_needed": "لومړی نوم ولیکئ.",
   "bpe.new_failed": "اضافه نه شو. بیا هڅه وکړئ.",
+  "bpe.bank_not_allowed": "تاسو ته د بانک د زیاتولو اجازه نشته. له اډمین وغواړئ چې دا بانک په Settings → Bank کې زیات کړي.",
+  "setmenu.t_bank_names": "د بانکونو نومونه (د هیواد له مخې)",
+  "setmenu.d_bank_names": "د تادیې فورمو لپاره د هیواد په اړه د بانکونو د نومونو لیست. د شرکت خپل بانکي حسابونه نه دي.",
+  "bn.title": "د هیواد له مخې د بانک نوم ماسټر",
+  "bn.hint": "یوازې د بانک نومونه (د حساب شمېرې پرته). د تادیې فورمې د خپل هیواد بانکونه ښيي او له لیست نه نوی نوم زیاتولی شئ.",
+  "bn.country": "هیواد",
+  "bn.bank_name": "د بانک نوم",
+  "bn.add": "زیاتول",
+  "bn.empty": "د دې هیواد لپاره لا د بانک نوم نشته.",
+  "bn.name_needed": "لومړی د بانک نوم ولیکئ.",
+  "bn.failed": "د بانک نوم خوندي نه شو.",
+  "bn.saved": "خوندي شو.",
+  "bn.switch_off": "بندول",
+  "bn.switch_on": "چالانول",
+  "bn.demo": "مخکتنه: د تادیې انټري (بانک)",
+  "bn.new_bank_prompt": "د نوي بانک نوم",
+  "bn.choose": "وټاکئ",
+  "bn.new_bank": "نوی د بانک نوم",
+  "bn.transfer_type": "د لېږد ډول",
+  "bn.number": "شمېره",
+  "bn.date": "د تادیې نېټه",
+  "bn.slip": "سلیپ",
   "bpe.new_bank_name": "د نوي بانک نوم",
   "bpe.new_transfer_name": "د لېږد د نوي ډول نوم",
   "bpe.new_bank_branch": "د څانګې نوم",
