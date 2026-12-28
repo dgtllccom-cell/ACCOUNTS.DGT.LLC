@@ -147,6 +147,20 @@ export type SidebarMenuItem = {
 // config is looked up at render time via tr()/translateHeader(); this wrapper only
 // exists so the i18n guard recognizes each label as translated, not hardcoded.
 const nt = (s: string) => s;
+/** Employees (HR) submenu → central dictionary keys, so all 9 labels follow the 5 languages (country-neutral wording). */
+const HR_MENU_KEYS: Record<string, string> = {
+  "Employees": "hra.menu_employees",
+  "Employees Directory & Registration": "hra.menu_directory",
+  "Employee KYC & Documents": "hra.menu_kyc",
+  "Attendance & Leave Management": "hra.menu_attendance",
+  "Payroll Runs & Salary Slips": "hra.menu_payroll",
+  "Payroll Compliance (WPS / SIF / statutory)": "hra.menu_compliance",
+  "Employee Performance & Appraisal": "hra.menu_performance",
+  "Departments & Designations": "hra.menu_departments",
+  "Gratuity & End-of-Service": "hra.menu_gratuity",
+  "Share External Forms": "hra.menu_share_forms",
+};
+
 const SALES_ORDER_PATH = "/dashboard/sales/sales-order";
 const SALES_TRANSFER_REGISTER_HREF = `${SALES_ORDER_PATH}?transfer=1`;
 const LOCAL_SALES_TRANSFER_REGISTER_HREF = `${SALES_TRANSFER_REGISTER_HREF}&source=local`;
@@ -534,7 +548,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
           { label: nt("Employee KYC & Documents"), href: "/dashboard/general-office/employee-kyc", icon: FileText },
           { label: nt("Attendance & Leave Management"), href: "/dashboard/general-office/leave-attendance", icon: CalendarCheck },
           { label: nt("Payroll Runs & Salary Slips"), href: "/dashboard/general-office/payroll", icon: Banknote },
-          { label: nt("UAE WPS & SIF"), href: "/dashboard/general-office/wps-sif", icon: Landmark },
+          { label: nt("Payroll Compliance (WPS / SIF / statutory)"), href: "/dashboard/general-office/wps-sif", icon: Landmark },
           { label: nt("Employee Performance & Appraisal"), href: "/dashboard/general-office/performance", icon: Award },
           { label: nt("Departments & Designations"), href: "/dashboard/general-office/departments", icon: Building2 },
           { label: nt("Gratuity & End-of-Service"), href: "/dashboard/general-office/gratuity", icon: Receipt },
@@ -1236,7 +1250,9 @@ function DigitalDockPremiumSidebarContent({
   const menuQuery = [transferMode ? "transfer=1" : "", templatesMode ? "templates=1" : "", localMode ? "source=local" : "", paymentOptionSource ? `source=${paymentOptionSource}` : ""].filter(Boolean).join("&");
   const menuPath = menuQuery ? `${pathname}?${menuQuery}` : pathname;
   const lang = useActiveLanguage();
-  const tr = (s: string) => s === "Receivable & Payable"
+  const tr = (s: string) => HR_MENU_KEYS[s]
+    ? tUi(lang, HR_MENU_KEYS[s], s)
+    : s === "Receivable & Payable"
     ? tUi(lang, "rpb.title", "Receivable & Payable")
     : s === "Sales Transfer Payment"
     ? tUi(lang, "nav.sales_transfer_payment")
