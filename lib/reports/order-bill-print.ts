@@ -1,5 +1,6 @@
 /** An order's expense bill, and the order's General Expenses Bill, in the ERP's own print templates. */
 import { billCurrency, billTotals, orderBills, type OrderExpenseBill } from "@/lib/clearing/order-expense-bills";
+import { cleanNumbers } from "@/lib/clearing/customs-numbers";
 import { ENTRY_FIELDS, chargesOf, customsForm, type EntryField, type CustomsForm, type CustomsWork } from "@/lib/clearing/customs-entries";
 import { partsWithTruck } from "@/lib/clearing/transport-plan";
 import { t } from "@/lib/i18n/ui";
@@ -78,7 +79,7 @@ export const openGeneralBillPrint = ({ lang, order }: { lang: SupportedLanguage;
 const formWord = (lang: string, f: CustomsForm) => { const x = customsForm(f); return words(lang)(x.key, x.name); };
 /** One customs entry of the Clearing Agent, with everything the agent wrote. */
 export function customsDocument(lang: SupportedLanguage, o: Rec, x: CustomsWork, values: Record<string, string>, br: DocumentBranding | null, all: EntryField[] = ENTRY_FIELDS[x.form]): PrintDocument {
-  const w = words(lang), serials = x.entry?.form === x.form ? x.entry.serials : undefined, c = x.carrier, name = (f: EntryField) => (f.word ? w(f.word, f.name) : f.name), cur = values.currency || "", fee = all.filter((f) => f.group === "charges");
+  const w = words(lang), serials = x.entry?.form === x.form ? x.entry.serials : undefined, c = x.carrier, numbers = cleanNumbers(values.numbers), skip = numbers.length ? ["declarationNo", "declarationDate", "manifestNo", "gatePassNo", "permitNo"].filter((k) => k === "declarationDate" || numbers.some((n) => n.no === values[k])) : [], name = (f: EntryField) => (f.word ? w(f.word, f.name) : f.name), cur = values.currency || "", fee = all.filter((f) => f.group === "charges");
   const state = x.done ? "cleared" : x.entry?.status, status = state ? w(`ce_${state}`, { submitted: "Submitted", under_inspection: "Under inspection", rejected: "Rejected", cleared: "Cleared" }[state]) : "";
   return {
     kind: CUSTOMER_ORDER_KIND, title: formWord(lang, x.form), number: serials?.entry ?? null, date: values.declarationDate || String(x.entry?.savedAt ?? "").slice(0, 10), company: company(br),
@@ -88,7 +89,7 @@ export function customsDocument(lang: SupportedLanguage, o: Rec, x: CustomsWork,
       { role: w("ce_with", "Work With"), lines: [...new Set([x.userName, x.officeName].filter(Boolean))] }
     ],
     fields: ([[w("serial_super", "Super Admin Serial"), serials?.superAdmin], [w("country_serial", "Country Serial"), serials?.country], [w("branch_serial", "Branch Serial"), serials?.branch], [w("order_no", "Order No."), o.order_no], [w("status", "Status"), status],
-      [w("truck", "Truck"), partsWithTruck(o).map((p) => p.carrier.truckNumber).join(", ")], ...all.filter((f) => f.group !== "charges").map((f) => [name(f), f.type === "number" && f.word && values[f.key] ? `${money(Number(values[f.key]))} ${cur}` : values[f.key]]),
+      [w("truck", "Truck"), partsWithTruck(o).map((p) => p.carrier.truckNumber).join(", ")], ...numbers.map((n) => [n.name, [n.no, n.date].filter(Boolean).join(", ")]), ...all.filter((f) => f.group !== "charges" && !skip.includes(f.key)).map((f) => [name(f), f.type === "number" && f.word && values[f.key] ? `${money(Number(values[f.key]))} ${cur}` : values[f.key]]),
       ...(!all.some((f) => f.key === "containerNo") ? [[w("ce_container", "Container No."), c.containerNo]] : [])] as Array<[string, string | undefined]>).filter(([, v]) => v).map(([label, value]) => ({ label, value: value! })),
     columns: [col("n", "#", 8, "center"), col("d", w("ce_group_charges", "Duty and Charges"), 62), col("a", `${w("amount", "Amount")}${cur ? ` (${cur})` : ""}`, 30, "end")],
     rows: fee.map((f, i) => ({ n: String(i + 1), d: name(f), a: Number(values[f.key]) ? money(Number(values[f.key])) : "—" })), foot: { d: w("total", "Total"), a: money(chargesOf(x.form, values, all)) }, sections: goodsSection(lang, o),
