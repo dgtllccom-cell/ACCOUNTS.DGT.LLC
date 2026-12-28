@@ -2,6 +2,7 @@ import { withLocalPg } from "@/lib/db/local-postgres";
 import { type HrScope } from "@/lib/services/hr-api";
 import { sqlScopeCondition } from "@/lib/api/scope-middleware";
 import { ErpPermissionError } from "@/lib/permissions/middleware";
+import { hrCountryRulesService } from "@/lib/services/hr-country-rules-service";
 
 /**
  * HRM employee KYC / QVC service.
@@ -92,7 +93,21 @@ export class HrKycService {
         COALESCE(sum(expiring_soon_count),0)::int AS docs_expiring_30d
         FROM public.hr_employee_kyc_status_v v WHERE ${w}`;
     });
-    return r?.[0] ?? { total: 0, verified: 0, pending: 0, incomplete: 0, expired: 0, docs_expiring_30d: 0 };
+    // document-level expiry split for the 3 page cards (valid / expiring within 30 days / expired); rejected documents are not counted
+    const docs = await withLocalPg(async (sql) => {
+      const w = scopeWhere(sql, scope, "d", "employee_id");
+      return sql`SELECT
+        count(*) FILTER (WHERE d.expiry_date IS NULL OR d.expiry_date > current_date + 30)::int AS docs_valid,
+        count(*) FILTER (WHERE d.expiry_date >= current_date AND d.expiry_date <= current_date + 30)::int AS docs_expiring,
+        count(*) FILTER (WHERE d.expiry_date < current_date)::int AS docs_expired
+        FROM public.hr_employee_kyc_documents d
+        JOIN public.employees e ON e.id = d.employee_id AND e.deleted_at IS NULL
+        WHERE d.deleted_at IS NULL AND d.status <> 'rejected' AND ${w}`;
+    }).catch(() => null);
+    return {
+      ...(r?.[0] ?? { total: 0, verified: 0, pending: 0, incomplete: 0, expired: 0, docs_expiring_30d: 0 }),
+      ...(docs?.[0] ?? { docs_valid: 0, docs_expiring: 0, docs_expired: 0 }),
+    };
   }
 
   /** One employee's full checklist (requirement rows joined to their document rows). */
@@ -100,8 +115,8 @@ export class HrKycService {
     const showIdentifiers = opts.identifiers !== false;
     await assertEmployeeInScope(employeeId, scope);
     return withLocalPg(async (sql) => {
-      const emp = (await sql`SELECT e.id, e.employee_code, e.country_id,
-          COALESCE(c.customer_name, c.company_name, e.employee_code) AS name, co.name AS country_name
+      const emp = (await sql`SELECT e.id, e.employee_code, e.country_id, e.country_branch_id, e.city_branch_id, e.designation,
+          COALESCE(c.customer_name, c.company_name, e.employee_code) AS name, co.name AS country_name, co.iso2 AS country_code
         FROM public.employees e
         LEFT JOIN public.customers c ON c.id = e.person_master_id
         LEFT JOIN public.countries co ON co.id = e.country_id
@@ -122,7 +137,9 @@ export class HrKycService {
           ? it
           : { ...it, document_number: maskIdentifier(it.document_number), file_url: null, office_document_id: null, file_hidden: Boolean(it.file_url || it.office_document_id) }
       );
-      return { employee: emp, items: safe };
+      // the country's own document list (hr_country_rules → code defaults): items outside it are shown as "not required in this country"
+      const rules = await hrCountryRulesService.forCountry(emp?.country_id ?? null).catch(() => null);
+      return { employee: emp, items: safe, countryDocs: rules?.kyc_document_types ?? ["passport"], rulesSource: rules?.source ?? "generic" };
     });
   }
 
