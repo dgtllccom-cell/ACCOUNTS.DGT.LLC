@@ -9,7 +9,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { t } from "@/lib/i18n/ui";
 
-export const metadata = { title: "Branch Shipping Line Dashboard" };
+export async function generateMetadata() {
+  const lang = await getRequestLanguage();
+  return { title: t(lang, "sldash.title", "Shipping Line Dashboard") };
+}
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 

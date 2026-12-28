@@ -15,7 +15,7 @@ import { Database, Download, LayoutDashboard, Printer, Settings2, Ship, X } from
 import { DemoTopBar, demoGhostBtn, demoSelect, demoWhiteBtn } from "@/components/design/demo-kit";
 import { RowMoreMenu } from "@/components/layout/top-bar-tools";
 import {
-  DashboardGrid, DashboardRoot, DashCard, DashRow, Donut, FinCards, KpiCards, Legend, MonthBars, Pipeline, QuickLinks, StatusPill,
+  DashboardGrid, DashboardRoot, DashCard, DashError, DashRow, Donut, FinCards, KpiCards, Legend, MonthBars, Pipeline, QuickLinks, StatusPill,
   n0, shortMoney, type WidgetRenderers
 } from "@/components/dashboard/dashboard-kit";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -66,7 +66,7 @@ export function CountryAdminDashboardView({ data, layout, countries, isSuperAdmi
   const qs = (extra: string) => `/dashboard/country?countryId=${cid}${extra}` as Route;
   const dateText = now ? `${pad(now.getDate())} ${months[now.getMonth()]} ${now.getFullYear()}` : "";
   const timeText = now ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : "";
-  const money = (v: number) => (financialsHidden ? "—" : shortMoney(v, cur));
+  const money = (v: number) => (financialsHidden ? "—" : shortMoney(v, cur, s.lang));
   const pct = (curV: number, prev: number) => {
     if (financialsHidden) return "";
     if (!prev) return k("this_month_value", "This month {v}").replace("{v}", money(curV));
@@ -91,7 +91,7 @@ export function CountryAdminDashboardView({ data, layout, countries, isSuperAdmi
     if (action === "reverse") return k("appr_reverse", "Reverse request");
     if (action === "lock") return k("appr_lock", "Lock request");
     if (action === "unlock") return k("appr_unlock", "Unlock request");
-    return action || "—";
+    return k("appr_other", "Approval request");
   };
   const rozType = (cat: string | null) => {
     const v = (cat || "").toLowerCase();
@@ -403,7 +403,7 @@ export function CountryAdminDashboardView({ data, layout, countries, isSuperAdmi
           <X className="h-3.5 w-3.5" aria-hidden />
         </button>
       </DemoTopBar>
-      {data.error ? <div className="dk-err" role="alert">{data.error}</div> : null}
+      <DashError detail={data.error} />
       {financialsHidden ? (
         <div className="dk-note" data-testid="financials-hidden" role="note">
           {g("bdash.fin_hidden", "Financial figures (purchases, sales, balances and ledgers) are not part of your access.")}

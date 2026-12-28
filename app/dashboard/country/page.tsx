@@ -9,7 +9,10 @@ import { CountryAdminDashboardView } from "@/features/dashboard/components/count
 import { emptyCountryAdminData, loadCountryAdminDashboard, loadDashboardCountries } from "@/lib/dashboard/country-admin-data";
 import { readDashboardLayout } from "@/lib/dashboard/layout-store";
 
-export const metadata = { title: "Country Dashboard" };
+export async function generateMetadata() {
+  const lang = await getRequestLanguage();
+  return { title: t(lang, "codash.title", "Country Dashboard") };
+}
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;

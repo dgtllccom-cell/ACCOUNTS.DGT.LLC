@@ -15,6 +15,7 @@ import { DemoTopBar, demoGhostBtn, demoNewBtn, demoSelect, demoWhiteBtn } from "
 import { PagePrintMenu } from "@/components/layout/page-print-menu";
 import { DashboardRoot } from "@/components/dashboard/dashboard-kit";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
 import {
   DASHBOARD_CATALOGUE,
   DASHBOARD_ROLE_META,
@@ -27,11 +28,12 @@ import {
 } from "@/lib/dashboard/layout";
 import { useDashboardLayout } from "@/lib/dashboard/use-dashboard-layout";
 
-function savedAt(iso: string | null): string | null {
+/** "14 May 2026 · 13:05" with the month name in the reader's language (lib/datetime/erp-date.ts). */
+function savedAt(iso: string | null, lang: string): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
-  const mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()];
+  const mon = (MONTHS_SHORT[lang] ?? MONTHS_SHORT.en)[d.getMonth()];
   return `${String(d.getDate()).padStart(2, "0")} ${mon} ${d.getFullYear()} · ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
@@ -76,14 +78,17 @@ export function DashboardLayoutSettings({ role, initial }: { role: DashboardRole
       setOk(true);
       setTimeout(() => setOk(false), 1600);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      // the reader sees a message in their language; the server's technical reason is not shown
+      const status = e instanceof Error ? Number((e.message.match(/HTTP (\d{3})/) ?? [])[1]) : NaN;
+      const forbidden = status === 401 || status === 403 || (e instanceof Error && /forbidden|super admin|not allowed|permission/i.test(e.message));
+      setError(forbidden ? s.t("save_forbidden", "Only the Super Admin can save dashboard settings.") : s.t("save_failed", "The layout could not be saved. Please try again."));
     } finally {
       setBusy(false);
     }
   };
 
   const shown = draft.order.filter((id) => !draft.hidden.includes(id));
-  const last = savedAt(saved.updated_at);
+  const last = savedAt(saved.updated_at, s.lang);
 
   return (
     <DashboardRoot role={role} testId={`dashboard-settings-${role}`}>
