@@ -30,7 +30,20 @@ export type BlGoodsItem = {
   primaryAmount: number;
   finalAmount: number;
   qualityReportStatus: string;
+  /** the container this line travels in */
+  containerNo?: string;
+  sealNo?: string;
+  containerType?: string;
+  containerSize?: string;
+  /** kilograms of a divide type that was added in Settings */
+  divideKg?: number | null;
 };
+
+/** Kilograms in one unit of the divide type: Kg, Lb, Maund, Ton, or one that Settings gave its own weight. */
+export function divideKgOf(type: string, own?: number | null): number {
+  const k = String(type ?? "").toLowerCase().replace(/^[dp]\//, "");
+  return Number(own) > 0 ? Number(own) : k === "ton" || k === "mt" ? 1000 : k === "maund" ? 40 : k === "lbs" ? 0.45359237 : 1;
+}
 
 export function roundPrecision(val: number, decimals = 2): number {
   const factor = Math.pow(10, decimals);
@@ -48,6 +61,7 @@ export function calculateBlGoodsItem(draft: {
   op: string;
   currency2: string;
   rate2: number | string;
+  divideKg?: number | null;
 }) {
   const qtyNo = Math.max(0, Number(draft.qtyNo) || 0);
   const qtyKgs = Math.max(0, Number(draft.qtyKgs) || 0);
@@ -70,18 +84,11 @@ export function calculateBlGoodsItem(draft: {
 
   // Primary Amount based on Price Type & Divide Type
   let primaryAmount = 0;
-  if (draft.priceType === "P/TON") {
-    primaryAmount = tons * rate1;
-  } else if (draft.priceType === "P/BAG" || draft.priceType === "P/ITEM") {
-    primaryAmount = qtyNo * rate1;
-  } else {
-    // Default P/KGs
-    if (draft.divideType === "D/TON") {
-      primaryAmount = tons * rate1;
-    } else {
-      primaryAmount = netWeight * rate1;
-    }
-  }
+  const price = String(draft.priceType ?? "").toUpperCase();
+  if (["P/BAG", "P/ITEM", "P/QTY"].includes(price)) primaryAmount = qtyNo * rate1;
+  else if (["P/TON", "P/MT", "P/LBS"].includes(price)) primaryAmount = (netWeight / divideKgOf(price)) * rate1;
+  // priced by weight: the divide type says for how many kilograms the rate is
+  else primaryAmount = (netWeight / divideKgOf(draft.divideType, draft.divideKg)) * rate1;
 
   // Currency conversion (historical rate, executed once)
   let finalAmount = 0;
