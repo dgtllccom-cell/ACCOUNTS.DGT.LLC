@@ -9,6 +9,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { rethrowIfNextControlFlow } from "@/lib/api/response";
 import { assertShippingUserExplicitPermission } from "@/lib/permissions/shipping-explicit-gate";
+import { saveEmployeeCore } from "@/lib/hr/employee-core";
 
 export const dynamic = "force-dynamic";
 
@@ -220,6 +221,24 @@ export async function GET(request: NextRequest) {
       });
     }
 
+    // Branch-level registers show a User column (who registered the employee): add the creator's user code + name.
+    try {
+      type Creator = { id: string; user_code: string | null; full_name: string | null };
+      const creatorIds = Array.from(new Set(filtered.map((e: { created_by?: string | null }) => e.created_by).filter(Boolean))) as string[];
+      if (creatorIds.length > 0) {
+        const creators = (await withLocalPg(async (sql) =>
+          sql`SELECT id, user_code, full_name FROM public.profiles WHERE id = ANY(${creatorIds}::uuid[])`
+        )) as unknown as Creator[] | null;
+        const byId = new Map((creators ?? []).map((p) => [String(p.id), p]));
+        filtered = filtered.map((e: { created_by?: string | null }) => {
+          const p = e.created_by ? byId.get(String(e.created_by)) : undefined;
+          return p ? { ...e, created_by_code: p.user_code ?? null, created_by_name: p.full_name ?? null } : e;
+        });
+      }
+    } catch (creatorErr) {
+      rethrowIfNextControlFlow(creatorErr);
+    }
+
     return NextResponse.json({ employees: filtered });
   } catch (err: any) {
     rethrowIfNextControlFlow(err);
@@ -300,6 +319,14 @@ export async function POST(request: NextRequest) {
     if (!session.isSuperAdmin && countryId && !session.countryIds.includes(countryId)) {
       return NextResponse.json({ error: "Country scope is not allowed for this user." }, { status: 403 });
     }
+    // Role scope for the placement: Country Admin → own country, branch users → own branch only.
+    if (!session.isSuperAdmin && countryId && !recordInSessionScope(session, {
+      country_id: countryId,
+      country_branch_id: countryBranchId || null,
+      city_branch_id: cityBranchId || null,
+    })) {
+      return NextResponse.json({ error: "Branch scope is not allowed for this user." }, { status: 403 });
+    }
 
     const newEmployeeId = await withLocalPg(async (sql) => {
       // One Employee per Person Master record, and the person must be inside the caller's country.
@@ -371,6 +398,8 @@ export async function POST(request: NextRequest) {
         )
         RETURNING id, employee_code, category, designation, department
       `;
+      // Per-country core fields (working days, leave entitlement) — written only when migration 20261299 is applied.
+      await saveEmployeeCore(sql, row.id, body);
       return row.id;
     });
 

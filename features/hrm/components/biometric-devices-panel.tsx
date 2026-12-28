@@ -12,9 +12,10 @@ import { Fingerprint, KeyRound, Loader2, Plus, Power, Upload, UserCheck, X, Copy
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { apiGet, apiPatch, apiPost } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
+import { hrInput } from "./hr-ui-kit";
 
 type Row = Record<string, any>;
-const INP = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 dark:border-slate-700 dark:bg-slate-800";
+const INP = hrInput;
 
 const EVENT_TONE: Record<string, string> = {
   applied: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300",

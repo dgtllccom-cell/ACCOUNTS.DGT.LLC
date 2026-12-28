@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { saveEmployeeCore } from "@/lib/hr/employee-core";
 import { recordInSessionScope } from "@/lib/api/scope-middleware";
 import { requireErpSession } from "@/lib/auth/session";
 import { localizeRecordNames, wantsRawRecord } from "@/lib/i18n/localize-records";
@@ -215,6 +216,8 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
           updated_at = now()
         WHERE id = ${params.id}::uuid AND deleted_at IS NULL
       `;
+      // Per-country core fields (working days, leave entitlement) — written only when migration 20261299 is applied.
+      await saveEmployeeCore(sql, params.id, body);
 
       const rows = await sql`
         SELECT 

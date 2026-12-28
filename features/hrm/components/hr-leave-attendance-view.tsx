@@ -2,46 +2,55 @@
 "use client";
 
 /**
- * Leave & Attendance (HRM). The Attendance Register shows REAL office_attendance records for the
- * selected date — manual, Face-ID / biometric device and HR-corrected rows alike. An employee
- * without a record is shown as "Not recorded"; nothing is invented (the earlier register derived
- * status and times from the row index and showed demo employees when the list was empty).
+ * Attendance & Leave Management (HRM). Works for every country, not one office:
+ *  - each employee's expected duty time is his own (set on his employee form), else his country's rule
+ *    (editable hr_country_rules row → built-in default — lib/hr-attendance/country-rules-adapter.ts);
+ *  - late minutes = check-in after that duty start; working days follow the country / employee work week;
+ *  - leave balance = entitlement (employee's own leave days → country default → leave type) − approved days.
+ * Role scope: Super Admin all countries, Country Admin his country, Branch his branch — enforced by the API; the
+ * one role + country dropdown only narrows what the API returned. Registers show REAL records only.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Loader2, Plus, Pencil, Trash2, X, Check, Ban, RefreshCw, Play, CalendarCheck, Users, Clock, Search,
-  Fingerprint, UserX, AlertCircle, CheckCircle2,
+  CalendarCheck, CalendarDays, Check, Ban, Clock, FileText, Loader2, Pencil, Plus, Printer, RefreshCw, Sheet, Trash2, Users, Fingerprint, Download,
 } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
-import { apiGet, apiPost, apiPatch, apiDelete } from "@/lib/api/client";
-import { Th } from "@/components/ui/translated-th";
-import { UniversalPrintActionButton } from "@/components/reports/universal-print-action-button";
+import { t as tGlobal } from "@/lib/i18n/ui";
+import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api/client";
+import { printStore } from "@/lib/store/print-store";
+import { useErpPageMenu } from "@/components/layout/erp-page-menu";
+import { ScopeFilter, useScopeFilter, roleLabel } from "@/components/layout/top-bar-tools";
+import {
+  DEMO_CARD_COLORS, DemoBar, DemoBigFigure, DemoCard, DemoCards, DemoChip, DemoListBar, DemoTablePanel, DemoTile, DemoTileRow, DemoTopBar,
+  demoInput, demoListBtn, demoNewBtn,
+} from "@/components/design/demo-kit";
+import { HrPager, useHrPager, HrAlert, HrModal, HrPage, HrState, HrStateRow, hrBtnPrimary, hrBtnSecondary, hrChipCls, hrIconBtn, hrInput, hrLabel, hrRowBtn, hrSub, hrTableWrap, hrTd, hrTh, hrNum, hrTr, type HrTone } from "./hr-ui-kit";
+import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 import { BiometricDevicesPanel } from "@/features/hrm/components/biometric-devices-panel";
+import { columnsFor, PhaseForm, setupEndpoint, type SetupTab } from "@/features/hrm/components/hr-leave-attendance-setup";
+import { resolveCountryRules, type HrCountryRules } from "@/lib/hr-attendance/country-rules-adapter";
+import {
+  expectedDuty, hhmm, isApproved, isPending, isWorkingDay, lateMinutes, leaveBalance, leaveDaysCharged, leaveEntitlement,
+  onApprovedLeave, workHours, workWeek,
+} from "@/lib/hr-attendance/rules";
+import { buildLeaveSlip, buildMonthlyAttendanceSheet, buildRegisterPrint } from "@/lib/hr-attendance/print";
+import { cn } from "@/lib/utils";
 
-import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
-import { DemoKpiCards } from "@/features/reports/components/demo-page-parts";
 type Row = Record<string, any>;
-type Tab = "attendance" | "devices" | "balances" | "leave_types" | "shifts" | "holidays" | "corrections";
+export type AttendanceView = "attendance" | "leave" | "balances" | "devices" | SetupTab;
+type Ctx = { employees: Row[]; leaveTypes: Row[]; holidays: Row[]; rules: Record<string, HrCountryRules>; canWrite: boolean; level: "super_admin" | "country" | "branch"; year: number };
 
-const INP = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 dark:border-slate-700 dark:bg-slate-800";
-const NUM = (v: any) => new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(Number(v) || 0);
 const today = () => new Date().toISOString().slice(0, 10);
-const hhmm = (t: unknown) => (t ? String(t).slice(0, 5) : "—");
+const N = (v: unknown) => (v == null || v === "" ? "—" : String(Math.round(Number(v) * 100) / 100));
+const MAIN_VIEWS = ["attendance", "leave", "balances"] as const;
+const SETUP_VIEWS = ["leave_types", "shifts", "holidays", "corrections", "devices"] as const;
+const DEFAULT_LEAVE_TYPES = ["Annual", "Sick", "Casual", "Unpaid"];
 
-const CORR_TONE: Record<string, string> = {
-  pending: "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300",
-  approved: "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300",
-  applied: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
-  rejected: "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300",
-};
+type AttStatus = "present" | "late" | "absent" | "leave" | "weekly_off" | "not_recorded" | "other";
+const STATUS_TONE: Record<AttStatus, HrTone> = { present: "green", late: "amber", absent: "red", leave: "blue", weekly_off: "slate", not_recorded: "slate", other: "slate" };
+const LEAVE_TONE: Record<string, HrTone> = { pending: "amber", approved: "green", rejected: "red", cancelled: "slate" };
 
-type AttRow = {
-  id: string; code: string; name: string; department: string; branch: string; country: string;
-  checkIn: string; checkOut: string; hours: number | null; late: number | null; overtime: number | null;
-  status: "present" | "late" | "absent" | "leave" | "not_recorded" | "other"; rawStatus: string | null; source: string | null;
-};
-
-function normStatus(raw: string | null | undefined, late: number | null): AttRow["status"] {
+function normStatus(raw: string | null | undefined, late: number | null): AttStatus {
   const v = (raw ?? "").toLowerCase();
   if (!v) return "not_recorded";
   if (v.includes("absent")) return "absent";
@@ -50,588 +59,668 @@ function normStatus(raw: string | null | undefined, late: number | null): AttRow
   if (v.includes("present") || v.includes("wfh") || v.includes("work from home") || v.includes("half")) return "present";
   return "other";
 }
-
-const STATUS_TONE: Record<AttRow["status"], string> = {
-  present: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300",
-  late: "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300",
-  absent: "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300",
-  leave: "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300",
-  not_recorded: "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400",
-  other: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+const leaveStatusKey = (st: string | null | undefined) => {
+  const v = String(st ?? "").toLowerCase();
+  if (isApproved(v)) return "approved";
+  if (v.includes("reject")) return "rejected";
+  if (v.includes("cancel")) return "cancelled";
+  return "pending";
 };
 
-export function HrLeaveAttendanceView({ lang }: { lang?: string }) {
+export function HrLeaveAttendanceView({ lang, initialView }: { lang?: string; initialView?: AttendanceView }) {
   const s = useErpScreen("hrm", lang);
-  const [tab, setTab] = useState<Tab>("attendance");
-  const [rows, setRows] = useState<Row[]>([]);
-  const [employees, setEmployees] = useState<Row[]>([]);
+  const [view, setView] = useState<AttendanceView>(initialView ?? "attendance");
+  const [ctx, setCtx] = useState<Ctx | null>(null);
   const [attendance, setAttendance] = useState<Row[]>([]);
+  const [leave, setLeave] = useState<Row[]>([]);
+  const [setupRows, setSetupRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [year, setYear] = useState(new Date().getFullYear());
-  const [editing, setEditing] = useState<Row | null>(null);
-  const [showForm, setShowForm] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [from, setFrom] = useState(today());
+  const [to, setTo] = useState(today());
   const [search, setSearch] = useState("");
-  const [countryFilter, setCountryFilter] = useState("all");
-  const [branchFilter, setBranchFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [selectedDate, setSelectedDate] = useState(today());
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [entry, setEntry] = useState<Row | null>(null);
+  const [leaveForm, setLeaveForm] = useState<Row | null>(null);
+  const [setupEdit, setSetupEdit] = useState<{ row: Row | null } | null>(null);
 
-  const endpoint = tab === "leave_types" ? "/api/erp/hr/leave-types"
-    : tab === "shifts" ? "/api/erp/hr/shifts"
-    : tab === "holidays" ? "/api/erp/hr/holidays"
-    : tab === "balances" ? "/api/erp/hr/leave-balances"
-    : "/api/erp/hr/attendance-corrections";
+  const year = Number((to || today()).slice(0, 4));
+  const isSetup = (SETUP_VIEWS as readonly string[]).includes(view);
 
   const load = useCallback(async () => {
-    if (tab === "devices") { setLoading(false); return; }
     setLoading(true);
     setError(null);
     try {
-      const e = await apiGet<{ rows: Row[] }>("/api/erp/hr/employees");
-      setEmployees(e.rows ?? []);
-      if (tab === "attendance") {
-        const a = await apiGet<{ attendance: Row[] }>(`/api/erp/general-office/attendance?from=${selectedDate}&to=${selectedDate}`);
-        setAttendance(a.attendance ?? []);
-      } else {
-        let url = endpoint;
-        if (tab === "balances" || tab === "holidays") url += `?year=${year}`;
-        const res = await apiGet<{ rows: Row[] }>(url);
-        setRows(res.rows ?? []);
+      const c = await apiGet<Ctx>(`/api/erp/hr/attendance-leave?year=${year}`);
+      setCtx(c);
+      const [a, l] = await Promise.all([
+        apiGet<{ attendance: Row[] }>(`/api/erp/general-office/attendance?from=${from}&to=${to}`),
+        // the whole year (balances) + anything overlapping the chosen range
+        apiGet<{ leave: Row[] }>(`/api/erp/general-office/leave?from=${from < `${year}-01-01` ? from : `${year}-01-01`}&to=${to > `${year}-12-31` ? to : `${year}-12-31`}`),
+      ]);
+      setAttendance(a.attendance ?? []);
+      setLeave(l.leave ?? []);
+      if (view !== "devices" && (SETUP_VIEWS as readonly string[]).includes(view)) {
+        const ep = setupEndpoint(view as SetupTab);
+        const r = await apiGet<{ rows: Row[] }>(view === "holidays" ? `${ep}?year=${year}` : ep);
+        setSetupRows(r.rows ?? []);
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [endpoint, tab, year, selectedDate]);
-
-  useEffect(() => { void load(); }, [load]);
-
-  const save = async (payload: Row) => {
-    if (editing?.id) await apiPatch(`${endpoint}/${editing.id}`, payload);
-    else await apiPost(endpoint, payload);
-    setShowForm(false);
-    setEditing(null);
-    await load();
-  };
-  const remove = async (r: Row) => {
-    if (!window.confirm(s.t("confirm_delete", "Delete this record?"))) return;
-    try { await apiDelete(`${endpoint}/${r.id}`); await load(); }
-    catch (e) { setError(e instanceof Error ? e.message : String(e)); }
-  };
-  const balanceAction = async (action: "initialize" | "recompute") => {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await apiPost<{ upserted?: number; updated?: number }>("/api/erp/hr/leave-balances", { action, year });
-      await load();
-      window.alert(`${action === "initialize" ? s.t("bal_initialize", "Initialize Year") : s.t("bal_recompute", "Recompute")}: ${res.upserted ?? res.updated ?? 0}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
-      setBusy(false);
+      setLoading(false);
     }
-  };
-  const correctionAction = async (id: string, action: "approve" | "reject" | "apply") => {
-    setBusy(true);
-    try { await apiPatch(`/api/erp/hr/attendance-corrections/${id}`, { action }); await load(); }
+  }, [from, to, year, view]);
+  useEffect(() => { void load(); }, [load]);
+
+  // ── scope: one role + country (Super Admin) / branch (Country Admin) dropdown over the employees the API returned
+  const sf = useScopeFilter<Row>(ctx?.employees ?? [], (e) => e.country_name, (e) => e.city_branch_name);
+  const empById = useMemo(() => new Map((ctx?.employees ?? []).map((e) => [e.id, e])), [ctx]);
+  const scopedIds = useMemo(() => new Set(sf.filtered.map((e) => e.id)), [sf.filtered]);
+  const rulesFor = useCallback((e: Row | undefined | null): HrCountryRules => {
+    const code = String(e?.country_code ?? "").toUpperCase();
+    return ctx?.rules?.[code] ?? resolveCountryRules(code);
+  }, [ctx]);
+  const holidaySet = useCallback((e: Row | undefined | null) => {
+    const set = new Set<string>();
+    for (const h of ctx?.holidays ?? []) if (!h.country_id || h.country_id === e?.country_id) set.add(String(h.holiday_date).slice(0, 10));
+    return set;
+  }, [ctx]);
+  const scopeText = useMemo(() => {
+    const base = sf.value || (sf.level === "super_admin" ? tGlobal(s.lang, "tb.scope_all_countries", "All Countries (Global)") : sf.scope.branchDisplayName || sf.scope.countryName || "");
+    return `${roleLabel(s.lang, sf.scope)} · ${base}`;
+  }, [sf.value, sf.level, sf.scope, s.lang]);
+
+  const statusLabel = useCallback((st: AttStatus) => ({
+    present: s.t("att_present", "Present"), late: s.t("att_late", "Late"), absent: s.t("att_absent", "Absent"), leave: s.t("att_leave", "On leave"),
+    weekly_off: s.t("al_weekly_off", "Weekly off"), not_recorded: s.t("att_not_recorded", "Not recorded"), other: s.t("att_other", "Other"),
+  })[st], [s]);
+  const leaveStatusLabel = useCallback((st: string | null | undefined) => s.t(`al_ls_${leaveStatusKey(st)}`, leaveStatusKey(st)), [s]);
+  const leaveTypeLabel = useCallback((lt: string) => {
+    const k = String(lt || "").toLowerCase();
+    return ["annual", "sick", "casual", "unpaid"].includes(k) ? s.t(`al_lt_${k}`, lt) : lt;
+  }, [s]);
+  const sourceLabel = (src: string | null | undefined) =>
+    src === "device" ? s.t("src_device", "Face-ID / device") : src === "import" ? s.t("src_import", "Device log import") : src === "correction" ? s.t("src_correction", "HR correction") : src ? s.t("src_manual", "Manual") : "—";
+
+  // ── attendance register (real records; a single day also lists every employee without a record)
+  const register = useMemo(() => {
+    const out: Row[] = [];
+    const byKey = new Map<string, Row>();
+    for (const a of attendance) byKey.set(`${a.employee_id}|${String(a.attendance_date).slice(0, 10)}`, a);
+    const singleDay = from === to;
+    const dates = singleDay ? [from] : [];
+    const push = (e: Row, date: string, a: Row | null) => {
+      const rules = rulesFor(e);
+      const duty = expectedDuty(e, rules);
+      const late = a ? (a.late_minutes != null ? Number(a.late_minutes) : lateMinutes(a.check_in, duty.from)) : null;
+      let status: AttStatus = a ? normStatus(a.status, late) : "not_recorded";
+      if (!a && onApprovedLeave(e.id, date, leave as any)) status = "leave";
+      else if (!a && !isWorkingDay(date, workWeek(e, rules), holidaySet(e))) status = "weekly_off";
+      out.push({
+        key: `${e.id}|${date}`, id: a?.id ?? null, employee: e, date, duty, dutySource: duty.source,
+        checkIn: hhmm(a?.check_in) || "—", checkOut: hhmm(a?.check_out) || "—",
+        hours: a?.work_hours != null ? Number(a.work_hours) : workHours(a?.check_in, a?.check_out),
+        late, status, source: a?.source ?? (a ? "manual" : null), raw: a,
+      });
+    };
+    if (singleDay) {
+      for (const e of sf.filtered) for (const d of dates) push(e, d, byKey.get(`${e.id}|${d}`) ?? null);
+    } else {
+      for (const a of attendance) {
+        const e = empById.get(a.employee_id);
+        if (e && scopedIds.has(e.id)) push(e, String(a.attendance_date).slice(0, 10), a);
+      }
+    }
+    return out;
+  }, [attendance, leave, from, to, sf.filtered, empById, scopedIds, rulesFor, holidaySet]);
+
+  const q = search.trim().toLowerCase();
+  const matchEmp = (e: Row | undefined) => !q || [e?.name, e?.employee_code, e?.department, e?.city_branch_name].some((x) => String(x ?? "").toLowerCase().includes(q));
+  const registerShown = useMemo(() => register.filter((r) => matchEmp(r.employee) && (statusFilter === "all" || r.status === statusFilter)), [register, q, statusFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── leave requests overlapping the range, and balances for the year
+  const leaveInRange = useMemo(() => leave.filter((l) => scopedIds.has(l.employee_id) && String(l.from_date).slice(0, 10) <= to && String(l.to_date ?? l.from_date).slice(0, 10) >= from), [leave, scopedIds, from, to]);
+  const leaveShown = useMemo(() => leaveInRange.filter((l) => matchEmp(empById.get(l.employee_id)) && (statusFilter === "all" || leaveStatusKey(l.status) === statusFilter)), [leaveInRange, q, statusFilter, empById]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const leaveTypesFor = useCallback((e: Row) => {
+    const fromTable = (ctx?.leaveTypes ?? []).filter((lt) => !lt.country_id || lt.country_id === e.country_id);
+    const list = fromTable.length ? fromTable.map((lt) => ({ name: String(lt.name), days: Number(lt.annual_entitlement_days ?? 0) })) : DEFAULT_LEAVE_TYPES.map((n) => ({ name: n, days: 0 }));
+    return list;
+  }, [ctx]);
+  const balanceFor = useCallback((e: Row, type: string, excludeRequestId?: string) => {
+    const lt = leaveTypesFor(e).find((x) => x.name.toLowerCase() === type.toLowerCase());
+    const ent = leaveEntitlement(type, e, rulesFor(e), lt?.days ?? 0);
+    return leaveBalance({ employeeId: e.id, leaveType: type, year, entitlement: ent, requests: leave as any, excludeRequestId });
+  }, [leaveTypesFor, rulesFor, leave, year]);
+
+  const balances = useMemo(() => {
+    const out: Row[] = [];
+    for (const e of sf.filtered) {
+      if (!matchEmp(e)) continue;
+      for (const lt of leaveTypesFor(e)) {
+        const b = balanceFor(e, lt.name);
+        if (b.entitlement <= 0 && b.used <= 0 && b.pending <= 0) continue;
+        out.push({ key: `${e.id}|${lt.name}`, employee: e, type: lt.name, ...b });
+      }
+    }
+    return out;
+  }, [sf.filtered, leaveTypesFor, balanceFor, q]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── cards: this page's own figures (the "to" day + the year)
+  const cards = useMemo(() => {
+    const day = to;
+    const dayRows = register.filter((r) => r.date === day);
+    const recByEmp = new Map<string, Row>();
+    for (const a of attendance) if (String(a.attendance_date).slice(0, 10) === day) recByEmp.set(a.employee_id, a);
+    let present = 0, late = 0, absent = 0;
+    for (const e of sf.filtered) {
+      const a = recByEmp.get(e.id);
+      if (!a) continue;
+      const st = normStatus(a.status, a.late_minutes != null ? Number(a.late_minutes) : lateMinutes(a.check_in, expectedDuty(e, rulesFor(e)).from));
+      if (st === "late") late++; else if (st === "absent") absent++; else if (st === "present") present++;
+    }
+    const scopedLeave = leave.filter((l) => scopedIds.has(l.employee_id));
+    const onLeaveToday = sf.filtered.filter((e) => onApprovedLeave(e.id, day, scopedLeave as any)).length;
+    const pending = scopedLeave.filter((l) => isPending(l.status)).length;
+    const approvedDays = scopedLeave.filter((l) => isApproved(l.status) && String(l.from_date).slice(0, 4) === String(year)).reduce((x, l) => x + Number(l.days || 0), 0);
+    let ent = 0, used = 0;
+    for (const e of sf.filtered) { const b = balanceFor(e, "Annual"); ent += b.entitlement; used += b.used; }
+    return { day, present, late, absent, notRecorded: Math.max(0, sf.filtered.length - recByEmp.size), dayRows: dayRows.length, onLeaveToday, pending, approvedDays, ent, used, employees: sf.filtered.length };
+  }, [register, attendance, leave, sf.filtered, scopedIds, to, year, rulesFor, balanceFor]);
+
+  // ── actions
+  const run = async (fn: () => Promise<unknown>, ok: string) => {
+    setBusy(true); setError(null); setNotice(null);
+    try { await fn(); setNotice(ok); await load(); }
     catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); }
   };
-  const adjustBalance = async (r: Row) => {
-    const v = window.prompt(s.t("adjust_prompt", "Adjustment days (+/-):"));
-    if (v == null) return;
-    const days = Number(v);
-    if (Number.isNaN(days)) return;
-    try { await apiPatch(`/api/erp/hr/leave-balances/${r.id}`, { adjustmentDays: days }); await load(); }
-    catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+  const decideLeave = (l: Row, status: "Approved" | "Rejected") => run(async () => {
+    await apiPatch(`/api/erp/general-office/leave/${l.id}`, { status });
+    // keep the stored balance table (payroll reads it) in step — best effort, HR write roles only
+    try { await apiPost("/api/erp/hr/leave-balances", { action: "recompute", year: Number(String(l.from_date).slice(0, 4)) }); } catch { /* not an HR writer: the live balance above is still correct */ }
+  }, status === "Approved" ? s.t("al_done_approved", "Leave approved.") : s.t("al_done_rejected", "Leave rejected."));
+  const deleteLeave = (l: Row) => {
+    if (!window.confirm(s.t("confirm_delete", "Delete this record?"))) return;
+    void run(() => apiDelete(`/api/erp/general-office/leave/${l.id}`), s.t("al_done_deleted", "Deleted."));
+  };
+  const syncBalances = (action: "initialize" | "recompute") => run(() => apiPost("/api/erp/hr/leave-balances", { action, year }), s.t("al_done_synced", "Stored balances updated."));
+
+  // ── prints (shared print preview; language can be switched there)
+  const openDoc = (title: string, build: (lang: string) => string) =>
+    printStore.openPrint(build(s.lang), title, { lang: s.lang, rebuild: ({ lang: l }) => build(l), templateKey: "hr-attendance" });
+  const month = from.slice(0, 7);
+  const printMonthly = async (blank = false) => {
+    try {
+      const [y, m] = month.split("-").map(Number);
+      const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      const monthRows = blank ? [] : (await apiGet<{ attendance: Row[] }>(`/api/erp/general-office/attendance?from=${month}-01&to=${month}-${String(last).padStart(2, "0")}`)).attendance ?? [];
+      const title = blank ? s.t("al_sheet_template", "Monthly Attendance Sheet — Template") : s.t("al_sheet_title", "Monthly Attendance Sheet");
+      openDoc(title, (l) => buildMonthlyAttendanceSheet({
+        lang: l, month, scopeLabel: scopeText, blank,
+        employees: sf.filtered.filter(matchEmp) as any, attendance: monthRows as any, leave: blank ? [] : leave as any,
+        rulesFor: (e) => rulesFor(e as any), holidays: new Set((ctx?.holidays ?? []).map((h) => String(h.holiday_date).slice(0, 10))),
+      }));
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+  };
+  const printSlip = (l: Row) => {
+    const e = empById.get(l.employee_id);
+    if (!e) return;
+    const b = balanceFor(e, l.leave_type);
+    openDoc(s.t("al_slip_title", "Leave Application / Approval Slip"), (lg) => buildLeaveSlip({
+      lang: lg, request: l as any, employee: e as any, duty: expectedDuty(e, rulesFor(e)), balance: b,
+      statusLabel: tGlobal(lg, `hrm.al_ls_${leaveStatusKey(l.status)}`, leaveStatusKey(l.status)),
+      leaveTypeLabel: ["annual", "sick", "casual", "unpaid"].includes(String(l.leave_type).toLowerCase()) ? tGlobal(lg, `hrm.al_lt_${String(l.leave_type).toLowerCase()}`, l.leave_type) : l.leave_type,
+    }));
+  };
+  const printRegister = () => {
+    const tr = (lg: string, k: string, f: string) => tGlobal(lg, `hrm.${k}`, f);
+    if (view === "leave") return openDoc(s.t("al_leave_register", "Leave Register"), (lg) => buildRegisterPrint({
+      lang: lg, title: tr(lg, "al_leave_register", "Leave Register"), scopeLabel: `${scopeText} · ${from} – ${to}`, emptyLabel: tr(lg, "empty", "No records found."),
+      columns: [{ label: tr(lg, "emp_code", "Employee ID"), ltr: true }, { label: tr(lg, "employee", "Employee") }, { label: tr(lg, "branch", "Branch") }, { label: tr(lg, "al_leave_type", "Leave Type") }, { label: tr(lg, "al_from", "From"), ltr: true }, { label: tr(lg, "al_to", "To"), ltr: true }, { label: tr(lg, "al_days", "Days"), num: true }, { label: tr(lg, "al_remaining", "Remaining"), num: true }, { label: tr(lg, "status_label", "Status") }],
+      rows: leaveShown.map((l) => { const e = empById.get(l.employee_id); return [e?.employee_code, e?.name, e?.city_branch_name, l.leave_type, String(l.from_date).slice(0, 10), String(l.to_date).slice(0, 10), N(l.days), e ? N(balanceFor(e, l.leave_type).remaining) : "—", tGlobal(lg, `hrm.al_ls_${leaveStatusKey(l.status)}`, leaveStatusKey(l.status))]; }),
+    }));
+    if (view === "balances") return openDoc(s.t("al_balance_register", "Leave Balances"), (lg) => buildRegisterPrint({
+      lang: lg, title: tr(lg, "al_balance_register", "Leave Balances"), scopeLabel: `${scopeText} · ${year}`, emptyLabel: tr(lg, "empty", "No records found."),
+      columns: [{ label: tr(lg, "emp_code", "Employee ID"), ltr: true }, { label: tr(lg, "employee", "Employee") }, { label: tr(lg, "branch", "Branch") }, { label: tr(lg, "al_country", "Country") }, { label: tr(lg, "al_leave_type", "Leave Type") }, { label: tr(lg, "al_entitlement", "Entitlement"), num: true }, { label: tr(lg, "al_used", "Used"), num: true }, { label: tr(lg, "al_pending", "Pending"), num: true }, { label: tr(lg, "al_remaining", "Remaining"), num: true }],
+      rows: balances.map((b) => [b.employee.employee_code, b.employee.name, b.employee.city_branch_name, b.employee.country_name, b.type, N(b.entitlement), N(b.used), N(b.pending), N(b.remaining)]),
+    }));
+    return openDoc(s.t("att_register_title", "Daily Attendance Register"), (lg) => buildRegisterPrint({
+      lang: lg, title: tr(lg, "att_register_title", "Daily Attendance Register"), scopeLabel: `${scopeText} · ${from === to ? from : `${from} – ${to}`}`, emptyLabel: tr(lg, "empty", "No records found."),
+      columns: [{ label: tr(lg, "emp_code", "Employee ID"), ltr: true }, { label: tr(lg, "employee", "Employee") }, { label: tr(lg, "branch", "Branch") }, { label: tr(lg, "al_date", "Date"), ltr: true }, { label: tr(lg, "al_duty_time", "Duty Time"), ltr: true }, { label: tr(lg, "check_in", "Check In"), ltr: true }, { label: tr(lg, "check_out", "Check Out"), ltr: true }, { label: tr(lg, "hours", "Hours"), num: true }, { label: tr(lg, "late_min", "Late (min)"), num: true }, { label: tr(lg, "status_label", "Status") }],
+      rows: registerShown.map((r) => [r.employee.employee_code, r.employee.name, r.employee.city_branch_name, r.date, `${r.duty.from}–${r.duty.to}`, r.checkIn, r.checkOut, r.hours == null ? "—" : N(r.hours), r.late == null ? "—" : r.late, tGlobal(lg, r.status === "weekly_off" ? "hrm.al_weekly_off" : `hrm.att_${r.status}`, r.status)]),
+    }));
+  };
+  const exportCsv = () => {
+    const head = [s.t("emp_code", "Employee ID"), s.t("employee", "Employee"), s.t("branch", "Branch"), s.t("al_country", "Country"), s.t("al_date", "Date"), s.t("al_duty_time", "Duty Time"), s.t("check_in", "Check In"), s.t("check_out", "Check Out"), s.t("hours", "Hours"), s.t("late_min", "Late (min)"), s.t("status_label", "Status")];
+    const rows = registerShown.map((r) => [r.employee.employee_code, r.employee.name, r.employee.city_branch_name ?? "", r.employee.country_name ?? "", r.date, `${r.duty.from}-${r.duty.to}`, r.checkIn, r.checkOut, r.hours ?? "", r.late ?? "", statusLabel(r.status)]);
+    const csv = [head, ...rows].map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `attendance-${from}-${to}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
   };
 
-  // Real register: every in-scope employee + their real attendance row for the selected date.
-  const register = useMemo<AttRow[]>(() => {
-    const byEmp = new Map<string, Row>();
-    for (const a of attendance) if (!byEmp.has(a.employee_id)) byEmp.set(a.employee_id, a);
-    return employees.map((e) => {
-      const a = byEmp.get(e.id);
-      const late = a?.late_minutes != null ? Number(a.late_minutes) : null;
-      return {
-        id: e.id,
-        code: e.employee_code ?? "—",
-        name: e.name ?? "—",
-        department: e.department ?? "—",
-        branch: e.city_branch_name ?? "—",
-        country: e.country_name ?? "—",
-        checkIn: hhmm(a?.check_in),
-        checkOut: hhmm(a?.check_out),
-        hours: a?.work_hours != null ? Number(a.work_hours) : null,
-        late,
-        overtime: a?.overtime_hours != null ? Number(a.overtime_hours) : null,
-        status: a ? normStatus(a.status, late) : "not_recorded",
-        rawStatus: a?.status ?? null,
-        source: a?.source ?? null,
-      };
-    });
-  }, [employees, attendance]);
+  // one pager under whichever register is open (display only)
+  const tableRows: Row[] = view === "attendance" ? registerShown : view === "leave" ? leaveShown : view === "balances" ? balances : setupRows;
+  const pager = useHrPager<Row>(tableRows, 50);
+  const { setPage } = pager;
+  useEffect(() => { setPage(1); }, [view, setPage]);
 
-  const countries = useMemo(() => [...new Set(register.map((r) => r.country).filter((x) => x !== "—"))].sort(), [register]);
-  const branches = useMemo(() => [...new Set(register.map((r) => r.branch).filter((x) => x !== "—"))].sort(), [register]);
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return register.filter((r) =>
-      (countryFilter === "all" || r.country === countryFilter) &&
-      (branchFilter === "all" || r.branch === branchFilter) &&
-      (statusFilter === "all" || r.status === statusFilter) &&
-      (!q || [r.name, r.code, r.department].some((x) => x.toLowerCase().includes(q)))
-    );
-  }, [register, search, countryFilter, branchFilter, statusFilter]);
+  useErpPageMenu([
+    { key: "print", label: s.t("al_print_register", "Print register"), icon: <Printer className="h-3.5 w-3.5" />, onSelect: printRegister, hidden: isSetup },
+    { key: "sheet", label: s.t("al_print_sheet", "Monthly attendance sheet (A4)"), icon: <CalendarDays className="h-3.5 w-3.5" />, onSelect: () => void printMonthly(false) },
+    { key: "template", label: s.t("al_print_template", "Blank sheet template"), icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => void printMonthly(true) },
+    { key: "csv", label: s.t("al_export_csv", "Export CSV"), icon: <Download className="h-3.5 w-3.5" />, onSelect: exportCsv, hidden: view !== "attendance" },
+    { key: "sync_init", label: s.t("bal_initialize", "Initialize Year"), icon: <Sheet className="h-3.5 w-3.5" />, onSelect: () => void syncBalances("initialize"), hidden: !ctx?.canWrite, separatorBefore: true },
+    { key: "sync_re", label: s.t("bal_recompute", "Recompute"), icon: <RefreshCw className="h-3.5 w-3.5" />, onSelect: () => void syncBalances("recompute"), hidden: !ctx?.canWrite },
+  ], { hideDefaults: ["print", "pdf"] });
 
-  const kpi = useMemo(() => ({
-    employees: register.length,
-    present: register.filter((r) => r.status === "present" || r.status === "late").length,
-    late: register.filter((r) => r.status === "late").length,
-    absent: register.filter((r) => r.status === "absent").length,
-    leave: register.filter((r) => r.status === "leave").length,
-    notRecorded: register.filter((r) => r.status === "not_recorded").length,
-    device: register.filter((r) => r.source === "device" || r.source === "import").length,
-  }), [register]);
+  const statusOptions = view === "leave"
+    ? (["pending", "approved", "rejected"] as const).map((k) => ({ value: k, label: s.t(`al_ls_${k}`, k) }))
+    : (["present", "late", "absent", "leave", "weekly_off", "not_recorded"] as const).map((k) => ({ value: k, label: statusLabel(k) }));
 
-  const statusLabel = (st: AttRow["status"]) =>
-    ({
-      present: s.t("att_present", "Present"),
-      late: s.t("att_late", "Late"),
-      absent: s.t("att_absent", "Absent"),
-      leave: s.t("att_leave", "On leave"),
-      not_recorded: s.t("att_not_recorded", "Not recorded"),
-      other: s.t("att_other", "Other"),
-    })[st];
-  const sourceLabel = (src: string | null) =>
-    src === "device" ? s.t("src_device", "Face-ID / device") : src === "import" ? s.t("src_import", "Device log import") : src === "correction" ? s.t("src_correction", "HR correction") : src ? s.t("src_manual", "Manual") : "—";
-
-  const printConfig = () => ({
-    moduleType: "register" as const,
-    reportType: "register" as const,
-    title: tab === "attendance" ? s.t("att_register_title", "Daily Attendance Register") : s.t(`tab_${tab}`, tab),
-    subtitle: tab === "attendance" ? `${s.t("leave_attendance_title", "Leave & Attendance")} · ${selectedDate}` : s.t("leave_attendance_title", "Leave & Attendance"),
-    lang: s.lang,
-    orientation: "landscape" as const,
-    columns: tab === "attendance"
-      ? [
-          { key: "code", label: s.t("emp_code", "Employee ID") },
-          { key: "name", label: s.t("employee", "Employee") },
-          { key: "department", label: s.t("department", "Department") },
-          { key: "branch", label: s.t("branch", "Branch") },
-          { key: "checkIn", label: s.t("check_in", "Check In") },
-          { key: "checkOut", label: s.t("check_out", "Check Out") },
-          { key: "hours", label: s.t("hours", "Hours"), render: (r: any) => (r.hours == null ? "—" : NUM(r.hours)) },
-          { key: "status", label: s.t("status_label", "Status"), render: (r: any) => statusLabel(r.status) },
-          { key: "source", label: s.t("source", "Source"), render: (r: any) => sourceLabel(r.source) },
-        ]
-      : columnsFor(tab as Exclude<Tab, "attendance" | "devices">, s),
-    rows: tab === "attendance" ? filtered : rows,
-  });
-
-  const TABS: Array<{ id: Tab; label: string }> = [
-    { id: "attendance", label: s.t("tab_attendance", "Attendance Register") },
-    { id: "devices", label: s.t("tab_devices", "Face-ID / Biometric Devices") },
-    { id: "balances", label: s.t("tab_balances", "Leave Requests & Balances") },
-    { id: "leave_types", label: s.t("tab_leave_types", "Leave Types") },
-    { id: "shifts", label: s.t("tab_shifts", "Shifts") },
-    { id: "holidays", label: s.t("tab_holidays", "Holidays") },
-    { id: "corrections", label: s.t("tab_corrections", "Corrections") },
-  ];
-  const sel = "rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-purple-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200";
+  const level = ctx?.level ?? "super_admin";
+  const showBranch = level !== "branch";
+  const colCount = (showBranch ? 1 : 0) + 9 + (ctx?.canWrite ? 1 : 0);
 
   return (
-    <div dir={s.dir} className="space-y-4">
-      <DemoTopBar
-        icon={<CalendarCheck />}
-        title={s.t("leave_attendance_title", "Leave & Attendance")}
-        below={<p className="m-0 max-w-3xl text-xs font-medium text-indigo-100">{s.t("att_subtitle", "One attendance record per employee per day — manual, Face-ID device or HR correction. Payroll reads these records.")}</p>}
-      >
-        <button type="button" onClick={() => void load()} className={demoGhostBtn}>
-          <RefreshCw className="h-3.5 w-3.5" /> {s.t("refresh", "Refresh")}
-        </button>
-        {tab !== "devices" && <UniversalPrintActionButton reportConfig={printConfig as any} />}
+    <HrPage dir={s.dir} testId="al-view">
+      <DemoTopBar testId="al-top" icon={<CalendarCheck />} title={s.t("al_title", "Attendance & Leave Management")}>
+        <ScopeFilter scope={sf.scope} choices={sf.choices} value={sf.value} onChange={sf.setValue} />
+        <ErpDateRangeField from={from} to={to} lang={s.lang} onChange={(a, b) => { setFrom(a || today()); setTo(b || a || today()); }} className="w-full sm:w-auto" />
+        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={s.t("search_emp", "Search employee, code, department…")} aria-label={s.t("search_emp", "Search employee, code, department…")} data-testid="al-search" className={`${demoInput} w-full sm:w-52`} />
+        {ctx?.canWrite && view === "attendance" && (
+          <button type="button" data-testid="al-new-entry" onClick={() => setEntry({ employeeId: "", attendanceDate: to, checkIn: "", checkOut: "", status: "", notes: "" })} className={demoNewBtn}><Plus className="h-4 w-4" />{s.t("al_manual_entry", "Manual entry")}</button>
+        )}
+        {ctx?.canWrite && view === "leave" && (
+          <button type="button" data-testid="al-new-leave" onClick={() => setLeaveForm({ employeeId: "", leaveType: "Annual", fromDate: to, toDate: to, reason: "" })} className={demoNewBtn}><Plus className="h-4 w-4" />{s.t("al_new_leave", "New leave request")}</button>
+        )}
+        {ctx?.canWrite && isSetup && view !== "devices" && (
+          <button type="button" onClick={() => setSetupEdit({ row: null })} className={demoNewBtn}><Plus className="h-4 w-4" />{s.t("add", "Add")}</button>
+        )}
       </DemoTopBar>
 
-      {tab === "attendance" && (
-        <div data-testid="att-kpis">
-          <DemoKpiCards groups={[
-            [
-              { testId: "att-kpi-employees", label: s.t("kpi_employees", "Employees"), value: kpi.employees, icon: <Users /> },
-              { testId: "att-kpi-not_recorded", label: s.t("kpi_not_recorded", "Not recorded"), value: kpi.notRecorded },
-            ],
-            [
-              { testId: "att-kpi-present", label: s.t("kpi_present", "Present"), value: kpi.present, icon: <CheckCircle2 /> },
-              { testId: "att-kpi-late", label: s.t("kpi_late", "Late"), value: kpi.late },
-              { testId: "att-kpi-absent", label: s.t("kpi_absent", "Absent"), value: kpi.absent },
-            ],
-            [{ testId: "att-kpi-device", label: s.t("kpi_device", "From Face-ID devices"), value: kpi.device, icon: <Fingerprint /> }],
-          ]} />
-        </div>
-      )}
+      <DemoCards>
+        <DemoCard testId="al-card-day" title={s.t("al_card_day", "Attendance")} sub={<span dir="ltr">{cards.day}</span>} icon={<Clock />} color={DEMO_CARD_COLORS[0]}>
+          <DemoTileRow cols={3}>
+            <DemoTile testId="al-kpi-present" color="#059669" label={s.t("kpi_present", "Present")} value={cards.present} />
+            <DemoTile testId="al-kpi-late" color="#d97706" label={s.t("kpi_late", "Late")} value={cards.late} />
+            <DemoTile testId="al-kpi-absent" color="#e11d48" label={s.t("kpi_absent", "Absent")} value={cards.absent} />
+          </DemoTileRow>
+          <p className="mt-1.5 text-[11px] font-semibold text-slate-500">{s.t("kpi_not_recorded", "Not recorded")}: <b className="tabular-nums text-slate-700 dark:text-slate-200">{cards.notRecorded}</b> · {s.t("kpi_employees", "Employees")}: <b className="tabular-nums text-slate-700 dark:text-slate-200">{cards.employees}</b></p>
+        </DemoCard>
+        <DemoCard testId="al-card-leave" title={s.t("al_card_leave", "On leave")} sub={s.t("al_card_leave_sub", "Today · pending requests · approved days this year")} icon={<Users />} color={DEMO_CARD_COLORS[1]}>
+          <DemoTileRow cols={3}>
+            <DemoTile testId="al-kpi-onleave" color="#2563eb" label={s.t("al_on_leave_today", "On leave")} value={cards.onLeaveToday} />
+            <DemoTile testId="al-kpi-pending" color="#d97706" label={s.t("al_ls_pending", "Pending")} value={cards.pending} onClick={() => { setView("leave"); setStatusFilter("pending"); }} />
+            <DemoTile testId="al-kpi-approved-days" color="#7c3aed" label={s.t("al_approved_days", "Approved days")} value={N(cards.approvedDays)} note={String(year)} />
+          </DemoTileRow>
+        </DemoCard>
+        <DemoCard testId="al-card-balance" title={s.t("al_card_balance", "Leave balance used")} sub={s.t("al_card_balance_sub", "Annual leave · entitlement per employee / country")} icon={<CalendarDays />} color={DEMO_CARD_COLORS[2]}>
+          <DemoBigFigure testId="al-kpi-used" value={<span dir="ltr">{N(cards.used)} / {N(cards.ent)}</span>} badge={`${cards.ent ? Math.round((cards.used / cards.ent) * 100) : 0}%`} />
+          <DemoBar pct={cards.ent ? (cards.used / cards.ent) * 100 : 0} a="#0891b2" b="#e2e8f0" />
+          <p className="text-[11px] font-semibold text-slate-500">{s.t("al_remaining", "Remaining")}: <b className="tabular-nums text-slate-700 dark:text-slate-200">{N(cards.ent - cards.used)}</b> {s.t("al_days_word", "days")}</p>
+        </DemoCard>
+      </DemoCards>
 
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2 dark:border-slate-800">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            data-testid={`hr-tab-${t.id}`}
-            onClick={() => setTab(t.id)}
-            className={`rounded-xl px-4 py-2 text-xs font-bold ${tab === t.id ? "bg-purple-600 text-white" : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"}`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      {error && <HrAlert testId="al-error">{error}</HrAlert>}
+      {notice && <HrAlert tone="success" testId="al-notice">{notice}</HrAlert>}
 
-      {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p>}
+      <DemoTablePanel>
+        <DemoListBar
+          testId="al-list-bar"
+          title={view === "attendance" ? s.t("att_register_title", "Daily Attendance Register") : view === "leave" ? s.t("al_leave_register", "Leave Register") : view === "balances" ? s.t("al_balance_register", "Leave Balances") : s.t(`tab_${view}`, view)}
+          count={view === "attendance" ? registerShown.length : view === "leave" ? leaveShown.length : view === "balances" ? balances.length : view === "devices" ? undefined : setupRows.length}
+        >
+          {MAIN_VIEWS.map((v) => (
+            <DemoChip key={v} testId={`al-tab-${v}`} on={view === v} onClick={() => { setView(v); setStatusFilter("all"); }}>
+              {v === "attendance" ? s.t("tab_attendance", "Attendance Register") : v === "leave" ? s.t("al_tab_leave", "Leave Requests") : s.t("al_tab_balances", "Leave Balances")}
+            </DemoChip>
+          ))}
+          {(view === "attendance" || view === "leave") && (
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label={s.t("status_label", "Status")} data-testid="al-status" className={`${demoListBtn} bg-white/10 [&>option]:text-slate-900`}>
+              <option value="all">{s.t("all_status", "All Status")}</option>
+              {statusOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          )}
+          <select value={isSetup ? view : ""} onChange={(e) => e.target.value && setView(e.target.value as AttendanceView)} aria-label={s.t("al_setup", "Setup")} data-testid="al-setup" className={`${demoListBtn} bg-white/10 [&>option]:text-slate-900`}>
+            <option value="">{s.t("al_setup", "Setup")} ▾</option>
+            {SETUP_VIEWS.map((v) => <option key={v} value={v}>{s.t(`tab_${v}`, v)}</option>)}
+          </select>
+        </DemoListBar>
 
-      {tab === "devices" ? (
-        <BiometricDevicesPanel lang={s.lang} employees={employees.length ? employees : undefined} />
-      ) : (
-        <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3 dark:border-slate-800">
-            {tab === "attendance" ? (
-              <>
-                <input type="date" data-testid="att-date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className={sel} />
-                <select value={countryFilter} onChange={(e) => setCountryFilter(e.target.value)} className={sel}>
-                  <option value="all">{s.t("all_countries", "All Countries")}</option>
-                  {countries.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-                <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} className={sel}>
-                  <option value="all">{s.t("all_branches", "All Branches")}</option>
-                  {branches.map((b) => <option key={b} value={b}>{b}</option>)}
-                </select>
-                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={sel}>
-                  <option value="all">{s.t("all_status", "All Status")}</option>
-                  {(["present", "late", "absent", "leave", "not_recorded"] as const).map((k) => <option key={k} value={k}>{statusLabel(k)}</option>)}
-                </select>
-                <div className="relative ms-auto">
-                  <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                  <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={s.t("search_emp", "Search employee, code, department…")} className={`${sel} ps-8`} />
-                </div>
-              </>
-            ) : (
-              <>
-                {(tab === "balances" || tab === "holidays") && (
-                  <input type="number" value={year} onChange={(e) => setYear(Number(e.target.value) || new Date().getFullYear())} className={`${sel} w-24`} />
-                )}
-                <div className="ms-auto flex gap-2">
-                  {["leave_types", "shifts", "holidays", "corrections"].includes(tab) && (
-                    <button type="button" onClick={() => { setEditing(null); setShowForm(true); }} className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-purple-700">
-                      <Plus className="h-4 w-4" /> {s.t("add", "Add")}
-                    </button>
-                  )}
-                  {tab === "balances" && (
-                    <>
-                      <button type="button" disabled={busy} onClick={() => void balanceAction("initialize")} className="rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50">{s.t("bal_initialize", "Initialize Year")}</button>
-                      <button type="button" disabled={busy} onClick={() => void balanceAction("recompute")} className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold hover:bg-slate-50 dark:border-slate-700">{s.t("bal_recompute", "Recompute")}</button>
-                    </>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
-
-          <div className="overflow-x-auto">
-            {tab === "attendance" ? (
-              <table data-testid="att-register" className="w-full min-w-[900px] text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-800/60">
-                  <tr>
-                    {[s.t("emp_code", "Employee ID"), s.t("employee", "Employee"), s.t("department", "Department"), s.t("branch", "Branch"), s.t("check_in", "Check In"), s.t("check_out", "Check Out"), s.t("hours", "Hours"), s.t("late_min", "Late (min)"), s.t("overtime_h", "Overtime (h)"), s.t("status_label", "Status"), s.t("source", "Source")].map((h) => (
-                      <Th key={h} className={`px-3 py-2.5 font-bold ${s.textStart}`}>{h}</Th>
-                    ))}
-                  </tr>
-                </thead>
+        {view === "devices" ? (
+          <div className="p-3"><BiometricDevicesPanel lang={s.lang} employees={ctx?.employees?.length ? ctx.employees : undefined} /></div>
+        ) : (
+          <div className={hrTableWrap}>
+            {loading ? (
+              <HrState state="loading" className="rounded-none border-0" />
+            ) : view === "attendance" ? (
+              <table data-testid="al-register" className="w-full min-w-[980px] border-collapse">
+                <thead><tr>
+                  <th className={hrTh}>{s.t("employee", "Employee")}</th>
+                  {showBranch && <th className={hrTh}>{s.t("branch", "Branch")}</th>}
+                  <th className={hrTh}>{s.t("al_date", "Date")}</th>
+                  <th className={hrTh}>{s.t("al_expected_duty", "Expected duty")}</th>
+                  <th className={hrTh}>{s.t("check_in", "Check In")}</th>
+                  <th className={hrTh}>{s.t("check_out", "Check Out")}</th>
+                  <th className={cn(hrTh, hrNum)}>{s.t("hours", "Hours")}</th>
+                  <th className={cn(hrTh, hrNum)}>{s.t("late_min", "Late (min)")}</th>
+                  <th className={hrTh}>{s.t("status_label", "Status")}</th>
+                  <th className={hrTh}>{s.t("source", "Source")}</th>
+                  {ctx?.canWrite && <th className={hrTh} data-print-hide>{s.t("actions", "Actions")}</th>}
+                </tr></thead>
                 <tbody>
-                  {loading ? (
-                    <tr><td colSpan={11} className="px-3 py-10 text-center"><Loader2 className="mx-auto h-4 w-4 animate-spin text-purple-600" /></td></tr>
-                  ) : filtered.length === 0 ? (
-                    <tr><td colSpan={11} className="px-3 py-10 text-center text-slate-400">{employees.length ? s.t("empty", "No records found.") : s.t("no_employees", "No employees in your scope yet.")}</td></tr>
-                  ) : (
-                    filtered.map((r) => (
-                      <tr key={r.id} data-testid="att-row" data-status={r.status} className="border-t border-slate-100 dark:border-slate-800">
-                        <td className="px-3 py-2 font-mono font-semibold whitespace-nowrap">{r.code}</td>
-                        <td className="px-3 py-2 font-semibold text-slate-900 dark:text-slate-100">{r.name}</td>
-                        <td className="px-3 py-2">{r.department}</td>
-                        <td className="px-3 py-2">{r.branch}</td>
-                        <td className="px-3 py-2 tabular-nums">{r.checkIn}</td>
-                        <td className="px-3 py-2 tabular-nums">{r.checkOut}</td>
-                        <td className="px-3 py-2 tabular-nums">{r.hours == null ? "—" : NUM(r.hours)}</td>
-                        <td className="px-3 py-2 tabular-nums">{r.late == null ? "—" : r.late}</td>
-                        <td className="px-3 py-2 tabular-nums">{r.overtime == null ? "—" : NUM(r.overtime)}</td>
-                        <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_TONE[r.status]}`}>{statusLabel(r.status)}</span></td>
-                        <td className="px-3 py-2">{r.source === "device" || r.source === "import" ? <span className="inline-flex items-center gap-1 text-purple-700 dark:text-purple-300"><Fingerprint className="h-3.5 w-3.5" />{sourceLabel(r.source)}</span> : sourceLabel(r.source)}</td>
-                      </tr>
-                    ))
-                  )}
+                  {registerShown.length === 0 ? (
+                    <HrStateRow colSpan={colCount} state="empty" text={ctx?.employees?.length ? s.t("empty", "No records found.") : s.t("no_employees", "No employees in your scope yet.")} />
+                  ) : (pager.rows as typeof registerShown).map((r) => (
+                    <tr key={r.key} data-testid="al-row" data-status={r.status} className={hrTr}>
+                      <td className={hrTd}><b>{r.employee.name}</b><div className={cn(hrSub, "font-mono")} dir="ltr">{r.employee.employee_code}</div></td>
+                      {showBranch && <td className={hrTd} title={level === "super_admin" ? `${r.employee.country_name ?? ""}` : undefined}>{r.employee.city_branch_name ?? "—"}{level === "super_admin" && <div className={hrSub}>{r.employee.country_name ?? ""}</div>}</td>}
+                      <td className={cn(hrTd, "tabular-nums")} dir="ltr">{r.date}</td>
+                      <td className={hrTd}><span className="tabular-nums" dir="ltr">{r.duty.from}–{r.duty.to}</span><div className={hrSub}>{r.dutySource === "employee" ? s.t("al_duty_own", "Employee's own") : `${s.t("al_duty_country", "Country rule")} ${r.employee.country_code || ""}`}</div></td>
+                      <td className={cn(hrTd, "tabular-nums")} dir="ltr">{r.checkIn}</td>
+                      <td className={cn(hrTd, "tabular-nums")} dir="ltr">{r.checkOut}</td>
+                      <td className={cn(hrTd, hrNum)}>{r.hours == null ? "—" : N(r.hours)}</td>
+                      <td className={`${hrTd} ${hrNum} ${r.late ? "font-bold text-amber-700 dark:text-amber-300" : ""}`}>{r.late == null ? "—" : r.late}</td>
+                      <td className={hrTd}><span className={hrChipCls(STATUS_TONE[r.status as AttStatus] ?? "slate")}>{statusLabel(r.status)}</span></td>
+                      <td className={hrTd}>{r.source === "device" || r.source === "import" ? <span className="inline-flex items-center gap-1 text-purple-700 dark:text-purple-300"><Fingerprint className="h-3.5 w-3.5" />{sourceLabel(r.source)}</span> : sourceLabel(r.source)}</td>
+                      {ctx?.canWrite && (
+                        <td className={hrTd} data-print-hide>
+                          <button type="button" aria-label={s.t("edit", "Edit")} title={s.t("edit", "Edit")} onClick={() => setEntry({ id: r.id, employeeId: r.employee.id, attendanceDate: r.date, checkIn: r.checkIn === "—" ? "" : r.checkIn, checkOut: r.checkOut === "—" ? "" : r.checkOut, status: r.raw?.status ?? "", notes: r.raw?.notes ?? "" })} className={hrIconBtn}><Pencil className="h-3.5 w-3.5" /></button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
                 </tbody>
               </table>
-            ) : (
-              <table className="w-full text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-800/60">
-                  <tr>
-                    {columnsFor(tab, s).map((c) => (
-                      <Th key={c.key} className={`px-3 py-2.5 font-bold ${c.align === "right" ? s.textEnd : s.textStart}`}>{c.label}</Th>
-                    ))}
-                    <Th className={`px-3 py-2.5 font-bold ${s.textEnd}`}>{s.t("actions", "Actions")}</Th>
-                  </tr>
-                </thead>
+            ) : view === "leave" ? (
+              <table data-testid="al-leave" className="w-full min-w-[980px] border-collapse">
+                <thead><tr>
+                  <th className={hrTh}>{s.t("employee", "Employee")}</th>
+                  {showBranch && <th className={hrTh}>{s.t("branch", "Branch")}</th>}
+                  <th className={hrTh}>{s.t("al_leave_type", "Leave Type")}</th>
+                  <th className={hrTh}>{s.t("al_from", "From")}</th>
+                  <th className={hrTh}>{s.t("al_to", "To")}</th>
+                  <th className={cn(hrTh, hrNum)}>{s.t("al_days", "Days")}</th>
+                  <th className={cn(hrTh, hrNum)}>{s.t("al_remaining", "Remaining")}</th>
+                  <th className={hrTh}>{s.t("reason", "Reason")}</th>
+                  <th className={hrTh}>{s.t("status_label", "Status")}</th>
+                  <th className={hrTh} data-print-hide>{s.t("actions", "Actions")}</th>
+                </tr></thead>
                 <tbody>
-                  {loading ? (
-                    <tr><td colSpan={12} className="px-3 py-10 text-center"><Loader2 className="mx-auto h-4 w-4 animate-spin text-purple-600" /></td></tr>
-                  ) : rows.length === 0 ? (
-                    <tr><td colSpan={12} className="px-3 py-10 text-center text-slate-400">{s.t("empty", "No records found.")}</td></tr>
-                  ) : (
-                    rows.map((r) => (
-                      <tr key={r.id} className="border-t border-slate-100 dark:border-slate-800">
-                        {columnsFor(tab, s).map((c) => (
-                          <td key={c.key} className={`px-3 py-2.5 ${c.align === "right" ? `${s.textEnd} tabular-nums` : "text-slate-600 dark:text-slate-300"}`}>{c.render ? c.render(r, s) : (r[c.key] ?? "—")}</td>
-                        ))}
-                        <td className={`px-3 py-2.5 ${s.textEnd}`}>
-                          <div className="inline-flex gap-1">
-                            {["leave_types", "shifts", "holidays"].includes(tab) && (
+                  {leaveShown.length === 0 ? (
+                    <HrStateRow colSpan={showBranch ? 10 : 9} state="empty" text={s.t("empty", "No records found.")} />
+                  ) : (pager.rows as typeof leaveShown).map((l) => {
+                    const e = empById.get(l.employee_id);
+                    const b = e ? balanceFor(e, l.leave_type) : null;
+                    const st = leaveStatusKey(l.status);
+                    return (
+                      <tr key={l.id} data-testid="al-leave-row" data-status={st}>
+                        <td className={hrTd}><b>{e?.name ?? l.employee_name}</b><div className={cn(hrSub, "font-mono")} dir="ltr">{e?.employee_code ?? l.employee_code}</div></td>
+                        {showBranch && <td className={hrTd}>{e?.city_branch_name ?? "—"}{level === "super_admin" && <div className={hrSub}>{e?.country_name ?? ""}</div>}</td>}
+                        <td className={hrTd}>{leaveTypeLabel(l.leave_type)}</td>
+                        <td className={cn(hrTd, "tabular-nums")} dir="ltr">{String(l.from_date).slice(0, 10)}</td>
+                        <td className={cn(hrTd, "tabular-nums")} dir="ltr">{String(l.to_date).slice(0, 10)}</td>
+                        <td className={cn(hrTd, hrNum)}>{N(l.days)}</td>
+                        <td className={`${hrTd} ${hrNum} ${b && b.entitlement > 0 && b.remaining < 0 ? "font-bold text-rose-600" : ""}`}>{b && b.entitlement > 0 ? N(b.remaining) : "—"}</td>
+                        <td className={hrTd}>{l.reason ?? "—"}</td>
+                        <td className={hrTd}><span className={hrChipCls(LEAVE_TONE[st] ?? "slate")}>{leaveStatusLabel(l.status)}</span></td>
+                        <td className={hrTd} data-print-hide>
+                          <div className="flex flex-wrap gap-1">
+                            {ctx?.canWrite && st === "pending" && (
                               <>
-                                <button type="button" aria-label={s.t("edit", "Edit")} onClick={() => { setEditing(r); setShowForm(true); }} className="rounded-lg border border-slate-200 p-1 text-slate-400 hover:bg-slate-50 dark:border-slate-700"><Pencil className="h-3.5 w-3.5" /></button>
-                                <button type="button" aria-label={s.t("delete", "Delete")} onClick={() => void remove(r)} className="rounded-lg border border-slate-200 p-1 text-rose-500 hover:bg-rose-50 dark:border-slate-700"><Trash2 className="h-3.5 w-3.5" /></button>
+                                <button type="button" data-testid="al-approve" disabled={busy} onClick={() => void decideLeave(l, "Approved")} className={cn(hrRowBtn, "border-emerald-600 bg-emerald-600 text-white hover:border-emerald-700 hover:bg-emerald-700 hover:text-white")}><Check />{s.t("approve", "Approve")}</button>
+                                <button type="button" data-testid="al-reject" disabled={busy} onClick={() => void decideLeave(l, "Rejected")} className={cn(hrRowBtn, "border-rose-200 text-rose-700 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-800")}><Ban />{s.t("reject", "Reject")}</button>
                               </>
                             )}
-                            {tab === "balances" && (
-                              <button type="button" onClick={() => void adjustBalance(r)} className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-bold dark:border-slate-700">{s.t("adjust", "Adjust")}</button>
-                            )}
-                            {tab === "corrections" && r.status === "pending" && (
-                              <>
-                                <button type="button" aria-label={s.t("approve", "Approve")} disabled={busy} onClick={() => void correctionAction(r.id, "approve")} className="rounded-lg bg-emerald-600 px-2 py-1 text-white disabled:opacity-50"><Check className="h-3 w-3" /></button>
-                                <button type="button" aria-label={s.t("reject", "Reject")} disabled={busy} onClick={() => void correctionAction(r.id, "reject")} className="rounded-lg border border-rose-200 px-2 py-1 text-rose-600 disabled:opacity-50 dark:border-rose-900"><Ban className="h-3 w-3" /></button>
-                              </>
-                            )}
-                            {tab === "corrections" && r.status === "approved" && (
-                              <button type="button" disabled={busy} onClick={() => void correctionAction(r.id, "apply")} className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2 py-1 text-[11px] font-bold text-white disabled:opacity-50"><Play className="h-3 w-3" />{s.t("apply", "Apply")}</button>
+                            <button type="button" data-testid="al-slip" onClick={() => printSlip(l)} title={s.t("al_print_slip", "Print slip")} className={hrRowBtn}><Printer />{s.t("al_print_slip", "Print slip")}</button>
+                            {ctx?.canWrite && st === "pending" && (
+                              <button type="button" aria-label={s.t("delete", "Delete")} onClick={() => deleteLeave(l)} className={cn(hrIconBtn, "text-rose-600 hover:bg-rose-50")}><Trash2 className="h-3.5 w-3.5" /></button>
                             )}
                           </div>
                         </td>
                       </tr>
-                    ))
-                  )}
+                    );
+                  })}
+                </tbody>
+              </table>
+            ) : view === "balances" ? (
+              <table data-testid="al-balances" className="w-full min-w-[860px] border-collapse">
+                <thead><tr>
+                  <th className={hrTh}>{s.t("employee", "Employee")}</th>
+                  {showBranch && <th className={hrTh}>{s.t("branch", "Branch")}</th>}
+                  <th className={hrTh}>{s.t("al_leave_type", "Leave Type")}</th>
+                  <th className={cn(hrTh, hrNum)}>{s.t("al_entitlement", "Entitlement")}</th>
+                  <th className={cn(hrTh, hrNum)}>{s.t("al_used", "Used")}</th>
+                  <th className={cn(hrTh, hrNum)}>{s.t("al_ls_pending", "Pending")}</th>
+                  <th className={cn(hrTh, hrNum)}>{s.t("al_remaining", "Remaining")}</th>
+                </tr></thead>
+                <tbody>
+                  {balances.length === 0 ? (
+                    <HrStateRow colSpan={showBranch ? 7 : 6} state="empty" text={s.t("empty", "No records found.")} />
+                  ) : (pager.rows as typeof balances).map((b) => (
+                    <tr key={b.key} data-testid="al-balance-row">
+                      <td className={hrTd}><b>{b.employee.name}</b><div className={cn(hrSub, "font-mono")} dir="ltr">{b.employee.employee_code}</div></td>
+                      {showBranch && <td className={hrTd}>{b.employee.city_branch_name ?? "—"}{level === "super_admin" && <div className={hrSub}>{b.employee.country_name ?? ""}</div>}</td>}
+                      <td className={hrTd}>{leaveTypeLabel(b.type)}</td>
+                      <td className={cn(hrTd, hrNum)}>{N(b.entitlement)}</td>
+                      <td className={cn(hrTd, hrNum)}>{N(b.used)}</td>
+                      <td className={cn(hrTd, hrNum)}>{N(b.pending)}</td>
+                      <td className={`${hrTd} ${hrNum} font-bold ${b.remaining < 0 ? "text-rose-600" : "text-emerald-700 dark:text-emerald-300"}`}>{N(b.remaining)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <table className="w-full min-w-[760px] border-collapse">
+                <thead><tr>
+                  {columnsFor(view as SetupTab, s).map((c) => <th key={c.key} className={`${hrTh} ${c.align === "right" ? hrNum : ""}`}>{c.label}</th>)}
+                  {ctx?.canWrite && <th className={hrTh} data-print-hide>{s.t("actions", "Actions")}</th>}
+                </tr></thead>
+                <tbody>
+                  {setupRows.length === 0 ? (
+                    <HrStateRow colSpan={12} state="empty" text={s.t("empty", "No records found.")} />
+                  ) : pager.rows.map((r) => (
+                    <tr key={r.id}>
+                      {columnsFor(view as SetupTab, s).map((c) => <td key={c.key} className={`${hrTd} ${c.align === "right" ? hrNum : ""}`}>{c.render ? c.render(r, s) : (r[c.key] ?? "—")}</td>)}
+                      {ctx?.canWrite && (
+                        <td className={hrTd} data-print-hide>
+                          <div className="flex flex-wrap gap-1">
+                            {view !== "corrections" && (
+                              <>
+                                <button type="button" aria-label={s.t("edit", "Edit")} onClick={() => setSetupEdit({ row: r })} className={hrIconBtn}><Pencil className="h-3.5 w-3.5" /></button>
+                                <button type="button" aria-label={s.t("delete", "Delete")} onClick={() => { if (window.confirm(s.t("confirm_delete", "Delete this record?"))) void run(() => apiDelete(`${setupEndpoint(view as SetupTab)}/${r.id}`), s.t("al_done_deleted", "Deleted.")); }} className={cn(hrIconBtn, "text-rose-600 hover:bg-rose-50")}><Trash2 className="h-3.5 w-3.5" /></button>
+                              </>
+                            )}
+                            {view === "corrections" && r.status === "pending" && (
+                              <>
+                                <button type="button" aria-label={s.t("approve", "Approve")} disabled={busy} onClick={() => void run(() => apiPatch(`/api/erp/hr/attendance-corrections/${r.id}`, { action: "approve" }), s.t("al_done_approved_corr", "Correction approved."))} className={cn(hrIconBtn, "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700")}><Check className="h-3.5 w-3.5" /></button>
+                                <button type="button" aria-label={s.t("reject", "Reject")} disabled={busy} onClick={() => void run(() => apiPatch(`/api/erp/hr/attendance-corrections/${r.id}`, { action: "reject" }), s.t("al_done_rejected_corr", "Correction rejected."))} className={cn(hrIconBtn, "border-rose-200 text-rose-700 hover:bg-rose-50")}><Ban className="h-3.5 w-3.5" /></button>
+                              </>
+                            )}
+                            {view === "corrections" && r.status === "approved" && (
+                              <button type="button" disabled={busy} onClick={() => void run(() => apiPatch(`/api/erp/hr/attendance-corrections/${r.id}`, { action: "apply" }), s.t("al_done_applied", "Correction applied."))} className={cn(hrRowBtn, "border-blue-700 bg-blue-700 text-white hover:bg-blue-800 hover:text-white")}>{s.t("apply", "Apply")}</button>
+                            )}
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             )}
           </div>
-          <div className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500 dark:border-slate-800">
-            {(tab === "attendance" ? filtered.length : rows.length)} {s.t("records", "records")}
-          </div>
+        )}
+        {view !== "devices" && !loading ? <HrPager pager={pager} testId="al-pager" /> : null}
+      </DemoTablePanel>
+
+      {entry && ctx && (
+        <AttendanceEntryModal s={s} initial={entry} employees={sf.filtered} rulesFor={rulesFor} statusLabel={statusLabel}
+          onClose={() => setEntry(null)}
+          onSave={async (p) => {
+            if (p.id) await apiPatch(`/api/erp/general-office/attendance/${p.id}`, { checkIn: p.checkIn || null, checkOut: p.checkOut || null, status: p.status || undefined, notes: p.notes || null });
+            else await apiPost(`/api/erp/general-office/attendance`, { employeeId: p.employeeId, attendanceDate: p.attendanceDate, checkIn: p.checkIn || null, checkOut: p.checkOut || null, status: p.status || undefined, notes: p.notes || null });
+            setEntry(null); setNotice(s.t("al_done_saved", "Attendance saved.")); await load();
+          }} />
+      )}
+      {leaveForm && ctx && (
+        <LeaveRequestModal s={s} initial={leaveForm} employees={sf.filtered} leaveTypesFor={leaveTypesFor} balanceFor={balanceFor} rulesFor={rulesFor} holidaySet={holidaySet} leaveTypeLabel={leaveTypeLabel}
+          onClose={() => setLeaveForm(null)}
+          onSave={async (p) => {
+            await apiPost(`/api/erp/general-office/leave`, { employeeId: p.employeeId, leaveType: p.leaveType, fromDate: p.fromDate, toDate: p.toDate, reason: p.reason || null });
+            setLeaveForm(null); setNotice(s.t("al_done_requested", "Leave request saved.")); await load();
+          }} />
+      )}
+      {setupEdit && isSetup && view !== "devices" && (
+        <PhaseForm s={s} tab={view as SetupTab} initial={setupEdit.row} employees={ctx?.employees ?? []} onClose={() => setSetupEdit(null)}
+          onSave={async (payload) => {
+            const ep = setupEndpoint(view as SetupTab);
+            if (setupEdit.row?.id) await apiPatch(`${ep}/${setupEdit.row.id}`, payload); else await apiPost(ep, payload);
+            setSetupEdit(null); await load();
+          }} />
+      )}
+    </HrPage>
+  );
+}
+
+// ── modals ──────────────────────────────────────────────────────────────────
+
+const INP = hrInput;
+type S = ReturnType<typeof useErpScreen>;
+
+function L({ label, children }: { label: string; children: React.ReactNode }) {
+  return <div><label className={hrLabel}>{label}</label>{children}</div>;
+}
+
+function ModalShell({ s, title, onClose, children, footer, testId }: { s: S; title: string; onClose: () => void; children: React.ReactNode; footer: React.ReactNode; testId: string }) {
+  return (
+    <HrModal size="sm" dir={s.dir} testId={testId} title={title} onClose={onClose} closeLabel={s.t("close", "Close")} footer={footer}>
+      {children}
+    </HrModal>
+  );
+}
+
+function AttendanceEntryModal({ s, initial, employees, rulesFor, statusLabel, onClose, onSave }: {
+  s: S; initial: Row; employees: Row[]; rulesFor: (e: Row | undefined | null) => HrCountryRules; statusLabel: (st: AttStatus) => string;
+  onClose: () => void; onSave: (p: Row) => Promise<void>;
+}) {
+  const [f, setF] = useState<Row>(initial);
+  const [err, setErr] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const emp = employees.find((e) => e.id === f.employeeId);
+  const duty = emp ? expectedDuty(emp, rulesFor(emp)) : null;
+  const late = duty ? lateMinutes(f.checkIn, duty.from) : null;
+  const hours = workHours(f.checkIn, f.checkOut);
+  const save = async () => {
+    if (!f.employeeId) { setErr(s.t("al_err_employee", "Select an employee.")); return; }
+    setSaving(true); setErr(null);
+    try { await onSave(f); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setSaving(false); }
+  };
+  return (
+    <ModalShell s={s} testId="al-entry-modal" title={f.id ? s.t("al_edit_entry", "Edit attendance") : s.t("al_manual_entry", "Manual entry")} onClose={onClose}
+      footer={<>
+        <button type="button" onClick={onClose} className={hrBtnSecondary}>{s.t("cancel", "Cancel")}</button>
+        <button type="button" data-testid="al-entry-save" disabled={saving} onClick={() => void save()} className={hrBtnPrimary}>{saving ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : s.t("save", "Save")}</button>
+      </>}>
+      <div className="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <L label={s.t("employee", "Employee")}>
+            <select data-testid="al-entry-emp" disabled={!!f.id} value={f.employeeId} onChange={(e) => setF({ ...f, employeeId: e.target.value })} className={INP}>
+              <option value="">{s.t("select_employee", "Select employee…")}</option>
+              {employees.map((e) => <option key={e.id} value={e.id}>{e.name} ({e.employee_code}){e.city_branch_name ? ` · ${e.city_branch_name}` : ""}</option>)}
+            </select>
+          </L>
+        </div>
+        <L label={s.t("al_date", "Date")}><input type="date" disabled={!!f.id} value={f.attendanceDate} onChange={(e) => setF({ ...f, attendanceDate: e.target.value })} className={INP} /></L>
+        <L label={s.t("status_label", "Status")}>
+          <select data-testid="al-entry-status" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} className={INP}>
+            <option value="">{s.t("al_status_auto", "Automatic (from times)")}</option>
+            <option value="Present">{statusLabel("present")}</option>
+            <option value="Late">{statusLabel("late")}</option>
+            <option value="Absent">{statusLabel("absent")}</option>
+            <option value="Half Day">{s.t("al_half_day", "Half day")}</option>
+            <option value="Leave">{statusLabel("leave")}</option>
+            <option value="Work From Home">{s.t("al_wfh", "Work from home")}</option>
+          </select>
+        </L>
+        <L label={s.t("check_in", "Check In")}><input type="time" data-testid="al-entry-in" value={f.checkIn} onChange={(e) => setF({ ...f, checkIn: e.target.value })} className={INP} /></L>
+        <L label={s.t("check_out", "Check Out")}><input type="time" data-testid="al-entry-out" value={f.checkOut} onChange={(e) => setF({ ...f, checkOut: e.target.value })} className={INP} /></L>
+        <div className="sm:col-span-2"><L label={s.t("al_notes", "Notes")}><textarea rows={2} value={f.notes ?? ""} onChange={(e) => setF({ ...f, notes: e.target.value })} className={INP} /></L></div>
+      </div>
+      {duty && (
+        <div data-testid="al-entry-calc" className="mt-3 grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 text-[11px] dark:border-slate-700 dark:bg-slate-700">
+          <div className="bg-white p-2 dark:bg-slate-900"><span className="block font-bold text-slate-500">{s.t("al_expected_duty", "Expected duty")}</span><b dir="ltr">{duty.from}–{duty.to}</b><span className="block text-slate-400">{duty.source === "employee" ? s.t("al_duty_own", "Employee's own") : s.t("al_duty_country", "Country rule")}</span></div>
+          <div className="bg-white p-2 dark:bg-slate-900"><span className="block font-bold text-slate-500">{s.t("late_min", "Late (min)")}</span><b className={late ? "text-amber-700" : ""}>{late == null ? "—" : late}</b></div>
+          <div className="bg-white p-2 dark:bg-slate-900"><span className="block font-bold text-slate-500">{s.t("hours", "Hours")}</span><b>{hours == null ? "—" : hours}</b></div>
         </div>
       )}
-
-      {showForm && tab !== "attendance" && tab !== "devices" ? (
-        <PhaseForm s={s} tab={tab} initial={editing} employees={employees} onClose={() => { setShowForm(false); setEditing(null); }} onSave={save} />
-      ) : null}
-    </div>
+      {err && <HrAlert className="mt-3">{err}</HrAlert>}
+    </ModalShell>
   );
 }
 
-function columnsFor(tab: Tab, s: ReturnType<typeof useErpScreen>): { key: string; label: string; align?: "right"; render?: (r: Row, s: any) => any }[] {
-  if (tab === "leave_types") return [
-    { key: "code", label: s.t("code", "Code") },
-    { key: "name", label: s.t("name", "Name") },
-    { key: "is_paid", label: s.t("lt_paid", "Paid"), render: (r) => (r.is_paid ? s.t("yes", "Yes") : s.t("no", "No")) },
-    { key: "annual_entitlement_days", label: s.t("lt_entitlement", "Annual Days"), align: "right", render: (r) => NUM(r.annual_entitlement_days) },
-    { key: "max_carry_forward_days", label: s.t("lt_carry", "Carry Fwd"), align: "right", render: (r) => NUM(r.max_carry_forward_days) },
-    { key: "min_notice_days", label: s.t("lt_notice", "Notice Days"), align: "right" },
-  ];
-  if (tab === "shifts") return [
-    { key: "code", label: s.t("code", "Code") },
-    { key: "name", label: s.t("name", "Name") },
-    { key: "start_time", label: s.t("sh_start", "Start") },
-    { key: "end_time", label: s.t("sh_end", "End") },
-    { key: "grace_minutes", label: s.t("sh_grace", "Grace (min)"), align: "right" },
-    { key: "working_days", label: s.t("sh_days", "Working Days") },
-    { key: "country_name", label: s.t("country", "Country") },
-  ];
-  if (tab === "holidays") return [
-    { key: "holiday_date", label: s.t("date", "Date") },
-    { key: "name", label: s.t("name", "Name") },
-    { key: "holiday_type", label: s.t("h_type", "Type"), render: (r) => s.t(`h_type_${r.holiday_type}`, r.holiday_type) },
-    { key: "country_name", label: s.t("country", "Country") },
-    { key: "is_paid", label: s.t("h_paid", "Paid"), render: (r) => (r.is_paid ? s.t("yes", "Yes") : s.t("no", "No")) },
-  ];
-  if (tab === "balances") return [
-    { key: "employee_name", label: s.t("employee", "Employee"), render: (r) => `${r.employee_name} (${r.employee_code})` },
-    { key: "leave_type_name", label: s.t("bal_type", "Leave Type") },
-    { key: "year", label: s.t("bal_year", "Year") },
-    { key: "entitled_days", label: s.t("bal_entitled", "Entitled"), align: "right", render: (r) => NUM(r.entitled_days) },
-    { key: "carried_forward", label: s.t("bal_carried", "Carried"), align: "right", render: (r) => NUM(r.carried_forward) },
-    { key: "taken_days", label: s.t("bal_taken", "Taken"), align: "right", render: (r) => NUM(r.taken_days) },
-    { key: "pending_days", label: s.t("bal_pending", "Pending"), align: "right", render: (r) => NUM(r.pending_days) },
-    { key: "adjustment_days", label: s.t("bal_adjust", "Adjust"), align: "right", render: (r) => NUM(r.adjustment_days) },
-    { key: "remaining_days", label: s.t("bal_remaining", "Remaining"), align: "right", render: (r) => NUM(r.remaining_days) },
-  ];
-  return [
-    { key: "employee_name", label: s.t("employee", "Employee"), render: (r) => `${r.employee_name} (${r.employee_code})` },
-    { key: "attendance_date", label: s.t("date", "Date") },
-    { key: "change", label: s.t("corr_change", "Old → New"), render: (r) => {
-      const p: string[] = [];
-      if (r.new_check_in) p.push(`${s.t("sh_start", "In")}: ${r.prev_check_in || "—"} → ${r.new_check_in}`);
-      if (r.new_check_out) p.push(`${s.t("sh_end", "Out")}: ${r.prev_check_out || "—"} → ${r.new_check_out}`);
-      if (r.new_status) p.push(`${s.t("status_label", "Status")}: ${r.prev_status || "—"} → ${r.new_status}`);
-      return p.join(" · ") || "—";
-    } },
-    { key: "reason", label: s.t("reason", "Reason") },
-    { key: "status", label: s.t("status_label", "Status"), render: (r) => (
-      <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${CORR_TONE[r.status] || CORR_TONE.pending}`}>{s.t(`lc_status_${r.status}`, r.status)}</span>
-    ) },
-  ];
-}
-
-function PhaseForm({
-  s, tab, initial, employees, onClose, onSave,
-}: {
-  s: ReturnType<typeof useErpScreen>;
-  tab: Tab;
-  initial: Row | null;
-  employees: Row[];
-  onClose: () => void;
-  onSave: (payload: Row) => Promise<void>;
+function LeaveRequestModal({ s, initial, employees, leaveTypesFor, balanceFor, rulesFor, holidaySet, leaveTypeLabel, onClose, onSave }: {
+  s: S; initial: Row; employees: Row[];
+  leaveTypesFor: (e: Row) => Array<{ name: string; days: number }>;
+  balanceFor: (e: Row, type: string) => { entitlement: number; used: number; pending: number; remaining: number };
+  rulesFor: (e: Row | undefined | null) => HrCountryRules; holidaySet: (e: Row | undefined | null) => Set<string>; leaveTypeLabel: (t: string) => string;
+  onClose: () => void; onSave: (p: Row) => Promise<void>;
 }) {
-  const today = new Date().toISOString().slice(0, 10);
-  const [f, setF] = useState<Row>(() => {
-    if (initial) return { ...initial };
-    if (tab === "leave_types") return { code: "", name: "", isPaid: true, annualEntitlementDays: 0, accrualMethod: "annual", maxCarryForwardDays: 0, minNoticeDays: 0, isActive: true };
-    if (tab === "shifts") return { code: "", name: "", startTime: "09:00", endTime: "18:00", breakMinutes: 60, graceMinutes: 15, workingDays: "Mon,Tue,Wed,Thu,Fri", isActive: true };
-    if (tab === "holidays") return { name: "", holidayDate: today, holidayType: "public", isPaid: true, isRecurring: false };
-    return { employeeId: "", attendanceDate: today, newCheckIn: "", newCheckOut: "", newStatus: "", reason: "" };
-  });
-  const [saving, setSaving] = useState(false);
+  const [f, setF] = useState<Row>(initial);
   const [err, setErr] = useState<string | null>(null);
-  const set = (k: string, v: any) => setF((p) => ({ ...p, [k]: v }));
-
-  const submit = async () => {
-    setSaving(true);
-    setErr(null);
-    try {
-      const payload: Row = { ...f };
-      if (tab === "leave_types") {
-        ["annual_entitlement_days", "max_carry_forward_days", "min_notice_days"].forEach((k) => { if (payload[k] != null) payload[camel(k)] = Number(payload[k]); });
-        payload.isPaid = payload.is_paid ?? payload.isPaid ?? true;
-        payload.isActive = payload.is_active ?? payload.isActive ?? true;
-        payload.accrualMethod = payload.accrual_method ?? payload.accrualMethod ?? "annual";
-      }
-      if (tab === "shifts") {
-        ["break_minutes", "grace_minutes"].forEach((k) => { if (payload[k] != null) payload[camel(k)] = Number(payload[k]); });
-        payload.startTime = payload.start_time ?? payload.startTime;
-        payload.endTime = payload.end_time ?? payload.endTime;
-        payload.workingDays = payload.working_days ?? payload.workingDays;
-        payload.isActive = payload.is_active ?? payload.isActive ?? true;
-      }
-      if (tab === "holidays") {
-        payload.holidayDate = payload.holiday_date ?? payload.holidayDate;
-        payload.holidayType = payload.holiday_type ?? payload.holidayType ?? "public";
-        payload.isPaid = payload.is_paid ?? payload.isPaid ?? true;
-        payload.isRecurring = payload.is_recurring ?? payload.isRecurring ?? false;
-      }
-      if (tab === "corrections" && payload.newWorkHours != null && payload.newWorkHours !== "") payload.newWorkHours = Number(payload.newWorkHours);
-      Object.keys(payload).forEach((k) => { if (payload[k] === "") payload[k] = undefined; });
-      await onSave(payload);
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e));
-    } finally {
-      setSaving(false);
-    }
+  const [saving, setSaving] = useState(false);
+  const emp = employees.find((e) => e.id === f.employeeId);
+  const types = emp ? leaveTypesFor(emp) : DEFAULT_LEAVE_TYPES.map((n) => ({ name: n, days: 0 }));
+  const days = emp ? leaveDaysCharged(f.fromDate, f.toDate, workWeek(emp, rulesFor(emp)), holidaySet(emp)) : 0;
+  const bal = emp ? balanceFor(emp, f.leaveType) : null;
+  const save = async () => {
+    if (!f.employeeId) { setErr(s.t("al_err_employee", "Select an employee.")); return; }
+    if (!f.fromDate || !f.toDate || f.toDate < f.fromDate) { setErr(s.t("al_err_dates", "Check the leave dates.")); return; }
+    if (days <= 0) { setErr(s.t("al_err_no_working", "The selected dates have no working days for this employee.")); return; }
+    setSaving(true); setErr(null);
+    try { await onSave(f); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setSaving(false); }
   };
-
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-sm" onClick={onClose}>
-      <div dir={s.dir} className="h-full w-full max-w-md overflow-y-auto bg-white p-5 shadow-2xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
-        <div className="flex flex-wrap items-center justify-between border-b pb-3 dark:border-slate-800 gap-x-2">
-          <h3 className="text-sm font-black text-slate-800 dark:text-slate-100">{initial ? s.t("edit", "Edit") : s.t("add", "Add")} — {s.t(`tab_${tab}`, tab)}</h3>
-          <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-4 w-4" /></button>
+    <ModalShell s={s} testId="al-leave-modal" title={s.t("al_new_leave", "New leave request")} onClose={onClose}
+      footer={<>
+        <button type="button" onClick={onClose} className={hrBtnSecondary}>{s.t("cancel", "Cancel")}</button>
+        <button type="button" data-testid="al-leave-save" disabled={saving} onClick={() => void save()} className={hrBtnPrimary}>{saving ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : s.t("al_submit_request", "Submit request")}</button>
+      </>}>
+      <div className="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <L label={s.t("employee", "Employee")}>
+            <select data-testid="al-leave-emp" value={f.employeeId} onChange={(e) => setF({ ...f, employeeId: e.target.value })} className={INP}>
+              <option value="">{s.t("select_employee", "Select employee…")}</option>
+              {employees.map((e) => <option key={e.id} value={e.id}>{e.name} ({e.employee_code}){e.city_branch_name ? ` · ${e.city_branch_name}` : ""}</option>)}
+            </select>
+          </L>
         </div>
-        {err ? <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{err}</p> : null}
-
-        <div className="mt-4 space-y-3">
-          {tab === "leave_types" && (
-            <>
-              <F label={s.t("code", "Code")}><input value={f.code ?? ""} onChange={(e) => set("code", e.target.value)} className={INP} /></F>
-              <F label={s.t("name", "Name")}><input value={f.name ?? ""} onChange={(e) => set("name", e.target.value)} className={INP} /></F>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <F label={s.t("lt_entitlement", "Annual Days")}><input type="number" value={f.annual_entitlement_days ?? f.annualEntitlementDays ?? 0} onChange={(e) => set("annualEntitlementDays", e.target.value)} className={INP} /></F>
-                <F label={s.t("lt_carry", "Carry Fwd")}><input type="number" value={f.max_carry_forward_days ?? f.maxCarryForwardDays ?? 0} onChange={(e) => set("maxCarryForwardDays", e.target.value)} className={INP} /></F>
-                <F label={s.t("lt_notice", "Notice Days")}><input type="number" value={f.min_notice_days ?? f.minNoticeDays ?? 0} onChange={(e) => set("minNoticeDays", e.target.value)} className={INP} /></F>
-                <F label={s.t("lt_accrual", "Accrual")}>
-                  <select value={f.accrual_method ?? f.accrualMethod ?? "annual"} onChange={(e) => set("accrualMethod", e.target.value)} className={INP}>
-                    {["annual", "monthly", "none"].map((k) => <option key={k} value={k}>{s.t(`lt_accrual_${k}`, k)}</option>)}
-                  </select>
-                </F>
-              </div>
-              <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300"><input type="checkbox" checked={f.is_paid ?? f.isPaid ?? true} onChange={(e) => set("isPaid", e.target.checked)} />{s.t("lt_paid", "Paid")}</label>
-            </>
-          )}
-          {tab === "shifts" && (
-            <>
-              <F label={s.t("code", "Code")}><input value={f.code ?? ""} onChange={(e) => set("code", e.target.value)} className={INP} /></F>
-              <F label={s.t("name", "Name")}><input value={f.name ?? ""} onChange={(e) => set("name", e.target.value)} className={INP} /></F>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <F label={s.t("sh_start", "Start")}><input type="time" value={f.start_time ?? f.startTime ?? "09:00"} onChange={(e) => set("startTime", e.target.value)} className={INP} /></F>
-                <F label={s.t("sh_end", "End")}><input type="time" value={f.end_time ?? f.endTime ?? "18:00"} onChange={(e) => set("endTime", e.target.value)} className={INP} /></F>
-                <F label={s.t("sh_break", "Break (min)")}><input type="number" value={f.break_minutes ?? f.breakMinutes ?? 60} onChange={(e) => set("breakMinutes", e.target.value)} className={INP} /></F>
-                <F label={s.t("sh_grace", "Grace (min)")}><input type="number" value={f.grace_minutes ?? f.graceMinutes ?? 15} onChange={(e) => set("graceMinutes", e.target.value)} className={INP} /></F>
-              </div>
-              <F label={s.t("sh_days", "Working Days")}><input value={f.working_days ?? f.workingDays ?? ""} onChange={(e) => set("workingDays", e.target.value)} className={INP} /></F>
-            </>
-          )}
-          {tab === "holidays" && (
-            <>
-              <F label={s.t("name", "Name")}><input value={f.name ?? ""} onChange={(e) => set("name", e.target.value)} className={INP} /></F>
-              <F label={s.t("date", "Date")}><input type="date" value={f.holiday_date ?? f.holidayDate ?? today} onChange={(e) => set("holidayDate", e.target.value)} className={INP} /></F>
-              <F label={s.t("h_type", "Type")}>
-                <select value={f.holiday_type ?? f.holidayType ?? "public"} onChange={(e) => set("holidayType", e.target.value)} className={INP}>
-                  {["public", "religious", "national", "company", "weekly_off"].map((k) => <option key={k} value={k}>{s.t(`h_type_${k}`, k)}</option>)}
-                </select>
-              </F>
-              <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300"><input type="checkbox" checked={f.is_recurring ?? f.isRecurring ?? false} onChange={(e) => set("isRecurring", e.target.checked)} />{s.t("h_recurring", "Recurring yearly")}</label>
-              <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300"><input type="checkbox" checked={f.is_paid ?? f.isPaid ?? true} onChange={(e) => set("isPaid", e.target.checked)} />{s.t("h_paid", "Paid")}</label>
-            </>
-          )}
-          {tab === "corrections" && (
-            <>
-              <F label={s.t("employee", "Employee")}>
-                <select value={f.employeeId ?? ""} onChange={(e) => set("employeeId", e.target.value)} className={INP}>
-                  <option value="">{s.t("select_employee", "Select employee…")}</option>
-                  {employees.map((e) => <option key={e.id} value={e.id}>{e.name} ({e.employee_code})</option>)}
-                </select>
-              </F>
-              <F label={s.t("date", "Attendance Date")}><input type="date" value={f.attendanceDate ?? today} onChange={(e) => set("attendanceDate", e.target.value)} className={INP} /></F>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <F label={s.t("corr_new_in", "New Check-In")}><input type="time" value={f.newCheckIn ?? ""} onChange={(e) => set("newCheckIn", e.target.value)} className={INP} /></F>
-                <F label={s.t("corr_new_out", "New Check-Out")}><input type="time" value={f.newCheckOut ?? ""} onChange={(e) => set("newCheckOut", e.target.value)} className={INP} /></F>
-              </div>
-              <F label={s.t("corr_new_status", "New Status")}><input value={f.newStatus ?? ""} onChange={(e) => set("newStatus", e.target.value)} placeholder={s.t("corr_new_status_ph", "Present / Absent / Late…")} className={INP} /></F>
-              <F label={s.t("reason", "Reason")}><textarea value={f.reason ?? ""} onChange={(e) => set("reason", e.target.value)} rows={2} className={INP} /></F>
-            </>
-          )}
-        </div>
-
-        <div className="mt-5 flex gap-2">
-          <button type="button" onClick={() => void submit()} disabled={saving} className="flex-1 rounded-lg bg-purple-600 px-3 py-2 text-xs font-bold text-white hover:bg-purple-700 disabled:opacity-50">
-            {saving ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : s.t("save", "Save")}
-          </button>
-          <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300">{s.t("cancel", "Cancel")}</button>
-        </div>
+        <L label={s.t("al_leave_type", "Leave Type")}>
+          <select data-testid="al-leave-type" value={f.leaveType} onChange={(e) => setF({ ...f, leaveType: e.target.value })} className={INP}>
+            {types.map((x) => <option key={x.name} value={x.name}>{leaveTypeLabel(x.name)}</option>)}
+          </select>
+        </L>
+        <L label={`${s.t("al_from", "From")} → ${s.t("al_to", "To")}`}>
+          <ErpDateRangeField from={f.fromDate} to={f.toDate} lang={s.lang} onChange={(a, b) => setF({ ...f, fromDate: a, toDate: b || a })} className="w-full" />
+        </L>
+        <div className="sm:col-span-2"><L label={s.t("reason", "Reason")}><textarea data-testid="al-leave-reason" rows={2} value={f.reason ?? ""} onChange={(e) => setF({ ...f, reason: e.target.value })} className={INP} /></L></div>
       </div>
-    </div>
-  );
-}
-
-function camel(s: string) { return s.replace(/_([a-z])/g, (_, c) => c.toUpperCase()); }
-
-function F({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">{label}</label>
-      {children}
-    </div>
+      {emp && (
+        <div data-testid="al-leave-calc" className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 text-[11px] sm:grid-cols-4 dark:border-slate-700 dark:bg-slate-700">
+          <div className="bg-white p-2 dark:bg-slate-900"><span className="block font-bold text-slate-500">{s.t("al_days", "Days")}</span><b data-testid="al-leave-days">{days}</b><span className="block text-slate-400">{s.t("al_working_days", "working days")}</span></div>
+          <div className="bg-white p-2 dark:bg-slate-900"><span className="block font-bold text-slate-500">{s.t("al_entitlement", "Entitlement")}</span><b>{bal && bal.entitlement > 0 ? N(bal.entitlement) : "—"}</b></div>
+          <div className="bg-white p-2 dark:bg-slate-900"><span className="block font-bold text-slate-500">{s.t("al_used", "Used")}</span><b>{bal ? N(bal.used) : "—"}</b></div>
+          <div className="bg-white p-2 dark:bg-slate-900"><span className="block font-bold text-slate-500">{s.t("al_remaining_after", "Remaining after")}</span><b className={bal && bal.entitlement > 0 && bal.remaining - days < 0 ? "text-rose-600" : "text-emerald-700"}>{bal && bal.entitlement > 0 ? N(bal.remaining - days) : "—"}</b></div>
+        </div>
+      )}
+      {err && <HrAlert className="mt-3">{err}</HrAlert>}
+    </ModalShell>
   );
 }

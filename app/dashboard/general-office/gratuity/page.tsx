@@ -1,11 +1,11 @@
 import { requireErpSession } from "@/lib/auth/session";
-import { GratuitySettlementView } from "@/features/hrm/components/gratuity-settlement-view";
+import { GratuityEosView } from "@/features/hrm/components/gratuity-eos-view";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Gratuity & Final Settlement — HRM" };
+export const metadata = { title: "Gratuity & End-of-Service — HRM" };
 
 export default async function GratuityPage() {
   const session = await requireErpSession();
-  return <GratuitySettlementView lang={session.preferredLanguage ?? "en"} />;
+  return <GratuityEosView lang={session.preferredLanguage ?? "en"} />;
 }

@@ -2,7 +2,9 @@
 
 import { CurrencyName } from "@/components/i18n/currency-name";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Calculator, RefreshCw, X, ShieldCheck, Banknote, ChevronLeft } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { HrAlert, HrModal, HrState, HrStateRow, HrStatus, hrBtnSecondary, hrBtnSuccess, hrInput, hrLabel, hrMono, hrNum, hrSection, hrSub, hrTableWrap, hrTd, hrTh, hrTrClick, type HrTone } from "./hr-ui-kit";
+import { Loader2, Calculator, RefreshCw, ShieldCheck, Banknote, ChevronLeft } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { apiGet, apiPost, apiPatch } from "@/lib/api/client";
 import { Th } from "@/components/ui/translated-th";
@@ -10,18 +12,12 @@ import { UniversalPrintActionButton } from "@/components/reports/universal-print
 
 import { DemoTopBar, demoGhostBtn, demoNewBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 type Row = Record<string, any>;
-const INP = "w-full rounded-lg border border-slate-200 bg-transparent px-2.5 py-1.5 text-xs outline-none focus:border-emerald-400 dark:border-slate-700";
+const INP = hrInput;
 const NUM = (v: any) => new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v) || 0);
 
-const TONE: Record<string, string> = {
-  draft: "bg-slate-100 text-slate-600 dark:bg-slate-800",
-  calculated: "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300",
-  approved: "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300",
-  paid: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
-  cancelled: "bg-slate-100 text-slate-500 dark:bg-slate-800",
-};
+const TONE: Record<string, HrTone> = { draft: "slate", calculated: "blue", approved: "amber", paid: "green", cancelled: "slate" };
 
-export function GratuitySettlementView({ lang }: { lang?: string }) {
+export function GratuitySettlementView({ lang, embedded = false }: { lang?: string; /** inside the Gratuity & End-of-Service page (its top bar is the page's) */ embedded?: boolean }) {
   const s = useErpScreen("hrm", lang);
   const [rows, setRows] = useState<Row[]>([]);
   const [employees, setEmployees] = useState<Row[]>([]);
@@ -49,11 +45,21 @@ export function GratuitySettlementView({ lang }: { lang?: string }) {
 
   useEffect(() => { void load(); }, [load]);
 
-  if (openId) return <SettlementDetail s={s} id={openId} onBack={() => { setOpenId(null); void load(); }} />;
+  if (openId) return <SettlementDetail s={s} id={openId} embedded={embedded} onBack={() => { setOpenId(null); void load(); }} />;
 
   return (
-    <section dir={s.dir} className="min-h-screen bg-slate-50/50 dark:bg-slate-950/50 p-4 sm:p-6 lg:p-8">
-      <div className="mx-auto max-w-screen-xl space-y-5">
+    <section dir={s.dir} className="space-y-3 text-xs">
+      <div className="space-y-3">
+        {embedded ? (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button type="button" onClick={() => void load()} className={hrBtnSecondary}>
+              <RefreshCw className="h-3.5 w-3.5" />{s.t("refresh", "Refresh")}
+            </button>
+            <button type="button" onClick={() => setShowCalc(true)} className={hrBtnSuccess}>
+              <Calculator className="h-3.5 w-3.5" />{s.t("grat_calc", "Calculate Settlement")}
+            </button>
+          </div>
+        ) : (
         <DemoTopBar
           icon={<Banknote />}
           title={s.t("grat_title", "Gratuity & Final Settlement")}
@@ -66,39 +72,40 @@ export function GratuitySettlementView({ lang }: { lang?: string }) {
             <Calculator className="h-3.5 w-3.5" />{s.t("grat_calc", "Calculate Settlement")}
           </button>
         </DemoTopBar>
+        )}
 
-        {error ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p> : null}
+        {error ? <HrAlert>{error}</HrAlert> : null}
 
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <table className="w-full text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60">
-              <tr className="text-start">
-                <Th className="px-3 py-2.5">{s.t("grat_no", "Settlement No")}</Th>
-                <Th className="px-3 py-2.5">{s.t("employee", "Employee")}</Th>
-                <Th className="px-3 py-2.5">{s.t("grat_type", "Type")}</Th>
-                <Th className="px-3 py-2.5 text-end">{s.t("grat_service", "Service Yrs")}</Th>
-                <Th className="px-3 py-2.5 text-end">{s.t("grat_gratuity", "Gratuity")}</Th>
-                <Th className="px-3 py-2.5 text-end">{s.t("grat_net", "Net Settlement")}</Th>
-                <Th className="px-3 py-2.5">{s.t("currency", "Ccy")}</Th>
-                <Th className="px-3 py-2.5">{s.t("status_label", "Status")}</Th>
+        <div className={cn(hrTableWrap, embedded ? "rounded-xl border border-slate-200 dark:border-slate-800" : "rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900")}>
+          <table className="w-full border-collapse text-xs" data-testid="grat-settlements">
+            <thead>
+              <tr>
+                <Th className={hrTh}>{s.t("grat_no", "Settlement No")}</Th>
+                <Th className={hrTh}>{s.t("employee", "Employee")}</Th>
+                <Th className={hrTh}>{s.t("grat_type", "Type")}</Th>
+                <Th className={cn(hrTh, "text-end")}>{s.t("grat_service", "Service Yrs")}</Th>
+                <Th className={cn(hrTh, "text-end")}>{s.t("grat_gratuity", "Gratuity")}</Th>
+                <Th className={cn(hrTh, "text-end")}>{s.t("grat_net", "Net Settlement")}</Th>
+                <Th className={hrTh}>{s.t("currency", "Ccy")}</Th>
+                <Th className={hrTh}>{s.t("status_label", "Status")}</Th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={8} className="px-3 py-10 text-center text-slate-400"><Loader2 className="mx-auto h-4 w-4 animate-spin" /></td></tr>
+                <HrStateRow colSpan={8} state="loading" />
               ) : rows.length === 0 ? (
-                <tr><td colSpan={8} className="px-3 py-10 text-center text-xs text-slate-400">{s.t("grat_empty", "No settlements yet.")}</td></tr>
+                <HrStateRow colSpan={8} state="empty" text={s.t("grat_empty", "No settlements yet.")} />
               ) : (
                 rows.map((r) => (
-                  <tr key={r.id} className="cursor-pointer border-t border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/40" onClick={() => setOpenId(r.id)}>
-                    <td className="px-3 py-2 font-mono font-bold text-slate-700 dark:text-slate-200">{r.settlement_no}</td>
-                    <td className="px-3 py-2 text-slate-600 dark:text-slate-300">{r.employee_name} <span className="font-mono text-[11px] text-slate-400">{r.employee_code}</span></td>
-                    <td className="px-3 py-2 text-slate-500">{s.t(`lc_sub_${r.separation_type}`, r.separation_type)}</td>
-                    <td className="px-3 py-2 text-end tabular-nums text-slate-500">{Number(r.service_years).toFixed(2)}</td>
-                    <td className="px-3 py-2 text-end tabular-nums text-slate-500">{NUM(r.gratuity_amount)}</td>
-                    <td className="px-3 py-2 text-end tabular-nums font-bold text-slate-800 dark:text-slate-100">{NUM(r.net_settlement)}</td>
-                    <td className="px-3 py-2 text-slate-500"><CurrencyName code={r.currency} /></td>
-                    <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${TONE[r.status] || TONE.draft}`}>{s.t(`grat_st_${r.status}`, r.status)}</span></td>
+                  <tr key={r.id} className={hrTrClick} onClick={() => setOpenId(r.id)}>
+                    <td className={cn(hrTd, hrMono, "whitespace-nowrap text-blue-800 dark:text-blue-300")} dir="ltr">{r.settlement_no}</td>
+                    <td className={hrTd}><b>{r.employee_name}</b><small className={cn(hrSub, "font-mono")} dir="ltr">{r.employee_code}</small></td>
+                    <td className={hrTd}>{s.t(`lc_sub_${r.separation_type}`, r.separation_type)}</td>
+                    <td className={cn(hrTd, hrNum)}>{Number(r.service_years).toFixed(2)}</td>
+                    <td className={cn(hrTd, hrNum)}>{NUM(r.gratuity_amount)}</td>
+                    <td className={cn(hrTd, hrNum, "font-extrabold")}>{NUM(r.net_settlement)}</td>
+                    <td className={hrTd}><CurrencyName code={r.currency} /></td>
+                    <td className={hrTd}><HrStatus status={r.status} tone={TONE[r.status] || "slate"} label={s.t(`grat_st_${r.status}`, r.status)} /></td>
                   </tr>
                 ))
               )}
@@ -132,14 +139,13 @@ function CalcForm({ s, employees, onClose, onDone }: { s: ReturnType<typeof useE
     }
   };
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40" onClick={onClose}>
-      <div dir={s.dir} className="h-full w-full max-w-sm overflow-y-auto bg-white p-5 shadow-2xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
-        <div className="flex flex-wrap items-center justify-between border-b pb-3 dark:border-slate-800 gap-x-2">
-          <h3 className="text-sm font-black text-slate-800 dark:text-slate-100">{s.t("grat_calc", "Calculate Settlement")}</h3>
-          <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-4 w-4" /></button>
-        </div>
-        {err ? <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{err}</p> : null}
-        <div className="mt-4 space-y-3">
+    <HrModal size="sm" dir={s.dir} icon={<Calculator />} title={s.t("grat_calc", "Calculate Settlement")} onClose={onClose}
+      footer={<>
+        <button type="button" onClick={onClose} className={hrBtnSecondary}>{s.t("cancel", "Cancel")}</button>
+        <button type="button" onClick={() => void submit()} disabled={saving || !f.employeeId} className={hrBtnSuccess}>{saving ? <Loader2 className="animate-spin" /> : null}{s.t("grat_calc", "Calculate")}</button>
+      </>}>
+        {err ? <HrAlert className="mb-3">{err}</HrAlert> : null}
+        <div className="space-y-2.5">
           <L label={s.t("employee", "Employee")}>
             <select value={f.employeeId} onChange={(e) => set("employeeId", e.target.value)} className={INP}>
               <option value="">{s.t("select_employee", "Select employee…")}</option>
@@ -155,16 +161,11 @@ function CalcForm({ s, employees, onClose, onDone }: { s: ReturnType<typeof useE
           </div>
           <p className="text-[11px] text-slate-400">{s.t("grat_hint", "Gratuity, service years, paid-leave encashment and outstanding advances are computed automatically from the employee record + country policy.")}</p>
         </div>
-        <div className="mt-5 flex gap-2">
-          <button type="button" onClick={() => void submit()} disabled={saving || !f.employeeId} className="flex-1 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50">{saving ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : s.t("grat_calc", "Calculate")}</button>
-          <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300">{s.t("cancel", "Cancel")}</button>
-        </div>
-      </div>
-    </div>
+    </HrModal>
   );
 }
 
-function SettlementDetail({ s, id, onBack }: { s: ReturnType<typeof useErpScreen>; id: string; onBack: () => void }) {
+function SettlementDetail({ s, id, onBack, embedded = false }: { s: ReturnType<typeof useErpScreen>; id: string; onBack: () => void; embedded?: boolean }) {
   const [row, setRow] = useState<Row | null>(null);
   const [ledgers, setLedgers] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
@@ -229,16 +230,29 @@ function SettlementDetail({ s, id, onBack }: { s: ReturnType<typeof useErpScreen
   });
 
   return (
-    <section dir={s.dir} className="min-h-screen bg-slate-50/50 dark:bg-slate-950/50 p-4 sm:p-6 lg:p-8">
-      <div className="mx-auto max-w-3xl space-y-5">
+    <section dir={s.dir} className="space-y-3 text-xs">
+      <div className="mx-auto max-w-3xl space-y-3">
 
         {loading || !row ? (
           <>
             <button type="button" onClick={onBack} className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"><ChevronLeft className="h-3.5 w-3.5" />{s.t("grat_back", "All Settlements")}</button>
-            <div className="py-16 text-center"><Loader2 className="mx-auto h-5 w-5 animate-spin text-slate-400" /></div>
+            <HrState state="loading" />
           </>
         ) : (
           <>
+            {embedded ? (
+              <div className={cn(hrSection, "flex flex-wrap items-center gap-2 py-2 sm:py-2")}>
+                <button type="button" onClick={onBack} className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-700"><ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" />{s.t("grat_back", "All Settlements")}</button>
+                <b className="font-mono text-sm text-slate-900 dark:text-slate-100">{row.settlement_no}</b>
+                <HrStatus status={row.status} tone={TONE[row.status] || "slate"} label={s.t(`grat_st_${row.status}`, row.status)} />
+                <span className="text-xs text-slate-500">{row.employee_name} · {row.employee_code}</span>
+                <div className="ms-auto flex flex-wrap items-center gap-1.5">
+                  <UniversalPrintActionButton reportConfig={printConfig} />
+                  {row.status === "calculated" ? <button type="button" disabled={busy} onClick={() => void act("approve")} className={hrBtnSecondary}><ShieldCheck />{s.t("payroll_approve", "Approve")}</button> : null}
+                  {["calculated", "approved"].includes(row.status) ? <button type="button" disabled={busy} onClick={() => { if (window.confirm(s.t("grat_cancel_confirm", "Cancel this settlement?"))) void act("cancel"); }} className={hrBtnSecondary}>{s.t("cancel", "Cancel")}</button> : null}
+                </div>
+              </div>
+            ) : (
             <DemoTopBar
               icon={<Banknote />}
               title={row.settlement_no}
@@ -255,10 +269,11 @@ function SettlementDetail({ s, id, onBack }: { s: ReturnType<typeof useErpScreen
                 <button type="button" disabled={busy} onClick={() => { if (window.confirm(s.t("grat_cancel_confirm", "Cancel this settlement?"))) void act("cancel"); }} className={demoGhostBtn}>{s.t("cancel", "Cancel")}</button>
               ) : null}
             </DemoTopBar>
+            )}
 
-            {error ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p> : null}
+            {error ? <HrAlert>{error}</HrAlert> : null}
 
-            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+            <div className={cn(hrSection, "overflow-x-auto")}>
               <table className="w-full text-xs">
                 <tbody>
                   {lines.map((l, i) => (
@@ -279,8 +294,8 @@ function SettlementDetail({ s, id, onBack }: { s: ReturnType<typeof useErpScreen
             </div>
 
             {row.status === "approved" ? (
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-                <p className="mb-2 text-[11px] font-black uppercase tracking-wider text-slate-400">{s.t("grat_pay", "Pay Settlement")}</p>
+              <div className={hrSection}>
+                <p className={cn(hrLabel, "mb-2")}>{s.t("grat_pay", "Pay Settlement")}</p>
                 <div className="flex flex-wrap items-center gap-2">
                   <select value={expLedger} onChange={(e) => setExpLedger(e.target.value)} className={INP + " sm:w-52"}>
                     <option value="">{s.t("grat_exp_ledger", "Expense Ledger (optional)")}</option>
@@ -291,17 +306,17 @@ function SettlementDetail({ s, id, onBack }: { s: ReturnType<typeof useErpScreen
                     {ledgers.map((l) => <option key={l.id} value={l.id}>{l.code} — {l.name}</option>)}
                   </select>
                   <input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} className={INP + " sm:w-40"} />
-                  <button type="button" disabled={busy || !payLedger} onClick={() => void act("pay", { paymentLedgerId: payLedger, expenseLedgerId: expLedger || null, paymentDate: payDate })} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50">
-                    <Banknote className="h-3.5 w-3.5" />{s.t("grat_post_pay", "Post & Pay")}
+                  <button type="button" disabled={busy || !payLedger} onClick={() => void act("pay", { paymentLedgerId: payLedger, expenseLedgerId: expLedger || null, paymentDate: payDate })} className={hrBtnSuccess}>
+                    <Banknote />{s.t("grat_post_pay", "Post & Pay")}
                   </button>
                 </div>
               </div>
             ) : null}
 
             {row.status === "paid" ? (
-              <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+              <HrAlert tone="success">
                 {s.t("grat_paid_on", "Paid on")} {row.paid_at ? new Date(row.paid_at).toLocaleDateString() : "—"}
-              </p>
+              </HrAlert>
             ) : null}
           </>
         )}
@@ -313,7 +328,7 @@ function SettlementDetail({ s, id, onBack }: { s: ReturnType<typeof useErpScreen
 function L({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">{label}</label>
+      <label className={hrLabel}>{label}</label>
       {children}
     </div>
   );
