@@ -136,6 +136,10 @@ export function printDomFragmentViaModal(
     h.style.cssText = "margin:0 0 4pt;font-weight:800";
     clone.insertBefore(h, clone.firstChild);
   }
+  // a code drawn on the screen becomes the link to this paper
+  clone.querySelectorAll<SVGElement>("svg[aria-label^='QR code']").forEach((n) => { n.setAttribute("data-document-qr", String(Math.max(76, Math.min(200, Math.round(Number(n.getAttribute("width")) || 100))))); n.innerHTML = ""; });
+  // a serial, bill or lot number is never broken over two lines
+  clone.querySelectorAll<HTMLElement>("td, td *").forEach((n) => { if (!n.children.length && /^(?=.*\d)[A-Z0-9][A-Z0-9/().#-]{4,21}$/.test((n.textContent || "").trim())) n.style.whiteSpace = "nowrap"; });
   const inner = clone.innerHTML;
 
   const lang = opts.lang || (typeof document !== "undefined" ? document.documentElement.lang : "en") || "en";
@@ -232,6 +236,7 @@ ${styleLinks}
   #__frag [class*="sm:grid-cols-6"], #__frag [class*="xl:grid-cols-6"] {
     display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
   }
+  #__frag [class*="xl:grid-cols-3"] { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
   .no-print, .no-print-toolbar { display: none !important; }
   #__frag { padding: 4mm; }
   @media print {
@@ -245,6 +250,26 @@ ${styleLinks}
 </html>`;
 
   printStore.openPrint(html, title);
+  return true;
+}
+
+/**
+ * Opens a finished sheet that is already drawn on the screen (a slip, a receipt, a viewer's pages) in the shared window, with its own look.
+ * There it is printed or downloaded as PDF, Excel or Word like every other document. `css` holds rules that only the paper needs.
+ */
+export function printElement(target: string | HTMLElement | null, title: string, opts: { lang?: string; dir?: "ltr" | "rtl"; landscape?: boolean; css?: string } = {}): boolean {
+  if (typeof document === "undefined") return false;
+  const el = typeof target === "string" ? document.querySelector<HTMLElement>(target) : target;
+  if (!el) return false;
+  const copy = el.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll("button, input, select, textarea, script, .no-print, [data-print-exclude], [class~='print:hidden']").forEach((n) => {
+    if (n.tagName === "BUTTON" && (n.textContent || "").trim() && n.closest("td, .wr-receipt")) { const text = document.createElement("span"); text.textContent = n.textContent; n.replaceWith(text); } else n.remove();
+  });
+  copy.removeAttribute("aria-hidden"); copy.removeAttribute("hidden");
+  const lang = opts.lang || document.documentElement.lang || "en", dir = opts.dir || (["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr");
+  const styles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style')).filter((n) => !el.contains(n)).map((n) => n.outerHTML).join("\n");
+  const rules = `@page{size:A4 ${opts.landscape ? "landscape" : "portrait"};margin:8mm}html,body{margin:0!important;padding:0!important;background:#fff!important;color:#111;color-scheme:light;height:auto!important;overflow:visible!important}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}#__sheet,#__sheet *{visibility:visible!important}#__sheet>*{position:static!important;margin:0 auto!important;box-shadow:none!important;transform:none!important;max-width:100%!important}table{width:100%;border-collapse:collapse}thead{display:table-header-group}tr{break-inside:avoid}${opts.css ?? ""}`;
+  printStore.openPrint(`<!doctype html><html lang="${lang}" dir="${dir}" data-erp-paginate="true"><head><meta charset="utf-8"><title>${title.replace(/[<>&"]/g, "")}</title>${styles}<style>${rules}</style></head><body><div id="__sheet">${copy.outerHTML}</div></body></html>`, title, { lang });
   return true;
 }
 

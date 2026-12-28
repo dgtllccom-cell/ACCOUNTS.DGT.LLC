@@ -239,7 +239,10 @@ export async function listAvailableLots(
                plr.receiving_location, plr.shipment_status, plr.purchase_currency, plr.exchange_rate,
                plr.loaded_quantity, plr.total_quantity, plr.received_quantity, plr.report_payload,
                plr.city_branch_id, plr.country_id,
-               cb.name as branch_name
+               cb.name as branch_name,
+               (SELECT string_agg(DISTINCT nullif(btrim(e.value->>'goodsName'), ''), ', ')
+                FROM public.purchase_orders po, jsonb_array_elements(CASE WHEN jsonb_typeof(po.form_data->'goodsEntries') = 'array' THEN po.form_data->'goodsEntries' ELSE '[]'::jsonb END) e
+                WHERE po.id = plr.purchase_order_id) as bill_goods
         FROM public.purchase_loading_records plr
         LEFT JOIN public.city_branches cb ON cb.id = plr.city_branch_id
         WHERE ${scope}
@@ -288,7 +291,7 @@ export async function listAvailableLots(
             lotNo: r.loading_record_no,
             source: "in_transit",
             goodsId: null,
-            goodsName: r.purchase_order_no ? `PO ${r.purchase_order_no}` : r.loading_record_no,
+            goodsName: r.report_payload?.goodsName || r.bill_goods || (r.purchase_order_no ? `PO ${r.purchase_order_no}` : r.loading_record_no),
             brand: "",
             size: "",
             origin: "",

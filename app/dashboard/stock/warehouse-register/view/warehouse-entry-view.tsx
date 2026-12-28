@@ -1,5 +1,6 @@
 "use client";
 
+import { printElement } from "@/lib/reports/print-dom-fragment";
 import { Warehouse } from "lucide-react";
 import { DemoTopBar } from "@/components/design/demo-kit";
 import Link from "next/link";
@@ -274,6 +275,12 @@ export function WarehouseEntryView({ detail, t, direction, autoPrint }: {
 
   function runPrint(action: PrintAction) {
     if (action === "pdf") { void downloadPdf(); return; }
+    if (action === "a4") {
+      // the shared window: print, PDF, Excel and Word; A5 keeps its own paper
+      setPreview(false);
+      printElement(entrySheetRef.current?.querySelector<HTMLElement>(".ws-entry-sheet") ?? null, `${label("ENTRY DETAILS")} — ${detail.kind === "loading" ? detail.loadingNo : detail.transferNo}`, { dir: direction, css: `${SHEET_CSS}.ws-entry-sheet{font-size:11px}.ws-entry-sheet .ws-fields{grid-template-columns:repeat(3,minmax(0,1fr))}` });
+      return;
+    }
     setPaper(action);
     setPrinting(true);
   }

@@ -1,5 +1,7 @@
 "use client";
 
+import { BiltyButtons } from "@/features/shipping/components/bilty-fields";
+import { biltyOf } from "@/lib/shipping/bilty";
 import { DemoChip, DemoTopBar, demoGhostBtn, demoNewBtn, demoSelect } from "@/components/design/demo-kit";
 import { IntakeDraftPicker } from "@/features/document-intelligence/components/intake-draft-picker";
 import { useCallback, useEffect, useState } from "react";
@@ -218,7 +220,7 @@ export function BlRecordsRegister({ mode = "sea", lang: langProp, initialStatus 
       </div>
       {paper && open?.record && <PaperView lang={lang} testId="transport-paper" title={word(m.formTitle)} sub={<><span dir="ltr">{paper.form.blNumber}</span>{paper.form.orderNo ? <>, <span dir="ltr">{paper.form.orderNo}</span></> : null}</>} onClose={() => setOpen(null)} mark={JSON.stringify(open.record)} html={() => transportHtml(paper)}
         chip={<span className="whitespace-nowrap rounded-full bg-white px-2.5 py-1 text-xs font-bold text-blue-900">{word(statusWord(paper.form.shipmentStatus))}</span>}
-        main={<><button type="button" data-testid="paper-print" onClick={() => void openTransportPrint(paper)} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-bold text-blue-900 hover:bg-blue-50"><Printer className="h-4 w-4" />{_("com.print_word", "Print")}</button><button type="button" onClick={() => show(open.record)} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white hover:bg-emerald-700"><Edit2 className="h-4 w-4" />{_("common.edit", "Edit")}</button></>}
+        main={<><button type="button" data-testid="paper-print" onClick={() => void openTransportPrint(paper)} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-bold text-blue-900 hover:bg-blue-50"><Printer className="h-4 w-4" />{_("com.print_word", "Print")}</button>{mode === "road" ? <BiltyButtons lang={lang} bilty={biltyOf(open.record.report_payload?.bilty)} form={paper.form} goods={paper.goods} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-bold text-blue-900 hover:bg-blue-50" /> : null}<button type="button" onClick={() => show(open.record)} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white hover:bg-emerald-700"><Edit2 className="h-4 w-4" />{_("common.edit", "Edit")}</button></>}
         actions={[{ key: "print", label: _("com.print_word", "Print"), icon: <Printer />, onSelect: () => void openTransportPrint(paper) }, { key: "pdf", label: _("com.pdf_word", "PDF"), icon: <FileDown />, onSelect: () => void openTransportPrint(paper) }]} />}
     </div>
   );

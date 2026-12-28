@@ -2,7 +2,7 @@ import { t } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { printStore } from "@/lib/store/print-store";
 import type { PermissionPrintSummary } from "@/lib/reports/permission-print-summary";
-import { qrCodeSvgMarkup } from "@/lib/qr/qr-core";
+import { documentQrSlot } from "@/lib/reports/document-link";
 
 /**
  * Canonical, reusable A4 "master profile" print/PDF engine for the whole ERP.
@@ -527,7 +527,7 @@ function buildProfileCardHtml(config: MasterProfileConfig, pc: ProfileCardConfig
   const safeImg = (u: string) => (/^https?:\/\//i.test(u) || u.startsWith("data:") || u.startsWith("/") ? escapeHtml(u) : "");
   const logo = (pc.logoUrl || "").toString().trim();
   const photo = (pc.photoUrl || "").toString().trim();
-  const qrSvg = pc.qrValue ? qrCodeSvgMarkup(pc.qrValue, { size: 120, quietZone: 2 }) : "";
+  const qrSvg = pc.qrValue ? documentQrSlot(120) : "";
   const holder = (pc.holderName || "").trim();
   const initials = holder && holder !== DASH
     ? holder.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => Array.from(w)[0]).join("").toUpperCase()

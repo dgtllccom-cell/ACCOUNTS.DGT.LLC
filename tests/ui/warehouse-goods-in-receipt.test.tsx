@@ -1,6 +1,7 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { printStore } from "@/lib/store/print-store";
 import { openGoodsInReceiptPrint, WarehouseGoodsInReceipt } from "@/features/stock/components/warehouse-goods-in-receipt";
 import type { WarehouseDetailApiPayload } from "@/features/stock/components/warehouse-register-modals";
 
@@ -67,7 +68,7 @@ describe("Warehouse Goods In receipt", () => {
     expect(screen.getByText("Gross / Net balance").nextElementSibling?.textContent).toBe("25,625.00 / 25,000.00 kg");
   });
 
-  it.each([["A4", "A4 portrait", "A4"], ["A5", "A5 portrait", "A5"], ["Thermal 80mm", "80mm", "80mm"]])(
+  it.each([["A5", "A5 portrait", "A5"], ["Thermal 80mm", "80mm", "80mm"]])(
     "opens %s as a receipt-only print document", (label, pageSize, expectedFormat) => {
       const document = window.document.implementation.createHTMLDocument();
       const print = vi.fn();
@@ -94,10 +95,20 @@ describe("Warehouse Goods In receipt", () => {
     expect(screen.getByRole("button", { name: label })).toBeTruthy();
   });
 
+  it("A4 opens in the shared window, with PDF, Excel and Word", () => {
+    const open = vi.spyOn(window, "open"), paper = document.createElement("div");
+    paper.className = "wr-receipt"; paper.innerHTML = "<table><tbody><tr><td><button>SO-1</button></td></tr></tbody></table>";
+    expect(openGoodsInReceiptPrint(paper, "A4", "rtl", "Receipt")).toBe(true);
+    expect(open).not.toHaveBeenCalled();
+    const state = printStore.getState();
+    expect(state.isOpen).toBe(true); expect(state.htmlContent).toContain('dir="rtl"'); expect(state.htmlContent).toContain("SO-1"); expect(state.htmlContent).not.toContain("<button");
+    printStore.closePrint();
+  });
+
   it("does not print the underlying ERP page when the pop-up is blocked", () => {
     vi.spyOn(window, "open").mockReturnValue(null);
     const print = vi.spyOn(window, "print").mockImplementation(() => {});
-    expect(openGoodsInReceiptPrint(document.createElement("div"), "A4", "ltr", "Receipt")).toBe(false);
+    expect(openGoodsInReceiptPrint(document.createElement("div"), "A5", "ltr", "Receipt")).toBe(false);
     expect(print).not.toHaveBeenCalled();
   });
 });
