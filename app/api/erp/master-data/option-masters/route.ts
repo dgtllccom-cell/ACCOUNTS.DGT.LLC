@@ -11,12 +11,15 @@ const KINDS = ["quantity_name", "divide_type", "price_type", "quality_detail",
   "transfer_destination", "expense_bill_type", "next_action",
   // Booking forms: Purchase + Sales share these lists
   "payment_condition", "payment_method", "send_receive_term", "container_name",
+  // Transport entries (BL, Truck, Air, Train): migration 20261299
+  "booking_company_type", "booking_company", "vessel_name", "transport_company", "airline", "rail_operator", "truck_type",
   // Customer Order: movement scenarios under each Operation Type
   "order_type_import", "order_type_export", "order_type_transit", "order_type_in_transit", "order_type_re_export", "order_type_domestic"] as const;
 const BOOKING_OPTION_KINDS: readonly string[] = ["payment_condition", "payment_method", "send_receive_term", "container_name", "container_size", "price_type", "quality_detail", "quantity_name", "divide_type"];
 const TRANSFER_OPTION_KINDS: readonly string[] = ["transfer_destination", "expense_bill_type", "next_action"];
+const ENTRY_OPTION_KINDS: readonly string[] = ["booking_company_type", "booking_company", "vessel_name", "transport_company", "airline", "rail_operator", "truck_type"];
 /** Read and added to from the customer order form by the users who write customer orders. */
-const ORDER_OPTION_KINDS: readonly string[] = [...KINDS.filter((k) => k.startsWith("order_type_")), "quantity_name", "quality_detail", "container_size"];
+const ORDER_OPTION_KINDS: readonly string[] = [...KINDS.filter((k) => k.startsWith("order_type_")), "quantity_name", "quality_detail", "container_size", "container_type", "price_type", "divide_type", ...ENTRY_OPTION_KINDS];
 type Kind = (typeof KINDS)[number];
 const isKind = (v: unknown): v is Kind => KINDS.includes(v as Kind);
 
