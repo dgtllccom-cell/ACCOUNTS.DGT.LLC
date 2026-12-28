@@ -207,12 +207,17 @@ export async function GET(request: NextRequest) {
                     'reference_no', p.reference_no,
                     'narration', p.narration,
                     'roznamcha_entry_id', p.roznamcha_entry_id,
-                    'created_at', p.created_at
+                    'created_at', p.created_at,
+                    'debit_ledger_name', dl.name, 'debit_ledger_code', dl.code, 'credit_ledger_name', kl.name, 'credit_ledger_code', kl.code,
+                    'branch_serial', pe.branch_transaction_serial_number
                   ) order by p.entry_date desc, p.created_at desc
                 ) filter (where p.id is not null),
                 '[]'::jsonb
               ) as payment_entries
             from public.purchase_order_payments p
+            left join public.ledgers dl on dl.id = p.debit_ledger_id
+            left join public.ledgers kl on kl.id = p.credit_ledger_id
+            left join public.roznamcha_entries pe on pe.id = p.roznamcha_entry_id
             where p.local_purchase_id = lp.id
               and p.deleted_at is null
               and p.kind != 'booking'

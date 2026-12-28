@@ -14,6 +14,7 @@
  * 5-Language Parity (English, Urdu, Arabic, Persian, Pashto) with full RTL and A-to-Z translation.
  */
 
+import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { formatErpDate } from "@/lib/datetime/erp-date";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { t as centralT } from "@/lib/i18n/ui";
@@ -902,7 +903,7 @@ export function ExtFormClient({ token }: { token: string }) {
       canvas.height = 1600;
       const ctx = canvas.getContext("2d");
       if (!ctx) {
-        window.print();
+        printScreen();
         return;
       }
 
@@ -1054,7 +1055,7 @@ export function ExtFormClient({ token }: { token: string }) {
       a.click();
       document.body.removeChild(a);
     } catch {
-      window.print();
+      printScreen();
     }
   };
 
@@ -2349,7 +2350,7 @@ export function ExtFormClient({ token }: { token: string }) {
                     </button>
                     <button
                       type="button"
-                      onClick={() => window.print()}
+                      onClick={() => printScreen()}
                       className="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all border border-white/20"
                     >
                       <Printer size={14} />
@@ -3020,7 +3021,7 @@ export function ExtFormClient({ token }: { token: string }) {
               </button>
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={() => printScreen()}
                 className="w-full sm:w-auto py-3.5 px-5 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs sm:text-sm shadow-2xs flex items-center justify-center gap-2 cursor-pointer transition-all"
               >
                 <Printer size={15} />

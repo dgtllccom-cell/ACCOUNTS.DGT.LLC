@@ -1,5 +1,6 @@
 "use client";
 
+import { printElement } from "@/lib/reports/print-dom-fragment";
 import { simpleReportShareMessage } from "@/lib/whatsapp/share-messages";
 import { useMemo, useState, useRef, useEffect } from "react";
 import { 
@@ -96,7 +97,7 @@ export function ProfessionalReportViewer<T>({
   const handleZoomIn = () => setZoom(z => Math.min(200, z + 10));
   const handleZoomOut = () => setZoom(z => Math.max(50, z - 10));
   const handlePrint = () => {
-    window.print();
+    printElement("#print-area", title, { lang, landscape: isLandscape });
   };
 
   const handleExportCSV = () => {

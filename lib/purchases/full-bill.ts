@@ -16,6 +16,18 @@ export function actualPayments<T extends Record<string, any>>(rows: T[] | null |
     && !["cancelled", "canceled", "reversed", "draft"].includes(String(p.status ?? "").toLowerCase()));
 }
 
+/** Oldest first; two payments of one day follow the time they were written, so the balance runs the right way. */
+export function inOrder<T extends Record<string, any>>(rows: readonly T[]): T[] {
+  const at = (v: unknown) => { const t = Date.parse(String(v ?? "")); return Number.isFinite(t) ? t : 0; }, date = (p: T) => String(p.entry_date ?? p.payment_date ?? p.created_at ?? "").slice(0, 10);
+  return [...rows].sort((a, b) => date(a).localeCompare(date(b)) || at(a.created_at) - at(b.created_at));
+}
+
+/** The two accounts of one payment, whichever way its list names them. */
+export function paymentAccounts(p: Record<string, any>): Record<"debit" | "credit", { name: string; code: string } | null> {
+  const side = (k: "debit" | "credit") => { const name = String(p[`${k}_ledger_name`] ?? p[`${k}_account`]?.name ?? "").trim(), code = String(p[`${k}_ledger_code`] ?? p[`${k}_account`]?.code ?? "").trim(); return name || code ? { name: name || code, code: name ? code : "" } : null; };
+  return { debit: side("debit"), credit: side("credit") };
+}
+
 export type SettledPayment<T> = { raw: T; fc: number; final: number; balance: number };
 export type Settlement<T> = { rows: SettledPayment<T>[]; paidFC: number; paidFinal: number; leftFC: number; leftFinal: number };
 

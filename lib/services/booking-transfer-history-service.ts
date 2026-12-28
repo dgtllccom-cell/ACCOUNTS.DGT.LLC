@@ -55,9 +55,12 @@ export async function loadBookingTransferHistory(input: { session: ErpSession; o
       ) ld on true
       left join lateral (
         select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'on', p.entry_date::text, 'kind', p.kind::text, 'serial', coalesce(re.branch_transaction_serial_number, re.country_transaction_serial_number, re.super_admin_serial_number),
+                 'debit', dl.name, 'debitCode', dl.code, 'credit', cl.name, 'creditCode', cl.code,
                  'amount', p.amount, 'currency', coalesce(to_jsonb(p)->>'original_currency_code', p.currency_code), 'applied', (to_jsonb(p)->>'applied_purchase_amount')::numeric, 'base', p.base_currency_amount) order by p.entry_date, p.created_at), '[]'::jsonb) as list
         from public.purchase_order_payments p
         left join public.roznamcha_entries re on re.id = p.roznamcha_entry_id and re.deleted_at is null
+        left join public.ledgers dl on dl.id = p.debit_ledger_id
+        left join public.ledgers cl on cl.id = p.credit_ledger_id
         where p.purchase_order_id = po.id and p.kind::text <> 'booking' and p.status::text = 'posted' and p.deleted_at is null
       ) pl on true
       left join lateral (

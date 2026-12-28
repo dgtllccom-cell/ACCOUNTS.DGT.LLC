@@ -3,7 +3,8 @@
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { localizeUom } from "@/lib/i18n/uom";
 import { billFxOperator, effectiveFxRate } from "@/lib/purchases/fx-operator";
-import { actualPayments, loadingsOfLocalPurchase, loadingsOfSales, settleBill, type FullBillLoading } from "@/lib/purchases/full-bill";
+import { actualPayments, inOrder, paymentAccounts, loadingsOfLocalPurchase, loadingsOfSales, settleBill, type FullBillLoading } from "@/lib/purchases/full-bill";
+import type { SalesBillFacts } from "@/lib/sales/bill-facts";
 import { bookingMoney, goodsPlace, type BookingTransferHistory } from "@/lib/purchases/booking-position";
 import type { LedgerTransferPreview } from "@/lib/purchases/ledger-transfer-preview";
 import { localPurchaseLoadingStats } from "@/lib/purchases/local-purchase-loading-entry";
@@ -62,6 +63,8 @@ export function OpenFullBillModal({
   const [preview, setPreview] = useState<(LedgerTransferPreview & { history?: BookingTransferHistory | null }) | null>(null);
   const [salesLoadings, setSalesLoadings] = useState<FullBillLoading[] | null>(null);
   const isSales = isSalesRow(order);
+  /** serials, ledger posting and real goods names of a sale */
+  const [facts, setFacts] = useState<SalesBillFacts | null>(null);
 
   // Helper translations
   const t = (text: string) => {
@@ -100,18 +103,18 @@ export function OpenFullBillModal({
     if (!order?.id || !isOpen) return;
     // A Local Purchase row is not a purchase order: its payments come with the row (payment_entries); the
     // purchase-order payments endpoint would answer "none" and wipe them.
-    if (isLocalPurchaseRow(order) || isSalesRow(order)) {
-      setPayments(Array.isArray(initialPayments) ? initialPayments : []);
-      return;
-    }
+    if (isLocalPurchaseRow(order) || isSalesRow(order)) setPayments(Array.isArray(initialPayments) ? initialPayments : []);
+    if (isLocalPurchaseRow(order)) return;
+    const sale = isSalesRow(order);
     let cancelled = false;
     async function loadPayments() {
       setLoadingPayments(true);
       try {
-        const res = await fetch(`/api/erp/purchases/orders/${order.id}/payments?lang=${activeLang}`, { credentials: "include" });
+        const res = await fetch(sale ? `/api/erp/sales/orders/${encodeURIComponent(order.id)}/payments?lang=${activeLang}` : `/api/erp/purchases/orders/${order.id}/payments?lang=${activeLang}`, { credentials: "include" });
         const body = await res.json();
         if (body?.ok && body.data?.payments && !cancelled) {
           setPayments(body.data.payments);
+          if (sale) setFacts(body.data.bill ?? null);
         } else if (Array.isArray(initialPayments) && !cancelled) {
           setPayments(initialPayments);
         }
@@ -134,7 +137,7 @@ export function OpenFullBillModal({
   const form = order.form_data?.form || {};
   const lpRow = isLocalPurchaseRow(order);
   const lpGoods = lpRow ? localPurchaseGoods(order) : [];
-  const goodsEntries = lpGoods.length > 0
+  const savedGoods = lpGoods.length > 0
     ? lpGoods
     : (Array.isArray(order.form_data?.goodsEntries) && order.form_data.goodsEntries.length > 0)
     ? order.form_data.goodsEntries
@@ -149,6 +152,8 @@ export function OpenFullBillModal({
           totalAmount: Number(order.totalPurchaseAmount || order.purchaseAmount || form.totalAmount || order.order_total || 0)
         }
       ];
+  // goods saved under a purchase number get their real name
+  const goodsEntries = !facts?.goods.length ? savedGoods : savedGoods.map((g: any) => { const real = facts.goods.find((x) => x.was.toLowerCase() === String(g.goodsName ?? "").trim().toLowerCase()); return real ? { ...g, goodsName: real.name, spec: [real.brand, real.size, real.origin].filter(Boolean).join(" · ") || g.spec } : g; });
 
   const poNumber = order.purchase_order_no || order.purchaseBookingOrderNumber
     || (isSales ? order.sales_order_no || order.salesBookingOrderNumber : lpRow ? (order.contract_no || order.journal_serial_no || "—") : `PO-${order.id?.slice(0, 8) || "001"}`);
@@ -205,7 +210,7 @@ export function OpenFullBillModal({
   const history = preview?.history ?? null;
   const applied = new Map((history?.payments ?? []).map((p) => [p.id, p.applied]));
   const settled = settleBill(
-    actualPayments(payments).map((p: any) => ({ ...p, applied_purchase_amount: p.applied_purchase_amount ?? applied.get(p.id) ?? null })).sort((x: any, y: any) => String(x.entry_date || x.created_at || "").localeCompare(String(y.entry_date || y.created_at || ""))),
+    inOrder(actualPayments(payments).map((p: any) => ({ ...p, applied_purchase_amount: p.applied_purchase_amount ?? applied.get(p.id) ?? null }))),
     { currency: String(billCurrency).toUpperCase(), finalCurrency: String(finalBillCurrency).toUpperCase(), total: billAmount ?? totalPurchaseFC, final: finalBillAmount ?? totalPurchaseLC },
   );
   const { paidFC: totalPaidFC, paidFinal: totalPaidLC, leftFC: remainingFC, leftFinal: remainingLC } = settled;
@@ -214,22 +219,26 @@ export function OpenFullBillModal({
 
   // Goods totals
   const sumQty = invoiceGoods.reduce((sum: number, g: any) => sum + Number(g.qtyNo || g.quantity || 0), 0);
-  const sumGrossWt = invoiceGoods.reduce((sum: number, g: any) => sum + Number(g.grossWeight || 0), 0);
-  const sumNetWt = invoiceGoods.reduce((sum: number, g: any) => sum + Number(g.netWeight || 0), 0);
+  const billGrossWt = invoiceGoods.reduce((sum: number, g: any) => sum + Number(g.grossWeight || 0), 0);
+  const billNetWt = invoiceGoods.reduce((sum: number, g: any) => sum + Number(g.netWeight || 0), 0);
   const sumTotalAmt = totalPurchaseFC;
 
   const kindName = (k: unknown) => ({ advance: s.tGlobal("btr.advance", "Advance"), remaining: s.tGlobal("btr.remaining", "Remaining"), credit: s.tGlobal("btr.credit", "Credit") } as Record<string, string>)[String(k ?? "").toLowerCase()] ?? (k ? String(k) : "—");
-  const paymentSerial = (p: any): string => p.roznamcha_entries?.branch_transaction_serial_number || p.roznamcha_entries?.country_transaction_serial_number || p.reference_no || p.source_reference_no || "—";
+  const paymentSerial = (p: any): string => p.roznamcha_entries?.branch_transaction_serial_number || p.roznamcha_entries?.country_transaction_serial_number || p.branch_serial || p.reference_no || p.source_reference_no || "—";
 
   // ── loadings ──
   const loadings: FullBillLoading[] | null = lpRow ? loadingsOfLocalPurchase(localPurchaseLoadingStats(order).entries, order.goods_name) : isSales ? salesLoadings : history?.loadings ?? null;
   const unit = localizeUom(activeLang, String(goodsEntries[0]?.qtyName || goodsEntries[0]?.unit || order.quantity_name || ""));
+  // a bill saved without weight takes the weight that was really loaded, once all of it is loaded
+  const weighed = (k: "gross" | "net", saved: number) => { if (saved > 0 || !loadings?.length) return saved; const all = loadings.reduce((t2, l) => t2 + l.quantity, 0) >= sumQty - 0.001; return all ? loadings.reduce((t2, l) => t2 + Number(l[k] || 0), 0) : saved; };
+  const sumGrossWt = weighed("gross", billGrossWt), sumNetWt = weighed("net", billNetWt);
   const loadedQty = (loadings ?? []).reduce((t2, l) => t2 + l.quantity, 0);
   const place = loadings ? goodsPlace({ ordered: sumQty, loaded: loadedQty, loadings: loadings.length, received: loadings.filter((l) => l.received).length, settled: isCompleted }) : null;
 
   // ── ledger posting (Dr / Cr) ──
   const posted = lpRow ? lpTransferred : preview ? preview.alreadyPosted : ["posted", "transferred"].includes(String(order.ledger_posting_status || "").toLowerCase());
-  const posting = history?.posting ?? null;
+  const posting = history?.posting ?? facts?.posting ?? null;
+  const billSerials = history?.billSerials ?? facts?.serials ?? null;
   const postedOn = posting?.postedAt ? day(posting.postedAt) : lpTransferredAt || null;
 
   const handlePrint = () => {
@@ -247,14 +256,16 @@ export function OpenFullBillModal({
 
   const fmt = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  const receiptLines: ReceiptPayment[] = settled.rows.map((r) => { const p = r.raw as any; return { on: p.entry_date || p.payment_date || p.created_at || null, serial: paymentSerial(p), kind: kindName(p.kind), debit: p.debit_ledger_name || (isSales ? "—" : supplierName), credit: p.credit_ledger_name || (isSales ? purchaseAccountName : "—"), amount: r.fc, final: r.final, balance: r.balance, note: p.narration || null }; });
+  // the party of the bill stands in only on its own side, when an old payment kept no account
+  const accountsOf = (p: any) => { const a = paymentAccounts(p); const party = { name: isSales ? purchaseAccountName : supplierName, code: isSales ? purchaseAccountNo : salesAccountNo }; return { debit: a.debit ?? (isSales ? null : party), credit: a.credit ?? (isSales ? party : null) }; };
+  const receiptLines: ReceiptPayment[] = settled.rows.map((r) => { const p = r.raw as any, a = accountsOf(p); return { on: p.entry_date || p.payment_date || p.created_at || null, serial: paymentSerial(p), kind: kindName(p.kind), debit: a.debit?.name || "—", debitNo: a.debit?.code || null, credit: a.credit?.name || "—", creditNo: a.credit?.code || null, amount: r.fc, final: r.final, balance: r.balance, note: p.narration || null }; });
   const printReceipt = async (kind: ReceiptKind, index: number | null) => {
     const [design, branding] = await Promise.all([currentFormDesign(receiptFormKey(kind, isSales)), resolveDocumentBranding({ countryId: form.countryId || order.country_id || null, countryBranchId: form.countryBranchId || order.country_branch_id || null, cityBranchId: form.cityBranchId || order.city_branch_id || null }, activeLang).catch(() => null)]);
     const make = (o: { lang?: string; orientation?: "portrait" | "landscape"; design?: typeof design }) => renderBillReceipt({
       lang: (o.lang || activeLang) as never, kind, sale: isSales, billNo: poNumber, manualNo: billNumber, billDate: purchaseDate, debit: { code: purchaseAccountNo, name: purchaseAccountName }, credit: { code: salesAccountNo, name: salesAccountName },
       currency: String(billCurrency), finalCurrency: String(finalBillCurrency), total: billAmount ?? totalPurchaseFC, finalTotal: finalBillAmount, paid: totalPaidFC, paidFinal: totalPaidLC, left: remainingFC, leftFinal: remainingLC,
       rate: bookingAmounts ? billRateLabel || "—" : `${billFxOperator(order.form_data) === "/" ? "÷" : "×"} ${exchangeRate}`,
-      goods: invoiceGoods.map((x: any, k: number) => { const line = bookingAmounts?.lines[k]; const own = Number(x.totalAmount || 0) || Number(x.qtyNo || x.quantity || 0) * Number(x.coursePrice || x.unitPrice || 0); return { name: String(x.goodsName || x.productName || ""), quantity: Number(x.qtyNo || x.quantity || 0), unit: String(x.qtyName || x.unit || ""), gross: Number(x.grossWeight || 0), net: Number(x.netWeight || 0), amount: line ? line.amount : own, final: line ? line.finalAmount : Number(x.finalAmount || 0) || null }; }),
+      goods: invoiceGoods.map((x: any, k: number) => { const line = bookingAmounts?.lines[k]; const own = Number(x.totalAmount || 0) || Number(x.qtyNo || x.quantity || 0) * Number(x.coursePrice || x.unitPrice || 0); return { name: String(x.goodsName || x.productName || ""), quantity: Number(x.qtyNo || x.quantity || 0), unit: String(x.qtyName || x.unit || ""), gross: Number(x.grossWeight || 0) || (invoiceGoods.length === 1 ? sumGrossWt : 0), net: Number(x.netWeight || 0) || (invoiceGoods.length === 1 ? sumNetWt : 0), amount: line ? line.amount : own, final: line ? line.finalAmount : Number(x.finalAmount || 0) || null }; }),
       payments: receiptLines, loadings, payment: index == null ? null : receiptLines[index], branding, orientation: o.orientation, design: o.design ?? design,
     });
     printStore.openPrint(make({}), `${s.t(`r_${kind}`, "Receipt")} — ${poNumber}`, { lang: activeLang, formKey: receiptFormKey(kind, isSales), drawsDesign: true, rebuild: (o) => make(o as never) });
@@ -275,10 +286,10 @@ export function OpenFullBillModal({
     : "bg-red-100 text-red-800 border-red-300 dark:bg-red-950 dark:text-red-300";
 
   const g = s.tGlobal;
-  const amt = (v: number | null, code: string) => (v == null ? "—" : <bdi dir="ltr">{fmt(v)} {code}</bdi>);
+  const amt = (v: number | null, code: string) => (v == null ? "—" : <bdi dir="ltr" className="whitespace-nowrap">{fmt(v)} {code}</bdi>);
   const kv = (rows: Array<[string, React.ReactNode]>) => (
     <dl className="divide-y divide-slate-100 dark:divide-slate-800">
-      {rows.map(([k, v]) => <div key={k} className="flex items-baseline justify-between gap-3 py-1"><dt className="shrink-0 text-[12px] text-slate-600 dark:text-slate-400">{k}</dt><dd dir="auto" className="min-w-0 break-words text-end text-[13px] font-bold text-slate-900 dark:text-slate-100">{v || "—"}</dd></div>)}
+      {rows.filter(([, v]) => v !== null && v !== undefined && v !== "" && v !== "—").map(([k, v]) => <div key={k} className="flex items-baseline justify-between gap-3 py-0.5"><dt className="min-w-[33%] flex-1 text-[12px] text-slate-600 dark:text-slate-400">{k}</dt><dd dir="auto" className="min-w-0 max-w-[67%] break-words text-end text-[13px] font-bold text-slate-900 dark:text-slate-100">{v}</dd></div>)}
     </dl>
   );
   const TONE = { slate: "border-slate-300 [&>h3]:bg-slate-700", blue: "border-blue-300 [&>h3]:bg-blue-700", orange: "border-orange-300 [&>h3]:bg-orange-700", green: "border-emerald-300 [&>h3]:bg-emerald-700", red: "border-red-300 [&>h3]:bg-red-700", violet: "border-violet-300 [&>h3]:bg-violet-700" };
@@ -306,9 +317,11 @@ export function OpenFullBillModal({
     `${t("TOTAL")} (${billCurrency})`,
     `${t("FINAL AMOUNT")} (${bookingAmounts ? finalBillCurrency : currency})`,
   ];
+  const oneMoney = String(billCurrency).toUpperCase() === String(finalBillCurrency).toUpperCase();
+  const accountCell = (a: { name: string; code: string } | null) => (a ? <><span className="block font-semibold text-slate-900 dark:text-slate-100">{a.name}</span>{a.code ? <bdi dir="ltr" className="block text-[11.5px] text-slate-600 dark:text-slate-400">{a.code}</bdi> : null}</> : "—");
   const payHeaders = [
     "#", t("DATE"), g("btr.serial_no", "Serial no."), g("btr.type", "Type"), s.t("dr_account", "Debit account (Dr)"), s.t("cr_account", "Credit account (Cr)"),
-    `${t("AMOUNT")} (${billCurrency})`, `${t("FINAL AMOUNT")} (${finalBillCurrency})`, `${t("BALANCE AFTER")} (${billCurrency})`,
+    `${t("AMOUNT")} (${billCurrency})`, ...(oneMoney ? [] : [`${t("FINAL AMOUNT")} (${finalBillCurrency})`]), `${t("BALANCE AFTER")} (${billCurrency})`,
   ];
   const loadHeaders = ["#", g("btr.loading_no", "Loading no."), g("btr.container", "Container"), s.t("bl_truck", "B/L or truck"), g("btr.goods", "Goods"), g("btr.loading_date", "Loading date"), g("btr.quantity", "Quantity"), t("GROSS WT"), t("NET WT"), g("btr.receiving_date", "Receiving date"), t("STATUS")];
 
@@ -317,7 +330,7 @@ export function OpenFullBillModal({
       isOpen={isOpen}
       onClose={onClose}
       title=""
-      className="!fixed !inset-0 !my-0 !h-[100dvh] !max-h-none !w-screen !max-w-none !rounded-none border-0 bg-slate-100 p-0 dark:bg-slate-950 [&>div:first-child]:hidden [&>div:last-child>div]:!space-y-0 [&>div:last-child>div]:!p-0"
+      className="!my-0 !h-auto !max-h-[94dvh] !w-[min(1240px,96vw)] !max-w-none overflow-hidden !rounded-xl border border-slate-300 bg-slate-100 p-0 shadow-2xl max-[700px]:!h-[100dvh] max-[700px]:!max-h-none max-[700px]:!w-screen max-[700px]:!rounded-none dark:border-slate-700 dark:bg-slate-950 [&>div:first-child]:hidden [&>div:last-child>div]:!space-y-0 [&>div:last-child>div]:!p-0"
     >
       {/* Phones: each table row becomes a card (label from data-label, value on the other side). */}
       <style>{`
@@ -379,14 +392,14 @@ export function OpenFullBillModal({
           </div>
         </div>
 
-        <div className="space-y-3 p-3 sm:p-4">
+        <div className="flex flex-col gap-2.5 p-2.5 sm:p-3">
 
           {/* ── the bill, its two accounts and its money ── */}
-          <div className="grid grid-cols-1 gap-3 min-[701px]:grid-cols-2 min-[1100px]:grid-cols-4">
-            {card("bill", "slate", isSales ? s.t("sales_bill", "Sales bill") : t("PURCHASE BOOKING"), kv([
+          <div className="grid grid-cols-1 gap-2.5 min-[701px]:grid-cols-2 min-[1100px]:grid-flow-col min-[1100px]:auto-cols-fr min-[1100px]:grid-cols-none">
+            {card("bill", "slate", isSales ? s.t("sales_bill", "Sales bill") : lpRow ? g("slr.local_purchase", "Local purchase") : t("PURCHASE BOOKING"), kv([
               [t("PO NUMBER"), <bdi key="n" dir="ltr">{poNumber}</bdi>], [t("BILL NUMBER"), <bdi key="b" dir="ltr">{billNumber}</bdi>], [g("btr.date", "Date"), <bdi key="d" dir="ltr">{dateFormatted}</bdi>],
               [isSales ? s.t("customer", "Customer") : t("SELLER NAME"), isSales ? purchaseAccountName : supplierName], [t("Branch"), [countryName, branchName].filter((v) => v && v !== "—").join(" / ")],
-              [s.t("serials", "Serials (group / country / branch)"), history ? <bdi key="s" dir="ltr">{[history.billSerials.superAdmin, history.billSerials.country, history.billSerials.branch].map((v) => v || "—").join(" / ")}</bdi> : null],
+              [s.t("serials", "Serials (group / country / branch)"), billSerials && (billSerials.superAdmin || billSerials.country || billSerials.branch) ? <>{[billSerials.superAdmin, billSerials.country, billSerials.branch].filter(Boolean).map((v) => <bdi key={v} dir="ltr" className="block whitespace-nowrap">{v}</bdi>)}</> : null],
             ]))}
             {card("debit", "orange", t("DEBIT ACCOUNT (DR)"), kv(accountRows(purchaseAccountNo, purchaseAccountName, history?.accounts.debit)), "Dr")}
             {card("credit", "green", t("CREDIT ACCOUNT (CR)"), kv(accountRows(salesAccountNo, salesAccountName, history?.accounts.credit)), "Cr")}
@@ -396,15 +409,15 @@ export function OpenFullBillModal({
                   [isSales ? s.t("total_sale", "Total sale (bill amount)") : s.t("total_purchase", "Total purchase (bill amount)"), displayAmount(billAmount, billCurrency), displayAmount(finalBillAmount, finalBillCurrency), ""],
                   [t("TOTAL PAID"), `${fmt(totalPaidFC)} ${billCurrency}`, finalBillAmount == null ? "—" : `${fmt(totalPaidLC)} ${finalBillCurrency}`, "text-emerald-700 dark:text-emerald-400"],
                   [t("TOTAL REMAINING"), `${fmt(remainingFC)} ${billCurrency}`, `${t("Local Balance")} ${finalBillAmount == null ? "—" : `${fmt(remainingLC)} ${finalBillCurrency}`}`, remainingFC > 0.01 ? "text-red-700 dark:text-red-400" : "text-emerald-700"],
-                ] as Array<[string, string, string, string]>).map(([k, v, f, tone]) => <div key={k} className="flex items-baseline justify-between gap-3 py-1"><span className="text-[12px] text-slate-600 dark:text-slate-400">{k}</span><span className={cn("text-end text-[13px] font-bold tabular-nums", tone)}><bdi className="block">{v}</bdi><bdi className="block text-[12px]">{f}</bdi></span></div>)}
-                <div className="flex items-baseline justify-between gap-3 py-1"><span className="text-[12px] text-slate-600 dark:text-slate-400">{t("Exchange Rate")}</span><bdi dir="ltr" className="text-[13px] font-bold">{bookingAmounts ? billRateLabel || "—" : `${billFxOperator(order.form_data) === "/" ? "÷" : "×"} ${exchangeRate}`}</bdi></div>
-                <div className="flex items-baseline justify-between gap-3 py-1"><span className="text-[12px] text-slate-600 dark:text-slate-400">{s.t("final_converted", "Final Converted")} ({finalBillCurrency})</span><bdi className="text-[13px] font-bold text-blue-700 dark:text-blue-400">{displayAmount(finalBillAmount, finalBillCurrency)}</bdi></div>
+                ] as Array<[string, string, string, string]>).map(([k, v, f, tone]) => <div key={k} className="flex items-baseline justify-between gap-3 py-1"><span className="text-[12px] text-slate-600 dark:text-slate-400">{k}</span><span className={cn("text-end text-[13px] font-bold tabular-nums", tone)}><bdi className="block">{v}</bdi>{oneMoney ? null : <bdi className="block text-[12px]">{f}</bdi>}</span></div>)}
+                {oneMoney ? null : <><div className="flex items-baseline justify-between gap-3 py-1"><span className="text-[12px] text-slate-600 dark:text-slate-400">{t("Exchange Rate")}</span><bdi dir="ltr" className="text-[13px] font-bold">{bookingAmounts ? billRateLabel || "—" : `${billFxOperator(order.form_data) === "/" ? "÷" : "×"} ${exchangeRate}`}</bdi></div>
+                <div className="flex items-baseline justify-between gap-3 py-1"><span className="text-[12px] text-slate-600 dark:text-slate-400">{s.t("final_converted", "Final Converted")} ({finalBillCurrency})</span><bdi className="text-[13px] font-bold text-blue-700 dark:text-blue-400">{displayAmount(finalBillAmount, finalBillCurrency)}</bdi></div></>}
               </div>
             ), billCurrency)}
           </div>
 
           {/* ── its goods, loading, route and ledger posting ── */}
-          <div className="grid grid-cols-1 gap-3 min-[701px]:grid-cols-2 min-[1100px]:grid-cols-4">
+          <div className="grid grid-cols-1 gap-2.5 min-[701px]:grid-cols-2 min-[1100px]:grid-flow-col min-[1100px]:auto-cols-fr min-[1100px]:grid-cols-none">
             {card("goods", "violet", s.t("goods_weight", "Goods and weight"), kv([
               [g("btr.quantity", "Quantity"), <bdi key="q">{sumQty.toLocaleString()} {unit}</bdi>], [t("GROSS WT"), `${sumGrossWt.toLocaleString()} KG`], [t("NET WT"), `${sumNetWt.toLocaleString()} KG`], [s.t("goods_lines", "Goods entries"), String(invoiceGoods.length)],
             ]))}
@@ -412,7 +425,7 @@ export function OpenFullBillModal({
               <p data-testid="fb-place" className={cn("rounded px-2 py-1 text-[13px] font-bold", place === "received" || place === "final" ? "bg-emerald-50 text-emerald-900" : "bg-red-50 text-red-800")}>{place ? placeSentence(activeLang, place, { loadings: 0, loaded: 0, ordered: 0, unit: "" }) : loadingPayments ? "…" : s.t("loading_unread", "The loadings could not be read.")}</p>
               {place && kv([[s.t("loaded", "Loaded"), <bdi key="l">{loadedQty.toLocaleString()} {unit}</bdi>], [s.t("left_to_load", "Left to load"), <bdi key="r">{Math.max(0, sumQty - loadedQty).toLocaleString()} {unit}</bdi>], [g("btr.loading_entries", "Loading entries"), String(loadings?.length ?? 0)]])}
             </>)}
-            {card("route", "blue", s.t("route", "Route and dates"), kv([
+            {lpRow && !(form.loadingCountry || form.loadingPort || order.loading_date) ? null : card("route", "blue", s.t("route", "Route and dates"), kv([
               [g("btr.st_loading", "Loading"), [form.loadingCountry || form.originCountry, form.loadingPort || form.loadingBorder].filter(Boolean).join(", ")], [g("btr.loading_date", "Loading date"), day(form.loadingDate || order.loading_date || null)],
               [g("btr.receiving", "Receiving"), [form.receivedCountry || form.destinationCountry, form.receivedPort || form.receivingPort].filter(Boolean).join(", ")], [g("btr.receiving_date", "Receiving date"), day(form.receivedDate || order.receiving_date || null)],
               [t("Payment Condition"), form.paymentType || order.payment_mode],
@@ -446,8 +459,9 @@ export function OpenFullBillModal({
               <tbody>
                 {invoiceGoods.map((g: any, index: number) => {
                   const qty = Number(g.qtyNo || g.quantity || 0);
-                  const gross = Number(g.grossWeight || 0);
-                  const net = Number(g.netWeight || 0);
+                  const only = invoiceGoods.length === 1;
+                  const gross = Number(g.grossWeight || 0) || (only ? sumGrossWt : 0);
+                  const net = Number(g.netWeight || 0) || (only ? sumNetWt : 0);
                   const price = Number(g.coursePrice || g.unitPrice || 0);
                   const total = Number(g.totalAmount || (qty * price) || 0);
                   const line = bookingAmounts?.lines[index];
@@ -485,7 +499,7 @@ export function OpenFullBillModal({
           </div>
 
           {/* ── loadings ── */}
-          <section data-testid="fb-loadings" className="overflow-hidden rounded-lg border border-slate-300 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <section data-testid="fb-loadings" className="order-last overflow-hidden rounded-lg border border-slate-300 bg-white dark:border-slate-800 dark:bg-slate-900">
             <h3 className="bg-orange-700 px-3 py-1.5 text-[13px] font-bold text-white">{g("btr.loading_entries", "Loading entries")} ({loadings?.length ?? 0})</h3>
             <table data-no-cards className="ofb-table w-full border-collapse">
               <thead><tr className="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">{loadHeaders.map((h, i) => <th key={i} className={cn(tableHead, i >= 6 && i <= 8 && "!text-end")}>{h}</th>)}</tr></thead>
@@ -511,7 +525,7 @@ export function OpenFullBillModal({
                 {!settled.rows.length && <tr><td data-full="true" colSpan={payHeaders.length + 1} className="px-3 py-4 text-center text-[13px] font-semibold text-slate-600">{loadingPayments ? "…" : g("btr.no_payments", "No payment has been made on this bill yet.")}</td></tr>}
                 {settled.rows.map((r, i) => {
                   const p = r.raw as any;
-                  const cells: React.ReactNode[] = [i + 1, day(p.entry_date || p.payment_date || p.created_at || null), paymentSerial(p), kindName(p.kind), p.debit_ledger_name || "—", p.credit_ledger_name || "—", fmt(r.fc), fmt(r.final), fmt(r.balance)];
+                  const cells: React.ReactNode[] = [i + 1, day(p.entry_date || p.payment_date || p.created_at || null), paymentSerial(p), kindName(p.kind), accountCell(accountsOf(p).debit), accountCell(accountsOf(p).credit), fmt(r.fc), ...(oneMoney ? [] : [fmt(r.final)]), fmt(r.balance)];
                   return <tr key={p.id || i} className="border-t border-slate-200 dark:border-slate-800">{cells.map((c, k) => <td key={k} data-label={payHeaders[k]} title={k === 2 ? p.narration || undefined : undefined} className={cn(tcell, k >= 6 && "text-end font-bold tabular-nums")}><bdi>{c}</bdi></td>)}
                     <td data-label={s.t("receipt", "Receipt")} className="px-3 py-1 text-center">
                       <ViewportActionMenu ariaLabel={`${s.t("receipt", "Receipt")} ${i + 1}`} trigger={<span className="inline-flex items-center gap-1.5 text-[12px] font-bold"><Printer className="h-4 w-4" />{s.t("receipt", "Receipt")}</span>} buttonClassName="inline-flex min-h-8 items-center rounded-md border border-emerald-700 px-2.5 text-emerald-800 hover:bg-emerald-50" menuClassName="w-64 overflow-hidden rounded-lg border border-slate-200 bg-white p-0 shadow-xl">
@@ -520,7 +534,7 @@ export function OpenFullBillModal({
                     </td></tr>;
                 })}
               </tbody>
-              {settled.rows.length > 0 && <tfoot><tr className="border-t-2 border-emerald-700 bg-emerald-50 font-bold text-emerald-900"><td data-full="true" colSpan={6} className={tcell}>{t("TOTAL PAID")}</td><td data-label={payHeaders[6]} className={`${tcell} text-end tabular-nums`}>{fmt(totalPaidFC)}</td><td data-label={payHeaders[7]} className={`${tcell} text-end tabular-nums`}>{fmt(totalPaidLC)}</td><td data-label={payHeaders[8]} className={`${tcell} text-end tabular-nums`}>{fmt(remainingFC)}</td><td data-empty="true" /></tr></tfoot>}
+              {settled.rows.length > 0 && <tfoot><tr className="border-t-2 border-emerald-700 bg-emerald-50 font-bold text-emerald-900"><td data-full="true" colSpan={6} className={tcell}>{t("TOTAL PAID")}</td><td data-label={payHeaders[6]} className={`${tcell} text-end tabular-nums`}>{fmt(totalPaidFC)}</td>{oneMoney ? null : <td data-label={payHeaders[7]} className={`${tcell} text-end tabular-nums`}>{fmt(totalPaidLC)}</td>}<td data-label={payHeaders[payHeaders.length - 1]} className={`${tcell} text-end tabular-nums`}>{fmt(remainingFC)}</td><td data-empty="true" /></tr></tfoot>}
             </table>
           </section>
 

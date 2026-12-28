@@ -164,7 +164,7 @@ export function CustomReportBuilder({
   }, [lang, reportTitle, visibleColumns, filteredData]);
 
   function handlePrint() {
-    openProfessionalReportWindow(buildReportHtml(), true);
+    openProfessionalReportWindow(buildReportHtml(), reportTitle, lang);
   }
 
   function handlePdfExport() {
@@ -172,7 +172,7 @@ export function CustomReportBuilder({
     // print dialog is this codebase's existing, already-proven PDF path (see every other
     // *-print-report.ts helper in lib/reports/); there is no separate binary PDF pipeline to
     // duplicate here.
-    openProfessionalReportWindow(buildReportHtml(), true);
+    openProfessionalReportWindow(buildReportHtml(), reportTitle, lang);
   }
 
   function handleExcelExport() {

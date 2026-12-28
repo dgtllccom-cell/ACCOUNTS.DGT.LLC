@@ -1,15 +1,17 @@
 "use client";
 
+import { usePaperLink } from "@/lib/reports/use-paper-link";
 import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { DocumentEmailDialog, type EmailDocument } from "@/features/email/components/document-email-dialog";
 import { documentShareMessage } from "@/lib/whatsapp/share-messages";
+import type { OfficeKind } from "@/lib/reports/document-office-download";
 import { renderPaginatedPdf } from "@/lib/reports/pdf-paginate";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import React, { useEffect, useRef, useState, useMemo } from "react";
 import { usePathname } from "next/navigation";
 import { usePrintStore } from "@/lib/store/print-store";
 import { Button } from "@/components/ui/button";
-import { X, SlidersHorizontal, Printer, Download, Mail, Share2, Menu, FileText, LayoutList, ZoomIn, ZoomOut, Maximize, MoveHorizontal } from "lucide-react";
+import { X, SlidersHorizontal, Printer, Download, Mail, Share2, Menu, FileText, LayoutList, ZoomIn, ZoomOut, Maximize, MoveHorizontal, FileSpreadsheet, MoreVertical } from "lucide-react";
 import {
   PAGE_GAP_PX,
   PAGINATED_ATTR,
@@ -75,13 +77,16 @@ export function PdfPreviewModal() {
   const { open: designOpen, setOpen: setDesignOpen } = sidePanel;
   const [orientation, setOrientation] = useState<"portrait" | "landscape">("portrait");
   const [previewLang, setPreviewLang] = useState<string>(docLang || "en");
-  const htmlContent = useMemo(() => {
+  const plainHtml = useMemo(() => {
     if (drawsDesign && rebuild) {
       try { return rebuild({ lang: previewLang, orientation, design }); } catch { return reportHtml; }
     }
     const styled = applyPrintTemplateStyle(reportHtml, usePrintTemplates && design.design === "original" ? printTemplate : "original");
     return canDesign ? applyFormDesign(styled, design) : styled;
   }, [reportHtml, usePrintTemplates, printTemplate, canDesign, design, drawsDesign, rebuild, previewLang, orientation]);
+  // The code on the paper opens this very paper on any phone (lib/reports/document-link.ts).
+  const paper = usePaperLink(isOpen, plainHtml ?? "", title);
+  const htmlContent = paper.html;
   const parts = useMemo(() => (drawsDesign ? readParts(htmlContent ?? "") : null), [drawsDesign, htmlContent]);
   const firstPath = useRef(pathname);
   useEffect(() => {
@@ -119,6 +124,9 @@ export function PdfPreviewModal() {
   const [pages, setPages] = useState<number[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
+  const [making, setMaking] = useState<"pdf" | OfficeKind | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [isOpen, sourceHtml]);
   const [emailDoc, setEmailDoc] = useState<EmailDocument | null>(null);
   const fixedA4Pages = wantsFixedA4Pages(htmlContent || "");
   const linkedPaymentStatement = /^\s*(?:<!doctype html>\s*)?<html\b[^>]*\bdata-erp-linked-payment-statement=["']true["']/i.test(htmlContent || "");
@@ -192,6 +200,7 @@ export function PdfPreviewModal() {
       sheet,
       marginMm,
       textScale,
+      autoText: !textScale || textScale === 1,
       releaseHeights: marginMm !== undefined,
       rtl,
       root,
@@ -295,6 +304,7 @@ export function PdfPreviewModal() {
   if (!isOpen) return null;
 
   const handlePrint = () => {
+    paper.used();
     if (linkedPaymentStatement) {
       // Native printing has its own browser pagination and stays searchable. Use
       // the unpaged source so a long single row cannot clip in a fixed preview sheet.
@@ -325,6 +335,7 @@ export function PdfPreviewModal() {
 
   // Every finished PDF is saved (unless it is only wanted for email) and then offered in the email window.
   const handleDownloadPdf = async (saveToDisk = true) => {
+    paper.used();
     const sink = (blob: Blob, name: string) => {
       if (saveToDisk) {
         const url = URL.createObjectURL(blob);
@@ -436,6 +447,37 @@ export function PdfPreviewModal() {
         iframeRef.current.contentWindow.print();
       }
     }
+  };
+
+  /** Excel and Word, made from the same document that is shown here: its language, its hidden columns, every row. */
+  const handleDownloadOffice = async (kind: OfficeKind) => {
+    if (making) return;
+    paper.used();
+    setMaking(kind);
+    setFailed(false);
+    try {
+      const { officeFile } = await import("@/lib/reports/document-office-download");
+      const { blob, name } = await officeFile(kind, {
+        html: sanitizedHtml,
+        title: title || tt("pdfprev.doc_title_fallback", "Document"),
+        landscape: orientation === "landscape" && !fixedVoucherPortrait,
+        widthPx: paginate ? sheetPx.w : fixedVoucherPortrait ? 794 : paperWidthPx,
+        prepare: (doc) => { if (redesigned) applyColumns(doc, design.hideColumns, design.addColumns, sameHeading); },
+      });
+      const url = URL.createObjectURL(blob), a = document.createElement("a");
+      a.href = url; a.download = name; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch (error) {
+      console.error(`${kind} download failed`, error);
+      setFailed(true);
+    } finally {
+      setMaking(null);
+    }
+  };
+  const handlePdfButton = async () => {
+    if (making) return;
+    setMaking("pdf");
+    try { await handleDownloadPdf(); } finally { setMaking(null); }
   };
 
   const handleDownloadHtml = () => {
@@ -740,47 +782,50 @@ export function PdfPreviewModal() {
 
         {/* Right: Actions */}
         <div className="relative z-10 flex items-center gap-1.5 shrink-0">
-          <Button variant="ghost" size="sm" className="hidden text-slate-300 hover:text-green-400 hover:bg-slate-800 gap-1 text-xs sm:inline-flex" onClick={handleShareWhatsApp} title={tt("pdfprev.share_whatsapp", "Share via WhatsApp")}>
+          <Button variant="ghost" size="sm" className="hidden text-slate-300 hover:text-green-400 hover:bg-slate-800 gap-1 text-xs sm:inline-flex" onClick={handleShareWhatsApp} title={tt("pdfprev.share_whatsapp", "Share via WhatsApp")} aria-label={tt("pdfprev.share_whatsapp", "Share via WhatsApp")}>
             <Share2 className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">WhatsApp</span>
+            <span className="hidden min-[2100px]:inline">WhatsApp</span>
           </Button>
-          <Button variant="ghost" size="sm" className="hidden text-slate-300 hover:text-blue-400 hover:bg-slate-800 gap-1 text-xs sm:inline-flex" onClick={handleShareEmail} title={tt("pdfprev.email_document", "Email Document")}>
+          <Button variant="ghost" size="sm" className="hidden text-slate-300 hover:text-blue-400 hover:bg-slate-800 gap-1 text-xs sm:inline-flex" onClick={handleShareEmail} title={tt("pdfprev.email_document", "Email Document")} aria-label={tt("pdfprev.email_document", "Email Document")}>
             <Mail className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">{tt("pdfprev.email", "Email")}</span>
+            <span className="hidden min-[2100px]:inline">{tt("pdfprev.email", "Email")}</span>
           </Button>
 
-          {/* Download Dropdown */}
-          <div className="relative">
+          {/* Every document of the ERP goes out as PDF, Excel or Word */}
+          {([["pdf", "PDF", FileText, "text-rose-400", handlePdfButton], ["excel", "Excel", FileSpreadsheet, "text-emerald-400", () => handleDownloadOffice("excel")], ["word", "Word", FileText, "text-sky-400", () => handleDownloadOffice("word")]] as const).map(([kind, name, Icon, tone, run]) => (
             <Button
+              key={kind}
               variant="outline"
               size="sm"
-              className="border-slate-600 bg-slate-800 text-slate-200 hover:bg-slate-700 hover:text-white gap-1 text-xs font-semibold"
-              disabled={strictDownload && fixedPdfStatus === "working"}
+              data-testid={`print-download-${kind}`}
+              aria-busy={making === kind}
+              className="border-slate-600 bg-slate-800 px-2 text-slate-200 hover:bg-slate-700 hover:text-white gap-1 text-xs font-semibold sm:px-3"
+              disabled={making !== null || (kind === "pdf" && strictDownload && fixedPdfStatus === "working")}
+              onClick={() => void run()}
+              title={`${tt("common.download", "Download")}: ${name}`}
+            >
+              <Icon className={`w-3.5 h-3.5 ${tone}`} aria-hidden="true" />
+              <span dir="ltr">{making === kind ? "…" : name}</span>
+            </Button>
+          ))}
+
+          {/* Other files */}
+          <div className="relative">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-slate-300 hover:bg-slate-800 hover:text-white"
               onClick={() => setDownloadMenuOpen((v) => !v)}
               title={tt("pdfprev.download_options", "Download Options")}
+              aria-label={tt("pdfprev.download_options", "Download Options")}
             >
-              <Download className="w-3.5 h-3.5 text-emerald-400" />
-              <span>{tt("common.download", "Download")}</span>
+              <MoreVertical className="w-4 h-4" />
             </Button>
             {downloadMenuOpen && (
               <div
-                className="absolute right-0 top-full z-50 mt-1.5 w-60 max-sm:left-0 max-sm:right-auto overflow-hidden rounded-xl border border-slate-700 bg-[#0f172a] p-1.5 shadow-2xl animate-in fade-in zoom-in-95"
+                className="absolute end-0 top-full z-50 mt-1.5 w-60 overflow-hidden rounded-xl border border-slate-700 bg-[#0f172a] p-1.5 shadow-2xl animate-in fade-in zoom-in-95"
                 onMouseLeave={() => setDownloadMenuOpen(false)}
               >
-                <button
-                  type="button"
-                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800 text-left transition-colors"
-                  onClick={() => {
-                    setDownloadMenuOpen(false);
-                    handleDownloadPdf();
-                  }}
-                >
-                  <FileText className="h-4 w-4 text-rose-400" />
-                  <div>
-                    <div className="text-white font-bold">{tt("pdfprev.save_pdf", "Save as PDF")}</div>
-                    <div className="text-[10px] text-slate-400">{tt("pdfprev.save_pdf_desc", "Standard print-ready PDF file")}</div>
-                  </div>
-                </button>
                 <button
                   type="button"
                   className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800 text-left transition-colors"
@@ -805,7 +850,7 @@ export function PdfPreviewModal() {
                 >
                   <Share2 className="h-4 w-4 text-emerald-400" />
                   <div>
-                    <div className="text-white font-bold">{tt("pdfprev.export_excel_csv", "Export Excel / CSV")}</div>
+                    <div className="text-white font-bold">CSV</div>
                     <div className="text-[10px] text-slate-400">{tt("pdfprev.export_csv_desc", "Raw spreadsheet table data")}</div>
                   </div>
                 </button>
@@ -821,7 +866,7 @@ export function PdfPreviewModal() {
         </div>
       </div>
 
-      {strictDownload && fixedPdfStatus === "failed" && (
+      {(failed || (strictDownload && fixedPdfStatus === "failed")) && (
         <div role="alert" className="flex items-center gap-2 bg-rose-950 px-3 py-2 text-sm text-rose-100">
           <span>{tt("docmgr.download_failed", "Failed to download document")}</span>
           <button type="button" onClick={handlePrint} className="font-bold underline">

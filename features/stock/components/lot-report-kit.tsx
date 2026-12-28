@@ -120,7 +120,7 @@ export function LotPanel({ title, count, hint, children, testId, right }: { titl
       <div className="flex flex-wrap items-center gap-2.5 border-b-[3px] border-indigo-600 bg-[linear-gradient(90deg,#eef2ff,#fff)] px-3.5 py-2.5">
         <h2 className="m-0 bg-[linear-gradient(90deg,#4338ca,#0e7490)] bg-clip-text text-base font-black text-transparent">{title}</h2>
         {count ? <span className="rounded-full bg-indigo-600 px-2.5 py-px text-xs font-extrabold text-white">{count}</span> : null}
-        {hint ? <span className="rounded-full border border-violet-200 bg-violet-50 px-2.5 py-0.5 text-[11.5px] font-extrabold text-violet-700">{hint}</span> : null}
+        {hint ? <span data-print-hide className="rounded-full border border-violet-200 bg-violet-50 px-2.5 py-0.5 text-[11.5px] font-extrabold text-violet-700">{hint}</span> : null}
         {right ? <span className="ms-auto">{right}</span> : null}
       </div>
       <div className="overflow-x-auto">{children}</div>

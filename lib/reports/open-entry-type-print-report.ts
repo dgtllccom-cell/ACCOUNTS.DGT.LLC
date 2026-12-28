@@ -1,3 +1,4 @@
+import { printStore } from "@/lib/store/print-store";
 import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { generateReportHtml, escapeHtml, formatMoney, formatDate, type ERPCompanyInfo } from "./erp-report-template-builder";
 
@@ -148,10 +149,5 @@ export function openEntryTypePrintReport(input: {
     lang,
   });
 
-  const w = window.open("", "_blank");
-  if (w) {
-    w.document.open();
-    w.document.write(withGroupSeal(html));
-    w.document.close();
-  }
+  printStore.openPrint(html, meta.title, { lang, templateKey: `entry-type-${mode}` });
 }

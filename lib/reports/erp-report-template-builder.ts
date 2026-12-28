@@ -1,4 +1,4 @@
-import { qrCodeSvgMarkup } from "@/components/ui/qr-code";
+import { documentQrSlot } from "@/lib/reports/document-link";
 import { translateHeader } from "@/lib/i18n/table-headers";
 
 export type ERPCompanyInfo = {
@@ -89,13 +89,6 @@ export function formatDateTime(date: Date, lang?: string): string {
   return `${formatDate(date.toISOString(), lang)}, ${time}`;
 }
 
-/** Short ASCII verification payload (the built-in QR encoder holds ~62 bytes; long/Unicode titles overflowed and rendered blank). */
-export function reportVerifyPayload(seed: string): string {
-  let h = 5381;
-  for (let i = 0; i < seed.length; i++) h = ((h * 33) ^ seed.charCodeAt(i)) >>> 0;
-  return `ERP-${Date.now().toString(36).toUpperCase()}-${h.toString(36).toUpperCase()}`;
-}
-
 export function generateReportHtml(input: {
   title: string;
   subtitle?: string;
@@ -152,11 +145,8 @@ export function generateReportHtml(input: {
   const financialYear = realOrEmpty(companyInfo.financialYear);
   const reportPeriod = companyInfo.reportPeriod || formatDate(new Date().toISOString(), lang);
   const compLogo = companyInfo.logoUrl || "";
-  // QR verification payload: company + report + date, so a printed sheet is verifiable.
-  // Rendered as an inline pure-SVG QR (components/ui/qr-code) — no external network call,
-  // so Print / Save-as-PDF works offline and can never show a broken image.
-  const qrPayload = reportVerifyPayload(`${compName}|${title}|${printedDate}|${reportPeriod}`);
-  const qrSvg = qrCodeSvgMarkup(qrPayload, { size: 52 });
+  // The code opens this very report on any phone (lib/reports/document-link.ts); the print window fills it.
+  const qrSvg = documentQrSlot(76);
 
   // Table density from the real column count so a normal report reads at a comfortable
   // size and only genuinely wide tables (>12 cols) get squeezed. (Was hard-coded
@@ -1025,7 +1015,7 @@ ${linkedPaymentStatement ? `    function sendEmail() {
 
           <div class="title-col">
             <h1 class="report-title-text">${escapeHtml(title)}</h1>
-            ${qrSvg ? `<div style="margin-top:6px;"><div style="width:52px;height:52px;display:block;">${qrSvg}</div><div style="font-size:8.5px;line-height:1.2;color:#475569;margin-top:3px;white-space:nowrap;">${escapeHtml(translateHeader(lang, "Scan to verify"))}</div></div>` : ""}
+            ${qrSvg ? `<div style="margin-top:6px;"><div style="width:76px;height:76px;display:block;">${qrSvg}</div><div style="font-size:8.5px;line-height:1.2;color:#475569;margin-top:3px;white-space:nowrap;">${escapeHtml(translateHeader(lang, "Scan to verify"))}</div></div>` : ""}
           </div>
 
           <div class="meta-col">

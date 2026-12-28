@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { withGroupSeal } from "@/lib/print-templates/group-seal";
-import { escapeHtml, formatMoney, formatNumber, formatDate, reportVerifyPayload, type ERPCompanyInfo } from "./erp-report-template-builder";
-import { qrCodeSvgMarkup } from "@/components/ui/qr-code";
+import { escapeHtml, formatMoney, formatNumber, formatDate, type ERPCompanyInfo } from "./erp-report-template-builder";
+import { documentQrSlot } from "@/lib/reports/document-link";
 import { autoTranslate5Languages } from "@/lib/i18n/multilingual-translator";
 import { printStore } from "@/lib/store/print-store";
 import { SLIM_PRINT_FONT, SLIM_PRINT_RTL_FONT, SLIM_PAGE_MARGIN_MM, autoOrientation, slimCellFontPt, slimPrintSafetyCss } from "./slim-print-css";
@@ -270,9 +270,7 @@ export function buildUniversalPrintHtml(input: UniversalPrintInput): string {
   const closeBal = ledgerSummary?.closingBalance ?? Number(totals?.runningBalance ?? totals?.balance ?? totals?.closingBalance ?? (openBal + totalDr - totalCr));
   const closeDc = ledgerSummary?.closingDcType || (closeBal >= 0 ? "Dr" : "Cr");
 
-  const qrPayload = reportVerifyPayload(`${entityName}|${title}|${documentNo || "LEDGER"}|${fullDateTime}`);
-  // Inline pure-SVG QR — no external network call, so Print / PDF is offline-safe.
-  const qrSvg = qrCodeSvgMarkup(qrPayload, { size: 100 });
+  const qrSvg = documentQrSlot(100);
 
   const html = `<!DOCTYPE html>
 <html lang="${escapeHtml(targetLang)}" dir="${isRtl ? "rtl" : "ltr"}">

@@ -7,6 +7,7 @@
  * A4 layer on top, so nothing is re-typed and no value can differ from the screen.
  */
 
+import { printStore } from "@/lib/store/print-store";
 export type LoadingRecordPrintLabels = {
   preparedBy: string;
   checkedBy: string;
@@ -59,8 +60,6 @@ export function printLoadingRecord(opts: {
   dir?: "ltr" | "rtl";
 }): boolean {
   if (typeof window === "undefined") return false;
-  const w = window.open("", "_blank");
-  if (!w) return false;
   const styles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
     .map((n) => n.outerHTML)
     .join("\n");
@@ -70,8 +69,7 @@ export function printLoadingRecord(opts: {
   if (cards) cards.classList.add("lr-cards");
   const stamp = new Date().toLocaleString(opts.lang || undefined);
   const { labels } = opts;
-  w.document.open();
-  w.document.write(`<!doctype html><html lang="${esc(opts.lang || "en")}" dir="${opts.dir || "ltr"}"><head><meta charset="utf-8" />
+  printStore.openPrint(`<!doctype html><html lang="${esc(opts.lang || "en")}" dir="${opts.dir || "ltr"}"><head><meta charset="utf-8" />
     <title>${esc(opts.title)}</title><base href="${esc(window.location.origin)}/" />${styles}<style>${A4_CSS}</style></head>
     <body><div class="lr-sheet">
       <div class="lr-head"><div><div class="sub" style="font-weight:700;letter-spacing:.4px;text-transform:uppercase">${esc(opts.brand)}</div><h1>${esc(opts.title)}</h1><div class="sub">${esc(opts.subtitle)}</div></div>
@@ -80,8 +78,6 @@ export function printLoadingRecord(opts: {
       <div class="lr-signs"><div>${esc(labels.preparedBy)}</div><div>${esc(labels.checkedBy)}</div><div>${esc(labels.approvedBy)}</div></div>
       <div class="lr-foot"><span>${esc(labels.printedOn)}: ${esc(stamp)} · ${esc(opts.brand)}</span><span>${esc(labels.page)} 1</span></div>
     </div>
-    <script>window.addEventListener("load", function () { setTimeout(function () { window.focus(); window.print(); }, 350); });</script>
-    </body></html>`);
-  w.document.close();
+    </body></html>`, `${opts.title} ${opts.subtitle}`.trim(), { lang: opts.lang });
   return true;
 }
