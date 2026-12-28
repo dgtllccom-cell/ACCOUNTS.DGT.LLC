@@ -14,7 +14,7 @@ it("adds up the freight and takes what is not written from the entry", () => {
 });
 it("prints both papers in all five languages, with no missing word and nothing that can run", () => {
   const x = biltyFacts({ ...bilty, remarks: "<img src=x onerror=1>" }, form, goods);
-  for (const lang of ["en", "ur", "ar", "fa", "ps"] as const) for (const kind of ["route", "freight"] as const) { const h = biltyHtml(kind, lang, x); expect(h).not.toMatch(/bilty\.[a-z]|undefined|NaN|<img/); expect(h).toContain("TLK-901"); expect(h).toContain("Truck No."); expect(h).toContain(lang === "en" ? "ٹرک نمبر" : "Terms"); }
+  for (const lang of ["en", "ur", "ar", "fa", "ps"] as const) for (const kind of ["route", "freight"] as const) { const h = biltyHtml(kind, lang, x); expect(h).not.toMatch(/bilty\.[a-z]|undefined|NaN|<img/); expect(h).toContain("TLK-901"); expect(h.includes("Truck No.")).toBe(lang === "en"); expect(h.includes("ٹرک نمبر")).toBe(lang === "ur"); } // only the chosen language stands on the paper
   // no company of our own is written: each branch has its own
   expect(biltyHtml("route", "ur", x)).not.toMatch(/Asmatullah|عصمت/);
   expect(biltyHtml("route", "ur", x)).toContain("راستہ بلٹی"); expect(biltyHtml("freight", "ur", x)).toContain("49,050 PKR"); expect(biltyHtml("route", "ur", x)).toContain("A4 landscape");
