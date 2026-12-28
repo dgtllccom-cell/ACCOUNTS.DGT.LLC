@@ -10,6 +10,7 @@ import { legacyThemeMode, themeModes } from "@/lib/ui/theme-modes";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { getHtmlLanguage, getLanguageDirection } from "@/lib/i18n/languages";
 import { ServerLanguageProvider } from "@/lib/i18n/use-active-language";
+import { erpFontVariables } from "./fonts/erp-fonts";
 
 /** iPhone / iPad launch screens, portrait: CSS width × height @ pixel ratio (matches SPLASHES in the generator script). */
 const APPLE_STARTUP_IMAGES = [
@@ -47,7 +48,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
+  // no maximumScale: users can pinch-zoom (accessibility); iOS input auto-zoom is prevented by the 16px input rule in globals.css
   viewportFit: "cover",
   themeColor: "#0f3ea8"
 };
@@ -64,13 +65,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={getHtmlLanguage(lang)} dir={dir} suppressHydrationWarning>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        {/* Every UI font, requested once (the per-language choice lives in globals.css → --font-arabic). */}
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+Arabic:wght@300;400;500;600;700;800&family=Noto+Sans:wght@300;400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@400;500;600;700&family=Cairo:wght@400;500;600;700;800&family=Vazirmatn:wght@400;500;600;700;800&family=Noto+Naskh+Arabic:wght@400;600;700&display=swap"
-          rel="stylesheet"
-        />
+        {/* UI fonts are self-hosted through next/font (app/fonts/erp-fonts.ts); the per-language choice lives in globals.css. */}
         <script
           // Runs before React hydrates to avoid theme/lang flash.
           // We keep this small and dependency-free (no next-themes).
@@ -198,7 +193,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           }}
         />
       </head>
-      <body suppressHydrationWarning>
+      <body className={erpFontVariables} suppressHydrationWarning>
         <ServerLanguageProvider initialLang={lang}>
           <GoogleTranslateScript />
           {children}
