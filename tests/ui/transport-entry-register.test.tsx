@@ -41,16 +41,24 @@ it("a new entry says what is missing on any step, saves, and stands in the regis
   fireEvent.click(screen.getByTestId("entry-new"));
   fireEvent.click(screen.getByTestId("entry-save"));
   expect((await screen.findByRole("alert")).textContent).toContain("Importer");
-  fireEvent.change(screen.getByLabelText("Importer *"), { target: { value: "Buyer" } }); fireEvent.change(screen.getByLabelText("Exporter *"), { target: { value: "Seller" } });
-  fireEvent.click(screen.getByTestId("entry-save"));
-  expect((await screen.findByRole("alert")).textContent).toContain("Transport Company"); // and the step with the field is open now
+  // the account search answers nothing here, so the names stand as written
+  for (const [role, name] of [["importer", "Buyer"], ["exporter", "Seller"]]) { fireEvent.change(screen.getByTestId(`party-${role}-search`), { target: { value: name } }); fireEvent.click(await screen.findByTestId(`party-${role}-as-written`)); }
+  fireEvent.click(screen.getByTestId("step-next"));
   const write = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-  write("Transport Company *", "Fast Trucks"); write("Truck No. *", "TKR-9"); write("Driver Name", "Khan"); write("Truck Waybill / CMR No.", "CMR-9"); write("Status", "in_transit");
+  write("Status", "in_transit");
+  fireEvent.click(screen.getByTestId("entry-save"));
+  expect((await screen.findByRole("alert")).textContent).toContain("Transport Company"); // no longer a draft: the carrier must stand
+  write("Driver Name", "Khan"); write("Truck Waybill / CMR No.", "CMR-9"); write("Status", "draft");
   expect(screen.queryByLabelText(/Vessel/)).toBeNull();
   fireEvent.click(screen.getByTestId("entry-save"));
   await waitFor(() => expect(sent.some((x) => x.method === "POST")).toBe(true));
-  expect(sent.find((x) => x.method === "POST")!.body).toMatchObject({ transportMode: "road", blNumber: "CMR-9", containerNumber: "TKR-9", shipmentStatus: "in_transit", eta: null, reportPayload: { shippingType: "By Road", transport: { driverName: "Khan" } } });
-  expect((await screen.findByRole("status")).textContent).toContain("CMR-9");
+  expect(sent.find((x) => x.method === "POST")!.body).toMatchObject({ transportMode: "road", blNumber: "CMR-9", shipmentStatus: "draft", eta: null, reportPayload: { shippingType: "By Road", transport: { driverName: "Khan" }, partyLinks: { importer: { companyName: "Buyer" } }, route: { transit: [] } } });
+  // a draft is kept, the form stays open and names what is still to write
+  const said = (await screen.findByText(/CMR-9 · /)).textContent; expect(said).toContain("Entry saved: CMR-9"); expect(said).toContain("Transport Company");
+  // the second Save changes the same entry
+  fireEvent.click(screen.getByTestId("entry-save"));
+  await waitFor(() => expect(sent.find((x) => x.method === "PATCH")!.body.id).toBe("n"));
+  fireEvent.click(screen.getAllByRole("button", { name: "Back" })[0]);
   expect(await screen.findByRole("button", { name: "CMR-9" })).toBeTruthy();
 });
 it("a refused save keeps the form and shows the reason", async () => {
@@ -85,4 +93,9 @@ it.each([["sea", "BL No", "Voyage Number"], ["air", "Master Airway Bill No. (MAW
   fireEvent.click(screen.getByTestId("entry-new"));
   fireEvent.click(screen.getByRole("button", { name: /^2\)/ }));
   expect(screen.getByLabelText(doc)).toBeTruthy(); expect(screen.getByLabelText(own)).toBeTruthy(); expect(screen.queryByLabelText("Driver Name")).toBeNull();
+});
+it("a handover link opens its entry in the form", async () => {
+  render(<BlRecordsRegister mode="road" initialEntry="CMR-2" />);
+  expect(await screen.findByTestId("entry-form-road")).toBeTruthy();
+  expect(sent.some((x) => x.url.includes("id=CMR-2"))).toBe(true);
 });

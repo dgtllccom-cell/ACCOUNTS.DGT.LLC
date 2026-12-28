@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { type HrScope, hrBranch } from "@/lib/services/hr-api";
 
@@ -25,7 +26,7 @@ async function assertRunInScope(sql: Sql, runId: string, scope: HrScope) {
   if (!r?.length) throw new Error("Payroll run not found in your scope.");
 }
 
-async function postEntry(
+export async function postHrRoznamchaEntry(
   sql: Sql,
   args: {
     type: "country" | "branch";
@@ -121,7 +122,7 @@ export class HrPayrollPosting {
             accrualLines[1].credit = Math.round((net + tax) * 100) / 100;
           }
 
-          const jid = await postEntry(sql, {
+          const jid = await postHrRoznamchaEntry(sql, {
             type: scopeType,
             countryId: run.country_id,
             countryBranchId: run.country_branch_id,
@@ -211,7 +212,7 @@ export class HrPayrollPosting {
             { ledgerId: l.employee_payable_account_id, debit: net, credit: 0, currency: l.currency, exchangeRate: rate, paymentEntryType: "debit", description: `Clear payable ${l.employee_name} (${run.period_month})` },
             { ledgerId: opts.paymentLedgerId, debit: 0, credit: net, currency: l.currency, exchangeRate: rate, paymentEntryType: "credit", description: `Salary paid ${l.employee_name} via cash/bank (${run.period_month})` },
           ];
-          const pid = await postEntry(sql, {
+          const pid = await postHrRoznamchaEntry(sql, {
             type: scopeType,
             countryId: run.country_id,
             countryBranchId: run.country_branch_id,
@@ -302,7 +303,7 @@ export class HrPayrollPosting {
           { ledgerId: line.employee_payable_account_id, debit: net, credit: 0, currency: line.currency, exchangeRate: rate, paymentEntryType: "debit", description: `Clear payable ${line.employee_name} (${run.period_month})${opts.narrationSuffix ?? ""}` },
           { ledgerId: opts.paymentLedgerId, debit: 0, credit: net, currency: line.currency, exchangeRate: rate, paymentEntryType: "credit", description: `Salary paid ${line.employee_name} via WPS (${run.period_month})${opts.narrationSuffix ?? ""}` },
         ];
-        const pid = await postEntry(sql, {
+        const pid = await postHrRoznamchaEntry(sql, {
           type: scopeType,
           countryId: run.country_id,
           countryBranchId: run.country_branch_id,
@@ -373,7 +374,7 @@ export class HrPayrollPosting {
             contra.push({ ledgerId: l.advance_salary_account_id, debit: adv, credit: 0, currency: l.currency, exchangeRate: rate, paymentEntryType: "debit", description: `Reversal — advance recovery ${l.employee_name}` });
             contra[1].credit = Math.round((contra[1].credit + adv) * 100) / 100;
           }
-          const rid = await postEntry(sql, {
+          const rid = await postHrRoznamchaEntry(sql, {
             type: scopeType, countryId: run.country_id, countryBranchId: run.country_branch_id,
             entryDate: new Date().toISOString().slice(0, 10),
             journalNo: "JO-PAYROLL-REVERSAL", voucherNo: `${run.run_no}-R${String(__revIdx).padStart(3, "0")}`,

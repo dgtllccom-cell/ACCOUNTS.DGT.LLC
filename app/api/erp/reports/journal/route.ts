@@ -46,6 +46,7 @@ const querySchema = z.object({
   status: z.string().trim().max(30).optional(),
   drCr: z.enum(["debit", "credit"]).optional(),
   referenceNo: z.string().trim().max(200).optional(),
+  search: z.string().trim().max(200).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(5).max(500).default(50),
   sortDir: z.enum(["asc", "desc"]).default("desc")
@@ -76,6 +77,7 @@ export async function GET(request: NextRequest) {
       status: sp.get("status") ?? undefined,
       drCr: sp.get("drCr") ?? undefined,
       referenceNo: sp.get("referenceNo") ?? undefined,
+      search: sp.get("search") || undefined,
       page: sp.get("page") ?? undefined,
       pageSize: sp.get("pageSize") ?? undefined,
       sortDir: sp.get("sortDir") ?? undefined
@@ -117,6 +119,7 @@ export async function GET(request: NextRequest) {
       status: query.status ?? null,
       drCr: query.drCr ?? null,
       referenceNo: query.referenceNo ?? null,
+      search: query.search ?? null,
       language
     } as const;
 

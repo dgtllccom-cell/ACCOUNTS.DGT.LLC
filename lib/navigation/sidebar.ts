@@ -210,7 +210,7 @@ export const sidebarTree: SidebarNode[] = [
         key: "new-entry-employee",
         labelKey: "nav.register_employee" as any,
         iconKey: "users",
-        href: "/dashboard/general-office/employees" as Route,
+        href: "/dashboard/general-office/employees?new=1" as Route,
         roles: ["super_admin", "country_admin", "main_branch_admin", "city_branch_admin", "accountant"]
       },
       {

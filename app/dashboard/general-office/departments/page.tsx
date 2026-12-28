@@ -1,11 +1,11 @@
 import { requireErpSession } from "@/lib/auth/session";
-import { HrMastersManager } from "@/features/hrm/components/hr-masters-manager";
+import { DepartmentsDesignationsView } from "@/features/hrm/components/departments-designations-view";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Departments — HRM" };
+export const metadata = { title: "Departments & Designations — HRM" };
 
 export default async function DepartmentsPage() {
-  const session = await requireErpSession();
-  return <HrMastersManager kind="department" lang={session.preferredLanguage ?? "en"} />;
+  await requireErpSession();
+  return <DepartmentsDesignationsView initialKind="department" />;
 }

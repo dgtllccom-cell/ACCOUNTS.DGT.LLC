@@ -2,7 +2,7 @@
 
 import React, { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { VipRegisterEmployeeView } from "@/features/general-office/components/vip-register-employee-view";
+import { EmployeesDirectoryView } from "@/features/general-office/components/employees-directory-view";
 import { ShareFormsTab } from "@/features/general-office/components/share-forms-tab";
 import { GeneralOfficeLoadingSkeleton } from "@/features/general-office/components/general-office-skeleton";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
@@ -26,12 +26,12 @@ function GeneralOfficeEmployeeContent() {
     );
   }
 
-  return <VipRegisterEmployeeView />;
+  return <EmployeesDirectoryView />;
 }
 
 export default function GeneralOfficeEmployeePage() {
   return (
-    <div className="w-full px-4 sm:px-6 lg:px-8 py-6">
+    <div className="w-full px-2 py-3 sm:px-4 lg:px-6">
       <Suspense fallback={<GeneralOfficeLoadingSkeleton />}>
         <GeneralOfficeEmployeeContent />
       </Suspense>

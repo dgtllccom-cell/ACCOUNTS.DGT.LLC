@@ -124,9 +124,10 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
   useEffect(() => {
     if (category !== "bank") return;
     let gone = false;
-    const query = new URLSearchParams({ limit: "500", status: "Active", excludeDemo: "1", ...(countryId ? { countryId } : {}) });
-    fetch(`/api/erp/banks?${query}`, { credentials: "include" }).then((res) => res.json())
-      .then((body) => { const list = body?.data?.banks ?? body?.banks; if (!gone && Array.isArray(list)) setBanks(list); }).catch(() => {});
+    // Country-wise Bank Name master (Settings → Bank Names): names only, the banks of this bill's country.
+    const query = new URLSearchParams({ ...(countryId ? { countryId } : {}) });
+    fetch(`/api/erp/master-data/bank-names?${query}`, { credentials: "include" }).then((res) => res.json())
+      .then((body) => { const list = body?.data?.banks ?? body?.banks; if (!gone && Array.isArray(list)) setBanks(list.map((b: any) => ({ id: b.id, bank_name: b.name }))); }).catch(() => {});
     listTransferModes().then((list) => { if (!gone && Array.isArray(list)) setModes(list.filter((m) => m && m.name)); }).catch(() => {});
     return () => { gone = true; };
   }, [category, countryId]);
@@ -146,12 +147,14 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
         setModes(await listTransferModes().catch(() => modes));
         set({ transferType: created?.name || name });
       } else {
-        const res = await fetch("/api/erp/banks", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ bankName: name, isActive: true, ...(countryId ? { countryId } : {}) }) });
+        const res = await fetch("/api/erp/master-data/bank-names", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, ...(countryId ? { countryId } : {}) }) });
         const body = await res.json().catch(() => null);
-        // The name list may not be saved to the Bank master (e.g. a required master field); the receipt still carries the typed bank name.
         const saved = res.ok && body?.success !== false && body?.ok !== false;
-        const bank = saved ? (body?.data?.bank ?? body?.data ?? body?.bank) : null;
+        const made = saved ? (body?.data?.bank ?? body?.bank) : null;
+        const bank = made?.id ? { id: made.id, bank_name: made.name } : null;
         if (bank?.id) { setBanks((now) => [...now.filter((b) => b.id !== bank.id), bank]); set({ bankId: bank.id, bankName: bank.bank_name || name }); setOtherBank(false); }
+        else if (res.status === 401 || res.status === 403) { setNewError(s.t("bank_not_allowed", "You are not allowed to add banks. Ask an admin to add this bank in Settings → Bank.")); return; }
+        else if (masterBankOnly) { setNewError((body && (body.error?.message || body.error || body.message)) || s.t("new_failed", "Could not add it. Try again.")); return; }
         else set({ bankId: undefined, bankName: name });
       }
       setNewWhat(null); setNewName("");
@@ -177,6 +180,7 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
   const missing = new Set<string>(missingEntryFields({ ...draft, category }));
   if (mobileRequired && category === "cash" && String(draft.receiverMobile ?? "").replace(/\D/g, "").length < 5) missing.add("receiverMobile");
   if (masterBankOnly && category === "bank" && !draft.bankId) missing.add("bankName");
+  if (category === "bank" && !String(draft.paymentDate ?? "").trim()) missing.add("paymentDate");
   const red = (key: string) => (tried && missing.has(key) ? RED : "");
   const purchase = bill.side === "purchase";
   const mine = purchase ? "CR" : "DR"; const theirs = purchase ? "DR" : "CR";
@@ -186,7 +190,7 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
   async function save(another: boolean) {
     setTried(true);
     if (problems.length || missing.size) return;
-    const done = await onSave({ entry: { ...draft, category } as PaymentEntryDetails, accountId, amount: typed, rate: twoCurrencies ? parseAmount(rate) : 1 }, another);
+    const done = await onSave({ entry: { ...draft, category, bankId: undefined } as PaymentEntryDetails, accountId, amount: typed, rate: twoCurrencies ? parseAmount(rate) : 1 }, another);
     if (done && another) clear();
   }
   async function attach(slot: "slip" | "id", file: File | undefined) {

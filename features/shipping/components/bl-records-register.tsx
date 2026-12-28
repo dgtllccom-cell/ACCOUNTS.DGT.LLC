@@ -7,6 +7,7 @@ import { Edit2, Eye, FileDown, Plus, Printer, RefreshCcw, Trash2 } from "lucide-
 import { useErpPageNav } from "@/components/layout/erp-page-actions";
 import { JournalTable, LevelTabs, soft, useLevel, type Head } from "@/features/clearing-agent/components/journal-table";
 import { PaperView } from "@/features/clearing-agent/components/paper-view";
+import { goodsWithContainers, routeFromRecord } from "@/lib/shipping/entry-route";
 import { openTransportPrint, transportHtml } from "@/lib/reports/transport-entry-print";
 import type { BlGoodsItem } from "@/lib/shipping/entry-goods";
 import { OrderMenu } from "@/features/clearing-agent/components/order-menu";
@@ -51,7 +52,7 @@ export function vehicleOf(mode: EntryMode, r: Pick<EntryRow, "vessel_name" | "vo
 const branchOf = (r: EntryRow) => r.city_branches?.name || r.city_branches?.code || r.country_branches?.name || "-";
 
 /** The register of one way of transport. The four Shipping Line entries are this one component with another `mode`. */
-export function BlRecordsRegister({ mode = "sea", lang: langProp, initialStatus = "", initialQuery = "" }: { mode?: EntryMode; lang?: SupportedLanguage; initialStatus?: string; initialQuery?: string }) {
+export function BlRecordsRegister({ mode = "sea", lang: langProp, initialStatus = "", initialQuery = "", initialEntry = "" }: { mode?: EntryMode; lang?: SupportedLanguage; initialStatus?: string; initialQuery?: string; /** an entry to open at once, from a handover */ initialEntry?: string }) {
   const s = useErpScreen("bler", langProp ?? "en"), lang = s.lang as SupportedLanguage, m = MODES[mode], Icon = MODE_ICONS[mode];
   const _ = (key: Parameters<typeof t>[1], fallback: string) => t(lang, key, fallback);
   const word = (w: Word) => t(lang, w[0] as never, w[1]).replace(/\s*\*\s*$/, "");
@@ -92,6 +93,20 @@ export function BlRecordsRegister({ mode = "sea", lang: langProp, initialStatus 
     void load(initialQuery);
   }, [load, initialQuery]);
 
+  // a handover opens its entry in the form, ready to go on with
+  useEffect(() => {
+    if (!initialEntry) return;
+    let live = true;
+    void fetch(`/api/erp/shipping/bl-records?${new URLSearchParams({ mode, id: initialEntry, lang })}`, { cache: "no-store" }).then((x) => x.json()).then((j) => {
+      if (!live) return;
+      const found = (j?.data?.records ?? []).find((x: EntryRow) => x.id === initialEntry);
+      if (found) setOpen({ record: found, readOnly: false });
+      else setFailed(t(lang, "tent.err_open", "This entry could not be opened. It may belong to another branch."));
+    }).catch(() => null);
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialEntry]);
+
   const byStatus = rows.filter((r) => !statusFilter || (r.shipment_status || "").toLowerCase() === statusFilter.toLowerCase());
   const shown = byWork(byStatus.filter((r) => !tone || toneOf(r.shipment_status) === tone));
   const otherStatuses = [...new Set(rows.map((r) => r.shipment_status || "").concat(statusFilter))].filter((x) => x && !(ENTRY_STATUSES as readonly string[]).includes(x));
@@ -121,7 +136,7 @@ export function BlRecordsRegister({ mode = "sea", lang: langProp, initialStatus 
     void load(query);
   }
 
-  const paper = open?.readOnly && open.record ? { lang, mode, form: formFromRecord(open.record), goods: (open.record.report_payload?.goodsItems ?? []) as BlGoodsItem[] } : null;
+  const paper = open?.readOnly && open.record ? { lang, mode, form: formFromRecord(open.record), goods: goodsWithContainers(mode, formFromRecord(open.record), (open.record.report_payload?.goodsItems ?? []) as BlGoodsItem[]), route: routeFromRecord(open.record) } : null;
   if (open && !paper) {
     return (
       <div dir={s.dir} className="p-3">
@@ -131,7 +146,6 @@ export function BlRecordsRegister({ mode = "sea", lang: langProp, initialStatus 
           initialRecord={open.record}
           readOnly={false}
           onEdit={() => show(open.record)}
-          onSaved={(message) => { setNote(message); back(); }}
           onBack={back}
         />
       </div>
@@ -204,8 +218,8 @@ export function BlRecordsRegister({ mode = "sea", lang: langProp, initialStatus 
       </div>
       {paper && open?.record && <PaperView lang={lang} testId="transport-paper" title={word(m.formTitle)} sub={<><span dir="ltr">{paper.form.blNumber}</span>{paper.form.orderNo ? <>, <span dir="ltr">{paper.form.orderNo}</span></> : null}</>} onClose={() => setOpen(null)} mark={JSON.stringify(open.record)} html={() => transportHtml(paper)}
         chip={<span className="whitespace-nowrap rounded-full bg-white px-2.5 py-1 text-xs font-bold text-blue-900">{word(statusWord(paper.form.shipmentStatus))}</span>}
-        main={<button type="button" onClick={() => show(open.record)} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white hover:bg-emerald-700"><Edit2 className="h-4 w-4" />{_("common.edit", "Edit")}</button>}
-        actions={[{ key: "edit", label: _("common.edit", "Edit"), icon: <Edit2 />, onSelect: () => show(open.record) }, { key: "print", label: _("com.print_word", "Print"), icon: <Printer />, onSelect: () => void openTransportPrint(paper) }, { key: "pdf", label: _("com.pdf_word", "PDF"), icon: <FileDown />, onSelect: () => void openTransportPrint(paper) }]} />}
+        main={<><button type="button" data-testid="paper-print" onClick={() => void openTransportPrint(paper)} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-bold text-blue-900 hover:bg-blue-50"><Printer className="h-4 w-4" />{_("com.print_word", "Print")}</button><button type="button" onClick={() => show(open.record)} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white hover:bg-emerald-700"><Edit2 className="h-4 w-4" />{_("common.edit", "Edit")}</button></>}
+        actions={[{ key: "print", label: _("com.print_word", "Print"), icon: <Printer />, onSelect: () => void openTransportPrint(paper) }, { key: "pdf", label: _("com.pdf_word", "PDF"), icon: <FileDown />, onSelect: () => void openTransportPrint(paper) }]} />}
     </div>
   );
 }
