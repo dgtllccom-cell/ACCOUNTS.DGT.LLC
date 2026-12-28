@@ -37,7 +37,8 @@ const NEXT_ACTIONS: Record<string, string[]> = {
   partially_paid: ["paid"],
 };
 
-export function WpsSifView({ lang }: { lang?: string }) {
+/** `embedded`: shown inside the country-neutral Payroll Compliance page (UAE selected) — no second top bar, the tabs stay. */
+export function WpsSifView({ lang, embedded = false }: { lang?: string; embedded?: boolean }) {
   const s = useErpScreen("wps", lang);
   const [tab, setTab] = useState<Tab>("generate");
   const [error, setError] = useState<string | null>(null);
@@ -52,20 +53,32 @@ export function WpsSifView({ lang }: { lang?: string }) {
 
   return (
     <div dir={s.dir} className="space-y-4" data-testid="wps-view">
+      {embedded ? (
+        <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900" data-testid="wps-embedded-tabs">
+          <span className="me-1 inline-flex items-center gap-1 text-xs font-extrabold text-slate-700 dark:text-slate-200"><Landmark className="h-4 w-4 text-teal-700" />{s.t("title", "UAE WPS & SIF")}</span>
+          {tabs.map((t) => (
+            <button key={t.id} type="button" data-testid={`wps-tab-${t.id}`} onClick={() => { setTab(t.id); setError(null); setNotice(null); }}
+              className={`rounded-full border px-3 py-1 text-xs font-bold ${tab === t.id ? "border-teal-700 bg-teal-700 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"}`}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+      ) : (
       <DemoTopBar
-        icon={<Landmark />}
-        title={s.t("title", "UAE WPS & SIF")}
-        below={
-          <>
-            <p className="m-0 w-full max-w-3xl text-xs font-medium text-indigo-100">{s.t("subtitle", "Final payroll stage: validate an approved UAE payroll run against the Wage Protection System rules and produce the Salary Information File for your WPS agent.")}</p>
-            {tabs.map((t) => (
-              <button key={t.id} type="button" data-testid={`wps-tab-${t.id}`} onClick={() => { setTab(t.id); setError(null); setNotice(null); }} className={demoTabClass(tab === t.id)}>
-                {t.label}
-              </button>
-            ))}
-          </>
-        }
-      />
+          icon={<Landmark />}
+          title={s.t("title", "UAE WPS & SIF")}
+          below={
+            <>
+              <p className="m-0 w-full max-w-3xl text-xs font-medium text-indigo-100">{s.t("subtitle", "Final payroll stage: validate an approved UAE payroll run against the Wage Protection System rules and produce the Salary Information File for your WPS agent.")}</p>
+              {tabs.map((t) => (
+                <button key={t.id} type="button" data-testid={`wps-tab-${t.id}`} onClick={() => { setTab(t.id); setError(null); setNotice(null); }} className={demoTabClass(tab === t.id)}>
+                  {t.label}
+                </button>
+              ))}
+            </>
+          }
+        />
+      )}
       <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200" data-testid="wps-external-note">
         <b>{s.t("external_title", "Transmission is external.")}</b> {s.t("external_body", "The ERP generates and records the SIF; you upload it to your bank or exchange house WPS portal. No file is sent automatically and no payment or accounting entry is made here.")}
       </div>
