@@ -15,9 +15,6 @@ import {
   Globe,
   Calendar,
   Eye,
-  MessageSquare,
-  Phone,
-  Mail,
   Printer,
   FileText,
   Download,
@@ -27,6 +24,8 @@ import {
 } from "lucide-react";
 import { apiGet } from "@/lib/api/client";
 import type { LedgerStatementLine } from "@/features/reports/ledger-report/ledger-report-api";
+import { ContactCell, entryMessage } from "@/components/ledger/contact-cell";
+import type { AccountReach } from "@/lib/accounts/account-contact";
 import { Th } from "@/components/ui/translated-th";
 import { cn } from "@/lib/utils";
 import { dayOf } from "@/lib/reports/narration";
@@ -54,9 +53,7 @@ type Row = {
   accountNumber: string | null;
   accountType: string;
   accountStatus: string;
-  contactPhone: string | null;
-  contactEmail: string | null;
-  contactPerson: string | null;
+  reach?: AccountReach | null;
   scope: string;
   openingBalance: number;
   outstanding: number;
@@ -895,7 +892,6 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                 pagedRows.map((x, idx) => {
                   const isOverdue = (x.daysOutstanding ?? 0) > overdueDays;
                   const srNo = (currentPage - 1) * pageSize + idx + 1;
-                  const phoneContact = x.contactPhone ? x.contactPhone.replace(/[^\d+]/g, '') : "";
 
                   return (
                     <tr
@@ -960,26 +956,8 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                       <td className="px-2.5 py-2 text-right font-mono text-xs font-black">
                         <button type="button" data-testid="open-ledger" title={t(lang, "ltab.open_ledger", "Open the ledger")} onClick={() => openLedger(x.id)} className="cursor-pointer text-blue-600 underline-offset-2 hover:underline dark:text-blue-400">{fmt(x.finalBalance)}</button>
                       </td>
-                      <td className="px-2.5 py-2 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          {phoneContact ? (
-                            <>
-                              <a href={`https://wa.me/${phoneContact.replace(/^\+/, '')}`} target="_blank" rel="noreferrer" className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 hover:bg-emerald-200 dark:bg-emerald-950 dark:text-emerald-400" title={`WhatsApp: ${phoneContact}`}>
-                                <MessageSquare className="h-3 w-3" />
-                              </a>
-                              <a href={`tel:${phoneContact}`} className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-100 text-blue-600 hover:bg-blue-200 dark:bg-blue-950 dark:text-blue-400" title={`Call: ${phoneContact}`}>
-                                <Phone className="h-3 w-3" />
-                              </a>
-                            </>
-                          ) : (
-                            <a href="https://wa.me/" target="_blank" rel="noreferrer" className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-slate-400 hover:bg-slate-200 dark:bg-slate-800" title={t(lang, "cbs.whatsapp_word", "WhatsApp")}>
-                              <MessageSquare className="h-3 w-3" />
-                            </a>
-                          )}
-                          <a href={x.contactEmail ? `mailto:${x.contactEmail}` : "mailto:info@dgt.llc"} className="flex h-6 w-6 items-center justify-center rounded-full bg-sky-100 text-sky-600 hover:bg-sky-200 dark:bg-sky-950 dark:text-sky-400" title={x.contactEmail ? `${t(lang, "common.email", "Email")}: ${x.contactEmail}` : t(lang, "common.email", "Email")}>
-                            <Mail className="h-3 w-3" />
-                          </a>
-                        </div>
+                      <td className="px-2.5 py-2">
+                        <ContactCell lang={lang} reach={x.reach} subject={x.code} message={entryMessage(lang, { name: x.name, code: x.code, date: formatDateSlash(x.lastMovementDate), amount: `${tr("FINAL BALANCE")}: ${fmt(x.finalBalance)} ${x.balanceDirection === "—" ? "" : x.balanceDirection} ${x.currency || ccy}` })} />
                       </td>
                       <td className="px-2.5 py-2 text-center">
                         <button

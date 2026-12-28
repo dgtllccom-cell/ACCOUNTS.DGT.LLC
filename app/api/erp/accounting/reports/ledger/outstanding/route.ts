@@ -1,3 +1,4 @@
+import { accountReach } from "@/lib/accounts/account-contact";
 import { sqlInvestmentAccountVisible } from "@/lib/investment/access";
 import { assertNotShippingOnly } from "@/lib/permissions/shipping-explicit-gate";
 import { NextRequest } from "next/server";
@@ -83,7 +84,8 @@ export async function GET(request: NextRequest) {
           ea.account_number,
           ea.kind as account_type,
           ea.status as account_status,
-          ea.contacts,
+          holder.contacts,
+          cu.mobile as customer_mobile, cu.whatsapp as customer_whatsapp, cu.email as customer_email, hc.phone_code, hc.iso2,
           v.code,
           v.name,
           v.currency,
@@ -105,8 +107,13 @@ export async function GET(request: NextRequest) {
         left join public.country_branches cb on cb.id = v.country_branch_id
         left join public.city_branches cib on cib.id = v.city_branch_id
         left join public.enterprise_accounts ea on ea.id = v.account_id
+        -- a ledger of the account setup points to its account here; v.account_id is the older link and mostly empty
+        left join public.ledgers lg on lg.id = v.id
+        left join public.enterprise_accounts holder on holder.id = coalesce(lg.enterprise_account_id, v.account_id)
+        left join public.countries hc on hc.id = coalesce(holder.country_id, v.country_id)
+        left join public.customers cu on cu.id = holder.customer_id and cu.deleted_at is null
         where ${scopeCond} and ${countryCond} and ${branchCond} and ${domainCond}
-          and ${sqlInvestmentAccountVisible(sql, session, "v.account_id")}
+          and ${sqlInvestmentAccountVisible(sql, session, "coalesce(lg.enterprise_account_id, v.account_id)")}
         order by days_since_movement desc nulls last, v.current_balance desc
       `;
     });
@@ -122,19 +129,7 @@ export async function GET(request: NextRequest) {
         const branchName = r.city_branch_name || r.country_branch_name || null;
         const branchCode = r.city_branch_code || r.country_branch_code || null;
 
-        // Parse contacts
-        let contactPhone = "";
-        let contactEmail = "";
-        let contactPerson = "";
-        if (r.contacts) {
-          if (typeof r.contacts === "object") {
-            contactPhone = r.contacts.phone || r.contacts.mobile || "";
-            contactEmail = r.contacts.email || "";
-            contactPerson = r.contacts.contact_person || r.contacts.name || "";
-          } else if (typeof r.contacts === "string") {
-            contactPhone = r.contacts;
-          }
-        }
+        const reach = accountReach(r.contacts, { mobile: r.customer_mobile, whatsapp: r.customer_whatsapp, email: r.customer_email }, { phone_code: r.phone_code, iso2: r.iso2 });
 
         return {
           id: r.id,
@@ -150,9 +145,7 @@ export async function GET(request: NextRequest) {
           branchCode,
           accountType: r.account_type ? String(r.account_type).replace(/_/g, " ").toUpperCase() : "GENERAL",
           accountStatus: r.account_status ? String(r.account_status).toUpperCase() : "ACTIVE",
-          contactPhone,
-          contactEmail,
-          contactPerson,
+          reach,
           scope: r.scope,
           openingBalance: Number(r.opening_balance ?? 0),
           outstanding: bal,
@@ -195,9 +188,7 @@ export async function GET(request: NextRequest) {
           branchCode: null,
           accountType: "GENERAL",
           accountStatus: "ACTIVE",
-          contactPhone: "",
-          contactEmail: "",
-          contactPerson: "",
+          reach: null,
           scope: r.scope,
           openingBalance: Number(r.opening_balance ?? 0),
           outstanding: bal,

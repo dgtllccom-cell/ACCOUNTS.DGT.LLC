@@ -10754,6 +10754,10 @@ export type UiKey =
   | "ltab.branch"
   | "ltab.user"
   | "ltab.no"
+  | "ltab.contact"
+  | "ltab.call"
+  | "ltab.no_contact"
+  | "ltab.please_check"
   | "ltab.account"
   | "ltab.details"
   | "ltab.type"
@@ -28423,6 +28427,10 @@ const en: Dict = {
   "ltab.branch": "Branch",
   "ltab.user": "User",
   "ltab.no": "No.",
+  "ltab.contact": "Contact",
+  "ltab.call": "Call",
+  "ltab.no_contact": "Not saved on the account",
+  "ltab.please_check": "Please check your account.",
   "ltab.account": "Account",
   "ltab.details": "Details",
   "ltab.type": "Type",
@@ -65044,6 +65052,10 @@ const ur: Dict = {
   "ltab.branch": "برانچ",
   "ltab.user": "یوزر",
   "ltab.no": "نمبر",
+  "ltab.contact": "رابطہ",
+  "ltab.call": "کال",
+  "ltab.no_contact": "اکاؤنٹ میں محفوظ نہیں",
+  "ltab.please_check": "براہ کرم اپنا اکاؤنٹ چیک کر لیں۔",
   "ltab.account": "اکاؤنٹ",
   "ltab.details": "تفصیل",
   "ltab.type": "قسم",
@@ -100089,6 +100101,10 @@ const ar: Dict = {
   "ltab.branch": "الفرع",
   "ltab.user": "المستخدم",
   "ltab.no": "الرقم",
+  "ltab.contact": "التواصل",
+  "ltab.call": "اتصال",
+  "ltab.no_contact": "غير محفوظ في الحساب",
+  "ltab.please_check": "يرجى مراجعة حسابكم.",
   "ltab.account": "الحساب",
   "ltab.details": "التفاصيل",
   "ltab.type": "النوع",
@@ -135160,6 +135176,10 @@ const fa: Dict = {
   "ltab.branch": "شعبه",
   "ltab.user": "کاربر",
   "ltab.no": "شماره",
+  "ltab.contact": "تماس",
+  "ltab.call": "تماس تلفنی",
+  "ltab.no_contact": "در حساب ذخیره نشده",
+  "ltab.please_check": "لطفاً حساب خود را بررسی کنید.",
   "ltab.account": "حساب",
   "ltab.details": "جزئیات",
   "ltab.type": "نوع",
@@ -170258,6 +170278,10 @@ const ps: Dict = {
   "ltab.branch": "څانګه",
   "ltab.user": "کارن",
   "ltab.no": "شمېره",
+  "ltab.contact": "اړیکه",
+  "ltab.call": "زنګ",
+  "ltab.no_contact": "په حساب کې نه دی خوندي",
+  "ltab.please_check": "مهرباني وکړئ خپل حساب وګورئ.",
   "ltab.account": "حساب",
   "ltab.details": "تفصیل",
   "ltab.type": "ډول",

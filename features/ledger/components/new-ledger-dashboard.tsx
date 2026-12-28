@@ -1,6 +1,7 @@
 "use client";
 
 import { DemoCard, DemoTopBar, DEMO_CARD_COLORS, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
+import { ContactCell, entryMessage } from "@/components/ledger/contact-cell";
 import { DrCrMark, EntryNoCell, NarrationCell, entryKind, ledgerTd, ledgerTh, narrationHover, serialOf } from "@/components/ledger/ledger-cells";
 import { dayOf, localDay, narrationLine } from "@/lib/reports/narration";
 import { DemoCardsGrid } from "@/components/design/sl-demo-extras";
@@ -669,9 +670,9 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
                 <tr className="border-b border-slate-200 dark:border-slate-700">
                   {([
                     ["date", "Date"], ["serial", "Serial"], ["branch", "Branch"], ["user", "User"], ["no", "No."], ["details", "Details"], ["dr", "DR"], ["cr", "CR"], ["balance", "Balance"],
-                    ...(isSuperAdmin ? [["rate", "Rate"], ["dr_usd", "DR USD"], ["cr_usd", "CR USD"], ["bal_usd", "Balance USD"]] : [])
+                    ...(isSuperAdmin ? [["rate", "Rate"], ["dr_usd", "DR USD"], ["cr_usd", "CR USD"], ["bal_usd", "Balance USD"]] : []), ["contact", "Contact"]
                   ] as [string, string][]).map(([k, head]) => (
-                    <Th key={k} style={k === "details" ? { width: "38%" } : undefined} className={cn(ledgerTh, ["dr", "cr", "balance", "rate", "dr_usd", "cr_usd", "bal_usd"].includes(k) ? "text-end" : "text-start")}>
+                    <Th key={k} style={k === "details" ? { width: "38%" } : undefined} className={cn(ledgerTh, ["dr", "cr", "balance", "rate", "dr_usd", "cr_usd", "bal_usd"].includes(k) ? "text-end" : k === "contact" ? "text-center" : "text-start")}>
                       {t(activeLang, `ltab.${k}` as never, head)}
                     </Th>
                   ))}
@@ -680,7 +681,7 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {loading ? (
                   <tr>
-                    <td colSpan={isSuperAdmin ? 13 : 9} className="px-4 py-10 text-center text-muted-foreground">
+                    <td colSpan={isSuperAdmin ? 14 : 10} className="px-4 py-10 text-center text-muted-foreground">
                       {th("Loading ledger data...")}
                     </td>
                   </tr>
@@ -712,12 +713,13 @@ export function NewLedgerDashboard({ initialAccount = "" }: { initialAccount?: s
                             <td className={cn(num, "font-bold")}>{usdBal.text}</td>
                           </>
                         )}
+                        <td className={ledgerTd}><ContactCell lang={activeLang} reach={account?.accountReach} subject={[account?.accountCode || account?.ledgerCode, line.referenceNo].filter(Boolean).join(" ")} message={entryMessage(activeLang, { name: account?.accountName || account?.ledgerName || "", code: account?.accountCode || account?.ledgerCode || "", date: fmtDate(line.entryDate), no: line.referenceNo || "—", amount: `${line.debit > 0 ? "DR" : "CR"} ${fmtNumber(line.debit || line.credit)} ${account?.ledgerCurrency ?? ""}`.trim(), balance: `${lineBal.text} ${account?.ledgerCurrency ?? ""}`.trim() })} /></td>
                       </tr>
                     );
                   })
                 ) : (
                   <tr>
-                    <td colSpan={isSuperAdmin ? 13 : 9} className="px-4 py-12 text-center text-slate-500 bg-slate-50/50 dark:bg-slate-900/30">
+                    <td colSpan={isSuperAdmin ? 14 : 10} className="px-4 py-12 text-center text-slate-500 bg-slate-50/50 dark:bg-slate-900/30">
                       <div className="flex flex-col items-center justify-center gap-1">
                         <span className="font-semibold text-slate-700 dark:text-slate-300 text-sm">{t(activeLang, "ledger.nld_no_entries", "No ledger entries available for this account.")}</span>
                         <span className="text-xs text-slate-400">{t(activeLang, "ledger.nld_no_entries_sub", "There are currently no posted transactions recorded for this account.")}</span>
