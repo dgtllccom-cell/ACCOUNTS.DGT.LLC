@@ -41,6 +41,9 @@ interface TransferDetailsSectionProps {
   extraBanks?: string[];
   className?: string;
   showAttachment?: boolean;
+  /** One tight row (no hints, attachment as an icon), with an optional extra field such as a date at its end. */
+  compact?: boolean;
+  trailing?: React.ReactNode;
   allowMasterChanges?: boolean;
   lang?: SupportedLanguage;
 }
@@ -60,6 +63,8 @@ export function TransferDetailsSection({
   extraBanks = [],
   className = "",
   showAttachment = false,
+  compact = false,
+  trailing = null,
   allowMasterChanges = true,
   lang = "en",
 }: TransferDetailsSectionProps) {
@@ -454,7 +459,7 @@ export function TransferDetailsSection({
       )}
 
       {/* Three compact fields in a row */}
-      <div className="flex flex-col sm:flex-row gap-2.5 items-start">
+      <div className={`flex flex-col sm:flex-row items-start ${compact ? "gap-2 sm:items-end" : "gap-2.5"}`}>
         {/* Field 1: Bank Name */}
         <div ref={bankFieldRef} className="w-full sm:flex-[1.2] relative">
           <div className="flex items-center justify-between mb-1">
@@ -600,9 +605,11 @@ export function TransferDetailsSection({
             </div>
           )}
 
+          {!compact && (
           <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 min-h-[14px] leading-tight">
             {allowMasterChanges ? t(lang, "td.bank_hint", "Select an existing bank or add a new one") : t(lang, "td.select_bank", "Select bank")}
           </div>
+          )}
         </div>
 
         {/* Field 2: Transfer Mode * */}
@@ -748,9 +755,11 @@ export function TransferDetailsSection({
             </div>
           )}
 
+          {!compact && (
           <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 min-h-[14px] leading-tight">
             {t(lang, "td.mode_hint", "Select transfer type")}
           </div>
+          )}
         </div>
 
         {/* Field 3: Dynamic Transaction Reference * */}
@@ -765,14 +774,30 @@ export function TransferDetailsSection({
             placeholder={refPlaceholder}
             className="w-full h-8.5 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 rounded-xl px-2.5 text-[11px] font-mono font-bold text-slate-800 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 placeholder:font-sans placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-blue-300 transition"
           />
+          {!compact && (
           <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 min-h-[14px] leading-tight truncate">
             {refHint}
           </div>
+          )}
         </div>
+        {compact && trailing}
+        {compact && showAttachment && onAttachmentChange && (
+          <div className="shrink-0">
+            <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200 block mb-1">{t(lang, "cef.advice_short", "Advice")}</span>
+            <label
+              title={attachmentFile ? attachmentFile.name : t(lang, "cj.mTransferAdvice", "Transfer Advice Upload")}
+              aria-label={t(lang, "cj.mTransferAdvice", "Transfer Advice Upload")}
+              className={`grid h-8.5 w-9 cursor-pointer place-items-center rounded-xl border shadow-xs transition ${attachmentFile ? "border-emerald-300 bg-emerald-50 text-emerald-700" : "border-slate-300 bg-gradient-to-b from-white to-slate-100 text-slate-600 hover:text-blue-700 dark:border-slate-700 dark:from-slate-800 dark:to-slate-900"}`}
+            >
+              <Paperclip className="h-4 w-4" />
+              <input type="file" accept=".pdf,image/*" className="sr-only" onChange={(e) => onAttachmentChange(e.target.files?.[0] ?? null)} />
+            </label>
+          </div>
+        )}
       </div>
 
       {/* Optional Attachment File Row */}
-      {showAttachment && onAttachmentChange && (
+      {!compact && showAttachment && onAttachmentChange && (
         <div className="pt-1.5 flex items-center justify-between border-t border-slate-100 dark:border-slate-800/80">
           <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">
             {t(lang, "cj.mTransferAdvice", "Transfer Advice Upload")}
