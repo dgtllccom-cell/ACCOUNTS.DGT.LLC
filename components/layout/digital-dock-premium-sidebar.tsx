@@ -92,6 +92,7 @@ import {
   X,
 } from "lucide-react";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
+import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { PAYMENT_AREA_BASE, paymentSourceParam } from "@/lib/journal/payment-options";
 import { t as tUi } from "@/lib/i18n/ui";
 import { SafeSupportAssistant } from "@/components/support/safe-support-assistant";
@@ -1253,19 +1254,9 @@ export function allowedMenuPages(
   return [...pages.values()];
 }
 
-function DigitalDockPremiumSidebarContent({
-  onNavigate,
-  onToggleCollapse,
-  brandTitle,
-  roles,
-  permissions,
-  isShippingScoped,
-  operationalDomains,
-  ledgerVisibility,
-  canViewFinancials,
-}: DigitalDockPremiumSidebarProps = {}) {
-  const pathname = usePathname() ?? "";
-  const searchParams = useSearchParams();
+/** The address the menu highlights: the pathname plus the few query options that pick a different menu entry
+ *  (transfer register, templates, local source, payment option). Shared by the side menu and the top menu bar. */
+export function sidebarMenuPath(pathname: string, searchParams: { get(name: string): string | null } | null | undefined): string {
   const salesOrderPath = pathname === SALES_ORDER_PATH || pathname.startsWith(SALES_ORDER_PATH + "/");
   const transferMode = salesOrderPath && searchParams?.get("transfer") === "1";
   const templatesMode = searchParams?.get("templates") === "1";
@@ -1273,9 +1264,12 @@ function DigitalDockPremiumSidebarContent({
   // Daily Payment Entry: the four Payment Options share the journal pages and differ only by ?source= (booking / local).
   const paymentOptionSource = isPaymentJournalPath(pathname) ? paymentSourceParam(searchParams?.get("source")) : undefined;
   const menuQuery = [transferMode ? "transfer=1" : "", templatesMode ? "templates=1" : "", localMode ? "source=local" : "", paymentOptionSource ? `source=${paymentOptionSource}` : ""].filter(Boolean).join("&");
-  const menuPath = menuQuery ? `${pathname}?${menuQuery}` : pathname;
-  const lang = useActiveLanguage();
-  const tr = (s: string) => HR_MENU_KEYS[s]
+  return menuQuery ? `${pathname}?${menuQuery}` : pathname;
+}
+
+/** A menu label in the reader's language — the side menu and the top menu bar use exactly this. */
+export function sidebarMenuLabel(lang: SupportedLanguage, s: string): string {
+  return HR_MENU_KEYS[s]
     ? tUi(lang, HR_MENU_KEYS[s], s)
     : s === "Receivable & Payable"
     ? tUi(lang, "rpb.title", "Receivable & Payable")
@@ -1289,6 +1283,35 @@ function DigitalDockPremiumSidebarContent({
     : s === "Purchase Status Journal" ? tUi(lang, "pstj.title", "Purchase Status Journal")
     : s === "Business Agent Register" ? tUi(lang, "bar.title", "Business Agent Register")
     : s === "Warehouse Expenses Bill" ? tUi(lang, "whb.title", "Warehouse Expenses Bill") : translateHeader(lang, s);
+}
+
+/** The menu this login actually sees (same role / permission / allotment filter as the side menu). */
+export function visibleSidebarMenu(
+  roles: string[] | null | undefined,
+  permissions: string[] | null | undefined,
+  shippingContext?: ShippingContext
+): SidebarMenuItem[] {
+  return filterByRolesAndPermissions(DAMAN_SIDEBAR_ITEMS, new Set((roles ?? []).map(String)), new Set((permissions ?? []).map(String)), shippingContext);
+}
+
+export { isPathActive as isSidebarPathActive, hasActiveDescendant as hasActiveSidebarDescendant };
+
+function DigitalDockPremiumSidebarContent({
+  onNavigate,
+  onToggleCollapse,
+  brandTitle,
+  roles,
+  permissions,
+  isShippingScoped,
+  operationalDomains,
+  ledgerVisibility,
+  canViewFinancials,
+}: DigitalDockPremiumSidebarProps = {}) {
+  const pathname = usePathname() ?? "";
+  const searchParams = useSearchParams();
+  const menuPath = sidebarMenuPath(pathname, searchParams);
+  const lang = useActiveLanguage();
+  const tr = (s: string) => sidebarMenuLabel(lang, s);
 
   const userRolesSet = useMemo(() => new Set((roles ?? []).map(String)), [roles]);
   const userPermsSet = useMemo(() => new Set((permissions ?? []).map(String)), [permissions]);

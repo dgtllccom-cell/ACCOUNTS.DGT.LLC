@@ -66,6 +66,8 @@ import { fetchBranding, brandingName } from "@/lib/branding/client";
 import { ActiveRecordProvider } from "@/lib/support/active-record-context";
 import type { SessionScopeDisplay } from "@/lib/permissions/scope-display";
 import { useErpScope } from "@/lib/hooks/use-erp-scope";
+import { TopMenuBar } from "@/components/layout/top-menu-bar";
+import type { MenuPosition } from "@/lib/ui/menu-layout-model";
 
 export function DashboardFrame({
   children,
@@ -79,7 +81,8 @@ export function DashboardFrame({
   canViewFinancials,
   userEmail,
   userName,
-  scopeDisplay
+  scopeDisplay,
+  menuPosition = "side"
 }: {
   children: React.ReactNode;
   nodes: SidebarNode[];
@@ -93,8 +96,11 @@ export function DashboardFrame({
   userEmail: string;
   userName?: string | null;
   scopeDisplay?: SessionScopeDisplay | null;
+  /** Settings → Menu position (whole ERP, read on the server so there is no flash): "top" = top menu bar on desktop widths. */
+  menuPosition?: MenuPosition;
 }) {
   const router = useRouter();
+  const topMenu = menuPosition === "top";
   const erpScope = useErpScope();
   // The server threads `lang` from the erp_lang cookie, but the client language switcher is the live
   // source of truth (localStorage erp_lang, read reactively by useActiveLanguage). If the two ever
@@ -551,7 +557,7 @@ export function DashboardFrame({
       <ScreenTextTranslator lang={lang} />
     <div className="min-h-screen bg-background text-foreground flex">
       {/* Desktop Persistent Sidebar (Collapsible via << Collapse Menu or Menu button) */}
-      {!sidebarCollapsed && (
+      {!sidebarCollapsed && !topMenu && (
         <aside className="hidden lg:flex h-screen w-[max(275px,18.34rem)] shrink-0 border-e border-slate-200/80 bg-white sticky top-0 z-30 flex-col shadow-xs">
           <DigitalDockPremiumSidebar
             roles={roles ?? null}
@@ -615,7 +621,7 @@ export function DashboardFrame({
               <Button
                 variant="outline"
                 size="icon"
-                className="h-9 w-9 rounded-lg border-border hover:bg-accent hover:text-accent-foreground transition-colors cursor-pointer"
+                className={cn("h-9 w-9 rounded-lg border-border hover:bg-accent hover:text-accent-foreground transition-colors cursor-pointer", topMenu && "lg:hidden")}
                 onClick={() => {
                   if (typeof window !== "undefined" && window.innerWidth >= 1024) {
                     setSidebarCollapsed((prev) => !prev);
@@ -795,6 +801,22 @@ export function DashboardFrame({
             </div>
           </div>
           </div>
+          {/* Settings → Menu position = Top: the same menu as a bar with drop-downs (desktop only; phones keep the drawer). */}
+          {topMenu ? (
+            <div className="hidden lg:block">
+              <Suspense fallback={null}>
+                <TopMenuBar
+                  lang={lang}
+                  roles={roles ?? null}
+                  permissions={permissions ?? null}
+                  isShippingScoped={isShippingScoped}
+                  operationalDomains={operationalDomains}
+                  ledgerVisibility={ledgerVisibility}
+                  canViewFinancials={canViewFinancials}
+                />
+              </Suspense>
+            </div>
+          ) : null}
         </header>
 
         <main data-erp-content className="w-full min-w-0 flex-1 overflow-x-hidden p-3 sm:p-4 lg:p-6 pb-[calc(9rem+env(safe-area-inset-bottom))] lg:pb-6 bg-background">
