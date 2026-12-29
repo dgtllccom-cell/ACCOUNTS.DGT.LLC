@@ -13,6 +13,8 @@ type PrintState = {
   formKey?: string;
   /** rebuild draws the chosen design itself (DGT Office Studio documents) */
   drawsDesign?: boolean;
+  /** the text that goes with this paper on WhatsApp or by e-mail (lib/reports/customer-message.ts) */
+  message?: (lang: string) => string;
   lang?: string;
   documentKind?: "invoice";
   templateKey?: string;
@@ -49,7 +51,7 @@ class PrintStore {
   openPrint = (
     htmlContent: string,
     title: string = "Print Document",
-    extra?: Pick<PrintState, "rebuild" | "lang" | "documentKind" | "templateKey" | "defaultTemplate" | "formKey" | "drawsDesign">,
+    extra?: Pick<PrintState, "rebuild" | "lang" | "documentKind" | "templateKey" | "defaultTemplate" | "formKey" | "drawsDesign" | "message">,
   ) => {
     this.setState({
       isOpen: true,
@@ -62,6 +64,7 @@ class PrintStore {
       defaultTemplate: extra?.defaultTemplate,
       formKey: extra?.formKey,
       drawsDesign: extra?.drawsDesign,
+      message: extra?.message,
     });
   };
 
@@ -71,7 +74,7 @@ class PrintStore {
   };
 
   closePrint = () => {
-    this.setState({ isOpen: false, htmlContent: "", title: "Print Document", rebuild: null });
+    this.setState({ isOpen: false, htmlContent: "", title: "Print Document", rebuild: null, message: undefined });
   };
 }
 
