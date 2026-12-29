@@ -54,6 +54,15 @@ export type UiKey =
   | "namedict.type_family"
   | "namedict.type_place"
   | "namedict.type_profession"
+  | "namedict.type_descriptor"
+  | "namedict.imp_kind_error"
+  | "namedict.imp_kind_conflict"
+  | "namedict.imp_kind_needs_review"
+  | "namedict.imp_kind_failed"
+  | "namedict.imp_missing_columns"
+  | "namedict.imp_invalid_type"
+  | "namedict.imp_same_as_line"
+  | "namedict.imp_approved_kept"
   | "namedict.type_unclassified"
   | "namedict.page_title"
   | "namedict.page_subtitle"
@@ -22454,6 +22463,15 @@ const en: Dict = {
   "namedict.type_family": "Family name",
   "namedict.type_place": "Place",
   "namedict.type_profession": "Profession",
+  "namedict.type_descriptor": "Descriptor",
+  "namedict.imp_kind_error": "Error",
+  "namedict.imp_kind_conflict": "Conflict",
+  "namedict.imp_kind_needs_review": "Needs review",
+  "namedict.imp_kind_failed": "Not saved",
+  "namedict.imp_missing_columns": "Missing columns",
+  "namedict.imp_invalid_type": "Unknown name type",
+  "namedict.imp_same_as_line": "Same entry as line",
+  "namedict.imp_approved_kept": "Approved name has different spellings — kept unchanged",
   "namedict.type_unclassified": "Unclassified",
   "namedict.page_title": "Name Dictionary",
   "namedict.page_subtitle": "Central five-language name dictionary used by every form",
@@ -59312,6 +59330,15 @@ const ur: Dict = {
   "namedict.type_family": "خاندانی نام",
   "namedict.type_place": "مقام",
   "namedict.type_profession": "پیشہ",
+  "namedict.type_descriptor": "وصفی نام",
+  "namedict.imp_kind_error": "غلطی",
+  "namedict.imp_kind_conflict": "تضاد",
+  "namedict.imp_kind_needs_review": "جائزہ درکار",
+  "namedict.imp_kind_failed": "محفوظ نہیں ہوا",
+  "namedict.imp_missing_columns": "کالم موجود نہیں",
+  "namedict.imp_invalid_type": "نام کی نامعلوم قسم",
+  "namedict.imp_same_as_line": "یہی اندراج اس لائن میں بھی ہے",
+  "namedict.imp_approved_kept": "منظور شدہ نام کے املا مختلف ہیں — تبدیل نہیں کیا گیا",
   "namedict.type_unclassified": "غیر درجہ بند",
   "namedict.page_title": "نام لغت",
   "namedict.page_subtitle": "مرکزی پانچ زبانی نام لغت جو ہر فارم میں استعمال ہوتی ہے",
@@ -96137,6 +96164,15 @@ const ar: Dict = {
   "namedict.type_family": "اسم العائلة",
   "namedict.type_place": "مكان",
   "namedict.type_profession": "مهنة",
+  "namedict.type_descriptor": "اسم وصفي",
+  "namedict.imp_kind_error": "خطأ",
+  "namedict.imp_kind_conflict": "تعارض",
+  "namedict.imp_kind_needs_review": "يحتاج إلى مراجعة",
+  "namedict.imp_kind_failed": "لم يُحفظ",
+  "namedict.imp_missing_columns": "أعمدة مفقودة",
+  "namedict.imp_invalid_type": "نوع اسم غير معروف",
+  "namedict.imp_same_as_line": "نفس الإدخال في السطر",
+  "namedict.imp_approved_kept": "للاسم المعتمد تهجئات مختلفة — بقي دون تغيير",
   "namedict.type_unclassified": "غير مصنف",
   "namedict.page_title": "قاموس الأسماء",
   "namedict.page_subtitle": "قاموس الأسماء المركزي بخمس لغات المستخدم في كل نموذج",
@@ -132963,6 +132999,15 @@ const fa: Dict = {
   "namedict.type_family": "نام خانوادگی",
   "namedict.type_place": "مکان",
   "namedict.type_profession": "حرفه",
+  "namedict.type_descriptor": "نام توصیفی",
+  "namedict.imp_kind_error": "خطا",
+  "namedict.imp_kind_conflict": "تعارض",
+  "namedict.imp_kind_needs_review": "نیاز به بررسی",
+  "namedict.imp_kind_failed": "ذخیره نشد",
+  "namedict.imp_missing_columns": "ستون\u200cهای ناموجود",
+  "namedict.imp_invalid_type": "نوع نام ناشناخته",
+  "namedict.imp_same_as_line": "همان ورودی در سطر",
+  "namedict.imp_approved_kept": "نام تأییدشده املای متفاوت دارد — بدون تغییر ماند",
   "namedict.type_unclassified": "طبقه‌بندی نشده",
   "namedict.page_title": "فرهنگ نام‌ها",
   "namedict.page_subtitle": "فرهنگ مرکزی نام‌ها به پنج زبان که در همه فرم‌ها استفاده می‌شود",
@@ -169788,6 +169833,15 @@ const ps: Dict = {
   "namedict.type_family": "کورنی نوم",
   "namedict.type_place": "ځای",
   "namedict.type_profession": "مسلک",
+  "namedict.type_descriptor": "توصیفي نوم",
+  "namedict.imp_kind_error": "تېروتنه",
+  "namedict.imp_kind_conflict": "ټکر",
+  "namedict.imp_kind_needs_review": "بیاکتنې ته اړتیا",
+  "namedict.imp_kind_failed": "خوندي نه شو",
+  "namedict.imp_missing_columns": "ورک ستونونه",
+  "namedict.imp_invalid_type": "د نوم نامعلوم ډول",
+  "namedict.imp_same_as_line": "همدا ننوتنه په کرښه کې",
+  "namedict.imp_approved_kept": "منظور شوی نوم بېل املا لري — بدل نه شو",
   "namedict.type_unclassified": "نه ډلبندي شوی",
   "namedict.page_title": "د نومونو قاموس",
   "namedict.page_subtitle": "د نومونو مرکزي پنځه ژبیز قاموس چې په ټولو فورمو کې کارول کېږي",

@@ -2,12 +2,15 @@
 import { withLocalPg } from "@/lib/db/local-postgres";
 import type { ErpSession } from "@/lib/auth/session";
 import { loadStockJournal } from "@/lib/services/stock-journal-service";
+import { billUsd, cashBankCategoryCodesSql, cashBankPrefilterSql, classifyCashBank, num, rateMap, toUsd } from "@/lib/dashboard/money";
 
 /**
  * Super Admin dashboard figures — READ ONLY, live records, all countries.
- * Money is USD: orders use the USD value each order stores (total_goods_usd); open balances take the same share of that USD value
- * as the open part of the order; cash / bank ledgers are converted with the latest Daily USD Rate of their currency (a currency
- * with no rate is NOT guessed — it is listed in `fin.unconverted`). A figure with no source stays 0 / empty.
+ * Money is USD. The stored total_goods_usd is NOT used (it is saved unconverted on many bills): each bill's LOCAL value
+ * (total_goods_local, else order_total) is converted with the latest Daily USD Rate of its country's currency; receivable /
+ * payable are the open share of that value (unit of remaining_due / remaining_amount detected — lib/dashboard/money.ts).
+ * Cash / bank = ledgers of cash/bank accounts (category B/C, B, … or a bank link — classifyCashBank), converted the same way.
+ * A currency with no rate is NOT guessed — it is listed in `fin.unconverted`. A figure with no source stays 0 / empty.
  */
 export type SuperAdminDashboardData = {
   error: string | null;
@@ -43,10 +46,6 @@ export const EMPTY_SUPER_ADMIN_DATA: SuperAdminDashboardData = {
   live: []
 };
 
-const num = (v: unknown) => {
-  const n = Number(v ?? 0);
-  return Number.isFinite(n) ? n : 0;
-};
 const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : v ? String(v) : "");
 
 export async function loadSuperAdminDashboard(session: ErpSession): Promise<SuperAdminDashboardData> {
@@ -76,19 +75,16 @@ export async function loadSuperAdminDashboard(session: ErpSession): Promise<Supe
       `);
       const [online] = await q(sql`select count(*)::int n from dgt_presence where coalesce(status, 'online') <> 'offline' and last_seen_at > now() - interval '5 minutes'`, [{ n: 0 }]);
 
-      const [f] = await q(sql`
-        with so as (select * from sales_orders where deleted_at is null), po as (select * from purchase_orders where deleted_at is null)
-        select
-          (select coalesce(sum(total_goods_usd), 0) from so)::float8 sales,
-          (select coalesce(sum(total_goods_usd), 0) from po)::float8 purchase,
-          (select coalesce(sum(total_goods_usd), 0) from so where created_at >= date_trunc('month', now()))::float8 sales_m,
-          (select coalesce(sum(total_goods_usd), 0) from so where created_at >= date_trunc('month', now()) - interval '1 month' and created_at < date_trunc('month', now()))::float8 sales_lm,
-          (select coalesce(sum(total_goods_usd), 0) from po where created_at >= date_trunc('month', now()))::float8 purchase_m,
-          (select coalesce(sum(total_goods_usd), 0) from po where created_at >= date_trunc('month', now()) - interval '1 month' and created_at < date_trunc('month', now()))::float8 purchase_lm,
-          (select coalesce(sum(total_goods_usd), 0) from so where created_at >= date_trunc('year', now()))::float8 sales_y,
-          (select coalesce(sum(total_goods_usd), 0) from po where created_at >= date_trunc('year', now()))::float8 purchase_y,
-          (select coalesce(sum(case when order_total > 0 then coalesce(total_goods_usd, 0) * greatest(order_total - coalesce(paid_amount, 0), 0) / order_total else 0 end), 0) from so)::float8 receivable,
-          (select coalesce(sum(case when order_total > 0 then coalesce(total_goods_usd, 0) * least(greatest(coalesce(remaining_due, 0), 0), order_total) / order_total else 0 end), 0) from po)::float8 payable
+      // every bill once (local value + what is needed for its open share); money is worked out in TS — see lib/dashboard/money.ts
+      const bills = await q(sql`
+        select 'po' k, p.country_id, upper(coalesce(nullif(trim(co.currency_code), ''), nullif(trim(p.currency_code), ''), '')) currency, p.created_at,
+          p.total_goods_local, p.order_total, p.total_goods_original, p.remaining_due remaining,
+          (coalesce(p.advance_paid, 0) + coalesce(p.remaining_paid, 0) + coalesce(p.credit_amount, 0)) paid
+        from purchase_orders p left join countries co on co.id = p.country_id where p.deleted_at is null
+        union all
+        select 'so', s.country_id, upper(coalesce(nullif(trim(co.currency_code), ''), nullif(trim(s.currency_code), ''), '')), s.created_at,
+          s.total_goods_local, s.order_total, s.total_goods_original, s.remaining_amount, coalesce(s.paid_amount, 0)
+        from sales_orders s left join countries co on co.id = s.country_id where s.deleted_at is null
       `);
 
       const rates = await q(sql`
@@ -97,37 +93,35 @@ export async function loadSuperAdminDashboard(session: ErpSession): Promise<Supe
         where deleted_at is null and currency_code is not null and coalesce(nullif(selling_rate, 0), nullif(buying_rate, 0)) is not null
         order by upper(currency_code), (superseded_at is null) desc, rate_date desc, effective_from desc nulls last, created_at desc
       `);
-      const rateOf = new Map<string, number>(rates.map((r: any) => [String(r.currency), num(r.rate)]));
-      rateOf.set("USD", 1);
+      const rateOf = rateMap(rates as any[]);
 
+      const cbCodes = await q(cashBankCategoryCodesSql(sql));
       const cashBank = await q(sql`
-        select case when ea.bank_id is not null then 'bank' else 'cash' end kind, upper(coalesce(nullif(trim(l.currency), ''), ea.currency, 'USD')) currency,
+        select ea.category, ea.name, l.name ledger_name, ea.bank_id, ea.kind, upper(coalesce(nullif(trim(l.currency), ''), ea.currency, 'USD')) currency,
                coalesce(sum(l.current_balance), 0)::float8 balance
         from ledgers l join enterprise_accounts ea on ea.id = l.enterprise_account_id
-        where l.deleted_at is null and ea.deleted_at is null
-          and (ea.bank_id is not null or ea.name ilike '%cash%' or coalesce(ea.category, '') ilike '%cash%')
-        group by 1, 2
+        where l.deleted_at is null and ea.deleted_at is null and ${cashBankPrefilterSql(sql, "ea", "l")}
+        group by 1, 2, 3, 4, 5, 6
       `);
       let cash = 0, bank = 0;
       const unconverted = new Set<string>();
+      const extraCodes = (cbCodes as any[]).map((r) => String(r.code));
       for (const r of cashBank as any[]) {
+        const kind = classifyCashBank({ category: r.category, name: r.name, ledgerName: r.ledger_name, bankId: r.bank_id, kind: r.kind }, extraCodes);
         const bal = num(r.balance);
-        if (!bal) continue;
-        const rate = rateOf.get(String(r.currency));
-        if (!rate) {
+        if (!kind || !bal) continue;
+        const usd = toUsd(bal, String(r.currency), rateOf);
+        if (usd === null) {
           unconverted.add(String(r.currency));
           continue;
         }
-        if (r.kind === "bank") bank += bal / rate;
-        else cash += bal / rate;
+        if (kind === "bank") bank += usd;
+        else cash += usd;
       }
 
       const monthly = await q(sql`
-        with months as (select generate_series(date_trunc('month', now()) - interval '11 months', date_trunc('month', now()), interval '1 month') m)
-        select extract(year from m)::int y, (extract(month from m)::int - 1) mo,
-          coalesce((select sum(total_goods_usd) from sales_orders where deleted_at is null and created_at >= m and created_at < m + interval '1 month'), 0)::float8 sales,
-          coalesce((select sum(total_goods_usd) from purchase_orders where deleted_at is null and created_at >= m and created_at < m + interval '1 month'), 0)::float8 purchases
-        from months order by m
+        select extract(year from m)::int y, (extract(month from m)::int - 1) mo
+        from generate_series(date_trunc('month', now() at time zone 'utc') - interval '11 months', date_trunc('month', now() at time zone 'utc'), interval '1 month') m order by m
       `);
 
       const countries = await q(sql`
@@ -135,9 +129,6 @@ export async function loadSuperAdminDashboard(session: ErpSession): Promise<Supe
           ((select count(*) from country_branches b where b.deleted_at is null and b.country_id = co.id) + (select count(*) from city_branches b where b.deleted_at is null and b.country_id = co.id))::int branches,
           (select count(distinct user_id) from user_role_assignments u where u.is_active = true and u.deleted_at is null and u.country_id = co.id)::int users,
           (select count(*) from customers cu where cu.deleted_at is null and cu.country_id = co.id)::int customers,
-          (select coalesce(sum(total_goods_usd), 0) from sales_orders s where s.deleted_at is null and s.country_id = co.id)::float8 sales,
-          (select coalesce(sum(total_goods_usd), 0) from purchase_orders p where p.deleted_at is null and p.country_id = co.id)::float8 purchase,
-          (select coalesce(sum(case when order_total > 0 then coalesce(total_goods_usd, 0) * greatest(order_total - coalesce(paid_amount, 0), 0) / order_total else 0 end), 0) from sales_orders s where s.deleted_at is null and s.country_id = co.id)::float8 receivable,
           (select count(*) from purchase_loading_records r where r.deleted_at is null and r.country_id = co.id and r.loading_status = 'loaded')::int in_transit
         from countries co where co.deleted_at is null order by co.name
       `);
@@ -171,7 +162,7 @@ export async function loadSuperAdminDashboard(session: ErpSession): Promise<Supe
         order by d.last_seen_at desc limit 8
       `);
 
-      return { c, online, f, rates, cash, bank, unconverted, monthly, countries, apprCount, approvals, rozCount, roz, live };
+      return { c, online, bills, rates, rateOf, cash, bank, unconverted, monthly, countries, apprCount, approvals, rozCount, roz, live };
     });
     if (!data) return { ...EMPTY_SUPER_ADMIN_DATA, error: "Database not available" };
 
@@ -192,8 +183,42 @@ export async function loadSuperAdminDashboard(session: ErpSession): Promise<Supe
       stock = null;
     }
 
+    // bills → USD (local value ÷ the country currency's Daily USD Rate; see lib/dashboard/money.ts)
+    const now = new Date();
+    const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
+    const lastMonthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1);
+    const yearStart = Date.UTC(now.getUTCFullYear(), 0, 1);
+    const f = { sales: 0, purchase: 0, sales_m: 0, sales_lm: 0, purchase_m: 0, purchase_lm: 0, sales_y: 0, purchase_y: 0, receivable: 0, payable: 0 };
+    const byCountry = new Map<string, { sales: number; purchase: number; receivable: number }>();
+    const byMonth = new Map<string, { sales: number; purchases: number }>();
+    const unconverted = new Set<string>(data.unconverted);
+    for (const r of data.bills as any[]) {
+      const b = billUsd({ totalGoodsLocal: r.total_goods_local, orderTotal: r.order_total, totalGoodsOriginal: r.total_goods_original, remaining: r.remaining, paid: r.paid, currency: r.currency }, data.rateOf);
+      if (b.total === null || b.openUsd === null) {
+        if (b.local) unconverted.add(String(r.currency || "—"));
+        continue;
+      }
+      const sale = r.k === "so";
+      const t = new Date(r.created_at instanceof Date ? r.created_at : String(r.created_at ?? "")).getTime();
+      const ym = Number.isFinite(t) ? `${new Date(t).getUTCFullYear()}-${new Date(t).getUTCMonth()}` : "";
+      const cRow = byCountry.get(String(r.country_id)) ?? { sales: 0, purchase: 0, receivable: 0 };
+      const mRow = byMonth.get(ym) ?? { sales: 0, purchases: 0 };
+      if (sale) {
+        f.sales += b.total; f.receivable += b.openUsd; cRow.sales += b.total; cRow.receivable += b.openUsd; mRow.sales += b.total;
+        if (t >= monthStart) f.sales_m += b.total;
+        else if (t >= lastMonthStart) f.sales_lm += b.total;
+        if (t >= yearStart) f.sales_y += b.total;
+      } else {
+        f.purchase += b.total; f.payable += b.openUsd; cRow.purchase += b.total; mRow.purchases += b.total;
+        if (t >= monthStart) f.purchase_m += b.total;
+        else if (t >= lastMonthStart) f.purchase_lm += b.total;
+        if (t >= yearStart) f.purchase_y += b.total;
+      }
+      byCountry.set(String(r.country_id), cRow);
+      if (ym) byMonth.set(ym, mRow);
+    }
+
     const c: any = data.c ?? {};
-    const f: any = data.f ?? {};
     return {
       error: null,
       counts: {
@@ -223,13 +248,16 @@ export async function loadSuperAdminDashboard(session: ErpSession): Promise<Supe
         cash: data.cash,
         bank: data.bank,
         profitYear: num(f.sales_y) - num(f.purchase_y),
-        unconverted: [...data.unconverted].sort()
+        unconverted: [...unconverted].sort()
       },
-      monthly: (data.monthly as any[]).map((r) => ({ year: num(r.y), month: num(r.mo), sales: num(r.sales), purchases: num(r.purchases) })),
+      monthly: (data.monthly as any[]).map((r) => {
+        const m = byMonth.get(`${num(r.y)}-${num(r.mo)}`);
+        return { year: num(r.y), month: num(r.mo), sales: m?.sales ?? 0, purchases: m?.purchases ?? 0 };
+      }),
       countries: (data.countries as any[]).map((r) => ({
         id: String(r.id), name: String(r.name ?? ""), iso2: r.iso2 ?? null, currency: r.currency_code ?? null,
-        branches: num(r.branches), users: num(r.users), customers: num(r.customers), sales: num(r.sales), purchase: num(r.purchase),
-        receivable: num(r.receivable), inTransit: num(r.in_transit)
+        branches: num(r.branches), users: num(r.users), customers: num(r.customers), sales: byCountry.get(String(r.id))?.sales ?? 0,
+        purchase: byCountry.get(String(r.id))?.purchase ?? 0, receivable: byCountry.get(String(r.id))?.receivable ?? 0, inTransit: num(r.in_transit)
       })),
       stock,
       approvals: {
