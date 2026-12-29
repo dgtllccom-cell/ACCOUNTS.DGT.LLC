@@ -76,6 +76,8 @@ import {
   Landmark
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { translateNarrationText } from "@/lib/i18n/narration-translate";
+import { printLabel } from "@/lib/i18n/print-label";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -416,17 +418,25 @@ function RoznamchaBranchCell({ name, code, mainBranch, mainCode, country, tr }: 
 }
 
 /** Roznamcha type (BRZ / Cash / Bank …) and ONE number — the bill's own serial or the manual number; hover shows the four serials. */
-function RoznamchaRefCell({ typeCode, typeName, isBank, number, serials, tr }: {
-  typeCode: string; typeName: string; isBank: boolean; number: string;
+function RoznamchaRefCell({ typeCode, typeName, isBank, number, serials, tr, part }: {
+  typeCode: string; typeName: string; isBank: boolean; number: string; part?: "name" | "number";
   serials: { superAdmin: string; country: string; branch: string; bill: string; voucher: string };
   tr: (key: string, def: string) => string;
 }) {
   const p = useHoverPanel();
+  if (part === "name") {
+    return (
+      <div className="inline-flex items-center gap-1.5" data-testid="roz-name-cell">
+        <span className={cn("inline-flex h-5 min-w-[34px] items-center justify-center rounded px-1.5 text-[10px] font-black text-white", isBank ? "bg-blue-600" : typeCode === "BRZ" ? "bg-violet-600" : "bg-emerald-600")}>{typeCode}</span>
+        <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">{typeName}</span>
+      </div>
+    );
+  }
   return (
     <div ref={p.setAnchor} className="inline-flex items-center gap-1.5" onMouseEnter={p.show} onMouseLeave={p.hide} data-testid="roz-ref-cell">
-      <span className={cn("inline-flex h-5 min-w-[34px] items-center justify-center rounded px-1.5 text-[10px] font-black text-white", isBank ? "bg-blue-600" : typeCode === "BRZ" ? "bg-violet-600" : "bg-emerald-600")} title={typeName}>
+      {part === "number" ? null : <span className={cn("inline-flex h-5 min-w-[34px] items-center justify-center rounded px-1.5 text-[10px] font-black text-white", isBank ? "bg-blue-600" : typeCode === "BRZ" ? "bg-violet-600" : "bg-emerald-600")} title={typeName}>
         {typeCode}
-      </span>
+      </span>}
       <button type="button" onClick={() => p.setOpen((v) => !v)} className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-slate-700 hover:border-blue-300 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200" dir="ltr">
         {number || "—"}
       </button>
@@ -3961,7 +3971,11 @@ export function CashEntryForm({
       const locPart = branchName ? ` (${branchName})` : country ? ` (${country})` : "";
       const curr = row.ledgerCurrency ? ` • ${row.ledgerCurrency}` : "";
       const kind = row.accountKind ? ` [${row.accountKind.toUpperCase()}]` : "";
-      const label = `${code ? `${code} — ` : ""}${name}${manualRef}${locPart}${curr}${kind}`;
+      // The picker reads in the viewer's language: account / branch names and the account kind follow it (the saved codes do not).
+      const shownName = autoLocalizeName(name, lang).text;
+      const shownLoc = branchName ? ` (${autoLocalizeName(branchName, lang).text})` : country ? ` (${localizeCountryName(country, lang)})` : "";
+      const shownKind = row.accountKind ? ` [${printLabel(String(row.accountKind).charAt(0).toUpperCase() + String(row.accountKind).slice(1).toLowerCase(), lang)}]` : "";
+      const label = `${code ? `${code} — ` : ""}${shownName}${manualRef}${shownLoc}${curr}${shownKind}`;
 
       // Country keywords matching for searches like "Pakistan", "Afghanistan", "India", "Dubai", "UAE", "PK", "AF", "IN", "AE"
       const upperCode = (code || "").toUpperCase();
@@ -3994,7 +4008,7 @@ export function CashEntryForm({
         branch: branchName
       };
     });
-  }, [ledgers]);
+  }, [ledgers, lang]);
 
   return (
     <div className="dgt-cj mx-auto w-full bg-[#f8fbff] dark:bg-slate-950/40 text-slate-950 dark:text-slate-50 min-h-screen">
@@ -6935,6 +6949,15 @@ export function CashEntryForm({
       {/* Header Toolbar: Roznamcha Entries | Search... | Filter | Export | ... */}
       <div className="border-b border-slate-200/80 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => router.back()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            data-testid="roz-entries-back"
+          >
+            <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
+            {tr("common.back", "Back")}
+          </button>
           <div className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
               <Table2 className="h-4 w-4" />
@@ -6963,7 +6986,8 @@ export function CashEntryForm({
                 <Th className="py-2.5 px-3 font-bold whitespace-nowrap">Entry Date &amp; Time</Th>
                 <Th className="py-2.5 px-3 font-bold whitespace-nowrap">Branch</Th>
                 <Th className="py-2.5 px-3 font-bold whitespace-nowrap min-w-[160px]">Account</Th>
-                <Th className="py-2.5 px-3 font-bold whitespace-nowrap min-w-[130px]">Roznamcha</Th>
+                <Th className="py-2.5 px-3 font-bold whitespace-nowrap min-w-[130px]">{tr("cj.roznamchaNameCol", "Roznamcha Name")}</Th>
+                <Th className="py-2.5 px-3 font-bold whitespace-nowrap min-w-[110px]">{tr("cj.roznamchaNoCol", "Roznamcha No.")}</Th>
                 <Th className="py-2.5 px-3 font-bold min-w-[300px]">Details</Th>
                 <Th className="py-2.5 px-1.5 font-bold text-center whitespace-nowrap text-[10.5px]">Currency</Th>
                 <Th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">Credit (Local)</Th>
@@ -6993,13 +7017,13 @@ export function CashEntryForm({
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
               {loadingEntries ? (
                 <tr>
-                  <td colSpan={canViewUsd ? 13 : 10} className="p-8 text-center text-slate-400 font-medium italic">
+                  <td colSpan={canViewUsd ? 14 : 11} className="p-8 text-center text-slate-400 font-medium italic">
                     {t(lang, "roz.loading_entries", "Loading entries...")}
                   </td>
                 </tr>
               ) : filteredRecentEntries.length === 0 ? (
                 <tr>
-                  <td colSpan={canViewUsd ? 13 : 10} className="p-12 text-center text-slate-400 font-medium">
+                  <td colSpan={canViewUsd ? 14 : 11} className="p-12 text-center text-slate-400 font-medium">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <FileText className="h-8 w-8 text-slate-300 dark:text-slate-600" />
                       <span>{t(lang, "roz.no_entries_found", "No Roznamcha journal entries found for the selected filter / date.")}</span>
@@ -7061,7 +7085,7 @@ export function CashEntryForm({
                       const countryNameRaw = row.countries?.name || selectedCountry?.name || "UAE";
                       const countryDisplay = countryNameRaw.toLowerCase().includes("emirates") ? "UAE" : localizeCountryName(countryNameRaw, lang);
 
-                      const rawNarration = resolveVerifiedTranslation(row.translations?.[`lines.${idx}.description`] || row.translations?.narration, lang) || translateNarrationBlock(line.description || row.narration, lang) || line.ledgers?.name || "-";
+                      const rawNarration = resolveVerifiedTranslation(row.translations?.[`lines.${idx}.description`] || row.translations?.narration, lang) || translateNarrationText(line.description || row.narration, lang) || line.ledgers?.name || "-";
                       const cleanNarration = localPurchaseDetails(row, lpLabels, (name) => autoLocalizeName(name, lang).text) || String(rawNarration).split("\n").filter((l) => !l.trim().startsWith("[Audit Trail")).join(" · ").trim() || line.ledgers?.name || "-";
 
                       // Sourced from actual saved transaction / ledger lookup
@@ -7124,9 +7148,23 @@ export function CashEntryForm({
                             />
                           </td>
 
-                          {/* Column 6 – Roznamcha: type code + ONE number (bill serial or manual number); hover = 4 serials */}
+                          {/* Column 6 – Roznamcha name (type code + name) */}
                           <td className="py-2.5 px-3 whitespace-nowrap">
                             <RoznamchaRefCell
+                              part="name"
+                              typeCode={roznamchaTypeCode}
+                              typeName={row.local_purchase ? t(lang, "cj.lpBill", "Local Purchase Bill") : translateHeader(lang, roznamchaName)}
+                              isBank={isBankType}
+                              number={roznamchaNumber}
+                              serials={{ superAdmin: superAdminSerial, country: countrySerial, branch: branchSerial, bill: roznamchaRef || "—", voucher: String(row.voucher_no || row.journal_no || "") }}
+                              tr={tr}
+                            />
+                          </td>
+
+                          {/* Column 7 – Roznamcha number (ONE number: bill serial or manual number); hover = 4 serials */}
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            <RoznamchaRefCell
+                              part="number"
                               typeCode={roznamchaTypeCode}
                               typeName={row.local_purchase ? t(lang, "cj.lpBill", "Local Purchase Bill") : translateHeader(lang, roznamchaName)}
                               isBank={isBankType}
