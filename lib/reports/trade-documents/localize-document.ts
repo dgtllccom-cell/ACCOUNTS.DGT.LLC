@@ -51,19 +51,22 @@ export function applyDocumentTranslations(input: TradeDocumentInput, lang: Suppo
   return copy;
 }
 
+/** ask the ERP dictionary for the document's data words (one request); an empty map when it cannot be reached */
+export async function fetchTranslationMap(input: TradeDocumentInput): Promise<TranslationMap> {
+  const texts = collectDocumentTexts(input);
+  if (!texts.length || typeof fetch === "undefined") return {};
+  try {
+    const res = await fetch("/api/erp/i18n/translate-batch", {
+      method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ texts: texts.slice(0, 400) }),
+    });
+    return res.ok ? ((await res.json())?.data?.map ?? {}) : {};
+  } catch { return {}; /* offline: the document keeps the saved words */ }
+}
+
 /** the document in each of the five languages (en = as saved), from ONE dictionary request */
 export async function localizeTradeDocument(input: TradeDocumentInput): Promise<Record<SupportedLanguage, TradeDocumentInput>> {
-  const texts = collectDocumentTexts(input);
-  let map: TranslationMap = {};
-  if (texts.length && typeof fetch !== "undefined") {
-    try {
-      const res = await fetch("/api/erp/i18n/translate-batch", {
-        method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ texts: texts.slice(0, 400) }),
-      });
-      if (res.ok) map = (await res.json())?.data?.map ?? {};
-    } catch { /* offline: the document keeps the saved words */ }
-  }
+  const map = await fetchTranslationMap(input);
   const out = {} as Record<SupportedLanguage, TradeDocumentInput>;
   for (const l of ["en", "ur", "ar", "fa", "ps"] as SupportedLanguage[]) out[l] = applyDocumentTranslations({ ...input, lang: l }, l, map);
   return out;

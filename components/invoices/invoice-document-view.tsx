@@ -30,7 +30,7 @@ import { renderInvoiceHtml } from "@/lib/reports/invoice-templates/render-invoic
 import { openInvoiceDocument } from "@/lib/reports/invoice-templates/open-invoice-document";
 import { invoiceFormKey, OFFICE_TEMPLATE_ID } from "@/lib/reports/invoice-templates/office";
 import { DocumentEditPanel, ExtraLines } from "@/components/invoices/document-edit-panel";
-import { localizeTradeDocument } from "@/lib/reports/trade-documents/localize-document";
+import { applyDocumentTranslations, fetchTranslationMap, type TranslationMap } from "@/lib/reports/trade-documents/localize-document";
 import { applyDocumentEdits, type DocumentEdits } from "@/lib/reports/trade-documents/document-edits";
 import { documentName, groupedNames, nameOfType, namesFor } from "@/lib/reports/trade-documents/document-names";
 import { FormDesignPanel, PanelButtons, PanelSection, useSidePanel } from "@/features/office-studio/components/form-design-panel";
@@ -210,13 +210,15 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
   const dl: SupportedLanguage = docLang ?? lang;
   useEffect(() => { setDocLang(null); }, [recordId, isOpen]);
   // the bill's saved words (goods, units, packing, ports, addresses) in all five languages, from the ERP dictionary
-  const [variants, setVariants] = useState<Record<SupportedLanguage, TradeDocumentInput> | null>(null);
+  const [dict, setDict] = useState<TranslationMap>({});
+  const textsKey = shown ? JSON.stringify([shown.goods, shown.seller?.address, shown.buyer?.address, shown.transport, shown.delivery, shown.bank]) : "";
   useEffect(() => {
-    if (!shown) { setVariants(null); return; }
+    if (!shown) return;
     let alive = true;
-    void localizeTradeDocument(shown).then((v) => { if (alive) setVariants(v); }).catch(() => { if (alive) setVariants(null); });
+    void fetchTranslationMap(shown).then((m) => { if (alive) setDict(m); }).catch(() => {});
     return () => { alive = false; };
-  }, [shown]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the words that get translated matter
+  }, [textsKey]);
   const print = () => {
     if (!built || !shown) return;
     if (form.isChanged) form.keep(); // the design on screen is the one that prints
@@ -228,8 +230,8 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
     if (!built || !shown) return "";
     // phones must not enlarge the invoice's text inside the frame (text autosizing breaks the A4 table layout)
     const noAutosize = "<style>html,body{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}</style>";
-    return renderInvoiceHtml({ ...(variants?.[dl] ?? shown), lang: dl }, templateId, { ...built.flags, design, finalColumns: true }).replace("</head>", () => `${noAutosize}</head>`);
-  }, [built, shown, variants, design, dl, templateId]);
+    return renderInvoiceHtml({ ...applyDocumentTranslations(shown, dl, dict), lang: dl }, templateId, { ...built.flags, design, finalColumns: true }).replace("</head>", () => `${noAutosize}</head>`);
+  }, [built, shown, dict, design, dl, templateId]);
 
   // the headings of every column, the hidden ones included, so that a hidden one can be brought back
   const headings = useMemo(() => {
