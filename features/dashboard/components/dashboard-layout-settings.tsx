@@ -28,6 +28,7 @@ import {
 } from "@/lib/dashboard/layout";
 import { useDashboardLayout } from "@/lib/dashboard/use-dashboard-layout";
 import { DashboardThemeCard } from "./dashboard-theme-card";
+import { MenuPositionCard } from "@/features/settings/components/menu-position-card";
 
 /** "14 May 2026 · 13:05" with the month name in the reader's language (lib/datetime/erp-date.ts). */
 function savedAt(iso: string | null, lang: string): string | null {
@@ -192,6 +193,8 @@ export function DashboardLayoutSettings({ role, initial }: { role: DashboardRole
 
         {/* Design & colour — own component (dashboard-theme-card.tsx), saved with the Save button in config.theme */}
         <DashboardThemeCard role={role} theme={draft.theme} onChange={(theme) => setDraft((c) => ({ ...c, theme }))} />
+        {/* Menu position (whole ERP, saves at once) — self-contained card, see features/settings/components/menu-position-card.tsx */}
+        <MenuPositionCard className="no-print" />
       </div>
       {ok ? <div className="dk-ok" role="status">{s.t("saved", "Saved")}</div> : null}
     </DashboardRoot>

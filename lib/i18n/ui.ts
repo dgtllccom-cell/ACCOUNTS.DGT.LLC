@@ -31,6 +31,21 @@ export type UiKey =
   | "dashk.not_saved_yet"
   | "dashk.unsaved"
   | "dashk.saved"
+  | "menupos.title"
+  | "menupos.scope"
+  | "menupos.note"
+  | "menupos.side"
+  | "menupos.side_desc"
+  | "menupos.top"
+  | "menupos.top_desc"
+  | "menupos.saved"
+  | "menupos.save_failed"
+  | "menupos.forbidden"
+  | "menupos.saving"
+  | "menupos.current"
+  | "menupos.hub_desc"
+  | "nav.main_menu"
+  | "nav.top_more"
   | "dashk.unit_thousand"
   | "dashk.unit_million"
   | "dashk.unit_billion"
@@ -22324,6 +22339,21 @@ const en: Dict = {
   "dashk.not_saved_yet": "not saved yet",
   "dashk.unsaved": "Changes are not saved yet — press Save.",
   "dashk.saved": "Saved",
+  "menupos.title": "Menu position",
+  "menupos.scope": "whole ERP · all users",
+  "menupos.note": "Side menu as now, or a menu bar on top with drop-down lists. Applies to every user on computer screens; phones keep the side menu.",
+  "menupos.side": "Side menu",
+  "menupos.side_desc": "Menu on the side, groups open below each other",
+  "menupos.top": "Top menu",
+  "menupos.top_desc": "Menu bar on top, each group opens a drop-down",
+  "menupos.saved": "Menu position saved",
+  "menupos.save_failed": "The menu position could not be saved. Please try again.",
+  "menupos.forbidden": "Only the Super Admin can change the menu position.",
+  "menupos.saving": "Saving…",
+  "menupos.current": "Current",
+  "menupos.hub_desc": "Main menu on the side or on top, for the whole ERP",
+  "nav.main_menu": "Main menu",
+  "nav.top_more": "More",
   "dashk.unit_thousand": "K",
   "dashk.unit_million": "M",
   "dashk.unit_billion": "B",
@@ -59075,6 +59105,21 @@ const ur: Dict = {
   "dashk.not_saved_yet": "ابھی محفوظ نہیں ہوا",
   "dashk.unsaved": "تبدیلیاں ابھی محفوظ نہیں ہوئیں — محفوظ کریں دبائیں۔",
   "dashk.saved": "محفوظ ہو گیا",
+  "menupos.title": "مینیو کی جگہ",
+  "menupos.scope": "پورا سسٹم · تمام صارفین",
+  "menupos.note": "مینیو پہلے کی طرح سائیڈ میں، یا اوپر مینیو بار جس میں ڈراپ ڈاؤن فہرستیں کھلتی ہیں۔ یہ کمپیوٹر اسکرین پر ہر صارف کے لیے لاگو ہوتا ہے؛ موبائل پر سائیڈ مینیو ہی رہتا ہے۔",
+  "menupos.side": "سائیڈ مینیو",
+  "menupos.side_desc": "مینیو سائیڈ میں، گروپ ایک دوسرے کے نیچے کھلتے ہیں",
+  "menupos.top": "اوپر مینیو",
+  "menupos.top_desc": "اوپر مینیو بار، ہر گروپ ڈراپ ڈاؤن میں کھلتا ہے",
+  "menupos.saved": "مینیو کی جگہ محفوظ ہو گئی",
+  "menupos.save_failed": "مینیو کی جگہ محفوظ نہیں ہو سکی۔ دوبارہ کوشش کریں۔",
+  "menupos.forbidden": "مینیو کی جگہ صرف سپر ایڈمن بدل سکتا ہے۔",
+  "menupos.saving": "محفوظ ہو رہا ہے…",
+  "menupos.current": "موجودہ",
+  "menupos.hub_desc": "مرکزی مینیو سائیڈ میں یا اوپر، پورے سسٹم کے لیے",
+  "nav.main_menu": "مرکزی مینیو",
+  "nav.top_more": "مزید",
   "dashk.unit_thousand": "ہزار",
   "dashk.unit_million": "ملین",
   "dashk.unit_billion": "ارب",
@@ -95793,6 +95838,21 @@ const ar: Dict = {
   "dashk.not_saved_yet": "لم يُحفظ بعد",
   "dashk.unsaved": "التغييرات لم تُحفظ بعد — اضغط حفظ.",
   "dashk.saved": "تم الحفظ",
+  "menupos.title": "موضع القائمة",
+  "menupos.scope": "النظام كله · جميع المستخدمين",
+  "menupos.note": "القائمة على الجانب كما هي الآن، أو شريط قوائم في الأعلى تفتح فيه قوائم منسدلة. ينطبق على كل المستخدمين على شاشات الحاسوب، وتبقى القائمة الجانبية على الهاتف.",
+  "menupos.side": "قائمة جانبية",
+  "menupos.side_desc": "القائمة على الجانب، وتفتح المجموعات تحت بعضها",
+  "menupos.top": "قائمة علوية",
+  "menupos.top_desc": "شريط قوائم في الأعلى، وكل مجموعة تفتح قائمة منسدلة",
+  "menupos.saved": "تم حفظ موضع القائمة",
+  "menupos.save_failed": "تعذّر حفظ موضع القائمة. حاول مرة أخرى.",
+  "menupos.forbidden": "يمكن للمشرف العام فقط تغيير موضع القائمة.",
+  "menupos.saving": "جارٍ الحفظ…",
+  "menupos.current": "الحالي",
+  "menupos.hub_desc": "القائمة الرئيسية على الجانب أو في الأعلى، للنظام كله",
+  "nav.main_menu": "القائمة الرئيسية",
+  "nav.top_more": "المزيد",
   "dashk.unit_thousand": "ألف",
   "dashk.unit_million": "مليون",
   "dashk.unit_billion": "مليار",
@@ -132512,6 +132572,21 @@ const fa: Dict = {
   "dashk.not_saved_yet": "هنوز ذخیره نشده",
   "dashk.unsaved": "تغییرات هنوز ذخیره نشده — ذخیره را بزنید.",
   "dashk.saved": "ذخیره شد",
+  "menupos.title": "جای منو",
+  "menupos.scope": "کل سامانه · همه کاربران",
+  "menupos.note": "منو مانند اکنون در کنار، یا نوار منو در بالا با فهرست‌های کشویی. برای همه کاربران روی صفحه‌های رایانه اعمال می‌شود؛ در گوشی همان منوی کناری می‌ماند.",
+  "menupos.side": "منوی کناری",
+  "menupos.side_desc": "منو در کنار، گروه‌ها زیر هم باز می‌شوند",
+  "menupos.top": "منوی بالا",
+  "menupos.top_desc": "نوار منو در بالا، هر گروه یک فهرست کشویی باز می‌کند",
+  "menupos.saved": "جای منو ذخیره شد",
+  "menupos.save_failed": "جای منو ذخیره نشد. دوباره تلاش کنید.",
+  "menupos.forbidden": "فقط مدیر کل می‌تواند جای منو را تغییر دهد.",
+  "menupos.saving": "در حال ذخیره…",
+  "menupos.current": "کنونی",
+  "menupos.hub_desc": "منوی اصلی در کنار یا بالا، برای کل سامانه",
+  "nav.main_menu": "منوی اصلی",
+  "nav.top_more": "بیشتر",
   "dashk.unit_thousand": "هزار",
   "dashk.unit_million": "میلیون",
   "dashk.unit_billion": "میلیارد",
@@ -169230,6 +169305,21 @@ const ps: Dict = {
   "dashk.not_saved_yet": "تر اوسه نه دی خوندي شوی",
   "dashk.unsaved": "بدلونونه تر اوسه نه دي خوندي شوي — خوندي کړئ کېکاږئ.",
   "dashk.saved": "خوندي شو",
+  "menupos.title": "د مینو ځای",
+  "menupos.scope": "ټول سیسټم · ټول کاروونکي",
+  "menupos.note": "مینو لکه اوس په څنګ کې، یا په سر کې د مینو پټه چې ښکته کېدونکي لیستونه پرانیزي. د کمپیوټر پر پردو ټولو کاروونکو ته پلي کېږي؛ په ګرځنده تلیفون کې د څنګ مینو پاتې کېږي.",
+  "menupos.side": "د څنګ مینو",
+  "menupos.side_desc": "مینو په څنګ کې، ډلې یو د بل لاندې پرانیستل کېږي",
+  "menupos.top": "پورته مینو",
+  "menupos.top_desc": "په سر کې د مینو پټه، هره ډله ښکته کېدونکی لیست پرانیزي",
+  "menupos.saved": "د مینو ځای خوندي شو",
+  "menupos.save_failed": "د مینو ځای خوندي نشو. بیا هڅه وکړئ.",
+  "menupos.forbidden": "یوازې لوی مدیر کولی شي د مینو ځای بدل کړي.",
+  "menupos.saving": "خوندي کېږي…",
+  "menupos.current": "اوسنی",
+  "menupos.hub_desc": "اصلي مینو په څنګ کې یا پورته، د ټول سیسټم لپاره",
+  "nav.main_menu": "اصلي مینو",
+  "nav.top_more": "نور",
   "dashk.unit_thousand": "زره",
   "dashk.unit_million": "میلیونه",
   "dashk.unit_billion": "میلیارده",
