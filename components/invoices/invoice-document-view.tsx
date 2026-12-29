@@ -15,7 +15,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, Loader2, Printer, SlidersHorizontal, X } from "lucide-react";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
-import type { SupportedLanguage } from "@/lib/i18n/languages";
+import { supportedLanguages, type SupportedLanguage } from "@/lib/i18n/languages";
 import { resolveDocumentBranding, type BrandingScope } from "@/lib/reports/resolve-document-branding";
 import {
   purchaseOrderToTradeInput,
@@ -30,6 +30,7 @@ import { renderInvoiceHtml } from "@/lib/reports/invoice-templates/render-invoic
 import { openInvoiceDocument } from "@/lib/reports/invoice-templates/open-invoice-document";
 import { invoiceFormKey, OFFICE_TEMPLATE_ID } from "@/lib/reports/invoice-templates/office";
 import { DocumentEditPanel, ExtraLines } from "@/components/invoices/document-edit-panel";
+import { localizeTradeDocument } from "@/lib/reports/trade-documents/localize-document";
 import { applyDocumentEdits, type DocumentEdits } from "@/lib/reports/trade-documents/document-edits";
 import { documentName, groupedNames, nameOfType, namesFor } from "@/lib/reports/trade-documents/document-names";
 import { FormDesignPanel, PanelButtons, PanelSection, useSidePanel } from "@/features/office-studio/components/form-design-panel";
@@ -204,19 +205,31 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
 
   const names = namesFor(kind, Boolean(loading));
   const shown = useMemo(() => (built ? copy ?? applyDocumentEdits({ ...built.input, nameId }, edits) : null), [built, copy, edits, nameId]);
+  // the language of THIS document: the ERP language by default, changeable here without touching the ERP language
+  const [docLang, setDocLang] = useState<SupportedLanguage | null>(null);
+  const dl: SupportedLanguage = docLang ?? lang;
+  useEffect(() => { setDocLang(null); }, [recordId, isOpen]);
+  // the bill's saved words (goods, units, packing, ports, addresses) in all five languages, from the ERP dictionary
+  const [variants, setVariants] = useState<Record<SupportedLanguage, TradeDocumentInput> | null>(null);
+  useEffect(() => {
+    if (!shown) { setVariants(null); return; }
+    let alive = true;
+    void localizeTradeDocument(shown).then((v) => { if (alive) setVariants(v); }).catch(() => { if (alive) setVariants(null); });
+    return () => { alive = false; };
+  }, [shown]);
   const print = () => {
     if (!built || !shown) return;
     if (form.isChanged) form.keep(); // the design on screen is the one that prints
     const { copyName: _copy, ...doc } = shown;
-    void openInvoiceDocument({ ...doc, lang }, templateId, built.flags);
+    void openInvoiceDocument({ ...doc, lang: dl }, templateId, built.flags);
   };
 
   const html = useMemo(() => {
     if (!built || !shown) return "";
     // phones must not enlarge the invoice's text inside the frame (text autosizing breaks the A4 table layout)
     const noAutosize = "<style>html,body{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}</style>";
-    return renderInvoiceHtml({ ...shown, lang }, templateId, { ...built.flags, design, finalColumns: true }).replace("</head>", () => `${noAutosize}</head>`);
-  }, [built, shown, design, lang, templateId]);
+    return renderInvoiceHtml({ ...(variants?.[dl] ?? shown), lang: dl }, templateId, { ...built.flags, design, finalColumns: true }).replace("</head>", () => `${noAutosize}</head>`);
+  }, [built, shown, variants, design, dl, templateId]);
 
   // the headings of every column, the hidden ones included, so that a hidden one can be brought back
   const headings = useMemo(() => {
@@ -299,6 +312,9 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
         <button type="button" data-testid="show-names" aria-expanded={panel && side.section === "names"} onClick={() => side.show("names")} className={`${dark} max-w-[42vw]`}><FileText className="h-4 w-4 shrink-0" /><bdi className="truncate">{nameNow}</bdi></button>
         <PanelButtons panel={side} className={dark} />
         <button type="button" data-testid="toggle-panel" aria-expanded={panel} onClick={() => side.setOpen(!panel)} className={dark}><SlidersHorizontal className="h-4 w-4" />{studioWord("settings", lang)}</button>
+        <select aria-label={t(lang, "idv.doc_language", "Document language")} data-testid="doc-language" value={dl} onChange={(e) => setDocLang(e.target.value as SupportedLanguage)} className="h-10 rounded-lg border border-slate-600 bg-slate-800 px-2 text-[13px] font-bold text-slate-100">
+          {supportedLanguages.map((l) => <option key={l.code} value={l.code}>{l.nativeName}</option>)}
+        </select>
         <button type="button" disabled={!built} onClick={print} className="inline-flex h-10 items-center gap-2 rounded-lg bg-blue-600 px-4 text-[13px] font-bold text-white hover:bg-blue-500 disabled:opacity-50"><Printer className="h-4 w-4" /> {t(lang, "common.print", "Print")}</button>
       </header>
       <div className="flex min-h-0 flex-1 overflow-hidden max-md:flex-col">

@@ -17239,6 +17239,7 @@ export type UiKey =
   | "idv.acc_customer"
   | "idv.layout"
   | "idv.layout_office"
+  | "idv.doc_language"
   | "idv.layout_dgt"
   | "idv.layout_dgt_short"
   | "idv.acc_sales"
@@ -32050,6 +32051,7 @@ const en: Dict = {
   "idv.acc_customer": "Customer Account (Dr)",
   "idv.layout": "Paper layout",
   "idv.layout_office": "Office layout",
+  "idv.doc_language": "Document language",
   "idv.layout_dgt": "DGT invoice (seal in centre)",
   "idv.layout_dgt_short": "DGT invoice",
   "idv.acc_sales": "Sales Account (Cr)",
@@ -62083,6 +62085,7 @@ const ur: Dict = {
   "idv.acc_customer": "کسٹمر اکاؤنٹ (Dr)",
   "idv.layout": "کاغذ کی شکل",
   "idv.layout_office": "آفس شکل",
+  "idv.doc_language": "زبانِ دستاویز",
   "idv.layout_dgt": "DGT انوائس (بیچ میں مہر)",
   "idv.layout_dgt_short": "DGT انوائس",
   "idv.acc_sales": "سیلز اکاؤنٹ (Cr)",
@@ -98603,6 +98606,7 @@ const ar: Dict = {
   "idv.acc_customer": "حساب العميل (مدين)",
   "idv.layout": "تخطيط الورقة",
   "idv.layout_office": "تخطيط المكتب",
+  "idv.doc_language": "لغة المستند",
   "idv.layout_dgt": "فاتورة DGT (الختم في الوسط)",
   "idv.layout_dgt_short": "فاتورة DGT",
   "idv.acc_sales": "حساب المبيعات (دائن)",
@@ -135175,6 +135179,7 @@ const fa: Dict = {
   "idv.acc_customer": "حساب مشتری (بدهکار)",
   "idv.layout": "شکل کاغذ",
   "idv.layout_office": "شکل دفتری",
+  "idv.doc_language": "زبان سند",
   "idv.layout_dgt": "فاکتور DGT (مهر در وسط)",
   "idv.layout_dgt_short": "فاکتور DGT",
   "idv.acc_sales": "حساب فروش (بستانکار)",
@@ -171746,6 +171751,7 @@ const ps: Dict = {
   "idv.acc_customer": "د پیرودونکي حساب (Dr)",
   "idv.layout": "د کاغذ بڼه",
   "idv.layout_office": "د دفتر بڼه",
+  "idv.doc_language": "د سند ژبه",
   "idv.layout_dgt": "د DGT بل (مهر په منځ کې)",
   "idv.layout_dgt_short": "د DGT بل",
   "idv.acc_sales": "د پلور حساب (Cr)",
