@@ -1,6 +1,6 @@
 import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { generateReportHtml, escapeHtml, formatMoney, formatNumber, formatDate, type ERPCompanyInfo } from "./erp-report-template-builder";
-import { autoTranslate5Languages } from "@/lib/i18n/multilingual-translator";
+import { printLabel } from "@/lib/i18n/print-label";
 import { printStore } from "@/lib/store/print-store";
 import { t as tUi } from "@/lib/i18n/ui";
 
@@ -75,8 +75,7 @@ export function openPurchaseBookingOrderPrintReport(input: {
   const targetLang = (input.lang || (typeof document !== "undefined" ? (localStorage.getItem("erp_lang") || document.documentElement.lang || "en") : "en")) as "en" | "ur" | "ar" | "fa" | "ps";
   const tr = (str: string) => {
     if (!str || str === "-") return str;
-    const res = autoTranslate5Languages(str);
-    return res[targetLang] || str;
+    return printLabel(str, targetLang);
   };
 
   const items = o.goodsItems && o.goodsItems.length > 0 ? o.goodsItems : [];

@@ -22406,6 +22406,58 @@ export type UiKey =
   | "pd.shipper"
   | "pd.show_containers"
   | "pd.size"
+  | "prt.account_customer_name"
+  | "prt.active_countries"
+  | "prt.aging_status"
+  | "prt.bank_wire_details"
+  | "prt.bill_status_summary"
+  | "prt.calc_from_outstanding"
+  | "prt.closing_net_balance"
+  | "prt.confidential_erp_report"
+  | "prt.coverage"
+  | "prt.coverage_info"
+  | "prt.currency_period"
+  | "prt.customer_party_ref"
+  | "prt.final_amt_lc"
+  | "prt.financial_totals"
+  | "prt.goods_spec_pricing"
+  | "prt.generated_date_time"
+  | "prt.grand_totals"
+  | "prt.grand_totals_net_closing"
+  | "prt.last_tx_date"
+  | "prt.logistics_shipping_details"
+  | "prt.net_outstanding"
+  | "prt.no_outstanding_records"
+  | "prt.outstanding_recovery_report_caps"
+  | "prt.open_date"
+  | "prt.operating_entity"
+  | "prt.order_reference_serials"
+  | "prt.outstanding_recovery_preview"
+  | "prt.outstanding_accounts"
+  | "prt.overdue_10_days"
+  | "prt.print_save_pdf"
+  | "prt.purchase_amt_fc"
+  | "prt.purchase_contract_no"
+  | "prt.rate_per_kg"
+  | "prt.received_port"
+  | "prt.report_filter"
+  | "prt.session_status"
+  | "prt.summary_metrics"
+  | "prt.supplier_counterparty"
+  | "prt.switch_landscape"
+  | "prt.switch_portrait"
+  | "prt.system_bill_no"
+  | "prt.total_outstanding"
+  | "prt.vessel_carrier"
+  | "prt.verified_audited"
+  | "prt.accounts_department"
+  | "prt.managing_director"
+  | "prt.confidential_enterprise_statement"
+  | "prt.confidential"
+  | "prt.no_transactions_period"
+  | "prt.goods_description"
+  | "prt.unit_rate"
+  | "prt.all_available_records"
   | (string & {});
 
 type Dict = Record<string, string>;
@@ -59274,6 +59326,58 @@ const en: Dict = {
   "pd.shipper": "Shipper",
   "pd.show_containers": "Show containers",
   "pd.size": "Size",
+  "prt.account_customer_name": "Account / Customer Name",
+  "prt.active_countries": "Active Countries",
+  "prt.aging_status": "Aging Status",
+  "prt.bank_wire_details": "Bank & Wire Details",
+  "prt.bill_status_summary": "Bill Status Summary",
+  "prt.calc_from_outstanding": "Calculated from all active outstanding ledger records",
+  "prt.closing_net_balance": "Closing / Net Balance",
+  "prt.confidential_erp_report": "Confidential ERP Report",
+  "prt.coverage": "Coverage",
+  "prt.coverage_info": "Coverage Info",
+  "prt.currency_period": "Currency / Period",
+  "prt.customer_party_ref": "Customer / Party Ref",
+  "prt.final_amt_lc": "Final Amt (LC)",
+  "prt.financial_totals": "Financial Totals",
+  "prt.goods_spec_pricing": "GOODS SPECIFICATION & PRICING BREAKDOWN",
+  "prt.generated_date_time": "Generated Date & Time",
+  "prt.grand_totals": "Grand Totals",
+  "prt.grand_totals_net_closing": "Grand Totals & Net Closing Balance",
+  "prt.last_tx_date": "Last Tx Date",
+  "prt.logistics_shipping_details": "Logistics & Shipping Details",
+  "prt.net_outstanding": "Net Outstanding",
+  "prt.no_outstanding_records": "No outstanding ledger records found for the selected scope.",
+  "prt.outstanding_recovery_report_caps": "OUTSTANDING & RECOVERY LEDGER REPORT",
+  "prt.open_date": "Open Date",
+  "prt.operating_entity": "Operating Entity",
+  "prt.order_reference_serials": "Order & Reference Serials",
+  "prt.outstanding_recovery_preview": "Outstanding & Recovery Ledger - A4 Print Preview",
+  "prt.outstanding_accounts": "Outstanding Accounts",
+  "prt.overdue_10_days": "Overdue (>10 Days)",
+  "prt.print_save_pdf": "Print / Save as PDF",
+  "prt.purchase_amt_fc": "Purchase Amt (FC)",
+  "prt.purchase_contract_no": "Purchase Contract No",
+  "prt.rate_per_kg": "Rate / KG",
+  "prt.received_port": "Received Port",
+  "prt.report_filter": "Report Filter",
+  "prt.session_status": "Session Status",
+  "prt.summary_metrics": "Summary Metrics",
+  "prt.supplier_counterparty": "Supplier & Counterparty",
+  "prt.switch_landscape": "Switch to Landscape",
+  "prt.switch_portrait": "Switch to Portrait",
+  "prt.system_bill_no": "System Bill No",
+  "prt.total_outstanding": "Total Outstanding",
+  "prt.vessel_carrier": "Vessel / Carrier",
+  "prt.verified_audited": "Verified & Audited",
+  "prt.accounts_department": "Accounts Department",
+  "prt.managing_director": "Managing Director",
+  "prt.confidential_enterprise_statement": "Confidential Enterprise Statement",
+  "prt.confidential": "Confidential",
+  "prt.no_transactions_period": "No transactions found for the selected period.",
+  "prt.goods_description": "Goods / Description",
+  "prt.unit_rate": "Unit Rate",
+  "prt.all_available_records": "All Available Records",
 };
 
 const ur: Dict = {
@@ -96108,6 +96212,58 @@ const ur: Dict = {
   "pdp.p_advance_received": "وصول شدہ ایڈوانس",
   "pdp.p_sales_booking": "سیلز بکنگ",
   "sld.customer": "کسٹمر",
+  "prt.account_customer_name": "اکاؤنٹ / گاہک کا نام",
+  "prt.active_countries": "فعال ممالک",
+  "prt.aging_status": "بقایا مدت کی حیثیت",
+  "prt.bank_wire_details": "بینک اور ٹرانسفر کی تفصیلات",
+  "prt.bill_status_summary": "بل کی حیثیت کا خلاصہ",
+  "prt.calc_from_outstanding": "تمام فعال بقایا لیجر اندراجات سے حساب کیا گیا",
+  "prt.closing_net_balance": "اختتامی / خالص بیلنس",
+  "prt.confidential_erp_report": "خفیہ ERP رپورٹ",
+  "prt.coverage": "احاطہ",
+  "prt.coverage_info": "احاطے کی معلومات",
+  "prt.currency_period": "کرنسی / مدت",
+  "prt.customer_party_ref": "گاہک / فریق حوالہ",
+  "prt.final_amt_lc": "حتمی رقم (مقامی کرنسی)",
+  "prt.financial_totals": "مالی مجموعے",
+  "prt.goods_spec_pricing": "سامان کی تفصیل اور قیمت کی تقسیم",
+  "prt.generated_date_time": "تیار کرنے کی تاریخ اور وقت",
+  "prt.grand_totals": "کل مجموعے",
+  "prt.grand_totals_net_closing": "کل مجموعے اور خالص اختتامی بیلنس",
+  "prt.last_tx_date": "آخری لین دین کی تاریخ",
+  "prt.logistics_shipping_details": "لاجسٹکس اور شپنگ کی تفصیلات",
+  "prt.net_outstanding": "خالص بقایا",
+  "prt.no_outstanding_records": "منتخب دائرے کے لیے کوئی بقایا لیجر اندراج نہیں ملا۔",
+  "prt.outstanding_recovery_report_caps": "بقایا اور وصولی لیجر رپورٹ",
+  "prt.open_date": "کھولنے کی تاریخ",
+  "prt.operating_entity": "آپریٹنگ ادارہ",
+  "prt.order_reference_serials": "آرڈر اور حوالہ نمبر",
+  "prt.outstanding_recovery_preview": "بقایا اور وصولی لیجر - A4 پرنٹ پیش منظر",
+  "prt.outstanding_accounts": "بقایا اکاؤنٹس",
+  "prt.overdue_10_days": "مدت گزر چکی (>10 دن)",
+  "prt.print_save_pdf": "پرنٹ / PDF محفوظ کریں",
+  "prt.purchase_amt_fc": "خریداری رقم (غیر ملکی کرنسی)",
+  "prt.purchase_contract_no": "خریداری معاہدہ نمبر",
+  "prt.rate_per_kg": "نرخ / کلو",
+  "prt.received_port": "وصولی بندرگاہ",
+  "prt.report_filter": "رپورٹ فلٹر",
+  "prt.session_status": "سیشن کی حیثیت",
+  "prt.summary_metrics": "خلاصہ اشاریے",
+  "prt.supplier_counterparty": "سپلائر اور دوسرا فریق",
+  "prt.switch_landscape": "افقی رخ پر جائیں",
+  "prt.switch_portrait": "عمودی رخ پر جائیں",
+  "prt.system_bill_no": "سسٹم بل نمبر",
+  "prt.total_outstanding": "کل بقایا",
+  "prt.vessel_carrier": "جہاز / کیریئر",
+  "prt.verified_audited": "تصدیق اور آڈٹ شدہ",
+  "prt.accounts_department": "شعبۂ حسابات",
+  "prt.managing_director": "منیجنگ ڈائریکٹر",
+  "prt.confidential_enterprise_statement": "خفیہ ادارہ جاتی گوشوارہ",
+  "prt.confidential": "خفیہ",
+  "prt.no_transactions_period": "منتخب مدت میں کوئی لین دین نہیں ملا۔",
+  "prt.goods_description": "سامان / تفصیل",
+  "prt.unit_rate": "فی یونٹ نرخ",
+  "prt.all_available_records": "تمام دستیاب ریکارڈ",
 };
 
 const ar: Dict = {
@@ -132943,6 +133099,58 @@ const ar: Dict = {
   "pdp.p_advance_received": "الدفعة المقدمة المستلمة",
   "pdp.p_sales_booking": "حجز المبيعات",
   "sld.customer": "العميل",
+  "prt.account_customer_name": "اسم الحساب / العميل",
+  "prt.active_countries": "الدول النشطة",
+  "prt.aging_status": "حالة الاستحقاق",
+  "prt.bank_wire_details": "تفاصيل البنك والتحويل",
+  "prt.bill_status_summary": "ملخص حالة الفواتير",
+  "prt.calc_from_outstanding": "محسوب من جميع قيود دفتر الأستاذ المستحقة النشطة",
+  "prt.closing_net_balance": "الرصيد الختامي / الصافي",
+  "prt.confidential_erp_report": "تقرير ERP سري",
+  "prt.coverage": "التغطية",
+  "prt.coverage_info": "معلومات التغطية",
+  "prt.currency_period": "العملة / الفترة",
+  "prt.customer_party_ref": "مرجع العميل / الطرف",
+  "prt.final_amt_lc": "المبلغ النهائي (عملة محلية)",
+  "prt.financial_totals": "الإجماليات المالية",
+  "prt.goods_spec_pricing": "مواصفات البضاعة وتفصيل الأسعار",
+  "prt.generated_date_time": "تاريخ ووقت الإنشاء",
+  "prt.grand_totals": "الإجماليات الكلية",
+  "prt.grand_totals_net_closing": "الإجماليات الكلية والرصيد الختامي الصافي",
+  "prt.last_tx_date": "تاريخ آخر معاملة",
+  "prt.logistics_shipping_details": "تفاصيل الخدمات اللوجستية والشحن",
+  "prt.net_outstanding": "صافي المستحق",
+  "prt.no_outstanding_records": "لم يتم العثور على قيود مستحقة في النطاق المحدد.",
+  "prt.outstanding_recovery_report_caps": "تقرير دفتر المستحقات والتحصيل",
+  "prt.open_date": "تاريخ الفتح",
+  "prt.operating_entity": "الكيان التشغيلي",
+  "prt.order_reference_serials": "أرقام الطلب والمراجع",
+  "prt.outstanding_recovery_preview": "دفتر المستحقات والتحصيل - معاينة طباعة A4",
+  "prt.outstanding_accounts": "الحسابات المستحقة",
+  "prt.overdue_10_days": "متأخر (>10 أيام)",
+  "prt.print_save_pdf": "طباعة / حفظ كـ PDF",
+  "prt.purchase_amt_fc": "مبلغ الشراء (عملة أجنبية)",
+  "prt.purchase_contract_no": "رقم عقد الشراء",
+  "prt.rate_per_kg": "السعر / كجم",
+  "prt.received_port": "ميناء الاستلام",
+  "prt.report_filter": "مرشح التقرير",
+  "prt.session_status": "حالة الجلسة",
+  "prt.summary_metrics": "مؤشرات الملخص",
+  "prt.supplier_counterparty": "المورد والطرف المقابل",
+  "prt.switch_landscape": "التبديل إلى أفقي",
+  "prt.switch_portrait": "التبديل إلى عمودي",
+  "prt.system_bill_no": "رقم الفاتورة بالنظام",
+  "prt.total_outstanding": "إجمالي المستحق",
+  "prt.vessel_carrier": "السفينة / الناقل",
+  "prt.verified_audited": "تم التحقق والتدقيق",
+  "prt.accounts_department": "قسم الحسابات",
+  "prt.managing_director": "المدير العام",
+  "prt.confidential_enterprise_statement": "بيان مؤسسي سري",
+  "prt.confidential": "سري",
+  "prt.no_transactions_period": "لم يتم العثور على معاملات في الفترة المحددة.",
+  "prt.goods_description": "البضاعة / الوصف",
+  "prt.unit_rate": "سعر الوحدة",
+  "prt.all_available_records": "جميع السجلات المتاحة",
 };
 
 const fa: Dict = {
@@ -169777,6 +169985,58 @@ const fa: Dict = {
   "pdp.p_advance_received": "پیش‌پرداخت دریافتی",
   "pdp.p_sales_booking": "رزرو فروش",
   "sld.customer": "مشتری",
+  "prt.account_customer_name": "نام حساب / مشتری",
+  "prt.active_countries": "کشورهای فعال",
+  "prt.aging_status": "وضعیت سررسید",
+  "prt.bank_wire_details": "جزئیات بانک و حواله",
+  "prt.bill_status_summary": "خلاصه وضعیت صورتحساب",
+  "prt.calc_from_outstanding": "محاسبه‌شده از تمام ثبت‌های فعال معوق دفتر کل",
+  "prt.closing_net_balance": "مانده پایانی / خالص",
+  "prt.confidential_erp_report": "گزارش محرمانه ERP",
+  "prt.coverage": "پوشش",
+  "prt.coverage_info": "اطلاعات پوشش",
+  "prt.currency_period": "ارز / دوره",
+  "prt.customer_party_ref": "مرجع مشتری / طرف",
+  "prt.final_amt_lc": "مبلغ نهایی (ارز محلی)",
+  "prt.financial_totals": "جمع‌های مالی",
+  "prt.goods_spec_pricing": "مشخصات کالا و تفکیک قیمت",
+  "prt.generated_date_time": "تاریخ و زمان تولید",
+  "prt.grand_totals": "جمع کل",
+  "prt.grand_totals_net_closing": "جمع کل و مانده پایانی خالص",
+  "prt.last_tx_date": "تاریخ آخرین تراکنش",
+  "prt.logistics_shipping_details": "جزئیات لجستیک و حمل",
+  "prt.net_outstanding": "خالص معوق",
+  "prt.no_outstanding_records": "هیچ ثبت معوقی برای محدوده انتخاب‌شده یافت نشد.",
+  "prt.outstanding_recovery_report_caps": "گزارش دفتر معوقات و وصول",
+  "prt.open_date": "تاریخ افتتاح",
+  "prt.operating_entity": "نهاد عملیاتی",
+  "prt.order_reference_serials": "شماره‌های سفارش و مرجع",
+  "prt.outstanding_recovery_preview": "دفتر معوقات و وصول - پیش‌نمایش چاپ A4",
+  "prt.outstanding_accounts": "حساب‌های معوق",
+  "prt.overdue_10_days": "سررسید گذشته (>10 روز)",
+  "prt.print_save_pdf": "چاپ / ذخیره به‌صورت PDF",
+  "prt.purchase_amt_fc": "مبلغ خرید (ارز خارجی)",
+  "prt.purchase_contract_no": "شماره قرارداد خرید",
+  "prt.rate_per_kg": "نرخ / کیلو",
+  "prt.received_port": "بندر دریافت",
+  "prt.report_filter": "فیلتر گزارش",
+  "prt.session_status": "وضعیت نشست",
+  "prt.summary_metrics": "شاخص‌های خلاصه",
+  "prt.supplier_counterparty": "تأمین‌کننده و طرف مقابل",
+  "prt.switch_landscape": "تغییر به افقی",
+  "prt.switch_portrait": "تغییر به عمودی",
+  "prt.system_bill_no": "شماره صورتحساب سیستم",
+  "prt.total_outstanding": "جمع معوق",
+  "prt.vessel_carrier": "کشتی / حمل‌کننده",
+  "prt.verified_audited": "تأیید و حسابرسی‌شده",
+  "prt.accounts_department": "بخش حسابداری",
+  "prt.managing_director": "مدیر عامل",
+  "prt.confidential_enterprise_statement": "صورت‌حساب محرمانه سازمانی",
+  "prt.confidential": "محرمانه",
+  "prt.no_transactions_period": "هیچ تراکنشی در دوره انتخاب‌شده یافت نشد.",
+  "prt.goods_description": "کالا / شرح",
+  "prt.unit_rate": "نرخ واحد",
+  "prt.all_available_records": "همه رکوردهای موجود",
 };
 
 const ps: Dict = {
@@ -206618,6 +206878,58 @@ const ps: Dict = {
   "pdp.p_advance_received": "ترلاسه شوې مخکینۍ تادیه",
   "pdp.p_sales_booking": "د پلور بکینګ",
   "sld.customer": "پیرودونکی",
+  "prt.account_customer_name": "د حساب / پیرودونکي نوم",
+  "prt.active_countries": "فعال هیوادونه",
+  "prt.aging_status": "د پاتې مودې حالت",
+  "prt.bank_wire_details": "د بانک او لیږد توضیحات",
+  "prt.bill_status_summary": "د بل د حالت لنډیز",
+  "prt.calc_from_outstanding": "د ټولو فعالو پاتې لیجر ثبتونو څخه محاسبه شوی",
+  "prt.closing_net_balance": "وروستی / خالص بیلانس",
+  "prt.confidential_erp_report": "محرم ERP راپور",
+  "prt.coverage": "پوښښ",
+  "prt.coverage_info": "د پوښښ معلومات",
+  "prt.currency_period": "اسعار / موده",
+  "prt.customer_party_ref": "د پیرودونکي / ګوند مرجع",
+  "prt.final_amt_lc": "وروستی مبلغ (محلي اسعار)",
+  "prt.financial_totals": "مالي ټولګې",
+  "prt.goods_spec_pricing": "د توکو مشخصات او د بیو توضیح",
+  "prt.generated_date_time": "د جوړېدو نیټه او وخت",
+  "prt.grand_totals": "ټولې ټولګې",
+  "prt.grand_totals_net_closing": "ټولې ټولګې او خالص وروستی بیلانس",
+  "prt.last_tx_date": "د وروستي معاملې نیټه",
+  "prt.logistics_shipping_details": "د لوژستیک او لېږد توضیحات",
+  "prt.net_outstanding": "خالص پاتې",
+  "prt.no_outstanding_records": "د ټاکل شوې سیمې لپاره هیڅ پاتې لیجر ثبت ونه موندل شو.",
+  "prt.outstanding_recovery_report_caps": "د پاتې او بیرته اخیستنې لیجر راپور",
+  "prt.open_date": "د پرانیستلو نیټه",
+  "prt.operating_entity": "عملیاتي اداره",
+  "prt.order_reference_serials": "د امر او مرجع شمیرې",
+  "prt.outstanding_recovery_preview": "د پاتې او بیرته اخیستنې لیجر - A4 چاپ مخکتنه",
+  "prt.outstanding_accounts": "پاتې حسابونه",
+  "prt.overdue_10_days": "ځنډ شوی (>10 ورځې)",
+  "prt.print_save_pdf": "چاپ / د PDF په توګه خوندي کړئ",
+  "prt.purchase_amt_fc": "د پیرودنې مبلغ (بهرنی اسعار)",
+  "prt.purchase_contract_no": "د پیرودنې تړون نمبر",
+  "prt.rate_per_kg": "نرخ / کیلو",
+  "prt.received_port": "د رسیدو بندر",
+  "prt.report_filter": "د راپور فلټر",
+  "prt.session_status": "د ناستې حالت",
+  "prt.summary_metrics": "د لنډیز شاخصونه",
+  "prt.supplier_counterparty": "عرضه کوونکی او مقابل ګوند",
+  "prt.switch_landscape": "افقي ته بدل کړئ",
+  "prt.switch_portrait": "عمودي ته بدل کړئ",
+  "prt.system_bill_no": "د سیسټم بل نمبر",
+  "prt.total_outstanding": "ټول پاتې",
+  "prt.vessel_carrier": "بېړۍ / وړونکی",
+  "prt.verified_audited": "تصدیق او پلټل شوی",
+  "prt.accounts_department": "د حسابونو څانګه",
+  "prt.managing_director": "اداري رئیس",
+  "prt.confidential_enterprise_statement": "محرم ادارتي بیان",
+  "prt.confidential": "محرم",
+  "prt.no_transactions_period": "د ټاکل شوې مودې لپاره هیڅ معامله ونه موندل شوه.",
+  "prt.goods_description": "توکي / توضیح",
+  "prt.unit_rate": "د واحد نرخ",
+  "prt.all_available_records": "ټول شته ریکارډونه",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {
