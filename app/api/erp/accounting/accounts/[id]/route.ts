@@ -1,6 +1,7 @@
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { assertInvestmentVisible, getInvestmentAccess } from "@/lib/investment/access";
 import { NextRequest } from "next/server";
+import { applyNameTranslationsFromBody } from "@/lib/services/name-dictionary-service";
 import { z } from "zod";
 import { ApiClientError, apiOk, handleApiError } from "@/lib/api/response";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
@@ -656,6 +657,10 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       }).catch(() => {});
     }
 
+    if (typeof (body as any).name === "string" && (body as any).name.trim()) {
+      // Central Master Name Dictionary: the five names chosen on the form, saved against this account
+      await applyNameTranslationsFromBody((rawBody as any)?.nameTranslations, { table: "enterprise_accounts", recordId: id, field: "name", originalText: (body as any).name, actorId: session.userId });
+    }
     return apiOk({ account: updatedAccount });
   } catch (error) {
     return handleApiError(error);

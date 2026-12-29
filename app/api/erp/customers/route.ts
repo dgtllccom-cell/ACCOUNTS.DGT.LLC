@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { applyNameTranslationsFromBody } from "@/lib/services/name-dictionary-service";
 import { apiCreated, apiOk, handleApiError, ApiClientError } from "@/lib/api/response";
 import { auditApiAction } from "@/lib/api/audit";
 import { requireErpSession } from "@/lib/auth/session";
@@ -99,7 +100,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const session = await requireErpSession();
-    const body = customerCreateSchema.parse(await request.json());
+    const rawBody = await request.json();
+    const body = customerCreateSchema.parse(rawBody);
     if (isTruckTrial(session) && !["Truck Owner / Transporter", "Truck Driver"].includes(body.gender || "")) {
       throw new ApiClientError("Truck trial access may register truck owners and drivers only.", { status: 403 });
     }
@@ -146,6 +148,11 @@ export async function POST(request: NextRequest) {
       },
       session.userId
     );
+
+    // Central Master Name Dictionary: the five names chosen / confirmed on the form, saved against this record
+    await applyNameTranslationsFromBody((rawBody as any)?.nameTranslations, {
+      table: "customers", recordId: customerId, field: "customer_name", originalText: body.customerName, actorId: session.userId
+    });
 
     await auditApiAction(request, {
       action: "customer.create.api",

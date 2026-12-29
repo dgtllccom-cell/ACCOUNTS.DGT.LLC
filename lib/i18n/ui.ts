@@ -2,6 +2,97 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "namedict.pending_found"
+  | "namedict.use_this_name"
+  | "namedict.status_owner_confirmation"
+  | "namedict.group_all"
+  | "namedict.issues_only"
+  | "namedict.col_id"
+  | "namedict.col_group"
+  | "namedict.col_issues"
+  | "namedict.edit"
+  | "namedict.save"
+  | "namedict.cancel"
+  | "namedict.save_approve"
+  | "namedict.bulk_approve"
+  | "namedict.bulk_reject"
+  | "namedict.confirm_bulk_approve"
+  | "namedict.confirm_bulk_reject"
+  | "namedict.bulk_done"
+  | "namedict.bulk_skipped"
+  | "namedict.bulk_failed"
+  | "namedict.selected"
+  | "namedict.saved_ok"
+  | "namedict.err_approved_locked"
+  | "namedict.issue_duplicate_en"
+  | "namedict.issue_same_spelling"
+  | "namedict.issue_same_en_different"
+  | "namedict.issue_missing"
+  | "namedict.issue_wrong_script"
+  | "namedict.issue_letters"
+  | "namedict.issue_proposed"
+  | "namedict.err_duplicate_spelling"
+  | "namedict.err_incomplete"
+  | "namedict.err_wrong_script"
+  | "namedict.searching"
+  | "namedict.matched"
+  | "namedict.ambiguous"
+  | "namedict.unknown"
+  | "namedict.needs_verification"
+  | "namedict.five_languages"
+  | "namedict.suggestion"
+  | "namedict.use_suggestion"
+  | "namedict.pending"
+  | "namedict.lang_en"
+  | "namedict.lang_ur"
+  | "namedict.lang_fa"
+  | "namedict.lang_ar"
+  | "namedict.lang_ps"
+  | "namedict.type_given"
+  | "namedict.type_title"
+  | "namedict.type_tribe"
+  | "namedict.type_family"
+  | "namedict.type_place"
+  | "namedict.type_profession"
+  | "namedict.type_unclassified"
+  | "namedict.page_title"
+  | "namedict.page_subtitle"
+  | "namedict.search"
+  | "namedict.status_all"
+  | "namedict.status_approved"
+  | "namedict.status_needs_review"
+  | "namedict.status_rejected"
+  | "namedict.type_all"
+  | "namedict.col_type"
+  | "namedict.col_status"
+  | "namedict.col_actions"
+  | "namedict.approve"
+  | "namedict.reject"
+  | "namedict.import_title"
+  | "namedict.import_choose"
+  | "namedict.import_dry_run"
+  | "namedict.import_commit"
+  | "namedict.import_approve_valid"
+  | "namedict.import_result"
+  | "namedict.import_rows"
+  | "namedict.import_insert"
+  | "namedict.import_update"
+  | "namedict.import_variants"
+  | "namedict.import_unchanged"
+  | "namedict.import_conflict"
+  | "namedict.import_error"
+  | "namedict.import_problems"
+  | "namedict.empty"
+  | "namedict.loading"
+  | "namedict.error"
+  | "namedict.approved_ok"
+  | "namedict.rejected_ok"
+  | "namedict.forbidden_hint"
+  | "namedict.total"
+  | "namedict.prev"
+  | "namedict.next"
+  | "namedict.test_lookup"
+  | "namedict.test_lookup_placeholder"
   | "dashk.nothing_title"
   | "dashk.nothing_body"
   | "dashk.role_country"
@@ -6539,6 +6630,7 @@ export type UiKey =
   | "nav.theme_green_business"
   | "nav.keyboard_mapper"
   | "nav.translations_management"
+  | "nav.name_dictionary"
   | "nav.pakistan"
   | "nav.afghanistan"
   | "nav.india"
@@ -22310,6 +22402,97 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "namedict.pending_found": "Found in name dictionary but not yet verified — confirm to use",
+  "namedict.use_this_name": "Use this name",
+  "namedict.status_owner_confirmation": "Owner confirmation",
+  "namedict.group_all": "All groups",
+  "namedict.issues_only": "Only names with issues",
+  "namedict.col_id": "ID",
+  "namedict.col_group": "Group",
+  "namedict.col_issues": "Issues",
+  "namedict.edit": "Edit",
+  "namedict.save": "Save",
+  "namedict.cancel": "Cancel",
+  "namedict.save_approve": "Save and approve",
+  "namedict.bulk_approve": "Approve selected",
+  "namedict.bulk_reject": "Reject selected",
+  "namedict.confirm_bulk_approve": "Approve the selected names? Check the native-language spellings first.",
+  "namedict.confirm_bulk_reject": "Reject the selected names?",
+  "namedict.bulk_done": "Done",
+  "namedict.bulk_skipped": "Skipped",
+  "namedict.bulk_failed": "Not approved",
+  "namedict.selected": "Selected",
+  "namedict.saved_ok": "Saved.",
+  "namedict.err_approved_locked": "An approved name is corrected only through approval.",
+  "namedict.issue_duplicate_en": "Same English name as",
+  "namedict.issue_same_spelling": "Same spelling as another name",
+  "namedict.issue_same_en_different": "Same English, different spelling",
+  "namedict.issue_missing": "Missing spelling",
+  "namedict.issue_wrong_script": "Wrong script",
+  "namedict.issue_letters": "Letters of another language",
+  "namedict.issue_proposed": "Proposed from a form",
+  "namedict.err_duplicate_spelling": "The same spelling is already approved for another name of this type.",
+  "namedict.err_incomplete": "All five languages are required before approval.",
+  "namedict.err_wrong_script": "A spelling is written in the wrong script.",
+  "namedict.searching": "Searching name dictionary…",
+  "namedict.matched": "Found in name dictionary — other languages filled",
+  "namedict.ambiguous": "More than one name matches — choose the correct one",
+  "namedict.unknown": "Not in name dictionary — suggestion needs verification",
+  "namedict.needs_verification": "Needs verification",
+  "namedict.five_languages": "5 languages",
+  "namedict.suggestion": "Suggested spelling",
+  "namedict.use_suggestion": "Use suggestion",
+  "namedict.pending": "pending",
+  "namedict.lang_en": "English",
+  "namedict.lang_ur": "Urdu",
+  "namedict.lang_fa": "Persian",
+  "namedict.lang_ar": "Arabic",
+  "namedict.lang_ps": "Pashto",
+  "namedict.type_given": "Given name",
+  "namedict.type_title": "Title",
+  "namedict.type_tribe": "Tribe",
+  "namedict.type_family": "Family name",
+  "namedict.type_place": "Place",
+  "namedict.type_profession": "Profession",
+  "namedict.type_unclassified": "Unclassified",
+  "namedict.page_title": "Name Dictionary",
+  "namedict.page_subtitle": "Central five-language name dictionary used by every form",
+  "namedict.search": "Search name",
+  "namedict.status_all": "All statuses",
+  "namedict.status_approved": "Approved",
+  "namedict.status_needs_review": "Needs review",
+  "namedict.status_rejected": "Rejected",
+  "namedict.type_all": "All types",
+  "namedict.col_type": "Type",
+  "namedict.col_status": "Status",
+  "namedict.col_actions": "Actions",
+  "namedict.approve": "Approve",
+  "namedict.reject": "Reject",
+  "namedict.import_title": "Import dictionary file",
+  "namedict.import_choose": "Choose .xlsx or .csv file",
+  "namedict.import_dry_run": "Check file (no changes)",
+  "namedict.import_commit": "Import into dictionary",
+  "namedict.import_approve_valid": "Approve valid rows when the file has no status column",
+  "namedict.import_result": "Import result",
+  "namedict.import_rows": "Rows",
+  "namedict.import_insert": "New",
+  "namedict.import_update": "Updated",
+  "namedict.import_variants": "Spellings added",
+  "namedict.import_unchanged": "Unchanged",
+  "namedict.import_conflict": "Conflicts (kept)",
+  "namedict.import_error": "Errors",
+  "namedict.import_problems": "Rows to check",
+  "namedict.empty": "No names found.",
+  "namedict.loading": "Loading…",
+  "namedict.error": "Something went wrong.",
+  "namedict.approved_ok": "Name approved.",
+  "namedict.rejected_ok": "Name rejected.",
+  "namedict.forbidden_hint": "Only a dictionary approver can approve or import names.",
+  "namedict.total": "Total",
+  "namedict.prev": "Previous",
+  "namedict.next": "Next",
+  "namedict.test_lookup": "Test a name",
+  "namedict.test_lookup_placeholder": "Type a name in any language",
   "dashk.nothing_title": "Nothing selected",
   "dashk.nothing_body": "Every block is switched off. Open Dashboard settings to choose what to show.",
   "dashk.role_country": "Role and country",
@@ -28737,6 +28920,7 @@ const en: Dict = {
   "nav.theme_green_business": "Green / Business",
   "nav.keyboard_mapper": "Keyboard Mapper",
   "nav.translations_management": "Local Translation Management",
+  "nav.name_dictionary": "Name Dictionary (5 languages)",
   "nav.pakistan": "Pakistan",
   "nav.afghanistan": "Afghanistan",
   "nav.india": "India",
@@ -59076,6 +59260,97 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "namedict.pending_found": "نام لغت میں موجود ہے مگر ابھی تصدیق شدہ نہیں — استعمال کے لیے تصدیق کریں",
+  "namedict.use_this_name": "یہ نام استعمال کریں",
+  "namedict.status_owner_confirmation": "مالک کی تصدیق",
+  "namedict.group_all": "تمام گروپ",
+  "namedict.issues_only": "صرف مسائل والے نام",
+  "namedict.col_id": "شناخت",
+  "namedict.col_group": "گروپ",
+  "namedict.col_issues": "مسائل",
+  "namedict.edit": "ترمیم",
+  "namedict.save": "محفوظ کریں",
+  "namedict.cancel": "منسوخ",
+  "namedict.save_approve": "محفوظ اور منظور کریں",
+  "namedict.bulk_approve": "منتخب منظور کریں",
+  "namedict.bulk_reject": "منتخب مسترد کریں",
+  "namedict.confirm_bulk_approve": "منتخب نام منظور کریں؟ پہلے مقامی زبان کے املا جانچ لیں۔",
+  "namedict.confirm_bulk_reject": "منتخب نام مسترد کریں؟",
+  "namedict.bulk_done": "مکمل",
+  "namedict.bulk_skipped": "چھوڑے گئے",
+  "namedict.bulk_failed": "منظور نہیں ہوئے",
+  "namedict.selected": "منتخب",
+  "namedict.saved_ok": "محفوظ ہو گیا۔",
+  "namedict.err_approved_locked": "منظور شدہ نام صرف منظوری کے ذریعے درست کیا جاتا ہے۔",
+  "namedict.issue_duplicate_en": "ایک جیسا انگریزی نام",
+  "namedict.issue_same_spelling": "دوسرے نام جیسا املا",
+  "namedict.issue_same_en_different": "انگریزی ایک، املا مختلف",
+  "namedict.issue_missing": "املا موجود نہیں",
+  "namedict.issue_wrong_script": "غلط رسم الخط",
+  "namedict.issue_letters": "دوسری زبان کے حروف",
+  "namedict.issue_proposed": "فارم سے تجویز کردہ",
+  "namedict.err_duplicate_spelling": "یہی املا اس قسم کے کسی دوسرے نام کے لیے پہلے سے منظور ہے۔",
+  "namedict.err_incomplete": "منظوری سے پہلے پانچوں زبانیں ضروری ہیں۔",
+  "namedict.err_wrong_script": "ایک املا غلط رسم الخط میں لکھا ہے۔",
+  "namedict.searching": "نام لغت میں تلاش ہو رہی ہے…",
+  "namedict.matched": "نام لغت میں مل گیا — باقی زبانیں بھر دی گئیں",
+  "namedict.ambiguous": "ایک سے زیادہ نام ملتے ہیں — درست نام منتخب کریں",
+  "namedict.unknown": "نام لغت میں موجود نہیں — تجویز کی تصدیق ضروری ہے",
+  "namedict.needs_verification": "تصدیق درکار ہے",
+  "namedict.five_languages": "5 زبانیں",
+  "namedict.suggestion": "تجویز کردہ املا",
+  "namedict.use_suggestion": "تجویز استعمال کریں",
+  "namedict.pending": "زیر جائزہ",
+  "namedict.lang_en": "انگریزی",
+  "namedict.lang_ur": "اردو",
+  "namedict.lang_fa": "فارسی",
+  "namedict.lang_ar": "عربی",
+  "namedict.lang_ps": "پشتو",
+  "namedict.type_given": "ذاتی نام",
+  "namedict.type_title": "لقب",
+  "namedict.type_tribe": "قبیلہ",
+  "namedict.type_family": "خاندانی نام",
+  "namedict.type_place": "مقام",
+  "namedict.type_profession": "پیشہ",
+  "namedict.type_unclassified": "غیر درجہ بند",
+  "namedict.page_title": "نام لغت",
+  "namedict.page_subtitle": "مرکزی پانچ زبانی نام لغت جو ہر فارم میں استعمال ہوتی ہے",
+  "namedict.search": "نام تلاش کریں",
+  "namedict.status_all": "تمام حالتیں",
+  "namedict.status_approved": "منظور شدہ",
+  "namedict.status_needs_review": "جائزہ درکار",
+  "namedict.status_rejected": "مسترد",
+  "namedict.type_all": "تمام اقسام",
+  "namedict.col_type": "قسم",
+  "namedict.col_status": "حالت",
+  "namedict.col_actions": "کارروائیاں",
+  "namedict.approve": "منظور کریں",
+  "namedict.reject": "مسترد کریں",
+  "namedict.import_title": "لغت فائل درآمد کریں",
+  "namedict.import_choose": "‎.xlsx یا ‎.csv فائل منتخب کریں",
+  "namedict.import_dry_run": "فائل جانچیں (کوئی تبدیلی نہیں)",
+  "namedict.import_commit": "لغت میں درآمد کریں",
+  "namedict.import_approve_valid": "اگر فائل میں حالت کا کالم نہ ہو تو درست قطاریں منظور کریں",
+  "namedict.import_result": "درآمد کا نتیجہ",
+  "namedict.import_rows": "قطاریں",
+  "namedict.import_insert": "نئے",
+  "namedict.import_update": "تازہ کردہ",
+  "namedict.import_variants": "املا شامل کیے گئے",
+  "namedict.import_unchanged": "بغیر تبدیلی",
+  "namedict.import_conflict": "تضاد (برقرار رکھے گئے)",
+  "namedict.import_error": "غلطیاں",
+  "namedict.import_problems": "جانچنے والی قطاریں",
+  "namedict.empty": "کوئی نام نہیں ملا۔",
+  "namedict.loading": "لوڈ ہو رہا ہے…",
+  "namedict.error": "کچھ غلط ہو گیا۔",
+  "namedict.approved_ok": "نام منظور ہو گیا۔",
+  "namedict.rejected_ok": "نام مسترد ہو گیا۔",
+  "namedict.forbidden_hint": "صرف لغت منظور کنندہ نام منظور یا درآمد کر سکتا ہے۔",
+  "namedict.total": "کل",
+  "namedict.prev": "پچھلا",
+  "namedict.next": "اگلا",
+  "namedict.test_lookup": "نام آزمائیں",
+  "namedict.test_lookup_placeholder": "کسی بھی زبان میں نام لکھیں",
   "dashk.nothing_title": "کچھ منتخب نہیں",
   "dashk.nothing_body": "سارے بلاک بند ہیں۔ کیا دکھانا ہے، یہ چننے کے لیے ڈیش بورڈ سیٹنگ کھولیں۔",
   "dashk.role_country": "رول اور ملک",
@@ -67852,6 +68127,7 @@ const ur: Dict = {
   "nav.super_admin_exchange_rate": "روزانہ شرح تبادلہ",
   "nav.system_settings": "سسٹم سیٹنگز",
   "nav.translations_management": "مقامی ترجمہ مینجمنٹ",
+  "nav.name_dictionary": "نام لغت (5 زبانیں)",
   "dash.branch_performance": "برانچ کارکردگی",
   "dash.currency_rates": "کرنسی شرح تبادلہ",
   "dash.daily_purchases": "روزانہ خریداری",
@@ -95809,6 +96085,97 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "namedict.pending_found": "موجود في قاموس الأسماء لكنه غير موثق بعد — أكّد لاستخدامه",
+  "namedict.use_this_name": "استخدم هذا الاسم",
+  "namedict.status_owner_confirmation": "تأكيد المالك",
+  "namedict.group_all": "جميع المجموعات",
+  "namedict.issues_only": "الأسماء ذات الملاحظات فقط",
+  "namedict.col_id": "المعرّف",
+  "namedict.col_group": "المجموعة",
+  "namedict.col_issues": "ملاحظات",
+  "namedict.edit": "تعديل",
+  "namedict.save": "حفظ",
+  "namedict.cancel": "إلغاء",
+  "namedict.save_approve": "حفظ واعتماد",
+  "namedict.bulk_approve": "اعتماد المحدد",
+  "namedict.bulk_reject": "رفض المحدد",
+  "namedict.confirm_bulk_approve": "هل تريد اعتماد الأسماء المحددة؟ تحقق أولاً من التهجئة باللغة الأصلية.",
+  "namedict.confirm_bulk_reject": "هل تريد رفض الأسماء المحددة؟",
+  "namedict.bulk_done": "تم",
+  "namedict.bulk_skipped": "تم تخطيها",
+  "namedict.bulk_failed": "لم يتم اعتمادها",
+  "namedict.selected": "المحدد",
+  "namedict.saved_ok": "تم الحفظ.",
+  "namedict.err_approved_locked": "يُصحَّح الاسم المعتمد عبر الاعتماد فقط.",
+  "namedict.issue_duplicate_en": "نفس الاسم الإنجليزي مثل",
+  "namedict.issue_same_spelling": "نفس تهجئة اسم آخر",
+  "namedict.issue_same_en_different": "نفس الإنجليزية، تهجئة مختلفة",
+  "namedict.issue_missing": "التهجئة مفقودة",
+  "namedict.issue_wrong_script": "خط غير صحيح",
+  "namedict.issue_letters": "حروف من لغة أخرى",
+  "namedict.issue_proposed": "مقترح من نموذج",
+  "namedict.err_duplicate_spelling": "هذه التهجئة معتمدة بالفعل لاسم آخر من هذا النوع.",
+  "namedict.err_incomplete": "جميع اللغات الخمس مطلوبة قبل الاعتماد.",
+  "namedict.err_wrong_script": "إحدى التهجئات مكتوبة بخط غير صحيح.",
+  "namedict.searching": "جارٍ البحث في قاموس الأسماء…",
+  "namedict.matched": "تم العثور عليه في قاموس الأسماء — تمت تعبئة اللغات الأخرى",
+  "namedict.ambiguous": "يطابق أكثر من اسم — اختر الاسم الصحيح",
+  "namedict.unknown": "غير موجود في قاموس الأسماء — الاقتراح يحتاج إلى تحقق",
+  "namedict.needs_verification": "يحتاج إلى تحقق",
+  "namedict.five_languages": "5 لغات",
+  "namedict.suggestion": "التهجئة المقترحة",
+  "namedict.use_suggestion": "استخدم الاقتراح",
+  "namedict.pending": "قيد المراجعة",
+  "namedict.lang_en": "الإنجليزية",
+  "namedict.lang_ur": "الأردية",
+  "namedict.lang_fa": "الفارسية",
+  "namedict.lang_ar": "العربية",
+  "namedict.lang_ps": "البشتو",
+  "namedict.type_given": "الاسم الشخصي",
+  "namedict.type_title": "لقب",
+  "namedict.type_tribe": "قبيلة",
+  "namedict.type_family": "اسم العائلة",
+  "namedict.type_place": "مكان",
+  "namedict.type_profession": "مهنة",
+  "namedict.type_unclassified": "غير مصنف",
+  "namedict.page_title": "قاموس الأسماء",
+  "namedict.page_subtitle": "قاموس الأسماء المركزي بخمس لغات المستخدم في كل نموذج",
+  "namedict.search": "ابحث عن اسم",
+  "namedict.status_all": "جميع الحالات",
+  "namedict.status_approved": "معتمد",
+  "namedict.status_needs_review": "يحتاج إلى مراجعة",
+  "namedict.status_rejected": "مرفوض",
+  "namedict.type_all": "جميع الأنواع",
+  "namedict.col_type": "النوع",
+  "namedict.col_status": "الحالة",
+  "namedict.col_actions": "الإجراءات",
+  "namedict.approve": "اعتماد",
+  "namedict.reject": "رفض",
+  "namedict.import_title": "استيراد ملف القاموس",
+  "namedict.import_choose": "اختر ملف ‎.xlsx أو ‎.csv",
+  "namedict.import_dry_run": "فحص الملف (بدون تغييرات)",
+  "namedict.import_commit": "استيراد إلى القاموس",
+  "namedict.import_approve_valid": "اعتماد الصفوف الصحيحة عندما لا يحتوي الملف على عمود الحالة",
+  "namedict.import_result": "نتيجة الاستيراد",
+  "namedict.import_rows": "الصفوف",
+  "namedict.import_insert": "جديد",
+  "namedict.import_update": "محدّث",
+  "namedict.import_variants": "تهجئات مضافة",
+  "namedict.import_unchanged": "دون تغيير",
+  "namedict.import_conflict": "تعارضات (محفوظة)",
+  "namedict.import_error": "أخطاء",
+  "namedict.import_problems": "صفوف للمراجعة",
+  "namedict.empty": "لم يتم العثور على أسماء.",
+  "namedict.loading": "جارٍ التحميل…",
+  "namedict.error": "حدث خطأ ما.",
+  "namedict.approved_ok": "تم اعتماد الاسم.",
+  "namedict.rejected_ok": "تم رفض الاسم.",
+  "namedict.forbidden_hint": "يمكن لمعتمد القاموس فقط اعتماد الأسماء أو استيرادها.",
+  "namedict.total": "الإجمالي",
+  "namedict.prev": "السابق",
+  "namedict.next": "التالي",
+  "namedict.test_lookup": "اختبر اسمًا",
+  "namedict.test_lookup_placeholder": "اكتب اسمًا بأي لغة",
   "dashk.nothing_title": "لم يتم اختيار شيء",
   "dashk.nothing_body": "جميع الأقسام متوقفة. افتح إعدادات لوحة التحكم لاختيار ما يُعرض.",
   "dashk.role_country": "الدور والدولة",
@@ -104538,6 +104905,7 @@ const ar: Dict = {
   "nav.super_admin_exchange_rate": "سعر الصرف اليومي",
   "nav.system_settings": "إعدادات النظام",
   "nav.translations_management": "إدارة الترجمة المحلية",
+  "nav.name_dictionary": "قاموس الأسماء (5 لغات)",
   "nav.uae_dubai": "الإمارات (دبي)",
   "dash.branch_performance": "أداء الفرع",
   "dash.currency_rates": "أسعار صرف العملات",
@@ -132543,6 +132911,97 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "namedict.pending_found": "در فرهنگ نام‌ها هست اما هنوز تأیید نشده — برای استفاده تأیید کنید",
+  "namedict.use_this_name": "از این نام استفاده کنید",
+  "namedict.status_owner_confirmation": "تأیید مالک",
+  "namedict.group_all": "همه گروه‌ها",
+  "namedict.issues_only": "فقط نام‌های دارای مشکل",
+  "namedict.col_id": "شناسه",
+  "namedict.col_group": "گروه",
+  "namedict.col_issues": "مشکلات",
+  "namedict.edit": "ویرایش",
+  "namedict.save": "ذخیره",
+  "namedict.cancel": "لغو",
+  "namedict.save_approve": "ذخیره و تأیید",
+  "namedict.bulk_approve": "تأیید انتخاب‌شده‌ها",
+  "namedict.bulk_reject": "رد انتخاب‌شده‌ها",
+  "namedict.confirm_bulk_approve": "نام‌های انتخاب‌شده تأیید شوند؟ ابتدا املای زبان بومی را بررسی کنید.",
+  "namedict.confirm_bulk_reject": "نام‌های انتخاب‌شده رد شوند؟",
+  "namedict.bulk_done": "انجام شد",
+  "namedict.bulk_skipped": "رد شده از روی آن",
+  "namedict.bulk_failed": "تأیید نشد",
+  "namedict.selected": "انتخاب‌شده",
+  "namedict.saved_ok": "ذخیره شد.",
+  "namedict.err_approved_locked": "نام تأییدشده فقط از راه تأیید اصلاح می‌شود.",
+  "namedict.issue_duplicate_en": "همان نام انگلیسی با",
+  "namedict.issue_same_spelling": "همان املای نام دیگر",
+  "namedict.issue_same_en_different": "انگلیسی یکسان، املای متفاوت",
+  "namedict.issue_missing": "املا وجود ندارد",
+  "namedict.issue_wrong_script": "خط نادرست",
+  "namedict.issue_letters": "حروف زبان دیگر",
+  "namedict.issue_proposed": "پیشنهادشده از فرم",
+  "namedict.err_duplicate_spelling": "همین املا قبلاً برای نام دیگری از این نوع تأیید شده است.",
+  "namedict.err_incomplete": "پیش از تأیید هر پنج زبان لازم است.",
+  "namedict.err_wrong_script": "یکی از املاها با خط نادرست نوشته شده است.",
+  "namedict.searching": "در حال جستجو در فرهنگ نام‌ها…",
+  "namedict.matched": "در فرهنگ نام‌ها پیدا شد — زبان‌های دیگر پر شدند",
+  "namedict.ambiguous": "بیش از یک نام مطابقت دارد — نام درست را انتخاب کنید",
+  "namedict.unknown": "در فرهنگ نام‌ها نیست — پیشنهاد نیاز به تأیید دارد",
+  "namedict.needs_verification": "نیاز به تأیید",
+  "namedict.five_languages": "5 زبان",
+  "namedict.suggestion": "املای پیشنهادی",
+  "namedict.use_suggestion": "استفاده از پیشنهاد",
+  "namedict.pending": "در انتظار بررسی",
+  "namedict.lang_en": "انگلیسی",
+  "namedict.lang_ur": "اردو",
+  "namedict.lang_fa": "فارسی",
+  "namedict.lang_ar": "عربی",
+  "namedict.lang_ps": "پشتو",
+  "namedict.type_given": "نام کوچک",
+  "namedict.type_title": "لقب",
+  "namedict.type_tribe": "قبیله",
+  "namedict.type_family": "نام خانوادگی",
+  "namedict.type_place": "مکان",
+  "namedict.type_profession": "حرفه",
+  "namedict.type_unclassified": "طبقه‌بندی نشده",
+  "namedict.page_title": "فرهنگ نام‌ها",
+  "namedict.page_subtitle": "فرهنگ مرکزی نام‌ها به پنج زبان که در همه فرم‌ها استفاده می‌شود",
+  "namedict.search": "جستجوی نام",
+  "namedict.status_all": "همه وضعیت‌ها",
+  "namedict.status_approved": "تأیید شده",
+  "namedict.status_needs_review": "نیاز به بررسی",
+  "namedict.status_rejected": "رد شده",
+  "namedict.type_all": "همه انواع",
+  "namedict.col_type": "نوع",
+  "namedict.col_status": "وضعیت",
+  "namedict.col_actions": "اقدامات",
+  "namedict.approve": "تأیید",
+  "namedict.reject": "رد کردن",
+  "namedict.import_title": "وارد کردن فایل فرهنگ",
+  "namedict.import_choose": "فایل ‎.xlsx یا ‎.csv را انتخاب کنید",
+  "namedict.import_dry_run": "بررسی فایل (بدون تغییر)",
+  "namedict.import_commit": "وارد کردن به فرهنگ",
+  "namedict.import_approve_valid": "تأیید ردیف‌های درست وقتی فایل ستون وضعیت ندارد",
+  "namedict.import_result": "نتیجه وارد کردن",
+  "namedict.import_rows": "ردیف‌ها",
+  "namedict.import_insert": "جدید",
+  "namedict.import_update": "به‌روزشده",
+  "namedict.import_variants": "املاهای افزوده",
+  "namedict.import_unchanged": "بدون تغییر",
+  "namedict.import_conflict": "تعارض‌ها (حفظ شد)",
+  "namedict.import_error": "خطاها",
+  "namedict.import_problems": "ردیف‌های قابل بررسی",
+  "namedict.empty": "نامی پیدا نشد.",
+  "namedict.loading": "در حال بارگذاری…",
+  "namedict.error": "مشکلی پیش آمد.",
+  "namedict.approved_ok": "نام تأیید شد.",
+  "namedict.rejected_ok": "نام رد شد.",
+  "namedict.forbidden_hint": "فقط تأییدکننده فرهنگ می‌تواند نام‌ها را تأیید یا وارد کند.",
+  "namedict.total": "مجموع",
+  "namedict.prev": "قبلی",
+  "namedict.next": "بعدی",
+  "namedict.test_lookup": "آزمایش یک نام",
+  "namedict.test_lookup_placeholder": "نامی را به هر زبانی بنویسید",
   "dashk.nothing_title": "چیزی انتخاب نشده",
   "dashk.nothing_body": "همه بخش‌ها خاموش هستند. برای انتخاب موارد نمایش، تنظیمات داشبورد را باز کنید.",
   "dashk.role_country": "نقش و کشور",
@@ -141250,6 +141709,7 @@ const fa: Dict = {
   "nav.template_green": "سبز",
   "nav.template_purple": "بنفش",
   "nav.translations_management": "مدیریت ترجمه محلی",
+  "nav.name_dictionary": "فرهنگ نام‌ها (5 زبان)",
   "nav.trial_balance": "تراز آزمایشی",
   "nav.uae_dubai": "امارات (دبی)",
   "dash.branch_performance": "عملکرد شعبه",
@@ -169276,6 +169736,97 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "namedict.pending_found": "د نومونو په قاموس کې شته خو لا تایید شوی نه دی — د کارولو لپاره یې تایید کړئ",
+  "namedict.use_this_name": "دا نوم وکاروئ",
+  "namedict.status_owner_confirmation": "د مالک تایید",
+  "namedict.group_all": "ټولې ډلې",
+  "namedict.issues_only": "یوازې ستونزه لرونکي نومونه",
+  "namedict.col_id": "پېژند",
+  "namedict.col_group": "ډله",
+  "namedict.col_issues": "ستونزې",
+  "namedict.edit": "سمون",
+  "namedict.save": "خوندي کړئ",
+  "namedict.cancel": "لغوه",
+  "namedict.save_approve": "خوندي او منظور کړئ",
+  "namedict.bulk_approve": "ټاکل شوي منظور کړئ",
+  "namedict.bulk_reject": "ټاکل شوي رد کړئ",
+  "namedict.confirm_bulk_approve": "ټاکل شوي نومونه منظور شي؟ لومړی د مورنۍ ژبې املا وګورئ.",
+  "namedict.confirm_bulk_reject": "ټاکل شوي نومونه رد شي؟",
+  "namedict.bulk_done": "بشپړ شو",
+  "namedict.bulk_skipped": "پرېښودل شوي",
+  "namedict.bulk_failed": "منظور نه شول",
+  "namedict.selected": "ټاکل شوي",
+  "namedict.saved_ok": "خوندي شو.",
+  "namedict.err_approved_locked": "منظور شوی نوم یوازې د منظورۍ له لارې سمېږي.",
+  "namedict.issue_duplicate_en": "ورته انګلیسي نوم لکه",
+  "namedict.issue_same_spelling": "د بل نوم په شان املا",
+  "namedict.issue_same_en_different": "انګلیسي یو شان، املا بېله",
+  "namedict.issue_missing": "املا نشته",
+  "namedict.issue_wrong_script": "ناسم لیکدود",
+  "namedict.issue_letters": "د بلې ژبې توري",
+  "namedict.issue_proposed": "له فورمې وړاندیز شوی",
+  "namedict.err_duplicate_spelling": "همدا املا د دې ډول د بل نوم لپاره دمخه منظور شوې ده.",
+  "namedict.err_incomplete": "له منظورۍ مخکې ټولې پنځه ژبې اړینې دي.",
+  "namedict.err_wrong_script": "یوه املا په ناسم لیکدود لیکل شوې ده.",
+  "namedict.searching": "د نومونو په قاموس کې لټون روان دی…",
+  "namedict.matched": "د نومونو په قاموس کې وموندل شو — نورې ژبې ډکې شوې",
+  "namedict.ambiguous": "له یوه زیات نوم سره سمون لري — سم نوم وټاکئ",
+  "namedict.unknown": "د نومونو په قاموس کې نشته — وړاندیز تایید ته اړتیا لري",
+  "namedict.needs_verification": "تایید ته اړتیا لري",
+  "namedict.five_languages": "5 ژبې",
+  "namedict.suggestion": "وړاندیز شوی املا",
+  "namedict.use_suggestion": "وړاندیز وکاروئ",
+  "namedict.pending": "د کتنې لاندې",
+  "namedict.lang_en": "انګلیسي",
+  "namedict.lang_ur": "اردو",
+  "namedict.lang_fa": "فارسي",
+  "namedict.lang_ar": "عربي",
+  "namedict.lang_ps": "پښتو",
+  "namedict.type_given": "شخصي نوم",
+  "namedict.type_title": "لقب",
+  "namedict.type_tribe": "قبیله",
+  "namedict.type_family": "کورنی نوم",
+  "namedict.type_place": "ځای",
+  "namedict.type_profession": "مسلک",
+  "namedict.type_unclassified": "نه ډلبندي شوی",
+  "namedict.page_title": "د نومونو قاموس",
+  "namedict.page_subtitle": "د نومونو مرکزي پنځه ژبیز قاموس چې په ټولو فورمو کې کارول کېږي",
+  "namedict.search": "نوم ولټوئ",
+  "namedict.status_all": "ټول حالتونه",
+  "namedict.status_approved": "منظور شوی",
+  "namedict.status_needs_review": "کتنې ته اړتیا",
+  "namedict.status_rejected": "رد شوی",
+  "namedict.type_all": "ټول ډولونه",
+  "namedict.col_type": "ډول",
+  "namedict.col_status": "حالت",
+  "namedict.col_actions": "کړنې",
+  "namedict.approve": "منظور کړئ",
+  "namedict.reject": "رد کړئ",
+  "namedict.import_title": "د قاموس فایل راوړئ",
+  "namedict.import_choose": "‎.xlsx یا ‎.csv فایل وټاکئ",
+  "namedict.import_dry_run": "فایل وګورئ (بې له بدلون)",
+  "namedict.import_commit": "قاموس ته یې راوړئ",
+  "namedict.import_approve_valid": "کله چې فایل د حالت ستون ونه لري سمې کرښې منظور کړئ",
+  "namedict.import_result": "د راوړلو پایله",
+  "namedict.import_rows": "کرښې",
+  "namedict.import_insert": "نوي",
+  "namedict.import_update": "تازه شوي",
+  "namedict.import_variants": "املاوې زیاتې شوې",
+  "namedict.import_unchanged": "بې بدلونه",
+  "namedict.import_conflict": "ټکرونه (ساتل شوي)",
+  "namedict.import_error": "تېروتنې",
+  "namedict.import_problems": "د کتنې کرښې",
+  "namedict.empty": "هیڅ نوم ونه موندل شو.",
+  "namedict.loading": "بارېږي…",
+  "namedict.error": "یوه ستونزه رامنځته شوه.",
+  "namedict.approved_ok": "نوم منظور شو.",
+  "namedict.rejected_ok": "نوم رد شو.",
+  "namedict.forbidden_hint": "یوازې د قاموس منظوروونکی کولی شي نومونه منظور یا راوړي.",
+  "namedict.total": "ټول",
+  "namedict.prev": "مخکینی",
+  "namedict.next": "بل",
+  "namedict.test_lookup": "یو نوم وازمویئ",
+  "namedict.test_lookup_placeholder": "په هره ژبه یو نوم ولیکئ",
   "dashk.nothing_title": "هېڅ نه دي ټاکل شوي",
   "dashk.nothing_body": "ټولې برخې بندې دي. د ښودلو لپاره د ډشبورډ تنظیمات پرانیزئ.",
   "dashk.role_country": "رول او هېواد",
@@ -177978,6 +178529,7 @@ const ps: Dict = {
   "nav.theme_green_business": "شنه / سوداګریز",
   "nav.keyboard_mapper": "د کیبورډ میپر",
   "nav.translations_management": "د محلي ژباړې مدیریت",
+  "nav.name_dictionary": "د نومونو قاموس (5 ژبې)",
   "nav.trial_balance": "ازمایښتي بیلانس",
   "nav.uae_dubai": "متحده عربي امارات (دوبۍ)",
   "auth.password": "پټنوم",

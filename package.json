@@ -23,6 +23,8 @@
     "i18n:contract": "node scripts/multilingual-contract-guard.mjs",
     "i18n:autofill": "node_modules/.bin/vite-node --config vitest.config.mjs scripts/i18n-autofill.mts --",
     "i18n:autofill:online": "node_modules/.bin/vite-node --config vitest.config.mjs scripts/i18n-autofill.mts -- --online",
+    "names:import": "node_modules/.bin/vite-node --config vitest.config.mjs scripts/i18n/import-name-dictionary.mts --",
+    "names:coverage": "node_modules/.bin/vite-node --config vitest.config.mjs scripts/i18n/name-dictionary-coverage.mts --",
     "i18n:gap-matrix": "node_modules/.bin/vite-node --config vitest.config.mjs scripts/i18n-autofill.mts -- --dry",
     "safety:guard": "node scripts/repo-safety-guard.mjs",
     "nav:guard": "node scripts/nav-duplicate-guard.mjs",

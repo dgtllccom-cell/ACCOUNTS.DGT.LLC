@@ -1,6 +1,7 @@
 import { sqlInvestmentAccountVisible, sqlInvestmentAccountReadable, filterInvestmentRows } from "@/lib/investment/access";
 import { NextRequest } from "next/server";
 import { ApiClientError, apiCreated, apiOk, handleApiError } from "@/lib/api/response";
+import { applyNameTranslationsFromBody } from "@/lib/services/name-dictionary-service";
 import { enterpriseAccountCreateSchema } from "@/lib/api/erp-validation";
 import { authorizeApiScope, getScopeFromSearchParams, sqlHierarchyScopeCondition, postgrestHierarchyScope } from "@/lib/api/scope-middleware";
 import { requireErpSession, sessionInDomain } from "@/lib/auth/session";
@@ -539,7 +540,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const session = await requireErpSession();
-    const body = enterpriseAccountCreateSchema.parse(await request.json());
+    const rawBody = await request.json();
+    const body = enterpriseAccountCreateSchema.parse(rawBody);
 
     authorizeApiScope(session, {
       resource: "accounts",
@@ -1202,6 +1204,11 @@ export async function POST(request: NextRequest) {
             })
           ]);
         })
+        // Central Master Name Dictionary: the five names chosen on the form (after the automatic rows, so they win)
+        .then(() => Promise.all([
+          applyNameTranslationsFromBody((rawBody as any)?.nameTranslations, { table: "enterprise_accounts", recordId: localPgResult.accountId, field: "name", originalText: body.name, actorId }),
+          applyNameTranslationsFromBody((rawBody as any)?.nameTranslations, { table: "ledgers", recordId: localPgResult.ledgerId, field: "name", originalText: body.name, actorId })
+        ]))
         .catch((err) => console.error("Failed to register new account name translations (local-pg path):", err));
       return apiCreated(localPgResult);
     }
@@ -1426,6 +1433,11 @@ export async function POST(request: NextRequest) {
           })
         ]);
       })
+      // Central Master Name Dictionary: the five names chosen on the form (after the automatic rows, so they win)
+      .then(() => Promise.all([
+        applyNameTranslationsFromBody((rawBody as any)?.nameTranslations, { table: "enterprise_accounts", recordId: accountId, field: "name", originalText: body.name, actorId }),
+        applyNameTranslationsFromBody((rawBody as any)?.nameTranslations, { table: "ledgers", recordId: ledgerId, field: "name", originalText: body.name, actorId })
+      ]))
       .catch((err) => console.error("Failed to register new account name translations:", err));
 
     return apiCreated({
