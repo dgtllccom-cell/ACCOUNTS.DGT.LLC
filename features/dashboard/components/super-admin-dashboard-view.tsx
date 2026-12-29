@@ -304,7 +304,7 @@ export function SuperAdminDashboardView({ data, layout }: { data: SuperAdminDash
   };
 
   return (
-    <DashboardRoot role="super_admin" testId="super-admin-dashboard">
+    <DashboardRoot role="super_admin" theme={config.theme} testId="super-admin-dashboard">
       <DemoTopBar
         testId="super-admin-top"
         icon={<Globe />}

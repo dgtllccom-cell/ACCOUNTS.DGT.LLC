@@ -52,6 +52,27 @@ export type UiKey =
   | "dashk.load_error"
   | "dashk.save_failed"
   | "dashk.save_forbidden"
+  | "dashk.th.title"
+  | "dashk.th.only_this"
+  | "dashk.th.help"
+  | "dashk.th.main_colour"
+  | "dashk.th.own_colour"
+  | "dashk.th.hero"
+  | "dashk.th.hero_grad"
+  | "dashk.th.hero_solid"
+  | "dashk.th.hero_light"
+  | "dashk.th.cards"
+  | "dashk.th.cards_fill"
+  | "dashk.th.cards_line"
+  | "dashk.th.cards_mono"
+  | "dashk.th.c.royal_blue"
+  | "dashk.th.c.teal"
+  | "dashk.th.c.purple"
+  | "dashk.th.c.green"
+  | "dashk.th.c.maroon"
+  | "dashk.th.c.gold"
+  | "dashk.th.c.slate"
+  | "dashk.th.c.navy"
   | "dashk.meta_title"
   | "sadash.appr_other"
   | "dashk.role.super_admin"
@@ -22339,6 +22360,27 @@ const en: Dict = {
   "dashk.load_error": "Live figures could not be loaded right now — the blocks show 0 until the next refresh.",
   "dashk.save_failed": "The layout could not be saved. Please try again.",
   "dashk.save_forbidden": "Only the Super Admin can save dashboard settings.",
+  "dashk.th.title": "Design & colour",
+  "dashk.th.only_this": "this dashboard only",
+  "dashk.th.help": "Main colour of the {role} dashboard: top band, buttons and highlights.",
+  "dashk.th.main_colour": "Main colour",
+  "dashk.th.own_colour": "Own colour",
+  "dashk.th.hero": "Top band style",
+  "dashk.th.hero_grad": "Gradient",
+  "dashk.th.hero_solid": "Solid",
+  "dashk.th.hero_light": "Light",
+  "dashk.th.cards": "Number cards",
+  "dashk.th.cards_fill": "Coloured",
+  "dashk.th.cards_line": "White + line",
+  "dashk.th.cards_mono": "One colour",
+  "dashk.th.c.royal_blue": "Royal blue",
+  "dashk.th.c.teal": "Teal",
+  "dashk.th.c.purple": "Purple",
+  "dashk.th.c.green": "Green",
+  "dashk.th.c.maroon": "Maroon",
+  "dashk.th.c.gold": "Gold",
+  "dashk.th.c.slate": "Slate",
+  "dashk.th.c.navy": "Navy",
   "dashk.meta_title": "Dashboard Setting",
   "sadash.appr_other": "Approval request",
   "dashk.role.super_admin": "Super Admin",
@@ -59084,6 +59126,27 @@ const ur: Dict = {
   "dashk.load_error": "لائیو اعداد ابھی لوڈ نہیں ہو سکے — اگلی تازہ کاری تک بلاکس میں 0 دکھے گا۔",
   "dashk.save_failed": "ترتیب محفوظ نہیں ہو سکی۔ دوبارہ کوشش کریں۔",
   "dashk.save_forbidden": "ڈیش بورڈ سیٹنگ صرف سپر ایڈمن محفوظ کر سکتا ہے۔",
+  "dashk.th.title": "ڈیزائن اور رنگ",
+  "dashk.th.only_this": "صرف یہ ڈیش بورڈ",
+  "dashk.th.help": "{role} ڈیش بورڈ کا مرکزی رنگ: اوپر کی پٹی، بٹن اور نمایاں حصے۔",
+  "dashk.th.main_colour": "مرکزی رنگ",
+  "dashk.th.own_colour": "اپنا رنگ",
+  "dashk.th.hero": "اوپر کی پٹی کا انداز",
+  "dashk.th.hero_grad": "درجہ وار رنگ",
+  "dashk.th.hero_solid": "مکمل رنگ",
+  "dashk.th.hero_light": "ہلکا",
+  "dashk.th.cards": "اعداد والے کارڈ",
+  "dashk.th.cards_fill": "رنگین",
+  "dashk.th.cards_line": "سفید + لکیر",
+  "dashk.th.cards_mono": "ایک رنگ",
+  "dashk.th.c.royal_blue": "شاہی نیلا",
+  "dashk.th.c.teal": "فیروزی",
+  "dashk.th.c.purple": "جامنی",
+  "dashk.th.c.green": "سبز",
+  "dashk.th.c.maroon": "عنابی",
+  "dashk.th.c.gold": "سنہرا",
+  "dashk.th.c.slate": "سلیٹی",
+  "dashk.th.c.navy": "گہرا نیلا",
   "dashk.meta_title": "ڈیش بورڈ سیٹنگ",
   "sadash.appr_other": "منظوری کی درخواست",
   "dashk.role.super_admin": "سپر ایڈمن",
@@ -95796,6 +95859,27 @@ const ar: Dict = {
   "dashk.load_error": "تعذّر تحميل الأرقام المباشرة الآن — تعرض الأقسام 0 حتى التحديث التالي.",
   "dashk.save_failed": "تعذّر حفظ التخطيط. يرجى المحاولة مرة أخرى.",
   "dashk.save_forbidden": "المشرف العام وحده يمكنه حفظ إعدادات لوحة التحكم.",
+  "dashk.th.title": "التصميم واللون",
+  "dashk.th.only_this": "لهذه اللوحة فقط",
+  "dashk.th.help": "اللون الرئيسي للوحة {role}: الشريط العلوي والأزرار والعناصر البارزة.",
+  "dashk.th.main_colour": "اللون الرئيسي",
+  "dashk.th.own_colour": "لون مخصص",
+  "dashk.th.hero": "نمط الشريط العلوي",
+  "dashk.th.hero_grad": "متدرّج",
+  "dashk.th.hero_solid": "لون كامل",
+  "dashk.th.hero_light": "فاتح",
+  "dashk.th.cards": "بطاقات الأرقام",
+  "dashk.th.cards_fill": "ملوّنة",
+  "dashk.th.cards_line": "أبيض + خط",
+  "dashk.th.cards_mono": "لون واحد",
+  "dashk.th.c.royal_blue": "أزرق ملكي",
+  "dashk.th.c.teal": "فيروزي",
+  "dashk.th.c.purple": "بنفسجي",
+  "dashk.th.c.green": "أخضر",
+  "dashk.th.c.maroon": "عنّابي",
+  "dashk.th.c.gold": "ذهبي",
+  "dashk.th.c.slate": "رمادي داكن",
+  "dashk.th.c.navy": "كحلي",
   "dashk.meta_title": "إعداد لوحة التحكم",
   "sadash.appr_other": "طلب موافقة",
   "dashk.role.super_admin": "المشرف العام",
@@ -132509,6 +132593,27 @@ const fa: Dict = {
   "dashk.load_error": "ارقام زنده اکنون بارگذاری نشد — تا به‌روزرسانی بعدی بخش‌ها 0 نشان می‌دهند.",
   "dashk.save_failed": "چیدمان ذخیره نشد. لطفاً دوباره تلاش کنید.",
   "dashk.save_forbidden": "فقط مدیر کل می‌تواند تنظیمات داشبورد را ذخیره کند.",
+  "dashk.th.title": "طراحی و رنگ",
+  "dashk.th.only_this": "فقط همین داشبورد",
+  "dashk.th.help": "رنگ اصلی داشبورد {role}: نوار بالا، دکمه‌ها و بخش‌های برجسته.",
+  "dashk.th.main_colour": "رنگ اصلی",
+  "dashk.th.own_colour": "رنگ دلخواه",
+  "dashk.th.hero": "سبک نوار بالا",
+  "dashk.th.hero_grad": "طیفی",
+  "dashk.th.hero_solid": "توپر",
+  "dashk.th.hero_light": "روشن",
+  "dashk.th.cards": "کارت‌های عدد",
+  "dashk.th.cards_fill": "رنگی",
+  "dashk.th.cards_line": "سفید + خط",
+  "dashk.th.cards_mono": "تک‌رنگ",
+  "dashk.th.c.royal_blue": "آبی سلطنتی",
+  "dashk.th.c.teal": "سبزآبی",
+  "dashk.th.c.purple": "بنفش",
+  "dashk.th.c.green": "سبز",
+  "dashk.th.c.maroon": "زرشکی",
+  "dashk.th.c.gold": "طلایی",
+  "dashk.th.c.slate": "خاکستری تیره",
+  "dashk.th.c.navy": "سرمه‌ای",
   "dashk.meta_title": "تنظیم داشبورد",
   "sadash.appr_other": "درخواست تأیید",
   "dashk.role.super_admin": "مدیر کل",
@@ -169221,6 +169326,27 @@ const ps: Dict = {
   "dashk.load_error": "ژوندي ارقام اوس پورته نه شول — تر راتلونکي تازه کېدو پورې برخې 0 ښيي.",
   "dashk.save_failed": "ترتیب خوندي نه شو. مهرباني وکړئ بیا هڅه وکړئ.",
   "dashk.save_forbidden": "یوازې سوپر اډمین کولی شي د ډشبورډ تنظیمات خوندي کړي.",
+  "dashk.th.title": "ډیزاین او رنګ",
+  "dashk.th.only_this": "یوازې همدا ډشبورډ",
+  "dashk.th.help": "د {role} ډشبورډ اصلي رنګ: پورتنۍ پټه، تڼۍ او ځانګړې برخې.",
+  "dashk.th.main_colour": "اصلي رنګ",
+  "dashk.th.own_colour": "خپل رنګ",
+  "dashk.th.hero": "د پورتنۍ پټې بڼه",
+  "dashk.th.hero_grad": "تدریجي رنګ",
+  "dashk.th.hero_solid": "ډک رنګ",
+  "dashk.th.hero_light": "روښانه",
+  "dashk.th.cards": "د شمېرو کارتونه",
+  "dashk.th.cards_fill": "رنګین",
+  "dashk.th.cards_line": "سپین + کرښه",
+  "dashk.th.cards_mono": "یو رنګ",
+  "dashk.th.c.royal_blue": "شاهي آبي",
+  "dashk.th.c.teal": "فیروزي",
+  "dashk.th.c.purple": "بنفش",
+  "dashk.th.c.green": "زرغون",
+  "dashk.th.c.maroon": "عنابي",
+  "dashk.th.c.gold": "طلايي",
+  "dashk.th.c.slate": "تیاره خړ",
+  "dashk.th.c.navy": "تیاره آبي",
   "dashk.meta_title": "د ډشبورډ تنظیم",
   "sadash.appr_other": "د تصویب غوښتنه",
   "dashk.role.super_admin": "سوپر اډمین",

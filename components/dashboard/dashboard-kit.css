@@ -105,3 +105,21 @@
 @container (max-width:960px){.dk-k[data-n="6"],.dk-f[data-n="6"],.dk-k[data-n="5"],.dk-f[data-n="5"]{--c:3}}
 @container (max-width:640px){.dk-k[data-n="6"],.dk-f[data-n="6"],.dk-k[data-n="5"],.dk-f[data-n="5"],.dk-k[data-n="4"],.dk-f[data-n="4"]{--c:2}}
 @container (max-width:420px){.dk-f{--c:1}}
+
+/* Design & colour (owner-approved demo 29 Dec): saved per role in config.theme, applied by <DashboardRoot theme>.
+   dk-hero-grad (default) | dk-hero-solid | dk-hero-light  ·  dk-cards-fill (default) | dk-cards-line | dk-cards-mono */
+.dk-hero-solid .dk-hero{background:var(--rc);color:var(--rc-ink,#fff)}
+.dk-hero-light .dk-hero{background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-top:5px solid var(--rc)}
+.dk-hero-light .dk-hero h2{color:var(--rc)}
+.dk-hero-light .dk-chip{background:#f1f5f9;border-color:#e2e8f0}
+.dk-hero-light .dk-hb div{background:#f8fafc;border-color:#e2e8f0}
+.dk-cards-line .dk-kc{background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-top:4px solid var(--kc)}
+.dk-cards-line .dk-kc b{color:var(--kc)}
+.dk-cards-line .dk-kc small{color:#64748b;opacity:1}
+.dk-cards-mono .dk-kc{background:var(--rc);color:var(--rc-ink,#fff)}
+.dk-tabs a.on{color:var(--rc-ink,#fff)}
+.dark .dk-hero-light .dk-hero{background:#0f172a;color:#e2e8f0;border-color:#1e293b;border-top-color:var(--rc)}
+.dark .dk-hero-light .dk-chip,.dark .dk-hero-light .dk-hb div{background:#1e293b;border-color:#334155}
+.dark .dk-cards-line .dk-kc{background:#0f172a;color:#e2e8f0;border-color:#1e293b;border-top-color:var(--kc)}
+.dark .dk-cards-line .dk-kc small{color:#94a3b8}
+@media print{.dk-hero-light .dk-hero,.dk-cards-line .dk-kc,.dk-cards-mono .dk-kc{-webkit-print-color-adjust:exact;print-color-adjust:exact}}

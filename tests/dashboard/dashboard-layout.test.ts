@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  DASHBOARD_CATALOGUE, DASHBOARD_ROLES, dashboardRolesForSession, defaultLayout, mergeLayout, visibleWidgets, widgetSize
+  DASHBOARD_CATALOGUE, DASHBOARD_ROLE_META, DASHBOARD_ROLES, DASHBOARD_THEME_PRESETS, dashboardRolesForSession, defaultLayout, mergeLayout, visibleWidgets, widgetSize
 } from "@/lib/dashboard/layout";
 import { t } from "@/lib/i18n/ui";
 
@@ -33,6 +33,15 @@ describe("dashboard layout engine", () => {
     expect(widgetSize("super_admin", c, "svp")).toBe(2);
     expect(visibleWidgets("super_admin", c).map((w) => w.def.id)).not.toContain("fx");
     expect(mergeLayout("branch", null)).toEqual(defaultLayout("branch"));
+  });
+
+  it("cleans the saved Design & colour (hex only, known styles, role colour by default)", () => {
+    expect(defaultLayout("country_admin").theme).toEqual({ color: DASHBOARD_ROLE_META.country_admin.color, hero: "grad", cards: "fill" });
+    expect(mergeLayout("super_admin", { theme: { color: "#9F1239", hero: "solid", cards: "line" } }).theme).toEqual({ color: "#9f1239", hero: "solid", cards: "line" });
+    expect(mergeLayout("branch", { theme: { color: "#abc", hero: "light", cards: "mono" } }).theme).toEqual({ color: "#aabbcc", hero: "light", cards: "mono" });
+    expect(mergeLayout("shipping_line", { theme: { color: "red;background:url(x)", hero: "neon", cards: 3 } }).theme).toEqual(defaultLayout("shipping_line").theme);
+    expect(mergeLayout("super_admin", { order: ["hero"] }).theme.color).toBe("#1d4ed8");
+    expect(DASHBOARD_THEME_PRESETS.map((p) => p.color)).toEqual(["#1d4ed8", "#0e7490", "#7c3aed", "#15803d", "#9f1239", "#b45309", "#334155", "#1e3a8a"]);
   });
 
   it("lets each login read only its own role dashboards; Super Admin reads all", () => {
