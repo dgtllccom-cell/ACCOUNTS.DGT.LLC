@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { applyNameTranslationsFromBody } from "@/lib/services/name-dictionary-service";
 import { apiOk, handleApiError, ApiClientError } from "@/lib/api/response";
 import { auditApiAction } from "@/lib/api/audit";
 import { requireErpSession } from "@/lib/auth/session";
@@ -70,7 +71,8 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   try {
     const session = await requireErpSession();
     const { id } = await context.params;
-    const body = customerUpdateSchema.parse(await request.json());
+    const rawBody = await request.json();
+    const body = customerUpdateSchema.parse(rawBody);
 
     authorizeApiScope(session, {
       resource: "customers",
@@ -95,6 +97,12 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       contacts: _contacts, registrations: _registrations, ...personPatch
     } = body;
     await customersService.update(id, personPatch, session.userId);
+
+    if (typeof (body as any).customerName === "string" && (body as any).customerName.trim()) {
+      await applyNameTranslationsFromBody((rawBody as any)?.nameTranslations, {
+        table: "customers", recordId: id, field: "customer_name", originalText: (body as any).customerName, actorId: session.userId
+      });
+    }
 
     await auditApiAction(request, {
       action: "customer.update.api",

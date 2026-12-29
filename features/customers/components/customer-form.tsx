@@ -1,4 +1,5 @@
 "use client";
+import { FiveLanguageNameInput, joinNameTranslations, nameTranslationsPayload, type NameTranslationsValue } from "@/components/erp/five-language-name-input";
 import { DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 
 import { CustomerAssignedCountry } from "./customer-assigned-country";
@@ -102,6 +103,10 @@ export function CustomerForm({
   const [customerType, setCustomerType] = useState(initialCustomerType || "Country Owner / Main Head");
   const [firstName, setFirstName] = useState(initialName?.trim().split(/\s+/)[0] || "");
   const [lastName, setLastName] = useState(initialName?.trim().split(/\s+/).slice(1).join(" ") || "");
+  // Central Master Name Dictionary: five-language names of the first / last / business name fields
+  const [firstNameNames, setFirstNameNames] = useState<NameTranslationsValue | null>(null);
+  const [lastNameNames, setLastNameNames] = useState<NameTranslationsValue | null>(null);
+  const [businessNameNames, setBusinessNameNames] = useState<NameTranslationsValue | null>(null);
   const [fatherName, setFatherName] = useState("");
   const [businessName, setBusinessName] = useState("");
   const [passportPicture, setPassportPicture] = useState("");
@@ -403,7 +408,8 @@ export function CustomerForm({
       // because the person editing it is viewing the ERP in another language.
       ...(effectiveCustomerId ? {} : { originalLanguage: lang }),
       contacts: [],
-      registrations: []
+      registrations: [],
+      nameTranslations: nameTranslationsPayload(isBusiness ? businessNameNames : joinNameTranslations([firstNameNames, lastName.trim() ? lastNameNames : null]))
     };
 
     // Duplicate-prevention: only when registering a brand-new Person Master, not when editing
@@ -672,6 +678,7 @@ export function CustomerForm({
                       placeholder={getLabel("companyNamePlaceholderExample", lang)}
                       className="bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-700 text-xs h-11 rounded-xl"
                     />
+                    <FiveLanguageNameInput text={businessName} value={businessNameNames} onChange={setBusinessNameNames} onTextChange={setBusinessName} lang={lang} />
                   </div>
                 )}
 
@@ -689,6 +696,7 @@ export function CustomerForm({
                         className={`bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-700 text-xs h-11 rounded-xl ${isRtl ? "pr-9" : "pl-9"}`}
                       />
                     </div>
+                    <FiveLanguageNameInput text={firstName} value={firstNameNames} onChange={setFirstNameNames} onTextChange={setFirstName} lang={lang} />
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
@@ -703,6 +711,7 @@ export function CustomerForm({
                         className={`bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-700 text-xs h-11 rounded-xl ${isRtl ? "pr-9" : "pl-9"}`}
                       />
                     </div>
+                    <FiveLanguageNameInput text={lastName} value={lastNameNames} onChange={setLastNameNames} onTextChange={setLastName} lang={lang} />
                   </div>
                 </div>
 
