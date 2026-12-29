@@ -18,6 +18,7 @@ import { biltyKindOf } from "@/lib/reports/trade-documents/bilty-document";
 import type { TradeDocumentInput } from "@/lib/reports/trade-documents/types";
 import { DEFAULT_TEMPLATE_FLAGS, type InvoiceTemplateFlags, type InvoiceTemplateId } from "./types";
 import { renderInvoiceHtml } from "./render-invoice-html";
+import { localizeTradeDocument } from "@/lib/reports/trade-documents/localize-document";
 import { currentFormDesign } from "@/features/office-studio/use-form-design";
 import { invoiceFormKey, OFFICE_TEMPLATE_ID } from "./office";
 import { normalizeTemplateColor } from "@/lib/ui/template-colors";
@@ -63,13 +64,16 @@ export async function openInvoiceDocument(
   const title = t((input.lang || "en") as SupportedLanguage, titleKey as never, titleFb);
   const publicUrl = bilty ? null : await createPublicInvoiceLink(input, String(templateId), flags, colorId);
   const linked: TradeDocumentInput = { ...input, publicUrl };
-  printStore.openPrint(renderInvoiceHtml(linked, String(templateId), flags, colorId), `${title} — ${input.docNo}`, {
+  // the saved words of the bill (goods, units, packing, ports, addresses) in every language, from the ERP dictionary
+  const variants = await localizeTradeDocument(linked);
+  const inLang = (l: string): TradeDocumentInput => ({ ...(variants[l as SupportedLanguage] ?? linked), publicUrl });
+  printStore.openPrint(renderInvoiceHtml(inLang(input.lang || "en"), String(templateId), flags, colorId), `${title} — ${input.docNo}`, {
     lang: input.lang || "en",
     ...(bilty ? {} : { documentKind: "invoice" as const }),
     // in-preview language / orientation switch rebuilds from the same source input + template
     formKey: office ? formKey : undefined,
     drawsDesign: office,
     rebuild: ({ lang, orientation, design }) =>
-      renderInvoiceHtml({ ...linked, lang: lang as SupportedLanguage, orientation }, String(templateId), design ? { ...flags, design } : flags, colorId),
+      renderInvoiceHtml({ ...inLang(lang), lang: lang as SupportedLanguage, orientation }, String(templateId), design ? { ...flags, design } : flags, colorId),
   });
 }
