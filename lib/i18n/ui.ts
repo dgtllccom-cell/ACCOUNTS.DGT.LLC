@@ -22458,6 +22458,14 @@ export type UiKey =
   | "prt.goods_description"
   | "prt.unit_rate"
   | "prt.all_available_records"
+  | "prt.sales_price"
+  | "prt.system_bill"
+  | "prt.book"
+  | "prt.receipt_no"
+  | "prt.amount_details"
+  | "prt.currency_entry"
+  | "cj.roznamchaNameCol"
+  | "cj.roznamchaNoCol"
   | (string & {});
 
 type Dict = Record<string, string>;
@@ -59378,6 +59386,14 @@ const en: Dict = {
   "prt.goods_description": "Goods / Description",
   "prt.unit_rate": "Unit Rate",
   "prt.all_available_records": "All Available Records",
+  "prt.sales_price": "Sales Price",
+  "prt.system_bill": "System Bill",
+  "prt.book": "Book",
+  "prt.receipt_no": "Receipt #",
+  "prt.amount_details": "Amount Details",
+  "prt.currency_entry": "Currency Entry",
+  "cj.roznamchaNameCol": "Roznamcha Name",
+  "cj.roznamchaNoCol": "Roznamcha No.",
 };
 
 const ur: Dict = {
@@ -96264,6 +96280,14 @@ const ur: Dict = {
   "prt.goods_description": "سامان / تفصیل",
   "prt.unit_rate": "فی یونٹ نرخ",
   "prt.all_available_records": "تمام دستیاب ریکارڈ",
+  "prt.sales_price": "فروخت کی قیمت",
+  "prt.system_bill": "سسٹم بل",
+  "prt.book": "بک",
+  "prt.receipt_no": "رسید نمبر",
+  "prt.amount_details": "رقم کی تفصیل",
+  "prt.currency_entry": "کرنسی اندراج",
+  "cj.roznamchaNameCol": "روزنامچہ کا نام",
+  "cj.roznamchaNoCol": "روزنامچہ نمبر",
 };
 
 const ar: Dict = {
@@ -133151,6 +133175,14 @@ const ar: Dict = {
   "prt.goods_description": "البضاعة / الوصف",
   "prt.unit_rate": "سعر الوحدة",
   "prt.all_available_records": "جميع السجلات المتاحة",
+  "prt.sales_price": "سعر البيع",
+  "prt.system_bill": "فاتورة النظام",
+  "prt.book": "الدفتر",
+  "prt.receipt_no": "رقم الإيصال",
+  "prt.amount_details": "تفاصيل المبلغ",
+  "prt.currency_entry": "قيد العملة",
+  "cj.roznamchaNameCol": "اسم اليومية",
+  "cj.roznamchaNoCol": "رقم اليومية",
 };
 
 const fa: Dict = {
@@ -170037,6 +170069,14 @@ const fa: Dict = {
   "prt.goods_description": "کالا / شرح",
   "prt.unit_rate": "نرخ واحد",
   "prt.all_available_records": "همه رکوردهای موجود",
+  "prt.sales_price": "قیمت فروش",
+  "prt.system_bill": "صورتحساب سیستم",
+  "prt.book": "دفتر",
+  "prt.receipt_no": "شماره رسید",
+  "prt.amount_details": "جزئیات مبلغ",
+  "prt.currency_entry": "ثبت ارزی",
+  "cj.roznamchaNameCol": "نام روزنامچه",
+  "cj.roznamchaNoCol": "شماره روزنامچه",
 };
 
 const ps: Dict = {
@@ -206930,6 +206970,14 @@ const ps: Dict = {
   "prt.goods_description": "توکي / توضیح",
   "prt.unit_rate": "د واحد نرخ",
   "prt.all_available_records": "ټول شته ریکارډونه",
+  "prt.sales_price": "د پلور بیه",
+  "prt.system_bill": "د سیسټم بل",
+  "prt.book": "بک",
+  "prt.receipt_no": "د رسید نمبر",
+  "prt.amount_details": "د مبلغ توضیحات",
+  "prt.currency_entry": "د اسعارو ثبت",
+  "cj.roznamchaNameCol": "د روزنامچې نوم",
+  "cj.roznamchaNoCol": "د روزنامچې نمبر",
 };
 
 const dictionaries: Record<SupportedLanguage, Dict> = {
