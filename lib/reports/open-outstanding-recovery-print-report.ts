@@ -1,6 +1,6 @@
 import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { escapeHtml, formatMoney, type ERPCompanyInfo } from "./erp-report-template-builder";
-import { autoTranslate5Languages } from "@/lib/i18n/multilingual-translator";
+import { printLabel } from "@/lib/i18n/print-label";
 
 export type OutstandingRecoveryPrintRow = {
   srNo: number;
@@ -68,8 +68,7 @@ export function openOutstandingRecoveryPrintReport(input: OutstandingRecoveryPri
   const targetLang = (lang || (typeof document !== "undefined" ? (localStorage.getItem("erp_lang") || document.documentElement.lang || "en") : "en")) as "en" | "ur" | "ar" | "fa" | "ps";
   const tr = (str: string) => {
     if (!str || str === "-") return str;
-    const res = autoTranslate5Languages(str);
-    return res[targetLang] || str;
+    return printLabel(str, targetLang);
   };
 
   const isRtl = ["ur", "ar", "fa", "ps"].includes(targetLang);

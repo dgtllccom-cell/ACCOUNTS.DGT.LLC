@@ -1,6 +1,6 @@
 import { openUniversalPrintReport } from "./universal-print-engine";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
-import { autoTranslate5Languages } from "@/lib/i18n/multilingual-translator";
+import { printLabel } from "@/lib/i18n/print-label";
 
 export type JournalColumn = { key: string; label: string; num?: boolean; align?: "start" | "center" | "end"; width?: string };
 export type JournalKpi = { label: string; value: string; tone?: "open" | "current" | "debit" | "credit" | "neutral" };
@@ -32,8 +32,7 @@ export function openJournalReportWindow(config: JournalReportConfig) {
   const targetLang = (config.lang || (typeof document !== "undefined" ? (localStorage.getItem("erp_lang") || "en") : "en")) as SupportedLanguage;
   const tr = (str: string) => {
     if (!str) return str;
-    const res = autoTranslate5Languages(str);
-    return res[targetLang] || str;
+    return printLabel(str, targetLang);
   };
 
   const columns = config.columns.map((c) => ({

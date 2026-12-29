@@ -2,7 +2,7 @@
 import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { escapeHtml, formatMoney, formatNumber, formatDate, type ERPCompanyInfo } from "./erp-report-template-builder";
 import { documentQrSlot } from "@/lib/reports/document-link";
-import { autoTranslate5Languages } from "@/lib/i18n/multilingual-translator";
+import { printLabel } from "@/lib/i18n/print-label";
 import { printStore } from "@/lib/store/print-store";
 import { SLIM_PRINT_FONT, SLIM_PRINT_RTL_FONT, SLIM_PAGE_MARGIN_MM, autoOrientation, slimCellFontPt, slimPrintSafetyCss } from "./slim-print-css";
 
@@ -204,8 +204,7 @@ export function buildUniversalPrintHtml(input: UniversalPrintInput): string {
   
   const tr = (str: string) => {
     if (!str || str === "-") return str;
-    const res = autoTranslate5Languages(str);
-    return res[targetLang] || str;
+    return printLabel(str, targetLang);
   };
 
   const isRtl = ["ur", "ar", "fa", "ps"].includes(targetLang);
