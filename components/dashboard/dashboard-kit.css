@@ -18,11 +18,11 @@
 .dk-hb small{display:block;font-size:11px;opacity:.8;font-weight:700}
 .dk-hb b{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 @media (max-width:700px){.dk-hero{grid-template-columns:minmax(0,1fr)}.dk-hero h2{font-size:22px}.dk-hb b{font-size:17px}}
-.dk-k{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.dk-k{display:grid;gap:12px;--c:var(--n,6);grid-template-columns:repeat(var(--c),minmax(0,1fr))}
 .dk-kc{border-radius:14px;padding:14px;color:#fff;background:var(--kc);display:flex;flex-direction:column;gap:2px;text-decoration:none}
 .dk-kc b{font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
 .dk-kc span{font-weight:700;font-size:12.5px}.dk-kc small{opacity:.85;font-size:11px}
-.dk-f{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.dk-f{display:grid;gap:12px;--c:var(--n,6);grid-template-columns:repeat(var(--c),minmax(0,1fr))}
 .dk-fc{border:1px solid #e2e8f0;border-inline-start:4px solid var(--fc);border-radius:12px;padding:10px 12px}
 .dk-fc small{display:block;color:#64748b;font-weight:700;font-size:11.5px}
 .dk-fc b{display:block;font-size:20px;font-weight:800;color:#0f172a;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -99,3 +99,9 @@
 .dark .dk-n{background:#1e293b;color:#cbd5e1}.dark .dk-dn .ring b{background:#0f172a;color:#e2e8f0}
 .dark .dk-tabs a.on{background:var(--rc);border-color:var(--rc);color:#fff}
 @media print{.dk-g{grid-template-columns:repeat(3,minmax(0,1fr))}.dk-c{break-inside:avoid}.dk-hero{-webkit-print-color-adjust:exact;print-color-adjust:exact}.dk-kc,.dk-ch i,.dk-pl i,.dk-dn .ring{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+
+/* even card rows: 6 → 3+3 → 2+2+2, never one card alone on a row (owner check 29 Dec) */
+.dk-c{container-type:inline-size}
+@container (max-width:960px){.dk-k[data-n="6"],.dk-f[data-n="6"],.dk-k[data-n="5"],.dk-f[data-n="5"]{--c:3}}
+@container (max-width:640px){.dk-k[data-n="6"],.dk-f[data-n="6"],.dk-k[data-n="5"],.dk-f[data-n="5"],.dk-k[data-n="4"],.dk-f[data-n="4"]{--c:2}}
+@container (max-width:420px){.dk-f{--c:1}}

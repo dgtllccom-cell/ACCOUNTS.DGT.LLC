@@ -68,7 +68,7 @@ export function DashCard({ size, title, sub, children, testId }: { size: WidgetS
 
 export function KpiCards({ items }: { items: Array<{ value: React.ReactNode; label: React.ReactNode; note?: React.ReactNode; color: string; href?: string }> }) {
   return (
-    <div className="dk-k">
+    <div className="dk-k" data-n={Math.min(items.length, 6)} style={{ ["--n" as string]: Math.min(items.length, 6) }}>
       {items.map((x, i) => {
         const body = (
           <>
@@ -89,7 +89,7 @@ export function KpiCards({ items }: { items: Array<{ value: React.ReactNode; lab
 
 export function FinCards({ items }: { items: Array<{ label: React.ReactNode; value: React.ReactNode; note?: React.ReactNode; color: string }> }) {
   return (
-    <div className="dk-f">
+    <div className="dk-f" data-n={Math.min(items.length, 6)} style={{ ["--n" as string]: Math.min(items.length, 6) }}>
       {items.map((x, i) => (
         <div key={i} className="dk-fc" style={{ ["--fc" as string]: x.color }}>
           <small>{x.label}</small>
