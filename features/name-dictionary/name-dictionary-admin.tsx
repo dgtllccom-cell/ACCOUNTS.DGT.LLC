@@ -122,6 +122,21 @@ export function NameDictionaryAdmin() {
     if (code === "rejected" || code === "bulk_reject") return s.t("status_rejected", "Rejected");
     return code;
   };
+  /** import-report problem → the active language (the server sends fixed English sentences / review codes) */
+  const problemText = (p: ImportReport["problems"][number]): string => {
+    const r = p.reason ?? "";
+    let m: RegExpMatchArray | null;
+    let text = r;
+    if (p.kind === "needs_review") text = r.split(/,\s*/).filter(Boolean).map(issueText).join(" · ");
+    else if ((m = r.match(/^missing required columns: (.*)$/))) text = `${s.t("imp_missing_columns", "Missing columns")}: ${m[1]}`;
+    else if ((m = r.match(/^invalid component_type "(.*)"$/))) text = `${s.t("imp_invalid_type", "Unknown name type")} "${m[1]}"`;
+    else if (r === "English (EN) value is missing") text = issueText("missing_en");
+    else if ((m = r.match(/^EN "(.*)" is not Latin script$/))) text = `${issueText("wrong_script_en")} "${m[1]}"`;
+    else if ((m = r.match(/^same (?:component_id|entry) as line (\d+) with different data$/))) text = `${s.t("imp_same_as_line", "Same entry as line")} ${m[1]}`;
+    else if (r === "approved entry has different spellings (kept unchanged)") text = s.t("imp_approved_kept", "Approved name has different spellings — kept unchanged");
+    else if (r === "same spelling already approved for another name") text = s.t("err_duplicate_spelling", "The same spelling is already approved for another name of this type.");
+    return `${s.t(`imp_kind_${p.kind}`, p.kind)}: ${text}`;
+  };
 
   const runImport = async (commit: boolean) => {
     if (!file) return;
@@ -222,7 +237,7 @@ export function NameDictionaryAdmin() {
                 <details className="mt-1">
                   <summary className="cursor-pointer font-bold text-amber-700 dark:text-amber-300">{s.t("import_problems", "Rows to check")} ({report.problems.length})</summary>
                   <ul className="max-h-40 overflow-auto">
-                    {report.problems.map((p, i) => <li key={i} dir="ltr" className="text-start">#{p.line ?? "-"} {p.en ?? ""} — {p.reason}</li>)}
+                    {report.problems.map((p, i) => <li key={i} className="text-start"><bdi dir="ltr">#{p.line ?? "-"}</bdi> {p.en ? <bdi dir="ltr">{p.en}</bdi> : null} — {problemText(p)}</li>)}
                   </ul>
                 </details>
               )}

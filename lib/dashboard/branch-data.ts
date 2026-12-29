@@ -2,6 +2,7 @@
 import { withLocalPg } from "@/lib/db/local-postgres";
 import type { ErpSession } from "@/lib/auth/session";
 import { filterInvestmentRows } from "@/lib/investment/access";
+import { billLocalValue, billOpenShare, cashBankCategoryCodesSql, cashBankPrefilterSql, classifyCashBank } from "@/lib/dashboard/money";
 
 /**
  * Branch (city / main branch admin) dashboard figures — READ ONLY, live records of ONE branch.
@@ -10,6 +11,9 @@ import { filterInvestmentRows } from "@/lib/investment/access";
  * (its own rows and those of the city branches under it — same rule as the old branch dashboard).
  * Money is in the branch's own currency (local_currency). A figure kept in another currency is converted with the latest Daily USD
  * Rate of both currencies; a currency with no saved rate is NOT guessed — it is left out and listed in `unconverted`.
+ * Bills: the LOCAL value (total_goods_local, else order_total — branch currency) is used, never currency_code + order_total (a bill
+ * booked in INR keeps currency_code INR while order_total is AED); receivable / payable = open share (lib/dashboard/money.ts).
+ * Cash / bank: ledgers of cash/bank accounts (category B/C, B, … or a bank link — classifyCashBank).
  * A figure with no source stays 0 / empty. Ledgers and Roznamcha entries hidden by the investment rules are left out for non Super Admins.
  */
 export type BranchOption = { id: string; type: "city" | "country"; name: string; code: string | null; countryId: string | null; countryName: string | null; currency: string };
@@ -105,27 +109,26 @@ export async function loadBranchDashboard(session: ErpSession, branch: BranchOpt
       `);
 
       // cash / bank ledgers of this branch (balance per ledger, for the investment filter)
+      const cbCodes = await q(cashBankCategoryCodesSql(sql));
       const ledgers = await q(sql`
         select l.id, upper(coalesce(nullif(trim(l.currency), ''), ea.currency, ${cur})) currency, coalesce(l.current_balance, 0)::float8 balance,
-          case when ea.bank_id is not null or l.name ilike '%bank%' or ea.name ilike '%bank%' then 'bank' else 'cash' end kind
-        from ledgers l left join enterprise_accounts ea on ea.id = l.enterprise_account_id and ea.deleted_at is null
+          ea.category, ea.name, l.name ledger_name, ea.bank_id, ea.kind
+        from ledgers l join enterprise_accounts ea on ea.id = l.enterprise_account_id and ea.deleted_at is null
         where l.deleted_at is null and l.${scope} = ${branch.id}
-          and (ea.bank_id is not null or l.name ilike '%bank%' or l.name ilike '%cash%' or coalesce(ea.name, '') ilike '%bank%' or coalesce(ea.name, '') ilike '%cash%' or coalesce(ea.category, '') ilike '%cash%')
+          and ${cashBankPrefilterSql(sql, "ea", "l")}
       `);
 
       // today's cash / bank movements (debit on a cash/bank ledger = money in, credit = money out)
       const todayLines = await q(sql`
         select e.id entry_id, upper(coalesce(nullif(trim(l.currency), ''), e.original_currency_code, ${cur})) currency,
-          case when coalesce(ea.bank_id, ea2.bank_id) is not null or lg.name ilike '%bank%' then 'bank' else 'cash' end kind,
+          ea.category, ea.name, lg.name ledger_name, ea.bank_id, ea.kind,
           coalesce(l.debit, 0)::float8 debit, coalesce(l.credit, 0)::float8 credit
         from roznamcha_entries e
         join roznamcha_lines l on l.roznamcha_entry_id = e.id
         left join ledgers lg on lg.id = l.ledger_id
-        left join enterprise_accounts ea on ea.id = l.enterprise_account_id
-        left join enterprise_accounts ea2 on ea2.id = lg.enterprise_account_id
+        join enterprise_accounts ea on ea.id = coalesce(l.enterprise_account_id, lg.enterprise_account_id)
         where e.deleted_at is null and e.entry_date = current_date and e.${scope} = ${branch.id}
-          and (coalesce(ea.bank_id, ea2.bank_id) is not null or lg.name ilike '%bank%' or lg.name ilike '%cash%'
-               or coalesce(ea.category, ea2.category, '') ilike '%cash%' or coalesce(ea.name, ea2.name, '') ilike '%cash%')
+          and ${cashBankPrefilterSql(sql, "ea", "lg")}
       `);
 
       const roz = await q(sql`
@@ -139,26 +142,19 @@ export async function loadBranchDashboard(session: ErpSession, branch: BranchOpt
         group by e.id, pr.full_name, pr.user_code order by e.created_at desc limit 500
       `);
 
+      // every bill of the branch: local value (branch currency) + what is needed for its open share — see lib/dashboard/money.ts
       const orders = await q(sql`
-        select 'sale' k, upper(coalesce(nullif(currency_code, ''), ${cur})) currency, count(*)::int n,
-          coalesce(sum(greatest(coalesce(order_total, 0) - coalesce(paid_amount, 0), 0)), 0)::float8 open
-        from sales_orders where deleted_at is null and ${scope} = ${branch.id} group by 2
+        select 'sale' k, created_at, total_goods_local, order_total, total_goods_original, remaining_amount remaining, coalesce(paid_amount, 0) paid
+        from sales_orders where deleted_at is null and ${scope} = ${branch.id}
         union all
-        select 'purchase', upper(coalesce(nullif(currency_code, ''), ${cur})), count(*)::int,
-          coalesce(sum(least(greatest(coalesce(remaining_due, 0), 0), coalesce(order_total, 0))), 0)::float8
-        from purchase_orders where deleted_at is null and ${scope} = ${branch.id} group by 2
+        select 'purchase', created_at, total_goods_local, order_total, total_goods_original, remaining_due,
+          (coalesce(advance_paid, 0) + coalesce(remaining_paid, 0) + coalesce(credit_amount, 0))
+        from purchase_orders where deleted_at is null and ${scope} = ${branch.id}
       `);
 
       const monthly = await q(sql`
-        with months as (select generate_series(date_trunc('month', now()) - interval '11 months', date_trunc('month', now()), interval '1 month') m),
-        so as (select date_trunc('month', created_at) m, upper(coalesce(nullif(currency_code, ''), ${cur})) currency, sum(coalesce(order_total, 0))::float8 v
-               from sales_orders where deleted_at is null and ${scope} = ${branch.id} and created_at >= date_trunc('month', now()) - interval '11 months' group by 1, 2),
-        po as (select date_trunc('month', created_at) m, upper(coalesce(nullif(currency_code, ''), ${cur})) currency, sum(coalesce(order_total, 0))::float8 v
-               from purchase_orders where deleted_at is null and ${scope} = ${branch.id} and created_at >= date_trunc('month', now()) - interval '11 months' group by 1, 2)
-        select extract(year from months.m)::int y, (extract(month from months.m)::int - 1) mo,
-          coalesce((select json_agg(json_build_object('c', currency, 'v', v)) from so where so.m = months.m), '[]') sales,
-          coalesce((select json_agg(json_build_object('c', currency, 'v', v)) from po where po.m = months.m), '[]') purchases
-        from months order by months.m
+        select extract(year from m)::int y, (extract(month from m)::int - 1) mo
+        from generate_series(date_trunc('month', now() at time zone 'utc') - interval '11 months', date_trunc('month', now() at time zone 'utc'), interval '1 month') m order by m
       `);
 
       const warehouses = await q(sql`
@@ -204,7 +200,7 @@ export async function loadBranchDashboard(session: ErpSession, branch: BranchOpt
         order by p.id, d.last_seen_at desc limit 8
       `);
 
-      return { info, rates, ledgers, todayLines, roz, orders, monthly, warehouses, loadCount, loadings, apprCount, approvals, userCount, live };
+      return { info, rates, cbCodes, ledgers, todayLines, roz, orders, monthly, warehouses, loadCount, loadings, apprCount, approvals, userCount, live };
     });
     if (!data) return emptyBranchData(branch, "Database not available");
 
@@ -228,29 +224,41 @@ export async function loadBranchDashboard(session: ErpSession, branch: BranchOpt
     const rozRows = await filterInvestmentRows(session, "entry", data.roz as any[], (r: any) => String(r.id));
     const lineRows = await filterInvestmentRows(session, "entry", data.todayLines as any[], (r: any) => String(r.entry_id));
 
+    const extraCodes = (data.cbCodes as any[]).map((r) => String(r.code));
+    const kindOf = (r: any) => classifyCashBank({ category: r.category, name: r.name, ledgerName: r.ledger_name, bankId: r.bank_id, kind: r.kind }, extraCodes);
     let cash = 0, bank = 0;
     for (const r of ledgerRows as any[]) {
+      const kind = kindOf(r);
+      if (!kind) continue;
       const v = toBranch(num(r.balance), r.currency);
-      if (r.kind === "bank") bank += v;
+      if (kind === "bank") bank += v;
       else cash += v;
     }
     const today = { entries: rozRows.length, cashIn: 0, cashOut: 0, bankIn: 0, bankOut: 0 };
     for (const r of lineRows as any[]) {
+      const kind = kindOf(r);
+      if (!kind) continue;
       const d = toBranch(num(r.debit), r.currency), c = toBranch(num(r.credit), r.currency);
-      if (r.kind === "bank") { today.bankIn += d; today.bankOut += c; }
+      if (kind === "bank") { today.bankIn += d; today.bankOut += c; }
       else { today.cashIn += d; today.cashOut += c; }
     }
+    // bills: local value is already in the branch currency; open part = open share (unit of remaining detected)
     let receivable = 0, payable = 0, salesBills = 0, purchaseBills = 0;
+    const byMonth = new Map<string, { sales: number; purchases: number }>();
     for (const r of data.orders as any[]) {
-      const v = toBranch(num(r.open), r.currency);
-      if (r.k === "sale") { receivable += v; salesBills += num(r.n); }
-      else { payable += v; purchaseBills += num(r.n); }
+      const local = billLocalValue(r.total_goods_local, r.order_total);
+      const open = local * billOpenShare({ remaining: r.remaining, paid: r.paid, original: r.total_goods_original, local });
+      const t = new Date(r.created_at instanceof Date ? r.created_at : String(r.created_at ?? "")).getTime();
+      const ym = Number.isFinite(t) ? `${new Date(t).getUTCFullYear()}-${new Date(t).getUTCMonth()}` : "";
+      const m = byMonth.get(ym) ?? { sales: 0, purchases: 0 };
+      if (r.k === "sale") { receivable += open; salesBills += 1; m.sales += local; }
+      else { payable += open; purchaseBills += 1; m.purchases += local; }
+      if (ym) byMonth.set(ym, m);
     }
-    const sumJson = (list: unknown) => {
-      const arr = Array.isArray(list) ? list : typeof list === "string" ? (JSON.parse(list) as unknown[]) : [];
-      return (arr as any[]).reduce((s, x) => s + toBranch(num(x?.v), x?.c), 0);
-    };
-    const monthly = (data.monthly as any[]).map((r) => ({ year: num(r.y), month: num(r.mo), sales: sumJson(r.sales), purchases: sumJson(r.purchases) }));
+    const monthly = (data.monthly as any[]).map((r) => {
+      const m = byMonth.get(`${num(r.y)}-${num(r.mo)}`);
+      return { year: num(r.y), month: num(r.mo), sales: m?.sales ?? 0, purchases: m?.purchases ?? 0 };
+    });
 
     const info: any = data.info ?? {};
     return {
