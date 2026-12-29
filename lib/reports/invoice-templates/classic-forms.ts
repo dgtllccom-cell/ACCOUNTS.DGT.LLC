@@ -134,7 +134,7 @@ export function renderProformaGridInvoice(input: TradeDocumentInput, flags: Invo
       </tr>
     </table>
     ${d.showBank && d.bankRows.length ? `<div class="pa" style="border:1px solid #222;border-top:0;padding:5px 6px">${d.bankRows.map((r) => `<b>${esc(r.label)}:</b> ${esc(r.value)}`).join(" · ")}</div>` : ""}
-  </div></div>`;
+    <!--closing--></div></div>`;
   return documentShell({ lang, dir: d.dir, title: d.docTitle, docNo: d.docNo, docTitle: d.docTitle, brandName: d.brandName, stamp: d.stamp, orientation: input.orientation || "portrait", style, body, autoPrint: input.autoPrint, pageLabel: d.pageLabel, ofLabel: d.ofLabel });
 }
 
@@ -225,7 +225,7 @@ export function renderRuledTaxInvoice(input: TradeDocumentInput, flags: InvoiceT
       <td style="height:64px;text-align:end;vertical-align:top"><b>${esc(tt("invtpl.sign_for", "For"))} ${esc(d.brandName)}</b>${flags.showSignature ? `<div style="margin-top:34px" class="lbl">${esc(tt("itpl.tx_auth_signatory", "Authorised Signatory"))}</div>` : ""}</td>
     </tr></table>
     <div class="a-c lbl" style="margin-top:4px">${esc(tt("itpl.tx_computer_generated", "This is a Computer Generated Invoice"))}</div>
-  </div></div>`;
+    <!--closing--></div></div>`;
   return documentShell({ lang, dir: d.dir, title: d.docTitle, docNo: d.docNo, docTitle: d.docTitle, brandName: d.brandName, stamp: d.stamp, orientation: input.orientation || "portrait", style, body, autoPrint: input.autoPrint, pageLabel: d.pageLabel, ofLabel: d.ofLabel });
 }
 
@@ -310,6 +310,6 @@ export function renderDamaanClassicInvoice(input: TradeDocumentInput, flags: Inv
       </tr>
     </table>
     ${flags.showHeaderFooter ? `<div class="lbl" style="margin-top:6px;display:flex;justify-content:space-between;gap:12px"><span>${lines(b.address)}</span><span>${lines([b.phone, b.email, b.website].filter(isReal).join(" · "))}</span></div>` : ""}
-  </div></div>`;
+    <!--closing--></div></div>`;
   return documentShell({ lang, dir: d.dir, title: d.docTitle, docNo: d.docNo, docTitle: d.docTitle, brandName: d.brandName, stamp: d.stamp, orientation: input.orientation || "portrait", style, body, autoPrint: input.autoPrint, pageLabel: d.pageLabel, ofLabel: d.ofLabel });
 }

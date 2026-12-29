@@ -153,6 +153,9 @@ const totals = (doc: PrintDocument) => doc.totals?.length
   ? `<table class="tot"><tbody>${doc.totals.map((t) => `<tr${t.strong ? ' class="strong"' : ""}><td>${esc(t.label)}</td><td>${val(t.value)}</td></tr>`).join("")}</tbody></table>` : "";
 
 function signatures(doc: PrintDocument, o: PrintOptions): string {
+  return `${doc.customerMessage ?? ""}${signLines(doc, o)}`;
+}
+function signLines(doc: PrintDocument, o: PrintOptions): string {
   if (!o.showSignatures || !doc.signatures?.length) return "";
   return `<section class="bl sg">${doc.signatures.map((s, i) => `<div>${i === 0 && o.showStamp ? img("stp", doc.company.stampUrl) : ""}${esc(s)}</div>`).join("")}</section>`;
 }

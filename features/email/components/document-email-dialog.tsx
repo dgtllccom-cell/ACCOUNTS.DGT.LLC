@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { CheckCheck, ExternalLink, FileText, Mail, Send, X } from 'lucide-react';
 import { useErpScreen } from '@/lib/i18n/use-erp-screen';
 
-export type EmailDocument = { blob: Blob; filename: string; title: string };
+export type EmailDocument = { blob: Blob; filename: string; title: string; message?: string };
 
 type Mailbox = { id: string; emailAddress: string; displayName: string; isActive: boolean; hasPassword?: boolean };
 type Recipient = { id: string; name: string; email: string };
@@ -27,7 +27,7 @@ export function DocumentEmailDialog({ doc, onClose }: { doc: EmailDocument; onCl
   const [fromId, setFromId] = useState('');
   const [to, setTo] = useState('');
   const [subject, setSubject] = useState(doc.title);
-  const [message, setMessage] = useState(s.t('doc_message', 'Please find the attached document.'));
+  const [message, setMessage] = useState(doc.message || s.t('doc_message', 'Please find the attached document.'));
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [error, setError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState('');
