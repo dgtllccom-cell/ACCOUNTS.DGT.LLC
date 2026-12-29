@@ -365,27 +365,29 @@ body {
 
 /* ── Per-language fonts + fluid, screen-aware text size ─────────────────────────────────────────────────────────────
    ONE place for the UI font. The faces are self-hosted by next/font (app/fonts/erp-fonts.ts), which defines
-   --font-inter / --font-inter-ext / --font-naskh / --font-vazir on <body>. They are composed here per language:
-     EN       Inter                                   (Arabic-script data inside an English page → Noto Naskh Arabic)
-     UR, AR   Noto Naskh Arabic → Inter for Latin letters and digits (compact Naskh: fits dense tables; Nastaliq is too tall)
-     FA, PS   Vazirmatn (all Persian + Pashto letters ټ ډ ړ ږ ښ ګ ڼ ې ۍ) → Inter for Latin letters and digits
+   --font-inter / --font-inter-ext / --font-nastaliq / --font-almarai / --font-estedad / --font-vazir on <body>:
+     EN       Inter                    (Arabic-script data inside an English page → Estedad, which has every letter)
+     UR       Beaconhouse Nastaliq → Estedad for letters Urdu does not have → Inter for Latin letters and digits
+     AR       Almarai              → Estedad → Inter
+     FA       Vazirmatn            → Inter
+     PS       Estedad              → Inter
    Each Arabic-script face only covers the Arabic unicode-range, so Latin text and the Latin digits the app shows stay in
    Inter in every language (tabular figures in tables / numeric inputs) — number formatting itself is unchanged.
    --font-ui is the active UI font (Tailwind `font-sans` reads it too); --font-rtl is the active Arabic-script stack;
    --font-sans / --font-arabic are kept as aliases for older rules. Print reads the same variables (fixed pt sizes stay). */
 body {
   --font-latin: var(--font-inter-ext, "Inter"), var(--font-inter, "Inter"), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-rtl: var(--font-naskh, "Noto Naskh Arabic"), var(--font-latin);
+  --font-rtl: var(--font-estedad, "Estedad"), var(--font-latin);
   /* the Arabic-script face goes first even in English: its unicode-range covers Arabic letters only, so Latin text
      falls through to Inter, while Urdu/Arabic names in the data never get caught by a system font listed later */
-  --font-ui: var(--font-naskh, "Noto Naskh Arabic"), var(--font-latin);
+  --font-ui: var(--font-estedad, "Estedad"), var(--font-latin);
   --font-sans: var(--font-ui);
   --font-arabic: var(--font-rtl);
 }
-html:lang(ur) body,
-html:lang(ar) body { --font-rtl: var(--font-naskh, "Noto Naskh Arabic"), var(--font-latin); --font-ui: var(--font-rtl); }
-html:lang(fa) body,
-html:lang(ps) body { --font-rtl: var(--font-vazir, "Vazirmatn"), var(--font-naskh, "Noto Naskh Arabic"), var(--font-latin); --font-ui: var(--font-rtl); }
+html:lang(ur) body { --font-rtl: var(--font-nastaliq, "Beaconhouse Nastaliq"), var(--font-estedad, "Estedad"), var(--font-latin); --font-ui: var(--font-rtl); word-spacing: 0.08em; }
+html:lang(ar) body { --font-rtl: var(--font-almarai, "Almarai"), var(--font-estedad, "Estedad"), var(--font-latin); --font-ui: var(--font-rtl); }
+html:lang(fa) body { --font-rtl: var(--font-vazir, "Vazirmatn"), var(--font-latin); --font-ui: var(--font-rtl); }
+html:lang(ps) body { --font-rtl: var(--font-estedad, "Estedad"), var(--font-latin); --font-ui: var(--font-rtl); }
 
 html {
   -webkit-font-smoothing: antialiased;
@@ -429,6 +431,10 @@ body [dir="rtl"] {
 /* Arabic-script letters sit high on the line; keep them off the box edges in tight table rows and badges */
 html[dir="rtl"] :is(th, td) { line-height: 1.55; }
 html[dir="rtl"] .text-xs { line-height: max(1rem, 1.45em); }
+/* Nastaliq words slope down and stand taller: room above and below, also where a class asks for tight lines, so that no
+   letter is cut off in a one-line box and two lines never touch */
+html:lang(ur) body { line-height: 1.75; }
+html:lang(ur) body :is(.leading-none, .leading-tight, .leading-snug, .leading-3, .leading-4, .truncate, [class*="line-clamp-"], .text-xs, button, select, input) { line-height: 1.7; }
 
 /* ── Fluid root size: every rem in the Tailwind scale (text, padding, heights, gaps) follows the screen ──────────────
    phones 360–767px     14 → 15px        clamp(14px, 13.1px + 0.25vw, 15px)
@@ -443,7 +449,7 @@ html {
   --erp-script-scale: 1;
   --erp-fluid-size: clamp(14px, calc(13.1px + 0.25vw), 15px);
 }
-html:lang(ur) { --erp-script-scale: 1.06; }
+html:lang(ur) { --erp-script-scale: 1.04; }
 html:lang(ar), html:lang(fa), html:lang(ps) { --erp-script-scale: 1.04; }
 @media screen and (min-width: 768px) { html { --erp-fluid-size: 15px; } }
 @media screen and (min-width: 1024px) { html { --erp-fluid-size: clamp(14px, calc(11.5px + 0.22vw), 15px); } }
@@ -1086,7 +1092,7 @@ button, a {
     box-shadow: none !important;
     font-size: 9pt !important;
     /* Slim A4 standard (lib/reports/slim-print-css.ts): narrow Latin face; Arabic-script glyphs use the active
-       language's face (Naskh for UR/AR/EN, Vazirmatn for FA/PS) — see the print --font-latin override below */
+       language's face (see the font stacks above) — see the print --font-latin override below */
     font-family: var(--font-ui) !important;
   }
   /* in print the Latin part of every language stack is the slim narrow face (fixed pt sizes stay as they are) */

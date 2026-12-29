@@ -1,5 +1,6 @@
 "use client";
 
+import { withPaperFonts } from "@/lib/print-templates/paper-fonts";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Printer, Settings2, X } from "lucide-react";
@@ -90,7 +91,7 @@ export function BillPaymentPrintViewer({ lang, dir, say, bill, entries, showBran
       </div>
       <div ref={box} className="mx-auto w-full" style={{ maxWidth: natural }}>
         <div style={{ height: height * scale, overflow: "hidden" }}>
-          <iframe title={kindTitle} srcDoc={html} style={{ width: natural, height, border: 0, background: "#fff", transform: `scale(${scale})`, transformOrigin: dir === "rtl" ? "top right" : "top left" }}
+          <iframe title={kindTitle} srcDoc={withPaperFonts(html)} style={{ width: natural, height, border: 0, background: "#fff", transform: `scale(${scale})`, transformOrigin: dir === "rtl" ? "top right" : "top left" }}
             onLoad={(event) => { const doc = event.currentTarget.contentDocument; if (doc) setHeight(Math.max(portrait ? 1123 : 794, doc.documentElement.scrollHeight)); }} />
         </div>
       </div>

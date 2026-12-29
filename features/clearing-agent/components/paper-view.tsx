@@ -1,5 +1,6 @@
 "use client";
 
+import { withPaperFonts } from "@/lib/print-templates/paper-fonts";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Check, ListChecks, MoreVertical } from "lucide-react";
@@ -15,7 +16,7 @@ export function PaperSheet({ lang, html, mark, testId = "paper" }: { lang: strin
   const fit = () => { const d = frame.current?.contentDocument; setSize({ scale: Math.min(1, (box.current?.clientWidth ?? 820) / 820), height: Math.max(600, d?.body?.scrollHeight ?? 1123) }); };
   useEffect(() => { fit(); if (typeof ResizeObserver === "undefined") return; const watch = new ResizeObserver(fit); if (box.current) watch.observe(box.current); return () => watch.disconnect(); }, []);
   return <div ref={box} dir="ltr" data-testid={testId} className="mx-auto w-full max-w-[820px] overflow-hidden bg-white shadow-[0_1px_4px_rgba(15,23,42,0.18)]" style={{ height: size.height * size.scale }}>
-    {doc ? <iframe ref={frame} title={t(lang as never, "com.view_bill" as never, "View bill")} srcDoc={doc} sandbox="allow-same-origin" onLoad={fit} className="mx-auto block border-0 bg-white" style={{ width: 820, height: size.height, transform: `scale(${size.scale})`, transformOrigin: "top left", ...(size.scale < 1 ? { marginInline: 0 } : {}) }} /> : <p className="m-0 p-8 text-center text-xs">{t(lang as never, "com.reading" as never, "Reading...")}</p>}
+    {doc ? <iframe ref={frame} title={t(lang as never, "com.view_bill" as never, "View bill")} srcDoc={withPaperFonts(doc)} sandbox="allow-same-origin" onLoad={fit} className="mx-auto block border-0 bg-white" style={{ width: 820, height: size.height, transform: `scale(${size.scale})`, transformOrigin: "top left", ...(size.scale < 1 ? { marginInline: 0 } : {}) }} /> : <p className="m-0 p-8 text-center text-xs">{t(lang as never, "com.reading" as never, "Reading...")}</p>}
   </div>;
 }
 
