@@ -289,7 +289,7 @@ Spice Route|سپائس روٹ|طريق التوابل|راه ادویه|د مص�
 Haji|حاجی|حاجي|حاجی|حاجي|general
 Khan|خان|خان|خان|خان|general
 Total|کل|الإجمالي|مجموع|ټول|accounting|totals
-Gross|گراس|الإجمالي|ناخالص|ناخالص|inventory
+Gross|گراس|القائم|ناخالص|ناخالص|inventory
 Net|خالص|الصافي|خالص|خالص|inventory
 Airport|ہوائی اڈہ|مطار|فرودگاه|هوايي ډګر|shipping|airports
 International|بین الاقوامی|الدولي|بین‌المللی|نړیوال|general|int'l,intl
