@@ -1,0 +1,18 @@
+/* "Design & colour" card (features/dashboard/components/dashboard-theme-card.tsx) — port of the demo's .d5-sw / .d5-opt styles. */
+.dk-th-sw{display:flex;flex-wrap:wrap;gap:8px}
+.dk-th-sw button{width:38px;height:38px;border-radius:10px;border:3px solid #fff;outline:1px solid #cbd5e1;cursor:pointer;padding:0}
+.dk-th-sw button.on{outline:3px solid #0f172a}
+.dk-th-sw button:focus-visible,.dk-th-own:focus-within{outline:3px solid #f59e0b;outline-offset:2px}
+.dk-th-own{display:inline-flex;width:44px;height:38px;border:1px solid #cbd5e1;border-radius:10px;padding:2px;background:#fff;cursor:pointer}
+.dk-th-own.on{outline:3px solid #0f172a}
+.dk-th-own input{width:100%;height:100%;border:0;padding:0;background:transparent;cursor:pointer}
+.dk-th-lb{font-size:12.5px}
+.dk-th-opt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.dk-th-opt button{border:1px solid #cbd5e1;border-radius:10px;background:#fff;padding:8px;cursor:pointer;font-weight:700;font-size:12px;display:flex;flex-direction:column;gap:6px;align-items:stretch;color:#0f172a;text-align:center}
+.dk-th-opt button.on{border:2px solid var(--rc);background:color-mix(in srgb,var(--rc) 8%,#fff)}
+.dk-th-opt button:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+.dk-th-opt i{display:block;height:34px;border-radius:6px}
+.dark .dk-th-opt button,.dark .dk-th-own{background:#0f172a;border-color:#334155;color:#e2e8f0}
+.dark .dk-th-sw button.on,.dark .dk-th-own.on{outline-color:#e2e8f0}
+.dark .dk-th-sw button{border-color:#0f172a}
+@media print{.dk-th-sw button,.dk-th-opt i{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
