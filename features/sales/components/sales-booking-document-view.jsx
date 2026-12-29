@@ -1,5 +1,6 @@
 "use client";
 
+import { customerMessage, customerMessageHtml } from "@/lib/reports/customer-message";
 import { printStore } from "@/lib/store/print-store";
 import React, { useRef, useState } from "react";
 import { Download, FileText, Mail, Printer, Share2 } from "lucide-react";
@@ -22,6 +23,7 @@ function DocumentSection({ title, children, rows }) {
   );
 }
 
+/** The two-sheet booking report carries the same message to the customer as the bills. */
 export function SalesBookingDocumentView({ open, onClose, onInvoice, order = {}, lang = "en", busy = false, error = "" }) {
   const pages = useRef(null);
   const [exporting, setExporting] = useState(false);
@@ -45,6 +47,7 @@ export function SalesBookingDocumentView({ open, onClose, onInvoice, order = {},
   const quantity = [...qty].map(([unit, amount]) => `${number(amount)} ${unit}`.trim()).join(" / ") || "—";
   const originalAmount = order.total_goods_original ?? total("totalAmount");
   const finalAmount = order.order_total ?? total("finalAmount");
+  const facts = { name: form.customerCompanyName || form.customerAccountName || order.customer_name, number: booking, date: form.salesDate || order.order_date, total: Number(originalAmount) || 0, currency: sales };
   const company = form.branchCompanyName || form.salesCompanyName || form.salesAccountName || order.branch_name || form.branchName;
   const pad = value => value || "—";
   const transit = (Array.isArray(form.transitStops) ? form.transitStops : []).filter(stop => stop && (stop.countryName || stop.locationName));
@@ -96,7 +99,7 @@ export function SalesBookingDocumentView({ open, onClose, onInvoice, order = {},
         html2canvas: { scale: 2, backgroundColor: "#ffffff", logging: false },
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait", compress: true },
       }).from(clone).save();
-      const message = encodeURIComponent(`${tr("Sales Booking Report")} ${booking || ""}\n${tr("Attach the downloaded PDF.")}`);
+      const message = encodeURIComponent(customerMessage(lang, facts));
       if (share === "email") window.location.href = `mailto:?subject=${encodeURIComponent(booking || tr("Sales Booking"))}&body=${message}`;
       if (share === "whatsapp") {
         const whatsappUrl = `https://wa.me/?text=${message}`;
@@ -158,6 +161,7 @@ export function SalesBookingDocumentView({ open, onClose, onInvoice, order = {},
               <div className="grid grid-cols-2 gap-2">
                 {["Buyer Signature", "Seller Signature & Stamp"].map(label => <DocumentSection key={label} title={tr(label)}><div className="min-h-24 p-2"><p>{tr("Name")} ____________________</p><p className="mt-2">{tr("Date")} ____________________</p></div></DocumentSection>)}
               </div>
+              {hasDocument && <div dangerouslySetInnerHTML={{ __html: customerMessageHtml(lang, facts) }} />}
               {footer(2)}
             </article>
           </div>

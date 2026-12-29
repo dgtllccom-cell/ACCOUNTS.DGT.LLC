@@ -19,6 +19,7 @@ import type { TradeDocumentInput } from "@/lib/reports/trade-documents/types";
 import { DEFAULT_TEMPLATE_FLAGS, type InvoiceTemplateFlags, type InvoiceTemplateId } from "./types";
 import { renderInvoiceHtml } from "./render-invoice-html";
 import { localizeTradeDocument } from "@/lib/reports/trade-documents/localize-document";
+import { customerBillFacts, customerMessage } from "@/lib/reports/customer-message";
 import { currentFormDesign } from "@/features/office-studio/use-form-design";
 import { invoiceFormKey, OFFICE_TEMPLATE_ID } from "./office";
 import { normalizeTemplateColor } from "@/lib/ui/template-colors";
@@ -72,6 +73,7 @@ export async function openInvoiceDocument(
     ...(bilty ? {} : { documentKind: "invoice" as const }),
     // in-preview language / orientation switch rebuilds from the same source input + template
     formKey: office ? formKey : undefined,
+    message: customerBillFacts(linked) ? (l) => customerMessage(l, customerBillFacts(inLang(l))!) : undefined,
     drawsDesign: office,
     rebuild: ({ lang, orientation, design }) =>
       renderInvoiceHtml({ ...inLang(lang), lang: lang as SupportedLanguage, orientation }, String(templateId), design ? { ...flags, design } : flags, colorId),

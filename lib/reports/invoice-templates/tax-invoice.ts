@@ -221,7 +221,7 @@ export function renderTaxInvoice(booked: TradeDocumentInput, flags: InvoiceTempl
     table.tot td.n { text-align: left; font-weight: 700; }
     table.tot td.v { text-align: right; font-weight: 700; }
     table.tot tr.fin td { font-size: 9pt; border-top: 1px solid #000; }
-    .bank p { margin: 2px 0; font-size: 8.3pt; line-height: 1.3; min-height: 1.3em; }
+    .bank p { margin: 2px 0; font-size: 8.3pt; line-height: 1.3; min-height: 1.3em; } html[lang="ur"] .bank p { line-height: 1.75; }
     .stamp { display: block; margin: 4px auto 0; max-height: 120px; max-width: 170px; }
     .stamp-empty { height: 110px; border: 1px dashed #666; text-align: center; line-height: 110px; font-size: 7pt; color: #666; margin-top: 4px; }
     .foot { margin-top: 4px; font-size: 7.5pt; display: flex; justify-content: space-between; gap: 6px; border-top: 1px solid #aaa; padding-top: 3px; }
