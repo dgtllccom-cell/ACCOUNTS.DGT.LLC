@@ -32,11 +32,13 @@ describe("Purchase Booking View shows the complete invoice", () => {
     }
   });
 
-  it("prints the English Damaan invoice left-to-right in Urdu too (no flipped labels)", () => {
+  it("prints the Damaan invoice entirely in Urdu, right-to-left (owner 29-Dec-2026: one language per paper)", () => {
     const input = mapRecordToInvoice("purchase_order", record, { docType: "purchase_invoice", lang: "ur", branding });
     const html = renderInvoiceHtml(input, "tax_invoice");
-    expect(html).toMatch(/<html lang="en" dir="ltr">/);
-    expect(html).toContain("PURCHASE INVOICE");
+    expect(html).toMatch(/<html lang="ur" dir="rtl">/);
+    expect(html).not.toContain("PURCHASE INVOICE");
+    expect(html).not.toContain("BANK DETAILS");
+    expect(html).toContain("بینک کی تفصیل");
     expect(html).toContain("WALNUT KENRELS");
   });
 
