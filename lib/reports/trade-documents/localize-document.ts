@@ -4,7 +4,7 @@
  * ERP's own dictionary (/api/erp/i18n/translate-batch → erp_translation_memory). Labels and headings are already
  * translated by every template through lib/i18n/ui.ts; this is the same for the saved words of the bill.
  * Every invoice template and loading document goes through here (openInvoiceDocument + the invoice viewer), so no
- * template keeps a language of its own. A word the dictionary does not know stays as saved — never invented.
+ * template keeps a language of its own. Party names keep their own saved translation (record_translations). A word the dictionary does not know stays as saved — never invented.
  */
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import type { TradeDocumentInput, TradeParty, TradeTransport } from "./types";
@@ -13,7 +13,7 @@ type Row = Partial<Record<"ur" | "ar" | "fa" | "ps", string>>;
 export type TranslationMap = Record<string, Row>;
 const TARGETS = ["ur", "ar", "fa", "ps"] as const;
 const GOODS_FIELDS = ["description", "brand", "size", "packing", "unit", "origin"] as const;
-const PARTY_FIELDS = ["name", "address", "country"] as const;
+const PARTY_FIELDS = ["address", "country"] as const;
 const TRANSPORT_FIELDS = ["mode", "portOfLoading", "loadingCountry", "portOfDischarge", "dischargeCountry", "placeOfDelivery", "finalDestination", "shippingLine"] as const;
 const DELIVERY_FIELDS = ["incoterms", "paymentTerms", "deliveryTerms"] as const;
 
