@@ -8,6 +8,7 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import type { TradeDocumentInput, TradeLineItem } from "@/lib/reports/trade-documents/types";
 import type { InvoiceTemplateFlags } from "./types";
 import { localLineAmount } from "@/lib/reports/trade-documents/line-money";
+import { t as tUi } from "@/lib/i18n/ui";
 import { esc, prepareInvoiceData, documentShell, money, num, isReal, invoiceQrSvg } from "./shared";
 
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
@@ -44,9 +45,9 @@ const vatPctText = (li: TradeLineItem): string => {
   return Number.isInteger(Math.round(pct * 100) / 100) ? `${Math.round(pct)}%` : `${pct.toFixed(2)}%`;
 };
 
-const STANDARD_NOTES = [
-  "ALL GOODS ARE PACKED IN GOOD ORDER & CONDITION AND MARKED AS PER INVOICE.",
-  "WEIGHT & MEASUREMENT ARE ACCORDING TO SHIPPER'S DECLARATION.",
+const STANDARD_NOTE_KEYS: Array<[string, string]> = [
+  ["dgti.note1", "All goods are packed in good order & condition and marked as per invoice."],
+  ["dgti.note2", "Weight & measurement are according to shipper's declaration."],
 ];
 
 
@@ -74,18 +75,21 @@ export function inLocalCurrency(input: TradeDocumentInput): TradeDocumentInput {
   const taxAmount = goods.some((g) => g.taxAmount != null) ? Math.round(sum("taxAmount") * 100) / 100 : fx(t.taxAmount);
   const grandTotal = priced && subTotal != null ? Math.round((Number(subTotal) + (Number(taxAmount) || 0)) * 100) / 100 : fx(t.grandTotal);
   const rateText = div ? `1 ${local} = ${rate} ${cur}` : `1 ${cur} = ${rate} ${local}`;
-  return { ...input, currency: local, goods, totals: { ...t, subTotal, taxAmount, grandTotal }, bookedIn: `BOOKED IN ${cur} AT ${rateText}` } as TradeDocumentInput;
+  return { ...input, currency: local, goods, totals: { ...t, subTotal, taxAmount, grandTotal }, bookedIn: tUi((input.lang || "en") as SupportedLanguage, "dgti.booked_in" as never, "Booked in {cur} at {rate}").replace("{cur}", cur).replace("{rate}", rateText).toUpperCase() } as TradeDocumentInput;
 }
 
 export function renderTaxInvoice(booked: TradeDocumentInput, flags: InvoiceTemplateFlags): string {
   const input = inLocalCurrency(booked);
   const d = prepareInvoiceData(input, flags);
   const lang = (input.lang || "en") as SupportedLanguage;
-  // This is the owner's English Damaan layout: every label on it is English. Rendering it right-to-left in Urdu /
-  // Arabic / Persian / Pashto flipped those English labels (":SHIPPER", "No Invoice Tax:") and printed them in the
-  // Nastaliq font, so the page read as mixed-up text. It therefore always prints left-to-right with its English title,
-  // in every UI language (names, goods and amounts are business data and print as entered).
-  const dEn = lang === "en" ? d : prepareInvoiceData({ ...input, lang: "en" as SupportedLanguage }, flags);
+  // owner 29-Dec-2026: every label of this layout now comes from the central 5-language dictionary (dgti.* / dgtc.*)
+  // and the sheet turns right-to-left in Urdu / Arabic / Persian / Pashto, so the whole paper is in ONE language.
+  const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
+  const W = (k: string, fb: string) => tUi(lang, `dgti.${k}` as never, fb);
+  const WU = (k: string, fb: string) => W(k, fb).toUpperCase();
+  const WE = (k: string, fb: string) => esc(W(k, fb));
+  const dEn = d;
+  const kgW = tUi(lang, "dgtc.kg" as never, "KG");
   const landscape = input.orientation === "landscape";
   const cur = d.currency || input.currency || "";
   const goods: TradeLineItem[] = input.goods || [];
@@ -103,13 +107,13 @@ export function renderTaxInvoice(booked: TradeDocumentInput, flags: InvoiceTempl
   const rateOnKg = !!pricedLine
     && Math.abs(Number(pricedLine.netWeight) * Number(pricedLine.unitPrice) - Number(pricedLine.amount))
       <= Math.max(1, Math.abs(Number(pricedLine.amount)) * 0.005);
-  const rateLabel = rateOnKg ? "KG" : unitLabel;
+  const rateLabel = rateOnKg ? kgW : unitLabel;
   // Sales and tax invoices carry the sample's headline; other document types keep their own title on the same layout.
   // Sales and tax invoices are titled SALES TAX INVOICE; every other document type shows its own name, centred.
   // owner 25-Dec-2026: Purchase Invoice and Import Invoice are the same paper with their own name; a sales tax invoice
   // keeps its headline; every other paper shows its own name (Sales Invoice, Export Invoice ...).
   const headline = input.docType === "tax_invoice"
-    ? "SALES TAX INVOICE"
+    ? WU("sales_tax_invoice", "Sales Tax Invoice")
     : (dEn.docTitle || "INVOICE").toUpperCase();
   const netPerCarton = perPack(totals.totalNetWeight ?? goods.reduce((s, g) => s + (Number(g.netWeight) || 0), 0), totalPacks);
   const firstRate = goods.find((g) => g.unitPrice != null)?.unitPrice;
@@ -122,7 +126,7 @@ export function renderTaxInvoice(booked: TradeDocumentInput, flags: InvoiceTempl
   // "GST" / "GSTIN" in India (lib/tax/country-tax-terms.ts). Without them the UAE words are used, as before.
   const TAX = esc(String(input.taxTerms?.taxLabel || "VAT").toUpperCase());
   const TAXID = esc(String(input.taxTerms?.taxIdLabel || "TRN").toUpperCase());
-  const vatTotalLabel = zeroVatSingle ? `TOTAL ${TAX} (0% ON THIS ITEM)` : `TOTAL ${TAX}`;
+  const vatTotalLabel = (zeroVatSingle ? W("total_tax_zero", "Total {tax} (0% on this item)") : W("total_tax", "Total {tax}")).replace("{tax}", TAX).toUpperCase();
 
   const goodsRows = goods.length
     ? goods.map((li, i) => {
@@ -133,12 +137,12 @@ export function renderTaxInvoice(booked: TradeDocumentInput, flags: InvoiceTempl
         const finalAmt = (Number(li.amount) || 0) + (Number.isFinite(vat) ? vat : 0);
         return `<tr>
           <td class="c">${i + 1}</td>
-          <td><div class="b">${dash(li.description)}</div>${isReal(li.brand) || isReal(li.size) ? `<div class="sm">${[isReal(li.brand) ? `Brand: ${esc(String(li.brand))}` : "", isReal(li.size) ? `Size: ${esc(String(li.size))}` : ""].filter(Boolean).join(" · ")}</div>` : ""}</td>
+          <td><div class="b">${dash(li.description)}</div>${isReal(li.brand) || isReal(li.size) ? `<div class="sm">${[isReal(li.brand) ? `${esc(tUi(lang, "dgtc.brand" as never, "Brand"))}: ${esc(String(li.brand))}` : "", isReal(li.size) ? `${esc(tUi(lang, "dgtc.size" as never, "Size"))}: ${esc(String(li.size))}` : ""].filter(Boolean).join(" · ")}</div>` : ""}</td>
           <td class="c">${dash(li.hsCode)}</td>
           <td class="c">${dash(li.origin)}</td>
           <td class="c">${isReal(packs) ? esc(num(packs)) : "—"}<br/>${dash(li.unit)}</td>
-          <td class="c"><div class="lbl">GROSS</div>${gPer !== null ? `${w3(gPer)} KG` : "—"}<div class="lbl">NET</div>${nPer !== null ? `${w3(nPer)} KG` : "—"}</td>
-          <td class="c"><div class="lbl">GROSS</div>${li.grossWeight != null ? `${w3(li.grossWeight)} KG` : "—"}<div class="lbl">NET</div>${li.netWeight != null ? `${w3(li.netWeight)} KG` : "—"}</td>
+          <td class="c"><div class="lbl">${WU("gross", "Gross")}</div>${gPer !== null ? `${w3(gPer)} ${kgW}` : "—"}<div class="lbl">${WU("net", "Net")}</div>${nPer !== null ? `${w3(nPer)} ${kgW}` : "—"}</td>
+          <td class="c"><div class="lbl">${WU("gross", "Gross")}</div>${li.grossWeight != null ? `${w3(li.grossWeight)} ${kgW}` : "—"}<div class="lbl">${WU("net", "Net")}</div>${li.netWeight != null ? `${w3(li.netWeight)} ${kgW}` : "—"}</td>
           <td class="r">${li.unitPrice != null ? esc(money(li.unitPrice)) : "—"}</td>
           <td class="r">${li.amount != null ? esc(money(li.amount)) : "—"}</td>
           <td class="c">${vatPctText(li)}<div class="sm">${Number.isFinite(vat) ? `${esc(cur)} ${esc(money(vat))}` : "—"}</div></td>
@@ -146,24 +150,24 @@ export function renderTaxInvoice(booked: TradeDocumentInput, flags: InvoiceTempl
           <td class="r b">${li.amount != null ? esc(money(finalAmt)) : "—"}</td>
         </tr>`;
       }).join("")
-    : `<tr><td colspan="12" class="c">No goods lines on this transaction.</td></tr>`;
+    : `<tr><td colspan="12" class="c">${WE("no_goods", "No goods lines on this transaction.")}</td></tr>`;
 
   const pricing = [
-    totalPacks && netPerCarton !== null ? `${num(totalPacks)} ${unitWord} × ${w3(netPerCarton)} KG NET` : null,
-    firstRate != null ? `${cur} ${money(firstRate)} PER ${rateLabel}` : null,
+    totalPacks && netPerCarton !== null ? `${num(totalPacks)} ${unitWord} × ${w3(netPerCarton)} ${kgW} ${WU("net", "Net")}` : null,
+    firstRate != null ? `${cur} ${money(firstRate)} ${WU("per", "Per")} ${rateLabel}` : null,
   ].filter(Boolean) as string[];
   const billDetails = [
     ...pricing, (input as { bookedIn?: string }).bookedIn, input.bookingReports?.final, input.bookingReports?.quantity,
-    input.delivery?.paymentTerms ? `PAYMENT TERMS: ${input.delivery.paymentTerms}` : null,
+    input.delivery?.paymentTerms ? `${tUi(lang, "dgtc.payment_terms" as never, "Payment Terms").toUpperCase()}: ${input.delivery.paymentTerms}` : null,
   ].filter(isReal).map((x) => String(x));
 
   // The Damaan group logo: the same on every page, in every country. The company block is the invoice's company.
   const logo = "/images/damaan-business-group-seal.svg";
   // A branch without a company profile falls back to its country name in the branding; that is never printed as the company.
   const companyName = br.legalName || (isReal(br.entityName) && br.entityName !== br.countryName ? br.entityName : null);
-  const companyLines = [br.address, br.phone ? `TEL: ${br.phone}` : null, br.email, br.website, br.taxNumber ? `${TAXID}: ${br.taxNumber}` : null]
+  const companyLines = [br.address, br.phone ? `${WU("tel", "Tel")}: ${br.phone}` : null, br.email, br.website, br.taxNumber ? `${TAXID}: ${br.taxNumber}` : null]
     .filter(isReal).map((x) => `<div>${esc(String(x))}</div>`).join("");
-  const stamp = isReal(br.stampUrl) ? `<img class="stamp" src="${esc(br.stampUrl)}" alt="" />` : `<div class="stamp-empty">COMPANY STAMP</div>`;
+  const stamp = isReal(br.stampUrl) ? `<img class="stamp" src="${esc(br.stampUrl)}" alt="" />` : `<div class="stamp-empty">${tUi(lang, "dgtc.company_stamp" as never, "COMPANY STAMP")}</div>`;
   // a purchase (Purchase Booking, Local Purchase, any of its papers): seller = supplier, buyer = our branch company
   const isPurchaseInvoice = input.docType === "purchase_invoice" || input.txnKind === "purchase";
   const shipperName = seller.name || (isPurchaseInvoice ? seller.accountName : companyName);
@@ -174,6 +178,11 @@ export function renderTaxInvoice(booked: TradeDocumentInput, flags: InvoiceTempl
   // instead of squeezing the goods table under the totals
   const pageH = landscape ? "210mm" : "297mm";
   const pageW = landscape ? "297mm" : "210mm";
+  const rtlCss = isRtl ? `
+    .page { direction: rtl; }
+    .companydetails, .meta td.mv, table.tot td.n, table.tot td.words { text-align: right; }
+    table.goods td.r, table.tot td.v, .corner { text-align: left; }
+    table.goods th, table.goods td { font-family: 'Noto Naskh Arabic', 'Noto Nastaliq Urdu', Arial, sans-serif; }` : "";
   const style = `
     body { background: #fff; color: #000; font-family: 'Times New Roman', Georgia, serif; font-size: 9pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .page { width: ${pageW}; min-height: ${pageH}; margin: 0 auto; padding: 6mm 8mm; box-sizing: border-box; display: flex; flex-direction: column; position: relative; }
@@ -235,6 +244,7 @@ export function renderTaxInvoice(booked: TradeDocumentInput, flags: InvoiceTempl
       .leftblock, .centerlogo, .rightblock { width: 100%; }
       .centerlogo { text-align: center; }
     }
+    ${rtlCss}
   `;
 
   const body = `
@@ -242,57 +252,57 @@ export function renderTaxInvoice(booked: TradeDocumentInput, flags: InvoiceTempl
       <img class="watermark" src="${esc(logo)}" alt="" />
       <div class="companyhead">
         <div class="leftblock">
-          ${isReal(input.publicUrl) ? `<div class="qr">${invoiceQrSvg(String(input.publicUrl), 90)}<div>SCAN TO VIEW</div></div>` : ""}
+          ${isReal(input.publicUrl) ? `<div class="qr">${invoiceQrSvg(String(input.publicUrl), 90)}<div>${WU("scan", "Scan to view")}</div></div>` : ""}
           <div class="companydetails">
             ${companyName ? `<div class="cname">${esc(String(companyName))}</div>` : ""}
             ${companyLines}
           </div>
         </div>
         <div class="centerlogo"></div>
-        <div class="rightblock"><div class="corner">${input.docType === "tax_invoice" ? "TAX INVOICE" : ""}</div></div>
+        <div class="rightblock"><div class="corner">${input.docType === "tax_invoice" ? WU("tax_invoice", "Tax Invoice") : ""}</div></div>
       </div>
 
       <table class="frame" style="margin-top:4px">
         <tr>
           <td style="width:26%"></td>
           <td style="width:48%;text-align:center"><div class="title">${esc(headline)}</div></td>
-          <td style="width:26%"><div class="orig">ORIGINAL FOR<br/>RECIPIENT</div></td>
+          <td style="width:26%"><div class="orig">${esc(tUi(lang, "dgtc.original_for" as never, "ORIGINAL FOR"))}<br/>${esc(tUi(lang, "dgtc.recipient" as never, "RECIPIENT"))}</div></td>
         </tr>
         <tr>
           <td style="width:50%">
-            <div class="sec">${isPurchaseInvoice || input.tradeScope === "local" ? "Seller:" : "Shipper:"}</div>
+            <div class="sec">${isPurchaseInvoice || input.tradeScope === "local" ? `${W("seller", "Seller")}:` : `${W("shipper", "Shipper")}:`}</div>
             <div class="v"><b>${dash(shipperName)}</b></div>
-            ${seller.accountCode || seller.accountName ? `<div class="v" style="font-size:8pt;color:#1e3a8a;font-weight:700">A/C: ${esc([seller.accountCode, seller.accountName && seller.accountName !== shipperName ? seller.accountName : null].filter(Boolean).join(" — "))}</div>` : ""}
+            ${seller.accountCode || seller.accountName ? `<div class="v" style="font-size:8pt;color:#1e3a8a;font-weight:700">${WE("account_abbr", "A/C")}: ${esc([seller.accountCode, seller.accountName && seller.accountName !== shipperName ? seller.accountName : null].filter(Boolean).join(" — "))}</div>` : ""}
             ${isReal(shipperAddress) ? `<div class="v">${esc(shipperAddress)}</div>` : ""}
-            ${isPurchaseInvoice && isReal(seller.phone) ? `<div class="v">TEL: ${esc(seller.phone)}</div>` : ""}
+            ${isPurchaseInvoice && isReal(seller.phone) ? `<div class="v">${WU("tel", "Tel")}: ${esc(seller.phone)}</div>` : ""}
             ${isPurchaseInvoice && isReal(seller.taxId) ? `<div class="v">${TAXID}: ${esc(seller.taxId)}</div>` : ""}
-            ${isReal(shipperEmail) ? `<div class="v">EMAIL: ${esc(shipperEmail)}</div>` : ""}
+            ${isReal(shipperEmail) ? `<div class="v">${esc(tUi(lang, "dgtc.email" as never, "Email").toUpperCase())}: ${esc(shipperEmail)}</div>` : ""}
           </td>
           <td colspan="2" style="padding:0">
             <table class="meta" style="width:100%;border-collapse:collapse">
-              <tr><td class="mk" style="width:50%">${input.docType === "tax_invoice" ? "Tax Invoice No:" : "Invoice / Bill No:"}</td><td class="mv">${dash(input.docNo)}</td><td class="mk">Date:</td><td class="mv">${dmy(input.docDate)}</td></tr>
-              <tr><td class="mk">Invoice No:</td><td class="mv">${dash(input.referenceNos?.invoice)}</td><td class="mk">Invoice Date:</td><td class="mv">${dmy(input.docDate)}</td></tr>
+              <tr><td class="mk" style="width:50%">${input.docType === "tax_invoice" ? `${WE("tax_invoice_no", "Tax Invoice No")}:` : `${WE("invoice_bill_no", "Invoice / Bill No")}:`}</td><td class="mv">${dash(input.docNo)}</td><td class="mk">${esc(tUi(lang, "dgtc.date" as never, "Date"))}:</td><td class="mv">${dmy(input.docDate)}</td></tr>
+              <tr><td class="mk">${esc(tUi(lang, "dgtc.invoice_no" as never, "Invoice No."))}:</td><td class="mv">${dash(input.referenceNos?.invoice)}</td><td class="mk">${WE("invoice_date", "Invoice Date")}:</td><td class="mv">${dmy(input.docDate)}</td></tr>
             </table>
           </td>
         </tr>
         <tr>
           <td style="width:50%">
-            <div class="sec">${isPurchaseInvoice || input.tradeScope === "local" ? "Buyer:" : "Consignee (Notify Party):"}</div>
+            <div class="sec">${isPurchaseInvoice || input.tradeScope === "local" ? `${W("buyer", "Buyer")}:` : `${W("consignee_notify", "Consignee (Notify Party)")}:`}</div>
             <div class="v"><b>${dash(buyer.name)}</b></div>
-            ${buyer.accountCode || buyer.accountName ? `<div class="v" style="font-size:8pt;color:#1e3a8a;font-weight:700">A/C: ${esc([buyer.accountCode, buyer.accountName && buyer.accountName !== buyer.name ? buyer.accountName : null].filter(Boolean).join(" — "))}</div>` : ""}
-            ${isReal(buyer.accountNumber) && buyer.accountNumber !== buyer.accountCode ? `<div class="v">Account No: ${esc(buyer.accountNumber)}</div>` : ""}
+            ${buyer.accountCode || buyer.accountName ? `<div class="v" style="font-size:8pt;color:#1e3a8a;font-weight:700">${WE("account_abbr", "A/C")}: ${esc([buyer.accountCode, buyer.accountName && buyer.accountName !== buyer.name ? buyer.accountName : null].filter(Boolean).join(" — "))}</div>` : ""}
+            ${isReal(buyer.accountNumber) && buyer.accountNumber !== buyer.accountCode ? `<div class="v">${WE("account_no", "Account No")}: ${esc(buyer.accountNumber)}</div>` : ""}
             ${isReal(buyer.address) ? `<div class="v">${esc(buyer.address)}</div>` : ""}
-            ${isReal(buyer.phone) ? `<div class="v">TEL: ${esc(buyer.phone)}</div>` : ""}
-            ${isReal(buyer.email) ? `<div class="v">EMAIL: ${esc(buyer.email)}</div>` : ""}
-            ${isReal(buyer.registrationNumber) ? `<div class="v">Registration No: ${esc(buyer.registrationNumber)}</div>` : ""}
+            ${isReal(buyer.phone) ? `<div class="v">${WU("tel", "Tel")}: ${esc(buyer.phone)}</div>` : ""}
+            ${isReal(buyer.email) ? `<div class="v">${esc(tUi(lang, "dgtc.email" as never, "Email").toUpperCase())}: ${esc(buyer.email)}</div>` : ""}
+            ${isReal(buyer.registrationNumber) ? `<div class="v">${WE("registration_no", "Registration No")}: ${esc(buyer.registrationNumber)}</div>` : ""}
             ${isReal(buyer.taxId) ? `<div class="v">${TAXID}: ${esc(buyer.taxId)}</div>` : ""}
           </td>
           <td style="width:25%">
-            <div class="sec">Place of Delivery:</div>
+            <div class="sec">${esc(tUi(lang, "dgtc.place_delivery" as never, "Place of Delivery"))}:</div>
             <div class="v">${dash(transport?.placeOfDelivery || input.delivery?.deliveryTerms)}</div>
           </td>
           <td style="width:25%">
-            <div class="sec">FINAL DESTINATION:</div>
+            <div class="sec">${esc(tUi(lang, "dgtc.final_destination" as never, "Final Destination"))}:</div>
             <div class="v">${dash(transport?.finalDestination)}</div>
           </td>
         </tr>
@@ -301,25 +311,25 @@ export function renderTaxInvoice(booked: TradeDocumentInput, flags: InvoiceTempl
       <div class="goods-wrap">
         <table class="goods">
           <thead><tr>
-            <th style="width:4%">S#</th>
-            <th style="width:17%">GOODS · BRAND · SIZE</th>
-            <th style="width:7%">HS CODE</th>
-            <th style="width:7%">ORIGIN</th>
-            <th style="width:8%">QUANTITY<br/>UNIT</th>
-            <th style="width:11%">PER CARTON<br/>GROSS / NET</th>
-            <th style="width:12%">TOTAL WEIGHT<br/>GROSS / NET</th>
-            <th style="width:7%">RATE<br/>${esc(cur)}/${esc(rateLabel)}</th>
-            <th style="width:8%">AMOUNT<br/>${esc(cur)}</th>
+            <th style="width:4%">${WE("sr", "S#")}</th>
+            <th style="width:17%">${esc(WU("goods_brand_size", "Goods · Brand · Size"))}</th>
+            <th style="width:7%">${esc(tUi(lang, "dgtc.hs_code" as never, "HS Code"))}</th>
+            <th style="width:7%">${esc(tUi(lang, "dgtc.origin" as never, "Origin"))}</th>
+            <th style="width:8%">${WE("quantity_unit", "Quantity / Unit")}</th>
+            <th style="width:11%">${WE("per_carton", "Per carton")}<br/>${WE("gross_net", "Gross / Net")}</th>
+            <th style="width:12%">${WE("total_weight", "Total weight")}<br/>${WE("gross_net", "Gross / Net")}</th>
+            <th style="width:7%">${WE("rate", "Rate")}<br/>${esc(cur)}/${esc(rateLabel)}</th>
+            <th style="width:8%">${WE("amount", "Amount")}<br/>${esc(cur)}</th>
             <th style="width:6%">${TAX} %</th>
             <th style="width:6%">${TAX}<br/>${esc(cur)}</th>
-            <th style="width:8%">FINAL<br/>${esc(cur)}</th>
+            <th style="width:8%">${WE("final_col", "Final")}<br/>${esc(cur)}</th>
           </tr></thead>
           <tbody>${goodsRows}<tr class="fill"><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></tbody>
           <tfoot><tr>
-            <td colspan="4" class="b">TOTAL</td>
+            <td colspan="4" class="b">${esc(tUi(lang, "dgtc.total" as never, "TOTAL"))}</td>
             <td class="c b">${isReal(totalPacks) ? `${esc(num(totalPacks))} ${esc(unitWord)}` : "—"}</td>
             <td></td>
-            <td class="c b">${totalNet != null ? `${w3(totalNet)} KG` : "—"}</td>
+            <td class="c b">${totalNet != null ? `${w3(totalNet)} ${kgW}` : "—"}</td>
             <td></td>
             <td class="r b">${totals.subTotal != null ? esc(money(totals.subTotal)) : "—"}</td>
             <td></td>
@@ -334,38 +344,38 @@ export function renderTaxInvoice(booked: TradeDocumentInput, flags: InvoiceTempl
           <tr>
             <td style="width:55%;padding:0">
               <div style="padding:4px 6px;border-bottom:1px solid #000">
-                <div class="sec">Bill details:</div>
+                <div class="sec">${WE("bill_details", "Bill details")}:</div>
                 ${billDetails.length ? billDetails.map((p) => `<div class="v">${esc(p)}</div>`).join("") : `<div class="v">—</div>`}
               </div>
               <div class="bank" style="padding:4px 6px">
-                <div class="sec">Bank details:</div>
+                <div class="sec">${WE("bank_details", "Bank details")}:</div>
                 ${isReal(bank?.accountTitle) ? `<p><b>${esc(String(bank?.accountTitle))}</b></p>` : ""}
-                <p><b>BANK:</b> ${val(bank?.bankName)}${isReal(bank?.bankAddress || bank?.branchName) ? `, ${val(bank?.bankAddress || bank?.branchName)}` : ""}</p>
-                <p><b>BENEFICIARY:</b> ${val(bank?.accountTitle)}</p>
-                <p><b>ACCOUNT NO:</b> ${val(bank?.accountNumber)}</p>
-                <p><b>IBAN NO:</b> ${val(bank?.iban)}</p>
-                <p><b>SWIFT CODE:</b> ${val(bank?.swift)} · <b>CHARGES:</b> REMITTER</p>
+                <p><b>${esc(W("bank", "Bank").toUpperCase())}:</b> ${val(bank?.bankName)}${isReal(bank?.bankAddress || bank?.branchName) ? `, ${val(bank?.bankAddress || bank?.branchName)}` : ""}</p>
+                <p><b>${esc(W("beneficiary", "Beneficiary").toUpperCase())}:</b> ${val(bank?.accountTitle)}</p>
+                <p><b>${esc(W("account_no", "Account No").toUpperCase())}:</b> ${val(bank?.accountNumber)}</p>
+                <p><b>${esc(W("iban_no", "IBAN No").toUpperCase())}:</b> ${val(bank?.iban)}</p>
+                <p><b>${esc(W("swift_code", "SWIFT Code").toUpperCase())}:</b> ${val(bank?.swift)} · <b>${esc(W("charges", "Charges").toUpperCase())}:</b> ${esc(W("remitter", "Remitter").toUpperCase())}</p>
               </div>
             </td>
             <td style="width:45%;padding:0">
               <table class="tot">
-                <tr><td class="n">TOTAL QUANTITY</td><td class="v">${totalQty != null ? `${esc(num(totalQty))} ${esc(unitWord)}` : isReal(totalPacks) ? `${esc(num(totalPacks))} ${esc(unitWord)}` : "—"}</td></tr>
-                <tr><td class="n">GROSS WEIGHT</td><td class="v">${totalGross != null ? `${w3(totalGross)} KG` : "—"}</td></tr>
-                <tr class="line"><td class="n">NET WEIGHT</td><td class="v">${totalNet != null ? `${w3(totalNet)} KG` : "—"}</td></tr>
-                <tr><td class="n">TOTAL AMOUNT (BEFORE ${TAX})</td><td class="v">${esc(cur)} ${totals.subTotal != null ? esc(money(totals.subTotal)) : "—"}</td></tr>
+                <tr><td class="n">${esc(tUi(lang, "dgtc.total_quantity" as never, "Total Quantity").toUpperCase())}</td><td class="v">${totalQty != null ? `${esc(num(totalQty))} ${esc(unitWord)}` : isReal(totalPacks) ? `${esc(num(totalPacks))} ${esc(unitWord)}` : "—"}</td></tr>
+                <tr><td class="n">${esc(W("gross_weight", "Gross weight").toUpperCase())}</td><td class="v">${totalGross != null ? `${w3(totalGross)} ${kgW}` : "—"}</td></tr>
+                <tr class="line"><td class="n">${esc(W("net_weight", "Net weight").toUpperCase())}</td><td class="v">${totalNet != null ? `${w3(totalNet)} ${kgW}` : "—"}</td></tr>
+                <tr><td class="n">${esc(W("total_amount_before", "Total amount (before {tax})").replace("{tax}", String(input.taxTerms?.taxLabel || "VAT")).toUpperCase())}</td><td class="v">${esc(cur)} ${totals.subTotal != null ? esc(money(totals.subTotal)) : "—"}</td></tr>
                 <tr><td class="n">${esc(vatTotalLabel)}</td><td class="v">${esc(cur)} ${totals.taxAmount != null ? esc(money(totals.taxAmount)) : "—"}</td></tr>
-                <tr class="grand"><td class="n">FINAL AMOUNT</td><td class="v">${esc(cur)} ${totals.grandTotal != null ? esc(money(totals.grandTotal)) : "—"}</td></tr>
+                <tr class="grand"><td class="n">${esc(W("final_amount", "Final amount").toUpperCase())}</td><td class="v">${esc(cur)} ${totals.grandTotal != null ? esc(money(totals.grandTotal)) : "—"}</td></tr>
                 ${dEn.amountInWords ? `<tr><td colspan="2" class="words">${esc(String(dEn.amountInWords))}</td></tr>` : ""}
               </table>
               <div style="border-top:1px solid #000;padding:3px 6px">
-                <div class="sec">Company stamp &amp; signature</div>
+                <div class="sec">${WE("stamp_signature", "Company stamp & signature")}</div>
                 ${stamp}
               </div>
             </td>
           </tr>
           <tr>
             <td colspan="2">
-              <div class="notes"><b>NOTES:</b> ${(isReal(input.notes) ? [esc(String(input.notes))] : STANDARD_NOTES.map(esc)).join("<br/>")}</div>
+              <div class="notes"><b>${esc(W("notes", "Notes").toUpperCase())}:</b> ${(isReal(input.notes) ? [esc(String(input.notes))] : STANDARD_NOTE_KEYS.map(([k, fb]) => esc(tUi(lang, k as never, fb).toUpperCase()))).join("<br/>")}</div>
             </td>
           </tr>
         </table>
@@ -378,7 +388,7 @@ export function renderTaxInvoice(booked: TradeDocumentInput, flags: InvoiceTempl
   `;
 
   return documentShell({
-    lang: "en", dir: "ltr", title: headline, docNo: input.docNo, docTitle: headline,
+    lang, dir: isRtl ? "rtl" : "ltr", title: headline, docNo: input.docNo, docTitle: headline,
     brandName: dEn.brandName, stamp: dEn.stamp, orientation: landscape ? "landscape" : "portrait", style, body,
     autoPrint: input.autoPrint, pageLabel: dEn.pageLabel, ofLabel: dEn.ofLabel,
   });
