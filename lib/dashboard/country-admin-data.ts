@@ -3,14 +3,15 @@ import { withLocalPg } from "@/lib/db/local-postgres";
 import type { ErpSession } from "@/lib/auth/session";
 import { loadStockJournal } from "@/lib/services/stock-journal-service";
 import { sqlInvestmentAccountVisible, sqlInvestmentEntryVisible } from "@/lib/investment/access";
+import { billLocalValue, billOpenShare, cashBankCategoryCodesSql, cashBankPrefilterSql, classifyCashBank, convert, num, rateMap } from "@/lib/dashboard/money";
 
 /**
  * Country Admin dashboard figures — READ ONLY, live records of ONE country (owner design 28 Dec 2026).
  * Money is the country's own currency:
  *   - sales / purchase bills: the local value each bill stores (total_goods_local, else order_total — both are in the branch's local currency);
- *   - receivable: open part of each sales bill (order_total − paid_amount);
- *   - payable: the open share of each purchase bill (remaining_due is in the purchase currency, so its share of total_goods_original
- *     is applied to the local value);
+ *   - receivable / payable: the open share of each bill applied to its local value; the unit of remaining_amount / remaining_due
+ *     (purchase or local currency — both occur) is detected by billOpenShare (lib/dashboard/money.ts);
+ *   - cash / bank: ledgers of cash/bank accounts (category B/C, B, … or a bank link — classifyCashBank);
  *   - cash / bank ledgers: converted through the latest Daily USD Rates (ledger currency → USD → country currency). A currency
  *     with no saved rate is NOT guessed — it is listed in `fin.unconverted`.
  * A figure with no source stays 0 / empty. Investment accounts / entries follow the shared visibility rule.
@@ -71,10 +72,6 @@ export async function loadDashboardCountries(): Promise<Array<{ id: string; name
   }
 }
 
-const num = (v: unknown) => {
-  const n = Number(v ?? 0);
-  return Number.isFinite(n) ? n : 0;
-};
 const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : v ? String(v) : "");
 
 /**
@@ -94,12 +91,6 @@ export async function loadCountryAdminDashboard(session: ErpSession, countryId: 
       // local value of a bill / open part of it (see header)
       const soLocal = sql`coalesce(nullif(s.total_goods_local, 0), s.order_total, 0)`;
       const poLocal = sql`coalesce(nullif(p.total_goods_local, 0), p.order_total, 0)`;
-      const soOpen = sql`(case when coalesce(s.order_total, 0) > 0 then ${soLocal} * least(greatest(s.order_total - coalesce(s.paid_amount, 0), 0) / s.order_total, 1) else 0 end)`;
-      const poOpen = sql`(case
-          when coalesce(p.total_goods_original, 0) > 0 then ${poLocal} * least(greatest(coalesce(p.remaining_due, 0), 0) / p.total_goods_original, 1)
-          when coalesce(p.order_total, 0) > 0 then ${poLocal} * least(greatest(coalesce(p.remaining_due, 0), 0) / p.order_total, 1)
-          else 0 end)`;
-
       const [country] = await q(sql`select id, name, upper(iso2) iso2, upper(coalesce(currency_code, '')) currency from countries where id = ${countryId}::uuid limit 1`);
 
       const [c] = await q(sql`
@@ -133,9 +124,18 @@ export async function loadCountryAdminDashboard(session: ErpSession, countryId: 
           (select coalesce(sum(${poLocal}), 0) from po p where p.created_at >= date_trunc('month', now()))::float8 purchase_m,
           (select coalesce(sum(${poLocal}), 0) from po p where p.created_at >= date_trunc('month', now()) - interval '1 month' and p.created_at < date_trunc('month', now()))::float8 purchase_lm,
           (select coalesce(sum(${soLocal}), 0) from so s where s.created_at >= date_trunc('year', now()))::float8 sales_y,
-          (select coalesce(sum(${poLocal}), 0) from po p where p.created_at >= date_trunc('year', now()))::float8 purchase_y,
-          (select coalesce(sum(${soOpen}), 0) from so s)::float8 receivable,
-          (select coalesce(sum(${poOpen}), 0) from po p)::float8 payable
+          (select coalesce(sum(${poLocal}), 0) from po p where p.created_at >= date_trunc('year', now()))::float8 purchase_y
+      `);
+      // open part of every bill (receivable / payable) — worked out in TS, the unit of remaining_due / remaining_amount varies
+      const openBills = await q(sql`
+        select 'po' k, p.city_branch_id, case when p.city_branch_id is null then p.country_branch_id end country_branch_id,
+          p.total_goods_local, p.order_total, p.total_goods_original, p.remaining_due remaining,
+          (coalesce(p.advance_paid, 0) + coalesce(p.remaining_paid, 0) + coalesce(p.credit_amount, 0)) paid
+        from purchase_orders p where p.deleted_at is null and p.country_id = ${countryId}::uuid
+        union all
+        select 'so', s.city_branch_id, case when s.city_branch_id is null then s.country_branch_id end,
+          s.total_goods_local, s.order_total, s.total_goods_original, s.remaining_amount, coalesce(s.paid_amount, 0)
+        from sales_orders s where s.deleted_at is null and s.country_id = ${countryId}::uuid
       `);
 
       const rates = await q(sql`
@@ -146,16 +146,17 @@ export async function loadCountryAdminDashboard(session: ErpSession, countryId: 
       `);
 
       // cash / bank balances of the country, per branch and currency
+      const cbCodes = await q(cashBankCategoryCodesSql(sql));
       const cashBank = await q(sql`
-        select case when ea.bank_id is not null then 'bank' else 'cash' end kind,
+        select ea.category, ea.name, l.name ledger_name, ea.bank_id, ea.kind,
                upper(coalesce(nullif(trim(l.currency), ''), ea.currency, 'USD')) currency,
                l.country_branch_id, l.city_branch_id,
                coalesce(sum(l.current_balance), 0)::float8 balance
         from ledgers l join enterprise_accounts ea on ea.id = l.enterprise_account_id
         where l.deleted_at is null and ea.deleted_at is null and l.country_id = ${countryId}::uuid
-          and (ea.bank_id is not null or ea.name ilike '%cash%' or coalesce(ea.category, '') ilike '%cash%')
+          and ${cashBankPrefilterSql(sql, "ea", "l")}
           and ${sqlInvestmentAccountVisible(sql, session, "ea.id")}
-        group by 1, 2, 3, 4
+        group by 1, 2, 3, 4, 5, 6, 7, 8
       `);
 
       const monthly = await q(sql`
@@ -171,7 +172,7 @@ export async function loadCountryAdminDashboard(session: ErpSession, countryId: 
       // per-branch figures: a bill belongs to its city branch, otherwise to its main branch
       const soBranch = await q(sql`
         select s.city_branch_id, case when s.city_branch_id is null then s.country_branch_id end country_branch_id,
-               coalesce(sum(${soLocal}), 0)::float8 sales, coalesce(sum(${soOpen}), 0)::float8 receivable
+               coalesce(sum(${soLocal}), 0)::float8 sales
         from sales_orders s where s.deleted_at is null and s.country_id = ${countryId}::uuid group by 1, 2`);
       const poBranch = await q(sql`
         select p.city_branch_id, case when p.city_branch_id is null then p.country_branch_id end country_branch_id, coalesce(sum(${poLocal}), 0)::float8 purchase
@@ -217,35 +218,30 @@ export async function loadCountryAdminDashboard(session: ErpSession, countryId: 
         order by max(d.last_seen_at) desc limit 8
       `);
 
-      return { country, c, online, f, rates, cashBank, monthly, mains, cities, soBranch, poBranch, usersBranch, apprCount, approvals, rozCount, roz, live };
+      return { country, c, online, f, openBills, rates, cbCodes, cashBank, monthly, mains, cities, soBranch, poBranch, usersBranch, apprCount, approvals, rozCount, roz, live };
     });
     if (!data) return { ...emptyCountryAdminData({ id: countryId }), error: "Database not available" };
 
     const co: any = data.country ?? {};
     const currency = String(co.currency || "USD");
-    const rateOf = new Map<string, number>((data.rates as any[]).map((r) => [String(r.currency), num(r.rate)]));
-    rateOf.set("USD", 1);
-    const ownRate = rateOf.get(currency);
+    const rateOf = rateMap(data.rates as any[]);
     /** amount in `cur` → country currency; null when a rate is missing */
-    const toLocal = (amount: number, cur: string): number | null => {
-      if (cur === currency) return amount;
-      const r = rateOf.get(cur);
-      if (!r || !ownRate) return null;
-      return (amount / r) * ownRate;
-    };
+    const toLocal = (amount: number, cur: string): number | null => convert(amount, cur, currency, rateOf);
 
     let cash = 0, bank = 0;
     const unconverted = new Set<string>();
     const cashByBranch = new Map<string, number>();
+    const extraCodes = (data.cbCodes as any[]).map((r) => String(r.code));
     for (const r of data.cashBank as any[]) {
+      const kind = classifyCashBank({ category: r.category, name: r.name, ledgerName: r.ledger_name, bankId: r.bank_id, kind: r.kind }, extraCodes);
       const bal = num(r.balance);
-      if (!bal) continue;
+      if (!kind || !bal) continue;
       const v = toLocal(bal, String(r.currency));
       if (v === null) {
         unconverted.add(String(r.currency));
         continue;
       }
-      if (r.kind === "bank") bank += v;
+      if (kind === "bank") bank += v;
       else cash += v;
       const key = r.city_branch_id ? `city:${r.city_branch_id}` : r.country_branch_id ? `main:${r.country_branch_id}` : "";
       if (key) cashByBranch.set(key, (cashByBranch.get(key) ?? 0) + v);
@@ -261,7 +257,18 @@ export async function loadCountryAdminDashboard(session: ErpSession, countryId: 
       return m;
     };
     const salesBy = sumBy(data.soBranch as any[], "sales");
-    const recBy = sumBy(data.soBranch as any[], "receivable");
+    // receivable / payable: the open share of each bill's local value (lib/dashboard/money.ts)
+    let receivable = 0, payable = 0;
+    const recBy = new Map<string, number>();
+    for (const r of data.openBills as any[]) {
+      const local = billLocalValue(r.total_goods_local, r.order_total);
+      const open = local * billOpenShare({ remaining: r.remaining, paid: r.paid, original: r.total_goods_original, local });
+      if (r.k === "so") {
+        receivable += open;
+        const k = keyOf(r);
+        if (k) recBy.set(k, (recBy.get(k) ?? 0) + open);
+      } else payable += open;
+    }
     const purBy = sumBy(data.poBranch as any[], "purchase");
     const usersBy = sumBy(data.usersBranch as any[], "n");
     const allowCity = onlyCityIds ? new Set(onlyCityIds) : null;
@@ -323,8 +330,8 @@ export async function loadCountryAdminDashboard(session: ErpSession, countryId: 
         salesLastMonth: num(f.sales_lm),
         purchaseThisMonth: num(f.purchase_m),
         purchaseLastMonth: num(f.purchase_lm),
-        receivable: num(f.receivable),
-        payable: num(f.payable),
+        receivable,
+        payable,
         cash,
         bank,
         profitYear: num(f.sales_y) - num(f.purchase_y),
