@@ -50,6 +50,8 @@ export type PrintDocument = {
   terms?: string[];
   bank?: PrintField[];
   notes?: { label: string; text: string } | null;
+  /** the message to the customer, ready to print (lib/reports/customer-message.ts) */
+  customerMessage?: string;
   signatures?: string[];
   /** a small last line, such as "computer generated" */
   closing?: string | null;
