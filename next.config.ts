@@ -332,6 +332,11 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // printed papers open in windows and saved files of their own, which read these fonts from the ERP
+        source: "/fonts/:path*",
+        headers: [{ key: "Access-Control-Allow-Origin", value: "*" }, { key: "Cache-Control", value: "public, max-age=2592000" }],
+      },
+      {
         source: "/dashboard/:path*",
         headers: [
           { key: "Cache-Control", value: "no-store, no-cache, must-revalidate, proxy-revalidate" },
