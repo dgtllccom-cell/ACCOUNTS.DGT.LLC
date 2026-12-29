@@ -7,6 +7,7 @@ import { InstallAppBanner } from "@/components/layout/install-app-banner";
 import { DgtConnectWidget } from "@/features/dgt-connect/dgt-connect-widget";
 import { NativeAppShell } from "@/components/layout/native-app-shell";
 import { TableTokenGuard } from "@/components/layout/table-token-guard";
+import type { MenuPosition } from "@/lib/ui/menu-layout-model";
 
 export function DashboardShell({
   children,
@@ -20,7 +21,8 @@ export function DashboardShell({
   ledgerVisibility,
   canViewFinancials,
   lang,
-  scopeDisplay
+  scopeDisplay,
+  menuPosition
 }: {
   children: React.ReactNode;
   userEmail: string;
@@ -34,6 +36,7 @@ export function DashboardShell({
   canViewFinancials?: boolean;
   lang: SupportedLanguage;
   scopeDisplay?: SessionScopeDisplay | null;
+  menuPosition?: MenuPosition;
 }) {
   const isDemoMode = userEmail === "Demo mode" || userEmail === "Template preview";
 
@@ -52,6 +55,7 @@ export function DashboardShell({
         userEmail={userEmail}
         userName={userName}
         scopeDisplay={scopeDisplay}
+        menuPosition={menuPosition}
       >
         {isDemoMode ? (
           <div className="mb-6 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">

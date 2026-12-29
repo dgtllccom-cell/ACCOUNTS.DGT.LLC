@@ -343,7 +343,7 @@ export function CountryAdminDashboardView({ data, layout, countries, isSuperAdmi
   const countryOptions = countries.length ? countries : [{ id: cid, name: data.country.name, currency_code: cur }];
 
   return (
-    <DashboardRoot role="country_admin" testId="country-admin-dashboard">
+    <DashboardRoot role="country_admin" theme={config.theme} testId="country-admin-dashboard">
       <DemoTopBar
         testId="country-top"
         level="country"

@@ -303,7 +303,7 @@ export function BranchDashboardView({
   const title = s.t("title", "Branch Dashboard");
 
   return (
-    <DashboardRoot role="branch" testId="branch-dashboard">
+    <DashboardRoot role="branch" theme={config.theme} testId="branch-dashboard">
       <DemoTopBar testId="branch-top" icon={<Building2 />} title={title} onBack={() => router.back()} backLabel={g("pa.back", "Back")}>
         <select aria-label={g("dashk.role_country", "Role and country")} className={`${demoSelect} max-w-full`} value={`branch:${b.id}`} onChange={(e) => go(e.target.value)} data-testid="branch-picker">
           {isSuperAdmin ? (

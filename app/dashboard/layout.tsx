@@ -9,6 +9,7 @@ import { appChannelFromUserAgent, channelAllowsSession } from "@/lib/mobile/app-
 import { supportedLanguages, type SupportedLanguage } from "@/lib/i18n/languages";
 import { resolveSessionScopeDisplay } from "@/lib/permissions/scope-display";
 import { isTruckTrial, TRUCK_TRIAL_HOME } from "@/lib/permissions/truck-trial";
+import { readMenuLayout } from "@/lib/ui/menu-layout";
 
 function normalizeLanguage(value: string | undefined): SupportedLanguage | null {
   if (!value) return null;
@@ -55,7 +56,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     if (!decision.allowed) forbidden();
   }
 
-  const scopeDisplay = await resolveSessionScopeDisplay(session);
+  const [scopeDisplay, menuPosition] = await Promise.all([resolveSessionScopeDisplay(session), readMenuLayout()]);
 
   return (
     <DashboardShell
@@ -70,6 +71,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       canViewFinancials={session.canViewFinancials}
       lang={cookieLang ?? session.preferredLanguage ?? "en"}
       scopeDisplay={scopeDisplay}
+      menuPosition={menuPosition}
     >
       {children}
     </DashboardShell>

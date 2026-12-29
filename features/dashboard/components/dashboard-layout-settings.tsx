@@ -27,6 +27,8 @@ import {
   type WidgetSize
 } from "@/lib/dashboard/layout";
 import { useDashboardLayout } from "@/lib/dashboard/use-dashboard-layout";
+import { DashboardThemeCard } from "./dashboard-theme-card";
+import { MenuPositionCard } from "@/features/settings/components/menu-position-card";
 
 /** "14 May 2026 · 13:05" with the month name in the reader's language (lib/datetime/erp-date.ts). */
 function savedAt(iso: string | null, lang: string): string | null {
@@ -56,7 +58,7 @@ export function DashboardLayoutSettings({ role, initial }: { role: DashboardRole
     const w = byId.get(id)!;
     return s.tGlobal(w.titleKey, w.title);
   };
-  const dirty = JSON.stringify([draft.order, draft.hidden, draft.sizes]) !== JSON.stringify([saved.order, saved.hidden, saved.sizes]);
+  const dirty = JSON.stringify([draft.order, draft.hidden, draft.sizes, draft.theme]) !== JSON.stringify([saved.order, saved.hidden, saved.sizes, saved.theme]);
 
   const move = (id: string, step: -1 | 1) =>
     setDraft((c) => {
@@ -91,7 +93,7 @@ export function DashboardLayoutSettings({ role, initial }: { role: DashboardRole
   const last = savedAt(saved.updated_at, s.lang);
 
   return (
-    <DashboardRoot role={role} testId={`dashboard-settings-${role}`}>
+    <DashboardRoot role={role} theme={draft.theme} testId={`dashboard-settings-${role}`}>
       <DemoTopBar
         testId="dashboard-settings-top"
         icon={<LayoutDashboard />}
@@ -188,6 +190,11 @@ export function DashboardLayoutSettings({ role, initial }: { role: DashboardRole
           </div>
           {dirty ? <p className="dk-note" style={{ color: "#b45309", fontWeight: 700 }}>{s.t("unsaved", "Changes are not saved yet — press Save.")}</p> : null}
         </section>
+
+        {/* Design & colour — own component (dashboard-theme-card.tsx), saved with the Save button in config.theme */}
+        <DashboardThemeCard role={role} theme={draft.theme} onChange={(theme) => setDraft((c) => ({ ...c, theme }))} />
+        {/* Menu position (whole ERP, saves at once) — self-contained card, see features/settings/components/menu-position-card.tsx */}
+        <MenuPositionCard className="no-print" />
       </div>
       {ok ? <div className="dk-ok" role="status">{s.t("saved", "Saved")}</div> : null}
     </DashboardRoot>

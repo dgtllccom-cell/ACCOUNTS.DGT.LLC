@@ -304,7 +304,7 @@ export function ShippingLineDashboardView({
   };
 
   return (
-    <DashboardRoot role="shipping_line" testId="shipping-line-dashboard">
+    <DashboardRoot role="shipping_line" theme={config.theme} testId="shipping-line-dashboard">
       <DemoTopBar
         testId="shipping-line-top"
         level={sc.level === "all" ? "super" : sc.level === "country" ? "country" : "branch"}
