@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-/** PUT { role, order, hidden, sizes } — Super Admin only. Values are cleaned against the role's catalogue. */
+/** PUT { role, order, hidden, sizes, theme } — Super Admin only. Values are cleaned against the role's catalogue. */
 export async function PUT(request: NextRequest) {
   try {
     const session = await requireErpSession();

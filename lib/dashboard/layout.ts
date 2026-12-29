@@ -3,11 +3,13 @@
  *
  *   Roles ............ "super_admin" | "country_admin" | "branch" | "shipping_line"   (DashboardRole)
  *   Storage .......... table public.dashboard_layouts (migration 20261304_dashboard_layouts.sql): one row per role,
- *                      column `config` jsonb = DashboardLayoutConfig { order, hidden, sizes, updated_at, updated_by, updated_by_name }.
+ *                      column `config` jsonb = DashboardLayoutConfig { order, hidden, sizes, theme, updated_at, updated_by, updated_by_name }.
+ *                      theme = { color: "#rrggbb", hero: "grad"|"solid"|"light", cards: "fill"|"line"|"mono" } — "Design & colour"
+ *                      of that role's dashboard (owner-approved demo 29 Dec 2026); missing / invalid → the role's own colour, grad, fill.
  *                      Server read/write: lib/dashboard/layout-store.ts (direct Postgres, never the client).
  *   API .............. GET  /api/erp/admin/dashboard-settings/layout?role=<role>  → { role, config, catalogue }
  *                           (Super Admin: any role; everyone else: only the role(s) their own login belongs to)
- *                      PUT  /api/erp/admin/dashboard-settings/layout  body { role, order, hidden, sizes }   (Super Admin only)
+ *                      PUT  /api/erp/admin/dashboard-settings/layout  body { role, order, hidden, sizes, theme }   (Super Admin only)
  *   Client hook ...... useDashboardLayout(role, initial?)  — lib/dashboard/use-dashboard-layout.ts
  *   Renderer ......... <DashboardGrid role config renderers={{ id: (size) => node }} />  — components/dashboard/dashboard-grid.tsx
  *                      3 columns → 2 (≤1100px) → 1 (≤700px). Size 1 = one column, 2 = two columns, 3 = full row.
@@ -39,10 +41,30 @@ export type DashboardWidgetDef = {
   defaultSize: WidgetSize;
 };
 
+export const DASHBOARD_HERO_STYLES = ["grad", "solid", "light"] as const;
+export const DASHBOARD_CARD_STYLES = ["fill", "line", "mono"] as const;
+export type DashboardHeroStyle = (typeof DASHBOARD_HERO_STYLES)[number];
+export type DashboardCardStyle = (typeof DASHBOARD_CARD_STYLES)[number];
+/** "Design & colour" of one role dashboard: main colour (top band, buttons, highlights), top band style, number card style. */
+export type DashboardTheme = { color: string; hero: DashboardHeroStyle; cards: DashboardCardStyle };
+
+/** The 8 preset colours of the Design & colour card (owner-approved demo, variable TH of dash5.js). Names: dashk.th.c.<id>. */
+export const DASHBOARD_THEME_PRESETS: ReadonlyArray<{ id: string; name: string; color: string }> = [
+  { id: "royal_blue", name: "Royal blue", color: "#1d4ed8" },
+  { id: "teal", name: "Teal", color: "#0e7490" },
+  { id: "purple", name: "Purple", color: "#7c3aed" },
+  { id: "green", name: "Green", color: "#15803d" },
+  { id: "maroon", name: "Maroon", color: "#9f1239" },
+  { id: "gold", name: "Gold", color: "#b45309" },
+  { id: "slate", name: "Slate", color: "#334155" },
+  { id: "navy", name: "Navy", color: "#1e3a8a" }
+];
+
 export type DashboardLayoutConfig = {
   order: string[];
   hidden: string[];
   sizes: Record<string, WidgetSize>;
+  theme: DashboardTheme;
   updated_at: string | null;
   updated_by: string | null;
   updated_by_name?: string | null;
@@ -149,8 +171,28 @@ export function isDashboardRole(value: unknown): value is DashboardRole {
   return typeof value === "string" && (DASHBOARD_ROLES as readonly string[]).includes(value);
 }
 
+export function defaultTheme(role: DashboardRole): DashboardTheme {
+  return { color: DASHBOARD_ROLE_META[role].color, hero: "grad", cards: "fill" };
+}
+
+/** Clean a stored / posted theme: colour must be a #rgb / #rrggbb hex (returned as lower-case #rrggbb); unknown styles → defaults. */
+export function mergeTheme(role: DashboardRole, raw: unknown): DashboardTheme {
+  const base = defaultTheme(role);
+  if (!raw || typeof raw !== "object") return base;
+  const r = raw as Record<string, unknown>;
+  let color = base.color;
+  if (typeof r.color === "string") {
+    const v = r.color.trim().toLowerCase();
+    if (/^#[0-9a-f]{6}$/.test(v)) color = v;
+    else if (/^#[0-9a-f]{3}$/.test(v)) color = `#${v[1]}${v[1]}${v[2]}${v[2]}${v[3]}${v[3]}`;
+  }
+  const hero = (DASHBOARD_HERO_STYLES as readonly unknown[]).includes(r.hero) ? (r.hero as DashboardHeroStyle) : base.hero;
+  const cards = (DASHBOARD_CARD_STYLES as readonly unknown[]).includes(r.cards) ? (r.cards as DashboardCardStyle) : base.cards;
+  return { color, hero, cards };
+}
+
 export function defaultLayout(role: DashboardRole): DashboardLayoutConfig {
-  return { order: DASHBOARD_CATALOGUE[role].map((w) => w.id), hidden: [], sizes: {}, updated_at: null, updated_by: null, updated_by_name: null };
+  return { order: DASHBOARD_CATALOGUE[role].map((w) => w.id), hidden: [], sizes: {}, theme: defaultTheme(role), updated_at: null, updated_by: null, updated_by_name: null };
 }
 
 const isSize = (v: unknown): v is WidgetSize => v === 1 || v === 2 || v === 3;
@@ -176,7 +218,7 @@ export function mergeLayout(role: DashboardRole, raw: unknown): DashboardLayoutC
     }
   }
   const str = (v: unknown) => (typeof v === "string" && v ? v : null);
-  return { order, hidden, sizes, updated_at: str(r.updated_at), updated_by: str(r.updated_by), updated_by_name: str(r.updated_by_name) };
+  return { order, hidden, sizes, theme: mergeTheme(role, r.theme), updated_at: str(r.updated_at), updated_by: str(r.updated_by), updated_by_name: str(r.updated_by_name) };
 }
 
 export function widgetSize(role: DashboardRole, config: DashboardLayoutConfig, id: string): WidgetSize {

@@ -39,11 +39,11 @@ export function useDashboardLayout(role: DashboardRole, initial?: DashboardLayou
   }, [role]);
 
   const save = useCallback(
-    async (next: Pick<DashboardLayoutConfig, "order" | "hidden" | "sizes">) => {
+    async (next: Pick<DashboardLayoutConfig, "order" | "hidden" | "sizes" | "theme">) => {
       const res = await fetch("/api/erp/admin/dashboard-settings/layout", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role, order: next.order, hidden: next.hidden, sizes: next.sizes })
+        body: JSON.stringify({ role, order: next.order, hidden: next.hidden, sizes: next.sizes, theme: next.theme })
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) throw new Error(json?.error?.message || json?.message || `HTTP ${res.status}`);

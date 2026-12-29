@@ -3,7 +3,7 @@
 /**
  * Dashboard kit — building blocks shared by the four role dashboards (contract + how to add a widget: lib/dashboard/layout.ts).
  *
- *   <DashboardRoot role>        root wrapper: role colour (--rc), direction, the kit's CSS
+ *   <DashboardRoot role theme>  root wrapper: saved Design & colour (--rc, top band + number card style), direction, the kit's CSS
  *   <DashboardGrid role config renderers>   draws the saved blocks in saved order / width / visibility (3 → 2 → 1 columns)
  *   <DashCard size title sub>   one block (white card, title line with a small note on the end side)
  *   <KpiCards> <FinCards> <MonthBars> <Donut> <Pipeline> <StatusPill> <DashRow> <QuickLinks>   block bodies
@@ -17,12 +17,36 @@ import type { Route } from "next";
 import "./dashboard-kit.css";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { t } from "@/lib/i18n/ui";
-import { DASHBOARD_ROLE_META, visibleWidgets, type DashboardLayoutConfig, type DashboardRole, type WidgetSize } from "@/lib/dashboard/layout";
+import { DASHBOARD_ROLE_META, defaultTheme, visibleWidgets, type DashboardLayoutConfig, type DashboardTheme, type DashboardRole, type WidgetSize } from "@/lib/dashboard/layout";
 
-export function DashboardRoot({ role, children, className, testId }: { role: DashboardRole; children: React.ReactNode; className?: string; testId?: string }) {
+/** Text colour that stays readable on the main colour (white on dark colours, ink on very light own colours). */
+export function inkOn(hex: string): string {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!m) return "#ffffff";
+  const [r, g, b] = m.slice(1).map((x) => {
+    const c = parseInt(x, 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? "#0f172a" : "#ffffff";
+}
+
+/**
+ * Root of every role dashboard and settings page. `theme` = the role's saved "Design & colour" (config.theme):
+ * --rc main colour, dk-hero-<grad|solid|light> top band style, dk-cards-<fill|line|mono> number card style.
+ */
+export function DashboardRoot({ role, children, className, testId, theme }: { role: DashboardRole; children: React.ReactNode; className?: string; testId?: string; theme?: DashboardTheme | null }) {
   const s = useErpScreen("dashk");
+  const th = theme ?? defaultTheme(role);
+  const color = th.color || DASHBOARD_ROLE_META[role].color;
   return (
-    <div className={`dk${className ? ` ${className}` : ""}`} dir={s.dir} data-testid={testId} style={{ ["--rc" as string]: DASHBOARD_ROLE_META[role].color }}>
+    <div
+      className={`dk dk-hero-${th.hero} dk-cards-${th.cards}${className ? ` ${className}` : ""}`}
+      dir={s.dir}
+      data-testid={testId}
+      data-theme-hero={th.hero}
+      data-theme-cards={th.cards}
+      style={{ ["--rc" as string]: color, ["--rc-ink" as string]: inkOn(color) }}
+    >
       {children}
     </div>
   );
