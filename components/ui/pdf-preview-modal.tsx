@@ -43,7 +43,7 @@ const DOC_LANGS: Array<{ code: string; label: string }> = [
 ];
 
 export function PdfPreviewModal() {
-  const { isOpen, htmlContent: sourceHtml, title, rebuild, lang: docLang, documentKind, templateKey, defaultTemplate, formKey: givenKey, drawsDesign, closePrint, updateHtml } = usePrintStore();
+  const { isOpen, htmlContent: sourceHtml, title, rebuild, lang: docLang, documentKind, templateKey, defaultTemplate, formKey: givenKey, drawsDesign, message, closePrint, updateHtml } = usePrintStore();
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const lang = useActiveLanguage();
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
@@ -345,7 +345,7 @@ export function PdfPreviewModal() {
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 10000);
       }
-      setEmailDoc({ blob, filename: name, title: title || "ERP Document" });
+      setEmailDoc({ blob, filename: name, title: title || "ERP Document", message: message?.(previewLang || lang) });
     };
     // Generate PDF from the bundled html2pdf.js dependency. Keeping this local
     // avoids a CDN/network dependency in offline/VPS environments.
@@ -552,7 +552,7 @@ export function PdfPreviewModal() {
       // Continue to messaging window
     }
     // 2. Open WhatsApp Web / app with clear professional handover message
-    const msg = encodeURIComponent(documentShareMessage(previewLang || lang, { title }));
+    const msg = encodeURIComponent(message?.(previewLang || lang) ?? documentShareMessage(previewLang || lang, { title }));
     window.open(`https://wa.me/?text=${msg}`, '_blank');
   };
 

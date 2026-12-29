@@ -1,5 +1,6 @@
 "use client";
 
+import { customerMessage, customerMessageHtml } from "@/lib/reports/customer-message";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { useIntakeDraft } from "@/lib/document-intelligence/use-intake-draft";
 import { useEffect, useState, useMemo, useRef } from "react";
@@ -600,10 +601,12 @@ export function CustomerBillManagementView({ initialBillId, onBack }: { initialB
     printScreen();
   }
 
-  // Share via WhatsApp
+  const billFacts = { name: bill?.customer_name, number: bill?.bill_no, date: bill?.bill_date, total: grandTotal, currency: selectedCurrency, left: Number((grandTotal - (Number(bill?.paid_amount) || 0)).toFixed(2)) };
+
+  // Share via WhatsApp: the same message that stands at the bottom of the bill
   function handleShareWhatsApp() {
     if (!bill) return;
-    const msg = `*Customer Bill: ${bill.bill_no || "—"}*\nOrder(s): ${bill.order_no ?? "—"}\nCustomer: ${bill.customer_name ?? "—"}\nTotal Due: ${selectedCurrency} ${grandTotal.toFixed(2)}\nStatus: ${bill.status.toUpperCase()}`;
+    const msg = customerMessage(lang, billFacts);
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, "_blank");
   }
 
@@ -1680,6 +1683,8 @@ export function CustomerBillManagementView({ initialBillId, onBack }: { initialB
           </div>
         </div>
       </div>
+
+      {bill && <div data-testid="customer-message" dangerouslySetInnerHTML={{ __html: customerMessageHtml(lang, billFacts) }} />}
 
       {/* Confirmation Modal for General Ledger Posting */}
       {confirmPostOpen && (

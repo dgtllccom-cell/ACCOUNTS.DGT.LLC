@@ -10,6 +10,7 @@ import { renderBiltyDocument } from "@/lib/reports/trade-documents/bilty-documen
 import { getInvoiceTemplate } from "./registry";
 import { OFFICE_TEMPLATE_ID, renderOfficeInvoice } from "./office";
 import { withGroupSeal } from "@/lib/print-templates/group-seal";
+import { withCustomerMessage } from "@/lib/reports/customer-message";
 import { withPaperFonts } from "@/lib/print-templates/paper-fonts";
 import { renderDgtContract } from "./dgt-contract";
 import { DEFAULT_TEMPLATE_FLAGS, type InvoiceTemplateFlags } from "./types";
@@ -47,7 +48,7 @@ export function renderInvoiceHtml(
   // a bilty is always printed on the owner's bilty, whatever invoice layout is chosen
   const bilty = renderBiltyDocument(input);
   if (bilty) return withPaperFonts(bilty);
-  if (templateId === OFFICE_TEMPLATE_ID) return withGroupSeal(renderOfficeInvoice(input, flags));
+  if (templateId === OFFICE_TEMPLATE_ID) return withGroupSeal(withCustomerMessage(renderOfficeInvoice(input, flags), input));
   // DGT layout of a contract: the two-sheet Purchase / Sales Contract (owner 25-Dec-2026)
   if (templateId === "tax_invoice" && input.docType === "contract") return withGroupSeal(renderDgtContract(input, flags));
   const tpl = getInvoiceTemplate(templateId);
@@ -57,7 +58,7 @@ export function renderInvoiceHtml(
     input.layout === "uae_tax" && templateId !== "tax_invoice" && (input.docType === "sales_invoice" || input.docType === "tax_invoice")
       ? buildUaeTaxInvoiceHtml(input)
       : tpl.render(input, flags);
-  return withGroupWatermark(stretchGoodsTable(themeInvoiceHtml(html, colorId), input.orientation === "landscape"));
+  return withGroupWatermark(withCustomerMessage(stretchGoodsTable(themeInvoiceHtml(html, colorId), input.orientation === "landscape"), input));
 }
 
 /**
