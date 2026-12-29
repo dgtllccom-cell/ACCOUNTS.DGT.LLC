@@ -148,7 +148,7 @@
 .rv .way em{display:block;font-style:normal;font-size:26px;font-weight:800;line-height:1.3}
 .rv .way em small{font-size:14px;font-weight:600;color:#54697f}
 .rv .way span{display:block;color:#46607f;font-size:14.5px}
-.rv .way .ur{font-family:"Noto Nastaliq Urdu",serif;font-size:14.5px;line-height:2.1;color:#0b1f3a}
+.rv .way .ur{font-family:var(--font-nastaliq),serif;font-size:14.5px;line-height:2.1;color:#0b1f3a}
 .rv .way [aria-pressed=true]{outline:3px solid #2563eb}
 .rv .lnk{border:0;background:none;padding:0;color:#1d4ed8;font-weight:750!important}
 .rv .o8g{display:grid;grid-template-columns:270px minmax(0,1fr);gap:12px;margin-top:12px;align-items:start}
@@ -474,3 +474,6 @@
 .rv .lnk{text-align:start}
 .rv .rt li button{padding-block:6px;line-height:1.35}
 .rv .rt li small{white-space:nowrap}
+/* Arabic-script titles hang below the line; Nastaliq most of all */
+[dir=rtl] .rv .hd h2,.rv[dir=rtl] .hd h2{line-height:1.6}
+html:lang(ur) .rv :is(.hd h2,.kp b,.big,.way em,.c4 b,.mn1 b,.lr .hi b,.flow b,.lk .top b,.lf b,.pk b,.kd b,.rt li button){line-height:1.65}
