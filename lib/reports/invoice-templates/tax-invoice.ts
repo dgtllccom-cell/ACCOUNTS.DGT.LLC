@@ -312,7 +312,7 @@ export function renderTaxInvoice(booked: TradeDocumentInput, flags: InvoiceTempl
         <table class="goods">
           <thead><tr>
             <th style="width:4%">${WE("sr", "S#")}</th>
-            <th style="width:17%">${WE("goods_brand_size", "Goods · Brand · Size")}</th>
+            <th style="width:17%">${esc(WU("goods_brand_size", "Goods · Brand · Size"))}</th>
             <th style="width:7%">${esc(tUi(lang, "dgtc.hs_code" as never, "HS Code"))}</th>
             <th style="width:7%">${esc(tUi(lang, "dgtc.origin" as never, "Origin"))}</th>
             <th style="width:8%">${WE("quantity_unit", "Quantity / Unit")}</th>
