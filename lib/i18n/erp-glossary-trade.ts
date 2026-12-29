@@ -204,6 +204,113 @@ Paid Amount|ادا شدہ رقم|المبلغ المدفوع|مبلغ پرداخ
 Due Amount|واجب الادا رقم|المبلغ المستحق|مبلغ بدهی|پاتې اندازه|accounting|outstanding
 Yes|ہاں|نعم|بله|هو|general
 No|نہیں|لا|خیر|نه|general
+In Shell|چھلکے سمیت|بقشرته|با پوست|د پوستکي سره|inventory|in-shell,with shell
+Shelled|چھلکا اتارا ہوا|مقشر|پوست‌کنده|پوستکی لیرې شوی|inventory|shelled,without shell
+Seedless|بغیر بیج|بدون بذور|بدون هسته|بې تخمه|inventory
+Jumbo|جمبو|جامبو|جامبو|جمبو|inventory
+Medium|درمیانہ|متوسط|متوسط|منځنی|inventory
+Small|چھوٹا|صغير|کوچک|وړوکی|inventory
+Large|بڑا|كبير|بزرگ|لوی|inventory
+Halves|آدھے دانے|أنصاف|نیمه‌ها|نیمايي|inventory|half,halves
+Whole|پورا دانہ|كامل|کامل|بشپړ|inventory
+Broken|ٹوٹا ہوا|مكسور|شکسته|مات|inventory
+Split|دو پھاڑ|مشقوق|دو نیم|دوه ټوټې|inventory
+Cut Pieces|کٹے ہوئے ٹکڑے|قطع مقطعة|تکه‌های بریده|پرې شوې ټوټې|inventory
+Pieces Cut|کٹے ہوئے ٹکڑے|قطع مقطعة|تکه‌های بریده|پرې شوې ټوټې|inventory
+Clean|صاف|نظيف|پاک|پاک|inventory|cleaned
+Dry|خشک|جاف|خشک|وچ|inventory|dried
+Fresh|تازہ|طازج|تازه|تازه|inventory
+Roasted|بھنا ہوا|محمص|برشته|وریت شوی|inventory
+Raw|کچا|خام|خام|خام|inventory
+Mixed|مکس|مخلوط|مخلوط|ګډ|inventory
+Special|خاص|خاص|ویژه|ځانګړی|inventory
+Super|سپر|سوبر|سوپر|سوپر|inventory
+Royal|رائل|ملكي|سلطنتی|شاهي|inventory
+Green|سبز|أخضر|سبز|شین|inventory
+Black|کالا|أسود|سیاه|تور|inventory
+White|سفید|أبيض|سفید|سپین|inventory
+Red|لال|أحمر|قرمز|سور|inventory
+Gold|سونا|ذهب|طلا|سره زر|inventory
+Golden|سنہری|ذهبي|طلایی|زرین|inventory
+Kernel|گری|لب|مغز|مغز|inventory|kernels
+Seeds|بیج|بذور|دانه‌ها|تخمونه|inventory|seed
+Root|جڑ|جذر|ریشه|ریښه|inventory|roots
+Licorice Root|ملٹھی کی جڑ|عرق السوس|ریشه شیرین‌بیان|د ملتهي ریښه|inventory|liquorice root,licorice
+Black Matpe|کالی ماش|ماش أسود|ماش سیاه|تور ماش|inventory|matpe,black matpe beans
+Peanut In Shell|چھلکے والی مونگ پھلی|فول سوداني بقشره|بادام زمینی با پوست|د پوستکي سره مونګ پلی|inventory
+Walnut In Shell|چھلکے والا اخروٹ|جوز بقشره|گردو با پوست|د پوستکي سره غوز|inventory
+Pistachio In Shell|چھلکے والا پستہ|فستق بقشره|پسته با پوست|د پوستکي سره پسته|inventory
+Cashew Kernel|کاجو کی گری|لب الكاجو|مغز بادام هندی|د کاجو مغز|inventory
+Dried Apricot Jumbo|خشک خوبانی جمبو|مشمش مجفف جامبو|زردآلو خشک جامبو|وچې زردالو جمبو|inventory
+Black Raisins Seedless|بغیر بیج کالی کشمش|زبيب أسود بدون بذور|کشمش سیاه بدون هسته|بې تخمه تور کشمش|inventory
+Dry Coriander Seeds|خشک دھنیا کے بیج|بذور الكزبرة الجافة|دانه گشنیز خشک|وچ دنیا تخمونه|inventory
+Dubai|دبئی|دبي|دبی|دوبۍ|general
+Dubai City|دبئی سٹی|مدينة دبي|شهر دبی|د دوبۍ ښار|general
+Emirate of Dubai|امارتِ دبئی|إمارة دبي|امارت دبی|د دوبۍ امارت|general
+Abu Dhabi|ابوظہبی|أبو ظبي|ابوظبی|ابوظبي|general
+Sharjah|شارجہ|الشارقة|شارجه|شارجه|general
+UAE|متحدہ عرب امارات|الإمارات العربية المتحدة|امارات متحده عربی|متحده عربي امارات|general|united arab emirates
+Kabul|کابل|كابل|کابل|کابل|general
+Kandahar|قندھار|قندهار|قندهار|کندهار|general
+Herat|ہرات|هرات|هرات|هرات|general
+Jalalabad|جلال آباد|جلال آباد|جلال‌آباد|جلال اباد|general
+Quetta|کوئٹہ|كويتا|کویته|کوټه|general
+Karachi|کراچی|كراتشي|کراچی|کراچي|general
+Peshawar|پشاور|بيشاور|پیشاور|پېښور|general
+Lahore|لاہور|لاهور|لاهور|لاهور|general
+Chaman|چمن|چمن|چمن|چمن|general
+Torkham|طورخم|طورخم|تورخم|تورخم|general
+Spin Boldak|سپین بولدک|سبين بولدك|اسپین بولدک|سپین بولدک|general
+Afghanistan|افغانستان|أفغانستان|افغانستان|افغانستان|general
+Pakistan|پاکستان|باكستان|پاکستان|پاکستان|general
+Iran|ایران|إيران|ایران|ایران|general
+Border|سرحد|الحدود|مرز|پولې|general|border crossing
+Terminal|ٹرمینل|محطة|پایانه|ټرمینل|shipping
+Jebel Ali|جبل علی|جبل علي|جبل علی|جبل علي|shipping|jebel ali port
+Country-wide|پورے ملک میں|على مستوى الدولة|سراسر کشور|په ټول هیواد کې|general|countrywide
+All Branches|تمام برانچیں|جميع الفروع|همه شعبه‌ها|ټولې څانګې|general
+City Branch|سٹی برانچ|فرع المدينة|شعبه شهر|د ښار څانګه|general
+Branch Warehouse|برانچ گودام|مستودع الفرع|انبار شعبه|د څانګې ګودام|general
+Business Account|بزنس اکاؤنٹ|حساب تجاري|حساب تجاری|سوداګریز حساب|accounting
+Credit Account|کریڈٹ اکاؤنٹ|حساب ائتماني|حساب اعتباری|کریډیټ حساب|accounting
+Islamic Bank|اسلامی بینک|البنك الإسلامي|بانک اسلامی|اسلامي بانک|banking
+Warehouse Account|گودام اکاؤنٹ|حساب المستودع|حساب انبار|د ګودام حساب|accounting
+Purchase and Sales Account|خرید و فروخت اکاؤنٹ|حساب المشتريات والمبيعات|حساب خرید و فروش|د پیرود او پلور حساب|accounting
+Super Admin|سپر ایڈمن|المشرف العام|مدیر کل|لوی مدیر|general
+Global Group|گلوبل گروپ|المجموعة العالمية|گروه جهانی|نړیوال ګروپ|general
+Trading|ٹریڈنگ|للتجارة|تجارت|سوداګري|general
+General Trading|جنرل ٹریڈنگ|تجارة عامة|تجارت عمومی|عمومي سوداګري|general
+Trading Company|ٹریڈنگ کمپنی|شركة تجارية|شرکت تجارتی|سوداګریزه شرکت|general
+Foodstuff|اشیائے خوردونوش|مواد غذائية|مواد غذایی|خوراکي توکي|general
+Food Industries|فوڈ انڈسٹریز|الصناعات الغذائية|صنایع غذایی|د خوړو صنعتونه|general
+Industries|انڈسٹریز|الصناعات|صنایع|صنعتونه|general
+Dry Foods|خشک میوہ جات|مواد غذائية جافة|خشکبار|وچ خواړه|general|dry fruits,dry fruit
+Broker|بروکر|وسيط|دلال|دلال|general|brokers
+Orchard|باغ|بستان|باغ|باغ|general
+Sunrise|سن رائز|شروق الشمس|طلوع آفتاب|لمر پرشې|general
+Silk Route|سلک روٹ|طريق الحرير|راه ابریشم|د ورېښمو لاره|general
+Spice Route|سپائس روٹ|طريق التوابل|راه ادویه|د مصالحو لاره|general
+Haji|حاجی|حاجي|حاجی|حاجي|general
+Khan|خان|خان|خان|خان|general
+Total|کل|الإجمالي|مجموع|ټول|accounting|totals
+Gross|گراس|الإجمالي|ناخالص|ناخالص|inventory
+Net|خالص|الصافي|خالص|خالص|inventory
+Airport|ہوائی اڈہ|مطار|فرودگاه|هوايي ډګر|shipping|airports
+International|بین الاقوامی|الدولي|بین‌المللی|نړیوال|general|int'l,intl
+Dry Port|خشک بندرگاہ|ميناء جاف|بندر خشک|وچ بندر|shipping
+Sea Port|سمندری بندرگاہ|ميناء بحري|بندر دریایی|سمندري بندر|shipping|seaport
+Rail|ریل|سكة حديد|ریل|ریل|shipping|railway
+Sea|سمندر|البحر|دریا|سمندر|general
+Investment Account|سرمایہ کاری اکاؤنٹ|حساب استثمار|حساب سرمایه‌گذاری|د پانګونې حساب|accounting
+Re-export|ری ایکسپورٹ|إعادة التصدير|صادرات مجدد|بیا صادرات|shipping|re export
+Import|امپورٹ|استيراد|واردات|واردات|shipping|imports
+Export|ایکسپورٹ|تصدير|صادرات|صادرات|shipping|exports
+Import / Export|امپورٹ / ایکسپورٹ|استيراد / تصدير|واردات / صادرات|واردات / صادرات|shipping
+District|ضلع|مقاطعة|ولسوالی|ولسوالۍ|general|districts
+Province|صوبہ|المحافظة|ولایت|ولایت|general
+Airline|ایئر لائن|شركة طيران|خط هوایی|هوايي کرښه|shipping
+L.L.C.|ایل ایل سی|ذ.م.م|ال ال سی|ایل ایل سي|general|llc,l.l.c,llc.
+MM|ملی میٹر|ملم|میلی‌متر|ملي مېتر|inventory|mm
 `;
 
 export const TRADE_GLOSSARY: GlossaryEntry[] = ROWS.split("\n")
