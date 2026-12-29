@@ -245,6 +245,7 @@ const BASE_ROUTE_PERMISSION_MAP: Record<string, string[]> = {
   "/dashboard/settings/locations": ["countries:read", "settings:read", "route:/dashboard/settings/locations"],
   "/dashboard/settings/tax": ["uae_tax:read", "settings:read", "route:/dashboard/settings/tax"],
   "/dashboard/settings/translations": ["translations:read", "settings:read", "route:/dashboard/settings/translations"],
+  "/dashboard/settings/name-dictionary": ["translations:read", "settings:read", "name_dictionary:approve", "route:/dashboard/settings/name-dictionary"],
   "/dashboard/settings/profile": ["profile:read", "users:read", "route:/dashboard/settings/profile"],
   "/dashboard/temp-bills/purchase": ["purchases:read", "route:/dashboard/temp-bills/purchase"],
   "/dashboard/temp-bills/sales": ["sales:read", "route:/dashboard/temp-bills/sales"],

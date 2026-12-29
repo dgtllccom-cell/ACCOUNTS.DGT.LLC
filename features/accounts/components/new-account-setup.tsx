@@ -1,5 +1,6 @@
 "use client";
 
+import { FiveLanguageNameInput, nameTranslationsPayload, type NameTranslationsValue } from "@/components/erp/five-language-name-input";
 import { profileShareMessage } from "@/lib/whatsapp/share-messages";
 import { accountSectionsFor, isPersonalSubType } from "@/lib/accounts/account-type-sections";
 import { useEffect, useMemo, useState, useRef } from "react";
@@ -527,6 +528,8 @@ export function NewAccountSetup({
   const [manualReferenceNumber, setManualReferenceNumber] = useState("");
   const [accountClass, setAccountClass] = useState("");
   const [accountName, setAccountName] = useState("");
+  // Central Master Name Dictionary: five-language names of the account name
+  const [accountNameNames, setAccountNameNames] = useState<NameTranslationsValue | null>(null);
   const [contacts, setContacts] = useState<Array<{ type: string; value: string }>>([{ type: "Mobile", value: "" }]);
   const [journalCounter, setJournalCounter] = useState(0);
   const [lastBranchCode, setLastBranchCode] = useState("");
@@ -1632,6 +1635,7 @@ export function NewAccountSetup({
           manualReferenceNumber: manualReferenceNumber.trim() || null,
           accountClass: accountClass || null,
           name: accountName.trim(),
+          nameTranslations: nameTranslationsPayload(accountNameNames),
           addressCountryId: addressCountryId || null,
           addressStateId: addressStateId || null,
           addressCityId: addressCityId || null,
@@ -1701,6 +1705,7 @@ export function NewAccountSetup({
           code: "AUTO",
           manualReferenceNumber: manualReferenceNumber.trim() || null,
           name: accountName.trim(),
+          nameTranslations: nameTranslationsPayload(accountNameNames),
           addressCountryId: addressCountryId || null,
           addressStateId: addressStateId || null,
           addressCityId: addressCityId || null,
@@ -2558,6 +2563,7 @@ export function NewAccountSetup({
                         placeholder="e.g. Muhammad Ali"
                         className="h-10 text-xs"
                       />
+                      <FiveLanguageNameInput text={accountName} value={accountNameNames} onChange={setAccountNameNames} onTextChange={setAccountName} lang={lang} />
                     </div>
 
                     <div className="space-y-1.5">
@@ -3002,6 +3008,7 @@ export function NewAccountSetup({
                   placeholder={getLabel("accountNamePlaceholder", lang)}
                   className="h-9 text-xs"
                 />
+                <FiveLanguageNameInput text={accountName} value={accountNameNames} onChange={setAccountNameNames} onTextChange={setAccountName} lang={lang} />
               </div>
 
               </div>

@@ -1576,6 +1576,12 @@ export const sidebarTree: SidebarNode[] = [
             roles: ["super_admin"]
           },
           {
+            key: "settings-name-dictionary",
+            labelKey: "nav.name_dictionary",
+            href: "/dashboard/settings/name-dictionary" as Route,
+            roles: ["super_admin"]
+          },
+          {
             key: "settings-user-login-management",
             labelKey: "nav.user_login_management",
             href: "/dashboard/users" as Route,
