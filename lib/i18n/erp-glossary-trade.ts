@@ -309,6 +309,67 @@ Import / Export|امپورٹ / ایکسپورٹ|استيراد / تصدير|وا
 District|ضلع|مقاطعة|ولسوالی|ولسوالۍ|general|districts
 Province|صوبہ|المحافظة|ولایت|ولایت|general
 Airline|ایئر لائن|شركة طيران|خط هوایی|هوايي کرښه|shipping
+China|چین|الصين|چین|چین|general
+India|بھارت|الهند|هند|هند|general
+Turkey|ترکی|تركيا|ترکیه|ترکیه|general|turkiye
+Uzbekistan|ازبکستان|أوزبكستان|ازبکستان|ازبکستان|general
+Turkmenistan|ترکمانستان|تركمانستان|ترکمنستان|ترکمنستان|general
+Tajikistan|تاجکستان|طاجيكستان|تاجیکستان|تاجکستان|general
+Kazakhstan|قزاقستان|كازاخستان|قزاقستان|قزاقستان|general
+Kyrgyzstan|کرغزستان|قيرغيزستان|قرقیزستان|قرغزستان|general
+Iraq|عراق|العراق|عراق|عراق|general
+Georgia|جارجیا|جورجيا|گرجستان|ګرجستان|general
+Saudi|سعودی|السعودية|عربستان|سعودي|general|saudi arabia
+Oman|عمان|عمان|عمان|عمان|general
+Azerbaijan|آذربائیجان|أذربيجان|آذربایجان|آذربایجان|general
+Bulgaria|بلغاریہ|بلغاريا|بلغارستان|بلغاریا|general
+Ras Al Khaimah|راس الخیمہ|رأس الخيمة|رأس‌الخیمه|راس الخیمه|general
+Fujairah|فجیرہ|الفجيرة|فجیره|فجیره|general
+Al Ain|العین|العين|العین|العین|general
+Deira|دیرہ|ديرة|دیره|دیره|general
+Mumbai|ممبئی|مومباي|بمبئی|ممبۍ|general|bombay
+Delhi|دہلی|دلهي|دهلی|دهلي|general
+Istanbul|استنبول|إسطنبول|استانبول|استانبول|general
+Tehran|تہران|طهران|تهران|تهران|general
+Tashkent|تاشقند|طشقند|تاشکند|تاشکند|general
+Astana|آستانہ|أستانا|آستانه|آستانه|general
+Almaty|الماتی|ألماتي|آلماتی|الماتي|general
+Mashhad|مشہد|مشهد|مشهد|مشهد|general
+Islamabad|اسلام آباد|إسلام آباد|اسلام‌آباد|اسلام اباد|general
+Gwadar|گوادر|جوادر|گوادر|ګوادر|general
+Balochistan|بلوچستان|بلوشستان|بلوچستان|بلوچستان|general
+Nangarhar|ننگرہار|ننجرهار|ننگرهار|ننګرهار|general
+Khost|خوست|خوست|خوست|خوست|general
+Port of|بندرگاہ|ميناء|بندر|بندر|shipping
+Pass|درہ|ممر|گذرگاه|درہ|shipping
+Crossing|گزرگاہ|معبر|گذرگاه|تیرېدنه|shipping|border crossing
+Land|زمینی|بري|زمینی|وچکنی|shipping
+Direct Road|براہِ راست سڑک|بالطريق البري مباشرة|مستقیم جاده‌ای|مستقیم سړک|shipping|direct road
+Direct Sea|براہِ راست سمندر|بحرًا مباشرة|مستقیم دریایی|مستقیم سمندري|shipping|direct sea
+Industrial Area|صنعتی علاقہ|المنطقة الصناعية|منطقه صنعتی|صنعتي سیمه|general
+Near|قریب|بالقرب من|نزدیک|نږدې|general
+Roundabout|چوراہا|دوار|میدان|څلورلاره|general
+Opposite|سامنے|مقابل|روبه‌روی|مخامخ|general
+Metro Station|میٹرو اسٹیشن|محطة المترو|ایستگاه مترو|مېټرو سټیشن|general
+Building|بلڈنگ|مبنى|ساختمان|ودانۍ|general
+Office|دفتر|مكتب|دفتر|دفتر|general
+Office No.|آفس نمبر|مكتب رقم|دفتر شماره|دفتر شمېره|general
+P.O. Box|پی او باکس|ص.ب|صندوق پستی|پي او بکس|general|po box
+Post Office|ڈاک خانہ|مكتب البريد|اداره پست|ډاکخانه|general
+Road|روڈ|طريق|جاده|سړک|general
+College Road|کالج روڈ|شارع الكلية|جاده کالج|کالج سړک|general
+Mohalla|محلہ|حي|محله|محله|general
+Tehsil|تحصیل|تحصيل|تحصیل|تحصیل|general
+Industrial|صنعتی|صناعي|صنعتی|صنعتي|general
+Paints|پینٹس|دهانات|رنگ‌ها|رنګونه|general
+National|نیشنل|الوطنية|ملی|ملي|general
+Metro|میٹرو|مترو|مترو|مېټرو|general
+Station|اسٹیشن|محطة|ایستگاه|سټیشن|general
+Quality Report|کوالٹی رپورٹ|تقرير الجودة|گزارش کیفیت|د کیفیت راپور|general|qa report
+By Sea|بذریعہ سمندر|بحرًا|از راه دریا|په سمندري لاره|shipping|by sea
+Airport Terminal|ہوائی اڈہ ٹرمینل|محطة المطار|پایانه فرودگاه|هوايي ډګر ټرمینل|shipping
+Kernels|گریاں|لب|مغزها|مغزونه|inventory
+Macadamia|مکاڈیمیا|مكاديميا|ماکادمیا|مکاډیمیا|inventory|macadamin,macadamia nuts
 L.L.C.|ایل ایل سی|ذ.م.م|ال ال سی|ایل ایل سي|general|llc,l.l.c,llc.
 MM|ملی میٹر|ملم|میلی‌متر|ملي مېتر|inventory|mm
 `;
