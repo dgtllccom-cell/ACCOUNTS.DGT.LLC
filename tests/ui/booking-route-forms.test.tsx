@@ -9,7 +9,7 @@ vi.mock("@/components/ui/search-select", () => ({ SearchSelect: (p: any) => Nati
 vi.mock("@/components/voice-form-fill", () => ({ VoiceFormFill: () => null }));
 vi.mock("@/features/companies/components/company-picker", () => ({ CompanyPicker: () => null }));
 vi.mock("@/features/shipping/components/shipping-line-picker", () => ({ ShippingLinePicker: () => null }));
-vi.mock("@/lib/purchases/lane-client", () => ({ fetchLaneStates: async () => ({}), ensureLaneForLoading: vi.fn(), laneReportHref: () => "#" }));
+vi.mock("@/lib/purchases/lane-client", () => ({ fetchLaneStates: async () => ({}), readLaneStates: async () => ({}), ensureLaneForLoading: vi.fn(), laneReportHref: () => "#" }));
 
 import { resetRouteCountryCache } from "@/features/location-master/components/booking-route-fields";
 // @ts-expect-error JSX view module

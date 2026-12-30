@@ -688,6 +688,8 @@ export type UiKey =
   | "cotr.tracking_sent"
   | "cotr.tracking_send"
   | "wai.no_number"
+  | "wai.message_ready"
+  | "wai.open_outside"
   | "wai.start_failed"
   | "wai.open_setup"
   | "wa.acc_msg_number"
@@ -23160,6 +23162,8 @@ const en: Dict = {
   "cotr.tracking_sent": "Sent — open",
   "cotr.tracking_send": "Send to Tracking",
   "wai.no_number": "No WhatsApp Business number is connected yet, so messages cannot be sent. Open WhatsApp Setup → Connect Account.",
+  "wai.message_ready": "Your message is ready. Choose a chat to send it.",
+  "wai.open_outside": "Open in WhatsApp website",
   "wai.start_failed": "Could not start the chat.",
   "wai.open_setup": "Open setup",
   "wa.acc_msg_number": "Message this number",
@@ -60168,6 +60172,8 @@ const ur: Dict = {
   "cotr.tracking_sent": "بھیج دیا — کھولیں",
   "cotr.tracking_send": "ٹریکنگ میں بھیجیں",
   "wai.no_number": "ابھی کوئی واٹس ایپ بزنس نمبر منسلک نہیں، اس لیے پیغام نہیں جا سکتا۔ واٹس ایپ سیٹ اپ ← اکاؤنٹ منسلک کریں کھولیں۔",
+  "wai.message_ready": "آپ کا پیغام تیار ہے۔ بھیجنے کے لیے چیٹ چنیں۔",
+  "wai.open_outside": "واٹس ایپ ویب سائٹ میں کھولیں",
   "wai.start_failed": "چیٹ شروع نہیں ہو سکی۔",
   "wai.open_setup": "سیٹ اپ کھولیں",
   "wa.acc_msg_number": "اس نمبر پر پیغام بھیجیں",
@@ -97067,6 +97073,8 @@ const ar: Dict = {
   "cotr.tracking_sent": "أُرسل — افتح",
   "cotr.tracking_send": "إرسال إلى التتبع",
   "wai.no_number": "لم يتم ربط أي رقم واتساب للأعمال بعد، لذلك لا يمكن إرسال الرسائل. افتح إعداد واتساب ← ربط حساب.",
+  "wai.message_ready": "رسالتك جاهزة. اختر محادثة لإرسالها.",
+  "wai.open_outside": "فتح في موقع واتساب",
   "wai.start_failed": "تعذر بدء المحادثة.",
   "wai.open_setup": "افتح الإعداد",
   "wa.acc_msg_number": "راسل هذا الرقم",
@@ -133967,6 +133975,8 @@ const fa: Dict = {
   "cotr.tracking_sent": "فرستاده شد — باز کنید",
   "cotr.tracking_send": "ارسال به ردیابی",
   "wai.no_number": "هنوز هیچ شماره واتساپ بیزینس وصل نشده، بنابراین پیام ارسال نمی‌شود. تنظیمات واتساپ ← اتصال حساب را باز کنید.",
+  "wai.message_ready": "پیام شما آماده است. برای ارسال یک گفتگو را انتخاب کنید.",
+  "wai.open_outside": "باز کردن در وب‌سایت واتساپ",
   "wai.start_failed": "گفتگو شروع نشد.",
   "wai.open_setup": "باز کردن تنظیمات",
   "wa.acc_msg_number": "به این شماره پیام دهید",
@@ -170866,6 +170876,8 @@ const ps: Dict = {
   "cotr.tracking_sent": "ولېږل شو — پرانیزئ",
   "cotr.tracking_send": "تعقیب ته ولېږئ",
   "wai.no_number": "تر اوسه هېڅ واټس اپ بزنس نمبر نه دی تړل شوی، نو پیغام نشي لېږل کېدای. د واټس اپ تنظیمات ← حساب وصل کړئ پرانیزئ.",
+  "wai.message_ready": "ستاسو پیغام چمتو دی. د لېږلو لپاره چټ وټاکئ.",
+  "wai.open_outside": "د واټس اپ په وېبپاڼه کې یې پرانیزئ",
   "wai.start_failed": "چټ پیل نه شو.",
   "wai.open_setup": "تنظیمات پرانیزئ",
   "wa.acc_msg_number": "دې نمبر ته پیغام ولېږئ",

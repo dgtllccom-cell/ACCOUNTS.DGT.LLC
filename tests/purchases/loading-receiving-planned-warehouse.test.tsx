@@ -5,7 +5,7 @@ vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams()
 vi.mock("@/lib/i18n/use-active-language", () => ({ useActiveLanguage: () => "en" }));
 vi.mock("@/features/companies/components/company-picker", () => ({ CompanyPicker: () => null }));
 vi.mock("@/features/shipping/components/shipping-line-picker", () => ({ ShippingLinePicker: () => null }));
-vi.mock("@/lib/purchases/lane-client", () => ({ fetchLaneStates: async () => ({}), ensureLaneForLoading: vi.fn(), laneReportHref: () => "#" }));
+vi.mock("@/lib/purchases/lane-client", () => ({ fetchLaneStates: async () => ({}), readLaneStates: async () => ({}), ensureLaneForLoading: vi.fn(), laneReportHref: () => "#" }));
 import { ReceivingModal } from "@/features/purchases/components/purchase-loading-records-view";
 
 // The warehouse chosen in the New Loading panel is only PRE-SELECTED when the goods are received; nothing is written at loading time.
