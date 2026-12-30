@@ -352,7 +352,7 @@ export function renderBookingContractHtml(
           [t(lang, "pbk.transit_exit_port", "Transit Exit Port / Border"), val(data.transit.exitPort ?? "")],
           [t(lang, "pbk.transit_date", "Transit Date"), ltr(dmy(data.transit.date))],
         ] as [string, string][] : []),
-      ], remarksLabel, data.remarks.loading)}
+      ], remarksLabel, (data.remarksDisplay ?? data.remarks).loading)}
       ${step(2, L("step2", "Step 2 — Goods Summary Report"), [
         [L("total_items", "Total Items"), ltr(String(data.totals.items))],
         [L("total_quantity", "Total Quantity"), ltr(`${qty(data.totals.qty)} ${esc(data.totals.unit)}`)],
@@ -361,7 +361,7 @@ export function renderBookingContractHtml(
         [`${L("total_amount", "Total Amount")} (${cur || DASH})`, ltr(`<b>${money(data.totals.amount)}</b>`)],
         [L("exchange_rate", "Exchange Rate"), `<b>${ltr(val(data.rateLabel))}</b>`],
         [`${L("final_amount", "Final Amount")} (${base || DASH})`, ltr(`<b>${money(data.totals.finalAmount)}</b>`)],
-      ], remarksLabel, data.remarks.quantity)}
+      ], remarksLabel, (data.remarksDisplay ?? data.remarks).quantity)}
       ${step(3, L("step3", "Step 3 — Payment & Settlement Report"), [
         [L("payment_type", "Payment Type"), val(data.paymentType)],
         [L("advance_percent", "Advance Percentage"), data.payment.advancePercent === null ? DASH : ltr(`${data.payment.advancePercent} %`)],
@@ -371,9 +371,9 @@ export function renderBookingContractHtml(
         [L("final_payment_amount", "Final Payment Amount"), m(data.payment.balanceFinal, base)],
         [L("settlement_currency", "Settlement Currency"), ltr(val(base))],
         [L("total_payment", "Total Payment"), `<b>${m(data.totals.finalAmount, base)}</b>`],
-      ], remarksLabel, data.remarks.payment)}
+      ], remarksLabel, (data.remarksDisplay ?? data.remarks).payment)}
       <div class="box">${boxHead("4", L("step4", "Final Report / Journal Narration"))}
-        <div class="rem narr"><p>${data.remarks.journal ? esc(data.remarks.journal) : DASH}</p></div>
+        <div class="rem narr"><p>${(data.remarksDisplay ?? data.remarks).journal ? esc((data.remarksDisplay ?? data.remarks).journal) : DASH}</p></div>
       </div>
     </div>
     <div class="box z">${boxHead(ICON.doc, L("declaration", "Declaration & Acceptance"))}

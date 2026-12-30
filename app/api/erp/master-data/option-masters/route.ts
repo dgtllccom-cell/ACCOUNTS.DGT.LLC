@@ -10,12 +10,12 @@ const KINDS = ["quantity_name", "divide_type", "price_type", "quality_detail",
   // P/S Journal → Transfer form lists (owner 23-Dec-2026, migration 20261290)
   "transfer_destination", "expense_bill_type", "next_action",
   // Booking forms: Purchase + Sales share these lists
-  "payment_condition", "payment_method", "send_receive_term", "container_name",
+  "payment_condition", "payment_method", "send_receive_term", "container_name", "truck_name",
   // Transport entries (BL, Truck, Air, Train): migration 20261303
   "booking_company_type", "booking_company", "vessel_name", "transport_company", "airline", "rail_operator", "truck_type",
   // Customer Order: movement scenarios under each Operation Type
   "order_type_import", "order_type_export", "order_type_transit", "order_type_in_transit", "order_type_re_export", "order_type_domestic"] as const;
-const BOOKING_OPTION_KINDS: readonly string[] = ["payment_condition", "payment_method", "send_receive_term", "container_name", "container_size", "price_type", "quality_detail", "quantity_name", "divide_type"];
+const BOOKING_OPTION_KINDS: readonly string[] = ["payment_condition", "payment_method", "send_receive_term", "container_name", "truck_name", "container_size", "price_type", "quality_detail", "quantity_name", "divide_type"];
 const TRANSFER_OPTION_KINDS: readonly string[] = ["transfer_destination", "expense_bill_type", "next_action"];
 const ENTRY_OPTION_KINDS: readonly string[] = ["booking_company_type", "booking_company", "vessel_name", "transport_company", "airline", "rail_operator", "truck_type"];
 /** Read and added to from the customer order form by the users who write customer orders. */

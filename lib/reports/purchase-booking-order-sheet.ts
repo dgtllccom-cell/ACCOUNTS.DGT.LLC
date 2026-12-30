@@ -67,7 +67,7 @@ export function buildPurchaseBookingOrderSheetHtml(record: AnyRec, opts: Booking
   // No explicit choice → the mode saved on the booking (form.printCurrencyMode), else Full.
   const full = (opts.currencyMode || bookingCurrencyMode(record)) === "full";
   const L = (k: string) => translateHeader(lang, k);
-  const d: BookingReportData = buildPurchaseBookingReport(record, { userName: opts.printedBy, userRole: opts.printedRole });
+  const d: BookingReportData = buildPurchaseBookingReport(record, { userName: opts.printedBy, userRole: opts.printedRole, lang });
   const fd = parseFormData(record);
   const form: AnyRec = fd.form && typeof fd.form === "object" ? fd.form : {};
   const workflow: AnyRec = fd.workflow && typeof fd.workflow === "object" ? fd.workflow : {};

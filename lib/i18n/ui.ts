@@ -10333,6 +10333,11 @@ export type UiKey =
   | "pbrep.fmt_expand"
   | "pbrep.transferred_and_posted"
   | "pbrep.transfer_and_post"
+  | "pbrep.download_original_contract"
+  | "pbrep.col_gross_net"
+  | "purchase.th_divide"
+  | "purchase.th_divide_detail"
+  | "pbrep.download_contract_before_transfer"
   | "pbrep.view_booking_bill"
   | "pbrep.business_roznamcha_title"
   | "pbrep.transfer_details_sub"
@@ -14631,6 +14636,7 @@ export type UiKey =
   | "om.tab_booking_pay_method"
   | "om.tab_send_receive_term"
   | "om.tab_container_name"
+  | "om.tab_truck_name"
   | "om.transfer_hint"
   | "bexp.tx_bill_word"
   | "bexp.tx_open_amount"
@@ -39220,6 +39226,11 @@ const en: Dict = {
   "pbrep.fmt_expand": "Expand",
   "pbrep.transferred_and_posted": "Transferred & Posted",
   "pbrep.transfer_and_post": "Transfer & Post",
+  "pbrep.download_original_contract": "Download Original Contract",
+  "pbrep.col_gross_net": "Gross / Net Wt (KG)",
+  "purchase.th_divide": "Divide",
+  "purchase.th_divide_detail": "Qty in pricing unit",
+  "pbrep.download_contract_before_transfer": "Download the original contract first. Transfer & Post opens after the download.",
   "pbrep.view_booking_bill": "View (Booking / Bill)",
   "pbrep.business_roznamcha_title": "Business Roznamcha",
   "pbrep.transfer_details_sub": "(Transfer Details)",
@@ -49833,6 +49844,7 @@ const en: Dict = {
   "om.tab_booking_pay_method": "Payment Methods (Purchase & Sales)",
   "om.tab_send_receive_term": "Send / Receive Terms",
   "om.tab_container_name": "Container Names",
+  "om.tab_truck_name": "Truck Names",
   "om.transfer_hint": "Used in the P/S Journal transfer form (and Expenses). The form's own choices stay; the names added here are listed under them.",
   "bexp.tx_bill_word": "Expenses Bill",
   "bexp.tx_open_amount": "Open to enter amount",
@@ -76062,6 +76074,11 @@ const ur: Dict = {
   "pbrep.fmt_expand": "پھیلائیں",
   "pbrep.transferred_and_posted": "منتقل اور پوسٹ شدہ",
   "pbrep.transfer_and_post": "منتقل اور پوسٹ کریں",
+  "pbrep.download_original_contract": "اصل کنٹریکٹ ڈاؤن لوڈ کریں",
+  "pbrep.col_gross_net": "مجموعی / خالص وزن (کلوگرام)",
+  "purchase.th_divide": "تقسیم",
+  "purchase.th_divide_detail": "قیمت کی اکائی میں مقدار",
+  "pbrep.download_contract_before_transfer": "پہلے اصل کنٹریکٹ ڈاؤن لوڈ کریں۔ ڈاؤن لوڈ کے بعد منتقل اور پوسٹ کا بٹن کھلے گا۔",
   "pbrep.view_booking_bill": "دیکھیں (بکنگ / بل)",
   "pbrep.business_roznamcha_title": "بزنس روزنامچہ",
   "pbrep.transfer_details_sub": "(ٹرانسفر تفصیلات)",
@@ -86603,6 +86620,7 @@ const ur: Dict = {
   "om.tab_booking_pay_method": "ادائیگی کے طریقے (خریداری اور فروخت)",
   "om.tab_send_receive_term": "بھیجنے / وصولی کی شرائط",
   "om.tab_container_name": "کنٹینر کے نام",
+  "om.tab_truck_name": "ٹرک کے نام",
   "om.transfer_hint": "P/S جرنل کے ٹرانسفر فارم (اور Expenses) میں استعمال ہوتا ہے۔ فارم کے اپنے انتخاب رہتے ہیں؛ یہاں شامل کیے گئے نام ان کے نیچے آتے ہیں۔",
   "bexp.tx_bill_word": "اخراجات بل",
   "bexp.tx_open_amount": "رقم لکھنے کے لیے کھولیں",
@@ -112939,6 +112957,11 @@ const ar: Dict = {
   "pbrep.fmt_expand": "توسيع",
   "pbrep.transferred_and_posted": "تم التحويل والترحيل",
   "pbrep.transfer_and_post": "تحويل وترحيل",
+  "pbrep.download_original_contract": "تنزيل العقد الأصلي",
+  "pbrep.col_gross_net": "الوزن الإجمالي / الصافي (كغ)",
+  "purchase.th_divide": "القسمة",
+  "purchase.th_divide_detail": "الكمية بوحدة التسعير",
+  "pbrep.download_contract_before_transfer": "نزّل العقد الأصلي أولاً. يُفتح زر التحويل والترحيل بعد التنزيل.",
   "pbrep.view_booking_bill": "عرض (الحجز / الفاتورة)",
   "pbrep.business_roznamcha_title": "الروزنامة التجارية",
   "pbrep.transfer_details_sub": "(تفاصيل التحويل)",
@@ -123531,6 +123554,7 @@ const ar: Dict = {
   "om.tab_booking_pay_method": "طرق الدفع (الشراء والبيع)",
   "om.tab_send_receive_term": "شروط الإرسال / الاستلام",
   "om.tab_container_name": "أسماء الحاويات",
+  "om.tab_truck_name": "أسماء الشاحنات",
   "om.transfer_hint": "يُستخدم في نموذج التحويل في دفتر P/S (والمصروفات). تبقى خيارات النموذج، وتظهر الأسماء المضافة هنا تحتها.",
   "bexp.tx_bill_word": "فاتورة مصروفات",
   "bexp.tx_open_amount": "افتح لإدخال المبلغ",
@@ -149866,6 +149890,11 @@ const fa: Dict = {
   "pbrep.fmt_expand": "گسترش",
   "pbrep.transferred_and_posted": "انتقال و ثبت شد",
   "pbrep.transfer_and_post": "انتقال و ثبت",
+  "pbrep.download_original_contract": "دانلود قرارداد اصلی",
+  "pbrep.col_gross_net": "وزن ناخالص / خالص (کیلوگرم)",
+  "purchase.th_divide": "تقسیم",
+  "purchase.th_divide_detail": "مقدار به واحد قیمت",
+  "pbrep.download_contract_before_transfer": "ابتدا قرارداد اصلی را دانلود کنید. دکمهٔ انتقال و ثبت پس از دانلود فعال می‌شود.",
   "pbrep.view_booking_bill": "مشاهده (رزرو / صورتحساب)",
   "pbrep.business_roznamcha_title": "روزنامچه تجاری",
   "pbrep.transfer_details_sub": "(جزئیات انتقال)",
@@ -160458,6 +160487,7 @@ const fa: Dict = {
   "om.tab_booking_pay_method": "روش‌های پرداخت (خرید و فروش)",
   "om.tab_send_receive_term": "شرایط ارسال / دریافت",
   "om.tab_container_name": "نام‌های کانتینر",
+  "om.tab_truck_name": "نام‌های کامیون",
   "om.transfer_hint": "در فرم انتقال دفتر P/S (و هزینه‌ها) استفاده می‌شود. گزینه‌های خود فرم می‌مانند و نام‌های افزوده اینجا زیر آن‌ها می‌آیند.",
   "bexp.tx_bill_word": "صورت‌حساب هزینه",
   "bexp.tx_open_amount": "برای وارد کردن مبلغ باز کنید",
@@ -186789,6 +186819,11 @@ const ps: Dict = {
   "pbrep.fmt_expand": "غځول",
   "pbrep.transferred_and_posted": "لېږدول شوی او ثبت شوی",
   "pbrep.transfer_and_post": "لېږدول او ثبتول",
+  "pbrep.download_original_contract": "اصلي قرارداد ښکته کړئ",
+  "pbrep.col_gross_net": "ټول / خالص وزن (کیلوګرام)",
+  "purchase.th_divide": "وېش",
+  "purchase.th_divide_detail": "د بیې په واحد کې مقدار",
+  "pbrep.download_contract_before_transfer": "لومړی اصلي قرارداد ښکته کړئ. له ښکته کولو وروسته د لېږدولو او ثبتولو تڼۍ خلاصېږي.",
   "pbrep.view_booking_bill": "کتل (بکینګ / بل)",
   "pbrep.business_roznamcha_title": "سوداګریزه روزنامچه",
   "pbrep.transfer_details_sub": "(د لېږد جزئیات)",
@@ -197390,6 +197425,7 @@ const ps: Dict = {
   "om.tab_booking_pay_method": "د تادیې طریقې (پېرود او پلور)",
   "om.tab_send_receive_term": "د لېږلو / ترلاسه کولو شرطونه",
   "om.tab_container_name": "د کانټینر نومونه",
+  "om.tab_truck_name": "د ټرک نومونه",
   "om.transfer_hint": "د P/S ژورنال د لیږد په فورمه (او لګښتونو) کې کارول کیږي. د فورمې خپل انتخابونه پاتې کیږي؛ دلته اضافه شوي نومونه یې لاندې راځي.",
   "bexp.tx_bill_word": "د لګښت بل",
   "bexp.tx_open_amount": "د مقدار لیکلو لپاره پرانیزئ",

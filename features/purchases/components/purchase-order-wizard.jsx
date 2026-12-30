@@ -562,17 +562,25 @@ export function PurchaseOrderWizard({
       return next;
     });
     if (Array.isArray(prefill.goodsEntries) && prefill.goodsEntries.length) {
-      setGoodsEntries((prev) => (prev.length ? prev : prefill.goodsEntries.map((g, i) => ({
-        allotName: g.allotName || `ALT-${i + 1}`,
-        goodsName: g.description || "",
-        brand: g.brand || "",
-        hsCode: g.hsCode || "",
-        qtyName: g.unit || "BAGS",
-        qtyNo: g.quantity ?? 0,
-        netWeight: g.netWeight ?? 0,
-        grossWeight: g.grossWeight ?? 0,
-        coursePrice: g.unitPrice ?? 0,
-      }))));
+      setGoodsEntries((prev) => (prev.length ? prev : prefill.goodsEntries.map((g, i) => {
+        // A scanned contract priced per ton (e.g. 25 MT × USD 4,650/TON) must keep its pricing basis, otherwise the
+        // line opens as "Per KG" with a zero amount (owner, 31-Dec-2026).
+        const perTon = /^(mt|m\.?t\.?|tons?|tonnes?|metric\s*tons?)$/i.test(String(g.unit || "").trim());
+        const qty = Number(g.quantity ?? 0);
+        return {
+          allotName: g.allotName || `ALT-${i + 1}`,
+          goodsName: g.description || "",
+          brand: g.brand || "",
+          hsCode: g.hsCode || "",
+          qtyName: perTon ? "MT" : (g.unit || "BAGS"),
+          qtyNo: g.quantity ?? 0,
+          netWeight: g.netWeight || (perTon ? qty * 1000 : 0),
+          grossWeight: g.grossWeight || (perTon ? qty * 1000 : 0),
+          coursePrice: g.unitPrice ?? 0,
+          ...(perTon ? { qtyKgs: 1000, priceType: "P/MT", divideType: "D/Ton", divideWeight: 1000,
+            totalAmount: Number(g.amount) || qty * Number(g.unitPrice || 0) } : {}),
+        };
+      })));
     }
     setDraftPrefillRef(prefill.draftNo || "");
     setDraftPrefillId(prefill.draftId || "");
@@ -759,6 +767,8 @@ export function PurchaseOrderWizard({
   const priceMasters = useOptionMasters("price_type");
   const containerSizeMasters = useOptionMasters("container_size");
   const containerNameMasters = useOptionMasters("container_name");
+  // Truck names (20ft, 40ft, Open Truck Trailer …) stand in Settings → Option Masters → Truck Names (owner 31-Dec-2026)
+  const truckNameMasters = useOptionMasters("truck_name");
   const paymentConditionMasters = useOptionMasters("payment_condition");
   const paymentMethodMasters = useOptionMasters("payment_method");
   const sendReceiveTermMasters = useOptionMasters("send_receive_term");
@@ -2940,8 +2950,9 @@ export function PurchaseOrderWizard({
       buildPurchaseBookingReport(stepReportSource, {
         userName: form.userName || activeSession?.fullName || "",
         userRole: (activeSession?.roles && activeSession.roles[0]) || form.userRole || "",
+        lang,
       }),
-    [stepReportSource, form.userName, form.userRole, activeSession?.fullName, activeSession?.roles]
+    [stepReportSource, form.userName, form.userRole, activeSession?.fullName, activeSession?.roles, lang]
   );
 
   const stepExtendedMeta = useMemo(() => {
@@ -5601,9 +5612,12 @@ export function PurchaseOrderWizard({
                                     onChange={(val) => {
                                       if (val !== "__ADD_NEW__") return setValue("truckName", val);
                                       const v = window.prompt(pbkT("new_truck_name", "New Truck Name"))?.trim();
-                                      if (v) setValue("truckName", v.slice(0, 80));
+                                      if (v) {
+                                        setValue("truckName", v.slice(0, 80));
+                                        void addOptionMaster("truck_name", v.slice(0, 80)).then(() => truckNameMasters.reload());
+                                      }
                                     }}
-                                    options={distinctOptions(transportOptions.truckName, [form.truckName]).map((v) => ({ label: v, value: v }))}
+                                    options={distinctOptions(truckNameMasters.options.map((o) => o.name), transportOptions.truckName, [form.truckName]).map((v) => ({ label: v, value: v }))}
                                     placeholder={pbkT("select_truck_name", "Select Truck Name")}
                                     addOptionLabel={pbkT("new_truck_name", "New Truck Name")}
                                   />

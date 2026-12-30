@@ -205,3 +205,25 @@ it("a posted bill: an administrator opens a report, writes it and saves it; ever
   expect(save).toHaveBeenCalledWith("loading", "Loaded at Chaman.");
   expect(await screen.findByTestId("report-posted-note")).toBeTruthy();
 });
+
+it("Step 5: a booking entered from a scanned contract opens Transfer & Post only after the original contract is downloaded", async () => {
+  window.localStorage.clear();
+  const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true, data: { documents: [
+    { jobId: "j1", jobNo: "DI-2026-00001", filename: "contract.pdf", downloadUrl: "/api/erp/document-intelligence/j1/file?download=1" },
+  ] } }), { status: 200, headers: { "Content-Type": "application/json" } }));
+  vi.stubGlobal("fetch", fetchMock);
+  const onTransfer = vi.fn();
+  const data = buildPurchaseBookingReport(SAMPLE_ORDER, { userName: "Super Admin", userRole: "super_admin" });
+  render(
+    <PurchaseBookingStep5View orderId={SAMPLE_ORDER.id} data={data} meta={BASE_META} lang="en" brandingScope={{}}
+      isTransferred={false} roznamchaDetails={{}} actionHistory={[]}
+      onBackToEdit={vi.fn()} onConfirmVerify={vi.fn()} onTransfer={onTransfer} />
+  );
+  const download = await screen.findByTestId("step5-download-contract");
+  expect(screen.getByTestId("step5-download-required")).toBeTruthy();
+  expect((screen.getByTestId("step5-top-transfer") as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(download);
+  expect((screen.getByTestId("step5-top-transfer") as HTMLButtonElement).disabled).toBe(false);
+  expect(window.localStorage.getItem(`pbk_contract_downloaded_${SAMPLE_ORDER.id}`)).toBe("1");
+  vi.unstubAllGlobals();
+});
