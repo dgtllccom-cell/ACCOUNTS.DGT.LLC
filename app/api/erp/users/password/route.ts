@@ -6,6 +6,7 @@ import { apiOk, handleApiError, ApiClientError } from "@/lib/api/response";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { withLocalPg } from "@/lib/db/local-postgres";
+import { saveVaultedPassword } from "@/lib/auth/password-vault";
 import { auditApiAction } from "@/lib/api/audit";
 import { isUserManager, userInManagerScope, SUPER_ADMIN_ONLY_ROLES, domainManagerTargetError } from "@/lib/permissions/user-management-scope";
 
@@ -98,6 +99,8 @@ export async function POST(request: NextRequest) {
           { status: 400 }
         );
       }
+
+      await saveVaultedPassword(session.userId, newPassword, session.userId);
 
       await auditApiAction(request, {
         action: "user.password_self_changed",
@@ -215,6 +218,8 @@ export async function POST(request: NextRequest) {
       }
       updatedEmailFromPg = pgUpdated.email || "";
     }
+
+    await saveVaultedPassword(targetUserId, temporaryPassword, session.userId);
 
     // Clean up any legacy raw password left on profiles table
     try {
