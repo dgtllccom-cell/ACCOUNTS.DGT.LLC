@@ -5,9 +5,10 @@ import { auditApiAction } from "@/lib/api/audit";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { linkEmailAccount } from "@/lib/api/email-link";
 
-export async function GET() {
+export async function GET(request: Request) {
   const session = await requireErpSession();
   const supabase = createSupabaseAdminClient() as any;
+  const scopedOnly = new URL(request.url).searchParams.get("scoped") === "1";
 
   let query = supabase
     .from("countries")
@@ -17,8 +18,9 @@ export async function GET() {
     .is("deleted_at", null)
     .order("name", { ascending: true });
 
-  if (!session.isSuperAdmin) {
-    // Non-super-admins can only see assigned countries.
+  // Countries are shared Location Master data needed by all Branch, Business & Shipping Line users
+  // for loading, receiving, transit and trade routes. Only restrict when ?scoped=1 is explicitly requested.
+  if (scopedOnly && !session.isSuperAdmin) {
     query = query.in("id", session.countryIds.length ? session.countryIds : ["00000000-0000-0000-0000-000000000000"]);
   }
 

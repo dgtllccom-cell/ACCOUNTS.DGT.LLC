@@ -4,6 +4,7 @@ import { DemoTopBar } from "@/components/design/demo-kit";
 import { BillReportLibraryPicker } from "@/components/reports/bill-report-library-picker";
 import { A4DocumentViewer } from "@/components/ui/a4-document-viewer";
 import { useIntakeDraft } from "@/lib/document-intelligence/use-intake-draft";
+import { localPurchaseLines } from "@/lib/purchases/intake-goods";
 import { IntakeDraftPicker } from "@/features/document-intelligence/components/intake-draft-picker";
 import React, { useMemo, useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -740,11 +741,22 @@ export function LocalPurchaseView({
     if (p.manualBillNo) setContractNo(String(p.manualBillNo));
     if (p.currency && /^[A-Za-z]{3}$/.test(String(p.currency))) setPurchaseCurrency(String(p.currency).toUpperCase());
     if (p.exchangeRate && Number(p.exchangeRate) > 0) setExchangeRateToAed(String(p.exchangeRate));
-    const first = (intake.goodsEntries ?? [])[0] as any;
-    if (first?.unitPrice && Number(first.unitPrice) > 0) setPurchaseRate(String(first.unitPrice));
+    // every goods line of the scan stands in the bill's goods list, exactly like a line added by hand
+    setDraftItems(localPurchaseLines(intake.goodsEntries ?? [], goodsList as any[], String(p.currency || p.purchaseCurrency || "AED").toUpperCase()));
+    if (p.countryBranchId) setSelectedBranchId(String(p.countryBranchId));
+    if (p.cityBranchId) setSelectedCityBranchId(String(p.cityBranchId));
+    if (Number(p.creditDays) > 0) {
+      setLpCondition("Credit");
+      setCreditDays(String(p.creditDays));
+      const due = new Date(`${String(p.purchaseDate || new Date().toISOString()).slice(0, 10)}T00:00:00Z`);
+      if (!Number.isNaN(due.getTime())) { due.setUTCDate(due.getUTCDate() + Number(p.creditDays)); setCreditDueDate(due.toISOString().slice(0, 10)); }
+    }
+    if (/^\d{4}-\d{2}-\d{2}/.test(String(p.purchaseDate || ""))) setLoadingDate(String(p.purchaseDate).slice(0, 10));
     // The supplier account the reviewer picked in Document Intake (its code is what this form resolves),
     // the lot, and the original contract no. — then land on the form, not the register behind it.
-    if (p.purchaseAccountNo) setPurchaseAccountNo(String(p.purchaseAccountNo));
+    // CR = the seller's account, DR = the branch Purchase & Sales account (older drafts carry only the seller's)
+    if (p.creditAccountNo || p.purchaseAccountNo) setSalesAccountNo(String(p.creditAccountNo || p.purchaseAccountNo));
+    if (p.debitAccountNo) setPurchaseAccountNo(String(p.debitAccountNo));
     if (p.contractNo && !p.manualBillNo) setContractNo(String(p.contractNo));
     if (p.lotNo) setLotNo(String(p.lotNo));
     setIsFormOpen(true);

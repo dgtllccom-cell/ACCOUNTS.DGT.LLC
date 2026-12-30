@@ -22,8 +22,9 @@ const LOCATION_TYPES = [
  */
 export async function GET(request: NextRequest) {
   try {
+    // Location Master (countries, states, ports, borders, airports, cities) is shared global reference data
+    // readable by all authenticated ERP users (Business, Branch, Shipping Line, Clearing Agent) for loading/receiving/trade.
     const session = await requireErpSession();
-    authorizeApiScope(session, { resource: "location_master", action: "read" });
 
     const db = createSupabaseAdminClient() as any;
     const params = request.nextUrl.searchParams;

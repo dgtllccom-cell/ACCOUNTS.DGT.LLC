@@ -50,6 +50,9 @@ export type ReviewContext = {
   duplicates: Array<{ id: string; jobNo: string; status: string; reason: string; draftReference: string | null }>;
   /** side-mismatch warning: the selected counter-party looks like OUR OWN company */
   sideWarning: string | null;
+  /** the one account carrying the counter-party's name, and the branch's own Purchase & Sales account */
+  partyAccountId?: string | null;
+  branchTradeAccountId?: string | null;
 };
 
 type FieldMap = Record<string, string>;
@@ -67,7 +70,7 @@ function accountScope(sql: any, scope: IntakeScope) {
 }
 
 const ACCOUNT_SELECT = (sql: any) => sql`
-  a.id, a.code, a.name, a.kind::text AS kind, a.currency,
+  a.id, a.code, a.name, a.kind::text AS kind, a.currency, a.category, a.city_branch_id,
   array_remove(
     ARRAY[a.customer_id, a.company_id]::uuid[]
     || COALESCE((SELECT array_agg(x.customer_id) FROM public.account_customer_owners x WHERE x.account_id = a.id), '{}')
@@ -93,8 +96,18 @@ export async function buildReviewContext(
     // Seller → our supplier (purchase side); Buyer → our customer (sales side). Never decided by the document title.
     const sellerName = val(f, "supplier_name");
     const buyerName = val(f, "customer_name");
-    const documentPartyName = partyRole === "supplier" ? sellerName : partyRole === "customer" ? buyerName : null;
-    const documentOwnName = partyRole === "supplier" ? buyerName : partyRole === "customer" ? sellerName : null;
+    const printedParty = partyRole === "supplier" ? sellerName : partyRole === "customer" ? buyerName : null;
+    const printedOther = partyRole === "supplier" ? buyerName : partyRole === "customer" ? sellerName : null;
+    const own = (await sql`
+      SELECT DISTINCT n FROM (
+        SELECT cb.branding_company_name AS n FROM public.country_branches cb WHERE cb.id = ${job.country_branch_id ?? null}
+        UNION ALL SELECT c.name FROM public.companies c JOIN public.country_branches cb ON cb.company_id = c.id WHERE cb.id = ${job.country_branch_id ?? null}
+      ) x WHERE n IS NOT NULL`) as any[];
+    const isOwn = (name: string | null) => Boolean(name) && own.some((o) => partyNameScore(name, o.n) >= 0.9);
+    // an invoice our own company issued names US as the seller: the counter-party is the other name on it (the reviewer is still warned)
+    const swapped = isOwn(printedParty) && Boolean(printedOther) && !isOwn(printedOther);
+    const documentPartyName = swapped ? printedOther : printedParty;
+    const documentOwnName = swapped ? printedParty : printedOther;
 
     // ── candidate party masters (customers + companies), authorised by scope ─────────────────────────
     const candidates: PartyCandidate[] = [];
@@ -182,6 +195,13 @@ export async function buildReviewContext(
     const accountOptions: AccountOption[] = accts.map((a) => ({ id: a.id, code: a.code, name: a.name, kind: a.kind, currency: a.currency, linkedPartyIds: a.linked ?? [] }));
     const linkedFirst = new Set(selected?.accountIds ?? []);
     accountOptions.sort((a, b) => Number(linkedFirst.has(b.id)) - Number(linkedFirst.has(a.id)));
+    // a counter-party without a customer record is found by the name of its ledger account; the branch's own Purchase & Sales account is the other side
+    const named = documentPartyName ? accountOptions.filter((o) => partyNameScore(documentPartyName, o.name) >= 0.95) : [];
+    const partyAccountId = named.length === 1 ? named[0].id : null;
+    const trade = job.city_branch_id
+      ? (accts.filter((a) => a.category === "P/S" && a.city_branch_id === job.city_branch_id && /purchase\s*(and|&)\s*sales/i.test(String(a.name))))
+      : [];
+    const branchTradeAccountId = trade.length === 1 ? String(trade[0].id) : null;
 
     // ── bank details on the document vs the selected party's linked banks ────────────────────────────────
     const extractedBank = {
@@ -236,12 +256,7 @@ export async function buildReviewContext(
     // ── side mismatch: does the picked counter-party look like OUR own company? ────────────────────────────
     let sideWarning: string | null = null;
     if (partyRole && documentPartyName) {
-      const own = (await sql`
-        SELECT DISTINCT n FROM (
-          SELECT cb.branding_company_name AS n FROM public.country_branches cb WHERE cb.id = ${job.country_branch_id ?? null}
-          UNION ALL SELECT c.name FROM public.companies c JOIN public.country_branches cb ON cb.company_id = c.id WHERE cb.id = ${job.country_branch_id ?? null}
-        ) x WHERE n IS NOT NULL`) as any[];
-      if (own.some((o) => partyNameScore(documentPartyName, o.n) >= 0.9)) {
+      if (isOwn(printedParty)) {
         sideWarning = "counterparty_is_own_company";
       }
     }
@@ -260,6 +275,8 @@ export async function buildReviewContext(
       rate: { fromCurrency: docCurrency, toCurrency: baseCurrency, baseCurrency, rate, rateDate, source: rate != null && docCurrency !== baseCurrency ? "currency_rates" : null },
       duplicates,
       sideWarning,
+      partyAccountId,
+      branchTradeAccountId,
     } satisfies ReviewContext;
   });
 }

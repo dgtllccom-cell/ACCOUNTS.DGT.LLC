@@ -72,7 +72,7 @@ translation_values translation_audit_logs translations_arabic translations_engli
 translations_urdu  uae_asp_credentials uae_designated_zones uae_tax_entities uae_tax_entity_branches uae_tax_ledgers
 uae_tax_periods uae_tax_rules user_language_preferences user_permission_sets user_role_assignments voucher_sequences
 warehouse_rate_masters warehouses record_translations_legacy whatsapp_accounts whatsapp_contacts account_banks account_companies
-account_customer_owners app_settings app_users customers customer_contacts customer_registrations"
+account_customer_owners app_settings app_users customers customer_contacts customer_registrations transaction_serial_sequences"
 CLEAR="ai_assistant_audit_logs ai_call_events ai_call_intelligence ai_calls approval_amendments approval_request_items
 approval_requests approval_status_history attachments audit_logs bank_cheque_transactions bill_expense_lines
 bill_expense_pending_bills bill_expenses business_edit_invoice_events business_edit_invoice_lines
@@ -106,7 +106,7 @@ record_change_history record_locks report_exports report_runs report_snapshots r
 roznamcha_reversals sales_loading_bill_parties sales_loading_records sales_order_items sales_order_payments sales_orders
 settlement_audit_log settlement_links settlement_transactions shipment_documents shipment_tracking_events
 shipping_agent_entries shipping_bl_records shipping_expense_transfers shipping_line_records soft_delete_logs
-stock_movements stock_treatments super_admin_capital_accounts temp_bill transaction_serial_sequences transactions
+stock_movements stock_treatments super_admin_capital_accounts temp_bill transactions
 transit_entries transit_truck_loadings truck_loadings uae_ct_adjustments uae_ct_documents uae_ct_returns
 uae_e_invoice_events uae_e_invoices uae_tax_audit_log uae_tax_line_documents uae_tax_lines uae_vat_postings
 uae_vat_recovery uae_vat_return_lines uae_vat_returns usd_purchase_sales user_activity_events user_task_attachments
@@ -262,6 +262,13 @@ BEGIN
     IF n > 0 THEN RAISE NOTICE '  zero  % rows  %.%', lpad(n::text, 7), r.tbl, array_to_string(r.cols, ','); END IF;
   END LOOP;
 
+  -- serial counters back to 1, except the counters of master records that stay (account numbers etc.):
+  -- resetting those would hand out numbers that kept rows already use ("This record already exists")
+  IF to_regclass('public.transaction_serial_sequences') IS NOT NULL THEN
+    DELETE FROM public.transaction_serial_sequences
+     WHERE entity_type NOT IN ('account','banks','companies','customers','employees','goods','products','warehouses');
+    GET DIAGNOSTICS n = ROW_COUNT; RAISE NOTICE '  reset % transaction serial counters (master counters kept)', n;
+  END IF;
   -- serial counters back to 1
   IF to_regclass('public.module_number_sequences') IS NOT NULL THEN
     UPDATE public.module_number_sequences SET next_number = 1, updated_at = now() WHERE next_number <> 1;

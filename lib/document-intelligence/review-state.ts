@@ -26,6 +26,10 @@ export type ReviewItem = {
   variety: string;
   quality: string;
   sourcePage: number | null;
+  /** cartons / bags when the quantity itself is a weight (price per kg) */
+  packages?: number | null;
+  packageUnit?: string;
+  brand?: string;
 };
 
 export type ReviewExchange = {
@@ -151,6 +155,12 @@ export function recomputeExchange(ex: ReviewExchange): ReviewExchange {
   return { ...ex, finalAmount: convertAmount(ex.originalAmount, ex.rate, ex.direction) };
 }
 
+/** A Local Purchase is booked on ledger accounts: a seller without a customer record is identified by the account the reviewer chose. */
+// The supplier's own ledger account identifies it on Local Purchase and Purchase Booking; a separate person master
+// is only needed when no such account was chosen (owner, 31-Dec-2026).
+export const partyIsAccount = (mod: IntakeModule, s: ReviewState) =>
+  (mod.id === "local_purchase" || mod.id === "purchase_booking") && isUuid(s.accounts.supplierAccountId);
+
 /** Why the reviewer cannot hand the document to its module yet (empty = ready). */
 export function handoffBlockers(mod: IntakeModule | null, s: ReviewState): string[] {
   const out: string[] = [];
@@ -159,10 +169,7 @@ export function handoffBlockers(mod: IntakeModule | null, s: ReviewState): strin
     const k = r === "supplier" ? "supplierAccountId" : r === "customer" ? "customerAccountId" : r === "debit" ? "debitAccountId" : r === "credit" ? "creditAccountId" : null;
     if (k && !isUuid((s.accounts as Record<string, string>)[k])) out.push(`account:${r}`);
   }
-  // The party's own ledger account (supplier / customer) identifies it; a separate person master is only needed
-  // when no such account was chosen (owner, 31-Dec-2026: an account-only supplier must not block the hand-off).
-  const partyAccount = mod.party === "supplier" ? s.accounts.supplierAccountId : mod.party === "customer" ? s.accounts.customerAccountId : "";
-  if (mod.party && !s.party.id && !isUuid(partyAccount)) out.push("party");
+  if (mod.party && !s.party.id && !partyIsAccount(mod, s)) out.push("party");
   if (mod.financial) {
     if (!s.form.currency) out.push("currency");
     if (!s.form.totalAmount && !s.items.some((i) => i.amount != null)) out.push("amount");
@@ -240,16 +247,26 @@ export function buildTargetPayload(mod: IntakeModule, s: ReviewState, scope: { c
     // Purchase Booking posts DR "Purchase Account" (our purchase / stock account) and CR "Sales Account" (the
     // seller's ledger). The supplier on the document is therefore the CR side (owner rule 31-Dec-2026:
     // CR Dalian Sunshine, DR Dubai Purchase & Sales).
-    if (isUuid(s.accounts.supplierAccountId)) {
-      put("salesAccountId", s.accounts.supplierAccountId);
-      put("supplierAccountId", s.accounts.supplierAccountId);
-    }
-    if (isUuid(s.accounts.purchaseAccountId)) {
-      put("purchaseAccountId", s.accounts.purchaseAccountId);
-      put("purchaseExpenseAccountId", s.accounts.purchaseAccountId);
+    if (mod.id === "purchase_booking") {
+      if (isUuid(s.accounts.supplierAccountId)) {
+        put("salesAccountId", s.accounts.supplierAccountId);
+        put("supplierAccountId", s.accounts.supplierAccountId);
+      }
+      if (isUuid(s.accounts.purchaseAccountId)) {
+        put("purchaseAccountId", s.accounts.purchaseAccountId);
+        put("purchaseExpenseAccountId", s.accounts.purchaseAccountId);
+      }
+    } else {
+      // Local Purchase / expense wizards keep their own mapping (the supplier's ledger is their purchase account).
+      if (isUuid(s.accounts.supplierAccountId)) {
+        put("purchaseAccountId", s.accounts.supplierAccountId);
+        put("supplierAccountId", s.accounts.supplierAccountId);
+      }
+      if (isUuid(s.accounts.purchaseAccountId)) put("purchaseExpenseAccountId", s.accounts.purchaseAccountId);
     }
     put("paymentDaysAndMethodDetails", [f.paymentTerms, f.deliveryTerms, f.shipmentTime ? `Shipment: ${f.shipmentTime}` : ""].filter(Boolean).join(" — "));
     put("paymentTerms", f.paymentTerms);
+    if (mod.id === "local_purchase") put("creditDays", num(/(\d{1,3})\s*days?/i.exec(f.paymentTerms)?.[1]));
     // loading / destination as the masters spell them (the reviewer confirms them in the form's own pickers)
     const load = splitPortCountry(f.loadingPort);
     const dest = splitPortCountry(f.destinationPort || f.deliveryPlace);

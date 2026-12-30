@@ -10,7 +10,7 @@
 
 import type { ReviewContext } from "@/lib/services/document-intake-review-service";
 import { EMPTY_ACCOUNT_SELECTION, type IntakeModule, pruneAccountsForModule, type AccountSelection } from "./intake-modules";
-import { EMPTY_EXCHANGE, EMPTY_FORM, emptyReview, recomputeExchange, type ReviewForm, type ReviewItem, type ReviewState } from "./review-state";
+import { EMPTY_EXCHANGE, EMPTY_FORM, emptyReview, partyIsAccount, recomputeExchange, type ReviewForm, type ReviewItem, type ReviewState } from "./review-state";
 
 type FieldRow = { field_key: string; field_label?: string | null; validation_status?: string | null; corrected_value?: string | null; normalized_value?: string | null; raw_value?: string | null; page_number?: number | null; confidence?: number | string | null; verified?: boolean };
 type LineRow = Record<string, any>;
@@ -95,6 +95,9 @@ export function itemsFromBundle(b: JobBundle, m: Record<string, string>, form: R
       // the specification printed under the goods name (grade / crop / moisture) when the document has no separate quality clause
       quality: form.quality || (i === 0 ? m.goods_specification || "" : ""),
       sourcePage: n(li.page_number),
+      packages: n(li.packages),
+      packageUnit: n(li.packages) ? (/^[\d,.]+\s+(\p{L}+)$/u.exec(m.packing ?? "")?.[1] ?? "") : "",
+      brand: String(li.brand ?? ""),
     }));
   }
   if (m.goods_description || m.quantity || m.unit_price) {
@@ -110,7 +113,12 @@ export function itemsFromBundle(b: JobBundle, m: Record<string, string>, form: R
 /** A single linked account that fits the role is safe to pre-select; several → the reviewer chooses. */
 function autoAccounts(mod: IntakeModule, ctx: ReviewContext | null): Partial<AccountSelection> {
   const out: Partial<AccountSelection> = {};
-  if (!ctx || !ctx.selectedPartyId) return out;
+  if (!ctx) return out;
+  if (mod.id === "local_purchase") {
+    if (ctx.partyAccountId) out.supplierAccountId = ctx.partyAccountId;
+    if (ctx.branchTradeAccountId) out.purchaseAccountId = ctx.branchTradeAccountId;
+  }
+  if (!ctx.selectedPartyId) return out;
   const party = ctx.candidates.find((c) => c.id === ctx.selectedPartyId);
   const linked = (party?.accountIds ?? []).filter((id) => ctx.accountOptions.some((a) => a.id === id));
   if (linked.length === 1) {
@@ -179,7 +187,7 @@ export function missingFields(mod: IntakeModule, s: ReviewState): string[] {
   const f = s.form;
   if (!f.contractNo && !f.reference) out.push("contractNo");
   if (!f.documentDate) out.push("documentDate");
-  if (mod.party && !s.party.id) out.push("party");
+  if (mod.party && !s.party.id && !partyIsAccount(mod, s)) out.push("party");
   if (mod.financial) {
     if (!f.currency) out.push("currency");
     if (!f.totalAmount) out.push("totalAmount");
