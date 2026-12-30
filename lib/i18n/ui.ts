@@ -1227,6 +1227,9 @@ export type UiKey =
   | "acctimp.switch_to_manual"
   | "acctimp.view_accounts_table"
   | "acctimp.import_more"
+  | "acctimp.dup_reference"
+  | "acctimp.contact_left_out"
+  | "acctimp.creating_progress"
   | "lpw.save_failed"
   | "lpw.draft_saved"
   | "lpw.report_saved"
@@ -45295,6 +45298,9 @@ const en: Dict = {
   "acctimp.done_created": "{n} account(s) created",
   "acctimp.done_skipped": "{n} skipped (already existed)",
   "acctimp.done_failed": "{n} failed",
+  "acctimp.dup_reference": "Already in this branch with the same reference and name",
+  "acctimp.contact_left_out": "Incomplete contact left out: {v}",
+  "acctimp.creating_progress": "Creating accounts: {d} of {n}",
   "acctimp.view_accounts": "View All Accounts",
   "acctimp.back": "Back to entry methods",
   "acctimp.err_countries": "Could not load countries.",
@@ -81804,6 +81810,9 @@ const ur: Dict = {
   "acctimp.done_created": "{n} اکاؤنٹ بن گئے",
   "acctimp.done_skipped": "{n} چھوڑ دیے (پہلے سے موجود)",
   "acctimp.done_failed": "{n} ناکام",
+  "acctimp.dup_reference": "اس برانچ میں اسی کھاتہ نمبر اور نام سے پہلے سے موجود ہے",
+  "acctimp.contact_left_out": "ادھورا رابطہ نمبر نہیں ڈالا گیا: {v}",
+  "acctimp.creating_progress": "اکاؤنٹ بن رہے ہیں: {n} میں سے {d}",
   "acctimp.view_accounts": "تمام اکاؤنٹس دیکھیں",
   "acctimp.back": "اندراج طریقوں پر واپس",
   "acctimp.err_countries": "ممالک لوڈ نہیں ہو سکے۔",
@@ -118648,6 +118657,9 @@ const ar: Dict = {
   "acctimp.done_created": "تم إنشاء {n} حساب",
   "acctimp.done_skipped": "تم تخطي {n} (موجود مسبقاً)",
   "acctimp.done_failed": "{n} فشل",
+  "acctimp.dup_reference": "موجود مسبقًا في هذا الفرع بنفس المرجع والاسم",
+  "acctimp.contact_left_out": "لم تُحفظ جهة اتصال غير مكتملة: {v}",
+  "acctimp.creating_progress": "جارٍ إنشاء الحسابات: {d} من {n}",
   "acctimp.view_accounts": "عرض جميع الحسابات",
   "acctimp.back": "العودة إلى طرق الإدخال",
   "acctimp.err_countries": "تعذر تحميل الدول.",
@@ -155542,6 +155554,9 @@ const fa: Dict = {
   "acctimp.done_created": "{n} حساب ساخته شد",
   "acctimp.done_skipped": "{n} رد شد (از قبل موجود)",
   "acctimp.done_failed": "{n} ناموفق",
+  "acctimp.dup_reference": "با همین شماره مرجع و نام در این شعبه از قبل موجود است",
+  "acctimp.contact_left_out": "تماس ناقص ثبت نشد: {v}",
+  "acctimp.creating_progress": "در حال ایجاد حساب‌ها: {d} از {n}",
   "acctimp.view_accounts": "مشاهده همه حساب‌ها",
   "acctimp.back": "بازگشت به روش‌های ورود",
   "acctimp.err_countries": "کشورها بارگذاری نشد.",
@@ -192432,6 +192447,9 @@ const ps: Dict = {
   "acctimp.done_created": "{n} حساب جوړ شو",
   "acctimp.done_skipped": "{n} پرېښودل شو (دمخه شتون درلود)",
   "acctimp.done_failed": "{n} ناکام شو",
+  "acctimp.dup_reference": "په دې څانګه کې په همدې حواله شمېره او نوم له مخکې شته",
+  "acctimp.contact_left_out": "نیمګړې اړیکه ونه لیکل شوه: {v}",
+  "acctimp.creating_progress": "حسابونه جوړېږي: له {n} څخه {d}",
   "acctimp.view_accounts": "ټول حسابونه وګورئ",
   "acctimp.back": "د ننوتلو میتودونو ته بیرته",
   "acctimp.err_countries": "هېوادونه بار نشول.",

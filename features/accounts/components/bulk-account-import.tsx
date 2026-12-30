@@ -33,7 +33,17 @@ interface Row {
   message: string | null;
   uncertainFields: string[];
   _selected: boolean;
+  /** row of a structured account list: it carries its own branch and category */
+  structured?: boolean;
+  category_code?: string | null;
+  city_branch_id?: string | null;
+  names?: Record<string, string>;
+  missing?: string[];
+  rejected_contacts?: string[];
 }
+
+type ImportNote = { code: string; name: string; text: string };
+const IMPORT_CHUNK = 10;
 
 interface BranchOpt { id: string; name?: string; code?: string; city_name?: string; cityName?: string; branch_name?: string }
 
@@ -69,7 +79,8 @@ export function BulkAccountImport({
   const [rows, setRows] = useState<Row[]>([]);
   const [serverCounts, setServerCounts] = useState<{ total: number; valid: number; duplicate: number; invalid: number } | null>(null);
   const [fileName, setFileName] = useState<string>("");
-  const [result, setResult] = useState<{ created: number; skipped: number; failed: number } | null>(null);
+  const [result, setResult] = useState<{ created: number; skipped: number; failed: number; notes: ImportNote[] } | null>(null);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
 
   // scope
   const [countries, setCountries] = useState<LocationCountry[]>([]);
@@ -190,6 +201,17 @@ export function BulkAccountImport({
     };
   }, [rows]);
 
+  function structuredMessage(row: Row): string | null {
+    const notes: string[] = [];
+    if (row.missing?.length) {
+      const labels: Record<string, string> = { name: s.t("h_name", "Account Name"), category: s.t("h_cat", "Category"), branch: s.t("h_branch", "Branch") };
+      notes.push(s.t("needs_review", "Needs review: missing {f}").replace("{f}", row.missing.map((m) => labels[m] ?? m).join(", ")));
+    }
+    if (row.status === "duplicate") notes.push(s.t("dup_reference", "Already in this branch with the same reference and name"));
+    if (row.rejected_contacts?.length) notes.push(s.t("contact_left_out", "Incomplete contact left out: {v}").replace("{v}", row.rejected_contacts.join(", ")));
+    return notes.length ? notes.join(" · ") : null;
+  }
+
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -251,6 +273,7 @@ export function BulkAccountImport({
         ...r,
         _selected: r.status !== "duplicate",
       }));
+      for (const row of extracted) if (row.structured) row.message = structuredMessage(row);
       setRows(extracted);
       setServerCounts(data.counts ?? null);
       setWarnings(data.warnings ?? []);
@@ -272,10 +295,59 @@ export function BulkAccountImport({
       const missing: string[] = [];
       if (!merged.account_name) missing.push("name");
       if (!merged.kind && !merged.category) missing.push("category");
+      if (merged.structured) {
+        const gaps = [!merged.account_name && "name", !merged.category_code && "category", !merged.city_branch_id && "branch"].filter(Boolean) as string[];
+        merged.missing = gaps;
+        if (merged.status !== "duplicate") merged.status = gaps.length ? "invalid" : "valid";
+        merged.message = structuredMessage(merged);
+        return merged;
+      }
       if (merged.status !== "duplicate") merged.status = missing.length ? "invalid" : "valid";
       merged.message = missing.length ? s.t("needs_review", "Needs review: missing {f}").replace("{f}", missing.join(", ")) : null;
       return merged;
     }));
+  }
+
+  async function createChunk(chunk: Row[]) {
+    const res = await fetch("/api/erp/accounting/accounts/bulk-create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({
+        scope: scopeLevel,
+        countryId: scopeLevel === "super_admin" ? null : countryId || null,
+        countryBranchId: scopeLevel === "main_branch" ? branchId || null : null,
+        cityBranchId: scopeLevel === "city_branch" ? branchId || null : null,
+        accounts: chunk.map((r) => ({
+          code: r.account_code || `AUTO-${r.rowIndex}`,
+          name: r.account_name,
+          kind: r.kind || "asset",
+          currency: r.currency || "USD",
+          ...(r.structured
+            ? {
+                cityBranchId: r.city_branch_id,
+                manualReferenceNumber: r.account_code || null,
+                categoryCode: r.category_code,
+                categoryName: r.category,
+                names: r.names,
+                contacts: [
+                  { type: "Mobile", value: r.mobile },
+                  { type: "WhatsApp", value: r.whatsapp },
+                  { type: "Landline", value: r.phone },
+                  { type: "Email", value: r.email },
+                ].filter((c) => c.value),
+              }
+            : {}),
+        })),
+      }),
+    });
+    const contentType = res.headers.get("content-type") || "";
+    if (!contentType.includes("application/json")) {
+      throw new Error(s.t("err_create", "Could not create accounts due to unexpected server response."));
+    }
+    const json: any = await res.json();
+    if (!res.ok || json?.error) throw new Error(json?.error?.message || json?.error || s.t("err_create", "Could not create accounts."));
+    return json.data ?? json;
   }
 
   async function handleConfirm() {
@@ -284,38 +356,28 @@ export function BulkAccountImport({
     setStatus("confirming");
     setError(null);
     try {
-      const res = await fetch("/api/erp/accounting/accounts/bulk-create", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({
-          scope: scopeLevel,
-          countryId: scopeLevel === "super_admin" ? null : countryId || null,
-          countryBranchId: branchKind === "main" && scopeLevel !== "super_admin" && scopeLevel !== "country" ? branchId || null : null,
-          cityBranchId: branchKind === "city" && scopeLevel === "city_branch" ? branchId || null : null,
-          accounts: toCreate.map((r) => ({
-            code: r.account_code || `AUTO-${r.rowIndex}`,
-            name: r.account_name,
-            kind: r.kind || "asset",
-            currency: r.currency || "USD",
-          })),
-        }),
-      });
-      const contentType = res.headers.get("content-type") || "";
-      let json: any = null;
-      if (contentType.includes("application/json")) {
-        json = await res.json();
-      } else {
-        throw new Error(s.t("err_create", "Could not create accounts due to unexpected server response."));
+      const total = { created: 0, skipped: 0, failed: 0, notes: [] as ImportNote[] };
+      setProgress({ done: 0, total: toCreate.length });
+      for (let start = 0; start < toCreate.length; start += IMPORT_CHUNK) {
+        const chunk = toCreate.slice(start, start + IMPORT_CHUNK);
+        const data = await createChunk(chunk);
+        total.created += data.createdCount ?? 0;
+        total.skipped += data.skippedCount ?? 0;
+        total.failed += data.failedCount ?? 0;
+        for (const r of data.skipped ?? []) total.notes.push({ code: r.code, name: r.name, text: r.reason === "already exists in this branch" ? s.t("dup_reference", "Already in this branch with the same reference and name") : r.reason });
+        for (const r of data.failed ?? []) total.notes.push({ code: r.code, name: r.name, text: r.error });
+        setProgress({ done: Math.min(start + chunk.length, toCreate.length), total: toCreate.length });
       }
-      if (!res.ok || json?.error) throw new Error(json?.error?.message || json?.error || s.t("err_create", "Could not create accounts."));
-      const data = json.data ?? json;
-      setResult({ created: data.createdCount ?? 0, skipped: data.skippedCount ?? 0, failed: data.failedCount ?? 0 });
+      setResult(total);
       setStatus("complete");
-      onComplete?.(data.createdCount ?? 0);
+      // stay on this screen when something was skipped or refused, so the list below can be read
+      if (!total.notes.length) onComplete?.(total.created);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
-      setStatus("error");
+      // the review table stays open: confirming again skips the accounts that were already created
+      setStatus("reviewing");
+    } finally {
+      setProgress(null);
     }
   }
 
@@ -336,6 +398,14 @@ export function BulkAccountImport({
                 {result.skipped > 0 && ` · ${s.t("done_skipped", "{n} skipped (already existed)").replace("{n}", String(result.skipped))}`}
                 {result.failed > 0 && ` · ${s.t("done_failed", "{n} failed").replace("{n}", String(result.failed))}`}
               </p>
+              {result.notes.length > 0 && (
+                <ul className="mt-3 max-h-72 space-y-1 overflow-auto text-xs text-slate-700 dark:text-slate-200">
+                  {result.notes.map((n, i) => <li key={i}><bdi className="font-mono">{n.code}</bdi> · <bdi>{n.name}</bdi> · {n.text}</li>)}
+                </ul>
+              )}
+              {onBackToTable && (
+                <Button size="sm" variant="outline" className="mt-3" onClick={onBackToTable}>{s.t("view_accounts_table", "View Accounts Table")}</Button>
+              )}
             </div>
           </div>
         </CardContent>
@@ -545,8 +615,8 @@ export function BulkAccountImport({
               </table>
             </div>
             {rows.some((r) => r.message) && (
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-[11px] text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
-                {rows.filter((r) => r.message).slice(0, 6).map((r) => <p key={r.rowIndex}>#{r.rowIndex}: {r.message}</p>)}
+              <div className="max-h-48 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-2 text-[11px] text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                {rows.filter((r) => r.message).map((r) => <p key={r.rowIndex}>#{r.rowIndex}: {r.message}</p>)}
               </div>
             )}
           </div>
@@ -560,6 +630,12 @@ export function BulkAccountImport({
         )}
 
         {/* Step 4 — confirm */}
+        {status === "confirming" && progress && (
+          <p className="flex items-center gap-2 border-t border-slate-200 pt-3 text-xs font-semibold text-blue-600 dark:border-slate-700" role="status">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            {s.t("creating_progress", "Creating accounts: {d} of {n}").replace("{d}", String(progress.done)).replace("{n}", String(progress.total))}
+          </p>
+        )}
         {status === "reviewing" && rows.length > 0 && (
           <div className="flex items-center gap-2 border-t border-slate-200 pt-3 dark:border-slate-700">
             <Button variant="outline" onClick={() => { setRows([]); setStatus("idle"); setServerCounts(null); setWarnings([]); }}>
@@ -597,14 +673,14 @@ export function BulkAccountImport({
                   ["whatsapp", s.t("f_whatsapp", "WhatsApp")],
                   ["phone", s.t("f_phone", "Phone")],
                   ["email", s.t("f_email", "Email")],
-                ] as [keyof Row, string][]).map(([k, label]) => (
+                ] as [keyof Row, string][]).filter(([k]) => !row.structured || ["account_code", "account_name", "mobile", "whatsapp", "phone", "email"].includes(k)).map(([k, label]) => (
                   <label key={k} className="text-xs font-semibold">
                     {label}
                     <input value={(row[k] as string) || ""} onChange={(e) => updateRow(row.rowIndex, { [k]: e.target.value } as Partial<Row>)}
                       className="mt-0.5 h-8 w-full rounded border border-slate-300 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
                   </label>
                 ))}
-                <label className="text-xs font-semibold">
+                {!row.structured && <label className="text-xs font-semibold">
                   {s.t("h_cat", "Category")}
                   <select value={row.kind || ""} onChange={(e) => updateRow(row.rowIndex, { kind: (e.target.value || null) as Kind | null, category: e.target.value ? e.target.value[0].toUpperCase() + e.target.value.slice(1) : null })}
                     className="mt-0.5 h-8 w-full rounded border border-slate-300 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-800">
@@ -615,7 +691,7 @@ export function BulkAccountImport({
                     <option value="income">{s.t("k_income", "Income")}</option>
                     <option value="expense">{s.t("k_expense", "Expense")}</option>
                   </select>
-                </label>
+                </label>}
               </div>
               <div className="mt-3 flex justify-end">
                 <Button size="sm" onClick={() => setEditing(null)}>{s.t("save_row", "Save Row")}</Button>
