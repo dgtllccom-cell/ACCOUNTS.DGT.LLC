@@ -6,6 +6,7 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
+  Download,
   ExternalLink,
   Eye,
   FileText,
@@ -106,6 +107,35 @@ export function PurchaseBookingStep5View({
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
   const [viewOpen, setViewOpen] = useState(false);
   const [branding, setBranding] = useState<ContractBranding | null>(null);
+
+  // Owner rule (31-Dec-2026): a booking entered from a scanned contract cannot be transferred until the original
+  // contract has been downloaded once. Bookings without a source document are not affected.
+  const [sourceDocs, setSourceDocs] = useState<{ jobId: string; jobNo: string; filename: string; downloadUrl: string }[]>([]);
+  const downloadKey = orderId ? `pbk_contract_downloaded_${orderId}` : "";
+  const [contractDownloaded, setContractDownloaded] = useState(false);
+  useEffect(() => {
+    if (!orderId) { setSourceDocs([]); return; }
+    let alive = true;
+    try { setContractDownloaded(window.localStorage.getItem(downloadKey) === "1"); } catch { /* storage unavailable */ }
+    fetch(`/api/erp/purchases/orders/${encodeURIComponent(orderId)}/source-documents`, { credentials: "same-origin", cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (alive) setSourceDocs(Array.isArray(j?.data?.documents) ? j.data.documents : []); })
+      .catch(() => { if (alive) setSourceDocs([]); });
+    return () => { alive = false; };
+  }, [orderId, downloadKey]);
+  const downloadContract = () => {
+    for (const doc of sourceDocs) {
+      const a = document.createElement("a");
+      a.href = doc.downloadUrl;
+      a.download = doc.filename || "contract";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+    setContractDownloaded(true);
+    try { if (downloadKey) window.localStorage.setItem(downloadKey, "1"); } catch { /* storage unavailable */ }
+  };
+  const mustDownloadContract = !isTransferred && sourceDocs.length > 0 && !contractDownloaded;
 
   useEffect(() => {
     let alive = true;
@@ -331,7 +361,19 @@ export function PurchaseBookingStep5View({
             extra={<>
               <button type="button" data-testid="step5-view-bill" onClick={() => setViewOpen(true)} className={cn(bkSecondaryBtn, "min-w-28 flex-1 sm:flex-none")}><Eye className="h-4 w-4" aria-hidden="true" />{t(lang, "pbrep.view_booking_bill", "View (Booking / Bill)")}</button>
               <button type="button" data-testid="step5-top-verify" onClick={() => onConfirmVerify()} disabled={saving} className={cn(bkPrimaryBtn, "min-w-28 flex-1 sm:flex-none")}><CheckCircle2 className="h-4 w-4" aria-hidden="true" />{t(lang, "pbrep.confirm_and_verify", "Confirm & Verify")}</button>
-              <button type="button" data-testid="step5-top-transfer" onClick={() => onTransfer()} disabled={saving || isTransferred} className={cn(bkPrimaryBtn, "min-w-28 flex-1 sm:flex-none disabled:cursor-not-allowed")}>
+              {sourceDocs.length > 0 && (
+                <button type="button" data-testid="step5-download-contract" onClick={downloadContract}
+                  title={sourceDocs.map((d) => d.filename).join(", ")}
+                  className={cn(mustDownloadContract ? bkPrimaryBtn : bkSecondaryBtn, "min-w-28 flex-1 sm:flex-none")}>
+                  <Download className="h-4 w-4" aria-hidden="true" />{t(lang, "pbrep.download_original_contract", "Download Original Contract")}
+                </button>
+              )}
+              {mustDownloadContract && (
+                <span role="status" data-testid="step5-download-required" className="basis-full text-xs font-semibold text-amber-800 dark:text-amber-200">
+                  {t(lang, "pbrep.download_contract_before_transfer", "Download the original contract first. Transfer & Post opens after the download.")}
+                </span>
+              )}
+              <button type="button" data-testid="step5-top-transfer" onClick={() => onTransfer()} disabled={saving || isTransferred || mustDownloadContract} className={cn(bkPrimaryBtn, "min-w-28 flex-1 sm:flex-none disabled:cursor-not-allowed disabled:opacity-50")}>
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
                 {isTransferred ? t(lang, "pbrep.transferred_and_posted", "Transferred & Posted") : t(lang, "pbrep.transfer_and_post", "Transfer & Post")}
               </button>

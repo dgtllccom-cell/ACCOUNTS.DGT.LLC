@@ -759,6 +759,8 @@ export function PurchaseOrderWizard({
   const priceMasters = useOptionMasters("price_type");
   const containerSizeMasters = useOptionMasters("container_size");
   const containerNameMasters = useOptionMasters("container_name");
+  // Truck names (20ft, 40ft, Open Truck Trailer …) stand in Settings → Option Masters → Truck Names (owner 31-Dec-2026)
+  const truckNameMasters = useOptionMasters("truck_name");
   const paymentConditionMasters = useOptionMasters("payment_condition");
   const paymentMethodMasters = useOptionMasters("payment_method");
   const sendReceiveTermMasters = useOptionMasters("send_receive_term");
@@ -5601,9 +5603,12 @@ export function PurchaseOrderWizard({
                                     onChange={(val) => {
                                       if (val !== "__ADD_NEW__") return setValue("truckName", val);
                                       const v = window.prompt(pbkT("new_truck_name", "New Truck Name"))?.trim();
-                                      if (v) setValue("truckName", v.slice(0, 80));
+                                      if (v) {
+                                        setValue("truckName", v.slice(0, 80));
+                                        void addOptionMaster("truck_name", v.slice(0, 80)).then(() => truckNameMasters.reload());
+                                      }
                                     }}
-                                    options={distinctOptions(transportOptions.truckName, [form.truckName]).map((v) => ({ label: v, value: v }))}
+                                    options={distinctOptions(truckNameMasters.options.map((o) => o.name), transportOptions.truckName, [form.truckName]).map((v) => ({ label: v, value: v }))}
                                     placeholder={pbkT("select_truck_name", "Select Truck Name")}
                                     addOptionLabel={pbkT("new_truck_name", "New Truck Name")}
                                   />

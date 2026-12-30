@@ -8,7 +8,7 @@ export type OptionKind = "quantity_name" | "divide_type" | "price_type" | "quali
   // P/S Journal → Transfer form lists: the form keeps its built-in choices, the master holds the names users add
   | "transfer_destination" | "expense_bill_type" | "next_action"
   // Booking forms (Purchase + Sales): one shared list each, "+ New" in the dropdown saves here
-  | "payment_condition" | "payment_method" | "send_receive_term" | "container_name"
+  | "payment_condition" | "payment_method" | "send_receive_term" | "container_name" | "truck_name"
   // Customer Order: the movement scenarios offered under each Operation Type
   // Transport entries (BL, Truck, Air, Train)
   | "booking_company_type" | "booking_company" | "vessel_name" | "transport_company" | "airline" | "rail_operator" | "truck_type"
@@ -30,6 +30,7 @@ export const FALLBACK_OPTIONS: Record<OptionKind, OptionMaster[]> = {
   sales_payment_type: [], sales_payment_method: [], sales_payment_condition: [], container_type: [], container_size: [], sales_unit: [],
   transfer_destination: [], expense_bill_type: [], next_action: [],
   payment_condition: [], payment_method: [], send_receive_term: [], container_name: [],
+  truck_name: ["20ft", "40ft", "Open Truck Trailer"].map((c) => ({ kind: "truck_name", code: c, name: c, kgPerUnit: null })),
   booking_company_type: ["Shipping Line", "Transport Company", "Airline", "Rail Operator"].map((c) => ({ kind: "booking_company_type", code: c, name: c, kgPerUnit: null })),
   booking_company: [], vessel_name: [], transport_company: [], airline: [], rail_operator: [], truck_type: [],
   order_type_import: [], order_type_export: [], order_type_transit: [], order_type_in_transit: [], order_type_re_export: [], order_type_domestic: [],

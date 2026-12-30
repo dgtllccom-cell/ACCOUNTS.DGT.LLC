@@ -8,6 +8,7 @@
  * Currency conversion always follows the bill's OWN operator (lib/purchases/fx-operator.ts): a "/" bill divides
  * (AE-001-0005: 20,250,000 PKR ÷ 77.2 = 262,305.70 AED), a "*" bill multiplies (230,000 USD × 3.675 = 845,250 AED).
  */
+import { divideSummary } from "@/lib/purchases/divide-summary";
 import { billFxOperator, toBaseAmount, type FxOperator } from "./fx-operator";
 import { billAccounts } from "./bill-accounts";
 import { isPurchaseBookingTransferLocked } from "../services/purchase-booking-transfer-routing";
@@ -44,6 +45,12 @@ export interface BookingReportLine {
   packWeight: number | null;
   /** what the unit price is per, from the saved price / divide type: "40 KG", "KG", "BAGS"; "" when not saved */
   priceBasis: string;
+  /** line gross / net weight in kg as saved */
+  grossKg?: number | null;
+  netKg?: number | null;
+  /** net weight in the pricing unit ("Divide"), e.g. 25 with divideUnit "MT"; null when no divide weight was saved */
+  divideQty?: number | null;
+  divideUnit?: string;
 }
 
 export interface BookingReportAccount {
@@ -272,6 +279,12 @@ export function buildPurchaseBookingReport(
       finalAmount: round2(lineRate ? toBaseAmount(amount, lineRate, lineOp) : amount),
       packWeight: num(g.qtyKgs ?? g.unitWeight),
       priceBasis: priceBasisOf(g),
+      grossKg: num(g.grossWeight),
+      netKg: num(g.netWeight),
+      ...(() => {
+        const d = divideSummary([{ divideType: str(g.divideType), divideWeight: num(g.divideWeight), netWeight: num(g.netWeight) }]);
+        return { divideQty: d ? d.qty : null, divideUnit: d ? d.unit : "" };
+      })(),
     };
   });
 

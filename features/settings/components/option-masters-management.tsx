@@ -12,7 +12,7 @@ import type { OptionKind, OptionMaster } from "@/lib/master-data/option-masters-
 const TABS: { kind: OptionKind; key: "om.tab_quantity" | "om.tab_divide" | "om.tab_price" | "om.tab_quality" | "om.tab_booking_company_type" | "om.tab_booking_company" | "om.tab_vessel_name" | "om.tab_transport_company" | "om.tab_airline" | "om.tab_rail_operator" | "om.tab_truck_type"
   | "om.tab_pay_type" | "om.tab_pay_method" | "om.tab_pay_condition" | "om.tab_container_type" | "om.tab_container_size" | "om.tab_sales_unit"
   | "om.tab_transfer_destination" | "om.tab_expense_bill_type" | "om.tab_next_action"
-  | "om.tab_booking_pay_condition" | "om.tab_booking_pay_method" | "om.tab_send_receive_term" | "om.tab_container_name" | `om.tab_order_type_${string}`; fallback: string }[] = [
+  | "om.tab_booking_pay_condition" | "om.tab_booking_pay_method" | "om.tab_send_receive_term" | "om.tab_container_name" | "om.tab_truck_name" | `om.tab_order_type_${string}`; fallback: string }[] = [
   { kind: "quantity_name", key: "om.tab_quantity", fallback: "Quantity Names" },
   { kind: "divide_type", key: "om.tab_divide", fallback: "Divide Types" },
   { kind: "price_type", key: "om.tab_price", fallback: "Price Types" },
@@ -22,6 +22,7 @@ const TABS: { kind: OptionKind; key: "om.tab_quantity" | "om.tab_divide" | "om.t
   { kind: "payment_method", key: "om.tab_booking_pay_method", fallback: "Payment Methods (Purchase & Sales)" },
   { kind: "send_receive_term", key: "om.tab_send_receive_term", fallback: "Send / Receive Terms" },
   { kind: "container_name", key: "om.tab_container_name", fallback: "Container Names" },
+  { kind: "truck_name", key: "om.tab_truck_name", fallback: "Truck Names" },
   { kind: "sales_payment_type", key: "om.tab_pay_type", fallback: "Payment Types" },
   { kind: "container_type", key: "om.tab_container_type", fallback: "Container Types" },
   { kind: "container_size", key: "om.tab_container_size", fallback: "Container Sizes" },
@@ -45,7 +46,7 @@ const TABS: { kind: OptionKind; key: "om.tab_quantity" | "om.tab_divide" | "om.t
   { kind: "next_action", key: "om.tab_next_action", fallback: "Next Actions" },
 ];
 // Tabs added on 25-Dec-2026 (booking-form masters) are shown in pink so the owner can spot what is new.
-const NEW_TABS: OptionKind[] = ["payment_condition", "payment_method", "send_receive_term", "container_name", "container_size", "price_type", "quality_detail"];
+const NEW_TABS: OptionKind[] = ["truck_name", "payment_condition", "payment_method", "send_receive_term", "container_name", "container_size", "price_type", "quality_detail"];
 const TRANSFER_TABS: OptionKind[] = ["transfer_destination", "expense_bill_type", "next_action"];
 
 export function OptionMastersManagementView({ lang }: { lang: SupportedLanguage }) {
