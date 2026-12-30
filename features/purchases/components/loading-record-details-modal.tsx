@@ -15,6 +15,10 @@ import { fetchBranding, brandingName, type Branding } from "@/lib/branding/clien
 import { printStore } from "@/lib/store/print-store";
 import { t } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
+import { readableAccountNo } from "@/lib/accounts/account-ref";
+import { groupLoadingEntries } from "@/lib/purchases/loading-bill-detail";
+import { LoadingDocumentsButton, LoadingDocumentsDialog, type LoadingDocRequest } from "@/components/invoices/loading-documents";
+import { purchaseLoadingRequest } from "@/lib/purchases/purchase-loading-document";
 import { LsHead, LsMoney3, LsMoney3Head, LsQty, LsSub, LsWeight, fmt2, fmtN, lsBtn, lsG1, lsGroupTh, lsTable, lsTd, lsTdN } from "./loading-statement-chrome";
 
 type Amt = { p: number | null; f: number | null };
@@ -23,7 +27,7 @@ export type LoadingRecordDetailsData = {
   poNo: string; loadingRef: string; billDate: string; loadingStatus: string; mainBranch: string; cityBranch: string; countryName: string; countryDisplay: string;
   contractQty: number; loadedQty: number; remainingQty: number; unit: string;
   grossWeight: number; netWeight: number; tareWeight: number; loadedGrossWeight: number; loadedNetWeight: number; remainingGrossWeight: number; remainingNetWeight: number;
-  purchaseTotal: number; purchasePaid: number; purchaseRemaining: number; purchaseCurrency: string; exRate: number;
+  purchaseTotal: number; purchasePaid: number; purchaseRemaining: number; purchaseCurrency: string; exRate: number; rateLabel?: string;
   financeTotal: number; financePaid: number; financeRemaining: number; financeCurrency: string;
   supplierName: string; buyerName: string; goodsName: string; brand: string; size: string;
   form: any; goods: any[]; realRecords: any[]; primaryRecord: any;
@@ -35,6 +39,7 @@ const nr = (v: unknown) => {
   return s === "" || s === "-" || s === "—" ? "" : s;
 };
 const dmy = (d: unknown) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d ?? "")); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(d ?? ""); };
+const loadingDay = (rec: any) => String(rec?.report_payload?.loadingDate || rec?.loaded_at || rec?.created_at || "").slice(0, 10);
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
 
 const COLS = ["no", "container", "seal", "bl", "vessel", "goods", "unit", "qty", "gross", "tare", "net", "pcur", "fcur", "date", "port", "warehouse", "status"] as const;
@@ -47,11 +52,12 @@ export function LoadingRecordDetailsModal({ lang, row, money, onClose, onEdit }:
   const tt = (k: string, fb: string) => t((lang || "en") as never, k as never, fb);
   const dir = ["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr";
   const [printing, setPrinting] = useState(false);
+  const [docReq, setDocReq] = useState<LoadingDocRequest | null>(null);
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !printing) onClose(); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !printing && !docReq) onClose(); };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [onClose, printing]);
+  }, [onClose, printing, docReq]);
 
   const label: Record<ColKey, string> = {
     no: "#", container: tt("lrd.c_container", "Container no."), seal: tt("lrd.c_seal", "Seal no."), bl: tt("lrd.c_bl", "B/L no."), vessel: tt("lrd.c_vessel", "Vessel"),
@@ -67,7 +73,11 @@ export function LoadingRecordDetailsModal({ lang, row, money, onClose, onEdit }:
   const g0 = row.goods?.[0] || {};
   const pr = row.primaryRecord || {};
   const records = useMemo(() => [...(row.realRecords || [])].sort((a: any, b: any) => String(a.created_at || "").localeCompare(String(b.created_at || ""))), [row.realRecords]);
-  const containerRows = records.map((rec: any, i: number) => {
+  /** one entry per loading (its containers share a loading no. / B/L and date), oldest first */
+  const loadings = useMemo(() => groupLoadingEntries(records)
+    .sort((a, b) => loadingDay(a.rows[0]).localeCompare(loadingDay(b.rows[0]))), [records]);
+  const ordered = loadings.flatMap((g) => g.rows);
+  const containerRows = ordered.map((rec: any, i: number) => {
     const p = rec.report_payload || {};
     const gross = Number(rec.gross_weight || p.grossWeight || 0), tare = Number(rec.tare_weight || p.tareWeight || 0);
     const net = Number(rec.net_weight || p.netWeight || Math.max(0, gross - tare));
@@ -81,6 +91,9 @@ export function LoadingRecordDetailsModal({ lang, row, money, onClose, onEdit }:
     };
     return { key: String(rec.id || i), v, goodsSub };
   });
+
+  const rowsOf = new Map<string, typeof containerRows>();
+  { let at = 0; for (const g of loadings) { rowsOf.set(g.key, containerRows.slice(at, at + g.rows.length)); at += g.rows.length; } }
 
   const payStatus = row.purchaseRemaining <= 0.05 ? tt("lrd.fully_paid", "Fully paid") : row.purchasePaid > 0 ? tt("lrd.partially_paid", "Partially paid") : tt("lrd.unpaid", "Unpaid");
   const statusText = row.loadingStatus === "Fully Loaded" ? tt("plrf.st_loaded", "Fully loaded") : row.loadingStatus === "Partially Loaded" ? tt("plrf.st_partial", "Partly loaded") : tt("lsx.st_pending_loading", "Pending loading");
@@ -96,7 +109,7 @@ export function LoadingRecordDetailsModal({ lang, row, money, onClose, onEdit }:
       [tt("lrd.gross_net", "Gross / Net"), `${fmtN(row.grossWeight)} / ${fmtN(row.netWeight)} kg`]] },
     { n: "02", title: tt("lrd.card_payment", "Payment summary"), color: "#0f766e", lines: [
       [tt("lrd.purchase_total", "Purchase total"), m(row.purchaseTotal, row.purchaseCurrency)], [tt("lrd.purchase_paid", "Purchase paid"), m(row.purchasePaid, row.purchaseCurrency), "g"],
-      [tt("lrd.purchase_rem", "Purchase remaining"), m(row.purchaseRemaining, row.purchaseCurrency), "r"], [tt("lrd.ex_rate", "Exchange rate"), String(row.exRate)],
+      [tt("lrd.purchase_rem", "Purchase remaining"), m(row.purchaseRemaining, row.purchaseCurrency), "r"], [tt("lrd.ex_rate", "Exchange rate"), row.rateLabel || String(row.exRate)],
       [tt("lrd.finance_total", "Final total"), m(row.financeTotal, row.financeCurrency)], [tt("lrd.finance_paid", "Final paid"), m(row.financePaid, row.financeCurrency), "g"],
       [tt("lrd.finance_rem", "Final remaining"), m(row.financeRemaining, row.financeCurrency), "r"], [tt("lrd.pay_status", "Pay status"), payStatus, "b"]] },
     { n: "03", title: tt("lrd.card_goods", "Goods details"), color: "#7c3aed", lines: [
@@ -105,12 +118,12 @@ export function LoadingRecordDetailsModal({ lang, row, money, onClose, onEdit }:
       [tt("lrd.loaded_qty", "Loaded qty"), fmtN(row.loadedQty)], [tt("lrd.tare", "Tare weight"), `${fmtN(row.tareWeight)} kg`],
       [tt("lrd.quality", "Quality / Lab"), nr(pr.report_payload?.qualityReportRef || form.qualityReportRef)]] },
     { n: "04", title: tt("lrd.card_purchase", "Purchase account / Exporter"), color: "#b45309", lines: [
-      [tt("lrd.account_id", "Account ID"), nr(form.purchaseAccountNumber || form.purchaseAccountId)], [tt("lrd.supplier", "Supplier"), nr(row.supplierName)],
+      [tt("lrd.account_id", "Account ID"), readableAccountNo(form.purchaseAccountNumber, form.purchaseAccountNo)], [tt("lrd.supplier", "Supplier"), nr(row.supplierName)],
       [tt("lrd.country", "Country"), row.countryName], [tt("lrd.branch", "Branch"), row.mainBranch], [tt("lrd.address", "Address"), nr(form.supplierAddress || form.companyAddress)],
       [tt("lrd.contact", "Contact"), nr(form.supplierPhone || form.contactPhone)], [tt("lrd.currency", "Currency"), row.purchaseCurrency],
       [tt("lrd.bill_total", "Bill total"), fmt2(row.purchaseTotal)], [tt("lrd.outstanding", "Outstanding"), fmt2(row.purchaseRemaining), "r"]] },
     { n: "05", title: tt("lrd.card_sales", "Sales account / Importer"), color: "#047857", lines: [
-      [tt("lrd.account_id", "Account ID"), nr(form.salesAccountNumber || form.salesAccountId)], [tt("lrd.buyer", "Buyer"), nr(row.buyerName)],
+      [tt("lrd.account_id", "Account ID"), readableAccountNo(form.salesAccountNumber, form.salesAccountNo)], [tt("lrd.buyer", "Buyer"), nr(row.buyerName)],
       [tt("lrd.country", "Country"), row.countryName], [tt("lrd.branch", "Branch"), row.cityBranch], [tt("lrd.address", "Address"), nr(form.buyerAddress)],
       [tt("lrd.contact", "Contact"), nr(form.buyerPhone)], [tt("lrd.currency", "Currency"), row.financeCurrency],
       [tt("lrd.finance_total", "Final total"), fmt2(row.financeTotal)], [tt("lrd.outstanding", "Outstanding"), fmt2(row.financeRemaining), "r"]] },
@@ -196,7 +209,7 @@ export function LoadingRecordDetailsModal({ lang, row, money, onClose, onEdit }:
 
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
             <div className="flex flex-wrap items-center gap-2 border-b-[3px] border-[#4f46e5] bg-[#f8faff] px-4 py-2.5 dark:bg-slate-900">
-              <h2 className="m-0 text-[15px] font-extrabold text-[#1e40af] dark:text-blue-300">{tt("lrd.containers_title", "Goods & container statement")}</h2>
+              <h2 className="m-0 text-[15px] font-extrabold text-[#1e40af] dark:text-blue-300">{tt("lrd.loadings_title", "Loadings: one entry each")}</h2>
               <span className="rounded-full bg-[#4f46e5] px-2.5 py-0.5 text-xs font-extrabold text-white">{containerRows.length} {tt("lrd.containers", "containers")}</span>
               <span className="ms-auto rounded-full border border-indigo-200 bg-white px-2.5 py-0.5 text-xs dark:bg-slate-900">{tt("lrd.loaded_qty", "Loaded qty")} <b dir="ltr">{q(row.loadedQty)}</b></span>
               <span className="rounded-full border border-indigo-200 bg-white px-2.5 py-0.5 text-xs dark:bg-slate-900">{tt("lrd.gross_net", "Gross / Net")} <b dir="ltr">{fmtN(row.loadedGrossWeight)} / {fmtN(row.loadedNetWeight)} kg</b></span>
@@ -207,20 +220,47 @@ export function LoadingRecordDetailsModal({ lang, row, money, onClose, onEdit }:
                 <tbody>
                   {containerRows.length === 0 ? (
                     <tr><td colSpan={shown.length} className="py-6 text-center text-slate-400">{tt("lrd.no_containers", "No container loading entries recorded yet.")}</td></tr>
-                  ) : containerRows.map((r) => (
-                    <tr key={r.key}>
-                      {shown.map((k) => (
-                        <td key={k} className={cn(NUMERIC.includes(k) ? lsTdN : lsTd, "whitespace-nowrap")}>
-                          {k === "container" ? <b className="font-mono text-[#1d4ed8]" dir="ltr">{r.v[k] || "—"}</b>
-                            : k === "bl" ? <b dir="ltr">{r.v[k] || "—"}</b>
-                            : k === "goods" ? <><b>{r.v[k] || "—"}</b>{r.goodsSub ? <LsSub>{r.goodsSub}</LsSub> : null}</>
-                            : k === "status" ? <span className="rounded-full bg-[#d1fae5] px-2 py-0.5 text-[11px] font-extrabold text-[#047857]">{r.v[k] || "—"}</span>
-                            : k === "qty" || k === "net" ? <b dir="ltr">{r.v[k]}</b>
-                            : <span dir={["no", "seal", "date", "gross", "tare", "pcur", "fcur"].includes(k) ? "ltr" : undefined}>{r.v[k] || "—"}</span>}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
+                  ) : loadings.map((g, gi) => {
+                    const own = rowsOf.get(g.key) || [];
+                    const first = g.rows[0];
+                    const sum = g.rows.reduce((a: number, x: any) => a + Number(x.report_payload?.loadedQuantity || x.loaded_quantity || 0), 0);
+                    return (
+                      <React.Fragment key={g.key}>
+                        <tr data-testid="lrd-loading-entry" className="bg-[#eef2ff] dark:bg-slate-800">
+                          <td colSpan={shown.length} className="px-3 py-2">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                              <b className="text-[#1e40af] dark:text-blue-300">{tt("lsx.entry", "Entry")} <span dir="ltr">{gi + 1}</span></b>
+                              <b className="font-mono" dir="ltr">{g.rows.map((x: any) => x.loading_record_no).filter(Boolean).join(", ") || "—"}</b>
+                              <span dir="ltr">{dmy(loadingDay(first))}</span>
+                              <span>{tt("lrd.c_bl", "B/L no.")} <b dir="ltr">{nr(first.bl_number || first.report_payload?.blNumber) || "—"}</b></span>
+                              <span><b dir="ltr">{own.length}</b> {tt("lrd.containers", "containers")}</span>
+                              <b dir="ltr">{q(sum)}</b>
+                              <span className="flex-1" />
+                              <button type="button" data-testid="lrd-print-loading" onClick={() => setDocReq(purchaseLoadingRequest(row.poNo, g.rows, "commercial_invoice"))}
+                                className="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-[#1d4ed8] px-2 py-1 text-[11px] font-bold text-white hover:bg-[#1e40af]">
+                                <Printer className="h-3.5 w-3.5" />{tt("lrd.print_loading", "Print this loading")}
+                              </button>
+                              <LoadingDocumentsButton onPick={(docType) => setDocReq(purchaseLoadingRequest(row.poNo, g.rows, docType))} />
+                            </div>
+                          </td>
+                        </tr>
+                        {own.map((r) => (
+                          <tr key={r.key}>
+                            {shown.map((k) => (
+                              <td key={k} className={cn(NUMERIC.includes(k) ? lsTdN : lsTd, "whitespace-nowrap")}>
+                                {k === "container" ? <b className="font-mono text-[#1d4ed8]" dir="ltr">{r.v[k] || "—"}</b>
+                                  : k === "bl" ? <b dir="ltr">{r.v[k] || "—"}</b>
+                                  : k === "goods" ? <><b>{r.v[k] || "—"}</b>{r.goodsSub ? <LsSub>{r.goodsSub}</LsSub> : null}</>
+                                  : k === "status" ? <span className="rounded-full bg-[#d1fae5] px-2 py-0.5 text-[11px] font-extrabold text-[#047857]">{r.v[k] || "—"}</span>
+                                  : k === "qty" || k === "net" ? <b dir="ltr">{r.v[k]}</b>
+                                  : <span dir={["no", "seal", "date", "gross", "tare", "pcur", "fcur"].includes(k) ? "ltr" : undefined}>{r.v[k] || "—"}</span>}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </React.Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -229,6 +269,7 @@ export function LoadingRecordDetailsModal({ lang, row, money, onClose, onEdit }:
       </div>
       {printing && <LoadingRecordPrint lang={lang} dir={dir} tt={tt} row={row} money={money} cards={cards} shown={shown} label={label} rows={containerRows}
         hs={hs} origin={origin} goodsSub={goodsSub} countryId={pr.country_id ?? null} onClose={() => setPrinting(false)} />}
+      <LoadingDocumentsDialog request={docReq} onClose={() => setDocReq(null)} />
     </div>, document.body);
 }
 

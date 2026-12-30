@@ -22229,7 +22229,7 @@ export type UiKey =
   | "tpb.rg_st_remaining"
   | "tpb.rg_st_received"
   | "lrd.title"
-  | "lrd.print_title"
+  | "lrd.print_title" | "lrd.print_loading" | "lrd.loadings_title"
   | "lrd.account_id"
   | "lrd.address"
   | "lrd.bill_date"
@@ -59155,6 +59155,8 @@ const en: Dict = {
   "tpb.rg_st_received": "Received",
   "lrd.title": "Loading Record Details",
   "lrd.print_title": "Loading record",
+  "lrd.print_loading": "Print this loading",
+  "lrd.loadings_title": "Loadings: one entry each",
   "lrd.account_id": "Account ID",
   "lrd.address": "Address",
   "lrd.bill_date": "Bill date",
@@ -96128,6 +96130,8 @@ const ur: Dict = {
   "tpb.rg_st_received": "وصول ہو گیا",
   "lrd.title": "لوڈنگ ریکارڈ کی تفصیل",
   "lrd.print_title": "لوڈنگ ریکارڈ",
+  "lrd.print_loading": "یہ لوڈنگ پرنٹ کریں",
+  "lrd.loadings_title": "لوڈنگ: ہر ایک کی الگ انٹری",
   "lrd.account_id": "اکاؤنٹ آئی ڈی",
   "lrd.address": "پتہ",
   "lrd.bill_date": "بل کی تاریخ",
@@ -133026,6 +133030,8 @@ const ar: Dict = {
   "tpb.rg_st_received": "تم الاستلام",
   "lrd.title": "تفاصيل سجل التحميل",
   "lrd.print_title": "سجل التحميل",
+  "lrd.print_loading": "طباعة هذا التحميل",
+  "lrd.loadings_title": "التحميلات: إدخال منفصل لكل تحميل",
   "lrd.account_id": "رقم الحساب",
   "lrd.address": "العنوان",
   "lrd.bill_date": "تاريخ الفاتورة",
@@ -169923,6 +169929,8 @@ const fa: Dict = {
   "tpb.rg_st_received": "دریافت شد",
   "lrd.title": "جزئیات سابقه بارگیری",
   "lrd.print_title": "سابقه بارگیری",
+  "lrd.print_loading": "چاپ این بارگیری",
+  "lrd.loadings_title": "بارگیری‌ها: هر کدام یک ثبت جداگانه",
   "lrd.account_id": "شناسه حساب",
   "lrd.address": "آدرس",
   "lrd.bill_date": "تاریخ صورتحساب",
@@ -206827,6 +206835,8 @@ const ps: Dict = {
   "tpb.rg_st_received": "ترلاسه شو",
   "lrd.title": "د بار ریکارډ جزئیات",
   "lrd.print_title": "د بار ریکارډ",
+  "lrd.print_loading": "دا بارول چاپ کړئ",
+  "lrd.loadings_title": "بارول: د هر یوه جلا ثبت",
   "lrd.account_id": "د حساب پېژند",
   "lrd.address": "پته",
   "lrd.bill_date": "د بل نېټه",

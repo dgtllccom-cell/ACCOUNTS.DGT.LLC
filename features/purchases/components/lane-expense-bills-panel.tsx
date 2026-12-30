@@ -242,7 +242,7 @@ export function LaneExpenseBillsPanel({
           <AccountSearchPicker
             label={`${T("exb_account_no", "Account No.")} *`}
             value={accountId}
-            onValueChange={(id, acc) => { setAccountId(id); setAccountLabel([acc?.account_code || acc?.code, acc?.name || acc?.account_name].filter(Boolean).join(" · ")); }}
+            onValueChange={(id, acc) => { setAccountId(id); setAccountLabel([acc?.account_number || acc?.account_code || acc?.code, acc?.name || acc?.account_name].filter(Boolean).join(" · ")); }}
           />
         </div>
       )}
