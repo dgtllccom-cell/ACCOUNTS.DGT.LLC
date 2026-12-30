@@ -3,7 +3,8 @@
 # permissions / master data. Owner's decision of 30 Dec 2026 (no opening balances, no stock, serials from 1).
 #
 #   KEEP   accounts (balances set to 0), companies, countries, branches, users, roles, permissions, goods master,
-#          banks, routes, locations, warehouses, ports, settings, templates, translations, mailbox setup.
+#          banks, routes, locations, warehouses, ports, settings, templates, translations, mailbox setup;
+#          from the person master (customers) only the people a company / branch / employee / account still uses.
 #   CLEAR  Roznamcha, daily payments, ledger entries, purchase / sales / bookings, stock, loading, shipping,
 #          clearing, bills, expenses, HR payroll runs, tax returns, documents, tasks, chats, logs.
 #   RESET  every serial number (transaction_serial_sequences, module / voucher counters, number sequences).
@@ -71,7 +72,7 @@ translation_values translation_audit_logs translations_arabic translations_engli
 translations_urdu  uae_asp_credentials uae_designated_zones uae_tax_entities uae_tax_entity_branches uae_tax_ledgers
 uae_tax_periods uae_tax_rules user_language_preferences user_permission_sets user_role_assignments voucher_sequences
 warehouse_rate_masters warehouses record_translations_legacy whatsapp_accounts whatsapp_contacts account_banks account_companies
-account_customer_owners app_settings app_users"
+account_customer_owners app_settings app_users customers customer_contacts customer_registrations"
 CLEAR="ai_assistant_audit_logs ai_call_events ai_call_intelligence ai_calls approval_amendments approval_request_items
 approval_requests approval_status_history attachments audit_logs bank_cheque_transactions bill_expense_lines
 bill_expense_pending_bills bill_expenses business_edit_invoice_events business_edit_invoice_lines
@@ -112,7 +113,7 @@ uae_vat_recovery uae_vat_return_lines uae_vat_returns usd_purchase_sales user_ac
 user_task_events user_task_notifications user_tasks voice_entry_sessions warehouse_bills warehouse_charge_invoices
 warehouse_inbound_transfers hr_appraisal_events hr_attendance_device_events hr_wps_sif_events idempotency_keys
 whatsapp_activity_log whatsapp_conversations whatsapp_message_media whatsapp_messages office_documents pending_ext_submissions
-uae_ct_events customers customer_contacts customer_registrations trucks"
+uae_ct_events trucks"
 arr() { printf "ARRAY['%s']" "$(echo $1 | sed "s/ /','/g")"; }
 
 if [ "$ACTION" = "--execute" ]; then FINISH=COMMIT; else FINISH=ROLLBACK; fi
@@ -150,6 +151,7 @@ DECLARE
   existing text[]; to_clear text[]; unknown text[];
   t text; n bigint; total bigint := 0; r record; sql text; cols text;
   fk_defs text[] := ARRAY[]::text[];
+  gone uuid[];
   bal_cols text[] := ARRAY['opening_balance','current_balance','closing_balance','balance','debit_total','credit_total',
     'total_debit','total_credit','running_balance','remaining_balance','debit_balance','credit_balance','balance_due',
     'quantity_on_hand'];
@@ -212,6 +214,36 @@ BEGIN
   END IF;
   FOREACH sql IN ARRAY fk_defs LOOP EXECUTE sql; END LOOP;
   RAISE NOTICE '  % links from kept tables checked and restored', coalesce(array_length(fk_defs,1),0);
+
+  -- customers is the person master: keep the people that companies / branches / employees / accounts still use,
+  -- remove the rest (with their contacts and registrations)
+  IF to_regclass('public.customers') IS NOT NULL THEN
+    SELECT string_agg(format('NOT EXISTS (SELECT 1 FROM public.%I x WHERE x.%I = c.id)', cl.relname, a.attname), ' AND ')
+      INTO sql
+      FROM pg_constraint k JOIN pg_class cl ON cl.oid = k.conrelid JOIN pg_namespace ns ON ns.oid = cl.relnamespace
+      JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = k.conkey[1]
+     WHERE k.contype = 'f' AND ns.nspname = 'public' AND k.confrelid = 'public.customers'::regclass
+       AND array_length(k.conkey, 1) = 1
+       AND cl.relname::text NOT IN ('customer_contacts', 'customer_registrations')
+       AND NOT cl.relname::text = ANY(coalesce(to_clear, ARRAY[]::text[]));
+    EXECUTE 'SELECT coalesce(array_agg(c.id), ARRAY[]::uuid[]) FROM public.customers c' || coalesce(' WHERE ' || sql, '')
+      INTO gone;
+    FOR r IN
+      SELECT cl.relname::text AS tbl, a.attname::text AS col
+        FROM pg_constraint k JOIN pg_class cl ON cl.oid = k.conrelid
+        JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = k.conkey[1]
+       WHERE k.contype = 'f' AND k.confrelid = 'public.customers'::regclass
+         AND cl.relname::text IN ('customer_contacts', 'customer_registrations')
+    LOOP
+      EXECUTE format('DELETE FROM public.%I WHERE %I = ANY(\$1)', r.tbl, r.col) USING gone;
+      GET DIAGNOSTICS n = ROW_COUNT;
+      IF n > 0 THEN RAISE NOTICE '  remove % rows  % (of removed customers)', lpad(n::text, 7), r.tbl; END IF;
+    END LOOP;
+    DELETE FROM public.customers WHERE id = ANY(gone);
+    GET DIAGNOSTICS n = ROW_COUNT;
+    RAISE NOTICE '  remove % customers not used by a company, branch, employee or account; keep %', n,
+      (SELECT count(*) FROM public.customers);
+  END IF;
 
   -- balances on kept tables back to 0
   FOR r IN
