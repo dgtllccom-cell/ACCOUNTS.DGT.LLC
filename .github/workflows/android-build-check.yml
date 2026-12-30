@@ -1,0 +1,67 @@
+# Compiles both Android store apps (unsigned release bundles) on every pull request that touches the Android project,
+# so a broken Gradle / Capacitor change is caught before the owner runs "Android Play release". No secrets are used and
+# nothing is uploaded anywhere; the signed store build is .github/workflows/android-play-release.yml.
+name: Android build check
+
+on:
+  pull_request:
+    paths:
+      - "android/**"
+      - "capacitor.config.json"
+      - "mobile/**"
+      - "mobile-shell/**"
+      - "scripts/mobile-env.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/android-*.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-build-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      DGTLLC_VERSION_CODE: "1"
+      DGTLLC_VERSION_NAME: "0.0.0-check"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"   # the action's default also asks for the retired "tools" package, which fails
+
+      - name: Android SDK 36
+        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "platform-tools" > /dev/null
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps --ignore-scripts --no-audit --no-fund
+
+      - name: Sync Capacitor (Production URL, as in a store build)
+        run: |
+          node scripts/mobile-env.mjs production --release
+          npx cap sync android
+
+      - name: Build both apps (unsigned)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace bundleBusinessRelease bundleShippingRelease
+          ls -l app/build/outputs/bundle/*/

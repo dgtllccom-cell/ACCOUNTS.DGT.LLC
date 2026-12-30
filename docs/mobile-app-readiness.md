@@ -28,7 +28,7 @@ compileSdk 36, minSdk 24) and `ios/` (`ios/App`, display name "Digital Dock ERP"
 | Native camera in AI Document Intake upload | `features/document-intelligence/components/document-intake-center.tsx` |
 | Push token endpoint (already existed) | `app/api/erp/mobile/push/route.ts` → `lib/services/mobile-push-service.ts` |
 | Mobile auto-sync endpoint (already existed) | `app/api/erp/mobile/sync/route.ts` |
-| Android permissions (INTERNET, CAMERA, POST_NOTIFICATIONS, READ_MEDIA_IMAGES, NETWORK_STATE) | `android/app/src/main/AndroidManifest.xml` |
+| Android permissions (INTERNET, CAMERA, POST_NOTIFICATIONS, NETWORK_STATE; no READ_MEDIA_IMAGES — gallery picks use the Android Photo Picker) | `android/app/src/main/AndroidManifest.xml` |
 | iOS usage strings (camera, photo library, remote-notification background mode) | `ios/App/App/Info.plist` |
 | PWA manifest + icons | `app/manifest.ts`, `public/icons/*` |
 | Plugin install helper | `scripts/mobile-plugins-install.sh` |

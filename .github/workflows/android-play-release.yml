@@ -1,0 +1,296 @@
+# Android (DGT.llc B / DGT.llc BS) → signed release bundle (.aab) → Google Play, on a GitHub-hosted Linux runner.
+# Manual only: Actions → "Android Play release" → Run workflow. No computer, Android Studio or Mac is needed by the owner.
+# Owner guide (click by click): docs/store/google-play.md (Urdu: docs/store/google-play.ur.md).
+#
+# Repository secrets (Settings → Secrets and variables → Actions) — nothing secret is ever printed:
+#   ANDROID_UPLOAD_KEYSTORE_B64        the upload keystore (.jks / PKCS12) as one base64 line
+#   ANDROID_UPLOAD_KEYSTORE_PASSWORD   its store password
+#   ANDROID_UPLOAD_KEY_ALIAS           the key alias inside it (the key workflow uses "upload")
+#   ANDROID_UPLOAD_KEY_PASSWORD        the key password (for PKCS12 keystores the same as the store password)
+#   PLAY_SERVICE_ACCOUNT_JSON          full JSON key of the Google Cloud service account invited in Play Console (only for upload = yes)
+# The four ANDROID_UPLOAD_* secrets can be created without a computer by the workflow "Android make upload key".
+#
+# Notes
+# * The app is a Capacitor shell that loads https://api.dgt.llc (capacitor server.url, webDir = mobile-shell). The Next.js ERP is
+#   NOT bundled into the app, so no `next build` runs here — only `cap sync` (copies the static mobile-shell + plugin wiring).
+# * Google Play cannot receive the very FIRST bundle of a new app through the API: run once with upload = no, download the
+#   .aab from the run's Artifacts and upload it by hand in Play Console (Testing → Internal testing). Every later run can use upload = yes.
+# * While the app has never been published, Google only accepts release_status = draft; finish the release in Play Console.
+name: Android Play release
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "Which store app (b = DGT.llc B com.dgtllc.b, bs = DGT.llc BS com.dgtllc.bs)"
+        type: choice
+        options: [b, bs]
+        default: b
+      track:
+        description: "Google Play track (closed = the 'Closed testing – Alpha' track)"
+        type: choice
+        options: [internal, closed, production]
+        default: internal
+      versionName:
+        description: "Version shown in Google Play, e.g. 1.0.0"
+        type: string
+        default: "1.0.0"
+      upload:
+        description: "Upload to Google Play (no = build the signed .aab only and keep it as an artifact)"
+        type: choice
+        options: ["no", "yes"]
+        default: "no"
+      release_status:
+        description: "Play release status (draft = finish/roll out in Play Console; required until the app is first published)"
+        type: choice
+        options: [draft, completed]
+        default: draft
+      listing:
+        description: "Also upload the store listing (texts en-US/ar/ur/fa, icon, feature graphic, screenshots)"
+        type: boolean
+        default: true
+      version_code:
+        description: "Advanced: force a versionCode (empty = automatic, always higher than the previous run)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-play-release-${{ inputs.app }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ANDROID_UPLOAD_KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}
+      ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+      ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+      ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+      PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+      APP_CHOICE: ${{ inputs.app }}
+      TRACK_INPUT: ${{ inputs.track }}
+      VERSION_NAME: ${{ inputs.versionName }}
+      UPLOAD: ${{ inputs.upload }}
+      RELEASE_STATUS: ${{ inputs.release_status }}
+      LISTING: ${{ inputs.listing }}
+      VERSION_CODE_INPUT: ${{ inputs.version_code }}
+      FASTLANE_SKIP_UPDATE_CHECK: "1"
+      FASTLANE_HIDE_CHANGELOG: "1"
+    steps:
+      - name: Check inputs and required secrets
+        run: |
+          set -euo pipefail
+          need=(ANDROID_UPLOAD_KEYSTORE_B64 ANDROID_UPLOAD_KEYSTORE_PASSWORD ANDROID_UPLOAD_KEY_ALIAS ANDROID_UPLOAD_KEY_PASSWORD)
+          if [ "$UPLOAD" = "yes" ]; then need+=(PLAY_SERVICE_ACCOUNT_JSON); fi
+          missing=0
+          for name in "${need[@]}"; do
+            if [ -z "${!name}" ]; then
+              echo "::error title=Missing secret::Repository secret $name is not set. Add it under Settings → Secrets and variables → Actions (see docs/store/google-play.md). The four ANDROID_UPLOAD_* secrets can be made by the workflow 'Android make upload key'."
+              missing=1
+            fi
+          done
+          [ "$missing" -eq 0 ] || exit 1
+          if ! printf '%s' "$ANDROID_UPLOAD_KEYSTORE_B64" | tr -d ' \r\n' | base64 -d > /dev/null 2>&1; then
+            echo "::error title=Invalid secret::ANDROID_UPLOAD_KEYSTORE_B64 is not valid base64. Paste the whole content of upload-keystore.base64.txt as one line."
+            exit 1
+          fi
+          if [ "$UPLOAD" = "yes" ]; then
+            if ! printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON" | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)
+          ok = d.get("type") == "service_account" and d.get("private_key", "").startswith("-----BEGIN PRIVATE KEY") and str(d.get("client_email", "")).endswith(".iam.gserviceaccount.com")
+          sys.exit(0 if ok else 1)' 2>/dev/null; then
+              echo "::error title=Invalid secret::PLAY_SERVICE_ACCOUNT_JSON must be the whole JSON key file of a Google Cloud service account (it starts with { and contains \"type\": \"service_account\")."
+              exit 1
+            fi
+          fi
+          if ! [[ "$VERSION_NAME" =~ ^[0-9]+(\.[0-9]+){0,3}$ ]]; then
+            echo "::error title=Invalid input::versionName must look like 1.0.0"
+            exit 1
+          fi
+          if [ -n "$VERSION_CODE_INPUT" ] && ! [[ "$VERSION_CODE_INPUT" =~ ^[1-9][0-9]{0,9}$ ]]; then
+            echo "::error title=Invalid input::version_code must be a whole number (or empty for automatic)."
+            exit 1
+          fi
+          if [ "$TRACK_INPUT" = "production" ] && [ "$UPLOAD" = "yes" ] && [ "$RELEASE_STATUS" = "completed" ]; then
+            echo "::warning title=Production::This run will send the release straight to Production review (release_status = completed)."
+          fi
+          echo "Inputs and secrets are present (values not shown)."
+
+      - name: Resolve app, track and version
+        run: |
+          set -euo pipefail
+          case "$APP_CHOICE" in
+            b)  echo "FLAVOR=Business" >> "$GITHUB_ENV"; echo "FLAVOR_DIR=business" >> "$GITHUB_ENV"
+                echo "PLAY_PACKAGE=com.dgtllc.b" >> "$GITHUB_ENV"; echo "APP_LABEL=DGT.llc B" >> "$GITHUB_ENV"; echo "FILE_TAG=DGTllc-B" >> "$GITHUB_ENV" ;;
+            bs) echo "FLAVOR=Shipping" >> "$GITHUB_ENV"; echo "FLAVOR_DIR=shipping" >> "$GITHUB_ENV"
+                echo "PLAY_PACKAGE=com.dgtllc.bs" >> "$GITHUB_ENV"; echo "APP_LABEL=DGT.llc BS" >> "$GITHUB_ENV"; echo "FILE_TAG=DGTllc-BS" >> "$GITHUB_ENV" ;;
+          esac
+          case "$TRACK_INPUT" in
+            internal)   echo "PLAY_TRACK=internal" >> "$GITHUB_ENV" ;;
+            closed)     echo "PLAY_TRACK=alpha" >> "$GITHUB_ENV" ;;
+            production) echo "PLAY_TRACK=production" >> "$GITHUB_ENV" ;;
+          esac
+          # versionCode must grow with every upload to Play: 10000 + run number × 10 + attempt (a re-run gets a new code too).
+          # The base 10000 keeps it above the hand-built bundles of October 2026 (versionCode 1).
+          if [ -n "$VERSION_CODE_INPUT" ]; then code=$VERSION_CODE_INPUT; else
+            attempt=${GITHUB_RUN_ATTEMPT:-1}; [ "$attempt" -gt 9 ] && attempt=9
+            code=$((10000 + GITHUB_RUN_NUMBER * 10 + attempt))
+          fi
+          echo "DGTLLC_VERSION_CODE=$code" >> "$GITHUB_ENV"
+          echo "DGTLLC_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "App ${APP_CHOICE} · versionName $VERSION_NAME · versionCode $code · track $TRACK_INPUT"
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: npm
+
+      # Capacitor 8 compiles with Java 21 (android/app/capacitor.build.gradle: JavaVersion.VERSION_21), so JDK 21, not 17.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"   # the action's default also asks for the retired "tools" package, which fails
+
+      - name: Android SDK 36 (compileSdk / targetSdk from android/variables.gradle)
+        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "platform-tools" > /dev/null
+
+      - name: Install dependencies (no web build — the app loads https://api.dgt.llc)
+        run: npm ci --legacy-peer-deps --ignore-scripts --no-audit --no-fund
+
+      - name: Point the apps at Production and sync Capacitor
+        run: |
+          set -euo pipefail
+          node scripts/mobile-env.mjs production --release
+          npx cap sync android
+          cfg="android/app/src/${FLAVOR_DIR}/assets/capacitor.config.json"
+          node -e '
+            const c = require("./" + process.argv[1]);
+            if (!String(c.server && c.server.url).startsWith("https://api.dgt.llc/")) { console.error("server.url is not https://api.dgt.llc"); process.exit(1); }
+            if (c.appId !== process.argv[2]) { console.error("appId " + c.appId + " != " + process.argv[2]); process.exit(1); }
+            if (c.server.cleartext) { console.error("cleartext must be off in a store build"); process.exit(1); }
+            console.log(c.appName + " → " + c.server.url);
+          ' "$cfg" "$PLAY_PACKAGE"
+
+      - name: Install the upload key (file only, never printed)
+        run: |
+          set -euo pipefail
+          umask 077
+          ks="$RUNNER_TEMP/upload-keystore.jks"
+          printf '%s' "$ANDROID_UPLOAD_KEYSTORE_B64" | tr -d ' \r\n' | base64 -d > "$ks"
+          if ! keytool -list -keystore "$ks" -storepass:env ANDROID_UPLOAD_KEYSTORE_PASSWORD -alias "$ANDROID_UPLOAD_KEY_ALIAS" > /dev/null 2>&1; then
+            echo "::error title=Upload key::The keystore could not be opened with ANDROID_UPLOAD_KEYSTORE_PASSWORD, or it has no key called ANDROID_UPLOAD_KEY_ALIAS. Check the three secrets (they must come from the same key)."
+            exit 1
+          fi
+          echo "ANDROID_KEYSTORE_FILE=$ks" >> "$GITHUB_ENV"
+
+      - name: Build the signed release bundle
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          DGTLLC_REQUIRE_SIGNING: "true"
+        working-directory: android
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace "bundle${FLAVOR}Release"
+
+      - name: Verify the bundle and keep it
+        run: |
+          set -euo pipefail
+          src="android/app/build/outputs/bundle/${FLAVOR_DIR}Release/app-${FLAVOR_DIR}-release.aab"
+          [ -f "$src" ] || { echo "::error::No bundle at $src"; ls -R android/app/build/outputs || true; exit 1; }
+          mkdir -p build/android
+          out="build/android/${FILE_TAG}-${DGTLLC_VERSION_NAME}-${DGTLLC_VERSION_CODE}.aab"
+          cp "$src" "$out"
+          verify=$(jarsigner -verify "$out" 2>&1 || true)
+          if ! grep -q 'jar verified' <<< "$verify"; then echo "::error::The bundle is not signed with the upload key."; exit 1; fi
+          # Public certificate fingerprint of the upload key (not secret) — compare with Play Console → App integrity → Upload key certificate.
+          fp=$(keytool -printcert -jarfile "$out" | awk -F': ' '/SHA256:/{print $2; exit}')
+          sha=$(sha256sum "$out" | cut -d' ' -f1)
+          echo "AAB_PATH=$out" >> "$GITHUB_ENV"
+          echo "UPLOAD_CERT_SHA256=$fp" >> "$GITHUB_ENV"
+          printf '%s  %s\n' "$sha" "$(basename "$out")" > build/android/SHA256SUMS.txt
+          ls -l build/android
+
+      - name: Keep the .aab (30 days)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.FILE_TAG }}-aab-${{ env.DGTLLC_VERSION_CODE }}
+          path: build/android/
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Remove the upload key from the runner
+        if: ${{ always() }}
+        run: rm -f "$RUNNER_TEMP/upload-keystore.jks"
+
+      - name: Prepare the store listing (texts + graphics)
+        if: ${{ inputs.upload == 'yes' }}
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet --disable-pip-version-check pillow numpy
+          python3 scripts/store/play-listing-images.py
+          # Google Play limits: title 30, short description 80, full description 4000 characters.
+          python3 - <<'PY'
+          import pathlib, sys
+          bad = []
+          for loc in sorted(pathlib.Path("fastlane/android").glob("*/*")):
+              for name, limit in (("title.txt", 30), ("short_description.txt", 80), ("full_description.txt", 4000)):
+                  p = loc / name
+                  if not p.exists(): bad.append(f"{p} missing"); continue
+                  n = len(p.read_text(encoding="utf-8").strip())
+                  if not 0 < n <= limit: bad.append(f"{p}: {n} characters (limit {limit})")
+          if bad: print("\n".join(bad)); sys.exit(1)
+          print("listing texts OK")
+          PY
+          code=$(curl -s -o /dev/null -w '%{http_code}' -L --max-time 20 https://api.dgt.llc/legal/privacy || true)
+          if [ "$code" != "200" ]; then
+            echo "::warning title=Privacy policy::https://api.dgt.llc/legal/privacy answered HTTP $code. Google needs this page reachable before review."
+          else
+            echo "Privacy policy page: HTTP 200"
+          fi
+
+      - uses: ruby/setup-ruby@v1
+        if: ${{ inputs.upload == 'yes' }}
+        with:
+          ruby-version: "3.3"
+
+      - name: Install fastlane
+        if: ${{ inputs.upload == 'yes' }}
+        run: gem install fastlane --no-document
+
+      - name: Upload to Google Play (${{ inputs.track }})
+        if: ${{ inputs.upload == 'yes' }}
+        env:
+          PLAY_APP: ${{ inputs.app }}
+          PLAY_AAB: ${{ env.AAB_PATH }}
+          PLAY_RELEASE_STATUS: ${{ inputs.release_status }}
+          PLAY_LISTING: ${{ inputs.listing }}
+        run: fastlane android play
+
+      - name: Summary
+        if: ${{ success() }}
+        run: |
+          {
+            echo "### ${APP_LABEL} (${PLAY_PACKAGE}) — versionName ${DGTLLC_VERSION_NAME}, versionCode ${DGTLLC_VERSION_CODE}"
+            echo "* Signed bundle: \`$(basename "$AAB_PATH")\` — under **Artifacts** of this run (30 days)."
+            echo "* Upload-key certificate SHA-256: \`${UPLOAD_CERT_SHA256}\`"
+            if [ "$UPLOAD" = "yes" ]; then
+              echo "* Uploaded to Google Play track **${TRACK_INPUT}** as **${RELEASE_STATUS}**. Play Console → ${APP_LABEL} → Testing / Production → the release."
+            else
+              echo "* Not uploaded (upload = no). First bundle of a new app: Play Console → Testing → Internal testing → Create new release → upload this .aab."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

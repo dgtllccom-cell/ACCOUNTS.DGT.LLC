@@ -23,6 +23,8 @@ exactly as in the browser — the apps add no data access of their own.
 `node scripts/mobile-env.mjs production --release` refuses anything else. Local and EPS test URLs are never baked into a release build.
 
 ## Build commands
+**Google Play without a computer:** GitHub Actions workflows *Android make upload key* and *Android Play release* build, sign and upload the `.aab` — owner guide `google-play.md` (Urdu `google-play.ur.md`). Listing texts for Play: `fastlane/android/<b|bs>/<locale>/`.
+
 Android (Windows/macOS/Linux, JDK 21 + Android SDK 36):
 ```
 node scripts/mobile-env.mjs production --release
