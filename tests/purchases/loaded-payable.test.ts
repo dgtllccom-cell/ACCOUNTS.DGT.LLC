@@ -99,8 +99,8 @@ describe("Advance → Loading gate (REGRESSION: an AED advance used to be added 
     expect(paid).toBeCloseTo(40000, 2);
     expect(resolveLoadingEligibility(advanceOrder as any, paid).eligible).toBe(true);
   });
-  it("one cent short stays blocked beyond the 0.01 tolerance", () => {
-    const paid = paidForLoadingGate("advance", verifiedPaid([usdAdvance(39999.9)], "USD", RATE));
+  it("1 USD short stays blocked; only a rounding difference (0.002 %, owner request 2026-12-30) is allowed", () => {
+    const paid = paidForLoadingGate("advance", verifiedPaid([usdAdvance(39999)], "USD", RATE));
     expect(resolveLoadingEligibility(advanceOrder as any, paid).eligible).toBe(false);
   });
 });

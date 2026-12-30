@@ -192,7 +192,7 @@ export function resolvePurchaseBookingPaymentEntryDestination(
 
   if (rawCondition.includes("endorsement")) {
     const reqEndorsement = advPct > 0 && purchAmt > 0 ? (purchAmt * advPct) / 100 : purchAmt;
-    const endorsementCleared = advPaid > 0.005 && (reqEndorsement <= 0 || isAdvanceShortfallCleared(reqEndorsement - advPaid));
+    const endorsementCleared = advPaid > 0.005 && (reqEndorsement <= 0 || isAdvanceShortfallCleared(reqEndorsement - advPaid, reqEndorsement));
     if (endorsementCleared) {
       return {
         flow: "remaining",
@@ -216,7 +216,7 @@ export function resolvePurchaseBookingPaymentEntryDestination(
 
   if (isAdvance) {
     const reqAdvance = advPct > 0 && purchAmt > 0 ? (purchAmt * advPct) / 100 : 0;
-    const advanceCleared = advPaid > 0.005 && (reqAdvance <= 0 || isAdvanceShortfallCleared(reqAdvance - advPaid));
+    const advanceCleared = advPaid > 0.005 && (reqAdvance <= 0 || isAdvanceShortfallCleared(reqAdvance - advPaid, reqAdvance));
     const movedToRemaining = Boolean(
       workflow.transferredToRemaining ||
       String(workflow.currentStep ?? "").toLowerCase().includes("remaining")

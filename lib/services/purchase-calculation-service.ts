@@ -13,6 +13,7 @@
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
+import { isAdvanceClearedForLoading } from "@/lib/purchases/advance-cleared";
 import { bookingCurrencies } from "@/lib/purchases/booking-currency";
 import { billFxOperator, effectiveFxRate } from "@/lib/purchases/fx-operator";
 
@@ -640,10 +641,10 @@ export function resolveLoadingEligibility(
   switch (condition) {
     case "advance":
     case "endorsement": {
-      // Required advance must be fully cleared (within ±0.01 tolerance)
+      // Required advance must be cleared; a rounding difference stays in the balance (lib/purchases/advance-cleared)
       const requiredFC = amounts.advanceAmountFC;
       const shortfall = Math.max(0, requiredFC - paidFC);
-      if (paidFC > 0.005 && shortfall <= 0.01) {
+      if (paidFC > 0.005 && isAdvanceClearedForLoading(shortfall, requiredFC)) {
         return {
           eligible: true,
           reason: "Required advance payment has been cleared.",

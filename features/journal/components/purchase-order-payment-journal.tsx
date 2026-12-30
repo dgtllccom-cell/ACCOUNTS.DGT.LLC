@@ -3558,7 +3558,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
       // A cached status never hides an unpaid credit bill. Unknown links remain visible for review.
       const isCreditPaid = verifiedBillStatus(verifiedBill) === "paid";
 
-      const isAdvanceCleared = advancePercent > 0 ? paidAdvance > 0 && isAdvanceShortfallCleared(remainingAdvance) : paidAdvance > 0;
+      const isAdvanceCleared = advancePercent > 0 ? paidAdvance > 0 && isAdvanceShortfallCleared(remainingAdvance, requiredAdvance) : paidAdvance > 0;
       const isRemainingCleared = isPurchaseBalanceCleared(remainingDue);
 
       if (activeMode === "advance") {
@@ -3580,7 +3580,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
         }
         
         if (advancePercent === 0 && paidAdvance <= 0) return false;
-        if (advancePercent > 0 && !isAdvanceShortfallCleared(remainingAdvance)) return false;
+        if (advancePercent > 0 && !isAdvanceShortfallCleared(remainingAdvance, requiredAdvance)) return false;
         if (paidAdvance <= 0) return false;
       } else if (activeMode === "remaining") {
         if (isCreditBill) return false;

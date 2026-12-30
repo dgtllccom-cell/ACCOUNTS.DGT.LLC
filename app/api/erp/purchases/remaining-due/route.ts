@@ -1,3 +1,4 @@
+import { isAdvanceShortfallCleared } from "@/lib/purchases/advance-cleared";
 import { NextRequest } from "next/server";
 import { apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
@@ -83,7 +84,7 @@ export async function GET(request: NextRequest) {
       const myPayments = (data?.payments ?? []).filter((p: any) => p.purchase_order_id === po.id);
       const bill = buildBillPayment(po, myLoadings, myPayments);
       if (bill.condition === "credit" && !preview) continue; // Credit bills follow their own approved credit rules, not this list
-      const advanceCleared = bill.advanceRequired > 0 ? bill.advancePaid >= bill.advanceRequired - 0.05 : bill.advancePaid > 0 || !bill.gated;
+      const advanceCleared = bill.advanceRequired > 0 ? bill.advancePaid > 0 && isAdvanceShortfallCleared(bill.advanceRequired - bill.advancePaid, bill.advanceRequired) : bill.advancePaid > 0 || !bill.gated;
       if (!preview && bill.gated && !advanceCleared && myLoadings.length === 0) continue; // an Advance bill appears here once its required advance is paid or once goods are loaded
       const rows = myLoadings.map((l: any) => {
         const st = bill.byLoading.get(String(l.id));
