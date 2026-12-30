@@ -5,6 +5,8 @@ import { guardIntake } from "@/lib/services/document-intake-api";
 import { getDocumentAiProvider } from "@/lib/document-intelligence/providers";
 import { extractAccountTable } from "@/lib/document-intelligence/account-table-extractor";
 import { withLocalPg } from "@/lib/db/local-postgres";
+import { readTableFile } from "@/lib/name-dictionary/read-table";
+import { accountImportKey, isAccountWorkbookTable, readAccountWorkbook, type AccountImportBranch } from "@/lib/accounts/account-workbook-import";
 import { checkRateLimit, sweepRateLimiter } from "@/lib/document-intelligence/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +33,72 @@ const metaSchema = z.object({
   countryBranchId: z.string().uuid().optional(),
   cityBranchId: z.string().uuid().optional(),
 });
+
+type AccountTables = Awaited<ReturnType<typeof readTableFile>>;
+
+/** Review payload of a structured account list. Reads the country's branches and the existing accounts; writes nothing. */
+async function reviewAccountWorkbook(filename: string, tables: AccountTables, meta: z.infer<typeof metaSchema>) {
+  const lookup = await withLocalPg(async (sql) => {
+    const countryCond = meta.countryId ? sql`country_id = ${meta.countryId}::uuid` : sql`true`;
+    const branches = await sql`
+      select id, code, name, city_name, operational_domain
+      from public.city_branches
+      where deleted_at is null and ${countryCond}`;
+    const accounts = await sql`
+      select city_branch_id, manual_reference_number, name
+      from public.enterprise_accounts
+      where deleted_at is null and manual_reference_number is not null and ${countryCond}`;
+    return { branches: branches as unknown as AccountImportBranch[], accounts: accounts as unknown as Array<Record<string, string | null>> };
+  });
+  if (!lookup) throw new Error("DATABASE_URL is not configured for the account list import.");
+  const seen = new Set(lookup.accounts.map((a) => accountImportKey(a.city_branch_id, a.manual_reference_number, a.name)));
+
+  const extracted = readAccountWorkbook(tables, lookup.branches).map((r) => {
+    const branch = r.branch ?? (r.branchLabel ? null : lookup.branches.find((b) => b.id === meta.cityBranchId) ?? null);
+    const missing = [!r.name && "name", !r.type && "category", !branch && "branch"].filter(Boolean) as string[];
+    const rowKey = accountImportKey(branch?.id, r.reference, r.name);
+    const isDuplicate = !missing.length && Boolean(r.reference) && seen.has(rowKey);
+    if (!missing.length) seen.add(rowKey);
+    const value = (type: string) => r.contacts.find((c) => c.type === type)?.value ?? null;
+    return {
+      rowIndex: r.rowIndex,
+      account_code: r.reference,
+      account_name: r.name,
+      category: r.type?.name ?? null,
+      kind: r.type?.kind ?? null,
+      branch: branch?.name ?? r.branchLabel,
+      company_name: null,
+      business_name: null,
+      city: branch?.city_name ?? null,
+      address: null,
+      mobile: value("Mobile"),
+      whatsapp: value("WhatsApp"),
+      phone: value("Landline"),
+      email: value("Email"),
+      currency: "",
+      status: isDuplicate ? "duplicate" : missing.length ? "invalid" : "valid",
+      message: null,
+      uncertainFields: [],
+      structured: true,
+      category_code: r.type?.code ?? null,
+      city_branch_id: branch?.id ?? null,
+      names: r.names,
+      missing,
+      rejected_contacts: r.rejectedContacts
+    };
+  });
+  const count = (status: string) => extracted.filter((e) => e.status === status).length;
+  return {
+    filename,
+    pageCount: tables.length,
+    detectedFormat: "account_workbook",
+    headerFound: true,
+    linesScanned: extracted.length,
+    warnings: [] as string[],
+    counts: { total: extracted.length, valid: count("valid"), duplicate: count("duplicate"), invalid: count("invalid") },
+    extracted
+  };
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -61,6 +129,13 @@ export async function POST(request: NextRequest) {
     const filename = file.name || "document";
     const mimeType = file.type || "application/octet-stream";
     const lowerName = filename.toLowerCase();
+
+    // 0. A structured account list (Excel / CSV with account name + account type columns) is read cell by cell:
+    //    each row keeps its own branch, category, old account number and contacts.
+    if (/\.(xlsx|csv)$/i.test(lowerName)) {
+      const tables = await readTableFile(filename, new Uint8Array(buffer)).catch(() => []);
+      if (tables.some(isAccountWorkbookTable)) return apiOk(await reviewAccountWorkbook(filename, tables, meta));
+    }
 
     // 1. Get the document text.
     //    - plain-text / CSV / TSV  → decode directly (NEVER send to OCR — tesseract
