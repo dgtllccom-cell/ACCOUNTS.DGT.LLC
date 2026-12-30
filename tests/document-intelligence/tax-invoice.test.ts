@@ -16,6 +16,9 @@ const PLAIN = top("Tax Invoice No:\nTI/71/2026\nDate:\n14/11/2026\nInvoice No:\n
 /** an edited invoice: number, rate and amount are printed after everything else */
 const EDITED = top("Tax Invoice No: \tDate:\n14/11/2026\nInvoice No: \tInvoice Date:\n14/11/2026\n") + HEAD
   + "1 WALNUT\nKERNELS\nBrand\nSAMPLE QUALITY\nSize\nNOT SPECIFIED\n08023200\nCARTONS\nGross\n10.250 KG\nNet\n10.000 KG\nGross\nNet\n0%\nAED 0.00\n000 KG NET\n2500 CARTONS\n2,500 25,625.000 KG\n25,000.000 KG\nPAYMENT TERMS - 30 DAYS CREDIT\nGoods are supplied on 30 days credit.\nFull payment is due 30 calendar days\nPAYMENT: 30 DAYS FROM GOODS COLLECTION\nTI/72/2026\n72\n16.50 412,500.00 412,500.00\nAED 16.50 PER KG\nTOTAL AMOUNT (BEFORE VAT) AED 412,500.00\nTOTAL VAT (0%) AED 0.00\nFINAL TOTAL AED 412,500.00";
+/** an edited invoice that prints its dates, number, rate, amount and totals after all headings */
+const MOVED = top("Tax Invoice No: \tDate:\nInvoice No: \tInvoice Date:\n") + HEAD
+  + "1 WALNUT\nKERNELS\nBrand\nSAMPLE QUALITY\nSize\nNOT SPECIFIED\n08023200\nCARTONS\nGross\n10.250 KG\nNet\n10.000 KG\nGross\nNet\n0%\nAED 0.00\n2500 CARTONS\n2,500 25,625.000 KG\n25,000.000 KG\nPAYMENT TERMS - 30 DAYS CREDIT\nGoods are supplied on 30 days credit.\nPAYMENT: 30 DAYS FROM GOODS COLLECTION\nTOTAL AMOUNT (BEFORE VAT)\nTOTAL VAT (0%) AED 0.00\nFINAL TOTAL\n14/11/2026\n14/11/2026\nNot confirmed\n2,500 CARTONS x 10.000 KG NET\nTI/73/2026\n73\n15.50 387,500.00 387,500.00\nAED 15.50 PER KG\nAED 387,500.00\nAED 387,500.00";
 
 const bundle = (text: string) => {
   const pages = [{ pageNumber: 1, text }] as any;
@@ -32,12 +35,14 @@ describe("tax invoice → Local Purchase bill", () => {
   it.each([
     ["boxes in order", PLAIN, "TI/71/2026", 2100, 21525, 21000, 17, 357000, null],
     ["edited invoice", EDITED, "TI/72/2026", 2500, 25625, 25000, 16.5, 412500, 30],
+    ["figures after the totals", MOVED, "TI/73/2026", 2500, 25625, 25000, 15.5, 387500, 30],
   ])("%s", (_n, text, no, packages, gross, net, rate, amount, days) => {
     const v = parseTaxInvoice(text as string);
     expect(v).toMatchObject({ isTaxInvoice: true, taxInvoiceNo: no, date: "2026-11-14", recipient: "TEST BUYER CITY", issuer: "SAMPLE GENERAL TRADING LLC", creditDays: days, currency: "AED" });
     expect(v.goods).toHaveLength(1);
     expect(v.goods[0]).toMatchObject({ description: "WALNUT KERNELS", brand: "SAMPLE QUALITY", size: null, hsCode: "08023200", packages, packageUnit: "Cartons", grossWeight: gross, netWeight: net, rate, amount, rateBasis: "kg" });
 
+    expect(extractFields(text as string, [{ pageNumber: 1, text }] as any, "tax_invoice").find((x) => x.key === "consignee")?.rawValue).toBe("TEST BUYER CITY");
     const mod = getIntakeModule("local_purchase")!;
     const s = initialReview(bundle(text as string), mod, ctx);
     expect(s.accounts).toMatchObject({ supplierAccountId: ACC, purchaseAccountId: PS });
@@ -55,6 +60,13 @@ describe("tax invoice → Local Purchase bill", () => {
   it("figures that do not prove each other stay empty", () => {
     const v = parseTaxInvoice(PLAIN.replace("21,000.000 KG", "20,900.000 KG"));
     expect(v.goods[0]).toMatchObject({ packages: null, netWeight: null, amount: null });
+  });
+  it("totals and date away from their headings are read only when they are certain", () => {
+    expect(parseTaxInvoice(MOVED)).toMatchObject({ goodsTotal: 387500, finalTotal: 387500, lessExpenses: null });
+    expect(parseTaxInvoice(MOVED.replace("FINAL TOTAL\n14/11/2026", "FINAL TOTAL\n15/11/2026")).date).toBeNull();
+    const wrong = parseTaxInvoice(MOVED.replace("15.50 387,500.00 387,500.00\nAED 15.50", "15.60 387,500.00 387,500.00\nAED 15.60"));
+    expect(wrong).toMatchObject({ goodsTotal: null, finalTotal: null });
+    expect(wrong.goods[0]).toMatchObject({ rate: null, amount: null, netWeight: 25000 });
   });
   it("L.L.C and LLC are the same company name", () => expect(partyNameScore("SAMPLE GENERAL TRADING LLC", "SAMPLE GENERAL TRADING L.L.C")).toBe(1));
   it("another document is not read as a tax invoice", () => expect(parseTaxInvoice("SALES CONTRACT\nThe Seller: A\nThe Buyer: B").isTaxInvoice).toBe(false));

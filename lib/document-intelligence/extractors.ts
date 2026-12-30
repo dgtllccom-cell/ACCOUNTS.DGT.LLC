@@ -273,6 +273,7 @@ function taxInvoiceCandidates(v: TaxInvoice, pages: OcrPage[]): FieldCandidate[]
   const list: Array<FieldCandidate | null> = [
     fc("supplier_name", "Seller (as written on the document)", v.issuer, pages),
     fc("customer_name", "Buyer (as written on the document)", v.recipient, pages),
+    fc("consignee", "Consignee", v.recipient, pages),
     fc("invoice_number", "Invoice Number", v.taxInvoiceNo ?? v.invoiceNo, pages, { confidence: 0.92 }),
     fc("contract_number", "Original Contract Number", v.taxInvoiceNo ?? v.invoiceNo, pages, { confidence: 0.85 }),
     fc("document_date", "Contract / Document Date", v.date, pages, { confidence: 0.9 }),
