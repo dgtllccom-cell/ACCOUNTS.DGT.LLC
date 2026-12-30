@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
         left join public.countries dc on dc.id = po.dest_country_id
         left join public.city_branches cib on cib.id = po.city_branch_id
         where po.deleted_at is null
-          and (${preview} or exists (select 1 from public.purchase_loading_records l where l.purchase_order_id = po.id and l.deleted_at is null and coalesce(l.loaded_quantity, 0) > 0))
+          and (${preview} or exists (select 1 from public.purchase_loading_records l where l.purchase_order_id = po.id and l.deleted_at is null and greatest(coalesce(l.loaded_quantity, 0), case when l.report_payload->>'loadedQuantity' ~ '^[0-9]+(\\.[0-9]+)?$' then (l.report_payload->>'loadedQuantity')::numeric else 0 end) > 0))
           and (${orderNo ? sql`po.purchase_order_no = ${orderNo}` : sql`true`})
           and (${scopedCityBranchIds ? sql`po.city_branch_id = any(${scopedCityBranchIds}::uuid[])` : sql`true`})
           and (${!scopedCityBranchIds && scopedCountryBranchIds ? sql`po.country_branch_id = any(${scopedCountryBranchIds}::uuid[])` : sql`true`})
@@ -55,12 +55,13 @@ export async function GET(request: NextRequest) {
       if (!ids.length) return { pos, loadings: [] as any[], payments: [] as any[] };
       const loadings = await sql`
         select id::text as id, purchase_order_id::text as purchase_order_id, loading_record_no, container_number, vehicle_no,
-               loaded_quantity, net_weight, gross_weight,
+               -- selling loaded goods lowers loaded_quantity (stock still in hand); what was loaded, and is owed, stays the original quantity
+               greatest(coalesce(loaded_quantity, 0), case when report_payload->>'loadedQuantity' ~ '^[0-9]+(\\.[0-9]+)?$' then (report_payload->>'loadedQuantity')::numeric else 0 end) as loaded_quantity, net_weight, gross_weight,
                origin_text, destination_text, loading_location, receiving_location,
                loaded_at, received_at, actual_arrival_date,
                loading_status, report_payload, created_at
         from public.purchase_loading_records
-        where purchase_order_id = any(${ids}::uuid[]) and deleted_at is null and (${preview} or coalesce(loaded_quantity, 0) > 0)
+        where purchase_order_id = any(${ids}::uuid[]) and deleted_at is null and (${preview} or greatest(coalesce(loaded_quantity, 0), case when report_payload->>'loadedQuantity' ~ '^[0-9]+(\\.[0-9]+)?$' then (report_payload->>'loadedQuantity')::numeric else 0 end) > 0)
         order by created_at asc, id asc`;
       const payments = await sql`
         select purchase_order_id::text as purchase_order_id, loading_record_id::text as loading_record_id, amount, currency_code, exchange_rate, base_currency_amount,

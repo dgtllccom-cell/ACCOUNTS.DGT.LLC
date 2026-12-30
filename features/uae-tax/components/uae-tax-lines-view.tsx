@@ -148,7 +148,7 @@ export function UaeTaxLinesView({
   const sourceHref = (r: UaeTaxLine): string => {
     switch (r.source_module) {
       case "expenses_bill":
-        return `/dashboard/roznamcha/expenses?bill=${r.source_id}`;
+        return `/dashboard/roznamcha/expenses-bill?bill=${r.source_id}`;
       case "local_purchase":
         return `/dashboard/purchase/local-purchase?id=${r.source_id}`;
       case "purchase_order":
