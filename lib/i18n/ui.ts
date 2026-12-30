@@ -14868,6 +14868,8 @@ export type UiKey =
   | "dintake.x_no_items"
   | "dintake.x_page"
   | "dintake.x_f_qty"
+  | "dintake.x_f_packages"
+  | "dintake.x_f_package_unit"
   | "dintake.x_f_unit"
   | "dintake.x_f_unitPrice"
   | "dintake.x_f_amount"
@@ -50065,6 +50067,8 @@ const en: Dict = {
   "dintake.x_no_items": "No item lines were found. Add them below.",
   "dintake.x_page": "page",
   "dintake.x_f_qty": "Quantity",
+  "dintake.x_f_packages": "Number of packages",
+  "dintake.x_f_package_unit": "Package name (cartons, bags)",
   "dintake.x_f_unit": "Unit",
   "dintake.x_f_unitPrice": "Unit price",
   "dintake.x_f_amount": "Amount",
@@ -86833,6 +86837,8 @@ const ur: Dict = {
   "dintake.x_no_items": "کوئی آئٹم لائن نہیں ملی۔ نیچے شامل کریں۔",
   "dintake.x_page": "صفحہ",
   "dintake.x_f_qty": "مقدار",
+  "dintake.x_f_packages": "پیکٹ کی تعداد",
+  "dintake.x_f_package_unit": "پیکٹ کا نام (کارٹن، بوری)",
   "dintake.x_f_unit": "اکائی",
   "dintake.x_f_unitPrice": "فی اکائی قیمت",
   "dintake.x_f_amount": "رقم",
@@ -123759,6 +123765,8 @@ const ar: Dict = {
   "dintake.x_no_items": "لم تُعثر على بنود. أضفها أدناه.",
   "dintake.x_page": "صفحة",
   "dintake.x_f_qty": "الكمية",
+  "dintake.x_f_packages": "عدد العبوات",
+  "dintake.x_f_package_unit": "اسم العبوة (كرتون، كيس)",
   "dintake.x_f_unit": "وحدة القياس",
   "dintake.x_f_unitPrice": "سعر الوحدة",
   "dintake.x_f_amount": "المبلغ",
@@ -160684,6 +160692,8 @@ const fa: Dict = {
   "dintake.x_no_items": "هیچ سطر کالایی یافت نشد. در زیر اضافه کنید.",
   "dintake.x_page": "صفحه",
   "dintake.x_f_qty": "مقدار",
+  "dintake.x_f_packages": "تعداد بسته‌ها",
+  "dintake.x_f_package_unit": "نام بسته (کارتن، کیسه)",
   "dintake.x_f_unit": "واحد",
   "dintake.x_f_unitPrice": "قیمت واحد",
   "dintake.x_f_amount": "مبلغ",
@@ -197614,6 +197624,8 @@ const ps: Dict = {
   "dintake.x_no_items": "هیڅ د توکو کرښه ونه موندل شوه. لاندې یې اضافه کړئ.",
   "dintake.x_page": "پاڼه",
   "dintake.x_f_qty": "اندازه",
+  "dintake.x_f_packages": "د بستو شمېر",
+  "dintake.x_f_package_unit": "د بستې نوم (کارتن، بوجۍ)",
   "dintake.x_f_unit": "واحد",
   "dintake.x_f_unitPrice": "د واحد بیه",
   "dintake.x_f_amount": "اندازه (پیسې)",

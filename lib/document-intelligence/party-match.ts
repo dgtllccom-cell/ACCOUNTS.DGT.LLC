@@ -17,6 +17,8 @@ export function significantTokens(name: string | null | undefined): string[] {
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
+    // "L.L.C", "L.L.C." and "LLC" are one word
+    .replace(/\bl\s?\.\s?l\s?\.\s?c\b\.?/g, "llc")
     .replace(/&/g, " and ")
     .replace(/[^\p{L}\p{N}\s]/gu, " ");
   const toks = base.split(/\s+/).filter(Boolean);

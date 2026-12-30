@@ -8,6 +8,7 @@
 
 import type { FieldCandidate, LineItemCandidate, OcrPage } from "./types";
 import { parseTradeContract, type ContractParse } from "./contract-parser";
+import { parseTaxInvoice, type TaxInvoice } from "./tax-invoice-parser";
 
 const CURRENCIES = ["USD", "AED", "PKR", "AFN", "INR", "SAR", "EUR", "GBP", "CNY", "JPY", "QAR", "KWD", "BHD", "OMR", "IRR", "TRY"];
 const CURRENCY_SYMBOLS: Record<string, string> = { "$": "USD", "€": "EUR", "£": "GBP", "₹": "INR", "﷼": "SAR", "¥": "CNY", "درهم": "AED", "روپیہ": "PKR", "افغانی": "AFN" };
@@ -265,6 +266,38 @@ export function contractFieldCandidates(c: ContractParse, pages: OcrPage[]): Fie
   return out.filter((x): x is FieldCandidate => x !== null);
 }
 
+/** Field candidates of a tax invoice; every goods figure was proved by its own arithmetic in the parser. */
+function taxInvoiceCandidates(v: TaxInvoice, pages: OcrPage[]): FieldCandidate[] {
+  const g = v.goods[0];
+  const n = (x: number | null | undefined) => (x == null ? null : String(x));
+  const list: Array<FieldCandidate | null> = [
+    fc("supplier_name", "Seller (as written on the document)", v.issuer, pages),
+    fc("customer_name", "Buyer (as written on the document)", v.recipient, pages),
+    fc("invoice_number", "Invoice Number", v.taxInvoiceNo ?? v.invoiceNo, pages, { confidence: 0.92 }),
+    fc("contract_number", "Original Contract Number", v.taxInvoiceNo ?? v.invoiceNo, pages, { confidence: 0.85 }),
+    fc("document_date", "Contract / Document Date", v.date, pages, { confidence: 0.9 }),
+    fc("currency", "Purchase Currency", v.currency, pages, { confidence: 0.9 }),
+    fc("grand_total", "Total Amount", n(v.finalTotal ?? v.goodsTotal), pages, v.lessExpenses
+      ? { confidence: 0.6, message: `Goods total ${v.goodsTotal ?? "?"} less expenses ${v.lessExpenses} on the invoice. Confirm which amount to book.` }
+      : { confidence: 0.92 }),
+    fc("expenses_deducted", "Expenses deducted on the invoice", n(v.lessExpenses), pages, { confidence: 0.6 }),
+    fc("payment_terms", "Payment Terms", v.paymentTerms, pages),
+    fc("credit_days", "Credit Days", n(v.creditDays), pages, { confidence: 0.85 }),
+    fc("delivery_place", "Delivery Place", v.deliveryPlace, pages, { confidence: 0.8 }),
+  ];
+  if (g) list.push(
+    fc("goods_description", "Goods Description", v.goods.map((x) => x.description).join("; "), pages),
+    fc("hs_codes", "HS Code", g.hsCode, pages),
+    fc("quantity", "Quantity", n(g.rateBasis === "package" ? g.packages : g.netWeight), pages),
+    fc("unit", "Unit", g.rateBasis === "package" ? g.packageUnit : "kg", pages, { confidence: 0.85 }),
+    fc("unit_price", "Unit Price", n(g.rate), pages),
+    fc("packing", "Packing", g.packages ? `${g.packages} ${g.packageUnit ?? ""}`.trim() : null, pages, { confidence: 0.85 }),
+    fc("gross_weight", "Gross Weight", n(v.goods.reduce((a, x) => a + (x.grossWeight ?? 0), 0) || null), pages),
+    fc("net_weight", "Net Weight", n(v.goods.reduce((a, x) => a + (x.netWeight ?? 0), 0) || null), pages),
+  );
+  return list.filter((x): x is FieldCandidate => x !== null);
+}
+
 export function extractFields(text: string, pages: OcrPage[], docTypeCode: string): FieldCandidate[] {
   const out: FieldCandidate[] = [];
   const seen = new Set<string>();
@@ -277,8 +310,10 @@ export function extractFields(text: string, pages: OcrPage[], docTypeCode: strin
   // Trade contracts: the structured parser reads seller / buyer / goods table / totals / terms / bank
   // block as a whole. Its values take precedence over the one-regex-per-field RULES below.
   const parsed = parseTradeContract(text);
-  const isTrade = parsed.isTradeContract;
-  if (parsed.isTradeContract || /contract|purchase_order|sales_order|proforma|booking/i.test(docTypeCode)) {
+  const invoice = parseTaxInvoice(text);
+  const isTrade = parsed.isTradeContract || invoice.isTaxInvoice;
+  if (invoice.isTaxInvoice) for (const c of taxInvoiceCandidates(invoice, pages)) push(c);
+  else if (parsed.isTradeContract || /contract|purchase_order|sales_order|proforma|booking/i.test(docTypeCode)) {
     for (const c of contractFieldCandidates(parsed, pages)) push(c);
   }
 
@@ -350,6 +385,16 @@ export function extractFields(text: string, pages: OcrPage[], docTypeCode: strin
  * `<qty> <unit?> <unit_price> <amount>` or contain a description + a trailing number.
  */
 export function extractLineItems(text: string, pages: OcrPage[]): LineItemCandidate[] {
+  const invoice = parseTaxInvoice(text);
+  if (invoice.isTaxInvoice && invoice.goods.length) {
+    return invoice.goods.map((g, i) => ({
+      lineNo: i + 1, description: g.description, hsCode: g.hsCode, brand: g.brand,
+      // quantity × unit price = amount: a price per kg counts kilograms, the packages stand beside it
+      quantity: g.rateBasis === "package" ? g.packages : g.netWeight, unit: g.rateBasis === "package" ? g.packageUnit : "kg", packages: g.packages,
+      grossWeight: g.grossWeight, netWeight: g.netWeight, unitPrice: g.rate, amount: g.amount, currency: invoice.currency,
+      confidence: g.amount && g.packages ? 0.92 : 0.5, pageNumber: pageOf(pages, g.description),
+    }));
+  }
   const contract = parseTradeContract(text);
   if (contract.isTradeContract && contract.goods.length) {
     return contract.goods.map((g, i) => ({
