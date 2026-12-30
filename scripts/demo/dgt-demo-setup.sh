@@ -70,6 +70,18 @@ say "3. Safety copy of the current testing database"
 pg_dump "$TEST_DATABASE_URL" --schema=public --no-owner --no-privileges -Fc -f "$WORK/testing-before-$TS.dump" || echo "(testing safety copy failed — continuing)"
 
 say "4. Replace testing data with the Production copy"
+# Drop the old testing objects one by one (each in its own small transaction): a single
+# DROP SCHEMA ... CASCADE over thousands of objects runs out of lock memory ("out of shared memory").
+# An object already gone through CASCADE is fine; the DROP SCHEMA below removes whatever is left.
+psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=0 -q 2>/dev/null <<'SQL'
+SELECT format('DROP VIEW IF EXISTS public.%I CASCADE', viewname) FROM pg_views WHERE schemaname = 'public' \gexec
+SELECT format('DROP MATERIALIZED VIEW IF EXISTS public.%I CASCADE', matviewname) FROM pg_matviews WHERE schemaname = 'public' \gexec
+SELECT format('DROP TABLE IF EXISTS public.%I CASCADE', tablename) FROM pg_tables WHERE schemaname = 'public' \gexec
+SELECT format('DROP ROUTINE IF EXISTS %s CASCADE', p.oid::regprocedure) FROM pg_proc p
+  JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.prokind IN ('f','p')
+  AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e') \gexec
+SELECT format('DROP SEQUENCE IF EXISTS public.%I CASCADE', sequencename) FROM pg_sequences WHERE schemaname = 'public' \gexec
+SQL
 psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -q <<'SQL'
 DROP SCHEMA IF EXISTS public CASCADE;
 CREATE SCHEMA public;
