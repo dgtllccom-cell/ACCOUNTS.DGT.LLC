@@ -159,7 +159,10 @@ export function handoffBlockers(mod: IntakeModule | null, s: ReviewState): strin
     const k = r === "supplier" ? "supplierAccountId" : r === "customer" ? "customerAccountId" : r === "debit" ? "debitAccountId" : r === "credit" ? "creditAccountId" : null;
     if (k && !isUuid((s.accounts as Record<string, string>)[k])) out.push(`account:${r}`);
   }
-  if (mod.party && !s.party.id) out.push("party");
+  // The party's own ledger account (supplier / customer) identifies it; a separate person master is only needed
+  // when no such account was chosen (owner, 31-Dec-2026: an account-only supplier must not block the hand-off).
+  const partyAccount = mod.party === "supplier" ? s.accounts.supplierAccountId : mod.party === "customer" ? s.accounts.customerAccountId : "";
+  if (mod.party && !s.party.id && !isUuid(partyAccount)) out.push("party");
   if (mod.financial) {
     if (!s.form.currency) out.push("currency");
     if (!s.form.totalAmount && !s.items.some((i) => i.amount != null)) out.push("amount");
@@ -234,12 +237,17 @@ export function buildTargetPayload(mod: IntakeModule, s: ReviewState, scope: { c
     put("billNo", f.reference);
     put("supplierName", s.party.name || s.party.documentName);
     if (isUuid(s.party.id) && s.party.kind === "customer") put("supplierId", s.party.id);
-    // In the purchase wizard the "Purchase Account" IS the supplier's ledger account.
+    // Purchase Booking posts DR "Purchase Account" (our purchase / stock account) and CR "Sales Account" (the
+    // seller's ledger). The supplier on the document is therefore the CR side (owner rule 31-Dec-2026:
+    // CR Dalian Sunshine, DR Dubai Purchase & Sales).
     if (isUuid(s.accounts.supplierAccountId)) {
-      put("purchaseAccountId", s.accounts.supplierAccountId);
+      put("salesAccountId", s.accounts.supplierAccountId);
       put("supplierAccountId", s.accounts.supplierAccountId);
     }
-    if (isUuid(s.accounts.purchaseAccountId)) put("purchaseExpenseAccountId", s.accounts.purchaseAccountId);
+    if (isUuid(s.accounts.purchaseAccountId)) {
+      put("purchaseAccountId", s.accounts.purchaseAccountId);
+      put("purchaseExpenseAccountId", s.accounts.purchaseAccountId);
+    }
     put("paymentDaysAndMethodDetails", [f.paymentTerms, f.deliveryTerms, f.shipmentTime ? `Shipment: ${f.shipmentTime}` : ""].filter(Boolean).join(" — "));
     put("paymentTerms", f.paymentTerms);
     // loading / destination as the masters spell them (the reviewer confirms them in the form's own pickers)

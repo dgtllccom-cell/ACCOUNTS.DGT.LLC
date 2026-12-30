@@ -786,7 +786,10 @@ export class DocumentIntakeService {
         }));
         // The target wizard shows the account it was handed by its picker fields - give it the same display data.
         const sup = foundAccounts.get(accounts.supplierAccountId);
-        if (sup) Object.assign(prepared.payload, { purchaseAccountNo: sup.code, purchaseAccountName: sup.name, purchaseAccountCurrency: sup.currency ?? undefined, purchaseAccountKind: sup.kind ?? undefined, supplierId: sup.customer_id ?? sup.id, purchaseAccountLedgerId: sup.customer_id ?? sup.id });
+        // Purchase Booking: the supplier is the CR "Sales Account"; the optional purchase account is the DR side.
+        if (sup) Object.assign(prepared.payload, { salesAccountNo: sup.code, salesAccountName: sup.name, salesAccountCurrency: sup.currency ?? undefined, salesAccountKind: sup.kind ?? undefined, supplierId: sup.customer_id ?? sup.id });
+        const pur = foundAccounts.get(accounts.purchaseAccountId);
+        if (pur) Object.assign(prepared.payload, { purchaseAccountNo: pur.code, purchaseAccountName: pur.name, purchaseAccountCurrency: pur.currency ?? undefined, purchaseAccountKind: pur.kind ?? undefined, purchaseAccountLedgerId: pur.customer_id ?? pur.id });
         const cus = foundAccounts.get(accounts.customerAccountId);
         if (cus) Object.assign(prepared.payload, { customerAccountNo: cus.code, customerAccountName: cus.name, customerAccountCurrency: cus.currency ?? undefined, customerAccountKind: cus.kind ?? undefined, customerId: cus.customer_id ?? cus.id });
         (prepared.payload as any)._review = reviewForSave;
