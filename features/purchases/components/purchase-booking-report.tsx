@@ -317,7 +317,7 @@ export function PurchaseBookingReportBody({ data, lang, mode = "screen", onSaveR
   // a draft written report per box from this bill's own figures (shown when nothing is saved)
   const suggestions = useMemo(() => suggestedRemarks(data, (k, fb) => t(lang, k as never, fb)), [data, lang]);
   const remark = (kind: BookingReportRemarkKind, label: string, rows?: number) => (
-    <RemarkBox kind={kind} label={label} value={data.remarks[kind]} suggestion={suggestions[kind]} document={doc} editable={editable} onSave={onSaveRemark} lang={lang} rows={rows} />
+    <RemarkBox kind={kind} label={label} value={editable ? data.remarks[kind] : (data.remarksDisplay ?? data.remarks)[kind]} suggestion={suggestions[kind]} document={doc} editable={editable} onSave={onSaveRemark} lang={lang} rows={rows} />
   );
   const accountCard = (kind: "purchase" | "sales") => {
     const a = kind === "purchase" ? data.purchaseAccount : data.salesAccount;
@@ -435,6 +435,8 @@ export function PurchaseBookingReportBody({ data, lang, mode = "screen", onSaveR
                 <th className="px-2 py-2 text-start">{t(lang, "pbrep.col_origin", "Origin Country")}</th>
                 <th className="px-2 py-2 text-end">{t(lang, "pbrep.col_qty", "Qty")}</th>
                 <th className="px-2 py-2 text-start">{t(lang, "pbrep.col_unit", "Unit")}</th>
+                <th className="px-2 py-2 text-end">{t(lang, "pbrep.col_gross_net", "Gross / Net Wt (KG)")}</th>
+                <th className="px-2 py-2 text-center">{t(lang, "purchase.th_divide", "Divide")}</th>
                 <th className="px-2 py-2 text-end">{t(lang, "pbrep.col_price", "Price")} <span dir="ltr">({cur})</span></th>
                 <th className="px-2 py-2 text-end">{t(lang, "pbrep.col_amount", "Amount")} <span dir="ltr">({cur})</span></th>
                 <th className="px-2 py-2 text-end">{t(lang, "pbrep.col_rate", "Ex. Rate")}</th>
@@ -443,7 +445,7 @@ export function PurchaseBookingReportBody({ data, lang, mode = "screen", onSaveR
             </thead>
             <tbody>
               {data.lines.length === 0 ? (
-                <tr><td colSpan={12} className="px-2 py-6 text-center font-semibold text-slate-500">{t(lang, "pbrep.no_goods", "No goods saved on this booking.")}</td></tr>
+                <tr><td colSpan={14} className="px-2 py-6 text-center font-semibold text-slate-500">{t(lang, "pbrep.no_goods", "No goods saved on this booking.")}</td></tr>
               ) : (
                 data.lines.map((l) => (
                   <tr key={l.no} data-testid="goods-row" className="border-t border-slate-100 dark:border-slate-800">
@@ -455,6 +457,8 @@ export function PurchaseBookingReportBody({ data, lang, mode = "screen", onSaveR
                     <td className="px-2 py-1.5">{show(l.origin)}</td>
                     <td className="px-2 py-1.5 text-end font-mono" dir="ltr">{fmtQty(l.qty)}</td>
                     <td className="px-2 py-1.5">{show(l.unit)}</td>
+                    <td className="px-2 py-1.5 text-end font-mono" dir="ltr">{l.grossKg != null ? fmt(l.grossKg) : DASH}<span className="block text-slate-500">{l.netKg != null ? fmt(l.netKg) : DASH}</span></td>
+                    <td className="px-2 py-1.5 text-center font-mono" dir="ltr" data-testid="goods-divide">{l.divideQty != null ? `${fmtQty(l.divideQty)} ${l.divideUnit ?? ""}` : DASH}</td>
                     <td className="px-2 py-1.5 text-end font-mono" dir="ltr">{fmt(l.price)}</td>
                     <td className="px-2 py-1.5 text-end font-mono" dir="ltr">{fmt(l.amount)}</td>
                     <td className="px-2 py-1.5 text-end font-mono font-bold text-violet-700" dir="ltr" data-testid="goods-rate">{l.rateLabel || DASH}</td>
@@ -469,6 +473,13 @@ export function PurchaseBookingReportBody({ data, lang, mode = "screen", onSaveR
                   <td colSpan={6} className="px-2 py-1.5 text-end uppercase">{t(lang, "pbrep.total", "Total")}</td>
                   <td className="px-2 py-1.5 text-end font-mono" dir="ltr">{fmtQty(data.totals.qty)}</td>
                   <td className="px-2 py-1.5">{show(data.totals.unit)}</td>
+                  <td />
+                  <td className="px-2 py-1.5 text-center font-mono" dir="ltr">{(() => {
+                    const withDiv = data.lines.filter((l) => l.divideQty != null);
+                    const unit = withDiv[0]?.divideUnit ?? "";
+                    const same = withDiv.filter((l) => l.divideUnit === unit);
+                    return same.length ? `${fmtQty(same.reduce((a, l) => a + Number(l.divideQty || 0), 0))} ${unit}` : "";
+                  })()}</td>
                   <td />
                   <td className="px-2 py-1.5 text-end font-mono" dir="ltr">{fmt(data.totals.amount)}</td>
                   <td className="px-2 py-1.5 text-end font-mono text-violet-700" dir="ltr">{data.rateLabel || DASH}</td>
@@ -753,7 +764,7 @@ export function PurchaseBookingReportScreen({
 
   // Do not show or edit the old bill's note while a different bill is loading.
   const source = orderId ? (record && String(record.id).toLowerCase() === orderId.toLowerCase() ? record : null) : draftRecord ?? null;
-  const data = useMemo(() => buildPurchaseBookingReport(source, { userName, userRole }), [source, userName, userRole]);
+  const data = useMemo(() => buildPurchaseBookingReport(source, { userName, userRole, lang }), [source, userName, userRole, lang]);
   const fdForm = (source?.form_data && typeof source.form_data === "object" ? source.form_data.form : null) || {};
   const scopeIds = [
     source?.country_id || fdForm.countryId || "",

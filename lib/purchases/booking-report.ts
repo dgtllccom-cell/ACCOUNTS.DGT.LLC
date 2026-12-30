@@ -8,6 +8,7 @@
  * Currency conversion always follows the bill's OWN operator (lib/purchases/fx-operator.ts): a "/" bill divides
  * (AE-001-0005: 20,250,000 PKR ÷ 77.2 = 262,305.70 AED), a "*" bill multiplies (230,000 USD × 3.675 = 845,250 AED).
  */
+import { divideSummary } from "@/lib/purchases/divide-summary";
 import { billFxOperator, toBaseAmount, type FxOperator } from "./fx-operator";
 import { billAccounts } from "./bill-accounts";
 import { isPurchaseBookingTransferLocked } from "../services/purchase-booking-transfer-routing";
@@ -22,6 +23,13 @@ export const BOOKING_REPORT_REMARK_FIELDS = {
   journal: "remarks",
 } as const;
 export type BookingReportRemarkKind = keyof typeof BOOKING_REPORT_REMARK_FIELDS;
+/** record_translations field names of the four remarks (lib/i18n/purchase-order-translations.ts) */
+export const BOOKING_REPORT_REMARK_TRANSLATION_FIELDS: Record<BookingReportRemarkKind, string> = {
+  loading: "loading_report",
+  payment: "payment_report",
+  quantity: "quantity_report",
+  journal: "remarks",
+};
 
 export type BookingReportStatus = "draft" | "pending" | "posted" | "transferred" | "cancelled";
 
@@ -44,6 +52,12 @@ export interface BookingReportLine {
   packWeight: number | null;
   /** what the unit price is per, from the saved price / divide type: "40 KG", "KG", "BAGS"; "" when not saved */
   priceBasis: string;
+  /** line gross / net weight in kg as saved */
+  grossKg?: number | null;
+  netKg?: number | null;
+  /** net weight in the pricing unit ("Divide"), e.g. 25 with divideUnit "MT"; null when no divide weight was saved */
+  divideQty?: number | null;
+  divideUnit?: string;
 }
 
 export interface BookingReportAccount {
@@ -100,6 +114,11 @@ export interface BookingReportData {
   /** the country crossed between loading and receiving; null when the bill has no transit */
   transit?: { by?: string; country: string; port: string; /** where the goods leave the transit country */ exitPort?: string; date: string } | null;
   remarks: Record<BookingReportRemarkKind, string>;
+  /**
+   * The same remarks in the viewer's language for READ-ONLY views (Step 5, A4 report, print): the approved
+   * 5-language record translation when one exists, else the saved text. Never used as an edit value.
+   */
+  remarksDisplay?: Record<BookingReportRemarkKind, string>;
   /** posted / transferred: amounts, accounts and remarks are read-only (see bookingRemarksEditable) */
   locked: boolean;
 }
@@ -232,7 +251,7 @@ export function bookingRemarksEditable(record: AnyRec | null | undefined): boole
 
 export function buildPurchaseBookingReport(
   record: AnyRec | null | undefined,
-  opts: { userName?: string | null; userRole?: string | null } = {},
+  opts: { userName?: string | null; userRole?: string | null; lang?: string | null } = {},
 ): BookingReportData {
   const r = record || {};
   const fd = parseFormData(r);
@@ -272,6 +291,12 @@ export function buildPurchaseBookingReport(
       finalAmount: round2(lineRate ? toBaseAmount(amount, lineRate, lineOp) : amount),
       packWeight: num(g.qtyKgs ?? g.unitWeight),
       priceBasis: priceBasisOf(g),
+      grossKg: num(g.grossWeight),
+      netKg: num(g.netWeight),
+      ...(() => {
+        const d = divideSummary([{ divideType: str(g.divideType), divideWeight: num(g.divideWeight), netWeight: num(g.netWeight) }]);
+        return { divideQty: d ? d.qty : null, divideUnit: d ? d.unit : "" };
+      })(),
     };
   });
 
@@ -293,6 +318,16 @@ export function buildPurchaseBookingReport(
   const workflow: AnyRec = fd.workflow && typeof fd.workflow === "object" ? fd.workflow : {};
   const remarks = Object.fromEntries(
     (Object.keys(BOOKING_REPORT_REMARK_FIELDS) as BookingReportRemarkKind[]).map((k) => [k, str(form[BOOKING_REPORT_REMARK_FIELDS[k]])]),
+  ) as Record<BookingReportRemarkKind, string>;
+  const lang = str(opts.lang).toLowerCase();
+  const translationMaps: AnyRec = (r.translations && typeof r.translations === "object" ? r.translations : null)
+    ?? (fd.translations && typeof fd.translations === "object" ? fd.translations : {});
+  const remarksDisplay = Object.fromEntries(
+    (Object.keys(BOOKING_REPORT_REMARK_FIELDS) as BookingReportRemarkKind[]).map((k) => {
+      const map = translationMaps[BOOKING_REPORT_REMARK_TRANSLATION_FIELDS[k]];
+      const translated = lang && lang !== "en" && map && typeof map === "object" ? str(map[lang]) : "";
+      return [k, translated || remarks[k]];
+    }),
   ) as Record<BookingReportRemarkKind, string>;
 
   return {
@@ -389,6 +424,7 @@ export function buildPurchaseBookingReport(
       shippingLine: first(form.receivingShippingLine, form.receivedShippingLine, form.receivedAgentName, form.shippingLine, form.shippingLineName),
     },
     remarks,
+    remarksDisplay,
     locked: !bookingRemarksEditable(r),
   };
 }

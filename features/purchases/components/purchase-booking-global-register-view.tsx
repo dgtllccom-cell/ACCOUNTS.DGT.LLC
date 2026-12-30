@@ -38,6 +38,7 @@ import {
   Send
 } from "lucide-react";
 import { translateHeader } from "@/lib/i18n/table-headers";
+import { divideSummary } from "@/lib/purchases/divide-summary";
 import { t } from "@/lib/i18n/ui";
 import { normalizeSupportedLanguage } from "@/lib/i18n/languages";
 import { bookingCountryKey, bookingCountryTotals, MISSING_BOOKING_COUNTRY } from "@/lib/purchase-ui/booking-country-totals";
@@ -84,7 +85,10 @@ export function PurchaseBookingGlobalRegisterView({
 }: PurchaseBookingGlobalRegisterViewProps) {
   const activeLang = useActiveLanguage();
   const lang = propLang || activeLang || "en";
-  const tr = useCallback((key: string) => (key === "Ex. Rate" ? t(normalizeSupportedLanguage(lang), "purchase.ex_rate", "Ex. Rate") : translateHeader(lang, key)), [lang]);
+  const tr = useCallback((key: string) => (key === "Ex. Rate" ? t(normalizeSupportedLanguage(lang), "purchase.ex_rate", "Ex. Rate")
+    : key === "Divide" ? t(normalizeSupportedLanguage(lang), "purchase.th_divide", "Divide")
+    : key === "Qty in pricing unit" ? t(normalizeSupportedLanguage(lang), "purchase.th_divide_detail", "Qty in pricing unit")
+    : translateHeader(lang, key)), [lang]);
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
   const unknownCountry = t(normalizeSupportedLanguage(lang), "acct.agrv_unknown_country", "Unknown Country");
 
@@ -610,6 +614,8 @@ export function PurchaseBookingGlobalRegisterView({
       "Unit",
       "Gross Wt",
       "Net Wt",
+      "Divide",
+      "Divide Unit",
       "Origin",
       "Purchase Amount",
       "Purchase Currency",
@@ -648,6 +654,8 @@ export function PurchaseBookingGlobalRegisterView({
         `"${r.unit || ""}"`,
         Number(r.totalGrossWeight || 0),
         Number(r.totalNetWeight || 0),
+        divideSummary(r.form_data?.goodsEntries)?.qty ?? "",
+        `"${divideSummary(r.form_data?.goodsEntries)?.unit ?? ""}"`,
         `"${(form.originCountry || goods0.origin || "").replace(/"/g, '""')}"`,
         purchAmt.toFixed(2),
         `"${r.currency || "USD"}"`,
@@ -941,15 +949,15 @@ export function PurchaseBookingGlobalRegisterView({
                   ["#", ""], ["Purchase Booking", "Bill No. / Date"], ["Location", "Branch"],
                   ["User Name", ""], ["Purchase Account", "Sales Account"],
                   ["Goods Name", "Brand / Size"], ["Lot Name", ""], ["Qty (Unit)", ""],
-                  ["Gross Wt", "Net Wt (Kg)"], ["Ex. Rate", ""], ["Amount", "Purchase / Final"],
+                  ["Gross Wt", "Net Wt (Kg)"], ["Divide", "Qty in pricing unit"], ["Ex. Rate", ""], ["Amount", "Purchase / Final"],
                   ["Payment / Status", ""], ["Loading", "Country / Port"], ["Receiving", "Country / Port"],
                   ["Dates", "Loading / Receiving"], ["Actions", ""],
                 ].map(([label, detail], index) => (
                   <th key={label} scope="col" className={cn(
                     "border-e border-slate-200 px-2 py-2 text-start leading-tight dark:border-slate-700",
-                    index === 13 && "bg-sky-100 text-sky-950 dark:bg-sky-950 dark:text-sky-100",
-                    index === 14 && "bg-emerald-100 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-100",
-                    index === 15 && "bg-violet-100 text-violet-950 dark:bg-violet-950 dark:text-violet-100",
+                    index === 14 && "bg-sky-100 text-sky-950 dark:bg-sky-950 dark:text-sky-100",
+                    index === 15 && "bg-emerald-100 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-100",
+                    index === 16 && "bg-violet-100 text-violet-950 dark:bg-violet-950 dark:text-violet-100",
                   )}>
                     {tr(label)}{label === "Purchase Account" ? " DR" : ""}
                     {detail && <span className="block text-[10px] font-medium normal-case">{tr(detail)}{label === "Purchase Account" ? " CR" : ""}</span>}
@@ -1138,6 +1146,14 @@ export function PurchaseBookingGlobalRegisterView({
                       <td className="py-2 px-3 text-right border-r border-slate-100 dark:border-slate-800 whitespace-nowrap font-mono">
                         <div className="font-bold text-slate-900 dark:text-slate-100">{fmt(grossKg)}</div>
                         <div className="text-[10px] text-slate-500">{fmt(netKg)}</div>
+                      </td>
+
+                      {/* Divide: net weight in the pricing unit, e.g. 25 MT */}
+                      <td data-testid="register-divide" className="whitespace-nowrap border-e border-slate-100 px-2 py-1.5 text-center font-mono dark:border-slate-800">
+                        {(() => {
+                          const d = divideSummary(goods);
+                          return d ? (<><div className="font-bold text-slate-900 dark:text-slate-100"><bdi>{d.qty.toLocaleString(lang, { maximumFractionDigits: 3 })}</bdi></div><div className="text-[10px] font-semibold uppercase text-slate-500">{d.unit}</div></>) : "—";
+                        })()}
                       </td>
 
                       <td className="whitespace-nowrap border-e border-slate-100 px-2 py-1.5 text-end font-mono tabular-nums dark:border-slate-800">

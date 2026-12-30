@@ -21,8 +21,10 @@ describe("a supplier's Sales Contract entered as OUR Purchase Booking", () => {
     const p = buildTargetPayload(getIntakeModule("purchase_booking")!, dalian(), scope);
     expect(p.supplierName).toBe("DALIAN SUNSHINE IMP. & EXP.");
     expect(p.purchaseContractNo).toBe("0907B");
-    expect(p.purchaseAccountId).toBe(SUP);
+    // supplier = CR "Sales Account" on Purchase Booking; DR purchase account only when chosen
+    expect(p.salesAccountId).toBe(SUP);
     expect(p.supplierAccountId).toBe(SUP);
+    expect(p.purchaseAccountId).toBeUndefined();
     expect(p.currency).toBe("USD");
     expect(p.totalAmount).toBe(60000);
     expect(p.coursePrice).toBe(1200);
@@ -89,5 +91,10 @@ describe("exchange rate review", () => {
     s.accounts.supplierAccountId = "";
     s.party = { id: null, kind: null, name: "", documentName: "x" };
     expect(handoffBlockers(getIntakeModule("purchase_booking"), s)).toEqual(expect.arrayContaining(["account:supplier", "party"]));
+  });
+  it("an account-only supplier (no person master) does not block the hand-off", () => {
+    const s = dalian();
+    s.party = { id: null, kind: null, name: "", documentName: "Dalian Sunshine" };
+    expect(handoffBlockers(getIntakeModule("purchase_booking"), s)).not.toContain("party");
   });
 });

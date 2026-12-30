@@ -156,7 +156,10 @@ export function recomputeExchange(ex: ReviewExchange): ReviewExchange {
 }
 
 /** A Local Purchase is booked on ledger accounts: a seller without a customer record is identified by the account the reviewer chose. */
-export const partyIsAccount = (mod: IntakeModule, s: ReviewState) => mod.id === "local_purchase" && isUuid(s.accounts.supplierAccountId);
+// The supplier's own ledger account identifies it on Local Purchase and Purchase Booking; a separate person master
+// is only needed when no such account was chosen (owner, 31-Dec-2026).
+export const partyIsAccount = (mod: IntakeModule, s: ReviewState) =>
+  (mod.id === "local_purchase" || mod.id === "purchase_booking") && isUuid(s.accounts.supplierAccountId);
 
 /** Why the reviewer cannot hand the document to its module yet (empty = ready). */
 export function handoffBlockers(mod: IntakeModule | null, s: ReviewState): string[] {
@@ -241,12 +244,26 @@ export function buildTargetPayload(mod: IntakeModule, s: ReviewState, scope: { c
     put("billNo", f.reference);
     put("supplierName", s.party.name || s.party.documentName);
     if (isUuid(s.party.id) && s.party.kind === "customer") put("supplierId", s.party.id);
-    // In the purchase wizard the "Purchase Account" IS the supplier's ledger account.
-    if (isUuid(s.accounts.supplierAccountId)) {
-      put("purchaseAccountId", s.accounts.supplierAccountId);
-      put("supplierAccountId", s.accounts.supplierAccountId);
+    // Purchase Booking posts DR "Purchase Account" (our purchase / stock account) and CR "Sales Account" (the
+    // seller's ledger). The supplier on the document is therefore the CR side (owner rule 31-Dec-2026:
+    // CR Dalian Sunshine, DR Dubai Purchase & Sales).
+    if (mod.id === "purchase_booking") {
+      if (isUuid(s.accounts.supplierAccountId)) {
+        put("salesAccountId", s.accounts.supplierAccountId);
+        put("supplierAccountId", s.accounts.supplierAccountId);
+      }
+      if (isUuid(s.accounts.purchaseAccountId)) {
+        put("purchaseAccountId", s.accounts.purchaseAccountId);
+        put("purchaseExpenseAccountId", s.accounts.purchaseAccountId);
+      }
+    } else {
+      // Local Purchase / expense wizards keep their own mapping (the supplier's ledger is their purchase account).
+      if (isUuid(s.accounts.supplierAccountId)) {
+        put("purchaseAccountId", s.accounts.supplierAccountId);
+        put("supplierAccountId", s.accounts.supplierAccountId);
+      }
+      if (isUuid(s.accounts.purchaseAccountId)) put("purchaseExpenseAccountId", s.accounts.purchaseAccountId);
     }
-    if (isUuid(s.accounts.purchaseAccountId)) put("purchaseExpenseAccountId", s.accounts.purchaseAccountId);
     put("paymentDaysAndMethodDetails", [f.paymentTerms, f.deliveryTerms, f.shipmentTime ? `Shipment: ${f.shipmentTime}` : ""].filter(Boolean).join(" — "));
     put("paymentTerms", f.paymentTerms);
     if (mod.id === "local_purchase") put("creditDays", num(/(\d{1,3})\s*days?/i.exec(f.paymentTerms)?.[1]));
