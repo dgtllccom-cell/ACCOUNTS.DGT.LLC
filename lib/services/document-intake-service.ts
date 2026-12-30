@@ -783,10 +783,15 @@ export class DocumentIntakeService {
           description: it.description, hsCode: it.hsCode || null, quantity: it.quantity, unit: it.unit || null,
           ...(reviewModule.financial ? { unitPrice: it.unitPrice, amount: it.amount, currency: reviewForSave.form.currency || null } : {}),
           grossWeight: it.grossWeight, netWeight: it.netWeight, lotNo: it.lotNo || null,
+          packages: it.packages ?? null, packageUnit: it.packageUnit || null, brand: it.brand || null, variety: it.variety || null, quality: it.quality || null,
         }));
         // The target wizard shows the account it was handed by its picker fields - give it the same display data.
         const sup = foundAccounts.get(accounts.supplierAccountId);
         if (sup) Object.assign(prepared.payload, { purchaseAccountNo: sup.code, purchaseAccountName: sup.name, purchaseAccountCurrency: sup.currency ?? undefined, purchaseAccountKind: sup.kind ?? undefined, supplierId: sup.customer_id ?? sup.id, purchaseAccountLedgerId: sup.customer_id ?? sup.id });
+        // Local Purchase: the seller's account is credited, the branch Purchase & Sales account is debited
+        if (reviewModule.id === "local_purchase") {
+          Object.assign(prepared.payload, { creditAccountNo: sup?.code ?? null, debitAccountNo: foundAccounts.get(accounts.purchaseAccountId)?.code ?? null });
+        }
         const cus = foundAccounts.get(accounts.customerAccountId);
         if (cus) Object.assign(prepared.payload, { customerAccountNo: cus.code, customerAccountName: cus.name, customerAccountCurrency: cus.currency ?? undefined, customerAccountKind: cus.kind ?? undefined, customerId: cus.customer_id ?? cus.id });
         (prepared.payload as any)._review = reviewForSave;

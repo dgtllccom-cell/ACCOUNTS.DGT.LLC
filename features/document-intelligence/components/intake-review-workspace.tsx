@@ -630,6 +630,8 @@ export function IntakeReviewWorkspace({ s, jobId, moduleId, scope, onBack, onCha
                       <input dir="ltr" value={it.hsCode} onChange={(e) => setItem(i, { hsCode: e.target.value })} placeholder={T("f_hs", "HS code")} className={inputCls()} />
                       <input dir="ltr" inputMode="decimal" value={it.quantity ?? ""} onChange={(e) => setItem(i, { quantity: numOrNull(e.target.value) })} placeholder={T("f_qty", "Quantity")} className={inputCls(it.quantity == null)} data-testid={`item-${i}-qty`} />
                       <input value={it.unit} onChange={(e) => setItem(i, { unit: e.target.value })} placeholder={T("f_unit", "Unit")} className={inputCls()} />
+                      <input dir="ltr" inputMode="decimal" value={it.packages ?? ""} onChange={(e) => setItem(i, { packages: numOrNull(e.target.value) })} placeholder={T("f_packages", "Number of packages")} title={T("f_packages", "Number of packages")} className={inputCls()} data-testid={`item-${i}-packages`} />
+                      <input value={it.packageUnit ?? ""} onChange={(e) => setItem(i, { packageUnit: e.target.value })} placeholder={T("f_package_unit", "Package name (cartons, bags)")} title={T("f_package_unit", "Package name (cartons, bags)")} className={inputCls()} />
                       {mod.financial && (
                         <>
                           <input dir="ltr" inputMode="decimal" value={it.unitPrice ?? ""} onChange={(e) => setItem(i, { unitPrice: numOrNull(e.target.value) })} placeholder={T("f_unitPrice", "Unit price")} className={inputCls(it.unitPrice == null)} data-testid={`item-${i}-price`} />
