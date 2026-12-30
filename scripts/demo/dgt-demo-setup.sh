@@ -29,8 +29,18 @@ if [ ! -f "$SECRETS" ]; then
   read -r -s -p "1) Session pooler connection string (with your password): " a; echo
   read -r -s -p "2) anon key: " b; echo
   read -r -s -p "3) service_role key: " c; echo
+  # Some web terminals wrap a paste in ESC[200~ ... ESC[201~ (shown as ^[[200~ ... ~): strip that and spaces.
+  clean() { local v="$1"; v="${v//$'\e'[200~/}"; v="${v//$'\e'[201~/}"; v="${v#\[200~}"; v="${v%\[201~}"
+    v="${v//$'\r'/}"; v="$(printf %s "$v" | tr -d '[:space:]')"; case "$v" in eyJ*~|sb_*~) v="${v%\~}";; esac; printf %s "$v"; }
+  a="$(clean "$a")"; b="$(clean "$b")"; c="$(clean "$c")"
+  show() { printf '%s…%s (%s characters)' "${1:0:6}" "${1: -4}" "${#1}"; }
+  case "$a" in postgres://*|postgresql://*) ;; *) stop "1) is not a Session pooler string (it must start with postgresql://) — nothing was changed; run again";; esac
+  case "$b" in eyJ*|sb_publishable_*) ;; *) stop "2) is not an anon key (it starts with eyJ) — nothing was changed; run again";; esac
+  case "$c" in eyJ*|sb_secret_*) ;; *) stop "3) is not a service_role key (it starts with eyJ) — nothing was changed; run again";; esac
+  [ "$b" != "$c" ] || stop "2) and 3) are the same key — 3) must be service_role; run again"
+  echo "1) $(show "$a")"; echo "2) $(show "$b")"; echo "3) $(show "$c")"
   umask 077
-  printf 'TEST_DATABASE_URL=%s\nTEST_SUPABASE_URL=https://%s.supabase.co\nTEST_SUPABASE_ANON_KEY=%s\nTEST_SUPABASE_SERVICE_ROLE_KEY=%s\n' "$a" "$TEST_REF" "$b" "$c" > "$SECRETS"
+  printf 'TEST_DATABASE_URL=%q\nTEST_SUPABASE_URL=https://%s.supabase.co\nTEST_SUPABASE_ANON_KEY=%q\nTEST_SUPABASE_SERVICE_ROLE_KEY=%q\n' "$a" "$TEST_REF" "$b" "$c" > "$SECRETS"
   chmod 600 "$SECRETS"; unset a b c
   echo "saved in $SECRETS (only root can read it)"
 fi
