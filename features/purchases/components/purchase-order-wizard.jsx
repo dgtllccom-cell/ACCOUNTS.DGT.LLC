@@ -2950,8 +2950,9 @@ export function PurchaseOrderWizard({
       buildPurchaseBookingReport(stepReportSource, {
         userName: form.userName || activeSession?.fullName || "",
         userRole: (activeSession?.roles && activeSession.roles[0]) || form.userRole || "",
+        lang,
       }),
-    [stepReportSource, form.userName, form.userRole, activeSession?.fullName, activeSession?.roles]
+    [stepReportSource, form.userName, form.userRole, activeSession?.fullName, activeSession?.roles, lang]
   );
 
   const stepExtendedMeta = useMemo(() => {

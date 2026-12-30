@@ -29,6 +29,10 @@ export function purchaseOrderTranslationFields(formData: unknown, items: unknown
     { fieldName: "supplier_name", value: text(form.supplierName, form.purchaseCompanyName), mode: "transliterate" },
     { fieldName: "buyer_name", value: text(form.customerName, form.buyerName), mode: "transliterate" },
     { fieldName: "remarks", value: text(form.orderReportRemarks, form.remarks), mode: "translate" },
+    // Step 4 report texts (owner 31-Dec-2026: a report must read A-to-Z in the chosen language)
+    { fieldName: "loading_report", value: text(form.loadingReport), mode: "translate" },
+    { fieldName: "payment_report", value: text(form.paymentReport), mode: "translate" },
+    { fieldName: "quantity_report", value: text(form.quantityReport), mode: "translate" },
     { fieldName: "country_name", value: text(form.branchCountry, form.countryName, form.destinationCountry), mode: "transliterate" },
     { fieldName: "branch_name", value: text(form.branchName, form.purchaseAccountBranch, form.salesAccountBranch), mode: "transliterate" }
   ];

@@ -25,3 +25,22 @@ describe("divideSummary", () => {
     expect(divideUnitLabel("D/Pack")).toBe("Pack");
   });
 });
+
+import { buildPurchaseBookingReport } from "@/lib/purchases/booking-report";
+
+describe("booking report remarks in the viewer's language", () => {
+  const order = {
+    id: "o1",
+    form_data: { form: { loadingReport: "Loading at Kashgar", remarks: "Final report" }, goodsEntries: [] },
+    translations: { loading_report: { en: "Loading at Kashgar", ur: "کاشغر میں لوڈنگ" }, remarks: { en: "Final report" } },
+  };
+  it("uses the approved translation for read-only display and keeps the saved text for editing", () => {
+    const d = buildPurchaseBookingReport(order, { lang: "ur" });
+    expect(d.remarks.loading).toBe("Loading at Kashgar");
+    expect(d.remarksDisplay?.loading).toBe("کاشغر میں لوڈنگ");
+    expect(d.remarksDisplay?.journal).toBe("Final report"); // no Urdu yet → saved text
+  });
+  it("English shows the saved text", () => {
+    expect(buildPurchaseBookingReport(order, { lang: "en" }).remarksDisplay?.loading).toBe("Loading at Kashgar");
+  });
+});

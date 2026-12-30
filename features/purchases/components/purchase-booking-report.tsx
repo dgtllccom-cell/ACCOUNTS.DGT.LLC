@@ -317,7 +317,7 @@ export function PurchaseBookingReportBody({ data, lang, mode = "screen", onSaveR
   // a draft written report per box from this bill's own figures (shown when nothing is saved)
   const suggestions = useMemo(() => suggestedRemarks(data, (k, fb) => t(lang, k as never, fb)), [data, lang]);
   const remark = (kind: BookingReportRemarkKind, label: string, rows?: number) => (
-    <RemarkBox kind={kind} label={label} value={data.remarks[kind]} suggestion={suggestions[kind]} document={doc} editable={editable} onSave={onSaveRemark} lang={lang} rows={rows} />
+    <RemarkBox kind={kind} label={label} value={editable ? data.remarks[kind] : (data.remarksDisplay ?? data.remarks)[kind]} suggestion={suggestions[kind]} document={doc} editable={editable} onSave={onSaveRemark} lang={lang} rows={rows} />
   );
   const accountCard = (kind: "purchase" | "sales") => {
     const a = kind === "purchase" ? data.purchaseAccount : data.salesAccount;
@@ -764,7 +764,7 @@ export function PurchaseBookingReportScreen({
 
   // Do not show or edit the old bill's note while a different bill is loading.
   const source = orderId ? (record && String(record.id).toLowerCase() === orderId.toLowerCase() ? record : null) : draftRecord ?? null;
-  const data = useMemo(() => buildPurchaseBookingReport(source, { userName, userRole }), [source, userName, userRole]);
+  const data = useMemo(() => buildPurchaseBookingReport(source, { userName, userRole, lang }), [source, userName, userRole, lang]);
   const fdForm = (source?.form_data && typeof source.form_data === "object" ? source.form_data.form : null) || {};
   const scopeIds = [
     source?.country_id || fdForm.countryId || "",

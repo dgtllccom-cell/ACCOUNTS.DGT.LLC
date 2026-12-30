@@ -188,10 +188,12 @@ export function PurchaseBookingStep5View({
     printStore.openPrint(html, title, { lang });
   };
 
-  const loadingRemarksText = data.remarks.loading?.trim() || autoDrafts.loading;
-  const paymentRemarksText = data.remarks.payment?.trim() || autoDrafts.payment;
-  const quantityRemarksText = data.remarks.quantity?.trim() || autoDrafts.quantity;
-  const narrationText = data.remarks.journal?.trim() || autoDrafts.journal;
+  // Read-only view: show the remarks in the viewer's language when an approved translation exists.
+  const shown = data.remarksDisplay ?? data.remarks;
+  const loadingRemarksText = shown.loading?.trim() || autoDrafts.loading;
+  const paymentRemarksText = shown.payment?.trim() || autoDrafts.payment;
+  const quantityRemarksText = shown.quantity?.trim() || autoDrafts.quantity;
+  const narrationText = shown.journal?.trim() || autoDrafts.journal;
 
   const modeWord = (mode?: string) => (mode ? t(lang, `pbk.${({ "By Sea": "ship_sea", "By Road": "ship_road", "By Train": "ship_train", "By Air": "ship_air" } as Record<string, string>)[mode] ?? "ship_sea"}`, mode) : undefined);
   const editCount = logged.filter((h) => h.word === t(lang, "pbrep.history_edited", "Edited")).length;
