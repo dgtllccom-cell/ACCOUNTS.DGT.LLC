@@ -1146,11 +1146,6 @@ export default function SuperAdminAllUsersDirectoryPage() {
   const [revealedPasswords, setRevealedPasswords] = useState<Record<string, string>>({});
   const [revealingUserId, setRevealingUserId] = useState<string | null>(null);
 
-  const canViewVaultPassword = Boolean(
-    sess?.isSuperAdmin ||
-    (sess?.roles ?? []).some((r: string) => r === "super_admin" || r === "country_admin")
-  );
-
   const handleRevealPassword = async (u: UserDirectoryItem) => {
     if (revealedPasswords[u.userId]) {
       setRevealedPasswords((prev) => {
@@ -1210,6 +1205,10 @@ export default function SuperAdminAllUsersDirectoryPage() {
   // Dynamic context
   const currentTime = "24 Apr 2025, 14:32";
   const [sess, setSess] = useState<any>(null);
+  const canViewVaultPassword = Boolean(
+    sess?.isSuperAdmin ||
+    (sess?.roles ?? []).some((r: string) => r === "super_admin" || r === "country_admin")
+  );
   const [brandCompany, setBrandCompany] = useState<string | null>(null);
 
   useEffect(() => {
