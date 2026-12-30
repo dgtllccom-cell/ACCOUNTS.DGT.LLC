@@ -49,7 +49,8 @@ export function AccountSearchPicker({
       ? "/api/erp/ledger-report/ledgers?scope=shipping&limit=500"
       : scope === "money_exchange"
       ? "/api/erp/ledger-report/ledgers?scope=money_exchange&limit=500"
-      : "/api/erp/accounts?limit=500";
+      // the accounts register (enterprise accounts, in the user's scope); /api/erp/accounts reads a legacy table that is empty
+      : "/api/erp/accounting/accounts?limit=1000";
 
     apiGet<{ accounts?: any[]; ledgers?: any[] }>(endpoint)
       .then((res) => {
@@ -74,7 +75,7 @@ export function AccountSearchPicker({
   const options: SearchSelectOption[] = useMemo(() => {
     return (accountList || []).map((acc: any) => {
       const id = acc.id || acc.accountId || acc.ledgerId || "";
-      const code = acc.code || acc.accountCode || acc.ledgerCode || "";
+      const code = acc.account_number || acc.accountNumber || acc.code || acc.accountCode || acc.ledgerCode || "";
       const name = acc.name || acc.accountName || acc.ledgerName || "";
       const companyName = acc.companyName || acc.company_name || "";
       const phone = acc.phone || acc.mobile || acc.whatsapp || acc.contacts?.phone || acc.contacts?.mobile || "";
@@ -88,6 +89,7 @@ export function AccountSearchPicker({
 
       const keywords = [
         code,
+        acc.code,
         name,
         companyName,
         phone,

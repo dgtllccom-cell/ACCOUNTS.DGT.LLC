@@ -14,15 +14,17 @@ type Props = {
   isSending: boolean;
   conversationStatus: ConversationStatus;
   windowExpiresAt: string | null;
+  /** Message prepared elsewhere in the ERP: it stands ready in the box, the user presses Send */
+  initialText?: string;
 };
 
 type Mode = "text" | "note";
 
-export function SendMessageForm({ onSend, onSendFile, isSending, conversationStatus, windowExpiresAt }: Props) {
+export function SendMessageForm({ onSend, onSendFile, isSending, conversationStatus, windowExpiresAt, initialText }: Props) {
   const lang = useActiveLanguage();
   const tt = (key: string, fallback: string) => t(lang, key as never, fallback);
   const [mode, setMode] = useState<Mode>("text");
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText ?? "");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const documentInput = useRef<HTMLInputElement>(null);

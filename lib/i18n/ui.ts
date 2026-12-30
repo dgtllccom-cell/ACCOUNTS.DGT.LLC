@@ -688,6 +688,8 @@ export type UiKey =
   | "cotr.tracking_sent"
   | "cotr.tracking_send"
   | "wai.no_number"
+  | "wai.message_ready"
+  | "wai.open_outside"
   | "wai.start_failed"
   | "wai.open_setup"
   | "wa.acc_msg_number"
@@ -22229,7 +22231,7 @@ export type UiKey =
   | "tpb.rg_st_remaining"
   | "tpb.rg_st_received"
   | "lrd.title"
-  | "lrd.print_title"
+  | "lrd.print_title" | "lrd.print_loading" | "lrd.loadings_title"
   | "lrd.account_id"
   | "lrd.address"
   | "lrd.bill_date"
@@ -23160,6 +23162,8 @@ const en: Dict = {
   "cotr.tracking_sent": "Sent — open",
   "cotr.tracking_send": "Send to Tracking",
   "wai.no_number": "No WhatsApp Business number is connected yet, so messages cannot be sent. Open WhatsApp Setup → Connect Account.",
+  "wai.message_ready": "Your message is ready. Choose a chat to send it.",
+  "wai.open_outside": "Open in WhatsApp website",
   "wai.start_failed": "Could not start the chat.",
   "wai.open_setup": "Open setup",
   "wa.acc_msg_number": "Message this number",
@@ -59155,6 +59159,8 @@ const en: Dict = {
   "tpb.rg_st_received": "Received",
   "lrd.title": "Loading Record Details",
   "lrd.print_title": "Loading record",
+  "lrd.print_loading": "Print this loading",
+  "lrd.loadings_title": "Loadings: one entry each",
   "lrd.account_id": "Account ID",
   "lrd.address": "Address",
   "lrd.bill_date": "Bill date",
@@ -60166,6 +60172,8 @@ const ur: Dict = {
   "cotr.tracking_sent": "بھیج دیا — کھولیں",
   "cotr.tracking_send": "ٹریکنگ میں بھیجیں",
   "wai.no_number": "ابھی کوئی واٹس ایپ بزنس نمبر منسلک نہیں، اس لیے پیغام نہیں جا سکتا۔ واٹس ایپ سیٹ اپ ← اکاؤنٹ منسلک کریں کھولیں۔",
+  "wai.message_ready": "آپ کا پیغام تیار ہے۔ بھیجنے کے لیے چیٹ چنیں۔",
+  "wai.open_outside": "واٹس ایپ ویب سائٹ میں کھولیں",
   "wai.start_failed": "چیٹ شروع نہیں ہو سکی۔",
   "wai.open_setup": "سیٹ اپ کھولیں",
   "wa.acc_msg_number": "اس نمبر پر پیغام بھیجیں",
@@ -96128,6 +96136,8 @@ const ur: Dict = {
   "tpb.rg_st_received": "وصول ہو گیا",
   "lrd.title": "لوڈنگ ریکارڈ کی تفصیل",
   "lrd.print_title": "لوڈنگ ریکارڈ",
+  "lrd.print_loading": "یہ لوڈنگ پرنٹ کریں",
+  "lrd.loadings_title": "لوڈنگ: ہر ایک کی الگ انٹری",
   "lrd.account_id": "اکاؤنٹ آئی ڈی",
   "lrd.address": "پتہ",
   "lrd.bill_date": "بل کی تاریخ",
@@ -97063,6 +97073,8 @@ const ar: Dict = {
   "cotr.tracking_sent": "أُرسل — افتح",
   "cotr.tracking_send": "إرسال إلى التتبع",
   "wai.no_number": "لم يتم ربط أي رقم واتساب للأعمال بعد، لذلك لا يمكن إرسال الرسائل. افتح إعداد واتساب ← ربط حساب.",
+  "wai.message_ready": "رسالتك جاهزة. اختر محادثة لإرسالها.",
+  "wai.open_outside": "فتح في موقع واتساب",
   "wai.start_failed": "تعذر بدء المحادثة.",
   "wai.open_setup": "افتح الإعداد",
   "wa.acc_msg_number": "راسل هذا الرقم",
@@ -133026,6 +133038,8 @@ const ar: Dict = {
   "tpb.rg_st_received": "تم الاستلام",
   "lrd.title": "تفاصيل سجل التحميل",
   "lrd.print_title": "سجل التحميل",
+  "lrd.print_loading": "طباعة هذا التحميل",
+  "lrd.loadings_title": "التحميلات: إدخال منفصل لكل تحميل",
   "lrd.account_id": "رقم الحساب",
   "lrd.address": "العنوان",
   "lrd.bill_date": "تاريخ الفاتورة",
@@ -133961,6 +133975,8 @@ const fa: Dict = {
   "cotr.tracking_sent": "فرستاده شد — باز کنید",
   "cotr.tracking_send": "ارسال به ردیابی",
   "wai.no_number": "هنوز هیچ شماره واتساپ بیزینس وصل نشده، بنابراین پیام ارسال نمی‌شود. تنظیمات واتساپ ← اتصال حساب را باز کنید.",
+  "wai.message_ready": "پیام شما آماده است. برای ارسال یک گفتگو را انتخاب کنید.",
+  "wai.open_outside": "باز کردن در وب‌سایت واتساپ",
   "wai.start_failed": "گفتگو شروع نشد.",
   "wai.open_setup": "باز کردن تنظیمات",
   "wa.acc_msg_number": "به این شماره پیام دهید",
@@ -169923,6 +169939,8 @@ const fa: Dict = {
   "tpb.rg_st_received": "دریافت شد",
   "lrd.title": "جزئیات سابقه بارگیری",
   "lrd.print_title": "سابقه بارگیری",
+  "lrd.print_loading": "چاپ این بارگیری",
+  "lrd.loadings_title": "بارگیری‌ها: هر کدام یک ثبت جداگانه",
   "lrd.account_id": "شناسه حساب",
   "lrd.address": "آدرس",
   "lrd.bill_date": "تاریخ صورتحساب",
@@ -170858,6 +170876,8 @@ const ps: Dict = {
   "cotr.tracking_sent": "ولېږل شو — پرانیزئ",
   "cotr.tracking_send": "تعقیب ته ولېږئ",
   "wai.no_number": "تر اوسه هېڅ واټس اپ بزنس نمبر نه دی تړل شوی، نو پیغام نشي لېږل کېدای. د واټس اپ تنظیمات ← حساب وصل کړئ پرانیزئ.",
+  "wai.message_ready": "ستاسو پیغام چمتو دی. د لېږلو لپاره چټ وټاکئ.",
+  "wai.open_outside": "د واټس اپ په وېبپاڼه کې یې پرانیزئ",
   "wai.start_failed": "چټ پیل نه شو.",
   "wai.open_setup": "تنظیمات پرانیزئ",
   "wa.acc_msg_number": "دې نمبر ته پیغام ولېږئ",
@@ -206827,6 +206847,8 @@ const ps: Dict = {
   "tpb.rg_st_received": "ترلاسه شو",
   "lrd.title": "د بار ریکارډ جزئیات",
   "lrd.print_title": "د بار ریکارډ",
+  "lrd.print_loading": "دا بارول چاپ کړئ",
+  "lrd.loadings_title": "بارول: د هر یوه جلا ثبت",
   "lrd.account_id": "د حساب پېژند",
   "lrd.address": "پته",
   "lrd.bill_date": "د بل نېټه",

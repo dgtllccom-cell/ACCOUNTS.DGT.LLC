@@ -27,6 +27,7 @@ type Props = {
   showContact: boolean;
   /** Phones show one panel at a time: this returns from the chat to the conversation list. */
   onBack?: () => void;
+  initialText?: string;
 };
 
 function getContactLabel(detail: ConversationDetail, unknown: string, unknownContact: string): string {
@@ -46,6 +47,7 @@ async function handleStatusChange(conversationId: string, status: string) {
 }
 
 export function ChatPanel({
+  initialText,
   conversation,
   detail,
   messages,
@@ -180,6 +182,7 @@ export function ChatPanel({
           isSending={isSending}
           conversationStatus={conv.status}
           windowExpiresAt={conv.windowExpiresAt}
+          initialText={initialText}
         />
       </div>
     </div>

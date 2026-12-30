@@ -52,7 +52,7 @@ import {
 } from "@/lib/loading/entry-model";
 
 type TransportModeUi = "By Road" | "By Sea" | "By Air" | "By Rail";
-import { ensureLaneForLoading, fetchLaneStates, laneReportHref, type LaneState } from "@/lib/purchases/lane-client";
+import { ensureLaneForLoading, fetchLaneStates, readLaneStates, laneReportHref, type LaneState } from "@/lib/purchases/lane-client";
 
 /** What the New Loading panel stores on an entry (destination, truck). An Edit Entry save carries them through so the old form's PATCH does not wipe them. */
 function panelKeysOf(payload: any): Record<string, unknown> {
@@ -742,15 +742,17 @@ export function LoadDetailsModal({
 
   // Lane state of every saved row: drives the Action column (Send to / Transfer / Track).
   const [laneStates, setLaneStates] = useState<Record<string, LaneState>>({});
+  const [laneKnown, setLaneKnown] = useState(false);
   /** What each loading really owes: value, advance allocated, Remaining paid, outstanding (same figures as the Remaining Payment screen). */
   const [loadingPay, setLoadingPay] = useState<Record<string, { value: number; advance: number; paid: number; outstanding: number }>>({});
   const [laneBusy, setLaneBusy] = useState(false);
   const [laneError, setLaneError] = useState("");
   const [laneSel, setLaneSel] = useState<Set<string>>(new Set());
   const refreshLane = React.useCallback(async (ids: string[]) => {
-    const st = await fetchLaneStates(ids);
-    setLaneStates(st);
-    return st;
+    const st = await readLaneStates(ids);
+    // a failed read keeps what is known; until the first good read no row is called "not transferred"
+    if (st) { setLaneStates(st); setLaneKnown(true); }
+    return st ?? {};
   }, []);
   const historyIdsKey = history.map((h) => h.id).join(",");
   useEffect(() => { void refreshLane(historyIdsKey ? historyIdsKey.split(",") : []); }, [historyIdsKey, refreshLane]);
@@ -2245,7 +2247,7 @@ export function LoadDetailsModal({
 
           {/* LOADING HISTORY — one row per loading entry (its container rows grouped), + opens the containers */}
           {(() => {
-            const untransferred = history.filter((h) => {
+            const untransferred = !laneKnown ? [] : history.filter((h) => {
               const k = loadingRowAction({ laneStatus: laneStates[h.id]?.lane_status, hasLaneRow: !!laneStates[h.id], legNo: laneStates[h.id]?.leg_no, ownerChanged: laneStates[h.id]?.ownerChanged }).kind;
               return k === "send_to_lane" || k === "transfer";
             });
@@ -2254,7 +2256,8 @@ export function LoadDetailsModal({
             const pdBtn = "inline-flex min-h-[30px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#2563eb] bg-[#eff6ff] px-2.5 text-[11.5px] font-extrabold text-[#1d4ed8] hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-900";
             const headerButtons = history.length > 0 ? (
               <span className="flex flex-wrap items-center gap-2" data-testid="loading-lane-bulk">
-                {bulk.map((b) => (
+                {/* everything already transferred: no transfer button is offered again */}
+                {untransferred.length > 0 && bulk.map((b) => (
                   <button key={b.id} type="button" disabled={!b.enabled || laneBusy} onClick={() => void onBulkTransfer(b.id)} data-testid={`bulk-${b.id}`} className={pdBtn}>
                     <ArrowRightLeft className="h-3.5 w-3.5" />
                     {tt(`plane.${b.labelKey}`, b.label)} ({b.id === "transfer_selected" ? selectedCount : untransferred.length})
@@ -2282,7 +2285,7 @@ export function LoadDetailsModal({
                 : ls.lane_status === "final_disposition_pending" ? tt("plane.act_dispose", "Choose final disposition")
                 : nx ? `${tt("plane.act_mark", "Mark")} ${tt(`plane.${LANE_STATUS_LABEL[nx].key}`, LANE_STATUS_LABEL[nx].en)}`
                 : "-";
-              const selectable = act.kind === "send_to_lane" || act.kind === "transfer";
+              const selectable = laneKnown && (act.kind === "send_to_lane" || act.kind === "transfer");
               return { h, loadedQty, gross, net, ls, act, stKey, stEn, nextText, selectable };
             };
             type RowInfo = ReturnType<typeof rowInfo>;
@@ -2445,6 +2448,7 @@ export function LoadDetailsModal({
               const todayMs = Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
               return {
                 key,
+                untransferred: selectableIds.length > 0,
                 testId: `history-entry-${first.loading_record_no || first.id}`,
                 serial: String(first.loading_record_no || ""),
                 date: String(p.loadingDate || first.loaded_at?.slice(0, 10) || ""),
@@ -2493,16 +2497,16 @@ export function LoadDetailsModal({
                 lane: (
                   <div className="flex flex-col items-start gap-1">
                     {laneTexts.map((x) => x
-                      ? <span key={x} className="whitespace-nowrap rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-extrabold text-sky-700">{tt(`plane.${x.split("|")[0]}`, x.split("|")[1])}</span>
-                      : <span key="none" className="whitespace-nowrap rounded-full border border-slate-300 px-2 py-0.5 text-[11px] font-extrabold text-slate-600">{tt("plr.not_in_lane", "Not in lane")}</span>)}
+                      ? <span key={x} className={cn("whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-extrabold", selectableIds.length ? "border-rose-300 bg-rose-100 text-rose-700" : "border-sky-200 bg-sky-50 text-sky-700")}>{tt(`plane.${x.split("|")[0]}`, x.split("|")[1])}</span>
+                      : <span key="none" className="whitespace-nowrap rounded-full border border-rose-300 bg-rose-100 px-2 py-0.5 text-[11px] font-extrabold text-rose-700">{tt("plr.not_in_lane", "Not in lane")}</span>)}
                   </div>
                 ),
                 location: <span className="break-words">{locations.join(", ")}</span>,
                 next: <span className="break-words">{nexts.join(" · ")}</span>,
                 actions: (
                   <div className="inline-flex items-center gap-1.5">
-                    <button type="button" disabled={laneBusy} onClick={() => void onLane()} data-testid="row-lane-action" data-kind={pending.act.kind}
-                      className="inline-flex min-h-[30px] items-center gap-1 whitespace-nowrap rounded-lg border border-[#2563eb] bg-[#eff6ff] px-2 text-[11.5px] font-extrabold text-[#1d4ed8] hover:bg-blue-100 disabled:opacity-50 dark:bg-slate-900">
+                    <button type="button" disabled={laneBusy || !laneKnown} onClick={() => void onLane()} data-testid="row-lane-action" data-kind={pending.act.kind}
+                      className={cn("inline-flex min-h-[30px] items-center gap-1 whitespace-nowrap rounded-lg border px-2 text-[11.5px] font-extrabold disabled:opacity-50", selectableIds.length ? "border-rose-600 bg-rose-600 text-white hover:bg-rose-700" : "border-[#2563eb] bg-[#eff6ff] text-[#1d4ed8] hover:bg-blue-100 dark:bg-slate-900")}>
                       <ArrowRightLeft className="h-3 w-3" />
                       {tt(`plane.${pending.act.labelKey}`, pending.act.label)}
                     </button>
@@ -2882,11 +2886,7 @@ export function PurchaseLoadingRecordsView({ openRecordId }: { openRecordId?: st
 
       const loadedQty = Number(r.report_payload?.loadedQuantity || r.loadedQuantity || 0);
 
-      const poTotalUSD = goods.length > 0 
-        ? goods.reduce((s: number, g: any) => s + Number(g.finalAmount || g.totalAmount || g.amount || 0), 0)
-        : Number(form.totalAmount || form.finalAmount || 0);
-      const exRate = Number(r.report_payload?.exchangeRatePKR || form.exchangeRate || (poData as any).exchange_rate || 1);
-      const poValuePKR = poTotalUSD * exRate;
+      const poValuePKR = billDetailMoney(Array.isArray(r.purchase_orders) ? r.purchase_orders[0] : r.purchase_orders).final ?? 0;
 
       const loadedValPKR = poQty > 0 ? (loadedQty / poQty) * poValuePKR : 0;
 
@@ -2946,11 +2946,7 @@ export function PurchaseLoadingRecordsView({ openRecordId }: { openRecordId?: st
         ? goods.reduce((s: number, g: any) => s + Number(g.qtyNo || g.quantity || 0), 0)
         : Number(form.quantity || 0);
 
-      const poTotalUSD = goods.length > 0 
-        ? goods.reduce((s: number, g: any) => s + Number(g.finalAmount || g.totalAmount || g.amount || 0), 0)
-        : Number(form.totalAmount || form.finalAmount || 0);
-      const exRate = Number(r.report_payload?.exchangeRatePKR || form.exchangeRate || (poData as any).exchange_rate || 1);
-      const poValuePKR = poTotalUSD * exRate;
+      const poValuePKR = billDetailMoney(Array.isArray(r.purchase_orders) ? r.purchase_orders[0] : r.purchase_orders).final ?? 0;
 
       uniquePOs[r.purchase_order_no] = { poQty, poValuePKR, country, branch };
     });
@@ -3186,7 +3182,7 @@ export function PurchaseLoadingRecordsView({ openRecordId }: { openRecordId?: st
           : Number(form.netWeight || 0);
 
         const totalContractAmount = goods.length > 0
-          ? goods.reduce((s: number, g: any) => s + Number(g.finalAmount || g.totalAmount || g.amount || 0), 0)
+          ? goods.reduce((s: number, g: any) => s + Number(g.totalAmount || g.amount || g.finalAmount || 0), 0)
           : Number(form.totalAmount || 0);
 
         const currency = form.currencyType || form.currency || record.currency_code || "USD";
@@ -3246,20 +3242,10 @@ export function PurchaseLoadingRecordsView({ openRecordId }: { openRecordId?: st
         getDefaultExRate(currencyLc),
         1
       );
-      const totalPurchaseFc = asFiniteNumber(
-        group.totalContractAmount ||
-        poRow.order_total ||
-        poRow.form_data?.totals?.grandFinal ||
-        form.totalAmount
-      );
-      const advanceFc = Math.min(
-        normalizeAdvanceToPurchaseCurrency(
-          asFiniteNumber(poRow.advance_paid || form.advanceAmount),
-          totalPurchaseFc,
-          exchangeRate
-        ),
-        Math.max(0, totalPurchaseFc)
-      );
+      const billMoney = billDetailMoney(poRow);
+      const totalPurchaseFc = asFiniteNumber(billMoney.total ?? group.totalContractAmount);
+      const toFinal = totalPurchaseFc > 0 && billMoney.final != null ? billMoney.final / totalPurchaseFc : exchangeRate;
+      const advanceFc = Math.min(asFiniteNumber(poRow.advance_paid), Math.max(0, totalPurchaseFc));
       const remainingFc = Math.max(0, totalPurchaseFc - advanceFc);
       const loadedQty = asFiniteNumber(group.totalLoadedQty);
       const remainingToLoad = Math.max(0, asFiniteNumber(group.totalContractQty) - loadedQty);
@@ -3290,9 +3276,9 @@ export function PurchaseLoadingRecordsView({ openRecordId }: { openRecordId?: st
         remainingFc,
         currencyFc,
         exchangeRate,
-        finalAmountLc: totalPurchaseFc * exchangeRate,
-        finalAdvanceLc: advanceFc * exchangeRate,
-        finalRemainingLc: remainingFc * exchangeRate,
+        finalAmountLc: totalPurchaseFc * toFinal,
+        finalAdvanceLc: advanceFc * toFinal,
+        finalRemainingLc: remainingFc * toFinal,
         currencyLc,
         loadedQty,
         remainingToLoad,
@@ -3353,14 +3339,11 @@ export function PurchaseLoadingRecordsView({ openRecordId }: { openRecordId?: st
         const goods = asRecordArray<any>(formData.goodsEntries);
         const finance = calcLoadingFinance(activeInvoiceRecord, poRow, form);
         const totalPOQty = finance.totalQuantity || 1;
-        const poOrderTotalFC = Number(poRow.order_total || formData.totals?.grandFinal || form.totalAmount || 0);
-        const poOrderTotalLC = poOrderTotalFC * finance.exRate;
-        const poAdvancePaid = normalizeAdvanceToPurchaseCurrency(
-          Number(poRow.advance_paid || form.advanceAmount || 0),
-          poOrderTotalFC,
-          finance.exRate || 1
-        );
-        const poAdvancePaidLC = Math.min(poAdvancePaid * finance.exRate, Math.max(0, poOrderTotalLC));
+        const invoiceMoney = billDetailMoney(poRow);
+        const poOrderTotalFC = invoiceMoney.total ?? 0;
+        const poOrderTotalLC = invoiceMoney.final ?? 0;
+        const poAdvancePaid = Number(poRow.advance_paid || 0);
+        const poAdvancePaidLC = Math.min(poOrderTotalFC > 0 ? (poAdvancePaid * poOrderTotalLC) / poOrderTotalFC : 0, Math.max(0, poOrderTotalLC));
         const poRemainingDueLC = Math.max(0, poOrderTotalLC - poAdvancePaidLC);
         const countryName = (activeInvoiceRecord.countries?.name || form.branchCountry || "").toLowerCase();
         const localCur = form.branchCurrency || poRow?.countries?.currency || (countryName.includes("emirate") || countryName.includes("uae") ? "AED" : "PKR");

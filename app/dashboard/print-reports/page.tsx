@@ -207,7 +207,7 @@ export default function PrintReportsHubPage() {
         fetch("/api/erp/purchases/loading-records?limit=100").then(r => r.ok ? r.json() : { records: [] }),
         fetch("/api/erp/sales/orders?limit=100").then(r => r.ok ? r.json() : { orders: [] }),
         fetch("/api/erp/roznamcha?limit=100").then(r => r.ok ? r.json() : { entries: [] }),
-        fetch("/api/erp/accounts?limit=100").then(r => r.ok ? r.json() : { accounts: [] }),
+        fetch("/api/erp/accounting/accounts?limit=1000").then(r => r.ok ? r.json() : { accounts: [] }),
         fetch("/api/erp/ledgers?limit=100").then(r => r.ok ? r.json() : { ledgers: [] }),
       ]);
 

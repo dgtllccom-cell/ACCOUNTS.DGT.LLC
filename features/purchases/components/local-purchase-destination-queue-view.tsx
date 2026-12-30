@@ -1307,8 +1307,11 @@ export function LocalPurchaseDestinationQueueView({
                                         type="button"
                                         onClick={() => {
                                           setOpenRowMenuId(null);
-                                          setSelectedRowForVoucher(row);
-                                          setTimeout(() => printScreen(), 80);
+                                          const billRow = row as any;
+                                          setDocReq({
+                                            source: "local_purchase", docType: "commercial_invoice", record: billRow, billNo: String(billRow.journal_serial_no || billRow.manual_bill_no || ""),
+                                            loading: stats.entries.length ? combineLoadingOverrides(stats.entries.map((e: any, i: number) => localPurchaseEntryOverride(e, i))) : null,
+                                          });
                                         }}
                                         className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                                       >

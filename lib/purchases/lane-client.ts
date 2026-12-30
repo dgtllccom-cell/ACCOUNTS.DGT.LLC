@@ -16,14 +16,19 @@ export type LaneState = {
 
 /** Lane state of the given loading rows, keyed by loading record id (rows not yet in the lane are simply absent). */
 export async function fetchLaneStates(ids: string[]): Promise<Record<string, LaneState>> {
+  return (await readLaneStates(ids)) ?? {};
+}
+
+/** Same read, but `null` when it failed: "not read" must never look like "not transferred" (a transferred load would offer Transfer again). */
+export async function readLaneStates(ids: string[]): Promise<Record<string, LaneState> | null> {
   const clean = ids.filter(Boolean);
   if (!clean.length) return {};
   try {
     const r = await fetch(`/api/erp/purchases/lane?loadingRecordIds=${clean.join(",")}`, { cache: "no-store" });
     const j = await r.json().catch(() => ({}));
-    return (j?.data?.states ?? {}) as Record<string, LaneState>;
+    return r.ok && j?.data?.states ? (j.data.states as Record<string, LaneState>) : null;
   } catch {
-    return {};
+    return null;
   }
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
+import { outsideWhatsAppLink, takeHandover, type WhatsAppHandover } from "@/lib/whatsapp/in-app-chat";
 import { MessageSquare, RefreshCw, Settings, Plus, Users, BookUser } from "lucide-react";
 import type { DirectoryRow } from "@/lib/whatsapp/directory";
 import { BroadcastDialog } from "./broadcast-dialog";
@@ -42,6 +43,8 @@ export function WhatsAppInbox({ session, fill }: Props) {
   }, []);
 
   const [chatError, setChatError] = useState<string | null>(null);
+  /** What a WhatsApp link elsewhere in the ERP handed over: the message waits here until a chat takes it */
+  const [handover, setHandover] = useState<WhatsAppHandover | null>(null);
 
   // New Chat opens the account list (name + account number); a chat started from an account carries its name.
   async function handleNewChat(phone: string, name?: string) {
@@ -76,7 +79,10 @@ export function WhatsAppInbox({ session, fill }: Props) {
     const params = new URLSearchParams(window.location.search);
     const phone = params.get("phone")?.trim();
     const name = params.get("name")?.trim().slice(0, 200) || undefined;
-    if (phone) void handleNewChat(phone, name);
+    const given = takeHandover();
+    if (given && (given.phone || given.text)) setHandover(given);
+    if (phone || given?.phone) void handleNewChat(phone || given!.phone, name);
+    else if (given?.text) setAccountsOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phoneParamHandled]);
 
@@ -181,6 +187,13 @@ export function WhatsAppInbox({ session, fill }: Props) {
           <div role="alert" className="border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
             {chatError}{" "}
             <Link href="/dashboard/messages/whatsapp/setup" className="font-semibold underline">{tt("wai.open_setup", "Open setup")}</Link>
+            {handover ? <>{" · "}<a data-whatsapp-outside href={outsideWhatsAppLink(handover)} target="_blank" rel="noreferrer" className="font-semibold underline">{tt("wai.open_outside", "Open in WhatsApp website")}</a></> : null}
+          </div>
+        ) : null}
+        {handover?.text && !activeConversationId ? (
+          <div data-testid="wa-message-ready" className="border-b border-emerald-200 bg-emerald-50 px-4 py-2 text-xs text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+            <b>{tt("wai.message_ready", "Your message is ready. Choose a chat to send it.")}</b>
+            <p className="m-0 mt-1 line-clamp-3 whitespace-pre-line">{handover.text}</p>
           </div>
         ) : null}
         <ConversationList
@@ -205,7 +218,8 @@ export function WhatsAppInbox({ session, fill }: Props) {
             isLoading={msgLoading}
             isSending={isSending}
             error={msgError}
-            onSend={send}
+            initialText={handover?.text}
+            onSend={async (payload) => { await send(payload); setHandover(null); }}
             onSendFile={sendAttachment}
             onLoadMore={loadMore}
             onToggleContact={() => setShowContact((v) => !v)}

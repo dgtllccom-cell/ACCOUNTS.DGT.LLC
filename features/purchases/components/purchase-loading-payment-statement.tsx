@@ -5,7 +5,8 @@ import { ColumnsButton, useColumnPrefs, type ColumnDef } from "@/components/desi
 import { ViewModeToggle } from "@/components/layout/view-mode-toggle";
 import { loadingRouteOf, dmy } from "@/lib/purchases/loading-route";
 import { buildLoadingDashboardRow } from "@/lib/purchases/loading-dashboard-model";
-import { groupLoadingEntries } from "@/lib/purchases/loading-bill-detail";
+import { billDetailMoney, groupLoadingEntries } from "@/lib/purchases/loading-bill-detail";
+import { LoadingDocumentsDialog, type LoadingDocRequest } from "@/components/invoices/loading-documents";
 import { LoadingRecordDetailsModal } from "./loading-record-details-modal";
 import {
   LsAccounts, LsBranch, LsCard, LsCards, LsChip, LsHead, LsKpis, LsLoadingNos, LsMoney3, LsMoney3Head, LsPanel, LsPlace, LsQty, LsRows, LsStatus, LsSub, LsTableTitle, LsTopBar, LsUser, LsWeight,
@@ -198,8 +199,10 @@ export function PurchaseLoadingPaymentStatement({
       const poData = poRow.form_data || {};
       const goods = Array.isArray(poData.goodsEntries) ? poData.goodsEntries : [];
       const firstGood = goods[0] || {};
-      const realRecords = group.realRecords || [];
-      const primaryRecord = realRecords[0] || group.records?.[0] || {};
+      // The empty record saved when a bill reaches Loading (no container, nothing loaded) is not a loading
+      const savedRecords = group.realRecords || [];
+      const realRecords = savedRecords.filter((rec: any) => Number(rec.report_payload?.loadedQuantity || rec.loaded_quantity || 0) > 0 || Boolean(rec.container_number || rec.report_payload?.containerNumber));
+      const primaryRecord = realRecords[0] || savedRecords[0] || group.records?.[0] || {};
       const payload = primaryRecord.report_payload || {};
 
       // Quantities & Weights
@@ -253,12 +256,15 @@ export function PurchaseLoadingPaymentStatement({
         (countryKey.includes("emirate") || countryKey.includes("uae") ? "AED" : countryKey.includes("afghanistan") ? "AFN" : countryKey.includes("iran") ? "IRR" : "PKR")
       ).toUpperCase();
 
-      const purchaseTotal = Number(group.totalContractAmount || poRow.order_total || form.totalAmount || 0);
-      const purchasePaid = Number(poRow.advance_paid || form.advanceAmount || 0) + Number(poRow.remaining_paid || 0);
+      // The bill's own money (purchase currency) and its converted total, with the bill's own × / ÷ rate. order_total and the
+      // goods lines' finalAmount are already converted: showing them as USD and multiplying again made 2,760,000 USD read 10,143,000.
+      const bill = billDetailMoney(poRow, { purchaseCurrencyFallback: purchaseCurrency, finalCurrencyFallback: financeCurrency });
+      const purchaseTotal = bill.total ?? 0;
+      const purchasePaid = Number(poRow.advance_paid || 0) + Number(poRow.remaining_paid || 0);
       const purchaseRemaining = Math.max(0, purchaseTotal - purchasePaid);
-
-      const financeTotal = purchaseTotal * exRate;
-      const financePaid = purchasePaid * exRate;
+      const toFinal = purchaseTotal > 0 && bill.final != null ? bill.final / purchaseTotal : bill.rate;
+      const financeTotal = purchaseTotal * toFinal;
+      const financePaid = purchasePaid * toFinal;
       const financeRemaining = Math.max(0, financeTotal - financePaid);
 
       // Loading Stage & Status
@@ -348,6 +354,7 @@ export function PurchaseLoadingPaymentStatement({
         nextStep,
         loadingStatus,
         exRate,
+        rateLabel: bill.rateLabel,
         containerNumber,
         poRow,
         form,
@@ -510,6 +517,9 @@ export function PurchaseLoadingPaymentStatement({
     link.click();
     document.body.removeChild(link);
   };
+
+  /** Print Record: the invoice template of that one bill (the page print stays on the top bar) */
+  const [docReq, setDocReq] = useState<LoadingDocRequest | null>(null);
 
   const handlePrint = () => {
     printScreen();
@@ -852,7 +862,8 @@ export function PurchaseLoadingPaymentStatement({
 
                                 <button
                                   type="button"
-                                  onClick={() => { printScreen(); close(); }}
+                                  data-testid="plb-print-record"
+                                  onClick={() => { setDocReq({ source: "purchase_order", docType: "commercial_invoice", billId: r.poRow?.id || r.primaryRecord?.purchase_order_id || null, billNo: r.poNo, loading: null }); close(); }}
                                   className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
                                 >
                                   <Printer className="h-3.5 w-3.5 text-slate-600" />
@@ -917,6 +928,7 @@ export function PurchaseLoadingPaymentStatement({
           onEdit={onEditRecord && viewModalRecord.primaryRecord ? () => { const rec = viewModalRecord.primaryRecord; setViewModalRecord(null); onEditRecord(rec); } : undefined}
         />
       )}
+      <LoadingDocumentsDialog request={docReq} onClose={() => setDocReq(null)} />
     </div>
   );
 }
