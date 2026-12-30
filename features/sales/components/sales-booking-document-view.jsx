@@ -103,8 +103,8 @@ export function SalesBookingDocumentView({ open, onClose, onInvoice, order = {},
       if (share === "email") window.location.href = `mailto:?subject=${encodeURIComponent(booking || tr("Sales Booking"))}&body=${message}`;
       if (share === "whatsapp") {
         const whatsappUrl = `https://wa.me/?text=${message}`;
-        if (whatsappWindow) whatsappWindow.location.href = whatsappUrl;
-        else window.location.href = whatsappUrl;
+        whatsappWindow?.close();
+        if (!window.open(whatsappUrl, "_blank")) window.location.href = whatsappUrl;
       }
     } catch {
       whatsappWindow?.close();

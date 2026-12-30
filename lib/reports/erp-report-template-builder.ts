@@ -853,7 +853,7 @@ ${linkedPaymentStatement ? `    function sendEmail() {
     }
 
     function sendWhatsApp() {
-      window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(${statementDraft}), '_blank');
+      (window.parent || window).open('https://api.whatsapp.com/send?text=' + encodeURIComponent(${statementDraft}), '_blank');
     }
 
 ` : `    function sendEmail() {
@@ -864,7 +864,7 @@ ${linkedPaymentStatement ? `    function sendEmail() {
 
     function sendWhatsApp() {
       const text = encodeURIComponent('📄 *${escapeHtml(title)}*\\nCompany: ${escapeHtml(compName)}\\nDate: ${escapeHtml(printedDate)}\\nPeriod: ${escapeHtml(reportPeriod)}\\nURL: ${escapeHtml(compWebsite)}');
-      window.open('https://api.whatsapp.com/send?text=' + text, '_blank');
+      (window.parent || window).open('https://api.whatsapp.com/send?text=' + text, '_blank');
     }
 
 `}    function toggleColumnModal() {

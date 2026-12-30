@@ -249,6 +249,8 @@ export type PdGoods = { name: string; sizeBrand: string; hs: string; origin: str
 export type PdContainer = { id: string; no: string; size: string; seal: string; goods: PdGoods[]; qty: number; gross: number; net: number; amounts: LoadingShareAmounts; menu?: ReactNode };
 
 export type PdEntry = {
+  /** loaded but not transferred yet: the row stays red until it is */
+  untransferred?: boolean;
   key: string;
   serial: string;
   date: string;
@@ -354,7 +356,7 @@ export function PdHistory({ lang, title, unit, money, entries, headerButtons, fo
                 const isOpen = Boolean(open[e.key]);
                 return (
                   <React.Fragment key={e.key}>
-                    <tr className="bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800/60" data-testid={e.testId}>
+                    <tr className={e.untransferred ? "bg-rose-50 shadow-[inset_4px_0_0_#e11d48] hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/60" : "bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800/60"} data-untransferred={e.untransferred ? "true" : undefined} data-testid={e.testId}>
                       <td className={cn(lsTd, "text-center")}>
                         <div className="inline-flex items-center gap-1.5">
                           <button type="button" data-testid="pd-expand" aria-expanded={isOpen}

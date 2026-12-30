@@ -898,7 +898,7 @@ export function LocalSalesLoadingQueueView({
                                       type="button"
                                       onClick={() => {
                                         setOpenRowMenuId(null);
-                                        printScreen();
+                                        setDocReq({ source: "sales_order", docType: "commercial_invoice", billId: order.id, billNo: order.bookingNo, loading: records.length ? combineLoadingOverrides(records.map(salesLoadingOverride)) : null });
                                       }}
                                       className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
                                     >

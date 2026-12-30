@@ -10,6 +10,7 @@ import { supportedLanguages, type SupportedLanguage } from "@/lib/i18n/languages
 import { resolveSessionScopeDisplay } from "@/lib/permissions/scope-display";
 import { isTruckTrial, TRUCK_TRIAL_HOME } from "@/lib/permissions/truck-trial";
 import { readMenuLayout } from "@/lib/ui/menu-layout";
+import { WhatsAppInAppLinks } from "@/components/whatsapp-in-app-links";
 
 function normalizeLanguage(value: string | undefined): SupportedLanguage | null {
   if (!value) return null;
@@ -73,6 +74,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       scopeDisplay={scopeDisplay}
       menuPosition={menuPosition}
     >
+      <WhatsAppInAppLinks />
       {children}
     </DashboardShell>
   );

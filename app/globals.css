@@ -447,6 +447,7 @@ html:lang(ur) body :is(.leading-none, .leading-tight, .leading-snug, .leading-3,
    Screen only — print keeps its fixed pt sizes (see @media print). Root stays in px math, so browser zoom still works. */
 html {
   --erp-script-scale: 1;
+  --erp-ui-scale: 1;
   --erp-fluid-size: clamp(14px, calc(13.1px + 0.25vw), 15px);
 }
 html:lang(ur) { --erp-script-scale: 1.04; }
@@ -456,7 +457,9 @@ html:lang(ar), html:lang(fa), html:lang(ps) { --erp-script-scale: 1.04; }
 @media screen and (min-width: 1600px) { html { --erp-fluid-size: clamp(16px, calc(12.8px + 0.2vw), 17px); } }
 @media screen and (min-width: 2200px) { html { --erp-fluid-size: clamp(18px, calc(9.2px + 0.4vw), 22px); } }
 @media screen and (min-width: 3200px) { html { --erp-fluid-size: 22px; } }
-@media screen { html { font-size: calc(var(--erp-fluid-size) * var(--erp-script-scale)); } }
+/* Owner 30-Dec-2026: the whole ERP a little smaller on computers (about 8 %); phones and tablets keep their size. */
+@media screen and (min-width: 1024px) { html { --erp-ui-scale: 0.92; } }
+@media screen { html { font-size: calc(var(--erp-fluid-size) * var(--erp-script-scale) * var(--erp-ui-scale)); } }
 @media print { html { font-size: 16px; } }
 
 /* ───────────────────────────────────────────────────────────────────────────
