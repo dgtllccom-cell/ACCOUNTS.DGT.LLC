@@ -48,7 +48,7 @@ areas_locations bank_name_masters banks branch_rules branches cities city_branch
 clearing_expense_accounts communication_center_profiles communication_contact_preferences communication_reminder_rules
 communication_templates companies company_registration_types contact_types contract_standard_clause_library countries
 country_accounts country_branches country_company_profiles country_contact_type_rules country_tax_settings currency_rates
-customer_contacts customer_registrations customers daily_usd_rates dashboard_layouts districts document_html_templates
+   daily_usd_rates dashboard_layouts districts document_html_templates
 document_type_registry document_types employees enterprise_account_history enterprise_account_warehouses enterprise_accounts
 erp_customs_treatments erp_email_accounts erp_email_drafts erp_email_messages erp_email_providers erp_email_account_audit
 erp_location_terminals erp_locations erp_modules erp_option_masters erp_page_database_bindings erp_public_mail_users
@@ -68,9 +68,10 @@ public_mail_plans public_mail_users public_mail_verification_codes record_transl
 report_definitions reports role_permissions roles route_templates sale_invoice_types saved_reports shipping_lines
 states_provinces tax_codes transfer_modes translation_field_registry translation_generation_jobs translation_keys
 translation_values translation_audit_logs translations_arabic translations_english translations_pashto translations_persian
-translations_urdu trucks uae_asp_credentials uae_designated_zones uae_tax_entities uae_tax_entity_branches uae_tax_ledgers
+translations_urdu  uae_asp_credentials uae_designated_zones uae_tax_entities uae_tax_entity_branches uae_tax_ledgers
 uae_tax_periods uae_tax_rules user_language_preferences user_permission_sets user_role_assignments voucher_sequences
-warehouse_rate_masters warehouses record_translations_legacy whatsapp_accounts whatsapp_contacts"
+warehouse_rate_masters warehouses record_translations_legacy whatsapp_accounts whatsapp_contacts account_banks account_companies
+account_customer_owners app_settings app_users"
 CLEAR="ai_assistant_audit_logs ai_call_events ai_call_intelligence ai_calls approval_amendments approval_request_items
 approval_requests approval_status_history attachments audit_logs bank_cheque_transactions bill_expense_lines
 bill_expense_pending_bills bill_expenses business_edit_invoice_events business_edit_invoice_lines
@@ -110,7 +111,8 @@ uae_e_invoice_events uae_e_invoices uae_tax_audit_log uae_tax_line_documents uae
 uae_vat_recovery uae_vat_return_lines uae_vat_returns usd_purchase_sales user_activity_events user_task_attachments
 user_task_events user_task_notifications user_tasks voice_entry_sessions warehouse_bills warehouse_charge_invoices
 warehouse_inbound_transfers hr_appraisal_events hr_attendance_device_events hr_wps_sif_events idempotency_keys
-whatsapp_activity_log whatsapp_conversations whatsapp_message_media whatsapp_messages"
+whatsapp_activity_log whatsapp_conversations whatsapp_message_media whatsapp_messages office_documents pending_ext_submissions
+uae_ct_events customers customer_contacts customer_registrations trucks"
 arr() { printf "ARRAY['%s']" "$(echo $1 | sed "s/ /','/g")"; }
 
 if [ "$ACTION" = "--execute" ]; then FINISH=COMMIT; else FINISH=ROLLBACK; fi
@@ -251,6 +253,7 @@ BEGIN
 END
 \$\$;
 SELECT 'check: accounts=' || (SELECT count(*) FROM public.enterprise_accounts)
+    || ' customers=' || (SELECT count(*) FROM public.customers) || ' trucks=' || (SELECT count(*) FROM public.trucks)
     || ' branches=' || (SELECT count(*) FROM public.city_branches)
     || ' countries=' || (SELECT count(*) FROM public.countries)
     || ' goods=' || (SELECT count(*) FROM public.goods)
