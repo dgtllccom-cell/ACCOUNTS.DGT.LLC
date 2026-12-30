@@ -344,7 +344,7 @@ export async function GET(request: NextRequest) {
             'pending' AS urgency_class,
             COALESCE(pa.full_name, '') AS responsible_user,
             COALESCE(a.reason, '') AS remarks,
-            '/dashboard/approvals' AS source_href,
+            '/dashboard/transfer-center' AS source_href,
             a.country_id::text AS country_id,
             a.country_branch_id::text AS country_branch_id,
             a.city_branch_id::text AS city_branch_id

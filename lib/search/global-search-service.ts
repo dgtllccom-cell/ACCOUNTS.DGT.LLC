@@ -317,7 +317,7 @@ async function searchLocations(
         subtitle: `${row.iso2 || row.iso3 || ""} • ${row.currency_code || ""}`,
         matchedField: matchesNeedle(row.name, needle) ? "Name" : "Code",
         matchedValue: matchesNeedle(row.name, needle) ? row.name : (row.iso2 || row.iso3 || ""),
-        link: `/dashboard/branches?countryId=${row.id}`,
+        link: `/dashboard/branch-management/country/${row.id}`,
       });
     }
   }
@@ -341,7 +341,7 @@ async function searchLocations(
         subtitle: `Branch • ${row.code || ""}`,
         matchedField: matchesNeedle(row.name, needle) ? "Name" : "Code",
         matchedValue: matchesNeedle(row.name, needle) ? row.name : row.code,
-        link: `/dashboard/branches?branchId=${row.id}`,
+        link: row.country_id ? `/dashboard/branch-management/country/${row.country_id}` : "/dashboard/branch-management",
       });
     }
   }
@@ -365,7 +365,7 @@ async function searchLocations(
         subtitle: `City Branch • ${row.code || ""}`,
         matchedField: matchesNeedle(row.name, needle) ? "Name" : "Code",
         matchedValue: matchesNeedle(row.name, needle) ? row.name : row.code,
-        link: `/dashboard/branches?cityId=${row.id}`,
+        link: `/dashboard/branch-management/branch/${row.id}`,
       });
     }
   }
@@ -395,7 +395,7 @@ async function searchProducts(
     subtitle: `${row.chs_code || ""}`.trim(),
     matchedField: matchesNeedle(row.goods_name, needle) ? "Name" : "Code",
     matchedValue: matchesNeedle(row.goods_name, needle) ? row.goods_name : row.chs_code,
-    link: `/dashboard/goods?id=${row.id}`,
+    link: `/dashboard/new-entry/goods-master?id=${row.id}`,
   }));
 }
 

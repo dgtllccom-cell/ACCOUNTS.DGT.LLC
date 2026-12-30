@@ -671,7 +671,7 @@ export async function getCustomer360Profile(params: {
         currency: so.currency_code || "AED",
         salesStatus: so.sales_status || "Active",
         paymentStatus: so.payment_status || "Pending",
-        link: `/dashboard/sales-order?orderId=${so.id}`
+        link: `/dashboard/sales/sales-order/view?id=${so.id}`
       })),
       purchaseOrders: purchaseOrders.map((po: any) => ({
         id: po.id,
@@ -682,7 +682,7 @@ export async function getCustomer360Profile(params: {
         remainingDue: Number(po.remaining_due || 0),
         currency: po.currency_code || "USD",
         paymentStatus: po.payment_status || "Pending",
-        link: `/dashboard/purchase-order?orderId=${po.id}`
+        link: `/dashboard/purchase/purchase-order/view?id=${po.id}`
       })),
       cheques: cheques.map((ch: any) => ({
         id: ch.id,
@@ -704,7 +704,7 @@ export async function getCustomer360Profile(params: {
           details: cl.cargo_details || cl.route_name || "Customs Clearance",
           status: cl.status || "In Transit",
           date: cl.expected_loading_date ? new Date(cl.expected_loading_date).toISOString().slice(0, 10) : "-",
-          link: `/dashboard/shipping-cleaning`
+          link: `/dashboard/clearing-agent/list`
         })),
         ...shippingRecords.map((sh: any) => ({
           type: "Shipping BL",
@@ -713,7 +713,7 @@ export async function getCustomer360Profile(params: {
           details: `${sh.shipping_line_name || "Line"} • ${sh.container_numbers || "Containers"}`,
           status: sh.shipment_status || "Dispatched",
           date: sh.eta ? new Date(sh.eta).toISOString().slice(0, 10) : "-",
-          link: `/dashboard/shipping-cleaning`
+          link: `/dashboard/shipping-line/tracking`
         }))
       ],
       timeline: [
