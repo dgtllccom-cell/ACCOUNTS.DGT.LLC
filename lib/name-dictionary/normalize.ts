@@ -90,7 +90,8 @@ export function expectedScript(lang: NameLang): "latin" | "arabic" {
 
 /** True when a value is in the right script for its language (EN Latin only; UR/FA/AR/PS Arabic script only). */
 export function scriptMatches(value: string, lang: NameLang): boolean {
-  const s = scriptOf(value);
+  // a code in brackets after the name - "امیر عبدالخالق (NAC-825)" - is the same in every language
+  const s = scriptOf(value.replace(/\([A-Z0-9][A-Z0-9 -]*\)/g, " "));
   return s === expectedScript(lang);
 }
 

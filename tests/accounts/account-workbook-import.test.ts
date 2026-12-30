@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { accountImportType, isAccountWorkbookTable, matchImportBranch, normalizeImportPhone, readAccountWorkbook } from "@/lib/accounts/account-workbook-import";
+import { scriptMatches } from "@/lib/name-dictionary/normalize";
 
 const chaman = { id: "chm", code: "PAK-CHM-SHIP-01", name: "Chaman Shipping Line", city_name: "Chaman", operational_domain: "shipping" };
 const quetta = { id: "que", code: "PAK-QUE-001", name: "Quetta City Branch", city_name: "Quetta", operational_domain: "business" };
@@ -59,5 +60,14 @@ describe("account workbook import", () => {
       rejectedContacts: ["+92 300-398450"]
     });
     expect(rows[1]).toMatchObject({ rowIndex: 2, reference: "NAC-825", name: "امیر عبدالخالق (NAC-825)", contacts: [] });
+  });
+});
+
+describe("names with a truck number", () => {
+  it("accepts the bracketed code in every language, but not a second name in another script", () => {
+    expect(scriptMatches("امیر عبدالخالق (NAC-825)", "ur")).toBe(true);
+    expect(scriptMatches("Ameer Abdul Khaliq (NAC-825)", "en")).toBe(true);
+    expect(scriptMatches("محمد (Mohammad)", "ur")).toBe(false);
+    expect(scriptMatches("Ameer (NAC-825)", "ur")).toBe(false);
   });
 });
