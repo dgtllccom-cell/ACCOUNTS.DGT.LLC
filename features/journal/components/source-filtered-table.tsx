@@ -1,5 +1,6 @@
 "use client";
 
+import { isAdvanceShortfallCleared } from "@/lib/purchases/advance-cleared";
 import { isMarkedBill, MARKED_ROW, MarkedBillNotice, markFirst } from "./marked-bill";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { CurrencyName } from "@/components/i18n/currency-name";
@@ -936,7 +937,7 @@ export function SourceFilteredTable({
         const advReqPC = Number(form.advanceAmount || form.advanceRequired || ((purchAmtPC * advPct) / 100));
         const advPaidPC = Number(r.advance_paid || form.advancePaid || 0);
         const advBalPC = Math.max(0, advReqPC - advPaidPC);
-        return advBalPC > 0.05;
+        return !(advPaidPC > 0 && isAdvanceShortfallCleared(advBalPC, advReqPC)) && advBalPC > 0.05;
       });
     } else {
       list = list.filter((r: any) => {

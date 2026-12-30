@@ -39,6 +39,7 @@ import {
   SlidersHorizontal,
   Ship,
   TrendingUp,
+  Trash2,
   WalletCards,
   CalendarDays,
   Globe,
@@ -48,6 +49,7 @@ import {
   Shield
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SimpleModal } from "@/components/ui/simple-modal";
 import { ViewportActionMenu } from "@/components/ui/viewport-action-menu";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
@@ -1659,6 +1661,10 @@ export function PurchaseOrderManagementDashboard() {
   const [transferDropdownOpen, setTransferDropdownOpen] = useState(false);
   const [moreActionsDropdownOpen, setMoreActionsDropdownOpen] = useState(false);
   const [tradeDocsOpen, setTradeDocsOpen] = useState(false);
+  // Only a saved booking that was never transferred can be deleted here; a posted one is corrected or reversed instead.
+  const [deleteFor, setDeleteFor] = useState<{ id: string; no: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [tradeDocsRow, setTradeDocsRow] = useState<PurchaseReport | null>(null);
   const [tradeDocsInitialType, setTradeDocsInitialType] = useState<"commercial_invoice" | "packing_list" | "proforma_invoice">("commercial_invoice");
   const [drawerReportType, setDrawerReportType] = useState<"branch" | "totaling" | "payment">("branch");
@@ -1752,6 +1758,23 @@ export function PurchaseOrderManagementDashboard() {
       setReports([]);
       setSelectedId("");
     } finally { setLoading(false); }
+  }
+
+  async function deleteBooking() {
+    if (!deleteFor || deleting) return;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      const response = await fetch(`/api/erp/purchases/orders/${deleteFor.id}`, { method: "DELETE" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.ok) throw new Error(payload?.error?.message || "");
+      setDeleteFor(null);
+      await loadReports();
+    } catch (error) {
+      setDeleteError((error instanceof Error && error.message) || tUi(activeLang, "purchase.wiz_err_delete_booking", "Failed to delete booking."));
+    } finally {
+      setDeleting(false);
+    }
   }
 
   const handleTransfer = async (selectedData?: any) => {
@@ -2538,6 +2561,21 @@ export function PurchaseOrderManagementDashboard() {
                                     >
                                       <Ship className="h-3.5 w-3.5 text-sky-600" />
                                       {tr("Loading")}
+                                    </button>
+                                  )}
+                                  {!isPosted && (isSuperAdmin || isCountryAdmin) && (
+                                    <button
+                                      type="button"
+                                      data-testid="booking-delete"
+                                      onClick={() => {
+                                        setDeleteError("");
+                                        setDeleteFor({ id: row.id, no: purchaseCode !== "-" ? purchaseCode : row.purchaseBookingOrderNumber || "" });
+                                        close();
+                                      }}
+                                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/40 cursor-pointer"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                      {tUi(activeLang, "common.delete", "Delete")}
                                     </button>
                                   )}
                                 </>
@@ -3468,6 +3506,18 @@ export function PurchaseOrderManagementDashboard() {
         </DetailDrawer>
       )}
 
+      {deleteFor && (
+        <SimpleModal onClose={() => { if (!deleting) setDeleteFor(null); }} title={`${tUi(activeLang, "common.delete", "Delete")} — ${deleteFor.no}`} className="max-w-[520px] w-[94vw]">
+          <div dir={isRtl ? "rtl" : "ltr"} className="space-y-3 p-4 text-xs">
+            <p className="rounded border border-rose-200 bg-rose-50 p-2 text-rose-900">{tUi(activeLang, "purchase.wiz_confirm_delete_booking", "Are you sure you want to permanently delete this booking? All associated ledger transfers will be reverted.")}</p>
+            {deleteError && <p role="alert" className="font-semibold text-rose-700">{deleteError}</p>}
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" disabled={deleting} onClick={() => setDeleteFor(null)}>{tUi(activeLang, "common.cancel", "Cancel")}</Button>
+              <Button data-testid="booking-delete-confirm" disabled={deleting} onClick={() => void deleteBooking()}>{tUi(activeLang, "common.delete", "Delete")}</Button>
+            </div>
+          </div>
+        </SimpleModal>
+      )}
       {tradeDocsOpen && tradeDocsRow && (
         <TradeDocumentCenter
           open={tradeDocsOpen}
