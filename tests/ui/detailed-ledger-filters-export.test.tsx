@@ -2,6 +2,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "@/lib/i18n/ui";
+import { postingView } from "@/lib/roznamcha/posting-view";
 
 /** Detailed Ledger vs the approved HTML: "Filter By (All) / Debit only / Credit only" and an Excel export, in all five languages. */
 const state = vi.hoisted(() => ({ lang: "en" as any }));
@@ -72,22 +73,23 @@ describe("Detailed Ledger: compact posting metadata", () => {
         referenceNo: "LP-ROZ-LP-JRN-1234", createdByCode: "OP-43", createdByName: "Test Finance User",
         branchCode: "BR-12", branchName: "Test Branch", entrySerialNo: "ROZ-22",
         branchSerialNo: "BR-52", countrySerialNo: "CO-53", superAdminSerialNo: "GL-54",
-        bill: { kind: "local_purchase", number: "LP-JRN-1234", goods: "Synthetic Goods", quantity: 2100,
-          unit: "Cartons", grossKg: 21525, netKg: 21000, purchaseCurrency: "AED", purchaseAmount: 357000 },
+        posting: postingView({ sourceModule: "local_purchase", sourceType: "local_purchase_transfer", entryCategory: "business", journalNo: "JV-LP-JRN-1234", referenceNo: "LP-JRN-1234",
+          bill: { kind: "local_purchase", number: "LP-JRN-1234", goods: "Synthetic Goods", quantity: 2100, unit: "Cartons", grossKg: 21525, netKg: 21000, purchaseCurrency: "AED", purchaseAmount: 357000 } }),
       }],
     });
     render(<UnifiedDetailedLedgerView />);
     expect(await screen.findByText("LP-JRN-1234", {}, WAIT)).toBeTruthy();
     expect(getLedgerStatement).toHaveBeenLastCalledWith(expect.objectContaining({ includeBillDetails: true }));
     expect(screen.queryByText("LP-ROZ-LP-JRN-1234")).toBeNull();
-    expect(screen.getByText("Business Roznamcha")).toBeTruthy();
+    // owner design 30-Dec-2026: short book name, every number in its own column, user and branch as codes only
+    expect(screen.getByTestId("posting-book").textContent).toBe("B/R");
     expect(screen.getByText("Local Purchase")).toBeTruthy();
-    expect(screen.getByText("2,100 Cartons")).toBeTruthy();
-    expect(screen.getByText("21,525 kg")).toBeTruthy();
-    expect(screen.getByText("21,000 kg")).toBeTruthy();
-    expect(screen.getByText("357,000.00 AED")).toBeTruthy();
-    // the User Name column shows the name; the code opens the full details
-    expect(screen.getByText("Test Finance User")).toBeTruthy();
+    expect(screen.getByText("Synthetic Goods, 2,100 Cartons")).toBeTruthy();
+    expect(screen.getByText("Gross 21,525 KG, Net 21,000 KG")).toBeTruthy();
+    expect(screen.getByText("Total 357,000.00 AED")).toBeTruthy();
+    expect(screen.queryByText("Test Finance User")).toBeNull();
+    expect(screen.queryByText("Test Branch")).toBeNull();
+    expect(screen.getByRole("button", { name: "BR-12" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "OP-43" }));
     expect(await screen.findByText("Full Name")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "ROZ-22" }));
@@ -110,8 +112,8 @@ describe("Detailed Ledger: Ledger view type + 3-step scope", () => {
     const cr = heads.findIndex((h) => /Credit/.test(h));
     expect(dr).toBeGreaterThan(-1);
     expect(dr).toBeLessThan(cr);
-    expect(heads.some((h) => /User Name/.test(h))).toBe(true);
-    expect(heads.some((h) => /Country/.test(h))).toBe(true);
+    for (const name of ["Roz.", "Roz. No.", "User", "Branch", "Type", "Number", "Details"]) expect(heads).toContain(name);
+    expect(heads.some((h) => /Country/.test(h))).toBe(false);
   }, 30000);
 
   it("asks the server for the super_admin ledger scope when Admin Ledger is chosen", async () => {

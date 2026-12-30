@@ -86,7 +86,8 @@ describe("ledger statement print layouts", () => {
     expect(landscapeHeader).toContain(">Date<");
     expect(landscapeHeader).not.toContain(">Entry No.<");
     expect(landscapeHeader).toContain(">User Name<");
-    expect(landscapeHeader).toContain(">Country<");
+    expect(landscapeHeader).toContain(">Type<");
+    expect(landscapeHeader).not.toContain(">Country<");
     // Roznamcha name comes before its number, and Dr before Cr
     expect(landscapeHeader.indexOf(">Rzn. Name<")).toBeLessThan(landscapeHeader.indexOf(">Rzn. No.<"));
     expect(landscapeHeader.indexOf(">DR<")).toBeLessThan(landscapeHeader.indexOf(">CR<"));

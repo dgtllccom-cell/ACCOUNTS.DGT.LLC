@@ -83,12 +83,14 @@ export function projectLedgerBill(table: SourceTable, source: RecordRow): Ledger
     };
   }
   const isPurchase = table === "purchase_orders";
+  // a booking with its goods in lines leaves the single-goods field of the form empty
+  const lineGoods = Array.isArray(items) ? [...new Set(items.map((item) => label(item?.goodsName ?? item?.name)).filter(Boolean))].join(", ") : "";
   return {
     kind: isPurchase ? "purchase_booking" : isLocalSalesFormData(data) ? "local_sales" : "sales_booking",
     number: label(isPurchase ? source.purchase_order_no : source.sales_order_no),
-    goods: label(isPurchase ? form.goodsName ?? form.productName : source.product_summary),
+    goods: label(isPurchase ? label(form.goodsName) ?? label(form.productName) ?? lineGoods : source.product_summary),
     quantity: num(totals.totalQty, totals.totalQuantity, form.qtyNo, form.quantity),
-    unit: commonUnit(form.qtyName ?? form.quantityUnit),
+    unit: commonUnit(label(form.qtyName) ?? form.quantityUnit),
     grossKg: num(totals.totalGross, form.grossWeight),
     netKg: num(totals.totalNet, form.netWeight),
     purchaseCurrency: isPurchase ? label(source.currency_code) : null,

@@ -8,6 +8,9 @@
 #
 # Usage:  bash /root/dgt-demo-setup.sh            full setup (data copy + app + nginx + https)
 #         bash /root/dgt-demo-setup.sh --data     copy the latest Production data into the demo again (app unchanged)
+#         bash /root/dgt-demo-setup.sh --code <branch|sha>
+#                                                 put that GitHub branch / commit on the demo (data unchanged);
+#                                                 its new migrations are applied to the TESTING database only
 set -euo pipefail
 LIVE=/var/www/dgt-nextjs
 DEMO=/var/www/dgt-demo
@@ -18,6 +21,8 @@ PORT=3100
 PROD_REF=inmayhrxucimxqhgseqi
 TEST_REF=csesvyxxjivnkkozgopt
 MODE="${1:-full}"
+REF="${2:-}"
+[ "$MODE" != "--code" ] || [ -n "$REF" ] || { echo "usage: bash $0 --code <branch-or-commit>"; exit 1; }
 stop() { echo; echo "STOP: $*"; exit 1; }
 say() { echo; echo "== $*"; }
 
@@ -58,9 +63,10 @@ command -v pg_dump >/dev/null && command -v pg_restore >/dev/null && command -v 
 psql "$TEST_DATABASE_URL" -Atc "select 1" >/dev/null || { rm -f "$SECRETS"; stop "cannot connect to the testing database — check the password / Session pooler string and run again"; }
 echo "OK: Production is read only; target is testing $TEST_REF"
 
-say "2. Copy of Production (read only)"
 mkdir -p "$WORK"; chmod 700 "$WORK"
 TS=$(date +%Y%m%d-%H%M%S)
+if [ "$MODE" != "--code" ]; then
+say "2. Copy of Production (read only)"
 pg_dump "$PROD_URL" --schema=public --no-owner --no-privileges -Fc -f "$WORK/prod-public-$TS.dump"
 pg_restore --list "$WORK/prod-public-$TS.dump" >/dev/null
 pg_dump "$PROD_URL" --data-only --table=auth.users --table=auth.identities -f "$WORK/prod-auth-$TS.sql"
@@ -70,6 +76,18 @@ say "3. Safety copy of the current testing database"
 pg_dump "$TEST_DATABASE_URL" --schema=public --no-owner --no-privileges -Fc -f "$WORK/testing-before-$TS.dump" || echo "(testing safety copy failed — continuing)"
 
 say "4. Replace testing data with the Production copy"
+# Drop the old testing objects one by one (each in its own small transaction): a single
+# DROP SCHEMA ... CASCADE over thousands of objects runs out of lock memory ("out of shared memory").
+# An object already gone through CASCADE is fine; the DROP SCHEMA below removes whatever is left.
+psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=0 -q 2>/dev/null <<'SQL'
+SELECT format('DROP VIEW IF EXISTS public.%I CASCADE', viewname) FROM pg_views WHERE schemaname = 'public' \gexec
+SELECT format('DROP MATERIALIZED VIEW IF EXISTS public.%I CASCADE', matviewname) FROM pg_matviews WHERE schemaname = 'public' \gexec
+SELECT format('DROP TABLE IF EXISTS public.%I CASCADE', tablename) FROM pg_tables WHERE schemaname = 'public' \gexec
+SELECT format('DROP ROUTINE IF EXISTS %s CASCADE', p.oid::regprocedure) FROM pg_proc p
+  JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.prokind IN ('f','p')
+  AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e') \gexec
+SELECT format('DROP SEQUENCE IF EXISTS public.%I CASCADE', sequencename) FROM pg_sequences WHERE schemaname = 'public' \gexec
+SQL
 psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -q <<'SQL'
 DROP SCHEMA IF EXISTS public CASCADE;
 CREATE SCHEMA public;
@@ -110,16 +128,38 @@ if [ "$MODE" = "--data" ]; then
   pm2 restart dgt-demo >/dev/null 2>&1 || true
   echo; echo "DATA COPIED — https://$DOMAIN"; exit 0
 fi
+fi
 
-say "6. Demo app (separate folder, same code as live)"
-SHA=$(git -C "$LIVE" rev-parse HEAD)
+LIVE_SHA=$(git -C "$LIVE" rev-parse HEAD)
 if [ ! -d "$DEMO/.git" ]; then
   git clone -q --no-hardlinks "$LIVE" "$DEMO"
   git -C "$DEMO" remote remove origin || true
 fi
-git -C "$DEMO" fetch -q "$LIVE" "$SHA" 2>/dev/null || git -C "$DEMO" fetch -q "$LIVE"
-git -C "$DEMO" checkout -q --detach "$SHA"
-echo "demo code: $SHA (same as live)"
+if [ "$MODE" = "--code" ]; then
+  say "6. Demo app — code from GitHub: $REF (data unchanged)"
+  GH_URL=$(git -C "$LIVE" remote get-url origin)
+  OLD_SHA=$(git -C "$DEMO" rev-parse HEAD)
+  git -C "$DEMO" fetch -q "$GH_URL" "$REF" || stop "cannot fetch '$REF' from GitHub — check the branch name"
+  SHA=$(git -C "$DEMO" rev-parse FETCH_HEAD)
+  # migrations that this code has and the demo database does not have yet -> testing database only
+  NEW_MIG=$(git -C "$DEMO" diff --name-only --diff-filter=A "$OLD_SHA" "$SHA" -- supabase/migrations | sort)
+  git -C "$DEMO" checkout -q --detach "$SHA"
+  case "$TEST_DATABASE_URL" in *$PROD_REF*) stop "testing URL is Production — no migration applied";; esac
+  for m in $NEW_MIG; do
+    echo "migration on TESTING only: $m"
+    psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$DEMO/$m" || stop "migration $m failed on the testing database — demo app not rebuilt"
+  done
+  if ! cmp -s "$DEMO/package-lock.json" "$LIVE/package-lock.json"; then
+    echo "packages differ from live — npm ci"; (cd "$DEMO" && nice -n 10 npm ci --no-audit --no-fund >/dev/null 2>&1) || stop "npm ci failed"
+  fi
+  echo "demo code: $SHA ($REF)"
+else
+  say "6. Demo app (separate folder, same code as live)"
+  SHA=$LIVE_SHA
+  git -C "$DEMO" fetch -q "$LIVE" "$SHA" 2>/dev/null || git -C "$DEMO" fetch -q "$LIVE"
+  git -C "$DEMO" checkout -q --detach "$SHA"
+  echo "demo code: $SHA (same as live)"
+fi
 if [ ! -d "$DEMO/node_modules" ]; then cp -a "$LIVE/node_modules" "$DEMO/"; fi
 grep -vE '^(DATABASE_URL|NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_ANON_KEY|NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY|SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SECRET_KEY|APP_ENV|NEXT_PUBLIC_APP_ENV|PUBLIC_APP_URL|NEXTAUTH_URL|ENCRYPTION_KEY|SMTP_|TITAN_|MAIL_RELAY_|HOSTINGER_MAIL_|STALWART_|WHATSAPP_|META_|AI_CALL_|RETURN_SMS|BOOTSTRAP_|ALLOW_DEV_SESSION|ALLOW_DEMO_AUTH)' "$LIVE/.env" > "$DEMO/.env.tmp" || true
 {
@@ -130,7 +170,8 @@ grep -vE '^(DATABASE_URL|NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_ANON_KEY|
   echo "APP_ENV=development"
   echo "NEXT_PUBLIC_APP_ENV=development"
   echo "PUBLIC_APP_URL=https://$DOMAIN"
-  echo "ENCRYPTION_KEY=$(openssl rand -hex 32)"
+  OLD_KEY=$(grep -E "^ENCRYPTION_KEY=" "$DEMO/.env" 2>/dev/null | head -1 | cut -d= -f2- || true)
+  echo "ENCRYPTION_KEY=${OLD_KEY:-$(openssl rand -hex 32)}"
 } >> "$DEMO/.env.tmp"
 mv "$DEMO/.env.tmp" "$DEMO/.env"; chmod 600 "$DEMO/.env"
 echo "building the demo (10–20 minutes; the live ERP keeps running)…"
